@@ -51,14 +51,14 @@ Statuses: ⬜ not run · ✅ pass · ❌ fail · ⚠️ blocked by a design deci
 | T-03 | One task per day | A worker performs exactly one activity per day; changing activity happens only at a day boundary | ⬜ |
 | T-04 | Learning | One skill level per day; student earns nothing; level 10 unlocks work (5 for building) | ⬜ |
 | T-05 | Skill display | Every worker's skills are visible and match the save | ⬜ |
-| T-06 | Birth | Only a male + female in one house, only with spare capacity and budget; sex is random and never changes; child can only study | ⬜ |
+| T-06 | Birth | Only a male + female in one house, only with a spare resident slot and enough household budget/food to support the child (D-34, D-39, D-46); sex is random and never changes; child can only study; mother cannot work the birth day | ⬜ |
 | T-07 | Child becomes adult | At the work threshold the child becomes an adult and may move house | ⬜ |
 | T-08 | Starvation | Household with 0 money and no food for 2 days loses a worker; left warning in events | ⬜ |
 | T-09 | Homelessness | Worker without a house for 2 days dies | ⬜ |
 | T-10 | Upgrade progress | Builder contributes at most 1 day in a row; 2 idle days lose progress; completed upgrade raises level and slots | ⬜ |
 | T-11 | Worker slots | Level 1 holds 1 worker; higher levels up to 6; assignment never exceeds capacity | ⬜ |
-| T-12 | Collapse | A building unused for 2 days is deleted; its workers and inventory are handled sanely | ⬜ |
-| T-13 | Queen | Never dies, never works, eats food, spends within the main-building budget only | ⬜ |
+| T-12 | Collapse | Unused building collapses after 2 days (market yes; school never; main never; house only when no workers live in it for 2 days, D-31/D-36); workers/inventory handled sanely | ⬜ |
+| T-13 | Queen | Never dies, never works, eats 20 food/day, starts with 100 food, spends within main-building budget only, is the currency source (D-43, D-44) | ⬜ |
 | T-14 | First market | Market appears once resources allow; trading happens only after it exists | ⬜ |
 | T-15 | Money | No negative budgets or wallets; queen spending and worker income balance as designed; no runaway inflation over 30 days | ⬜ |
 | T-16 | Persistence | Quit/relaunch at day 5 restores day 5 exactly; no duplicate events; no time passes while closed | ⬜ |

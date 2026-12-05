@@ -44,7 +44,7 @@ missing, add it here first, then use it everywhere.
 | **Skill level** | Integer level for one skill. Written `Wood 10`. |
 | **Work threshold** | Level needed to work in a skill: 10, or 5 for building efficiency. |
 | **Activity** | What a worker does during one day: gathering, crafting, building, studying, teaching, trading, hunting, farming, eating, idle. |
-| **Inventory** | Resources stored by a house or workplace (where exactly: D-14). |
+| **Inventory** | Resources stored by a house or workplace (where exactly: D-14). Storage capacity for currency/resources is infinite (D-47). |
 | **Resource** | wood, iron, stone, food, luxury goods. **Money** is separate. |
 | **Money / coins** | Integer currency. Write `1,240 coins`. Never "many money". |
 | **Wage** | Money a worker receives for a day of work. |

@@ -86,13 +86,14 @@ Food:
 - every house starts with 30 food at the start of the game.
 
 Housing:
-- a house has an infinite amount of capacity.
+- in a level 1 house only 2 people can live; as the building is upgraded it gets more rooms and in the end it can host up to 6 workers (maximum resident slots: 6 at max house level).
+- storage capacity for currency and resources is infinite.
 - every worker has to pay a small amount of tax to be allowed to live in a house
 - workers not living in a house will die after 2 days
-- a child can only be born when the household has enough currency and enough food to support the child.
+- a child can only be born when there is enough room in the house and the household has enough currency and enough food to support the child. A level 1 house (2 people) is not enough; the house must be upgraded to have at least 3 rooms before a child can be born.
 - a child can never live without at least 1 adult in the home.
 - every house starts with 30 food at the start of the game.
-- if a child remains in a house without parents, it will die after 1 day. A house can decide to adopt the child that has no parent so that it does not die, but only by paying 100 currency to the queen and having enough food to support the child.
+- if a child remains in a house without parents, it will die after 1 day. A house with enough room can decide to adopt the child that has no parent so that it does not die, but only by paying 100 currency to the queen and having enough food to support the child.
 
 Obtain workers:
 we start of with a 4 "adult" workers (2 male and 2 female) at the start of the game. the basic trades of those are:
@@ -102,7 +103,7 @@ we start of with a 4 "adult" workers (2 male and 2 female) at the start of the g
 - hunting (level 10)
 - all of the start adults workers have a building skill of 5
 - there are 2 worker houses at the start of the game
-- If 2 workers live in the same house (at least 1 male and at least 1 female), after some time they will create a child worker if they have enough household budget/food to support this child. (House capacity is infinite.)
+- If 2 workers live in the same house (at least 1 male and at least 1 female), after some time they will create a child worker if there is enough room and they have enough household budget/food to support this child. A level 1 house (2 people) is not enough; the house must be upgraded to have at least 3 rooms before a child can be born.
 - Each of the 4 starter workers will have a start budget they can spend on the market
 
 Child workers: 
@@ -136,7 +137,7 @@ New buildings will be build when there are enough resources to build it.
 - when a building is not used for 2 days, it will collapse and be deleted. The school at the start of the game is an exception and will not be destroyed when not used. The main building never collapses. A market will be destroyed when it is not used for 2 days. A house collapses only when no workers live in it, after 2 days with no one living in it.
 Leveling:
 - a maximum level for gathering and crafting buildings is 20
-- a maximum level of the worker house is 10 (house capacity is infinite regardless of level)
+- a maximum level of the worker house is 10 (maximum 6 resident slots at max level)
 - there is no maximum on the main building
 - A level upgrade is done by a someone with a building speciality skills (building efficiency; work threshold 5, lower than other skills). The skill level determines how long the building upgrade takes. A lower building skill level means building or upgrading takes more resources and time; a higher building skill level makes it faster and more efficient.
 - a building creating or upgrade will take somewhere between 1 and 15 days
@@ -164,7 +165,7 @@ I want to see a table with all workers showing:
 I want a table with all worker houses showing:
 - give it a random name that stays the same throughout the game
 - the level of the building
-- how many people can live in there based on capacity
+- how many people can live in there based on resident capacity
 - the household budget
 - the amounts of any resources gathered by workers in this house
 - the names of who live in there

@@ -100,7 +100,7 @@ columns are marked *suggested* and need the simulation to provide the field.
 |--------|---------|
 | Name | Fixed random name |
 | Level | Number |
-| Capacity | `3 / 4` (residents / capacity) |
+| Capacity | `3 / 6` (residents / resident slots) |
 | Household budget | `1,240 coins` |
 | Stored resources | `Food 12 · Wood 40 · …` |
 | Residents | Names, comma separated |

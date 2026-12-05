@@ -141,7 +141,7 @@ one day is simply one call to `advanceDay()`.
 - A house that becomes empty; a house that loses all adults with children inside.
 - The last worker dies; the queen is alone and cannot die.
 - A builder starts an upgrade and no builder returns for 2+ days.
-- A birth when the house is at capacity or the budget is empty.
+- A birth when the house has no spare resident slot or household budget/food is insufficient (D-34, D-46).
 - Two events on the same day (birth + starvation) — ordering must be defined.
 - Market exists but nobody sells food; queen has money but the village starves.
 - Skill level at the cap; attempts to study a maxed skill.

@@ -245,7 +245,7 @@ the current machine, say so.
 - One day = 5 real minutes; pause stops time; speed only changes how fast days
   pass, not what happens in a day.
 - Skill work threshold: 10 (5 for building efficiency).
-- Houses: infinite capacity (D-46; supersedes earlier 2→6 / max level 10 capacity rule — confirm intended). Max house level 10 is still stated in draft but capacity is infinite.
+- Houses: level 1 holds 2 residents, max 6 resident slots at max house level; max house level 10 (D-46). Storage capacity for currency/resources is infinite (D-47).
 - Gathering/crafting buildings: max level 20; main building: no maximum.
 - Starter village: 4 adults (2 male, 2 female), 2 houses, 1 main building, 1
   school, one wood/iron/stone gatherer office, one hunting office, all level 1.
@@ -255,9 +255,10 @@ the current machine, say so.
   after 2 days with no one living in it (D-36). No house for 2 days → worker
   death; no money and no food for 2 days → death; the queen cannot die.
 - A child can never live without at least 1 adult in the home (D-37). If a child
-  remains in a house without parents it dies after 1 day; another house can adopt
-  by paying 100 currency to the queen and having enough food to support the child
-  (D-45). No designated first teacher; appoint/volunteer when beneficial (D-38).
+  remains in a house without parents it dies after 1 day; another house with a
+  spare resident slot can adopt by paying 100 currency to the queen and having
+  enough food to support the child (D-45). No designated first teacher;
+  appoint/volunteer when beneficial (D-38).
 - Base rates: adult eats 10 food/day, child eats 5 food/day, queen eats 20
   food/day (D-39, D-43). Every house starts with 30 food; main building starts
   with 100 food (D-42, D-43). Gatherers get 20 resources/day (D-40); crafting

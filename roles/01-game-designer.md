@@ -43,12 +43,13 @@ the exact wording. This is the one-page version.
   buy food at markets, sell what they make. A house pools money into one household
   budget; anyone in the house may spend it. No money and no food for 2 days →
   death.
-- **Housing:** every worker pays a small tax to live there. No house for 2 days
-  → death. A child can be born when the household has enough currency/food to
-  support it (D-34, D-39). House capacity is infinite (D-46, supersedes earlier
-  level-based capacity limits — confirm intended). A child can never live without
-  at least 1 adult in the home (D-37); an orphan dies after 1 day unless adopted
-  by a house that pays 100 currency to the queen and has enough food (D-45).
+- **Housing:** level 1 holds 2 residents, max 6 resident slots at max house
+  level (D-46). Every worker pays a small tax to live there. No house for 2 days
+  → death. A child can be born only when the house has a spare resident slot and
+  the household has enough currency/food to support it (D-34, D-39); a level-1
+  2-person couple must upgrade first. A child can never live without at least 1
+  adult in the home (D-37); an orphan dies after 1 day unless adopted by a house
+  with a spare slot that pays 100 currency to the queen and has enough food (D-45).
 - **Start:** 4 adults (2 male, 2 female) with gathering/hunting level 10 and
   building level 5, each with a starting budget; 2 houses (each starts with 30
   food); 1 main building; 1 school; 1 office per gathering type; 1 hunting office;
@@ -62,14 +63,13 @@ the exact wording. This is the one-page version.
   works. She is the source of currency entering the world (buys what she likes,
   loves luxury) but prefers people not starve (D-44). Eats 20 food/day; main
   building starts with 100 food (D-43).
-- **Progression:** gathering and crafting buildings max level 20; main building
-  unlimited. House max level/capacity previously limited (max 10, 2 up to 6) but
-  D-46 states infinite house capacity — needs confirmation. Upgrades need a
-  builder; 1–15 days; a builder works at most one day in a row; 2 idle days lose
-  progress; level 1 allows 1 worker, later up to 6. Main building never collapses.
-  School never collapses from disuse. Market collapses when unused for 2 days. A
-  house collapses only when no workers live in it, after 2 days with no one living
-  in it (D-31, D-36). New buildings are built when resources allow.
+- **Progression:** gathering and crafting buildings max level 20; houses max
+  level 10 with max 6 resident slots at top level (D-46); main building unlimited.
+  Upgrades need a builder; 1–15 days; a builder works at most one day in a row; 2
+  idle days lose progress; level 1 allows 1 worker, later up to 6. Main building
+  never collapses. School never collapses from disuse. Market collapses when unused
+  for 2 days. A house collapses only when no workers live in it, after 2 days with
+  no one living in it (D-31, D-36). New buildings are built when resources allow.
 - **Trading:** requires a built market. Selling costs a full day; buying costs no
   time. Seller's trading skill level affects income. Cannot sell what you do not
   have (D-33).
@@ -157,8 +157,9 @@ release. Recommended answers are suggestions only.
   in a row" rule.
 - **D-13 `v1` — Resource nodes.** Are map nodes infinite or depleted? If depleted,
   do they regrow, and how fast? (No map UI in v1, so this can be abstract.)
-- **D-14 `v1` — Storage.** Where do gathered resources live: the worker's house
-  (line 139) or the workplace? Is there a warehouse? Are there capacity limits?
+- **D-14 `v1` — Storage.** Storage capacity for currency and resources is infinite
+  (D-47). Still open: where gathered resources live (worker's house, line 139, or
+  workplace?) and whether there is a warehouse.
 
 ### Population
 
@@ -186,9 +187,9 @@ release. Recommended answers are suggestions only.
 - **D-20 `v1` — Housing edge cases.** Collapse rule clarified: main building never
   collapses; a house collapses only when no workers live in it, after 2 days with
   no one living in it (D-36). A child can never live without at least 1 adult in
-  the home (D-37). House capacity is now stated as infinite (D-46, conflicts with
-  earlier capacity/level rules — needs designer confirmation). Still open: tax
-  cost/recipient, and whether children count against tax.
+  the home (D-37). House capacity is finite (max 6 resident slots at max level,
+  D-46; per-level table still open D-07). Still open: tax cost/recipient, and
+  whether children count against tax.
 
 ### Product scope
 
@@ -211,8 +212,9 @@ Record answers here, newest first. All other roles treat this as final.
 
 | ID | Date | Decision | Replaces |
 |----|------|----------|----------|
-| D-46 | 2026-12-05 | A house has infinite resident capacity. **Conflict note:** this supersedes prior capacity limits (draft line 64/109, AGENTS "level 1 holds 2... up to 6... max house level 10", D-34 spare-room requirement). House levels may still exist but no longer gate capacity; designer should confirm intended meaning. | Draft lines 64, 109; D-34 (capacity part) |
-| D-45 | 2026-12-05 | If a child remains in a house without parents, it dies after 1 day. A house that has enough room can adopt an orphan child so it does not die, but only by paying 100 currency to the queen and having enough food to support the child. (With D-46 infinite capacity, "enough room" is always satisfied unless clarified.) | D-17 partial |
+| D-47 | 2026-12-05 | Storage capacity for currency and resources is infinite (no storage cap). | D-14 partial |
+| D-46 | 2026-12-05 | House resident capacity is finite: maximum 6 resident slots at maximum house level. Storage is infinite, not resident capacity (D-47). Per-level capacity table remains open (D-07). | Supersedes mistaken infinite-capacity note |
+| D-45 | 2026-12-05 | If a child remains in a house without parents, it dies after 1 day. A house with a spare resident slot can adopt an orphan child so it does not die, but only by paying 100 currency to the queen and having enough food to support the child. | D-17 partial |
 | D-44 | 2026-12-05 | The queen is the source of currency entering the world: she buys anything she likes (loves luxury). She also prefers people not starve because they cannot buy food. | D-01/D-05 direction |
 | D-43 | 2026-12-05 | A child consumes 5 food units/day. The queen consumes 20 food units/day. The queen's main building starts with 100 food. | D-09 partial |
 | D-42 | 2026-12-05 | Every house starts with 30 food at game start. | — |
@@ -223,7 +225,7 @@ Record answers here, newest first. All other roles treat this as final.
 | D-37 | 2026-12-05 | A child can never live without at least 1 adult in the home. Orphan re-housing/death consequences remain to be fully specified (D-17). | — |
 | D-36 | 2026-12-05 | The main building never collapses. A house collapses only when no workers live in it, after 2 days with no one living in it. | Draft line 106 / discrepancy 5 |
 | D-35 | 2026-12-05 | Trading and teaching belong to the **support** skill category. UI skill order: crafting (wood, iron, stone, building), gathering (wood, iron, stone), food (hunting, farming), support (trading, teaching). | — |
-| D-34 | 2026-12-05 | A child can be born only when the household has enough currency/food to support the child (and pregnancy means the mother cannot work that day; see D-39). **Capacity note:** original rule required a spare resident slot (level-1 house too small) — superseded by D-46 (infinite house capacity), pending designer confirmation. | — |
+| D-34 | 2026-12-05 | A child can be born only when the house has a spare resident slot (capacity above current residents) and the household has enough currency/food to support the child. A level-1 house (capacity 2, 1 male + 1 female) cannot have a baby; the house must be upgraded so it has at least 3 capacity slots. Pregnancy means the mother cannot work that day (D-39). Exact capacity-per-level table remains open (D-07). | — |
 | D-33 | 2026-12-05 | Trading requires a built market. Selling costs the seller a full day; buying costs no time. The seller's trading skill level determines income from selling an amount. A worker cannot sell what they do not have. Price/margin numbers remain open (D-04). | — |
 | D-32 | 2026-12-05 | A school cannot teach without someone in a teacher role. Any worker can be the teacher; teaching speed depends on the teacher's teaching skill level and the school level. Teacher bootstrap (no starter has teaching skill) remains open (D-19). | — |
 | D-31 | 2026-12-05 | A school exists at game start (level 1) and is never destroyed for being unused. A market is destroyed if unused for 2 days. Collapse rules for houses with residents and the main building remain open (discrepancy 5). | Draft line 106 (school/market exception) |

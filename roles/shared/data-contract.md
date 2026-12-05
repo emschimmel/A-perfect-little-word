@@ -1,6 +1,6 @@
 # Engine ↔ UI Data Contract
 
-**Version 1 — draft.** Owner: simulation developer. Consumers: front-end and
+**Version 2 — draft.** Owner: simulation developer. Consumers: front-end and
 persistence. Changes are announced, never made silently; update this file and bump
 the version first.
 
@@ -131,11 +131,11 @@ public struct HouseView: Codable, Identifiable, Hashable, Sendable {
     public var id: ID
     public var name: String
     public var level: Int
-    public var capacity: Int            // residents allowed
+    public var capacity: Int            // resident slots allowed (finite, max 6 at max level; D-46)
     public var residentIDs: [ID]
     public var residentNames: [String]  // same order as residentIDs
     public var householdBudget: Int     // coins
-    public var inventory: [ResourceAmount]
+    public var inventory: [ResourceAmount] // storage capacity is infinite (D-47)
     public var taxPerDay: Int
     public var isStarving: Bool         // suggested: no money and no food
 }
@@ -200,7 +200,7 @@ public struct GameEventView: Codable, Identifiable, Hashable, Sendable {
 
 ```swift
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 1 for this contract
+    public var schemaVersion: Int       // == 2 for this contract
     public var day: Int                 // starts at 1
     public var dayProgress: Double      // 0...1 within the current day
     public var isPaused: Bool
