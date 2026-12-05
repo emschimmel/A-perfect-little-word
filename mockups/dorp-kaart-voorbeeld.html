@@ -1479,6 +1479,7 @@
               <th>Geld samen</th>
               <th>Spullen in huis</th>
               <th>Wie wonen er</th>
+              <th>Katten</th>
             </tr>
           </thead>
           <tbody>
@@ -1487,7 +1488,7 @@
               <td><span class="badge b-blue">Level 1</span></td>
               <td><span class="badge b-green">2 / 2 vol</span></td>
               <td><span class="badge b-gold">120 munten</span></td>
-              <td><div class="skills"><span class="skill">Eten <strong>8</strong></span><span class="skill">Hout <strong>20</strong></span><span class="skill">Steen <strong>5</strong></span></div></td>
+              <td><div class="skills"><span class="skill" id="house1Food">Eten <strong>8</strong></span><span class="skill">Hout <strong>20</strong></span><span class="skill">Steen <strong>5</strong></span></div></td>
               <td id="tblHouse1People"><span class="editable" onclick="editName('p1')">Tom</span>, <span class="editable" onclick="editName('p2')">Sara</span></td>
               <td id="tblHouse1Cats"></td>
             </tr>
@@ -1496,7 +1497,7 @@
               <td><span class="badge b-blue">Level 1</span></td>
               <td><span class="badge b-green">2 / 2 vol</span></td>
               <td><span class="badge b-gold">90 munten</span></td>
-              <td><div class="skills"><span class="skill">Eten <strong>6</strong></span><span class="skill">Hout <strong>10</strong></span><span class="skill">IJzer <strong>3</strong></span></div></td>
+              <td><div class="skills"><span class="skill" id="house2Food">Eten <strong>6</strong></span><span class="skill">Hout <strong>10</strong></span><span class="skill">IJzer <strong>3</strong></span></div></td>
               <td id="tblHouse2People"><span class="editable" onclick="editName('p3')">Mo</span>, <span class="editable" onclick="editName('p4')">Lina</span></td>
               <td id="tblHouse2Cats"></td>
             </tr>
@@ -1583,16 +1584,26 @@
       <!-- KIPPENHOKKEN -->
       <div id="kippenhokken" class="tab-panel hidden">
         <h2 class="panel-title">Kippenhokken</h2>
-        <p class="panel-sub">Kippen zijn groepsdieren: minimaal <strong>3 kippen per groep</strong>. Klik op een naam om te wijzigen. Je kunt ook kuikens toevoegen.</p>
+        <p class="panel-sub">Kippen zijn groepsdieren: minimaal <strong>3 kippen per groep</strong> (zonder de haan). Klik op een naam om te wijzigen. Je kunt ook kuikens toevoegen. Eieren geven <strong>5 voedselpunten</strong> voor het huis van het poppetje dat ze ophaalt (koningin haalt geen eieren op).</p>
         <div style="margin-bottom:12px;">
           <button class="small-btn" onclick="addChickenCoop()">+ Nieuw kippenhok</button>
         </div>
-        <div id="coopCards" class="farm-grid" style="margin-bottom:14px;"></div>
         <table>
-          <thead><tr><th>Kippenhok</th><th>Aantal kippen</th><th>Aantal kuikens</th><th>Namen kippen</th><th>Namen kuikens</th></tr></thead>
+          <thead>
+            <tr>
+              <th>Kippenhok</th>
+              <th>Haan</th>
+              <th>Aantal kippen</th>
+              <th>Aantal kuikens</th>
+              <th>Eieren gelegd (vandaag)</th>
+              <th>Eieren nog niet opgehaald</th>
+              <th>Namen kippen</th>
+              <th>Namen kuikens</th>
+            </tr>
+          </thead>
           <tbody id="coopTableBody"></tbody>
         </table>
-        <div class="note-box">Tip: kippen scharrelen overdag en pikken gras/zaadjes. ’s Nachts slapen ze samen in het hok.</div>
+        <div class="note-box">Tip: per kip is er 33% kans per dag op een ei. Als er 2 dagen geen eieren worden opgehaald, worden alle kippen broeds en leggen ze 7 dagen geen eieren.</div>
       </div>
 
       <!-- HOOFDGEBOUW -->
@@ -1685,7 +1696,7 @@
     ];
 
     const chickenCoops = [
-      { id:'coop1', name:'Kippenhok 1', chickens:[{name:'Tok'}, {name:'Piep'}, {name:'Veer'}], chicks:[{name:'Pluis'}] }
+      { id:'coop1', name:'Kippenhok 1', rooster:{name:'Haan Karel'}, chickens:[{name:'Tok'}, {name:'Piep'}, {name:'Veer'}], chicks:[{name:'Pluis', mother:'Tok'}], eggsLaidToday: 1, eggsUncollected: 2, daysUncollected: 0, broodyDaysLeft: 0 }
     ];
 
     function setText(id, text) { const el = document.getElementById(id); if (el) el.textContent = text; }
@@ -1792,34 +1803,48 @@
 
     function ensureChickenGroups() {
       chickenCoops.forEach(coop => {
+        if (!coop.rooster) coop.rooster = { name: 'Haan' };
+        if (!Array.isArray(coop.chickens)) coop.chickens = [];
+        if (!Array.isArray(coop.chicks)) coop.chicks = [];
         while (coop.chickens.length < 3) coop.chickens.push({name: 'Kip ' + (coop.chickens.length + 1)});
+        // chicks should have a mother (prefer existing hen)
+        coop.chicks.forEach((ch, idx) => { if (!ch.mother && coop.chickens.length) ch.mother = coop.chickens[idx % coop.chickens.length].name; });
+        if (typeof coop.eggsLaidToday !== 'number') coop.eggsLaidToday = 0;
+        if (typeof coop.eggsUncollected !== 'number') coop.eggsUncollected = 0;
+        if (typeof coop.daysUncollected !== 'number') coop.daysUncollected = 0;
+        if (typeof coop.broodyDaysLeft !== 'number') coop.broodyDaysLeft = 0;
       });
     }
 
     function renderCoops() {
       ensureChickenGroups();
-      const grid = document.getElementById('coopCards');
       const tbody = document.getElementById('coopTableBody');
-      if (grid) grid.innerHTML = '';
       if (tbody) tbody.innerHTML = '';
       chickenCoops.forEach((coop, ci) => {
-        if (grid) {
-          const card = document.createElement('div');
-          card.className = 'time-card';
-          card.innerHTML = `
-            <h3><span class="editable" onclick="renameCoop(${ci})">${coop.name}</span></h3>
-            <div class="time-small">Minimaal 3 kippen per groep. Klik op namen om te wijzigen.</div>
-            <div style="margin-top:8px;"><strong>Kippen (${coop.chickens.length}):</strong><br>${coop.chickens.map((c,i)=>`<span class="skill editable" onclick="renameChicken(${ci},${i})">🐔 ${c.name}</span>`).join(' ')}</div>
-            <div style="margin-top:8px;"><strong>Kuikens (${coop.chicks.length}):</strong><br>${coop.chicks.map((c,i)=>`<span class="skill editable" onclick="renameChick(${ci},${i})">🐥 ${c.name}</span>`).join(' ') || '<span class="time-small">Geen kuikens</span>'}</div>
-            <div style="margin-top:10px;">
-              <button class="small-btn" onclick="addChicken(${ci})">+ Kip</button>
-              <button class="small-btn" onclick="addChick(${ci})">+ Kuiken</button>
-            </div>`;
-          grid.appendChild(card);
-        }
         if (tbody) {
+          const broody = coop.broodyDaysLeft > 0;
+          const eggStatus = broody
+            ? `<span class="badge b-orange">Broeds (${coop.broodyDaysLeft} dagen)</span>`
+            : `<span class="badge b-green">Normaal</span>`;
           const tr = document.createElement('tr');
-          tr.innerHTML = `<td><strong class="editable" onclick="renameCoop(${ci})">${coop.name}</strong></td><td>${coop.chickens.length}</td><td>${coop.chicks.length}</td><td>${coop.chickens.map((c,i)=>`<span class="editable" onclick="renameChicken(${ci},${i})">${c.name}</span>`).join(', ')}</td><td>${coop.chicks.map((c,i)=>`<span class="editable" onclick="renameChick(${ci},${i})">${c.name}</span>`).join(', ') || '-'}</td>`;
+          tr.innerHTML = `
+            <td><strong class="editable" onclick="renameCoop(${ci})">${coop.name}</strong></td>
+            <td><span class="editable" onclick="renameRooster(${ci})">🐓 ${coop.rooster.name}</span></td>
+            <td>${coop.chickens.length}</td>
+            <td>${coop.chicks.length}</td>
+            <td>${coop.eggsLaidToday} ${broody ? '<span class="hint">(broeds)</span>' : ''}</td>
+            <td>${coop.eggsUncollected} ${eggStatus}
+              <div style="margin-top:6px;">
+                <button class="small-btn" onclick="collectEgg(${ci})">Haal 1 ei op (poppetje)</button>
+              </div>
+            </td>
+            <td>${coop.chickens.map((c,i)=>`<span class="editable" onclick="renameChicken(${ci},${i})">🐔 ${c.name}</span>`).join(', ')}</td>
+            <td>${coop.chicks.map((c,i)=>`<span class="editable" onclick="renameChick(${ci},${i})">🐥 ${c.name}</span>${c.mother ? ` <span class="hint">(moeder: ${c.mother})</span>` : ''}`).join('<br>') || '-'}
+              <div style="margin-top:6px;">
+                <button class="small-btn" onclick="addChicken(${ci})">+ Kip</button>
+                <button class="small-btn" onclick="addChick(${ci})">+ Kuiken</button>
+              </div>
+            </td>`;
           tbody.appendChild(tr);
         }
       });
@@ -1827,19 +1852,83 @@
     }
 
     function renameCoop(ci){ const c=chickenCoops[ci]; if(!c) return; const v=prompt('Naam kippenhok', c.name); if(v===null) return; const t=v.trim(); if(!t) return; c.name=t; renderCoops(); }
+    function renameRooster(ci){ const c=chickenCoops[ci]; if(!c) return; const v=prompt('Naam haan', c.rooster?.name || 'Haan'); if(v===null) return; const t=v.trim(); if(!t) return; c.rooster = {name:t}; renderCoops(); }
     function renameChicken(ci,i){ const c=chickenCoops[ci]?.chickens[i]; if(!c) return; const v=prompt('Naam kip', c.name); if(v===null) return; const t=v.trim(); if(!t) return; c.name=t; renderCoops(); }
     function renameChick(ci,i){ const c=chickenCoops[ci]?.chicks[i]; if(!c) return; const v=prompt('Naam kuiken', c.name); if(v===null) return; const t=v.trim(); if(!t) return; c.name=t; renderCoops(); }
     function addChicken(ci){ const coop=chickenCoops[ci]; if(!coop) return; const v=prompt('Naam nieuwe kip','Kip '+(coop.chickens.length+1)); if(v===null) return; const t=v.trim(); if(!t) return; coop.chickens.push({name:t}); renderCoops(); }
-    function addChick(ci){ const coop=chickenCoops[ci]; if(!coop) return; const v=prompt('Naam nieuw kuiken','Kuiken '+(coop.chicks.length+1)); if(v===null) return; const t=v.trim(); if(!t) return; coop.chicks.push({name:t}); renderCoops(); }
-    function addChickenCoop(){ chickenCoops.push({id:'coop'+(chickenCoops.length+1), name:'Kippenhok '+(chickenCoops.length+1), chickens:[{name:'Tok'},{name:'Piep'},{name:'Veer'}], chicks:[]}); renderCoops(); }
+    function addChick(ci){ const coop=chickenCoops[ci]; if(!coop) return; const v=prompt('Naam nieuw kuiken','Kuiken '+(coop.chicks.length+1)); if(v===null) return; const t=v.trim(); if(!t) return; const mother = coop.chickens.length ? coop.chickens[coop.chicks.length % coop.chickens.length].name : ''; coop.chicks.push({name:t, mother}); renderCoops(); }
+    function addChickenCoop(){ chickenCoops.push({id:'coop'+(chickenCoops.length+1), name:'Kippenhok '+(chickenCoops.length+1), rooster:{name:'Haan'}, chickens:[{name:'Tok'},{name:'Piep'},{name:'Veer'}], chicks:[], eggsLaidToday:0, eggsUncollected:0, daysUncollected:0, broodyDaysLeft:0}); renderCoops(); }
 
-    function chickenSvg(x,y,name,isChick,delay,dur) {
+    function houseFoodCellId(houseId){ return houseId === 'house1' ? 'house1Food' : 'house2Food'; }
+    function getHouseFood(houseId){
+      const el = document.getElementById(houseFoodCellId(houseId));
+      if (!el) return 0;
+      const m = (el.textContent||'').match(/(\d+)/);
+      return m ? Number(m[1]) : 0;
+    }
+    function setHouseFood(houseId, value){
+      const el = document.getElementById(houseFoodCellId(houseId));
+      if (el) el.innerHTML = 'Eten <strong>' + Math.max(0, value) + '</strong>';
+    }
+    function collectEgg(ci){
+      const coop = chickenCoops[ci]; if(!coop) return;
+      if (coop.eggsUncollected <= 0) { alert('Er zijn geen eieren om op te halen.'); return; }
+      // Koningin haalt geen eieren op; een poppetje doet het (demo: Tom of Mo)
+      const collectors = [
+        {name:names.p1, houseId:'house1'},
+        {name:names.p2, houseId:'house1'},
+        {name:names.p3, houseId:'house2'},
+        {name:names.p4, houseId:'house2'}
+      ];
+      const picker = collectors[Math.floor(Math.random()*collectors.length)];
+      coop.eggsUncollected -= 1;
+      coop.daysUncollected = 0; // eieren worden opgehaald
+      setHouseFood(picker.houseId, getHouseFood(picker.houseId) + 5);
+      alert(picker.name + ' heeft een ei opgehaald en bracht het naar huis (+5 voedselpunten).');
+      renderCoops();
+    }
+    function simulateChickenDay(){
+      chickenCoops.forEach(coop => {
+        ensureChickenGroups();
+        if (coop.broodyDaysLeft > 0) {
+          coop.broodyDaysLeft -= 1;
+          coop.eggsLaidToday = 0;
+          // tijdens broeds leggen ze niet; teller voor niet-opgehaalde eieren blijft gebaseerd op bestaande eieren
+        } else {
+          let laid = 0;
+          coop.chickens.forEach(() => { if (Math.random() < 0.33) laid++; }); // 33% per kip per dag
+          coop.eggsLaidToday = laid;
+          coop.eggsUncollected += laid;
+        }
+        if (coop.eggsUncollected > 0) coop.daysUncollected += 1;
+        else coop.daysUncollected = 0;
+        if (coop.daysUncollected >= 2 && coop.eggsUncollected > 0) {
+          coop.broodyDaysLeft = 7; // 7 dagen geen eieren meer
+          coop.eggsLaidToday = 0;
+        }
+      });
+      renderCoops();
+    }
+
+    function chickenSvg(x,y,name,kind,delay,dur) {
+      const isChick = kind === 'chick';
+      const isRooster = kind === 'rooster';
       const peck = isChick ? '0 0 6; 0 0 6; 28 -4 6; 0 0 6; 28 -4 6; 0 0 6' : '0 0 10; 0 0 10; 25 -8 10; 0 0 10; 25 -8 10; 0 0 10';
       const body = isChick
         ? `<ellipse cx="0" cy="5" rx="7" ry="5" fill="#ffe88a" stroke="#efcc5a" stroke-width="1"/>
            <circle cx="-6" cy="2" r="3.5" fill="#ffe88a" stroke="#efcc5a" stroke-width="1"/>
            <polygon points="-9,2 -12,3 -9,4" fill="#ffb24f"/>
            <circle cx="-7" cy="1.2" r="0.8" fill="#3f3333"/>`
+        : isRooster
+        ? `<ellipse cx="0" cy="8" rx="13" ry="9.5" fill="#f7f1e8" stroke="#d9ccb8" stroke-width="1.5"/>
+           <ellipse cx="8" cy="7" rx="6" ry="5" fill="#2f7d4f"/>
+           <path d="M10 2 L18 -2 L14 4 L20 5 L13 8 Z" fill="#2f8a56"/>
+           <circle cx="-10" cy="2" r="6" fill="#fff8ee" stroke="#d9ccb8" stroke-width="1.5"/>
+           <polygon points="-16,2 -22,4 -16,6" fill="#f0a83d"/>
+           <circle cx="-12" cy="0.5" r="1.1" fill="#3f3333"/>
+           <path d="M-13 -6 C-12 -10 -9 -10 -8 -6 C-7 -10 -4 -9 -5 -5 Z" fill="#e85b5b"/>
+           <path d="M-12 5 C-11 8 -9 8 -8 5" fill="#d85a5a"/>
+           <path d="M2 16 C8 18 14 16 18 12" fill="none" stroke="#2f7d4f" stroke-width="2.2" stroke-linecap="round"/>`
         : `<ellipse cx="0" cy="8" rx="12" ry="9" fill="#fffaf2" stroke="#eadfce" stroke-width="1.5"/>
            <ellipse cx="8" cy="8" rx="5" ry="4" fill="#f3ece0"/>
            <circle cx="-10" cy="2" r="6" fill="#fffaf2" stroke="#eadfce" stroke-width="1.5"/>
@@ -1849,6 +1938,8 @@
       const legs = isChick
         ? `<line x1="-2" y1="8" x2="-2" y2="12" stroke="#e0a45a" stroke-width="1.5" stroke-linecap="round"/><line x1="2" y1="8" x2="2" y2="12" stroke="#e0a45a" stroke-width="1.5" stroke-linecap="round"/>`
         : `<line x1="-3" y1="14" x2="-4" y2="20" stroke="#e0a45a" stroke-width="2" stroke-linecap="round"/><line x1="4" y1="14" x2="5" y2="20" stroke="#e0a45a" stroke-width="2" stroke-linecap="round"/><line x1="-6" y1="20" x2="-2" y2="20" stroke="#e0a45a" stroke-width="1.8" stroke-linecap="round"/><line x1="3" y1="20" x2="7" y2="20" stroke="#e0a45a" stroke-width="1.8" stroke-linecap="round"/>`;
+      const labelColor = isChick ? '#d2a020' : (isRooster ? '#3d7a53' : '#a86a3a');
+      const labelY = isChick ? -8 : -16;
       return `<g transform="translate(${x},${y})">
         <ellipse cx="0" cy="${isChick?11:18}" rx="${isChick?6:10}" ry="${isChick?2:3}" fill="rgba(60,60,60,0.12)"/>
         <g>
@@ -1856,15 +1947,17 @@
           ${legs}
           ${body}
         </g>
-        <text class="editable" onclick="renameChickenFromMap('${name}')" x="0" y="${isChick?-8:-16}" text-anchor="middle" font-size="${isChick?8:9}" font-weight="800" fill="${isChick?'#d2a020':'#a86a3a'}">${name}</text>
+        <text class="editable" onclick="renameChickenFromMap('${name}')" x="0" y="${labelY}" text-anchor="middle" font-size="${isChick?8:9}" font-weight="800" fill="${labelColor}">${name}</text>
       </g>`;
     }
 
     function renameChickenFromMap(name) {
       for (let ci=0; ci<chickenCoops.length; ci++) {
-        let i = chickenCoops[ci].chickens.findIndex(c=>c.name===name);
+        const coop = chickenCoops[ci];
+        if (coop.rooster && coop.rooster.name === name) return renameRooster(ci);
+        let i = coop.chickens.findIndex(c=>c.name===name);
         if (i>=0) return renameChicken(ci,i);
-        i = chickenCoops[ci].chicks.findIndex(c=>c.name===name);
+        i = coop.chicks.findIndex(c=>c.name===name);
         if (i>=0) return renameChick(ci,i);
       }
     }
@@ -2080,6 +2173,70 @@
       // farm worker demo: only at farm 1 if worked today
       const worker = document.getElementById('farmWorker');
       if (worker) worker.style.display = (farm1 && farm1.workedToday) ? 'block' : 'none';
+    }
+
+    function isPlantFarm(type) {
+      return type === 'grain' || type === 'potatoes' || type === 'corn';
+    }
+
+    function showTab(id, btn) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      const panel = document.getElementById(id);
+      if (panel) panel.classList.remove('hidden');
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+    }
+
+    function setSpeed(btn) {
+      document.querySelectorAll('.speed').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+    }
+
+    function togglePause() {
+      const pauseBtn = document.getElementById('pauseBtn');
+      const playBtn = document.getElementById('playBtn');
+      const timeText = document.getElementById('timeText');
+      const barFill = document.getElementById('barFill');
+      if (pauseBtn) pauseBtn.style.display = 'none';
+      if (playBtn) playBtn.style.display = 'inline-block';
+      if (timeText) timeText.textContent = 'het spel staat op pauze';
+      if (barFill) barFill.style.background = '#cfd8ea';
+    }
+
+    function togglePlay() {
+      const pauseBtn = document.getElementById('pauseBtn');
+      const playBtn = document.getElementById('playBtn');
+      const timeText = document.getElementById('timeText');
+      const barFill = document.getElementById('barFill');
+      if (playBtn) playBtn.style.display = 'none';
+      if (pauseBtn) pauseBtn.style.display = 'inline-block';
+      if (timeText) timeText.textContent = 'nog 2 min 30 sec van deze dag';
+      if (barFill) barFill.style.background = 'linear-gradient(90deg, #6ecb8b, #7cc8f5, #a7a0f7)';
+    }
+
+    function setTimeOfDay(mode, btn) {
+      currentMode = mode;
+      document.querySelectorAll('.tbtn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+
+      const config = {
+        morning:   { time: '07:00', icon: '🌅', text: 'Ochtend. De zon komt op. Iedereen wordt wakker en gaat naar werk of school.', sun: '☀️ Zon is op', sunClass: 'sun-up', overlay: 0.0 },
+        schoolout: { time: '14:15', icon: '🛝', text: 'School is uit! De kinderen spelen even op het plein voordat ze naar huis gaan.', sun: '☀️ Zon is op', sunClass: 'sun-up', overlay: 0.0 },
+        midday:    { time: '14:30', icon: '☀️', text: 'Middag. De zon staat hoog. Iedereen is aan het werk of aan het leren.', sun: '☀️ Zon is op', sunClass: 'sun-up', overlay: 0.0 },
+        evening:   { time: '18:45', icon: '🌇', text: 'Avond. De zon gaat bijna onder. Iedereen gaat naar huis voor het donker wordt.', sun: '🌇 Zon gaat onder', sunClass: 'sun-down', overlay: 0.25 },
+        night:     { time: '22:00', icon: '🌙', text: 'Nacht. Het is donker. Iedereen slaapt binnen en de lichten zijn aan.', sun: '🌙 Zon is onder', sunClass: 'sun-down', overlay: 0.55 }
+      };
+      const c = config[mode] || config.midday;
+      setText('villageTime', c.time);
+      setText('villageTimeText', c.text);
+      setText('clockSunMoon', c.icon);
+      const badge = document.getElementById('sunBadge');
+      if (badge) { badge.textContent = c.sun; badge.className = 'sun-badge ' + c.sunClass; }
+      const overlay = document.getElementById('nightOverlay');
+      if (overlay) overlay.style.opacity = String(c.overlay);
+
+      renderCatsOnMap(mode);
+      renderChickensOnMap(mode);
     }
 
     function toggleSkills(btn) {
