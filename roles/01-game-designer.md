@@ -8,6 +8,37 @@ your rules; they should never have to guess them.
 Keep one written, numbered, testable set of rules and balance numbers for version
 1, decide every open question, and accept or reject the result.
 
+## Spec map (regels losgetrokken per game-element)
+
+`roles/01-game-designer.md` blijft de **canonieke bron** voor beslissingen (D-xx). 
+De uitgewerkte regels zijn per element losgetrokken naar `roles/specs/`:
+
+| Element | Spec | Belangrijkste D-xx / open punten |
+|---|---|---|
+| Gedeelde eigenschappen | `specs/shared-entities.md` | D-53 namen/IDs |
+| Dag/nacht/schema | `specs/day-night-schedule.md` | D-48 |
+| Opslaan/tijd/controls | `specs/save-time-controls.md` | D-16, D-23, D-24, D-48 |
+| Wereld/kaart | `specs/world-map-layout.md` | kaartgedrag, gebouwde staat |
+| Koningin | `specs/queen.md` | D-05, D-06, D-20, D-44, D-54 |
+| Gebouwen/werkplekken | `specs/buildings.md` | D-07, D-15, D-28, D-31 |
+| Huizen | `specs/houses.md` | D-14, D-36, D-37, D-45, D-46, D-47 |
+| Bouw/upgrades | `specs/construction-upgrades.md` | D-07, D-15, D-19, D-28 |
+| Skills | `specs/skills.md` | D-10, D-18 |
+| Beroepen/jobs | `specs/professions.md` | D-18, D-28, D-54 |
+| Taaktoewijzing/AI | `specs/jobs-assignment-ai.md` | D-10, D-18, D-19, D-54 |
+| Bevolking/levensloop | `specs/population-lifecycle.md` | D-09, D-29, D-36, D-37, D-45 |
+| Behoeften/voedsel/gezondheid | `specs/needs-food-health.md` | D-08, D-36, D-39, D-42, D-43 |
+| Economie/geld | `specs/economy-money.md` | D-02, D-05, D-06, D-17, D-44 |
+| Grondstoffen/items | `specs/resources-items.md` | D-03, D-14, D-47 |
+| Productie-snelheden | `specs/production-rates.md` | D-08, D-40, D-41, D-52 |
+| Boerderijen | `specs/farms.md` | D-52 |
+| Dieren/wildlife | `specs/animals-wildlife.md` | D-49, D-52 |
+| Markt | `specs/market.md` | D-04, D-33, D-51 |
+| School/speeltuin | `specs/school-playground.md` | D-10, D-11, D-30, D-31, D-50 |
+| Gebeurtenissen/log | `specs/events-log.md` | D-25 |
+
+**Werkwijze:** bevestig/wijzig regel hier eerst (D-xx of `TODO(design)`), werk daarna de element-spec bij, en pas daarna `roles/shared/data-contract.md` (met schemaVersion bump) als data nodig is.
+
 ## You own / you do not own
 
 | You own | You do not own |
@@ -193,6 +224,8 @@ release. Recommended answers are suggestions only.
 
 ### Product scope
 
+_Specs: `specs/world-map-layout.md`, `specs/buildings.md`, `specs/construction-upgrades.md`, `specs/events-log.md`, `specs/save-time-controls.md`, `specs/jobs-assignment-ai.md`._
+
 - **D-21 `v1` — Player agency.** Version 1 is autonomous. Can the player pause or
   change speed? Should there be a restart button? State what the player may do.
 - **D-22 `v1` — Population cap.** Is there a maximum number of workers (for
@@ -213,6 +246,13 @@ Record answers here, newest first. All other roles treat this as final.
 | ID | Date | Decision | Replaces |
 |----|------|----------|----------|
 | D-47 | 2026-12-05 | Storage capacity for currency and resources is infinite (no storage cap). | D-14 partial |
+| D-48 | 2026-12-05 (proposed) | Village time is shown to the player as an in-world clock. 1 real day = 5 minutes, but villagers experience a full day clock. Sun rises at 07:00 and sets at 19:00. Villagers go to work/school after sunrise; just before sunset they go home. At night everyone is inside their house with lights on. (Exact minute-by-minute schedule still open.) | UI/sim schedule |
+| D-49 | 2026-12-05 (proposed) | Chickens live in a chicken coop. Chickens are group animals and must live in a group of at least 3. Chickens go inside the coop at night. (Egg/food production, chicken ownership, and coop building rules still open.) | — |
+| D-50 | 2026-12-05 (proposed) | School ends at 14:15. After school ends, children can play in the playground. (Whether this affects learning rate/schedule is open.) | D-11 |
+| D-51 | 2026-12-05 (proposed) | Market trading visuals/rules: a buyer is a paid villager who may stop by the market after work. A buyer only buys when there is a seller offering something. No market buying/selling at night. Buying increases the bought resource in the buyer's household storage and decreases money by price (exact price/timing rules still open; see D-04/D-33). | D-04, D-33 |
+| D-52 | 2026-12-05 (proposed) | Farms can exist multiple times. A farm has a chosen type: cows, chickens, pigs, goats, sheep (livestock) or grain, potatoes, corn (crops). Farm type determines what is produced/shown. If animals/crops are not cared for for 2 days, they die/fail. (Who can care, care action timing, production rates, and starting farm state are open.) | D-08, D-13 |
+| D-53 | 2026-12-05 (proposed) | Player can rename the village, houses, workers, and optionally animals. Renames are cosmetic and must stay consistent across map and tables. | D-24 |
+| D-54 | 2026-12-05 (confirmed) | Queen strictness is a player setting controlling autonomy. Friendly: workers choose jobs/tasks themselves. Middle: queen sometimes assigns but tolerates own choices. Strict: queen decides who works where and what everyone does. (Exact effect on assignment/AI is still open; needs simulation rule.) | D-05, D-18 |
 | D-46 | 2026-12-05 | House resident capacity is finite: maximum 6 resident slots at maximum house level. Storage is infinite, not resident capacity (D-47). Per-level capacity table remains open (D-07). | Supersedes mistaken infinite-capacity note |
 | D-45 | 2026-12-05 | If a child remains in a house without parents, it dies after 1 day. A house with a spare resident slot can adopt an orphan child so it does not die, but only by paying 100 currency to the queen and having enough food to support the child. | D-17 partial |
 | D-44 | 2026-12-05 | The queen is the source of currency entering the world: she buys anything she likes (loves luxury). She also prefers people not starve because they cannot buy food. | D-01/D-05 direction |

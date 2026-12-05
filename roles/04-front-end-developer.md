@@ -48,6 +48,11 @@ Make the simulation **visible, readable, and pleasant to watch** in SwiftUI.
   repository public. Setup and daily commands are in the root
   [`README.md`](../README.md).
 
+## Requested table/UI behaviors
+
+- **Gebouwen tab**: show how long a building has been empty or how long it has been in use (days). This needs a data-contract field/counter (proposed).
+- **Werkers tab**: when skills overflow is shown as `+N meer`, it must be clickable to reveal the remaining skills (and collapsible again).
+
 ## The v1 window
 
 One main window. Suggested shell (the layout is yours to refine):
@@ -57,22 +62,111 @@ One main window. Suggested shell (the layout is yours to refine):
 │  AI Game — Day 12                    ⏸  ▶  1x  2x  5x  60x  │
 │  ████████████████░░░░░░░░  3 min 12 s left in this day       │
 ├──────────────────────────────────────────────────────────────┤
-│  [ Workers ] [ Houses ] [ Buildings ] [ Main Building ] [ Events ] │
+│  [ Kaart ] [ Workers ] [ Houses ] [ Buildings ] [ Main ] [ Events ] │
 ├──────────────────────────────────────────────────────────────┤
 │                                                              │
-│   table content for the selected tab                         │
+│   selected view (map or table content)                       │
 │                                                              │
 ├──────────────────────────────────────────────────────────────┤
 │  Saved 14:32 · 46 workers · population stable                │
 └──────────────────────────────────────────────────────────────┘
 ```
 
-## Visual example (mockup)
+## Map / visual view (kept feature)
 
-An illustrative HTML mockup exists at [`../mockups/dorp-kaart-voorbeeld.html`](../mockups/dorp-kaart-voorbeeld.html).
-It shows the intended table-first feel with colors, readable labels, and a friendly village look.
-The **Kaart** tab in that mockup is only an idea sketch for later; version 1 scope stays table-first
-(no map, no complex graphics). The required v1 screens are the four tables plus the recommended Events view.
+The **Kaart** view is a real game feature (not a throwaway example). Keep the
+visual style friendly, colorful, and readable. The reference mockup is
+[`../mockups/dorp-kaart-voorbeeld.html`](../mockups/dorp-kaart-voorbeeld.html).
+
+### Map appearance and behavior (requested)
+
+- Show the village from above: houses, main building, school, workplaces, paths,
+  trees/bushes, a pond, and a chicken coop.
+- Show only buildings that are actually built. Buildings that are not built yet
+  must not appear on the map.
+- The map supports pan (click-drag to move the visible area) and zoom (slider).
+- When more buildings are added/built, the map should auto-zoom out so the
+  village remains visible (while still allowing manual zoom/pan).
+- Houses should be drawn compactly (small) so there is room for more town space.
+- People, cats, and chickens are visible on the map with distinct looks and name
+  labels.
+- Animals/people movement: roam naturally, do not loop in the same spot, do not
+  walk backward, and do not walk over water. Chickens/kuikens may pause to peck.
+- Pond: show fish swimming and occasionally jumping.
+- Wild animals appear at the side of the map (for hunters/gatherers flavor).
+- Chicken coop: chickens are group animals (minimum 3 in a group) and go inside
+  the coop at night.
+- Work is visible on the map during the day (visual feedback):
+  - Woodcutter chops trees.
+  - Hunter hunts wild animals.
+  - Stone/iron gatherers collect stone/iron outside the village.
+  - Plant gatherer collects plants outside the village (plants visibly removed).
+  - Wood/stone/iron processors work at their worker houses.
+  - Farmer works at the farm (when a farm exists).
+  - Teachers/students visibly learn at the school.
+  - Market: show a stall with a vendor and a buyer walking by when a sale is
+    possible. A buyer is a paid villager who may stop by the market after work.
+    A buyer only appears when there is a seller offering something. No market
+    buying/selling at night. A purchase visually indicates the bought resource
+    increases for the buyer's household (actual rule/data via simulation/contract).
+- Playground near the school. School ends at **14:15** (requested); after school
+  ends, children can play in the playground (confirm schedule with designer).
+
+### Village time and day/night
+
+- Show the **in-world village clock time** for villagers (not only the real-world
+  5-minute day timer). 1 real day = 5 minutes, but villagers experience a full
+  day clock.
+- Sun rises at **07:00** and sets at **19:00** (display/visual rule; confirm with
+  designer before engine implementation).
+- Just before sunset, villagers go home and chickens go into the coop.
+- During the day (sun up), villagers go to work/school.
+- At night (sun down): everyone is inside their house with lights on, and the
+  map looks dusky/dim. When people are inside, show them sitting in front of the
+  window.
+- Day/night changes the map lighting (bright day, dusky evening, dim night with
+  warm window light).
+
+### Names and customization (UI)
+
+- The player can rename the village.
+- The player can rename houses, people, and optionally animals.
+- Renaming is done in-place: click a name on the map, or click a name in tables.
+  Do not use a separate "Namen aanpassen" panel on the map.
+- Names shown on the map and in tables must stay consistent.
+
+### Queen control (UI)
+
+- The UI includes a **queen strictness** slider.
+- Friendly/low: queen lets people decide jobs/tasks themselves.
+- Middle: queen sometimes steers but tolerates own choices.
+- Strict/high: queen takes the lead and decides who works where and what everyone does.
+- Setting approved (D-54). Exact assignment behavior remains `TODO(design)`; confirm behavior details in designer spec/data contract before engine implementation.
+
+### Farm / farms
+
+- Multiple farms can exist.
+- No farm field is shown until a farm is built.
+- Each farm can be renamed (click the name on the map or in the farm tab).
+- For each farm the player can choose what it is used for. UI must offer:
+  - Cows (livestock)
+  - Chickens (livestock)
+  - Pigs (livestock)
+  - Goats (livestock)
+  - Sheep (livestock)
+  - Grain
+  - Potatoes
+  - Corn
+- The map shows field/pasture visuals matching the selected type.
+- The game needs a **Boerderijen** tab/table showing per farm: name, type,
+  produced today, stored amount, days not cared for, and status.
+- Rule (proposed, confirm with designer): if animals/crops are not cared for for
+  2 days, they die/fail. The UI must show this warning/status clearly.
+
+> Scope note: this updates the earlier "table-first, no map" v1 note based on the
+> user's request to keep the map. Any rule-impacting behavior (day/night schedule
+> effects, farm production/type rules, animal groups) needs designer decisions and
+> data-contract fields before the simulation/UI implement it.
 
 Notes:
 

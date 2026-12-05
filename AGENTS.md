@@ -23,8 +23,8 @@ The project is developed on two Macs and shared through a **private git remote**
 
 | Machine | Role | Current setup |
 |---------|------|---------------|
-| Planning / designer Mac (this one) | Design, review, one of the two targets | macOS 26.6.2, Swift 6.3.3, Command Line Tools only, **no Xcode** |
-| Front-end Mac (daughter) | Development, the other target | macOS 14+, **Xcode not installed yet** — install it first |
+| Planning / designer Mac | Design, review, one of the two targets | macOS 26.6.2, Swift 6.3.3, Command Line Tools only, **no Xcode** |
+| Front-end Mac (daughter, this Mac) | Development, the other target | macOS 27.0.1 (arm64), Command Line Tools only, **no Xcode installed yet** — install Xcode before building/running the app |
 
 Both Macs are targets and must run macOS **14 or newer** (D-27). The game makes no
 network calls; git is only for moving source code, not for runtime features.

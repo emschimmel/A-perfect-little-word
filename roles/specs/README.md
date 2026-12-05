@@ -1,0 +1,42 @@
+# Gameplay specs (proposal)
+
+Purpose: make gameplay manageable by splitting rules into small, element-specific specs with shared properties.
+
+## Status labels
+- `Proposed` = written down, needs designer confirmation (D-xx)
+- `Confirmed` = decided in `roles/01-game-designer.md`
+- `Implemented` = engine/UI/persistence matches spec
+
+## Canonical sources
+- Rules/decisions: `../01-game-designer.md` (decision log is authoritative)
+- UI data shape: `../shared/data-contract.md`
+- Vocabulary: `../shared/glossary.md`
+- This folder: element specs that reference D-xx decisions; no silent new rules.
+
+## Spec index
+- `shared-entities.md` — shared properties/IDs/naming/status patterns
+- `day-night-schedule.md` — village clock, sun up/down, day/night behavior
+- `save-time-controls.md` — day length, pause/speed, save/load
+- `world-map-layout.md` — map layout/visibility/zoom-pan behavior
+- `queen.md` — queen role, budget/shopping, strictness/autonomy
+- `buildings.md` — building types, built/empty/in-use status
+- `houses.md` — housing, household rules, collapse/adoption constraints
+- `construction-upgrades.md` — build/upgrade costs, duration, levels
+- `skills.md` — skill growth, display/learning
+- `professions.md` — jobs/assignments and queen influence
+- `jobs-assignment-ai.md` — autonomous assignment and queen strictness
+- `population-lifecycle.md` — birth, aging, death, adoption
+- `needs-food-health.md` — food needs, starvation, no-house rules
+- `economy-money.md` — currency flow, wages, taxes, prices
+- `resources-items.md` — resources/items and storage categories
+- `production-rates.md` — production/crafting/farm rates
+- `farms.md` — farm types, care, production, failure
+- `animals-wildlife.md` — chickens/coop/wild animals
+- `market.md` — buying/selling visibility and rules
+- `school-playground.md` — school hours, playground after school
+- `events-log.md` — event feed/log
+
+## Rule for new gameplay details
+1. Add/confirm rule in `../01-game-designer.md` (D-xx, or `TODO(design)` if unknown).
+2. Update the element spec here.
+3. If UI/sim needs data, add required fields to `../shared/data-contract.md` (bump version) and mock data.

@@ -60,8 +60,16 @@
   .bar { flex: 1; min-width: 220px; height: 20px; background: #e9edf8; border-radius: 999px; overflow: hidden; border: 1px solid #d5dced; }
   .bar-fill { height: 100%; width: 52%; background: linear-gradient(90deg, #6ecb8b, #7cc8f5, #a7a0f7); border-radius: 999px; }
   .time-text { font-size: 15px; color: var(--muted); font-weight: 600; }
-  .tabs { display: flex; gap: 8px; padding: 14px 18px 0; background: #fbfcff; border-bottom: 2px solid var(--line); flex-wrap: wrap; }
-  .tab { padding: 12px 18px; border: 2px solid transparent; border-bottom: none; background: #eef3fb; color: #5b6580; border-radius: 12px 12px 0 0; font-size: 16px; font-weight: 700; cursor: pointer; position: relative; top: 2px; }
+  .main-area { display:block; }
+  .tabs { display: flex; gap: 6px; padding: 12px 16px 0; background: #fbfcff; border-bottom: 2px solid var(--line); flex-wrap: nowrap; overflow-x:auto; }
+  .tab { padding: 10px 12px; border: 2px solid transparent; border-bottom: none; background: #eef3fb; color: #5b6580; border-radius: 12px 12px 0 0; font-size: 14px; font-weight: 700; cursor: pointer; position: relative; top: 2px; white-space:nowrap; flex:0 0 auto; }
+  @media (max-width: 1180px) {
+    .main-area { display:flex; align-items:flex-start; }
+    .tabs { flex-direction:column; flex-wrap:nowrap; overflow:visible; width:180px; min-width:180px; order:2; border-bottom:none; border-left:2px solid var(--line); padding:14px 10px; gap:8px; }
+    .tab { border-bottom:2px solid transparent; border-radius:10px; top:0; width:100%; text-align:left; white-space:normal; }
+    .tab.active { border-color:#c9d8f2; }
+    .panels { flex:1; min-width:0; }
+  }
   .tab.active { background: #ffffff; color: #3f63c8; border-color: var(--line); }
   .tab .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; vertical-align: middle; }
   .content { padding: 22px; min-height: 430px; }
@@ -86,6 +94,21 @@
   .statusbar { padding: 14px 22px; background: #f7f9fd; border-top: 2px solid var(--line); color: #5f6a84; font-size: 14px; display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
   .statusbar .ok { color: #2f8a5b; font-weight: 700; }
   .hidden { display: none; }
+  .editable { cursor: pointer; }
+  .map-controls { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:10px 0 6px; }
+  .map-controls label { font-size:13px; color:#556; font-weight:700; display:flex; gap:8px; align-items:center; }
+  .map-controls input[type=range] { width:180px; }
+  .map-viewport { width:100%; overflow:hidden; border-radius:16px; border:2px solid #dbe7cf; background:#dff0c8; cursor:grab; touch-action:none; position:relative; }
+  .map-viewport.dragging { cursor:grabbing; }
+  .map-canvas { transform-origin: 0 0; }
+  .map-hint { font-size:12px; color:#6b728a; }
+  .editable:hover { filter: brightness(0.95); text-decoration: underline; text-decoration-style: dotted; }
+  .name-pill { cursor:pointer; }
+  .small-btn { border:1px solid #ccd6ea; background:#f7f9ff; border-radius:8px; padding:6px 10px; font-weight:700; cursor:pointer; margin-right:8px; }
+  .farm-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:12px; }
+  .extra-skills { display:none; margin-top:6px; }
+  .extra-skills.open { display:inline-flex; gap:6px; flex-wrap:wrap; }
+  .more { cursor:pointer; }
   .event-list { display: flex; flex-direction: column; gap: 10px; }
   .event { padding: 14px 16px; border-radius: 12px; border: 1px solid #e3e8f2; background: #fbfcff; display: flex; gap: 14px; align-items: flex-start; }
   .event-day { font-weight: 800; color: #556; min-width: 56px; }
@@ -114,6 +137,18 @@
   .story-card { background: #fff; border: 2px solid #e6ebf5; border-radius: 14px; padding: 14px; }
   .story-card h3 { margin: 0 0 6px; font-size: 16px; color: #3a4a8f; }
   .story-card p { margin: 0; color: #66708a; font-size: 14px; line-height: 1.4; }
+  .time-panel { margin-top: 14px; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+  .time-card { background:#fff; border:2px solid #e6ebf5; border-radius:14px; padding:14px; }
+  .time-card h3 { margin:0 0 8px; font-size:16px; color:#3a4a8f; }
+  .time-big { font-size:28px; font-weight:800; color:#3a4a8f; margin-bottom:4px; }
+  .time-small { color:#66708a; font-size:14px; line-height:1.45; }
+  .sun-badge { display:inline-block; padding:6px 12px; border-radius:999px; font-weight:800; font-size:14px; margin-top:6px; }
+  .sun-up { background:#fff4c7; color:#a06a00; border:1px solid #f0dea0; }
+  .sun-down { background:#dfe7ff; color:#4a5ca8; border:1px solid #c8d5f5; }
+  .time-buttons { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  .tbtn { border:2px solid #cfd8ef; background:#f7f9ff; color:#445; padding:8px 10px; border-radius:10px; font-size:13px; font-weight:700; cursor:pointer; }
+  .tbtn.active { background:#5b8def; color:white; border-color:#5b8def; }
+  .night-hint { margin-top:8px; font-size:13px; color:#6b728a; }
   @media (max-width: 700px) { body { padding: 10px; } h1 { font-size: 24px; } .content { padding: 14px; } th, td { padding: 10px 8px; font-size: 13px; } }
 </style>
 </head>
@@ -137,23 +172,33 @@
       </div>
     </div>
 
+    <div class="main-area">
     <div class="tabs">
       <button class="tab active" onclick="showTab('kaart', this)"><span class="dot" style="background:#4caf7d"></span>Kaart</button>
       <button class="tab" onclick="showTab('werkers', this)"><span class="dot" style="background:#5b8def"></span>Werkers</button>
       <button class="tab" onclick="showTab('huizen', this)"><span class="dot" style="background:#7ccf8a"></span>Huizen</button>
       <button class="tab" onclick="showTab('gebouwen', this)"><span class="dot" style="background:#f0a44a"></span>Gebouwen</button>
+      <button class="tab" onclick="showTab('boerderijen', this)"><span class="dot" style="background:#a5bf4a"></span>Boerderijen</button>
+      <button class="tab" onclick="showTab('kippenhokken', this)"><span class="dot" style="background:#f2c94a"></span>Kippenhokken</button>
       <button class="tab" onclick="showTab('hoofdgebouw', this)"><span class="dot" style="background:#d4a72c"></span>Hoofdgebouw</button>
       <button class="tab" onclick="showTab('gebeurtenissen', this)"><span class="dot" style="background:#e97aa8"></span>Gebeurtenissen</button>
     </div>
 
-    <div class="content">
+    <div class="content panels">
       <!-- KAART -->
       <div id="kaart" class="tab-panel">
-        <h2 class="panel-title">Kaart van het dorp</h2>
-        <p class="panel-sub">Hier zie je het dorpje van boven. Kijk, daar staan de huisjes en lopen de poppetjes!</p>
+        <h2 class="panel-title">Dorp</h2>
+        <p class="panel-sub">Bekijk het dorp van boven. Klik op namen om ze aan te passen. Sleep om de kaart te verplaatsen en zoom met de schuif.</p>
 
+        <div class="map-controls">
+          <label>Zoom <input id="mapZoom" type="range" min="70" max="170" value="100" oninput="setMapZoom(this.value)"></label>
+          <span class="map-hint" id="mapZoomLabel">100%</span>
+          <span class="map-hint">Klik en sleep om de kaart te verplaatsen. De kaart zoomt automatisch uit als er meer gebouwen bijkomen.</span>
+        </div>
         <div class="map-wrap">
-          <svg viewBox="0 0 1000 560" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Kaart van het dorp met huizen en gebouwen">
+          <div class="map-viewport" id="mapViewport">
+            <div class="map-canvas" id="mapCanvas">
+          <svg id="villageSvg" viewBox="0 0 1000 560" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Kaart van het dorp met huizen en gebouwen">
             <defs>
               <filter id="shadow" x="-10%" y="-10%" width="140%" height="150%">
                 <feDropShadow dx="0" dy="4" stdDeviation="3" flood-color="#5f6f52" flood-opacity="0.22"/>
@@ -239,6 +284,52 @@
               <g fill="#8b6a4f">
                 <ellipse cx="252" cy="340" rx="4" ry="8"/><ellipse cx="266" cy="343" rx="4" ry="8"/><ellipse cx="238" cy="350" rx="4" ry="8"/>
               </g>
+
+              <!-- fish in the pond -->
+              <g id="pondFish">
+                <!-- swimming fish 1 -->
+                <g>
+                  <animateTransform attributeName="transform" type="translate" dur="6s" repeatCount="indefinite"
+                    values="120 395; 175 390; 210 400; 170 415; 130 405; 120 395"/>
+                  <g>
+                    <animateTransform attributeName="transform" type="scale" values="-1 1; -1 1; 1 1; 1 1; -1 1; -1 1" keyTimes="0;0.32;0.35;0.82;0.85;1" dur="6s" repeatCount="indefinite"/>
+                    <ellipse cx="0" cy="0" rx="10" ry="5" fill="#ffb07a" stroke="#f08a55" stroke-width="1"/>
+                    <polygon points="10,0 16,-4 16,4" fill="#ff9a66" stroke="#f08a55" stroke-width="1"/>
+                    <circle cx="-4" cy="-1" r="1" fill="#333"/>
+                    <circle cx="-6" cy="1.5" r="0.8" fill="#ffd0b8" opacity="0.8"/>
+                  </g>
+                </g>
+                <!-- swimming fish 2 -->
+                <g>
+                  <animateTransform attributeName="transform" type="translate" dur="7s" repeatCount="indefinite"
+                    values="200 420; 150 425; 110 410; 150 392; 200 405; 200 420"/>
+                  <g>
+                    <animateTransform attributeName="transform" type="scale" values="1 1; 1 1; -1 1; -1 1; 1 1; 1 1" keyTimes="0;0.28;0.32;0.68;0.72;1" dur="7s" repeatCount="indefinite"/>
+                    <ellipse cx="0" cy="0" rx="8" ry="4.5" fill="#8fd3ff" stroke="#5fb6ea" stroke-width="1"/>
+                    <polygon points="8,0 13,-3 13,3" fill="#7fc8f5" stroke="#5fb6ea" stroke-width="1"/>
+                    <circle cx="-3" cy="-1" r="0.9" fill="#333"/>
+                  </g>
+                </g>
+                <!-- jumping fish -->
+                <g>
+                  <animateTransform attributeName="transform" type="translate" dur="4s" repeatCount="indefinite"
+                    values="165 395; 165 395; 185 365; 205 395; 205 395; 165 395" keyTimes="0;0.15;0.35;0.55;0.75;1"/>
+                  <g>
+                    <animateTransform attributeName="transform" type="rotate" dur="4s" repeatCount="indefinite"
+                      values="0; 0; -25; 20; 0; 0" keyTimes="0;0.15;0.35;0.55;0.75;1"/>
+                    <ellipse cx="0" cy="0" rx="9" ry="4.5" fill="#a6e3a1" stroke="#6fbe72" stroke-width="1"/>
+                    <polygon points="9,0 14,-3.5 14,3.5" fill="#8fd88f" stroke="#6fbe72" stroke-width="1"/>
+                    <circle cx="-3.5" cy="-1" r="0.9" fill="#333"/>
+                    <path d="M-8 -2 C-6 -5 -2 -5 0 -3" fill="none" stroke="#7fd0ff" stroke-width="1" opacity="0.8"/>
+                  </g>
+                </g>
+                <!-- little splash (appears when fish lands) -->
+                <g opacity="0.8">
+                  <animate attributeName="opacity" dur="4s" repeatCount="indefinite" values="0;0;0;0.9;0;0;0" keyTimes="0;0.45;0.52;0.58;0.7;0.9;1"/>
+                  <path d="M198 392 C200 386 205 386 207 392" fill="none" stroke="#dff8ff" stroke-width="2" stroke-linecap="round"/>
+                  <path d="M194 395 L190 390 M210 395 L214 390" fill="none" stroke="#dff8ff" stroke-width="1.5" stroke-linecap="round"/>
+                </g>
+              </g>
             </g>
 
             <!-- trees back -->
@@ -288,7 +379,7 @@
             </g>
 
             <!-- MAIN BUILDING -->
-            <g transform="translate(420,65)" filter="url(#shadow)">
+            <g transform="translate(430,85) scale(0.84)" filter="url(#shadow)">
               <!-- bushes behind -->
               <ellipse cx="10" cy="148" rx="28" ry="18" fill="url(#bush)"/>
               <ellipse cx="160" cy="148" rx="28" ry="18" fill="url(#bush)"/>
@@ -349,11 +440,11 @@
                 <rect x="-62" y="-16" width="124" height="34" rx="10" fill="#fff8dc" stroke="#ecdca8"/>
                 <text x="0" y="6" text-anchor="middle" font-size="16" font-weight="800" fill="#7a5a10">Hoofdgebouw</text>
               </g>
-              <text x="85" y="218" text-anchor="middle" font-size="13" font-weight="700" fill="#8a7438">&#128081; De Koningin woont hier</text>
+              <text id="queenHomeText" x="85" y="218" text-anchor="middle" font-size="13" font-weight="700" fill="#8a7438">&#128081; De Koningin woont hier</text>
             </g>
 
             <!-- HOUSE EIK -->
-            <g transform="translate(150,170)" filter="url(#shadow)">
+            <g transform="translate(150,205) scale(0.78)" filter="url(#shadow)">
               <ellipse cx="8" cy="140" rx="26" ry="16" fill="url(#bush)"/>
               <ellipse cx="152" cy="142" rx="28" ry="17" fill="url(#bush)"/>
               <rect x="10" y="48" width="140" height="92" rx="12" fill="#fff3ef" stroke="#f0d2ca" stroke-width="2.5"/>
@@ -403,13 +494,13 @@
               <!-- name sign -->
               <g transform="translate(80,176)">
                 <rect x="-52" y="-16" width="104" height="34" rx="10" fill="#ffeef1" stroke="#f0c9d2"/>
-                <text x="0" y="6" text-anchor="middle" font-size="16" font-weight="800" fill="#c25556">Huis Eik</text>
+                <text id="house1Label" class="editable" onclick="editName('house1')" x="0" y="6" text-anchor="middle" font-size="16" font-weight="800" fill="#c25556">Huis Eik</text>
               </g>
-              <text x="80" y="212" text-anchor="middle" font-size="13" font-weight="700" fill="#7a6663">Tom &amp; Sara wonen hier</text>
+              <text id="house1Sub" x="80" y="212" text-anchor="middle" font-size="13" font-weight="700" fill="#7a6663">Tom &amp; Sara wonen hier</text>
             </g>
 
             <!-- HOUSE BERK -->
-            <g transform="translate(640,180)" filter="url(#shadow)">
+            <g transform="translate(660,210) scale(0.78)" filter="url(#shadow)">
               <ellipse cx="8" cy="140" rx="26" ry="16" fill="url(#bush)"/>
               <ellipse cx="152" cy="142" rx="28" ry="17" fill="url(#bush)"/>
               <rect x="10" y="48" width="140" height="92" rx="12" fill="#f2f7ff" stroke="#d2def3" stroke-width="2.5"/>
@@ -459,13 +550,13 @@
               <!-- name sign -->
               <g transform="translate(80,176)">
                 <rect x="-52" y="-16" width="104" height="34" rx="10" fill="#edf4ff" stroke="#cfe0f5"/>
-                <text x="0" y="6" text-anchor="middle" font-size="16" font-weight="800" fill="#4a73c8">Huis Berk</text>
+                <text id="house2Label" class="editable" onclick="editName('house2')" x="0" y="6" text-anchor="middle" font-size="16" font-weight="800" fill="#4a73c8">Huis Berk</text>
               </g>
-              <text x="80" y="212" text-anchor="middle" font-size="13" font-weight="700" fill="#66738a">Mo &amp; Lina wonen hier</text>
+              <text id="house2Sub" x="80" y="212" text-anchor="middle" font-size="13" font-weight="700" fill="#66738a">Mo &amp; Lina wonen hier</text>
             </g>
 
             <!-- SCHOOL -->
-            <g transform="translate(360,345)" filter="url(#shadow)">
+            <g id="bld-school" data-building="true" data-built="true" transform="translate(360,355) scale(0.92)" filter="url(#shadow)">
               <ellipse cx="8" cy="122" rx="22" ry="14" fill="url(#bush)"/>
               <ellipse cx="132" cy="124" rx="24" ry="15" fill="url(#bush)"/>
               <rect x="10" y="44" width="120" height="80" rx="12" fill="#f6f2ff" stroke="#ddd4f6" stroke-width="2.5"/>
@@ -485,11 +576,26 @@
                 <rect x="-38" y="-14" width="76" height="30" rx="10" fill="#f3efff" stroke="#ddd4f6"/>
                 <text x="0" y="6" text-anchor="middle" font-size="15" font-weight="800" fill="#6a5cd6">School</text>
               </g>
-              <text x="70" y="182" text-anchor="middle" font-size="12" font-weight="700" fill="#7a74a0">Sara &amp; Lina leren hier</text>
+              <text id="schoolText" x="70" y="182" text-anchor="middle" font-size="12" font-weight="700" fill="#7a74a0">Sara &amp; Lina leren hier</text>
+              <text x="70" y="196" text-anchor="middle" font-size="10" font-weight="700" fill="#8a84a8">uit om 14:15</text>
             </g>
 
-            <!-- WOOD OFFICE -->
-            <g transform="translate(560,370)" filter="url(#shadow)">
+            <!-- SPEELTUINTJE (bij school) -->
+            <g id="playground" transform="translate(250,430)" filter="url(#softShadow)">
+              <rect x="0" y="20" width="120" height="70" rx="12" fill="#f7e6a8" stroke="#ead27a" stroke-width="2"/>
+              <text x="60" y="14" text-anchor="middle" font-size="12" font-weight="800" fill="#9a7a2a">Speeltuintje</text>
+              <line x1="15" y1="75" x2="35" y2="40" stroke="#ff8a8a" stroke-width="3" stroke-linecap="round"/>
+              <line x1="35" y1="40" x2="60" y2="75" stroke="#6ecbf5" stroke-width="5" stroke-linecap="round"/>
+              <line x1="60" y1="75" x2="60" y2="45" stroke="#ff8a8a" stroke-width="3" stroke-linecap="round"/>
+              <line x1="80" y1="35" x2="110" y2="35" stroke="#8a6a4a" stroke-width="3" stroke-linecap="round"/>
+              <line x1="85" y1="35" x2="85" y2="70" stroke="#999" stroke-width="1.5"/>
+              <line x1="100" y1="35" x2="100" y2="70" stroke="#999" stroke-width="1.5"/>
+              <rect x="82" y="68" width="21" height="4" rx="2" fill="#ffb36b"/>
+              <line x1="95" y1="35" x2="95" y2="75" stroke="#8a6a4a" stroke-width="2"/>
+            </g>
+
+            <!-- WOOD OFFICE (ongebouwd voorbeeld: verborgen) -->
+            <g id="bld-wood-office" data-building="true" data-built="true" transform="translate(555,380) scale(0.92)" filter="url(#shadow)">
               <ellipse cx="8" cy="116" rx="22" ry="14" fill="url(#bush)"/>
               <ellipse cx="122" cy="118" rx="22" ry="14" fill="url(#bush)"/>
               <rect x="10" y="40" width="110" height="76" rx="12" fill="#f8f3ea" stroke="#eadfca" stroke-width="2.5"/>
@@ -510,11 +616,11 @@
                 <rect x="-50" y="-14" width="100" height="30" rx="10" fill="#fff4e6" stroke="#f0ddb8"/>
                 <text x="0" y="6" text-anchor="middle" font-size="14" font-weight="800" fill="#b06a1f">Houtkantoor</text>
               </g>
-              <text x="65" y="174" text-anchor="middle" font-size="12" font-weight="700" fill="#8a765f">Tom werkt hier</text>
+              <text id="woodWorkerText" x="65" y="174" text-anchor="middle" font-size="12" font-weight="700" fill="#8a765f">Tom werkt hier</text>
             </g>
 
             <!-- HUNTING OFFICE -->
-            <g transform="translate(800,255)" filter="url(#shadow)">
+            <g id="bld-hunt-office" data-building="true" data-built="true" transform="translate(820,265) scale(0.92)" filter="url(#shadow)">
               <ellipse cx="8" cy="116" rx="22" ry="14" fill="url(#bush)"/>
               <ellipse cx="122" cy="118" rx="22" ry="14" fill="url(#bush)"/>
               <rect x="10" y="40" width="110" height="76" rx="12" fill="#eff9f0" stroke="#d2e8d4" stroke-width="2.5"/>
@@ -532,13 +638,363 @@
                 <rect x="-52" y="-14" width="104" height="30" rx="10" fill="#edf9ef" stroke="#d2e8d4"/>
                 <text x="0" y="6" text-anchor="middle" font-size="14" font-weight="800" fill="#3f8a5a">Jachtkantoor</text>
               </g>
-              <text x="65" y="174" text-anchor="middle" font-size="12" font-weight="700" fill="#6f8a78">Mo werkt hier</text>
+              <text id="huntWorkerText" x="65" y="174" text-anchor="middle" font-size="12" font-weight="700" fill="#6f8a78">Mo werkt hier</text>
             </g>
 
-            <!-- PEOPLE -->
-            <g>
-              <!-- TOM: loopt van houtkantoor naar huis Eik en terug -->
-              <g filter="url(#softShadow)">
+            <!-- HOUTBEWERKER HUISJE (nog niet gebouwd) -->
+            <g id="bld-woodworker" data-building="true" data-built="false" style="display:none" transform="translate(560,210) scale(0.75)" filter="url(#shadow)">
+              <rect x="0" y="40" width="120" height="80" rx="10" fill="#ffe7c9" stroke="#e2bd8b" stroke-width="2.5"/>
+              <polygon points="-8,45 60,-5 128,45" fill="#e7b07a" stroke="#cc8f5c" stroke-width="2.5"/>
+              <rect x="20" y="65" width="24" height="22" rx="5" fill="#e8f8ff" stroke="#b7d7ea" stroke-width="2"/>
+              <rect x="76" y="90" width="22" height="30" rx="5" fill="#b88962" stroke="#9a6a47" stroke-width="2"/>
+              <text x="60" y="135" text-anchor="middle" font-size="13" font-weight="800" fill="#9a6a42">Houtbewerker</text>
+            </g>
+
+            <!-- STEENBEWERKER HUISJE (nog niet gebouwd) -->
+            <g id="bld-stonemason" data-building="true" data-built="false" style="display:none" transform="translate(40,360) scale(0.72)" filter="url(#shadow)">
+              <rect x="0" y="40" width="120" height="80" rx="10" fill="#eceff3" stroke="#c7ced8" stroke-width="2.5"/>
+              <polygon points="-8,45 60,-5 128,45" fill="#cfd7e2" stroke="#aeb9c8" stroke-width="2.5"/>
+              <rect x="20" y="65" width="24" height="22" rx="5" fill="#e8f8ff" stroke="#b7d7ea" stroke-width="2"/>
+              <rect x="76" y="90" width="22" height="30" rx="5" fill="#aab3bf" stroke="#8e99a8" stroke-width="2"/>
+              <text x="60" y="135" text-anchor="middle" font-size="13" font-weight="800" fill="#7a8594">Steenbewerker</text>
+            </g>
+
+            <!-- IJZERBEWERKER HUISJE (nog niet gebouwd) -->
+            <g id="bld-smith" data-building="true" data-built="false" style="display:none" transform="translate(170,455) scale(0.72)" filter="url(#shadow)">
+              <rect x="0" y="40" width="120" height="80" rx="10" fill="#e9eef7" stroke="#c2ccdd" stroke-width="2.5"/>
+              <polygon points="-8,45 60,-5 128,45" fill="#c8d3e5" stroke="#9aa9c2" stroke-width="2.5"/>
+              <rect x="20" y="65" width="24" height="22" rx="5" fill="#e8f8ff" stroke="#b7d7ea" stroke-width="2"/>
+              <rect x="76" y="90" width="22" height="30" rx="5" fill="#9aa6b8" stroke="#7d8a9d" stroke-width="2"/>
+              <text x="60" y="135" text-anchor="middle" font-size="13" font-weight="800" fill="#6f7f96">IJzerbewerker</text>
+            </g>
+
+            <!-- MARKT (nog niet gebouwd in starter) -->
+            <g id="marketArea" data-building="true" data-built="false" style="display:none" transform="translate(470,470)" filter="url(#shadow)">
+              <rect x="0" y="25" width="140" height="55" rx="8" fill="#fff3d9" stroke="#ead7a8" stroke-width="2"/>
+              <polygon points="-5,25 70,-10 145,25" fill="#ffb3a7" stroke="#e08f84" stroke-width="2"/>
+              <polygon points="10,25 70,0 130,25" fill="#ffd4ce" opacity="0.7"/>
+              <line x1="20" y1="25" x2="20" y2="80" stroke="#d8c7a0" stroke-width="2"/>
+              <line x1="120" y1="25" x2="120" y2="80" stroke="#d8c7a0" stroke-width="2"/>
+              <rect x="35" y="45" width="20" height="16" rx="3" fill="#f6d97a"/>
+              <rect x="60" y="48" width="18" height="13" rx="3" fill="#cde8b0"/>
+              <rect x="83" y="45" width="22" height="16" rx="3" fill="#d7c4a0"/>
+              <text x="70" y="95" text-anchor="middle" font-size="13" font-weight="800" fill="#b06a5f">Markt</text>
+              <!-- Verkoper: alleen overdag wanneer iemand verkoopt -->
+              <g id="marketSeller" transform="translate(70,38)">
+                <circle cx="0" cy="-8" r="5" fill="#ffd7b3"/>
+                <path d="M-5 0 Q0 -4 5 0 L4 8 Q0 10 -4 8 Z" fill="#7bc67e"/>
+                <text x="0" y="-18" text-anchor="middle" font-size="8" font-weight="800" fill="#4f8a55">verkoper</text>
+              </g>
+              <!-- Koper: betaald poppetje, komt na werk langs; alleen als er verkocht wordt; nooit 's nachts -->
+              <g id="marketBuyer">
+                <animateTransform attributeName="transform" type="translate" dur="8s" repeatCount="indefinite" values="-30 90; 20 90; 20 90; 170 90; 170 90" keyTimes="0;0.25;0.55;0.85;1"/>
+                <circle cx="0" cy="-8" r="5" fill="#ffd7b3"/>
+                <path d="M-5 0 Q0 -4 5 0 L4 8 Q0 10 -4 8 Z" fill="#6fa8ff"/>
+                <text id="marketBuyerLabel" x="0" y="-18" text-anchor="middle" font-size="8" font-weight="800" fill="#4a73c8">koper (Tom)</text>
+              </g>
+              <g id="marketSale">
+                <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.28;0.35;0.55;0.65;1"/>
+                <text x="95" y="15" font-size="9" font-weight="800" fill="#6a8a3a">+1 eten in huis</text>
+              </g>
+            </g>
+
+            <!-- WILD ANIMALS (aan de zijkant, voor jagers/verzamelaars) -->
+            <g id="wildAnimals" filter="url(#softShadow)">
+              <!-- deer -->
+              <g transform="translate(60,120)">
+                <ellipse cx="0" cy="22" rx="14" ry="4" fill="rgba(60,60,60,0.12)"/>
+                <line x1="-8" y1="10" x2="-10" y2="22" stroke="#b08a63" stroke-width="2"/>
+                <line x1="-2" y1="10" x2="-3" y2="22" stroke="#b08a63" stroke-width="2"/>
+                <line x1="4" y1="10" x2="4" y2="22" stroke="#b08a63" stroke-width="2"/>
+                <line x1="10" y1="10" x2="11" y2="22" stroke="#b08a63" stroke-width="2"/>
+                <ellipse cx="0" cy="4" rx="16" ry="9" fill="#d2a879" stroke="#b8895a" stroke-width="1.5"/>
+                <ellipse cx="-12" cy="-2" rx="7" ry="5" fill="#d2a879" stroke="#b8895a" stroke-width="1.5"/>
+                <circle cx="-16" cy="-3" r="1" fill="#333"/>
+                <path d="M-14 -8 L-18 -14 M-14 -8 L-12 -14" stroke="#8a6848" stroke-width="1.5" stroke-linecap="round"/>
+                <path d="M-10 -8 L-12 -14 M-10 -8 L-7 -14" stroke="#8a6848" stroke-width="1.5" stroke-linecap="round"/>
+                <ellipse cx="15" cy="2" rx="4" ry="2.5" fill="#f2dcc8"/>
+                <text x="0" y="34" text-anchor="middle" font-size="9" font-weight="800" fill="#8a6848">hert</text>
+              </g>
+              <!-- rabbit -->
+              <g transform="translate(940,170)">
+                <ellipse cx="0" cy="12" rx="8" ry="2.5" fill="rgba(60,60,60,0.10)"/>
+                <ellipse cx="0" cy="6" rx="9" ry="6" fill="#d8d0c8" stroke="#bfb6aa" stroke-width="1.2"/>
+                <circle cx="-7" cy="2" r="4.5" fill="#d8d0c8" stroke="#bfb6aa" stroke-width="1.2"/>
+                <ellipse cx="-9" cy="-6" rx="2.2" ry="6" fill="#e6ddd5" stroke="#bfb6aa" stroke-width="1"/>
+                <ellipse cx="-5" cy="-6" rx="2.2" ry="6" fill="#e6ddd5" stroke="#bfb6aa" stroke-width="1"/>
+                <circle cx="-8.5" cy="1.5" r="0.9" fill="#333"/>
+                <circle cx="8" cy="5" r="2.5" fill="#efe8e0"/>
+                <text x="0" y="22" text-anchor="middle" font-size="9" font-weight="800" fill="#9a8f84">konijn</text>
+              </g>
+              <!-- wild boar -->
+              <g transform="translate(955,470)">
+                <ellipse cx="0" cy="16" rx="12" ry="3" fill="rgba(60,60,60,0.10)"/>
+                <ellipse cx="0" cy="8" rx="16" ry="9" fill="#8a7668" stroke="#6f5c50" stroke-width="1.5"/>
+                <circle cx="-14" cy="7" r="6" fill="#8a7668" stroke="#6f5c50" stroke-width="1.5"/>
+                <polygon points="-20,6 -24,8 -20,10" fill="#d8c8b8"/>
+                <circle cx="-16" cy="5" r="1" fill="#333"/>
+                <path d="M-12 2 L-10 -2 M-8 1 L-7 -3" stroke="#6f5c50" stroke-width="1.2"/>
+                <text x="0" y="28" text-anchor="middle" font-size="9" font-weight="800" fill="#6f5c50">everzwijn</text>
+              </g>
+            </g>
+
+            <!-- FARM (meerdere boerderijen mogelijk) -->
+            <g id="farmArea" style="display:none;" transform="translate(770,390)" class="editable" onclick="editFarmOnMap(0)">
+              <rect x="0" y="0" width="165" height="105" rx="16" fill="#ecdca0" stroke="#d8c77e" stroke-width="2"/>
+              <text id="farmTitle" x="82" y="18" text-anchor="middle" font-size="13" font-weight="800" fill="#8a7635">Boerderij</text>
+              <g id="farmCrops" style="display:none;">
+                <g stroke="#d2bc67" stroke-width="2">
+                  <line x1="10" y1="30" x2="155" y2="30"/><line x1="10" y1="48" x2="155" y2="48"/>
+                  <line x1="10" y1="66" x2="155" y2="66"/><line x1="10" y1="84" x2="155" y2="84"/>
+                </g>
+                <g id="farmGrain" style="display:none;" fill="#e7c85a">
+                  <g><circle cx="30" cy="39" r="4"/><circle cx="55" cy="39" r="4"/><circle cx="80" cy="39" r="4"/><circle cx="105" cy="39" r="4"/><circle cx="130" cy="39" r="4"/>
+                  <circle cx="30" cy="75" r="4"/><circle cx="55" cy="75" r="4"/><circle cx="80" cy="75" r="4"/><circle cx="105" cy="75" r="4"/><circle cx="130" cy="75" r="4"/></g>
+                  <text x="82" y="60" text-anchor="middle" font-size="12" font-weight="700" fill="#8a7635">graan</text>
+                </g>
+                <g id="farmPotatoes" style="display:none;">
+                  <g fill="#8bc46a"><circle cx="30" cy="39" r="5"/><circle cx="55" cy="39" r="5"/><circle cx="80" cy="39" r="5"/><circle cx="105" cy="39" r="5"/><circle cx="130" cy="39" r="5"/>
+                  <circle cx="30" cy="75" r="5"/><circle cx="55" cy="75" r="5"/><circle cx="80" cy="75" r="5"/><circle cx="105" cy="75" r="5"/><circle cx="130" cy="75" r="5"/></g>
+                  <text x="82" y="60" text-anchor="middle" font-size="12" font-weight="700" fill="#7a6a35">aardappelen</text>
+                </g>
+                <g id="farmCorn" style="display:none;">
+                  <g fill="#f2d45c"><ellipse cx="30" cy="39" rx="4" ry="7"/><ellipse cx="55" cy="39" rx="4" ry="7"/><ellipse cx="80" cy="39" rx="4" ry="7"/><ellipse cx="105" cy="39" rx="4" ry="7"/><ellipse cx="130" cy="39" rx="4" ry="7"/>
+                  <ellipse cx="30" cy="75" rx="4" ry="7"/><ellipse cx="55" cy="75" rx="4" ry="7"/><ellipse cx="80" cy="75" rx="4" ry="7"/><ellipse cx="105" cy="75" rx="4" ry="7"/><ellipse cx="130" cy="75" rx="4" ry="7"/></g>
+                  <text x="82" y="60" text-anchor="middle" font-size="12" font-weight="700" fill="#9a7a1f">mais</text>
+                </g>
+              </g>
+              <g id="farmAnimals" style="display:none;">
+                <rect x="8" y="28" width="149" height="70" rx="10" fill="#bfe3a2" stroke="#9fcb86" stroke-width="1.5"/>
+                <line x1="12" y1="92" x2="153" y2="92" stroke="#b08a63" stroke-width="3"/>
+                <line x1="25" y1="28" x2="25" y2="98" stroke="#b08a63" stroke-width="2"/>
+                <line x1="70" y1="28" x2="70" y2="98" stroke="#b08a63" stroke-width="2"/>
+                <line x1="115" y1="28" x2="115" y2="98" stroke="#b08a63" stroke-width="2"/>
+                <line x1="150" y1="28" x2="150" y2="98" stroke="#b08a63" stroke-width="2"/>
+                <g id="farmCows" style="display:none;">
+                  <g transform="translate(45,62)"><ellipse cx="0" cy="0" rx="16" ry="9" fill="#fffaf2" stroke="#d8d0c4"/><ellipse cx="-6" cy="1" rx="5" ry="4" fill="#6b5a52"/><ellipse cx="7" cy="-2" rx="4" ry="3" fill="#6b5a52"/><circle cx="-14" cy="-2" r="5" fill="#fffaf2" stroke="#d8d0c4"/><circle cx="-16" cy="-3" r="1" fill="#333"/><text x="0" y="20" text-anchor="middle" font-size="9" fill="#6b5a52">koe</text></g>
+                  <g transform="translate(115,68)"><ellipse cx="0" cy="0" rx="14" ry="8" fill="#fffaf2" stroke="#d8d0c4"/><ellipse cx="5" cy="1" rx="4" ry="3" fill="#6b5a52"/><circle cx="-12" cy="-2" r="4.5" fill="#fffaf2" stroke="#d8d0c4"/><circle cx="-14" cy="-3" r="1" fill="#333"/></g>
+                </g>
+                <g id="farmPigs" style="display:none;">
+                  <g transform="translate(48,65)"><ellipse cx="0" cy="0" rx="15" ry="9" fill="#f2aeb8" stroke="#e08f9c"/><circle cx="-13" cy="0" r="5.5" fill="#f2aeb8" stroke="#e08f9c"/><ellipse cx="-15" cy="1" rx="2.5" ry="1.8" fill="#f7c3ca"/><circle cx="-16" cy="-1.5" r="1" fill="#333"/><path d="M13 -2 Q18 -8 16 -1" fill="#f2aeb8" stroke="#e08f9c"/><text x="0" y="20" text-anchor="middle" font-size="9" fill="#c06a78">varken</text></g>
+                  <g transform="translate(118,70)"><ellipse cx="0" cy="0" rx="13" ry="8" fill="#f2aeb8" stroke="#e08f9c"/><circle cx="-11" cy="0" r="5" fill="#f2aeb8" stroke="#e08f9c"/><circle cx="-13.5" cy="-1.5" r="1" fill="#333"/></g>
+                </g>
+                <g id="farmGoats" style="display:none;">
+                  <g transform="translate(50,64)"><ellipse cx="0" cy="0" rx="14" ry="8" fill="#e8dcc8" stroke="#d0c0a8"/><circle cx="-12" cy="-2" r="5" fill="#e8dcc8" stroke="#d0c0a8"/><path d="M-14 -7 L-17 -12 M-10 -7 L-9 -12" stroke="#b8a88f" stroke-width="1.5"/><circle cx="-14" cy="-3" r="1" fill="#333"/><path d="M-13 3 L-13 7" stroke="#d0c0a8" stroke-width="1.5"/><text x="0" y="20" text-anchor="middle" font-size="9" fill="#8a7a62">geit</text></g>
+                  <g transform="translate(120,70)"><ellipse cx="0" cy="0" rx="12" ry="7" fill="#e8dcc8" stroke="#d0c0a8"/><circle cx="-10" cy="-2" r="4.5" fill="#e8dcc8" stroke="#d0c0a8"/><circle cx="-12" cy="-3" r="1" fill="#333"/></g>
+                </g>
+                <g id="farmSheep" style="display:none;">
+                  <g transform="translate(50,64)"><ellipse cx="0" cy="0" rx="15" ry="10" fill="#f4f1ea" stroke="#ddd6c8"/><circle cx="-1" cy="-2" r="6" fill="#f4f1ea" stroke="#ddd6c8"/><circle cx="7" cy="1" r="5" fill="#f4f1ea" stroke="#ddd6c8"/><circle cx="-14" cy="-1" r="4.5" fill="#d8cfc0" stroke="#cfc4b2"/><circle cx="-15.5" cy="-2" r="1" fill="#333"/><text x="0" y="20" text-anchor="middle" font-size="9" fill="#8a8478">schaap</text></g>
+                  <g transform="translate(120,70)"><ellipse cx="0" cy="0" rx="13" ry="9" fill="#f4f1ea" stroke="#ddd6c8"/><circle cx="5" cy="0" r="5" fill="#f4f1ea" stroke="#ddd6c8"/><circle cx="-12" cy="-1" r="4" fill="#d8cfc0" stroke="#cfc4b2"/><circle cx="-13.5" cy="-2" r="1" fill="#333"/></g>
+                </g>
+                <g id="farmChickens" style="display:none;">
+                  <g transform="translate(45,72)"><ellipse cx="0" cy="0" rx="8" ry="6" fill="#fffaf2" stroke="#eadfce"/><circle cx="-7" cy="-4" r="4" fill="#fffaf2" stroke="#eadfce"/><polygon points="-11,-4 -14,-3 -11,-2" fill="#ffbf5f"/><circle cx="-8.5" cy="-5" r="0.8" fill="#333"/><text x="0" y="16" text-anchor="middle" font-size="9" fill="#c9a24a">kippen</text></g>
+                  <g transform="translate(75,76)"><ellipse cx="0" cy="0" rx="7" ry="5.5" fill="#d8a06a" stroke="#bf8552"/><circle cx="-6" cy="-3.5" r="3.8" fill="#d8a06a" stroke="#bf8552"/><polygon points="-9.5,-3.5 -12,-2.5 -9.5,-1.5" fill="#ffbf5f"/><circle cx="-7.2" cy="-4.3" r="0.7" fill="#333"/></g>
+                  <g transform="translate(105,72)"><ellipse cx="0" cy="0" rx="8" ry="6" fill="#ffe88a" stroke="#efcc5a"/><circle cx="-7" cy="-4" r="4" fill="#ffe88a" stroke="#efcc5a"/><polygon points="-11,-4 -14,-3 -11,-2" fill="#ffbf5f"/><circle cx="-8.5" cy="-5" r="0.8" fill="#333"/></g>
+                  <g transform="translate(130,78)"><ellipse cx="0" cy="0" rx="5" ry="3.8" fill="#ffe88a" stroke="#efcc5a"/><circle cx="-4.5" cy="-2.5" r="2.8" fill="#ffe88a" stroke="#efcc5a"/><polygon points="-7,-2.5 -9,-1.8 -7,-1.2" fill="#ffb24f"/></g>
+                </g>
+              </g>
+            </g>
+
+            <!-- WORK ACTIVITIES (overdag) -->
+            <g id="workDay" style="display:block;">
+              <!-- Houthakker hakt bomen (Tom) -->
+              <g id="p1Work" transform="translate(940,305)">
+                <text id="woodChopLabel" x="0" y="-28" text-anchor="middle" font-size="9" font-weight="800" fill="#7a5a2a">Tom hakt hout</text>
+                <!-- falling tree -->
+                <g>
+                  <animateTransform attributeName="transform" type="rotate" values="0 10 30;0 10 30;35 10 30;35 10 30;0 10 30" keyTimes="0;0.35;0.5;0.85;1" dur="4s" repeatCount="indefinite"/>
+                  <rect x="6" y="0" width="8" height="30" rx="2" fill="#9a6a42"/>
+                  <ellipse cx="10" cy="-10" rx="16" ry="14" fill="#79c96f" stroke="#5aa85a"/>
+                </g>
+                <!-- worker chopping -->
+                <g transform="translate(-25,5)">
+                  <circle cx="0" cy="-10" r="5" fill="#ffd7b3"/>
+                  <path d="M-5 0 Q0 -3 5 0 L4 12 Q0 14 -4 12 Z" fill="#5b8def"/>
+                  <g>
+                    <animateTransform attributeName="transform" type="rotate" values="-20 2 -2;35 2 -2;-20 2 -2" dur="1s" repeatCount="indefinite"/>
+                    <line x1="2" y1="-2" x2="16" y2="-14" stroke="#9a6a42" stroke-width="2"/>
+                    <path d="M14 -18 L22 -12 L16 -8 Z" fill="#b8c6d6" stroke="#8a9aaa" stroke-width="0.8"/>
+                  </g>
+                </g>
+                <!-- chips -->
+                <circle cx="-5" cy="20" r="1.5" fill="#d2b07a"><animate attributeName="opacity" values="0;1;0" dur="1s" repeatCount="indefinite"/></circle>
+              </g>
+
+              <!-- Jager jaagt op wild dier (Mo) -->
+              <g id="p3Work" transform="translate(900,130)">
+                <text id="huntLabel" x="0" y="-20" text-anchor="middle" font-size="9" font-weight="800" fill="#6f8a78">Mo jaagt</text>
+                <g>
+                  <animateTransform attributeName="transform" type="translate" values="0 0; 25 5; 0 0" dur="3s" repeatCount="indefinite"/>
+                  <ellipse cx="35" cy="10" rx="10" ry="5" fill="#d8d0c8" stroke="#bfb6aa"/>
+                  <circle cx="27" cy="7" r="3.5" fill="#d8d0c8" stroke="#bfb6aa"/>
+                  <ellipse cx="25" cy="1" rx="1.5" ry="4" fill="#e6ddd5" stroke="#bfb6aa"/>
+                </g>
+                <g transform="translate(-10,5)">
+                  <circle cx="0" cy="-10" r="5" fill="#ffd7b3"/>
+                  <path d="M-5 0 Q0 -3 5 0 L4 12 Q0 14 -4 12 Z" fill="#4caf7d"/>
+                  <path d="M3 -2 Q14 2 3 10" fill="none" stroke="#9a6a47" stroke-width="2"/>
+                  <line x1="3" y1="-2" x2="20" y2="0" stroke="#c7d8e6" stroke-width="1.2"/>
+                </g>
+              </g>
+
+              <!-- Steen verzamelaar buiten het dorp -->
+              <g transform="translate(30,120)">
+                <text x="20" y="-10" text-anchor="middle" font-size="9" font-weight="800" fill="#7a8594">stenen verzamelen</text>
+                <ellipse cx="10" cy="28" rx="8" ry="5" fill="#bfc8d2" stroke="#9aa6b5"/>
+                <ellipse cx="28" cy="32" rx="6" ry="4" fill="#cfd7e0" stroke="#aab5c3"/>
+                <ellipse cx="45" cy="28" rx="7" ry="4.5" fill="#b7c2cd" stroke="#95a2b2"/>
+                <g transform="translate(60,10)">
+                  <animateTransform attributeName="transform" type="translate" values="0 0; -15 8; 0 0" dur="3.5s" repeatCount="indefinite"/>
+                  <circle cx="0" cy="-10" r="5" fill="#ffd7b3"/>
+                  <path d="M-5 0 Q0 -3 5 0 L4 12 Q0 14 -4 12 Z" fill="#8fa0b5"/>
+                  <line x1="-2" y1="2" x2="-10" y2="12" stroke="#9a6a42" stroke-width="2"/>
+                </g>
+              </g>
+
+              <!-- IJzer verzamelaar buiten het dorp -->
+              <g transform="translate(20,500)">
+                <text x="35" y="-10" text-anchor="middle" font-size="9" font-weight="800" fill="#6f7f96">ijzer verzamelen</text>
+                <path d="M10 35 L20 18 L32 25 L42 12 L55 30 Z" fill="#9fb0c8" stroke="#7f93ad"/>
+                <circle cx="28" cy="30" r="2" fill="#c9d6e6"/><circle cx="40" cy="22" r="2" fill="#c9d6e6"/>
+                <g transform="translate(75,10)">
+                  <animateTransform attributeName="transform" type="translate" values="0 0; -18 -5; 0 0" dur="3.8s" repeatCount="indefinite"/>
+                  <circle cx="0" cy="-10" r="5" fill="#ffd7b3"/>
+                  <path d="M-5 0 Q0 -3 5 0 L4 12 Q0 14 -4 12 Z" fill="#7f93ad"/>
+                  <line x1="-2" y1="2" x2="-12" y2="14" stroke="#8a8a8a" stroke-width="2"/>
+                </g>
+              </g>
+
+              <!-- Planten verzamelaar buiten het dorp -->
+              <g transform="translate(870,500)">
+                <text x="30" y="-10" text-anchor="middle" font-size="9" font-weight="800" fill="#6f9a55">planten verzamelen</text>
+                <g>
+                  <g>
+                    <animate attributeName="opacity" values="1;1;0;0;1" keyTimes="0;0.45;0.55;0.9;1" dur="5s" repeatCount="indefinite"/>
+                    <circle cx="10" cy="28" r="5" fill="#7fcf7a"/>
+                    <line x1="10" y1="28" x2="10" y2="40" stroke="#6aa85f" stroke-width="2"/>
+                  </g>
+                  <circle cx="30" cy="32" r="5" fill="#8bd986"/>
+                  <line x1="30" y1="32" x2="30" y2="42" stroke="#6aa85f" stroke-width="2"/>
+                  <circle cx="50" cy="28" r="5" fill="#76c86f"/>
+                  <line x1="50" y1="28" x2="50" y2="40" stroke="#6aa85f" stroke-width="2"/>
+                </g>
+                <g transform="translate(70,10)">
+                  <animateTransform attributeName="transform" type="translate" values="0 0; -20 10; 0 0" dur="5s" repeatCount="indefinite"/>
+                  <circle cx="0" cy="-10" r="5" fill="#ffd7b3"/>
+                  <path d="M-5 0 Q0 -3 5 0 L4 12 Q0 14 -4 12 Z" fill="#7fcf7a"/>
+                  <path d="M-3 8 C-10 8 -12 0 -2 -2" fill="none" stroke="#b58a5a" stroke-width="2"/>
+                </g>
+              </g>
+
+              <!-- Houtbewerker aan het werk -->
+              <g transform="translate(610,300)">
+                <text x="0" y="-16" text-anchor="middle" font-size="9" font-weight="800" fill="#9a6a42">hout bewerken</text>
+                <rect x="-12" y="8" width="24" height="6" rx="2" fill="#cfa06a"/>
+                <g transform="translate(-18,-2)">
+                  <circle cx="0" cy="-8" r="4.5" fill="#ffd7b3"/>
+                  <path d="M-4 0 Q0 -3 4 0 L3 10 Q0 12 -3 10 Z" fill="#d9a86a"/>
+                  <line x1="2" y1="0" x2="14" y2="8" stroke="#9a6a42" stroke-width="2">
+                  </line>
+                </g>
+              </g>
+
+              <!-- Steenbewerker aan het werk -->
+              <g transform="translate(92,450)">
+                <text x="0" y="-16" text-anchor="middle" font-size="9" font-weight="800" fill="#7a8594">steen bewerken</text>
+                <rect x="-10" y="8" width="20" height="8" rx="2" fill="#bfc8d2" stroke="#9aa6b5"/>
+                <g transform="translate(-18,-2)">
+                  <circle cx="0" cy="-8" r="4.5" fill="#ffd7b3"/>
+                  <path d="M-4 0 Q0 -3 4 0 L3 10 Q0 12 -3 10 Z" fill="#aeb8c6"/>
+                  <g>
+                    <animateTransform attributeName="transform" type="rotate" values="0 2 0;25 2 0;0 2 0" dur="0.8s" repeatCount="indefinite"/>
+                    <line x1="2" y1="0" x2="14" y2="10" stroke="#8a8a8a" stroke-width="2"/>
+                  </g>
+                </g>
+              </g>
+
+              <!-- IJzerbewerker aan het werk -->
+              <g transform="translate(222,548)">
+                <text x="0" y="-16" text-anchor="middle" font-size="9" font-weight="800" fill="#6f7f96">ijzer bewerken</text>
+                <rect x="-10" y="8" width="20" height="6" rx="2" fill="#aab6c8" stroke="#8f9bb0"/>
+                <g transform="translate(-18,-2)">
+                  <circle cx="0" cy="-8" r="4.5" fill="#ffd7b3"/>
+                  <path d="M-4 0 Q0 -3 4 0 L3 10 Q0 12 -3 10 Z" fill="#9aa9c2"/>
+                  <g>
+                    <animateTransform attributeName="transform" type="rotate" values="0 2 0;30 2 0;0 2 0" dur="0.7s" repeatCount="indefinite"/>
+                    <line x1="2" y1="0" x2="14" y2="6" stroke="#7a7a7a" stroke-width="2.2"/>
+                  </g>
+                </g>
+              </g>
+
+              <!-- Boer werkt bij boerderij (zichtbaar als boerderij aan staat) -->
+              <g id="farmWorker" transform="translate(860,470)" style="display:none;">
+                <text x="0" y="-16" text-anchor="middle" font-size="9" font-weight="800" fill="#7a8a45">boer werkt</text>
+                <g>
+                  <animateTransform attributeName="transform" type="translate" values="0 0; -25 0; 0 0" dur="4s" repeatCount="indefinite"/>
+                  <circle cx="0" cy="-8" r="4.5" fill="#ffd7b3"/>
+                  <path d="M-4 0 Q0 -3 4 0 L3 10 Q0 12 -3 10 Z" fill="#8fb36a"/>
+                  <line x1="2" y1="0" x2="12" y2="12" stroke="#9a6a42" stroke-width="2"/>
+                </g>
+              </g>
+
+              <!-- School les + speeltuintje na 14:15 -->
+              <g id="schoolLesson" transform="translate(430,500)">
+                <text x="0" y="-18" text-anchor="middle" font-size="9" font-weight="800" fill="#7a63c7">les bij de school</text>
+                <g transform="translate(-18,0)">
+                  <circle cx="0" cy="-8" r="4.5" fill="#ffd7b3"/>
+                  <path d="M-4 0 Q0 -3 4 0 L3 10 Q0 12 -3 10 Z" fill="#ea7aaa"/>
+                  <rect x="4" y="0" width="8" height="6" rx="1" fill="#8b7cf0"/>
+                </g>
+                <g transform="translate(8,2)">
+                  <circle cx="0" cy="-8" r="4" fill="#ffd7b3"/>
+                  <path d="M-4 0 Q0 -3 4 0 L3 9 Q0 11 -3 9 Z" fill="#f2a84a"/>
+                </g>
+              </g>
+              <g id="playgroundKids" transform="translate(305,500)" style="display:none;">
+                <text x="25" y="-28" text-anchor="middle" font-size="9" font-weight="800" fill="#9a7a2a">school uit (14:15): spelen!</text>
+                <g>
+                  <animateTransform attributeName="transform" type="translate" values="0 0; 0 -6; 0 0" dur="1s" repeatCount="indefinite"/>
+                  <circle cx="0" cy="-6" r="4" fill="#ffd7b3"/>
+                  <path d="M-4 2 Q0 -1 4 2 L3 10 Q0 12 -3 10 Z" fill="#f2a84a"/>
+                  <text id="playgroundP4" x="0" y="24" text-anchor="middle" font-size="8" font-weight="800" fill="#b06a1f">Lina</text>
+                </g>
+                <g transform="translate(45,0)">
+                  <animateTransform attributeName="transform" type="translate" values="0 0; 6 0; 0 0; -6 0; 0 0" dur="2s" repeatCount="indefinite"/>
+                  <circle cx="0" cy="-6" r="4" fill="#ffd7b3"/>
+                  <path d="M-4 2 Q0 -1 4 2 L3 10 Q0 12 -3 10 Z" fill="#6fa8ff"/>
+                  <text id="playgroundP2" x="0" y="24" text-anchor="middle" font-size="8" font-weight="800" fill="#c45d8a">Sara</text>
+                </g>
+              </g>
+            </g>
+
+            <g id="farmArea2" style="display:none;" transform="translate(580,120)" filter="url(#softShadow)" class="editable" onclick="editFarmOnMap(1)">
+              <rect x="0" y="0" width="150" height="70" rx="14" fill="#ecdca0" stroke="#d8c77e" stroke-width="2"/>
+              <text id="farm2Label" x="75" y="20" text-anchor="middle" font-size="11" font-weight="800" fill="#8a7635">Boerderij 2</text>
+              <g fill="#8bc46a"><circle cx="25" cy="40" r="5"/><circle cx="50" cy="40" r="5"/><circle cx="75" cy="40" r="5"/><circle cx="100" cy="40" r="5"/><circle cx="125" cy="40" r="5"/></g>
+              <g fill="#8bc46a"><circle cx="25" cy="58" r="5"/><circle cx="50" cy="58" r="5"/><circle cx="75" cy="58" r="5"/><circle cx="100" cy="58" r="5"/><circle cx="125" cy="58" r="5"/></g>
+            </g>
+
+
+            <!-- PEOPLE (overdag buiten) -->
+            <g id="peopleDay">
+              <!-- LERAAR (vrij na 14:15 / avond): loopt rond of naar markt -->
+              <g id="teacherWalk" filter="url(#softShadow)" style="display:none;">
+                <animateTransform attributeName="transform" type="translate" dur="10s" repeatCount="indefinite" values="420 430; 500 450; 560 470; 520 500; 450 500; 390 470; 420 430" />
+                <ellipse cx="0" cy="33" rx="10" ry="3.5" fill="rgba(60,60,60,0.15)"/>
+                <g>
+                  <circle cx="0" cy="-2" r="9" fill="#ffd7b3"/>
+                  <path d="M-9 -2 C-9 -12 -3 -14 0 -14 C5 -14 9 -10 9 -2 C7 -7 3 -9 0 -8 C-4 -7 -7 -4 -9 -2 Z" fill="#a05a2c"/>
+                  <path d="M-10 9 Q0 4 10 9 L11 24 Q0 26 -11 24 Z" fill="#8b7cf0"/>
+                  <rect x="-7" y="21" width="4.5" height="11" rx="2" fill="#7a5a4a"/>
+                  <rect x="1.5" y="21" width="4.5" height="11" rx="2" fill="#7a5a4a"/>
+                </g>
+                <g transform="translate(0,-20)">
+                  <rect x="-22" y="-10" width="44" height="16" rx="8" fill="#ffffff" stroke="#d9d2ff"/>
+                  <text x="0" y="2" text-anchor="middle" font-size="10" font-weight="800" fill="#6a5cd6">Leraar</text>
+                </g>
+              </g>
+              <!-- TOM -->
+              <g id="p1Walk" filter="url(#softShadow)" style="display:none;">
                 <animateTransform attributeName="transform" type="translate" dur="12s" repeatCount="indefinite"
                   values="610 340; 560 330; 500 340; 430 345; 350 330; 280 300; 240 290; 280 300; 350 330; 430 345; 500 340; 560 330; 610 340" />
                 <ellipse cx="0" cy="38" rx="12" ry="4" fill="rgba(60,60,60,0.15)"/>
@@ -570,12 +1026,12 @@
                 </g>
                 <g transform="translate(0,-22)">
                   <rect x="-18" y="-10" width="36" height="16" rx="8" fill="#ffffff" stroke="#d7e2f5"/>
-                  <text x="0" y="2" text-anchor="middle" font-size="11" font-weight="800" fill="#3f6fd6">Tom</text>
+                  <text id="p1Label" class="editable" onclick="editName('p1')" x="0" y="2" text-anchor="middle" font-size="11" font-weight="800" fill="#3f6fd6">Tom</text>
                 </g>
               </g>
 
-              <!-- SARA: loopt van school naar huis Eik en terug -->
-              <g filter="url(#softShadow)">
+              <!-- SARA -->
+              <g id="p2Walk" filter="url(#softShadow)" style="display:none;">
                 <animateTransform attributeName="transform" type="translate" dur="11s" repeatCount="indefinite"
                   values="420 320; 370 330; 320 335; 270 320; 230 300; 230 300; 270 320; 320 335; 370 330; 420 320" />
                 <ellipse cx="0" cy="38" rx="12" ry="4" fill="rgba(60,60,60,0.15)"/>
@@ -608,12 +1064,12 @@
                 </g>
                 <g transform="translate(0,-22)">
                   <rect x="-18" y="-10" width="36" height="16" rx="8" fill="#ffffff" stroke="#f0d2df"/>
-                  <text x="0" y="2" text-anchor="middle" font-size="11" font-weight="800" fill="#c45d8a">Sara</text>
+                  <text id="p2Label" class="editable" onclick="editName('p2')" x="0" y="2" text-anchor="middle" font-size="11" font-weight="800" fill="#c45d8a">Sara</text>
                 </g>
               </g>
 
-              <!-- LINA: loopt tussen school en huis Berk -->
-              <g filter="url(#softShadow)">
+              <!-- LINA -->
+              <g id="p4Walk" filter="url(#softShadow)" style="display:none;">
                 <animateTransform attributeName="transform" type="translate" dur="10s" repeatCount="indefinite"
                   values="445 470; 500 450; 560 420; 620 380; 680 340; 710 320; 680 340; 620 380; 560 420; 500 450; 445 470" />
                 <ellipse cx="0" cy="33" rx="10" ry="3.5" fill="rgba(60,60,60,0.15)"/>
@@ -646,12 +1102,12 @@
                 </g>
                 <g transform="translate(0,-20)">
                   <rect x="-18" y="-10" width="36" height="16" rx="8" fill="#ffffff" stroke="#f2dfb8"/>
-                  <text x="0" y="2" text-anchor="middle" font-size="11" font-weight="800" fill="#b06a1f">Lina</text>
+                  <text id="p4Label" class="editable" onclick="editName('p4')" x="0" y="2" text-anchor="middle" font-size="11" font-weight="800" fill="#b06a1f">Lina</text>
                 </g>
               </g>
 
-              <!-- MO: loopt tussen jachtkantoor en huis Berk -->
-              <g filter="url(#softShadow)">
+              <!-- MO -->
+              <g id="p3Walk" filter="url(#softShadow)" style="display:none;">
                 <animateTransform attributeName="transform" type="translate" dur="9s" repeatCount="indefinite"
                   values="845 245; 800 260; 760 280; 730 305; 700 320; 700 320; 730 305; 760 280; 800 260; 845 245" />
                 <ellipse cx="0" cy="38" rx="12" ry="4" fill="rgba(60,60,60,0.15)"/>
@@ -682,7 +1138,7 @@
                 </g>
                 <g transform="translate(0,-22)">
                   <rect x="-14" y="-10" width="28" height="16" rx="8" fill="#ffffff" stroke="#d4eadb"/>
-                  <text x="0" y="2" text-anchor="middle" font-size="11" font-weight="800" fill="#2f8a5b">Mo</text>
+                  <text id="p3Label" class="editable" onclick="editName('p3')" x="0" y="2" text-anchor="middle" font-size="11" font-weight="800" fill="#2f8a5b">Mo</text>
                 </g>
               </g>
 
@@ -720,12 +1176,62 @@
                 </g>
                 <g transform="translate(0,-33)">
                   <rect x="-28" y="-10" width="56" height="16" rx="8" fill="#fff8dc" stroke="#ecdca8"/>
-                  <text x="0" y="2" text-anchor="middle" font-size="11" font-weight="800" fill="#8a6a10">Koningin</text>
+                  <text id="queenLabel" class="editable" onclick="editName('queen')" x="0" y="2" text-anchor="middle" font-size="11" font-weight="800" fill="#8a6a10">Koningin</text>
                 </g>
               </g>
             </g>
 
-            <!-- extra front trees/bushes -->            <!-- extra front trees/bushes -->
+                        <!-- PEOPLE (avond/nacht thuis, licht aan) -->
+            <g id="peopleNight" style="display:none;">
+              <!-- Tom zit voor het raam in Huis Eik -->
+              <g transform="translate(181,283)" filter="url(#softShadow)">
+                <circle cx="0" cy="-2" r="6.5" fill="#ffd7b3"/>
+                <path d="M-6.5 -2 C-6.5 -9 -3 -10 0 -10 C4 -10 6.5 -7 6.5 -3 C5 -6 2 -7 0 -6 C-3 -5 -5 -3 -6.5 -2 Z" fill="#7a4a2a"/>
+                <path d="M-7 7 Q0 3 7 7 L6 14 Q0 16 -6 14 Z" fill="#5b8def"/>
+                <rect x="-8" y="14" width="16" height="3" rx="1.5" fill="#c9a27a" opacity="0.9"/>
+                <text id="p1HomeLabel" class="editable" onclick="editName('p1')" x="0" y="-14" text-anchor="middle" font-size="9" font-weight="800" fill="#3f6fd6">Tom</text>
+              </g>
+              <!-- Sara zit voor het raam in Huis Eik -->
+              <g transform="translate(244,283)" filter="url(#softShadow)">
+                <circle cx="0" cy="-2" r="6.5" fill="#ffd7b3"/>
+                <path d="M-6.5 -2 C-6.5 -9 -3 -10 0 -10 C4 -10 6.5 -7 6.5 -2 C5.5 -6 2.5 -7 0 -6 C-3 -5 -5 -3 -6.5 -2 Z" fill="#a05a2c"/>
+                <path d="M-6.5 0 C-8 4 -7 7 -5 9" stroke="#a05a2c" stroke-width="1.8" fill="none"/>
+                <path d="M6.5 0 C8 4 7 7 5 9" stroke="#a05a2c" stroke-width="1.8" fill="none"/>
+                <path d="M-7 7 Q0 3 7 7 L7 14 Q0 16 -7 14 Z" fill="#ea7aaa"/>
+                <rect x="-8" y="14" width="16" height="3" rx="1.5" fill="#c9a27a" opacity="0.9"/>
+                <text id="p2HomeLabel" class="editable" onclick="editName('p2')" x="0" y="-14" text-anchor="middle" font-size="9" font-weight="800" fill="#c45d8a">Sara</text>
+              </g>
+              <!-- Mo zit voor het raam in Huis Berk -->
+              <g transform="translate(691,288)" filter="url(#softShadow)">
+                <circle cx="0" cy="-2" r="6.5" fill="#ffd7b3"/>
+                <path d="M-6.5 -2 C-6.5 -9 -3 -10 0 -10 C4 -10 6.5 -7 6.5 -3 C5 -6 2 -7 0 -6 C-3 -5 -5 -3 -6.5 -2 Z" fill="#4a3426"/>
+                <path d="M-7 7 Q0 3 7 7 L6 14 Q0 16 -6 14 Z" fill="#4caf7d"/>
+                <rect x="-8" y="14" width="16" height="3" rx="1.5" fill="#c9a27a" opacity="0.9"/>
+                <text id="p3HomeLabel" class="editable" onclick="editName('p3')" x="0" y="-14" text-anchor="middle" font-size="9" font-weight="800" fill="#2f8a5b">Mo</text>
+              </g>
+              <!-- Lina zit voor het raam in Huis Berk -->
+              <g transform="translate(754,288)" filter="url(#softShadow)">
+                <circle cx="0" cy="-2" r="6" fill="#ffd7b3"/>
+                <path d="M-6 -2 C-6 -9 -2.5 -10 0 -10 C3.5 -10 6 -7 6 -2 C4.5 -6 2 -7 0 -6 C-3 -5 -4.5 -3 -6 -2 Z" fill="#6b3f22"/>
+                <circle cx="-7" cy="0" r="2.3" fill="#6b3f22"/>
+                <circle cx="7" cy="0" r="2.3" fill="#6b3f22"/>
+                <path d="M-6.5 7 Q0 3 6.5 7 L6 13 Q0 15 -6 13 Z" fill="#f2a84a"/>
+                <rect x="-8" y="13" width="16" height="3" rx="1.5" fill="#c9a27a" opacity="0.9"/>
+                <text id="p4HomeLabel" class="editable" onclick="editName('p4')" x="0" y="-14" text-anchor="middle" font-size="9" font-weight="800" fill="#b06a1f">Lina</text>
+              </g>
+              <!-- Koningin zit voor het raam in hoofdgebouw -->
+              <g transform="translate(466,165)" filter="url(#softShadow)">
+                <circle cx="0" cy="-2" r="6.5" fill="#ffd7b3"/>
+                <path d="M-6.5 -2 C-6.5 -9 -3 -10 0 -10 C4 -10 6.5 -7 6.5 -2 C5.5 -6 2.5 -7 0 -6 C-3 -5 -5 -3 -6.5 -2 Z" fill="#8a4f2a"/>
+                <path d="M-5.5 -10 L-2.5 -15 L0 -11 L2.5 -15 L5.5 -10 L5.5 -7 L-5.5 -7 Z" fill="#ffd96a" stroke="#e0b84a" stroke-width="1"/>
+                <path d="M-7 7 Q0 3 7 7 L8 14 Q0 17 -8 14 Z" fill="#f2c94a"/>
+                <rect x="-8" y="14" width="16" height="3" rx="1.5" fill="#c9a27a" opacity="0.9"/>
+                <text id="queenHomeLabel" class="editable" onclick="editName('queen')" x="0" y="-19" text-anchor="middle" font-size="9" font-weight="800" fill="#8a6a10">Koningin</text>
+              </g>
+              <text x="500" y="252" text-anchor="middle" font-size="12" font-weight="800" fill="#f6e7a8">Iedereen zit binnen voor het raam. De lichten zijn aan.</text>
+            </g>
+
+<!-- extra front trees/bushes -->            <!-- extra front trees/bushes -->
             <g filter="url(#softShadow)">
               <g transform="translate(260,30)">
                 <rect x="18" y="38" width="14" height="26" rx="4" fill="#9a6a42"/>
@@ -747,170 +1253,35 @@
               </g>
             </g>
 
-            <!-- ANIMALS -->
-            <g>
-              <!-- orange cat (loopt rond bij de huizen, niet bij de vijver) -->
-              <g filter="url(#softShadow)">
-                <animateTransform attributeName="transform" type="translate" dur="14s" repeatCount="indefinite"
-                  values="330 330; 400 340; 500 360; 560 400; 520 440; 430 430; 350 390; 310 350; 330 330" />
-                <ellipse cx="0" cy="16" rx="12" ry="3" fill="rgba(60,60,60,0.12)"/>
-                <g>
-                  <animateTransform attributeName="transform" type="scale" values="-1 1; -1 1; 1 1; 1 1; -1 1; -1 1" keyTimes="0;0.36;0.39;0.86;0.89;1" dur="14s" repeatCount="indefinite"/>
-                  <path d="M10 6 Q20 0 22 8 Q18 10 12 10" fill="none" stroke="#f0a35a" stroke-width="2.5" stroke-linecap="round"/>
-                  <ellipse cx="0" cy="8" rx="14" ry="8" fill="#ffbf7a" stroke="#e89a52" stroke-width="1.5"/>
-                  <g stroke="#e89a52" stroke-width="1.2"><line x1="-6" y1="4" x2="-6" y2="12"/><line x1="0" y1="3" x2="0" y2="13"/><line x1="6" y1="4" x2="6" y2="12"/></g>
-                  <rect x="-10" y="12" width="3" height="7" rx="1.2" fill="#f0a35a"/>
-                  <rect x="-4" y="12" width="3" height="7" rx="1.2" fill="#f0a35a"/>
-                  <rect x="2" y="12" width="3" height="7" rx="1.2" fill="#f0a35a"/>
-                  <rect x="8" y="12" width="3" height="7" rx="1.2" fill="#f0a35a"/>
-                  <circle cx="-12" cy="0" r="8" fill="#ffbf7a" stroke="#e89a52" stroke-width="1.5"/>
-                  <polygon points="-18,-5 -15,-14 -10,-7" fill="#ffbf7a" stroke="#e89a52" stroke-width="1.2"/>
-                  <polygon points="-6,-7 -1,-14 2,-5" fill="#ffbf7a" stroke="#e89a52" stroke-width="1.2"/>
-                  <polygon points="-16,-6 -14,-11 -11,-7" fill="#ffd2bf"/>
-                  <polygon points="-4,-7 -1,-11 1,-6" fill="#ffd2bf"/>
-                  <circle cx="-14.5" cy="0" r="1.2" fill="#3f3333"/>
-                  <circle cx="-9.5" cy="0" r="1.2" fill="#3f3333"/>
-                  <circle cx="-12" cy="2.2" r="1.1" fill="#ff9aa8"/>
-                  <path d="M-13.5 3.8 Q-12 5 -10.5 3.8" stroke="#6a4a4a" stroke-width="0.9" fill="none"/>
-                  <line x1="-18" y1="2" x2="-22" y2="1" stroke="#d9a07a" stroke-width="0.8"/>
-                  <line x1="-18" y1="4" x2="-22" y2="5" stroke="#d9a07a" stroke-width="0.8"/>
-                  <line x1="-6" y1="2" x2="-2" y2="1" stroke="#d9a07a" stroke-width="0.8"/>
-                  <line x1="-6" y1="4" x2="-2" y2="5" stroke="#d9a07a" stroke-width="0.8"/>
+            <!-- ANIMALS (overdag buiten) -->
+            <g id="animalsDay">
+              <g id="catsDayLayer"></g>
+              <g id="chickensDayLayer"></g>
+              <g id="mouseDayLayer" style="display:none;">
+                <g transform="translate(410,360)">
+                  <ellipse cx="0" cy="4" rx="7" ry="3.5" fill="#c9b8a8" stroke="#a99888"/>
+                  <circle cx="6" cy="2" r="2.8" fill="#c9b8a8" stroke="#a99888"/>
+                  <circle cx="7.2" cy="1.2" r="0.6" fill="#333"/>
+                  <path d="M-7 4 Q-12 2 -14 5" stroke="#b7a797" stroke-width="1" fill="none"/>
+                  <text x="0" y="-8" text-anchor="middle" font-size="8" font-weight="800" fill="#8a7a6a">muis</text>
                 </g>
-                <text x="0" y="-16" text-anchor="middle" font-size="10" font-weight="800" fill="#d07a2f">kat</text>
               </g>
+            </g>
 
-              <!-- gray cat (loopt rechts bij de werkplekken) -->
-              <g filter="url(#softShadow)">
-                <animateTransform attributeName="transform" type="translate" dur="16s" repeatCount="indefinite"
-                  values="740 345; 700 300; 640 320; 610 360; 660 420; 740 440; 820 400; 860 340; 800 320; 740 345" />
-                <ellipse cx="0" cy="16" rx="12" ry="3" fill="rgba(60,60,60,0.12)"/>
-                <g>
-                  <animateTransform attributeName="transform" type="scale" values="1 1; 1 1; -1 1; -1 1; 1 1; 1 1" keyTimes="0;0.32;0.35;0.76;0.79;1" dur="16s" repeatCount="indefinite"/>
-                  <path d="M10 7 Q22 2 20 12" fill="none" stroke="#9aa3b2" stroke-width="2.5" stroke-linecap="round"/>
-                  <ellipse cx="0" cy="8" rx="14" ry="8" fill="#c7ceda" stroke="#9aa3b2" stroke-width="1.5"/>
-                  <g stroke="#aeb7c6" stroke-width="1.2"><line x1="-6" y1="4" x2="-6" y2="12"/><line x1="0" y1="3" x2="0" y2="13"/><line x1="6" y1="4" x2="6" y2="12"/></g>
-                  <rect x="-10" y="12" width="3" height="7" rx="1.2" fill="#b8c0ce"/>
-                  <rect x="-4" y="12" width="3" height="7" rx="1.2" fill="#b8c0ce"/>
-                  <rect x="2" y="12" width="3" height="7" rx="1.2" fill="#b8c0ce"/>
-                  <rect x="8" y="12" width="3" height="7" rx="1.2" fill="#b8c0ce"/>
-                  <circle cx="-12" cy="0" r="8" fill="#c7ceda" stroke="#9aa3b2" stroke-width="1.5"/>
-                  <polygon points="-18,-5 -15,-14 -10,-7" fill="#c7ceda" stroke="#9aa3b2" stroke-width="1.2"/>
-                  <polygon points="-6,-7 -1,-14 2,-5" fill="#c7ceda" stroke="#9aa3b2" stroke-width="1.2"/>
-                  <polygon points="-16,-6 -14,-11 -11,-7" fill="#f0d8de"/>
-                  <polygon points="-4,-7 -1,-11 1,-6" fill="#f0d8de"/>
-                  <circle cx="-14.5" cy="0" r="1.2" fill="#3f3333"/>
-                  <circle cx="-9.5" cy="0" r="1.2" fill="#3f3333"/>
-                  <circle cx="-12" cy="2.2" r="1.1" fill="#ff9aa8"/>
-                  <path d="M-13.5 3.8 Q-12 5 -10.5 3.8" stroke="#6a4a4a" stroke-width="0.9" fill="none"/>
-                  <line x1="-18" y1="2" x2="-22" y2="1" stroke="#b3bccb" stroke-width="0.8"/>
-                  <line x1="-18" y1="4" x2="-22" y2="5" stroke="#b3bccb" stroke-width="0.8"/>
-                  <line x1="-6" y1="2" x2="-2" y2="1" stroke="#b3bccb" stroke-width="0.8"/>
-                  <line x1="-6" y1="4" x2="-2" y2="5" stroke="#b3bccb" stroke-width="0.8"/>
+            <!-- ANIMALS (nachts: kippen in kippenhok, sommige katten thuis, soms jacht) -->
+            <g id="animalsNight" style="display:none;">
+              <g id="catsNightLayer"></g>
+              <g id="chickensNightLayer"></g>
+              <g id="mouseNightLayer" style="display:none;">
+                <g transform="translate(820,430)">
+                  <ellipse cx="0" cy="4" rx="7" ry="3.5" fill="#c9b8a8" stroke="#a99888"/>
+                  <circle cx="6" cy="2" r="2.8" fill="#c9b8a8" stroke="#a99888"/>
+                  <circle cx="7.2" cy="1.2" r="0.6" fill="#333"/>
+                  <path d="M-7 4 Q-12 2 -14 5" stroke="#b7a797" stroke-width="1" fill="none"/>
+                  <text x="0" y="-8" text-anchor="middle" font-size="8" font-weight="800" fill="#8a7a6a">muis</text>
                 </g>
-                <text x="0" y="-16" text-anchor="middle" font-size="10" font-weight="800" fill="#7a8598">kat</text>
               </g>
-
-              <!-- chicken white (blijft boven de vijver) -->
-              <g filter="url(#softShadow)">
-                <!-- stopt af en toe (dezelfde punt herhaald) -->
-                <animateTransform attributeName="transform" type="translate" dur="12s" repeatCount="indefinite"
-                  values="110 290; 170 275; 170 275; 170 275; 240 285; 300 305; 300 305; 300 305; 250 320; 180 320; 180 320; 180 320; 120 305; 110 290" 
-                  keyTimes="0;0.12;0.18;0.24;0.34;0.44;0.50;0.56;0.66;0.76;0.82;0.88;0.95;1"/>
-                <ellipse cx="0" cy="18" rx="10" ry="3" fill="rgba(60,60,60,0.12)"/>
-                <g>
-                  <animateTransform attributeName="transform" type="scale" values="-1 1; -1 1; 1 1; 1 1; -1 1; -1 1" keyTimes="0;0.35;0.38;0.86;0.89;1" dur="12s" repeatCount="indefinite"/>
-                  <g>
-                    <!-- pikken: buk naar voren -->
-                    <animateTransform attributeName="transform" type="rotate" values="0 0 10; 0 0 10; 28 -8 10; 0 0 10; 28 -8 10; 0 0 10; 0 0 10" keyTimes="0;0.12;0.18;0.24;0.50;0.56;1" dur="12s" repeatCount="indefinite"/>
-                    <line x1="-3" y1="14" x2="-4" y2="20" stroke="#e0a45a" stroke-width="2" stroke-linecap="round"/>
-                    <line x1="4" y1="14" x2="5" y2="20" stroke="#e0a45a" stroke-width="2" stroke-linecap="round"/>
-                    <line x1="-6" y1="20" x2="-2" y2="20" stroke="#e0a45a" stroke-width="1.8" stroke-linecap="round"/>
-                    <line x1="3" y1="20" x2="7" y2="20" stroke="#e0a45a" stroke-width="1.8" stroke-linecap="round"/>
-                    <ellipse cx="0" cy="8" rx="12" ry="9" fill="#fffaf2" stroke="#eadfce" stroke-width="1.5"/>
-                    <ellipse cx="8" cy="8" rx="5" ry="4" fill="#f3ece0"/>
-                    <circle cx="-10" cy="2" r="6" fill="#fffaf2" stroke="#eadfce" stroke-width="1.5"/>
-                    <polygon points="-16,2 -21,4 -16,6" fill="#ffbf5f"/>
-                    <circle cx="-12" cy="0.5" r="1.1" fill="#3f3333"/>
-                    <path d="M-12 -6 C-11 -9 -9 -9 -8 -6 C-7 -9 -5 -8 -6 -5 Z" fill="#ff7a7a"/>
-                    <path d="M-8 6 C-7 8 -6 8 -5 6" fill="#ff7a7a"/>
-                  </g>
-                </g>
-                <text x="0" y="-16" text-anchor="middle" font-size="10" font-weight="800" fill="#c9a24a">kip</text>
-              </g>
-
-              <!-- chicken yellow -->
-              <g filter="url(#softShadow)">
-                <animateTransform attributeName="transform" type="translate" dur="13s" repeatCount="indefinite"
-                  values="805 500; 850 480; 850 480; 850 480; 900 490; 920 520; 920 520; 920 520; 880 535; 820 530; 770 510; 770 510; 770 510; 780 485; 805 500"
-                  keyTimes="0;0.10;0.16;0.22;0.32;0.42;0.48;0.54;0.64;0.74;0.80;0.86;0.90;0.96;1"/>
-                <ellipse cx="0" cy="18" rx="10" ry="3" fill="rgba(60,60,60,0.12)"/>
-                <g>
-                  <animateTransform attributeName="transform" type="scale" values="-1 1; -1 1; 1 1; 1 1; -1 1; -1 1" keyTimes="0;0.33;0.36;0.78;0.81;1" dur="13s" repeatCount="indefinite"/>
-                  <g>
-                    <animateTransform attributeName="transform" type="rotate" values="0 0 10; 0 0 10; 28 -8 10; 0 0 10; 28 -8 10; 0 0 10; 28 -8 10; 0 0 10; 0 0 10" keyTimes="0;0.10;0.16;0.22;0.48;0.54;0.86;0.90;1" dur="13s" repeatCount="indefinite"/>
-                    <line x1="-3" y1="14" x2="-4" y2="20" stroke="#e0a45a" stroke-width="2" stroke-linecap="round"/>
-                    <line x1="4" y1="14" x2="5" y2="20" stroke="#e0a45a" stroke-width="2" stroke-linecap="round"/>
-                    <line x1="-6" y1="20" x2="-2" y2="20" stroke="#e0a45a" stroke-width="1.8" stroke-linecap="round"/>
-                    <line x1="3" y1="20" x2="7" y2="20" stroke="#e0a45a" stroke-width="1.8" stroke-linecap="round"/>
-                    <ellipse cx="0" cy="8" rx="12" ry="9" fill="#ffe88a" stroke="#efcc5a" stroke-width="1.5"/>
-                    <ellipse cx="8" cy="8" rx="5" ry="4" fill="#f6d96a"/>
-                    <circle cx="-10" cy="2" r="6" fill="#ffe88a" stroke="#efcc5a" stroke-width="1.5"/>
-                    <polygon points="-16,2 -21,4 -16,6" fill="#ffb24f"/>
-                    <circle cx="-12" cy="0.5" r="1.1" fill="#3f3333"/>
-                    <path d="M-12 -6 C-11 -9 -9 -9 -8 -6 C-7 -9 -5 -8 -6 -5 Z" fill="#ff6f6f"/>
-                    <path d="M-8 6 C-7 8 -6 8 -5 6" fill="#ff7a7a"/>
-                  </g>
-                </g>
-                <text x="0" y="-16" text-anchor="middle" font-size="10" font-weight="800" fill="#d2a020">kip</text>
-              </g>
-
-              <!-- chicken brown (loopt onder het pad, rechts van de vijver) -->
-              <g filter="url(#softShadow)">
-                <animateTransform attributeName="transform" type="translate" dur="14s" repeatCount="indefinite"
-                  values="320 470; 400 485; 400 485; 400 485; 500 500; 580 485; 620 505; 620 505; 620 505; 520 525; 420 520; 340 500; 340 500; 340 500; 320 470"
-                  keyTimes="0;0.10;0.16;0.22;0.32;0.42;0.50;0.56;0.62;0.72;0.80;0.86;0.90;0.95;1"/>
-                <ellipse cx="0" cy="18" rx="10" ry="3" fill="rgba(60,60,60,0.12)"/>
-                <g>
-                  <animateTransform attributeName="transform" type="scale" values="-1 1; -1 1; 1 1; 1 1; -1 1; -1 1" keyTimes="0;0.43;0.46;0.92;0.95;1" dur="14s" repeatCount="indefinite"/>
-                  <g>
-                    <animateTransform attributeName="transform" type="rotate" values="0 0 10; 0 0 10; 28 -8 10; 0 0 10; 28 -8 10; 0 0 10; 28 -8 10; 0 0 10; 0 0 10" keyTimes="0;0.10;0.16;0.22;0.56;0.62;0.90;0.95;1" dur="14s" repeatCount="indefinite"/>
-                    <line x1="-3" y1="14" x2="-4" y2="20" stroke="#d39a55" stroke-width="2" stroke-linecap="round"/>
-                    <line x1="4" y1="14" x2="5" y2="20" stroke="#d39a55" stroke-width="2" stroke-linecap="round"/>
-                    <line x1="-6" y1="20" x2="-2" y2="20" stroke="#d39a55" stroke-width="1.8" stroke-linecap="round"/>
-                    <line x1="3" y1="20" x2="7" y2="20" stroke="#d39a55" stroke-width="1.8" stroke-linecap="round"/>
-                    <ellipse cx="0" cy="8" rx="12" ry="9" fill="#d8a06a" stroke="#bf8552" stroke-width="1.5"/>
-                    <ellipse cx="8" cy="8" rx="5" ry="4" fill="#c98f5a"/>
-                    <circle cx="-10" cy="2" r="6" fill="#d8a06a" stroke="#bf8552" stroke-width="1.5"/>
-                    <polygon points="-16,2 -21,4 -16,6" fill="#ffbf5f"/>
-                    <circle cx="-12" cy="0.5" r="1.1" fill="#3f3333"/>
-                    <path d="M-12 -6 C-11 -9 -9 -9 -8 -6 C-7 -9 -5 -8 -6 -5 Z" fill="#ff6f6f"/>
-                    <path d="M-8 6 C-7 8 -6 8 -5 6" fill="#ff7a7a"/>
-                  </g>
-                </g>
-                <text x="0" y="-16" text-anchor="middle" font-size="10" font-weight="800" fill="#a86a3a">kip</text>
-              </g>
-
-              <!-- small chick -->
-              <g filter="url(#softShadow)">
-                <animateTransform attributeName="transform" type="translate" dur="12s" repeatCount="indefinite"
-                  values="835 515; 875 500; 875 500; 875 500; 915 505; 930 530; 930 530; 930 530; 895 540; 845 538; 800 520; 800 520; 800 520; 805 500; 835 515"
-                  keyTimes="0;0.10;0.16;0.22;0.32;0.42;0.48;0.54;0.64;0.74;0.80;0.86;0.90;0.96;1"/>
-                <ellipse cx="0" cy="11" rx="6" ry="2" fill="rgba(60,60,60,0.10)"/>
-                <g>
-                  <animateTransform attributeName="transform" type="scale" values="-1 1; -1 1; 1 1; 1 1; -1 1; -1 1" keyTimes="0;0.33;0.36;0.78;0.81;1" dur="12s" repeatCount="indefinite"/>
-                  <g>
-                    <animateTransform attributeName="transform" type="rotate" values="0 0 6; 0 0 6; 30 -4 6; 0 0 6; 30 -4 6; 0 0 6; 30 -4 6; 0 0 6; 0 0 6" keyTimes="0;0.10;0.16;0.22;0.48;0.54;0.86;0.90;1" dur="12s" repeatCount="indefinite"/>
-                    <line x1="-2" y1="8" x2="-2" y2="12" stroke="#e0a45a" stroke-width="1.5" stroke-linecap="round"/>
-                    <line x1="2" y1="8" x2="2" y2="12" stroke="#e0a45a" stroke-width="1.5" stroke-linecap="round"/>
-                    <ellipse cx="0" cy="5" rx="7" ry="5" fill="#ffe88a" stroke="#efcc5a" stroke-width="1"/>
-                    <circle cx="-6" cy="2" r="3.5" fill="#ffe88a" stroke="#efcc5a" stroke-width="1"/>
-                    <polygon points="-9,2 -12,3 -9,4" fill="#ffb24f"/>
-                    <circle cx="-7" cy="1.2" r="0.8" fill="#3f3333"/>
-                  </g>
-                </g>
-                <text x="0" y="-8" text-anchor="middle" font-size="9" font-weight="800" fill="#d2a020">kuiken</text>
-              </g>
+              <text x="742" y="540" text-anchor="middle" font-size="10" font-weight="700" fill="#f0e6c8">Kippen slapen samen in het hok</text>
             </g>
 
             <!-- small bushes -->            <!-- small bushes -->            <!-- small bushes -->            <!-- small bushes -->
@@ -924,15 +1295,46 @@
               <line x1="58" y1="10" x2="58" y2="60" stroke="#9a6a42" stroke-width="6" stroke-linecap="round"/>
               <rect x="6" y="-14" width="74" height="40" rx="10" fill="#ffe9a8" stroke="#e2c46a" stroke-width="2.5"/>
               <rect x="10" y="-10" width="66" height="32" rx="8" fill="none" stroke="#fff4c8" stroke-width="1.5"/>
-              <text x="43" y="11" text-anchor="middle" font-size="14" font-weight="800" fill="#7a5a10">Ons Dorp</text>
+              <text id="villageSignText" class="editable" onclick="editName('village')" x="43" y="11" text-anchor="middle" font-size="14" font-weight="800" fill="#7a5a10">Ons Dorp</text>
             </g>
 
-            <!-- map label -->
-            <g transform="translate(760,28)">
-              <rect x="0" y="0" width="210" height="42" rx="12" fill="rgba(255,255,255,0.78)" stroke="#dbe7cf"/>
-              <text x="105" y="27" text-anchor="middle" font-size="16" font-weight="800" fill="#5f7a43">Kaart (voorbeeld)</text>
+            <!-- chicken coop (kippenhok) -->
+            <g transform="translate(690,455)" filter="url(#shadow)">
+              <rect x="0" y="28" width="90" height="55" rx="8" fill="#d8b07a" stroke="#b98a58" stroke-width="2"/>
+              <polygon points="-6,30 45,-5 96,30" fill="#c96b5a" stroke="#a84e42" stroke-width="2"/>
+              <rect x="35" y="48" width="20" height="35" rx="6" fill="#8a5a3a" stroke="#6d4328" stroke-width="2"/>
+              <circle cx="51" cy="66" r="2" fill="#ffd88a"/>
+              <rect x="8" y="42" width="16" height="14" rx="3" fill="#bfe9ff" stroke="#9fc7ea" stroke-width="1.5"/>
+              <line x1="16" y1="42" x2="16" y2="56" stroke="#9fc7ea" stroke-width="1.5"/>
+              <line x1="8" y1="49" x2="24" y2="49" stroke="#9fc7ea" stroke-width="1.5"/>
+              <line x1="70" y1="83" x2="100" y2="83" stroke="#9a6a42" stroke-width="3" stroke-linecap="round"/>
+              <line x1="75" y1="83" x2="75" y2="95" stroke="#9a6a42" stroke-width="3" stroke-linecap="round"/>
+              <line x1="95" y1="83" x2="95" y2="95" stroke="#9a6a42" stroke-width="3" stroke-linecap="round"/>
+              <text x="45" y="100" text-anchor="middle" font-size="13" font-weight="800" fill="#8a5a2a">Kippenhok</text>
             </g>
+
+
+            <!-- night overlay -->
+            <rect id="nightOverlay" x="0" y="0" width="1000" height="560" fill="#1f2f66" opacity="0" style="pointer-events:none; transition: opacity 0.4s;"/>
+            <g id="nightLights" style="display:none;" opacity="0.95">
+              <!-- Huis Eik (scaled) -->
+              <rect x="137" y="264" width="18" height="16" rx="4" fill="#ffe38a"/>
+              <rect x="190" y="264" width="18" height="16" rx="4" fill="#ffe38a"/>
+              <!-- Huis Berk (scaled) -->
+              <rect x="702" y="274" width="18" height="16" rx="4" fill="#ffe38a"/>
+              <rect x="755" y="274" width="18" height="16" rx="4" fill="#ffe38a"/>
+              <!-- Hoofdgebouw (scaled) -->
+              <rect x="454" y="151" width="25" height="23" rx="5" fill="#ffe38a"/>
+              <rect x="524" y="151" width="25" height="23" rx="5" fill="#ffe38a"/>
+              <ellipse cx="175" cy="306" rx="26" ry="8" fill="#ffe38a" opacity="0.25"/>
+              <ellipse cx="739" cy="318" rx="26" ry="8" fill="#ffe38a" opacity="0.25"/>
+              <ellipse cx="501" cy="210" rx="36" ry="11" fill="#ffe38a" opacity="0.2"/>
+            </g>
+
+
           </svg>
+            </div>
+          </div>
         </div>
 
         <div class="map-legend">
@@ -944,20 +1346,54 @@
           <div class="legend-item"><span class="swatch" style="background:#72c9f0;"></span>Vijver</div>
           <div class="legend-item"><span class="swatch" style="background:#ffbf7a;"></span>Kat</div>
           <div class="legend-item"><span class="swatch" style="background:#fff0a8;"></span>Kip</div>
+          <div class="legend-item"><span class="swatch" style="background:#c9a27a;"></span>Kippenhok</div>
+        </div>
+
+        <div class="time-panel">
+          <div class="time-card">
+            <h3>Tijd in het dorp</h3>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span id="clockSunMoon" style="font-size:22px; line-height:1;">☀️</span>
+              <div class="time-big" id="villageTime">14:30</div>
+            </div>
+            <div class="time-small" id="villageTimeText">Middag. De zon staat hoog. Iedereen is aan het werk of aan het leren.</div>
+            <div id="sunBadge" class="sun-badge sun-up">☀️ Zon is op</div>
+            <div class="night-hint">Voor ons duurt 1 dag 5 minuten. Voor de dorpelingen is dat een hele dag met een klok.</div>
+          </div>
+          <div class="time-card">
+            <h3>Kies een moment</h3>
+            <div class="time-small">Klik om te zien wat er gebeurt.</div>
+            <div class="time-buttons">
+              <button class="tbtn" onclick="setTimeOfDay('morning', this)">🌅 07:00</button>
+              <button class="tbtn" onclick="setTimeOfDay('schoolout', this)">🛝 14:15</button>
+              <button class="tbtn active" id="btnMidday" onclick="setTimeOfDay('midday', this)">☀️ 14:30</button>
+              <button class="tbtn" onclick="setTimeOfDay('evening', this)">🌇 18:45</button>
+              <button class="tbtn" onclick="setTimeOfDay('night', this)">🌙 22:00</button>
+            </div>
+            <div class="time-small" style="margin-top:10px;">
+              <strong>Regels:</strong> zon op om <strong>07:00</strong>, zon onder om <strong>19:00</strong>. Vlak voor zonsondergang gaan ze naar huis. 's Nachts is iedereen binnen en gaat het licht aan.
+            </div>
+          </div>
         </div>
 
         <div class="map-story">
           <div class="story-card">
             <h3>Wat zie je hier?</h3>
-            <p>Je ziet de twee huisjes, het hoofdgebouw van de koningin, de school en werkplekken. De poppetjes lopen rond in het dorp.</p>
+            <p>Je ziet de huisjes, het hoofdgebouw van de koningin, de school, werkplekken, een kippenhok, de markt en de vijver. De poppetjes lopen rond in het dorp.</p>
           </div>
           <div class="story-card">
             <h3>Wie woont waar?</h3>
-            <p><strong>Huis Eik:</strong> Tom en Sara. <br><strong>Huis Berk:</strong> Mo en Lina.</p>
+            <p><strong id="storyHouse1">Huis Eik</strong>: <span id="storyH1p1">Tom</span> en <span id="storyH1p2">Sara</span>. <br><strong id="storyHouse2">Huis Berk</strong>: <span id="storyH2p1">Mo</span> en <span id="storyH2p2">Lina</span>.</p>
           </div>
           <div class="story-card">
-            <h3>Let op</h3>
-            <p>Dit is een <strong>voorbeeld-plaatje</strong>. In het echte spel (versie 1) komen eerst vooral de tabellen. Een kaart kan later.</p>
+            <h3>Namen aanpassen</h3>
+            <p>Klik op een naam op de kaart (dorp, huis, poppetje of dier) om die te veranderen. In de tabellen kun je ook op namen klikken.</p>
+          </div>
+          <div class="story-card">
+            <h3>Strictheid van de koningin</h3>
+            <p><span id="queenRuleLabel">Koningin</span> bepaalt hoeveel vrijheid iedereen krijgt.</p>
+            <input id="queenStrictness" type="range" min="0" max="100" value="50" oninput="updateQueenStrictness(this.value)" style="width:100%;">
+            <div class="time-small" id="queenStrictnessText" style="margin-top:6px;">Midden: de koningin stuurt soms, maar tolereert eigen meningen.</div>
           </div>
         </div>
       </div>
@@ -980,39 +1416,49 @@
           </thead>
           <tbody>
             <tr>
-              <td><strong>Tom</strong></td>
+              <td><strong id="tblP1" class="editable" onclick="editName('p1')">Tom</strong></td>
               <td><span class="badge b-blue">Jongen</span></td>
               <td><span class="badge b-green">Volwassen</span></td>
               <td><span class="badge b-orange">Haalt hout</span></td>
-              <td><div class="skills"><span class="skill">Hout halen <strong>10</strong></span><span class="skill">Bouwen <strong>5</strong></span><span class="more">+2 meer</span></div></td>
-              <td>Huis Eik</td>
+              <td>
+                <div class="skills">
+                  <span class="skill">Hout halen <strong>10</strong></span>
+                  <span class="skill">Bouwen <strong>5</strong></span>
+                  <button class="skill-more" onclick="toggleSkills(this)">+2 meer</button>
+                </div>
+                <div class="extra-skills">
+                  <span class="skill">Koken <strong>2</strong></span>
+                  <span class="skill">Handelen <strong>1</strong></span>
+                </div>
+              </td>
+              <td><span id="tblP1Home" class="editable" onclick="editName('house1')">Huis Eik</span></td>
               <td>Houtkantoor</td>
             </tr>
             <tr>
-              <td><strong>Sara</strong></td>
+              <td><strong id="tblP2" class="editable" onclick="editName('p2')">Sara</strong></td>
               <td><span class="badge b-pink">Meisje</span></td>
               <td><span class="badge b-green">Volwassen</span></td>
               <td><span class="badge b-purple">Leert ijzer bewerken</span></td>
               <td><div class="skills"><span class="skill">Ijzer halen <strong>10</strong></span><span class="skill">Handelen <strong>3</strong></span></div></td>
-              <td>Huis Eik</td>
+              <td><span id="tblP2Home" class="editable" onclick="editName('house1')">Huis Eik</span></td>
               <td>School</td>
             </tr>
             <tr>
-              <td><strong>Mo</strong></td>
+              <td><strong id="tblP3" class="editable" onclick="editName('p3')">Mo</strong></td>
               <td><span class="badge b-blue">Jongen</span></td>
               <td><span class="badge b-green">Volwassen</span></td>
               <td><span class="badge b-orange">Jaagt op eten</span></td>
               <td><div class="skills"><span class="skill">Jagen <strong>10</strong></span><span class="skill">Bouwen <strong>5</strong></span></div></td>
-              <td>Huis Berk</td>
+              <td><span id="tblP3Home" class="editable" onclick="editName('house2')">Huis Berk</span></td>
               <td>Jachtkantoor</td>
             </tr>
             <tr>
-              <td><strong>Lina</strong></td>
+              <td><strong id="tblP4" class="editable" onclick="editName('p4')">Lina</strong></td>
               <td><span class="badge b-pink">Meisje</span></td>
               <td><span class="badge b-gold">Kind</span></td>
               <td><span class="badge b-purple">Leert op school</span></td>
               <td><div class="skills"><span class="skill">Hout halen <strong>2</strong></span></div></td>
-              <td>Huis Berk</td>
+              <td><span id="tblP4Home" class="editable" onclick="editName('house2')">Huis Berk</span></td>
               <td>School</td>
             </tr>
           </tbody>
@@ -1037,20 +1483,22 @@
           </thead>
           <tbody>
             <tr>
-              <td><strong>Huis Eik</strong></td>
+              <td><strong id="tblHouse1" class="editable" onclick="editName('house1')">Huis Eik</strong></td>
               <td><span class="badge b-blue">Level 1</span></td>
               <td><span class="badge b-green">2 / 2 vol</span></td>
               <td><span class="badge b-gold">120 munten</span></td>
               <td><div class="skills"><span class="skill">Eten <strong>8</strong></span><span class="skill">Hout <strong>20</strong></span><span class="skill">Steen <strong>5</strong></span></div></td>
-              <td>Tom, Sara</td>
+              <td id="tblHouse1People"><span class="editable" onclick="editName('p1')">Tom</span>, <span class="editable" onclick="editName('p2')">Sara</span></td>
+              <td id="tblHouse1Cats"></td>
             </tr>
             <tr>
-              <td><strong>Huis Berk</strong></td>
+              <td><strong id="tblHouse2" class="editable" onclick="editName('house2')">Huis Berk</strong></td>
               <td><span class="badge b-blue">Level 1</span></td>
               <td><span class="badge b-green">2 / 2 vol</span></td>
               <td><span class="badge b-gold">90 munten</span></td>
               <td><div class="skills"><span class="skill">Eten <strong>6</strong></span><span class="skill">Hout <strong>10</strong></span><span class="skill">IJzer <strong>3</strong></span></div></td>
-              <td>Mo, Lina</td>
+              <td id="tblHouse2People"><span class="editable" onclick="editName('p3')">Mo</span>, <span class="editable" onclick="editName('p4')">Lina</span></td>
+              <td id="tblHouse2Cats"></td>
             </tr>
           </tbody>
         </table>
@@ -1068,42 +1516,83 @@
               <th>Level</th>
               <th>Werkers</th>
               <th>Status</th>
+              <th>Hoe lang leeg / in gebruik</th>
             </tr>
           </thead>
-          <tbody>
-            <tr>
+          <tbody id="buildingsTableBody">
+            <tr data-building-row="wood-office" data-built="true">
               <td><strong>Houtkantoor</strong> <span class="hint">(hier haal je hout)</span></td>
               <td><span class="badge b-blue">Level 1</span></td>
               <td><span class="badge b-green">1 / 1</span></td>
               <td><span class="badge b-green">Bezig</span></td>
+              <td><span class="badge b-green">Al 3 dagen in gebruik</span></td>
             </tr>
-            <tr>
+            <tr data-building-row="hunt-office" data-built="true">
               <td><strong>Jachtkantoor</strong> <span class="hint">(hier haal je eten)</span></td>
               <td><span class="badge b-blue">Level 1</span></td>
               <td><span class="badge b-green">1 / 1</span></td>
               <td><span class="badge b-green">Bezig</span></td>
+              <td><span class="badge b-green">Al 3 dagen in gebruik</span></td>
             </tr>
-            <tr>
+            <tr data-building-row="iron-office" data-built="true">
               <td><strong>IJzerkantoor</strong> <span class="hint">(hier haal je ijzer)</span></td>
               <td><span class="badge b-blue">Level 1</span></td>
               <td><span class="badge b-orange">0 / 1</span></td>
               <td><span class="badge b-orange">Wacht op werker</span></td>
+              <td><span class="badge b-orange">Al 1 dag leeg</span></td>
             </tr>
-            <tr>
+            <tr data-building-row="stone-office" data-built="true">
               <td><strong>Steenkantoor</strong> <span class="hint">(hier haal je steen)</span></td>
               <td><span class="badge b-blue">Level 1</span></td>
               <td><span class="badge b-orange">0 / 1</span></td>
               <td><span class="badge b-orange">Wacht op werker</span></td>
+              <td><span class="badge b-orange">Al 2 dagen leeg</span></td>
             </tr>
-            <tr>
+            <tr data-building-row="school" data-built="true">
               <td><strong>School</strong> <span class="hint">(hier leer je nieuwe dingen)</span></td>
               <td><span class="badge b-blue">Level 1</span></td>
               <td><span class="badge b-green">2 / 6</span></td>
               <td><span class="badge b-green">Bezig</span></td>
+              <td><span class="badge b-green">Al 3 dagen in gebruik</span></td>
             </tr>
           </tbody>
         </table>
+        <div class="note-box" style="margin-top:10px;">Gebouwen die nog niet gebouwd zijn staan niet op de kaart.</div>
         <div class="note-box">Later komen er meer gebouwen bij, zoals een smid, boerderij of markt.</div>
+      </div>
+
+      <!-- BOERDERIJEN -->
+      <div id="boerderijen" class="tab-panel hidden">
+        <h2 class="panel-title">Boerderijen</h2>
+        <p class="panel-sub">Poppetjes bepalen zelf of ze boer worden. Als een boerderij 2 dagen niet verzorgd wordt, gaan dieren dood of mislukt de oogst. Klik op naam of type om te wijzigen.</p>
+        <table>
+          <thead>
+            <tr>
+              <th>Naam</th>
+              <th>Type</th>
+              <th>Geproduceerd vandaag</th>
+              <th>Op voorraad</th>
+              <th>Dagen niet verzorgd</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="farmTableBody"></tbody>
+        </table>
+      </div>
+
+      <!-- KIPPENHOKKEN -->
+      <div id="kippenhokken" class="tab-panel hidden">
+        <h2 class="panel-title">Kippenhokken</h2>
+        <p class="panel-sub">Kippen zijn groepsdieren: minimaal <strong>3 kippen per groep</strong>. Klik op een naam om te wijzigen. Je kunt ook kuikens toevoegen.</p>
+        <div style="margin-bottom:12px;">
+          <button class="small-btn" onclick="addChickenCoop()">+ Nieuw kippenhok</button>
+        </div>
+        <div id="coopCards" class="farm-grid" style="margin-bottom:14px;"></div>
+        <table>
+          <thead><tr><th>Kippenhok</th><th>Aantal kippen</th><th>Aantal kuikens</th><th>Namen kippen</th><th>Namen kuikens</th></tr></thead>
+          <tbody id="coopTableBody"></tbody>
+        </table>
+        <div class="note-box">Tip: kippen scharrelen overdag en pikken gras/zaadjes. ’s Nachts slapen ze samen in het hok.</div>
       </div>
 
       <!-- HOOFDGEBOUW -->
@@ -1119,8 +1608,8 @@
         <div class="queen-box">
           <div class="queen-crown">&#128081;</div>
           <div>
-            <h3>De Koningin</h3>
-            <p>De koningin werkt niet, maar ze kan niet doodgaan. Ze helpt het dorp door geld uit te geven.</p>
+            <h3 id="queenTitle" class="editable" onclick="editName('queen')">De Koningin</h3>
+            <p><span id="queenDescName">De koningin</span> werkt niet, maar kan niet doodgaan. Ze helpt het dorp door geld uit te geven.</p>
           </div>
         </div>
       </div>
@@ -1138,6 +1627,7 @@
         </div>
       </div>
     </div>
+    </div>
 
     <div class="statusbar">
       <div><span class="ok">&#9679; Opgeslagen</span> om 14:32</div>
@@ -1146,29 +1636,530 @@
     </div>
   </div>
 
+
+  <!-- Farm edit modal -->
+  <div id="farmEditModal" style="display:none; position:fixed; inset:0; background:rgba(30,40,60,0.35); z-index:50; align-items:center; justify-content:center;">
+    <div style="background:#fff; border-radius:16px; padding:18px; width:min(420px,92vw); box-shadow:0 10px 30px rgba(0,0,0,0.2);">
+      <h3 id="farmEditTitle" style="margin:0 0 12px 0; color:#35506b;">Bewerk boerderij</h3>
+      <input type="hidden" id="farmEditIndex" value="0">
+      <label style="display:block; font-size:13px; font-weight:700; color:#4f6478; margin-bottom:6px;">Naam boerderij</label>
+      <input id="farmEditName" type="text" style="width:100%; padding:10px; border:1px solid #cfdceb; border-radius:10px; font:inherit; margin-bottom:12px;">
+      <label style="display:block; font-size:13px; font-weight:700; color:#4f6478; margin-bottom:6px;">Type boerderij</label>
+      <select id="farmEditType" style="width:100%; padding:10px; border:1px solid #cfdceb; border-radius:10px; font:inherit; margin-bottom:14px;">
+        <option value="cows">Koeien (veeteelt)</option>
+        <option value="chickens">Kippen (veeteelt)</option>
+        <option value="pigs">Varkens (veeteelt)</option>
+        <option value="goats">Geiten (veeteelt)</option>
+        <option value="sheep">Schapen (veeteelt)</option>
+        <option value="grain">Graan</option>
+        <option value="potatoes">Aardappelen</option>
+        <option value="corn">Mais</option>
+      </select>
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button class="small-btn" onclick="closeFarmEditor()">Annuleren</button>
+        <button class="small-btn" onclick="saveFarmEditor()" style="background:#4f8df0; border-color:#4f8df0; color:white;">Opslaan</button>
+      </div>
+    </div>
+  </div>
+
   <script>
-    function showTab(id, btn) {
-      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
-      document.getElementById(id).classList.remove('hidden');
-      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-      btn.classList.add('active');
+    const names = {
+      village: 'Ons Dorp',
+      house1: 'Huis Eik',
+      house2: 'Huis Berk',
+      p1: 'Tom', p2: 'Sara', p3: 'Mo', p4: 'Lina',
+      queen: 'Koningin',
+      cat1: 'Muis', cat2: 'Poes'
+    };
+
+    const farms = [
+      { name: 'Boerderij 1', type: 'cows', built: true, produced: 12, stored: 8, careDays: 0 },
+      { name: 'Boerderij 2', type: 'grain', built: true, produced: 20, stored: 14, careDays: 1 }
+    ];
+
+    const farmTypeLabels = {cows:'Koeien (veeteelt)', chickens:'Kippen (veeteelt)', pigs:'Varkens (veeteelt)', goats:'Geiten (veeteelt)', sheep:'Schapen (veeteelt)', grain:'Graan', potatoes:'Aardappelen', corn:'Mais'};
+
+    const houses = [
+      { id:'house1', nameKey:'house1', cats:[{name:'Muis', color:'orange'}] },
+      { id:'house2', nameKey:'house2', cats:[{name:'Poes', color:'gray'}] }
+    ];
+
+    const chickenCoops = [
+      { id:'coop1', name:'Kippenhok 1', chickens:[{name:'Tok'}, {name:'Piep'}, {name:'Veer'}], chicks:[{name:'Pluis'}] }
+    ];
+
+    function setText(id, text) { const el = document.getElementById(id); if (el) el.textContent = text; }
+    function setHTML(id, html) { const el = document.getElementById(id); if (el) el.innerHTML = html; }
+
+    function renderNames() {
+      const v = names;
+      setText('villageSignText', v.village);
+      setText('mapTitle', 'Kaart van ' + v.village);
+      const gt = document.getElementById('gameTitle');
+      if (gt) gt.innerHTML = v.village + ' <small id="gameSubtitle">jouw dorp</small>';
+      setText('house1Label', v.house1); setText('house2Label', v.house2);
+      setText('house1Sub', v.p1 + ' & ' + v.p2 + ' wonen hier');
+      setText('house2Sub', v.p3 + ' & ' + v.p4 + ' wonen hier');
+      setText('p1Label', v.p1); setText('p2Label', v.p2); setText('p3Label', v.p3); setText('p4Label', v.p4); setText('queenLabel', v.queen);
+      setText('p1HomeLabel', v.p1); setText('p2HomeLabel', v.p2); setText('p3HomeLabel', v.p3); setText('p4HomeLabel', v.p4); setText('queenHomeLabel', v.queen);
+      setText('playgroundP2', v.p2);
+      setText('playgroundP4', v.p4);
+      setText('woodWorkerText', v.p1 + ' werkt hier');
+      setText('huntWorkerText', v.p3 + ' werkt hier');
+      setText('schoolText', v.p2 + ' & ' + v.p4 + ' leren hier');
+      setText('queenHomeText', '👑 ' + v.queen + ' woont hier');
+      setText('queenTitle', v.queen);
+      setText('queenDescName', v.queen);
+      const ql = document.getElementById('queenRuleLabel'); if (ql) ql.textContent = v.queen;
+      setText('storyHouse1', v.house1); setText('storyHouse2', v.house2);
+      setText('storyH1p1', v.p1); setText('storyH1p2', v.p2); setText('storyH2p1', v.p3); setText('storyH2p2', v.p4);
+      setText('woodChopLabel', v.p1 + ' hakt hout');
+      setText('huntLabel', v.p3 + ' jaagt');
+      setText('marketBuyerLabel', 'koper (' + v.p1 + ')');
+      setHTML('tblP1', '<span class="editable" onclick="editName(\'p1\')">'+v.p1+'</span>');
+      setHTML('tblP2', '<span class="editable" onclick="editName(\'p2\')">'+v.p2+'</span>');
+      setHTML('tblP3', '<span class="editable" onclick="editName(\'p3\')">'+v.p3+'</span>');
+      setHTML('tblP4', '<span class="editable" onclick="editName(\'p4\')">'+v.p4+'</span>');
+      setHTML('tblP1Home', '<span class="editable" onclick="editName(\'house1\')">'+v.house1+'</span>');
+      setHTML('tblP2Home', '<span class="editable" onclick="editName(\'house1\')">'+v.house1+'</span>');
+      setHTML('tblP3Home', '<span class="editable" onclick="editName(\'house2\')">'+v.house2+'</span>');
+      setHTML('tblP4Home', '<span class="editable" onclick="editName(\'house2\')">'+v.house2+'</span>');
+      setHTML('tblHouse1', '<span class="editable" onclick="editName(\'house1\')">'+v.house1+'</span>');
+      setHTML('tblHouse2', '<span class="editable" onclick="editName(\'house2\')">'+v.house2+'</span>');
+      setHTML('tblHouse1People', '<span class="editable" onclick="editName(\'p1\')">'+v.p1+'</span>, <span class="editable" onclick="editName(\'p2\')">'+v.p2+'</span>');
+      setHTML('tblHouse2People', '<span class="editable" onclick="editName(\'p3\')">'+v.p3+'</span>, <span class="editable" onclick="editName(\'p4\')">'+v.p4+'</span>');
+      const qLives = document.getElementById('tblQueenLives');
+      if (qLives) qLives.innerHTML = '👑 <span class="editable" onclick="editName(\'queen\')">'+v.queen+'</span> woont hier';
+      const qKnows = document.getElementById('tblQueenKnows');
+      if (qKnows) qKnows.innerHTML = '<span class="editable" onclick="editName(\'p1\')">'+v.p1+'</span>, <span class="editable" onclick="editName(\'p2\')">'+v.p2+'</span>, <span class="editable" onclick="editName(\'p3\')">'+v.p3+'</span>, <span class="editable" onclick="editName(\'p4\')">'+v.p4+'</span>';
     }
-    function setSpeed(btn) {
-      document.querySelectorAll('.speed').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
+
+    function editName(key) {
+      const labels = {village:'Naam van het dorp', house1:'Naam van huis 1', house2:'Naam van huis 2', p1:'Naam poppetje 1', p2:'Naam poppetje 2', p3:'Naam poppetje 3', p4:'Naam poppetje 4', queen:'Naam van de koningin'};
+      const current = names[key] || '';
+      const next = prompt(labels[key] || 'Nieuwe naam', current);
+      if (next === null) return;
+      const trimmed = next.trim();
+      if (!trimmed) return;
+      names[key] = trimmed;
+      renderNames();
+      renderFarms();
+      renderHouseCats();
+      renderCoops();
     }
-    function togglePause() {
-      document.getElementById('pauseBtn').style.display = 'none';
-      document.getElementById('playBtn').style.display = 'inline-block';
-      document.getElementById('timeText').textContent = 'het spel staat op pauze';
-      document.getElementById('barFill').style.background = '#cfd8ea';
+
+    function renameCat(houseIndex, catIndex) {
+      const cat = houses[houseIndex]?.cats[catIndex];
+      if (!cat) return;
+      const next = prompt('Nieuwe kattennaam', cat.name);
+      if (next === null) return;
+      const trimmed = next.trim(); if (!trimmed) return;
+      cat.name = trimmed;
+      renderHouseCats(); renderCatsOnMap(currentMode);
     }
-    function togglePlay() {
-      document.getElementById('playBtn').style.display = 'none';
-      document.getElementById('pauseBtn').style.display = 'inline-block';
-      document.getElementById('timeText').textContent = 'nog 2 min 30 sec van deze dag';
-      document.getElementById('barFill').style.background = 'linear-gradient(90deg, #6ecb8b, #7cc8f5, #a7a0f7)';
+    function addCat(houseIndex) {
+      const house = houses[houseIndex]; if (!house) return;
+      if (house.cats.length >= 5) { alert('Maximaal 5 katten per huis.'); return; }
+      const next = prompt('Naam van nieuwe kat', 'Nieuwe kat');
+      if (next === null) return;
+      const trimmed = next.trim(); if (!trimmed) return;
+      house.cats.push({name: trimmed, color: house.cats.length % 2 === 0 ? 'orange' : 'gray'});
+      renderHouseCats(); renderCatsOnMap(currentMode);
     }
+    function removeCat(houseIndex, catIndex) {
+      const house = houses[houseIndex]; if (!house) return;
+      house.cats.splice(catIndex,1);
+      renderHouseCats(); renderCatsOnMap(currentMode);
+    }
+
+    function renderHouseCats() {
+      houses.forEach((h, idx) => {
+        const cell = document.getElementById(idx === 0 ? 'tblHouse1Cats' : 'tblHouse2Cats');
+        if (!cell) return;
+        if (!h.cats.length) { cell.innerHTML = '<span class="time-small">Geen katten</span>'; }
+        else {
+          cell.innerHTML = h.cats.map((c, ci) => `<span class="skill editable" onclick="renameCat(${idx},${ci})" title="Klik om naam te wijzigen">🐱 ${c.name}</span> <button class="small-btn" style="padding:2px 6px; margin-right:4px;" onclick="removeCat(${idx},${ci})">x</button>`).join(' ');
+        }
+        const wrap = document.createElement('div');
+        wrap.style.marginTop = '6px';
+        wrap.innerHTML = `<button class="small-btn" onclick="addCat(${idx})">+ Kat toevoegen</button> <span class="time-small">${h.cats.length}/5</span>`;
+        const old = cell.querySelector('[data-cat-actions]');
+        if (old) old.remove();
+        wrap.setAttribute('data-cat-actions','1');
+        cell.appendChild(wrap);
+      });
+    }
+
+    function ensureChickenGroups() {
+      chickenCoops.forEach(coop => {
+        while (coop.chickens.length < 3) coop.chickens.push({name: 'Kip ' + (coop.chickens.length + 1)});
+      });
+    }
+
+    function renderCoops() {
+      ensureChickenGroups();
+      const grid = document.getElementById('coopCards');
+      const tbody = document.getElementById('coopTableBody');
+      if (grid) grid.innerHTML = '';
+      if (tbody) tbody.innerHTML = '';
+      chickenCoops.forEach((coop, ci) => {
+        if (grid) {
+          const card = document.createElement('div');
+          card.className = 'time-card';
+          card.innerHTML = `
+            <h3><span class="editable" onclick="renameCoop(${ci})">${coop.name}</span></h3>
+            <div class="time-small">Minimaal 3 kippen per groep. Klik op namen om te wijzigen.</div>
+            <div style="margin-top:8px;"><strong>Kippen (${coop.chickens.length}):</strong><br>${coop.chickens.map((c,i)=>`<span class="skill editable" onclick="renameChicken(${ci},${i})">🐔 ${c.name}</span>`).join(' ')}</div>
+            <div style="margin-top:8px;"><strong>Kuikens (${coop.chicks.length}):</strong><br>${coop.chicks.map((c,i)=>`<span class="skill editable" onclick="renameChick(${ci},${i})">🐥 ${c.name}</span>`).join(' ') || '<span class="time-small">Geen kuikens</span>'}</div>
+            <div style="margin-top:10px;">
+              <button class="small-btn" onclick="addChicken(${ci})">+ Kip</button>
+              <button class="small-btn" onclick="addChick(${ci})">+ Kuiken</button>
+            </div>`;
+          grid.appendChild(card);
+        }
+        if (tbody) {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td><strong class="editable" onclick="renameCoop(${ci})">${coop.name}</strong></td><td>${coop.chickens.length}</td><td>${coop.chicks.length}</td><td>${coop.chickens.map((c,i)=>`<span class="editable" onclick="renameChicken(${ci},${i})">${c.name}</span>`).join(', ')}</td><td>${coop.chicks.map((c,i)=>`<span class="editable" onclick="renameChick(${ci},${i})">${c.name}</span>`).join(', ') || '-'}</td>`;
+          tbody.appendChild(tr);
+        }
+      });
+      renderChickensOnMap(currentMode);
+    }
+
+    function renameCoop(ci){ const c=chickenCoops[ci]; if(!c) return; const v=prompt('Naam kippenhok', c.name); if(v===null) return; const t=v.trim(); if(!t) return; c.name=t; renderCoops(); }
+    function renameChicken(ci,i){ const c=chickenCoops[ci]?.chickens[i]; if(!c) return; const v=prompt('Naam kip', c.name); if(v===null) return; const t=v.trim(); if(!t) return; c.name=t; renderCoops(); }
+    function renameChick(ci,i){ const c=chickenCoops[ci]?.chicks[i]; if(!c) return; const v=prompt('Naam kuiken', c.name); if(v===null) return; const t=v.trim(); if(!t) return; c.name=t; renderCoops(); }
+    function addChicken(ci){ const coop=chickenCoops[ci]; if(!coop) return; const v=prompt('Naam nieuwe kip','Kip '+(coop.chickens.length+1)); if(v===null) return; const t=v.trim(); if(!t) return; coop.chickens.push({name:t}); renderCoops(); }
+    function addChick(ci){ const coop=chickenCoops[ci]; if(!coop) return; const v=prompt('Naam nieuw kuiken','Kuiken '+(coop.chicks.length+1)); if(v===null) return; const t=v.trim(); if(!t) return; coop.chicks.push({name:t}); renderCoops(); }
+    function addChickenCoop(){ chickenCoops.push({id:'coop'+(chickenCoops.length+1), name:'Kippenhok '+(chickenCoops.length+1), chickens:[{name:'Tok'},{name:'Piep'},{name:'Veer'}], chicks:[]}); renderCoops(); }
+
+    function chickenSvg(x,y,name,isChick,delay,dur) {
+      const peck = isChick ? '0 0 6; 0 0 6; 28 -4 6; 0 0 6; 28 -4 6; 0 0 6' : '0 0 10; 0 0 10; 25 -8 10; 0 0 10; 25 -8 10; 0 0 10';
+      const body = isChick
+        ? `<ellipse cx="0" cy="5" rx="7" ry="5" fill="#ffe88a" stroke="#efcc5a" stroke-width="1"/>
+           <circle cx="-6" cy="2" r="3.5" fill="#ffe88a" stroke="#efcc5a" stroke-width="1"/>
+           <polygon points="-9,2 -12,3 -9,4" fill="#ffb24f"/>
+           <circle cx="-7" cy="1.2" r="0.8" fill="#3f3333"/>`
+        : `<ellipse cx="0" cy="8" rx="12" ry="9" fill="#fffaf2" stroke="#eadfce" stroke-width="1.5"/>
+           <ellipse cx="8" cy="8" rx="5" ry="4" fill="#f3ece0"/>
+           <circle cx="-10" cy="2" r="6" fill="#fffaf2" stroke="#eadfce" stroke-width="1.5"/>
+           <polygon points="-16,2 -21,4 -16,6" fill="#ffbf5f"/>
+           <circle cx="-12" cy="0.5" r="1.1" fill="#3f3333"/>
+           <path d="M-12 -6 C-11 -9 -9 -9 -8 -6 C-7 -9 -5 -8 -6 -5 Z" fill="#ff6f6f"/>`;
+      const legs = isChick
+        ? `<line x1="-2" y1="8" x2="-2" y2="12" stroke="#e0a45a" stroke-width="1.5" stroke-linecap="round"/><line x1="2" y1="8" x2="2" y2="12" stroke="#e0a45a" stroke-width="1.5" stroke-linecap="round"/>`
+        : `<line x1="-3" y1="14" x2="-4" y2="20" stroke="#e0a45a" stroke-width="2" stroke-linecap="round"/><line x1="4" y1="14" x2="5" y2="20" stroke="#e0a45a" stroke-width="2" stroke-linecap="round"/><line x1="-6" y1="20" x2="-2" y2="20" stroke="#e0a45a" stroke-width="1.8" stroke-linecap="round"/><line x1="3" y1="20" x2="7" y2="20" stroke="#e0a45a" stroke-width="1.8" stroke-linecap="round"/>`;
+      return `<g transform="translate(${x},${y})">
+        <ellipse cx="0" cy="${isChick?11:18}" rx="${isChick?6:10}" ry="${isChick?2:3}" fill="rgba(60,60,60,0.12)"/>
+        <g>
+          <animateTransform attributeName="transform" type="rotate" values="${peck}" keyTimes="0;0.35;0.45;0.55;0.75;1" dur="${dur}s" begin="${delay}s" repeatCount="indefinite"/>
+          ${legs}
+          ${body}
+        </g>
+        <text class="editable" onclick="renameChickenFromMap('${name}')" x="0" y="${isChick?-8:-16}" text-anchor="middle" font-size="${isChick?8:9}" font-weight="800" fill="${isChick?'#d2a020':'#a86a3a'}">${name}</text>
+      </g>`;
+    }
+
+    function renameChickenFromMap(name) {
+      for (let ci=0; ci<chickenCoops.length; ci++) {
+        let i = chickenCoops[ci].chickens.findIndex(c=>c.name===name);
+        if (i>=0) return renameChicken(ci,i);
+        i = chickenCoops[ci].chicks.findIndex(c=>c.name===name);
+        if (i>=0) return renameChick(ci,i);
+      }
+    }
+
+
+    function catSvg(x,y,name,color,onclickName,mode,hunt=false) {
+      const body = color==='gray' ? '#c7ceda' : '#ffbf7a';
+      const stroke = color==='gray' ? '#9aa3b2' : '#e89a52';
+      const ear = color==='gray' ? '#c7ceda' : '#ffbf7a';
+      const inner = color==='gray' ? '#f0d8de' : '#ffd2bf';
+      const stripes = color==='gray' ? '#aeb7c6' : '#e89a52';
+      const legs = color==='gray' ? '#b8c0ce' : '#f0a35a';
+      const tail = hunt ? `M10 6 Q22 -4 18 10` : `M10 6 Q20 0 22 8 Q18 10 12 10`;
+      const huntBob = hunt ? `<animateTransform attributeName="transform" type="translate" values="0 0; 8 0; 0 0; -6 0; 0 0" dur="1.6s" repeatCount="indefinite"/>` : '';
+      const pounce = hunt ? `<animateTransform attributeName="transform" additive="sum" type="translate" values="0 0; 0 -4; 0 0" dur="0.8s" repeatCount="indefinite"/>` : '';
+      return `<g transform="translate(${x},${y})" filter="url(#softShadow)" onclick="renameCatByName('${onclickName.replace(/'/g,"\\'")}')" class="editable">
+        ${huntBob}
+        <ellipse cx="0" cy="16" rx="12" ry="3" fill="rgba(60,60,60,0.12)"/>
+        <g>
+          ${pounce}
+          <path d="${tail}" fill="none" stroke="${body}" stroke-width="2.5" stroke-linecap="round"/>
+          <ellipse cx="0" cy="8" rx="14" ry="8" fill="${body}" stroke="${stroke}" stroke-width="1.5"/>
+          <g stroke="${stripes}" stroke-width="1.2"><line x1="-6" y1="4" x2="-6" y2="12"/><line x1="0" y1="3" x2="0" y2="13"/><line x1="6" y1="4" x2="6" y2="12"/></g>
+          <rect x="-10" y="12" width="3" height="7" rx="1.2" fill="${legs}"/>
+          <rect x="-4" y="12" width="3" height="7" rx="1.2" fill="${legs}"/>
+          <rect x="2" y="12" width="3" height="7" rx="1.2" fill="${legs}"/>
+          <rect x="8" y="12" width="3" height="7" rx="1.2" fill="${legs}"/>
+          <circle cx="-12" cy="0" r="8" fill="${body}" stroke="${stroke}" stroke-width="1.5"/>
+          <polygon points="-18,-5 -15,-14 -10,-7" fill="${ear}" stroke="${stroke}" stroke-width="1.2"/>
+          <polygon points="-6,-7 -1,-14 2,-5" fill="${ear}" stroke="${stroke}" stroke-width="1.2"/>
+          <polygon points="-16,-6 -14,-11 -11,-7" fill="${inner}"/>
+          <polygon points="-4,-7 -1,-11 1,-6" fill="${inner}"/>
+          <circle cx="-14.5" cy="0" r="1.2" fill="#3f3333"/>
+          <circle cx="-9.5" cy="0" r="1.2" fill="#3f3333"/>
+          <circle cx="-12" cy="2.2" r="1.1" fill="#ff9aa8"/>
+          <path d="M-13.5 3.8 Q-12 5 -10.5 3.8" stroke="#6a4a4a" stroke-width="0.9" fill="none"/>
+        </g>
+        <text x="0" y="-16" text-anchor="middle" font-size="10" font-weight="800" fill="${color==='gray'?'#7a8598':'#d07a2f'}">${name}</text>
+      </g>`;
+    }
+
+    function renameCatByName(name) {
+      for (let hi=0; hi<houses.length; hi++) {
+        const ci = houses[hi].cats.findIndex(c=>c.name===name);
+        if (ci>=0) return renameCat(hi,ci);
+      }
+    }
+
+    function renderCatsOnMap(mode) {
+      const dayLayer = document.getElementById('catsDayLayer');
+      const nightLayer = document.getElementById('catsNightLayer');
+      const mouseDay = document.getElementById('mouseDayLayer');
+      const mouseNight = document.getElementById('mouseNightLayer');
+      if (dayLayer) dayLayer.innerHTML = '';
+      if (nightLayer) nightLayer.innerHTML = '';
+      const night = (mode === 'night' || mode === 'evening');
+      const showMouse = (mode === 'morning' || mode === 'night'); // cats can hunt sometimes incl. night
+      if (mouseDay) mouseDay.style.display = (!night && showMouse) ? 'block' : 'none';
+      if (mouseNight) mouseNight.style.display = (night && showMouse) ? 'block' : 'none';
+
+      // positions
+      const homePos = [ {x:150,y:245}, {x:360,y:255} ];
+      const roamPos = [ {x:330,y:330}, {x:740,y:345}, {x:520,y:420}, {x:620,y:300} ];
+
+      let roamIndex = 0;
+      houses.forEach((h, hi) => {
+        h.cats.forEach((cat, ci) => {
+          const home = night ? ((ci % 2) === 0) : false; // some cats return home in evening/night
+          const hunt = (showMouse && ci === 0 && hi === 0); // one cat hunts a mouse
+          let x,y;
+          if (night && home) { x = homePos[hi].x + (ci*18); y = homePos[hi].y + 10; }
+          else if (hunt && !night) { x = 390; y = 345; }
+          else if (hunt && night) { x = 800; y = 415; }
+          else { const p = roamPos[roamIndex % roamPos.length]; roamIndex++; x = p.x + (ci*12); y = p.y + (hi*10); }
+          const svg = catSvg(x,y,cat.name,cat.color,cat.name,mode,hunt);
+          if (night) { if (nightLayer) nightLayer.innerHTML += svg; }
+          else { if (dayLayer) dayLayer.innerHTML += svg; }
+        });
+      });
+    }
+
+    function renderChickensOnMap(mode) {
+      ensureChickenGroups();
+      const dayLayer = document.getElementById('chickensDayLayer');
+      const nightLayer = document.getElementById('chickensNightLayer');
+      if (dayLayer) dayLayer.innerHTML = '';
+      if (nightLayer) nightLayer.innerHTML = '';
+      const coop = chickenCoops[0];
+      if (!coop) return;
+      const night = (mode === 'night' || mode === 'evening');
+      if (night) {
+        if (nightLayer) {
+          const items = [];
+          coop.chickens.forEach((c,i)=> items.push(chickenSvg(745 + i*18, 505 + (i%2)*5, c.name, false, 0, 10)));
+          coop.chicks.forEach((c,i)=> items.push(chickenSvg(758 + i*14, 522, c.name, true, 0, 10)));
+          nightLayer.innerHTML = items.join('');
+        }
+      } else {
+        if (dayLayer) {
+          const items = [];
+          coop.chickens.forEach((c,i)=> {
+            const x = 120 + (i*70);
+            const y = 300 + (i%2)*20;
+            const dur = 4 + (i%3);
+            const delay = i*0.4;
+            items.push(chickenSvg(x,y,c.name,false,delay,dur));
+          });
+          coop.chicks.forEach((c,i)=> {
+            const x = 800 + (i*35);
+            const y = 510 + (i%2)*12;
+            items.push(chickenSvg(x,y,c.name,true,i*0.3,3+i));
+          });
+          dayLayer.innerHTML = items.join('');
+        }
+      }
+    }
+
+    function renderFarms() {
+      const tbody = document.getElementById('farmTableBody');
+      if (!tbody) return;
+      tbody.innerHTML = '';
+      farms.forEach((f, i) => {
+        const neglected = f.workedToday ? 0 : f.neglectedDays;
+        const failed = neglected >= 2;
+        const status = failed
+          ? '<span class="badge b-red">Dood / mislukt</span>'
+          : (f.workedToday ? '<span class="badge b-green">Verzorgd door boer</span>' : '<span class="badge b-orange">Vandaag niet verzorgd</span>');
+        const typeLabel = farmTypeLabels[f.type] || f.type;
+        const producedLabel = (!f.workedToday || failed) ? '0 (niet verzorgd)' : (f.producedToday + (isPlantFarm(f.type) ? ' zakken' : ' producten'));
+        const storedLabel = failed ? (isPlantFarm(f.type) ? '0 (mislukt)' : '0 (dieren dood)') : (f.stored + (isPlantFarm(f.type) ? ' zakken' : ' producten'));
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><strong class="editable" onclick="editFarmOnMap(${i})">${f.name}</strong></td>
+          <td>
+            <select onchange="setFarmType(${i}, this.value)" style="padding:4px 6px; border-radius:8px; border:1px solid #d6e3ef; font:inherit;">
+              ${Object.entries(farmTypeLabels).map(([k,v])=>`<option value="${k}" ${k===f.type?'selected':''}>${v}</option>`).join('')}
+            </select>
+          </td>
+          <td>${producedLabel}</td>
+          <td>${storedLabel}</td>
+          <td><span class="badge ${failed ? 'b-red' : (neglected===1?'b-orange':'b-green')}">${neglected}</span></td>
+          <td>${status}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+      renderFarmMap();
+    }
+
+    function editFarmOnMap(i) {
+      const f = farms[i]; if (!f) return;
+      openFarmEditor(i);
+    }
+
+    function openFarmEditor(i) {
+      const f = farms[i]; if (!f) return;
+      const modal = document.getElementById('farmEditModal');
+      document.getElementById('farmEditIndex').value = String(i);
+      document.getElementById('farmEditName').value = f.name;
+      document.getElementById('farmEditType').value = f.type;
+      document.getElementById('farmEditTitle').textContent = 'Bewerk ' + f.name;
+      modal.style.display = 'flex';
+    }
+    function closeFarmEditor() {
+      document.getElementById('farmEditModal').style.display = 'none';
+    }
+    function saveFarmEditor() {
+      const i = Number(document.getElementById('farmEditIndex').value);
+      const f = farms[i]; if (!f) return closeFarmEditor();
+      const name = document.getElementById('farmEditName').value.trim();
+      const type = document.getElementById('farmEditType').value;
+      if (name) f.name = name;
+      if (farmTypeLabels[type]) f.type = type;
+      closeFarmEditor();
+      renderFarms(); renderNames();
+    }
+
+    function setFarmType(i, type) {
+      const f = farms[i]; if (!f) return;
+      if (farmTypeLabels[type]) { f.type = type; renderFarms(); renderNames(); }
+    }
+
+    function renderFarmMap() {
+      const hasFarm = farms.length > 0;
+      const farm1 = farms[0];
+      const farm2 = farms[1];
+      const farm1El = document.getElementById('farmArea');
+      const farm2El = document.getElementById('farmArea2');
+      if (farm1El) farm1El.style.display = farm1 ? 'block' : 'none';
+      if (farm2El) farm2El.style.display = farm2 ? 'block' : 'none';
+      if (farm1) {
+        const title = document.getElementById('farmTitle');
+        const type = document.getElementById('farmTypeLabel');
+        const animals = document.getElementById('farmAnimals');
+        const barn = document.getElementById('farmBarn');
+        const cows = document.getElementById('farmCows');
+        if (title) { title.textContent = farm1.name; title.onclick = () => editFarmOnMap(0); title.classList.add('editable'); }
+        if (type) type.textContent = farmTypeLabels[farm1.type] || farm1.type;
+        const isPlant = isPlantFarm(farm1.type);
+        const isChickens = farm1.type === 'chickens';
+        const failed = (!farm1.workedToday && farm1.neglectedDays >= 1) || (farm1.neglectedDays >= 2);
+        if (animals) animals.style.display = (!isPlant && !isChickens && !failed) ? 'block' : 'none';
+        if (barn) barn.style.display = (!isPlant && !failed) ? 'block' : 'none';
+        if (cows) cows.style.display = (farm1.type === 'cows' && !failed) ? 'block' : 'none';
+      }
+      if (farm2) {
+        const f2Label = document.getElementById('farm2Label');
+        const f2Type = document.getElementById('farm2TypeLabel');
+        const f2Icon = document.getElementById('farm2Icon');
+        if (f2Label) { f2Label.textContent = farm2.name; f2Label.onclick = () => editFarmOnMap(1); f2Label.classList.add('editable'); }
+        if (f2Type) f2Type.textContent = farmTypeLabels[farm2.type] || farm2.type;
+        if (f2Icon) f2Icon.textContent = farm2.type === 'grain' ? '🌾' : (farm2.type === 'potatoes' ? '🥔' : (farm2.type === 'corn' ? '🌽' : (farm2.type === 'sheep' ? '🐑' : (farm2.type === 'goats' ? '🐐' : (farm2.type === 'pigs' ? '🐷' : (farm2.type === 'chickens' ? '🐔' : '🐄'))))));
+      }
+      // farm worker demo: only at farm 1 if worked today
+      const worker = document.getElementById('farmWorker');
+      if (worker) worker.style.display = (farm1 && farm1.workedToday) ? 'block' : 'none';
+    }
+
+    function toggleSkills(btn) {
+      const extra = btn.parentElement.parentElement.querySelector('.extra-skills');
+      if (!extra) return;
+      const open = extra.classList.toggle('open');
+      btn.textContent = open ? 'minder' : '+2 meer';
+    }
+
+    function updateQueenStrictness(value) {
+      const v = Number(value);
+      const name = names.queen || 'De koningin';
+      let text = '';
+      if (v <= 20) text = 'Erg vriendelijk: ' + name + ' laat de mensen alles zelf bepalen.';
+      else if (v <= 40) text = 'Vriendelijk: ' + name + ' geeft advies, maar mensen kiezen zelf.';
+      else if (v <= 60) text = 'Midden: ' + name + ' stuurt soms, maar tolereert eigen meningen.';
+      else if (v <= 80) text = 'Strict: ' + name + ' stuurt mensen vaak naar werk en taken.';
+      else text = 'Erg strict: ' + name + ' neemt de leiding en bepaalt wie waar werkt en wat iedereen doet.';
+      const el = document.getElementById('queenStrictnessText');
+      if (el) el.textContent = text;
+      const label = document.getElementById('queenRuleLabel');
+      if (label) label.textContent = name;
+    }
+
+    // Map zoom/pan
+    let mapZoom = 1;
+    let mapPan = {x:0, y:0};
+    let currentMode = 'midday';
+    function applyMapTransform() {
+      const canvas = document.getElementById('mapCanvas');
+      const label = document.getElementById('mapZoomLabel');
+      if (canvas) canvas.style.transform = `translate(${mapPan.x}px, ${mapPan.y}px) scale(${mapZoom})`;
+      if (label) label.textContent = Math.round(mapZoom * 100) + '%';
+    }
+    function setMapZoom(v) {
+      mapZoom = Math.min(1.7, Math.max(0.7, Number(v)/100));
+      applyMapTransform();
+    }
+    function autoFitMap() {
+      const builtCount = document.querySelectorAll('[data-building="true"][data-built="true"]').length;
+      const base = 100;
+      const extra = Math.max(0, builtCount - 6); // more buildings => zoom out
+      const target = Math.max(70, base - extra * 4);
+      const slider = document.getElementById('mapZoom');
+      if (slider) slider.value = String(target);
+      setMapZoom(target);
+    }
+    function setupMapPan() {
+      const viewport = document.getElementById('mapViewport');
+      if (!viewport) return;
+      let dragging = false; let startX=0; startY=0; let baseX=0; let baseY=0;
+      viewport.addEventListener('pointerdown', (e) => {
+        // don't start drag when clicking editable labels
+        if (e.target.closest('.editable')) return;
+        dragging = true; viewport.classList.add('dragging');
+        startX = e.clientX; startY = e.clientY; baseX = mapPan.x; baseY = mapPan.y;
+        viewport.setPointerCapture(e.pointerId);
+      });
+      viewport.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        mapPan.x = baseX + (e.clientX - startX);
+        mapPan.y = baseY + (e.clientY - startY);
+        applyMapTransform();
+      });
+      function endDrag(e){ dragging=false; viewport.classList.remove('dragging'); try{viewport.releasePointerCapture(e.pointerId);}catch(_){} }
+      viewport.addEventListener('pointerup', endDrag);
+      viewport.addEventListener('pointerleave', endDrag);
+      viewport.addEventListener('pointercancel', endDrag);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      renderNames();
+      renderFarms();
+      renderHouseCats();
+      renderCoops();
+      updateQueenStrictness(document.getElementById('queenStrictness')?.value || 50);
+      setupMapPan();
+      autoFitMap();
+      setTimeOfDay('midday', document.getElementById('btnMidday'));
+    });
   </script>
 </body>
 </html>
