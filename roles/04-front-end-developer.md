@@ -67,6 +67,13 @@ One main window. Suggested shell (the layout is yours to refine):
 └──────────────────────────────────────────────────────────────┘
 ```
 
+## Visual example (mockup)
+
+An illustrative HTML mockup exists at [`../mockups/dorp-kaart-voorbeeld.html`](../mockups/dorp-kaart-voorbeeld.html).
+It shows the intended table-first feel with colors, readable labels, and a friendly village look.
+The **Kaart** tab in that mockup is only an idea sketch for later; version 1 scope stays table-first
+(no map, no complex graphics). The required v1 screens are the four tables plus the recommended Events view.
+
 Notes:
 
 - The speed buttons are a **convenience** for testing and watching; 60× is
