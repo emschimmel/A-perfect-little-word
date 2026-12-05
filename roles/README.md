@@ -1,0 +1,124 @@
+# AI Game — Role Briefs
+
+Source spec: [`../first-draft.md`](../first-draft.md) (kept unchanged).
+
+This folder splits that single document into one brief per role, so several people
+can work in parallel without stepping on each other. Every requirement in the
+draft has an owner below — nothing was dropped.
+
+## The team
+
+| # | Role | Owns | Brief |
+|---|------|------|-------|
+| 01 | **Game designer / product owner** | Rules, numbers, priorities, acceptance | [01-game-designer.md](01-game-designer.md) |
+| 02 | **Simulation developer** | Swift game logic, autonomy, day loop, events | [02-simulation-developer.md](02-simulation-developer.md) |
+| 03 | **Persistence developer** | SQLite schema, save/load, migrations | [03-persistence-developer.md](03-persistence-developer.md) |
+| 04 | **Front-end developer** | SwiftUI window, tables, clock, controls | [04-front-end-developer.md](04-front-end-developer.md) |
+| 05 | **QA / playtester** | Test scenarios, bug reports, long-run checks | [05-qa-playtester.md](05-qa-playtester.md) |
+
+Shared documents:
+
+- [shared/glossary.md](shared/glossary.md) — one name for each concept.
+- [shared/data-contract.md](shared/data-contract.md) — the only agreed interface
+  between the simulation and the UI.
+- [shared/ui-feasibility.md](shared/ui-feasibility.md) — proof that the planned
+  UI compiles on the planning Mac, plus the constraints that follow from it.
+
+Roles 02 and 03 can be the same person on a small team; keep the two briefs
+anyway so the work stays separated.
+
+## The project in one paragraph
+
+A macOS game written in Swift. It simulates a small village: workers gather
+wood, iron and stone, process materials, learn skills at a school, live in houses
+with shared budgets, have children, and buy food at markets. A queen lives in the
+main building and injects money into the economy. One in-game day lasts 5 real
+minutes. In version 1 everything happens autonomously — the player watches tables.
+State lives in a SQLite file so the game continues where it left off. No complex
+graphics at the start.
+
+The project is developed on **two Macs** (designer's and front-end developer's)
+and shared through a **private git remote** (decision D-26). The game itself makes
+no network calls, saves are local to each machine, and nothing is published
+publicly. Both Macs are targets and run macOS 14 or newer (D-27).
+
+## Ground rules for everyone
+
+1. **The draft is the source of truth for rules.** Design decisions that are not
+   in the draft yet are recorded in the decision log in brief 01. If code and the
+   draft disagree, stop and ask the designer.
+2. **One owner per decision.** Each role decides inside its own area; cross-area
+   changes are requested, not made silently.
+3. **The engine and the UI only talk through**
+   [shared/data-contract.md](shared/data-contract.md). The UI reads snapshots; it
+   never reads the database or computes game rules.
+4. **Missing or ambiguous rule?** Add a `❓` line to brief 01 instead of inventing
+   a rule. Ambiguities already known are listed there as `D-01` … `D-25`, and the
+   settled multi-Mac/git constraints as `D-26` and `D-27`.
+5. **Names follow the glossary.** Use *house* for a residence and *workplace* for
+   a job building. Never use "worker building" for both.
+6. **Private git, local saves.** Source code is shared through a private remote
+   (D-26); never make it public, and never commit a SQLite save, backup, secret,
+   or `DerivedData`. The running game makes no network calls, and each Mac keeps
+   its own save file.
+
+## Requirement ownership map
+
+| Draft lines | Section | Primary owner | Support |
+|-------------|---------|---------------|---------|
+| 1–16 | Vision and building roster | Designer | — |
+| 18–35 | Skills and school rules | Designer | Simulation |
+| 37–52 | Resource types and crafting inputs | Designer | Simulation |
+| 54–61 | Money, wages, markets | Designer | Simulation |
+| 63–66 | Housing, tax, death | Designer | Simulation |
+| 68–77 | Starting workers, births, budgets | Designer | Simulation |
+| 79–85 | Child workers | Designer | Simulation |
+| 87–93 | The queen | Designer | Simulation |
+| 95–116 | Starting buildings, levels, upgrades, collapse | Designer | Simulation |
+| 118–120 | Time (5 minutes per day) | Simulation | Front-end |
+| 122–150 | Tables and information to show | Front-end | Designer |
+| 152–154 | SQLite persistence, autonomous v1 | Persistence | Simulation |
+
+## How work flows
+
+```
+designer writes a rule / number (01)
+        ↓
+simulation implements it + unit tests (02) ──→ data contract updated (shared)
+        ↓                                              ↓
+persistence stores the new state (03)          front-end displays it (04)
+        ↓                                              ↓
+        └──────────────→ QA verifies both (05) ←───────┘
+                               ↓
+                    designer accepts or rejects
+```
+
+Front-end work does **not** wait for the simulation: build the screens against
+mock snapshots first (see milestone M1 in brief 04).
+
+## Current status
+
+- The draft has been reviewed; the known gaps are catalogued as `D-01` … `D-25`
+  in brief 01, with two settled constraints (`D-26`, `D-27`).
+- The UI brief has been typechecked and linked against the macOS 14 API level on
+  the planning Mac — it is feasible. The front-end Mac (macOS 14+) still needs
+  Xcode installed before it can run or preview the app; the planning Mac has only
+  Command Line Tools. See [shared/ui-feasibility.md](shared/ui-feasibility.md).
+- **Blocking for a complete simulation:** money source and sinks, what crafting
+  actually produces, market pricing, balance numbers, autonomy priorities.
+- **Not blocked:** front-end can start today with mock data; persistence schema
+  can be drafted from the data contract; QA can write the test scenarios.
+
+## First-day checklist per role
+
+- **Designer:** read 01, answer the decisions marked *blocking*, fill the balance
+  tables.
+- **Simulation:** read 01 + 02 + the contract, create the `GameCore` package and
+  a day loop with placeholder rules clearly marked `TODO(design)`.
+- **Persistence:** read 03 + the contract, create the database file and the
+  first schema migration.
+- **Front-end:** install Xcode, clone the private repo (see the root
+  [`README.md`](../README.md)), read 04 + the contract, get a blank SwiftUI window
+  running, then build the Workers table with mock data.
+- **QA:** read 05, turn each draft rule into a test case, and flag rules that
+  cannot be tested yet because the designer has not decided them.

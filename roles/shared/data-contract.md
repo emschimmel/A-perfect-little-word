@@ -1,0 +1,260 @@
+# Engine ↔ UI Data Contract
+
+**Version 1 — draft.** Owner: simulation developer. Consumers: front-end and
+persistence. Changes are announced, never made silently; update this file and bump
+the version first.
+
+This is the only interface between the simulation and the front-end. The UI reads
+a `WorldSnapshot`; it never reads SQLite or calls engine rules. The persistence
+layer reads/writes the engine's `World`, not the snapshot.
+
+## Principles
+
+1. Snapshots are **immutable value types**. The UI only reads them.
+2. Snapshots contain **display-ready** values, but no formatting (formatting is
+   the UI's job). Example: `skills` is a list of levels, not a string.
+3. IDs are `Int64`, stable for the life of a worker/building/house, and unique
+   across reloads.
+4. Arrays have a stable, documented order (see each type) so the UI does not jump.
+5. No SwiftUI, Foundation UI, or SQLite types cross the boundary.
+6. A missing field is a request to the simulation developer — not a computation
+   inside a view.
+
+## Allowed UI computations
+
+Presentation only:
+
+- Formatting numbers, money, dates, plurals.
+- Sorting and filtering visible rows.
+- Summarising a list for display (e.g. "Wood 10 · Build 5 · +3 more").
+- Colours, badges, icons, disabled states, tooltips.
+
+Not allowed in the UI:
+
+- Capacity formulas, food consumption, wages, prices, starvation or death checks.
+- Deciding whether a worker may work or study.
+- Reading or writing SQLite.
+- Advancing the day.
+
+If a value requires a rule, the engine computes it and the contract carries it
+(e.g. `isStarving`, `activityText`).
+
+## Types (draft)
+
+```swift
+import Foundation
+
+public typealias ID = Int64
+
+public enum Sex: String, Codable, Sendable, CaseIterable {
+    case male, female
+}
+
+public enum WorkerKind: String, Codable, Sendable {
+    case child, adult
+}
+
+public enum WorkerActivity: String, Codable, Sendable {
+    case gatheringWood, gatheringIron, gatheringStone
+    case craftingWood, craftingIron, craftingStone
+    case building, upgrading
+    case studying, teaching
+    case trading, hunting, farming
+    case buyingFood, idle, dead
+}
+
+public enum Skill: String, Codable, Sendable, CaseIterable {
+    case woodWorking, ironWorking, stoneWorking, buildingEfficiency
+    case woodGathering, ironGathering, stoneGathering
+    case hunting, farming, trading, teaching
+}
+
+public struct SkillLevel: Codable, Hashable, Sendable, Identifiable {
+    public var skill: Skill
+    public var level: Int
+    public var id: Skill { skill }
+}
+
+public enum ResourceKind: String, Codable, Sendable, CaseIterable {
+    case wood, iron, stone, food, luxury
+}
+
+public struct ResourceAmount: Codable, Hashable, Sendable {
+    public var resource: ResourceKind
+    public var amount: Int
+}
+
+public enum BuildingType: String, Codable, Sendable, CaseIterable {
+    case main, house, school
+    case forge, stoneMasonry, woodWorker
+    case farmPlants, farmAnimals
+    case woodGathererOffice, ironGathererOffice, stoneGathererOffice, huntingOffice
+    case market
+}
+
+public enum BuildingStatus: String, Codable, Sendable {
+    case idle, active, upgrading, underConstruction
+}
+
+public enum EventKind: String, Codable, Sendable {
+    case birth, death, skillLearned, upgradeStarted, upgradeCompleted
+    case upgradeCancelled, buildingBuilt, buildingCollapsed
+    case marketOpened, starvationWarning, queenPurchase, gameOver
+}
+```
+
+### Worker
+
+```swift
+public struct WorkerView: Codable, Identifiable, Hashable, Sendable {
+    public var id: ID
+    public var name: String            // fixed for life
+    public var sex: Sex
+    public var kind: WorkerKind
+    public var ageInDays: Int          // suggested UI extra
+    public var activity: WorkerActivity
+    public var activityText: String     // plain words: "Studying iron working"
+    public var skills: [SkillLevel]     // only skills above 0, glossary order
+    public var homeID: ID?              // nil = homeless
+    public var homeName: String?        // convenience for the table
+    public var workplaceID: ID?         // nil = none
+    public var workplaceName: String?   // convenience for the table
+    public var studyingSkill: Skill?    // suggested UI extra: current study target
+    public var earnedYesterday: Int?    // suggested UI extra: coins earned
+}
+```
+
+### House
+
+```swift
+public struct HouseView: Codable, Identifiable, Hashable, Sendable {
+    public var id: ID
+    public var name: String
+    public var level: Int
+    public var capacity: Int            // residents allowed
+    public var residentIDs: [ID]
+    public var residentNames: [String]  // same order as residentIDs
+    public var householdBudget: Int     // coins
+    public var inventory: [ResourceAmount]
+    public var taxPerDay: Int
+    public var isStarving: Bool         // suggested: no money and no food
+}
+```
+
+### Other building
+
+```swift
+public struct BuildingView: Codable, Identifiable, Hashable, Sendable {
+    public var id: ID
+    public var name: String?            // optional; houses/main have their own views
+    public var type: BuildingType
+    public var level: Int
+    public var status: BuildingStatus
+    public var assignedWorkerIDs: [ID]
+    public var workerCapacity: Int
+    public var upgradeProgress: Double? // 0...1, nil when not upgrading
+    public var upgradeTargetLevel: Int? // nil when not upgrading
+}
+```
+
+### Queen / main building
+
+```swift
+public struct QueenView: Codable, Hashable, Sendable {
+    public var name: String             // "The Queen" unless decided otherwise
+    public var mainBuildingLevel: Int
+    public var moneySpentTotal: Int
+    public var moneyEarnedTotal: Int
+    public var dailyBudget: Int         // set by main building level
+    public var spentToday: Int
+    public var food: Int
+}
+```
+
+### Market (optional until D-04/D-05 are decided)
+
+```swift
+public struct MarketView: Codable, Identifiable, Hashable, Sendable {
+    public var id: ID
+    public var buildingID: ID
+    public var prices: [ResourceAmount] // reuse amount as price? see note below
+    public var workerIDs: [ID]
+}
+```
+
+> `prices` needs a proper `ItemPrice { item: String; price: Int }` once the
+> crafting output is defined (D-03). Do not ship the `ResourceAmount` shortcut.
+
+### Events
+
+```swift
+public struct GameEventView: Codable, Identifiable, Hashable, Sendable {
+    public var id: ID
+    public var day: Int
+    public var kind: EventKind
+    public var message: String
+}
+```
+
+### The snapshot
+
+```swift
+public struct WorldSnapshot: Codable, Sendable {
+    public var schemaVersion: Int       // == 1 for this contract
+    public var day: Int                 // starts at 1
+    public var dayProgress: Double      // 0...1 within the current day
+    public var isPaused: Bool
+    public var speed: Double            // 1, 2, 5, 60
+    public var workers: [WorkerView]    // sorted by name, then id
+    public var houses: [HouseView]      // sorted by name, then id
+    public var buildings: [BuildingView]// workplaces only; excludes houses and main
+    public var queen: QueenView
+    public var market: MarketView?      // nil until the first market exists
+    public var resourceTotals: [ResourceAmount] // whole village, glossary order
+    public var events: [GameEventView]  // newest first, max 200
+    public var isGameOver: Bool         // per D-18
+    public var savedAt: Date?
+}
+```
+
+## Controller (UI-facing)
+
+```swift
+@MainActor
+public protocol GameController: AnyObject {
+    var snapshot: WorldSnapshot { get }
+
+    func pause()
+    func resume()
+    func setSpeed(_ multiplier: Double) // 1, 2, 5, 60
+}
+```
+
+The app layer (front-end) wraps this in `@Observable` (macOS 14+) or an
+`ObservableObject` with `@Published` (older macOS). The engine's timer calls
+`advanceDay()` and then publishes a new snapshot. The UI must never call
+`advanceDay()` itself.
+
+Until the engine exists, implement `MockGameController` against this protocol.
+
+## Mapping to the four required tables
+
+| Draft table | Snapshot source | Required columns |
+|-------------|-----------------|------------------|
+| Workers | `workers` | name, activity, sex, child/adult, skills, home, workplace |
+| Houses | `houses` | name, level, capacity, household budget, inventories, resident names |
+| Other buildings | `buildings` | type, level, assigned worker count (vs capacity) |
+| Main building | `queen` | level, money spent, money earned |
+
+## Change process
+
+1. Propose the field and why a view needs it (front-end → simulation).
+2. Update this file and bump `schemaVersion`.
+3. Simulation adds it to the snapshot and the mock; persistence stores the
+   underlying state if needed.
+4. Front-end updates its mock, then the real screen.
+5. QA re-runs the table checks.
+
+Do not add fields that expose secrets of the engine (internal queues, raw
+weightings). If the UI needs a number, the engine should compute it, not explain
+it.

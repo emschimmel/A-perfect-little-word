@@ -1,0 +1,254 @@
+# AGENTS.md
+
+Instructions for AI coding agents working in this repository. Read this first and
+follow it for every task. It applies to the whole directory.
+
+## What this project is
+
+A macOS game written in Swift/SwiftUI: an autonomous village simulation. Workers
+gather wood, iron and stone, process materials, learn skills, live in houses with
+shared budgets, have children, and buy food. A queen spends money from the main
+building. One in-game day lasts 5 real minutes. Version 1 is a watch-it-sim with
+four tables and no player interference. State is stored in a SQLite file so the
+game continues after relaunch.
+
+**Current status: design/documentation only.** There is no Xcode project, no Swift
+source, and no database yet. Do not describe the app as buildable or runnable
+until that changes.
+
+## Two machines, one private repository
+
+The project is developed on two Macs and shared through a **private git remote**
+(decision D-26):
+
+| Machine | Role | Current setup |
+|---------|------|---------------|
+| Planning / designer Mac (this one) | Design, review, one of the two targets | macOS 26.6.2, Swift 6.3.3, Command Line Tools only, **no Xcode** |
+| Front-end Mac (daughter) | Development, the other target | macOS 14+, **Xcode not installed yet** — install it first |
+
+Both Macs are targets and must run macOS **14 or newer** (D-27). The game makes no
+network calls; git is only for moving source code, not for runtime features.
+Saves and databases stay local to each machine and are never committed.
+
+## Read in this order
+
+1. [`first-draft.md`](first-draft.md) — the original request. Do not edit it.
+2. [`README.md`](README.md) — setup and daily git workflow for both machines.
+3. [`roles/README.md`](roles/README.md) — team roles, ownership map, workflow.
+4. The role brief for the area you are changing, e.g.
+   [`01-game-designer.md`](roles/01-game-designer.md) for rules,
+   [`02-simulation-developer.md`](roles/02-simulation-developer.md) for logic,
+   [`03-persistence-developer.md`](roles/03-persistence-developer.md) for storage,
+   [`04-front-end-developer.md`](roles/04-front-end-developer.md) for UI.
+5. [`roles/shared/data-contract.md`](roles/shared/data-contract.md) — the only
+   interface between simulation and UI.
+6. [`roles/shared/glossary.md`](roles/shared/glossary.md) — vocabulary.
+7. [`roles/shared/ui-feasibility.md`](roles/shared/ui-feasibility.md) — what the
+   UI can and cannot do on macOS 14+.
+
+Precedence when documents disagree:
+
+1. The decision log in `roles/01-game-designer.md` (for game rules).
+2. `roles/shared/data-contract.md` (for the shape of UI data).
+3. `first-draft.md` (original intent).
+4. Everything else.
+
+## Hard rules
+
+1. **Git is private (D-26).** The source lives in a private remote; never make it
+   public and never publish a build. Before pushing, confirm the remote is
+   private; if it is public, stop and ask. Never commit saves, backups, secrets,
+   build output, or personal Xcode state. Do not commit or push unless the user
+   asks; when asked, make one focused commit and do not force-push or rewrite
+   history. The draft's original "do not commit" line is superseded by D-26 —
+   leave the draft itself unchanged.
+2. **Do not edit `first-draft.md`.** It is the original request, kept as a
+   historical record. Add clarifications to the role briefs and decision log
+   instead.
+3. **Do not invent game rules or balance numbers.** If a rule or number is
+   missing, add a `❓`/decision to `roles/01-game-designer.md` and report it in
+   your response. In code, use an explicit `TODO(design)` placeholder rather than
+   a silent guess.
+4. **Respect role boundaries.** Rules and numbers belong to the designer; the
+   simulation owns game logic; persistence owns the database; the front-end owns
+   SwiftUI; QA owns tests. Do not put game logic in the UI, and do not let
+   `GameCore` import SwiftUI or SQLite.
+5. **No runtime network or cloud.** The game must not call the network. A private
+   git remote is the only allowed online service; no analytics, telemetry,
+   third-party APIs, or cloud storage.
+6. **Never store secrets.** No API keys, tokens, credentials, certificates, or
+   `.env` files in the repo.
+7. **Do not install Xcode, add package dependencies, or change the deployment
+   target without asking.** Neither Mac currently has Xcode.
+8. **Do not delete or overwrite user work**, including saves, screenshots, or
+   uncommitted edits. If something looks stale or unfamiliar, inspect it first
+   and ask.
+9. **Ask before scope changes.** New screens, new building types, new resources,
+   or changes to the data contract need a decision, not a drive-by edit.
+
+## Environment facts
+
+| Item | Value |
+|------|-------|
+| Planning Mac | macOS 26.6.2, arm64, Swift 6.3.3 |
+| Front-end Mac | macOS 14 or newer, Xcode pending install |
+| macOS SDK here | 26.5 (Command Line Tools) |
+| Xcode here | **not installed** — only `/Library/Developer/CommandLineTools` |
+| Deployment target | macOS 14 or newer (verified against the API level) |
+| Version control | private git remote (D-26), never public |
+| Save location | per machine, `~/Library/Application Support/AIGame/game.sqlite` |
+
+Consequences:
+
+- `swiftc` can typecheck/compile code here, but neither Mac can run or preview the
+  app until Xcode is installed. Do not attempt to install Xcode yourself; tell
+  the user if a task needs it.
+- If you scaffold the app without Xcode, say explicitly that it is unverified in
+  a running window.
+- Xcode's first launch, signing, and asset catalogs are user actions.
+- Visual checks must be repeated on the front-end Mac once it has Xcode; the
+  feasibility check was run on the planning Mac.
+
+## Multi-machine workflow
+
+1. The remote is the shared source of truth. Pull before starting work and push
+   after a focused change. Use short-lived branches for anything larger than a
+   typo fix.
+2. If no remote is configured yet, **do not invent a URL**. Ask the designer for
+   the private repository URL; `README.md` contains the setup commands.
+3. Never commit:
+   - `game.sqlite`, `game.sqlite-wal`, `game.sqlite-shm`, `game.corrupt-*`,
+     `backups/`
+   - `DerivedData/`, `build/`, `.build/`, `.swiftpm/`
+   - `xcuserdata/`, `*.xcuserstate`, `.DS_Store`
+   - secrets, certificates, `.env`
+   `.gitignore` already covers these; keep it updated.
+4. Saves are per machine and are not synced by git. To reproduce a bug, copy the
+   save file manually (with the app closed) and say which machine it came from.
+5. A change is not done until it builds on its target Mac; for cross-cutting
+   changes, check both Macs (or state which one was not checked).
+6. Configure git identity separately on each Mac; do not set global identity on
+   someone else's account.
+
+## Planned architecture
+
+No code exists yet. When scaffolding, use this shape unless the user says
+otherwise:
+
+```
+ai-game/
+├── AGENTS.md
+├── README.md                    # setup + git workflow for both Macs
+├── .gitignore
+├── first-draft.md
+├── roles/
+├── AIGame.xcodeproj             # created in Xcode
+├── AIGame/                      # SwiftUI app target (App, views, controller)
+├── GameCore/                    # Swift package: model, rules, engine, snapshots
+│   ├── Sources/GameCore/
+│   └── Tests/GameCoreTests/
+└── Persistence/                 # SQLite save/load, migrations
+```
+
+Data flow, one direction only:
+
+```
+GameEngine.advanceDay()
+      ↓
+WorldSnapshot (immutable, see data contract)
+      ↓
+SwiftUI view with a GameController
+      ↓
+SQLite save of the completed day (via persistence, not the UI)
+```
+
+- `GameCore` is pure Swift: no SwiftUI, no SQLite, no file I/O.
+- All balance numbers live in one place (e.g. `GameCore/Sources/GameCore/Balance.swift`).
+- Randomness is seeded and the seed is saved; same state + same seed must produce
+  the same next snapshot.
+- IDs are `Int64`, allocated once, never reused.
+- The database file lives under the current user's Application Support, with
+  backups beside it. Never edit a user's save in place; copy it first.
+
+## Build and test
+
+There is nothing buildable yet. Once the project exists, the expected commands
+are:
+
+```sh
+# Pure logic and rules (works with Command Line Tools)
+swift test --package-path GameCore
+
+# App (requires Xcode on the machine running it)
+xcodebuild -project AIGame.xcodeproj -scheme AIGame -configuration Debug build
+```
+
+Until then, the only verified command is the UI feasibility typecheck pattern:
+
+```sh
+SDK=$(xcrun --sdk macosx --show-sdk-path)
+swiftc -typecheck -parse-as-library \
+  -sdk "$SDK" -target arm64-apple-macosx14.0 <file>.swift
+```
+
+Do not claim tests pass unless you actually ran them. If a command cannot run on
+the current machine, say so.
+
+## Coding conventions
+
+- Swift, macOS-only, SwiftUI for the app, SQLite for persistence.
+- No third-party dependencies without approval; prefer system frameworks.
+- UI reads `WorldSnapshot`; it never queries SQLite and never calls
+  `advanceDay()`.
+- Snapshots are immutable value types with stable array ordering (see the
+  contract). Views never mutate them.
+- Formatting, sorting and filtering are allowed in the UI. Capacity formulas,
+  prices, starvation, wages, and eligibility are rules and belong to the engine.
+- Keep the day loop deterministic; avoid unordered dictionary iteration in logic.
+- Keep game rules out of view code and out of database code.
+- Follow the glossary: **house** = residence, **workplace** = job building. Never
+  use "worker building" for both.
+- Money is an integer number of coins; resources are integer amounts; never show
+  negatives.
+- Match the existing document style when editing briefs: short sections, tables,
+  checkboxes, no marketing language.
+
+## Workflow for a task
+
+1. Identify which role owns the change; read that brief, the contract, and the
+   relevant decisions.
+2. Check the decision log and open decisions (`D-01` … `D-27`) before coding. If
+   your task depends on a blocking decision, stop and ask.
+3. Make the smallest change that satisfies the brief.
+4. If the data contract changes, bump `schemaVersion`, update the mock data and
+   the feasibility report, and tell the user.
+5. Add or update tests for logic. Update the QA scenarios
+   ([`05-qa-playtester.md`](roles/05-qa-playtester.md)) when behaviour changes.
+6. Verify: run the build/tests you can actually run; state what you could not
+   verify and why.
+7. Report changed files, decisions made, and anything blocked. Commit only when
+   the user asks.
+
+## Quality bar
+
+- Every implemented rule traces back to a decision or a draft line.
+- The simulation runs 30 in-game days without a crash, negative resources, or
+  impossible states (see QA brief).
+- Quit and relaunch restores the last completed day exactly on both Macs.
+- All four required tables show every column from lines 125–150 of the draft.
+- A new viewer can tell who is doing what and whether the village is healthy.
+
+## Facts not to get wrong
+
+- Two Macs, one private git remote (D-26); both are targets, minimum macOS 14
+  (D-27). The game itself is offline; saves stay local.
+- One day = 5 real minutes; pause stops time; speed only changes how fast days
+  pass, not what happens in a day.
+- Skill work threshold: 10 (5 for building efficiency).
+- Houses: level 1 holds 2 residents, up to 6 at the top level; max house level 10.
+- Gathering/crafting buildings: max level 20; main building: no maximum.
+- Starter village: 4 adults (2 male, 2 female), 2 houses, 1 main building, one
+  wood/iron/stone gatherer office, one hunting office, all level 1.
+- Unused building for 2 days → collapse; no house for 2 days → death; no money
+  and no food for 2 days → death; the queen cannot die.
+- Version 1 is autonomous: the UI is for watching, plus pause/speed.

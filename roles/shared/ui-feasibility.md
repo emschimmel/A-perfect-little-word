@@ -1,0 +1,134 @@
+# UI Feasibility Check
+
+**Date:** 5 December 2026
+**Scope:** `04-front-end-developer.md` and `shared/data-contract.md` against
+SwiftUI on the two target Macs (macOS 14+).
+**Method:** typecheck and link a prototype view using the same types, tables,
+clock, popovers and inspector; inspect the installed SDK and toolchain.
+
+The API check ran on the planning Mac. The front-end Mac is macOS 14+ but does not
+have Xcode yet, so its visual checks are still pending.
+
+## Verdict
+
+**Yes, the UI as briefed is possible.** Every column the original draft requires
+(lines 125–150) has a field in the data contract, and a prototype using those
+types compiles cleanly against the macOS 14 API level.
+
+Two practical points:
+
+1. **Xcode is not installed on either Mac.** The planning Mac has only the
+   Command Line Tools; the front-end Mac still has to install Xcode. The code
+   compiles with `swiftc`, but running the app, SwiftUI Previews, asset catalogs
+   and app packaging need Xcode. This is the one hard prerequisite.
+2. A handful of behaviours need a specific shape (popover anchor, separate clock,
+   skills sort key). All are small design decisions, not blockers; they are now
+   reflected in brief 04 and the contract.
+
+## Evidence
+
+| Check | Result |
+|-------|--------|
+| Planning Mac | MacBook Pro, arm64, macOS **26.6.2** |
+| Front-end Mac | macOS **14 or newer**, Xcode pending install |
+| Swift | **6.3.3**, target `arm64-apple-macosx26.0` |
+| macOS SDK | **26.5**, via Command Line Tools |
+| Xcode | ❌ not installed on either Mac (`/Library/Developer/CommandLineTools` is active here) |
+| Prototype typecheck, deployment target **macOS 14** | ✅ no errors or availability warnings |
+| Prototype link | ✅ arm64 Mach-O executable (542 KB) |
+
+The prototype covered: four tables with selection and sortable columns, custom
+cells, `.help` tooltips, a skills popover, an `.inspector` side panel, a
+`TimelineView` progress clock, pause/speed controls, a `TabView`, a menu command,
+number formatting and `@Observable`.
+
+Commands used (the prototype was a temporary file, not part of the project):
+
+```sh
+SDK=$(xcrun --sdk macosx --show-sdk-path)
+
+swiftc -typecheck -parse-as-library \
+  -sdk "$SDK" -target arm64-apple-macosx14.0 Prototype.swift
+
+swiftc -parse-as-library \
+  -sdk "$SDK" -target arm64-apple-macosx14.0 Prototype.swift -o Prototype
+```
+
+What this proves: the SwiftUI APIs, the data shape, and the deployment target are
+valid. What it does **not** prove: visual behaviour (tooltip timing, column drag
+resizing, redraw smoothness) — those are milestone M1/M2 checks with a running
+app window.
+
+## Requirement matrix
+
+Legend: ✅ verified possible · ⚠️ possible with the noted adjustment · ❌ needs a
+decision or prerequisite.
+
+### Data for the four required tables
+
+| Draft requirement | Contract field(s) | Verdict |
+|-------------------|-------------------|---------|
+| Worker name, activity, sex, child/adult, skills, home, workplace | `WorkerView` | ✅ all present |
+| House name, level, capacity, budget, resources, residents | `HouseView` | ✅ all present |
+| Building type, level, worker count | `BuildingView` | ✅ present; `buildings` excludes houses and main |
+| Main building level, money spent, money earned | `QueenView` | ✅ present |
+| Suggested age | `WorkerView.ageInDays` | ✅ present |
+| Suggested "studying X" / "earned yesterday" | added `studyingSkill`, `earnedYesterday` | ⚠️ contract extended |
+| Suggested "days until starvation" | not present | ⚠️ optional; needs an engine field |
+| Footer "population stable" | worker count only | ⚠️ optional; drop the word "stable" or add history |
+
+### Framework behaviour
+
+| Requirement | Verdict | Notes |
+|-------------|---------|-------|
+| One window, five tabs | ✅ | `TabView` / `WindowGroup` |
+| Four tables with scrolling | ✅ | SwiftUI `Table` |
+| Live update after a day | ✅ | publish one immutable snapshot per day |
+| Smooth day-progress bar | ✅ | `TimelineView`; do not regenerate the snapshot every second |
+| Pause / resume / speed | ✅ | controller protocol already in the contract |
+| Sortable columns | ✅ | `Table(sortOrder:)`; sort the array before passing it |
+| Sort by skills | ⚠️ | needs a presentation key (highest level, then sum) or left unsorted |
+| Full skill list | ✅ | `…` button popover, hover, or row inspector |
+| Hover tooltips | ✅ | `.help` |
+| Child/adult, homeless, starving badges | ✅ | `kind`, `homeID == nil`, `isStarving` |
+| Money formatting, thousands separators, aligned digits | ✅ | `formatted()`, `monospacedDigit()` |
+| Empty states | ✅ | normal SwiftUI conditionals |
+| Event log | ✅ | `List`, newest first, cap 200 |
+| Menu commands | ✅ | `.commands` |
+| Dark mode | ✅ | automatic |
+| Accessibility | ✅ | needs labels on custom cells (work item, not a blocker) |
+| User-resizable columns | ⚠️ | widths can be set; native drag-resize must be confirmed visually in M1 |
+| 200 workers scrolling | ⚠️ | expected fine; measure in M2 with the soft cap |
+| App icon / default size | ✅ | asset catalog via Xcode |
+| Relaunch shows the same view | ✅ | snapshot from persistence; no extra UI state |
+| UI never reads SQLite or rules | ✅ | contract supports it |
+| Target OS | ✅ | macOS 14+ on both Macs (planning Mac: 26.6.2; front-end Mac: 14+) |
+
+## Adjustments applied to the project
+
+- Contract: `buildings` explicitly excludes houses and the main building.
+- Contract: added optional `studyingSkill` and `earnedYesterday`.
+- Contract: added an "allowed UI computations" section (formatting/sorting yes,
+  rules no).
+- Brief 04: Xcode prerequisite, verified constraints, split clock, skills sort
+  key, popover/inspector guidance, column-resize check.
+
+## Risks and mitigations
+
+| Risk | Mitigation |
+|------|------------|
+| Xcode download/install is large | Install once on the front-end Mac before M0; nothing else can replace it for running/previewing |
+| Visual behaviours unverified by compile | Confirm in M1 on the front-end Mac: tooltips, column drag, popover anchoring |
+| Two Macs might behave differently | Both target macOS 14+; dev uses newer OS versions, so test once on the older macOS available |
+| Table redraw cost at population cap | Soft cap 200 (D-22), compact skills cell, measure in M2 |
+| Skills column is wide and ambiguous | 3 chips + `…`; explicit sort key or no sort |
+| macOS 14+ requirement excludes older Macs | This Mac is 26; if the app must run elsewhere, fall back to `ObservableObject` + List |
+| `isStarving` could be recomputed in the UI | Contract states it is engine-computed; QA test T-08 guards it |
+
+## Re-running the check
+
+Recreate a small prototype (or use the real app) and run the two commands above
+with a deployment target of macOS 14. For a full visual check, open the project in
+Xcode on the front-end Mac and compare against milestone M1. The pass condition is:
+all four required tables render, a day advances with one snapshot, and no table
+redraws every second. Repeat once on the designer's Mac before accepting v1.

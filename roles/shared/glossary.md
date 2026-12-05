@@ -1,0 +1,77 @@
+# Shared Glossary
+
+Use these words in code, UI labels, tests and role documents. When a term is
+missing, add it here first, then use it everywhere.
+
+## Time
+
+| Term | Meaning |
+|------|---------|
+| **Day** | One in-game day, numbered from 1. Always written "Day 12". |
+| **Tick / advanceDay** | The single operation that resolves one day. One day = one tick. |
+| **Real-time day** | 5 real minutes at 1× speed. Pause stops the clock, not the rules. |
+| **Speed** | Display-only multiplier (1×, 2×, 5×, 60×). It changes how fast days pass, never what happens in a day. |
+
+## People
+
+| Term | Meaning |
+|------|---------|
+| **Worker** | A person in the village. If context allows either, say "adult worker". |
+| **Adult** | A worker allowed to work (has reached a work threshold). |
+| **Child** | A worker who may only study and lives in a house. Counts against house capacity. |
+| **Queen** | The unkillable, non-working resident of the main building. Spends money. |
+| **Household** | All residents of one house, sharing the **household budget**. |
+| **Household budget** | Money pooled by a house; any resident may spend it. |
+| **Tax** | Small daily amount a resident pays to live in a house (recipient TBD, see D-02). |
+
+## Places
+
+| Term | Meaning |
+|------|---------|
+| **House** | A residential building (not a workplace). Has a fixed name, level, capacity, budget and inventory. |
+| **Workplace** | Any building where workers are assigned. Never call a house a "worker building". |
+| **Gathering office** | Wood, iron or stone gatherer office. |
+| **Crafting building** | Forge, stone masonry, wood worker. Turns raw resources into goods. |
+| **School** | Where workers learn skills; needs a teacher. |
+| **Market** | Where workers/queen buy and sell; appears later in the game. |
+| **Main building** | The queen's home; its level raises her spending limit and gives an overall efficiency boost. |
+
+## Rules and data
+
+| Term | Meaning |
+|------|---------|
+| **Skill** | One of the 11 abilities (wood/iron/stone working, building efficiency, wood/iron/stone gathering, hunting, farming, trading, teaching). |
+| **Skill level** | Integer level for one skill. Written `Wood 10`. |
+| **Work threshold** | Level needed to work in a skill: 10, or 5 for building efficiency. |
+| **Activity** | What a worker does during one day: gathering, crafting, building, studying, teaching, trading, hunting, farming, eating, idle. |
+| **Inventory** | Resources stored by a house or workplace (where exactly: D-14). |
+| **Resource** | wood, iron, stone, food, luxury goods. **Money** is separate. |
+| **Money / coins** | Integer currency. Write `1,240 coins`. Never "many money". |
+| **Wage** | Money a worker receives for a day of work. |
+| **Price** | Money asked for an item at a market. |
+| **Work-day** | One worker contributing one day to construction or upgrading. |
+| **Progress** | Accumulated work-days toward an upgrade; lost after 2 idle days. |
+
+## Engineering
+
+| Term | Meaning |
+|------|---------|
+| **Engine / GameCore** | The Swift package with all rules. Contains no UI and no database code. |
+| **World** | The complete mutable state of the village inside the engine. |
+| **Snapshot** | An immutable value (`WorldSnapshot`) copied out of the engine for the UI. Never mutated by the UI. |
+| **Event** | A dated line in the log: birth, death, upgrade completed, etc. |
+| **Seed / RNG seed** | Number that makes randomness reproducible; stored in the save. |
+| **Deterministic** | Same state + same seed ⇒ same next state. Required for tests and reloads. |
+| **Save** | The SQLite file with the last completed day. Lives in Application Support. |
+| **Mock snapshot** | Hand-written fake data used by the front-end before the engine exists. |
+| **Soak test** | Long autonomous run (e.g. 30 days) checking stability. |
+
+## Conventions
+
+- Dates: `Day <n>`; never a real calendar date in game text.
+- Skill list order (UI): crafting (wood, iron, stone, building), gathering (wood,
+  iron, stone), food (hunting, farming), then trading, teaching.
+- Money and resource amounts are integers; never show negative values.
+- Percentages only in the UI, never stored in the database.
+- Code identifiers in English; UI labels may be short ("Build", "Wood") but must
+  match this glossary's nouns.
