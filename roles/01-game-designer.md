@@ -30,9 +30,12 @@ the exact wording. This is the one-page version.
   iron / stone gatherer offices, hunting offices, markets.
 - **Skills (11):** wood working, iron working, stone working, building efficiency
   (crafting); wood / iron / stone gathering (gathering); hunting, farming (food);
-  trading; teaching.
-- **School:** one day per skill level; workers can learn several skills; level 10
-  required to work in a skill (5 for building); students earn nothing.
+  trading, teaching (support).
+- **School:** present at game start (never collapses from disuse). Teaching
+  requires a teacher role (any worker can teach; speed depends on teacher teaching
+  skill and school level). One day per skill level; workers can learn several
+  skills; level 10 required to work in a skill (5 for building); students earn
+  nothing.
 - **Resources:** wood, iron, stone, animals and plants (the latter two become
   food). Money is the internal currency. Crafting consumes wood / iron / stone;
   building consumes all three.
@@ -40,22 +43,36 @@ the exact wording. This is the one-page version.
   buy food at markets, sell what they make. A house pools money into one household
   budget; anyone in the house may spend it. No money and no food for 2 days →
   death.
-- **Housing:** level 1 holds 2 people, upgrades add rooms up to 6. Every worker
-  pays a small tax to live there. No house for 2 days → death.
+- **Housing:** every worker pays a small tax to live there. No house for 2 days
+  → death. A child can be born when the household has enough currency/food to
+  support it (D-34, D-39). House capacity is infinite (D-46, supersedes earlier
+  level-based capacity limits — confirm intended). A child can never live without
+  at least 1 adult in the home (D-37); an orphan dies after 1 day unless adopted
+  by a house that pays 100 currency to the queen and has enough food (D-45).
 - **Start:** 4 adults (2 male, 2 female) with gathering/hunting level 10 and
-  building level 5, each with a starting budget; 2 houses; 1 main building; 1
-  office per gathering type; scattered animals and plants. Everything level 1.
+  building level 5, each with a starting budget; 2 houses (each starts with 30
+  food); 1 main building; 1 school; 1 office per gathering type; 1 hunting office;
+  scattered animals and plants. Everything level 1. No designated first teacher
+  (D-38).
 - **Population:** a male and a female sharing a house may produce a child if
   there is room and budget. Children only study; once they reach the work
   threshold they become adults and may move house.
 - **Queen:** alone in the main building, cannot die, unlimited money but spends
   only what the main building level allows, shops for luxuries and food, never
-  works.
-- **Progression:** gathering and crafting buildings max level 20, houses max 10,
-  main building unlimited. Upgrades need a builder; 1–15 days; a builder works at
-  most one day in a row; 2 idle days lose progress; level 1 allows 1 worker, later
-  up to 6. Unused buildings collapse after 2 days. New buildings are built when
-  resources allow.
+  works. She is the source of currency entering the world (buys what she likes,
+  loves luxury) but prefers people not starve (D-44). Eats 20 food/day; main
+  building starts with 100 food (D-43).
+- **Progression:** gathering and crafting buildings max level 20; main building
+  unlimited. House max level/capacity previously limited (max 10, 2 up to 6) but
+  D-46 states infinite house capacity — needs confirmation. Upgrades need a
+  builder; 1–15 days; a builder works at most one day in a row; 2 idle days lose
+  progress; level 1 allows 1 worker, later up to 6. Main building never collapses.
+  School never collapses from disuse. Market collapses when unused for 2 days. A
+  house collapses only when no workers live in it, after 2 days with no one living
+  in it (D-31, D-36). New buildings are built when resources allow.
+- **Trading:** requires a built market. Selling costs a full day; buying costs no
+  time. Seller's trading skill level affects income. Cannot sell what you do not
+  have (D-33).
 - **Time:** 1 in-game day = 5 real minutes; every task lasts a full day.
 - **UI:** four tables — workers, houses, other buildings, main building — with the
   columns listed in lines 125–150.
@@ -72,14 +89,22 @@ Flagged here so they get decided once, not patched in code:
    (line 47), and a building activity (line 11).
 3. Learning costs a flat 1 day per level (line 32), but the school's efficiency
    depends on building + teaching level (line 10). Which one wins?
-4. "2 worker buildings" (line 75) almost certainly means 2 houses (line 9).
-5. "Unused for 2 days → collapse" (line 106) vs. houses with residents, the main
-   building, and markets — do they collapse?
+4. ~~"2 worker buildings" (line 75) almost certainly means 2 houses (line 9).~~
+   **Resolved (D-28):** means 2 houses.
+5. ~~"Unused for 2 days → collapse" (line 106) vs. houses with residents, the main
+   building, and markets — do they collapse?~~ **Resolved (D-31, D-36):** school
+   never collapses from disuse; markets collapse after 2 unused days; main building
+   never collapses; a house collapses only when no workers live in it, after 2 days
+   with no one living in it.
 6. "A worker does not need to work on a building … more than 1 day in a row"
    (line 113): may not, or is not required to? Progress is lost after 2 idle days
    (line 114), so the rotation matters.
 7. Level 1 = 1 worker, "after leveling up" = 6 (line 116). Is it 6 at level 2?
    Houses: 2 at level 1, 6 at level 10 — what about levels 2–9?
+8. Draft lines 46–47 list "money" under "resources not coming from land"; money is
+   **currency**, not a collectible resource (confirmed D-29). Draft lines 90/150
+   previously said "how huch/many money" — clarified to amount of money/coins in
+   the draft and glossary.
 
 ## Design backlog — decide these
 
@@ -88,11 +113,10 @@ release. Recommended answers are suggestions only.
 
 ### Economy
 
-- **D-01 `blocking` — Where does money enter the economy?** Wages must be paid by
-  someone. The only clearly unlimited source is the queen. *Recommendation:*
-  buildings have no money; the queen is the only buyer at first; workers earn by
-  selling goods/food to her, and by being paid a wage from a building treasury
-  that is refilled by market sales. Define the exact loop.
+- **D-01 `blocking` — Where does money enter the economy?** The queen is the source
+  of currency entering the world: she buys anything she likes (loves luxury) and
+  also prefers people not starve because they cannot buy food (D-44). Still open:
+  exact buy/sell loop, wages, and who pays workers for non-market work.
 - **D-02 `blocking` — Where does money leave?** Taxes and market fees must
   disappear from circulation, otherwise prices inflate forever. Decide who
   receives tax (queen? house? nothing?) and whether it is destroyed.
@@ -113,12 +137,15 @@ release. Recommended answers are suggestions only.
 - **D-07 `blocking` — Per-level tables.** Worker slots, upgrade work-days, and
   resource cost for every building at every level (1–20, houses 1–10). Without
   these, building and upgrading cannot be implemented.
-- **D-08 `blocking` — Production rates.** Units gathered per worker per day by
-  skill level; units processed by a forge/mason/wood worker per day; output per
-  farm and hunting office. How much do skill level and building level contribute?
-- **D-09 `blocking` — Food.** How much food does one worker eat per day? Does a
-  child eat less? How much food does the queen need? What do animals/plants yield,
-  and where is food stored?
+- **D-08 `blocking` — Production rates.** Base rates set: gatherers get 20
+  resources/day per worker (D-40); crafting consumes 10 input/day and produces 40
+  output/day if input is available (D-41). Still open: exact input/output per
+  profession (D-03), farm/hunting yields, and how skill/building level modify
+  these base rates.
+- **D-09 `blocking` — Food.** Adult food consumption is 10 food units/day (D-39).
+  Child consumes 5 food units/day (D-43). Queen consumes 20 food units/day and
+  main building starts with 100 food (D-43). Every house starts with 30 food
+  (D-42). Still open: animals/plants yield details, and where food is stored.
 - **D-10 `v1` — Skill effects.** What does each level of each skill change?
   Linear or diminishing? What is the maximum skill level? What do the trading and
   teaching levels actually alter?
@@ -136,22 +163,32 @@ release. Recommended answers are suggestions only.
 ### Population
 
 - **D-15 `v1` — Birth rules.** Chance per day? Fixed interval? Cost per child?
-  Maximum children per couple? What happens when the house is full?
+  Maximum children per couple? What happens when the house is full? Confirmed
+  constraints: needs spare house capacity slot and enough household currency
+  (D-34); mother cannot work the day she gives birth (draft) and the household
+  must have enough food/currency to cover that day (D-39).
 - **D-16 `v1` — Starting pairs.** The 4 starters must form at least one
   male/female pair in a house, or the population dies out. Is the assignment
   fixed or random? *Recommendation:* fixed, 1 male + 1 female per starting house.
 - **D-17 `v1` — Death and inheritance.** Who inherits personal money and the house
-  budget? Are children orphaned and re-housed, or do they die too? Is death
-  permanent for the worker table (removed or shown as history)?
+  budget? A child can never live without at least 1 adult in the home (D-37). If a
+  child remains in a house without parents, it dies after 1 day; another house can
+  adopt the orphan by paying 100 currency to the queen and having enough food to
+  support the child (D-45). Still open: inheritance of money/budget, and whether
+  death is permanent in the worker table/history.
 - **D-18 `v1` — End of game.** Can all workers die? What does the player see then
   — game over, restart, or an empty village that can recover? What is the goal or
   win condition, if any?
-- **D-19 `v1` — Teacher bootstrap.** No starter has teaching skill; the school
-  needs a teacher. How is the first teacher created? *Recommendation:* one
-  starter has teaching 1, or teaching can be self-studied at a penalty.
-- **D-20 `v1` — Housing edge cases.** Does a house with residents count as "used"
-  for the collapse rule? What does tax cost, and who collects it? Do children
-  count against capacity and tax?
+- **D-19 `v1` — Teacher bootstrap.** No starter has teaching skill and there is
+  no designated first teacher (D-38). If the game decides it is beneficial for the
+  community to have a teacher, a worker is appointed or volunteers. Still open:
+  the exact appointment/volunteer/priority rule (also see D-25).
+- **D-20 `v1` — Housing edge cases.** Collapse rule clarified: main building never
+  collapses; a house collapses only when no workers live in it, after 2 days with
+  no one living in it (D-36). A child can never live without at least 1 adult in
+  the home (D-37). House capacity is now stated as infinite (D-46, conflicts with
+  earlier capacity/level rules — needs designer confirmation). Still open: tax
+  cost/recipient, and whether children count against tax.
 
 ### Product scope
 
@@ -174,8 +211,27 @@ Record answers here, newest first. All other roles treat this as final.
 
 | ID | Date | Decision | Replaces |
 |----|------|----------|----------|
-| D-26 | 2026-12-05 | Development happens on two Macs with a **private** git remote; the draft's "do not commit / one MacBook" constraint is replaced. Nothing is published publicly. Saves and databases are never committed. | Draft line 1 |
+| D-46 | 2026-12-05 | A house has infinite resident capacity. **Conflict note:** this supersedes prior capacity limits (draft line 64/109, AGENTS "level 1 holds 2... up to 6... max house level 10", D-34 spare-room requirement). House levels may still exist but no longer gate capacity; designer should confirm intended meaning. | Draft lines 64, 109; D-34 (capacity part) |
+| D-45 | 2026-12-05 | If a child remains in a house without parents, it dies after 1 day. A house that has enough room can adopt an orphan child so it does not die, but only by paying 100 currency to the queen and having enough food to support the child. (With D-46 infinite capacity, "enough room" is always satisfied unless clarified.) | D-17 partial |
+| D-44 | 2026-12-05 | The queen is the source of currency entering the world: she buys anything she likes (loves luxury). She also prefers people not starve because they cannot buy food. | D-01/D-05 direction |
+| D-43 | 2026-12-05 | A child consumes 5 food units/day. The queen consumes 20 food units/day. The queen's main building starts with 100 food. | D-09 partial |
+| D-42 | 2026-12-05 | Every house starts with 30 food at game start. | — |
+| D-41 | 2026-12-05 | A crafting-category profession consumes 10 input resources per day and produces 40 output resources. If the required 10 input resources are not available, the 40 cannot be made. Specific input/output mappings per profession remain open (D-03, D-08). | — |
+| D-40 | 2026-12-05 | Every gatherer category worker gathers 20 resources per day (base rule). Exact resource type per office/skill and skill/building-level modifiers remain open (D-08). | — |
+| D-39 | 2026-12-05 | Every adult consumes 10 food units per day. Child food consumption remains open (D-09). Households can self-supply food by gathering/hunting/harvesting; otherwise they buy from a market. If a food-providing worker (e.g. a pregnant woman) cannot work for a day, the household must have enough food or currency to buy food. | — |
+| D-38 | 2026-12-05 | There is no designated first teacher at game start. If the game decides it is beneficial for the community to have a teacher, a worker is appointed (or a worker may volunteer). Appointment/volunteer priority rules remain open (D-25). | D-19 direction |
+| D-37 | 2026-12-05 | A child can never live without at least 1 adult in the home. Orphan re-housing/death consequences remain to be fully specified (D-17). | — |
+| D-36 | 2026-12-05 | The main building never collapses. A house collapses only when no workers live in it, after 2 days with no one living in it. | Draft line 106 / discrepancy 5 |
+| D-35 | 2026-12-05 | Trading and teaching belong to the **support** skill category. UI skill order: crafting (wood, iron, stone, building), gathering (wood, iron, stone), food (hunting, farming), support (trading, teaching). | — |
+| D-34 | 2026-12-05 | A child can be born only when the household has enough currency/food to support the child (and pregnancy means the mother cannot work that day; see D-39). **Capacity note:** original rule required a spare resident slot (level-1 house too small) — superseded by D-46 (infinite house capacity), pending designer confirmation. | — |
+| D-33 | 2026-12-05 | Trading requires a built market. Selling costs the seller a full day; buying costs no time. The seller's trading skill level determines income from selling an amount. A worker cannot sell what they do not have. Price/margin numbers remain open (D-04). | — |
+| D-32 | 2026-12-05 | A school cannot teach without someone in a teacher role. Any worker can be the teacher; teaching speed depends on the teacher's teaching skill level and the school level. Teacher bootstrap (no starter has teaching skill) remains open (D-19). | — |
+| D-31 | 2026-12-05 | A school exists at game start (level 1) and is never destroyed for being unused. A market is destroyed if unused for 2 days. Collapse rules for houses with residents and the main building remain open (discrepancy 5). | Draft line 106 (school/market exception) |
+| D-30 | 2026-12-05 | Building-efficiency work threshold is 5 (other work skills remain 10), so building can start earlier. Lower building skill means building/upgrading takes more resources and time; higher building skill reduces that. Exact time/resource formulas remain open (D-07, D-12). | — |
+| D-29 | 2026-12-05 | Money is currency (integer coins), not a collectible land resource. Draft wording "how many/huch money" (lines 90/150) means amount of money/coins; first-draft.md was updated to match. | Draft lines 46-47, 90, 149-150 (wording clarified) |
+| D-28 | 2026-12-05 | "2 worker buildings" in draft line 75 means 2 houses (residential). | Draft line 75 |
 | D-27 | 2026-12-05 | Both Macs are targets. Minimum deployment target is **macOS 14**. The front-end Mac currently has no Xcode; installing it is her first milestone. | — |
+| D-26 | 2026-12-05 | Development happens on two Macs with a **private** git remote; the draft's "do not commit / one MacBook" constraint is replaced. Nothing is published publicly. Saves and databases are never committed. | Draft line 1 |
 
 D-26 and D-27 are settled; do not reopen them without the designer. They are
 listed here because they override the original draft, which stays unedited as a

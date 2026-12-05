@@ -32,15 +32,15 @@ missing, add it here first, then use it everywhere.
 | **Workplace** | Any building where workers are assigned. Never call a house a "worker building". |
 | **Gathering office** | Wood, iron or stone gatherer office. |
 | **Crafting building** | Forge, stone masonry, wood worker. Turns raw resources into goods. |
-| **School** | Where workers learn skills; needs a teacher. |
-| **Market** | Where workers/queen buy and sell; appears later in the game. |
+| **School** | Where workers learn skills; needs a teacher present to teach. Present at game start and never collapses from being unused. |
+| **Market** | Where workers/queen buy and sell; must be built before trading can start. Collapses if unused for 2 days. |
 | **Main building** | The queen's home; its level raises her spending limit and gives an overall efficiency boost. |
 
 ## Rules and data
 
 | Term | Meaning |
 |------|---------|
-| **Skill** | One of the 11 abilities (wood/iron/stone working, building efficiency, wood/iron/stone gathering, hunting, farming, trading, teaching). |
+| **Skill** | One of the 11 abilities (wood/iron/stone working, building efficiency, wood/iron/stone gathering, hunting, farming, trading, teaching). Categories: crafting, gathering, food, support. |
 | **Skill level** | Integer level for one skill. Written `Wood 10`. |
 | **Work threshold** | Level needed to work in a skill: 10, or 5 for building efficiency. |
 | **Activity** | What a worker does during one day: gathering, crafting, building, studying, teaching, trading, hunting, farming, eating, idle. |
@@ -70,7 +70,7 @@ missing, add it here first, then use it everywhere.
 
 - Dates: `Day <n>`; never a real calendar date in game text.
 - Skill list order (UI): crafting (wood, iron, stone, building), gathering (wood,
-  iron, stone), food (hunting, farming), then trading, teaching.
+  iron, stone), food (hunting, farming), support (trading, teaching).
 - Money and resource amounts are integers; never show negative values.
 - Percentages only in the UI, never stored in the database.
 - Code identifiers in English; UI labels may be short ("Build", "Wood") but must
