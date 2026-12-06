@@ -27,8 +27,8 @@ Define how buildings are built/upgraded, costs, duration, and level limits.
 - Only buildings that are built should appear on map (UI rule; implies build state exists).
 
 ## Open (`TODO(design)`)
-- D-07 `blocking`: Worker slots for other building types, house slots at levels
-  2–9, upgrade work-days, and resource costs remain open.
+- D-07 `blocking`: Worker slots for other building types, upgrade work-days and
+  resource costs remain open. House slots by level are decided in D-142.
 - Can a level 1 building work during construction/upgrade, or is it paused?
 - D-12: Builder contribution and upgrade work-day calculations.
 - D-25: Exact ordering when a worker could both gather and build (skill vs house need vs building need).

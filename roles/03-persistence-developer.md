@@ -189,8 +189,14 @@ assigned once, never reused).
 2. In **one transaction**: update `game`, upsert changed rows, delete removed
    workers/buildings, append events, write the backup.
 3. Commit. Only then publish the snapshot to the UI.
-4. On quit, save the last completed day (again, no partial day).
+4. On quit, normally save the last completed day (no partial day), except for
+   the game-over state specified below.
 5. Write before the UI updates, so a visible day is always a saved day.
+
+**Game-over exception:** Persist the village state immediately after the last
+villager dies, even mid-day, so reopening restores game over and that village
+(D-152). Keep the previous save intact and notify the player if saving fails;
+simultaneous-event ordering remains a design question.
 
 Use prepared statements and a single serial queue/actor around the connection.
 

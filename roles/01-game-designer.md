@@ -89,7 +89,8 @@ the exact wording. This is the one-page version.
   The separate one-day parentless rule still applies (D-45/D-105); see
   `specs/population-lifecycle.md` for adoption conditions and deadlines.
 - **Start:** 4 adults (2 male, 2 female) with gathering/hunting level 10 and
-  building level 5, each with a starting budget; 2 houses (each starts with 30
+  building level 5, each with a starting budget; 2 houses, each with one male
+  and one female starter (D-141) and 30
   food); 1 main building; 1 school; 1 office per gathering type; 1 hunting office;
   scattered animals and plants. Everything level 1. No designated first teacher
   (D-38).
@@ -152,8 +153,8 @@ Flagged here so they get decided once, not patched in code:
    may not, or is not required to?~~ **Resolved (D-85):** consecutive work is
    permitted but not required. Progress is lost after 2 idle days.
 7. Workplace worker slots are decided for gathering/crafting buildings and
-   farms (D-78); capacities of other workplaces remain open. Houses: 2 residents
-   at level 1, 6 at level 10 — what about levels 2–9?
+   farms (D-78); capacities of other workplaces remain open. House capacity by
+   level is decided in D-142.
 8. Draft lines 46–47 list "money" under "resources not coming from land"; money is
    **currency**, not a collectible resource (confirmed D-29). Draft lines 90/150
    previously said "how huch/many money" — clarified to amount of money/coins in
@@ -176,9 +177,9 @@ release. Recommended answers are suggestions only.
   even at the expense of their own needs (D-139/D-140). The exact buy/sell loop, other income and details of this food
   payment remain open.
 - **D-02 `blocking` — Money leaving households.** The queen receives housing
-  tax and any market fees, if market fees are introduced (D-138). Whether market
-  fees exist, their amount, tax amounts and collection rules, and whether money
-  is destroyed elsewhere remain open.
+  tax and any market fees, if market fees are introduced (D-138). Sellers pay
+  no market fee when selling in v1 (D-147). Other market fees, tax amounts and
+  collection rules, and whether money is destroyed elsewhere remain open.
 - **D-03 `blocking` — Crafting goods.** Wood, iron and stone crafts use their
   respective raw materials (draft); named products, prices and skill thresholds
   are recorded in D-79. Additional inputs, quantities, random items, tool effects
@@ -192,14 +193,15 @@ release. Recommended answers are suggestions only.
   after workers, and is likely to buy unsold stock at day end (D-86); the
   probability, item selection, quantity and exact timing remain open. The
   definition of luxury for other rules is also open.
-- **D-06 `v1` — Starting money.** How much budget does each of the 4 starters get?
-  Is it equal? Does the queen start with a stock of goods?
+- **D-06 `v1` — Starting money.** All four starters get the same amount
+  (D-146); the amount remains open. Does the queen start with a stock of goods
+  beyond her 100 food?
 
 ### Production and balance
 
 - **D-07 `blocking` — Per-level tables.** Worker slots for other building types,
-  house capacity, upgrade work-days and resource costs remain open. Slots for
-  gathering/crafting buildings and farms are decided in D-78.
+  upgrade work-days and resource costs remain open. Slots for gathering/crafting
+  buildings and farms are decided in D-78; house capacity is decided in D-142.
 - **D-08 `blocking` — Production rates.** Gatherers get 20 resources/day per
   worker (D-40); farm and crafting output formulas per worker are decided in
   D-76, including crafting's 10 input units. Basic craft materials and named
@@ -240,9 +242,9 @@ release. Recommended answers are suggestions only.
   that day (D-39). A full house cannot
   have a child until it has a spare resident slot (D-34); exact timing and costs
   remain open.
-- **D-16 `v1` — Starting pairs.** How are the 4 starters assigned to the two
-  houses: fixed or random? *Recommendation:* fixed, 1 male + 1 female per
-  starting house.
+- **D-16 `v1` — Starting pairs.** Each starting house has one male and one
+  female adult (D-141); the starting professions are distributed randomly
+  subject to that constraint (D-145).
 - **D-17 `v1` — Death and inheritance.** Who inherits personal money and the house
   budget? D-37 normally requires an adult in the child's home; D-104–D-106
   specify a queen-directed transfer exception and preserve the separate
@@ -250,19 +252,24 @@ release. Recommended answers are suggestions only.
   food requirements (D-45/D-109/D-110). Still open: inheritance of money/budget,
   whether death is permanent in the worker table/history, and other interactions
   between child safety and adoption.
-- **D-18 `v1` — End of game.** Can all workers die? What does the player see then
-  — game over, restart, or an empty village that can recover? What is the goal or
-  win condition, if any?
+- **D-18 `v1` — End of game.** When no villagers (adults or children) remain
+  alive, show a game-over screen; the queen remains alive (D-148). The player
+  can start a new game or view the village (D-149). Starting a new game requires
+  confirmation and a local backup of the old game (D-150). Game over appears
+  immediately when the last villager dies (D-151); reopening the game restores
+  game over and the village as it was after that death (D-152). Event ordering,
+  backup retention/restoration and any win condition remain open.
 - **D-19 `v1` — Teacher bootstrap.** No starter has teaching skill and there is
   no designated first teacher (D-38). If the game decides it is beneficial for the
-  community to have a teacher, a worker is appointed or volunteers. Still open:
-  the exact appointment/volunteer/priority rule (also see D-25).
+  community to have a teacher, a worker is appointed or volunteers. A teacher
+  with no teaching skill can teach at a base rate; higher teaching skill increases
+  the rate (D-143). The formula and appointment/volunteer priorities remain open
+  (D-11/D-25).
 - **D-20 `v1` — Housing edge cases.** Collapse rule clarified: main building never
   collapses; a house collapses only when no workers live in it, after 2 days with
-  no one living in it (D-36). An assigned child counts as a person for D-88's
-  empty-status definition, but its interaction with D-36's collapse wording
-  remains open. House capacity is finite (max 6 resident slots at max level,
-  D-46; per-level table still open D-07). Still open: tax cost and collection, and
+  no one living in it (D-36). A house with an assigned child cannot collapse
+  from vacancy even when no adult lives there (D-144). House capacity is finite
+  (D-46/D-142). Still open: tax cost and collection, and
   whether children count against tax.
 
 ### Product scope
@@ -270,12 +277,14 @@ release. Recommended answers are suggestions only.
 _Specs: `specs/world-map-layout.md`, `specs/buildings.md`, `specs/construction-upgrades.md`, `specs/events-log.md`, `specs/save-time-controls.md`, `specs/jobs-assignment-ai.md`._
 
 - **D-21 `v1` — Player agency.** Pause, speed, optional renaming and queen
-  strictness are requested (D-54/D-58; see front-end brief). Restart and which
-  other mockup editing controls belong in the finished game remain open.
+  strictness are requested (D-54/D-58; see front-end brief). Starting a new game
+  is available on game over (D-149); other restart entry points and which mockup
+  editing controls belong in the finished game remain open.
 - **D-22 `v1` — Population cap.** Is there a maximum number of workers (for
   performance)? *Recommendation:* soft cap 200, log a warning.
 - **D-23 — Offline time.** No game time passes while the game is not running
-  (D-82); resume from the last completed saved day.
+  (D-82); normally resume from the last completed saved day. Game over is an
+  exception: restore the state immediately after the final death (D-152).
 - **D-24 `v1` — Naming.** D-58 settles that generated names are random and
   renaming is optional; D-64 limits all names to 20 user-perceived characters.
   The draft names workers and houses; village/animal naming and renaming are
@@ -312,6 +321,18 @@ Record answers here, newest first. All other roles treat this as final.
 
 | ID | Date | Decision | Replaces |
 |----|------|----------|----------|
+| D-152 | 2026-12-06 | If game over occurs mid-day, closing and reopening the game restores the game-over screen and the village state after the last villager's death. This is an exception to resuming from the last completed day. Simultaneous-event ordering remains open. | D-23/D-151 game-over persistence |
+| D-151 | 2026-12-06 | Game over appears immediately when the last living villager dies, rather than waiting until day end. D-152 decides persistence; ordering against simultaneous events remains open. | D-148 game-over timing |
+| D-150 | 2026-12-06 | Before starting a new game from game over, ask the player to confirm and preserve the old game as a local backup. Backup retention, restoration and restart from other entry points remain open. | D-149 restart save handling |
+| D-149 | 2026-12-06 | The game-over screen lets the player start a new game or view the village. D-150 specifies confirmation and backup; whether restarting is available elsewhere remains open. | D-18/D-21 game-over choices |
+| D-148 | 2026-12-06 | If all villagers die and only the queen remains, the game ends and shows a game-over screen. Adults and children both count as villagers; the queen cannot die. D-149–D-152 specify choices, timing and persistence; any win condition remains open. | D-18 game-over outcome |
+| D-147 | 2026-12-06 | In v1, sellers pay no market fee to the queen when selling goods at a market. Other possible market fees remain undecided. | D-02 seller market fee |
+| D-146 | 2026-12-06 | Each of the four starting adults receives the same amount of starting money. The amount is undecided; household money is shared as usual. | D-06 equal starting money |
+| D-145 | 2026-12-06 | Distribute the four starters and their professions randomly between the two houses, while keeping one male and one female adult in each house (D-141). | D-16 starter assignment |
+| D-144 | 2026-12-06 | A house with a child assigned to live there is not vacant and cannot collapse from vacancy solely because no adult lives there. The separate rules for children without a parent or adult still apply; vacancy counter timing and resets remain open. | D-36/D-88 child-only collapse |
+| D-143 | 2026-12-06 | An appointed teacher can teach without any teaching skill, at a base rate; higher teaching skill makes teaching faster. The base rate, formula, school-level effect and teacher selection remain open. | D-19 bootstrap partial |
+| D-142 | 2026-12-06 | House resident capacity is 2 at levels 1–2, 3 at 3–4, 4 at 5–6, 5 at 7–9, and 6 at level 10. Each increase adds one resident slot. | D-07 house capacity; D-46 detail |
+| D-141 | 2026-12-06 | At game start, each of the two houses contains one male and one female adult from the four starters. D-145 specifies random assignment of starters and professions. | D-16 partial |
 | D-140 | 2026-12-06 | For D-139's intermediate strictness levels, the queen provides the 15-food payment herself at less easy, medium, more strict, strict and very strict, as she does at friendly. Only at extremely strict does she demand it from other households. Shortages, ties and timing remain open. | D-139 intermediate modes |
 | D-139 | 2026-12-06 | Only teachers and builders receive a fixed payment: 15 food per worker per day. Initially and in friendly queen mode, the queen provides this food. In extremely strict mode, she demands that other households provide it, prioritizing the household with the most food even if that leaves it without enough for its own needs. This is food, not coins, and does not by itself determine other workers' sale income. D-140 decides intermediate levels; food shortages, ties, multiple recipients, payment timing and the queen's food source remain open. | D-01 compensation partial |
 | D-138 | 2026-12-06 | The queen receives housing taxes and any market fees. This specifies the recipient, not whether market fees exist or their amount. The ordinary sale price is not itself a market fee; workers can earn income by selling (D-33). Other money sinks, collection rules and the recipient of the separate D-92 charge remain open. | D-02 recipient partial |
@@ -364,7 +385,7 @@ Record answers here, newest first. All other roles treat this as final.
 | D-91 | 2026-12-06 | The queen has unlimited money, no spending limit and no shopping list. She wants to spend a lot regardless of her needs. This replaces the draft's main-building-level spending cap and D-86's reference to a limit. Her market-only, worker-first and likely-unsold-goods rules remain (D-86); exact purchase selection, probability, quantity and timing are open. | D-05/D-86 partial; draft queen spending cap |
 | D-90 | 2026-12-06 | Queen strictness defaults to friendly, with autonomous worker decisions. At less-easy strictness she can override jobs and adult learning; at medium, building decisions and women's desire for children; at more strict, a no-more-than-two-children rule and basic-goods purchase decisions; at strict, children's learning choices; at very strict, luxury purchase decisions; at extremely strict, she can override a woman's wishes and force a child even when she is the only adult in the house. See `specs/queen.md` for the relative scale and proposed extensions. Exact thresholds, cumulative behavior, decision mechanics and the interaction of extreme strictness with the two-child rule (D-81), partner, capacity, food and child-safety rules (D-34/D-37) remain open. | D-54/D-81 partial |
 | D-89 | 2026-12-06 | Animals are not dangerous to people in the current game. Each hunted wild animal provides the same 20 food regardless of type (D-74). Chickens, cats, mice and farm animals cannot be hunted by workers; their display is for entertainment, while chickens still provide backup food, cats catch mice, and each mouse close enough to a house consumes 5 food from that household every night. Fish are purely decorative. Mouse-to-house distance, multiple-house selection, insufficient food and event timing remain open. The non-hunting rule does not remove D-83's food from a coop animal dying after an overflow hatch. | D-61/D-71/D-74 partial |
-| D-88 | 2026-12-06 | A house is empty when zero people are assigned to live there. Any other building is empty on a day when zero people work there. Evaluate this daily and on the stated events: a child is born at the start of the day, or someone starts working at a building or leaves it to go home at the end of the day. This defines empty status, not a new collapse exception: the main building and school retain their exceptions (D-31/D-36). Exact day-counter boundaries/resets and how an end-of-day departure relates to that day's work remain open; the interaction of resident counts with D-36 and child-only households also needs clarification. | D-31/D-36 partial |
+| D-88 | 2026-12-06 | A house is empty when zero people are assigned to live there. Any other building is empty on a day when zero people work there. Evaluate this daily and on the stated events: a child is born at the start of the day, or someone starts working at a building or leaves it to go home at the end of the day. The main building and school retain their exceptions (D-31/D-36); D-144 clarifies child-only houses. Exact day-counter boundaries/resets remain open. | D-31/D-36 partial |
 | D-87 | 2026-12-06 | School runs from the start of daylight until 14:15. People learn only within this window; playing in the playground does not teach skills. After school, the playground keeps school-age children occupied; only school-age children use it. Children cannot buy anything at the market. The definition of school age and the interaction with work-based skill gains recorded at day end (D-68/D-72) remain open. The current 07:00 sunrise is a proposed visual schedule (D-48), not a newly confirmed engine time. | D-11/D-48/D-50 partial |
 | D-86 | 2026-12-06 | The greedy, luxury-focused queen injects money through purchases only at markets. Workers who want to buy have priority; the queen buys last. At the end of the day she is likely to buy unsold goods. D-91 supersedes the original spending-limit condition. Probability, selection and quantity of purchases, trade timing relative to the no-night-trading rule, and settlement details remain open. | D-01/D-04/D-05/D-44 partial |
 | D-85 | 2026-12-06 | A worker building or upgrading a building is not required to work on it for more than one day in a row; the worker may continue on consecutive days. Two idle days still cause upgrade progress to be lost. | D-12 partial; discrepancy 6 |
@@ -406,7 +427,7 @@ Record answers here, newest first. All other roles treat this as final.
 | D-49 | 2026-12-05 (proposed) | Chickens live in a chicken coop. Chickens are group animals and must live in a group of at least 3. Chickens go inside the coop at night. Egg rules are partially decided in D-55; chicken ownership and coop building rules remain open. | — |
 | D-48 | 2026-12-05 (proposed) | Village time is shown to the player as an in-world clock. One in-game day takes 5 real minutes, while villagers experience a full day clock. Sun rises at 07:00 and sets at 19:00. Villagers go to work/school after sunrise; just before sunset they go home. At night everyone is inside their house with lights on. (Exact minute-by-minute schedule still open.) | UI/sim schedule |
 | D-47 | 2026-12-05 | Storage capacity for currency and resources is infinite (no storage cap). | D-14 partial |
-| D-46 | 2026-12-05 | House resident capacity is finite: maximum 6 resident slots at maximum house level. Storage is infinite, not resident capacity (D-47). Per-level capacity table remains open (D-07). | Supersedes mistaken infinite-capacity note |
+| D-46 | 2026-12-05 | House resident capacity is finite: maximum 6 resident slots at maximum house level. Storage is infinite, not resident capacity (D-47). D-142 specifies capacity by level. | Supersedes mistaken infinite-capacity note |
 | D-45 | 2026-12-05 | If a child remains in a house without parents, it dies after 1 day. A house with a spare resident slot can adopt an orphan child so it does not die, but only by paying 100 currency to the queen and having enough food to support the child. | D-17 partial |
 | D-44 | 2026-12-05 | The queen was originally the source of currency entering the world: she buys anything she likes (loves luxury) and prefers people not starve. D-84 adds gathering chests as another source. | D-01/D-05 direction |
 | D-43 | 2026-12-05 | A child consumes 5 food units/day. The queen consumes 20 food units/day. The queen's main building starts with 100 food. | D-09 partial |
@@ -418,9 +439,9 @@ Record answers here, newest first. All other roles treat this as final.
 | D-37 | 2026-12-05 | A child normally needs at least 1 adult in the home. D-104–D-106 later specify an exception after a queen-directed transfer; other orphan re-housing and death interactions remain open (D-17). | — |
 | D-36 | 2026-12-05 | The main building never collapses. A house collapses only when no workers live in it, after 2 days with no one living in it. | Draft line 106 / discrepancy 5 |
 | D-35 | 2026-12-05 | Trading and teaching belong to the **support** skill category. UI skill order: crafting (wood, iron, stone, building), gathering (wood, iron, stone), food (hunting, farming), support (trading, teaching). | — |
-| D-34 | 2026-12-05 | A child can be born only when the house has a spare resident slot (capacity above current residents) and the household has enough currency/food to support the child. A level-1 house (capacity 2, 1 male + 1 female) cannot have a baby; the house must be upgraded so it has at least 3 capacity slots. Pregnancy means the mother cannot work that day (D-39). Exact capacity-per-level table remains open (D-07). | — |
+| D-34 | 2026-12-05 | A child can be born only when the house has a spare resident slot (capacity above current residents) and the household has enough currency/food to support the child. A level-1 house (capacity 2, 1 male + 1 female) cannot have a baby; the house must be upgraded so it has at least 3 capacity slots. Pregnancy means the mother cannot work that day (D-39). D-142 specifies capacity by level. | — |
 | D-33 | 2026-12-05 | Trading requires a built market. Selling costs the seller a full day; buying costs no time. The seller's trading skill level determines income from selling an amount. A worker cannot sell what they do not have. Price/margin numbers remain open (D-04). | — |
-| D-32 | 2026-12-05 | A school cannot teach without someone in a teacher role. Any worker can be the teacher; teaching speed depends on the teacher's teaching skill level and the school level. Teacher bootstrap (no starter has teaching skill) remains open (D-19). | — |
+| D-32 | 2026-12-05 | A school cannot teach without someone in a teacher role. Any worker can be the teacher; teaching speed depends on the teacher's teaching skill level and the school level. D-143 permits teaching without teaching skill; teacher selection and rates remain open (D-19). | — |
 | D-31 | 2026-12-05 | A school exists at game start (level 1) and is never destroyed for being unused. A market is destroyed if unused for 2 days. Collapse rules for houses with residents and the main building remain open (discrepancy 5). | Draft line 106 (school/market exception) |
 | D-30 | 2026-12-05 | Originally, the building-efficiency work threshold was 5 (other skills 10); D-77 supersedes these work thresholds. Lower building skill means building/upgrading takes more resources and time; higher building skill reduces that. Exact time/resource formulas remain open (D-07, D-12). | — |
 | D-29 | 2026-12-05 | Money is currency (integer coins), not a collectible land resource. References to money in the draft mean an amount of money/coins; the historical draft is not to be edited. | Draft lines 46-47, 90, 149-150 (wording clarified) |

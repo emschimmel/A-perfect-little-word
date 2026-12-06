@@ -4,13 +4,16 @@ Status: `Proposed` (D-14, D-36, D-37, D-45, D-47)
 
 ## Rules
 - House is a residence (not workplace).
-- Level 1 holds 2 residents; max 6 resident slots at max level; max house level 10 (D-46).
+- Resident capacity: levels 1–2: 2; 3–4: 3; 5–6: 4; 7–9: 5;
+  level 10: 6. Maximum house level is 10 (D-46/D-142).
 - Storage capacity for currency/resources is infinite (D-47).
 - Housing tax is paid to the queen; its amount and collection rules remain open
   (D-02/D-138).
 - A house collapses only when no workers live in it after 2 days with no one living in it (D-36).
 - A house is empty when no people are assigned to live there, not merely when
   its residents are away; evaluate daily and on the stated events (D-88).
+- A child-only house is not vacant and cannot collapse from vacancy solely
+  because it has no adult resident (D-144); child-safety rules still apply.
 - No house for 2 days -> worker death (draft line 74).
 - A child normally cannot live without at least 1 adult in the home (D-37).
   After a queen-directed transfer to a house without an adult, the child can
@@ -37,8 +40,7 @@ Status: `Proposed` (D-14, D-36, D-37, D-45, D-47)
   inheritance is separately open (D-17).
 - Construction/upgrade costs per level (D-07).
 - Move/adoption flow details.
-- D-88: A house with an assigned child is not empty; can it nevertheless
-  collapse under D-36, and how do the counters and child-safety rules interact?
+- Vacancy counter boundaries and reset timing remain open (D-88).
 - D-80: Furniture ownership and counter timing, household-size changes, maximum
   house level, material requirements and birth-risk interactions.
 

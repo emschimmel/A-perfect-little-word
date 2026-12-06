@@ -8,6 +8,8 @@ Define how currency enters, moves, and leaves the village.
 ## Confirmed / recorded rules
 - Money is shared as a **household budget** (draft lines 77-82); children cannot
   buy at markets (D-87).
+- Each of the four starting adults receives the same amount of starting money;
+  its amount remains open (D-146).
 - When an adult moves, old-household money stays there except for the
   food-related allowance in D-118 when sufficient food is unavailable. Money
   transferred for that allowance is not reserved in the new household (D-131).
@@ -26,6 +28,7 @@ Define how currency enters, moves, and leaves the village.
 - Housing taxes go to the queen. If market fees are introduced, they also go
   to the queen (D-138). This does not establish a market fee or redirect the
   ordinary sale price from the seller.
+- Sellers pay no market fee to the queen when selling goods in v1 (D-147).
 - In D-92's extreme-strictness case, the child's former household is charged
   1,000 coins or all its available money if less. The payment recipient is
   not yet specified.
@@ -34,11 +37,11 @@ Define how currency enters, moves, and leaves the village.
   food (D-42). Initial food for houses built later remains open.
 
 ## Open (`TODO(design)`)
-- D-02 `blocking`: Whether market fees exist and their amount; housing tax
+- D-02 `blocking`: Whether other market fees exist and their amount; housing tax
   amount, collection and treatment when a household cannot pay; whether money
   is destroyed elsewhere. Recipients are decided in D-138.
 - D-05 `v1`: Queen purchase probability, quantity, selection and timing.
-- D-06 `v1`: Starting money per adult/starter house; whether equal; queen
+- D-06 `v1`: Starting money amount per adult/starter house; queen
   starting goods apart from the decided 100 food. Her funds are unlimited (D-91).
 - Household budget spending limits outside the market and queen interactions.
   Inheritance is a separate open question (D-17).

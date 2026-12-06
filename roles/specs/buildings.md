@@ -11,8 +11,8 @@ Status: empty definition and evaluation events confirmed (D-88); other details p
 - Workplaces have workers/capacity and status.
 - A house is empty when zero people are assigned to live there; being away from
   home does not remove a resident's assignment (D-88). An assigned child counts
-  as a person, so a child-only house is not empty under this definition; whether
-  it can collapse under D-36's separate wording remains open.
+  as a person, so a child-only house cannot collapse from vacancy solely because
+  no adult lives there (D-144).
 - Any other building is empty on a day when zero people work there that day
   (D-88). A worker going home at the end of the day does not by itself mean
   nobody worked there during that day.
@@ -27,8 +27,7 @@ Status: empty definition and evaluation events confirmed (D-88); other details p
 - Counter boundaries and reset rules: how partial days and the stated events
   affect consecutive empty/in-use days and collapse timing (D-88).
 - Does an assigned worker who does no work count, and how is work at coops,
-  markets or the main building identified? Can a child-only house collapse
-  under D-36 despite not being empty under D-88?
+  markets or the main building identified?
 - Construction prerequisites and any additional types beyond the draft's
   listed buildings; the starting buildings are recorded in the designer
   summary / D-28. The draft's starting list excludes farms and markets.

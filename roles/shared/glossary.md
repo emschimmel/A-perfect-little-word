@@ -62,7 +62,7 @@ missing, add it here first, then use it everywhere.
 | **Event** | A dated line in the log: birth, death, upgrade completed, etc. |
 | **Seed / RNG seed** | Number that makes randomness reproducible; stored in the save. |
 | **Deterministic** | Same state + same seed ⇒ same next state. Required for tests and reloads. |
-| **Save** | The SQLite file with the last completed day. Lives in Application Support. |
+| **Save** | The local SQLite file, normally containing the last completed day; after game over it contains the post-death state even mid-day (D-152). Lives in Application Support. |
 | **Mock snapshot** | Hand-written fake data used by the front-end before the engine exists. |
 | **Soak test** | Long autonomous run (e.g. 30 days) checking stability. |
 

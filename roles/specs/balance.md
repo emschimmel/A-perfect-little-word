@@ -13,8 +13,8 @@ Fill one row per building type and level, or record an approved formula.
 | office (all) | 1 | 1 | ❓ | ❓ | ❓ | ❓ | |
 | gathering/crafting office or farm | 2 | 1 | ❓ | ❓ | ❓ | ❓ | D-78 |
 | gathering/crafting office or farm | 6 / 11 / 16 / 20 | 2 / 3 / 4 / 5 | ❓ | ❓ | ❓ | ❓ | D-78 |
-| house | 1 | 2 residents | ❓ | ❓ | ❓ | ❓ | |
-| house | 10 | 6 residents | — | — | — | — | maximum house level |
+| house | 1–2 / 3–4 / 5–6 / 7–9 | 2 / 3 / 4 / 5 residents | ❓ | ❓ | ❓ | ❓ | D-142 |
+| house | 10 | 6 residents | — | — | — | — | maximum house level (D-142) |
 | main | 1 | queen is sole resident | ❓ | ❓ | ❓ | ❓ | no maximum level |
 | school | 1 | ❓ | ❓ | ❓ | ❓ | ❓ | |
 
@@ -44,7 +44,8 @@ Fill one row per building type and level, or record an approved formula.
 | Other worker income | ❓; market sales are separate | D-01/D-33/D-139 |
 | Match bonus | ❓ | D-10 |
 | House tax amount and frequency | ❓; recipient is the queen | D-02/D-20/D-138 |
-| Starting budget per adult | ❓ | D-06 |
+| Seller market fee on a sale | None in v1; other market fees remain open | D-147 |
+| Starting budget per adult | ❓, equal for all four starters | D-06/D-146 |
 | Queen spending limit | None; unlimited funds | D-91 |
 | Gathering chest chance / reward | 0.5% / 1,000 coins; roll frequency open | D-84 |
 | Prices of food, wood, iron, stone and unspecified luxury items | ❓ | D-04 |

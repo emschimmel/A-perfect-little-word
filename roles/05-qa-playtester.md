@@ -46,8 +46,8 @@ Statuses: ⬜ not run · ✅ pass · ❌ fail · ⚠️ blocked by a design deci
 
 | ID | Scenario | Expected result | Status |
 |----|----------|-----------------|--------|
-| T-01 | Fresh start | Day 1; 4 adults (2 male, 2 female); 2 houses; main building; school; 4 gatherer/hunting offices; all level 1; no market or farm (draft). Starter household assignment remains open (D-16) | ⚠️ |
-| T-02 | Starting skills and money | Wood, iron, stone gathering and hunting starters have their respective skill at level 10; all four have building 5. Each has a starting budget, whose amount remains open (D-06) | ⚠️ |
+| T-01 | Fresh start | Day 1; 4 adults (2 male, 2 female); 2 houses, each with one male and one female starter (D-141); distribute the starters and professions randomly subject to that constraint (D-145), reproducibly for the same seed. Main building, school and 4 gatherer/hunting offices are level 1; no market or farm (draft) | ⬜ |
+| T-02 | Starting skills and money | Wood, iron, stone gathering and hunting starters have their respective skill at level 10; all four have building 5. Each receives the same starting amount, pooled into the household budget (D-146); the amount remains open (D-06) | ⚠️ |
 | T-03 | Daily activities | A chosen work/study task lasts a day; market buying costs no time (D-33), and eligible children may play after school (D-87). Exact clock/task transitions remain open | ⚠️ |
 | T-04 | Learning | Student earns nothing; learning rate awaits D-11. A child becomes an adult at level 10 in any skill; adults can work at level 1 (D-77) | ⚠️ |
 | T-05 | Skill display | Every worker's skills are visible and match the save | ⬜ |
@@ -61,13 +61,13 @@ Statuses: ⬜ not run · ✅ pass · ❌ fail · ⚠️ blocked by a design deci
 | T-13 | Queen | Never dies, never works, eats 20 food/day, starts with 100 food, has unlimited money and no spending limit, and injects currency alongside chest finds (D-43/D-44/D-84/D-91) | ⬜ |
 | T-14 | First market | Market appears once resources allow; trading happens only after it exists | ⬜ |
 | T-15 | Money | No negative budgets or wallets; queen spending and worker income balance as designed; no runaway inflation over 30 days | ⬜ |
-| T-16 | Persistence | Quit/relaunch restores the last completed day without duplicate events; no game time passes while closed (D-82) | ⬜ |
-| T-17 | Mid-day crash | Kill the app during a day; on relaunch the last completed day is intact | ⬜ |
+| T-16 | Persistence | Normally quit/relaunch restores the last completed day without duplicate events; no game time passes while closed (D-82). Game-over restoration is covered by T-22 | ⬜ |
+| T-17 | Mid-day crash | Kill the app during a normal day; on relaunch the last completed day is intact. Game-over restoration is covered by T-22 | ⬜ |
 | T-18 | Time | One day = 5 real minutes at 1×; pause stops progress; speed changes do not change outcomes | ⬜ |
 | T-19 | UI columns | Workers, houses, buildings and main building show every column required by lines 125–150 | ⬜ |
 | T-20 | Readability | A new viewer can answer "who is doing what?" and "is anyone starving?" without help | ⬜ |
 | T-21 | Soak 30 days | No crash, no negative resources, population/economy plausible, UI responsive at 1× and 60× | ⬜ |
-| T-22 | Last worker dies | Defined game-over/recovery behaviour from D-18 is what actually happens | ⚠️ |
+| T-22 | Last villager dies | Show game over immediately when no adults or children remain alive, while the queen remains alive (D-148/D-151). Do not end merely because the last adult dies if a child is alive. Offer a new game or viewing the village (D-149). Starting over requires confirmation and a local backup (D-150); after a mid-day game over, reopening restores game over and the post-death village (D-152). Simultaneous-event ordering and backup retention/restoration remain open | ⚠️ |
 | T-23 | Cross-Mac | The app builds and starts on both Macs (macOS 14+); a save copied manually between them loads at the same day; no save or build output is in git | ⬜ |
 | T-24 | Coop capacity and animals | At most 15 animals per coop including chicks and rooster; at most one rooster; map distinguishes hen, chick and rooster, with each chick near its own mother even after renaming (D-55) | ⬜ |
 | T-25 | Egg production | Test seeded 33% per hen/day; no eggs from rooster; show laid-today count and uncollected stock per coop (D-55) | ⬜ |
@@ -99,7 +99,7 @@ Statuses: ⬜ not run · ✅ pass · ❌ fail · ⚠️ blocked by a design deci
 | T-51 | Gathering chest | Seeded gathering chest chance is 0.5%, reward is 1,000 coins; verify deterministic continuation when timing, roll frequency and recipient are decided (D-84) | ⚠️ |
 | T-52 | Queen market priority | With scarce stock, interested workers buy before the queen; no market means no queen purchases, and empty or fully sold stock cannot be bought. Confirm no spending cap and likely purchase of leftover goods once probability, selection and day-end timing are decided (D-86/D-91) | ⚠️ |
 | T-53 | School and playground | School runs from daylight start until 14:15. Check learning only in that window, no learning through play, school-age-only playground use after school, and no market purchases by children (D-87). School-age eligibility, daylight time and work-based skill-gain timing remain open | ⚠️ |
-| T-54 | Building empty status | A house is empty only with zero assigned residents, including when residents are away; an assigned child makes a child-only house nonempty. Other buildings are empty on days when nobody works there. Re-evaluate daily and at child birth, work start and end-of-day departure; leaving after working does not erase that day's work (D-88). Check school/main-building collapse exceptions. Counter boundaries and child-only collapse interactions remain open | ⚠️ |
+| T-54 | Building empty status | A house is empty only with zero assigned residents, including when residents are away; an assigned child makes a child-only house nonempty and prevents collapse from vacancy (D-144). Other buildings are empty on days when nobody works there. Re-evaluate daily and at child birth, work start and end-of-day departure; leaving after working does not erase that day's work (D-88). Check school/main-building collapse exceptions. Counter boundaries remain open | ⚠️ |
 | T-55 | Craft inputs and capped pencil gain | Wood, iron and stone crafts use their respective raw materials; verify the household has the required input. Children cannot buy pencils at markets; a pencil skill gain cannot exceed level 40 (draft/D-73/D-76/D-87). Extra inputs and pencil use remain open | ⚠️ |
 | T-56 | Wildlife and hunting | Wild animals are not dangerous to people and yield 20 food regardless of type; workers cannot hunt chickens, cats, mice or farm animals. Fish have no gameplay effects. Coop overflow food and farm production remain available (D-74/D-83/D-89) | ⬜ |
 | T-57 | Mice and household food | Each mouse close enough to a house consumes 5 household food per night; cats can still catch mice (D-60/D-89). Test multiple mice, no negative food, catching and save/reload once proximity, insufficient food and event ordering are defined | ⚠️ |
@@ -118,6 +118,10 @@ Statuses: ⬜ not run · ✅ pass · ❌ fail · ⚠️ blocked by a design deci
 | T-70 | Teacher and builder food payment | Each teacher and builder receives a fixed 15 food per day; no other profession receives a fixed payment. Initially and at every level from friendly through very strict the queen provides it; at extremely strict she demands it from other households, prioritizing the most food even if their own needs are not met (D-139/D-140). Ties, insufficient food, multiple recipients and transfer timing remain open | ⚠️ |
 | T-71 | Mockup building popups | Rename each house, the main building, a farm and a coop using the labelled top-left field; verify the map and tables update, and reject blank or over-20-grapheme names. Map name clicks are not required. Open the school playground directly from the map, including by keyboard. Check compact, scrollable popups on a short screen | ⬜ |
 | T-72 | Mockup queen controls and location | Change strictness from each slider and verify the other slider and demo logbook match. Across the demo day and the market's "Koningin nu" button, check that the map, location list, market and throne-room figure agree; a hidden or closed market cannot contain her. No explanatory text covers the center of the throne room | ⬜ |
+| T-73 | House capacity by level | Verify resident capacity for every house level: 1–2 → 2, 3–4 → 3, 5–6 → 4, 7–9 → 5, and 10 → 6. At each increase, one extra slot becomes available; level 10 is the maximum (D-142) | ⬜ |
+| T-74 | First teacher | An appointed teacher with no teaching skill can teach at a base rate; higher teaching skill increases that rate (D-143). Exact rates, school-level effect and teacher selection remain open | ⚠️ |
+| T-75 | Child-only house vacancy | A house with an assigned child and no adult is not vacant and cannot collapse from vacancy solely for having no adult (D-144). Apply the separate parentless and no-adult child-safety deadlines; vacancy counter timing remains open | ⚠️ |
+| T-76 | Seller market fee | A seller pays no market fee to the queen when selling goods in v1 (D-147). Other possible market fees remain undecided | ⬜ |
 
 ## Balance probes (design feedback, not pass/fail)
 

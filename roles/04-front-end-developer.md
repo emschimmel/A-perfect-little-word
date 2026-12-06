@@ -218,9 +218,8 @@ visual style friendly, colorful, and readable. The reference mockup is
   are not new simulation rules.
 - The **demo plekken** control and the **baby** toggle are mockup-only: they
   change local preview data so the 2- and 3-floor layouts and the age-based
-  bedroom variants can be seen. House level to resident capacity is still an open
-  design question (D-07 / [`specs/houses.md`](specs/houses.md)), so no level
-  table is implied. The interior needs snapshot fields for household budget,
+  bedroom variants can   be seen. This control previews capacities independently of level; actual house
+  capacity follows D-142 ([`specs/houses.md`](specs/houses.md)). The interior needs snapshot fields for household budget,
   resources, residents, rooms and activities; the current data contract does not
   define them yet, so request them from the simulation role rather than reading
   the database in the UI.

@@ -9,6 +9,8 @@ Status: schedule and playground rules confirmed (D-87).
 - After school ends, school-age children can play in the playground to keep
   busy; only school-age children use it (D-87).
 - Children cannot buy anything at the market (D-87).
+- A teacher can teach without any teaching skill, at a base rate; higher
+  teaching skill makes teaching faster (D-143). The rates remain open (D-11).
 - A child's path to accelerated adulthood is reaching level 10 in a skill at
   school. Friendly children may prefer learning several skills to level 9;
   under extremely strict rule the queen favors reaching level 10 in one skill
@@ -45,6 +47,7 @@ Status: schedule and playground rules confirmed (D-87).
   07:00 is a proposed visual schedule (D-48).
 - How the learning window interacts with the day-end work skill rolls in
   D-68/D-72, and the school learning formula (D-11).
+- How the first teacher is selected or volunteers (D-19/D-25).
 
 ## Needed data-contract fields
 - school schedule/state (optional)

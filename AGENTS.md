@@ -240,7 +240,8 @@ the current machine, say so.
 - Every implemented rule traces back to a decision or a draft line.
 - The simulation runs 30 in-game days without a crash, negative resources, or
   impossible states (see QA brief).
-- Quit and relaunch restores the last completed day exactly on both Macs.
+- Quit and relaunch restores the last completed day exactly on both Macs,
+  except that a mid-day game over restores the post-death state (D-152).
 - All four required tables show every column from lines 125–150 of the draft.
 - A new viewer can tell who is doing what and whether the village is healthy.
 
