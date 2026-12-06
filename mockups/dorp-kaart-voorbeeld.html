@@ -56,6 +56,10 @@
   .btn.play { background: #eaf8f1; border-color: #9fd7bf; color: #2f8a5b; }
   .btn.pause { background: #fff4e5; border-color: #f2d09a; color: #c07a1a; }
   .btn.speed.active { background: #5b8def; color: white; border-color: #5b8def; }
+  .village-clock { display: flex; align-items: center; gap: 8px; padding: 5px 12px 5px 10px; background: #fff; border: 2px solid #e0e6f5; border-radius: 12px; }
+  .village-clock .clock-icon { font-size: 22px; line-height: 1; }
+  .village-clock .clock-time { font-size: 18px; font-weight: 800; color: #3a4a8f; font-variant-numeric: tabular-nums; }
+  .village-clock .sun-badge { margin-top: 0; padding: 4px 10px; font-size: 12px; }
   .clock { margin-top: 14px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
   .bar { flex: 1; min-width: 220px; height: 20px; background: #e9edf8; border-radius: 999px; overflow: hidden; border: 1px solid #d5dced; }
   .bar-fill { height: 100%; width: 52%; background: linear-gradient(90deg, #6ecb8b, #7cc8f5, #a7a0f7); border-radius: 999px; }
@@ -104,6 +108,22 @@
   .map-viewport.dragging { cursor:grabbing; }
   .map-canvas { transform-origin: 0 0; }
   .map-hint { font-size:12px; color:#6b728a; }
+  .stock-strip { display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; margin:10px 0 8px; padding:10px 14px; background:linear-gradient(90deg,#f7fbff,#f5faef); border:2px solid #e2ebdc; border-radius:14px; }
+  .stock-chips { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }
+  .stock-chip { display:inline-flex; align-items:center; gap:7px; padding:4px 11px 4px 8px; border-radius:999px; background:#fff; border:1px solid #e1e7f5; font-size:13px; font-weight:700; color:#55607a; }
+  .stock-chip .stock-icon { width:18px; height:18px; flex:none; }
+  .stock-chip .stock-count { font-size:14px; font-weight:800; color:#3a4a8f; min-width:1.2em; text-align:right; font-variant-numeric:tabular-nums; }
+  .stock-chip[data-kind="wood"] { background:#f4fbf1; border-color:#d3e8c8; }
+  .stock-chip[data-kind="animals"] { background:#fbf8f2; border-color:#e6ddcc; }
+  .stock-chip[data-kind="stone"] { background:#f6f8fb; border-color:#dbe2ea; }
+  .stock-chip[data-kind="iron"] { background:#f2f6fd; border-color:#d3dcec; }
+  .stock-chip[data-kind="plants"] { background:#f1fbf4; border-color:#cfe9d5; }
+  .stock-divider { width:1px; align-self:stretch; background:#dbe4d4; margin-left:auto; }
+  .stock-queen { display:flex; flex-direction:column; gap:3px; width:340px; max-width:100%; }
+  .stock-queen-label { font-size:12px; font-weight:800; color:#55607a; letter-spacing:0.2px; }
+  .stock-queen-label #queenRuleLabel { color:#a07a10; }
+  .stock-queen input[type=range] { width:100%; margin:0; }
+  .stock-queen-text { font-size:12px; color:#6b728a; line-height:1.35; }
   .editable:hover { filter: brightness(0.95); text-decoration: underline; text-decoration-style: dotted; }
   .name-pill { cursor:pointer; }
   .small-btn { border:1px solid #ccd6ea; background:#f7f9ff; border-radius:8px; padding:6px 10px; font-weight:700; cursor:pointer; margin-right:8px; }
@@ -147,15 +167,10 @@
   .story-card { background: #fff; border: 2px solid #e6ebf5; border-radius: 14px; padding: 14px; }
   .story-card h3 { margin: 0 0 6px; font-size: 16px; color: #3a4a8f; }
   .story-card p { margin: 0; color: #66708a; font-size: 14px; line-height: 1.4; }
-  .time-panel { margin-top: 14px; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
-  .time-card { background:#fff; border:2px solid #e6ebf5; border-radius:14px; padding:14px; }
-  .time-card h3 { margin:0 0 8px; font-size:16px; color:#3a4a8f; }
-  .time-big { font-size:28px; font-weight:800; color:#3a4a8f; margin-bottom:4px; }
   .time-small { color:#66708a; font-size:14px; line-height:1.45; }
   .sun-badge { display:inline-block; padding:6px 12px; border-radius:999px; font-weight:800; font-size:14px; margin-top:6px; }
   .sun-up { background:#fff4c7; color:#a06a00; border:1px solid #f0dea0; }
   .sun-down { background:#dfe7ff; color:#4a5ca8; border:1px solid #c8d5f5; }
-  .night-hint { margin-top:8px; font-size:13px; color:#6b728a; }
   @media (max-width: 700px) { body { padding: 10px; } h1 { font-size: 24px; } .content { padding: 14px; } th, td { padding: 10px 8px; font-size: 12px; } }
 </style>
 </head>
@@ -165,6 +180,11 @@
       <div class="toprow">
         <h1>AI Game — <span class="day">Dag 3</span></h1>
         <div class="controls">
+          <div class="village-clock" title="Tijd in het dorp">
+            <span id="clockSunMoon" class="clock-icon">☀️</span>
+            <span id="villageTime" class="clock-time">00:00</span>
+            <span id="sunBadge" class="sun-badge sun-down">🌙 Zon is onder</span>
+          </div>
           <button class="btn pause" id="pauseBtn" onclick="togglePause()">&#9208; Pauze</button>
           <button class="btn play" id="playBtn" onclick="togglePlay()" style="display:none;">&#9654; Speel</button>
           <button class="btn speed" onclick="setSpeed(this)">1x</button>
@@ -202,8 +222,15 @@
           <span class="map-hint" id="mapZoomLabel">100%</span>
           <span class="map-hint">Klik en sleep om de kaart te verplaatsen. De kaart zoomt automatisch uit als er meer gebouwen bijkomen.</span>
         </div>
-        <p class="map-hint" id="resourceSummary"></p>
-        <p class="map-hint">Bij te weinig voorraad toont deze mockup dat een werker een andere activiteit kiest; welke activiteit en de opbrengst voor het huishouden worden nog niet gesimuleerd. Ontdekking en zichtafstand zijn nog niet gesimuleerd: voor deze demonstratie zijn alle resources bekend.</p>
+        <div class="stock-strip" id="resourceSummary">
+          <div class="stock-queen">
+            <label class="stock-queen-label" for="queenStrictness"><span id="queenRuleLabel">Koningin</span> — strictheid</label>
+            <input id="queenStrictness" type="range" min="0" max="100" value="50" oninput="updateQueenStrictness(this.value)">
+            <div class="time-small stock-queen-text" id="queenStrictnessText">Midden: de koningin stuurt soms, maar tolereert eigen meningen.</div>
+          </div>
+          <div class="stock-divider" aria-hidden="true"></div>
+          <div class="stock-chips" id="stockChips" aria-live="polite"></div>
+        </div>
         <div class="map-wrap">
           <div class="map-viewport" id="mapViewport">
             <div class="map-canvas" id="mapCanvas">
@@ -1315,19 +1342,6 @@
           <div class="legend-item"><span class="swatch" style="background:#c9a27a;"></span>Kippenhok</div>
         </div>
 
-        <div class="time-panel">
-          <div class="time-card">
-            <h3>Tijd in het dorp</h3>
-            <div style="display:flex;align-items:center;gap:10px;">
-              <span id="clockSunMoon" style="font-size:22px; line-height:1;">☀️</span>
-              <div class="time-big" id="villageTime">00:00</div>
-            </div>
-            <div class="time-small" id="villageTimeText">Nacht. De zon is onder.</div>
-            <div id="sunBadge" class="sun-badge sun-down">🌙 Zon is onder</div>
-            <div class="night-hint">Voor ons duurt 1 dag 5 minuten. Voor de dorpelingen is dat een hele dag met een klok.</div>
-          </div>
-        </div>
-
         <div class="map-story">
           <div class="story-card">
             <h3>Wat zie je hier?</h3>
@@ -1340,12 +1354,6 @@
           <div class="story-card">
             <h3>Namen aanpassen</h3>
             <p>Klik op een naam op de kaart (dorp, huis, poppetje of dier) om die te veranderen. In de tabellen kun je ook op namen klikken.</p>
-          </div>
-          <div class="story-card">
-            <h3>Strictheid van de koningin</h3>
-            <p><span id="queenRuleLabel">Koningin</span> bepaalt hoeveel vrijheid iedereen krijgt.</p>
-            <input id="queenStrictness" type="range" min="0" max="100" value="50" oninput="updateQueenStrictness(this.value)" style="width:100%;">
-            <div class="time-small" id="queenStrictnessText" style="margin-top:6px;">Midden: de koningin stuurt soms, maar tolereert eigen meningen.</div>
           </div>
         </div>
       </div>
@@ -2041,8 +2049,13 @@
       layer.innerHTML = Object.entries(resourceNodes).flatMap(([kind, nodes]) =>
         nodes.map(node => `<g data-resource="${kind}" data-node="${node.id}" transform="translate(${node.x},${node.y})">${resourceShape(kind)}</g>`)
       ).join('');
-      setText('resourceSummary', 'Voorbeeldvoorraad op de kaart: ' + Object.entries(resourceNodes)
-        .map(([kind, nodes]) => `${resourceKinds[kind].label}: ${nodes.length}`).join(' · '));
+      const chips = document.getElementById('stockChips');
+      if (chips) {
+        chips.innerHTML = Object.entries(resourceNodes).map(([kind, nodes]) => {
+          const icon = `<svg class="stock-icon" viewBox="-14 -14 28 28" aria-hidden="true">${resourceShape(kind)}</svg>`;
+          return `<span class="stock-chip" data-kind="${kind}" title="${nodes.length} ${resourceKinds[kind].label} op de kaart">${icon}<span>${resourceKinds[kind].label}</span><span class="stock-count">${nodes.length}</span></span>`;
+        }).join('');
+      }
       autoFitMap();
     }
 
@@ -2383,7 +2396,6 @@
         night:     { icon: '🌙', text: 'Nacht. De zon is onder.', sun: '🌙 Zon is onder', sunClass: 'sun-down', overlay: 0.55 }
       };
       const c = config[mode];
-      setText('villageTimeText', c.text);
       setText('clockSunMoon', c.icon);
       const badge = document.getElementById('sunBadge');
       if (badge) { badge.textContent = c.sun; badge.className = 'sun-badge ' + c.sunClass; }
@@ -2416,7 +2428,7 @@
       else if (v <= 80) text = 'Strict: ' + name + ' stuurt mensen vaak naar werk en taken.';
       else text = 'Erg strict: ' + name + ' neemt de leiding en bepaalt wie waar werkt en wat iedereen doet.';
       const el = document.getElementById('queenStrictnessText');
-      if (el) el.textContent = text;
+      if (el) { el.textContent = text; el.title = text; }
       const label = document.getElementById('queenRuleLabel');
       if (label) label.textContent = name;
     }
