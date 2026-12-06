@@ -49,14 +49,14 @@ Statuses: ⬜ not run · ✅ pass · ❌ fail · ⚠️ blocked by a design deci
 | T-01 | Fresh start | Day 1; 4 adults (2 male, 2 female); 2 houses; main building; 4 gatherer/hunting offices; all level 1; every adult has a home and a workplace | ⬜ |
 | T-02 | Starting skills and money | Gathering starters at level 10, all starters building 5; each has the starting budget from the decision log | ⬜ |
 | T-03 | One task per day | A worker performs exactly one activity per day; changing activity happens only at a day boundary | ⬜ |
-| T-04 | Learning | One skill level per day; student earns nothing; level 10 unlocks work (5 for building) | ⬜ |
+| T-04 | Learning | Student earns nothing; learning rate awaits D-11. A child becomes an adult at level 10 in any skill; adults can work at level 1 (D-77) | ⚠️ |
 | T-05 | Skill display | Every worker's skills are visible and match the save | ⬜ |
 | T-06 | Birth | Only a male + female in one house, only with a spare resident slot and enough household budget/food to support the child (D-34, D-39, D-46); sex is random and never changes; child can only study; mother cannot work the birth day | ⬜ |
-| T-07 | Child becomes adult | At the work threshold the child becomes an adult and may move house | ⬜ |
+| T-07 | Child becomes adult | A child becomes an adult upon reaching level 10 in any skill, including building efficiency; level 9 does not suffice. An adult can work at level 1 (D-77) | ⬜ |
 | T-08 | Starvation | Household with 0 money and no food for 2 days loses a worker; left warning in events | ⬜ |
 | T-09 | Homelessness | Worker without a house for 2 days dies | ⬜ |
-| T-10 | Upgrade progress | Builder contributes at most 1 day in a row; 2 idle days lose progress; completed upgrade raises level and slots | ⬜ |
-| T-11 | Worker slots | Level 1 holds 1 worker; higher levels up to 6; assignment never exceeds capacity | ⬜ |
+| T-10 | Upgrade progress | Two idle days lose progress; a completed upgrade raises level and slots. Builder's one-day-in-a-row rule remains open (D-12) | ⚠️ |
+| T-11 | Worker slots | Gathering/crafting buildings and farms: 1–5 → 1, 6–10 → 2, 11–15 → 3, 16–19 → 4, level 20 → 5; test every boundary and never exceed capacity (D-78) | ⬜ |
 | T-12 | Collapse | Unused building collapses after 2 days (market yes; school never; main never; house only when no workers live in it for 2 days, D-31/D-36); workers/inventory handled sanely | ⬜ |
 | T-13 | Queen | Never dies, never works, eats 20 food/day, starts with 100 food, spends within main-building budget only, is the currency source (D-43, D-44) | ⬜ |
 | T-14 | First market | Market appears once resources allow; trading happens only after it exists | ⬜ |
@@ -90,6 +90,9 @@ Statuses: ⬜ not run · ✅ pass · ❌ fail · ⚠️ blocked by a design deci
 | T-42 | Resource object cap | Each kind is capped at 50 world objects, including undiscovered objects. Verify replenishment at 49 and 50, truncated random growth, independent caps per kind, space freed by collection, and unlimited stored resource units (D-47/D-69) | ⬜ |
 | T-43 | Crafting skill and building growth | Each crafting worker gets one seeded 1% skill roll after a worked day; failed rolls and capped skills do not count. Five actual gains across workers at one building upgrade it once without extra time/resources and reset its counter; other buildings are independent. Verify level maximum, simultaneous gains and counter/RNG save/reload. Work without input, builder attribution, ongoing upgrades and counter behavior at a building cap await D-72 details | ⚠️ |
 | T-44 | Skill maximum | For all 11 skills and each learning route, allow level 39 to reach 40 but never exceed 40. A successful roll at 40 changes nothing and does not count towards a crafting building upgrade (D-70/D-72/D-73) | ⬜ |
+| T-45 | Hunting yield | Each collected wild animal gives exactly 20 food to the hunter's household; two animals give 40, independently of farm production (D-74) | ⬜ |
+| T-46 | Farm yield and broodiness | Per farmer: skill 1/building 1 → 10 food; skill 40/building 20 → 120. Verify the D-76 exponential formula and per-worker rounding at all 40×20 combinations and sum different workers. Chicken farms do not become broody under the standalone coop rule (D-55/D-75); farm care remains open | ⚠️ |
+| T-47 | Crafting yield | Per worker, 10 input produces 10 at skill/building 1 and 50 at skill 40/building 20. Check all 40×20 combinations against D-76, round each worker before summing and produce nothing without enough input. Input competition remains open | ⚠️ |
 
 ## Balance probes (design feedback, not pass/fail)
 

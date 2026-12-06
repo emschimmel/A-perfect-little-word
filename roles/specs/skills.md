@@ -3,7 +3,9 @@
 Status: D-68/D-70–D-73 confirmed; detailed effects remain open.
 
 ## Rules
-- Work threshold is 10 for normal skills, 5 for building efficiency (D-30).
+- A child becomes an adult upon reaching level 10 in any skill, including
+  building efficiency. An adult can work in a profession at skill level 1
+  (D-77); the former work thresholds in D-30 no longer apply.
 - At the end of a day in which a gatherer actually collected a specific
   resource, roll once for that worker's corresponding skill: 1% chance of
   gaining one level. No resource collected means no roll (D-68). This is

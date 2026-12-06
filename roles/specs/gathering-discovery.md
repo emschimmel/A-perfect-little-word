@@ -8,8 +8,9 @@ This is a gameplay specification, not an implemented simulation.
   animals, stones, iron and plants (D-62).
 - A working hunter/gatherer collects two visible objects of the relevant kind
   per day. For D-40 gatherers, the two objects together represent the base
-  output of 20 resource units; hunting and plant-food yields remain open
-  (D-08/D-09/D-63). Objects are not inventory units.
+  output of 20 resource units. Each wild animal yields 20 food for the hunter's
+  household (D-74); plant-food yield remains open (D-09/D-63). Objects are not
+  generally equivalent to inventory units.
 - If fewer than two objects are available at the start of the day, the worker
   chooses another profession or learns instead, with household needs and queen
   strictness relevant to that choice (D-62/D-54).
@@ -39,7 +40,7 @@ This is a gameplay specification, not an implemented simulation.
 | Trees | Wood gathering | Wood |
 | Stones | Stone gathering | Stone |
 | Iron | Iron gathering | Iron |
-| Wild animals | Hunting | Edible; food yield not yet decided |
+| Wild animals | Hunting | 20 food points per animal for the hunter's household (D-74) |
 | Plants other than trees | Farming | Edible; food yield not yet decided |
 
 Hunting and farming remain in the food skill category (D-35), even when their
@@ -57,8 +58,8 @@ map objects are collected using these gathering rules.
 - **Discovery (D-66):** what is the skill-to-sight-distance formula, how do
   workers explore, when do they discover objects, and does knowledge persist or
   get shared? How does lack of knowledge affect task selection?
-- **Outputs (D-08/D-09/D-63):** what do wild animals and plants yield as food,
-  and how do skill and building levels change base production?
+- **Outputs (D-08/D-09/D-63):** what do plants yield as food, and how do skill
+  and building levels change other base production?
 - **Alternative tasks (D-25/D-54/D-63):** how are household needs, eligibility
   and queen strictness weighed when choosing work or study?
 

@@ -250,10 +250,11 @@ the current machine, say so.
   (D-27). The game itself is offline; saves stay local.
 - One day = 5 real minutes; pause stops time; speed only changes how fast days
   pass, not what happens in a day.
-- Skill work threshold: 10 (5 for building efficiency); every skill has a hard
-  maximum level of 40 (D-73).
+- A child becomes an adult at level 10 in any skill; adults may work at skill
+  level 1 (D-77). Every skill has a hard maximum level of 40 (D-73).
 - Houses: level 1 holds 2 residents, max 6 resident slots at max house level; max house level 10 (D-46). Storage capacity for currency/resources is infinite (D-47).
-- Gathering/crafting buildings: max level 20; main building: no maximum.
+- Gathering/crafting buildings and farms: max level 20 and 1–5 worker slots
+  according to D-78; main building: no maximum.
 - Starter village: 4 adults (2 male, 2 female), 2 houses, 1 main building, 1
   school, one wood/iron/stone gatherer office, one hunting office, all level 1.
 - School exists at start and never collapses from disuse; markets collapse after 2
@@ -268,8 +269,9 @@ the current machine, say so.
   appoint/volunteer when beneficial (D-38).
 - Base rates: adult eats 10 food/day, child eats 5 food/day, queen eats 20
   food/day (D-39, D-43). Every house starts with 30 food; main building starts
-  with 100 food (D-42, D-43). Gatherers get 20 resources/day (D-40); crafting
-  consumes 10 input/day and produces 40 output/day if input is available (D-41).
+  with 100 food (D-42, D-43). Gatherers get 20 resources/day (D-40); farm and
+  crafting output use the per-worker D-76 formulas, with 10 input per crafting
+  worker when available.
 - Names are randomly generated, optionally editable and at most 20
   user-perceived characters (D-58, D-64).
 - Chickens, coop capacity and eggs: see `roles/specs/chickens.md` and D-55/D-57.

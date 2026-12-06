@@ -17,7 +17,7 @@ missing, add it here first, then use it everywhere.
 | Term | Meaning |
 |------|---------|
 | **Worker** | A person in the village. If context allows either, say "adult worker". |
-| **Adult** | A worker allowed to work (has reached a work threshold). |
+| **Adult** | A worker allowed to work; a child becomes an adult at level 10 in any skill (D-77). |
 | **Child** | A worker who may only study and lives in a house. Counts against house capacity. |
 | **Queen** | The unkillable, non-working resident of the main building. Spends money. |
 | **Household** | All residents of one house, sharing the **household budget**. |
@@ -42,7 +42,7 @@ missing, add it here first, then use it everywhere.
 |------|---------|
 | **Skill** | One of the 11 abilities (wood/iron/stone working, building efficiency, wood/iron/stone gathering, hunting, farming, trading, teaching). Categories: crafting, gathering, food, support. |
 | **Skill level** | Integer level for one skill; hard maximum 40 (D-73). Written `Wood 10`. |
-| **Work threshold** | Level needed to work in a skill: 10, or 5 for building efficiency. |
+| **Adulthood threshold** | Level 10 in any one skill makes a child an adult; adults can work with skill level 1 (D-77). |
 | **Activity** | What a worker does during one day: gathering, crafting, building, studying, teaching, trading, hunting, farming, eating, idle. |
 | **Inventory** | Resources stored by a house or workplace (where exactly: D-14). Storage capacity for currency/resources is infinite (D-47). |
 | **Resource** | wood, iron, stone, food, luxury goods. **Money** is separate. |

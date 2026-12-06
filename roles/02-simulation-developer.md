@@ -40,11 +40,11 @@ From [`../first-draft.md`](../first-draft.md); numbers come from brief 01.
    prevents any further gain, including through school (D-70/D-73). Crafting
    work has its own daily 1% roll; every five
    actual gains at a building automatically upgrade it, subject to its maximum
-   (D-72). Threshold 10 to work, 5 for building; multiple skills per worker.
+   (D-72). Children become adults at level 10 in any skill; adults can work at
+   skill level 1 (D-77); multiple skills per worker.
 4. **Production.** Gathering offices collect wood/iron/stone; hunting and farms
    produce food; forge, stone masonry and wood worker turn raw resources into
-   goods and consume inputs; yields depend on building level and the matching
-   worker skill (D-07, D-08).
+   goods and consume inputs; per-worker farm and crafting yields use D-76.
 5. **Money.** Workers earn at work (bonus for a matching skill), sell goods on
    markets, buy food; the house pools money into a household budget; the queen
    spends according to the main building level (D-01 … D-06).
@@ -57,7 +57,7 @@ From [`../first-draft.md`](../first-draft.md); numbers come from brief 01.
    main building's limit.
 9. **Buildings.** Start set from lines 96–104; automatic construction when
    resources allow; upgrades by builders (1–15 days, progress lost after 2 idle
-   days); worker slots 1 → 6; unused buildings collapse after 2 days; new
+   days); gathering/crafting/farm worker slots 1 → 5 (D-78); unused buildings collapse after 2 days; new
    buildings appear automatically.
 10. **Time.** One task per worker per day; one day = 5 real minutes (the clock is
     driven outside the engine, but the engine only knows "days").
@@ -90,7 +90,7 @@ Version 1 is autonomous; optional renaming and queen strictness are player
 settings (D-54/D-58). The AI *is* the gameplay. The following priority list is
 an implementation proposal only, not a decided rule (D-25):
 
-1. Children: continue school until they reach a work threshold (draft; D-25).
+1. Children: continue school until they reach level 10 in any skill (D-77).
 2. Students: finish the current skill level.
 3. Workers with a valid assignment: work.
 4. Otherwise, in order: eat/buy food if the household is short, upgrade a

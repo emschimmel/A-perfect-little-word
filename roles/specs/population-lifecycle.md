@@ -19,14 +19,14 @@ Define birth, aging, adulthood, death, and adoption.
 - No house for 2 days -> worker death (draft line 74).
 - No money and no food for 2 days -> death (draft lines 58-59).
 - Queen cannot die (draft line 89).
+- A child becomes an adult upon reaching level 10 in any skill, including
+  building efficiency; adults can work with skill level 1 (D-77).
 
 ## Open (`TODO(design)`)
 - D-15 `v1`: When does a couple try for a child (probability, cooldown,
   exact food/money conditions)?
 - D-16: How are the starting adults assigned to the two houses?
 - D-37 details: "adult in the home" exact rule during moves/deaths same tick.
-- Aging/adulthood threshold: clarify the draft's conflicting work-threshold and
-  highest-skill wording (designer discrepancy 1).
 - How do D-37 and D-45 interact when a child has no parents at home but another
   adult is present?
 - Gender representation details beyond draft (be respectful/consistent; follow design decisions).

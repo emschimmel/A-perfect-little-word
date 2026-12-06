@@ -8,9 +8,13 @@ Define how buildings are built/upgraded, costs, duration, and level limits.
 ## Confirmed / recorded rules
 - Buildings can be upgraded by skilled workers (draft).
 - Upgrade gets cheaper/faster with more skilled workers (building efficiency) (draft line 56).
-- Efficiency skill threshold is 5 (draft line 96).
-- Building max levels: houses max 10 (D-46); gathering/crafting buildings max 20;
+- Adults may work at skill level 1; children become adults at level 10 in any
+  skill, including building efficiency (D-77).
+- Building max levels: houses max 10 (D-46); gathering/crafting buildings and
+  farms max 20 (D-78);
   main building no maximum (draft).
+- Gathering/crafting buildings and farms have worker capacity 1 at levels 1–5,
+  2 at 6–10, 3 at 11–15, 4 at 16–19 and 5 at level 20 (D-78).
 - Crafting workers' actual skill-level gains from D-72 rolls share a counter per
   building. Every five gains trigger one automatic building level, with no
   extra construction time or resource costs; the counter resets. Existing
@@ -18,7 +22,8 @@ Define how buildings are built/upgraded, costs, duration, and level limits.
 - Only buildings that are built should appear on map (UI rule; implies build state exists).
 
 ## Open (`TODO(design)`)
-- D-07 `blocking`: Per-level tables for worker slots, upgrade work-days, and resource cost for every building at every level.
+- D-07 `blocking`: Worker slots for other building types, house slots at levels
+  2–9, upgrade work-days, and resource costs remain open.
 - Can a level 1 building work during construction/upgrade, or is it paused?
 - D-12: Builder contribution and ambiguous one-day-in-a-row wording.
 - D-25: Exact ordering when a worker could both gather and build (skill vs house need vs building need).

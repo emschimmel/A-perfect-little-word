@@ -21,6 +21,7 @@ requirements specification, not an implemented simulation.
 - Each collected egg adds **5 food points** to the collector's house.
 - After **2 days without eggs being collected**, all hens become broody and lay
   no eggs for **7 days**.
+- This broodiness rule applies to standalone coops, not chicken farms (D-75).
 - The coop table columns are name; counts of roosters, hens and chicks; eggs
   laid today, uncollected and incubating; status (normal or broody); rooster,
   hen and chick names; and an
@@ -46,7 +47,8 @@ requirements specification, not an implemented simulation.
 - ❓ How are competing collectors ordered and how is food credited if a
   collector's home changes?
 - ❓ How do coops relate to chicken farms and their two-day care/failure rule
-  (D-52)? Who owns, builds and places coops, and are any present at game start?
+  (D-52)? The broodiness exception is decided (D-75). Who owns, builds and
+  places coops, and are any present at game start?
 - ❓ D-59 establishes that the rooster and chicks count in three-animal
   foraging groups at a full coop. Does the proposed minimum group of three in
   D-49 use the same composition, and what happens if a group becomes too small?

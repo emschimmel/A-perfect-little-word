@@ -31,9 +31,9 @@ De uitgewerkte regels zijn per element losgetrokken naar `roles/specs/`:
 | Economie/geld | `specs/economy-money.md` | D-01, D-02, D-05, D-06, D-44 |
 | Grondstoffen/items | `specs/resources-items.md` | D-03, D-14, D-47 |
 | Verzamelen en ontdekken | `specs/gathering-discovery.md` | D-62, D-63, D-65–D-71 |
-| Productie-snelheden | `specs/production-rates.md` | D-08, D-40, D-41, D-52 |
+| Productie-snelheden | `specs/production-rates.md` | D-08, D-40, D-41, D-74–D-76 |
 | Balanswaarden | `specs/balance.md` | D-07, D-08, D-10 |
-| Boerderijen | `specs/farms.md` | D-52 |
+| Boerderijen | `specs/farms.md` | D-52, D-75, D-76, D-78 |
 | Kippenhokken, kippen en eieren | `specs/chickens.md` | D-49, D-55 |
 | Katten en muizen | `specs/cats-and-mice.md` | D-56, D-60, D-61 |
 | Dieren/wildlife | `specs/animals-wildlife.md` | wilde dieren en vissen |
@@ -69,8 +69,8 @@ the exact wording. This is the one-page version.
 - **School:** present at game start (never collapses from disuse). Teaching
   requires a teacher role (any worker can teach; speed depends on teacher teaching
   skill and school level). One day per skill level; workers can learn several
-  skills; level 10 required to work in a skill (5 for building); students earn
-  nothing.
+  skills; a child becomes an adult upon reaching level 10 in any skill; adults
+  can work at level 1 (D-77); students earn nothing.
 - **Resources:** wood, iron, stone, animals and plants (the latter two become
   food). Money is the internal currency. Crafting consumes wood / iron / stone;
   building consumes all three.
@@ -91,8 +91,8 @@ the exact wording. This is the one-page version.
   scattered animals and plants. Everything level 1. No designated first teacher
   (D-38).
 - **Population:** a male and a female sharing a house may produce a child if
-  there is room and budget. Children only study; once they reach the work
-  threshold they become adults and may move house.
+  there is room and budget. Children only study; once they reach level 10 in at
+  least one skill they become adults and may move house (D-77).
 - **Queen:** alone in the main building, cannot die, unlimited money but spends
   only what the main building level allows, shops for luxuries and food, never
   works. She is the source of currency entering the world (buys what she likes,
@@ -102,7 +102,8 @@ the exact wording. This is the one-page version.
   level 10 with max 6 resident slots at top level (D-46); main building unlimited.
   Upgrades need a builder; 1–15 days; the draft's one-day-in-a-row wording is
   ambiguous (discrepancy 6 / D-12); 2
-  idle days lose progress; level 1 allows 1 worker, later up to 6. Main building
+  idle days lose progress; workplace capacity increases from 1 to 5 for
+  gathering/crafting buildings and farms (D-78). Main building
   never collapses. School never collapses from disuse. Market collapses when unused
   for 2 days. A house collapses only when no workers live in it, after 2 days with
   no one living in it (D-31, D-36). New buildings are built when resources allow.
@@ -121,8 +122,9 @@ the exact wording. This is the one-page version.
 
 Flagged here so they get decided once, not patched in code:
 
-1. Child work threshold: line 34 says level 10 (5 building); line 84 says "the
-   highest skill level determines" — no fixed number.
+1. ~~Child work threshold: line 34 says level 10 (5 building); line 84 says "the
+   highest skill level determines" — no fixed number.~~ **Resolved (D-77):**
+   level 10 in any skill marks adulthood; adults may work at skill level 1.
 2. "Farming" is a skill (line 27), a resource that does *not* come from land
    (line 47), and a building activity (line 11).
 3. Learning costs a flat 1 day per level (line 32), but the school's efficiency
@@ -137,8 +139,9 @@ Flagged here so they get decided once, not patched in code:
 6. "A worker does not need to work on a building … more than 1 day in a row"
    (line 113): may not, or is not required to? Progress is lost after 2 idle days
    (line 114), so the rotation matters.
-7. Level 1 = 1 worker, "after leveling up" = 6 (line 116). Is it 6 at level 2?
-   Houses: 2 at level 1, 6 at level 10 — what about levels 2–9?
+7. Workplace worker slots are decided for gathering/crafting buildings and
+   farms (D-78); capacities of other workplaces remain open. Houses: 2 residents
+   at level 1, 6 at level 10 — what about levels 2–9?
 8. Draft lines 46–47 list "money" under "resources not coming from land"; money is
    **currency**, not a collectible resource (confirmed D-29). Draft lines 90/150
    previously said "how huch/many money" — clarified to amount of money/coins in
@@ -172,18 +175,18 @@ release. Recommended answers are suggestions only.
 
 ### Production and balance
 
-- **D-07 `blocking` — Per-level tables.** Worker slots, upgrade work-days, and
-  resource cost for every building at every level (1–20, houses 1–10). Without
-  these, building and upgrading cannot be implemented.
-- **D-08 `blocking` — Production rates.** Base rates set: gatherers get 20
-  resources/day per worker (D-40); crafting consumes 10 input/day and produces 40
-  output/day if input is available (D-41). Still open: exact input/output per
-  profession (D-03), farm/hunting yields, and how skill/building level modify
-  these base rates.
+- **D-07 `blocking` — Per-level tables.** Worker slots for other building types,
+  house capacity, upgrade work-days and resource costs remain open. Slots for
+  gathering/crafting buildings and farms are decided in D-78.
+- **D-08 `blocking` — Production rates.** Gatherers get 20 resources/day per
+  worker (D-40); farm and crafting output formulas per worker are decided in
+  D-76, including crafting's 10 input units. Still open: exact crafting
+  input/output types (D-03), plant yields and other production modifiers.
 - **D-09 `blocking` — Food.** Adult food consumption is 10 food units/day (D-39).
   Child consumes 5 food units/day (D-43). Queen consumes 20 food units/day and
   main building starts with 100 food (D-43). Every house starts with 30 food
-  (D-42). Still open: animals/plants yield details, and where food is stored.
+  (D-42). Wild animals yield 20 food each (D-74); plant yields and food storage
+  details remain open.
 - **D-10 `v1` — Skill effects.** What does each level of each skill change?
   Linear or diminishing? What do the trading and teaching levels actually alter?
   Every skill has a hard maximum of level 40 (D-73); a successful roll at the
@@ -280,9 +283,14 @@ Record answers here, newest first. All other roles treat this as final.
 
 | ID | Date | Decision | Replaces |
 |----|------|----------|----------|
+| D-78 | 2026-12-06 | Gathering buildings, crafting buildings and farms have a maximum building level of 20 and worker capacity by building level: 1–5 → 1, 6–10 → 2, 11–15 → 3, 16–19 → 4, 20 → 5. This is separate from house resident capacity. Other building types' capacity remains open. | D-07 partial; draft worker-slot rule |
+| D-77 | 2026-12-06 | A child becomes an adult upon reaching skill level 10 in at least one skill, including building efficiency. Only children have this adulthood threshold; adults may work in any profession with skill level 1. This supersedes the former level-10 work requirement and level-5 building exception. | D-30; discrepancy 1 |
+| D-76 | 2026-12-06 | Farm and crafting production are calculated separately per worker, then combined. For skill `s` in 1–40 and building level `b` in 1–20, set `p = ((s - 1)/39 + (b - 1)/19)/2`. Each farmer produces `round(10 × 12^p)` food per day; each crafting worker consumes 10 input units and produces `round(10 × 5^p)` output units if that input is available. Round to the nearest whole unit. Both factors weigh equally; farm output runs 10–120 and crafting output 10–50 per worker. Farm care and competition for inputs remain open. | D-75 farm yield; D-41 crafting output |
+| D-75 | 2026-12-06 | Originally, a farm worked by one farmer produced 30 food per day at farming skill level 10 and 100 at level 40, using linear interpolation. This yield formula was superseded by D-76. A chicken farm is not subject to the standalone chicken coop's D-55 broodiness rule; farm care and the remaining relationship between farms and coops remain open. | D-08/D-52/D-57 partial |
+| D-74 | 2026-12-06 | Each hunted wild animal yields a fixed 20 food points for the hunter's household, not a changing fraction of farm production. Under D-62, two collected animals therefore yield 40 food. Plant yields remain open. | D-08/D-09/D-63 partial |
 | D-73 | 2026-12-06 | Every skill has a hard maximum level of 40, regardless of category or how the skill is learned. No skill increase can exceed level 40; a successful roll at the maximum has no effect (D-70). | D-10/D-70 partial |
 | D-72 | 2026-12-06 | At the end of a day spent working in a crafting-category profession, the worker has one 1% chance to gain one level in the relevant skill. Each actual skill-level gain from these rolls counts toward a shared counter for the building where the work was done. After five such gains, the building automatically gains one level, without extra construction time or resources, and the counter resets to zero. A capped skill does not gain a level or count (D-70); existing building level maxima still apply. Building-efficiency attribution, the meaning of a worked day without inputs, concurrent construction and counter behavior at a building cap remain open in `specs/skills.md`. | D-10/D-12 partial |
-| D-71 | 2026-12-06 | Resource-to-skill mapping: trees yield wood and use wood gathering; stones use stone gathering; iron uses iron gathering; all wild animals are currently edible and use hunting; all plants except trees are currently edible and use farming. Exact food yields remain open. Skill categories remain as listed in D-35: hunting and farming are food skills. | D-63/D-68 partial |
+| D-71 | 2026-12-06 | Resource-to-skill mapping: trees yield wood and use wood gathering; stones use stone gathering; iron uses iron gathering; all wild animals are currently edible and use hunting; all plants except trees are currently edible and use farming. Exact food yields were open; wild-animal yield was later decided in D-74. Skill categories remain as listed in D-35: hunting and farming are food skills. | D-63/D-68 partial |
 | D-70 | 2026-12-06 | A skill maximum is a hard cap. A successful level-up roll at that cap has no effect. The numerical maximum was decided later in D-73. | D-10/D-68 partial |
 | D-69 | 2026-12-06 | Each gatherable object kind has a hard maximum of 50 objects in the world, including objects not yet discovered. Daily replenishment adds only what fits under that kind's cap; collection can free space for later replenishment. The map-object cap does not limit resource units in storage (D-47). | D-62 cap superseded |
 | D-68 | 2026-12-06 | At the end of a day on which a gatherer actually collected a specific resource, make one 1% level-up roll for that worker's skill linked to that resource. A successful roll increases that skill by one level; no collection means no roll. This is separate from school learning. | D-10 partial |
@@ -290,7 +298,7 @@ Record answers here, newest first. All other roles treat this as final.
 | D-66 | 2026-12-06 (open) | ❓ Define the sight-distance/skill formula, exploration and discovery timing, whether discoveries persist or are shared, and how unknown resources affect task selection. The HTML mockup treats its sample resources as known and does not simulate discovery. | D-65/D-67 details |
 | D-65 | 2026-12-06 | The area outside the village is unbounded; place gatherable resources outside the village as much as possible and use the extra visible space when zooming out. A resource outside a gatherer's sight remains in the world and cannot be gathered until discovered while walking. Zooming the map does not reveal it to workers. The exact visibility, discovery and knowledge-sharing rules remain open (D-66). | D-13/D-62 partial |
 | D-64 | 2026-12-06 | All names, generated or edited, are at most 20 user-perceived characters (grapheme clusters). Renaming remains optional (D-58). | D-24 partial |
-| D-63 | 2026-12-06 (open) | ❓ Decide whether and how village population affects resource availability beyond the starting four, exact regeneration timing, competing workers, wild animal/plant yield, and how workers select an alternative task using household needs and queen strictness. The mockup shows an unspecified alternative rather than inventing this policy. | D-13, D-25, D-54 details |
+| D-63 | 2026-12-06 (open) | ❓ Decide whether and how village population affects resource availability beyond the starting four, exact regeneration timing, competing workers, plant yield, and how workers select an alternative task using household needs and queen strictness. Wild-animal yield was decided later in D-74. The mockup shows an unspecified alternative rather than inventing this policy. | D-13, D-25, D-54 details |
 | D-62 | 2026-12-06 | At game start there are four gatherable map objects of each kind. An assigned hunter/gatherer collects two visible animals/trees/stones/iron/plant objects per day; two objects together correspond to the existing 20-unit gatherer base rate (D-40). If fewer than two are available at the start of the day, the worker chooses a different profession or learns instead, guided by household needs and queen strictness. Each kind collected that day gains one new object; each kind not collected gains a random 0–4 objects. New objects can be collected the next day. The original decision had no 50-object cap; D-69 supersedes that part. Zoom out as the map becomes busier with resources and houses. | D-13 partial |
 | D-61 | 2026-12-06 (open) | ❓ Define cat detection distance, roaming and competing-catch/tie behavior, mouse spawn locations, and any infestation effects beyond accumulating mice (D-60). | D-60 details |
 | D-60 | 2026-12-06 | Once per in-game day there is a 2% chance of a mouse appearing. Mice remain until caught and can accumulate into an infestation if no cats catch them. Cats roam; when a cat comes close to a mouse, the nearest cat catches it by pouncing, and the caught mouse disappears. | D-49/D-53 mouse behavior |
@@ -312,7 +320,7 @@ Record answers here, newest first. All other roles treat this as final.
 | D-44 | 2026-12-05 | The queen is the source of currency entering the world: she buys anything she likes (loves luxury). She also prefers people not starve because they cannot buy food. | D-01/D-05 direction |
 | D-43 | 2026-12-05 | A child consumes 5 food units/day. The queen consumes 20 food units/day. The queen's main building starts with 100 food. | D-09 partial |
 | D-42 | 2026-12-05 | Every house starts with 30 food at game start. | — |
-| D-41 | 2026-12-05 | A crafting-category profession consumes 10 input resources per day and produces 40 output resources. If the required 10 input resources are not available, the 40 cannot be made. Specific input/output mappings per profession remain open (D-03, D-08). | — |
+| D-41 | 2026-12-05 | A crafting-category profession originally consumed 10 input resources per day to produce 40 output resources if available. D-76 retains 10 input per worker and the input requirement, but supersedes the fixed output with a skill/building-level formula. Specific input/output mappings per profession remain open (D-03, D-08). | — |
 | D-40 | 2026-12-05 | Every gatherer category worker gathers 20 resources per day (base rule). Exact resource type per office/skill and skill/building-level modifiers remain open (D-08). | — |
 | D-39 | 2026-12-05 | Every adult consumes 10 food units per day. Child food consumption remains open (D-09). Households can self-supply food by gathering/hunting/harvesting; otherwise they buy from a market. If a food-providing worker (e.g. a pregnant woman) cannot work for a day, the household must have enough food or currency to buy food. | — |
 | D-38 | 2026-12-05 | There is no designated first teacher at game start. If the game decides it is beneficial for the community to have a teacher, a worker is appointed (or a worker may volunteer). Appointment/volunteer priority rules remain open (D-25). | D-19 direction |
@@ -323,7 +331,7 @@ Record answers here, newest first. All other roles treat this as final.
 | D-33 | 2026-12-05 | Trading requires a built market. Selling costs the seller a full day; buying costs no time. The seller's trading skill level determines income from selling an amount. A worker cannot sell what they do not have. Price/margin numbers remain open (D-04). | — |
 | D-32 | 2026-12-05 | A school cannot teach without someone in a teacher role. Any worker can be the teacher; teaching speed depends on the teacher's teaching skill level and the school level. Teacher bootstrap (no starter has teaching skill) remains open (D-19). | — |
 | D-31 | 2026-12-05 | A school exists at game start (level 1) and is never destroyed for being unused. A market is destroyed if unused for 2 days. Collapse rules for houses with residents and the main building remain open (discrepancy 5). | Draft line 106 (school/market exception) |
-| D-30 | 2026-12-05 | Building-efficiency work threshold is 5 (other work skills remain 10), so building can start earlier. Lower building skill means building/upgrading takes more resources and time; higher building skill reduces that. Exact time/resource formulas remain open (D-07, D-12). | — |
+| D-30 | 2026-12-05 | Originally, the building-efficiency work threshold was 5 (other skills 10); D-77 supersedes these work thresholds. Lower building skill means building/upgrading takes more resources and time; higher building skill reduces that. Exact time/resource formulas remain open (D-07, D-12). | — |
 | D-29 | 2026-12-05 | Money is currency (integer coins), not a collectible land resource. Draft wording "how many/huch money" (lines 90/150) means amount of money/coins; first-draft.md was updated to match. | Draft lines 46-47, 90, 149-150 (wording clarified) |
 | D-28 | 2026-12-05 | "2 worker buildings" in draft line 75 means 2 houses (residential). | Draft line 75 |
 | D-27 | 2026-12-05 | Both Macs are targets. Minimum deployment target is **macOS 14**. The front-end Mac currently has no Xcode; installing it is her first milestone. | — |
