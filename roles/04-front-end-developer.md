@@ -140,9 +140,10 @@ visual style friendly, colorful, and readable. The reference mockup is
   the coop at night.
 - Chicks stay visibly close to their own mother; chicks and roosters are
   recognizable and distinct from hens (D-55).
-- At 15 animals in a coop, display groups of three foraging at random locations
-  near houses; hens, chicks and rooster all count. Keep chicks near their
-  mothers (D-59).
+- During the day, chickens leave the coop and forage in small groups at random
+  locations near the houses; hens, chicks and the rooster all count, and chicks
+  stay near their mothers (D-59). The mockup does this for every coop, and
+  spreads the groups over more locations when a coop holds 15 animals.
 - Do not show anonymous people on the map.
 - Work is visible on the map during the day (visual feedback):
   - Woodcutter chops trees.
