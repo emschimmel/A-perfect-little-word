@@ -10,7 +10,8 @@ Define the player-visible event/history feed.
 - Events are display-facing records of things that happened.
 
 ## Open (`TODO(design)`)
-- D-25 `v1`: Which events are logged (birth, death, level-up, new building, market trade, starvation warning, etc.).
+- Which events are logged (birth, death, level-up, new building, market trade,
+  starvation warning, etc.).
 - Event text format/language.
 - How many days/events to keep.
 - Severity/categories for filtering.
@@ -20,5 +21,4 @@ Define the player-visible event/history feed.
 - Event timestamp/day, type, message/structured fields.
 
 ## Sources
-- `roles/01-game-designer.md`: D-25
 - `roles/04-front-end-developer.md`: window tabs include Events

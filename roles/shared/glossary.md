@@ -9,8 +9,8 @@ missing, add it here first, then use it everywhere.
 |------|---------|
 | **Day** | One in-game day, numbered from 1. Always written "Day 12". |
 | **Tick / advanceDay** | The single operation that resolves one day. One day = one tick. |
-| **Real-time day** | 5 real minutes at 1× speed. Pause stops the clock, not the rules. |
-| **Speed** | Display-only multiplier (1×, 2×, 5×, 60×). It changes how fast days pass, never what happens in a day. |
+| **In-game day duration** | 5 real minutes at 1× speed. Pause stops the simulation clock. |
+| **Speed** | Simulation-clock multiplier (1×, 2×, 5×, 60×). It changes how fast days pass, never what happens in a day. |
 
 ## People
 
@@ -41,7 +41,7 @@ missing, add it here first, then use it everywhere.
 | Term | Meaning |
 |------|---------|
 | **Skill** | One of the 11 abilities (wood/iron/stone working, building efficiency, wood/iron/stone gathering, hunting, farming, trading, teaching). Categories: crafting, gathering, food, support. |
-| **Skill level** | Integer level for one skill. Written `Wood 10`. |
+| **Skill level** | Integer level for one skill; hard maximum 40 (D-73). Written `Wood 10`. |
 | **Work threshold** | Level needed to work in a skill: 10, or 5 for building efficiency. |
 | **Activity** | What a worker does during one day: gathering, crafting, building, studying, teaching, trading, hunting, farming, eating, idle. |
 | **Inventory** | Resources stored by a house or workplace (where exactly: D-14). Storage capacity for currency/resources is infinite (D-47). |

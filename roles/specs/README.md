@@ -29,10 +29,13 @@ Purpose: make gameplay manageable by splitting rules into small, element-specifi
 - `needs-food-health.md` — food needs, starvation, no-house rules
 - `economy-money.md` — currency flow, wages, taxes, prices
 - `resources-items.md` — resources/items and storage categories
+- `gathering-discovery.md` — resource objects, collection, discovery and growth
 - `production-rates.md` — production/crafting/farm rates
+- `balance.md` — confirmed values and open balance tables
 - `farms.md` — farm types, care, production, failure
 - `chickens.md` — coops, hens, roosters, chicks and egg rules
-- `animals-wildlife.md` — cats and wild animals; links to chicken rules
+- `cats-and-mice.md` — cats, mice, hunting and open behavior
+- `animals-wildlife.md` — wild animals and fish; links to animal-specific specs
 - `market.md` — buying/selling visibility and rules
 - `school-playground.md` — school hours, playground after school
 - `events-log.md` — event feed/log

@@ -61,7 +61,7 @@ Statuses: ⬜ not run · ✅ pass · ❌ fail · ⚠️ blocked by a design deci
 | T-13 | Queen | Never dies, never works, eats 20 food/day, starts with 100 food, spends within main-building budget only, is the currency source (D-43, D-44) | ⬜ |
 | T-14 | First market | Market appears once resources allow; trading happens only after it exists | ⬜ |
 | T-15 | Money | No negative budgets or wallets; queen spending and worker income balance as designed; no runaway inflation over 30 days | ⬜ |
-| T-16 | Persistence | Quit/relaunch at day 5 restores day 5 exactly; no duplicate events; no time passes while closed | ⬜ |
+| T-16 | Persistence | Quit/relaunch restores the last completed day without duplicate events; no offline time is the current assumption, pending D-23 | ⬜ |
 | T-17 | Mid-day crash | Kill the app during a day; on relaunch the last completed day is intact | ⬜ |
 | T-18 | Time | One day = 5 real minutes at 1×; pause stops progress; speed changes do not change outcomes | ⬜ |
 | T-19 | UI columns | Workers, houses, buildings and main building show every column required by lines 125–150 | ⬜ |
@@ -81,6 +81,15 @@ Statuses: ⬜ not run · ✅ pass · ❌ fail · ⚠️ blocked by a design deci
 | T-33 | Mice and cats | Seeded daily draw uses 2%; uncaught mice persist and accumulate, including with no cats; a nearby nearest cat pounces and removes only the caught mouse. Test day/night, pause, speed and save/reload (D-60); detection distance and tie-breaking remain open | ⬜ |
 | T-34 | Mockup animal controls | Add and remove cats, hens, chicks and the optional rooster; no rooster can be added when one exists or the coop is full. Removing a mother leaves her chicks without a mother and never reassigns them; adding a chick requires a hen. Verify capacity and map update without recreating removed animals | ⬜ |
 | T-35 | Mockup buttons and tab links | Clickable tab-panel fields appear and work as keyboard-accessible buttons; selected tab is reflected in the URL and restored by reload, direct link and back/forward. Reload does not persist mock data edits | ⬜ |
+| T-36 | Gatherable map objects | Start with four per kind; show two collected per working gatherer and one replenished next day, while unused kinds gain seeded random 0–4. At 0 or 1 available, select another activity instead of partial gathering. Test multiple days, pause/speed, competing workers, household/strictness effects and zoom. Competition and activity choice are blocked by D-63; 20 units per two objects applies to D-40 gatherers | ⚠️ |
+| T-37 | Mockup coop removal | Cancel leaves the coop, animals and eggs intact; confirm removes them from the table and map without changing other coops. Removing the last coop hides it on the map; adding one restores it | ⬜ |
+| T-38 | Name length | Generated and edited names across all entity types contain at most 20 grapheme clusters (D-64). Accept 20, reject 21 with feedback and preserve the original; count composed characters as one | ⬜ |
+| T-39 | Map extent and discovery | Zoom out to reveal surrounding terrain and generated resources beyond the village; pan and zoom without changing resource state. Resources outside sight remain present and cannot be gathered until discovered by walking (D-65). Discovery scenarios are blocked by D-66 | ⚠️ |
+| T-40 | Gathering skill and sight | Higher relevant skill gives greater sight distance and therefore greater opportunity to find resources while exploring (D-67); exact thresholds and probabilities are blocked by D-66 | ⚠️ |
+| T-41 | Gathering skill growth | At day end, perform one seeded 1% roll for the corresponding skill per gatherer who actually collected a resource; success adds one level, failure adds none, and no collection means no roll (D-68/D-71). At level 40 a success has no effect. Verify deterministic save/reload (D-70/D-73) | ⬜ |
+| T-42 | Resource object cap | Each kind is capped at 50 world objects, including undiscovered objects. Verify replenishment at 49 and 50, truncated random growth, independent caps per kind, space freed by collection, and unlimited stored resource units (D-47/D-69) | ⬜ |
+| T-43 | Crafting skill and building growth | Each crafting worker gets one seeded 1% skill roll after a worked day; failed rolls and capped skills do not count. Five actual gains across workers at one building upgrade it once without extra time/resources and reset its counter; other buildings are independent. Verify level maximum, simultaneous gains and counter/RNG save/reload. Work without input, builder attribution, ongoing upgrades and counter behavior at a building cap await D-72 details | ⚠️ |
+| T-44 | Skill maximum | For all 11 skills and each learning route, allow level 39 to reach 40 but never exceed 40. A successful roll at 40 changes nothing and does not count towards a crafting building upgrade (D-70/D-72/D-73) | ⬜ |
 
 ## Balance probes (design feedback, not pass/fail)
 

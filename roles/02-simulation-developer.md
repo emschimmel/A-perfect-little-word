@@ -34,8 +34,13 @@ From [`../first-draft.md`](../first-draft.md); numbers come from brief 01.
 2. **Workers.** Name (fixed), sex (fixed), child/adult, skills, home, workplace,
    current activity. Adults work or study; children study only. A worker who
    studies earns nothing.
-3. **Skill learning.** One level per day (subject to D-11); threshold 10 to work,
-   5 for building; multiple skills per worker.
+3. **Skill learning.** School learning is one level per day (subject to D-11);
+   a gatherer who collected a resource gets one 1% roll at day's end to gain a
+   level in its corresponding skill (D-68/D-71). The hard skill cap of 40
+   prevents any further gain, including through school (D-70/D-73). Crafting
+   work has its own daily 1% roll; every five
+   actual gains at a building automatically upgrade it, subject to its maximum
+   (D-72). Threshold 10 to work, 5 for building; multiple skills per worker.
 4. **Production.** Gathering offices collect wood/iron/stone; hunting and farms
    produce food; forge, stone masonry and wood worker turn raw resources into
    goods and consume inputs; yields depend on building level and the matching
@@ -81,10 +86,11 @@ Document the final order in code and in a short "day order" section of this brie
 
 ## Autonomy
 
-Version 1 has no player interference, so the AI *is* the gameplay. Start with
-priorities, not a giant scoring system:
+Version 1 is autonomous; optional renaming and queen strictness are player
+settings (D-54/D-58). The AI *is* the gameplay. The following priority list is
+an implementation proposal only, not a decided rule (D-25):
 
-1. Children: continue school until they reach a work threshold (D-19, D-25).
+1. Children: continue school until they reach a work threshold (draft; D-25).
 2. Students: finish the current skill level.
 3. Workers with a valid assignment: work.
 4. Otherwise, in order: eat/buy food if the household is short, upgrade a

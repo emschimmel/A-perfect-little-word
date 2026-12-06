@@ -10,33 +10,36 @@ Keep one written, numbered, testable set of rules and balance numbers for versio
 
 ## Spec map (regels losgetrokken per game-element)
 
-`roles/01-game-designer.md` blijft de **canonieke bron** voor beslissingen (D-xx). 
+`roles/01-game-designer.md` blijft de **canonieke bron** voor beslissingen (D-xx).
 De uitgewerkte regels zijn per element losgetrokken naar `roles/specs/`:
 
 | Element | Spec | Belangrijkste D-xx / open punten |
 |---|---|---|
 | Gedeelde eigenschappen | `specs/shared-entities.md` | D-53 namen/IDs |
 | Dag/nacht/schema | `specs/day-night-schedule.md` | D-48 |
-| Opslaan/tijd/controls | `specs/save-time-controls.md` | D-16, D-23, D-24, D-48 |
-| Wereld/kaart | `specs/world-map-layout.md` | kaartgedrag, gebouwde staat |
-| Koningin | `specs/queen.md` | D-05, D-06, D-20, D-44, D-54 |
-| Gebouwen/werkplekken | `specs/buildings.md` | D-07, D-15, D-28, D-31 |
+| Opslaan/tijd/controls | `specs/save-time-controls.md` | D-21, D-23, D-48 |
+| Wereld/kaart | `specs/world-map-layout.md` | D-62, D-65, kaartgedrag |
+| Koningin | `specs/queen.md` | D-05, D-06, D-44, D-54 |
+| Gebouwen/werkplekken | `specs/buildings.md` | D-07, D-31, D-36 |
 | Huizen | `specs/houses.md` | D-14, D-36, D-37, D-45, D-46, D-47 |
-| Bouw/upgrades | `specs/construction-upgrades.md` | D-07, D-15, D-19, D-28 |
-| Skills | `specs/skills.md` | D-10, D-18 |
-| Beroepen/jobs | `specs/professions.md` | D-18, D-28, D-54 |
-| Taaktoewijzing/AI | `specs/jobs-assignment-ai.md` | D-10, D-18, D-19, D-54 |
-| Bevolking/levensloop | `specs/population-lifecycle.md` | D-09, D-29, D-36, D-37, D-45 |
-| Behoeften/voedsel/gezondheid | `specs/needs-food-health.md` | D-08, D-36, D-39, D-42, D-43 |
-| Economie/geld | `specs/economy-money.md` | D-02, D-05, D-06, D-17, D-44 |
+| Bouw/upgrades | `specs/construction-upgrades.md` | D-07, D-12, D-25, D-30, D-72 |
+| Skills | `specs/skills.md` | D-10, D-11, D-35, D-68, D-70–D-73 |
+| Beroepen/jobs | `specs/professions.md` | D-10, D-25, D-41, D-54 |
+| Taaktoewijzing/AI | `specs/jobs-assignment-ai.md` | D-19, D-25, D-54, D-63 |
+| Bevolking/levensloop | `specs/population-lifecycle.md` | D-15, D-16, D-17, D-37, D-45 |
+| Behoeften/voedsel/gezondheid | `specs/needs-food-health.md` | D-09, D-39, D-42, D-43 |
+| Economie/geld | `specs/economy-money.md` | D-01, D-02, D-05, D-06, D-44 |
 | Grondstoffen/items | `specs/resources-items.md` | D-03, D-14, D-47 |
+| Verzamelen en ontdekken | `specs/gathering-discovery.md` | D-62, D-63, D-65–D-71 |
 | Productie-snelheden | `specs/production-rates.md` | D-08, D-40, D-41, D-52 |
+| Balanswaarden | `specs/balance.md` | D-07, D-08, D-10 |
 | Boerderijen | `specs/farms.md` | D-52 |
 | Kippenhokken, kippen en eieren | `specs/chickens.md` | D-49, D-55 |
-| Dieren/wildlife | `specs/animals-wildlife.md` | D-49, D-52, D-56 |
+| Katten en muizen | `specs/cats-and-mice.md` | D-56, D-60, D-61 |
+| Dieren/wildlife | `specs/animals-wildlife.md` | wilde dieren en vissen |
 | Markt | `specs/market.md` | D-04, D-33, D-51 |
-| School/speeltuin | `specs/school-playground.md` | D-10, D-11, D-30, D-31, D-50 |
-| Gebeurtenissen/log | `specs/events-log.md` | D-25 |
+| School/speeltuin | `specs/school-playground.md` | D-10, D-11, D-19, D-31, D-50 |
+| Gebeurtenissen/log | `specs/events-log.md` | eventselectie open |
 
 **Werkwijze:** bevestig/wijzig regel hier eerst (D-xx of `TODO(design)`), werk daarna de element-spec bij, en pas daarna `roles/shared/data-contract.md` (met schemaVersion bump) als data nodig is.
 
@@ -97,7 +100,8 @@ the exact wording. This is the one-page version.
   building starts with 100 food (D-43).
 - **Progression:** gathering and crafting buildings max level 20; houses max
   level 10 with max 6 resident slots at top level (D-46); main building unlimited.
-  Upgrades need a builder; 1–15 days; a builder works at most one day in a row; 2
+  Upgrades need a builder; 1–15 days; the draft's one-day-in-a-row wording is
+  ambiguous (discrepancy 6 / D-12); 2
   idle days lose progress; level 1 allows 1 worker, later up to 6. Main building
   never collapses. School never collapses from disuse. Market collapses when unused
   for 2 days. A house collapses only when no workers live in it, after 2 days with
@@ -106,10 +110,12 @@ the exact wording. This is the one-page version.
   time. Seller's trading skill level affects income. Cannot sell what you do not
   have (D-33).
 - **Time:** 1 in-game day = 5 real minutes; every task lasts a full day.
-- **UI:** four tables — workers, houses, other buildings, main building — with the
-  columns listed in lines 125–150.
-- **Technical:** SQLite file for continuation across launches; version 1 is fully
-  autonomous, no player interference.
+- **UI:** the draft calls for four tables — workers, houses, other buildings,
+  main building — with the columns listed in lines 125–150. Later requests add a
+  map and other views; see the front-end brief.
+- **Technical:** SQLite file for continuation across launches; the simulation is
+  autonomous. Later decisions allow optional renaming and queen strictness
+  (D-54/D-58).
 
 ## Discrepancies already found
 
@@ -149,9 +155,9 @@ release. Recommended answers are suggestions only.
   of currency entering the world: she buys anything she likes (loves luxury) and
   also prefers people not starve because they cannot buy food (D-44). Still open:
   exact buy/sell loop, wages, and who pays workers for non-market work.
-- **D-02 `blocking` — Where does money leave?** Taxes and market fees must
-  disappear from circulation, otherwise prices inflate forever. Decide who
-  receives tax (queen? house? nothing?) and whether it is destroyed.
+- **D-02 `blocking` — Where does money leave?** Do taxes or market fees leave
+  circulation? Decide who receives tax (queen? house? nothing?) and whether any
+  money is destroyed.
 - **D-03 `blocking` — What do forges, stone masons and wood workers produce?**
   Raw resource → finished item? Which items, with which names and values? Are
   they sold to the queen or consumed by building?
@@ -179,16 +185,18 @@ release. Recommended answers are suggestions only.
   main building starts with 100 food (D-43). Every house starts with 30 food
   (D-42). Still open: animals/plants yield details, and where food is stored.
 - **D-10 `v1` — Skill effects.** What does each level of each skill change?
-  Linear or diminishing? What is the maximum skill level? What do the trading and
-  teaching levels actually alter?
+  Linear or diminishing? What do the trading and teaching levels actually alter?
+  Every skill has a hard maximum of level 40 (D-73); a successful roll at the
+  cap has no effect (D-70). Resource-to-skill mapping is decided in D-71.
 - **D-11 `v1` — Learning formula.** Flat 1 day per level, or faster with a better
   school/teacher? *Recommendation:* base 1 day, reduced by school level and
   teacher skill, with a minimum of, say, half a day.
 - **D-12 `v1` — Builder work.** How many work-days does each upgrade need, and how
   much does a builder's building level contribute per day? Confirm the "one day
   in a row" rule.
-- **D-13 `v1` — Resource nodes.** Are map nodes infinite or depleted? If depleted,
-  do they regrow, and how fast? (No map UI in v1, so this can be abstract.)
+- **D-13 `v1` — Resource nodes.** Finite map objects and their daily
+  replenishment are decided in D-62; growth/population scaling, timing and
+  competing workers remain open (D-63).
 - **D-14 `v1` — Storage.** Storage capacity for currency and resources is infinite
   (D-47). Still open: where gathered resources live (worker's house, line 139, or
   workplace?) and whether there is a warehouse.
@@ -196,13 +204,16 @@ release. Recommended answers are suggestions only.
 ### Population
 
 - **D-15 `v1` — Birth rules.** Chance per day? Fixed interval? Cost per child?
-  Maximum children per couple? What happens when the house is full? Confirmed
-  constraints: needs spare house capacity slot and enough household currency
-  (D-34); mother cannot work the day she gives birth (draft) and the household
-  must have enough food/currency to cover that day (D-39).
-- **D-16 `v1` — Starting pairs.** The 4 starters must form at least one
-  male/female pair in a house, or the population dies out. Is the assignment
-  fixed or random? *Recommendation:* fixed, 1 male + 1 female per starting house.
+  Maximum children per couple? Confirmed
+  constraints: needs a spare house capacity slot and enough household currency
+  and food to support the child (draft, D-34); mother cannot work the day she
+  gives birth (draft) and the household must have enough food/currency to cover
+  that day (D-39). A full house cannot
+  have a child until it has a spare resident slot (D-34); exact timing and costs
+  remain open.
+- **D-16 `v1` — Starting pairs.** How are the 4 starters assigned to the two
+  houses: fixed or random? *Recommendation:* fixed, 1 male + 1 female per
+  starting house.
 - **D-17 `v1` — Death and inheritance.** Who inherits personal money and the house
   budget? A child can never live without at least 1 adult in the home (D-37). If a
   child remains in a house without parents, it dies after 1 day; another house can
@@ -227,19 +238,41 @@ release. Recommended answers are suggestions only.
 
 _Specs: `specs/world-map-layout.md`, `specs/buildings.md`, `specs/construction-upgrades.md`, `specs/events-log.md`, `specs/save-time-controls.md`, `specs/jobs-assignment-ai.md`._
 
-- **D-21 `v1` — Player agency.** Version 1 is autonomous. Can the player pause or
-  change speed? Should there be a restart button? State what the player may do.
+- **D-21 `v1` — Player agency.** Pause, speed, optional renaming and queen
+  strictness are requested (D-54/D-58; see front-end brief). Restart and which
+  other mockup editing controls belong in the finished game remain open.
 - **D-22 `v1` — Population cap.** Is there a maximum number of workers (for
   performance)? *Recommendation:* soft cap 200, log a warning.
 - **D-23 `v1` — Offline time.** When the app is closed for 3 hours, does the
   village advance? *Recommendation:* no; resume at the last completed day.
+  Persistence and QA currently assume that recommendation; it is not yet a
+  confirmed design decision.
 - **D-24 `v1` — Naming.** D-58 settles that generated names are random and
-  renaming is optional. Which entities receive names, name pools and duplicate
-  name policy remain open.
+  renaming is optional; D-64 limits all names to 20 user-perceived characters.
+  Which entities receive names, name pools and duplicate name policy remain open.
 - **D-25 `v1` — Autonomy priorities.** In what order does an adult choose between
   working, studying, building/upgrading, trading, and buying food? What makes a
   worker change jobs? *Recommendation:* survival first, then finish current
   studies, then the village's biggest shortage, then idle.
+
+### Open onderwerpen per specificatie
+
+De backlog hierboven blijft leidend voor D-01–D-25. Latere besluiten en hun
+detailvragen staan in de beslislog en de onderstaande specs. Voorstellen zijn
+geen besluiten; deels beantwoorde vragen blijven open.
+
+| Onderwerp | Nog te bepalen | Spec |
+|---|---|---|
+| Economie en balans | lonen, prijzen, kosten, outputs en formules (D-01–D-12) | [`balance.md`](specs/balance.md), [`economy-money.md`](specs/economy-money.md) |
+| Bevolking en huizen | plaatsing, geboortekans, volwassenheid, erfenis en wisselwerking tussen geen ouders en geen volwassene (D-15–D-17, D-37/D-45) | [`population-lifecycle.md`](specs/population-lifecycle.md) |
+| Tijd en speler | offline voortgang, restart en overige acties (D-21/D-23) | [`save-time-controls.md`](specs/save-time-controls.md) |
+| Werk en school | prioriteiten, docent, leersnelheid en wisselen van werk (D-11/D-19/D-25/D-54) | [`jobs-assignment-ai.md`](specs/jobs-assignment-ai.md) |
+| Crafting en gebouwgroei | wanneer werk meetelt, bouwvaardigheid, gelijktijdige upgrades en teller bij een maximaal gebouw (D-72) | [`skills.md`](specs/skills.md), [`construction-upgrades.md`](specs/construction-upgrades.md) |
+| Verzamelen en ontdekken | voorraad, zichtformule, kennisdeling, concurrentie en alternatieven (D-63/D-66) | [`gathering-discovery.md`](specs/gathering-discovery.md) |
+| Kippen en eieren | verzamelen en broedsheid, groepen, levensloop en relatie tot boerderij (D-57) | [`chickens.md`](specs/chickens.md) |
+| Katten en muizen | detectieafstand, locatie, concurrentie en eventuele gevolgen (D-61) | [`cats-and-mice.md`](specs/cats-and-mice.md) |
+| Boerderijen, kaart en log | verzorging en productie, plaatsing en zichtbare gebeurtenissen | [`farms.md`](specs/farms.md), [`world-map-layout.md`](specs/world-map-layout.md), [`events-log.md`](specs/events-log.md) |
+| Namen | welke entiteiten namen krijgen, namenlijsten en dubbele namen (D-24) | [`shared-entities.md`](specs/shared-entities.md) |
 
 ## Decision log
 
@@ -247,6 +280,18 @@ Record answers here, newest first. All other roles treat this as final.
 
 | ID | Date | Decision | Replaces |
 |----|------|----------|----------|
+| D-73 | 2026-12-06 | Every skill has a hard maximum level of 40, regardless of category or how the skill is learned. No skill increase can exceed level 40; a successful roll at the maximum has no effect (D-70). | D-10/D-70 partial |
+| D-72 | 2026-12-06 | At the end of a day spent working in a crafting-category profession, the worker has one 1% chance to gain one level in the relevant skill. Each actual skill-level gain from these rolls counts toward a shared counter for the building where the work was done. After five such gains, the building automatically gains one level, without extra construction time or resources, and the counter resets to zero. A capped skill does not gain a level or count (D-70); existing building level maxima still apply. Building-efficiency attribution, the meaning of a worked day without inputs, concurrent construction and counter behavior at a building cap remain open in `specs/skills.md`. | D-10/D-12 partial |
+| D-71 | 2026-12-06 | Resource-to-skill mapping: trees yield wood and use wood gathering; stones use stone gathering; iron uses iron gathering; all wild animals are currently edible and use hunting; all plants except trees are currently edible and use farming. Exact food yields remain open. Skill categories remain as listed in D-35: hunting and farming are food skills. | D-63/D-68 partial |
+| D-70 | 2026-12-06 | A skill maximum is a hard cap. A successful level-up roll at that cap has no effect. The numerical maximum was decided later in D-73. | D-10/D-68 partial |
+| D-69 | 2026-12-06 | Each gatherable object kind has a hard maximum of 50 objects in the world, including objects not yet discovered. Daily replenishment adds only what fits under that kind's cap; collection can free space for later replenishment. The map-object cap does not limit resource units in storage (D-47). | D-62 cap superseded |
+| D-68 | 2026-12-06 | At the end of a day on which a gatherer actually collected a specific resource, make one 1% level-up roll for that worker's skill linked to that resource. A successful roll increases that skill by one level; no collection means no roll. This is separate from school learning. | D-10 partial |
+| D-67 | 2026-12-06 | A gatherer's relevant skill level determines sight distance: a higher level lets the gatherer see farther and therefore increases the chance of finding resources while exploring. Resources still must be discovered before collection (D-65); the formula and discovery mechanics remain open (D-66). | D-66 partial |
+| D-66 | 2026-12-06 (open) | ❓ Define the sight-distance/skill formula, exploration and discovery timing, whether discoveries persist or are shared, and how unknown resources affect task selection. The HTML mockup treats its sample resources as known and does not simulate discovery. | D-65/D-67 details |
+| D-65 | 2026-12-06 | The area outside the village is unbounded; place gatherable resources outside the village as much as possible and use the extra visible space when zooming out. A resource outside a gatherer's sight remains in the world and cannot be gathered until discovered while walking. Zooming the map does not reveal it to workers. The exact visibility, discovery and knowledge-sharing rules remain open (D-66). | D-13/D-62 partial |
+| D-64 | 2026-12-06 | All names, generated or edited, are at most 20 user-perceived characters (grapheme clusters). Renaming remains optional (D-58). | D-24 partial |
+| D-63 | 2026-12-06 (open) | ❓ Decide whether and how village population affects resource availability beyond the starting four, exact regeneration timing, competing workers, wild animal/plant yield, and how workers select an alternative task using household needs and queen strictness. The mockup shows an unspecified alternative rather than inventing this policy. | D-13, D-25, D-54 details |
+| D-62 | 2026-12-06 | At game start there are four gatherable map objects of each kind. An assigned hunter/gatherer collects two visible animals/trees/stones/iron/plant objects per day; two objects together correspond to the existing 20-unit gatherer base rate (D-40). If fewer than two are available at the start of the day, the worker chooses a different profession or learns instead, guided by household needs and queen strictness. Each kind collected that day gains one new object; each kind not collected gains a random 0–4 objects. New objects can be collected the next day. The original decision had no 50-object cap; D-69 supersedes that part. Zoom out as the map becomes busier with resources and houses. | D-13 partial |
 | D-61 | 2026-12-06 (open) | ❓ Define cat detection distance, roaming and competing-catch/tie behavior, mouse spawn locations, and any infestation effects beyond accumulating mice (D-60). | D-60 details |
 | D-60 | 2026-12-06 | Once per in-game day there is a 2% chance of a mouse appearing. Mice remain until caught and can accumulate into an infestation if no cats catch them. Cats roam; when a cat comes close to a mouse, the nearest cat catches it by pouncing, and the caught mouse disappears. | D-49/D-53 mouse behavior |
 | D-59 | 2026-12-06 | When a coop has 15 animals in total (hens, chicks and rooster), they may forage in groups of three at random places near the houses. All three kinds count toward groups; chicks stay near their own mothers (D-55), and the animals go inside at night (D-49). | D-49 partial |
@@ -254,14 +299,14 @@ Record answers here, newest first. All other roles treat this as final.
 | D-57 | 2026-12-06 (open) | ❓ Resolve the chicken/egg timing, collection eligibility and priorities, coop/farm relationship, group composition and lifecycle questions in `specs/chickens.md` before implementing those details. | D-25, D-49, D-52 partial |
 | D-56 | 2026-12-06 | A newly added cat gets a random default name; the player can change it. | D-53 partial |
 | D-55 | 2026-12-06 | A coop holds at most 15 animals in total, including hens, chicks and at most one rooster. A rooster does not lay eggs. Each hen has a 33% chance per day to lay an egg. Villagers may autonomously collect available eggs for free; each collected egg gives 5 food points to the collector's house. The queen never collects eggs. If no eggs are collected for 2 days, all hens become broody and lay no eggs for 7 days. Chicks stay close to their mother; the map distinguishes hens, chicks and roosters. The coop table shows the rooster's name, eggs laid today and uncollected eggs, without a manual collection action or separate detail block. Timing, availability and collection decisions remain open in `specs/chickens.md`. | D-49 egg production partial |
-| D-47 | 2026-12-05 | Storage capacity for currency and resources is infinite (no storage cap). | D-14 partial |
-| D-48 | 2026-12-05 (proposed) | Village time is shown to the player as an in-world clock. 1 real day = 5 minutes, but villagers experience a full day clock. Sun rises at 07:00 and sets at 19:00. Villagers go to work/school after sunrise; just before sunset they go home. At night everyone is inside their house with lights on. (Exact minute-by-minute schedule still open.) | UI/sim schedule |
-| D-49 | 2026-12-05 (proposed) | Chickens live in a chicken coop. Chickens are group animals and must live in a group of at least 3. Chickens go inside the coop at night. Egg rules are partially decided in D-55; chicken ownership and coop building rules remain open. | — |
-| D-50 | 2026-12-05 (proposed) | School ends at 14:15. After school ends, children can play in the playground. (Whether this affects learning rate/schedule is open.) | D-11 |
-| D-51 | 2026-12-05 (proposed) | Market trading visuals/rules: a buyer is a paid villager who may stop by the market after work. A buyer only buys when there is a seller offering something. No market buying/selling at night. Buying increases the bought resource in the buyer's household storage and decreases money by price (exact price/timing rules still open; see D-04/D-33). | D-04, D-33 |
-| D-52 | 2026-12-05 (proposed) | Farms can exist multiple times. A farm has a chosen type: cows, chickens, pigs, goats, sheep (livestock) or grain, potatoes, corn (crops). Farm type determines what is produced/shown. If animals/crops are not cared for for 2 days, they die/fail. (Who can care, care action timing, production rates, and starting farm state are open.) | D-08, D-13 |
-| D-53 | 2026-12-05 (proposed) | Player can rename the village, houses, workers, and optionally animals. Renames are cosmetic and must stay consistent across map and tables. | D-24 |
 | D-54 | 2026-12-05 (confirmed) | Queen strictness is a player setting controlling autonomy. Friendly: workers choose jobs/tasks themselves. Middle: queen sometimes assigns but tolerates own choices. Strict: queen decides who works where and what everyone does. (Exact effect on assignment/AI is still open; needs simulation rule.) | D-05, D-18 |
+| D-53 | 2026-12-05 (proposed) | Player can rename the village, houses, workers, and optionally animals. Renames are cosmetic and must stay consistent across map and tables. | D-24 |
+| D-52 | 2026-12-05 (proposed) | Farms can exist multiple times. A farm has a chosen type: cows, chickens, pigs, goats, sheep (livestock) or grain, potatoes, corn (crops). Farm type determines what is produced/shown. If animals/crops are not cared for for 2 days, they die/fail. (Who can care, care action timing, production rates, and starting farm state are open.) | D-08, D-13 |
+| D-51 | 2026-12-05 (proposed) | Market trading visuals/rules: a buyer is a paid villager who may stop by the market after work. A buyer only buys when there is a seller offering something. No market buying/selling at night. Buying increases the bought resource in the buyer's household storage and decreases money by price (exact price/timing rules still open; see D-04/D-33). | D-04, D-33 |
+| D-50 | 2026-12-05 (proposed) | School ends at 14:15. After school ends, children can play in the playground. (Whether this affects learning rate/schedule is open.) | D-11 |
+| D-49 | 2026-12-05 (proposed) | Chickens live in a chicken coop. Chickens are group animals and must live in a group of at least 3. Chickens go inside the coop at night. Egg rules are partially decided in D-55; chicken ownership and coop building rules remain open. | — |
+| D-48 | 2026-12-05 (proposed) | Village time is shown to the player as an in-world clock. One in-game day takes 5 real minutes, while villagers experience a full day clock. Sun rises at 07:00 and sets at 19:00. Villagers go to work/school after sunrise; just before sunset they go home. At night everyone is inside their house with lights on. (Exact minute-by-minute schedule still open.) | UI/sim schedule |
+| D-47 | 2026-12-05 | Storage capacity for currency and resources is infinite (no storage cap). | D-14 partial |
 | D-46 | 2026-12-05 | House resident capacity is finite: maximum 6 resident slots at maximum house level. Storage is infinite, not resident capacity (D-47). Per-level capacity table remains open (D-07). | Supersedes mistaken infinite-capacity note |
 | D-45 | 2026-12-05 | If a child remains in a house without parents, it dies after 1 day. A house with a spare resident slot can adopt an orphan child so it does not die, but only by paying 100 currency to the queen and having enough food to support the child. | D-17 partial |
 | D-44 | 2026-12-05 | The queen is the source of currency entering the world: she buys anything she likes (loves luxury). She also prefers people not starve because they cannot buy food. | D-01/D-05 direction |
@@ -290,40 +335,8 @@ historical record.
 
 ## Balance tables to fill
 
-Copy these into the decision log or a separate `balance.md` when filled. Use plain
-numbers; the simulation reads them from one place.
-
-**Buildings** (one row per building type per level; abbreviate levels if the
-formula is uniform, but state the formula):
-
-| Building | Level | Worker slots | Upgrade work-days | Wood | Iron | Stone | Notes |
-|----------|-------|--------------|-------------------|------|------|-------|-------|
-| office (all) | 1 | 1 | ❓ | ❓ | ❓ | ❓ | |
-| office (all) | 2 | ❓ | ❓ | ❓ | ❓ | ❓ | |
-| house | 1 | 2 residents | ❓ | ❓ | ❓ | ❓ | |
-| house | 10 | 6 residents | — | — | — | — | max |
-| main | 1 | 1 (queen) | ❓ | ❓ | ❓ | ❓ | no max |
-| school | 1 | ❓ | ❓ | ❓ | ❓ | ❓ | |
-
-**Skills:**
-
-| Skill | Category | Work threshold | Effect per level | Max level |
-|-------|----------|----------------|------------------|-----------|
-| wood gathering | gathering | 10 | ❓ | ❓ |
-| … | … | … | … | … |
-
-**Daily economy:**
-
-| Item | Value |
-|------|-------|
-| Food eaten per adult per day | ❓ |
-| Food eaten per child per day | ❓ |
-| Wage per worker per day | ❓ |
-| Match-bonus (skill matches job) | ❓ |
-| House tax per person per day | ❓ |
-| Starting budget per adult | ❓ |
-| Queen daily budget at main level 1 / 2 / 3 … | ❓ |
-| Price of food / wood / iron / stone / luxury item | ❓ |
+The working tables live in [`specs/balance.md`](specs/balance.md). Record
+decisions here first, then update the tables and affected specs.
 
 ## Deliverables
 

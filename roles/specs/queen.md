@@ -1,9 +1,9 @@
 # Queen (proposal)
 
-Status: `Confirmed setting, details proposed` (D-05, D-20, D-44, D-54 confirmed)
+Status: D-44/D-54 confirmed; shopping details remain open (D-05/D-06).
 
 ## Rules
-- Queen lives in the main building and cannot die (D-20/D-44 existing).
+- Queen lives in the main building and cannot die (draft).
 - Queen is the source of currency entering the world (D-44).
 - Queen buys items she likes and prefers people not starve (D-44, details open).
 - **Queen strictness** setting controls how much she directs villagers (D-54 confirmed):

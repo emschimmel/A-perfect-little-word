@@ -28,6 +28,10 @@ separate `Persistence` module.
 - Worker and house names, sexes, skills, budgets, inventories, building levels,
   upgrade progress, construction plans, markets and the event log all survive.
 - The RNG seed survives, so a reloaded game continues deterministically.
+- Preserve the simulation's gatherable-resource state, worker skills and any
+  discovery/knowledge state once those rules are defined (D-62/D-66/D-68).
+- Preserve each building's D-72 shared crafting skill-gain counter so that
+  upgrades and seeded continuation remain consistent after reload.
 - A crash mid-day may lose that partial day, but must never corrupt the save.
 - Old saves must be upgradable via explicit schema migrations.
 - No double-save of the same day (reopening the app must not advance time).
@@ -218,7 +222,8 @@ Use prepared statements and a single serial queue/actor around the connection.
 
 ## Definition of done (v1)
 
-- Quit and relaunch any number of times: identical village, same day.
+- Loading the last completed save restores the identical village and day;
+  whether time then advances while the app was closed remains open (D-23).
 - Mid-day crash loses at most the unfinished day, never the save.
 - A 30-day save loads in under a second.
 - The database can be inspected with `sqlite3` without custom tooling.

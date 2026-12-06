@@ -31,6 +31,8 @@ requirements specification, not an implemented simulation.
   rooster is available only if there is no rooster and the coop has room.
   Removing a mother leaves her chicks in the mockup without a mother, rather
   than assigning a different hen. A new mock chick requires a hen to be present.
+  A coop can be removed from its actions column; after confirmation, its
+  animals and eggs are removed with it.
   These editing controls do not decide the game's lifecycle rules (D-57).
 
 ## Open (`TODO(design)`, D-57)
@@ -45,8 +47,9 @@ requirements specification, not an implemented simulation.
   collector's home changes?
 - ❓ How do coops relate to chicken farms and their two-day care/failure rule
   (D-52)? Who owns, builds and places coops, and are any present at game start?
-- ❓ Does the proposed minimum group of three count only hens, or also chicks
-  and the rooster; what happens if a group becomes too small?
+- ❓ D-59 establishes that the rooster and chicks count in three-animal
+  foraging groups at a full coop. Does the proposed minimum group of three in
+  D-49 use the same composition, and what happens if a group becomes too small?
 - ❓ How are chickens fed, reproduced, assigned a mother, aged or removed, and
   what happens to a chick if its mother is absent? What happens at capacity?
 - ❓ How are eggs selected for incubation, are they included in uncollected

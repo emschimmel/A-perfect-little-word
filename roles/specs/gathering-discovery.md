@@ -1,0 +1,79 @@
+# Gathering and discovery
+
+Status: D-40, D-62, D-65, D-67–D-71 recorded; D-63/D-66 remain open.
+This is a gameplay specification, not an implemented simulation.
+
+## Confirmed rules
+- The initial world has four gatherable objects of each kind: trees, wild
+  animals, stones, iron and plants (D-62).
+- A working hunter/gatherer collects two visible objects of the relevant kind
+  per day. For D-40 gatherers, the two objects together represent the base
+  output of 20 resource units; hunting and plant-food yields remain open
+  (D-08/D-09/D-63). Objects are not inventory units.
+- If fewer than two objects are available at the start of the day, the worker
+  chooses another profession or learns instead, with household needs and queen
+  strictness relevant to that choice (D-62/D-54).
+- For each kind collected during the day, one object is added. Each kind not
+  collected gains a random 0–4 objects. New objects can be collected the next
+  day; there is a hard cap of 50 objects per kind, including undiscovered
+  objects. Add only as many as fit; gathering frees space for replenishment
+  (D-69, superseding D-62's original lack of a cap). This limits map objects,
+  not stored resource units, whose capacity remains infinite (D-47).
+- The area outside the village is unbounded, and objects should be placed
+  outside the village where possible (D-65).
+- Objects remain in the world when outside a gatherer's sight; they must be
+  discovered while walking before they can be collected. Camera zoom does not
+  determine discovery (D-65).
+- Higher relevant skill increases sight distance and thus the chance of finding
+  objects; the exact relationship is not yet defined (D-67/D-66).
+- At the end of a day on which a gatherer collected a specific resource, roll
+  once for the linked skill: 1% chance of one level gained. No collection means
+  no roll. A successful roll at the skill's hard cap of 40 has no effect
+  (D-68/D-70/D-73).
+  This is separate from school learning.
+
+## Resource-to-skill mapping (D-71)
+
+| Gathered object | Relevant skill | Output |
+|---|---|---|
+| Trees | Wood gathering | Wood |
+| Stones | Stone gathering | Stone |
+| Iron | Iron gathering | Iron |
+| Wild animals | Hunting | Edible; food yield not yet decided |
+| Plants other than trees | Farming | Edible; food yield not yet decided |
+
+Hunting and farming remain in the food skill category (D-35), even when their
+map objects are collected using these gathering rules.
+
+## Open questions for the designer
+- **Stock and timing (D-63):** does population affect resource
+  availability beyond the initial four? What exactly is the daily order for
+  collection, replenishment and assignment? Is replenishment once per resource
+  kind globally when several workers collect it?
+- **Availability and competition (D-63/D-66):** does "available" for D-62's
+  two-object requirement mean discovered, reachable or physically present?
+  How are competing workers ordered, and what happens if a target becomes
+  unavailable after the day starts?
+- **Discovery (D-66):** what is the skill-to-sight-distance formula, how do
+  workers explore, when do they discover objects, and does knowledge persist or
+  get shared? How does lack of knowledge affect task selection?
+- **Outputs (D-08/D-09/D-63):** what do wild animals and plants yield as food,
+  and how do skill and building levels change base production?
+- **Alternative tasks (D-25/D-54/D-63):** how are household needs, eligibility
+  and queen strictness weighed when choosing work or study?
+
+## Data and mockup boundary
+- The engine must own resource identities/positions, collection, discovery,
+  available stock, skill growth and seeded randomness; persistence must retain
+  the state needed for deterministic continuation. The snapshot contract does
+  not yet contain these map/discovery fields; propose a versioned change before
+  integrating the real UI.
+- The HTML mockup animates example collection and replenishment but treats all
+  sample resources as known. It does not simulate discovery, skill growth,
+  household output or the detailed alternative-task policy.
+
+## Related specs
+- [world-map-layout.md](world-map-layout.md): map and camera.
+- [production-rates.md](production-rates.md): production rates.
+- [skills.md](skills.md): skills and training.
+- [jobs-assignment-ai.md](jobs-assignment-ai.md): task selection.

@@ -13,11 +13,12 @@ draft has an owner below — nothing was dropped.
 | 01 | **Game designer / product owner** | Rules, numbers, priorities, acceptance | [01-game-designer.md](01-game-designer.md) |
 | 02 | **Simulation developer** | Swift game logic, autonomy, day loop, events | [02-simulation-developer.md](02-simulation-developer.md) |
 | 03 | **Persistence developer** | SQLite schema, save/load, migrations | [03-persistence-developer.md](03-persistence-developer.md) |
-| 04 | **Front-end developer** | SwiftUI window, tables, clock, controls | [04-front-end-developer.md](04-front-end-developer.md) |
+| 04 | **Front-end developer** | SwiftUI window, map, tables, clock, controls | [04-front-end-developer.md](04-front-end-developer.md) |
 | 05 | **QA / playtester** | Test scenarios, bug reports, long-run checks | [05-qa-playtester.md](05-qa-playtester.md) |
 
 Shared documents:
 
+- [specs/README.md](specs/README.md) — element specs, open questions and balance tables.
 - [shared/glossary.md](shared/glossary.md) — one name for each concept.
 - [shared/data-contract.md](shared/data-contract.md) — the only agreed interface
   between the simulation and the UI.
@@ -33,9 +34,10 @@ A macOS game written in Swift. It simulates a small village: workers gather
 wood, iron and stone, process materials, learn skills at a school, live in houses
 with shared budgets, have children, and buy food at markets. A queen lives in the
 main building and injects money into the economy. One in-game day lasts 5 real
-minutes. In version 1 everything happens autonomously — the player watches tables.
-State lives in a SQLite file so the game continues where it left off. No complex
-graphics at the start.
+minutes. In version 1 the simulation is autonomous and the player watches the
+map and tables, with pause/speed, optional renaming and queen strictness.
+SQLite persistence is planned so the game continues where it left off. The HTML
+mockup's additional edit controls are not decisions about finished-game actions.
 
 The project is developed on **two Macs** (designer's and front-end developer's)
 and shared through a **private git remote** (decision D-26). The game itself makes
@@ -44,17 +46,16 @@ publicly. Both Macs are targets and run macOS 14 or newer (D-27).
 
 ## Ground rules for everyone
 
-1. **The draft is the source of truth for rules.** Design decisions that are not
-   in the draft yet are recorded in the decision log in brief 01. If code and the
-   draft disagree, stop and ask the designer.
+1. **The decision log in brief 01 is the source of truth for game rules.** It
+   may clarify or supersede the historical draft; the data contract governs UI
+   data shape. Resolve unexplained disagreements with the designer.
 2. **One owner per decision.** Each role decides inside its own area; cross-area
    changes are requested, not made silently.
 3. **The engine and the UI only talk through**
    [shared/data-contract.md](shared/data-contract.md). The UI reads snapshots; it
    never reads the database or computes game rules.
 4. **Missing or ambiguous rule?** Add a `❓` line to brief 01 instead of inventing
-   a rule. Ambiguities already known are listed there as `D-01` … `D-25`, and the
-   settled multi-Mac/git constraints as `D-26` and `D-27`.
+   a rule. Check the complete decision log, including its open decisions.
 5. **Names follow the glossary.** Use *house* for a residence and *workplace* for
    a job building. Never use "worker building" for both.
 6. **Private git, local saves.** Source code is shared through a private remote
@@ -98,8 +99,9 @@ mock snapshots first (see milestone M1 in brief 04).
 
 ## Current status
 
-- The draft has been reviewed; the known gaps are catalogued as `D-01` … `D-25`
-  in brief 01, with two settled constraints (`D-26`, `D-27`).
+- The draft has been reviewed and the decision log and element specifications
+  are maintained in brief 01 and `specs/`. The HTML mockup and preliminary Swift
+  data files exist; there is no completed engine or buildable app.
 - The UI brief has been typechecked and linked against the macOS 14 API level on
   the planning Mac — it is feasible. The front-end Mac (macOS 14+) still needs
   Xcode installed before it can run or preview the app; the planning Mac has only

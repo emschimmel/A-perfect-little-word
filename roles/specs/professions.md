@@ -1,11 +1,11 @@
 # Professions / jobs (proposal)
 
-Status: `Proposed` (D-18, D-28, D-41, D-54)
+Status: `Proposed` (D-10, D-25, D-41, D-54)
 
 ## Rules
 - Workers perform jobs at workplaces (gathering, crafting, hunting, farming, teaching, selling etc.).
-- Queen strictness can influence assignment (D-54 proposed).
-- Job choice should consider skill/learning (D-18/D-10, details open).
+- Queen strictness influences assignment (D-54 confirmed; exact algorithm open).
+- Job choice should consider skill/learning (D-25/D-10, details open).
 
 ## Open (`TODO(design)`)
 - Complete profession list.

@@ -13,7 +13,8 @@ Define resource types, produced items, and storage rules.
 
 ## Open (`TODO(design)`)
 - D-03 `blocking`: What do forges, stone masons and wood workers produce? Raw resource -> finished item? names/values? sold to queen or consumed by building?
-- D-14 `blocking`: House storage limits/caps (partially answered by D-47: infinite) but item/resource categories still need definition.
+- D-14 `v1`: Where inventories live and whether there is a warehouse; capacity
+  for money and resources is already infinite (D-47).
 - Which resources/items exist (food types, luxury items, tools, building materials).
 - Whether processed goods are separate item types from raw resources.
 

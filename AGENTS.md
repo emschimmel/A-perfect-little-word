@@ -8,13 +8,17 @@ follow it for every task. It applies to the whole directory.
 A macOS game written in Swift/SwiftUI: an autonomous village simulation. Workers
 gather wood, iron and stone, process materials, learn skills, live in houses with
 shared budgets, have children, and buy food. A queen spends money from the main
-building. One in-game day lasts 5 real minutes. Version 1 is a watch-it-sim with
-four tables and no player interference. State is stored in a SQLite file so the
-game continues after relaunch.
+building. One in-game day lasts 5 real minutes. Version 1 is autonomous, with a
+map, tables, pause/speed controls, optional renaming and queen-strictness setting.
+SQLite persistence is planned so the game continues after relaunch. Other
+editing controls in the HTML mockup are for demonstration; they do not establish
+player-controlled simulation rules.
 
-**Current status: design/documentation only.** There is no Xcode project, no Swift
-source, and no database yet. Do not describe the app as buildable or runnable
-until that changes.
+**Current status: design and prototype.** The repository contains preliminary
+Swift data and mock-data files in `GameCore/` and an interactive HTML mockup, but
+no Xcode project, Swift package manifest, completed engine or database. The HTML
+mockup runs in a browser; it is not the macOS game and does not persist edits.
+Do not describe the app as buildable or runnable until that changes.
 
 ## Two machines, one private repository
 
@@ -45,6 +49,10 @@ Saves and databases stay local to each machine and are never committed.
 6. [`roles/shared/glossary.md`](roles/shared/glossary.md) — vocabulary.
 7. [`roles/shared/ui-feasibility.md`](roles/shared/ui-feasibility.md) — what the
    UI can and cannot do on macOS 14+.
+
+The [gameplay spec index](roles/specs/README.md) includes separate specifications
+for gathering/discovery, cats/mice and open balance tables. The designer brief
+indexes remaining questions; proposed rules are not confirmed decisions.
 
 Precedence when documents disagree:
 
@@ -122,7 +130,8 @@ Consequences:
    - `DerivedData/`, `build/`, `.build/`, `.swiftpm/`
    - `xcuserdata/`, `*.xcuserstate`, `.DS_Store`
    - secrets, certificates, `.env`
-   `.gitignore` already covers these; keep it updated.
+   There is currently no repository `.gitignore`; check staged files explicitly
+   and add appropriate ignore rules when the task calls for them.
 4. Saves are per machine and are not synced by git. To reproduce a bug, copy the
    save file manually (with the app closed) and say which machine it came from.
 5. A change is not done until it builds on its target Mac; for cross-cutting
@@ -132,8 +141,8 @@ Consequences:
 
 ## Planned architecture
 
-No code exists yet. When scaffolding, use this shape unless the user says
-otherwise:
+Preliminary `GameCore` data files exist; the app, engine and persistence are
+still to be built. When scaffolding, use this shape unless the user says otherwise:
 
 ```
 ai-game/
@@ -154,12 +163,8 @@ Data flow, one direction only:
 
 ```
 GameEngine.advanceDay()
-      ↓
-WorldSnapshot (immutable, see data contract)
-      ↓
-SwiftUI view with a GameController
-      ↓
-SQLite save of the completed day (via persistence, not the UI)
+      ├──→ WorldSnapshot → SwiftUI view through GameController
+      └──→ completed World → SQLite through persistence
 ```
 
 - `GameCore` is pure Swift: no SwiftUI, no SQLite, no file I/O.
@@ -172,8 +177,8 @@ SQLite save of the completed day (via persistence, not the UI)
 
 ## Build and test
 
-There is nothing buildable yet. Once the project exists, the expected commands
-are:
+There is no complete buildable app or Swift package yet. Once the project and
+package manifest exist, the expected commands are:
 
 ```sh
 # Pure logic and rules (works with Command Line Tools)
@@ -183,7 +188,8 @@ swift test --package-path GameCore
 xcodebuild -project AIGame.xcodeproj -scheme AIGame -configuration Debug build
 ```
 
-Until then, the only verified command is the UI feasibility typecheck pattern:
+The HTML mockup can be opened locally in a browser. The UI feasibility report
+also records this Swift typecheck pattern:
 
 ```sh
 SDK=$(xcrun --sdk macosx --show-sdk-path)
@@ -217,7 +223,7 @@ the current machine, say so.
 
 1. Identify which role owns the change; read that brief, the contract, and the
    relevant decisions.
-2. Check the decision log and open decisions (`D-01` … `D-27`) before coding. If
+2. Check the complete decision log and open decisions before coding. If
    your task depends on a blocking decision, stop and ask.
 3. Make the smallest change that satisfies the brief.
 4. If the data contract changes, bump `schemaVersion`, update the mock data and
@@ -244,7 +250,8 @@ the current machine, say so.
   (D-27). The game itself is offline; saves stay local.
 - One day = 5 real minutes; pause stops time; speed only changes how fast days
   pass, not what happens in a day.
-- Skill work threshold: 10 (5 for building efficiency).
+- Skill work threshold: 10 (5 for building efficiency); every skill has a hard
+  maximum level of 40 (D-73).
 - Houses: level 1 holds 2 residents, max 6 resident slots at max house level; max house level 10 (D-46). Storage capacity for currency/resources is infinite (D-47).
 - Gathering/crafting buildings: max level 20; main building: no maximum.
 - Starter village: 4 adults (2 male, 2 female), 2 houses, 1 main building, 1
@@ -263,6 +270,18 @@ the current machine, say so.
   food/day (D-39, D-43). Every house starts with 30 food; main building starts
   with 100 food (D-42, D-43). Gatherers get 20 resources/day (D-40); crafting
   consumes 10 input/day and produces 40 output/day if input is available (D-41).
+- Names are randomly generated, optionally editable and at most 20
+  user-perceived characters (D-58, D-64).
+- Chickens, coop capacity and eggs: see `roles/specs/chickens.md` and D-55/D-57.
+  Mouse appearance and cat hunting: D-60/D-61.
+- Gatherable objects start at four per kind; gathering uses two per worker/day
+  and replenishment is specified in D-62. A worker's relevant skill affects
+  discovery range (D-67), and actual gathering has a 1% skill-level-up roll at
+  day's end (D-68). Resource-to-skill mapping is decided in D-71. Discovery
+  and task choice still have open details: D-63/D-66. Crafting growth and
+  automatic building upgrades are in D-72; their unresolved edge cases are in
+  `roles/specs/skills.md`. Do not implement guesses.
 - Queen is the source of currency entering the world (buys anything she likes,
   prefers people not starve) (D-44).
-- Version 1 is autonomous: the UI is for watching, plus pause/speed.
+- Version 1 is autonomous; optional naming and queen strictness are separate
+  player settings (D-54/D-58).

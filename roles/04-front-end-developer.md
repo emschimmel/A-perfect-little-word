@@ -13,8 +13,9 @@ another role — not something to fix in a view.
 A small village runs by itself. Workers gather materials, learn skills, live in
 houses with a shared budget, have children, and buy food. A queen in the main
 building spends money. One village day takes 5 real minutes. Version 1 is a
-watch-it-sim: four tables and a day counter. No complex graphics, no map, no
-buttons that change the rules — the game is the tables.
+autonomous simulation with a map, tables and a day counter. Pause/speed, optional
+renaming and queen strictness are requested controls (D-54/D-58); the mockup's
+additional edit buttons do not by themselves define finished-game actions.
 
 ## Your mission
 
@@ -51,7 +52,10 @@ Make the simulation **visible, readable, and pleasant to watch** in SwiftUI.
 ## Requested table/UI behaviors
 
 - In all tables, align cell contents to the top and show lists as bulleted,
-  unordered lists.
+  unordered lists. Use a slightly smaller font for table contents and controls
+  so columns fit more comfortably.
+- All names are limited to 20 user-perceived characters (D-64); explain the
+  limit and reject longer edits without changing the existing name.
 - In the mockup, stack add buttons vertically and keep each animal's remove
   button immediately beside its name, including at narrow widths.
 - **Gebouwen tab**: show how long a building has been empty or how long it has been in use (days). This needs a data-contract field/counter (proposed).
@@ -67,7 +71,8 @@ Make the simulation **visible, readable, and pleasant to watch** in SwiftUI.
   and an unlabeled add-rooster/hen/chick column showing remaining capacity. List values
   and names vertically. Incubation rules remain open (D-57); omit the separate
   detail block and manual egg pickup. In the mockup each animal has a remove
-  button and at most one rooster can be added.
+  button and at most one rooster can be added. The actions column also removes
+  the coop and its animals and eggs after confirmation.
 - In the HTML mockup, clickable fields in tab panels are visibly buttons; the
   selected tab is reflected in the URL and restored on reload and browser
   navigation. Mock data changes themselves are not saved by this mechanism.
@@ -108,7 +113,15 @@ visual style friendly, colorful, and readable. The reference mockup is
   village remains visible (while still allowing manual zoom/pan).
 - Houses should be drawn compactly (small) so there is room for more town space.
 - People, cats, and chickens are visible on the map with distinct looks and name
-  labels.
+  labels. Draw bushes behind name labels so they remain visible.
+- Animate collecting two map objects per working gatherer/day, display finite
+  stocks and next-day replenishment, and zoom out as resources and houses make
+  the map busier (D-62). The mockup's alternative activity is unspecified until
+  the autonomy rules are decided (D-63).
+- Show the surrounding terrain when zooming out and position generated resources
+  outside the village where possible. Worker discovery is independent of camera
+  zoom (D-65); relevant skill increases sight distance and finding chances
+  (D-67). The mockup treats all sample resources as known until D-66.
 - Animals/people movement: roam naturally, do not loop in the same spot, do not
   walk backward, and do not walk over water. Chickens/kuikens may pause to peck.
 - Cats and chickens visibly roam. Mice appear with a 2% chance per in-game day;
@@ -142,7 +155,7 @@ visual style friendly, colorful, and readable. The reference mockup is
 ### Village time and day/night
 
 - Show the **in-world village clock time** for villagers (not only the real-world
-  5-minute day timer). 1 real day = 5 minutes, but villagers experience a full
+  5-minute day timer). One in-game day takes 5 real minutes, but villagers experience a full
   day clock.
 - Sun rises at **07:00** and sets at **19:00** (display/visual rule; confirm with
   designer before engine implementation).
@@ -153,6 +166,8 @@ visual style friendly, colorful, and readable. The reference mockup is
   window.
 - Day/night changes the map lighting (bright day, dusky evening, dim night with
   warm light visible through the house windows).
+- The mockup follows its running clock automatically, including pause and speed;
+  it has no manual moment selector or explanatory text over the night map.
 
 ### Names and customization (UI)
 

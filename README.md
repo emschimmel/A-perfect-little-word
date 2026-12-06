@@ -3,11 +3,16 @@
 An autonomous village simulation for macOS, written in Swift/SwiftUI. Workers
 gather materials, learn skills, live in houses with shared budgets, and trade; a
 queen spends money from the main building. One in-game day lasts 5 real minutes.
-Version 1 is a watch-it-sim built around four tables.
+Version 1 is an autonomous simulation with a village map and tables.
 
-**Status: design phase.** There is no Xcode project or Swift source yet. The
-original request is [first-draft.md](first-draft.md); the work is split by role in
-[roles/](roles/). AI agents must read [AGENTS.md](AGENTS.md) first.
+**Status: design and prototype.** Preliminary Swift data and mock-data files
+exist in `GameCore/`, and the interactive
+[HTML mockup](mockups/dorp-kaart-voorbeeld.html) can be opened locally in a
+browser. There is no Xcode project, Swift package manifest, completed game
+engine or database yet; the macOS game is not buildable or runnable. The mockup
+is not the game and does not save edits on reload. The original request is
+[first-draft.md](first-draft.md); the work is split by role in [roles/](roles/).
+AI agents must read [AGENTS.md](AGENTS.md) first.
 
 ## Requirements
 
@@ -27,6 +32,12 @@ original request is [first-draft.md](first-draft.md); the work is split by role 
 | [first-draft.md](first-draft.md) | Original request; do not edit |
 | [roles/README.md](roles/README.md) | Team roles, ownership, workflow |
 | [roles/01-game-designer.md](roles/01-game-designer.md) | Rules, open decisions, balance |
+| [roles/specs/README.md](roles/specs/README.md) | Index of gameplay specifications |
+| [roles/specs/chickens.md](roles/specs/chickens.md) | Coops, chickens, chicks and eggs |
+| [roles/specs/world-map-layout.md](roles/specs/world-map-layout.md) | Map, resources and discovery |
+| [roles/specs/gathering-discovery.md](roles/specs/gathering-discovery.md) | Gathering, resource discovery and open questions |
+| [roles/specs/cats-and-mice.md](roles/specs/cats-and-mice.md) | Cat and mouse behavior |
+| [roles/specs/balance.md](roles/specs/balance.md) | Confirmed values and open balance tables |
 | [roles/02-simulation-developer.md](roles/02-simulation-developer.md) | Game logic and autonomy |
 | [roles/03-persistence-developer.md](roles/03-persistence-developer.md) | SQLite save/load |
 | [roles/04-front-end-developer.md](roles/04-front-end-developer.md) | SwiftUI screens |
@@ -58,7 +69,8 @@ original request is [first-draft.md](first-draft.md); the work is split by role 
    Never point it at a public repository.
 
 3. Once the Xcode project exists, open `AIGame.xcodeproj` and run the `AIGame`
-   scheme. Pure logic can be tested without Xcode:
+   scheme. Once the Swift package manifest and logic exist, pure logic can be
+   tested without Xcode:
 
    ```sh
    swift test --package-path GameCore
@@ -81,7 +93,8 @@ Keep `main` buildable. Pull again before starting the next task. Configure
 
 ## Never commit
 
-`.gitignore` covers these, but keep them in mind:
+There is currently no repository `.gitignore`; check staged files carefully and
+never commit:
 
 - Saves and databases: `game.sqlite*`, `game.corrupt-*.sqlite`, `backups/`
 - Build output: `DerivedData/`, `build/`, `.build/`, `.swiftpm/`
@@ -94,10 +107,12 @@ the app, copy the save file manually, and note which Mac it came from.
 
 ## Version 1 scope
 
-- Autonomous simulation; the player watches, pauses, and changes speed.
-- Four tables: workers, houses, other buildings, main building.
+- Autonomous simulation; the player watches, pauses, changes speed, can rename
+  entities and can adjust queen strictness (D-54/D-58).
+- Village map and tables, including workers, houses, buildings and main building.
 - SQLite persistence across launches.
-- No map, no complex graphics, no runtime network access.
+- No runtime network access. The HTML mockup's add/remove controls do not by
+  themselves define player actions in the finished game.
 
 All game rules and open questions live in
 [roles/01-game-designer.md](roles/01-game-designer.md). Do not implement a rule

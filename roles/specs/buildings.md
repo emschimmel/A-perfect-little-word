@@ -1,6 +1,6 @@
 # Buildings / workplaces (proposal)
 
-Status: `Proposed` (builds on D-07, D-15, D-28, D-31, D-36)
+Status: `Proposed` (builds on D-07, D-28, D-31, D-36)
 
 ## Rules
 - Building types include main building, houses, school, gathering offices, crafting workplaces, markets, farms, etc. (per draft/design).
@@ -16,7 +16,8 @@ Status: `Proposed` (builds on D-07, D-15, D-28, D-31, D-36)
 ## Open (`TODO(design)`)
 - Exact definition of "empty" and "in use" per building type.
 - Counter reset rules (when does in-use/empty counter reset).
-- Which building types exist at start and which are buildable.
+- Which additional building types are buildable and their prerequisites. The
+  starting buildings are recorded in the designer summary / D-28.
 
 ## Needed data-contract fields
 - `isBuilt` / existence in snapshot
