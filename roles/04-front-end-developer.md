@@ -118,8 +118,11 @@ visual style friendly, colorful, and readable. The reference mockup is
   stocks and next-day replenishment, and zoom out as resources and houses make
   the map busier (D-62). The mockup's alternative activity is unspecified until
   the autonomy rules are decided (D-63).
-- Above the map, show a compact resource strip: the queen-strictness slider on the
-  left, one stock chip per resource on the right with the same icons as on the map.
+- Above the map, show a compact resource strip. Left: the queen-strictness
+  label with the slider beside it and its explanation underneath. Right: one
+  stock chip per resource with the same icons as on the map. The chips fill all
+  remaining width, are top-aligned with the strip, and use slightly smaller text
+  so the row fits comfortably.
   The mockup's numbers are demo data. Counts of gatherable map objects are not in
   the current data contract: ask the simulation developer for a field, or show
   `resourceTotals` (village stock) instead — both need a designer decision.
@@ -190,8 +193,9 @@ visual style friendly, colorful, and readable. The reference mockup is
 ### Queen control (UI)
 
 - The UI includes a **queen strictness** slider.
-- Place the slider in the map's resource strip, on the left, with the resource
-  chips to its right.
+- Place the slider in the map's resource strip, on the left, directly beside the
+  "<queen name> — strictness" label, with the level explanation on the line below.
+  Keep the slider wide enough to stay easy to use if the queen's name gets long.
 - Friendly/low: queen lets people decide jobs/tasks themselves.
 - Middle: queen sometimes steers but tolerates own choices.
 - Strict/high: queen takes the lead and decides who works where and what everyone does.

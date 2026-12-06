@@ -109,20 +109,21 @@
   .map-canvas { transform-origin: 0 0; }
   .map-hint { font-size:12px; color:#6b728a; }
   .stock-strip { display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; margin:10px 0 8px; padding:10px 14px; background:linear-gradient(90deg,#f7fbff,#f5faef); border:2px solid #e2ebdc; border-radius:14px; }
-  .stock-chips { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }
-  .stock-chip { display:inline-flex; align-items:center; gap:7px; padding:4px 11px 4px 8px; border-radius:999px; background:#fff; border:1px solid #e1e7f5; font-size:13px; font-weight:700; color:#55607a; }
-  .stock-chip .stock-icon { width:18px; height:18px; flex:none; }
-  .stock-chip .stock-count { font-size:14px; font-weight:800; color:#3a4a8f; min-width:1.2em; text-align:right; font-variant-numeric:tabular-nums; }
+  .stock-chips { display:flex; flex:1 1 auto; flex-wrap:wrap; align-items:flex-start; align-self:flex-start; gap:6px; min-width:0; }
+  .stock-chip { display:inline-flex; flex:1 1 110px; align-items:center; justify-content:center; gap:6px; padding:3px 10px 3px 7px; border-radius:999px; background:#fff; border:1px solid #e1e7f5; font-size:12px; font-weight:700; color:#55607a; }
+  .stock-chip .stock-icon { width:16px; height:16px; flex:none; }
+  .stock-chip .stock-count { font-size:13px; font-weight:800; color:#3a4a8f; min-width:1.1em; text-align:right; font-variant-numeric:tabular-nums; }
   .stock-chip[data-kind="wood"] { background:#f4fbf1; border-color:#d3e8c8; }
   .stock-chip[data-kind="animals"] { background:#fbf8f2; border-color:#e6ddcc; }
   .stock-chip[data-kind="stone"] { background:#f6f8fb; border-color:#dbe2ea; }
   .stock-chip[data-kind="iron"] { background:#f2f6fd; border-color:#d3dcec; }
   .stock-chip[data-kind="plants"] { background:#f1fbf4; border-color:#cfe9d5; }
-  .stock-divider { width:1px; align-self:stretch; background:#dbe4d4; margin-left:auto; }
-  .stock-queen { display:flex; flex-direction:column; gap:3px; width:340px; max-width:100%; }
+  .stock-divider { width:1px; align-self:stretch; background:#dbe4d4; }
+  .stock-queen { display:flex; flex-direction:column; gap:4px; width:340px; max-width:100%; }
+  .stock-queen-row { display:flex; align-items:center; gap:10px; }
   .stock-queen-label { font-size:12px; font-weight:800; color:#55607a; letter-spacing:0.2px; }
   .stock-queen-label #queenRuleLabel { color:#a07a10; }
-  .stock-queen input[type=range] { width:100%; margin:0; }
+  .stock-queen input[type=range] { flex:1 1 auto; min-width:150px; margin:0; }
   .stock-queen-text { font-size:12px; color:#6b728a; line-height:1.35; }
   .editable:hover { filter: brightness(0.95); text-decoration: underline; text-decoration-style: dotted; }
   .name-pill { cursor:pointer; }
@@ -224,8 +225,10 @@
         </div>
         <div class="stock-strip" id="resourceSummary">
           <div class="stock-queen">
-            <label class="stock-queen-label" for="queenStrictness"><span id="queenRuleLabel">Koningin</span> — strictheid</label>
-            <input id="queenStrictness" type="range" min="0" max="100" value="50" oninput="updateQueenStrictness(this.value)">
+            <div class="stock-queen-row">
+              <label class="stock-queen-label" for="queenStrictness"><span id="queenRuleLabel">Koningin</span> — strictheid</label>
+              <input id="queenStrictness" type="range" min="0" max="100" value="50" oninput="updateQueenStrictness(this.value)">
+            </div>
             <div class="time-small stock-queen-text" id="queenStrictnessText">Midden: de koningin stuurt soms, maar tolereert eigen meningen.</div>
           </div>
           <div class="stock-divider" aria-hidden="true"></div>
