@@ -118,6 +118,11 @@ visual style friendly, colorful, and readable. The reference mockup is
   stocks and next-day replenishment, and zoom out as resources and houses make
   the map busier (D-62). The mockup's alternative activity is unspecified until
   the autonomy rules are decided (D-63).
+- Above the map, show a compact resource strip: the queen-strictness slider on the
+  left, one stock chip per resource on the right with the same icons as on the map.
+  The mockup's numbers are demo data. Counts of gatherable map objects are not in
+  the current data contract: ask the simulation developer for a field, or show
+  `resourceTotals` (village stock) instead — both need a designer decision.
 - Show the surrounding terrain when zooming out and position generated resources
   outside the village where possible. Worker discovery is independent of camera
   zoom (D-65); relevant skill increases sight distance and finding chances
@@ -157,6 +162,9 @@ visual style friendly, colorful, and readable. The reference mockup is
 - Show the **in-world village clock time** for villagers (not only the real-world
   5-minute day timer). One in-game day takes 5 real minutes, but villagers experience a full
   day clock.
+- Show that clock in the top bar, immediately left of the pause and speed buttons,
+  together with a sun/moon icon and a short "sun up / sun down" label. Do not repeat
+  it as a separate time card below the map.
 - Sun rises at **07:00** and sets at **19:00** (display/visual rule; confirm with
   designer before engine implementation).
 - Just before sunset, villagers go home and chickens go into the coop.
@@ -182,6 +190,8 @@ visual style friendly, colorful, and readable. The reference mockup is
 ### Queen control (UI)
 
 - The UI includes a **queen strictness** slider.
+- Place the slider in the map's resource strip, on the left, with the resource
+  chips to its right.
 - Friendly/low: queen lets people decide jobs/tasks themselves.
 - Middle: queen sometimes steers but tolerates own choices.
 - Strict/high: queen takes the lead and decides who works where and what everyone does.
