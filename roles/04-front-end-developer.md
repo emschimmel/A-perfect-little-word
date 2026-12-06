@@ -234,6 +234,8 @@ statistics, a demo label, an optional floor-tab row, the drawing, and a bottom
 list of the people or animals involved. The X button, the Escape key, a click on
 the dimmed backdrop and the door drawn in the interior all close the overlay.
 Map door clicks must not start a map drag or trigger a building name.
+Keep overlays compact enough for smaller screens: limit their height and allow
+their contents to scroll, while keeping the drawing proportional.
 
 - The crafting huts and the market are **not built in the starter village**. A
   mockup-only **"Voorbeeldgebouwen tonen"** checkbox on the map reveals them so
@@ -277,7 +279,8 @@ Map door clicks must not start a map drag or trigger a building name.
   blackboard, a window, a lamp and skill-specific accessories. The ground floor
   has the closing door and a door to the playground; stairs and the floor tabs
   move between floors, and the up/down arrow keys work while the overlay is
-  open. Clicking a room selects it and jumps to its floor. One teacher moves
+  open. Clicking the playground on the map opens the school directly at the
+  playground. Clicking a room selects it and jumps to its floor. One teacher moves
   between the rooms that have pupils, or does room activities when nobody is
   learning. The bell by the ground-floor door animates during 07:00–07:05 and
   14:10–14:15. The bottom list names the teacher and every pupil with room,
@@ -315,7 +318,10 @@ Map door clicks must not start a map drag or trigger a building name.
   dining room, balcony and market according to the demo clock; the bottom list
   says where she is and what she is doing. A demo logbook ties observations,
   advice, interventions and considerations to the queen-strictness slider
-  (D-90). Only the queen lives in the main building. The logbook is
+  (D-90). A second, synchronized slider immediately above the logbook changes
+  the same setting as the map slider. The queen is drawn in the throne room only
+  when her demo location is the throne room; the map, market and location list
+  reflect the same demo location. Only the queen lives in the main building. The logbook is
   presentation only: exact numeric thresholds, frequency and consequences are
   still open ([`specs/queen.md`](specs/queen.md)), so the mockup entries must not
   become engine rules.
@@ -335,8 +341,11 @@ Map door clicks must not start a map drag or trigger a building name.
 - Every generated name is random; renaming is optional and is never required
   when an entity is created (D-58). The player can rename houses, people,
   animals and other generated names.
-- Renaming is done in-place: click a name on the map, or click a name in tables.
-  Do not use a separate "Namen aanpassen" panel on the map.
+- For buildings with editable names, put a labelled name field at the top left
+  of the building popup, including houses, the main building, farms and coops.
+  Clicking the building name on the map is not required for renaming. People,
+  animals and the village can still be renamed in place; table controls may
+  remain available. Do not use a separate "Namen aanpassen" panel on the map.
 - Names shown on the map and in tables must stay consistent.
 
 ### Queen control (UI)
@@ -345,6 +354,7 @@ Map door clicks must not start a map drag or trigger a building name.
 - Place the slider in the map's resource strip, on the left, directly beside the
   "<queen name> — strictness" label, with the level explanation on the line below.
   Keep the slider wide enough to stay easy to use if the queen's name gets long.
+- Also provide the same synchronized control above the main-building logbook.
 - Default to friendly, where workers decide autonomously. The relative
   strictness scale and powers are specified in `specs/queen.md` (D-90);
   numeric slider thresholds and exact behavior remain `TODO(design)`.
