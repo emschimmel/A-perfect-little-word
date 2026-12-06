@@ -1,0 +1,20 @@
+Bug: In de tab Huizen mist er 1 header van de katten kolom
+In de tab "Kippenhokken", haal het detail blok van de kippenhokken maar weg.
+Het is in de "Kippenhokken" tab een leuke toevoeging om in de tabel weer te geven hoeveel eieren ze gelegd hebben. En hoeveel eieren er nog niet opgehaald zijn. 
+- De kans om een ei te leggen is 33% per kip per dag. 
+- poppetjes kunnen langs het kippenhok om gratis beschikbare eieren op te halen, zo lang de voorraad strekt. 
+- een ei levert 5 voedsel punten op voor het huis waarin het poppetjes dat het ei ophaalt woont.
+- De koningin haalt geen eieren op.
+- Als er 2 dagen geen eieren opgehaald wordt, dan worden alle kippen broeds en leggen ze 7 dagen geen eieren meer.
+- per kippenhok kan er 1 de haan zijn, deze legt geen eieren. 
+- in de tabel een extra kolom opnemen voor de naam van de haan. 
+- Op de kaart ziet de haan er anders uit dan de hennen.
+Bug: op de kaart blijft de kuiken uiteraard graag bij zijn moeder kip 
+
+Is this correct in the md files? Maybe we need a specific chicken.md in the specs if there isn't any.
+in de dorp-kaart-voorbeeld.html haal in de tab "Kippenhokken" haal de optie "Haal 1 ei op..." weg. de poppetjes moeten dit zelf kunnen beslissen. 
+Bug: kuikens zien er op de kaart niet uit als schattige kuikentjes.
+Bug: de haan ziet er op de kaart niet uit als een haan. 
+Bug: de kuikens zijn niet bij hun moeder.
+Daarnaast kunnen er maximaal 15 kippen/kuikens/haan in 1 kippenhok. 
+pas de md bestanden zodat deze kippenhok/haan/kuiken status goed in de requirements staat. 
