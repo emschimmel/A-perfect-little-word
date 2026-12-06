@@ -45,6 +45,22 @@ requirements specification, not an implemented simulation.
   animals and eggs are removed with it.
   These editing controls do not decide the game's lifecycle rules (D-57).
 
+## Mockup interior (presentation only)
+- The HTML mockup lets the player click the coop door to open a one-room
+  interior. It shows a straw floor, four nest boxes, a roost, a feed trough and
+  a water trough.
+- The demo coop has a broody hen on a nest with eggs. By day the other birds
+  are shown foraging outside; at night the rooster and non-broody hens roost
+  and the chicks sleep on the straw near their mother or each other. The bottom
+  list names every bird with its activity and, when outside, a nearby location.
+  These positions are drawings, not a rule for where each bird must be.
+- The top shows eggs laid today, uncollected eggs and incubating eggs. Because
+  the brooding/incubation semantics and counts are still open (D-57), the
+  broody hen and incubating count are demo values. The overlay must not be read
+  as defining which hen broods, how many eggs she takes, or when they hatch.
+- Coop editing in the table remains mockup-only (D-57); the interior has no
+  collect-eggs or add-animal controls.
+
 ## Open (`TODO(design)`, D-57)
 - ❓ How are the two days measured for each egg, and how are hatching,
   end-of-work collection and expiry ordered at day boundaries?

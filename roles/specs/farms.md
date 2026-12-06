@@ -27,6 +27,26 @@ Status: `Proposed` (D-52)
 - Farm upgrades above level 12 require fences; farms above level 14 need a
   grinding stone (D-79). Threshold timing and exact use remain open.
 
+## UI / mockup presentation
+
+The mockup opens a farm popup when the farm is clicked on the map or its name is
+clicked in the farm table. The old separate name/type editor is replaced.
+
+- Top left: editable farm name and the type selector, side by side.
+- Top right: building level, produced today and stored amount.
+- Livestock: the pasture by day, the barn at night. The barn door opens the barn
+  by day; its stable door opens the empty pasture at night. The pasture has feed
+  and water troughs. The barn has stalls, troughs, hay bales, a pitchfork,
+  milking buckets for cows/goats and nests with eggs for chickens.
+- Crops: a field whose crop visual follows the selected type.
+- Bottom: every farmer working there with their current task and place, including
+  deliveries to other buildings and market purchases. Farmers are drawn only in
+  the matching scene and move over the day. The list also shows the farm status
+  and days without care.
+- Demo values: levels, production, stock, worker names/tasks and the scene split
+  are presentation examples, not balance data. The type selector remains
+  mockup-only and does not establish player control (D-52).
+
 ## Open (`TODO(design)`)
 - How poppetjes choose/assign themselves to farms (linked to jobs/autonomy).
 - Who chooses a farm's type in the finished game; the mockup's selector is not
@@ -40,8 +60,11 @@ Status: `Proposed` (D-52)
 
 ## Needed data-contract fields
 - Farm building/entity list (if farms become separate entities)
+- `name` and farm `level` for the popup header
 - `farmType`
 - `producedToday`
 - `storedAmount` / resource kind
 - `careDaysMissed` / `workedToday`
 - `farmStatus` (healthy/not-cared/dead-or-failed)
+- Per-farmer current task and location (pasture, barn, field, away at the market)
+  for the worker list and the scene drawing

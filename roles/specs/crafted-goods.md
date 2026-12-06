@@ -36,6 +36,18 @@ wood crafts also require nails (draft/D-79). The household's available raw
 resources are checked for crafting (draft); additional input quantities and
 how product units relate to D-76 output remain open.
 
+## Mockup interior (presentation only)
+- The hidden wood, stone and iron crafting huts open from their map doors when
+  the mockup's "Voorbeeldgebouwen tonen" checkbox is on. They are not built in
+  the starter and do not count toward the village.
+- Each shows one daytime workplace with a material pile, finished items, windows
+  and a lamp: wood has a bench and a chair in progress, stone a kiln and bricks,
+  iron an anvil and tools. The top shows today's output and building level.
+- The bottom lists each worker's activity, including making a product or fetching
+  material from the market. Products, amounts, worker names and market trips are
+  demo values; they do not set product units, input quantities, durations or
+  seller behavior, which remain open below.
+
 ## Open (`TODO(design)`)
 - Which specific random products, their price and effects? Does each listed
   price remain fixed or interact with trading skill?
@@ -56,6 +68,15 @@ how product units relate to D-76 output remain open.
   (D-87), and a skill cannot exceed level 40 (D-73).
 - How do market supply, producer prediction and communication resolve when
   several workers want the same input?
+
+## Needed data-contract fields
+- per crafting building: level, workers, current product/activity, today's output
+- per worker: material-fetching vs crafting activity and target product
+- input and finished-item stock shown in the interior
+
+These are not in `shared/data-contract.md` yet; propose a versioned addition
+once product units and input quantities are decided, so the UI does not invent
+them.
 
 See [production-rates.md](production-rates.md),
 [construction-upgrades.md](construction-upgrades.md) and

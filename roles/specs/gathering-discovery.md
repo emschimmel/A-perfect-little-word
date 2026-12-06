@@ -79,6 +79,15 @@ map objects are collected using these gathering rules.
 - The HTML mockup animates example collection and replenishment but treats all
   sample resources as known. It does not simulate discovery, skill growth,
   household output or the detailed alternative-task policy.
+- The wood and hunting offices open from their map doors. Each interior shows the
+  trade's tools, a desk with paperwork, a wall map, windows and a lamp; the top
+  shows today's gathered amount and building level, and the bottom lists who
+  works today with their task and progress. The office is normally empty;
+  12:10–12:35 paperwork is a mockup-only schedule. These are presentation
+  details and add no rule about where a gatherer is during the day.
+- To fill that list later, the snapshot needs each gatherer's task, target
+  objects and collected count for today, plus building level. Those fields are
+  not in the contract yet.
 
 ## Related specs
 - [world-map-layout.md](world-map-layout.md): map and camera.

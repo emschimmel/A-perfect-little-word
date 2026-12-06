@@ -184,6 +184,151 @@ visual style friendly, colorful, and readable. The reference mockup is
 - The mockup follows its running clock automatically, including pause and speed;
   it has no manual moment selector or explanatory text over the night map.
 
+### House interior (mockup interaction)
+
+- Clicking a house's front door on the map opens an interior overlay for that
+  house. The X button, the Escape key and a click on the dimmed backdrop close
+  it. Door clicks must not start a map drag and must not trigger the editable
+  house label.
+- Show one floor at a time, ground floor first. A row of floor tabs and the
+  staircase in the drawing both switch floors; the up/down arrow keys also work
+  while the overlay is open. Stairs are clickable in both directions.
+- Ground floor: kitchen, dining room and living room, plus a garden door.
+- Garden view: a seating area with a BBQ; add play equipment (swing, slide,
+  sandbox) only when the household has a child. The door back inside returns to
+  the ground floor.
+- Second floor: one double bedroom, one single bedroom and a bathroom.
+- A house with room for more than three residents gets a third floor with up to
+  three single-bed bedrooms. In the mockup, a local demo capacity of 4 shows 1
+  room, 5 shows 2 and 6 shows all 3. The house is drawn taller on the map only
+  while the third floor is shown, with the extra floor directly under the roof
+  and sloped top edges.
+- Every room has at least one window; rooms have a ceiling lamp that is lit when
+  it is dark outside, and bedrooms have curtains. Decor follows the occupant:
+  a baby under 5 days sleeps in a crib in a baby room; from 5 days the room is a
+  child room with a single bed; child rooms add a desk, toys and wall posters
+  (colour by boy/girl); adult rooms can show a computer desk. Empty bedrooms are
+  shown as guest rooms.
+- Residents appear in the room where the demo clock puts them. The list at the
+  bottom of the overlay always names every resident with their current activity
+  and place, including residents who are away (school, work such as chopping
+  wood, the market, the playground).
+- Household meals happen in the dining room, or at the garden BBQ; everyone is
+  in bed from 22:00 to 05:00. These are presentation choices for the mockup and
+  are not new simulation rules.
+- The **demo plekken** control and the **baby** toggle are mockup-only: they
+  change local preview data so the 2- and 3-floor layouts and the age-based
+  bedroom variants can be seen. House level to resident capacity is still an open
+  design question (D-07 / [`specs/houses.md`](specs/houses.md)), so no level
+  table is implied. The interior needs snapshot fields for household budget,
+  resources, residents, rooms and activities; the current data contract does not
+  define them yet, so request them from the simulation role rather than reading
+  the database in the UI.
+
+### Building interiors (mockup interaction)
+
+The mockup also opens interiors for the chicken coop, both gathering offices,
+the three crafting huts, the market, the school, each farm and the main building.
+They reuse the house overlay shell: a title and short status line, top
+statistics, a demo label, an optional floor-tab row, the drawing, and a bottom
+list of the people or animals involved. The X button, the Escape key, a click on
+the dimmed backdrop and the door drawn in the interior all close the overlay.
+Map door clicks must not start a map drag or trigger a building name.
+
+- The crafting huts and the market are **not built in the starter village**. A
+  mockup-only **"Voorbeeldgebouwen tonen"** checkbox on the map reveals them so
+  their interiors can be inspected. They keep `data-built="false"`, do not count
+  toward the village and are not saved; the checkbox is not a player build
+  control.
+- **Chicken coop:** a straw floor with four nest boxes, a roost, a feed trough
+  and a water trough. The broody hen sits on a nest with eggs; at night the
+  rooster and non-broody hens roost and the chicks sleep on the straw close to
+  their mother or each other. By day the other birds are outside, and the bottom
+  list gives each bird's activity and location. The top shows eggs laid today,
+  uncollected eggs and incubating eggs. Broody/incubation counts are demo values
+  because their rules are still open (D-57).
+- **Gathering offices (wood and hunting):** one floor with the trade's tools, a
+  desk with paperwork, a wall map, windows and a lamp. The top shows today's
+  gathered amount and the building level; the bottom lists who works today and
+  what they collect. The office is normally empty; between 12:10 and 12:35 a
+  worker may be shown doing paperwork (mockup-only timing). The map currently
+  draws only the wood and hunting offices; the iron and stone offices in the
+  building table have no map drawing, so they have no door or interior yet. This
+  is an existing mockup gap, not a decision that those offices lack interiors.
+- **Crafting huts:** one daytime workplace per material. Wood shows a bench and
+  a chair in progress, stone a kiln and bricks, iron an anvil and tools; all have
+  a material pile, finished items, windows and a lamp. The top shows today's
+  output and building level. The bottom lists each worker's activity, including
+  making a product or fetching material from the market. Products and amounts
+  are demo values; the catalog and quantities remain open in
+  [`specs/crafted-goods.md`](specs/crafted-goods.md).
+- **Market:** the overlay gives an overview of the number of stalls and the
+  resources on offer. Each stall names its seller, the amount offered and the
+  amount sold; buyers animate from the edge to the relevant stall and leave.
+  The queen visits at the end of the market day (D-86); a mockup button can show
+  her visit immediately. Outside 07:00–19:00 the stalls stay visible as an
+  overview but the overlay is marked closed, with no buyers or queen, because
+  there is no night trading (D-51). Market rules are still proposed (D-51) and
+  children cannot buy (D-87), so the overlay presents demo stalls only.
+- **School:** four floors with three rooms each. The 11 skills each get a
+  classroom; the twelfth room is a non-skill "Stille leeshoek" used to fill the
+  top floor. That layout is a mockup presentation choice, not a decision about
+  how many classrooms a school has. Every classroom shows its name, a
+  blackboard, a window, a lamp and skill-specific accessories. The ground floor
+  has the closing door and a door to the playground; stairs and the floor tabs
+  move between floors, and the up/down arrow keys work while the overlay is
+  open. Clicking a room selects it and jumps to its floor. One teacher moves
+  between the rooms that have pupils, or does room activities when nobody is
+  learning. The bell by the ground-floor door animates during 07:00–07:05 and
+  14:10–14:15. The bottom list names the teacher and every pupil with room,
+  floor and current skill level with an arrow to the next level. The teacher is
+  demo data; the pupils reuse the demo residents.
+  - The playground has a swing, see-saw and slide, with the school building and
+    a door back to the ground floor. Children play there after 14:15; the
+    mockup sends them home at 16:30. Play does not teach (D-87). The demo's
+    adult learner goes home instead, since only school-age children use the
+    playground.
+  - After 14:15 the pupil list shows the child on the playground and a **demo**
+    badge for the skill practiced that day. The real learning amount and its
+    interaction with the day-end rolls are still open (D-11/D-87); the badge is
+    presentation only and must not become the engine's rule.
+- **Farm:** clicking a farm on the map (or its name in the farm table) opens a
+  popup instead of the old name/type editor. The header has a name field and a
+  type selector side by side on the left, with building level, produced today
+  and stored amount on the right. Livestock farms show the pasture by day and
+  the barn at night; the barn door opens the barn view by day, and the barn's
+  stable door lets a night visitor look out at the empty pasture. Crop farms
+  show a field whose crop follows the type. The barn has stalls, feed and water
+  troughs, hay bales and a pitchfork; milking buckets appear for cows and goats,
+  nests with eggs for chickens. Farmers appear only in the scene that matches
+  their current task (pasture, barn or field), change position over the day and
+  have a small walking bob. The bottom list names each farmer with their current
+  task and place, including market deliveries and purchases, and shows the farm's
+  status and days without care. Name, type, level, production, stock, care state
+  and farmer tasks are demo values. The type selector does not establish player
+  control (D-52), and the exact meaning and reset of "not cared for" is still
+  open ([`specs/farms.md`](specs/farms.md)).
+- **Main building:** clicking the main-building door opens the throne room. The
+  name field at the top left renames the building in the mockup and updates the
+  map label and tab title. The top right shows level, the queen's total earned,
+  total spent and food. The queen moves between the throne room, treasury,
+  dining room, balcony and market according to the demo clock; the bottom list
+  says where she is and what she is doing. A demo logbook ties observations,
+  advice, interventions and considerations to the queen-strictness slider
+  (D-90). Only the queen lives in the main building. The logbook is
+  presentation only: exact numeric thresholds, frequency and consequences are
+  still open ([`specs/queen.md`](specs/queen.md)), so the mockup entries must not
+  become engine rules.
+- The interiors need snapshot fields for coop birds/eggs, gathering tasks and
+  output, building levels, crafting workers/products/inputs, market stalls and
+  offers, school rooms/pupils/teacher activity, farm name/type/level/production/
+  stock/care and farmer tasks, and main-building level, queen totals, food,
+  strictness, current room/activity and intervention records. None of these are
+  in the data contract yet; request a versioned addition from the simulation
+  role instead of reading SQLite or inventing values in the view. All schedules
+  and demo numbers above are presentation choices for the mockup, not new
+  simulation rules.
+
 ### Names and customization (UI)
 
 - The player can rename the village.
@@ -203,6 +348,9 @@ visual style friendly, colorful, and readable. The reference mockup is
 - Default to friendly, where workers decide autonomously. The relative
   strictness scale and powers are specified in `specs/queen.md` (D-90);
   numeric slider thresholds and exact behavior remain `TODO(design)`.
+- The main-building popup's logbook is a mockup demonstration of how the queen
+  might reason at each relative strictness level. It is presentation only and
+  must not be read as new rules or thresholds.
 - The HTML mockup defaults to its friendly end; its existing slider descriptions
   predate D-90 and do not implement the new scale.
 
@@ -210,7 +358,8 @@ visual style friendly, colorful, and readable. The reference mockup is
 
 - Multiple farms can exist.
 - No farm field is shown until a farm is built.
-- Each farm can be renamed (click the name on the map or in the farm tab).
+- Each farm can be renamed in the farm popup's name field; click the farm on the
+  map or its name in the farm tab to open it.
 - The mockup lets the player choose a farm type from:
   - Cows (livestock)
   - Chickens (livestock)
@@ -221,6 +370,9 @@ visual style friendly, colorful, and readable. The reference mockup is
   - Potatoes
   - Corn
 - The map shows field/pasture visuals matching the selected type.
+- The farm popup shows the same type visually: a pasture with animals by day or
+  a barn with animals at night for livestock, a growing field for crops. It is
+  described under building interiors above.
 - This mockup control does not by itself establish player control in the
   autonomous game; who chooses the farm type remains a design question (D-52).
 - The game needs a **Boerderijen** tab/table showing per farm: name, type,

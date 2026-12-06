@@ -36,6 +36,9 @@ Status: D-68/D-70–D-73 confirmed; detailed effects remain open.
 
 ## UI rules
 - Worker table shows skills; when there are more skills than shown, `+N meer` is clickable and expands to show the rest.
+- The mockup school lists each pupil's room, floor and current level with an
+  arrow to the next level. The "vandaag +1 geoefend" badge after 14:15 is a demo
+  presentation only; the real learning amount and timing remain open (D-11/D-87).
 
 ## Open (`TODO(design)`)
 - Effects per level not covered by the farm/crafting formulas (D-76), gathering
