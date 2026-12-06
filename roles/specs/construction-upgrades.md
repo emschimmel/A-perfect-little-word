@@ -7,6 +7,8 @@ Define how buildings are built/upgraded, costs, duration, and level limits.
 
 ## Confirmed / recorded rules
 - Buildings can be upgraded by skilled workers (draft).
+- A worker may build or upgrade the same building on consecutive days, but is
+  not required to do so (D-85). Two idle days still lose upgrade progress.
 - Upgrade gets cheaper/faster with more skilled workers (building efficiency) (draft line 56).
 - Adults may work at skill level 1; children become adults at level 10 in any
   skill, including building efficiency (D-77).
@@ -19,19 +21,25 @@ Define how buildings are built/upgraded, costs, duration, and level limits.
   building. Every five gains trigger one automatic building level, with no
   extra construction time or resource costs; the counter resets. Existing
   building maximum levels still apply. This is distinct from builder upgrades.
+- Bricks, rather than raw stone, are required to increase building levels;
+  higher-level farm upgrades require fences and farms above level 14 need a
+  grinding stone (D-79). Furniture can also raise a house's level (D-80).
 - Only buildings that are built should appear on map (UI rule; implies build state exists).
 
 ## Open (`TODO(design)`)
 - D-07 `blocking`: Worker slots for other building types, house slots at levels
   2–9, upgrade work-days, and resource costs remain open.
 - Can a level 1 building work during construction/upgrade, or is it paused?
-- D-12: Builder contribution and ambiguous one-day-in-a-row wording.
+- D-12: Builder contribution and upgrade work-day calculations.
 - D-25: Exact ordering when a worker could both gather and build (skill vs house need vs building need).
-- Which buildings are buildable in v1 and prerequisites.
+- Prerequisites and any buildable buildings beyond the types listed in the
+  draft and subsequent design proposals.
 - Farm construction rules/costs.
 - D-72: Interaction with an ongoing builder upgrade or its accumulated
   progress, attribution of building-efficiency work, and counter behavior when
   a building is already at its maximum level.
+- D-79/D-80: Exact upgrade material quantities, farm threshold transitions and
+  interaction with cost-free D-72 upgrades and furniture upgrades.
 
 ## Needed data-contract fields
 - Building level (exists).
@@ -39,5 +47,5 @@ Define how buildings are built/upgraded, costs, duration, and level limits.
 - Upgrade progress/time remaining (optional/TBD).
 
 ## Sources
-- `roles/01-game-designer.md`: D-07, D-12, D-25, D-46, D-72
+- `roles/01-game-designer.md`: D-07, D-12, D-25, D-46, D-72, D-85
 - `first-draft.md`: lines 54-57, 96-105

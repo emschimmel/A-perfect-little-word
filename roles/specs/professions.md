@@ -6,12 +6,17 @@ Status: `Proposed` (D-10, D-25, D-41, D-54)
 - Workers perform jobs at workplaces (gathering, crafting, hunting, farming, teaching, selling etc.).
 - Queen strictness influences assignment (D-54 confirmed; exact algorithm open).
 - Job choice should consider skill/learning (D-25/D-10, details open).
+- The draft identifies wood/iron/stone gatherers, hunters, farmers,
+  wood/iron/stone crafters, builders, teachers and market sellers. Farming and
+  hunting are food skills; trading and teaching are support skills (D-35).
+- Only teachers and builders receive a fixed payment, of 15 food per worker
+  per day. Its provider depends on queen strictness (D-139; see
+  [economy-money.md](economy-money.md)).
 
 ## Open (`TODO(design)`)
-- Complete profession list.
-- Which building/type each profession uses.
+- Any professions or workplace mappings beyond those already named.
 - Assignment rules (autonomous vs queen-directed).
-- Wage rules per profession.
+- Non-fixed income and the remaining food-payment mechanics (D-01/D-139).
 
 ## Needed data-contract fields
 - current job/profession (already in worker snapshot)

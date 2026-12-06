@@ -4,11 +4,15 @@ Status: `Proposed` (D-52)
 
 ## Rules
 - Multiple farms can exist.
+- The original starting-building list contains no farm; farms are built later
+  when the applicable construction conditions are met (draft).
 - No farm field is shown until a farm is built.
 - Each farm has a name (renameable) and a type.
 - Farm types:
   - Livestock: cows, chickens, pigs, goats, sheep
   - Crops: grain, potatoes, corn
+- Workers cannot hunt farm animals; their visual appearance is for
+  entertainment and does not remove farm food production (D-76/D-89).
 - Farm type determines map visual (field/pasture) and production behavior.
 - Poppetjes decide themselves to become farmer / which farm to work (no manual add-farm or manual-care UI control).
 - Each farm shows: production today, stock/inventory, days not cared for, and status.
@@ -19,13 +23,16 @@ Status: `Proposed` (D-52)
   level, from 10 at skill/building 1 to 120 at skill 40/building 20. Calculate
   and round each worker's output separately, then combine (D-76; see
   [production-rates.md](production-rates.md) for the formula).
-- Chicken farms do not use the standalone coop's D-55 broodiness rule (D-75).
+- Chicken farms do not use the standalone coop's D-83 broodiness rule (D-75).
+- Farm upgrades above level 12 require fences; farms above level 14 need a
+  grinding stone (D-79). Threshold timing and exact use remain open.
 
 ## Open (`TODO(design)`)
 - How poppetjes choose/assign themselves to farms (linked to jobs/autonomy).
+- Who chooses a farm's type in the finished game; the mockup's selector is not
+  by itself a decision about player control (D-52).
 - Whether farm type adds further modifiers to production.
-- Storage/output resource mapping.
-- Starting farm count/state.
+- Storage and transfers for farm output; farm production yields food (D-76).
 - Exact meaning of “not cared for” (any worker present that day?) and reset timing.
 - How chicken farms relate to standalone coops and how farm care/failure
   interacts with other D-55 egg rules. The broodiness exception is decided

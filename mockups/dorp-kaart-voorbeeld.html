@@ -230,9 +230,9 @@
           <div class="stock-queen">
             <div class="stock-queen-row">
               <label class="stock-queen-label" for="queenStrictness"><span id="queenRuleLabel">Koningin</span> — strictheid</label>
-              <input id="queenStrictness" type="range" min="0" max="100" value="50" oninput="updateQueenStrictness(this.value)">
+              <input id="queenStrictness" type="range" min="0" max="100" value="0" oninput="updateQueenStrictness(this.value)">
             </div>
-            <div class="time-small stock-queen-text" id="queenStrictnessText">Midden: de koningin stuurt soms, maar tolereert eigen meningen.</div>
+            <div class="time-small stock-queen-text" id="queenStrictnessText">Erg vriendelijk: de koningin laat de mensen alles zelf bepalen.</div>
           </div>
           <div class="stock-divider" aria-hidden="true"></div>
           <div class="stock-chips" id="stockChips" aria-live="polite"></div>
@@ -2503,7 +2503,7 @@
       renderFarms();
       renderHouseCats();
       renderCoops();
-      updateQueenStrictness(document.getElementById('queenStrictness')?.value || 50);
+      updateQueenStrictness(document.getElementById('queenStrictness')?.value ?? 0);
       setupMapPan();
       renderResources();
       restoreTabFromUrl();

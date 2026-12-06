@@ -32,9 +32,12 @@ From [`../first-draft.md`](../first-draft.md); numbers come from brief 01.
 1. **Day loop.** Each day resolves tasks, production, consumption, learning,
    construction, births/deaths, and the queen's spending, then plans the next day.
 2. **Workers.** Name (fixed), sex (fixed), child/adult, skills, home, workplace,
-   current activity. Adults work or study; children study only. A worker who
+   current activity. Adults work or study; children study rather than work and
+   school-age children may play after school (D-87). A worker who
    studies earns nothing.
 3. **Skill learning.** School learning is one level per day (subject to D-11);
+   learning is restricted to daylight start through 14:15 (D-87). The relation
+   to day-end work-based skill rolls (D-68/D-72) remains open;
    a gatherer who collected a resource gets one 1% roll at day's end to gain a
    level in its corresponding skill (D-68/D-71). The hard skill cap of 40
    prevents any further gain, including through school (D-70/D-73). Crafting
@@ -45,20 +48,30 @@ From [`../first-draft.md`](../first-draft.md); numbers come from brief 01.
 4. **Production.** Gathering offices collect wood/iron/stone; hunting and farms
    produce food; forge, stone masonry and wood worker turn raw resources into
    goods and consume inputs; per-worker farm and crafting yields use D-76.
-5. **Money.** Workers earn at work (bonus for a matching skill), sell goods on
-   markets, buy food; the house pools money into a household budget; the queen
-   spends according to the main building level (D-01 … D-06).
+5. **Income.** Workers sell goods on markets and buy food; children cannot buy
+   at markets (D-87). Only teachers and builders receive a fixed payment, of
+   15 food per worker per day; D-139/D-140 specify the provider at each
+   strictness level. Other income and payment mechanics remain open. The
+   house pools money into a household budget; the queen has no spending limit
+   (D-91).
 6. **Housing.** Capacity 2 → 6, tax, household inventory, budget; no house for
    2 days → death; no money *and* no food for 2 days → death.
 7. **Population.** 4 starters with the listed skills and budgets; a male and a
    female in one house can have a child if capacity and budget allow; the child
    chooses a skill autonomously; once qualified it becomes an adult and may move.
-8. **Queen.** Cannot die, never works, needs food, spends on luxuries within the
-   main building's limit.
+8. **Queen.** Cannot die, never works, needs food and wants to spend heavily
+   regardless of her needs, without a spending limit (D-91). She buys only at
+   markets after interested workers and is likely to buy remaining goods at day
+   end (D-86).
 9. **Buildings.** Start set from lines 96–104; automatic construction when
    resources allow; upgrades by builders (1–15 days, progress lost after 2 idle
-   days); gathering/crafting/farm worker slots 1 → 5 (D-78); unused buildings collapse after 2 days; new
-   buildings appear automatically.
+   days). A worker may continue the same building work on consecutive days but
+   is not required to (D-85); gathering/crafting/farm worker slots 1 → 5 (D-78).
+   A house is empty when nobody is assigned to live there; other buildings are
+   empty when nobody works there that day. Evaluate daily and on the specified
+   birth, work-start and end-of-day departure events (D-88). Existing collapse
+   exceptions apply; exact day-counter timing remains open. New buildings appear
+   automatically.
 10. **Time.** One task per worker per day; one day = 5 real minutes (the clock is
     driven outside the engine, but the engine only knows "days").
 
@@ -67,16 +80,20 @@ report it to the designer for brief 01.
 
 ## Proposed day order
 
-The order changes outcomes, so the designer must confirm it. Suggested:
+The order changes outcomes, so the designer must confirm it. Births occur at
+the start of the day (D-88), and the queen's market purchases must come after
+worker purchases (D-86); exact day-end timing and its relationship to the
+no-night-trading proposal remain open. The remaining order is suggested:
 
-1. **Queen & market:** queen chooses purchases, market trades settle.
+1. **Worker market:** eligible worker purchases settle before queen purchases.
 2. **Production:** assigned workers produce; crafting consumes inputs.
-3. **Wages & sales:** workers are paid; goods are sold.
+3. **Wages & sales:** workers are paid; goods are sold. Queen purchases of
+   remaining market stock occur at day end, in an otherwise undecided order.
 4. **Consumption:** workers and the queen eat; budgets and food are reduced.
 5. **Learning:** students advance one skill level.
 6. **Construction:** builders contribute; completed upgrades/builds apply;
    abandoned progress is dropped.
-7. **Lifecycle:** births, starvation/homeless deaths, orphan handling, inheritance.
+7. **Lifecycle:** starvation/homeless deaths, orphan handling, inheritance.
 8. **Collapse & build:** unused buildings are removed; affordable new buildings
    start.
 9. **Planning:** every living worker picks tomorrow's activity.
@@ -87,7 +104,8 @@ Document the final order in code and in a short "day order" section of this brie
 ## Autonomy
 
 Version 1 is autonomous; optional renaming and queen strictness are player
-settings (D-54/D-58). The AI *is* the gameplay. The following priority list is
+settings (D-54/D-58). Strictness defaults to friendly; intervention tiers and
+unresolved interactions are recorded in D-90. The AI *is* the gameplay. The following priority list is
 an implementation proposal only, not a decided rule (D-25):
 
 1. Children: continue school until they reach level 10 in any skill (D-77).

@@ -33,7 +33,8 @@ anyway so the work stays separated.
 A macOS game written in Swift. It simulates a small village: workers gather
 wood, iron and stone, process materials, learn skills at a school, live in houses
 with shared budgets, have children, and buy food at markets. A queen lives in the
-main building and injects money into the economy. One in-game day lasts 5 real
+main building and injects money into the economy; gathering chests also provide
+currency (D-84). One in-game day lasts 5 real
 minutes. In version 1 the simulation is autonomous and the player watches the
 map and tables, with pause/speed, optional renaming and queen strictness.
 SQLite persistence is planned so the game continues where it left off. The HTML
@@ -106,8 +107,10 @@ mock snapshots first (see milestone M1 in brief 04).
   the planning Mac — it is feasible. The front-end Mac (macOS 14+) still needs
   Xcode installed before it can run or preview the app; the planning Mac has only
   Command Line Tools. See [shared/ui-feasibility.md](shared/ui-feasibility.md).
-- **Blocking for a complete simulation:** money source and sinks, what crafting
-  actually produces, market pricing, balance numbers, autonomy priorities.
+- **Blocking for a complete simulation:** unresolved money flows and sinks,
+  crafting quantities and upgrade interactions, market pricing, balance
+  numbers and autonomy priorities. Sources of money and several crafted
+  products are already decided (D-79/D-84/D-86).
 - **Not blocked:** front-end can start today with mock data; persistence schema
   can be drafted from the data contract; QA can write the test scenarios.
 

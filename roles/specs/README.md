@@ -18,7 +18,7 @@ Purpose: make gameplay manageable by splitting rules into small, element-specifi
 - `day-night-schedule.md` — village clock, sun up/down, day/night behavior
 - `save-time-controls.md` — day length, pause/speed, save/load
 - `world-map-layout.md` — map layout/visibility/zoom-pan behavior
-- `queen.md` — queen role, budget/shopping, strictness/autonomy
+- `queen.md` — queen role, shopping and strictness/autonomy
 - `buildings.md` — building types, built/empty/in-use status
 - `houses.md` — housing, household rules, collapse/adoption constraints
 - `construction-upgrades.md` — build/upgrade costs, duration, levels
@@ -29,6 +29,7 @@ Purpose: make gameplay manageable by splitting rules into small, element-specifi
 - `needs-food-health.md` — food needs, starvation, no-house rules
 - `economy-money.md` — currency flow, wages, taxes, prices
 - `resources-items.md` — resources/items and storage categories
+- `crafted-goods.md` — crafted product catalog, tools and material requirements
 - `gathering-discovery.md` — resource objects, collection, discovery and growth
 - `production-rates.md` — production/crafting/farm rates
 - `balance.md` — confirmed values and open balance tables

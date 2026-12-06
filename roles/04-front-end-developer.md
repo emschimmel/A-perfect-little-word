@@ -69,7 +69,8 @@ Make the simulation **visible, readable, and pleasant to watch** in SwiftUI.
 - **Kippenhokken tab**: columns are name; counts of roosters, hens and chicks;
   eggs laid today, uncollected and incubating; status; rooster, hen and chick names;
   and an unlabeled add-rooster/hen/chick column showing remaining capacity. List values
-  and names vertically. Incubation rules remain open (D-57); omit the separate
+  and names vertically. Individual egg incubation is decided (D-83), while its
+  detailed timing and stock semantics remain open (D-57); omit the separate
   detail block and manual egg pickup. In the mockup each animal has a remove
   button and at most one rooster can be added. The actions column also removes
   the coop and its animals and eggs after confirmation.
@@ -158,8 +159,10 @@ visual style friendly, colorful, and readable. The reference mockup is
     A buyer only appears when there is a seller offering something. No market
     buying/selling at night. A purchase visually indicates the bought resource
     increases for the buyer's household (actual rule/data via simulation/contract).
-- Playground near the school. School ends at **14:15** (requested); after school
-  ends, children can play in the playground (confirm schedule with designer).
+- Playground near the school. School runs from the start of daylight until
+  **14:15**; afterward only school-age children can play there, without learning
+  skills. Children cannot buy at markets (D-87); school-age eligibility is
+  not yet defined.
 
 ### Village time and day/night
 
@@ -197,17 +200,18 @@ visual style friendly, colorful, and readable. The reference mockup is
 - Place the slider in the map's resource strip, on the left, directly beside the
   "<queen name> — strictness" label, with the level explanation on the line below.
   Keep the slider wide enough to stay easy to use if the queen's name gets long.
-- Friendly/low: queen lets people decide jobs/tasks themselves.
-- Middle: queen sometimes steers but tolerates own choices.
-- Strict/high: queen takes the lead and decides who works where and what everyone does.
-- Setting approved (D-54). Exact assignment behavior remains `TODO(design)`; confirm behavior details in designer spec/data contract before engine implementation.
+- Default to friendly, where workers decide autonomously. The relative
+  strictness scale and powers are specified in `specs/queen.md` (D-90);
+  numeric slider thresholds and exact behavior remain `TODO(design)`.
+- The HTML mockup defaults to its friendly end; its existing slider descriptions
+  predate D-90 and do not implement the new scale.
 
 ### Farm / farms
 
 - Multiple farms can exist.
 - No farm field is shown until a farm is built.
 - Each farm can be renamed (click the name on the map or in the farm tab).
-- For each farm the player can choose what it is used for. UI must offer:
+- The mockup lets the player choose a farm type from:
   - Cows (livestock)
   - Chickens (livestock)
   - Pigs (livestock)
@@ -217,6 +221,8 @@ visual style friendly, colorful, and readable. The reference mockup is
   - Potatoes
   - Corn
 - The map shows field/pasture visuals matching the selected type.
+- This mockup control does not by itself establish player control in the
+  autonomous game; who chooses the farm type remains a design question (D-52).
 - The game needs a **Boerderijen** tab/table showing per farm: name, type,
   produced today, stored amount, days not cared for, and status.
 - Rule (proposed, confirm with designer): if animals/crops are not cared for for
@@ -285,7 +291,10 @@ tabs.
 | Level | Main building level |
 | Money spent | Total the queen has spent |
 | Money earned | Total the queen has earned (if any) |
-| *Suggested* | Daily spending budget, food stock, today's purchases |
+| *Suggested* | Food stock, today's purchases |
+
+The queen has no spending cap (D-91). The existing contract's `dailyBudget`
+field is obsolete and needs a separately agreed contract revision.
 
 ### 5. Clock and events (recommended)
 

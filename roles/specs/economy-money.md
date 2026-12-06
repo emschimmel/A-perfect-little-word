@@ -6,24 +6,53 @@ Status: `Proposed` (rules partially confirmed)
 Define how currency enters, moves, and leaves the village.
 
 ## Confirmed / recorded rules
-- Money is shared as a **household budget**; any resident may spend it (draft
-  lines 77-82).
-- The **queen** is the source of currency entering the world (D-44). She buys anything she likes and prefers people not starve.
+- Money is shared as a **household budget** (draft lines 77-82); children cannot
+  buy at markets (D-87).
+- When an adult moves, old-household money stays there except for the
+  food-related allowance in D-118 when sufficient food is unavailable. Money
+  transferred for that allowance is not reserved in the new household (D-131).
+- The **queen** injects currency through purchases (D-44); she wants to spend
+  heavily regardless of her needs and has no spending limit (D-91). Gathering
+  chests are another source: 1,000 coins when found
+  (D-84); exact ownership remains open.
+- The queen buys only at markets, after workers, and is likely to buy unsold
+  goods at day end (D-86).
+- Only teachers and builders receive a fixed payment, of 15 food per worker
+  per day. Initially and at every level from friendly through very strict, the
+  queen provides it. In extremely strict mode, she demands it from other households, prioritizing the one with
+  the most food even if that leaves it short of food for its own needs (D-139).
+  Intermediate levels are decided in D-140. This payment is food, not coins;
+  ordinary market sale income is separate.
+- Housing taxes go to the queen. If market fees are introduced, they also go
+  to the queen (D-138). This does not establish a market fee or redirect the
+  ordinary sale price from the seller.
+- In D-92's extreme-strictness case, the child's former household is charged
+  1,000 coins or all its available money if less. The payment recipient is
+  not yet specified.
 - Storage capacity for currency/resources is infinite (D-47).
-- Main building starts with 100 food (D-43). Every house starts with 30 food (D-42). (Food is not money, but starting economy context.)
+- At game start, the main building has 100 food (D-43) and each house has 30
+  food (D-42). Initial food for houses built later remains open.
 
 ## Open (`TODO(design)`)
-- D-02 `blocking`: Where does money leave? Taxes/market fees sink, who receives tax, is it destroyed.
-- D-05 `v1`: Queen shopping list, how much she buys per day, how main-building level raises cap.
-- D-06 `v1`: Starting money per adult/starter house; whether equal; queen starting goods/money.
-- Household budget details beyond any resident's ability to spend: limits and
-  queen interactions. Inheritance is a separate open question (D-17).
-- D-39/D-40/D-41 interaction: wage/income model vs produced goods.
-- Prices for food/wood/iron/stone/luxury items.
+- D-02 `blocking`: Whether market fees exist and their amount; housing tax
+  amount, collection and treatment when a household cannot pay; whether money
+  is destroyed elsewhere. Recipients are decided in D-138.
+- D-05 `v1`: Queen purchase probability, quantity, selection and timing.
+- D-06 `v1`: Starting money per adult/starter house; whether equal; queen
+  starting goods apart from the decided 100 food. Her funds are unlimited (D-91).
+- Household budget spending limits outside the market and queen interactions.
+  Inheritance is a separate open question (D-17).
+- D-01/D-139: What happens when food is insufficient or households tie? How
+  are multiple recipients ordered and payments delivered and timed? What is
+  the queen's food source? Other workers' income and its interaction with
+  produced goods remain open.
+- Prices for food, raw wood/iron/stone and goods without listed prices; D-79
+  gives prices for specific crafts, with trading-skill interaction still open.
 
 ## Needed data-contract fields
 - Household budget (exists).
-- Queen budget/spend amount (proposed).
+- Queen spending totals exist; the contract's obsolete `dailyBudget` needs a
+  separately agreed revision (D-91).
 - Price/trade fields if exposed (TBD).
 
 ## Sources

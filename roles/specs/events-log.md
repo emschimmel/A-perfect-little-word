@@ -17,7 +17,8 @@ Define the player-visible event/history feed.
 - Severity/categories for filtering.
 
 ## Needed data-contract fields
-- Event list in snapshot or separate query model (TBD; current contract may need extension).
+- The draft contract already includes a `GameEventView` and event kinds; review
+  coverage before proposing any contract extension.
 - Event timestamp/day, type, message/structured fields.
 
 ## Sources

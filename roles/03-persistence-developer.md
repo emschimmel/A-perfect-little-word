@@ -32,6 +32,14 @@ separate `Persistence` module.
   discovery/knowledge state once those rules are defined (D-62/D-66/D-68).
 - Preserve each building's D-72 shared crafting skill-gain counter so that
   upgrades and seeded continuation remain consistent after reload.
+- Preserve building occupancy/use state and any empty/in-use counters needed
+  for deterministic continuation as D-88's counter details are resolved.
+- Preserve mouse, cat and house proximity state and any nighttime food-loss
+  state needed to resume deterministically once D-89 timing is defined.
+- Preserve the state needed for individual eggs and incubation, coop food
+  expiry, house furniture counters, crafted items and active tool effects
+  (D-79/D-80/D-83), as their detailed rules are resolved.
+- No game time passes while the game is not running (D-82).
 - A crash mid-day may lose that partial day, but must never corrupt the save.
 - Old saves must be upgradable via explicit schema migrations.
 - No double-save of the same day (reopening the app must not advance time).
@@ -223,7 +231,7 @@ Use prepared statements and a single serial queue/actor around the connection.
 ## Definition of done (v1)
 
 - Loading the last completed save restores the identical village and day;
-  whether time then advances while the app was closed remains open (D-23).
+  no time advances while the app was closed (D-82).
 - Mid-day crash loses at most the unfinished day, never the save.
 - A 30-day save loads in under a second.
 - The database can be inspected with `sqlite3` without custom tooling.

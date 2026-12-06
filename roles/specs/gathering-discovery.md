@@ -11,6 +11,8 @@ This is a gameplay specification, not an implemented simulation.
   output of 20 resource units. Each wild animal yields 20 food for the hunter's
   household (D-74); plant-food yield remains open (D-09/D-63). Objects are not
   generally equivalent to inventory units.
+- Hunted wild-animal yield is independent of animal type. Workers cannot hunt
+  chickens, cats, mice or farm animals; fish are purely decorative (D-89).
 - If fewer than two objects are available at the start of the day, the worker
   chooses another profession or learns instead, with household needs and queen
   strictness relevant to that choice (D-62/D-54).
@@ -32,6 +34,8 @@ This is a gameplay specification, not an implemented simulation.
   no roll. A successful roll at the skill's hard cap of 40 has no effect
   (D-68/D-70/D-73).
   This is separate from school learning.
+- During gathering there is a 0.5% chance of a chest containing 1,000 coins
+  appearing for the worker (D-84). Roll frequency, timing and ownership are open.
 
 ## Resource-to-skill mapping (D-71)
 
@@ -48,9 +52,9 @@ map objects are collected using these gathering rules.
 
 ## Open questions for the designer
 - **Stock and timing (D-63):** does population affect resource
-  availability beyond the initial four? What exactly is the daily order for
-  collection, replenishment and assignment? Is replenishment once per resource
-  kind globally when several workers collect it?
+  availability beyond the initial four? Replenishment is per kind, not per
+  worker (D-62/D-69); its exact place in the day and interaction with
+  assignment and collection remain open.
 - **Availability and competition (D-63/D-66):** does "available" for D-62's
   two-object requirement mean discovered, reachable or physically present?
   How are competing workers ordered, and what happens if a target becomes
@@ -62,6 +66,9 @@ map objects are collected using these gathering rules.
   and building levels change other base production?
 - **Alternative tasks (D-25/D-54/D-63):** how are household needs, eligibility
   and queen strictness weighed when choosing work or study?
+- **Chests (D-84):** is the chance per gathering activity/day or per gathered
+  object, when is it rolled, who receives the coins, and how do discovery,
+  multiple workers and the daily sequence interact?
 
 ## Data and mockup boundary
 - The engine must own resource identities/positions, collection, discovery,

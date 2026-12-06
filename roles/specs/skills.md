@@ -21,7 +21,15 @@ Status: D-68/D-70–D-73 confirmed; detailed effects remain open.
   A successful roll at a capped skill is not a level gain and does not count.
   Existing building maxima still apply.
 - Adults can learn in school instead of working (draft).
+- A child accelerates adulthood by reaching level 10 in a skill at school.
+  Friendly learning can involve several skills at level 9; extreme strictness
+  most likely directs focus to one skill reaching level 10 (D-93).
+- Learning is limited to the school window, from daylight until 14:15;
+  playground activity does not teach skills (D-87).
 - Skills affect job fit and productivity (details open).
+- Purchased tools affect relevant work efficiency for 10 days; the pencil's
+  skill-gain chance and its interaction with the general tool effect need
+  clarification (D-79; see [crafted-goods.md](crafted-goods.md)).
 - The 11 listed skills are wood/iron/stone working and building efficiency
   (crafting); wood/iron/stone gathering (gathering); hunting and farming (food);
   trading and teaching (support). D-35 confirms the categories and display order.
@@ -30,8 +38,9 @@ Status: D-68/D-70–D-73 confirmed; detailed effects remain open.
 - Worker table shows skills; when there are more skills than shown, `+N meer` is clickable and expands to show the rest.
 
 ## Open (`TODO(design)`)
-- Effect per level (D-10 table).
-- How skill match affects wages/output.
+- Effects per level not covered by the farm/crafting formulas (D-76), gathering
+  sight direction (D-67), or product eligibility thresholds (D-79).
+- How skill match affects wages and production beyond the D-76 formulas.
 - Whether any skills beyond the 11 listed are needed.
 - D-72: Does a crafting worker count as having worked when insufficient inputs
   prevent production? How is building-efficiency work associated with a
@@ -39,6 +48,10 @@ Status: D-68/D-70–D-73 confirmed; detailed effects remain open.
 - D-72: How does automatic upgrading interact with simultaneous manual upgrades
   and their progress? What happens to the counter when the building is already
   at its maximum level? How are multiple workers' gains ordered?
+- D-79: How do tool boosts interact with the level-40 skill cap, and how are
+  pencil skill-gain rolls timed and applied?
+- D-87: How does the learning window interact with the existing day-end
+  work-based skill rolls (D-68/D-72)?
 
 ## Needed data-contract fields
 - full skill list per worker (already in contract as `skills`)

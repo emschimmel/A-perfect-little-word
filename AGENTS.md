@@ -257,25 +257,29 @@ the current machine, say so.
   according to D-78; main building: no maximum.
 - Starter village: 4 adults (2 male, 2 female), 2 houses, 1 main building, 1
   school, one wood/iron/stone gatherer office, one hunting office, all level 1.
+  The draft's starting list contains no farm or market.
 - School exists at start and never collapses from disuse; markets collapse after 2
   unused days (D-31). Trading requires a market (D-33).
 - Main building never collapses. A house collapses only when no workers live in it
   after 2 days with no one living in it (D-36). No house for 2 days → worker
   death; no money and no food for 2 days → death; the queen cannot die.
-- A child can never live without at least 1 adult in the home (D-37). If a child
-  remains in a house without parents it dies after 1 day; another house with a
-  spare resident slot can adopt by paying 100 currency to the queen and having
-  enough food to support the child (D-45). No designated first teacher;
+- A child normally needs an adult at home (D-37); D-104–D-106 specify a
+  queen-directed transfer exception, without removing the separate one-day
+  parentless rule. Adoption costs 100 coins paid to the queen and requires one
+  day's food for all residents (D-45/D-109/D-110). See
+  `roles/specs/population-lifecycle.md` for deadlines. No designated first teacher;
   appoint/volunteer when beneficial (D-38).
 - Base rates: adult eats 10 food/day, child eats 5 food/day, queen eats 20
-  food/day (D-39, D-43). Every house starts with 30 food; main building starts
-  with 100 food (D-42, D-43). Gatherers get 20 resources/day (D-40); farm and
+  food/day (D-39, D-43). At game start each house has 30 food and the main
+  building has 100 food (D-42, D-43). Gatherers get 20 resources/day (D-40); farm and
   crafting output use the per-worker D-76 formulas, with 10 input per crafting
   worker when available.
 - Names are randomly generated, optionally editable and at most 20
   user-perceived characters (D-58, D-64).
 - Chickens, coop capacity and eggs: see `roles/specs/chickens.md` and D-55/D-57.
-  Mouse appearance and cat hunting: D-60/D-61.
+  Mouse appearance and cat hunting: D-60/D-61. Mice close to a house consume
+  5 household food each night; worker hunting excludes chickens, cats, mice
+  and farm animals, while fish are purely decorative (D-89).
 - Gatherable objects start at four per kind; gathering uses two per worker/day
   and replenishment is specified in D-62. A worker's relevant skill affects
   discovery range (D-67), and actual gathering has a 1% skill-level-up roll at
@@ -283,7 +287,16 @@ the current machine, say so.
   and task choice still have open details: D-63/D-66. Crafting growth and
   automatic building upgrades are in D-72; their unresolved edge cases are in
   `roles/specs/skills.md`. Do not implement guesses.
-- Queen is the source of currency entering the world (buys anything she likes,
-  prefers people not starve) (D-44).
+- Queen injects currency through purchases (D-44); gathering chests are another
+  source (D-84). She buys only at markets, after workers, and is likely to buy
+  remaining goods at day end (D-86). She has unlimited funds, no spending cap
+  or shopping list, and wants to spend heavily regardless of her needs (D-91).
+  See `roles/specs/crafted-goods.md` for crafted goods (D-79).
+- School runs from daylight start to 14:15; playground play teaches nothing and
+  is for school-age children after school. Children cannot buy at markets (D-87).
+  School-age eligibility and work-related learning timing remain open.
 - Version 1 is autonomous; optional naming and queen strictness are separate
-  player settings (D-54/D-58).
+  player settings (D-54/D-58). Strictness defaults to friendly; D-90 defines
+  relative interventions. D-92 defines household child limits, relocation and
+  extreme-strictness consequences; triggers and birth-rule interactions remain
+  open.

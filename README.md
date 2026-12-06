@@ -34,6 +34,7 @@ AI agents must read [AGENTS.md](AGENTS.md) first.
 | [roles/01-game-designer.md](roles/01-game-designer.md) | Rules, open decisions, balance |
 | [roles/specs/README.md](roles/specs/README.md) | Index of gameplay specifications |
 | [roles/specs/chickens.md](roles/specs/chickens.md) | Coops, chickens, chicks and eggs |
+| [roles/specs/crafted-goods.md](roles/specs/crafted-goods.md) | Crafted items, tools and open questions |
 | [roles/specs/world-map-layout.md](roles/specs/world-map-layout.md) | Map, resources and discovery |
 | [roles/specs/gathering-discovery.md](roles/specs/gathering-discovery.md) | Gathering, resource discovery and open questions |
 | [roles/specs/cats-and-mice.md](roles/specs/cats-and-mice.md) | Cat and mouse behavior |

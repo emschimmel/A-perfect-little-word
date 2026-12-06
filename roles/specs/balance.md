@@ -8,7 +8,7 @@ Do not treat examples or empty cells as implemented rules.
 
 Fill one row per building type and level, or record an approved formula.
 
-| Building | Level | Worker/resident slots | Upgrade work-days | Wood | Iron | Stone | Notes |
+| Building | Level | Worker/resident slots | Upgrade work-days | Wood | Iron | Bricks | Notes |
 |----------|-------|-----------------------|-------------------|------|------|-------|-------|
 | office (all) | 1 | 1 | ❓ | ❓ | ❓ | ❓ | |
 | gathering/crafting office or farm | 2 | 1 | ❓ | ❓ | ❓ | ❓ | D-78 |
@@ -37,14 +37,21 @@ Fill one row per building type and level, or record an approved formula.
 | Starting food in main building | 100 | D-43 |
 | Base gathering output per worker/day | 20 resource units | D-40 |
 | Crafting input / output per worker/day | 10 / 10–50 units; D-76 formula | D-76 |
-| Food per hunted wild animal | 20 | D-74 |
+| Food per hunted wild animal | 20, independent of type | D-74/D-89 |
+| Food consumed by a mouse near a house | 5 per mouse per night | D-89 |
 | Farm food/day per farmer | 10–120, D-76 formula | D-76 |
-| Wage per worker per day | ❓ | D-01/D-08 |
+| Fixed food payment | 15 food per teacher or builder per day; no other profession has a fixed payment | D-139 |
+| Other worker income | ❓; market sales are separate | D-01/D-33/D-139 |
 | Match bonus | ❓ | D-10 |
-| House tax per person per day | ❓ | D-02/D-20 |
+| House tax amount and frequency | ❓; recipient is the queen | D-02/D-20/D-138 |
 | Starting budget per adult | ❓ | D-06 |
-| Queen daily spending limit by main-building level | ❓ | D-05 |
-| Prices of food, wood, iron, stone and luxury items | ❓ | D-04 |
+| Queen spending limit | None; unlimited funds | D-91 |
+| Gathering chest chance / reward | 0.5% / 1,000 coins; roll frequency open | D-84 |
+| Prices of food, wood, iron, stone and unspecified luxury items | ❓ | D-04 |
+
+Prices and thresholds for specified crafts are in
+[crafted-goods.md](crafted-goods.md) (D-79). Brick quantities and their
+interaction with automatic upgrades remain open.
 
 Once values are decided, record decisions in the designer log and update these
 tables and the affected element specs. Store implementation constants in the

@@ -6,6 +6,8 @@ requirements specification, not an implemented simulation.
 ## Animals and capacity
 - A coop holds at most **15 animals total**, counting hens, chicks and its
   optional rooster. There is at most one rooster per coop; it lays no eggs (D-55).
+- Workers cannot hunt chickens. Their visual appearance is for entertainment;
+  eggs and the overflow-hatch food rule still provide backup food (D-83/D-89).
 - Chickens live in a coop, are group animals (at least 3 per group), and go
   inside at night (D-49, proposed).
 - A chick stays close to its own mother on the map. Hens, chicks and roosters
@@ -14,14 +16,21 @@ requirements specification, not an implemented simulation.
   random locations near the houses. Hens, chicks and the rooster all count;
   chicks remain near their mothers, including when groups separate (D-59).
 
-## Eggs and autonomy (D-55)
+## Eggs and autonomy (D-55/D-83)
 - Each hen has a **33% chance per in-game day** to lay an egg.
+- An egg can be laid at any time during the day (D-83).
 - Villagers decide autonomously whether to collect available eggs, free of
   charge and only while stock lasts. The queen never collects eggs.
+- A worker collects only at the end of their working day; household food
+  shortage is a relevant motivation (D-83).
 - Each collected egg adds **5 food points** to the collector's house.
-- After **2 days without eggs being collected**, all hens become broody and lay
-  no eggs for **7 days**.
-- This broodiness rule applies to standalone coops, not chicken farms (D-75).
+- An individual egg left uncollected for **2 days** is incubated by a broody
+  hen for **7 days**, even when the coop is full. This replaces the former
+  all-hens broodiness trigger (D-83).
+- If the hatch would exceed coop capacity, a hen or rooster dies. **20 food**
+  is available at the coop for collection for **2 days**, then disappears
+  (D-83).
+- The broodiness rule applies to standalone coops, not chicken farms (D-75).
 - The coop table columns are name; counts of roosters, hens and chicks; eggs
   laid today, uncollected and incubating; status (normal or broody); rooster,
   hen and chick names; and an
@@ -37,13 +46,13 @@ requirements specification, not an implemented simulation.
   These editing controls do not decide the game's lifecycle rules (D-57).
 
 ## Open (`TODO(design)`, D-57)
-- ❓ Does the two-day no-collection counter run when there are no eggs available,
-  and when exactly does it start or reset?
-- ❓ When does the seven-day broody period start and end relative to daily
-  laying and collection? Can it restart immediately after seven days?
-- ❓ Which villagers may collect, including children or homeless villagers;
-  how do they decide, how many eggs can they collect, and does it take time or
-  conflict with their daily task?
+- ❓ How are the two days measured for each egg, and how are hatching,
+  end-of-work collection and expiry ordered at day boundaries?
+- ❓ How is an available hen selected, how many eggs can she incubate, and can
+  she lay while broody? What happens if there is no available hen or the hen
+  disappears?
+- ❓ Which workers may collect, including homeless workers; how do they decide,
+  how many eggs or food units can they collect and is extra time required?
 - ❓ How are competing collectors ordered and how is food credited if a
   collector's home changes?
 - ❓ How do coops relate to chicken farms and their two-day care/failure rule
@@ -52,11 +61,11 @@ requirements specification, not an implemented simulation.
 - ❓ D-59 establishes that the rooster and chicks count in three-animal
   foraging groups at a full coop. Does the proposed minimum group of three in
   D-49 use the same composition, and what happens if a group becomes too small?
-- ❓ How are chickens fed, reproduced, assigned a mother, aged or removed, and
-  what happens to a chick if its mother is absent? What happens at capacity?
-- ❓ How are eggs selected for incubation, are they included in uncollected
-  stock or available for collection, and when do they hatch? Until decided,
-  the incubation count is unknown, not assumed to be zero.
+- ❓ How are chickens fed, assigned a mother, aged or removed, and what happens
+  to a chick if its mother is absent? Which adult dies at capacity, and what
+  if none is present? Can food from multiple deaths accumulate?
+- ❓ Are incubating eggs included in uncollected stock or available for
+  collection? Until decided, the incubation count is unknown, not assumed zero.
 
 ## Data needed (requested, not yet in the contract)
 - Stable coop and animal IDs, names, animal kind, coop membership and chick
@@ -64,8 +73,8 @@ requirements specification, not an implemented simulation.
 - Per coop: rooster, hen/chick counts and names, eggs laid today, uncollected
   stock, incubating egg count and broody status. The engine supplies these to
   the UI once their semantics are decided.
-- Persist underlying stock, animal relationships and counters needed to resume
-  the daily rules; persist the RNG state for reproducibility.
+- Persist underlying stock, individual egg age/incubation, animal relationships,
+  available meat and expiry and counters; persist RNG state for reproducibility.
 
 Contract changes require agreement and a schema version bump; these fields are
 not yet part of `shared/data-contract.md`.

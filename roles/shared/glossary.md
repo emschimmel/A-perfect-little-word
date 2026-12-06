@@ -18,11 +18,11 @@ missing, add it here first, then use it everywhere.
 |------|---------|
 | **Worker** | A person in the village. If context allows either, say "adult worker". |
 | **Adult** | A worker allowed to work; a child becomes an adult at level 10 in any skill (D-77). |
-| **Child** | A worker who may only study and lives in a house. Counts against house capacity. |
+| **Child** | A person who studies rather than works and lives in a house. School-age children may play after school (D-87). Counts against house capacity. |
 | **Queen** | The unkillable, non-working resident of the main building. Spends money. |
 | **Household** | All residents of one house, sharing the **household budget**. |
-| **Household budget** | Money pooled by a house; any resident may spend it. |
-| **Tax** | Small daily amount a resident pays to live in a house (recipient TBD, see D-02). |
+| **Household budget** | Money pooled by a house. Children cannot buy at markets (D-87). |
+| **Tax** | Small amount a worker pays to live in a house; the queen receives it (D-138). Amount and collection rules remain open (D-02). |
 
 ## Places
 
@@ -34,7 +34,7 @@ missing, add it here first, then use it everywhere.
 | **Crafting building** | Forge, stone masonry, wood worker. Turns raw resources into goods. |
 | **School** | Where workers learn skills; needs a teacher present to teach. Present at game start and never collapses from being unused. |
 | **Market** | Where workers/queen buy and sell; must be built before trading can start. Collapses if unused for 2 days. |
-| **Main building** | The queen's home; its level raises her spending limit and gives an overall efficiency boost. |
+| **Main building** | The queen's home; its level gives an overall efficiency boost. The queen has no spending limit (D-91). |
 
 ## Rules and data
 

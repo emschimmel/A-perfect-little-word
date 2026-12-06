@@ -9,12 +9,16 @@ Define how much work produces per day/tick and how inputs convert to outputs.
 - Gatherers get **20 resources/day** (D-40).
 - Two visible gatherable objects represent one gatherer's full daily base yield
   (D-62); do not treat each object as one inventory unit.
-- Each kind starts with four objects. At day end, a collected kind gains one;
-  every uncollected kind gains a random 0–4. These additions are available the
+- Each kind starts with four objects. A kind collected that day gains one;
+  every uncollected kind gains a random 0–4. Exact replenishment timing remains
+  open. These additions are available the
   following day, up to 50 map objects per kind (D-69). If fewer than two are available at the day's start, choose
   another occupation or learn instead; no partial gathering (D-62).
 - Crafting consumes **10 input per worker/day**, if available. Output varies by
   skill and building level according to D-76 below.
+- Wood, iron and stone crafting use wood, iron and stone respectively. The
+  draft checks the household's available resources; product-specific additional
+  inputs and allocation among workers remain open (D-79).
 - Each hunted animal provides **20 food** to the hunter's household (D-74);
   two animals yield 40 food.
 - Farm and crafting production are calculated **per worker** and combined
@@ -39,11 +43,11 @@ Compute and round each worker's output before adding it to the building total.
 An adult can work at skill 1 (D-77); capacity is limited by D-78.
 
 ## Open (`TODO(design)`)
-- D-08 `blocking`: Full per-building/per-level/per-skill production rate table.
+- D-08 `blocking`: Rates and modifiers not covered by the farm and crafting
+  formulas below, including gathering modifiers and plant yield.
 - D-11: Learning rates (how fast adults/children learn, teacher effect).
-- Wood, iron and stone gathering offices are named in the draft; the resource
-  skill mapping is decided (D-71), while any additional workplace-to-output
-  mapping remains open.
+- The output of each named wood/iron/stone gathering office matches its resource;
+  additional workplace-to-output mappings remain open (D-71).
 - Whether farm type modifies its per-worker rate (D-52/D-76).
 - If inputs cannot cover all crafting workers, how are inputs allocated, and
   how does an unsuccessful workday affect skill growth (D-72)?

@@ -9,7 +9,9 @@ Status: `Proposed`
   unchanged until renamed and must stay consistent across map and tables.
 - All names, generated or edited, are at most 20 user-perceived characters
   (grapheme clusters, D-64). Reject longer edits with a clear message.
-- Name pools, duplicate policy and which entities receive names remain open (D-24).
+- Workers and houses are named in the draft; village and animal naming also
+  appear in D-53/D-55/D-56. Name pools, duplicate policy and coverage of other
+  entity types remain open (D-24).
 - **Type/kind**: element-specific enum (worker kind, building type, farm type).
 - **Level/status**: where applicable (building level, worker alive/dead, farm care status).
 
