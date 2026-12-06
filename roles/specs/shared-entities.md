@@ -1,6 +1,6 @@
-# Shared entities (proposal)
+# Shared entities
 
-Status: `Proposed`
+Status: `Confirmed` (D-58/D-64/D-218–D-225); not yet implemented.
 
 ## Shared properties
 - **ID**: stable `Int64`, never reused (see data contract).
@@ -9,24 +9,39 @@ Status: `Proposed`
   unchanged until renamed and must stay consistent across map and tables.
 - All names, generated or edited, are at most 20 user-perceived characters
   (grapheme clusters, D-64). Reject longer edits with a clear message.
-- Workers and houses are named in the draft; village and animal naming also
-  appear in D-53/D-55/D-56. Name pools, duplicate policy and coverage of other
-  entity types remain open (D-24).
+- The village, queen, every villager, every building, pets and individual
+  chickens have optionally editable names (D-218/D-225). Automatically generated
+  names must not already be in use by any named entity type, but player-edited names may
+  duplicate existing names (D-219). Greek and Norse mythological beings and
+  funny incongruous names can supply additional inspiration. Generated names
+  contain no digits (D-220). If the ordinary list has no unused name, combine
+  random name parts into a unique name within the length limit (D-221).
+  Compare names case-insensitively across all named entities (D-222). Expand
+  the name parts creatively when needed; if no valid unique name can be
+  generated, report an explicit failure instead of silently duplicating it
+  (D-223).
+- Player-entered names cannot be empty or only whitespace; spaces, special
+  characters, digits and duplicates are allowed. Reject invalid names with
+  feedback and preserve the previous name; the 20-grapheme limit applies
+  (D-64/D-224).
 - **Type/kind**: element-specific enum (worker kind, building type, farm type).
 - **Level/status**: where applicable (building level, worker alive/dead, farm care status).
 
-## Renameable entities (D-53/D-58)
+## Renameable entities (D-58/D-218/D-225)
 - Village name
-- House names
-- Worker names
-- Animal names
-- Any other generated name
+- Queen and villager names
+- All building names, including houses
+- Pet and chicken names
 
-UI behavior: rename in place by clicking name on map or in tables (no separate map panel).
+UI behavior: editable building names have a labelled field at the top left of
+their building popup; clicking a building name on the map is not required.
+People, animals and the village can still be renamed in place; table controls may
+remain available. No separate map rename panel.
 The simulation uses its seeded RNG for reproducible name generation; persistence
 stores generated and edited names.
 
 ## Needed data-contract fields (when implemented)
 - `villageName` on snapshot/world metadata
 - animal entities/names if animals become first-class
-- rename operations/events (design TBD)
+- rename operations and any required display events: agree a versioned contract
+  revision; the event catalog does not currently require a rename event

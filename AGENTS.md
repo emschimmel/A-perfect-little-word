@@ -51,8 +51,10 @@ Saves and databases stay local to each machine and are never committed.
    UI can and cannot do on macOS 14+.
 
 The [gameplay spec index](roles/specs/README.md) includes separate specifications
-for gathering/discovery, cats/mice and open balance tables. The designer brief
-indexes remaining questions; proposed rules are not confirmed decisions.
+for [travel and distances](roles/specs/travel-distances.md), gathering/discovery,
+cats/mice and balance. Shared travel speed, route calculation and reachability
+remain open; do not infer them from the mockup. The designer brief indexes
+remaining questions; proposed rules are not confirmed decisions.
 
 Precedence when documents disagree:
 
@@ -104,7 +106,7 @@ Precedence when documents disagree:
 | Xcode here | **not installed** — only `/Library/Developer/CommandLineTools` |
 | Deployment target | macOS 14 or newer (verified against the API level) |
 | Version control | private git remote (D-26), never public |
-| Save location | per machine, `~/Library/Application Support/AIGame/game.sqlite` |
+| Save location | per machine, under `~/Library/Application Support/AIGame/`; separate local games (D-210) |
 
 Consequences:
 
@@ -125,8 +127,7 @@ Consequences:
 2. If no remote is configured yet, **do not invent a URL**. Ask the designer for
    the private repository URL; `README.md` contains the setup commands.
 3. Never commit:
-   - `game.sqlite`, `game.sqlite-wal`, `game.sqlite-shm`, `game.corrupt-*`,
-     `backups/`
+   - all game saves and SQLite sidecars, `game.corrupt-*`, `backups/`
    - `DerivedData/`, `build/`, `.build/`, `.swiftpm/`
    - `xcuserdata/`, `*.xcuserstate`, `.DS_Store`
    - secrets, certificates, `.env`
@@ -240,8 +241,9 @@ the current machine, say so.
 - Every implemented rule traces back to a decision or a draft line.
 - The simulation runs 30 in-game days without a crash, negative resources, or
   impossible states (see QA brief).
-- Quit and relaunch restores the last completed day exactly on both Macs,
-  except that a mid-day game over restores the post-death state (D-152).
+- Normal quit and game switching save the exact current state; crash recovery
+  restores the latest successful save, and game over saves immediately
+  (D-152/D-211). Verify on both Macs.
 - All four required tables show every column from lines 125–150 of the draft.
 - A new viewer can tell who is doing what and whether the village is healthy.
 
@@ -251,6 +253,10 @@ the current machine, say so.
   (D-27). The game itself is offline; saves stay local.
 - One day = 5 real minutes; pause stops time; speed only changes how fast days
   pass, not what happens in a day.
+- Breakfast ends at 06:30 and residents must return home by the 18:00 evening
+  meal (D-167/D-293). Shared travel, distances and unresolved reachability are
+  in `roles/specs/travel-distances.md`; a standard house-width is unaffected
+  by zoom or house upgrades (D-200).
 - A child becomes an adult at level 10 in any skill; adults may work at skill
   level 1 (D-77). Every skill has a hard maximum level of 40 (D-73).
 - Houses: level 1 holds 2 residents, max 6 resident slots at max house level; max house level 10 (D-46). Storage capacity for currency/resources is infinite (D-47).
@@ -263,23 +269,29 @@ the current machine, say so.
   unused days (D-31). Trading requires a market (D-33).
 - Main building never collapses. A house collapses only when no workers live in it
   after 2 days with no one living in it (D-36). No house for 2 days → worker
-  death; no money and no food for 2 days → death; the queen cannot die.
+  death; four consecutive missed meals → death regardless of money (D-165);
+  the queen cannot die.
 - A child normally needs an adult at home (D-37); D-104–D-106 specify a
-  queen-directed transfer exception, without removing the separate one-day
-  parentless rule. Adoption costs 100 coins paid to the queen and requires one
+  queen-directed transfer exception. An assigned adult prevents the separate
+  one-day parentless death without adoption (D-334). Official adoption costs 100 coins paid to the queen and requires one
   day's food for all residents (D-45/D-109/D-110). See
   `roles/specs/population-lifecycle.md` for deadlines. No designated first teacher;
   appoint/volunteer when beneficial (D-38).
 - Base rates: adult eats 10 food/day, child eats 5 food/day, queen eats 20
   food/day (D-39, D-43). At game start each house has 30 food and the main
   building has 100 food (D-42, D-43). Gatherers get 20 resources/day (D-40); farm and
-  crafting output use the per-worker D-76 formulas, with 10 input per crafting
+  crafting output use the per-worker D-76 formulas and D-342 main-building
+  bonus, with 10 input per crafting
   worker when available.
 - Names are randomly generated, optionally editable and at most 20
-  user-perceived characters (D-58, D-64).
+  user-perceived characters (D-58/D-64). Generated names contain no digits
+  and are case-insensitively unique across named entities; player-chosen names
+  may duplicate and contain digits or special characters but cannot be empty
+  or whitespace-only (D-218–D-225).
 - Chickens, coop capacity and eggs: see `roles/specs/chickens.md` and D-55/D-57.
-  Mouse appearance and cat hunting: D-60/D-61. Mice close to a house consume
-  5 household food each night; worker hunting excludes chickens, cats, mice
+  Mouse appearance and cat hunting: D-60/D-61. Each mouse seeks the nearest
+  house with sufficient food, eats 5, or dies after two consecutive missed
+  nights (D-178/D-179); worker hunting excludes chickens, cats, mice
   and farm animals, while fish are purely decorative (D-89).
 - Gatherable objects start at four per kind; gathering uses two per worker/day
   and replenishment is specified in D-62. A worker's relevant skill affects
@@ -301,3 +313,10 @@ the current machine, say so.
   relative interventions. D-92 defines household child limits, relocation and
   extreme-strictness consequences; triggers and birth-rule interactions remain
   open.
+- D-204–D-209 specify a complete local event history, Dutch/English settings,
+  per-type severity and subscriptions, filters, and dismissible two-second
+  side notifications. The current v2 UI contract is insufficient; revise it
+  through the agreed versioned process before implementation.
+- D-210–D-216 specify separate local games, exact saves on switching/normal
+  quit, game selection and deletion, and reset of every setting except language
+  when a new game starts.

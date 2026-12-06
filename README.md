@@ -36,6 +36,7 @@ AI agents must read [AGENTS.md](AGENTS.md) first.
 | [roles/specs/chickens.md](roles/specs/chickens.md) | Coops, chickens, chicks and eggs |
 | [roles/specs/crafted-goods.md](roles/specs/crafted-goods.md) | Crafted items, tools and open questions |
 | [roles/specs/world-map-layout.md](roles/specs/world-map-layout.md) | Map, resources and discovery |
+| [roles/specs/travel-distances.md](roles/specs/travel-distances.md) | Shared travel, distances and reachability |
 | [roles/specs/gathering-discovery.md](roles/specs/gathering-discovery.md) | Gathering, resource discovery and open questions |
 | [roles/specs/cats-and-mice.md](roles/specs/cats-and-mice.md) | Cat and mouse behavior |
 | [roles/specs/balance.md](roles/specs/balance.md) | Confirmed values and open balance tables |
@@ -97,7 +98,8 @@ Keep `main` buildable. Pull again before starting the next task. Configure
 There is currently no repository `.gitignore`; check staged files carefully and
 never commit:
 
-- Saves and databases: `game.sqlite*`, `game.corrupt-*.sqlite`, `backups/`
+- Saves and databases for all game instances: `game.sqlite*`,
+  `game.corrupt-*.sqlite`, `backups/`
 - Build output: `DerivedData/`, `build/`, `.build/`, `.swiftpm/`
 - Personal Xcode state: `xcuserdata/`, `*.xcuserstate`
 - Secrets: `.env`, certificates, provisioning profiles

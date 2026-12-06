@@ -21,8 +21,7 @@ individual animal systems are in the linked specifications.
 ## Open (`TODO(design)`)
 - Wild animal visual varieties and their distribution; the existing global
   gatherable-object replenishment rules still apply (D-62/D-69).
-- Animal-specific details such as mouse proximity and chicken lifecycle are
-  tracked in their respective specs.
+- Chicken lifecycle details are tracked in [chickens.md](chickens.md).
 
 ## Needed data-contract fields
 - Wildlife state needed to distinguish gatherable animals from decoration.

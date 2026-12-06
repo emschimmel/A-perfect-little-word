@@ -9,6 +9,10 @@ clock, popovers and inspector; inspect the installed SDK and toolchain.
 The API check ran on the planning Mac. The front-end Mac is macOS 14+ but does not
 have Xcode yet, so its visual checks are still pending.
 
+The original prototype did not cover D-210–D-216's settings, multiple saved
+games, exact mid-day save and restoration, or save management. Those require a
+versioned contract revision and fresh feasibility and visual checks.
+
 ## Verdict
 
 **Yes, the UI as briefed is possible.** Every column the original draft requires
@@ -93,7 +97,7 @@ decision or prerequisite.
 | Child/adult, homeless, starving badges | ✅ | `kind`, `homeID == nil`, `isStarving` |
 | Money formatting, thousands separators, aligned digits | ✅ | `formatted()`, `monospacedDigit()` |
 | Empty states | ✅ | normal SwiftUI conditionals |
-| Event log | ✅ | `List`, newest first, cap 200 |
+| Event log | ⚠️ | The prototype checked only a newest-first list capped at 200. D-204–D-209 now require complete paged history, live events, localization, filters, settings and side notifications; contract revision and new UI/visual checks are needed |
 | Menu commands | ✅ | `.commands` |
 | Dark mode | ✅ | automatic |
 | Accessibility | ✅ | needs labels on custom cells (work item, not a blocker) |

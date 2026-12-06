@@ -22,7 +22,7 @@ missing, add it here first, then use it everywhere.
 | **Queen** | The unkillable, non-working resident of the main building. Spends money. |
 | **Household** | All residents of one house, sharing the **household budget**. |
 | **Household budget** | Money pooled by a house. Children cannot buy at markets (D-87). |
-| **Tax** | Small amount a worker pays to live in a house; the queen receives it (D-138). Amount and collection rules remain open (D-02). |
+| **Tax** | One coin per assigned adult at 00:00 from the house budget to the queen; children owe none. Unpaid tax is house debt (D-226–D-238). |
 
 ## Places
 
@@ -34,7 +34,7 @@ missing, add it here first, then use it everywhere.
 | **Crafting building** | Forge, stone masonry, wood worker. Turns raw resources into goods. |
 | **School** | Where workers learn skills; needs a teacher present to teach. Present at game start and never collapses from being unused. |
 | **Market** | Where workers/queen buy and sell; must be built before trading can start. Collapses if unused for 2 days. |
-| **Main building** | The queen's home; its level gives an overall efficiency boost. The queen has no spending limit (D-91). |
+| **Main building** | The queen's home; its level gives a village-wide farm and craft production bonus (D-342). The queen has no spending limit (D-91). |
 
 ## Rules and data
 
@@ -62,7 +62,7 @@ missing, add it here first, then use it everywhere.
 | **Event** | A dated line in the log: birth, death, upgrade completed, etc. |
 | **Seed / RNG seed** | Number that makes randomness reproducible; stored in the save. |
 | **Deterministic** | Same state + same seed ⇒ same next state. Required for tests and reloads. |
-| **Save** | The local SQLite file, normally containing the last completed day; after game over it contains the post-death state even mid-day (D-152). Lives in Application Support. |
+| **Save** | A local, independently selectable game state in Application Support. Autosaves occur at completed-day boundaries; switching or normal quit saves the exact state and game over saves immediately (D-152/D-211). |
 | **Mock snapshot** | Hand-written fake data used by the front-end before the engine exists. |
 | **Soak test** | Long autonomous run (e.g. 30 days) checking stability. |
 

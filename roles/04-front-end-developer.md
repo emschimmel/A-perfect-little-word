@@ -131,10 +131,18 @@ visual style friendly, colorful, and readable. The reference mockup is
   outside the village where possible. Worker discovery is independent of camera
   zoom (D-65); relevant skill increases sight distance and finding chances
   (D-67). The mockup treats all sample resources as known until D-66.
+- For the real game, draw gameplay-relevant positions and movement from
+  simulation state rather than deriving routes, speeds or reachability in the
+  view. Travel rules and open decisions are in
+  [`specs/travel-distances.md`](specs/travel-distances.md). Contract v2 lacks
+  the required position and movement fields; request an agreed, versioned
+  contract revision and updated mock data before real integration. Cosmetic
+  animation must not change simulated positions or event outcomes.
 - Animals/people movement: roam naturally, do not loop in the same spot, do not
   walk backward, and do not walk over water. Chickens/kuikens may pause to peck.
-- Cats and chickens visibly roam. Mice appear with a 2% chance per in-game day;
-  they stay until the nearby nearest cat pounces and catches them (D-60).
+- Cats and chickens visibly roam. Cats stay near their homes; mice can be
+  caught or die after two nights without food (D-178/D-200/D-201).
+  Mockup cat add/remove controls do not establish v1 player actions (D-198).
 - Pond: show fish swimming and occasionally jumping.
 - Wild animals appear at the side of the map (for hunters/gatherers flavor).
 - Chicken coop: chickens are group animals (minimum 3 in a group) and go inside
@@ -261,7 +269,7 @@ their contents to scroll, while keeping the drawing proportional.
   a material pile, finished items, windows and a lamp. The top shows today's
   output and building level. The bottom lists each worker's activity, including
   making a product or fetching material from the market. Products and amounts
-  are demo values; the catalog and quantities remain open in
+  are demo values; the confirmed product catalog and production rules are in
   [`specs/crafted-goods.md`](specs/crafted-goods.md).
 - **Market:** the overlay gives an overview of the number of stalls and the
   resources on offer. Each stall names its seller, the amount offered and the
@@ -291,9 +299,9 @@ their contents to scroll, while keeping the drawing proportional.
     adult learner goes home instead, since only school-age children use the
     playground.
   - After 14:15 the pupil list shows the child on the playground and a **demo**
-    badge for the skill practiced that day. The real learning amount and its
-    interaction with the day-end rolls are still open (D-11/D-87); the badge is
-    presentation only and must not become the engine's rule.
+    badge for the skill practiced that day. Real learning uses D-259 and
+    precedes the pencil roll under D-290; other simultaneous events remain
+    open. The badge is presentation only and must not become the engine's rule.
 - **Farm:** clicking a farm on the map (or its name in the farm table) opens a
   popup instead of the old name/type editor. The header has a name field and a
   type selector side by side on the left, with building level, produced today
@@ -308,8 +316,8 @@ their contents to scroll, while keeping the drawing proportional.
   task and place, including market deliveries and purchases, and shows the farm's
   status and days without care. Name, type, level, production, stock, care state
   and farmer tasks are demo values. The type selector does not establish player
-  control (D-52), and the exact meaning and reset of "not cared for" is still
-  open ([`specs/farms.md`](specs/farms.md)).
+  control: residents choose types autonomously (D-338). Actual farm work resets
+  the care counter; two unused days lead to failure and collapse (D-341).
 - **Main building:** clicking the main-building door opens the throne room. The
   name field at the top left renames the building in the mockup and updates the
   map label and tab title. The top right shows level, the queen's total earned,
@@ -338,8 +346,11 @@ their contents to scroll, while keeping the drawing proportional.
 
 - The player can rename the village.
 - Every generated name is random; renaming is optional and is never required
-  when an entity is created (D-58). The player can rename houses, people,
-  animals and other generated names.
+  when an entity is created (D-58). The village, queen, villagers, buildings,
+  pets and chickens have editable names (D-218/D-225). Player names may
+  duplicate another name and contain spaces, special characters or digits, but
+  cannot be empty or whitespace-only; show errors without replacing the old
+  name (D-219/D-224).
 - For buildings with editable names, put a labelled name field at the top left
   of the building popup, including houses, the main building, farms and coops.
   Clicking the building name on the map is not required for renaming. People,
@@ -382,12 +393,14 @@ their contents to scroll, while keeping the drawing proportional.
 - The farm popup shows the same type visually: a pasture with animals by day or
   a barn with animals at night for livestock, a growing field for crops. It is
   described under building interiors above.
-- This mockup control does not by itself establish player control in the
-  autonomous game; who chooses the farm type remains a design question (D-52).
+- This mockup control does not establish player control: the initiator chooses
+  the type automatically and residents may change it, subject to queen
+  intervention (D-338).
 - The game needs a **Boerderijen** tab/table showing per farm: name, type,
   produced today, stored amount, days not cared for, and status.
-- Rule (proposed, confirm with designer): if animals/crops are not cared for for
-  2 days, they die/fail. The UI must show this warning/status clearly.
+- Actual farm work resets the care counter; after two unused calendar days
+  animals/crops fail and the farm collapses under D-341. The UI must show
+  the relevant warning/status clearly.
 
 > Scope note: this updates the earlier "table-first, no map" v1 note based on the
 > user's request to keep the map. Any rule-impacting behavior (day/night schedule
@@ -399,9 +412,7 @@ Notes:
 - The speed buttons are a **convenience** for testing and watching; 60× is
   expected to be dev-only, so QA can run a month quickly.
 - The status bar (saved time, population trend) is optional polish.
-- The Events tab is recommended (not in the draft) because births, deaths and
-  upgrades otherwise happen invisibly. Ask the designer before making it
-  prominent.
+- The Events tab and settings menu are v1 requirements (D-204–D-209).
 
 ## Screens and columns
 
@@ -457,11 +468,26 @@ tabs.
 The queen has no spending cap (D-91). The existing contract's `dailyBudget`
 field is obsolete and needs a separately agreed contract revision.
 
-### 5. Clock and events (recommended)
+### 5. Clock, events and settings
 
 - Day number, progress through the current day, pause and speed.
-- Event list, newest first, with day and message. Suggested colours: birth green,
-  death red, upgrade blue, market gold, starvation orange.
+- Events view: full paged history, newest first, with game day/time, translated
+  message, type and current severity. Filter independently by type and severity.
+- Settings: Dutch/English, per-type notification subscription, and per-type
+  severity override/reset, plus New Game and Saved Games. Apply language and
+  severity changes immediately; preferences are local to each Mac. New Game
+  resets all settings except language (D-213).
+- Saved Games lists creation/last-played time and a summary with game-over
+  status, living villager count and current in-game day, with resume/view,
+  delete confirmation and backup recovery. Freeze game time during selection;
+  before switching or quitting, save the exact state and show any error without
+  discarding the current game (D-210–D-217).
+- Show subscribed events as independently dismissible right-side notifications
+  for two real seconds each; show up to three and queue the rest. Follow the
+  no-replay, unsubscribe and accessibility rules in `specs/events-log.md`.
+- The existing contract is insufficient for full history, live events,
+  translation, game management and exact saves. Agree a versioned revision and updated mocks before coding
+  against those features; never query SQLite in a view.
 
 ## How to get data
 
@@ -474,8 +500,10 @@ field is obsolete and needs a separately agreed contract revision.
 3. Never query SQLite, never import the persistence module, and never compute a
    game value (no "capacity = level × 2" in a view). Ask the simulation developer
    to add a field instead.
-4. UI actions in v1: pause, resume, set speed. That is all. Route them through the
-   controller; do not mutate the snapshot.
+4. Route simulation actions such as pause, speed, renaming and queen strictness
+   through the agreed controller; do not mutate the snapshot. Language, filters,
+   notification subscriptions and severity are presentation preferences, not
+   simulation rules (D-205–D-207).
 
 ## Verified constraints
 

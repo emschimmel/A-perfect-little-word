@@ -4,6 +4,8 @@ Status: D-55 confirmed; D-49 group and night behavior proposed. This is a
 requirements specification, not an implemented simulation.
 
 ## Animals and capacity
+- Workers do not care for chicken coops; empty/unused-building collapse rules
+  do not apply to them (D-286). Egg collection remains separate.
 - A coop holds at most **15 animals total**, counting hens, chicks and its
   optional rooster. There is at most one rooster per coop; it lays no eggs (D-55).
 - Workers cannot hunt chickens. Their visual appearance is for entertainment;
@@ -30,7 +32,8 @@ requirements specification, not an implemented simulation.
 - If the hatch would exceed coop capacity, a hen or rooster dies. **20 food**
   is available at the coop for collection for **2 days**, then disappears
   (D-83).
-- The broodiness rule applies to standalone coops, not chicken farms (D-75).
+- Chicken farms produce ordinary farm food and no separately collectible eggs;
+  standalone coops follow the egg and broodiness rules here (D-75/D-337).
 - The coop table columns are name; counts of roosters, hens and chicks; eggs
   laid today, uncollected and incubating; status (normal or broody); rooster,
   hen and chick names; and an
@@ -71,9 +74,8 @@ requirements specification, not an implemented simulation.
   how many eggs or food units can they collect and is extra time required?
 - ❓ How are competing collectors ordered and how is food credited if a
   collector's home changes?
-- ❓ How do coops relate to chicken farms and their two-day care/failure rule
-  (D-52)? The broodiness exception is decided (D-75). Who owns, builds and
-  places coops, and are any present at game start?
+- ❓ Who owns, builds and places standalone coops, and are any present at game
+  start? Their distinction from chicken farms is decided (D-337/D-341).
 - ❓ D-59 establishes that the rooster and chicks count in three-animal
   foraging groups at a full coop. Does the proposed minimum group of three in
   D-49 use the same composition, and what happens if a group becomes too small?

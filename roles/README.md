@@ -19,6 +19,8 @@ draft has an owner below — nothing was dropped.
 Shared documents:
 
 - [specs/README.md](specs/README.md) — element specs, open questions and balance tables.
+- [specs/travel-distances.md](specs/travel-distances.md) — shared travel and
+  distance rules and unresolved movement dependencies.
 - [shared/glossary.md](shared/glossary.md) — one name for each concept.
 - [shared/data-contract.md](shared/data-contract.md) — the only agreed interface
   between the simulation and the UI.
@@ -107,17 +109,18 @@ mock snapshots first (see milestone M1 in brief 04).
   the planning Mac — it is feasible. The front-end Mac (macOS 14+) still needs
   Xcode installed before it can run or preview the app; the planning Mac has only
   Command Line Tools. See [shared/ui-feasibility.md](shared/ui-feasibility.md).
-- **Blocking for a complete simulation:** unresolved money flows and sinks,
-  crafting quantities and upgrade interactions, market pricing, balance
-  numbers and autonomy priorities. Sources of money and several crafted
-  products are already decided (D-79/D-84/D-86).
+- **Incomplete for a complete simulation:** shared travel and pathfinding,
+  task assignment, market timing and allocation, and other detailed rules
+  remain open. Money sources, core crafting and production, key prices and
+  autonomy priority direction are recorded; check the designer backlog and
+  relevant specs for unresolved dependencies.
 - **Not blocked:** front-end can start today with mock data; persistence schema
   can be drafted from the data contract; QA can write the test scenarios.
 
 ## First-day checklist per role
 
-- **Designer:** read 01, answer the decisions marked *blocking*, fill the balance
-  tables.
+- **Designer:** read 01 and the relevant specs, resolve the remaining open
+  decisions and balance details before implementation.
 - **Simulation:** read 01 + 02 + the contract, create the `GameCore` package and
   a day loop with placeholder rules clearly marked `TODO(design)`.
 - **Persistence:** read 03 + the contract, create the database file and the

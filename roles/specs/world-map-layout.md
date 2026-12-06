@@ -20,8 +20,12 @@ Define what the map represents and which map behaviors are visual vs gameplay.
 - Resources may exist outside a gatherer's sight and cannot be gathered until
   discovered while walking; map zoom does not determine discovery (D-65).
   Higher relevant skill increases sight distance and thus the chance of finding
-  resources (D-67). The distance formula, exploration and knowledge sharing
-  remain open (D-66).
+  resources (D-67); D-273 specifies the sight-distance formula. Exploration
+  and knowledge sharing remain open (D-66).
+- An unreachable workplace causes a worker to seek other work, a closer
+  workplace in the same field or a move, subject to existing rules (D-294).
+  Map scale, paths, travel times and alternative-selection policy remain open;
+  see [travel-distances.md](travel-distances.md).
 - Houses are compact/small to leave room for more town space.
 - People/cats/chickens visible with distinct looks and name labels.
 - Movement: roam naturally, do not loop in same spot, do not walk backward, do not walk over water; chickens/kuikens may pause to peck.
@@ -31,14 +35,16 @@ Define what the map represents and which map behaviors are visual vs gameplay.
 
 ## Gameplay-impacting notes (need designer confirmation)
 - Building existence/placement on map must reflect real built state.
-- Animal/worker positions need a design for gameplay discovery and cat/mouse
-  proximity (D-60/D-65); do not assume all positions are purely visual.
+- Animal/worker positions affect gameplay discovery and cat/mouse proximity
+  (D-60/D-65/D-200/D-201); do not assume all positions are purely visual.
 - Schedule visuals (work/school/home/night) must match simulation schedule rules.
 
 ## Open (`TODO(design)`)
 - Map coordinate/layout system (fixed layout vs generated).
 - Building placement rules for new buildings.
-- Which entities have simulated positions vs decorative animation.
+- Which other entities need simulated positions vs decorative animation;
+  cats, mice, houses and gatherer discovery already have gameplay-relevant
+  positions (D-65/D-179/D-200/D-201).
 - Gatherer discovery, visibility and exploration mechanics (D-66; see
   [gathering-discovery.md](gathering-discovery.md)).
 

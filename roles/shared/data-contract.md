@@ -182,8 +182,10 @@ public struct MarketView: Codable, Identifiable, Hashable, Sendable {
 }
 ```
 
-> `prices` needs a proper `ItemPrice { item: String; price: Int }` once the
-> crafting output is defined (D-03). Do not ship the `ResourceAmount` shortcut.
+> `prices` needs a proper `ItemPrice { item: String; price: Int }` in an
+> agreed versioned contract revision. Crafting items are defined (D-297);
+> market and inventory details remain open. Do not ship the `ResourceAmount`
+> shortcut.
 
 ### Events
 

@@ -14,15 +14,16 @@ Purpose: make gameplay manageable by splitting rules into small, element-specifi
 - This folder: element specs that reference D-xx decisions; no silent new rules.
 
 ## Spec index
-- `shared-entities.md` — shared properties/IDs/naming/status patterns
+- `shared-entities.md` — confirmed shared properties, IDs and naming
 - `day-night-schedule.md` — village clock, sun up/down, day/night behavior
-- `save-time-controls.md` — day length, pause/speed, save/load
+- `save-time-controls.md` — clock, pause/speed, multiple saves and recovery
 - `world-map-layout.md` — map layout/visibility/zoom-pan behavior
+- `travel-distances.md` — shared movement, distances, reachability and open travel rules
 - `queen.md` — queen role, shopping and strictness/autonomy
-- `buildings.md` — building types, built/empty/in-use status
+- `buildings.md` — confirmed core building use, vacancy and collapse; construction dependencies remain open
 - `houses.md` — housing, household rules, collapse/adoption constraints
 - `construction-upgrades.md` — build/upgrade costs, duration, levels
-- `skills.md` — skill growth, display/learning
+- `skills.md` — confirmed core skill effects, growth and learning; cross-system dependencies remain open
 - `professions.md` — jobs/assignments and queen influence
 - `jobs-assignment-ai.md` — autonomous assignment and queen strictness
 - `population-lifecycle.md` — birth, aging, death, adoption
@@ -33,13 +34,13 @@ Purpose: make gameplay manageable by splitting rules into small, element-specifi
 - `gathering-discovery.md` — resource objects, collection, discovery and growth
 - `production-rates.md` — production/crafting/farm rates
 - `balance.md` — confirmed values and open balance tables
-- `farms.md` — farm types, care, production, failure
+- `farms.md` — confirmed core farm types, care, production and failure; shared dependencies remain open
 - `chickens.md` — coops, hens, roosters, chicks and egg rules
-- `cats-and-mice.md` — cats, mice, hunting and open behavior
+- `cats-and-mice.md` — decided cat and mouse behavior and shared travel dependencies
 - `animals-wildlife.md` — wild animals and fish; links to animal-specific specs
 - `market.md` — buying/selling visibility and rules
 - `school-playground.md` — school hours, playground after school
-- `events-log.md` — event feed/log
+- `events-log.md` — decided event catalog, localization, settings and notifications
 
 ## Rule for new gameplay details
 1. Add/confirm rule in `../01-game-designer.md` (D-xx, or `TODO(design)` if unknown).

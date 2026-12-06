@@ -4,19 +4,52 @@ Status: D-44/D-54/D-86/D-90–D-93 recorded; exact scale mechanics remain open.
 
 ## Rules
 - Queen lives in the main building and cannot die (draft).
+- She eats from the main building's actual food stock, initially 100; it is not
+  unlimited. At a meal with fewer than 10 food units, she eats what is available
+  without consequences (D-173), unlike villagers who receive only whole portions.
+- Her initial stock contains no goods besides the 100 food; her money is
+  unlimited (D-320/D-91).
+- In v1 she has no staff and buys and fetches her own food (D-195), subject to
+  the market-only and worker-first rules. Staff may be considered after v1.
+  Her purchased food enters main-building stock only when she brings it home
+  (D-196); delivery exactly at 18:00 is added before the evening meal.
 - Queen injects currency into the world (D-44); gathering chests provide
   another source (D-84).
 - The queen wants to spend heavily regardless of her own needs; she has
   unlimited money, no spending limit and no shopping list (D-91).
 - The greedy, luxury-focused queen buys only from markets, after workers who
   want to buy. She is likely to buy unsold goods at the end of the day (D-86);
-  this is not a guaranteed purchase of all stock.
+  independently roll a seeded 75% chance for each remaining offered unit
+  (D-318), not a guaranteed purchase of all stock. Exact timing, access and
+  order of markets and offers remain open.
 - **Queen strictness** defaults to friendly: workers decide autonomously.
   Higher strictness allows more queen influence (D-54/D-90).
 - Initially and at every level from friendly through very strict the queen
   provides teachers and builders their fixed 15 food per worker per day. At extremely strict she demands it
   from other households, prioritizing the household with the most food even if
   it cannot then meet its own food needs (D-139/D-140).
+- On a shortage, only extremely strict mode allows her to prohibit someone
+  from exercising their profession; at all other levels she tries to obtain food at a market, then
+  pays as many complete 15-food portions as possible if food is unavailable.
+  Someone she decides not to pay is exempt from tax at 00:00; if she later
+  pays their full 15-food wage, she also collects the 1-coin tax (D-241). At
+  extremely strict she first demands food from households and prohibits a
+  profession only if that is insufficient (D-240). D-308 selects unpaid
+  workers by D-244's priority and specifies when the prohibition applies and
+  can be lifted. A wage can draw from multiple other households under D-309.
+- Food wages enter the worker's household stock directly at 18:00 before
+  household dinner (D-242/D-306); the queen still physically brings her own
+  market purchases to the main building.
+- At 18:00 when her meal and wages need the same stock, workers have priority
+  through strict inclusive; the queen has priority at very strict and
+  extremely strict. She eats breakfast normally without wage reservations
+  (D-305). Extremely strict wages are funded by other households (D-139).
+- When food wages are insufficient, prioritize the worker with the longest
+  consecutive run of missed meals; ties are broken using saved seeded
+  randomness (D-244).
+- The pre-00:00 wage decision uses food already available, not anticipated
+  purchases; a worker dissatisfied with nonpayment can seek other work
+  (D-245). Make the first-day decision after setup and before tax (D-246).
 
 ## Strictness scale (D-90/D-92)
 
@@ -50,22 +83,12 @@ requires a spare slot and fewer than two children. The queen does not require
 an adult, food or money there (D-103). An adult who wants to save the child may
 choose to move in. The child can wait two in-game days for an adult before
 dying (D-104), but the one-day parentless-child rule can still apply (D-105).
-An unrelated adult who moves in can act as a parent to prevent that death
-(D-106); the receiving household pays the existing 100-coin adoption fee to
-the queen after the adult moves in (D-45/D-107/D-115); adoption cannot complete without the
-full fee (D-116). The house must also have enough food
-for all residents, including the child and incoming adult,
-for one day (D-108–D-110). Check both conditions after the move and allowance
-transfer, including the transferred food and money (D-128); money is not food.
-If the house can afford the fee but lacks food, it can buy food and complete
-adoption if all conditions are met in time (D-129). The fee is not reserved:
-the household may spend the money and risk being unable to adopt (D-130).
-The one-day parentless timer and two-day no-adult
-timer each start when the child enters the new house (D-111/D-112); an
-adoption completed exactly at the one-day deadline and an adult move
-completed exactly at the two-day deadline are each processed first, so the child
-survives that respective deadline (D-113/D-114). The separate one-day rule
-still applies.
+An unrelated adult assigned there prevents the parentless death without formal
+adoption, payment or an adoption food check (D-334). Formal adoption remains a
+separate choice requiring 100 coins and one day's food for all residents
+(D-45/D-109/D-110). The one-day parentless timer and two-day no-adult timer
+start on entry when applicable (D-111/D-112); process a completed adult move
+at either deadline before that deadline (D-114/D-334).
 
 Evaluate the more-than-two-children trigger daily and immediately when
 strictness changes or a child joins a house (D-102).
@@ -90,22 +113,22 @@ These suggestions do not add powers or replace existing household, market or
 resource rules unless the designer confirms them.
 
 ## Open (`TODO(design)`)
-- Purchase probability, selection and quantity, exact shopping time and
-  settlement (D-05/D-86/D-91).
-- D-139 food payments: ties, shortages, ordering, delivery timing and the
-  queen's food source.
+- Exact shopping time, market access, ordering and settlement
+  (D-05/D-86/D-91/D-318).
+- D-139/D-308 food payments: exact planning sequence and extraordinary
+  interruptions. Her own market purchases are delivered under D-195/D-196.
 - Exact scale values, thresholds, cumulative behavior and frequency of
   interventions; representation as slider or named levels.
 - Classification of basic versus luxury goods, ordering of conflicting
   directives, limits on building and learning overrides.
-- D-102 event ordering, the D-92 charge recipient
-  and remaining interactions with D-37/D-45. The D-45 adoption fee is paid to
-  the queen; the separate D-92 charge recipient is not specified. How does
+- D-102 event ordering and remaining interactions with D-37/D-45. The D-45
+  adoption fee and the separate D-92 charge go to the queen (D-237). How does
   the household limit interact with extreme forced births and birth prerequisites?
 - Ordering of purchases and consumption after a moving adult's allowance is
-  transferred, subject to market rules and the child's deadline (D-129).
-- The school learning formula (D-11), specific skill selection and how the
-  extreme-strictness education goal interacts with other school rules.
+  transferred, subject to market rules. An assigned adult protects the child
+  without formal adoption (D-129/D-334).
+- Specific skill selection and how the extreme-strictness education goal
+  interacts with other school rules; the learning formula is decided (D-259).
 - Whether any proposed additions should become rules.
 
 ## Needed data-contract fields
