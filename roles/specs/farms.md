@@ -21,6 +21,8 @@ Status: `Proposed` (D-52)
 - Storage/output resource mapping.
 - Starting farm count/state.
 - Exact meaning of “not cared for” (any worker present that day?) and reset timing.
+- Whether a chicken farm and a chicken coop are the same entity, and how the
+  farm care/failure rule interacts with D-55 egg and broody rules.
 
 ## Needed data-contract fields
 - Farm building/entity list (if farms become separate entities)

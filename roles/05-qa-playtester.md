@@ -69,6 +69,18 @@ Statuses: ⬜ not run · ✅ pass · ❌ fail · ⚠️ blocked by a design deci
 | T-21 | Soak 30 days | No crash, no negative resources, population/economy plausible, UI responsive at 1× and 60× | ⬜ |
 | T-22 | Last worker dies | Defined game-over/recovery behaviour from D-18 is what actually happens | ⬜ |
 | T-23 | Cross-Mac | The app builds and starts on both Macs (macOS 14+); a save copied manually between them loads at the same day; no save or build output is in git | ⬜ |
+| T-24 | Coop capacity and animals | At most 15 animals per coop including chicks and rooster; at most one rooster; map distinguishes hen, chick and rooster, with each chick near its own mother even after renaming (D-55) | ⬜ |
+| T-25 | Egg production | Test seeded 33% per hen/day; no eggs from rooster; show laid-today count and uncollected stock per coop (D-55) | ⬜ |
+| T-26 | Egg collection | Eligible villagers choose autonomously; no manual pickup, payment, queen pickup or overdraw; each egg adds 5 food to collector's house (D-55). Exact eligibility/timing is blocked by `chickens.md` | ⚠️ |
+| T-27 | Broodiness | After 2 days without collection hens stop laying for 7 days; timing, empty stock and re-entry cases are blocked by `chickens.md` (D-55) | ⚠️ |
+| T-28 | Animal UI and night | House cats header matches its cells; new cat has a random editable name; coop table has no detail block; night light is visible in actual house windows (D-48/D-55/D-56) | ⬜ |
+| T-29 | Chicken persistence | Save/reload preserves coop and animal identities, mother relation, egg stock and counters, and seeded continuation (D-55) | ⬜ |
+| T-30 | Generated names | Every generated name is random; creation never requires a rename. Optional renames appear consistently across views and survive reload; identical seeds reproduce generated names (D-58) | ⬜ |
+| T-31 | House and coop tables | House columns match the requested order; residents/cats are vertical; sort level descending. Coop columns match `specs/chickens.md`, names/counts are vertical, and remaining capacity includes rooster, hens and chicks. Incubating count stays unknown until D-57 is resolved | ⬜ |
+| T-32 | Foraging and map people | At 15 animals, each full coop shows five groups of three near houses; chicks stay near their mothers and animals are inside at night. No anonymous people appear on the map (D-55/D-59) | ⬜ |
+| T-33 | Mice and cats | Seeded daily draw uses 2%; uncaught mice persist and accumulate, including with no cats; a nearby nearest cat pounces and removes only the caught mouse. Test day/night, pause, speed and save/reload (D-60); detection distance and tie-breaking remain open | ⬜ |
+| T-34 | Mockup animal controls | Add and remove cats, hens, chicks and the optional rooster; no rooster can be added when one exists or the coop is full. Removing a mother leaves her chicks without a mother and never reassigns them; adding a chick requires a hen. Verify capacity and map update without recreating removed animals | ⬜ |
+| T-35 | Mockup buttons and tab links | Clickable tab-panel fields appear and work as keyboard-accessible buttons; selected tab is reflected in the URL and restored by reload, direct link and back/forward. Reload does not persist mock data edits | ⬜ |
 
 ## Balance probes (design feedback, not pass/fail)
 

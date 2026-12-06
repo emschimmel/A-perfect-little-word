@@ -76,7 +76,9 @@
   .panel-title { margin: 0 0 6px; font-size: 24px; color: #3a4a8f; }
   .panel-sub { margin: 0 0 16px; color: var(--muted); font-size: 15px; }
   table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 15px; overflow: hidden; border: 2px solid #e1e7f5; border-radius: 14px; }
-  th, td { padding: 12px 12px; text-align: left; border-bottom: 1px solid #e6ebf6; vertical-align: middle; }
+  th, td { padding: 12px 12px; text-align: left; border-bottom: 1px solid #e6ebf6; vertical-align: top; }
+  table ul { margin: 0; padding-left: 1.2em; list-style: disc; }
+  table li { margin-bottom: 4px; }
   th { background: #f0f5ff; color: #4a5a86; font-size: 14px; border-bottom: 2px solid #dbe5f7; }
   tr:last-child td { border-bottom: none; }
   tr:hover td { background: #fafcff; }
@@ -105,9 +107,15 @@
   .editable:hover { filter: brightness(0.95); text-decoration: underline; text-decoration-style: dotted; }
   .name-pill { cursor:pointer; }
   .small-btn { border:1px solid #ccd6ea; background:#f7f9ff; border-radius:8px; padding:6px 10px; font-weight:700; cursor:pointer; margin-right:8px; }
+  .name-btn { border:1px solid #ccd6ea; background:#f7f9ff; border-radius:8px; padding:4px 8px; font:inherit; color:inherit; cursor:pointer; }
+  .remove-btn { padding:2px 6px; margin-left:4px; }
+  .animal-controls { display:inline-flex; align-items:center; max-width:100%; }
+  .animal-controls .name-btn { min-width:0; overflow-wrap:anywhere; }
+  .animal-controls .remove-btn { flex-shrink:0; }
+  .add-actions { display:flex; flex-direction:column; align-items:flex-start; gap:6px; }
   .farm-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:12px; }
   .extra-skills { display:none; margin-top:6px; }
-  .extra-skills.open { display:inline-flex; gap:6px; flex-wrap:wrap; }
+  .extra-skills.open { display:block; }
   .more { cursor:pointer; }
   .event-list { display: flex; flex-direction: column; gap: 10px; }
   .event { padding: 14px 16px; border-radius: 12px; border: 1px solid #e3e8f2; background: #fbfcff; display: flex; gap: 14px; align-items: flex-start; }
@@ -174,21 +182,21 @@
 
     <div class="main-area">
     <div class="tabs">
-      <button class="tab active" onclick="showTab('kaart', this)"><span class="dot" style="background:#4caf7d"></span>Kaart</button>
-      <button class="tab" onclick="showTab('werkers', this)"><span class="dot" style="background:#5b8def"></span>Werkers</button>
-      <button class="tab" onclick="showTab('huizen', this)"><span class="dot" style="background:#7ccf8a"></span>Huizen</button>
-      <button class="tab" onclick="showTab('gebouwen', this)"><span class="dot" style="background:#f0a44a"></span>Gebouwen</button>
-      <button class="tab" onclick="showTab('boerderijen', this)"><span class="dot" style="background:#a5bf4a"></span>Boerderijen</button>
-      <button class="tab" onclick="showTab('kippenhokken', this)"><span class="dot" style="background:#f2c94a"></span>Kippenhokken</button>
-      <button class="tab" onclick="showTab('hoofdgebouw', this)"><span class="dot" style="background:#d4a72c"></span>Hoofdgebouw</button>
-      <button class="tab" onclick="showTab('gebeurtenissen', this)"><span class="dot" style="background:#e97aa8"></span>Gebeurtenissen</button>
+      <button class="tab active" data-tab="kaart" onclick="showTab('kaart', this)"><span class="dot" style="background:#4caf7d"></span>Kaart</button>
+      <button class="tab" data-tab="werkers" onclick="showTab('werkers', this)"><span class="dot" style="background:#5b8def"></span>Werkers</button>
+      <button class="tab" data-tab="huizen" onclick="showTab('huizen', this)"><span class="dot" style="background:#7ccf8a"></span>Huizen</button>
+      <button class="tab" data-tab="gebouwen" onclick="showTab('gebouwen', this)"><span class="dot" style="background:#f0a44a"></span>Gebouwen</button>
+      <button class="tab" data-tab="boerderijen" onclick="showTab('boerderijen', this)"><span class="dot" style="background:#a5bf4a"></span>Boerderijen</button>
+      <button class="tab" data-tab="kippenhokken" onclick="showTab('kippenhokken', this)"><span class="dot" style="background:#f2c94a"></span>Kippenhokken</button>
+      <button class="tab" data-tab="hoofdgebouw" onclick="showTab('hoofdgebouw', this)"><span class="dot" style="background:#d4a72c"></span>Hoofdgebouw</button>
+      <button class="tab" data-tab="gebeurtenissen" onclick="showTab('gebeurtenissen', this)"><span class="dot" style="background:#e97aa8"></span>Gebeurtenissen</button>
     </div>
 
     <div class="content panels">
       <!-- KAART -->
       <div id="kaart" class="tab-panel">
         <h2 class="panel-title">Dorp</h2>
-        <p class="panel-sub">Bekijk het dorp van boven. Klik op namen om ze aan te passen. Sleep om de kaart te verplaatsen en zoom met de schuif.</p>
+        <p class="panel-sub">Bekijk het dorp van boven. Klik op namen om ze aan te passen. Sleep om de kaart te verplaatsen en zoom met de schuif. De voorbeeldklok simuleert alleen muizen en kaartbeweging; overige spelgegevens blijven voorbeelddata.</p>
 
         <div class="map-controls">
           <label>Zoom <input id="mapZoom" type="range" min="70" max="170" value="100" oninput="setMapZoom(this.value)"></label>
@@ -359,23 +367,6 @@
                 <ellipse cx="14" cy="36" rx="16" ry="14" fill="#84d286"/>
                 <ellipse cx="38" cy="36" rx="15" ry="13" fill="#5cab63"/>
               </g>
-            </g>
-
-            <!-- field -->
-            <g transform="translate(760,390)">
-              <rect x="0" y="0" width="165" height="105" rx="16" fill="#ecdca0" stroke="#d8c77e" stroke-width="2"/>
-              <g stroke="#d2bc67" stroke-width="2">
-                <line x1="10" y1="18" x2="155" y2="18"/>
-                <line x1="10" y1="36" x2="155" y2="36"/>
-                <line x1="10" y1="54" x2="155" y2="54"/>
-                <line x1="10" y1="72" x2="155" y2="72"/>
-                <line x1="10" y1="90" x2="155" y2="90"/>
-              </g>
-              <g fill="#86c96e">
-                <circle cx="30" cy="27" r="5"/><circle cx="55" cy="27" r="5"/><circle cx="80" cy="27" r="5"/><circle cx="105" cy="27" r="5"/><circle cx="130" cy="27" r="5"/>
-                <circle cx="30" cy="63" r="5"/><circle cx="55" cy="63" r="5"/><circle cx="80" cy="63" r="5"/><circle cx="105" cy="63" r="5"/><circle cx="130" cy="63" r="5"/>
-              </g>
-              <text x="82" y="52" text-anchor="middle" font-size="14" font-weight="800" fill="#8a7635">veld (later boerderij)</text>
             </g>
 
             <!-- MAIN BUILDING -->
@@ -680,7 +671,7 @@
               <rect x="83" y="45" width="22" height="16" rx="3" fill="#d7c4a0"/>
               <text x="70" y="95" text-anchor="middle" font-size="13" font-weight="800" fill="#b06a5f">Markt</text>
               <!-- Verkoper: alleen overdag wanneer iemand verkoopt -->
-              <g id="marketSeller" transform="translate(70,38)">
+              <g id="marketSeller" data-anonymous-person transform="translate(70,38)">
                 <circle cx="0" cy="-8" r="5" fill="#ffd7b3"/>
                 <path d="M-5 0 Q0 -4 5 0 L4 8 Q0 10 -4 8 Z" fill="#7bc67e"/>
                 <text x="0" y="-18" text-anchor="middle" font-size="8" font-weight="800" fill="#4f8a55">verkoper</text>
@@ -838,7 +829,7 @@
               </g>
 
               <!-- Steen verzamelaar buiten het dorp -->
-              <g transform="translate(30,120)">
+              <g data-anonymous-person transform="translate(30,120)">
                 <text x="20" y="-10" text-anchor="middle" font-size="9" font-weight="800" fill="#7a8594">stenen verzamelen</text>
                 <ellipse cx="10" cy="28" rx="8" ry="5" fill="#bfc8d2" stroke="#9aa6b5"/>
                 <ellipse cx="28" cy="32" rx="6" ry="4" fill="#cfd7e0" stroke="#aab5c3"/>
@@ -852,7 +843,7 @@
               </g>
 
               <!-- IJzer verzamelaar buiten het dorp -->
-              <g transform="translate(20,500)">
+              <g data-anonymous-person transform="translate(20,500)">
                 <text x="35" y="-10" text-anchor="middle" font-size="9" font-weight="800" fill="#6f7f96">ijzer verzamelen</text>
                 <path d="M10 35 L20 18 L32 25 L42 12 L55 30 Z" fill="#9fb0c8" stroke="#7f93ad"/>
                 <circle cx="28" cy="30" r="2" fill="#c9d6e6"/><circle cx="40" cy="22" r="2" fill="#c9d6e6"/>
@@ -865,7 +856,7 @@
               </g>
 
               <!-- Planten verzamelaar buiten het dorp -->
-              <g transform="translate(870,500)">
+              <g data-anonymous-person transform="translate(870,500)">
                 <text x="30" y="-10" text-anchor="middle" font-size="9" font-weight="800" fill="#6f9a55">planten verzamelen</text>
                 <g>
                   <g>
@@ -887,7 +878,7 @@
               </g>
 
               <!-- Houtbewerker aan het werk -->
-              <g transform="translate(610,300)">
+              <g data-anonymous-person transform="translate(610,300)">
                 <text x="0" y="-16" text-anchor="middle" font-size="9" font-weight="800" fill="#9a6a42">hout bewerken</text>
                 <rect x="-12" y="8" width="24" height="6" rx="2" fill="#cfa06a"/>
                 <g transform="translate(-18,-2)">
@@ -899,7 +890,7 @@
               </g>
 
               <!-- Steenbewerker aan het werk -->
-              <g transform="translate(92,450)">
+              <g data-anonymous-person transform="translate(92,450)">
                 <text x="0" y="-16" text-anchor="middle" font-size="9" font-weight="800" fill="#7a8594">steen bewerken</text>
                 <rect x="-10" y="8" width="20" height="8" rx="2" fill="#bfc8d2" stroke="#9aa6b5"/>
                 <g transform="translate(-18,-2)">
@@ -913,7 +904,7 @@
               </g>
 
               <!-- IJzerbewerker aan het werk -->
-              <g transform="translate(222,548)">
+              <g data-anonymous-person transform="translate(222,548)">
                 <text x="0" y="-16" text-anchor="middle" font-size="9" font-weight="800" fill="#6f7f96">ijzer bewerken</text>
                 <rect x="-10" y="8" width="20" height="6" rx="2" fill="#aab6c8" stroke="#8f9bb0"/>
                 <g transform="translate(-18,-2)">
@@ -927,7 +918,7 @@
               </g>
 
               <!-- Boer werkt bij boerderij (zichtbaar als boerderij aan staat) -->
-              <g id="farmWorker" transform="translate(860,470)" style="display:none;">
+              <g id="farmWorker" data-anonymous-person transform="translate(860,470)" style="display:none;">
                 <text x="0" y="-16" text-anchor="middle" font-size="9" font-weight="800" fill="#7a8a45">boer werkt</text>
                 <g>
                   <animateTransform attributeName="transform" type="translate" values="0 0; -25 0; 0 0" dur="4s" repeatCount="indefinite"/>
@@ -938,7 +929,7 @@
               </g>
 
               <!-- School les + speeltuintje na 14:15 -->
-              <g id="schoolLesson" transform="translate(430,500)">
+              <g id="schoolLesson" data-anonymous-person transform="translate(430,500)">
                 <text x="0" y="-18" text-anchor="middle" font-size="9" font-weight="800" fill="#7a63c7">les bij de school</text>
                 <g transform="translate(-18,0)">
                   <circle cx="0" cy="-8" r="4.5" fill="#ffd7b3"/>
@@ -968,17 +959,14 @@
             </g>
 
             <g id="farmArea2" style="display:none;" transform="translate(580,120)" filter="url(#softShadow)" class="editable" onclick="editFarmOnMap(1)">
-              <rect x="0" y="0" width="150" height="70" rx="14" fill="#ecdca0" stroke="#d8c77e" stroke-width="2"/>
-              <text id="farm2Label" x="75" y="20" text-anchor="middle" font-size="11" font-weight="800" fill="#8a7635">Boerderij 2</text>
-              <g fill="#8bc46a"><circle cx="25" cy="40" r="5"/><circle cx="50" cy="40" r="5"/><circle cx="75" cy="40" r="5"/><circle cx="100" cy="40" r="5"/><circle cx="125" cy="40" r="5"/></g>
-              <g fill="#8bc46a"><circle cx="25" cy="58" r="5"/><circle cx="50" cy="58" r="5"/><circle cx="75" cy="58" r="5"/><circle cx="100" cy="58" r="5"/><circle cx="125" cy="58" r="5"/></g>
+              <g id="farmArea2Content" transform="scale(0.9,0.67)"></g>
             </g>
 
 
             <!-- PEOPLE (overdag buiten) -->
             <g id="peopleDay">
               <!-- LERAAR (vrij na 14:15 / avond): loopt rond of naar markt -->
-              <g id="teacherWalk" filter="url(#softShadow)" style="display:none;">
+              <g id="teacherWalk" data-anonymous-person filter="url(#softShadow)" style="display:none;">
                 <animateTransform attributeName="transform" type="translate" dur="10s" repeatCount="indefinite" values="420 430; 500 450; 560 470; 520 500; 450 500; 390 470; 420 430" />
                 <ellipse cx="0" cy="33" rx="10" ry="3.5" fill="rgba(60,60,60,0.15)"/>
                 <g>
@@ -1257,30 +1245,14 @@
             <g id="animalsDay">
               <g id="catsDayLayer"></g>
               <g id="chickensDayLayer"></g>
-              <g id="mouseDayLayer" style="display:none;">
-                <g transform="translate(410,360)">
-                  <ellipse cx="0" cy="4" rx="7" ry="3.5" fill="#c9b8a8" stroke="#a99888"/>
-                  <circle cx="6" cy="2" r="2.8" fill="#c9b8a8" stroke="#a99888"/>
-                  <circle cx="7.2" cy="1.2" r="0.6" fill="#333"/>
-                  <path d="M-7 4 Q-12 2 -14 5" stroke="#b7a797" stroke-width="1" fill="none"/>
-                  <text x="0" y="-8" text-anchor="middle" font-size="8" font-weight="800" fill="#8a7a6a">muis</text>
-                </g>
-              </g>
+              <g id="mouseDayLayer"></g>
             </g>
 
             <!-- ANIMALS (nachts: kippen in kippenhok, sommige katten thuis, soms jacht) -->
             <g id="animalsNight" style="display:none;">
               <g id="catsNightLayer"></g>
               <g id="chickensNightLayer"></g>
-              <g id="mouseNightLayer" style="display:none;">
-                <g transform="translate(820,430)">
-                  <ellipse cx="0" cy="4" rx="7" ry="3.5" fill="#c9b8a8" stroke="#a99888"/>
-                  <circle cx="6" cy="2" r="2.8" fill="#c9b8a8" stroke="#a99888"/>
-                  <circle cx="7.2" cy="1.2" r="0.6" fill="#333"/>
-                  <path d="M-7 4 Q-12 2 -14 5" stroke="#b7a797" stroke-width="1" fill="none"/>
-                  <text x="0" y="-8" text-anchor="middle" font-size="8" font-weight="800" fill="#8a7a6a">muis</text>
-                </g>
-              </g>
+              <g id="mouseNightLayer"></g>
               <text x="742" y="540" text-anchor="middle" font-size="10" font-weight="700" fill="#f0e6c8">Kippen slapen samen in het hok</text>
             </g>
 
@@ -1316,13 +1288,17 @@
 
             <!-- night overlay -->
             <rect id="nightOverlay" x="0" y="0" width="1000" height="560" fill="#1f2f66" opacity="0" style="pointer-events:none; transition: opacity 0.4s;"/>
-            <g id="nightLights" style="display:none;" opacity="0.95">
+            <g id="nightLights" style="display:none; pointer-events:none;" opacity="0.85">
               <!-- Huis Eik (scaled) -->
-              <rect x="137" y="264" width="18" height="16" rx="4" fill="#ffe38a"/>
-              <rect x="190" y="264" width="18" height="16" rx="4" fill="#ffe38a"/>
+              <rect x="170.3" y="262.7" width="21.8" height="20.3" rx="4" fill="#ffe38a"/>
+              <rect x="232.7" y="262.7" width="21.8" height="20.3" rx="4" fill="#ffe38a"/>
               <!-- Huis Berk (scaled) -->
-              <rect x="702" y="274" width="18" height="16" rx="4" fill="#ffe38a"/>
-              <rect x="755" y="274" width="18" height="16" rx="4" fill="#ffe38a"/>
+              <rect x="680.3" y="267.7" width="21.8" height="20.3" rx="4" fill="#ffe38a"/>
+              <rect x="742.7" y="267.7" width="21.8" height="20.3" rx="4" fill="#ffe38a"/>
+              <g stroke="#c49d56" stroke-width="1">
+                <path d="M181.2 262.7v20.3 M170.3 272.9h21.8 M243.6 262.7v20.3 M232.7 272.9h21.8"/>
+                <path d="M691.2 267.7v20.3 M680.3 277.9h21.8 M753.6 267.7v20.3 M742.7 277.9h21.8"/>
+              </g>
               <!-- Hoofdgebouw (scaled) -->
               <rect x="454" y="151" width="25" height="23" rx="5" fill="#ffe38a"/>
               <rect x="524" y="151" width="25" height="23" rx="5" fill="#ffe38a"/>
@@ -1416,49 +1392,49 @@
           </thead>
           <tbody>
             <tr>
-              <td><strong id="tblP1" class="editable" onclick="editName('p1')">Tom</strong></td>
+              <td><button id="tblP1" class="name-btn" onclick="editName('p1')">Tom</button></td>
               <td><span class="badge b-blue">Jongen</span></td>
               <td><span class="badge b-green">Volwassen</span></td>
               <td><span class="badge b-orange">Haalt hout</span></td>
               <td>
-                <div class="skills">
-                  <span class="skill">Hout halen <strong>10</strong></span>
-                  <span class="skill">Bouwen <strong>5</strong></span>
-                  <button class="skill-more" onclick="toggleSkills(this)">+2 meer</button>
-                </div>
-                <div class="extra-skills">
-                  <span class="skill">Koken <strong>2</strong></span>
-                  <span class="skill">Handelen <strong>1</strong></span>
-                </div>
+                <ul>
+                  <li><span class="skill">Hout halen <strong>10</strong></span></li>
+                  <li><span class="skill">Bouwen <strong>5</strong></span></li>
+                </ul>
+                <ul class="extra-skills">
+                  <li><span class="skill">Koken <strong>2</strong></span></li>
+                  <li><span class="skill">Handelen <strong>1</strong></span></li>
+                </ul>
+                <button class="skill-more" onclick="toggleSkills(this)">+2 meer</button>
               </td>
-              <td><span id="tblP1Home" class="editable" onclick="editName('house1')">Huis Eik</span></td>
+              <td><button id="tblP1Home" class="name-btn" onclick="editName('house1')">Huis Eik</button></td>
               <td>Houtkantoor</td>
             </tr>
             <tr>
-              <td><strong id="tblP2" class="editable" onclick="editName('p2')">Sara</strong></td>
+              <td><button id="tblP2" class="name-btn" onclick="editName('p2')">Sara</button></td>
               <td><span class="badge b-pink">Meisje</span></td>
               <td><span class="badge b-green">Volwassen</span></td>
               <td><span class="badge b-purple">Leert ijzer bewerken</span></td>
-              <td><div class="skills"><span class="skill">Ijzer halen <strong>10</strong></span><span class="skill">Handelen <strong>3</strong></span></div></td>
-              <td><span id="tblP2Home" class="editable" onclick="editName('house1')">Huis Eik</span></td>
+              <td><ul><li><span class="skill">Ijzer halen <strong>10</strong></span></li><li><span class="skill">Handelen <strong>3</strong></span></li></ul></td>
+              <td><button id="tblP2Home" class="name-btn" onclick="editName('house1')">Huis Eik</button></td>
               <td>School</td>
             </tr>
             <tr>
-              <td><strong id="tblP3" class="editable" onclick="editName('p3')">Mo</strong></td>
+              <td><button id="tblP3" class="name-btn" onclick="editName('p3')">Mo</button></td>
               <td><span class="badge b-blue">Jongen</span></td>
               <td><span class="badge b-green">Volwassen</span></td>
               <td><span class="badge b-orange">Jaagt op eten</span></td>
-              <td><div class="skills"><span class="skill">Jagen <strong>10</strong></span><span class="skill">Bouwen <strong>5</strong></span></div></td>
-              <td><span id="tblP3Home" class="editable" onclick="editName('house2')">Huis Berk</span></td>
+              <td><ul><li><span class="skill">Jagen <strong>10</strong></span></li><li><span class="skill">Bouwen <strong>5</strong></span></li></ul></td>
+              <td><button id="tblP3Home" class="name-btn" onclick="editName('house2')">Huis Berk</button></td>
               <td>Jachtkantoor</td>
             </tr>
             <tr>
-              <td><strong id="tblP4" class="editable" onclick="editName('p4')">Lina</strong></td>
+              <td><button id="tblP4" class="name-btn" onclick="editName('p4')">Lina</button></td>
               <td><span class="badge b-pink">Meisje</span></td>
               <td><span class="badge b-gold">Kind</span></td>
               <td><span class="badge b-purple">Leert op school</span></td>
-              <td><div class="skills"><span class="skill">Hout halen <strong>2</strong></span></div></td>
-              <td><span id="tblP4Home" class="editable" onclick="editName('house2')">Huis Berk</span></td>
+              <td><ul><li><span class="skill">Hout halen <strong>2</strong></span></li></ul></td>
+              <td><button id="tblP4Home" class="name-btn" onclick="editName('house2')">Huis Berk</button></td>
               <td>School</td>
             </tr>
           </tbody>
@@ -1476,30 +1452,33 @@
               <th>Naam</th>
               <th>Level</th>
               <th>Plek</th>
-              <th>Geld samen</th>
-              <th>Spullen in huis</th>
+              <th>Spullen</th>
+              <th>Huishoudbudget</th>
               <th>Wie wonen er</th>
               <th>Katten</th>
+              <th aria-label="Katten toevoegen"></th>
             </tr>
           </thead>
-          <tbody>
-            <tr>
-              <td><strong id="tblHouse1" class="editable" onclick="editName('house1')">Huis Eik</strong></td>
+          <tbody id="houseTableBody">
+            <tr data-level="1">
+              <td><button id="tblHouse1" class="name-btn" onclick="editName('house1')">Huis Eik</button></td>
               <td><span class="badge b-blue">Level 1</span></td>
               <td><span class="badge b-green">2 / 2 vol</span></td>
+              <td><ul><li><span class="skill" id="house1Food">Eten <strong>8</strong></span></li><li><span class="skill">Hout <strong>20</strong></span></li><li><span class="skill">Steen <strong>5</strong></span></li></ul></td>
               <td><span class="badge b-gold">120 munten</span></td>
-              <td><div class="skills"><span class="skill" id="house1Food">Eten <strong>8</strong></span><span class="skill">Hout <strong>20</strong></span><span class="skill">Steen <strong>5</strong></span></div></td>
-              <td id="tblHouse1People"><span class="editable" onclick="editName('p1')">Tom</span>, <span class="editable" onclick="editName('p2')">Sara</span></td>
+              <td id="tblHouse1People"><ul><li><button class="name-btn" onclick="editName('p1')">Tom</button></li><li><button class="name-btn" onclick="editName('p2')">Sara</button></li></ul></td>
               <td id="tblHouse1Cats"></td>
+              <td id="tblHouse1CatActions"></td>
             </tr>
-            <tr>
-              <td><strong id="tblHouse2" class="editable" onclick="editName('house2')">Huis Berk</strong></td>
+            <tr data-level="1">
+              <td><button id="tblHouse2" class="name-btn" onclick="editName('house2')">Huis Berk</button></td>
               <td><span class="badge b-blue">Level 1</span></td>
               <td><span class="badge b-green">2 / 2 vol</span></td>
+              <td><ul><li><span class="skill" id="house2Food">Eten <strong>6</strong></span></li><li><span class="skill">Hout <strong>10</strong></span></li><li><span class="skill">IJzer <strong>3</strong></span></li></ul></td>
               <td><span class="badge b-gold">90 munten</span></td>
-              <td><div class="skills"><span class="skill" id="house2Food">Eten <strong>6</strong></span><span class="skill">Hout <strong>10</strong></span><span class="skill">IJzer <strong>3</strong></span></div></td>
-              <td id="tblHouse2People"><span class="editable" onclick="editName('p3')">Mo</span>, <span class="editable" onclick="editName('p4')">Lina</span></td>
+              <td id="tblHouse2People"><ul><li><button class="name-btn" onclick="editName('p3')">Mo</button></li><li><button class="name-btn" onclick="editName('p4')">Lina</button></li></ul></td>
               <td id="tblHouse2Cats"></td>
+              <td id="tblHouse2CatActions"></td>
             </tr>
           </tbody>
         </table>
@@ -1516,8 +1495,8 @@
               <th>Soort gebouw</th>
               <th>Level</th>
               <th>Werkers</th>
-              <th>Status</th>
               <th>Hoe lang leeg / in gebruik</th>
+              <th>Status</th>
             </tr>
           </thead>
           <tbody id="buildingsTableBody">
@@ -1525,36 +1504,36 @@
               <td><strong>Houtkantoor</strong> <span class="hint">(hier haal je hout)</span></td>
               <td><span class="badge b-blue">Level 1</span></td>
               <td><span class="badge b-green">1 / 1</span></td>
-              <td><span class="badge b-green">Bezig</span></td>
               <td><span class="badge b-green">Al 3 dagen in gebruik</span></td>
+              <td><span class="badge b-green">Bezig</span></td>
             </tr>
             <tr data-building-row="hunt-office" data-built="true">
               <td><strong>Jachtkantoor</strong> <span class="hint">(hier haal je eten)</span></td>
               <td><span class="badge b-blue">Level 1</span></td>
               <td><span class="badge b-green">1 / 1</span></td>
-              <td><span class="badge b-green">Bezig</span></td>
               <td><span class="badge b-green">Al 3 dagen in gebruik</span></td>
+              <td><span class="badge b-green">Bezig</span></td>
             </tr>
             <tr data-building-row="iron-office" data-built="true">
               <td><strong>IJzerkantoor</strong> <span class="hint">(hier haal je ijzer)</span></td>
               <td><span class="badge b-blue">Level 1</span></td>
               <td><span class="badge b-orange">0 / 1</span></td>
-              <td><span class="badge b-orange">Wacht op werker</span></td>
               <td><span class="badge b-orange">Al 1 dag leeg</span></td>
+              <td><span class="badge b-orange">Wacht op werker</span></td>
             </tr>
             <tr data-building-row="stone-office" data-built="true">
               <td><strong>Steenkantoor</strong> <span class="hint">(hier haal je steen)</span></td>
               <td><span class="badge b-blue">Level 1</span></td>
               <td><span class="badge b-orange">0 / 1</span></td>
-              <td><span class="badge b-orange">Wacht op werker</span></td>
               <td><span class="badge b-orange">Al 2 dagen leeg</span></td>
+              <td><span class="badge b-orange">Wacht op werker</span></td>
             </tr>
             <tr data-building-row="school" data-built="true">
               <td><strong>School</strong> <span class="hint">(hier leer je nieuwe dingen)</span></td>
               <td><span class="badge b-blue">Level 1</span></td>
               <td><span class="badge b-green">2 / 6</span></td>
-              <td><span class="badge b-green">Bezig</span></td>
               <td><span class="badge b-green">Al 3 dagen in gebruik</span></td>
+              <td><span class="badge b-green">Bezig</span></td>
             </tr>
           </tbody>
         </table>
@@ -1584,26 +1563,26 @@
       <!-- KIPPENHOKKEN -->
       <div id="kippenhokken" class="tab-panel hidden">
         <h2 class="panel-title">Kippenhokken</h2>
-        <p class="panel-sub">Kippen zijn groepsdieren: minimaal <strong>3 kippen per groep</strong> (zonder de haan). Klik op een naam om te wijzigen. Je kunt ook kuikens toevoegen. Eieren geven <strong>5 voedselpunten</strong> voor het huis van het poppetje dat ze ophaalt (koningin haalt geen eieren op).</p>
+        <p class="panel-sub">Kippen zijn groepsdieren: minimaal <strong>3 kippen per groep</strong>, en maximaal <strong>15 dieren per hok</strong>, inclusief haan en kuikens. Klik op een naam om te wijzigen. Eieren geven <strong>5 voedselpunten</strong> voor het huis van het poppetje dat ze ophaalt (de koningin haalt geen eieren op).</p>
         <div style="margin-bottom:12px;">
           <button class="small-btn" onclick="addChickenCoop()">+ Nieuw kippenhok</button>
         </div>
         <table>
           <thead>
             <tr>
-              <th>Kippenhok</th>
+              <th>Naam</th>
+              <th>Aantalen</th>
+              <th>Eieren</th>
+              <th>Status</th>
               <th>Haan</th>
-              <th>Aantal kippen</th>
-              <th>Aantal kuikens</th>
-              <th>Eieren gelegd (vandaag)</th>
-              <th>Eieren nog niet opgehaald</th>
-              <th>Namen kippen</th>
-              <th>Namen kuikens</th>
+              <th>Hennen</th>
+              <th>Kuikens</th>
+              <th aria-label="Kippen toevoegen"></th>
             </tr>
           </thead>
           <tbody id="coopTableBody"></tbody>
         </table>
-        <div class="note-box">Tip: per kip is er 33% kans per dag op een ei. Als er 2 dagen geen eieren worden opgehaald, worden alle kippen broeds en leggen ze 7 dagen geen eieren.</div>
+        <div class="note-box">Per hen is er 33% kans per dag op een ei. Dorpelingen beslissen zelf of ze gratis eieren ophalen. Als er 2 dagen geen eieren worden opgehaald, worden alle kippen broeds en leggen ze 7 dagen geen eieren. De getallen zijn voorbeeldgegevens; deze mockup simuleert nog geen dagen. — betekent dat het aantal uitgebroede eieren nog niet bekend is.</div>
       </div>
 
       <!-- HOOFDGEBOUW -->
@@ -1619,7 +1598,7 @@
         <div class="queen-box">
           <div class="queen-crown">&#128081;</div>
           <div>
-            <h3 id="queenTitle" class="editable" onclick="editName('queen')">De Koningin</h3>
+            <h3><button id="queenTitle" class="name-btn" onclick="editName('queen')">De Koningin</button></h3>
             <p><span id="queenDescName">De koningin</span> werkt niet, maar kan niet doodgaan. Ze helpt het dorp door geld uit te geven.</p>
           </div>
         </div>
@@ -1684,8 +1663,8 @@
     };
 
     const farms = [
-      { name: 'Boerderij 1', type: 'cows', built: true, produced: 12, stored: 8, careDays: 0 },
-      { name: 'Boerderij 2', type: 'grain', built: true, produced: 20, stored: 14, careDays: 1 }
+      { name: 'Boerderij 1', type: 'cows', built: true, producedToday: 12, stored: 8, workedToday: true, neglectedDays: 0 },
+      { name: 'Boerderij 2', type: 'grain', built: true, producedToday: 0, stored: 14, workedToday: false, neglectedDays: 1 }
     ];
 
     const farmTypeLabels = {cows:'Koeien (veeteelt)', chickens:'Kippen (veeteelt)', pigs:'Varkens (veeteelt)', goats:'Geiten (veeteelt)', sheep:'Schapen (veeteelt)', grain:'Graan', potatoes:'Aardappelen', corn:'Mais'};
@@ -1694,10 +1673,29 @@
       { id:'house1', nameKey:'house1', cats:[{name:'Muis', color:'orange'}] },
       { id:'house2', nameKey:'house2', cats:[{name:'Poes', color:'gray'}] }
     ];
+    const mice = [];
+    const mouseChancePerDay = 0.02;
+    let demoDay = 3;
+    let demoProgress = 0.52;
+    let demoSpeed = 2;
+    let demoPaused = false;
+    let lastFrame;
 
     const chickenCoops = [
-      { id:'coop1', name:'Kippenhok 1', rooster:{name:'Haan Karel'}, chickens:[{name:'Tok'}, {name:'Piep'}, {name:'Veer'}], chicks:[{name:'Pluis', mother:'Tok'}], eggsLaidToday: 1, eggsUncollected: 2, daysUncollected: 0, broodyDaysLeft: 0 }
+      { id:'coop1', name:'Kippenhok 1', rooster:{name:'Haan Karel'}, chickens:[{name:'Tok'}, {name:'Piep'}, {name:'Veer'}], chicks:[{name:'Pluis', motherIndex:0}], eggsLaidToday: 1, eggsUncollected: 2, daysUncollected: 0, broodyDaysLeft: 0 }
     ];
+
+    const namePools = {
+      cat: ['Luna', 'Milo', 'Nala', 'Snoes', 'Simba', 'Mimi', 'Pip', 'Bo'],
+      chicken: ['Tok', 'Piep', 'Veer', 'Kakel', 'Dottie', 'Madelief', 'Coco', 'Bibi'],
+      chick: ['Pluis', 'Puk', 'Dons', 'Geeltje', 'Wolk', 'Pip', 'Zonnetje', 'Kruimel'],
+      rooster: ['Karel', 'Bram', 'Kasper', 'Henk', 'Floris', 'Hugo', 'Pepijn', 'Teun'],
+      coop: ['Zonnehoek', 'De Graankorrel', 'Het Nestje', 'De Toktuin', 'De Pluim', 'Morgenrood']
+    };
+    function randomName(kind) {
+      const pool = namePools[kind];
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
 
     function setText(id, text) { const el = document.getElementById(id); if (el) el.textContent = text; }
     function setHTML(id, html) { const el = document.getElementById(id); if (el) el.innerHTML = html; }
@@ -1727,22 +1725,18 @@
       setText('woodChopLabel', v.p1 + ' hakt hout');
       setText('huntLabel', v.p3 + ' jaagt');
       setText('marketBuyerLabel', 'koper (' + v.p1 + ')');
-      setHTML('tblP1', '<span class="editable" onclick="editName(\'p1\')">'+v.p1+'</span>');
-      setHTML('tblP2', '<span class="editable" onclick="editName(\'p2\')">'+v.p2+'</span>');
-      setHTML('tblP3', '<span class="editable" onclick="editName(\'p3\')">'+v.p3+'</span>');
-      setHTML('tblP4', '<span class="editable" onclick="editName(\'p4\')">'+v.p4+'</span>');
-      setHTML('tblP1Home', '<span class="editable" onclick="editName(\'house1\')">'+v.house1+'</span>');
-      setHTML('tblP2Home', '<span class="editable" onclick="editName(\'house1\')">'+v.house1+'</span>');
-      setHTML('tblP3Home', '<span class="editable" onclick="editName(\'house2\')">'+v.house2+'</span>');
-      setHTML('tblP4Home', '<span class="editable" onclick="editName(\'house2\')">'+v.house2+'</span>');
-      setHTML('tblHouse1', '<span class="editable" onclick="editName(\'house1\')">'+v.house1+'</span>');
-      setHTML('tblHouse2', '<span class="editable" onclick="editName(\'house2\')">'+v.house2+'</span>');
-      setHTML('tblHouse1People', '<span class="editable" onclick="editName(\'p1\')">'+v.p1+'</span>, <span class="editable" onclick="editName(\'p2\')">'+v.p2+'</span>');
-      setHTML('tblHouse2People', '<span class="editable" onclick="editName(\'p3\')">'+v.p3+'</span>, <span class="editable" onclick="editName(\'p4\')">'+v.p4+'</span>');
+      ['p1','p2','p3','p4'].forEach((key, index) => {
+        setText('tblP'+(index+1), v[key]);
+        setText('tblP'+(index+1)+'Home', v[index < 2 ? 'house1' : 'house2']);
+      });
+      setText('tblHouse1', v.house1);
+      setText('tblHouse2', v.house2);
+      setHTML('tblHouse1People', '<ul><li><button class="name-btn" onclick="editName(\'p1\')">'+escapeText(v.p1)+'</button></li><li><button class="name-btn" onclick="editName(\'p2\')">'+escapeText(v.p2)+'</button></li></ul>');
+      setHTML('tblHouse2People', '<ul><li><button class="name-btn" onclick="editName(\'p3\')">'+escapeText(v.p3)+'</button></li><li><button class="name-btn" onclick="editName(\'p4\')">'+escapeText(v.p4)+'</button></li></ul>');
       const qLives = document.getElementById('tblQueenLives');
-      if (qLives) qLives.innerHTML = '👑 <span class="editable" onclick="editName(\'queen\')">'+v.queen+'</span> woont hier';
+      if (qLives) qLives.innerHTML = '👑 <button class="name-btn" onclick="editName(\'queen\')">'+escapeText(v.queen)+'</button> woont hier';
       const qKnows = document.getElementById('tblQueenKnows');
-      if (qKnows) qKnows.innerHTML = '<span class="editable" onclick="editName(\'p1\')">'+v.p1+'</span>, <span class="editable" onclick="editName(\'p2\')">'+v.p2+'</span>, <span class="editable" onclick="editName(\'p3\')">'+v.p3+'</span>, <span class="editable" onclick="editName(\'p4\')">'+v.p4+'</span>';
+      if (qKnows) qKnows.innerHTML = ['p1','p2','p3','p4'].map(key => `<button class="name-btn" onclick="editName('${key}')">${escapeText(v[key])}</button>`).join(', ');
     }
 
     function editName(key) {
@@ -1771,10 +1765,7 @@
     function addCat(houseIndex) {
       const house = houses[houseIndex]; if (!house) return;
       if (house.cats.length >= 5) { alert('Maximaal 5 katten per huis.'); return; }
-      const next = prompt('Naam van nieuwe kat', 'Nieuwe kat');
-      if (next === null) return;
-      const trimmed = next.trim(); if (!trimmed) return;
-      house.cats.push({name: trimmed, color: house.cats.length % 2 === 0 ? 'orange' : 'gray'});
+      house.cats.push({name: randomName('cat'), color: house.cats.length % 2 === 0 ? 'orange' : 'gray'});
       renderHouseCats(); renderCatsOnMap(currentMode);
     }
     function removeCat(houseIndex, catIndex) {
@@ -1786,29 +1777,26 @@
     function renderHouseCats() {
       houses.forEach((h, idx) => {
         const cell = document.getElementById(idx === 0 ? 'tblHouse1Cats' : 'tblHouse2Cats');
-        if (!cell) return;
+        const actions = document.getElementById(idx === 0 ? 'tblHouse1CatActions' : 'tblHouse2CatActions');
+        if (!cell || !actions) return;
         if (!h.cats.length) { cell.innerHTML = '<span class="time-small">Geen katten</span>'; }
         else {
-          cell.innerHTML = h.cats.map((c, ci) => `<span class="skill editable" onclick="renameCat(${idx},${ci})" title="Klik om naam te wijzigen">🐱 ${c.name}</span> <button class="small-btn" style="padding:2px 6px; margin-right:4px;" onclick="removeCat(${idx},${ci})">x</button>`).join(' ');
+          cell.innerHTML = '<ul>' + h.cats.map((c, ci) => `<li><span class="animal-controls"><button class="name-btn" onclick="renameCat(${idx},${ci})" title="Klik om naam te wijzigen">🐱 ${escapeText(c.name)}</button><button class="small-btn remove-btn" onclick="removeCat(${idx},${ci})" aria-label="Verwijder kat ${escapeText(c.name)}">x</button></span></li>`).join('') + '</ul>';
         }
-        const wrap = document.createElement('div');
-        wrap.style.marginTop = '6px';
-        wrap.innerHTML = `<button class="small-btn" onclick="addCat(${idx})">+ Kat toevoegen</button> <span class="time-small">${h.cats.length}/5</span>`;
-        const old = cell.querySelector('[data-cat-actions]');
-        if (old) old.remove();
-        wrap.setAttribute('data-cat-actions','1');
-        cell.appendChild(wrap);
+        actions.innerHTML = `<button class="small-btn" onclick="addCat(${idx})" ${h.cats.length >= 5 ? 'disabled' : ''}>+ Kat toevoegen</button> <span class="time-small">${h.cats.length}/5</span>`;
       });
+    }
+
+    function sortHouses() {
+      const tbody = document.getElementById('houseTableBody');
+      Array.from(tbody.rows).sort((a, b) => Number(b.dataset.level) - Number(a.dataset.level))
+        .forEach(row => tbody.appendChild(row));
     }
 
     function ensureChickenGroups() {
       chickenCoops.forEach(coop => {
-        if (!coop.rooster) coop.rooster = { name: 'Haan' };
         if (!Array.isArray(coop.chickens)) coop.chickens = [];
         if (!Array.isArray(coop.chicks)) coop.chicks = [];
-        while (coop.chickens.length < 3) coop.chickens.push({name: 'Kip ' + (coop.chickens.length + 1)});
-        // chicks should have a mother (prefer existing hen)
-        coop.chicks.forEach((ch, idx) => { if (!ch.mother && coop.chickens.length) ch.mother = coop.chickens[idx % coop.chickens.length].name; });
         if (typeof coop.eggsLaidToday !== 'number') coop.eggsLaidToday = 0;
         if (typeof coop.eggsUncollected !== 'number') coop.eggsUncollected = 0;
         if (typeof coop.daysUncollected !== 'number') coop.daysUncollected = 0;
@@ -1826,23 +1814,22 @@
           const eggStatus = broody
             ? `<span class="badge b-orange">Broeds (${coop.broodyDaysLeft} dagen)</span>`
             : `<span class="badge b-green">Normaal</span>`;
+          const remaining = 15 - coop.chickens.length - coop.chicks.length - (coop.rooster ? 1 : 0);
           const tr = document.createElement('tr');
           tr.innerHTML = `
-            <td><strong class="editable" onclick="renameCoop(${ci})">${coop.name}</strong></td>
-            <td><span class="editable" onclick="renameRooster(${ci})">🐓 ${coop.rooster.name}</span></td>
-            <td>${coop.chickens.length}</td>
-            <td>${coop.chicks.length}</td>
-            <td>${coop.eggsLaidToday} ${broody ? '<span class="hint">(broeds)</span>' : ''}</td>
-            <td>${coop.eggsUncollected} ${eggStatus}
-              <div style="margin-top:6px;">
-                <button class="small-btn" onclick="collectEgg(${ci})">Haal 1 ei op (poppetje)</button>
-              </div>
-            </td>
-            <td>${coop.chickens.map((c,i)=>`<span class="editable" onclick="renameChicken(${ci},${i})">🐔 ${c.name}</span>`).join(', ')}</td>
-            <td>${coop.chicks.map((c,i)=>`<span class="editable" onclick="renameChick(${ci},${i})">🐥 ${c.name}</span>${c.mother ? ` <span class="hint">(moeder: ${c.mother})</span>` : ''}`).join('<br>') || '-'}
-              <div style="margin-top:6px;">
-                <button class="small-btn" onclick="addChicken(${ci})">+ Kip</button>
-                <button class="small-btn" onclick="addChick(${ci})">+ Kuiken</button>
+            <td><button class="name-btn" onclick="renameCoop(${ci})">${escapeText(coop.name)}</button></td>
+            <td><ul><li>${coop.rooster ? 1 : 0} haan</li><li>${coop.chickens.length} kippen</li><li>${coop.chicks.length} kuikens</li></ul></td>
+            <td><ul><li>Vandaag gelegd: ${coop.eggsLaidToday}</li><li>Nog niet opgehaald: ${coop.eggsUncollected}</li><li>Wordt uitgebroed: ${coop.eggsIncubating ?? '—'}</li></ul></td>
+            <td>${eggStatus}</td>
+            <td>${coop.rooster ? `<ul><li><span class="animal-controls"><button class="name-btn" onclick="renameRooster(${ci})">🐓 ${escapeText(coop.rooster.name)}</button><button class="small-btn remove-btn" onclick="removeRooster(${ci})" aria-label="Verwijder haan ${escapeText(coop.rooster.name)}">x</button></span></li></ul>` : '—'}</td>
+            <td>${coop.chickens.length ? '<ul>' + coop.chickens.map((c,i)=>`<li><span class="animal-controls"><button class="name-btn" onclick="renameChicken(${ci},${i})">🐔 ${escapeText(c.name)}</button><button class="small-btn remove-btn" onclick="removeChicken(${ci},${i})" aria-label="Verwijder hen ${escapeText(c.name)}">x</button></span></li>`).join('') + '</ul>' : '—'}</td>
+            <td>${coop.chicks.length ? '<ul>' + coop.chicks.map((c,i)=>`<li><span class="animal-controls"><button class="name-btn" onclick="renameChick(${ci},${i})">🐥 ${escapeText(c.name)}</button><button class="small-btn remove-btn" onclick="removeChick(${ci},${i})" aria-label="Verwijder kuiken ${escapeText(c.name)}">x</button></span><span class="hint"> ${coop.chickens[c.motherIndex] ? `(moeder: ${escapeText(coop.chickens[c.motherIndex].name)})` : '(moeder ontbreekt)'}</span></li>`).join('') + '</ul>' : '—'}</td>
+            <td>
+              <div class="add-actions">
+              <button class="small-btn" onclick="addRooster(${ci})" ${coop.rooster || remaining <= 0 ? 'disabled' : ''}>+ Haan</button>
+              <button class="small-btn" onclick="addChicken(${ci})" ${remaining <= 0 ? 'disabled' : ''}>+ Hen</button>
+              <button class="small-btn" onclick="addChick(${ci})" ${remaining <= 0 || !coop.chickens.length ? 'disabled' : ''}>+ Kuiken</button>
+              <div class="time-small">${remaining} plekken over / 15</div>
               </div>
             </td>`;
           tbody.appendChild(tr);
@@ -1852,73 +1839,30 @@
     }
 
     function renameCoop(ci){ const c=chickenCoops[ci]; if(!c) return; const v=prompt('Naam kippenhok', c.name); if(v===null) return; const t=v.trim(); if(!t) return; c.name=t; renderCoops(); }
-    function renameRooster(ci){ const c=chickenCoops[ci]; if(!c) return; const v=prompt('Naam haan', c.rooster?.name || 'Haan'); if(v===null) return; const t=v.trim(); if(!t) return; c.rooster = {name:t}; renderCoops(); }
+    function renameRooster(ci){ const c=chickenCoops[ci]; if(!c?.rooster) return; const v=prompt('Naam haan', c.rooster.name); if(v===null) return; const t=v.trim(); if(!t) return; c.rooster.name=t; renderCoops(); }
     function renameChicken(ci,i){ const c=chickenCoops[ci]?.chickens[i]; if(!c) return; const v=prompt('Naam kip', c.name); if(v===null) return; const t=v.trim(); if(!t) return; c.name=t; renderCoops(); }
     function renameChick(ci,i){ const c=chickenCoops[ci]?.chicks[i]; if(!c) return; const v=prompt('Naam kuiken', c.name); if(v===null) return; const t=v.trim(); if(!t) return; c.name=t; renderCoops(); }
-    function addChicken(ci){ const coop=chickenCoops[ci]; if(!coop) return; const v=prompt('Naam nieuwe kip','Kip '+(coop.chickens.length+1)); if(v===null) return; const t=v.trim(); if(!t) return; coop.chickens.push({name:t}); renderCoops(); }
-    function addChick(ci){ const coop=chickenCoops[ci]; if(!coop) return; const v=prompt('Naam nieuw kuiken','Kuiken '+(coop.chicks.length+1)); if(v===null) return; const t=v.trim(); if(!t) return; const mother = coop.chickens.length ? coop.chickens[coop.chicks.length % coop.chickens.length].name : ''; coop.chicks.push({name:t, mother}); renderCoops(); }
-    function addChickenCoop(){ chickenCoops.push({id:'coop'+(chickenCoops.length+1), name:'Kippenhok '+(chickenCoops.length+1), rooster:{name:'Haan'}, chickens:[{name:'Tok'},{name:'Piep'},{name:'Veer'}], chicks:[], eggsLaidToday:0, eggsUncollected:0, daysUncollected:0, broodyDaysLeft:0}); renderCoops(); }
+    function coopHasRoom(coop){ return coop.chickens.length + coop.chicks.length + (coop.rooster ? 1 : 0) < 15; }
+    function removeRooster(ci){ const coop=chickenCoops[ci]; if(!coop?.rooster) return; coop.rooster=null; renderCoops(); }
+    function removeChicken(ci,i){ const coop=chickenCoops[ci]; if(!coop?.chickens[i]) return; coop.chickens.splice(i,1); coop.chicks.forEach(chick => { if(chick.motherIndex === i) chick.motherIndex=null; else if(chick.motherIndex !== null && chick.motherIndex > i) chick.motherIndex--; }); renderCoops(); }
+    function removeChick(ci,i){ const coop=chickenCoops[ci]; if(!coop?.chicks[i]) return; coop.chicks.splice(i,1); renderCoops(); }
+    function addRooster(ci){ const coop=chickenCoops[ci]; if(!coop) return; if(coop.rooster){ alert('Maximaal 1 haan per kippenhok.'); return; } if(!coopHasRoom(coop)){ alert('Maximaal 15 dieren per kippenhok.'); return; } coop.rooster={name:randomName('rooster')}; renderCoops(); }
+    function addChicken(ci){ const coop=chickenCoops[ci]; if(!coop) return; if(!coopHasRoom(coop)){ alert('Maximaal 15 dieren per kippenhok.'); return; } coop.chickens.push({name:randomName('chicken')}); renderCoops(); }
+    function addChick(ci){ const coop=chickenCoops[ci]; if(!coop) return; if(!coopHasRoom(coop)){ alert('Maximaal 15 dieren per kippenhok.'); return; } if(!coop.chickens.length){ alert('Voeg eerst een hen toe.'); return; } const motherIndex = coop.chicks.length % coop.chickens.length; coop.chicks.push({name:randomName('chick'), motherIndex}); renderCoops(); }
+    function addChickenCoop(){ chickenCoops.push({id:'coop'+(chickenCoops.length+1), name:randomName('coop'), rooster:{name:randomName('rooster')}, chickens:Array.from({length:3}, () => ({name:randomName('chicken')})), chicks:[], eggsLaidToday:0, eggsUncollected:0, daysUncollected:0, broodyDaysLeft:0}); renderCoops(); }
 
-    function houseFoodCellId(houseId){ return houseId === 'house1' ? 'house1Food' : 'house2Food'; }
-    function getHouseFood(houseId){
-      const el = document.getElementById(houseFoodCellId(houseId));
-      if (!el) return 0;
-      const m = (el.textContent||'').match(/(\d+)/);
-      return m ? Number(m[1]) : 0;
-    }
-    function setHouseFood(houseId, value){
-      const el = document.getElementById(houseFoodCellId(houseId));
-      if (el) el.innerHTML = 'Eten <strong>' + Math.max(0, value) + '</strong>';
-    }
-    function collectEgg(ci){
-      const coop = chickenCoops[ci]; if(!coop) return;
-      if (coop.eggsUncollected <= 0) { alert('Er zijn geen eieren om op te halen.'); return; }
-      // Koningin haalt geen eieren op; een poppetje doet het (demo: Tom of Mo)
-      const collectors = [
-        {name:names.p1, houseId:'house1'},
-        {name:names.p2, houseId:'house1'},
-        {name:names.p3, houseId:'house2'},
-        {name:names.p4, houseId:'house2'}
-      ];
-      const picker = collectors[Math.floor(Math.random()*collectors.length)];
-      coop.eggsUncollected -= 1;
-      coop.daysUncollected = 0; // eieren worden opgehaald
-      setHouseFood(picker.houseId, getHouseFood(picker.houseId) + 5);
-      alert(picker.name + ' heeft een ei opgehaald en bracht het naar huis (+5 voedselpunten).');
-      renderCoops();
-    }
-    function simulateChickenDay(){
-      chickenCoops.forEach(coop => {
-        ensureChickenGroups();
-        if (coop.broodyDaysLeft > 0) {
-          coop.broodyDaysLeft -= 1;
-          coop.eggsLaidToday = 0;
-          // tijdens broeds leggen ze niet; teller voor niet-opgehaalde eieren blijft gebaseerd op bestaande eieren
-        } else {
-          let laid = 0;
-          coop.chickens.forEach(() => { if (Math.random() < 0.33) laid++; }); // 33% per kip per dag
-          coop.eggsLaidToday = laid;
-          coop.eggsUncollected += laid;
-        }
-        if (coop.eggsUncollected > 0) coop.daysUncollected += 1;
-        else coop.daysUncollected = 0;
-        if (coop.daysUncollected >= 2 && coop.eggsUncollected > 0) {
-          coop.broodyDaysLeft = 7; // 7 dagen geen eieren meer
-          coop.eggsLaidToday = 0;
-        }
-      });
-      renderCoops();
-    }
-
-    function chickenSvg(x,y,name,kind,delay,dur) {
+    function chickenSvg(x,y,name,kind,delay,dur,coopIndex,animalIndex) {
       const isChick = kind === 'chick';
       const isRooster = kind === 'rooster';
       const peck = isChick ? '0 0 6; 0 0 6; 28 -4 6; 0 0 6; 28 -4 6; 0 0 6' : '0 0 10; 0 0 10; 25 -8 10; 0 0 10; 25 -8 10; 0 0 10';
       const body = isChick
-        ? `<ellipse cx="0" cy="5" rx="7" ry="5" fill="#ffe88a" stroke="#efcc5a" stroke-width="1"/>
-           <circle cx="-6" cy="2" r="3.5" fill="#ffe88a" stroke="#efcc5a" stroke-width="1"/>
-           <polygon points="-9,2 -12,3 -9,4" fill="#ffb24f"/>
-           <circle cx="-7" cy="1.2" r="0.8" fill="#3f3333"/>`
+        ? `<circle cx="0" cy="5" r="7" fill="#ffe88a" stroke="#efcc5a" stroke-width="1"/>
+           <circle cx="-5" cy="0" r="5.5" fill="#ffed9a" stroke="#efcc5a" stroke-width="1"/>
+           <path d="M-7 -5 Q-5 -9 -3 -5 M-3 -5 Q-1 -8 0 -4" fill="none" stroke="#efcc5a" stroke-width="1.2" stroke-linecap="round"/>
+           <ellipse cx="3" cy="5" rx="3" ry="2.5" fill="#f6d66b"/>
+           <polygon points="-10,0 -14,2 -10,3" fill="#ffb24f"/>
+           <circle cx="-7" cy="-1" r="1" fill="#3f3333"/>
+           <circle cx="-6" cy="2" r="1.2" fill="#ffb7a3" opacity="0.7"/>`
         : isRooster
         ? `<ellipse cx="0" cy="8" rx="13" ry="9.5" fill="#f7f1e8" stroke="#d9ccb8" stroke-width="1.5"/>
            <ellipse cx="8" cy="7" rx="6" ry="5" fill="#2f7d4f"/>
@@ -1947,23 +1891,16 @@
           ${legs}
           ${body}
         </g>
-        <text class="editable" onclick="renameChickenFromMap('${name}')" x="0" y="${labelY}" text-anchor="middle" font-size="${isChick?8:9}" font-weight="800" fill="${labelColor}">${name}</text>
+        <text class="editable" onclick="${isRooster ? `renameRooster(${coopIndex})` : isChick ? `renameChick(${coopIndex},${animalIndex})` : `renameChicken(${coopIndex},${animalIndex})`}" x="0" y="${labelY}" text-anchor="middle" font-size="${isChick?8:9}" font-weight="800" fill="${labelColor}">${escapeText(name)}</text>
       </g>`;
     }
 
-    function renameChickenFromMap(name) {
-      for (let ci=0; ci<chickenCoops.length; ci++) {
-        const coop = chickenCoops[ci];
-        if (coop.rooster && coop.rooster.name === name) return renameRooster(ci);
-        let i = coop.chickens.findIndex(c=>c.name===name);
-        if (i>=0) return renameChicken(ci,i);
-        i = coop.chicks.findIndex(c=>c.name===name);
-        if (i>=0) return renameChick(ci,i);
-      }
+    function escapeText(text) {
+      return text.replace(/[&<>"']/g, char => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[char]));
     }
 
 
-    function catSvg(x,y,name,color,onclickName,mode,hunt=false) {
+    function catSvg(x,y,name,color,houseIndex,catIndex,hunt=false) {
       const body = color==='gray' ? '#c7ceda' : '#ffbf7a';
       const stroke = color==='gray' ? '#9aa3b2' : '#e89a52';
       const ear = color==='gray' ? '#c7ceda' : '#ffbf7a';
@@ -1973,10 +1910,10 @@
       const tail = hunt ? `M10 6 Q22 -4 18 10` : `M10 6 Q20 0 22 8 Q18 10 12 10`;
       const huntBob = hunt ? `<animateTransform attributeName="transform" type="translate" values="0 0; 8 0; 0 0; -6 0; 0 0" dur="1.6s" repeatCount="indefinite"/>` : '';
       const pounce = hunt ? `<animateTransform attributeName="transform" additive="sum" type="translate" values="0 0; 0 -4; 0 0" dur="0.8s" repeatCount="indefinite"/>` : '';
-      return `<g transform="translate(${x},${y})" filter="url(#softShadow)" onclick="renameCatByName('${onclickName.replace(/'/g,"\\'")}')" class="editable">
+      return `<g data-cat="${houseIndex}-${catIndex}" transform="translate(${x},${y})" filter="url(#softShadow)" onclick="renameCat(${houseIndex},${catIndex})" class="editable">
         ${huntBob}
         <ellipse cx="0" cy="16" rx="12" ry="3" fill="rgba(60,60,60,0.12)"/>
-        <g>
+        <g data-cat-body>
           ${pounce}
           <path d="${tail}" fill="none" stroke="${body}" stroke-width="2.5" stroke-linecap="round"/>
           <ellipse cx="0" cy="8" rx="14" ry="8" fill="${body}" stroke="${stroke}" stroke-width="1.5"/>
@@ -1995,48 +1932,149 @@
           <circle cx="-12" cy="2.2" r="1.1" fill="#ff9aa8"/>
           <path d="M-13.5 3.8 Q-12 5 -10.5 3.8" stroke="#6a4a4a" stroke-width="0.9" fill="none"/>
         </g>
-        <text x="0" y="-16" text-anchor="middle" font-size="10" font-weight="800" fill="${color==='gray'?'#7a8598':'#d07a2f'}">${name}</text>
+        <text x="0" y="-16" text-anchor="middle" font-size="10" font-weight="800" fill="${color==='gray'?'#7a8598':'#d07a2f'}">${escapeText(name)}</text>
       </g>`;
-    }
-
-    function renameCatByName(name) {
-      for (let hi=0; hi<houses.length; hi++) {
-        const ci = houses[hi].cats.findIndex(c=>c.name===name);
-        if (ci>=0) return renameCat(hi,ci);
-      }
     }
 
     function renderCatsOnMap(mode) {
       const dayLayer = document.getElementById('catsDayLayer');
       const nightLayer = document.getElementById('catsNightLayer');
-      const mouseDay = document.getElementById('mouseDayLayer');
-      const mouseNight = document.getElementById('mouseNightLayer');
       if (dayLayer) dayLayer.innerHTML = '';
       if (nightLayer) nightLayer.innerHTML = '';
       const night = (mode === 'night' || mode === 'evening');
-      const showMouse = (mode === 'morning' || mode === 'night'); // cats can hunt sometimes incl. night
-      if (mouseDay) mouseDay.style.display = (!night && showMouse) ? 'block' : 'none';
-      if (mouseNight) mouseNight.style.display = (night && showMouse) ? 'block' : 'none';
-
-      // positions
-      const homePos = [ {x:150,y:245}, {x:360,y:255} ];
-      const roamPos = [ {x:330,y:330}, {x:740,y:345}, {x:520,y:420}, {x:620,y:300} ];
-
-      let roamIndex = 0;
       houses.forEach((h, hi) => {
         h.cats.forEach((cat, ci) => {
-          const home = night ? ((ci % 2) === 0) : false; // some cats return home in evening/night
-          const hunt = (showMouse && ci === 0 && hi === 0); // one cat hunts a mouse
-          let x,y;
-          if (night && home) { x = homePos[hi].x + (ci*18); y = homePos[hi].y + 10; }
-          else if (hunt && !night) { x = 390; y = 345; }
-          else if (hunt && night) { x = 800; y = 415; }
-          else { const p = roamPos[roamIndex % roamPos.length]; roamIndex++; x = p.x + (ci*12); y = p.y + (hi*10); }
-          const svg = catSvg(x,y,cat.name,cat.color,cat.name,mode,hunt);
+          if (!cat.position) cat.position = {x:hi === 0 ? 330 : 730, y:340 + ci*4};
+          const svg = catSvg(cat.position.x,cat.position.y,cat.name,cat.color,hi,ci);
           if (night) { if (nightLayer) nightLayer.innerHTML += svg; }
           else { if (dayLayer) dayLayer.innerHTML += svg; }
         });
       });
+      renderMice();
+    }
+
+    function renderMice() {
+      const svg = mice.map(mouse => `<g transform="translate(${mouse.x},${mouse.y})" data-mouse>
+        <ellipse cx="0" cy="4" rx="7" ry="3.5" fill="#c9b8a8" stroke="#a99888"/>
+        <circle cx="6" cy="2" r="2.8" fill="#c9b8a8" stroke="#a99888"/>
+        <circle cx="7.2" cy="1.2" r="0.6" fill="#333"/>
+        <path d="M-7 4 Q-12 2 -14 5" stroke="#b7a797" stroke-width="1" fill="none"/>
+        <text x="0" y="-8" text-anchor="middle" font-size="8" font-weight="800" fill="#8a7a6a">muis</text></g>`).join('');
+      document.getElementById('mouseDayLayer').innerHTML = svg;
+      document.getElementById('mouseNightLayer').innerHTML = svg;
+    }
+
+    function advanceMouseDay() {
+      if (Math.random() < mouseChancePerDay) {
+        mice.push({x:320 + Math.random()*420, y:330 + Math.random()*45});
+        renderMice();
+      }
+    }
+
+    function updateCats(seconds) {
+      const cats = houses.flatMap(h => h.cats);
+      cats.forEach(cat => {
+        if (!cat.position) return;
+        if (cat.targetMouse && !mice.includes(cat.targetMouse)) cat.targetMouse = null;
+        if (!cat.targetMouse && (!cat.destination || Math.hypot(cat.position.x-cat.destination.x, cat.position.y-cat.destination.y) < 1)) {
+          cat.destination = {x:320 + Math.random()*420, y:330 + Math.random()*45};
+        }
+      });
+      mice.forEach(mouse => {
+        if (cats.some(cat => cat.targetMouse === mouse)) return;
+        const available = cats.filter(cat => cat.position && !cat.targetMouse);
+        available.sort((a,b) => Math.hypot(a.position.x-mouse.x,a.position.y-mouse.y) - Math.hypot(b.position.x-mouse.x,b.position.y-mouse.y));
+        if (available.length && Math.hypot(available[0].position.x-mouse.x,available[0].position.y-mouse.y) < 50) available[0].targetMouse = mouse;
+      });
+      let caught = false;
+      cats.forEach(cat => {
+        if (!cat.position) return;
+        const target = cat.targetMouse || cat.destination;
+        if (!target) return;
+        const dx = target.x-cat.position.x, dy = target.y-cat.position.y;
+        const distance = Math.hypot(dx,dy);
+        const step = Math.min(distance, seconds * (cat.targetMouse ? 55 : 18));
+        if (distance) { cat.position.x += dx/distance*step; cat.position.y += dy/distance*step; }
+        if (cat.targetMouse && distance <= step) {
+          mice.splice(mice.indexOf(cat.targetMouse), 1);
+          cat.targetMouse = null;
+          cat.destination = null;
+          caught = true;
+        }
+      });
+      if (caught) renderMice();
+      houses.forEach((house, hi) => house.cats.forEach((cat, ci) => {
+        const node = document.querySelector(`[data-cat="${hi}-${ci}"]`);
+        if (node && cat.position) {
+          node.setAttribute('transform', `translate(${cat.position.x},${cat.position.y - (cat.targetMouse ? 4 : 0)})`);
+          const target = cat.targetMouse || cat.destination;
+          if (target) node.querySelector('[data-cat-body]').setAttribute('transform', target.x > cat.position.x ? 'scale(-1,1)' : 'scale(1,1)');
+        }
+      }));
+    }
+
+    function updateDemoClock(seconds) {
+      demoProgress += seconds * demoSpeed / 300;
+      while (demoProgress >= 1) {
+        demoProgress -= 1;
+        demoDay++;
+        advanceMouseDay();
+      }
+      document.querySelector('.day').textContent = 'Dag ' + demoDay;
+      document.getElementById('barFill').style.width = (demoProgress * 100) + '%';
+      const remaining = Math.ceil((1-demoProgress)*300/demoSpeed);
+      document.getElementById('timeText').textContent = `nog ${Math.floor(remaining/60)} min ${remaining%60} sec van deze voorbeelddag`;
+    }
+
+    function animateDemo(now) {
+      if (lastFrame !== undefined && !demoPaused) {
+        const seconds = (now - lastFrame) / 1000;
+        updateDemoClock(seconds);
+        updateCats(Math.min(seconds, 0.1));
+      }
+      lastFrame = now;
+      requestAnimationFrame(animateDemo);
+    }
+
+    function renderForagingGroups(coop, coopIndex) {
+      const animals = [];
+      coop.chickens.forEach((hen, i) => {
+        animals.push({name:hen.name, kind:'hen', index:i, motherIndex:i});
+        coop.chicks.forEach((chick, j) => {
+          if (chick.motherIndex === i) animals.push({name:chick.name, kind:'chick', index:j, motherIndex:i});
+        });
+      });
+      coop.chicks.forEach((chick, i) => {
+        if (!coop.chickens[chick.motherIndex]) animals.push({name:chick.name, kind:'chick', index:i, motherIndex:null});
+      });
+      if (coop.rooster) animals.push({name:coop.rooster.name, kind:'rooster', index:0});
+      const groups = Array.from({length:5}, (_, i) => animals.slice(i*3, i*3+3));
+      const parents = groups.map((_, i) => i);
+      function root(i) { while (parents[i] !== i) i = parents[i]; return i; }
+      const henGroup = new Map();
+      groups.forEach((group, i) => group.forEach(animal => {
+        if (animal.kind === 'hen') henGroup.set(animal.index, i);
+      }));
+      groups.forEach((group, i) => group.forEach(animal => {
+        if (animal.kind === 'chick' && henGroup.has(animal.motherIndex)) {
+          parents[root(i)] = root(henGroup.get(animal.motherIndex));
+        }
+      }));
+      const locations = new Map();
+      return groups.map((group, i) => {
+        const key = root(i);
+        if (!locations.has(key)) {
+          const houseX = Math.random() < 0.5 ? 210 : 720;
+          locations.set(key, {x:houseX + Math.round(Math.random()*20 - 10), y:335 + Math.round(Math.random()*10)});
+        }
+        const pos = locations.get(key);
+        const birds = group.map((animal, j) =>
+          chickenSvg((j-1)*18, (i%2)*8, animal.name, animal.kind, j*0.3, 4+j, coopIndex, animal.index)
+        ).join('');
+        return `<g data-forage-group="${i}" transform="translate(${pos.x},${pos.y})"><g>
+          <animateTransform attributeName="transform" type="translate" values="0 0; 8 -4; 0 0; -8 -4; 0 0" dur="12s" repeatCount="indefinite"/>
+          ${birds}</g></g>`;
+      }).join('');
     }
 
     function renderChickensOnMap(mode) {
@@ -2048,29 +2086,30 @@
       const coop = chickenCoops[0];
       if (!coop) return;
       const night = (mode === 'night' || mode === 'evening');
-      if (night) {
-        if (nightLayer) {
-          const items = [];
-          coop.chickens.forEach((c,i)=> items.push(chickenSvg(745 + i*18, 505 + (i%2)*5, c.name, false, 0, 10)));
-          coop.chicks.forEach((c,i)=> items.push(chickenSvg(758 + i*14, 522, c.name, true, 0, 10)));
-          nightLayer.innerHTML = items.join('');
-        }
-      } else {
+      if (!night) {
         if (dayLayer) {
           const items = [];
-          coop.chickens.forEach((c,i)=> {
-            const x = 120 + (i*70);
-            const y = 300 + (i%2)*20;
-            const dur = 4 + (i%3);
-            const delay = i*0.4;
-            items.push(chickenSvg(x,y,c.name,false,delay,dur));
+          chickenCoops.forEach((current, ci) => {
+            if (current.chickens.length + current.chicks.length + (current.rooster ? 1 : 0) === 15) {
+              items.push(renderForagingGroups(current, ci));
+              return;
+            }
+            if (ci !== 0) return;
+            if (current.rooster) items.push(chickenSvg(620, 438, current.rooster.name, 'rooster', 0, 5, ci, 0));
+            current.chickens.forEach((c,i)=> {
+              const x = 660 + (i%4)*48;
+              const y = 400 + Math.floor(i/4)*24;
+              items.push(chickenSvg(x,y,c.name,'hen',i*0.4,4+(i%3),ci,i));
+            });
+            current.chicks.forEach((c,i)=> {
+              const siblingsBefore = current.chicks.slice(0, i).filter(chick => chick.motherIndex === c.motherIndex).length;
+              const motherIndex = current.chickens[c.motherIndex] ? c.motherIndex : 0;
+              const x = 660 + (motherIndex%4)*48 + 14 + (siblingsBefore%2)*10;
+              const y = 410 + Math.floor(motherIndex/4)*24 + Math.floor(siblingsBefore/2)*10;
+              items.push(chickenSvg(x,y,c.name,'chick',i*0.3,3+i,ci,i));
+            });
           });
-          coop.chicks.forEach((c,i)=> {
-            const x = 800 + (i*35);
-            const y = 510 + (i%2)*12;
-            items.push(chickenSvg(x,y,c.name,true,i*0.3,3+i));
-          });
-          dayLayer.innerHTML = items.join('');
+          dayLayer.innerHTML = `<g><animateTransform attributeName="transform" type="translate" values="0 0; 20 -8; 35 0; 20 8; 0 0" dur="20s" repeatCount="indefinite"/>${items.join('')}</g>`;
         }
       }
     }
@@ -2085,12 +2124,11 @@
         const status = failed
           ? '<span class="badge b-red">Dood / mislukt</span>'
           : (f.workedToday ? '<span class="badge b-green">Verzorgd door boer</span>' : '<span class="badge b-orange">Vandaag niet verzorgd</span>');
-        const typeLabel = farmTypeLabels[f.type] || f.type;
         const producedLabel = (!f.workedToday || failed) ? '0 (niet verzorgd)' : (f.producedToday + (isPlantFarm(f.type) ? ' zakken' : ' producten'));
         const storedLabel = failed ? (isPlantFarm(f.type) ? '0 (mislukt)' : '0 (dieren dood)') : (f.stored + (isPlantFarm(f.type) ? ' zakken' : ' producten'));
         const tr = document.createElement('tr');
         tr.innerHTML = `
-          <td><strong class="editable" onclick="editFarmOnMap(${i})">${f.name}</strong></td>
+          <td><button class="name-btn" onclick="editFarmOnMap(${i})">${escapeText(f.name)}</button></td>
           <td>
             <select onchange="setFarmType(${i}, this.value)" style="padding:4px 6px; border-radius:8px; border:1px solid #d6e3ef; font:inherit;">
               ${Object.entries(farmTypeLabels).map(([k,v])=>`<option value="${k}" ${k===f.type?'selected':''}>${v}</option>`).join('')}
@@ -2139,60 +2177,66 @@
       if (farmTypeLabels[type]) { f.type = type; renderFarms(); renderNames(); }
     }
 
+    function setupFarmMap() {
+      const source = document.getElementById('farmArea');
+      const target = document.getElementById('farmArea2Content');
+      Array.from(source.children).forEach(child => {
+        const clone = child.cloneNode(true);
+        if (clone.id) clone.id += '2';
+        clone.querySelectorAll('[id]').forEach(element => { element.id += '2'; });
+        target.appendChild(clone);
+      });
+    }
+
     function renderFarmMap() {
-      const hasFarm = farms.length > 0;
-      const farm1 = farms[0];
-      const farm2 = farms[1];
-      const farm1El = document.getElementById('farmArea');
-      const farm2El = document.getElementById('farmArea2');
-      if (farm1El) farm1El.style.display = farm1 ? 'block' : 'none';
-      if (farm2El) farm2El.style.display = farm2 ? 'block' : 'none';
-      if (farm1) {
-        const title = document.getElementById('farmTitle');
-        const type = document.getElementById('farmTypeLabel');
-        const animals = document.getElementById('farmAnimals');
-        const barn = document.getElementById('farmBarn');
-        const cows = document.getElementById('farmCows');
-        if (title) { title.textContent = farm1.name; title.onclick = () => editFarmOnMap(0); title.classList.add('editable'); }
-        if (type) type.textContent = farmTypeLabels[farm1.type] || farm1.type;
-        const isPlant = isPlantFarm(farm1.type);
-        const isChickens = farm1.type === 'chickens';
-        const failed = (!farm1.workedToday && farm1.neglectedDays >= 1) || (farm1.neglectedDays >= 2);
-        if (animals) animals.style.display = (!isPlant && !isChickens && !failed) ? 'block' : 'none';
-        if (barn) barn.style.display = (!isPlant && !failed) ? 'block' : 'none';
-        if (cows) cows.style.display = (farm1.type === 'cows' && !failed) ? 'block' : 'none';
-      }
-      if (farm2) {
-        const f2Label = document.getElementById('farm2Label');
-        const f2Type = document.getElementById('farm2TypeLabel');
-        const f2Icon = document.getElementById('farm2Icon');
-        if (f2Label) { f2Label.textContent = farm2.name; f2Label.onclick = () => editFarmOnMap(1); f2Label.classList.add('editable'); }
-        if (f2Type) f2Type.textContent = farmTypeLabels[farm2.type] || farm2.type;
-        if (f2Icon) f2Icon.textContent = farm2.type === 'grain' ? '🌾' : (farm2.type === 'potatoes' ? '🥔' : (farm2.type === 'corn' ? '🌽' : (farm2.type === 'sheep' ? '🐑' : (farm2.type === 'goats' ? '🐐' : (farm2.type === 'pigs' ? '🐷' : (farm2.type === 'chickens' ? '🐔' : '🐄'))))));
-      }
-      // farm worker demo: only at farm 1 if worked today
-      const worker = document.getElementById('farmWorker');
-      if (worker) worker.style.display = (farm1 && farm1.workedToday) ? 'block' : 'none';
+      const visuals = {cows:'farmCows', chickens:'farmChickens', pigs:'farmPigs', goats:'farmGoats', sheep:'farmSheep', grain:'farmGrain', potatoes:'farmPotatoes', corn:'farmCorn'};
+      ['farmArea', 'farmArea2'].forEach((areaId, i) => {
+        const farm = farms[i];
+        const area = document.getElementById(areaId);
+        area.style.display = farm && farm.built ? '' : 'none';
+        if (!farm || !farm.built) return;
+        const suffix = i === 0 ? '' : '2';
+        document.getElementById('farmTitle' + suffix).textContent = farm.name;
+        const failed = !farm.workedToday && farm.neglectedDays >= 2;
+        document.getElementById('farmCrops' + suffix).style.display = isPlantFarm(farm.type) ? '' : 'none';
+        document.getElementById('farmAnimals' + suffix).style.display = isPlantFarm(farm.type) ? 'none' : '';
+        Object.entries(visuals).forEach(([type, id]) => {
+          document.getElementById(id + suffix).style.display = type === farm.type && !failed ? '' : 'none';
+        });
+      });
     }
 
     function isPlantFarm(type) {
       return type === 'grain' || type === 'potatoes' || type === 'corn';
     }
 
-    function showTab(id, btn) {
+    function showTab(id, btn, updateUrl = true) {
+      if (id === 'huizen') sortHouses();
       document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
       const panel = document.getElementById(id);
       if (panel) panel.classList.remove('hidden');
       document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
       if (btn) btn.classList.add('active');
+      if (updateUrl && location.hash !== '#' + id) location.hash = id;
+    }
+
+    function restoreTabFromUrl() {
+      const id = location.hash.slice(1);
+      const tabs = Array.from(document.querySelectorAll('.tab[data-tab]'));
+      const btn = tabs.find(tab => tab.dataset.tab === id) || tabs.find(tab => tab.dataset.tab === 'kaart');
+      showTab(btn.dataset.tab, btn, false);
     }
 
     function setSpeed(btn) {
       document.querySelectorAll('.speed').forEach(b => b.classList.remove('active'));
       if (btn) btn.classList.add('active');
+      demoSpeed = Number.parseInt(btn.textContent, 10);
+      if (!demoPaused) updateDemoClock(0);
     }
 
     function togglePause() {
+      demoPaused = true;
+      document.getElementById('villageSvg').pauseAnimations();
       const pauseBtn = document.getElementById('pauseBtn');
       const playBtn = document.getElementById('playBtn');
       const timeText = document.getElementById('timeText');
@@ -2204,13 +2248,16 @@
     }
 
     function togglePlay() {
+      demoPaused = false;
+      lastFrame = undefined;
+      document.getElementById('villageSvg').unpauseAnimations();
       const pauseBtn = document.getElementById('pauseBtn');
       const playBtn = document.getElementById('playBtn');
       const timeText = document.getElementById('timeText');
       const barFill = document.getElementById('barFill');
       if (playBtn) playBtn.style.display = 'none';
       if (pauseBtn) pauseBtn.style.display = 'inline-block';
-      if (timeText) timeText.textContent = 'nog 2 min 30 sec van deze dag';
+      updateDemoClock(0);
       if (barFill) barFill.style.background = 'linear-gradient(90deg, #6ecb8b, #7cc8f5, #a7a0f7)';
     }
 
@@ -2234,13 +2281,18 @@
       if (badge) { badge.textContent = c.sun; badge.className = 'sun-badge ' + c.sunClass; }
       const overlay = document.getElementById('nightOverlay');
       if (overlay) overlay.style.opacity = String(c.overlay);
+      const night = mode === 'night';
+      for (const [id, visible] of [['nightLights', night], ['peopleNight', night], ['peopleDay', !night], ['animalsNight', mode === 'night' || mode === 'evening'], ['animalsDay', mode !== 'night' && mode !== 'evening']]) {
+        const layer = document.getElementById(id);
+        if (layer) layer.style.display = visible ? '' : 'none';
+      }
 
       renderCatsOnMap(mode);
       renderChickensOnMap(mode);
     }
 
     function toggleSkills(btn) {
-      const extra = btn.parentElement.parentElement.querySelector('.extra-skills');
+      const extra = btn.closest('td').querySelector('.extra-skills');
       if (!extra) return;
       const open = extra.classList.toggle('open');
       btn.textContent = open ? 'minder' : '+2 meer';
@@ -2308,7 +2360,11 @@
     }
 
     window.addEventListener('DOMContentLoaded', () => {
+      document.querySelectorAll('[data-anonymous-person]').forEach(person => person.remove());
+      document.getElementById('nightLights').after(document.getElementById('peopleNight'));
+      setupFarmMap();
       renderNames();
+      sortHouses();
       renderFarms();
       renderHouseCats();
       renderCoops();
@@ -2316,6 +2372,10 @@
       setupMapPan();
       autoFitMap();
       setTimeOfDay('midday', document.getElementById('btnMidday'));
+      restoreTabFromUrl();
+      window.addEventListener('hashchange', restoreTabFromUrl);
+      updateDemoClock(0);
+      requestAnimationFrame(animateDemo);
     });
   </script>
 </body>

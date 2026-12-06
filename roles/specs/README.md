@@ -31,7 +31,8 @@ Purpose: make gameplay manageable by splitting rules into small, element-specifi
 - `resources-items.md` — resources/items and storage categories
 - `production-rates.md` — production/crafting/farm rates
 - `farms.md` — farm types, care, production, failure
-- `animals-wildlife.md` — chickens/coop/wild animals
+- `chickens.md` — coops, hens, roosters, chicks and egg rules
+- `animals-wildlife.md` — cats and wild animals; links to chicken rules
 - `market.md` — buying/selling visibility and rules
 - `school-playground.md` — school hours, playground after school
 - `events-log.md` — event feed/log

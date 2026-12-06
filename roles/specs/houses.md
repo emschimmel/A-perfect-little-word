@@ -11,6 +11,9 @@ Status: `Proposed` (D-14, D-36, D-37, D-45, D-47)
 - A child can never live without at least 1 adult in the home (D-37).
 - If a child remains in a house without parents it dies after 1 day; another house with spare resident slot can adopt by paying 100 currency to the queen and having enough food to support the child (D-45).
 - House names are renameable (D-53 proposed).
+- House table columns: name, level, resident capacity, inventory, household
+  budget, residents, cats, and an unlabeled cat-add action column. List resident
+  and cat names on separate lines; sort houses by level descending.
 
 ## Open (`TODO(design)`)
 - Household budget/tax details (D-02/D-17).

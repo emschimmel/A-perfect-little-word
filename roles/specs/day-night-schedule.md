@@ -9,6 +9,7 @@ Status: `Proposed` (D-48)
 - After sunrise: villagers go to work/school.
 - Just before sunset: villagers go home; chickens go into the coop.
 - Night: everyone is inside their house with lights on; map is dim/dusky.
+- Warm light is visibly shown through the actual house windows at night.
 - When inside at night, villagers are shown sitting in front of the window (visual).
 
 ## Open (`TODO(design)`)

@@ -50,8 +50,27 @@ Make the simulation **visible, readable, and pleasant to watch** in SwiftUI.
 
 ## Requested table/UI behaviors
 
+- In all tables, align cell contents to the top and show lists as bulleted,
+  unordered lists.
+- In the mockup, stack add buttons vertically and keep each animal's remove
+  button immediately beside its name, including at narrow widths.
 - **Gebouwen tab**: show how long a building has been empty or how long it has been in use (days). This needs a data-contract field/counter (proposed).
+- **Gebouwen and Boerderijen tabs**: place the duration column immediately
+  before Status, with Status as the rightmost column.
 - **Werkers tab**: when skills overflow is shown as `+N meer`, it must be clickable to reveal the remaining skills (and collapsible again).
+- **Huizen tab**: columns are name, level, capacity, inventory, household budget,
+  residents, cats and an unlabeled cat-add action column. List names vertically
+  and sort highest level first. A new cat gets a random editable name (D-56).
+  In the mockup each cat has a remove button.
+- **Kippenhokken tab**: columns are name; counts of roosters, hens and chicks;
+  eggs laid today, uncollected and incubating; status; rooster, hen and chick names;
+  and an unlabeled add-rooster/hen/chick column showing remaining capacity. List values
+  and names vertically. Incubation rules remain open (D-57); omit the separate
+  detail block and manual egg pickup. In the mockup each animal has a remove
+  button and at most one rooster can be added.
+- In the HTML mockup, clickable fields in tab panels are visibly buttons; the
+  selected tab is reflected in the URL and restored on reload and browser
+  navigation. Mock data changes themselves are not saved by this mechanism.
 
 ## The v1 window
 
@@ -92,10 +111,18 @@ visual style friendly, colorful, and readable. The reference mockup is
   labels.
 - Animals/people movement: roam naturally, do not loop in the same spot, do not
   walk backward, and do not walk over water. Chickens/kuikens may pause to peck.
+- Cats and chickens visibly roam. Mice appear with a 2% chance per in-game day;
+  they stay until the nearby nearest cat pounces and catches them (D-60).
 - Pond: show fish swimming and occasionally jumping.
 - Wild animals appear at the side of the map (for hunters/gatherers flavor).
 - Chicken coop: chickens are group animals (minimum 3 in a group) and go inside
   the coop at night.
+- Chicks stay visibly close to their own mother; chicks and roosters are
+  recognizable and distinct from hens (D-55).
+- At 15 animals in a coop, display groups of three foraging at random locations
+  near houses; hens, chicks and rooster all count. Keep chicks near their
+  mothers (D-59).
+- Do not show anonymous people on the map.
 - Work is visible on the map during the day (visual feedback):
   - Woodcutter chops trees.
   - Hunter hunts wild animals.
@@ -125,12 +152,14 @@ visual style friendly, colorful, and readable. The reference mockup is
   map looks dusky/dim. When people are inside, show them sitting in front of the
   window.
 - Day/night changes the map lighting (bright day, dusky evening, dim night with
-  warm window light).
+  warm light visible through the house windows).
 
 ### Names and customization (UI)
 
 - The player can rename the village.
-- The player can rename houses, people, and optionally animals.
+- Every generated name is random; renaming is optional and is never required
+  when an entity is created (D-58). The player can rename houses, people,
+  animals and other generated names.
 - Renaming is done in-place: click a name on the map, or click a name in tables.
   Do not use a separate "Namen aanpassen" panel on the map.
 - Names shown on the map and in tables must stay consistent.
@@ -186,7 +215,7 @@ columns are marked *suggested* and need the simulation to provide the field.
 
 | Column | Content |
 |--------|---------|
-| Name | Fixed random name |
+| Name | Randomly generated; optional player rename (D-58) |
 | Sex | Male / female |
 | Child / adult | Badge |
 | Doing today | Activity in plain words: "Gathering wood", "Studying iron working", "Building house upgrade" |
@@ -199,7 +228,7 @@ columns are marked *suggested* and need the simulation to provide the field.
 
 | Column | Content |
 |--------|---------|
-| Name | Fixed random name |
+| Name | Randomly generated; optional player rename (D-58) |
 | Level | Number |
 | Capacity | `3 / 6` (residents / resident slots) |
 | Household budget | `1,240 coins` |

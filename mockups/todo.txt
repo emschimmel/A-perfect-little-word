@@ -1,3 +1,5 @@
+De mock layout staat in /Users/marianneschimmel/Development-external/A-perfect-little-word/mockups/dorp-kaart-voorbeeld.html
+
 Bug: In de tab Huizen mist er 1 header van de katten kolom
 In de tab "Kippenhokken", haal het detail blok van de kippenhokken maar weg.
 Het is in de "Kippenhokken" tab een leuke toevoeging om in de tabel weer te geven hoeveel eieren ze gelegd hebben. En hoeveel eieren er nog niet opgehaald zijn. 
@@ -9,12 +11,49 @@ Het is in de "Kippenhokken" tab een leuke toevoeging om in de tabel weer te geve
 - per kippenhok kan er 1 de haan zijn, deze legt geen eieren. 
 - in de tabel een extra kolom opnemen voor de naam van de haan. 
 - Op de kaart ziet de haan er anders uit dan de hennen.
-Bug: op de kaart blijft de kuiken uiteraard graag bij zijn moeder kip 
-
-Is this correct in the md files? Maybe we need a specific chicken.md in the specs if there isn't any.
 in de dorp-kaart-voorbeeld.html haal in de tab "Kippenhokken" haal de optie "Haal 1 ei op..." weg. de poppetjes moeten dit zelf kunnen beslissen. 
+
+Bug: op de kaart blijft de kuiken uiteraard graag bij zijn moeder kip 
 Bug: kuikens zien er op de kaart niet uit als schattige kuikentjes.
 Bug: de haan ziet er op de kaart niet uit als een haan. 
 Bug: de kuikens zijn niet bij hun moeder.
 Daarnaast kunnen er maximaal 15 kippen/kuikens/haan in 1 kippenhok. 
-pas de md bestanden zodat deze kippenhok/haan/kuiken status goed in de requirements staat. 
+Bug: als het nacht is, moeten de lichtjes in de huisjes aan en dus zichtbaar zijn door de ramen.
+
+Bug: als je een nieuwe kat toevoegt, dan moet deze standaard een random naam krijgen. (uiteraard kan de gebruiker hem wijzigen) 
+
+Is this correct in the md files? Maybe we need a specific chicken.md in the specs if there isn't any.
+pas de md bestanden aan zodat deze kippenhok/haan/kuiken status goed in de requirements staat.
+
+All names generated in this game are random names. It is optional that the user changes the name.
+Bug: als de gebruiker het type van de boerderij wijzigt, dan werken veel er van niet. Eigenlijk werkt alleen de initiële type en de koeien.
+
+In de tab "Kippenhokken" in de tabel. Ik wil de kolommen in de volgende volgorde:
+- Naam (van het kippenhok)
+- Aantalen. In deze kolom staat een lijst onder elkaar:
+	- (aantal) haan
+	- (aantal)kippen
+	- (aantal)kuikens
+- Eieren. In die kolom staat een lijst onder elkaar: 
+	- vandaag gelegd: (aantal)
+	- nog niet opgehaald: (aantal)
+	- wordt uitgebroed: (aantal)
+- Haan. In die kolom staat een lijst met de namen onder elkaar (dit zal voor de haan er altijd 1 zijn)
+- Hennen In die kolom staat een lijst met de namen onder elkaar
+- Kuikens In die kolom staat een lijst met de namen onder elkaar
+- En als laatste een kolom zonder titel met de toevoeg knop voor de hennen en voor nu ook de kuikens. Hier wil ik net als in de tab "Huizen" zien hoeveel kippen ik nog toe kan voegen.
+
+In de tab "Huizen" in de tabel. Ik wil de kolommen in de volgende volgorde:
+- Naam
+- Level
+- Plek
+- Spullen
+- Huishoudbudget
+- Wie wonen er. In die kolom staat een lijst met de namen onder elkaar
+- Katten. In die kolom staat een lijst met de namen onder elkaar
+- En als laatste een kolom zonder titel met de toevoeg knop voor de katten.
+De rijen moeten in volgorde van het hoogste level bovenaan.
+
+
+
+As a game rules designer I would like a full list of things that still need desissions. For every question, please verify if you can answer it based on the rest of the context first

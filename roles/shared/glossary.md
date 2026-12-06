@@ -28,7 +28,7 @@ missing, add it here first, then use it everywhere.
 
 | Term | Meaning |
 |------|---------|
-| **House** | A residential building (not a workplace). Has a fixed name, level, capacity, budget and inventory. |
+| **House** | A residential building (not a workplace). Has a randomly generated, optionally editable name, level, capacity, budget and inventory (D-58). |
 | **Workplace** | Any building where workers are assigned. Never call a house a "worker building". |
 | **Gathering office** | Wood, iron or stone gatherer office. |
 | **Crafting building** | Forge, stone masonry, wood worker. Turns raw resources into goods. |

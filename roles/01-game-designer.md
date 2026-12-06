@@ -32,7 +32,8 @@ De uitgewerkte regels zijn per element losgetrokken naar `roles/specs/`:
 | Grondstoffen/items | `specs/resources-items.md` | D-03, D-14, D-47 |
 | Productie-snelheden | `specs/production-rates.md` | D-08, D-40, D-41, D-52 |
 | Boerderijen | `specs/farms.md` | D-52 |
-| Dieren/wildlife | `specs/animals-wildlife.md` | D-49, D-52 |
+| Kippenhokken, kippen en eieren | `specs/chickens.md` | D-49, D-55 |
+| Dieren/wildlife | `specs/animals-wildlife.md` | D-49, D-52, D-56 |
 | Markt | `specs/market.md` | D-04, D-33, D-51 |
 | School/speeltuin | `specs/school-playground.md` | D-10, D-11, D-30, D-31, D-50 |
 | Gebeurtenissen/log | `specs/events-log.md` | D-25 |
@@ -232,8 +233,9 @@ _Specs: `specs/world-map-layout.md`, `specs/buildings.md`, `specs/construction-u
   performance)? *Recommendation:* soft cap 200, log a warning.
 - **D-23 `v1` — Offline time.** When the app is closed for 3 hours, does the
   village advance? *Recommendation:* no; resume at the last completed day.
-- **D-24 `v1` — Naming.** Who gets names: workers and houses (draft), only them,
-  or also offices and markets? Name pools and duplicates?
+- **D-24 `v1` — Naming.** D-58 settles that generated names are random and
+  renaming is optional. Which entities receive names, name pools and duplicate
+  name policy remain open.
 - **D-25 `v1` — Autonomy priorities.** In what order does an adult choose between
   working, studying, building/upgrading, trading, and buying food? What makes a
   worker change jobs? *Recommendation:* survival first, then finish current
@@ -245,9 +247,16 @@ Record answers here, newest first. All other roles treat this as final.
 
 | ID | Date | Decision | Replaces |
 |----|------|----------|----------|
+| D-61 | 2026-12-06 (open) | ❓ Define cat detection distance, roaming and competing-catch/tie behavior, mouse spawn locations, and any infestation effects beyond accumulating mice (D-60). | D-60 details |
+| D-60 | 2026-12-06 | Once per in-game day there is a 2% chance of a mouse appearing. Mice remain until caught and can accumulate into an infestation if no cats catch them. Cats roam; when a cat comes close to a mouse, the nearest cat catches it by pouncing, and the caught mouse disappears. | D-49/D-53 mouse behavior |
+| D-59 | 2026-12-06 | When a coop has 15 animals in total (hens, chicks and rooster), they may forage in groups of three at random places near the houses. All three kinds count toward groups; chicks stay near their own mothers (D-55), and the animals go inside at night (D-49). | D-49 partial |
+| D-58 | 2026-12-06 | Every name generated in the game is random. The player may optionally change a name; changing it is never required to create or continue. Generated and edited names persist until changed, and must be consistent across views. Name pools, duplicate policy and exactly which entities are named remain open (D-24). | D-24 and D-53 partial; generalizes D-56 |
+| D-57 | 2026-12-06 (open) | ❓ Resolve the chicken/egg timing, collection eligibility and priorities, coop/farm relationship, group composition and lifecycle questions in `specs/chickens.md` before implementing those details. | D-25, D-49, D-52 partial |
+| D-56 | 2026-12-06 | A newly added cat gets a random default name; the player can change it. | D-53 partial |
+| D-55 | 2026-12-06 | A coop holds at most 15 animals in total, including hens, chicks and at most one rooster. A rooster does not lay eggs. Each hen has a 33% chance per day to lay an egg. Villagers may autonomously collect available eggs for free; each collected egg gives 5 food points to the collector's house. The queen never collects eggs. If no eggs are collected for 2 days, all hens become broody and lay no eggs for 7 days. Chicks stay close to their mother; the map distinguishes hens, chicks and roosters. The coop table shows the rooster's name, eggs laid today and uncollected eggs, without a manual collection action or separate detail block. Timing, availability and collection decisions remain open in `specs/chickens.md`. | D-49 egg production partial |
 | D-47 | 2026-12-05 | Storage capacity for currency and resources is infinite (no storage cap). | D-14 partial |
 | D-48 | 2026-12-05 (proposed) | Village time is shown to the player as an in-world clock. 1 real day = 5 minutes, but villagers experience a full day clock. Sun rises at 07:00 and sets at 19:00. Villagers go to work/school after sunrise; just before sunset they go home. At night everyone is inside their house with lights on. (Exact minute-by-minute schedule still open.) | UI/sim schedule |
-| D-49 | 2026-12-05 (proposed) | Chickens live in a chicken coop. Chickens are group animals and must live in a group of at least 3. Chickens go inside the coop at night. (Egg/food production, chicken ownership, and coop building rules still open.) | — |
+| D-49 | 2026-12-05 (proposed) | Chickens live in a chicken coop. Chickens are group animals and must live in a group of at least 3. Chickens go inside the coop at night. Egg rules are partially decided in D-55; chicken ownership and coop building rules remain open. | — |
 | D-50 | 2026-12-05 (proposed) | School ends at 14:15. After school ends, children can play in the playground. (Whether this affects learning rate/schedule is open.) | D-11 |
 | D-51 | 2026-12-05 (proposed) | Market trading visuals/rules: a buyer is a paid villager who may stop by the market after work. A buyer only buys when there is a seller offering something. No market buying/selling at night. Buying increases the bought resource in the buyer's household storage and decreases money by price (exact price/timing rules still open; see D-04/D-33). | D-04, D-33 |
 | D-52 | 2026-12-05 (proposed) | Farms can exist multiple times. A farm has a chosen type: cows, chickens, pigs, goats, sheep (livestock) or grain, potatoes, corn (crops). Farm type determines what is produced/shown. If animals/crops are not cared for for 2 days, they die/fail. (Who can care, care action timing, production rates, and starting farm state are open.) | D-08, D-13 |

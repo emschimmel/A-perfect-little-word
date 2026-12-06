@@ -108,7 +108,7 @@ public enum EventKind: String, Codable, Sendable {
 ```swift
 public struct WorkerView: Codable, Identifiable, Hashable, Sendable {
     public var id: ID
-    public var name: String            // fixed for life
+    public var name: String            // random initially; player may rename (D-58)
     public var sex: Sex
     public var kind: WorkerKind
     public var ageInDays: Int          // suggested UI extra
@@ -161,7 +161,7 @@ public struct BuildingView: Codable, Identifiable, Hashable, Sendable {
 
 ```swift
 public struct QueenView: Codable, Hashable, Sendable {
-    public var name: String             // "The Queen" unless decided otherwise
+    public var name: String             // random initially; player may rename (D-58)
     public var mainBuildingLevel: Int
     public var moneySpentTotal: Int
     public var moneyEarnedTotal: Int
