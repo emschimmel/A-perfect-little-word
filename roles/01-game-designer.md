@@ -365,42 +365,46 @@ geen besluiten; deels beantwoorde vragen blijven open.
 No blocking D-01–D-25 backlog item remains, but the items below still need
 designer decisions before implementation. Do not infer answers.
 
+Dependencies: DQ-01 (travel model) blocks DQ-02, DQ-05, DQ-07 (remainder),
+DQ-15 and DQ-19; DQ-20 and DQ-21 follow after the rules they cover are decided.
+DQ-06 is closed and needs no further work.
+
 ### P1 — Deterministic simulation blockers
 | ID | Status | Topic | What needs a decision | Spec |
 |---|---|---|---|---|
 | DQ-01 | TODO(design) | Travel model | Absolute adult speed, world scale/coordinates, route/pathfinding, obstacles/water/unreachable routes, 18:00 return-feasibility rule. | `specs/travel-distances.md` |
-| DQ-02 | TODO(design) | Travel fallbacks | Priority/fallback when no reachable workplace (D-294 details), school placement/accessibility behavior, work/market transition travel rules. | `specs/travel-distances.md`, `specs/school-playground.md`, `specs/market.md` |
+| DQ-02 | TODO(design), blocked by DQ-01 | Travel fallbacks | Priority/fallback when no reachable workplace (D-294 details), school placement/accessibility behavior, work/market transition travel rules. | `specs/travel-distances.md`, `specs/school-playground.md`, `specs/market.md` |
 | DQ-03 | TODO(design) | Assignment algorithm | Exact daily decision order/tie-breaking, strictness thresholds/behavior, hungry/homeless/unfinished-building priority, representation/weighting of desires/queen directives/conflicts. | `specs/jobs-assignment-ai.md` |
 | DQ-04 | TODO(design) | Discovery/gathering | Meaning of “available” for D-62, discovery/exploration timing, knowledge persistence/sharing, replenishment timing in day, target-lost-mid-day behavior, homeless chest-finder handling. | `specs/gathering-discovery.md` |
-| DQ-05 | TODO(design) | Event ordering | Same-time ordering for meals/death/birth/moves/tax/wage/market/collapse and other simultaneous events. | `specs/needs-food-health.md`, `specs/population-lifecycle.md`, `specs/economy-money.md`, `specs/day-night-schedule.md` |
+| DQ-05 | TODO(design), partly depends on DQ-01 | Event ordering | Same-time ordering for meals/death/birth/moves/tax/wage/market/collapse and other simultaneous events. | `specs/needs-food-health.md`, `specs/population-lifecycle.md`, `specs/economy-money.md`, `specs/day-night-schedule.md` |
 
 ### P2 — Remaining v1 backlog gaps
 | ID | Status | Topic | What needs a decision | Spec |
 |---|---|---|---|---|
 | DQ-06 | resolved (D-354–D-364) | Market rules | Closed. D-354–D-364 set timing, close rule, seller buying, return-home settlement, stalls/quantities, D-267 skill-based price, buyer choice (cheapest then seeded RNG weighted by 1+0.01*skill), carried-home resources/currency (unlimited carry, transit/death/interruption handling), reservation/release, no stall limit, FCFS+seeded-random ties, queen food-priority threshold. Travel-feasibility is tracked separately under DQ-01. | `specs/market.md` |
-| DQ-07 | partial (D-354–D-360) | Queen purchase timing | Core timing/access/order decided (D-354–D-360): 1h-before-close arrival, shop 10 min before close, physical travel, present sellers only, random market, seeded-random offer evaluation with food priority when queen has too little food (<2x food needed to pay owed food wages and eat), continue to reachable markets. Still open: travel-feasibility (DQ-01). | `specs/queen.md`, `specs/market.md` |
+| DQ-07 | partial (D-354–D-360); only DQ-01 remains | Queen purchase timing | Core timing/access/order decided (D-354–D-360): 1h-before-close arrival, shop 10 min before close, physical travel, present sellers only, random market, seeded-random offer evaluation with food priority when queen has too little food (<2x food needed to pay owed food wages and eat), continue to reachable markets. Nothing else is open here; only whether she can reach another market in time (DQ-01) remains. | `specs/queen.md`, `specs/market.md` |
 | DQ-08 | TODO(design) | D-347 funding details | Coin costs for house upgrades; what queen “costs” include for new buildings/workplace upgrades (materials/coins/both); source/settlement timing; reconcile with D-310/D-314/D-321/D-322. | `specs/construction-upgrades.md`, `specs/economy-money.md`, `specs/houses.md` |
 | DQ-09 | TODO(design) | Birth details | Eligibility/check timing, queen-directed birth interaction, whether any max children per couple exists. | `specs/population-lifecycle.md` |
 | DQ-10 | TODO(design) | Death/move edge cases | Items outside household stock, other household disappearance cases, move/adoption flow, same-tick adult-in-home/death/move ordering, D-334 adult-later-leaves timing. | `specs/population-lifecycle.md`, `specs/houses.md` |
 | DQ-11 | TODO(design) | End game / teacher bootstrap | Game-over event ordering; first-teacher suitability/trigger/candidate selection. | `specs/population-lifecycle.md`, `specs/school-playground.md` |
-| DQ-12 | TODO(design) | Storage transfers | Transfer timing and remaining exceptions (crafting buildings have no storage per D-348). | `specs/resources-items.md` |
+| DQ-12 | TODO(design) | Storage transfers | Only transfer timing is open. Crafting buildings have no storage (D-348), so no transfers to or from them need to be specified; list any other exceptions explicitly. | `specs/resources-items.md` |
 
 ### P3 — Spec TODOs
 | ID | Status | Topic | What needs a decision | Spec |
 |---|---|---|---|---|
 | DQ-13 | TODO(design) | School eligibility/assignment | Define school-age eligibility; teacher assignment and exceptional activity-change handling. | `specs/school-playground.md` |
 | DQ-14 | TODO(design) | Construction behavior | Can level-1 buildings operate during construction/upgrade? project selection; cancellation/interruptions beyond current rules. | `specs/construction-upgrades.md` |
-| DQ-15 | TODO(design) | Day/night schedule | Exact work/market minute transitions; explicit rule for whether night affects production vs visuals only. | `specs/day-night-schedule.md` |
+| DQ-15 | TODO(design), minute transitions depend on DQ-01 | Day/night schedule | Exact work/market minute transitions; explicit rule for whether night affects production vs visuals only. | `specs/day-night-schedule.md` |
 | DQ-16 | TODO(design) | House/family rules | Furniture ownership/counter timing/birth-risk calculation (D-80), family-transfer vs adoption/D-37 interaction, D-90 extreme-strictness overrides, adoption-food timing. | `specs/houses.md`, `specs/population-lifecycle.md` |
-| DQ-17 | TODO(design) | Chickens (remaining) | Exact village-center coop position/start presence, broody/hatch timing+capacity interaction, random collection timing/amount rules, competing collectors, group/mother/chick edge cases (D-351/D-352 fixed: no owner, no death, eggs do not expire, broody hen hatches eggs, no egg-overflow, everyone can collect). | `specs/chickens.md` |
+| DQ-17 | TODO(design) | Chickens (remaining) | Already decided, do not reopen: no owner, no death, eggs do not expire, broody hen hatches eggs, no egg overflow, everyone can collect (D-351/D-352). Still open: exact village-center coop position/start presence (position depends on DQ-19), broody/hatch timing+capacity interaction, random collection timing/amount rules, competing collectors, group/mother/chick edge cases. | `specs/chickens.md` |
 | DQ-18 | TODO(design) | Crafting/production details | Input allocation when insufficient/unavailable, tool availability/allocation, main-building-level timing during workday, interrupted work, pencil ordering/assignment. | `specs/crafted-goods.md`, `specs/production-rates.md`, `specs/skills.md` |
-| DQ-19 | TODO(design) | World layout | Coordinate/layout system and new-building placement rules. | `specs/world-map-layout.md` |
+| DQ-19 | TODO(design), shares scope with DQ-01 | World layout | Coordinate/layout system and new-building placement rules. | `specs/world-map-layout.md` |
 
 ### P4 — Contract/process after rules are decided
 | ID | Status | Topic | What needs a decision | Spec |
 |---|---|---|---|---|
-| DQ-20 | TODO(design) | Data contract vNext | Add only fields required by newly decided rules (travel/positions/routes, market offers, school-age/activity, counters) with schema bump + mock/feasibility updates. | `roles/shared/data-contract.md` |
-| DQ-21 | TODO(design) | Events/log UI contract | Versioned contract revision for D-204–D-209 before implementation. | `specs/events-log.md`, `roles/shared/data-contract.md` |
+| DQ-20 | blocked until DQ-01, DQ-13 and related rules are decided | Data contract vNext | Add only fields required by newly decided rules (travel/positions/routes, market offers, school-age/activity, counters) with schema bump + mock/feasibility updates. | `roles/shared/data-contract.md` |
+| DQ-21 | process task; D-204–D-209 already decided | Events/log UI contract | Versioned contract revision for D-204–D-209 before implementation. | `specs/events-log.md`, `roles/shared/data-contract.md` |
 
 ## Decision log
 
