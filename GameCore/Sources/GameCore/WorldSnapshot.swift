@@ -2,7 +2,7 @@
 //  WorldSnapshot.swift
 //  GameCore
 //
-//  Engine <-> UI data contract, schemaVersion 6 (roles/shared/data-contract.md).
+//  Engine <-> UI data contract, schemaVersion 7 (roles/shared/data-contract.md).
 //
 
 import Foundation
@@ -112,7 +112,8 @@ public struct WorkerView: Codable, Identifiable, Hashable, Sendable {
     public var studyingSkill: Skill?
     public var earnedYesterday: Int?
     public var position: GridPoint?     // nil = inside a building (D-392)
-    public var destination: GridPoint?  // current target; route is not exposed
+    public var destination: GridPoint?  // current target
+    public var route: [GridPoint]        // current grid cell, then remaining cells; empty when stationary
     public var insideBuildingID: ID?
     public var knownObjectCount: Int    // D-393 per-worker knowledge
     public var hasUmbrella: Bool
@@ -186,6 +187,7 @@ public struct JesterView: Codable, Hashable, Sendable {
 }
 
 public struct CastleView: Codable, Hashable, Sendable {
+    public var position: GridPoint
     public var bridge: DrawbridgeState
     public var bridgeMinutesLeft: Int
     public var queenRoom: CastleRoom
@@ -292,7 +294,7 @@ public struct EventPage: Codable, Sendable {
 // MARK: - Snapshot
 
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 6 for this contract
+    public var schemaVersion: Int       // == 7 for this contract
     public var day: Int
     public var dayProgress: Double
     public var isPaused: Bool

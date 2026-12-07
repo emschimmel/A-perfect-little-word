@@ -7,6 +7,7 @@ struct MapScene: NSViewRepresentable {
     let snapshot: WorldSnapshot
     let style: VisualStyle
     @Binding var selection: String?
+    var followWorkerID: ID? = nil
 
     func makeNSView(context: Context) -> MapSceneView {
         let view = MapSceneView()
@@ -21,6 +22,7 @@ struct MapScene: NSViewRepresentable {
     func updateNSView(_ view: MapSceneView, context: Context) {
         view.onSelect = { selection = $0 }
         view.update(snapshot: snapshot, style: style)
+        view.follow(id: followWorkerID, snapshot: snapshot)
     }
 }
 
@@ -32,6 +34,7 @@ final class MapSceneView: SCNView {
     private var mouseStart: NSPoint?
     private var lastMouse: NSPoint?
     private var dragged = false
+    private var followID: ID?
     var minimumZoom: Double = 9 / 1.7
     var maximumZoom: Double = 900
 
@@ -51,23 +54,39 @@ final class MapSceneView: SCNView {
         }
         if let previous, !snapshot.isPaused, !previous.isPaused {
             let elapsedMinutes = (snapshot.day - previous.day) * 1440 + Int(snapshot.dayProgress * 1440) - Int(previous.dayProgress * 1440)
-            if elapsedMinutes > 0 && elapsedMinutes <= 2 {
+            if elapsedMinutes > 0 {
                 let oldWorkers = Dictionary(uniqueKeysWithValues: previous.workers.map { ($0.id, $0) })
-                let roads = Set(snapshot.roads).intersection(previous.roads)
                 for worker in snapshot.workers {
-                    guard let old = oldWorkers[worker.id]?.position,
-                          let current = worker.position,
-                          roads.contains(old), roads.contains(current),
-                          abs(old.x - current.x) + abs(old.y - current.y) == 1,
+                    guard let prior = oldWorkers[worker.id], let old = prior.position,
+                          let current = worker.position, old != current,
+                          prior.route.first == old,
+                          let endIndex = prior.route.firstIndex(of: current), endIndex > 0,
                           let node = newScene.rootNode.childNode(withName: "workerID:\(worker.id)", recursively: false) else { continue }
-                    let end = node.position
+                    let points = Array(prior.route.prefix(endIndex + 1))
+                    guard zip(points, points.dropFirst()).allSatisfy({ abs($0.x - $1.x) + abs($0.y - $1.y) == 1 }) else { continue }
                     node.position = SCNVector3(Float(old.x), 0, Float(old.y))
-                    node.runAction(.move(to: end, duration: 0.1))
+                    let duration = 0.1 / Double(endIndex)
+                    let moves = points.dropFirst().map { SCNAction.move(to: SCNVector3(Float($0.x), 0, Float($0.y)), duration: duration) }
+                    node.runAction(.sequence(moves))
                 }
             }
         }
         scene = newScene
         pointOfView = camera
+    }
+
+    func follow(id: ID?, snapshot: WorldSnapshot) {
+        guard let id, let worker = snapshot.workers.first(where: { $0.id == id }), let camera = pointOfView else {
+            followID = nil
+            return
+        }
+        let point = worker.position ?? snapshot.houses.first(where: { $0.id == worker.insideBuildingID })?.position ?? snapshot.buildings.first(where: { $0.id == worker.insideBuildingID })?.position
+        guard let point else { return }
+        let x = CGFloat(point.x) + 18, z = CGFloat(point.y) + 25
+        if followID != id || camera.position.x != x || camera.position.z != z {
+            camera.position = SCNVector3(x, camera.position.y, z)
+        }
+        followID = id
     }
 
     override func mouseDown(with event: NSEvent) {

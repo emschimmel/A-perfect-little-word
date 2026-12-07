@@ -7,10 +7,10 @@ struct MapSceneTests {
     @Test func snapshotPositionsAndIndoorWorkers() {
         var snapshot = MockWorldSnapshot.make()
         let scene = SceneBuilder(snapshot: snapshot, style: .lowPoly).build()
-        let house = scene.rootNode.childNode(withName: "select:Huis Eik", recursively: true)
+        let house = scene.rootNode.childNode(withName: "select:house:1", recursively: true)
         #expect(house?.position.x == CGFloat(snapshot.houses[0].position.x))
         #expect(house?.position.z == CGFloat(snapshot.houses[0].position.y))
-        #expect(scene.rootNode.childNode(withName: "select:Tom", recursively: true) == nil)
+        #expect(scene.rootNode.childNode(withName: "select:worker:1", recursively: true) == nil)
         var point = snapshot.houses[0].position
         point.y += 2
         snapshot.workers[0].position = point
@@ -38,7 +38,7 @@ struct MapSceneTests {
         let snapshot = MockWorldSnapshot.make()
         for style in VisualStyle.allCases {
             let scene = SceneBuilder(snapshot: snapshot, style: style).build()
-            let house = scene.rootNode.childNode(withName: "select:Huis Eik", recursively: true)
+            let house = scene.rootNode.childNode(withName: "select:house:1", recursively: true)
             #expect(house?.position.x == CGFloat(snapshot.houses[0].position.x))
             #expect(house?.position.z == CGFloat(snapshot.houses[0].position.y))
             #expect(scene.rootNode.childNode(withName: "mapCamera", recursively: false)?.camera?.usesOrthographicProjection == true)
@@ -99,18 +99,18 @@ struct MapSceneTests {
         view.mouseDown(with: event(.leftMouseDown, point))
         view.mouseUp(with: event(.leftMouseUp, point))
         #expect(selected == "__castle__")
-        let house = try #require(scene.rootNode.childNode(withName: "select:Huis Eik", recursively: true))
+        let house = try #require(scene.rootNode.childNode(withName: "select:house:1", recursively: true))
         let housePoint3 = view.projectPoint(house.convertPosition(SCNVector3(0, 1.3, 0), to: nil))
         let housePoint = NSPoint(x: housePoint3.x, y: housePoint3.y)
         view.mouseDown(with: event(.leftMouseDown, housePoint))
         view.mouseUp(with: event(.leftMouseUp, housePoint))
-        #expect(selected == "Huis Eik")
-        let villager = try #require(scene.rootNode.childNode(withName: "select:Tom", recursively: true))
+        #expect(selected == "house:1")
+        let villager = try #require(scene.rootNode.childNode(withName: "select:worker:1", recursively: true))
         let workerPoint3 = view.projectPoint(villager.convertPosition(SCNVector3(0, 0.7, 0), to: nil))
         let workerPoint = NSPoint(x: workerPoint3.x, y: workerPoint3.y)
         view.mouseDown(with: event(.leftMouseDown, workerPoint))
         view.mouseUp(with: event(.leftMouseUp, workerPoint))
-        #expect(selected == "Tom")
+        #expect(selected == "worker:1")
         let camera = try #require(view.pointOfView)
         let before = camera.position
         view.mouseDown(with: event(.leftMouseDown, NSPoint(x: 300, y: 300)))
@@ -152,14 +152,13 @@ struct MapSceneTests {
         let winterColor = winter.rootNode.childNodes.first { $0.name == "road" }?.geometry?.firstMaterial?.diffuse.contents as? NSColor
         #expect(summerColor != winterColor)
         let bridge = try #require(scene.rootNode.childNode(withName: "drawbridge", recursively: true))
-        let approach = try #require(snapshot.roads.filter { !snapshot.squareCells.contains($0) }.min { $0.y == $1.y ? $0.x < $1.x : $0.y < $1.y })
-        #expect(abs(bridge.position.x - CGFloat(approach.x)) < 0.01)
+        #expect(abs(bridge.position.x - CGFloat(snapshot.castle.position.x)) < 0.01)
     }
 
     @MainActor @Test func realEngineClockAndMockFallback() {
         let controller = EngineController(seed: 42)
         #expect(!controller.isMock)
-        #expect(controller.snapshot.schemaVersion == 6)
+        #expect(controller.snapshot.schemaVersion == 7)
         let engine = GameEngine(seed: 42)
         controller.advanceElapsed(1)
         let expected = engine.advance(minutes: 4)
@@ -182,6 +181,38 @@ struct MapSceneTests {
         let initialDay = mock.snapshot.day
         mock.advanceElapsed(300)
         #expect(mock.snapshot.day == initialDay + 1)
+    }
+
+    @MainActor @Test func eventsAreDeduplicatedAndDismissible() {
+        let controller = EngineController(useMock: true)
+        let event = controller.snapshot.newEvents[0]
+        #expect(controller.events.count == 1)
+        #expect(controller.notification?.id == event.id)
+        controller.ingest([event, event])
+        #expect(controller.events.count == 1)
+        controller.dismissNotification()
+        #expect(controller.notification == nil)
+    }
+
+    @MainActor @Test func routeAnimationUsesEngineWaypoints() throws {
+        let view = MapSceneView(frame: NSRect(x: 0, y: 0, width: 900, height: 600))
+        var before = MockWorldSnapshot.make()
+        let cells = before.roads.filter { $0.x == before.castle.position.x }.sorted { $0.y < $1.y }
+        #expect(cells.count >= 3)
+        let route = Array(cells.prefix(3))
+        before.workers[0].position = route[0]
+        before.workers[0].route = route
+        before.workers[0].insideBuildingID = nil
+        view.update(snapshot: before, style: .lowPoly)
+        var after = before
+        after.dayProgress += 0.01
+        after.workers[0].position = route[2]
+        after.workers[0].route = [route[2]]
+        view.update(snapshot: after, style: .lowPoly)
+        let node = try #require(view.scene?.rootNode.childNode(withName: "workerID:1", recursively: false))
+        #expect(node.position.x == CGFloat(route[0].x))
+        #expect(node.position.z == CGFloat(route[0].y))
+        #expect(node.hasActions)
     }
 
 }

@@ -14,6 +14,9 @@ struct ContentView: View {
     @State private var visualStyle: VisualStyle = .lowPoly
     @State private var selection: String?
     @State private var showCastle = false
+    @State private var showDetails = false
+    @State private var section: VillageTables.Section = .map
+    @State private var followWorkerID: ID?
     @State private var showSettings = false
     @State private var language = "Nederlands"
     @State private var strictness: QueenStrictness = .friendly
@@ -30,6 +33,8 @@ struct ContentView: View {
                 Spacer()
                 Text(String(format: "%02d:%02d", Int(snapshot.dayProgress * 1440) / 60, Int(snapshot.dayProgress * 1440) % 60))
                     .font(.title3.monospacedDigit().bold())
+                Text("\(snapshot.season.season.rawValue.capitalized) · \(snapshot.season.temperatureCelsius) °C")
+                    .font(.caption).foregroundStyle(.secondary)
                 Button(snapshot.isPaused ? "Verder" : "Pauze") { controller.togglePause() }
                 Text("Snelheid").font(.caption)
                 Picker("Snelheid", selection: Binding(get: { snapshot.speed }, set: { controller.setSpeed($0) })) {
@@ -37,27 +42,42 @@ struct ContentView: View {
                 }.labelsHidden().frame(width: 70)
                 Button("Instellingen", systemImage: "gearshape") { showSettings = true }
             }
-            HStack {
-                Text("Kaart").font(.title2.bold())
-                Spacer()
-                Text("Sleep om te bewegen · scroll om te zoomen").font(.caption).foregroundStyle(.secondary)
-            }
-            ZStack(alignment: .topLeading) {
-                MapScene(snapshot: snapshot, style: visualStyle, selection: $selection)
-                    .clipShape(RoundedRectangle(cornerRadius: 16))
-                if let selection, selection != "__castle__" {
-                    HStack {
-                        Text(selection).font(.headline)
-                        Button("Sluit") { self.selection = nil }.buttonStyle(.borderless)
+            Picker("Weergave", selection: $section) {
+                ForEach(VillageTables.Section.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }.pickerStyle(.segmented)
+            if section == .map {
+                ZStack(alignment: .topTrailing) {
+                    MapScene(snapshot: snapshot, style: visualStyle, selection: $selection, followWorkerID: followWorkerID)
+                        .clipShape(RoundedRectangle(cornerRadius: 16))
+                    if let id = followWorkerID {
+                        HStack {
+                            Text("Volgt \(snapshot.workers.first(where: { $0.id == id })?.name ?? "—")")
+                            Button("Stop") { followWorkerID = nil }
+                        }.padding(8).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8)).padding(10)
                     }
-                    .padding(10).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
-                    .padding(12)
                 }
+            } else {
+                VillageTables(section: section, snapshot: snapshot, events: controller.events) { selection = $0 }
             }
             if let failure = controller.failure {
                 Text("Simulatie gestopt: \(failure)").foregroundStyle(.red)
             } else if snapshot.isGameOver {
                 Text("Spel afgelopen").foregroundStyle(.red)
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            if let event = controller.notification {
+                HStack {
+                    VStack(alignment: .leading) {
+                        Text(event.kind.rawValue).bold()
+                        Text(eventSummary(event)).font(.caption)
+                    }
+                    Button("×") { controller.dismissNotification() }.buttonStyle(.borderless)
+                }.padding(12).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10)).padding(12)
+                .task(id: event.id) {
+                    try? await Task.sleep(nanoseconds: 2_000_000_000)
+                    if !Task.isCancelled { controller.dismissNotification() }
+                }
             }
         }
         .padding(20)
@@ -72,6 +92,14 @@ struct ContentView: View {
         }
         .onChange(of: selection) { _, value in
             if value == "__castle__" { showCastle = true; selection = nil }
+            else if value != nil { showDetails = true }
+        }
+        .sheet(isPresented: $showDetails, onDismiss: { selection = nil }) {
+            if let selection {
+                EntityDetails(selection: selection, snapshot: snapshot, close: { showDetails = false }) { id in
+                    followWorkerID = id; section = .map; showDetails = false
+                }
+            }
         }
         .sheet(isPresented: $showCastle) { CastlePopup(snapshot: snapshot, style: visualStyle) }
         .sheet(isPresented: $showSettings) {

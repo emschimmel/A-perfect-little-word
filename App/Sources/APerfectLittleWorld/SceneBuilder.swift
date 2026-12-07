@@ -28,19 +28,14 @@ struct SceneBuilder {
                 }
             }
         }
-        // Contract v6 has no main-building position. Anchor its decorative hill to
-        // the northernmost approach cell until the engine exposes that position.
-        let approach = snapshot.roads.filter { !square.contains($0) }.min {
-            $0.y == $1.y ? $0.x < $1.x : $0.y < $1.y
-        }
-        let castleX = Float(approach?.x ?? Int(centerX)), castleZ = Float(approach?.y ?? Int(centerZ)) - 2.2
-        cylinder(root, 1.8, 0.12, castleX, 0.03, castleZ, Palette.color("#78b6c8")).name = "terrain"
-        cylinder(root, 1.35, 0.5, castleX, 0.25, castleZ, Palette.color(snapshot.season.hasSnowCover ? "#e1e9e9" : "#91b968")).name = "terrain"
+        let castleX = Float(snapshot.castle.position.x), castleZ = Float(snapshot.castle.position.y)
+        cylinder(root, 0.58, 0.08, castleX, 0.03, castleZ, Palette.color("#78b6c8")).name = "terrain"
+        cylinder(root, 0.46, 0.2, castleX, 0.14, castleZ, Palette.color(snapshot.season.hasSnowCover ? "#e1e9e9" : "#91b968")).name = "terrain"
         castle(root, x: castleX, z: castleZ, light: sunlight)
-        let bridge = box(root, 0.65, 0.12, 1.3, castleX, 0.26, castleZ + 1.65, Palette.color("#a77a4e"))
+        let bridge = box(root, 0.25, 0.06, 0.45, castleX, 0.15, castleZ + 0.55, Palette.color("#a77a4e"))
         bridge.name = "drawbridge"
         if snapshot.castle.bridge == .closed || snapshot.castle.bridge == .closing {
-            bridge.position = SCNVector3(castleX, 0.9, castleZ + 1.0)
+            bridge.position = SCNVector3(castleX, 0.36, castleZ + 0.35)
             bridge.eulerAngles.x = -.pi / 2
         }
         let pondX = Float(xs.min() ?? 0) - 4, pondZ = Float(zs.max() ?? 8) + 4
@@ -63,10 +58,10 @@ struct SceneBuilder {
             tree(root, x: centerX + Float(offset.0), z: centerZ + Float(offset.1), index: index)
         }
         for house in snapshot.houses {
-            building(root, position: house.position, name: house.name, appearance: house.appearance, type: .house, light: sunlight)
+            building(root, position: house.position, name: "house:\(house.id)", appearance: house.appearance, type: .house, light: sunlight)
         }
         for item in snapshot.buildings {
-            building(root, position: item.position, name: item.name ?? label(item.type), appearance: item.appearance, type: item.type, light: sunlight)
+            building(root, position: item.position, name: "building:\(item.id)", appearance: item.appearance, type: item.type, light: sunlight)
         }
         for worker in snapshot.workers where !worker.isDead {
             if let position = worker.position { villager(root, worker: worker, position: position) }
@@ -136,7 +131,7 @@ struct SceneBuilder {
         }
     }
     private func castle(_ root: SCNNode, x: Float, z: Float, light: Double) {
-        let group = SCNNode(); group.name = "select:__castle__"; group.position = SCNVector3(x, 0.5, z); group.scale = SCNVector3(0.55, 0.55, 0.55); root.addChildNode(group)
+        let group = SCNNode(); group.name = "select:__castle__"; group.position = SCNVector3(x, 0.25, z); group.scale = SCNVector3(0.23, 0.23, 0.23); root.addChildNode(group)
         let wall = Palette.color(snapshot.castle.appearance.wallColorHex)
         let roofColor = snapshot.castle.appearance.roofColorHex.map { Palette.color($0) }
         box(group, 3.1, 2.2, 2.1, 0, 1.1, 0, wall)
@@ -197,7 +192,7 @@ struct SceneBuilder {
     private func villager(_ root: SCNNode, worker: WorkerView, position: GridPoint) {
         let carrier = SCNNode(); carrier.name = "workerID:\(worker.id)"
         carrier.position = SCNVector3(Float(position.x), 0, Float(position.y)); root.addChildNode(carrier)
-        let group = SCNNode(); group.name = "select:" + worker.name
+        let group = SCNNode(); group.name = "select:worker:\(worker.id)"
         carrier.addChildNode(group)
         let scale: Float = worker.kind == .child ? 0.7 : 1
         group.scale = SCNVector3(scale, scale, scale)

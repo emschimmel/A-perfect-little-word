@@ -2,7 +2,7 @@
 //  MockWorldSnapshot.swift
 //  GameCore
 //
-//  Mock snapshot for contract schemaVersion 6; illustrative village data.
+//  Mock snapshot for contract schemaVersion 7; illustrative village data.
 //
 
 import Foundation
@@ -17,7 +17,7 @@ public enum MockWorldSnapshot {
             WorkerView(id: id, name: name, sex: sex, kind: kind, age: kind == .child ? skills.map(\.level).max() : nil,
                        isDead: false, activity: activity, activityText: text, skills: skills,
                        homeID: home, homeName: homeName, workplaceID: nil, workplaceName: nil,
-                       studyingSkill: nil, earnedYesterday: nil, position: nil, destination: nil,
+                       studyingSkill: nil, earnedYesterday: nil, position: nil, destination: nil, route: [],
                        insideBuildingID: home, knownObjectCount: 0, hasUmbrella: false, isTanned: false)
         }
 
@@ -56,7 +56,7 @@ public enum MockWorldSnapshot {
         ]
 
         let castle = CastleView(
-            bridge: .closed, bridgeMinutesLeft: 0, queenRoom: .throneRoom,
+            position: StarterLayout.main, bridge: .closed, bridgeMinutesLeft: 0, queenRoom: .throneRoom,
             queenActivityText: "Sitting on the throne", queenTargetBuildingID: nil,
             rooms: [
                 CastleRoomView(room: .kitchen, staff: [CastleStaffView(role: .chef, count: 3)], chestCount: 0),
@@ -70,7 +70,7 @@ public enum MockWorldSnapshot {
             appearance: wall)
 
         return WorldSnapshot(
-            schemaVersion: 6, day: 1, dayProgress: 0.3, isPaused: false, speed: 1,
+            schemaVersion: 7, day: 1, dayProgress: 0.3, isPaused: false, speed: 1,
             season: SeasonView(season: .summer, dayInSeason: 1, weather: .sunny, temperatureCelsius: 20,
                                slipChance: 0, hasSnowCover: false, isPondFrozen: false, hasFallenLeaves: false,
                                hasBirdNests: false, hasPondSwimmers: true, babyAnimalBoost: false),

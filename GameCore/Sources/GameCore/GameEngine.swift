@@ -7,6 +7,12 @@ public final class GameEngine {
 
     public var snapshot: WorldSnapshot { world.snapshot() }
 
+    public func setQueenStrictness(_ level: QueenStrictness) {
+        guard !world.gameOver else { return }
+        world.strictness = level
+        evaluateChildInterventions()
+    }
+
     /// Advances in-game minutes, stopping immediately at game over (D-151).
     /// A zero or negative request does not change the state.
     @discardableResult
@@ -14,6 +20,7 @@ public final class GameEngine {
         guard minutes > 0, !world.gameOver, world.failure == nil else { return snapshot }
         world.newEvents = []
         if world.coopScheduledDay != world.day { startCoopDay() }
+        updateVacantHouses()
         var remaining = minutes
         while remaining > 0 && !world.gameOver && world.failure == nil {
             world.minute += 1
@@ -23,13 +30,18 @@ public final class GameEngine {
                 endWorkDay()
                 finishMarketDay()
                 finishFirstMarketWork()
+                finishConstructionDay()
                 world.queenSpentToday = 0
                 world.day += 1
                 world.minute = 0
+                expireTools()
                 replenishObjects()
                 startCoopDay()
+                resolveChildMoves()
+                evaluateChildInterventions()
+                resolveChildMoves()
                 updateChildSafety(resolveAdoption: true)
-                if !world.gameOver { checkBirths() }
+                if !world.gameOver { checkBirths(); evaluateChildInterventions() }
                 scheduleFirstMarketIfNeeded()
             } else if world.minute == Balance.breakfastMinute {
                 meal(isBreakfast: true)
@@ -44,7 +56,7 @@ public final class GameEngine {
                     meal(isBreakfast: false, queenAlreadyFed: true)
                 }
             }
-            if !world.gameOver { advanceCoops(); advanceAnimals(); updateChildSafety(resolveAdoption: false) }
+            if !world.gameOver { advanceCoops(); advanceAnimals(); updateChildSafety(resolveAdoption: false); updateVacantHouses() }
         }
         return snapshot
     }

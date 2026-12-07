@@ -1,6 +1,6 @@
 # Engine ↔ UI Data Contract
 
-**Version 6 — draft.** Owner: simulation developer. Consumers: front-end and
+**Version 7 — draft.** Owner: simulation developer. Consumers: front-end and
 persistence. Changes are announced, never made silently; update this file and bump
 the version first.
 
@@ -9,6 +9,14 @@ child's age is their highest skill level; adult age is not decided.
 
 **v4 change (D-349):** added `WorkerView.isDead` so dead villagers remain
 visible in the worker table with a died remark, no job, and non-editable name.
+
+**v7 change:** `CastleView.position: GridPoint` is the main-building grid
+position. `WorkerView.route: [GridPoint]` contains the current grid cell followed
+by all remaining route cells, including the destination; it is empty when there
+is no journey or the worker is dead. Routes are ordered and may change as the
+simulation chooses new journeys; a snapshot does not contain sub-cell travel
+progress. The UI must not infer the route itself. v6 JSON lacks these fields and
+requires a separate migration.
 
 **v6 change (D-406):** `WorldSnapshot.roads: [GridPoint]` and
 `squareCells: [GridPoint]` expose the engine's grid road surface and central
@@ -22,7 +30,7 @@ v5 snapshot JSON does not contain them and requires separate migration.
 The exact types live in
 [`GameCore/Sources/GameCore/WorldSnapshot.swift`](../../GameCore/Sources/GameCore/WorldSnapshot.swift)
 (typechecked; mock in `MockWorldSnapshot.swift`). The type listings below are the
-v4 baseline; where they differ, the v5/v6 sections and that file win.
+v4 baseline; where they differ, the v5/v6/v7 sections and that file win.
 
 | Area | v5 addition | Decision |
 |------|-------------|----------|
@@ -237,7 +245,7 @@ public struct GameEventView: Codable, Identifiable, Hashable, Sendable {
 
 ```swift
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 6 for this contract
+    public var schemaVersion: Int       // == 7 for this contract
     public var roads: [GridPoint]        // includes square; sorted y then x
     public var squareCells: [GridPoint] // subset of roads; sorted y then x
     public var day: Int                 // starts at 1

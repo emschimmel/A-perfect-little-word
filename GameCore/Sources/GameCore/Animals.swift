@@ -88,7 +88,7 @@ extension GameEngine {
         world.mice[m].journey = .init(points: choice.1.points)
     }
 
-    private func assignCats() {
+    func assignCats(createMissing: Bool = true) {
         for c in world.cats.indices where world.cats[c].homeID != nil && !world.houses.contains(where: { $0.id == world.cats[c].homeID }) {
             world.cats[c].homeID = nil
             world.cats[c].journey = nil
@@ -116,6 +116,7 @@ extension GameEngine {
             }
             emit(.catAssignedOrRehomed, severity: .normal)
         }
+        guard createMissing else { return }
         for h in world.houses.indices.sorted(by: { world.houses[$0].id < world.houses[$1].id }) {
             guard world.people.contains(where: { !$0.isDead && $0.homeID == world.houses[h].id }),
                   !world.cats.contains(where: { $0.homeID == world.houses[h].id }) else { continue }

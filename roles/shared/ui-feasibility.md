@@ -13,6 +13,12 @@ The original prototype did not cover D-210–D-216's settings, multiple saved
 games, exact mid-day save and restoration, or save management. Those require a
 versioned contract revision and fresh feasibility and visual checks.
 
+## Contract v7 (castle and worker routes)
+
+Castle position and remaining worker route are supplied as grid coordinates.
+GameCore tests exercise the data; 3D animation, rendering and cross-Mac visual
+checks have not been verified. A route does not expose sub-cell travel progress.
+
 ## Contract v6 (D-406)
 
 The snapshot adds `roads` and `squareCells` as ordered grid-point arrays;

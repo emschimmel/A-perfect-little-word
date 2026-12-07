@@ -12,7 +12,7 @@ import Testing
     @Test func starterVillage() {
         let world = World(seed: 42)
         let snapshot = world.snapshot()
-        #expect(snapshot.schemaVersion == 6)
+        #expect(snapshot.schemaVersion == 7)
         #expect(snapshot.day == 1 && snapshot.dayProgress == 0)
         #expect(snapshot.workers.count == 4 && snapshot.houses.count == 2)
         #expect(snapshot.workers.filter { $0.sex == .male }.count == 2)
@@ -116,6 +116,32 @@ import Testing
             let dinner = meal(Balance.dinnerMinute)
             print("FOOD day=\(day) start=\(start) main=\(main) breakfast=[\(breakfast)] collected=[\(production)] beforeDinner=\(beforeDinner) dinner=[\(dinner)] end=\(engine.world.houses.map(\.food)) mainEnd=\(engine.world.queenFood)")
             engine.advance(minutes: Balance.minutesPerDay - engine.world.minute)
+        }
+    }
+
+    @Test func hundredDaySoak() {
+        for seed in [UInt64(1), 12, 42, 1337] {
+        let engine = GameEngine(seed: seed)
+        for _ in 0..<100 {
+            engine.advance(minutes: Balance.minutesPerDay)
+            let snapshot = engine.snapshot
+            #expect(engine.world.failure == nil)
+            #expect(snapshot.resourceTotals.allSatisfy { $0.amount >= 0 })
+            #expect(snapshot.houses.allSatisfy { $0.householdBudget >= 0 && $0.inventory.allSatisfy { $0.amount >= 0 } && $0.residentIDs.count <= $0.capacity })
+            let positions = [engine.world.main.position] + engine.world.houses.map(\.position) + engine.world.buildings.map(\.position)
+            #expect(Set(positions).count == positions.count)
+            #expect(engine.world.houses.allSatisfy { house in
+                house.bricks >= 0 && engine.world.roads.contains { abs($0.x - house.position.x) + abs($0.y - house.position.y) == 1 }
+            })
+            #expect(engine.world.queenWood >= 0 && engine.world.queenIron >= 0 && engine.world.queenStone >= 0 && engine.world.queenBricks >= 0)
+            #expect(engine.world.coops.allSatisfy { $0.animals.count <= Balance.coopAnimalCapacity })
+            #expect(engine.world.people.allSatisfy { $0.carriedAmount >= 0 && $0.skills.allSatisfy { (0...Balance.maximumWorkSkill).contains($0.level) } })
+            if snapshot.isGameOver || engine.world.failure != nil { break }
+        }
+        let deaths = engine.world.events.filter { $0.kind == .villagerDeath }.map { event in
+            "day\(event.day):" + event.facts.compactMap { $0.text }.joined(separator: "/")
+        }
+        print("LONG-SOAK seed=\(seed) day=\(engine.world.day) alive=\(engine.world.people.filter { !$0.isDead }.count) population=\(engine.world.people.count) houses=\(engine.world.houses.count) buildings=\(engine.world.buildings.count + engine.world.houses.count + 1) dead=\(deaths) food=\(engine.world.houses.map(\.food)) queen=\(engine.world.queenFood) error=\(engine.world.failure ?? "none")")
         }
     }
 

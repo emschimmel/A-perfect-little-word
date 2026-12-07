@@ -73,6 +73,10 @@ public enum Balance {
     // TODO(design): Should gathering have a nonzero per-object duration?
     static let gatheringMinutesPerObject = 0
 
+    static let houseVacancyMinutes = 2 * minutesPerDay // D-281/D-282
+    static let maximumHouseLevel = 10 // D-46
+    static let automaticUpgradeGains = 5 // D-72/D-250
+
     // House slots by level (D-142).
     static func houseCapacity(level: Int) -> Int {
         switch level {
@@ -95,6 +99,29 @@ public enum Balance {
         }
     }
 
+    static let toolDurationDays = 10 // D-278/D-279
+    static let toolSkillBonus = 1 // D-265
+    static let pencilSkillChance = 0.01 // D-253
+    static let toolBasePrice = 300 // D-79
+    static let shovelPencilMinimumSkill = 10 // D-79
+    static let pickaxeMinimumSkill = 14 // D-79
+    static let gunMinimumSkill = 16 // D-79
+    static let nailsMinimumSkill = 6 // D-79
+
+    // Builder-led projects (D-268/D-310/D-311/D-313/D-322/D-385/D-386).
+    static let constructionCoinsPerLevel = 10
+    static let constructionWoodPerLevel = 10
+    static let constructionIronPerLevel = 5
+    static let constructionMasonryPerLevel = 5
+    static let constructionDiscountScale = 100
+    static let maximumConstructionWorkdays = 15
+    static let constructionIdleDays = 2
+    static let farmFenceUpgradeLevel = 13 // D-300/D-313
+    static let farmGrindingStoneUpgradeLevel = 15 // D-300/D-313
+    static let farmSpecialItemsPerUpgrade = 1 // D-313
+    static let brickCraftMinimumSkill = 6 // D-79
+    static let brickBasePrice = 300 // D-79
+
     // Market (D-267, D-317, D-318, D-354)
     static let firstMarketCost = 10 // D-404
     static let firstMarketWorkUnits = 100 // D-311
@@ -112,6 +139,7 @@ public enum Balance {
     static let birthChance = 0.10
     static let strictChildLimit = 2
     static let adoptionFee = 100 // D-45
+    static let extremeChildPenalty = 1000 // D-92/D-237
 
     // Cats and mice (D-60/D-178/D-191/D-199/D-200/D-201/D-202).
     static let mouseAppearanceChance = 0.02

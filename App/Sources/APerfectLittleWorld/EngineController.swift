@@ -6,6 +6,10 @@ import GameCore
 final class EngineController: ObservableObject {
     @Published private(set) var snapshot: WorldSnapshot
     @Published private(set) var failure: String?
+    @Published private(set) var events: [GameEventView] = []
+    @Published private(set) var notification: GameEventView?
+    private var knownEventIDs: Set<ID> = []
+    private var queuedNotifications: [GameEventView] = []
     let isMock: Bool
     private let engine: GameEngine?
     private var paused = false
@@ -23,7 +27,25 @@ final class EngineController: ObservableObject {
             self.engine = engine
             snapshot = engine.snapshot
         }
+        ingest(snapshot.newEvents)
         publishState()
+    }
+
+    func ingest(_ incoming: [GameEventView]) {
+        for event in incoming where knownEventIDs.insert(event.id).inserted {
+            events.insert(event, at: 0)
+            queuedNotifications.append(event)
+        }
+        showNextNotification()
+    }
+    func dismissNotification() {
+        notification = nil
+        showNextNotification()
+    }
+    private func showNextNotification() {
+        if notification == nil && !queuedNotifications.isEmpty {
+            notification = queuedNotifications.removeFirst()
+        }
     }
 
     func startClock() { lastTick = DispatchTime.now().uptimeNanoseconds }
@@ -42,6 +64,7 @@ final class EngineController: ObservableObject {
         if let engine {
             snapshot = engine.advance(minutes: minutes)
             failure = engine.world.failure
+            ingest(snapshot.newEvents)
         } else {
             let total = Int(snapshot.dayProgress * 1440) + minutes
             snapshot.day += total / 1440
