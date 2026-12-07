@@ -41,6 +41,9 @@ Purpose: make gameplay manageable by splitting rules into small, element-specifi
 - `market.md` — buying/selling visibility and rules
 - `school-playground.md` — school hours, playground after school
 - `events-log.md` — decided event catalog, localization, settings and notifications
+- `castle-court.md` — proposed castle map scene, interior rooms/navigation, bridge timing and jester tracker; D-343/D-344/D-346/D-347 confirmed, remaining Q-C03–Q-C09 open
+- `building-customization.md` — proposed door-popup color picker and five house skins; open decisions Q-BC01–Q-BC08
+- `seasons.md` — proposed seasonal visuals, weather, umbrella gear and winter/spring activities; season length/start confirmed (D-345), remaining Q-S02–Q-S11 open
 
 ## Rule for new gameplay details
 1. Add/confirm rule in `../01-game-designer.md` (D-xx, or `TODO(design)` if unknown).

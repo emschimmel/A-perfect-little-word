@@ -18,6 +18,10 @@ individual animal systems are in the linked specifications.
 - Fish are purely decorative and provide no gameplay effects (D-89); the pond
   can show them swimming and occasionally jumping.
 
+- Proposed seasons ([`seasons.md`](seasons.md)) can freeze the pond in winter
+  and add optional summer swimmers; interaction with fish (D-89) and movement is
+  `TODO(design)`.
+
 ## Open (`TODO(design)`)
 - Wild animal visual varieties and their distribution; the existing global
   gatherable-object replenishment rules still apply (D-62/D-69).

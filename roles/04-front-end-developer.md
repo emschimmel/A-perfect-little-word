@@ -342,6 +342,23 @@ their contents to scroll, while keeping the drawing proportional.
   and demo numbers above are presentation choices for the mockup, not new
   simulation rules.
 
+- **Castle and court (proposed):** [`specs/castle-court.md`](specs/castle-court.md)
+  covers the hill, moat, automatic drawbridge, road, eight main-building rooms
+  and the jester row in the bottom tracker. Crocodile danger, bridge timing and
+  queen-activity navigation are confirmed by D-343/D-344/D-347; the jester
+  cadence is confirmed by D-346. Wait for the remaining Q-C03–Q-C09 answers and
+  an agreed contract revision before implementing.
+- **Building customization (proposed):**
+  [`specs/building-customization.md`](specs/building-customization.md) adds a
+  door-popup color picker for all map buildings and an icon menu with five
+  alternative skins for houses. Proposed only: wait for Q-BC01–Q-BC08 and an
+  agreed contract revision before implementing.
+- **Seasons (proposed):** [`specs/seasons.md`](specs/seasons.md) adds summer,
+  autumn, winter and spring map visuals, rain/storm umbrellas, frozen pond and
+  winter/spring activities. Season length and the Summer Day 1 start are
+  confirmed by D-345. Wait for the remaining Q-S02–Q-S11 answers and an agreed
+  contract revision before implementing.
+
 ### Names and customization (UI)
 
 - The player can rename the village.

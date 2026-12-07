@@ -59,6 +59,7 @@
   .village-clock { display: flex; align-items: center; gap: 8px; padding: 5px 12px 5px 10px; background: #fff; border: 2px solid #e0e6f5; border-radius: 12px; }
   .village-clock .clock-icon { font-size: 22px; line-height: 1; }
   .village-clock .clock-time { font-size: 18px; font-weight: 800; color: #3a4a8f; font-variant-numeric: tabular-nums; }
+  .village-clock .clock-temp { font-size: 15px; font-weight: 800; color: #b06a1f; font-variant-numeric: tabular-nums; }
   .village-clock .sun-badge { margin-top: 0; padding: 4px 10px; font-size: 12px; }
   .clock { margin-top: 14px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
   .bar { flex: 1; min-width: 220px; height: 20px; background: #e9edf8; border-radius: 999px; overflow: hidden; border: 1px solid #d5dced; }
@@ -250,6 +251,86 @@
   .farm-worker { animation: farm-bob 2.2s ease-in-out infinite; }
   .house-door-hit { cursor:pointer; }
   .house-door-hit:hover { fill:rgba(255,255,255,0.22); }
+  /* Proposed seasons: mockup controls and map state (no game rules) */
+  .season-controls { display:flex; gap:8px 12px; align-items:center; flex-wrap:wrap; margin:6px 0 8px; padding:8px 12px; border:2px solid #dbe7f3; border-radius:14px; background:#fbfdff; }
+  .season-controls label { display:inline-flex; gap:6px; align-items:center; font-size:12px; font-weight:800; color:#5b6580; }
+  .season-controls select, .season-controls input[type=number] { padding:5px 8px; border:1px solid #cfdceb; border-radius:9px; background:#fff; color:#3a4a8f; font:inherit; font-size:12px; font-weight:700; }
+  .season-controls label.map-example-toggle { padding:4px 10px; }
+  .season-badge { padding:4px 10px; border-radius:999px; background:#f0f6ff; border:1px solid #cbdcf7; color:#3a4a8f; font-size:12px; font-weight:800; }
+  #villageSvg .season-only { display:none; }
+  #villageSvg.season-summer .season-summer, #villageSvg.season-autumn .season-autumn,
+  #villageSvg.season-winter .season-winter, #villageSvg.season-spring .season-spring,
+  #villageSvg.weather-rain .season-wet, #villageSvg.weather-storm .season-wet,
+  #villageSvg.weather-snow .season-snow, #villageSvg.demo-slip .season-slip { display:inline; }
+  #villageSvg.season-autumn .tree-canopy-a { fill:#e7b13f; }
+  #villageSvg.season-autumn .tree-canopy-b { fill:#c4692f; }
+  #villageSvg.season-autumn .tree-canopy-c { fill:#a63a2f; }
+  #villageSvg.season-spring .tree-canopy-a { fill:#7ac96f; }
+  #villageSvg.season-spring .tree-canopy-b { fill:#9add7f; }
+  #villageSvg.season-spring .tree-canopy-c { fill:#5fb562; }
+  #villageSvg.season-winter .tree-canopy { fill:#f7fbfd; stroke:#8a6a42; stroke-width:2.5; }
+  #villageSvg.season-autumn .bush-fill { fill:#c88736; }
+  #villageSvg.season-winter .bush-fill { fill:#e8f0f4; }
+  #villageSvg.season-spring .bush-fill { fill:#74c878; }
+  #villageSvg.season-winter #mapGround { fill:#edf5fa; }
+  #villageSvg.season-winter #pondFish { display:none; }
+  #villageSvg.season-winter .grass-patch { fill:#e2edf3; }
+  #villageSvg.season-autumn .grass-patch { fill:#d8e2b4; }
+  #villageSvg.season-spring .grass-patch { fill:#d6efc2; }
+  #villageSvg.weather-rain #mapGround, #villageSvg.weather-storm #mapGround { filter:saturate(0.82) brightness(0.97); }
+  #villageSvg.weather-heatwave #mapGround { filter:saturate(1.12) brightness(1.06); }
+  #villageSvg.weather-snow #mapGround { filter:saturate(0.9) brightness(1.03); }
+  .npc-umbrella { display:none; }
+  #villageSvg.weather-rain .npc-umbrella, #villageSvg.weather-storm .npc-umbrella { display:inline; }
+  /* Heatwave tints only the exposed skin; clothes and props keep their colour. */
+  #villageSvg.weather-heatwave [fill="#ffd7b3"] { fill:#d9a06f; }
+  #villageSvg.weather-heatwave [fill="#f2c9a0"] { fill:#cf9466; }
+  /* Animated snow: one group of flakes, only in winter with snow. */
+  #villageSvg.weather-snow #snowLayer { display:inline; }
+  #snowLayer circle { animation:snowfall 4.2s linear infinite; }
+  #snowLayer circle:nth-child(3n) { animation-duration:5.4s; animation-delay:-1.3s; }
+  #snowLayer circle:nth-child(4n) { animation-duration:3.5s; animation-delay:-2.2s; }
+  #snowLayer circle:nth-child(5n) { animation-delay:-3.1s; }
+  @keyframes snowfall { from { transform:translateY(-40px); } to { transform:translateY(600px); } }
+  /* Proposed castle: the lowered deck always lies across the moat. */
+  #villageSvg .bridge-down { display:inline; transform-origin:510px 218px; transition:transform .52s ease; }
+  #villageSvg .bridge-up { display:none; }
+  #villageSvg.bridge-closed .bridge-down,
+  #villageSvg.bridge-opening .bridge-down { transform:scaleY(.13); }
+  #villageSvg.bridge-open .bridge-down,
+  #villageSvg.bridge-closing .bridge-down { transform:scaleY(1); }
+  #villageSvg.bridge-closed .bridge-up { display:inline; }
+  .bridge-state { font-size:11px; font-weight:800; fill:#5b4a2a; }
+  /* Proposed building customization controls in both door popups */
+  .appearance-controls { display:flex; gap:10px; align-items:center; flex-wrap:wrap; padding:8px 12px; border-top:1px solid #eef2fb; background:#fafcff; }
+  .appearance-controls label { display:inline-flex; gap:6px; align-items:center; font-size:11px; font-weight:800; color:#7a86a3; text-transform:uppercase; }
+  .appearance-controls input[type=color] { width:34px; height:26px; padding:0; border:1px solid #cfdceb; border-radius:7px; background:#fff; cursor:pointer; }
+  .appearance-controls select { padding:5px 8px; border:1px solid #cfdceb; border-radius:9px; background:#fff; color:#3a4a8f; font:inherit; font-size:12px; font-weight:700; }
+  .appearance-note { font-size:10px; font-weight:700; color:#9aa3b6; }
+  .head-appearance { display:inline-flex; gap:6px; align-items:center; margin-left:6px; }
+  .head-appearance label { display:inline-flex; gap:5px; align-items:center; padding:2px 5px; border:1px solid #e4e9f4; border-radius:8px; background:#fff; }
+  .head-appearance input[type=color] { width:30px; height:24px; padding:0; border:1px solid #cfdceb; border-radius:6px; background:#fff; cursor:pointer; }
+  .head-appearance svg { display:block; width:16px; height:16px; }
+  .head-appearance .head-appearance-label { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+  .castle-room-tab { font-size:12px; }
+  .castle-room-tab.active { background:#b08a3a; border-color:#b08a3a; }
+  .castle-door-hit { cursor:pointer; }
+  .castle-door-hit:hover .castle-door-bg { filter:brightness(1.08); }
+  .castle-door-label { font-size:10px; font-weight:800; fill:#5b4a2a; pointer-events:none; }
+  .castle-queen-hit { cursor:pointer; }
+  /* Bottom overview panel: jester only here, never on the map */
+  .statusbar { align-items:center; }
+  .jester-tracker { display:inline-flex; gap:8px; align-items:center; padding:3px 10px; border-radius:999px; background:#fff6e4; border:1px solid #f0ddb8; color:#8a6a3a; font-size:12px; }
+  .jester-tracker strong { color:#7a5a10; }
+  .jester-icon { display:inline-block; font-size:17px; }
+  .jester-handstand .jester-icon { animation:jester-handstand 1.1s ease-in-out infinite; }
+  .jester-juggle .jester-icon { animation:jester-juggle 0.8s ease-in-out infinite; }
+  .jester-food .jester-icon { animation:jester-food 1.3s ease-in-out infinite; }
+  .jester-idle .jester-icon { animation:none; opacity:.65; }
+  .jester-idle { background:#f4f6fb; border-color:#dde4f0; color:#7a86a3; }
+  @keyframes jester-handstand { 0%,100% { transform:rotate(0deg); } 50% { transform:rotate(180deg); } }
+  @keyframes jester-juggle { 0%,100% { transform:translateY(0) rotate(-12deg); } 50% { transform:translateY(-4px) rotate(12deg); } }
+  @keyframes jester-food { 0%,100% { transform:scale(1) rotate(0); } 50% { transform:scale(1.18) rotate(-10deg); } }
   @media (max-width: 700px) { body { padding: 10px; } h1 { font-size: 24px; } .content { padding: 14px; } th, td { padding: 10px 8px; font-size: 12px; } .house-modal-head { flex-wrap:wrap; } .house-modal-stats { margin-left:0; justify-content:flex-start; } }
 </style>
 </head>
@@ -257,11 +338,12 @@
   <div class="window">
     <div class="topbar">
       <div class="toprow">
-        <h1>AI Game — <span class="day">Dag 3</span></h1>
+        <h1>AI Game — <span class="day">Dag 1</span></h1>
         <div class="controls">
           <div class="village-clock" title="Tijd in het dorp">
             <span id="clockSunMoon" class="clock-icon">☀️</span>
             <span id="villageTime" class="clock-time">00:00</span>
+            <span id="villageTemp" class="clock-temp" title="Temperatuur buiten">--°C</span>
             <span id="sunBadge" class="sun-badge sun-down">🌙 Zon is onder</span>
           </div>
           <button class="btn pause" id="pauseBtn" onclick="togglePause()">&#9208; Pauze</button>
@@ -301,6 +383,14 @@
           <span class="map-hint" id="mapZoomLabel">100%</span>
           <label class="map-example-toggle" title="Alleen om de mockup te bekijken: nog niet gebouwde voorbeelden tonen."><input type="checkbox" id="showExampleBuildings" onchange="setExampleBuildings(this.checked)"> Voorbeeldgebouwen tonen</label>
           <span class="map-hint">Klik en sleep om de kaart te verplaatsen. De kaart zoomt automatisch uit als er meer gebouwen bijkomen.</span>
+        </div>
+        <div class="season-controls" id="seasonControls" aria-label="Mockup: seizoen en weer">
+          <label>Seizoen <select id="seasonSelect" onchange="setDemoSeason(this.value)"><option value="summer">Zomer</option><option value="autumn">Herfst</option><option value="winter">Winter</option><option value="spring">Lente</option></select></label>
+          <label>Weer <select id="weatherSelect" onchange="setDemoWeather(this.value)"><option value="sunny">Goed weer</option><option value="heatwave">Hittegolf</option></select></label>
+          <span class="season-badge" id="slipBadge" title="Voorbeeld van de temperatuurgebaseerde struikelkans (D-350); nog geen spelregel.">gladheid 0%</span>
+          <label>Dag <input id="seasonDay" type="number" min="1" max="80" value="1" onchange="setDemoSeasonDay(this.value)"></label>
+          <label class="map-example-toggle" title="Alleen een voorbeeld van de voorgestelde struikelkans; geen spelregel."><input type="checkbox" id="slipDemo" onchange="setSlipDemo(this.checked)"> Struikel-demo</label>
+          <span class="season-badge" id="seasonBadge">Zomer · zonnig · dag 1</span>
         </div>
         <div class="map-example-note" id="exampleBuildingsNote">Deze voorbeeldgebouwen zijn nog niet gebouwd. Ze staan alleen op de kaart om hun interieur te kunnen bekijken; ze tellen niet mee voor het dorp.</div>
         <div class="stock-strip" id="resourceSummary">
@@ -362,11 +452,11 @@
 
             <!-- grass -->
             <rect id="mapGround" x="0" y="0" width="1000" height="560" fill="#cfeab2"/>
-            <ellipse cx="140" cy="120" rx="190" ry="100" fill="#dcedbf" />
-            <ellipse cx="820" cy="120" rx="200" ry="105" fill="#dcedbf" />
-            <ellipse cx="500" cy="450" rx="290" ry="120" fill="#dcedbf" />
-            <ellipse cx="820" cy="430" rx="180" ry="95" fill="#d7e8b8" />
-            <ellipse cx="260" cy="470" rx="170" ry="80" fill="#d9eab8" />
+            <ellipse cx="140" cy="120" rx="190" ry="100" class="grass-patch" fill="#dcedbf" />
+            <ellipse cx="820" cy="120" rx="200" ry="105" class="grass-patch" fill="#dcedbf" />
+            <ellipse cx="500" cy="450" rx="290" ry="120" class="grass-patch" fill="#dcedbf" />
+            <ellipse cx="820" cy="430" rx="180" ry="95" class="grass-patch" fill="#d7e8b8" />
+            <ellipse cx="260" cy="470" rx="170" ry="80" class="grass-patch" fill="#d9eab8" />
 
             <!-- little flowers in grass -->
             <g fill="#ffb7d5">
@@ -382,8 +472,8 @@
             <!-- paths -->
             <path d="M 110 470 C 220 420, 300 390, 420 345 S 650 280, 760 285 S 900 300, 940 265" fill="none" stroke="#eadfbe" stroke-width="58" stroke-linecap="round"/>
             <path d="M 110 470 C 220 420, 300 390, 420 345 S 650 280, 760 285 S 900 300, 940 265" fill="none" stroke="#f7f1dc" stroke-width="40" stroke-linecap="round"/>
-            <path d="M 420 345 C 430 285, 435 245, 470 185" fill="none" stroke="#eadfbe" stroke-width="50" stroke-linecap="round"/>
-            <path d="M 420 345 C 430 285, 435 245, 470 185" fill="none" stroke="#f7f1dc" stroke-width="34" stroke-linecap="round"/>
+            <path d="M 510 258 C 500 292, 458 322, 420 345" fill="none" stroke="#eadfbe" stroke-width="50" stroke-linecap="round"/>
+            <path d="M 510 258 C 500 292, 458 322, 420 345" fill="none" stroke="#f7f1dc" stroke-width="34" stroke-linecap="round"/>
             <path d="M 700 285 C 700 340, 700 390, 700 450" fill="none" stroke="#eadfbe" stroke-width="46" stroke-linecap="round"/>
             <path d="M 700 285 C 700 340, 700 390, 700 450" fill="none" stroke="#f7f1dc" stroke-width="30" stroke-linecap="round"/>
             <!-- little stones on path -->
@@ -450,160 +540,327 @@
                   <path d="M194 395 L190 390 M210 395 L214 390" fill="none" stroke="#dff8ff" stroke-width="1.5" stroke-linecap="round"/>
                 </g>
               </g>
+
+              <!-- Proposed seasonal pond states: winter ice and optional summer swimmers -->
+              <g id="pondIce" class="season-only season-winter" pointer-events="none">
+                <ellipse cx="165" cy="400" rx="100" ry="60" fill="#dff2fb" opacity="0.92"/>
+                <path d="M95 390 L145 402 L120 425 M205 375 L180 398 L225 418 M135 425 L165 410 L195 435" fill="none" stroke="#a9d9ef" stroke-width="2.5" stroke-linecap="round"/>
+                <text x="165" y="400" text-anchor="middle" font-size="11" font-weight="800" fill="#5b93b8">dichtgevroren vijver</text>
+              </g>
+              <g id="pondSwimmers" class="season-only season-summer" pointer-events="none">
+                <g transform="translate(140,392)">
+                  <circle cx="0" cy="-4" r="6" fill="#ffd7b3"/><path d="M-7 3 Q0 -2 7 3 L6 10 Q0 13 -6 10 Z" fill="#ff8fa0"/>
+                  <line x1="-7" y1="0" x2="-17" y2="-5" stroke="#ffd7b3" stroke-width="3" stroke-linecap="round"/>
+                  <line x1="7" y1="0" x2="17" y2="-5" stroke="#ffd7b3" stroke-width="3" stroke-linecap="round"/>
+                </g>
+                <g transform="translate(195,415)">
+                  <circle cx="0" cy="-4" r="6" fill="#ffd7b3"/><path d="M-7 3 Q0 -2 7 3 L6 10 Q0 13 -6 10 Z" fill="#8fd3ff"/>
+                  <line x1="-7" y1="0" x2="-17" y2="-5" stroke="#ffd7b3" stroke-width="3" stroke-linecap="round"/>
+                  <line x1="7" y1="0" x2="17" y2="-5" stroke="#ffd7b3" stroke-width="3" stroke-linecap="round"/>
+                </g>
+                <text x="165" y="365" text-anchor="middle" font-size="10" font-weight="800" fill="#4f8a9b">zwemmers (optioneel)</text>
+              </g>
             </g>
 
             <!-- trees back -->
             <g filter="url(#softShadow)">
               <g transform="translate(60,70)">
                 <rect x="22" y="44" width="16" height="30" rx="5" fill="#9a6a42"/>
-                <ellipse cx="30" cy="28" rx="30" ry="26" fill="#63b86a"/>
-                <ellipse cx="18" cy="40" rx="20" ry="17" fill="#7dcd7d"/>
-                <ellipse cx="44" cy="42" rx="18" ry="15" fill="#55a95f"/>
+                <ellipse cx="30" cy="28" rx="30" ry="26" class="tree-canopy tree-canopy-a" fill="#63b86a"/>
+                <ellipse cx="18" cy="40" rx="20" ry="17" class="tree-canopy tree-canopy-b" fill="#7dcd7d"/>
+                <ellipse cx="44" cy="42" rx="18" ry="15" class="tree-canopy tree-canopy-c" fill="#55a95f"/>
                 <circle cx="22" cy="24" r="4" fill="#f09ab8"/><circle cx="42" cy="30" r="3" fill="#f09ab8"/>
               </g>
               <g transform="translate(860,45)">
                 <rect x="22" y="44" width="16" height="30" rx="5" fill="#9a6a42"/>
-                <ellipse cx="30" cy="28" rx="30" ry="26" fill="#63b86a"/>
-                <ellipse cx="18" cy="40" rx="20" ry="17" fill="#7dcd7d"/>
-                <ellipse cx="44" cy="42" rx="18" ry="15" fill="#55a95f"/>
+                <ellipse cx="30" cy="28" rx="30" ry="26" class="tree-canopy tree-canopy-a" fill="#63b86a"/>
+                <ellipse cx="18" cy="40" rx="20" ry="17" class="tree-canopy tree-canopy-b" fill="#7dcd7d"/>
+                <ellipse cx="44" cy="42" rx="18" ry="15" class="tree-canopy tree-canopy-c" fill="#55a95f"/>
               </g>
               <g transform="translate(920,330)">
                 <rect x="22" y="44" width="16" height="30" rx="5" fill="#9a6a42"/>
-                <ellipse cx="30" cy="28" rx="30" ry="26" fill="#63b86a"/>
-                <ellipse cx="18" cy="40" rx="20" ry="17" fill="#7dcd7d"/>
-                <ellipse cx="44" cy="42" rx="18" ry="15" fill="#55a95f"/>
+                <ellipse cx="30" cy="28" rx="30" ry="26" class="tree-canopy tree-canopy-a" fill="#63b86a"/>
+                <ellipse cx="18" cy="40" rx="20" ry="17" class="tree-canopy tree-canopy-b" fill="#7dcd7d"/>
+                <ellipse cx="44" cy="42" rx="18" ry="15" class="tree-canopy tree-canopy-c" fill="#55a95f"/>
               </g>
               <g transform="translate(25,250)">
                 <rect x="18" y="38" width="14" height="26" rx="4" fill="#9a6a42"/>
-                <ellipse cx="25" cy="24" rx="26" ry="22" fill="#70c273"/>
-                <ellipse cx="14" cy="36" rx="16" ry="14" fill="#84d286"/>
-                <ellipse cx="38" cy="36" rx="15" ry="13" fill="#5cab63"/>
+                <ellipse cx="25" cy="24" rx="26" ry="22" class="tree-canopy tree-canopy-a" fill="#70c273"/>
+                <ellipse cx="14" cy="36" rx="16" ry="14" class="tree-canopy tree-canopy-b" fill="#84d286"/>
+                <ellipse cx="38" cy="36" rx="15" ry="13" class="tree-canopy tree-canopy-c" fill="#5cab63"/>
               </g>
             </g>
 
             <!-- Bushes and foreground trees, behind all map labels -->
             <g id="bushLayer" pointer-events="none">
               <g transform="translate(430,85) scale(0.84)" filter="url(#shadow)">
-              <ellipse cx="10" cy="148" rx="28" ry="18" fill="url(#bush)"/>
-              <ellipse cx="160" cy="148" rx="28" ry="18" fill="url(#bush)"/>
+              <ellipse cx="10" cy="148" rx="28" ry="18" class="bush-fill" fill="url(#bush)"/>
+              <ellipse cx="160" cy="148" rx="28" ry="18" class="bush-fill" fill="url(#bush)"/>
               </g>
               <g transform="translate(150,205) scale(0.78)" filter="url(#shadow)">
-                <ellipse cx="8" cy="140" rx="26" ry="16" fill="url(#bush)"/>
-                <ellipse cx="152" cy="142" rx="28" ry="17" fill="url(#bush)"/>
+                <ellipse cx="8" cy="140" rx="26" ry="16" class="bush-fill" fill="url(#bush)"/>
+                <ellipse cx="152" cy="142" rx="28" ry="17" class="bush-fill" fill="url(#bush)"/>
               </g>
               <g transform="translate(660,210) scale(0.78)" filter="url(#shadow)">
-                <ellipse cx="8" cy="140" rx="26" ry="16" fill="url(#bush)"/>
-                <ellipse cx="152" cy="142" rx="28" ry="17" fill="url(#bush)"/>
+                <ellipse cx="8" cy="140" rx="26" ry="16" class="bush-fill" fill="url(#bush)"/>
+                <ellipse cx="152" cy="142" rx="28" ry="17" class="bush-fill" fill="url(#bush)"/>
               </g>
               <g transform="translate(360,355) scale(0.92)" filter="url(#shadow)">
-                <ellipse cx="8" cy="122" rx="22" ry="14" fill="url(#bush)"/>
-                <ellipse cx="132" cy="124" rx="24" ry="15" fill="url(#bush)"/>
+                <ellipse cx="8" cy="122" rx="22" ry="14" class="bush-fill" fill="url(#bush)"/>
+                <ellipse cx="132" cy="124" rx="24" ry="15" class="bush-fill" fill="url(#bush)"/>
               </g>
               <g transform="translate(555,380) scale(0.92)" filter="url(#shadow)">
-                <ellipse cx="8" cy="116" rx="22" ry="14" fill="url(#bush)"/>
-                <ellipse cx="122" cy="118" rx="22" ry="14" fill="url(#bush)"/>
+                <ellipse cx="8" cy="116" rx="22" ry="14" class="bush-fill" fill="url(#bush)"/>
+                <ellipse cx="122" cy="118" rx="22" ry="14" class="bush-fill" fill="url(#bush)"/>
               </g>
               <g transform="translate(820,265) scale(0.92)" filter="url(#shadow)">
-                <ellipse cx="8" cy="116" rx="22" ry="14" fill="url(#bush)"/>
-                <ellipse cx="122" cy="118" rx="22" ry="14" fill="url(#bush)"/>
+                <ellipse cx="8" cy="116" rx="22" ry="14" class="bush-fill" fill="url(#bush)"/>
+                <ellipse cx="122" cy="118" rx="22" ry="14" class="bush-fill" fill="url(#bush)"/>
               </g>
               <g filter="url(#softShadow)">
                 <g transform="translate(260,30)">
                   <rect x="18" y="38" width="14" height="26" rx="4" fill="#9a6a42"/>
-                  <ellipse cx="25" cy="24" rx="26" ry="22" fill="#70c273"/>
-                  <ellipse cx="14" cy="36" rx="16" ry="14" fill="#84d286"/>
-                  <ellipse cx="38" cy="36" rx="15" ry="13" fill="#5cab63"/>
+                  <ellipse cx="25" cy="24" rx="26" ry="22" class="tree-canopy tree-canopy-a" fill="#70c273"/>
+                  <ellipse cx="14" cy="36" rx="16" ry="14" class="tree-canopy tree-canopy-b" fill="#84d286"/>
+                  <ellipse cx="38" cy="36" rx="15" ry="13" class="tree-canopy tree-canopy-c" fill="#5cab63"/>
                 </g>
                 <g transform="translate(18,450)">
                   <rect x="18" y="38" width="14" height="26" rx="4" fill="#9a6a42"/>
-                  <ellipse cx="25" cy="24" rx="26" ry="22" fill="#70c273"/>
-                  <ellipse cx="14" cy="36" rx="16" ry="14" fill="#84d286"/>
-                  <ellipse cx="38" cy="36" rx="15" ry="13" fill="#5cab63"/>
+                  <ellipse cx="25" cy="24" rx="26" ry="22" class="tree-canopy tree-canopy-a" fill="#70c273"/>
+                  <ellipse cx="14" cy="36" rx="16" ry="14" class="tree-canopy tree-canopy-b" fill="#84d286"/>
+                  <ellipse cx="38" cy="36" rx="15" ry="13" class="tree-canopy tree-canopy-c" fill="#5cab63"/>
                 </g>
                 <g transform="translate(930,450)">
                   <rect x="18" y="38" width="14" height="26" rx="4" fill="#9a6a42"/>
-                  <ellipse cx="25" cy="24" rx="26" ry="22" fill="#70c273"/>
-                  <ellipse cx="14" cy="36" rx="16" ry="14" fill="#84d286"/>
-                  <ellipse cx="38" cy="36" rx="15" ry="13" fill="#5cab63"/>
+                  <ellipse cx="25" cy="24" rx="26" ry="22" class="tree-canopy tree-canopy-a" fill="#70c273"/>
+                  <ellipse cx="14" cy="36" rx="16" ry="14" class="tree-canopy tree-canopy-b" fill="#84d286"/>
+                  <ellipse cx="38" cy="36" rx="15" ry="13" class="tree-canopy tree-canopy-c" fill="#5cab63"/>
                 </g>
-                <ellipse cx="320" cy="345" rx="24" ry="14" fill="url(#bush)"/>
-                <ellipse cx="735" cy="350" rx="22" ry="13" fill="url(#bush)"/>
-                <ellipse cx="560" cy="470" rx="24" ry="14" fill="url(#bush)"/>
+                <ellipse cx="320" cy="345" rx="24" ry="14" class="bush-fill" fill="url(#bush)"/>
+                <ellipse cx="735" cy="350" rx="22" ry="13" class="bush-fill" fill="url(#bush)"/>
+                <ellipse cx="560" cy="470" rx="24" ry="14" class="bush-fill" fill="url(#bush)"/>
               </g>
             </g>
 
-            <!-- MAIN BUILDING -->
+            <!-- Proposed castle setting: hill, moat and swimming crocodiles -->
+            <g id="castleHill" pointer-events="none">
+              <ellipse cx="510" cy="240" rx="168" ry="88" fill="#8dc27b" opacity="0.95"/>
+              <ellipse cx="510" cy="246" rx="151" ry="78" fill="url(#water)" stroke="#7fc9ea" stroke-width="4"/>
+              <path d="M370 230 C410 210 450 222 490 210 M570 215 C610 205 640 220 654 232" fill="none" stroke="#dcf7ff" stroke-width="3" stroke-linecap="round" opacity="0.8"/>
+              <ellipse cx="510" cy="234" rx="123" ry="61" fill="#a9d78e" stroke="#8cbf72" stroke-width="3"/>
+              <g id="crocodiles">
+                <g transform="translate(398,246)">
+                  <animateTransform attributeName="transform" type="translate" additive="sum" dur="9s" repeatCount="indefinite" values="-14 0; 18 -3; -14 0"/>
+                  <ellipse cx="0" cy="0" rx="17" ry="7" fill="#4f8a55" stroke="#356b3b" stroke-width="1.5"/>
+                  <polygon points="12,-2 27,0 12,4" fill="#4f8a55" stroke="#356b3b" stroke-width="1.5"/>
+                  <path d="M17 0 L19 3 L21 0 L23 3" fill="none" stroke="#fff8dc" stroke-width="1"/>
+                  <circle cx="6" cy="-5" r="2.6" fill="#7fc46f" stroke="#356b3b" stroke-width="1"/>
+                  <circle cx="6" cy="-5" r="1" fill="#222"/>
+                  <path d="M-16 0 L-27 -6 L-24 0 L-27 6 Z" fill="#4f8a55" stroke="#356b3b" stroke-width="1.5"/>
+                </g>
+                <g transform="translate(617,254) scale(-1,1)">
+                  <animateTransform attributeName="transform" type="translate" additive="sum" dur="11s" repeatCount="indefinite" values="10 0; -20 4; 10 0"/>
+                  <ellipse cx="0" cy="0" rx="16" ry="6.5" fill="#5f9a58" stroke="#3d7441" stroke-width="1.5"/>
+                  <polygon points="11,-2 25,0 11,4" fill="#5f9a58" stroke="#3d7441" stroke-width="1.5"/>
+                  <path d="M16 0 L18 3 L20 0 L22 3" fill="none" stroke="#fff8dc" stroke-width="1"/>
+                  <circle cx="5" cy="-5" r="2.5" fill="#8fd07c" stroke="#3d7441" stroke-width="1"/>
+                  <circle cx="5" cy="-5" r="1" fill="#222"/>
+                  <path d="M-15 0 L-25 -5 L-22 0 L-25 5 Z" fill="#5f9a58" stroke="#3d7441" stroke-width="1.5"/>
+                </g>
+              </g>
+              <text x="510" y="306" text-anchor="middle" font-size="10" font-weight="800" fill="#4f8a55">gracht met krokodillen · alleen gevaarlijk als iemand zwemt</text>
+            </g>
+
+            <!-- Proposed seasonal map layers -->
+            <g id="leafLayer" class="season-only season-autumn" pointer-events="none">
+              <path d="M95 168 q8 -8 14 0 q-8 8 -14 0" fill="#e0a33a"/><path d="M128 182 q7 -7 13 0 q-7 7 -13 0" fill="#b9522f"/>
+              <path d="M886 112 q8 -8 14 0 q-8 8 -14 0" fill="#d98a2f"/><path d="M915 96 q7 -7 13 0 q-7 7 -13 0" fill="#a83b30"/>
+              <path d="M268 92 q8 -8 14 0 q-8 8 -14 0" fill="#e0a33a"/><path d="M44 315 q7 -7 13 0 q-7 7 -13 0" fill="#b9522f"/>
+              <path d="M560 520 q8 -8 14 0 q-8 8 -14 0" fill="#d98a2f"/><path d="M760 530 q7 -7 13 0 q-7 7 -13 0" fill="#a83b30"/>
+              <text x="500" y="540" text-anchor="middle" font-size="10" font-weight="800" fill="#a06a2a">herfstbladeren</text>
+            </g>
+            <g id="nestLayer" class="season-only season-spring" pointer-events="none">
+              <g transform="translate(88,92)"><ellipse rx="11" ry="6" fill="#9a6a42" stroke="#6f4a2e" stroke-width="2"/><circle cx="-3" cy="-2" r="2.5" fill="#f2e3c0"/><circle cx="3" cy="-1" r="2.5" fill="#f2e3c0"/></g>
+              <g transform="translate(890,68)"><ellipse rx="11" ry="6" fill="#9a6a42" stroke="#6f4a2e" stroke-width="2"/><circle cx="-3" cy="-2" r="2.5" fill="#f2e3c0"/><circle cx="3" cy="-1" r="2.5" fill="#f2e3c0"/></g>
+              <g transform="translate(945,352)"><ellipse rx="11" ry="6" fill="#9a6a42" stroke="#6f4a2e" stroke-width="2"/><circle cx="-3" cy="-2" r="2.5" fill="#f2e3c0"/><circle cx="3" cy="-1" r="2.5" fill="#f2e3c0"/></g>
+              <text x="500" y="540" text-anchor="middle" font-size="10" font-weight="800" fill="#5f9a58">vogelnesten in de bomen</text>
+            </g>
+            <g id="winterActivities" class="season-only season-winter" pointer-events="none">
+              <g transform="translate(60,485)">
+                <path d="M-10 35 Q35 -5 85 35 Z" fill="#f7fbfd" stroke="#cfe2ee" stroke-width="2"/>
+                <g transform="translate(30,20)"><circle cy="-8" r="5" fill="#ffd7b3"/><path d="M-6 0 Q0 -5 6 0 L5 12 Q0 15 -5 12 Z" fill="#ff9fb0"/><rect x="-11" y="6" width="22" height="5" rx="2" fill="#b08a3a"/></g>
+                <text x="38" y="58" text-anchor="middle" font-size="10" font-weight="800" fill="#5b8def">sleden (kinderen)</text>
+              </g>
+              <g transform="translate(165,405)">
+                <circle cy="-8" r="5" fill="#ffd7b3"/><path d="M-6 0 Q0 -5 6 0 L5 12 Q0 15 -5 12 Z" fill="#8fd3ff"/>
+                <line x1="-8" y1="12" x2="-14" y2="18" stroke="#8a6a42" stroke-width="2"/><line x1="8" y1="12" x2="14" y2="18" stroke="#8a6a42" stroke-width="2"/>
+                <text x="0" y="-20" text-anchor="middle" font-size="10" font-weight="800" fill="#4f8a9b">schaatsen</text>
+              </g>
+              <g transform="translate(790,470)">
+                <circle cy="-8" r="5" fill="#ffd7b3"/><path d="M-6 0 Q0 -5 6 0 L5 12 Q0 15 -5 12 Z" fill="#b5464a"/>
+                <circle cx="13" cy="2" r="4" fill="#f7fbfd" stroke="#cfe2ee" stroke-width="1.5"/>
+                <circle cx="-13" cy="8" r="4" fill="#f7fbfd" stroke="#cfe2ee" stroke-width="1.5"/>
+                <text x="0" y="-20" text-anchor="middle" font-size="10" font-weight="800" fill="#a94a4a">sneeuwballengevecht</text>
+              </g>
+            </g>
+            <g id="slipDemoScene" class="season-only season-slip" pointer-events="none">
+              <g transform="translate(420,500)">
+                <circle cx="0" cy="0" r="5" fill="#ffd7b3"/><path d="M-5 5 Q0 0 5 5 L10 12 L-10 14 Z" fill="#c98f63" transform="rotate(72)"/>
+                <text x="0" y="-14" text-anchor="middle" font-size="11" font-weight="800" fill="#b54848">gegleden!</text>
+              </g>
+            </g>
+            <g id="snowLayer" class="season-only season-snow" pointer-events="none" aria-hidden="true">
+              <circle cx="60" cy="20" r="3.4" fill="#fff"/><circle cx="130" cy="80" r="2.6" fill="#fff"/><circle cx="210" cy="30" r="3" fill="#fff"/>
+              <circle cx="290" cy="110" r="2.4" fill="#fff"/><circle cx="370" cy="50" r="3.2" fill="#fff"/><circle cx="450" cy="120" r="2.8" fill="#fff"/>
+              <circle cx="530" cy="35" r="3.4" fill="#fff"/><circle cx="610" cy="95" r="2.6" fill="#fff"/><circle cx="690" cy="25" r="3" fill="#fff"/>
+              <circle cx="770" cy="105" r="2.4" fill="#fff"/><circle cx="850" cy="45" r="3.2" fill="#fff"/><circle cx="930" cy="115" r="2.8" fill="#fff"/>
+              <circle cx="90" cy="190" r="2.8" fill="#fff"/><circle cx="180" cy="250" r="3.2" fill="#fff"/><circle cx="260" cy="170" r="2.4" fill="#fff"/>
+              <circle cx="340" cy="230" r="3" fill="#fff"/><circle cx="430" cy="180" r="2.6" fill="#fff"/><circle cx="520" cy="250" r="3.4" fill="#fff"/>
+              <circle cx="600" cy="190" r="2.8" fill="#fff"/><circle cx="700" cy="245" r="3.1" fill="#fff"/><circle cx="800" cy="175" r="2.5" fill="#fff"/>
+              <circle cx="890" cy="230" r="3.2" fill="#fff"/><circle cx="120" cy="330" r="3" fill="#fff"/><circle cx="230" cy="390" r="2.6" fill="#fff"/>
+              <circle cx="320" cy="330" r="3.4" fill="#fff"/><circle cx="420" cy="400" r="2.8" fill="#fff"/><circle cx="510" cy="345" r="3" fill="#fff"/>
+              <circle cx="620" cy="405" r="3.2" fill="#fff"/><circle cx="720" cy="340" r="2.4" fill="#fff"/><circle cx="820" cy="395" r="3" fill="#fff"/>
+              <circle cx="910" cy="350" r="2.7" fill="#fff"/><circle cx="70" cy="460" r="3.1" fill="#fff"/><circle cx="170" cy="510" r="2.5" fill="#fff"/>
+              <circle cx="280" cy="465" r="3.3" fill="#fff"/><circle cx="380" cy="520" r="2.8" fill="#fff"/><circle cx="490" cy="470" r="3" fill="#fff"/>
+              <circle cx="590" cy="525" r="2.6" fill="#fff"/><circle cx="700" cy="475" r="3.2" fill="#fff"/><circle cx="810" cy="520" r="2.9" fill="#fff"/>
+              <circle cx="920" cy="470" r="3.1" fill="#fff"/>
+            </g>
+            <g id="springBabies" class="season-only season-spring" pointer-events="none">
+              <g transform="translate(710,505)"><circle r="4" fill="#fff4c2" stroke="#d8c66a" stroke-width="1"/><polygon points="3,0 9,-2 9,2" fill="#ffd96a"/><circle cx="-1" cy="-1" r="0.7" fill="#333"/></g>
+              <g transform="translate(730,512)"><circle r="4" fill="#fff4c2" stroke="#d8c66a" stroke-width="1"/><polygon points="3,0 9,-2 9,2" fill="#ffd96a"/><circle cx="-1" cy="-1" r="0.7" fill="#333"/></g>
+              <g transform="translate(750,503)"><circle r="4" fill="#fff4c2" stroke="#d8c66a" stroke-width="1"/><polygon points="3,0 9,-2 9,2" fill="#ffd96a"/><circle cx="-1" cy="-1" r="0.7" fill="#333"/></g>
+              <text x="735" y="535" text-anchor="middle" font-size="10" font-weight="800" fill="#5f9a58">meer baby’s in de lente</text>
+            </g>
+            <g id="umbrellaBadge" class="season-only season-wet" pointer-events="none">
+              <g transform="translate(900,520)"><rect x="-72" y="-16" width="144" height="30" rx="10" fill="#fff6e4" stroke="#f0ddb8"/><text x="0" y="5" text-anchor="middle" font-size="10" font-weight="800" fill="#8a6a3a">☂ paraplu’s voor iedereen</text></g>
+            </g>
+
+            <!-- MAIN BUILDING (castle with two towers and a large gate) -->
             <g id="mainBuildingMap" transform="translate(430,85) scale(0.84)" filter="url(#shadow)">
-              <!-- house body -->
-              <rect x="10" y="55" width="150" height="95" rx="12" fill="#fff9e3" stroke="#ecdca8" stroke-width="2.5"/>
-              <rect x="120" y="55" width="40" height="95" rx="10" fill="#f7efc8" opacity="0.45"/>
-              <!-- roof -->
-              <polygon points="-5,58 85,-8 175,58" fill="url(#roofGold)" stroke="#d8aa2f" stroke-width="2.5"/>
-              <polygon points="20,58 85,8 150,58" fill="none" stroke="#ffeaa8" stroke-width="2" opacity="0.7"/>
-              <!-- banner flags -->
-              <line x1="30" y1="25" x2="140" y2="25" stroke="#d8b86a" stroke-width="2"/>
-              <path d="M45 25 L55 25 L50 40 Z" fill="#ff9fb0"/>
-              <path d="M65 25 L75 25 L70 40 Z" fill="#9fd3ff"/>
-              <path d="M85 25 L95 25 L90 40 Z" fill="#b3efb0"/>
-              <path d="M105 25 L115 25 L110 40 Z" fill="#ffcf8a"/>
-              <!-- chimney -->
-              <rect x="130" y="10" width="18" height="34" rx="3" fill="#e2c8b2" stroke="#cfae95" stroke-width="2"/>
-              <rect x="127" y="8" width="24" height="6" rx="2" fill="#d8bca7" stroke="#cfae95" stroke-width="1.5"/>
-              <ellipse cx="148" cy="0" rx="8" ry="5" fill="#f3f7fb" opacity="0.9"/>
-              <ellipse cx="158" cy="-10" rx="10" ry="6" fill="#f3f7fb" opacity="0.8"/>
-              <ellipse cx="170" cy="-22" rx="8" ry="5" fill="#f3f7fb" opacity="0.65"/>
-              <!-- windows -->
-              <g>
-                <rect x="28" y="78" width="30" height="28" rx="6" fill="#dff4ff" stroke="#9fc7ea" stroke-width="2"/>
-                <line x1="43" y1="78" x2="43" y2="106" stroke="#9fc7ea" stroke-width="2"/>
-                <line x1="28" y1="92" x2="58" y2="92" stroke="#9fc7ea" stroke-width="2"/>
-                <rect x="24" y="78" width="4" height="28" rx="2" fill="#7ecf96"/>
-                <rect x="58" y="78" width="4" height="28" rx="2" fill="#7ecf96"/>
+              <!-- left tower -->
+              <rect x="2" y="52" width="42" height="100" rx="5" data-color-part="main" fill="#f3e9cf" stroke="#b9a878" stroke-width="2.5"/>
+              <g data-color-part="main" fill="#f3e9cf" stroke="#b9a878" stroke-width="2.5">
+                <rect x="0" y="42" width="12" height="12" rx="2"/>
+                <rect x="17" y="42" width="12" height="12" rx="2"/>
+                <rect x="34" y="42" width="12" height="12" rx="2"/>
               </g>
-              <g>
-                <rect x="112" y="78" width="30" height="28" rx="6" fill="#dff4ff" stroke="#9fc7ea" stroke-width="2"/>
-                <line x1="127" y1="78" x2="127" y2="106" stroke="#9fc7ea" stroke-width="2"/>
-                <line x1="112" y1="92" x2="142" y2="92" stroke="#9fc7ea" stroke-width="2"/>
-                <rect x="108" y="78" width="4" height="28" rx="2" fill="#7ecf96"/>
-                <rect x="142" y="78" width="4" height="28" rx="2" fill="#7ecf96"/>
+              <path d="M1 44 L23 2 L45 44 Z" data-roof-part="main" fill="url(#roofBlue)" stroke="#4f6fbf" stroke-width="2.5"/>
+              <line x1="23" y1="2" x2="23" y2="-9" stroke="#8a6a10" stroke-width="2.2" stroke-linecap="round"/>
+              <path d="M23 -9 L38 -4 L23 1 Z" fill="#ff9fb0" stroke="#e07a8f" stroke-width="1"/>
+              <g stroke="#d8c9a2" stroke-width="1.4" opacity="0.85">
+                <path d="M2 82 H44 M2 106 H44 M2 130 H44"/>
+                <path d="M14 52 V82 M32 82 V106 M14 106 V130 M32 130 V152"/>
               </g>
-              <!-- door -->
-              <rect x="70" y="95" width="30" height="55" rx="10" fill="#c98f63" stroke="#8d6542" stroke-width="2.5"/>
-              <circle cx="94" cy="124" r="2.8" fill="#ffe59a"/>
-              <rect x="76" y="101" width="18" height="14" rx="5" fill="#e8c79a" opacity="0.5"/>
-              <rect class="place-door-hit" x="70" y="95" width="30" height="55" rx="10" fill="rgba(255,255,255,0)" onclick="event.stopPropagation(); openPlaceInterior('main')">
-                <title>Klik om de troonzaal van het hoofdgebouw te bekijken</title>
+              <g fill="#5f93ea" opacity="0.55">
+                <rect x="13" y="70" width="6" height="16" rx="3"/>
+                <rect x="27" y="70" width="6" height="16" rx="3"/>
+                <rect x="13" y="116" width="6" height="16" rx="3"/>
+                <rect x="27" y="116" width="6" height="16" rx="3"/>
+              </g>
+
+              <!-- right tower -->
+              <rect x="146" y="52" width="42" height="100" rx="5" data-color-part="main" fill="#f3e9cf" stroke="#b9a878" stroke-width="2.5"/>
+              <g data-color-part="main" fill="#f3e9cf" stroke="#b9a878" stroke-width="2.5">
+                <rect x="144" y="42" width="12" height="12" rx="2"/>
+                <rect x="161" y="42" width="12" height="12" rx="2"/>
+                <rect x="178" y="42" width="12" height="12" rx="2"/>
+              </g>
+              <path d="M145 44 L167 2 L189 44 Z" data-roof-part="main" fill="url(#roofBlue)" stroke="#4f6fbf" stroke-width="2.5"/>
+              <line x1="167" y1="2" x2="167" y2="-9" stroke="#8a6a10" stroke-width="2.2" stroke-linecap="round"/>
+              <path d="M167 -9 L182 -4 L167 1 Z" fill="#9fd3ff" stroke="#6aa8e0" stroke-width="1"/>
+              <g stroke="#d8c9a2" stroke-width="1.4" opacity="0.85">
+                <path d="M146 82 H188 M146 106 H188 M146 130 H188"/>
+                <path d="M158 52 V82 M176 82 V106 M158 106 V130 M176 130 V152"/>
+              </g>
+              <g fill="#5f93ea" opacity="0.55">
+                <rect x="157" y="70" width="6" height="16" rx="3"/>
+                <rect x="171" y="70" width="6" height="16" rx="3"/>
+                <rect x="157" y="116" width="6" height="16" rx="3"/>
+                <rect x="171" y="116" width="6" height="16" rx="3"/>
+              </g>
+
+              <!-- central keep -->
+              <rect x="42" y="60" width="108" height="92" rx="4" data-color-part="main" fill="#f8f1dd" stroke="#c9b887" stroke-width="2.5"/>
+              <g data-color-part="main" fill="#f8f1dd" stroke="#c9b887" stroke-width="2.5">
+                <rect x="42" y="50" width="14" height="12" rx="2"/>
+                <rect x="61" y="50" width="14" height="12" rx="2"/>
+                <rect x="80" y="50" width="14" height="12" rx="2"/>
+                <rect x="99" y="50" width="14" height="12" rx="2"/>
+                <rect x="118" y="50" width="14" height="12" rx="2"/>
+                <rect x="136" y="50" width="14" height="12" rx="2"/>
+              </g>
+              <g stroke="#e2d4ad" stroke-width="1.4" opacity="0.85">
+                <path d="M42 80 H150 M42 100 H150 M42 120 H150 M42 140 H150"/>
+                <path d="M56 60 V80 M74 80 V100 M92 60 V80 M110 80 V100 M128 60 V80 M146 80 V100"/>
+                <path d="M56 100 V120 M74 120 V140 M92 100 V120 M110 120 V140 M128 100 V120 M146 120 V140"/>
+              </g>
+
+              <!-- keep windows -->
+              <g fill="#dff4ff" stroke="#9fc7ea" stroke-width="2">
+                <path d="M52 94 a6 6 0 0 1 12 0 v18 h-12 z"/>
+                <path d="M128 94 a6 6 0 0 1 12 0 v18 h-12 z"/>
+              </g>
+              <g stroke="#9fc7ea" stroke-width="1.5">
+                <path d="M58 88 V112 M134 88 V112"/>
+              </g>
+
+              <!-- crown emblem above the gate -->
+              <path d="M87 72 L94 80 L101 70 L108 80 L115 72 L113 88 L87 88 Z" fill="#ffd96a" stroke="#d8aa2f" stroke-width="1.8"/>
+              <circle cx="87" cy="72" r="2" fill="#ff8fa0"/><circle cx="101" cy="70" r="2" fill="#8fd0ff"/><circle cx="115" cy="72" r="2" fill="#b0f0a8"/>
+
+              <!-- large gate with stone arch -->
+              <path d="M66 152 V106 a29 29 0 0 1 58 0 V152" fill="none" stroke="#d8c9a2" stroke-width="7"/>
+              <path d="M76 152 V106 a19 19 0 0 1 38 0 V152 Z" fill="#7a4f2e" stroke="#5a3820" stroke-width="3"/>
+              <g stroke="#6b4326" stroke-width="1.6" opacity="0.85">
+                <path d="M82 100 V152 M88 96 V152 M94 94 V152 M100 96 V152 M106 100 V152"/>
+              </g>
+              <g stroke="#4d4d55" stroke-width="3">
+                <path d="M78 116 H112 M78 136 H112"/>
+              </g>
+              <g fill="#ffe59a">
+                <circle cx="84" cy="116" r="1.6"/><circle cx="94" cy="116" r="1.6"/><circle cx="104" cy="116" r="1.6"/>
+                <circle cx="84" cy="136" r="1.6"/><circle cx="94" cy="136" r="1.6"/><circle cx="104" cy="136" r="1.6"/>
+                <circle cx="106" cy="126" r="2.6"/>
+              </g>
+              <path d="M95 85 l8 8 h-16 z" fill="#e8dcc8" stroke="#c9b887" stroke-width="1.5"/>
+              <rect class="place-door-hit" x="66" y="82" width="58" height="72" rx="12" fill="rgba(255,255,255,0)" role="button" tabindex="0" aria-label="Open de troonzaal van het hoofdgebouw" onclick="event.stopPropagation(); enterCastle()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault(); event.stopPropagation(); enterCastle()}">
+                <title>Klik op de poort om de troonzaal van het hoofdgebouw te bekijken</title>
               </rect>
               <!-- steps -->
-              <rect x="62" y="148" width="46" height="6" rx="3" fill="#e8dcc8"/>
-              <rect x="58" y="154" width="54" height="6" rx="3" fill="#ddd0b8"/>
-              <!-- crown emblem -->
-              <path d="M85 46 L93 56 L101 48 L101 64 L69 64 L69 48 L77 56 Z" fill="#ffd96a" stroke="#d8aa2f" stroke-width="1.8"/>
-              <circle cx="69" cy="48" r="2" fill="#ff8fa0"/><circle cx="85" cy="44" r="2" fill="#8fd0ff"/><circle cx="101" cy="48" r="2" fill="#b0f0a8"/>
-              <!-- flower boxes -->
-              <rect x="25" y="106" width="36" height="8" rx="3" fill="#c98f63"/>
-              <g>
-                <circle cx="32" cy="104" r="4" fill="#ff9ec0"/><circle cx="40" cy="101" r="4" fill="#ffd36f"/><circle cx="48" cy="104" r="4" fill="#ff9ec0"/><circle cx="56" cy="102" r="4" fill="#c8a2ff"/>
-              </g>
-              <rect x="109" y="106" width="36" height="8" rx="3" fill="#c98f63"/>
-              <g>
-                <circle cx="116" cy="104" r="4" fill="#c8a2ff"/><circle cx="124" cy="101" r="4" fill="#ffd36f"/><circle cx="132" cy="104" r="4" fill="#ff9ec0"/><circle cx="140" cy="102" r="4" fill="#9ed8ff"/>
-              </g>
+              <rect x="72" y="152" width="46" height="6" rx="3" fill="#e8dcc8"/>
+              <rect x="66" y="158" width="58" height="6" rx="3" fill="#ddd0b8"/>
               <!-- label -->
-              <g transform="translate(85,182)">
-                <rect x="-62" y="-16" width="124" height="34" rx="10" fill="#fff8dc" stroke="#ecdca8"/>
+              <g transform="translate(95,186)">
+                <rect x="-64" y="-16" width="128" height="34" rx="10" fill="#fff8dc" stroke="#ecdca8"/>
                 <text id="mainBuildingLabel" x="0" y="6" text-anchor="middle" font-size="16" font-weight="800" fill="#7a5a10">Hoofdgebouw</text>
               </g>
-              <text id="queenHomeText" x="85" y="218" text-anchor="middle" font-size="13" font-weight="700" fill="#8a7438">&#128081; De Koningin woont hier</text>
+              <text id="queenHomeText" x="95" y="222" text-anchor="middle" font-size="13" font-weight="700" fill="#8a7438">&#128081; De Koningin woont hier</text>
+            </g>
+
+            <!-- Proposed automatic drawbridge: the lowered deck always spans the moat -->
+            <g id="drawbridge" pointer-events="none">
+              <g class="bridge-down">
+                <polygon points="486,216 534,216 554,332 466,332" fill="#b9895c" stroke="#7a4f2e" stroke-width="3"/>
+                <path d="M489 224 H531 M487 236 H533 M485 248 H535 M483 260 H537 M481 272 H539 M479 284 H541 M477 296 H543 M475 308 H545 M473 320 H547" stroke="#8d6542" stroke-width="2"/>
+                <path d="M486 218 L466 330 M534 218 L554 330" stroke="#7a4f2e" stroke-width="3" stroke-linecap="round"/>
+                <path d="M492 218 L472 330 M528 218 L548 330" stroke="#d8b07a" stroke-width="2" stroke-linecap="round"/>
+                <circle cx="470" cy="326" r="3.4" fill="#ffe59a"/><circle cx="550" cy="326" r="3.4" fill="#ffe59a"/>
+              </g>
+              <g class="bridge-up">
+                <rect x="492" y="176" width="36" height="42" rx="4" fill="#b9895c" stroke="#7a4f2e" stroke-width="3"/>
+                <path d="M496 184 H524 M496 196 H524 M496 208 H524" stroke="#8d6542" stroke-width="2"/>
+                <path d="M492 176 L486 218 M528 176 L534 218" stroke="#7a4f2e" stroke-width="2.5"/>
+              </g>
+              <text id="bridgeStateText" class="bridge-state" x="510" y="350" text-anchor="middle">brug dicht</text>
             </g>
 
             <!-- HOUSE EIK -->
             <g id="house1Map" transform="translate(150,205) scale(0.78)" filter="url(#shadow)">
-              <rect x="10" y="48" width="140" height="92" rx="12" fill="#fff3ef" stroke="#f0d2ca" stroke-width="2.5"/>
+              <rect x="10" y="48" width="140" height="92" rx="12" data-color-part="house1" fill="#fff3ef" stroke="#f0d2ca" stroke-width="2.5"/>
               <rect x="112" y="48" width="38" height="92" rx="10" fill="#f7e3de" opacity="0.45"/>
               <!-- third floor (shown when the house has room for more than 3 residents) -->
               <g id="house1ThirdFloor" style="display:none">
-                <rect x="10" y="10" width="140" height="46" rx="8" fill="#fff3ef" stroke="#f0d2ca" stroke-width="2.5"/>
+                <rect x="10" y="10" width="140" height="46" rx="8" data-color-part="house1" fill="#fff3ef" stroke="#f0d2ca" stroke-width="2.5"/>
                 <polygon points="10,10 42,10 10,36" fill="#f7e3de" opacity="0.75"/>
                 <polygon points="150,10 118,10 150,36" fill="#f7e3de" opacity="0.75"/>
                 <rect x="28" y="24" width="24" height="22" rx="5" fill="#dff4ff" stroke="#9fc7ea" stroke-width="2"/>
@@ -611,7 +868,7 @@
               </g>
               <!-- roof (moves up when a third floor is added) -->
               <g id="house1Roof">
-                <polygon points="-5,52 80,-10 165,52" fill="url(#roofRed)" stroke="#d9665a" stroke-width="2.5"/>
+                <polygon points="-5,52 80,-10 165,52" data-skin-part="house1" data-roof-part="house1" fill="url(#roofRed)" stroke="#d9665a" stroke-width="2.5"/>
                 <polygon points="22,52 80,7 138,52" fill="none" stroke="#ffd0c9" stroke-width="2" opacity="0.7"/>
                 <!-- chimney -->
                 <rect x="120" y="8" width="18" height="32" rx="3" fill="#e2c8b2" stroke="#cfae95" stroke-width="2"/>
@@ -666,11 +923,11 @@
 
             <!-- HOUSE BERK -->
             <g id="house2Map" transform="translate(660,210) scale(0.78)" filter="url(#shadow)">
-              <rect x="10" y="48" width="140" height="92" rx="12" fill="#f2f7ff" stroke="#d2def3" stroke-width="2.5"/>
+              <rect x="10" y="48" width="140" height="92" rx="12" data-color-part="house2" fill="#f2f7ff" stroke="#d2def3" stroke-width="2.5"/>
               <rect x="112" y="48" width="38" height="92" rx="10" fill="#e4edfb" opacity="0.45"/>
               <!-- third floor (shown when the house has room for more than 3 residents) -->
               <g id="house2ThirdFloor" style="display:none">
-                <rect x="10" y="10" width="140" height="46" rx="8" fill="#f2f7ff" stroke="#d2def3" stroke-width="2.5"/>
+                <rect x="10" y="10" width="140" height="46" rx="8" data-color-part="house2" fill="#f2f7ff" stroke="#d2def3" stroke-width="2.5"/>
                 <polygon points="10,10 42,10 10,36" fill="#e4edfb" opacity="0.75"/>
                 <polygon points="150,10 118,10 150,36" fill="#e4edfb" opacity="0.75"/>
                 <rect x="28" y="24" width="24" height="22" rx="5" fill="#dff4ff" stroke="#9fc7ea" stroke-width="2"/>
@@ -678,7 +935,7 @@
               </g>
               <!-- roof (moves up when a third floor is added) -->
               <g id="house2Roof">
-                <polygon points="-5,52 80,-10 165,52" fill="url(#roofBlue)" stroke="#5b8def" stroke-width="2.5"/>
+                <polygon points="-5,52 80,-10 165,52" data-skin-part="house2" data-roof-part="house2" fill="url(#roofBlue)" stroke="#5b8def" stroke-width="2.5"/>
                 <polygon points="22,52 80,7 138,52" fill="none" stroke="#d6e8ff" stroke-width="2" opacity="0.8"/>
                 <!-- chimney -->
                 <rect x="120" y="8" width="18" height="32" rx="3" fill="#e2c8b2" stroke="#cfae95" stroke-width="2"/>
@@ -733,8 +990,8 @@
 
             <!-- SCHOOL -->
             <g id="bld-school" data-building="true" data-built="true" transform="translate(360,355) scale(0.92)" filter="url(#shadow)">
-              <rect x="10" y="44" width="120" height="80" rx="12" fill="#f6f2ff" stroke="#ddd4f6" stroke-width="2.5"/>
-              <polygon points="-4,48 70,-4 144,48" fill="url(#roofPurple)" stroke="#8b7cf0" stroke-width="2.5"/>
+              <rect x="10" y="44" width="120" height="80" rx="12" data-color-part="school" fill="#f6f2ff" stroke="#ddd4f6" stroke-width="2.5"/>
+              <polygon points="-4,48 70,-4 144,48" data-roof-part="school" fill="url(#roofPurple)" stroke="#8b7cf0" stroke-width="2.5"/>
               <rect x="58" y="78" width="24" height="46" rx="8" fill="#c98f63" stroke="#8d6542" stroke-width="2.5"/>
               <circle cx="77" cy="102" r="2.4" fill="#ffe59a"/>
               <rect x="24" y="68" width="24" height="22" rx="6" fill="#e3f4ff" stroke="#a8cceb" stroke-width="2"/>
@@ -773,8 +1030,8 @@
 
             <!-- WOOD OFFICE (ongebouwd voorbeeld: verborgen) -->
             <g id="bld-wood-office" data-building="true" data-built="true" transform="translate(555,380) scale(0.92)" filter="url(#shadow)">
-              <rect x="10" y="40" width="110" height="76" rx="12" fill="#f8f3ea" stroke="#eadfca" stroke-width="2.5"/>
-              <polygon points="-4,44 65,-4 134,44" fill="url(#roofOrange)" stroke="#e39a40" stroke-width="2.5"/>
+              <rect x="10" y="40" width="110" height="76" rx="12" data-color-part="gather-wood" fill="#f8f3ea" stroke="#eadfca" stroke-width="2.5"/>
+              <polygon points="-4,44 65,-4 134,44" data-roof-part="gather-wood" fill="url(#roofOrange)" stroke="#e39a40" stroke-width="2.5"/>
               <rect x="53" y="72" width="24" height="44" rx="8" fill="#c98f63" stroke="#8d6542" stroke-width="2.5"/>
               <circle cx="72" cy="95" r="2.4" fill="#ffe59a"/>
               <rect x="22" y="64" width="22" height="20" rx="6" fill="#e3f4ff" stroke="#a8cceb" stroke-width="2"/>
@@ -799,8 +1056,8 @@
 
             <!-- HUNTING OFFICE -->
             <g id="bld-hunt-office" data-building="true" data-built="true" transform="translate(820,265) scale(0.92)" filter="url(#shadow)">
-              <rect x="10" y="40" width="110" height="76" rx="12" fill="#eff9f0" stroke="#d2e8d4" stroke-width="2.5"/>
-              <polygon points="-4,44 65,-4 134,44" fill="url(#roofGreen)" stroke="#5fb37a" stroke-width="2.5"/>
+              <rect x="10" y="40" width="110" height="76" rx="12" data-color-part="gather-hunt" fill="#eff9f0" stroke="#d2e8d4" stroke-width="2.5"/>
+              <polygon points="-4,44 65,-4 134,44" data-roof-part="gather-hunt" fill="url(#roofGreen)" stroke="#5fb37a" stroke-width="2.5"/>
               <rect x="53" y="72" width="24" height="44" rx="8" fill="#c98f63" stroke="#8d6542" stroke-width="2.5"/>
               <circle cx="72" cy="95" r="2.4" fill="#ffe59a"/>
               <rect x="22" y="64" width="22" height="20" rx="6" fill="#e3f4ff" stroke="#a8cceb" stroke-width="2"/>
@@ -822,8 +1079,8 @@
 
             <!-- HOUTBEWERKER HUISJE (nog niet gebouwd) -->
             <g id="bld-woodworker" data-building="true" data-built="false" style="display:none" transform="translate(560,210) scale(0.75)" filter="url(#shadow)">
-              <rect x="0" y="40" width="120" height="80" rx="10" fill="#ffe7c9" stroke="#e2bd8b" stroke-width="2.5"/>
-              <polygon points="-8,45 60,-5 128,45" fill="#e7b07a" stroke="#cc8f5c" stroke-width="2.5"/>
+              <rect x="0" y="40" width="120" height="80" rx="10" data-color-part="craft-wood" fill="#ffe7c9" stroke="#e2bd8b" stroke-width="2.5"/>
+              <polygon points="-8,45 60,-5 128,45" data-roof-part="craft-wood" fill="#e7b07a" stroke="#cc8f5c" stroke-width="2.5"/>
               <rect x="20" y="65" width="24" height="22" rx="5" fill="#e8f8ff" stroke="#b7d7ea" stroke-width="2"/>
               <rect x="76" y="90" width="22" height="30" rx="5" fill="#b88962" stroke="#9a6a47" stroke-width="2"/>
               <text x="60" y="135" text-anchor="middle" font-size="13" font-weight="800" fill="#9a6a42">Houtbewerker</text>
@@ -834,8 +1091,8 @@
 
             <!-- STEENBEWERKER HUISJE (nog niet gebouwd) -->
             <g id="bld-stonemason" data-building="true" data-built="false" style="display:none" transform="translate(40,360) scale(0.72)" filter="url(#shadow)">
-              <rect x="0" y="40" width="120" height="80" rx="10" fill="#eceff3" stroke="#c7ced8" stroke-width="2.5"/>
-              <polygon points="-8,45 60,-5 128,45" fill="#cfd7e2" stroke="#aeb9c8" stroke-width="2.5"/>
+              <rect x="0" y="40" width="120" height="80" rx="10" data-color-part="craft-stone" fill="#eceff3" stroke="#c7ced8" stroke-width="2.5"/>
+              <polygon points="-8,45 60,-5 128,45" data-roof-part="craft-stone" fill="#cfd7e2" stroke="#aeb9c8" stroke-width="2.5"/>
               <rect x="20" y="65" width="24" height="22" rx="5" fill="#e8f8ff" stroke="#b7d7ea" stroke-width="2"/>
               <rect x="76" y="90" width="22" height="30" rx="5" fill="#aab3bf" stroke="#8e99a8" stroke-width="2"/>
               <text x="60" y="135" text-anchor="middle" font-size="13" font-weight="800" fill="#7a8594">Steenbewerker</text>
@@ -846,8 +1103,8 @@
 
             <!-- IJZERBEWERKER HUISJE (nog niet gebouwd) -->
             <g id="bld-smith" data-building="true" data-built="false" style="display:none" transform="translate(170,455) scale(0.72)" filter="url(#shadow)">
-              <rect x="0" y="40" width="120" height="80" rx="10" fill="#e9eef7" stroke="#c2ccdd" stroke-width="2.5"/>
-              <polygon points="-8,45 60,-5 128,45" fill="#c8d3e5" stroke="#9aa9c2" stroke-width="2.5"/>
+              <rect x="0" y="40" width="120" height="80" rx="10" data-color-part="craft-iron" fill="#e9eef7" stroke="#c2ccdd" stroke-width="2.5"/>
+              <polygon points="-8,45 60,-5 128,45" data-roof-part="craft-iron" fill="#c8d3e5" stroke="#9aa9c2" stroke-width="2.5"/>
               <rect x="20" y="65" width="24" height="22" rx="5" fill="#e8f8ff" stroke="#b7d7ea" stroke-width="2"/>
               <rect x="76" y="90" width="22" height="30" rx="5" fill="#9aa6b8" stroke="#7d8a9d" stroke-width="2"/>
               <text x="60" y="135" text-anchor="middle" font-size="13" font-weight="800" fill="#6f7f96">IJzerbewerker</text>
@@ -858,9 +1115,9 @@
 
             <!-- MARKT (nog niet gebouwd in starter) -->
             <g id="marketArea" data-building="true" data-built="false" style="display:none" transform="translate(470,470)" filter="url(#shadow)">
-              <rect x="0" y="25" width="140" height="55" rx="8" fill="#fff3d9" stroke="#ead7a8" stroke-width="2"/>
-              <polygon points="-5,25 70,-10 145,25" fill="#ffb3a7" stroke="#e08f84" stroke-width="2"/>
-              <polygon points="10,25 70,0 130,25" fill="#ffd4ce" opacity="0.7"/>
+              <rect x="0" y="25" width="140" height="55" rx="8" data-color-part="market" fill="#fff3d9" stroke="#ead7a8" stroke-width="2"/>
+              <polygon points="-5,25 70,-10 145,25" data-roof-part="market" fill="#ffb3a7" stroke="#e08f84" stroke-width="2"/>
+              <polygon points="10,25 70,0 130,25" data-roof-part="market" fill="#ffd4ce" opacity="0.7"/>
               <line x1="20" y1="25" x2="20" y2="80" stroke="#d8c7a0" stroke-width="2"/>
               <line x1="120" y1="25" x2="120" y2="80" stroke="#d8c7a0" stroke-width="2"/>
               <rect x="35" y="45" width="20" height="16" rx="3" fill="#f6d97a"/>
@@ -931,8 +1188,9 @@
 
             <!-- FARM (meerdere boerderijen mogelijk) -->
             <g id="farmArea" style="display:none;" transform="translate(770,390)" class="editable" onclick="openFarmInterior(0)">
-              <rect x="0" y="0" width="165" height="105" rx="16" fill="#ecdca0" stroke="#d8c77e" stroke-width="2"/>
+              <rect x="0" y="0" width="165" height="105" rx="16" data-color-part="farm1" fill="#ecdca0" stroke="#d8c77e" stroke-width="2"/>
               <text id="farmTitle" x="82" y="18" text-anchor="middle" font-size="13" font-weight="800" fill="#8a7635">Boerderij</text>
+              <rect class="place-door-hit" x="70" y="70" width="26" height="34" rx="6" fill="rgba(255,255,255,0)" onclick="event.stopPropagation(); openFarmInterior(0)"><title>Klik om de boerderij te bekijken</title></rect>
               <g id="farmCrops" style="display:none;">
                 <g stroke="#d2bc67" stroke-width="2">
                   <line x1="10" y1="30" x2="155" y2="30"/><line x1="10" y1="48" x2="155" y2="48"/>
@@ -1421,8 +1679,8 @@
 
             <!-- chicken coop (kippenhok) -->
             <g id="chickenCoopMap" transform="translate(690,455)" filter="url(#shadow)">
-              <rect x="0" y="28" width="90" height="55" rx="8" fill="#d8b07a" stroke="#b98a58" stroke-width="2"/>
-              <polygon points="-6,30 45,-5 96,30" fill="#c96b5a" stroke="#a84e42" stroke-width="2"/>
+              <rect x="0" y="28" width="90" height="55" rx="8" data-color-part="coop1" fill="#d8b07a" stroke="#b98a58" stroke-width="2"/>
+              <polygon points="-6,30 45,-5 96,30" data-roof-part="coop1" fill="#c96b5a" stroke="#a84e42" stroke-width="2"/>
               <rect x="35" y="48" width="20" height="35" rx="6" fill="#8a5a3a" stroke="#6d4328" stroke-width="2"/>
               <circle cx="51" cy="66" r="2" fill="#ffd88a"/>
               <rect x="8" y="42" width="16" height="14" rx="3" fill="#bfe9ff" stroke="#9fc7ea" stroke-width="1.5"/>
@@ -1452,8 +1710,8 @@
                 <path d="M691.2 267.7v20.3 M680.3 277.9h21.8 M753.6 267.7v20.3 M742.7 277.9h21.8"/>
               </g>
               <!-- Hoofdgebouw (scaled) -->
-              <rect x="454" y="151" width="25" height="23" rx="5" fill="#ffe38a"/>
-              <rect x="524" y="151" width="25" height="23" rx="5" fill="#ffe38a"/>
+              <rect x="474" y="159" width="9.5" height="20" rx="4" fill="#ffe38a"/>
+              <rect x="537.5" y="159" width="9.5" height="20" rx="4" fill="#ffe38a"/>
               <ellipse cx="175" cy="306" rx="26" ry="8" fill="#ffe38a" opacity="0.25"/>
               <ellipse cx="739" cy="318" rx="26" ry="8" fill="#ffe38a" opacity="0.25"/>
               <ellipse cx="501" cy="210" rx="36" ry="11" fill="#ffe38a" opacity="0.2"/>
@@ -1742,6 +2000,10 @@
       <div><span class="ok">&#9679; Opgeslagen</span> om 14:32</div>
       <div>4 dorpelingen (1 kind, 3 volwassenen)</div>
       <div>Het dorp gaat goed</div>
+      <div class="jester-tracker jester-juggle" id="jesterTracker" title="Alleen in dit overzicht; de hofnar is niet bespeelbaar.">
+        <span class="jester-icon" id="jesterIcon">🤹</span>
+        <span><strong>Hofnar</strong> <span id="jesterAnimation">jongleert</span></span>
+      </div>
     </div>
   </div>
 
@@ -1752,7 +2014,7 @@
       <div class="house-modal-head">
         <div>
           <h3 class="house-modal-title" id="houseModalTitle">Huis</h3>
-          <div class="place-head-tools"><label for="houseName">Naam <input id="houseName" type="text" onchange="updateHouseName(this.value)"></label></div>
+          <div class="place-head-tools"><label for="houseName">Naam <input id="houseName" type="text" onchange="updateHouseName(this.value)"></label><span id="houseHeadAppearance"></span></div>
           <div class="house-modal-sub" id="houseModalSub">Begane grond</div>
         </div>
         <div class="house-modal-stats" id="houseModalStats"></div>
@@ -1765,6 +2027,7 @@
         </div>
         <button type="button" class="house-modal-close" onclick="closeHouseInterior()" aria-label="Sluit het huis">✕</button>
       </div>
+      <div class="appearance-controls" id="houseAppearanceControls"></div>
       <div class="house-floor-tabs" id="houseFloorTabs"></div>
       <div class="house-modal-stage" id="houseStage"></div>
       <div class="house-modal-people" id="housePeople"></div>
@@ -1784,6 +2047,7 @@
         <div class="hi-demo" id="placeDemo" style="display:none;"></div>
         <button type="button" class="house-modal-close" onclick="closePlaceInterior()" aria-label="Sluit dit gebouw">✕</button>
       </div>
+      <div class="appearance-controls" id="placeAppearanceControls"></div>
       <div class="house-floor-tabs" id="placeFloorTabs"></div>
       <div class="house-modal-stage" id="placeStage"></div>
       <div class="house-modal-people" id="placePeople"></div>
@@ -1824,11 +2088,68 @@
     ];
     const mice = [];
     const mouseChancePerDay = 0.02;
-    let demoDay = 3;
+    let demoDay = 1;
     let demoProgress = 1 / 3; // start at 08:00 so the map opens in daylight
     let demoSpeed = 2;
     let demoPaused = false;
     let lastFrame;
+
+    // Proposed seasons/castle/customization/jester state. Mockup-only:
+    // these values are not simulation rules and are not persisted.
+    const seasonOrder = ['summer', 'autumn', 'winter', 'spring'];
+    const seasonLabels = {summer:'Zomer', autumn:'Herfst', winter:'Winter', spring:'Lente'};
+    const weatherLabels = {sunny:'goed weer', rain:'regen', storm:'onweer', snow:'sneeuw', heatwave:'hittegolf'};
+    // Every season gets good weather. The extra options are season-bound by D-348.
+    const weatherOptionsBySeason = {
+      summer: [['sunny', 'Goed weer'], ['heatwave', 'Hittegolf']],
+      autumn: [['sunny', 'Goed weer'], ['rain', 'Regen'], ['storm', 'Onweer']],
+      winter: [['sunny', 'Goed weer'], ['snow', 'Sneeuw']],
+      spring: [['sunny', 'Goed weer'], ['rain', 'Regen'], ['storm', 'Onweer']]
+    };
+    // D-349: weather and temperature change every 6 in-game hours, first at 03:00.
+    const weatherChangeMinutes = 360;
+    const weatherFirstChangeMinute = 180;
+    const nightTemperatureOffset = -10;
+    const mockDaysPerSeason = 20;
+    const bridgeOpenMinutes = 60;
+    const jesterAnimationMinutes = 15;
+    const jesterIdleMinutes = 30;
+    const jesterCycleMinutes = jesterAnimationMinutes + jesterIdleMinutes;
+    const inGameMinutesPerSecond = 1440 / 300;
+    const bridgeAnimationMs = 520;
+    let demoSeason = 'summer';
+    let demoWeather = 'sunny';
+    let demoWeatherSlot = null;
+    let demoWeatherManualSlot = null;
+    let demoSlip = false;
+    let bridgeTimer = null;
+    let bridgeState = 'closed';
+    let bridgeRemainingMinutes = 0;
+    let jesterElapsedMinutes = 0;
+    let jesterPhase = 'performing';
+    const buildingAppearances = {
+      main: {color:'#f8f1dd', roof:'#5b7fd4', skin:null},
+      house1: {color:'#fff3ef', roof:'#e86a5e', skin:null},
+      house2: {color:'#f2f7ff', roof:'#5b8def', skin:null},
+      school: {color:'#f6f2ff', roof:'#8b7cf0', skin:null},
+      'gather-wood': {color:'#f8f3ea', roof:'#e39a40', skin:null},
+      'gather-hunt': {color:'#eff9f0', roof:'#5fb37a', skin:null},
+      'craft-wood': {color:'#ffe7c9', roof:'#cc8f5c', skin:null},
+      'craft-stone': {color:'#eceff3', roof:'#aeb9c8', skin:null},
+      'craft-iron': {color:'#e9eef7', roof:'#9aa9c2', skin:null},
+      market: {color:'#fff3d9', roof:'#e08f84', skin:null},
+      coop1: {color:'#d8b07a', roof:'#a84e42', skin:null},
+      farm1: {color:'#ecdca0', roof:null, skin:null},
+      farm2: {color:'#ecdca0', roof:null, skin:null}
+    };
+    const houseSkins = [
+      {label:'Standaard', roof:'', stroke:'', icon:'house'},
+      {label:'Uiterlijk 1', roof:'#ff9c7a', stroke:'#c95a4a', icon:'1.circle.fill'},
+      {label:'Uiterlijk 2', roof:'#f2c14e', stroke:'#b08a2a', icon:'2.circle.fill'},
+      {label:'Uiterlijk 3', roof:'#8b7cf0', stroke:'#5b4fc0', icon:'3.circle.fill'},
+      {label:'Uiterlijk 4', roof:'#5b8def', stroke:'#3f66b8', icon:'4.circle.fill'},
+      {label:'Uiterlijk 5', roof:'#4caf7d', stroke:'#2f8a5b', icon:'5.circle.fill'}
+    ];
 
     const resourceKinds = {
       wood: {label:'bomen'}, animals: {label:'dieren'}, stone: {label:'stenen'},
@@ -2293,7 +2614,401 @@
       beginGatheringDay();
     }
 
+    /* ------------------------------------------------------------
+       Proposed mockup state: seasons, drawbridge, customization,
+       castle rooms and jester. No simulation rules are applied here.
+       ------------------------------------------------------------ */
+    function setDemoSeason(season) {
+      if (!seasonOrder.includes(season)) return;
+      demoSeason = season;
+      demoDay = seasonOrder.indexOf(season) * mockDaysPerSeason + 1;
+      demoWeatherSlot = null;
+      demoWeatherManualSlot = null;
+      syncMockWeather(mapClockMinutes());
+      applySeasonVisuals();
+      updateDemoClock(0);
+    }
+
+    function setDemoSeasonDay(value) {
+      const day = Math.max(1, Math.min(mockDaysPerSeason * seasonOrder.length, Math.round(Number(value) || 1)));
+      demoDay = day;
+      demoSeason = seasonForMockDay(day);
+      demoWeatherSlot = null;
+      demoWeatherManualSlot = null;
+      syncMockWeather(mapClockMinutes());
+      applySeasonVisuals();
+      updateDemoClock(0);
+    }
+
+    function setDemoWeather(value) {
+      const options = weatherOptionsBySeason[demoSeason] || [];
+      if (!options.some(([key]) => key === value)) return;
+      demoWeather = value;
+      demoWeatherSlot = weatherSlotFor(demoDay, mapClockMinutes());
+      demoWeatherManualSlot = demoWeatherSlot;
+      applySeasonVisuals();
+      updateTemperatureDisplay(mapClockMinutes());
+    }
+
+    function setSlipDemo(checked) {
+      demoSlip = !!checked;
+      applySeasonVisuals();
+      updateTemperatureDisplay(mapClockMinutes());
+    }
+
+    function seasonForMockDay(day) {
+      return seasonOrder[Math.floor((Math.max(1, day) - 1) / mockDaysPerSeason) % seasonOrder.length];
+    }
+
+    function mapClockMinutes() {
+      return Math.min(1439, Math.floor(demoProgress * 1440 + 1e-9));
+    }
+
+    function isNightMinute(minutes) {
+      return minutes < 7 * 60 || minutes >= 19 * 60;
+    }
+
+    // Deterministic mock hash; only keeps the demonstration stable between frames.
+    function mockFraction(seed, salt) {
+      let h = (Math.imul(seed | 0, 0x9e3779b1) + (salt | 0) + 0x7f4a7c15) >>> 0;
+      h = Math.imul(h ^ (h >>> 15), 0x85ebca6b) >>> 0;
+      h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0;
+      return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+    }
+
+    // D-349: four 6-hour weather blocks per day, first change at 03:00.
+    function weatherSlotFor(day, minutes) {
+      return Math.floor((day * 1440 + minutes - weatherFirstChangeMinute) / weatherChangeMinutes);
+    }
+
+    // Mock probabilities only. Values remain TODO(design) / Q-S02.
+    function rollMockWeather(season, slot) {
+      const roll = mockFraction(slot, seasonOrder.indexOf(season) * 131 + 17);
+      if (season === 'summer') return roll < 0.35 ? 'heatwave' : 'sunny';
+      if (season === 'winter') return roll < 0.45 ? 'snow' : 'sunny';
+      return roll < 0.12 ? 'storm' : (roll < 0.38 ? 'rain' : 'sunny');
+    }
+
+    function temperatureRangeFor(season, weather) {
+      if (season === 'winter') return weather === 'snow' ? [-10, -5] : [-5, 2];
+      if (season === 'summer') return weather === 'heatwave' ? [25, 35] : [16, 25];
+      return [2, 16];
+    }
+
+    // D-349: the daytime range is seasonal; every night is 10 °C colder.
+    function mockTemperatureForSlot(slot, season, weather, minutes) {
+      const range = temperatureRangeFor(season, weather);
+      const fraction = mockFraction(slot, 29 + seasonOrder.indexOf(season) * 7);
+      let value = Math.round(range[0] + fraction * (range[1] - range[0]));
+      if (isNightMinute(minutes)) value += nightTemperatureOffset;
+      return value;
+    }
+
+    // D-350: 0% at 0 °C, 75% at −10 °C, linear between and capped outside.
+    function slipChanceForTemperature(temperature) {
+      if (temperature >= 0) return 0;
+      return Math.min(0.75, (-temperature / 10) * 0.75);
+    }
+
+    function syncMockWeather(minutes) {
+      let changed = false;
+      const nextSeason = seasonForMockDay(demoDay);
+      if (nextSeason !== demoSeason) {
+        demoSeason = nextSeason;
+        demoWeatherSlot = null;
+        demoWeatherManualSlot = null;
+        changed = true;
+      }
+      const slot = weatherSlotFor(demoDay, minutes);
+      if (slot !== demoWeatherSlot) {
+        demoWeatherSlot = slot;
+        if (slot !== demoWeatherManualSlot) demoWeather = rollMockWeather(demoSeason, slot);
+        changed = true;
+      }
+      if (changed) applySeasonVisuals();
+    }
+
+    function updateTemperatureDisplay(minutes) {
+      const slot = demoWeatherSlot === null ? weatherSlotFor(demoDay, minutes) : demoWeatherSlot;
+      const temperature = mockTemperatureForSlot(slot, demoSeason, demoWeather, minutes);
+      setText('villageTemp', `${temperature} °C`);
+      const tempEl = document.getElementById('villageTemp');
+      if (tempEl) tempEl.title = `Temperatuur buiten: ${temperature} °C`;
+      const chance = slipChanceForTemperature(temperature);
+      setText('slipBadge', `gladheid ${Math.round(chance * 100)}%`);
+      const svg = document.getElementById('villageSvg');
+      if (svg) {
+        const autoSlip = demoSeason === 'winter' && mockFraction(slot, 73) < chance;
+        svg.classList.toggle('demo-slip', demoSlip || autoSlip);
+      }
+    }
+
+    function syncWeatherOptions() {
+      const select = document.getElementById('weatherSelect');
+      if (!select) return;
+      if (select.dataset.season === demoSeason) return;
+      const options = weatherOptionsBySeason[demoSeason] || weatherOptionsBySeason.summer;
+      select.innerHTML = options.map(([value, label]) => `<option value="${value}">${label}</option>`).join('');
+      select.dataset.season = demoSeason;
+    }
+
+    function syncSeasonFromDay() {
+      syncMockWeather(mapClockMinutes());
+    }
+
+    function applySeasonVisuals() {
+      const svg = document.getElementById('villageSvg');
+      if (svg) {
+        seasonOrder.forEach(season => svg.classList.remove('season-' + season));
+        ['sunny', 'rain', 'storm', 'snow', 'heatwave'].forEach(weather => svg.classList.remove('weather-' + weather));
+        svg.classList.remove('demo-slip');
+        svg.classList.add('season-' + demoSeason, 'weather-' + demoWeather);
+        if (demoSlip) svg.classList.add('demo-slip');
+      }
+      syncWeatherOptions();
+      setText('seasonBadge', `${seasonLabels[demoSeason]} · ${weatherLabels[demoWeather]} · dag ${demoDay}`);
+      const seasonSelect = document.getElementById('seasonSelect');
+      if (seasonSelect) seasonSelect.value = demoSeason;
+      const weatherSelect = document.getElementById('weatherSelect');
+      if (weatherSelect) weatherSelect.value = demoWeather;
+      const seasonDay = document.getElementById('seasonDay');
+      if (seasonDay) seasonDay.value = demoDay;
+      const slipDemo = document.getElementById('slipDemo');
+      if (slipDemo) slipDemo.checked = demoSlip;
+    }
+
+    function prepareUmbrellas() {
+      ['p1Walk', 'p2Walk', 'p4Walk', 'p3Walk', 'teacherWalk', 'queenMarketMap', 'farmWorker', 'queenHomeMap'].forEach(id => {
+        const group = document.getElementById(id);
+        if (!group || group.querySelector('.npc-umbrella')) return;
+        group.insertAdjacentHTML('beforeend', `<g class="npc-umbrella" pointer-events="none" transform="translate(0,-26)">
+          <line x1="0" y1="-11" x2="0" y2="12" stroke="#8a6a42" stroke-width="2"/>
+          <path d="M-17 -10 Q0 -28 17 -10 Z" fill="#8b7cf0" stroke="#5b4fc0" stroke-width="1.5"/>
+          <path d="M-17 -10 Q-8 -6 0 -10 Q8 -6 17 -10" fill="none" stroke="#f0eeff" stroke-width="1.5"/>
+          <path d="M0 -22 L0 -12" stroke="#fff" stroke-width="1" opacity="0.8"/>
+        </g>`);
+      });
+    }
+
+    const bridgeLabels = {closed:'brug dicht', opening:'brug gaat open', open:'brug open', closing:'brug gaat dicht'};
+    function bridgeLabelText(state) {
+      if (state === 'open') return `brug open · nog ${Math.ceil(bridgeRemainingMinutes)} min`;
+      return bridgeLabels[state];
+    }
+    function updateBridgeLabel() {
+      setText('bridgeStateText', bridgeLabelText(bridgeState));
+    }
+    function setBridgeState(state, done) {
+      if (!Object.prototype.hasOwnProperty.call(bridgeLabels, state)) return;
+      if (bridgeTimer) clearTimeout(bridgeTimer);
+      bridgeState = state;
+      const svg = document.getElementById('villageSvg');
+      if (svg) {
+        ['closed', 'opening', 'open', 'closing'].forEach(name => svg.classList.remove('bridge-' + name));
+        svg.classList.add('bridge-' + state);
+      }
+      updateBridgeLabel();
+      if (done) bridgeTimer = setTimeout(() => { bridgeTimer = null; done(); }, bridgeAnimationMs);
+    }
+
+    function triggerDrawbridge() {
+      if (bridgeState === 'open') {
+        bridgeRemainingMinutes = bridgeOpenMinutes;
+        updateBridgeLabel();
+        return;
+      }
+      if (bridgeState === 'opening') {
+        bridgeRemainingMinutes = bridgeOpenMinutes;
+        updateBridgeLabel();
+        return;
+      }
+      bridgeRemainingMinutes = bridgeOpenMinutes;
+      setBridgeState('opening', () => {
+        bridgeRemainingMinutes = bridgeOpenMinutes;
+        setBridgeState('open');
+      });
+    }
+
+    function advanceBridgeClock(minutes) {
+      if (minutes <= 0 || bridgeState !== 'open') return;
+      bridgeRemainingMinutes = Math.max(0, bridgeRemainingMinutes - minutes);
+      updateBridgeLabel();
+      if (bridgeRemainingMinutes === 0) {
+        setBridgeState('closing', () => setBridgeState('closed'));
+      }
+    }
+
+    function enterCastle() {
+      const waitForMotion = bridgeState !== 'open';
+      triggerDrawbridge();
+      setTimeout(() => openPlaceInterior('main'), waitForMotion ? bridgeAnimationMs : 0);
+    }
+
+    function currentBuildingID() {
+      if (!placeState.type) return null;
+      if (placeState.type === 'coop') return 'coop1';
+      if (placeState.type === 'farm') return placeState.farmIndex === 1 ? 'farm2' : 'farm1';
+      return placeState.type;
+    }
+
+    const brickIconSVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2" fill="#c97a5a"/><path d="M2 9h20M2 15h20M8 4v5M16 9v6M8 15v5M16 4v5" stroke="#f7e8d8" stroke-width="1.6" fill="none"/></svg>';
+    const roofIconSVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 13 12 4l10 9v3H2z" fill="#8a5a3a"/><path d="M2 13h20" stroke="#5f3d27" stroke-width="1.4"/></svg>';
+
+    function buildingHasRoof(id) {
+      const entry = buildingAppearances[id];
+      return !!(entry && entry.roof);
+    }
+
+    function headAppearanceHTML(id) {
+      const entry = buildingAppearances[id];
+      if (!entry) return '';
+      const roof = buildingHasRoof(id)
+        ? `<label title="Dakkleur"><span class="head-appearance-label">Dakkleur</span>${roofIconSVG}<input type="color" value="${entry.roof}" data-roof-color-for="${id}" onchange="setBuildingRoof('${id}', this.value)" aria-label="Dakkleur van dit gebouw"></label>`
+        : '';
+      return `<span class="head-appearance" data-head-appearance="${id}">
+        <label title="Muurkleur"><span class="head-appearance-label">Muurkleur</span>${brickIconSVG}<input type="color" value="${entry.color}" data-wall-color-for="${id}" onchange="setBuildingColor('${id}', this.value)" aria-label="Muurkleur van dit gebouw"></label>
+        ${roof}
+      </span>`;
+    }
+
+    function appearanceControlsHTML(id) {
+      const entry = buildingAppearances[id] || {color:'#ffffff', roof:null, skin:null};
+      const isHouse = id === 'house1' || id === 'house2';
+      let skin = '<span class="appearance-note">Alleen muur- en dakkleur: skins voor niet-huizen zijn nog niet besloten.</span>';
+      if (isHouse) {
+        const options = houseSkins.map((skinOption, index) => {
+          const selected = entry.skin === index ? ' selected' : '';
+          const label = skinOption.label === 'Standaard' ? 'Standaard' : `${index}. ${skinOption.label}`;
+          return `<option value="${index === 0 ? '' : index}"${selected}>${label}</option>`;
+        }).join('');
+        skin = `<label>Uiterlijk <select onchange="setBuildingSkin('${id}', this.value)" aria-label="Uiterlijk van dit huis">${options}</select></label>`;
+      }
+      return skin + '<span class="appearance-note">Muur- en dakkleur staan in de bovenste balk · mockup — geen spelregel</span>';
+    }
+
+    function renderHouseAppearanceControls() {
+      const id = houseState.houseId;
+      if (id && buildingAppearances[id]) {
+        setHTML('houseAppearanceControls', appearanceControlsHTML(id));
+        setHTML('houseHeadAppearance', headAppearanceHTML(id));
+      }
+    }
+
+    function renderPlaceAppearanceControls() {
+      const id = currentBuildingID();
+      if (id && buildingAppearances[id]) setHTML('placeAppearanceControls', appearanceControlsHTML(id));
+    }
+
+    function syncHeadAppearanceValues(id) {
+      const entry = buildingAppearances[id];
+      if (!entry) return;
+      document.querySelectorAll(`[data-wall-color-for="${id}"]`).forEach(input => { input.value = entry.color; });
+      document.querySelectorAll(`[data-roof-color-for="${id}"]`).forEach(input => { input.value = entry.roof || '#ffffff'; });
+    }
+
+    function setBuildingColor(id, value) {
+      if (!buildingAppearances[id] || !/^#[0-9a-f]{6}$/i.test(value)) return;
+      buildingAppearances[id].color = value;
+      applyAppearance(id);
+      syncHeadAppearanceValues(id);
+      if (houseState.houseId === id) renderHouseAppearanceControls();
+      if (placeState.type && currentBuildingID() === id) renderPlaceAppearanceControls();
+    }
+
+    function setBuildingRoof(id, value) {
+      if (!buildingAppearances[id] || !buildingHasRoof(id) || !/^#[0-9a-f]{6}$/i.test(value)) return;
+      buildingAppearances[id].roof = value;
+      applyAppearance(id);
+      syncHeadAppearanceValues(id);
+    }
+
+    function setBuildingSkin(id, value) {
+      if (!buildingAppearances[id] || (id !== 'house1' && id !== 'house2')) return;
+      buildingAppearances[id].skin = value === '' ? null : Number(value);
+      applyAppearance(id);
+      renderHouseAppearanceControls();
+    }
+
+    function applyAppearance(id) {
+      const entry = buildingAppearances[id];
+      if (!entry) return;
+      document.querySelectorAll(`[data-color-part="${id}"]`).forEach(element => element.setAttribute('fill', entry.color));
+      document.querySelectorAll(`[data-skin-part="${id}"]`).forEach(element => {
+        const index = entry.skin;
+        if (index === null || index === '' || index === 0) {
+          element.removeAttribute('style');
+          return;
+        }
+        const skin = houseSkins[Number(index)];
+        if (!skin) return;
+        element.style.fill = skin.roof;
+        element.style.stroke = skin.stroke;
+      });
+      if (entry.roof) {
+        document.querySelectorAll(`[data-roof-part="${id}"]`).forEach(element => {
+          element.style.fill = entry.roof;
+          element.setAttribute('fill', entry.roof);
+        });
+      }
+    }
+
+    function applyAllAppearances() {
+      Object.keys(buildingAppearances).forEach(applyAppearance);
+    }
+
+    const jesterAnimations = [
+      {label:'jongleert', icon:'🤹', className:'jester-juggle'},
+      {label:'doet een handstand', icon:'🤸', className:'jester-handstand'},
+      {label:'speelt met eten', icon:'🍽️', className:'jester-food'}
+    ];
+    let jesterIndex = 0;
+    function jesterAnimationForCycle(cycle) {
+      // Deterministic mock selector: a new animation each performing cycle.
+      return (cycle * 2 + 1) % jesterAnimations.length;
+    }
+    function jesterPhaseAt(elapsedMinutes) {
+      return (Math.max(0, elapsedMinutes) % jesterCycleMinutes) < jesterAnimationMinutes ? 'performing' : 'idle';
+    }
+    function updateJester() {
+      const tracker = document.getElementById('jesterTracker');
+      if (!tracker) return;
+      const phase = jesterPhaseAt(jesterElapsedMinutes);
+      const changed = phase !== jesterPhase;
+      jesterPhase = phase;
+      const cycle = Math.floor(Math.max(0, jesterElapsedMinutes) / jesterCycleMinutes);
+      jesterAnimations.forEach(item => tracker.classList.remove(item.className));
+      tracker.classList.remove('jester-idle');
+      if (phase === 'idle') {
+        tracker.classList.add('jester-idle');
+        tracker.title = 'Hofnar rust 30 spelminuten; alleen zichtbaar in dit overzicht.';
+        setText('jesterIcon', '😴');
+        setText('jesterAnimation', 'rust');
+        return;
+      }
+      jesterIndex = jesterAnimationForCycle(cycle);
+      const animation = jesterAnimations[jesterIndex];
+      tracker.classList.add(animation.className);
+      tracker.title = 'Hofnar speelt 15 spelminuten; alleen zichtbaar in dit overzicht.';
+      if (changed || !tracker.dataset.cycle || tracker.dataset.cycle !== String(cycle)) {
+        tracker.dataset.cycle = String(cycle);
+        setText('jesterIcon', animation.icon);
+        setText('jesterAnimation', animation.label);
+      }
+    }
+    function advanceJesterClock(minutes) {
+      if (minutes <= 0) return;
+      const before = jesterElapsedMinutes;
+      jesterElapsedMinutes += minutes;
+      if (jesterPhaseAt(before) !== jesterPhaseAt(jesterElapsedMinutes) ||
+          Math.floor(before / jesterCycleMinutes) !== Math.floor(jesterElapsedMinutes / jesterCycleMinutes)) {
+        updateJester();
+      }
+    }
+
     function updateDemoClock(seconds) {
+      const inGameMinutes = Math.max(0, seconds) * demoSpeed * inGameMinutesPerSecond;
+      advanceBridgeClock(inGameMinutes);
+      advanceJesterClock(inGameMinutes);
       let progress = demoProgress + seconds * demoSpeed / 300;
       while (progress >= 1) {
         updateGathering(1);
@@ -2305,6 +3020,7 @@
       }
       demoProgress = progress;
       updateGathering(demoProgress);
+      syncSeasonFromDay();
       updateVillageTime(demoProgress);
       refreshHouseInterior();
       refreshPlaceInterior();
@@ -2441,6 +3157,8 @@
         const clone = child.cloneNode(true);
         if (clone.id) clone.id += '2';
         clone.querySelectorAll('[id]').forEach(element => { element.id += '2'; });
+        clone.querySelectorAll('[data-color-part]').forEach(element => { element.dataset.colorPart += '2'; });
+        clone.querySelectorAll('[data-roof-part]').forEach(element => { element.dataset.roofPart += '2'; });
         target.appendChild(clone);
       });
     }
@@ -2522,6 +3240,8 @@
       const minutes = Math.min(1439, Math.floor(progress * 1440 + 1e-9));
       const hours = Math.floor(minutes / 60);
       setText('villageTime', String(hours).padStart(2, '0') + ':' + String(minutes % 60).padStart(2, '0'));
+      syncMockWeather(minutes);
+      updateTemperatureDisplay(minutes);
       updateQueenMap();
       const mode = minutes < 7 * 60 || minutes >= 19 * 60 ? 'night'
         : minutes < 14 * 60 + 15 ? 'morning'
@@ -3387,6 +4107,7 @@
       const modal = document.getElementById('houseModal');
       if (modal) modal.style.display = 'flex';
       renderHouseInterior();
+      renderHouseAppearanceControls();
       const close = modal && modal.querySelector('.house-modal-close');
       if (close) close.focus();
     }
@@ -3507,6 +4228,7 @@
       floor: 0,
       playground: false,
       focusRoom: null,
+      castleRoom: 'throne',
       lastSlot: -1
     };
 
@@ -3530,9 +4252,11 @@
       setText('placeModalTitle', title);
       setText('placeModalSub', sub || '');
       const toolsBox = document.getElementById('placeHeadTools');
+      const buildingID = currentBuildingID();
+      const combinedTools = (headTools || '') + (buildingID ? headAppearanceHTML(buildingID) : '');
       if (toolsBox) {
-        toolsBox.style.display = headTools ? 'flex' : 'none';
-        setHTML('placeHeadTools', headTools || '');
+        toolsBox.style.display = combinedTools ? 'flex' : 'none';
+        setHTML('placeHeadTools', combinedTools);
       }
       setHTML('placeModalStats', stats || '');
       setHTML('placeDemo', demo || '');
@@ -4160,10 +4884,12 @@
         : `<span class="hi-demo-pill" title="De markt is 's nachts dicht (D-51); dit is alleen een overzicht.">avond · dicht</span>`;
       placeSetCommon('Markt', open ? 'Overzicht van de kraampjes' : 'De markt is dicht — alleen overzicht', stats, demo, '');
       setHTML('placeStage', renderMarketStage());
-      const rows = stalls.map((stall, i) => {
+      const rows = [];
+      if (open && marketQueenPresent()) rows.push(placePersonRow(names.queen || 'Koningin', '#d4a72c', 'Koopt de laatste spullen', 'Markt', false, 'clickQueenActivity()', ' · klik om te volgen'));
+      rows.push(...stalls.map((stall, i) => {
         const left = stall.amount - stall.sold;
         return placePersonRow(stall.seller, stall.color, `${stall.amount} ${stall.label} aangeboden · ${stall.sold} verkocht`, `Kraam ${i + 1} · nog ${left} over`);
-      });
+      }));
       if (!open) rows.unshift('<div class="hi-note">De markt is dicht; de kraampjes staan er alleen als overzicht. Er wordt niet gekocht of verkocht (D-51).</div>');
       else if (marketQueenPresent()) rows.push('<div class="hi-note">De koningin is langs geweest en koopt de laatste spullen. Zij heeft geen bestedingslimiet (D-91).</div>');
       setHTML('placePeople', rows.join(''));
@@ -5006,18 +5732,60 @@
     }
 
     function queenWhere(mins) {
-      if (marketQueenPresent()) return { where: 'Markt', text: 'Koopt de laatste spullen', away: true };
-      if (mins < 7 * 60) return { where: 'Slaapkamer', text: 'Slaapt', away: false };
-      if (mins < 9 * 60) return { where: 'Troonzaal', text: 'Ontvangt het dorp', away: false };
-      if (mins < 11 * 60) return { where: 'Troonzaal', text: 'Houdt audiëntie', away: false };
-      if (mins < 12 * 60) return { where: 'Schatkamer', text: 'Telt de munten', away: false };
-      if (mins < 14 * 60) return { where: 'Eetkamer', text: 'Luncht', away: false };
-      if (mins < 17 * 60) return { where: 'Troonzaal', text: 'Spreekt met de bouwmeester', away: false };
-      if (mins < 18 * 60) return { where: 'Balkon', text: 'Kijkt uit over het dorp', away: false };
-      if (mins < 19 * 60) return { where: 'Troonzaal', text: 'Ontvangt het dorp', away: false };
-      if (mins < 21 * 60) return { where: 'Troonzaal', text: 'Rust uit na de markt', away: false };
-      if (mins < 22 * 60) return { where: 'Badkamer', text: 'Maakt zich klaar voor de nacht', away: false };
-      return { where: 'Slaapkamer', text: 'Slaapt', away: false };
+      if (marketQueenPresent()) return { where: 'Markt', text: 'Koopt de laatste spullen', away: true, building: 'market' };
+      if (mins < 7 * 60) return { where: 'Slaapkamer', text: 'Slaapt', away: false, room: 'bedroom' };
+      if (mins < 9 * 60) return { where: 'Troonzaal', text: 'Ontvangt het dorp', away: false, room: 'throne' };
+      if (mins < 11 * 60) return { where: 'Troonzaal', text: 'Houdt audiëntie', away: false, room: 'throne' };
+      if (mins < 12 * 60) return { where: 'Schatkamer', text: 'Telt de munten', away: false, room: 'treasury' };
+      if (mins < 14 * 60) return { where: 'Eetkamer', text: 'Luncht', away: false, room: 'dining' };
+      if (mins < 17 * 60) return { where: 'Troonzaal', text: 'Spreekt met de bouwmeester', away: false, room: 'throne' };
+      if (mins < 18 * 60) return { where: 'Binnenplein', text: 'Wandelt over het binnenplein', away: true, outdoor: true };
+      if (mins < 19 * 60) return { where: 'Troonzaal', text: 'Ontvangt het dorp', away: false, room: 'throne' };
+      if (mins < 21 * 60) return { where: 'Troonzaal', text: 'Rust uit na de markt', away: false, room: 'throne' };
+      if (mins < 22 * 60) return { where: 'Slaapkamer', text: 'Maakt zich klaar voor de nacht', away: false, room: 'bedroom' };
+      return { where: 'Slaapkamer', text: 'Slaapt', away: false, room: 'bedroom' };
+    }
+
+    function queenActivityTarget(mins) {
+      const where = queenWhere(mins);
+      if (where.outdoor) return { outdoors: true };
+      if (where.building) return { building: where.building };
+      return { building: 'main', castleRoom: where.room || 'throne' };
+    }
+
+    function mapPointFor(id) {
+      const el = document.getElementById(id);
+      const match = el && /translate\(\s*(-?[\d.]+)[ ,]+(-?[\d.]+)/.exec(el.getAttribute('transform') || '');
+      return match ? { x: Number(match[1]), y: Number(match[2]) } : { x: 500, y: 280 };
+    }
+
+    function centerMapOn(x, y) {
+      mapZoom = Math.min(1.7, Math.max(mapZoom, 1.3));
+      const slider = document.getElementById('mapZoom');
+      if (slider) slider.value = String(mapZoom * 100);
+      mapPan = { x: x - 500, y: y - 280 };
+      applyMapTransform();
+    }
+
+    function clickQueenActivity() {
+      const target = queenActivityTarget(placeMinutes());
+      if (target.outdoors) {
+        const markerId = marketQueenPresent() ? 'queenMarketMap' : 'queenHomeMap';
+        const point = mapPointFor(markerId);
+        closePlaceInterior();
+        centerMapOn(point.x, point.y);
+        return;
+      }
+      if (target.building === 'market') {
+        if (placeState.type === 'main') triggerDrawbridge();
+        if (placeState.type !== 'market') openPlaceInterior('market');
+        return;
+      }
+      if (placeState.type === 'main') {
+        setCastleRoom(target.castleRoom || 'throne');
+      } else {
+        openPlaceInterior('main', { castleRoom: target.castleRoom || 'throne' });
+      }
     }
 
     function updateQueenMap() {
@@ -5101,6 +5869,173 @@
       </g>`;
     }
 
+    const castleRooms = [
+      {id:'throne', label:'Troonzaal', level:'Midden', icon:'👑', connections:['balcony', 'dining', 'dungeon', 'treasury', 'bedroom', 'staff']},
+      {id:'kitchen', label:'Keuken', level:'Midden', icon:'🍲', connections:['throne', 'dining']},
+      {id:'dining', label:'Eetzaal', level:'Midden', icon:'🍽️', connections:['throne', 'kitchen']},
+      {id:'balcony', label:'Balkon', level:'Boven de troon', icon:'🏰', connections:['throne']},
+      {id:'dungeon', label:'Kerker', level:'Onder de troon', icon:'⛓️', connections:['throne']},
+      {id:'treasury', label:'Schatkamer', level:'Rechtertoren', icon:'💰', connections:['throne']},
+      {id:'bedroom', label:'Slaapkamer', level:'Linkertoren', icon:'🛏️', connections:['throne']},
+      {id:'staff', label:'Wapen- en mantelkamer', level:'Personeel', icon:'⚔️', connections:['throne']}
+    ];
+    const castleRoomByID = Object.fromEntries(castleRooms.map(room => [room.id, room]));
+
+    function setCastleRoom(id) {
+      if (!castleRoomByID[id]) return;
+      if (placeState.type && placeState.type !== 'main') return;
+      placeState.castleRoom = id;
+      placeState.lastSlot = -1;
+      renderPlaceInterior();
+      const stage = document.getElementById('placeStage');
+      if (stage && stage.scrollIntoView) stage.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+
+    function castleRoomTabs(currentID) {
+      return castleRooms.map(room => {
+        const active = room.id === currentID ? ' active' : '';
+        return `<button type="button" class="house-floor-tab castle-room-tab${active}" onclick="setCastleRoom('${room.id}')" aria-label="Ga naar ${escapeText(room.label)}">${room.icon} ${escapeText(room.label)}</button>`;
+      }).join('') + '<span class="house-floor-tip">de deuren in het kamerscherm werken ook</span>';
+    }
+
+    const castleShortLabels = {
+      throne: 'Troonzaal', kitchen: 'Keuken', dining: 'Eetzaal', balcony: 'Balkon',
+      dungeon: 'Kerker', treasury: 'Schatkamer', bedroom: 'Slaapkamer', staff: 'Wapenzaal'
+    };
+    const castleStairRooms = ['balcony', 'dungeon', 'treasury', 'bedroom'];
+
+    function castleDoor(roomID, x, y, width, height, kind) {
+      const room = castleRoomByID[roomID];
+      if (!room) return '';
+      const isStair = kind === 'stair';
+      const icon = isStair ? '🪜' : '🚪';
+      const label = castleShortLabels[roomID] || room.label;
+      return `<g class="castle-door-hit" role="button" tabindex="0"
+          onclick="event.stopPropagation(); setCastleRoom('${roomID}')"
+          onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault(); event.stopPropagation(); setCastleRoom('${roomID}')}">
+        <title>Ga naar ${escapeText(room.label)}</title>
+        <rect class="castle-door-bg" x="${x}" y="${y}" width="${width}" height="${height}" rx="8" fill="${isStair ? '#fff3d9' : '#b9895c'}" stroke="${isStair ? '#b08a3a' : '#7a4f2e'}" stroke-width="3"/>
+        <rect x="${x + 5}" y="${y + 5}" width="${width - 10}" height="${Math.max(12, height - 24)}" rx="5" fill="${isStair ? '#f0dca8' : '#8a5a2a'}"/>
+        <text x="${x + width / 2}" y="${y + 23}" text-anchor="middle" font-size="15">${icon}</text>
+        <text class="castle-door-label" x="${x + width / 2}" y="${y + height - 7}" text-anchor="middle">${escapeText(label)}</text>
+      </g>`;
+    }
+
+    function castleFooter(currentID) {
+      const room = castleRoomByID[currentID] || castleRooms[0];
+      const links = room.connections;
+      const left = 20;
+      const gap = 8;
+      const exitWidth = 160;
+      const exitX = 1000 - 20 - exitWidth;
+      const available = exitX - left - 12;
+      const width = Math.min(140, Math.floor((available - gap * Math.max(0, links.length - 1)) / Math.max(1, links.length)));
+      const y = 500;
+      const height = 52;
+      const doors = links.map((id, index) => {
+        const kind = castleStairRooms.includes(id) || castleStairRooms.includes(currentID) ? 'stair' : 'door';
+        return castleDoor(id, left + index * (width + gap), y, width, height, kind);
+      }).join('');
+      const exit = `<g class="castle-door-hit" role="button" tabindex="0"
+          onclick="event.stopPropagation(); closePlaceInterior()"
+          onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault(); event.stopPropagation(); closePlaceInterior()}">
+        <rect class="castle-door-bg" x="${exitX}" y="${y}" width="${exitWidth}" height="${height}" rx="8" fill="#8a5a2a" stroke="#5f3d27" stroke-width="3"/>
+        <rect x="${exitX + 5}" y="${y + 5}" width="${exitWidth - 10}" height="${height - 24}" rx="5" fill="#5f3d27"/>
+        <text x="${exitX + exitWidth / 2}" y="${y + 23}" text-anchor="middle" font-size="15">🚪</text>
+        <text class="castle-door-label" x="${exitX + exitWidth / 2}" y="${y + height - 7}" text-anchor="middle" fill="#fff8dc">naar buiten</text>
+      </g>`;
+      return doors + exit;
+    }
+
+    function balconyBackdrop() {
+      const p = [];
+      p.push('<rect x="0" y="0" width="1000" height="560" fill="#cfeaf8"/>');
+      p.push('<circle cx="800" cy="72" r="36" fill="#ffe38a" opacity="0.95"/>');
+      p.push('<g fill="#ffffff" opacity="0.85"><ellipse cx="170" cy="70" rx="54" ry="24"/><ellipse cx="224" cy="60" rx="38" ry="20"/><ellipse cx="640" cy="104" rx="46" ry="20"/><ellipse cx="684" cy="96" rx="32" ry="16"/></g>');
+      p.push('<path d="M0 290 Q140 225 280 290 T560 290 T840 290 T1000 270 L1000 560 L0 560 Z" fill="#b9dfa8"/>');
+      p.push('<path d="M0 330 Q180 275 360 330 T720 330 T1000 320 L1000 560 L0 560 Z" fill="#93cc84"/>');
+      // The balcony is outside: the castle facade stays visible behind the railing.
+      p.push('<g stroke="#9a9080" stroke-width="3">');
+      p.push('<rect x="-10" y="110" width="190" height="250" fill="#d9d2c2"/>');
+      p.push('<rect x="820" y="110" width="190" height="250" fill="#d9d2c2"/>');
+      p.push('<rect x="120" y="180" width="760" height="140" fill="#d9d2c2"/>');
+      for (let x = 120; x < 880; x += 48) p.push(`<rect x="${x}" y="160" width="32" height="24" fill="#d9d2c2"/>`);
+      p.push('<polygon points="-20,112 85,40 190,112" fill="#8a5a3a"/>');
+      p.push('<polygon points="810,112 915,40 1020,112" fill="#8a5a3a"/>');
+      p.push('<rect x="54" y="170" width="42" height="66" rx="9" fill="#5b7fd4" stroke="#3e5c9a"/>');
+      p.push('<rect x="904" y="170" width="42" height="66" rx="9" fill="#5b7fd4" stroke="#3e5c9a"/>');
+      p.push('<rect x="360" y="204" width="52" height="72" rx="9" fill="#8fb7d9" stroke="#3e5c9a"/>');
+      p.push('<rect x="588" y="204" width="52" height="72" rx="9" fill="#8fb7d9" stroke="#3e5c9a"/>');
+      p.push('<path d="M140 190 h42 v74 l-21 -15 l-21 15 Z" fill="#b5464a" stroke="#8a2f3a"/>');
+      p.push('<path d="M818 190 h42 v74 l-21 -15 l-21 15 Z" fill="#5b7fd4" stroke="#3e5c9a"/>');
+      p.push('</g>');
+      return p.join('');
+    }
+
+    function castleRoomDecor(id, dark) {
+      const paintings = '<rect x="120" y="86" width="80" height="58" rx="5" fill="#8fb7d9" stroke="#d8aa2f" stroke-width="4"/><rect x="800" y="86" width="80" height="58" rx="5" fill="#e8a0a0" stroke="#d8aa2f" stroke-width="4"/>';
+      const decor = {
+        kitchen: `<rect x="250" y="120" width="500" height="220" rx="10" fill="#e8c9a0" stroke="#b8936a" stroke-width="3"/>
+          <rect x="290" y="170" width="160" height="140" rx="8" fill="#7a4f2e"/><path d="M320 260 Q370 190 420 260 Z" fill="#ffb04a" opacity="${dark ? '0.95' : '0.6'}"/>
+          <rect x="500" y="150" width="230" height="18" rx="6" fill="#8a5a2a"/><circle cx="540" cy="132" r="20" fill="#c9d4e5" stroke="#8e99a8" stroke-width="3"/><circle cx="600" cy="130" r="16" fill="#d8aa2f"/><circle cx="660" cy="134" r="18" fill="#8bc46a"/>
+          <rect x="490" y="300" width="260" height="14" rx="5" fill="#8a5a2a"/><rect x="510" y="314" width="10" height="50" fill="#8a5a2a"/><rect x="720" y="314" width="10" height="50" fill="#8a5a2a"/>
+          ${hiLabel(500, 410, 'Keuken: koken voor de eetzaal', '#8a5a2a')}`,
+        dining: `${paintings}<rect x="150" y="300" width="700" height="34" rx="8" fill="#8a5a2a" stroke="#5f3d27" stroke-width="3"/>
+          <rect x="150" y="334" width="18" height="120" fill="#8a5a2a"/><rect x="832" y="334" width="18" height="120" fill="#8a5a2a"/>
+          ${[240,360,480,600,720].map(x => `<circle cx="${x}" cy="290" r="16" fill="#fff4c2" stroke="#d8aa2f" stroke-width="2"/><rect x="${x - 22}" y="220" width="44" height="56" rx="8" fill="#b5464a" stroke="#e8b93a" stroke-width="3"/>`).join('')}
+          ${mainChandelier(500, 62, dark)}${hiLabel(500, 480, 'Eetzaal: lange tafel met feestelijke versiering', '#7a5a10')}`,
+        balcony: `<rect x="60" y="300" width="880" height="26" rx="8" fill="#d8aa2f" stroke="#b08a3a" stroke-width="3"/>
+          ${[100,190,280,370,460,550,640,730,820,910].map(x => `<rect x="${x - 6}" y="210" width="12" height="90" rx="5" fill="#e8c25a" stroke="#b08a3a" stroke-width="2"/>`).join('')}
+          <rect x="60" y="196" width="880" height="18" rx="8" fill="#e8c25a" stroke="#b08a3a" stroke-width="3"/>
+          <g opacity="0.85"><rect x="160" y="400" width="80" height="60" fill="#fff3ef" stroke="#d9665a" stroke-width="3"/><polygon points="150,400 200,360 250,400" fill="#e86a5e"/><rect x="680" y="410" width="90" height="60" fill="#f2f7ff" stroke="#5b8def" stroke-width="3"/><polygon points="670,410 725,370 780,410" fill="#a9d2ff"/></g>
+          ${hiLabel(500, 486, 'Balkon boven de troon: uitzicht op het dorp en het kasteel', '#7a5a10')}`,
+        dungeon: `<rect x="60" y="80" width="880" height="390" fill="#8e8e96"/><g stroke="#6f6f78" stroke-width="3" opacity="0.8">${[100,170,240,310,380,450,520,590,660,730,800,870].map(x => `<line x1="${x}" y1="80" x2="${x}" y2="470"/>`).join('')}${[120,190,260,330,400,470].map(y => `<line x1="60" y1="${y}" x2="940" y2="${y}"/>`).join('')}</g>
+          <line x1="300" y1="80" x2="300" y2="230" stroke="#5a5a62" stroke-width="5"/><line x1="700" y1="80" x2="700" y2="230" stroke="#5a5a62" stroke-width="5"/>
+          <rect x="282" y="230" width="36" height="46" rx="6" fill="#9a9aa2" stroke="#5a5a62" stroke-width="3"/><rect x="682" y="230" width="36" height="46" rx="6" fill="#9a9aa2" stroke="#5a5a62" stroke-width="3"/>
+          <circle cx="500" cy="180" r="20" fill="#ffb04a" opacity="${dark ? '0.9' : '0.55'}"/>${hiLabel(500, 430, 'Kerker onder de troon', '#e8dcc8')}`,
+        treasury: `<rect x="150" y="150" width="700" height="280" rx="10" fill="#f7e8c8" stroke="#d8aa2f" stroke-width="3"/>
+          <rect x="220" y="260" width="180" height="110" rx="8" fill="#8a5a2a" stroke="#5f3d27" stroke-width="4"/><rect x="600" y="260" width="180" height="110" rx="8" fill="#8a5a2a" stroke="#5f3d27" stroke-width="4"/>
+          <circle cx="310" cy="310" r="8" fill="#ffe59a"/><circle cx="690" cy="310" r="8" fill="#ffe59a"/>
+          <ellipse cx="500" cy="360" rx="120" ry="34" fill="#e8c25a" stroke="#b08a3a" stroke-width="3"/><circle cx="470" cy="330" r="16" fill="#ffd96a"/><circle cx="520" cy="330" r="18" fill="#ffd96a"/><circle cx="550" cy="350" r="14" fill="#ffd96a"/>
+          ${hiLabel(500, 470, 'Schatkamer in de rechtertoren', '#7a5a10')}`,
+        bedroom: `<rect x="250" y="150" width="500" height="260" rx="10" fill="#8a2f3a" stroke="#c99a2a" stroke-width="4"/>
+          <rect x="190" y="110" width="18" height="300" rx="6" fill="#d8aa2f"/><rect x="792" y="110" width="18" height="300" rx="6" fill="#d8aa2f"/>
+          <path d="M190 110 Q500 30 810 110" fill="none" stroke="#e8b93a" stroke-width="8"/>
+          <rect x="300" y="270" width="400" height="100" rx="14" fill="#fff8e6" stroke="#e8b93a" stroke-width="3"/><ellipse cx="390" cy="250" rx="60" ry="24" fill="#fff"/><ellipse cx="610" cy="250" rx="60" ry="24" fill="#fff"/>
+          ${hiLabel(500, 470, 'Slaapkamer in de linkertoren', '#7a5a10')}`,
+        staff: `<rect x="60" y="90" width="520" height="330" rx="10" fill="#e8dcc8" stroke="#b8936a" stroke-width="3"/>
+          <line x1="120" y1="130" x2="120" y2="380" stroke="#8a6a42" stroke-width="8"/><line x1="540" y1="130" x2="540" y2="380" stroke="#8a6a42" stroke-width="8"/>
+          <path d="M120 130 L540 130" stroke="#8a6a42" stroke-width="8"/>
+          ${[170,240,310,380,450].map(x => `<line x1="${x}" y1="130" x2="${x}" y2="250" stroke="#c9d4e5" stroke-width="6"/><polygon points="${x - 6},250 ${x + 6},250 ${x},280" fill="#d8aa2f"/>`).join('')}
+          <path d="M190 150 Q220 200 190 330" fill="#8b7cf0" stroke="#5b4fc0" stroke-width="3"/><path d="M420 150 Q450 200 420 330" fill="#b5464a" stroke="#8a2f3a" stroke-width="3"/>
+          <rect x="640" y="300" width="300" height="120" rx="8" fill="#f7e8c8" stroke="#b8936a" stroke-width="3"/>
+          <rect x="670" y="320" width="110" height="40" rx="6" fill="#fff8e6" stroke="#d8aa2f" stroke-width="2"/><rect x="800" y="320" width="110" height="40" rx="6" fill="#fff8e6" stroke="#d8aa2f" stroke-width="2"/>
+          <line x1="640" y1="370" x2="940" y2="370" stroke="#b8936a" stroke-width="3"/>${hiLabel(790, 460, 'zeer kleine slaapruimte voor wachten en bedienden', '#7a5a10')}`
+      };
+      return decor[id] || '';
+    }
+
+    function renderCastleStage(roomID, dark, where) {
+      const room = castleRoomByID[roomID] || castleRooms[0];
+      if (room.id === 'throne') {
+        const throne = renderMainStage(dark, where);
+        return throne.replace('</svg>', castleFooter(room.id) + '</svg>');
+      }
+      const p = [];
+      if (room.id === 'balcony') {
+        p.push(balconyBackdrop());
+        p.push('<rect x="0" y="0" width="1000" height="560" fill="none" stroke="#d8aa2f" stroke-width="10"/>');
+      } else {
+        p.push('<rect x="0" y="0" width="1000" height="560" fill="#f7e8c8"/>');
+        p.push('<rect x="0" y="0" width="1000" height="560" fill="none" stroke="#d8aa2f" stroke-width="10"/>');
+        p.push(hiWindow(420, 62, 160, 112, dark, '#d46a6a'));
+      }
+      p.push(castleRoomDecor(room.id, dark));
+      if (where.room === room.id) p.push(queenFigure(500, 250));
+      p.push(castleFooter(room.id));
+      return hiSvg(p.join(''));
+    }
+
     function renderMainStage(dark, where) {
       const p = [];
       p.push('<rect x="0" y="0" width="1000" height="560" fill="#f7e8c8"/>');
@@ -5135,7 +6070,7 @@
       p.push('<rect x="300" y="300" width="82" height="12" rx="4" fill="#8a5a2a"/><rect x="310" y="312" width="8" height="38" fill="#8a5a2a"/><rect x="364" y="312" width="8" height="38" fill="#8a5a2a"/>');
       p.push('<circle cx="322" cy="292" r="9" fill="#e8a13a"/><circle cx="344" cy="290" r="8" fill="#c95a4a"/><circle cx="362" cy="294" r="7" fill="#8bc46a"/>');
       p.push('<rect x="628" y="300" width="82" height="12" rx="4" fill="#8a5a2a"/><rect x="638" y="312" width="8" height="38" fill="#8a5a2a"/><rect x="692" y="312" width="8" height="38" fill="#8a5a2a"/>');
-      p.push('<ellipse cx="650" cy="288" rx="16" ry="12" fill="#70c273"/><ellipse cx="678" cy="284" rx="13" ry="10" fill="#84d286"/>');
+      p.push('<ellipse cx="650" cy="288" rx="16" ry="12" class="tree-canopy tree-canopy-a" fill="#70c273"/><ellipse cx="678" cy="284" rx="13" ry="10" class="tree-canopy tree-canopy-b" fill="#84d286"/>');
       // queen or empty throne
       if (where.where === 'Troonzaal') {
         p.push(queenFigure(500, 258));
@@ -5157,6 +6092,7 @@
       const where = queenWhere(mins);
       const strictness = queenStrictnessValue();
       const m = mainBuildingDemo;
+      const room = castleRoomByID[placeState.castleRoom] || castleRooms[0];
       const stats = [
         placeStat(`🏅 level <span class="hi-num">${m.level}</span>`),
         placeStat(`🪙 <span class="hi-num">${m.earned}</span> verdiend`, 'coins'),
@@ -5165,13 +6101,15 @@
         placeStat(`⚖️ ${queenStrictnessShort(strictness)}`),
         placeStat(`🕒 <span class="hi-num">${placeClock()}</span>`)
       ].join('');
-      const demo = '<span class="hi-demo-pill" title="Striktheid, logboek en koninklijke cijfers zijn mockup-voorbeelden.">demo-koninklijk</span>';
-      placeSetCommon(names.mainBuilding || 'Hoofdgebouw', 'Troonzaal', stats, demo, '', mainBuildingHeadTools());
-      setHTML('placeStage', renderMainStage(dark, where));
+      const demo = '<span class="hi-demo-pill" title="Kamers, deuren en trappen zijn mockup-voorbeelden; bereikbaarheid is nog niet besloten.">demo-kasteel</span>';
+      placeSetCommon(names.mainBuilding || 'Hoofdgebouw', `${room.icon} ${room.label} · ${room.level}`, stats, demo, castleRoomTabs(room.id), mainBuildingHeadTools());
+      setHTML('placeStage', renderCastleStage(room.id, dark, where));
       const rows = [];
-      rows.push(placePersonRow(names.queen || 'Koningin', '#d4a72c', where.text, where.where, where.away));
-      if (where.away) rows.push('<div class="hi-note">De koningin is nu buiten het hoofdgebouw. De troonzaal is leeg.</div>');
-      else rows.push('<div class="hi-note">Alleen de koningin woont in het hoofdgebouw. Er zijn nu geen andere bewoners of bezoekers.</div>');
+      rows.push(placePersonRow(names.queen || 'Koningin', '#d4a72c', where.text, where.where, where.away, 'clickQueenActivity()', ' · klik om te volgen'));
+      if (where.outdoor) rows.push('<div class="hi-note">De koningin is buiten op het binnenplein. Klik op haar activiteit om de popup te sluiten en de kaart op haar te richten.</div>');
+      else if (where.away) rows.push('<div class="hi-note">De koningin is nu in de markt. Klik op haar activiteit om die popup te openen.</div>');
+      else if (where.room && where.room !== room.id && castleRoomByID[where.room]) rows.push(`<div class="hi-note">De koningin is nu in ${escapeText(castleRoomByID[where.room].label)}. Klik op haar activiteit om daarheen te gaan.</div>`);
+      else rows.push(`<div class="hi-note">Je bekijkt nu: ${escapeText(room.label)}. Alle acht kamers zijn via de tabbladen, deuren en luxe trappen bereikbaar.</div>`);
       setHTML('placePeople', rows.join(''));
       setHTML('placeQueenLog', queenLogbook(strictness));
     }
@@ -5207,19 +6145,24 @@
       placeState.floor = 0;
       placeState.playground = type === 'school' && !!(options && options.playground);
       placeState.focusRoom = null;
+      placeState.castleRoom = (options && castleRoomByID[options.castleRoom]) ? options.castleRoom : 'throne';
       placeState.lastSlot = -1;
       const modal = document.getElementById('placeModal');
       if (modal) modal.style.display = 'flex';
       document.getElementById('placeQueenControl').style.display = type === 'main' ? '' : 'none';
       document.getElementById('placeQueenLog').style.display = type === 'main' ? '' : 'none';
       renderPlaceInterior();
+      renderPlaceAppearanceControls();
       const close = modal && modal.querySelector('.house-modal-close');
       if (close) close.focus();
     }
 
     function closePlaceInterior() {
       const modal = document.getElementById('placeModal');
+      const wasMain = placeState.type === 'main';
       if (modal) modal.style.display = 'none';
+      // Leaving the castle is another automatic bridge trigger (D-344).
+      if (wasMain) triggerDrawbridge();
       placeState.type = null;
       placeState.farmIndex = 0;
       placeState.farmScene = 'pasture';
@@ -5283,6 +6226,11 @@
       document.querySelectorAll('[data-anonymous-person]').forEach(person => person.remove());
       document.getElementById('nightLights').after(document.getElementById('peopleNight'));
       setupFarmMap();
+      prepareUmbrellas();
+      applyAllAppearances();
+      setBridgeState('closed');
+      applySeasonVisuals();
+      updateJester();
       Object.keys(resourceKinds).forEach(kind => addResourceNodes(kind, 4));
       beginGatheringDay();
       renderNames();

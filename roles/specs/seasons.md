@@ -1,0 +1,154 @@
+# Seasons (proposed)
+
+Status: `Proposed`, partly confirmed 2026-12-07 by D-345. Remaining open items
+keep their `❓`. Confirmation owner:
+[`../01-game-designer.md`](../01-game-designer.md).
+
+## Requirement map
+
+| ID | Requirement | Technical form | Layer |
+|----|-------------|----------------|-------|
+| S-01 | Summer is sunny; the game starts on Summer Day 1 | `Season.summer`, `Weather.sunny`, green tree palette; `SeasonResolver.startingSeason`/`startingDay` (D-345) | Presentation + calendar |
+| S-02 | Summer has optional swimmers in the pond | `SeasonView.hasPondSwimmers` supplied by engine/mock; no player toggle in v1 ❓ | Presentation |
+| S-03 | Autumn trees are yellow/brown/red, with fallen leaves | `TreePalette.autumn`, `SeasonView.hasFallenLeaves` | Presentation |
+| S-04 | Autumn has a chance of rain or storm | `SeasonWeatherChances` supplied by engine; `Weather.rain`/`.storm`; values ❓ | Weather state |
+| S-05 | In rain/storm all NPCs use an umbrella | `SeasonGear.umbrella` as default NPC gear; item definition ❓ | Presentation + item ❓ |
+| S-06 | Winter has snow on the ground | `SeasonView.hasSnowCover` | Presentation |
+| S-07 | Winter pond is frozen | `SeasonView.isPondFrozen` | Presentation |
+| S-08 | Winter trees are bare | `TreePalette.bare` | Presentation |
+| S-09 | Kids sled on snow hills | `SeasonActivity.sledding` with engine-supplied participant IDs; eligibility ❓ | Activity ❓ |
+| S-10 | Skating on the pond | `SeasonActivity.skating`; requires frozen pond state | Activity ❓ |
+| S-11 | Snowball fights | `SeasonActivity.snowballFight` | Activity ❓ |
+| S-12 | Chance of slipping/falling in winter | `SeasonView.slipChance`; no value or effect assumed ❓ | Gameplay ❓ |
+| S-13 | Spring has no snow | `Season.spring` profile sets `hasSnowCover = false` | Presentation |
+| S-14 | Spring has bird nests in trees | `SeasonView.hasBirdNests` | Presentation |
+| S-15 | Spring has rain, with umbrellas | Same resolver as S-04/S-05 for `Season.spring` | Weather state |
+| S-16 | Spring has more baby animals | `SeasonView.babyAnimalBoost`; rate and affected animals ❓ | Gameplay ❓ |
+
+## Season cycle
+
+Order: `summer → autumn → winter → spring → summer`. Each season lasts 20
+in-game days; the game starts on Summer Day 1 (D-345). `SeasonResolver` exposes
+`daysPerSeason = 20`, `startingSeason = .summer` and `startingDay = 1`. Season
+length interacts with D-215's 24-hour day and the day/night clock; no new clock is
+introduced.
+
+| Day range | Season |
+|-----------|--------|
+| 1–20 | Summer |
+| 21–40 | Autumn |
+| 41–60 | Winter |
+| 61–80 | Spring |
+| 81–100 | Summer (next cycle) |
+
+| Season | Tree palette | Snow | Pond | Rain/storm | nests |
+|--------|--------------|------|------|------------|-------|
+| Summer | green | no | open, optional swimmers | no | no |
+| Autumn | yellow/brown/red | no | open | allowed | no |
+| Winter | bare | yes | frozen | no | no |
+| Spring | green | no | open | allowed | yes |
+
+All fields are engine-provided display values; the view does not derive them
+from the day number.
+
+## Weather
+
+`SeasonResolver.weather(for:seed:day:chances:)` is deterministic for a given
+seed, day and supplied `SeasonWeatherChances`. It returns `.rain`, `.storm` or
+`.sunny`; autumn and spring can produce rain/storm, summer cannot, winter does
+not use rain. Chance values, storm-before-rain ordering and re-roll timing need
+designer confirmation before the engine uses them.
+
+Rain and storm show umbrellas on all NPCs. An umbrella is a default item for
+every NPC and is not bought, assigned or consumed until a designer decision adds
+those rules. Existing market/item rules are unchanged.
+
+## Activities
+
+| Activity | Season | Participant source | State owner |
+|----------|--------|--------------------|-------------|
+| Swimming | Summer | `hasPondSwimmers` boolean, no named swimmers | Presentation |
+| Sledding | Winter | `SeasonActivityView.participantWorkerIDs`, kids only ❓ | Simulation ❓ |
+| Skating | Winter | `SeasonActivityView.participantWorkerIDs` | Simulation ❓ |
+| Snowball fight | Winter | `SeasonActivityView.participantWorkerIDs` | Simulation ❓ |
+
+`SeasonActivityView.isSimulated` separates cosmetic animation from activities
+that affect positions, schedules or events. Until Q-S07 is decided, views must
+not create participants, decide who is a child, or resolve a fall.
+
+## Proposed data types
+
+Pure types live in
+[`GameCore/Sources/GameCore/Seasons.swift`](../../GameCore/Sources/GameCore/Seasons.swift):
+
+```swift
+public enum Season: String, Codable, Sendable, CaseIterable
+public enum Weather: String, Codable, Sendable, CaseIterable
+public enum TreePalette: String, Codable, Sendable
+public enum SeasonGear: String, Codable, Sendable
+public enum SeasonActivity: String, Codable, Sendable, CaseIterable
+public struct SeasonActivityView: Codable, Hashable, Sendable, Identifiable
+public struct SeasonWeatherChances: Codable, Hashable, Sendable
+public struct SeasonView: Codable, Hashable, Sendable
+public enum SeasonResolver
+```
+
+No SwiftUI or SQLite types cross the boundary. No rule values are hardcoded in
+the UI.
+
+## Proposed contract delta — not applied
+
+Contract v2 stays unchanged. A future agreed revision adds:
+
+```swift
+public var season: SeasonView
+```
+
+Requires: designer decision, `schemaVersion` bump, mock data update, feasibility
+re-check, persistence of season/day/weather state, and QA scenarios below.
+
+## Open (`TODO(design)`)
+
+| ID | Question |
+|----|----------|
+| ✅ Q-S01 | Answered by D-345: 20 in-game days per season; the game starts on Summer Day 1. |
+| ❓ Q-S02 | Are rain/storm probabilities per day, per part of day, or seeded per object? What values? |
+| ❓ Q-S03 | Does storm differ from rain beyond visuals (travel, safety, production)? |
+| ❓ Q-S04 | Is "optional swimmers" a player toggle, a random visual detail, or a designer-fixed rule? |
+| ❓ Q-S05 | Does the umbrella need a real item definition in `ItemKind`/crafted goods, or is it a fixed visual? |
+| ❓ Q-S06 | Are sledding, skating and snowball fights simulated activities or purely cosmetic? |
+| ❓ Q-S07 | What makes a child eligible for sledding, and who selects participants? |
+| ❓ Q-S08 | What is the slipping/falling chance, consequence, recovery and event logging? |
+| ❓ Q-S09 | Which animals gain babies in spring, by how much, and how does that fit D-55/D-57/D-75/D-83? |
+| ❓ Q-S10 | Do frozen/swimming pond states interact with fish (D-89) or movement rules? |
+| ❓ Q-S11 | Are umbrellas shown indoors/at night, and what happens during a season change mid-day? |
+
+## Acceptance scenarios
+
+| ID | Scenario | Expected result |
+|----|----------|-----------------|
+| T-S01 | Each season loaded from mock data | Day 1 is summer; days 1–20, 21–40, 41–60 and 61–80 select summer, autumn, winter and spring; palette, ground, pond and tree visuals match the table |
+| T-S02 | Rain/storm in autumn or spring | All visible NPCs show an umbrella; no item is consumed |
+| T-S03 | Summer without swimmers and with swimmers | Both states render from `hasPondSwimmers` only |
+| T-S04 | Winter | Snow ground, bare trees, frozen pond; activity badges only from snapshot |
+| T-S05 | Deterministic weather | Same seed + day + chances always gives the same weather |
+| T-S06 | Spring | No snow, bird nests visible, rain uses umbrellas |
+| T-S07 | Save/reload | Season, weather and supplied chances return unchanged |
+| T-S08 | Contract boundary | v2 snapshot and mock still compile; no new `BuildingType` or `ResourceKind` case |
+
+## Verification
+
+| Check | Result |
+|-------|--------|
+| `swiftc -typecheck`, macOS 14 target, new model + SwiftUI files | ✅ no errors; the preliminary `VillageData.swift` still has pre-existing errors and was excluded |
+| Pure assertions (cycle, weather determinism, profiles) | ✅ pass |
+| XCTest file | ⚠️ added, not run: no `Package.swift` and no XCTest in Command Line Tools |
+| Running window / visual check | ⚠️ not done: Xcode not installed on either Mac |
+
+## Sources
+
+- Designer requirements, 2026-12-07.
+- [`day-night-schedule.md`](day-night-schedule.md): D-215 day clock; D-345 fixes season length at 20 days.
+- [`world-map-layout.md`](world-map-layout.md): pond, fish and map visuals.
+- [`animals-wildlife.md`](animals-wildlife.md): fish are decorative (D-89); pond state interaction is open.
+- [`../04-front-end-developer.md`](../04-front-end-developer.md): UI reads snapshots and computes no rules.

@@ -30,6 +30,9 @@ Status: clock, meals, sunrise, sunset and school window are decided
 - Pause stops game time; speed changes elapsed real time, not the outcomes of a
   simulated day (see [save-time-controls.md](save-time-controls.md)).
 
+- Proposed seasons ([`seasons.md`](seasons.md)) reuse this day clock; season
+  length and starting season are `TODO(design)`.
+
 ## Open (`TODO(design)`)
 - Exact minute schedule for work/market transitions.
 - Travel calculations, school placement and behavior if the 06:30–07:00

@@ -49,6 +49,9 @@ separate `Persistence` module.
   interface rather than giving the UI database access. Commit with the
   corresponding world state on autosave, exact save or game over. Per-Mac UI
   preferences are not part of the game save (D-205/D-211).
+- Proposed building color/skin ([`specs/building-customization.md`](specs/building-customization.md))
+  is per-game state, not a per-Mac UI preference. Store it only after Q-BC06
+  and an agreed contract revision.
 - Preserve the current RNG state, not just the initial seed, so a reloaded
   game continues deterministically.
 - Preserve each student's per-skill school-learning remainder and completed

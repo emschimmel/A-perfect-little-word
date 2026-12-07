@@ -1,0 +1,29 @@
+Bug: de ophaalbrug moet altijd over de slotgracht vallen.
+Bug: in het kasteel, wil ik geen knopjes aan de bovenkant van de ruimtes, maar deuren om naar het aangrenzende vertrek te gaan. De knoppen die boven de ruimte staan mogen blijven.
+Bug: onder de ruimte zie ik alleen de koningin, en niet de hofnar.
+Bug: als ik op de koningin klik, dan ga ik niet automatisch naar de ruimte waar ze is om haar daar bezig te zien. Dit is echter wel de bedoeling.
+Bug: de balkon bevindt zich aan de buitenkant van het kasteel, dus ik wil de kasteel op de achtergrond zien. 
+Ik wil de mogelijkheid om de kleur van de buitenmuren te wijzigen in de bovenste balk zien naast het veld om de naam van het gebouw te wijzigen met het icoontje van een bakstenen muur ervoor in plaats van tekst. Ik wil ook dat de kleur van het dak (als er een dak is) wijzigbaar is. hiervoor wil ik een icoontje een dak naast de colorpicker voor de muur kleur en naast het dak icoontje een color picker om de kleur van het dak te wijzigen. 
+Het weer: 
+- Alleen in de winter de optie sneeuw toevoegen. (deze moet ook geannimeerd worden op de kaart.
+- Alleen in de zomer de optie hittegolf toevoegen. (de kleur van de poppetjes wordt dan ook iets bruiner alleen bij dit weer)
+- Bij elk weer type ook de optie toevoegen voor goed weer. 
+Ik wil ook dat de temperatuur naast de klok wordt weergegeven in graden celcius. 
+- in de winter is het random per dag tussen de 2 en -5 graden. Als het sneeuwt is het tussen de -5 en -10.
+- in de herfst is het tussen de 2 en 16 graden..
+- in de zomer tussen de 16 en 25 graden als het weer hittegolf is, dan is het tussen de 25 en 35 graden
+- in de lente is het tussen de 2 en 16 graden.
+- elke 6 uur wordt het weer aangepast en daarmee ook de temperatuur. Het eerste moment dat het weer verandert op de dag is 3 uur 's nachts. 
+- in de nacht is het altijd 10 graden kouder dan overdag. Dit is bovenop de temperatuur van de jaargetijden en deze kunnen daarom dus onder het minimum van de jaar getijden uitkomen. 
+- de kans dat iemand uitglijdt is in de winter gerelateerd aan de temperatuur. Bij -10 is die kans 75%, bij 0 graden is die kans 0% alles daarbuiten gelijkmatig als kans bepalen.
+
+Castle Interior & Rooms (luxury style, accessible via popup using luxury stairs/doors; output code/specs only, no explanation):
+- Ground floor: Throne room.
+- Kitchen: luxury style, fridge, oven, cabinets; always >=1 chef.
+- Dining hall: luxury table, luxury chairs.
+- Above throne room: Balcony (outdoor, luxury style, overlooks town for Queen).
+- Basement (below throne room): Dungeon; always >=1 prisoner + >=1 rat.
+- Right tower: Treasure room; large money chests + lots of coins on floor.
+- Left tower: Luxury bedroom.
+- Staff area: Armory/changing room for guards + tiny sleeping quarters for guards and servants.
+

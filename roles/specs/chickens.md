@@ -70,6 +70,13 @@ are `TODO(design)`.
   D-49 use the same composition, and what happens if a group becomes too small?
 - ❓ Are chicks present at start, and how are they assigned a mother / what
   happens if the mother is absent? (Chickens cannot die in v1 per D-351.)
+- ❓ How are chickens fed, assigned a mother, aged or removed, and what happens
+  to a chick if its mother is absent? Which adult dies at capacity, and what
+  if none is present? Can food from multiple deaths accumulate?
+- ❓ Are incubating eggs included in uncollected stock or available for
+  collection? Until decided, the incubation count is unknown, not assumed zero.
+- ❓ Proposed spring baby-animal increase ([`seasons.md`](seasons.md)): which
+  animals, how much, and how does it fit D-55/D-57/D-75/D-83?
 
 ## Data needed (requested, not yet in the contract)
 - Stable coop and animal IDs, names, animal kind, coop membership and chick

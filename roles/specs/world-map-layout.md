@@ -33,6 +33,11 @@ Define what the map represents and which map behaviors are visual vs gameplay.
 - Wild animals appear at side of map.
 - Day/night visuals: night dim, lights on in houses, people inside sit in front of windows; chickens in coop at night. Sun/moon indicator is shown next to the clock (not on the map).
 
+- Seasonal visuals are proposed in [`seasons.md`](seasons.md): sunny summer,
+  autumn leaves and colors, winter snow/bare trees/frozen pond, spring nests.
+  Weather chances, umbrellas and activities remain open; no season data is in
+  contract v2.
+
 ## Gameplay-impacting notes (need designer confirmation)
 - Building existence/placement on map must reflect real built state.
 - Animal/worker positions affect gameplay discovery and cat/mouse proximity
