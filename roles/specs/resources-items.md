@@ -14,8 +14,10 @@ Define resource types, produced items, and storage rules.
 - Every profession (unless paid by the queen) carries resources home; currency
   is treated as another carried resource (D-357). Carry capacity is unlimited in
   v1; carried resources/currency are added to household stock on arrival home
-  (D-362), with existing 18:00 meal-delivery ordering where relevant. Queen-paid
-  food wages remain direct household-stock delivery (D-242/D-306).
+  (D-362), with existing 18:00 meal-delivery ordering where relevant. Carried
+  items stay with the carrier in transit; if the carrier dies they transfer
+  without loss to that carrier's household stock (D-364). Queen-paid food wages
+  remain direct household-stock delivery (D-242/D-306).
 - Crafting buildings have no storage. Materials needed for crafting are taken
   from the household of the worker who needs them to craft the desired items
   (D-348).

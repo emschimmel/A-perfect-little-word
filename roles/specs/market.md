@@ -75,9 +75,8 @@ Status: `Proposed` (D-51), related D-04/D-33
 
 ## Open (`TODO(design)`)
 - Base-price determination for any future goods not yet listed in D-79/D-317.
-- Carry/timing edge cases beyond D-362 (unlimited carry in v1; added to household stock on arrival home) need confirmation for death/interruption-in-transit.
 - D-354/D-355 give market close/queen timing windows; travel-feasibility
-  calculation remains open (DQ-01).
+  calculation is tracked under DQ-01 (travel model), not as an open market rule.
 
 ## Decided (recorded here for context)
 - Base market prices for currently named goods are decided: food/raw
@@ -101,7 +100,10 @@ Status: `Proposed` (D-51), related D-04/D-33
   food (<2x food needed to pay owed food wages and eat) (D-355/D-360).
 - On return home, all carried money becomes household money. Carry capacity is
   unlimited in v1; carried resources/currency are added to household stock on
-  arrival home (D-355/D-357/D-362).
+  arrival home (D-355/D-357/D-362). Carried goods stay with the carrier until
+  arrival; if the carrier dies in transit they transfer without loss to that
+  carrier's household stock, and if only interrupted the carrier keeps them
+  (D-364).
 - Each seller has own stall and may offer different quantities; no market stall
   limit (D-355/D-359). Price uses D-267/D-361.
 - Buyer choice: prefer lowest D-267 price; on a price tie use saved seeded RNG
