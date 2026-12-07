@@ -10,11 +10,13 @@ Status: `Proposed` (D-14, D-36, D-37, D-45, D-47)
 - Housing tax is 1 coin per adult per in-game day, paid from the household
   budget to the queen (D-138/D-226); children owe none (D-227). Assess at
   00:00 for adults assigned then, including initial day 1 after setup and after
-  resolved simultaneous residence changes and receipts (D-232/D-238). If the household cannot pay in full, it pays what is
-  available and owes the rest as debt; no eviction (D-169/D-228). Incoming
-  money repays debt before other spending (D-229); debt has no interest (D-231)
-  and remains with the house when residents move (D-233); remaining debt is
-  forgiven when the house collapses (D-234).
+  resolved simultaneous residence changes and receipts (D-232/D-238). If no one
+  lives in the house (no assigned adults), no housing tax is due (D-349). If
+  the household cannot pay in full, it pays what is available and owes the rest
+  as debt; no eviction (D-169/D-228). Incoming money repays debt before other
+  spending (D-229); debt has no interest (D-231) and remains with the house when
+  residents move (D-233); remaining debt is forgiven when the house collapses
+  (D-234).
 - The queen decides wage-related tax exemptions before 00:00. They remain
   fixed despite later work or food changes; someone exempted who later receives
   a full food wage is charged against their 00:00 house under D-248. No tax is
@@ -63,13 +65,16 @@ Status: `Proposed` (D-14, D-36, D-37, D-45, D-47)
 ## Open (`TODO(design)`)
 - Household spending limits and property outside household stock remain open;
   household property on death and vacant-house collapse is decided (D-330/D-331).
-- Construction project selection and other cancellations; funding, base
-  costs, furniture upgrade behavior and paid materials on automatic completion
-  or two idle days are specified in D-310/D-311/D-314/D-321/D-322.
+- Construction project selection and other cancellations. Base
+  costs/work use D-310/D-311; furniture upgrade behavior uses D-80/D-314;
+  paid materials on automatic completion or two idle days use D-322.
+  **Funding changed by D-347:** household pays coin cost + materials for house
+  upgrades; queen pays costs for new-building construction and workplace-building
+  upgrades. Exact coin amounts and what "costs" includes remain `TODO(design)`.
 - Move/adoption flow details.
 - D-80: Furniture ownership and counter timing, household-size changes and
-  birth-risk interactions. Furniture upgrades need no additional building
-  materials (D-314).
+  birth-risk interactions. Interaction with D-347's house-upgrade coin/material
+  payment remains `TODO(design)`.
 
 ## Needed data-contract fields
 - `emptyDays` (for collapse timing)

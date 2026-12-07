@@ -47,8 +47,9 @@ Define birth, aging, adulthood, death, and adoption.
   (D-151), and reopening restores the game-over state (D-152).
   Simultaneous-event ordering remains open; D-210–D-216 cover save management
   and backup retention/restoration.
-- A child becomes an adult upon reaching level 10 in any skill, including
-  building efficiency; adults can work with skill level 1 (D-77).
+- A child may learn multiple skills. The child's age is their highest skill
+  level. As soon as any skill reaches level 10, the child becomes an adult.
+  Only adults may work; adults can work with skill level 1 (D-77/D-343).
 - Female workers desire children. In very strict mode, the queen never forces
   a woman who already has two children to have another (D-81). D-90 adds a
   more-strict two-child rule and an extremely-strict forced-child decision
@@ -113,8 +114,10 @@ Define birth, aging, adulthood, death, and adoption.
   D-45 orphan adoption; their relationship and fees remain open.
 
 ## Open (`TODO(design)`)
-- D-17: Household money and goods remain on a resident's death (D-330); on
-  vacant-house collapse they go to the main building (D-331). Other household
+- D-17: Household money and goods remain on a resident's death (D-330); if the
+  house becomes empty they remain there until vacant-house collapse, then go to
+  the main building (D-331). A dead villager remains visible in the worker table
+  with a died remark, no job, and name cannot be changed (D-349). Other household
   disappearance and items outside its stock remain open.
 - D-15 `v1`: Eligible couples have a seeded 10% daily chance (D-326). Require
   one day's food for all current residents and the prospective child, with no
@@ -140,7 +143,7 @@ Define birth, aging, adulthood, death, and adoption.
 - Gender representation details beyond draft (be respectful/consistent; follow design decisions).
 
 ## Needed data-contract fields
-- Worker age kind (adult/child exists).
+- Worker kind (adult/child) exists. For children, age is the highest skill level (D-343); adult age is not decided.
 - Household adult/child counts (exist).
 - Orphan/adoption state is likely internal sim state; may need event/log visibility.
 

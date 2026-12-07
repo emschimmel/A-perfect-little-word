@@ -16,10 +16,15 @@ calendar time. A farm upgrade additionally consumes one fence at target level
 Furniture-driven house upgrades require no builder work or extra materials
 (D-314); free D-72 automatic upgrades remain free.
 
+**Funding (D-347):** household pays coin cost + materials for house upgrades;
+queen pays costs for new-building construction and workplace-building upgrades.
+Coin amounts and what "costs" includes are `TODO(design)`.
+
 | Building | Level | Slots | Source |
 |----------|-------|-------|--------|
 | Gathering/crafting workplace or farm | 1–5 / 6–10 / 11–15 / 16–19 / 20 | 1 / 2 / 3 / 4 / 5 workers | D-78; max level 20 |
-| Market or school | 1–5 / 6–10 / 11–15 / 16–19 / 20+ | 1 / 2 / 3 / 4 / 5 sellers or teachers | D-312; existing maximum-level rules unchanged |
+| Market | any | No seller/stall limit (D-359) | D-359 overrides D-312 market-slot limits |
+| School | 1–5 / 6–10 / 11–15 / 16–19 / 20+ | 1 / 2 / 3 / 4 / 5 teachers | D-312; existing maximum-level rules unchanged |
 | School | any | Up to 10 students per working teacher | D-312 |
 | House | 1–2 / 3–4 / 5–6 / 7–9 / 10 | 2 / 3 / 4 / 5 / 6 residents | D-142; max level 10 |
 | Main building | any | Queen is sole resident | D-43; no maximum level |
@@ -80,7 +85,7 @@ Gathering/hunting sight radius in standard house-widths:
 | Queen spending limit | None; unlimited funds | D-91 |
 | Gathering chest chance / reward | 0.5% per object actually gathered / 1,000 coins | D-84/D-296 |
 | Food / raw wood / iron / stone base price per unit | 10 coins each | D-317 |
-| Prices of other unspecified items | ❓ | D-04 |
+| Prices of any future unnamed tradeable item | ❓ | D-04 |
 
 Prices and thresholds for crafts are in
 [crafted-goods.md](crafted-goods.md) (D-79/D-299). Each crafting output unit

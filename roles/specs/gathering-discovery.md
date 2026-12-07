@@ -77,16 +77,22 @@ map objects are collected using these gathering rules.
   with assignment and collection remain open.
 - **Availability and competition (D-63/D-66):** does "available" for D-62's
   two-object requirement mean discovered, reachable or physically present?
-  What happens if a target becomes unavailable after the day starts? First
-  arrival and simultaneous ties are decided in D-324.
+  What happens if a target becomes unavailable after the day starts?
 - **Discovery (D-66):** how do workers explore, when do they discover
   objects, and does knowledge persist or
   get shared? How does lack of knowledge affect task selection?
 - **Alternative tasks (D-25/D-54/D-63):** how are household needs, eligibility
   and queen strictness weighed when choosing work or study?
-- **Chests (D-296):** how is a find handled if the finder has no assigned
-  house, and how is it ordered against unrelated simultaneous events?
-  Discovery and competition for objects remain separate questions (D-63/D-66).
+- **Homeless chest finder (D-296):** how is a find handled if the finder has no
+  assigned house, and how is it ordered against unrelated simultaneous events?
+  Chest chance, amount and ordinary household credit are already decided
+  (D-296). Discovery and competition for objects remain separate questions
+  (D-63/D-66).
+
+## Decided (recorded here for context)
+- **Competition (D-324):** first arrival collects an available object; for
+  simultaneous arrivals choose among them with saved seeded randomness. An
+  object can be collected only once.
 
 ## Data and mockup boundary
 - The engine must own resource identities/positions, collection, discovery,

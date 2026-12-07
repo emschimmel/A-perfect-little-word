@@ -6,18 +6,23 @@ Status: `Proposed` (D-51), related D-04/D-33
 - Trading requires a market (D-33 existing).
 - There is no market at game start. A first market is built automatically when
   enough resources are available; its exact construction conditions remain open
-  (draft). A household with sufficient materials funds its construction
-  (D-315); selection among eligible households and builder selection remain open.
-- Workers may stop by the market after work; the queen may also buy at markets.
+  (draft). D-347 states the queen pays costs for constructing a new building
+  (including markets); exact cost scope remains `TODO(design)`.
+- Workers may stop by the market after work; workers may buy until 10 in-game
+  minutes before market closing (D-354). The queen may also buy at markets.
+- A market closes when the first seller needs to leave so they can be home in
+  time for dinner (D-354).
 - A buyer only buys when there is a seller offering something.
 - The seller chooses what to offer from goods available in their household,
   subject to existing queen-strictness rules (D-316). Competing sellers and
   allocation of shared stock remain open.
+- A seller at the market may also buy there; spend money carried first, then
+  household money, so they may return home without money (D-354).
 - Children cannot buy anything at the market (D-87).
 - Selling takes a full day, buying takes no time, and sellers cannot sell what
   they do not have. Trading skill affects the seller's income (D-33).
-- Seller slots follow D-312: one at levels 1–5, two at 6–10, three at
-  11–15, four at 16–19 and five at 20 or higher.
+- No limit to market stalls/seller slots; multiple eligible workers may sell
+  (D-359, overrides D-312 market-slot limits).
 - A seller who works at the market with goods offered qualifies for the
   day-end trading skill roll even if nothing sells; merely buying does not
   qualify (D-270/D-280).
@@ -32,8 +37,9 @@ Status: `Proposed` (D-51), related D-04/D-33
 - Neither buyer nor seller pays a separate market fee; the buyer pays the sale
   price to the seller (D-235).
 - The seller's household receives sale proceeds, with housing-tax debt repaid
-  first. Workers earn coins through sales rather than additional coin wages;
-  another household's purchase transfers existing money, while a queen
+  first. Sale money is received by the seller's household once the seller returns
+  home (D-354). Workers earn coins through sales rather than additional coin
+  wages; another household's purchase transfers existing money, while a queen
   purchase injects money (D-229/D-295). Goods ownership and stock allocation
   remain open.
 - No market buying/selling at night.
@@ -45,8 +51,13 @@ Status: `Proposed` (D-51), related D-04/D-33
   [crafted-goods.md](crafted-goods.md) (D-79).
 - Workers who want to buy have priority over the queen. She buys last and is
   likely to buy unsold goods at day end; she has no spending limit (D-86/D-91).
-  Roll a seeded independent 75% purchase chance for each remaining offered
-  unit (D-318); market access and offer order remain open.
+  The queen physically travels to a random market 1 in-game hour before close,
+  waits, and starts shopping 10 in-game minutes before close; she may continue
+  to other reachable markets before they close (D-354). She shops only from
+  sellers physically present at that moment. Roll a seeded independent 75%
+  purchase chance for each remaining offered unit (D-318). Unsold goods are
+  goods physically offered at shopping time but not sold (D-354). Travel
+  feasibility and within-offer ordering remain open.
 
 ## Mockup interior (presentation only)
 - The market is hidden in the starter village. A mockup-only "Voorbeeldgebouwen
@@ -63,14 +74,39 @@ Status: `Proposed` (D-51), related D-04/D-33
   trading (all still open above).
 
 ## Open (`TODO(design)`)
-- Base-price determination for other goods without listed prices.
-- Seller selection and stock allocation among competing sellers; sellers may
-  offer items created by their trades, including tools (draft/D-79/D-316).
-- Additional tradeable goods beyond the items and food already identified.
-- "After work" timing window.
-- D-86/D-318: How are workers and offers ordered? How does end-of-day shopping
-  fit with travel, the no-night-trading rule and seller availability? Shared
-  travel questions are in [travel-distances.md](travel-distances.md).
+- Base-price determination for any future goods not yet listed in D-79/D-317.
+- Carry/timing edge cases beyond D-362 (unlimited carry in v1; added to household stock on arrival home) need confirmation for death/interruption-in-transit.
+- D-354/D-355 give market close/queen timing windows; travel-feasibility
+  calculation remains open (DQ-01).
+
+## Decided (recorded here for context)
+- Base market prices for currently named goods are decided: food/raw
+  wood/iron/stone 10 coins per unit (D-317), and crafted goods per D-79/D-299.
+  Actual sale price applies the seller trading-skill formula D-267/D-361.
+- Sellers choose what to offer from goods available in their household (D-316).
+  Goods offered for sale are reserved from household stock when the seller
+  commits the offer for that market day (departure/setup). Reserved goods are
+  unavailable for other household use/other sellers. Unsold goods are released
+  when the seller leaves market; if seller never reaches market, dies, or is
+  interrupted, reservation is released immediately. Goods still at home remain
+  household stock; goods already carried follow normal carry rules
+  (D-358/D-362/D-363).
+- Workers may buy until 10 in-game minutes before market close; queen arrives at
+  a random market 1 hour before close and starts shopping 10 minutes before
+  close, may continue to other reachable markets; present sellers only; sale
+  money received by seller's household on seller return (D-354).
+- Market closes earlier when needed so the seller with the longest travel can be
+  home in time for dinner. Multiple sellers present: queen evaluates offers in
+  completely random seeded order, but food has priority when she has too little
+  food (<2x food needed to pay owed food wages and eat) (D-355/D-360).
+- On return home, all carried money becomes household money. Carry capacity is
+  unlimited in v1; carried resources/currency are added to household stock on
+  arrival home (D-355/D-357/D-362).
+- Each seller has own stall and may offer different quantities; no market stall
+  limit (D-355/D-359). Price uses D-267/D-361.
+- Buyer choice: prefer lowest D-267 price; on a price tie use saved seeded RNG
+  weighted by `1 + 0.01 * tradingSkill` per seller (D-356/D-362). Worker
+  purchase ordering: first come, first served; ties random seeded (D-360).
 
 ## Needed data-contract fields
 - market seller present / offers

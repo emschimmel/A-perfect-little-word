@@ -9,11 +9,20 @@ Define resource types, produced items, and storage rules.
 - Gatherable objects include trees, iron, stones, edible wild animals and edible
   non-tree plants; their outputs include wood, iron, stone and food (D-71/D-74).
 - The draft places gathered resources in the worker's house and checks the
-  household for the raw resources needed for crafting. Exact transfer timing,
-  other inventories and any exceptions remain open.
+  household for the raw resources needed for crafting. Exact transfer timing
+  and any exceptions remain open.
+- Every profession (unless paid by the queen) carries resources home; currency
+  is treated as another carried resource (D-357). Carry capacity is unlimited in
+  v1; carried resources/currency are added to household stock on arrival home
+  (D-362), with existing 18:00 meal-delivery ordering where relevant. Queen-paid
+  food wages remain direct household-stock delivery (D-242/D-306).
+- Crafting buildings have no storage. Materials needed for crafting are taken
+  from the household of the worker who needs them to craft the desired items
+  (D-348).
 - Households store resources and crafted goods; v1 has no separate shared
   warehouse (D-325). Queen stock, coop food, market offers and items in transit
-  remain subject to their own rules.
+  remain subject to their own rules. Goods offered for sale are reserved from
+  household stock (D-358).
 - Food from collected plants goes to the gatherer's household (D-154); gathered
   food becomes available in the household inventory when brought home (D-171).
   An exceptionally homeless villager cannot gather food
@@ -36,9 +45,9 @@ Define resource types, produced items, and storage rules.
 - D-03 core crafting and builder-led construction material costs are decided
   (D-79/D-297–D-301/D-310/D-313); inventory allocation and trade remain
   separate dependencies.
-- D-14 `v1`: Temporary workplace inventories, transfers and exceptions;
-  household storage and no separate warehouse are decided (D-325). Capacity
-  for money and resources is infinite (D-47).
+- D-14 `v1`: Transfer timing and exceptions remain open; crafting buildings
+  have no storage (D-348), household storage/no warehouse are decided (D-325),
+  and capacity for money/resources is infinite (D-47).
 - Additional resources/items and food types beyond the named catalog.
 - Initial non-food inventory in a newly built house after game start.
 

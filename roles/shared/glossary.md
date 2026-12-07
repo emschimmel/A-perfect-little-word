@@ -17,8 +17,8 @@ missing, add it here first, then use it everywhere.
 | Term | Meaning |
 |------|---------|
 | **Worker** | A person in the village. If context allows either, say "adult worker". |
-| **Adult** | A worker allowed to work; a child becomes an adult at level 10 in any skill (D-77). |
-| **Child** | A person who studies rather than works and lives in a house. School-age children may play after school (D-87). Counts against house capacity. |
+| **Adult** | A person allowed to work. A child becomes an adult at level 10 in any skill; only adults may work (D-77/D-343). |
+| **Child** | A person who studies rather than works and lives in a house. A child may learn multiple skills; their age is their highest skill level. At skill level 10 they become an adult (D-343). School-age children may play after school (D-87). Counts against house capacity. |
 | **Queen** | The unkillable, non-working resident of the main building. Spends money. |
 | **Household** | All residents of one house, sharing the **household budget**. |
 | **Household budget** | Money pooled by a house. Children cannot buy at markets (D-87). |
@@ -40,12 +40,13 @@ missing, add it here first, then use it everywhere.
 
 | Term | Meaning |
 |------|---------|
-| **Skill** | One of the 11 abilities (wood/iron/stone working, building efficiency, wood/iron/stone gathering, hunting, farming, trading, teaching). Categories: crafting, gathering, food, support. |
+| **Skill** | One of the 11 abilities (wood/iron/stone working, building efficiency, wood/iron/stone gathering, hunting, farming, trading, teaching). Categories: crafting (wood/iron/stone working), gathering (wood/iron/stone gathering), food (hunting, farming), support (teaching, trading, building efficiency) (D-350). "Farming" is a skill learned at school, not a resource (D-344). |
 | **Skill level** | Integer level for one skill; hard maximum 40 (D-73). Written `Wood 10`. |
-| **Adulthood threshold** | Level 10 in any one skill makes a child an adult; adults can work with skill level 1 (D-77). |
-| **Activity** | What a worker does during one day: gathering, crafting, building, studying, teaching, trading, hunting, farming, eating, idle. |
+| **Adulthood threshold** | Level 10 in any one skill makes a child an adult; adults can work with skill level 1 (D-77/D-343). |
+| **Activity** | What a worker does during one day: gathering, crafting, building, studying, teaching, trading, hunting, farming (working at a farm), eating, idle. |
+| **Farm** | A building where farmers work to produce food. Not a resource (D-344). |
 | **Inventory** | Resources stored by a house or workplace (where exactly: D-14). Storage capacity for currency/resources is infinite (D-47). |
-| **Resource** | wood, iron, stone, food, luxury goods. **Money** is separate. |
+| **Resource** | wood, iron, stone, food, luxury goods. **Money** is separate. Farming is not a resource. |
 | **Money / coins** | Integer currency. Write `1,240 coins`. Never "many money". |
 | **Wage** | Money a worker receives for a day of work. |
 | **Price** | Money asked for an item at a market. |

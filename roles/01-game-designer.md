@@ -66,14 +66,15 @@ the exact wording. This is the one-page version.
   bonus, D-342), forge, stone
   masonry, wood worker, worker houses, school, farms (plants and animals), wood /
   iron / stone gatherer offices, hunting offices, markets.
-- **Skills (11):** wood working, iron working, stone working, building efficiency
-  (crafting); wood / iron / stone gathering (gathering); hunting, farming (food);
-  trading, teaching (support).
+- **Skills (11):** wood working, iron working, stone working (crafting);
+  wood / iron / stone gathering (gathering); hunting, farming (food);
+  trading, teaching, building efficiency (support) (D-350).
 - **School:** present at game start (never collapses from disuse). Teaching
   requires a teacher role (any worker can teach; speed depends on teacher teaching
   skill and school level). One day per skill level; workers can learn several
-  skills; a child becomes an adult upon reaching level 10 in any skill; adults
-  can work at level 1 (D-77); students earn nothing.
+  skills. A child's age is their highest skill level; as soon as any skill
+  reaches level 10 the child becomes an adult, and only adults may work.
+  Adults can work at level 1 (D-77/D-343); students earn nothing.
 - **Resources:** wood, iron, stone, animals and plants (the latter two become
   food). Money is the internal currency. Wood, iron and stone crafts consume
   their respective raw materials; upgrades require bricks instead of raw stone
@@ -100,8 +101,8 @@ the exact wording. This is the one-page version.
 - **Population:** a male and a female sharing a house may produce a child if
   there is room and enough food, without a separate money minimum
   (D-327/D-328). Children study rather than work and may play after
-  school (D-87); once they reach level 10 in at
-  least one skill they become adults and may move house (D-77).
+  school (D-87). A child's age is their highest skill level; once any skill
+  reaches level 10 they become adults and may move house or work (D-77/D-343).
 - **Queen:** alone in the main building, cannot die, has unlimited money and no
   spending limit or shopping list, and wants to spend heavily regardless of her
   needs (D-91). She never works and loves luxury. She injects currency through
@@ -139,8 +140,10 @@ the exact wording. This is the one-page version.
 Flagged here so they get decided once, not patched in code:
 
 1. ~~Child work threshold: line 34 says level 10 (5 building); line 84 says "the
-   highest skill level determines" — no fixed number.~~ **Resolved (D-77):**
-   level 10 in any skill marks adulthood; adults may work at skill level 1.
+   highest skill level determines" — no fixed number.~~ **Resolved (D-77/D-343):**
+   a child may learn multiple skills; their highest skill level is their age.
+   As soon as any skill reaches level 10, the child becomes an adult, and only
+   adults may work. Adults may work at skill level 1.
 2. ~~"Farming" is a skill, a resource and a building activity.~~ **Clarified
    (D-35/D-71/D-76):** farming is a food-category skill and activity; farm
    production and edible plants provide food, not a separate farming resource.
@@ -150,13 +153,17 @@ Flagged here so they get decided once, not patched in code:
 4. ~~"2 worker buildings" (line 75) almost certainly means 2 houses (line 9).~~
    **Resolved (D-28):** means 2 houses.
 5. ~~"Unused for 2 days → collapse" (line 106) vs. houses with residents, the main
-   building, and markets — do they collapse?~~ **Resolved (D-31, D-36):** school
-   never collapses from disuse; markets collapse after 2 unused days; main building
-   never collapses; a house collapses only when no workers live in it, after 2 days
-   with no one living in it.
+   building, and markets — do they collapse?~~ **Resolved (D-31, D-36, D-88, D-345):**
+   school never collapses from disuse; markets/workplaces collapse after 2 unused
+   days. The queen's main building never collapses. A house where residents live
+   counts as used; a house collapses only when no workers live in it, after 2
+   days with no one living in it. A workplace/market is used for a day when at
+   least one person actually works there that day.
 6. ~~"A worker does not need to work on a building … more than 1 day in a row":
-   may not, or is not required to?~~ **Resolved (D-85):** consecutive work is
-   permitted but not required. Progress is lost after 2 idle days.
+   may not, or is not required to?~~ **Resolved (D-85/D-346):** a builder may
+   work on the same construction/upgrade for multiple consecutive days, but is
+   not required to and may choose a different job the next day. Progress is lost
+   after 2 idle days.
 7. Workplace slots for gathering/crafting buildings and farms are decided in
    D-78; market and school slots and students per teacher in D-312. House
    capacity by level is decided in D-142. Other applicable capacities remain
@@ -193,12 +200,14 @@ release. Recommended answers are suggestions only.
   Builder funding and paid-material handling for automatic completion and idle
   reset are decided (D-321/D-322); other cancellations, inventory allocation
   and market details remain separate dependencies (D-12/D-14/D-04).
-- **D-04 `v1` — Market rules.** A household with sufficient materials funds
-  the first market (D-315); sellers select goods from their household (D-316).
-  Food, wood, iron and stone have a base price of 10 coins per unit (D-317).
-  Builder selection, seller selection and trade timing remain open. Trading
-  skill changes prices under D-267; workers have purchasing priority over the
-  queen (D-86).
+- **D-04 `v1` — Market rules.** Sellers select goods from their household
+  (D-316). Food, wood, iron and stone have a base price of 10 coins per unit
+  (D-317). D-347 changes funding: the queen pays costs for constructing a new
+  building (including the first market) and for workplace-building upgrades;
+  households pay coin cost + materials for house upgrades. Exact coin costs and
+  what "costs" includes remain open. Builder selection, seller selection and
+  trade timing remain open. Trading skill changes prices under D-267; workers
+  have purchasing priority over the queen (D-86).
 - **D-05 `v1` — Queen purchases.** D-91 removes the shopping list and spending
   limit: her buying is not constrained by her needs. She buys only from markets,
   after workers, and is likely to buy unsold stock at day end (D-86); the
@@ -213,8 +222,10 @@ release. Recommended answers are suggestions only.
 - **D-07 `resolved` — Per-level tables.** D-78/D-142/D-312 specify worker,
   resident and school capacities; D-310/D-311 specify common builder-led
   material costs and work by target level. D-313/D-314 specify farm materials
-  and furniture upgrades. The initiating household funds projects (D-321);
-  selection, interruptions and type-specific rules remain separate dependencies.
+  and furniture upgrades. Funding is changed by D-347 (household pays coin +
+  materials for house upgrades; queen pays costs for new buildings and
+  workplace upgrades); exact coin costs and "costs" scope remain open.
+  Selection, interruptions and type-specific rules remain separate dependencies.
 - **D-08 `resolved` — Core production rates.** Gathering yields are fixed per
   object and gathering-building levels add worker slots, not yield
   (D-40/D-74/D-153/D-302). Farms and crafting use the per-worker D-76
@@ -239,9 +250,12 @@ release. Recommended answers are suggestions only.
   exceptional activity changes remain open.
 - **D-12 `v1` — Builder work.** D-268 specifies skill contributions, and
   D-310/D-311 specify base work and costs. Consecutive work is permitted but
-  not required (D-85). The initiating household supplies materials (D-321);
-  committed materials are not returned on automatic completion or two idle
-  days (D-322). Exceptional interruptions and exact project timing remain open.
+  not required (D-85/D-346). D-347 changes funding: household pays coin cost +
+  materials for house upgrades; queen pays costs for new-building construction
+  and workplace-building upgrades. Committed materials are not returned on
+  automatic completion or two idle days (D-322), but D-347's funding split and
+  coin costs need reconciliation. Exceptional interruptions and exact project
+  timing remain open.
 - **D-13 `v1` — Resource nodes.** Finite map objects and their daily
   replenishment are decided in D-62/D-69; population does not change the
   replenishment rate (D-323). First arrival gets a contested object (D-324);
@@ -249,8 +263,10 @@ release. Recommended answers are suggestions only.
 - **D-14 `v1` — Storage.** Storage capacity for currency and resources is infinite
   (D-47). The draft places gathered resources in the worker's house and checks
   crafting input in the household inventory. Households store resources and
-  crafted goods; there is no separate warehouse in v1 (D-325). Transfers,
-  temporary workplace stock and exceptions remain open.
+  crafted goods; there is no separate warehouse in v1 (D-325). Crafting
+  buildings have no storage; materials come from the crafting worker's
+  household and sale income goes to that worker's household (D-348). Transfers
+  and exceptions remain open.
 
 ### Population
 
@@ -266,12 +282,15 @@ release. Recommended answers are suggestions only.
   subject to that constraint (D-145).
 - **D-17 `v1` — Death and inheritance.** Money and goods remain in the
   household when a resident dies; there is no separate personal inheritance
-  (D-330). D-37 normally requires an adult in the child's home; D-104–D-106
-  specify a queen-directed transfer exception, and D-334 allows an adult
-  resident to prevent the parentless deadline without adoption. Official adoption costs 100 coins paid to the queen and has
-  food requirements (D-45/D-109/D-110). Stock remaining when an empty house
-  collapses goes to the main building (D-331). Death in the worker table/history
-  and other child safety and adoption interactions remain open.
+  (D-330). If the house becomes empty, money/goods remain there until vacant-house
+  collapse, then go to the main building (D-331). An empty house owes no housing
+  tax (D-349). Dead villagers remain visible in the worker table with a died
+  remark, no job, and their name cannot be changed (D-349). D-37 normally
+  requires an adult in the child's home; D-104–D-106 specify a queen-directed
+  transfer exception, and D-334 allows an adult resident to prevent the
+  parentless deadline without adoption. Official adoption costs 100 coins paid to
+  the queen and has food requirements (D-45/D-109/D-110). Other child safety and
+  adoption interactions remain open.
 - **D-18 `v1` — End of game.** When no villagers (adults or children) remain
   alive, show a game-over screen; the queen remains alive (D-148). The player
   can start a new game or view the village (D-149). Starting a new game requires
@@ -328,18 +347,60 @@ geen besluiten; deels beantwoorde vragen blijven open.
 
 | Onderwerp | Nog te bepalen | Spec |
 |---|---|---|
-| Economie en balans | bestaande waarden en formules zijn vastgelegd; overige prijzen, toewijzing en loonplanning blijven open | [`balance.md`](specs/balance.md), [`economy-money.md`](specs/economy-money.md) |
+| Economie en balans | bestaande waarden en formules zijn vastgelegd; overige prijzen voor nog niet benoemde goederen, toewijzing en loonplanning blijven open | [`balance.md`](specs/balance.md), [`economy-money.md`](specs/economy-money.md) |
 | Bevolking en huizen | geboortetiming, gedwongen geboortes, verhuizing en resterende interacties rond kindveiligheid; geboorte, volwassenheid en eigendom bij overlijden zijn deels beslist | [`population-lifecycle.md`](specs/population-lifecycle.md) |
 | Tijd en speler | save/time en samenvatting besloten (D-210–D-217); overige speleracties D-21 | [`save-time-controls.md`](specs/save-time-controls.md) |
 | Werk en school | prioriteiten en leersnelheid besloten; docentkeuze, taaktoewijzing en uitzonderlijke werkonderbrekingen blijven open | [`jobs-assignment-ai.md`](specs/jobs-assignment-ai.md) |
 | Crafting en gebouwgroei | wanneer werk meetelt en bouwvaardigheid (D-72); maximum, meerdere vaardigheidsgroei en samenloop met bouwers zijn besloten (D-250/D-251) | [`skills.md`](specs/skills.md), [`construction-upgrades.md`](specs/construction-upgrades.md) |
 | Gebouwgebruik | telling, resets en uitzonderingen besloten (D-281–D-289); specifieke werkcriteria blijven bij de betrokken gebouwtypen | [`buildings.md`](specs/buildings.md) |
-| Verzamelen en ontdekken | voorraad, zichtformule, kennisdeling, concurrentie en alternatieven (D-63/D-66) | [`gathering-discovery.md`](specs/gathering-discovery.md) |
-| Kippen en eieren | details verzamelen en broedsheid, groepen en levensloop; onderscheid met boerderij besloten (D-57/D-337) | [`chickens.md`](specs/chickens.md) |
+| Verzamelen en ontdekken | voorraad/timing, betekenis van “beschikbaar”, ontdekking/kennisdeling en alternatief bij verloren doelwit blijven open; zichtformule en objectconcurrentie zijn besloten (D-273/D-324, D-63/D-66) | [`gathering-discovery.md`](specs/gathering-discovery.md) |
+| Kippen en eieren | v1 vereenvoudigd (D-351/D-352: geen eigenaar, geen kippensterfte, eieren vervallen niet, hen wordt broeds en broedt uit; geen eioverloop; iedereen mag verzamelen, random verzamelmoment, midden van dorp). Restpunten: exacte positie/start, broed/uitbroedtiming+capaciteit, verzamelhoeveelheid/conflicten, groep/moeder/kuiken-randgevallen. | [`chickens.md`](specs/chickens.md) |
 | Katten en muizen | regels besloten (D-197–D-203); uitvoering hangt nog af van algemene kaart- en reisregels | [`cats-and-mice.md`](specs/cats-and-mice.md) |
 | Boerderijen en kaart | boerderijregels besloten; algemene plaatsing, reistijd en taaktoewijzing blijven open | [`farms.md`](specs/farms.md), [`world-map-layout.md`](specs/world-map-layout.md) |
 | Reizen en afstanden | ❓ absolute snelheid, wereldschaal, routes, bereikbaarheid en alternatieven zijn nog niet beslist; bestaande deadlines en relatieve snelheden blijven gelden | [`travel-distances.md`](specs/travel-distances.md) |
 | Hoofdgebouw | productiebonus en bereik besloten (D-342); timing bij een niveauverandering tijdens werk blijft een algemene productieafhankelijkheid | [`buildings.md`](specs/buildings.md), [`balance.md`](specs/balance.md) |
+
+## Designer decision queue (`TODO(design)`)
+
+No blocking D-01–D-25 backlog item remains, but the items below still need
+designer decisions before implementation. Do not infer answers.
+
+### P1 — Deterministic simulation blockers
+| ID | Status | Topic | What needs a decision | Spec |
+|---|---|---|---|---|
+| DQ-01 | TODO(design) | Travel model | Absolute adult speed, world scale/coordinates, route/pathfinding, obstacles/water/unreachable routes, 18:00 return-feasibility rule. | `specs/travel-distances.md` |
+| DQ-02 | TODO(design) | Travel fallbacks | Priority/fallback when no reachable workplace (D-294 details), school placement/accessibility behavior, work/market transition travel rules. | `specs/travel-distances.md`, `specs/school-playground.md`, `specs/market.md` |
+| DQ-03 | TODO(design) | Assignment algorithm | Exact daily decision order/tie-breaking, strictness thresholds/behavior, hungry/homeless/unfinished-building priority, representation/weighting of desires/queen directives/conflicts. | `specs/jobs-assignment-ai.md` |
+| DQ-04 | TODO(design) | Discovery/gathering | Meaning of “available” for D-62, discovery/exploration timing, knowledge persistence/sharing, replenishment timing in day, target-lost-mid-day behavior, homeless chest-finder handling. | `specs/gathering-discovery.md` |
+| DQ-05 | TODO(design) | Event ordering | Same-time ordering for meals/death/birth/moves/tax/wage/market/collapse and other simultaneous events. | `specs/needs-food-health.md`, `specs/population-lifecycle.md`, `specs/economy-money.md`, `specs/day-night-schedule.md` |
+
+### P2 — Remaining v1 backlog gaps
+| ID | Status | Topic | What needs a decision | Spec |
+|---|---|---|---|---|
+| DQ-06 | mostly resolved (D-354–D-363) | Market rules | D-354–D-363 set timing, close rule, seller buying, return-home settlement, stalls/quantities, D-267 skill-based price, buyer choice (cheapest then seeded RNG weighted by 1+0.01*skill), carried-home resources/currency (unlimited carry), reservation/release (incl. interruption), no stall limit, FCFS+seeded-random ties, queen food-priority threshold. Remaining: travel-feasibility (DQ-01) and carry-in-transit death/interruption edge case. | `specs/market.md` |
+| DQ-07 | partial (D-354–D-360) | Queen purchase timing | Core timing/access/order decided (D-354–D-360): 1h-before-close arrival, shop 10 min before close, physical travel, present sellers only, random market, seeded-random offer evaluation with food priority when queen has too little food (<2x food needed to pay owed food wages and eat), continue to reachable markets. Still open: travel-feasibility (DQ-01). | `specs/queen.md`, `specs/market.md` |
+| DQ-08 | TODO(design) | D-347 funding details | Coin costs for house upgrades; what queen “costs” include for new buildings/workplace upgrades (materials/coins/both); source/settlement timing; reconcile with D-310/D-314/D-321/D-322. | `specs/construction-upgrades.md`, `specs/economy-money.md`, `specs/houses.md` |
+| DQ-09 | TODO(design) | Birth details | Eligibility/check timing, queen-directed birth interaction, whether any max children per couple exists. | `specs/population-lifecycle.md` |
+| DQ-10 | TODO(design) | Death/move edge cases | Items outside household stock, other household disappearance cases, move/adoption flow, same-tick adult-in-home/death/move ordering, D-334 adult-later-leaves timing. | `specs/population-lifecycle.md`, `specs/houses.md` |
+| DQ-11 | TODO(design) | End game / teacher bootstrap | Game-over event ordering; first-teacher suitability/trigger/candidate selection. | `specs/population-lifecycle.md`, `specs/school-playground.md` |
+| DQ-12 | TODO(design) | Storage transfers | Transfer timing and remaining exceptions (crafting buildings have no storage per D-348). | `specs/resources-items.md` |
+
+### P3 — Spec TODOs
+| ID | Status | Topic | What needs a decision | Spec |
+|---|---|---|---|---|
+| DQ-13 | TODO(design) | School eligibility/assignment | Define school-age eligibility; teacher assignment and exceptional activity-change handling. | `specs/school-playground.md` |
+| DQ-14 | TODO(design) | Construction behavior | Can level-1 buildings operate during construction/upgrade? project selection; cancellation/interruptions beyond current rules. | `specs/construction-upgrades.md` |
+| DQ-15 | TODO(design) | Day/night schedule | Exact work/market minute transitions; explicit rule for whether night affects production vs visuals only. | `specs/day-night-schedule.md` |
+| DQ-16 | TODO(design) | House/family rules | Furniture ownership/counter timing/birth-risk calculation (D-80), family-transfer vs adoption/D-37 interaction, D-90 extreme-strictness overrides, adoption-food timing. | `specs/houses.md`, `specs/population-lifecycle.md` |
+| DQ-17 | TODO(design) | Chickens (remaining) | Exact village-center coop position/start presence, broody/hatch timing+capacity interaction, random collection timing/amount rules, competing collectors, group/mother/chick edge cases (D-351/D-352 fixed: no owner, no death, eggs do not expire, broody hen hatches eggs, no egg-overflow, everyone can collect). | `specs/chickens.md` |
+| DQ-18 | TODO(design) | Crafting/production details | Input allocation when insufficient/unavailable, tool availability/allocation, main-building-level timing during workday, interrupted work, pencil ordering/assignment. | `specs/crafted-goods.md`, `specs/production-rates.md`, `specs/skills.md` |
+| DQ-19 | TODO(design) | World layout | Coordinate/layout system and new-building placement rules. | `specs/world-map-layout.md` |
+
+### P4 — Contract/process after rules are decided
+| ID | Status | Topic | What needs a decision | Spec |
+|---|---|---|---|---|
+| DQ-20 | TODO(design) | Data contract vNext | Add only fields required by newly decided rules (travel/positions/routes, market offers, school-age/activity, counters) with schema bump + mock/feasibility updates. | `roles/shared/data-contract.md` |
+| DQ-21 | TODO(design) | Events/log UI contract | Versioned contract revision for D-204–D-209 before implementation. | `specs/events-log.md`, `roles/shared/data-contract.md` |
 
 ## Decision log
 
@@ -347,6 +408,21 @@ Record answers here, newest first. All other roles treat this as final.
 
 | ID | Date | Decision | Replaces |
 |----|------|----------|----------|
+| D-363 | 2026-12-07 | Market reservation edge cases (applied recommendation, user-approved): goods are reserved when the seller commits the offer for that market day (departure/setup). Reserved goods are unavailable for other household use or other sellers. Unsold goods are released when the seller leaves market; if seller never reaches market, dies, or is interrupted, reservation is released immediately. Goods still at home remain household stock; goods already carried follow normal carried-resource rules (D-357/D-362). | Clarifies D-358/D-362 |
+| D-362 | 2026-12-07 | Market carry/reservation/timing (applied recommendation, user-approved): carry capacity is unlimited in v1. Goods offered for sale are reserved from household stock while offered and return to household stock when unsold and the seller leaves market/returns home. Carried resources/currency (D-357) are added to household stock on arrival home; existing 18:00 meal-delivery ordering applies where relevant (D-177/D-196). Buyer choice: prefer lowest D-267 price; on price tie use saved seeded RNG weighted by `1 + 0.01 * tradingSkill` per seller (D-356). | Closes remaining DQ-06 timing/reservation/weighting details |
+| D-360 | 2026-12-07 | Market ordering: when multiple workers want the same offered good, first come first served; ties resolve in random order. Queen market random evaluation uses the saved seeded game RNG (recommended for deterministic saves/replay, consistent with D-318/D-324). Queen "too little food" for food-priority shopping means she has less than twice the amount needed to both pay owed food wages and eat. | Clarifies D-355/DQ-06/DQ-07 |
+| D-359 | 2026-12-07 | No limit to market stalls/seller slots; multiple eligible workers may sell. | Overrides D-312 market seller-slot limits |
+| D-358 | 2026-12-07 | Goods offered for sale are reserved from the household stock. | Clarifies D-316/DQ-06 |
+| D-357 | 2026-12-07 | Every profession (unless paid by the queen) carries resources home; currency is treated as another resource carried home. Queen-paid food wages remain direct household-stock delivery per D-242/D-306. Exact carry timing/capacity and same-day settlement details remain `TODO(design)`. | Clarifies D-354/D-355 carry/settlement |
+| D-356 | 2026-12-07 | Buyer choice charisma rule: higher seller skill gives 1% preference per skill level (buyers still prefer cheaper offers; exact formula/weighting remains `TODO(design)`). | Clarifies D-355 |
+| D-355 | 2026-12-07 | Market/queen clarifications: if market close would be near/after dark or prevent timely dinner return, market closes earlier so the seller with the longest travel can be home in time for dinner. If multiple sellers are present, queen evaluates offers in completely random order, but when she has too little food, food has priority. On return home, all money carried/on person becomes household money. Sellers each have their own stall and may offer goods for different prices and quantities they choose to sell; buyers prefer cheaper offers, but higher seller skill gives charisma that can convince buyers to shop there. Exact "too little food" threshold, random/charisma weighting, seller price freedom vs D-267 formula, seller selection, carried-cash persistence, and offer-evaluation order details remain `TODO(design)`. | Clarifies D-354/DQ-06/DQ-07 |
+| D-354 | 2026-12-07 | Queen/market timing: workers may buy until 10 in-game minutes before market closing. A market closes when the first seller needs to leave so they can be home in time for dinner. The queen appears at a random market 1 hour before it closes, waits, and starts shopping 10 minutes before closing; if she can make it to another market before it closes, she travels there and also starts 10 minutes before that market closes, continuing until all markets are closed. She shops only from sellers physically present at that moment (multiple allowed), with no goods-priority and no limit beyond existing rules. The queen physically travels to markets in v1. Unsold goods are goods physically offered at market at shopping time but not sold. A seller at market may also buy there; spend money carried first, then household money, so they may return home without money. The seller's household receives sale money once the seller returns home. Travel-feasibility details depend on DQ-01. | Resolves DQ-07 partially; refines D-86/D-318 timing |
+| D-352 | 2026-12-07 | Chicken egg update: eggs do not expire. A hen will get broody and hatch the egg; the egg is gone after it is hatched. No egg-overflow issue is expected because eggs hatch before overflow. Detailed broody/hatch timing and capacity interaction remain `TODO(design)`; D-351's "no incubation/brooding/hatching rules" is superseded by this. | Partially replaces D-351; revises D-55/D-83 egg-hatch intent |
+| D-351 | 2026-12-07 | Chickens v1 simplification: there is no coop owner. Chickens cannot die in v1. No incubation/brooding/hatching rules. Everyone can collect eggs; collection timing may be random. Coop placement is in the village center (exact position `TODO(design)`). Remaining egg/coop details not specified here remain `TODO(design)`. | Overrides conflicting parts of D-55/D-83/D-49 for v1 |
+| D-346 | 2026-12-07 | A builder may work on the same construction or upgrade for multiple consecutive days, but is not required to; they may choose a different job the next day. If no work happens on that project for 2 idle days, progress is lost (D-85). | Clarifies D-85; draft line 113 |
+| D-345 | 2026-12-07 | The queen's main building never collapses. A house counts as used while residents are assigned to live there; a house collapses only after 2 days with no one living in it and only when no workers live in it (D-36/D-88/D-281). A workplace/market counts as used for a day when at least one person actually works there that day (D-88/D-283). | Clarifies D-31/D-36/D-88; draft line 106 |
+| D-344 | 2026-12-07 | "Farming" is a skill learned at school (food category). A "farm" is a building where farmers work to produce food. Farming is not a resource; farm output is food, and food is stored/consumed under the existing food rules. | Clarifies D-35/D-71/D-76; draft lines 11/27/47 wording |
+| D-343 | 2026-12-07 | A child may learn multiple skills. The child's age is their highest skill level. As soon as any skill reaches level 10, that skill is the highest (or tied highest), the child becomes an adult, and only adults may work. Adults may still work at skill level 1 in a profession (D-77). This clarifies the draft contradiction and removes any "level 5 for building" work threshold. | D-77 clarification; draft lines 34/84 contradiction |
 | D-342 | 2026-12-06 | The main building gives every farmer and wood/iron/stone craftsperson a village-wide production bonus of 1% per main-building level above 1: multiplier `1 + (mainLevel − 1) / 100`. Apply it to the unrounded D-76 per-worker output, then round each worker's result to the nearest whole unit before combining. At level 1 D-76 is unchanged. The main building has no maximum level; no separate bonus cap is introduced. Crafting still consumes 10 raw input per worker; where D-298 requires nails, one nail is required per final output item. This bonus does not affect gathering, hunting, school, construction or other activities, nor skill levels. The exact level used when it changes during a workday and interrupted production remain open. | Draft main-building efficiency boost; D-76 farm and craft yield ranges |
 | D-341 | 2026-12-06 | Actual farm work by a farmer counts as care; assignment or presence without work does not. A worked day resets the consecutive unused-day count. After two calendar days without work, the animals or crops fail and the farm collapses at the next 00:00 under D-283–D-285. A farm with no work on a day produces no food that day. A type change alone is not work and does not reset care. Exact interrupted-work treatment remains a shared dependency. | D-52 farm care and failure |
 | D-340 | 2026-12-06 | A farm can be built under the ordinary construction rules without additional animal, seed or land prerequisites. Existing project selection, map placement, construction and upgrade rules still apply. | D-52 farm-specific construction prerequisites |

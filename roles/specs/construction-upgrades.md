@@ -11,13 +11,17 @@ Define how buildings are built/upgraded, costs, duration, and level limits.
   opens for work the next calendar day; there are no half workdays (D-284).
   Automatic completion also opens it the next calendar day (D-291); exact
   workday-end timing remains open.
-- The first market's materials are funded by a household with sufficient
-  materials (D-315). In general, the household wanting the building or
-  upgrade supplies the materials (D-321); selection among interested
-  households and material commitments remain open.
+- **Funding (D-347, replaces prior D-315/D-321 assignment):** for a **house
+  upgrade**, the household pays the coin cost and also pays/provides the
+  materials needed for the build. For **constructing a new building**, costs
+  come from the queen. For **upgrading a workplace building** (non-house
+  building/project), costs come from the queen. Exact coin costs, what "costs"
+  includes (coins/materials/both), and source/settlement rules are
+  `TODO(design)`.
 - A worker may build or upgrade the same building on consecutive days, but is
-  not required to do so (D-85). Two idle days still lose upgrade progress; paid
-  materials remain consumed and restarting requires payment again (D-322).
+  not required to do so and may choose a different job the next day
+  (D-85/D-346). Two idle days still lose upgrade progress; paid materials
+  remain consumed and restarting requires payment again (D-322).
 - Builder-led construction and upgrades targeting level `N` use base
   `min(N, 15)` workdays, `10N` wood, `5N` iron and `5N` stone for initial
   construction or bricks for upgrades; initial construction targets level 1

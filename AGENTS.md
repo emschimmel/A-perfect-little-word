@@ -257,8 +257,10 @@ the current machine, say so.
   meal (D-167/D-293). Shared travel, distances and unresolved reachability are
   in `roles/specs/travel-distances.md`; a standard house-width is unaffected
   by zoom or house upgrades (D-200).
-- A child becomes an adult at level 10 in any skill; adults may work at skill
-  level 1 (D-77). Every skill has a hard maximum level of 40 (D-73).
+- A child may learn multiple skills; a child's age is their highest skill
+  level. As soon as any skill reaches level 10 the child becomes an adult, and
+  only adults may work (adults may work at skill level 1, D-77/D-343). Every
+  skill has a hard maximum level of 40 (D-73).
 - Houses: level 1 holds 2 residents, max 6 resident slots at max house level; max house level 10 (D-46). Storage capacity for currency/resources is infinite (D-47).
 - Gathering/crafting buildings and farms: max level 20 and 1–5 worker slots
   according to D-78; main building: no maximum.

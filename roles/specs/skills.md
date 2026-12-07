@@ -4,9 +4,10 @@ Status: `Confirmed` — core v1 skill rules are decided. Implementation still
 depends on the separately open work, school, tool and map rules below.
 
 ## Rules
-- A child becomes an adult upon reaching level 10 in any skill, including
-  building efficiency. An adult can work in a profession at skill level 1
-  (D-77); the former work thresholds in D-30 no longer apply.
+- A child may learn multiple skills. The child's age is their highest skill
+  level. As soon as any skill reaches level 10, the child becomes an adult.
+  Only adults may work; an adult can work in a profession at skill level 1
+  (D-77/D-343). The former "level 5 for building" threshold does not apply.
 - At the end of a day in which a gatherer actually collected a specific
   resource, roll once for that worker's corresponding skill: 1% chance of
   gaining one level. No resource collected means no roll (D-68). This is
@@ -15,7 +16,7 @@ depends on the separately open work, school, tool and map rules below.
   seeded 1% roll at day's end for farming, trading or teaching respectively
   (D-270). There is at most one work-based roll per worker and skill per day,
   even if both plant gathering and farm work qualify for farming; these rolls
-  do not count toward the crafting-category building counter. The separate
+  do not count toward the D-72 building-upgrade counter. The separate
   14:15 pencil roll and the level-40 cap still apply. Detailed role-work
   eligibility remains open.
 - A seller who works at a market with goods offered qualifies for the trading
@@ -26,8 +27,9 @@ depends on the separately open work, school, tool and map rules below.
   no increase can exceed it. A successful level-up roll at level 40 has no
   effect (D-70/D-73). Tools and pencil gains cannot raise an actual skill or
   an effective skill level above 40 (D-252).
-- At the end of a day spent working in a crafting-category profession, the
-  worker has one 1% chance to gain a level in the relevant skill (D-72).
+- At the end of a day spent working in a wood/iron/stone working or
+  building-efficiency profession, the worker has one 1% chance to gain a level
+  in the relevant skill (D-72; category mapping updated by D-350).
   Count actual skill levels gained from these rolls across all workers at the
   same building. On the fifth gain, that building automatically gains one level
   without extra construction time or resources, and its counter resets to zero.
@@ -104,10 +106,10 @@ depends on the separately open work, school, tool and map rules below.
   maximum level, the teacher gives students priority and takes one last.
   Apply the same distribution principle to other workplace tools (D-254);
   allocation details remain open.
-- The 11 listed skills are wood/iron/stone working and building efficiency
-  (crafting); wood/iron/stone gathering (gathering); hunting and farming (food);
-  trading and teaching (support). D-35 confirms the categories and display
-  order; v1 adds no other skills (D-266).
+- The 11 listed skills are wood/iron/stone working (crafting); wood/iron/stone
+  gathering (gathering); hunting and farming (food); teaching, trading and
+  building efficiency (support) (D-350, replaces D-35 categories). v1 adds no
+  other skills (D-266).
 
 ## UI rules
 - Worker table shows skills; when there are more skills than shown, `+N meer` is clickable and expands to show the rest.

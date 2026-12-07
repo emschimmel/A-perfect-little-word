@@ -68,7 +68,8 @@ Status: schedule and playground rules confirmed (D-87).
   (D-293). Travel calculations, placement and handling of an unreachable
   school remain open; see [travel-distances.md](travel-distances.md).
 - School-age eligibility is not yet defined; do not assume all children or an
-  age threshold. Adulthood is determined by skills (D-77).
+  age threshold. A child's age is their highest skill level, and adulthood is
+  determined by reaching skill level 10 (D-77/D-343).
 - Teacher assignments and treatment of exceptional events or activity
   changes (D-257/D-269).
 - First-teacher suitability, selection among candidates and trigger (D-19/D-25/D-333).

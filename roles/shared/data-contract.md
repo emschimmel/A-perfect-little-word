@@ -1,8 +1,14 @@
 # Engine ↔ UI Data Contract
 
-**Version 2 — draft.** Owner: simulation developer. Consumers: front-end and
+**Version 4 — draft.** Owner: simulation developer. Consumers: front-end and
 persistence. Changes are announced, never made silently; update this file and bump
 the version first.
+
+**v3 change (D-343):** `WorkerView.ageInDays` replaced by `age: Int?` where a
+child's age is their highest skill level; adult age is not decided.
+
+**v4 change (D-349):** added `WorkerView.isDead` so dead villagers remain
+visible in the worker table with a died remark, no job, and non-editable name.
 
 This is the only interface between the simulation and the front-end. The UI reads
 a `WorldSnapshot`; it never reads SQLite or calls engine rules. The persistence
@@ -111,9 +117,10 @@ public struct WorkerView: Codable, Identifiable, Hashable, Sendable {
     public var name: String            // random initially; player may rename (D-58)
     public var sex: Sex
     public var kind: WorkerKind
-    public var ageInDays: Int          // suggested UI extra
+    public var age: Int?               // child: highest skill level (D-343); adult age not decided
+    public var isDead: Bool            // D-349: dead villagers stay visible, no job, name not editable
     public var activity: WorkerActivity
-    public var activityText: String     // plain words: "Studying iron working"
+    public var activityText: String     // plain words: "Studying iron working" / "Died"
     public var skills: [SkillLevel]     // only skills above 0, glossary order
     public var homeID: ID?              // nil = homeless
     public var homeName: String?        // convenience for the table
@@ -202,7 +209,7 @@ public struct GameEventView: Codable, Identifiable, Hashable, Sendable {
 
 ```swift
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 2 for this contract
+    public var schemaVersion: Int       // == 4 for this contract
     public var day: Int                 // starts at 1
     public var dayProgress: Double      // 0...1 within the current day
     public var isPaused: Bool

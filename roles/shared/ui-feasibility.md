@@ -76,7 +76,7 @@ decision or prerequisite.
 | House name, level, capacity, budget, resources, residents | `HouseView` | ✅ all present |
 | Building type, level, worker count | `BuildingView` | ✅ present; `buildings` excludes houses and main |
 | Main building level, money spent, money earned | `QueenView` | ✅ present |
-| Suggested age | `WorkerView.ageInDays` | ✅ present |
+| Suggested age | `WorkerView.age` (child = highest skill level, D-343; adult age TBD) | ✅ present (v3) |
 | Suggested "studying X" / "earned yesterday" | added `studyingSkill`, `earnedYesterday` | ⚠️ contract extended |
 | Suggested "days until starvation" | not present | ⚠️ optional; needs an engine field |
 | Footer "population stable" | worker count only | ⚠️ optional; drop the word "stable" or add history |

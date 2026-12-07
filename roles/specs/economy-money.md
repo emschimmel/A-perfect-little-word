@@ -129,9 +129,14 @@ Define how currency enters, moves, and leaves the village.
   herself (D-173/D-195/D-196); food sources beyond existing rules remain open.
 - D-04/D-295: Goods ownership, stock allocation and settlement details remain
   open. D-296: How a homeless finder receives chest coins remains open.
-- Food and raw wood/iron/stone cost 10 coins per unit at base (D-317); prices
-  of other unlisted goods remain open. D-79/D-299 give crafted-goods base
-  prices and D-267 specifies trading-skill effects on actual sale prices.
+- D-347 funding change: exact coin costs for house upgrades; what "costs"
+  include for queen-funded new buildings and workplace upgrades (coins,
+  materials, or both); source/settlement timing; and reconciliation with
+  D-310/D-311/D-314/D-315/D-321/D-322 remain open.
+- Prices for any future goods not yet named in D-79/D-317 remain open. All
+  currently named goods have base prices (food/raw wood/iron/stone D-317;
+  crafted goods D-79/D-299), and D-267 specifies trading-skill effects on
+  actual sale prices.
 
 ## Needed data-contract fields
 - Household budget (exists).

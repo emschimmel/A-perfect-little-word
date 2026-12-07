@@ -18,10 +18,19 @@ Status: D-44/D-54/D-86/D-90–D-93 recorded; exact scale mechanics remain open.
 - The queen wants to spend heavily regardless of her own needs; she has
   unlimited money, no spending limit and no shopping list (D-91).
 - The greedy, luxury-focused queen buys only from markets, after workers who
-  want to buy. She is likely to buy unsold goods at the end of the day (D-86);
-  independently roll a seeded 75% chance for each remaining offered unit
-  (D-318), not a guaranteed purchase of all stock. Exact timing, access and
-  order of markets and offers remain open.
+  want to buy. Workers may buy until 10 in-game minutes before market closing
+  (D-354). The queen physically travels to markets in v1. She appears at a
+  random market 1 in-game hour before it closes, waits, and starts shopping 10
+  in-game minutes before closing (D-354). She shops only from sellers
+  physically present at that moment (multiple sellers allowed), with no limit
+  beyond existing rules. She evaluates remaining offered units in saved-seeded
+  random order, but gives food priority when she has too little food (less than
+  twice the amount needed to pay owed food wages and eat, D-355/D-360). If she
+  can make it to another market before it closes, she travels there and also
+  starts 10 in-game minutes before that market closes, continuing until all
+  markets are closed (D-354). For each remaining offered unit, independently
+  roll a seeded 75% chance (D-318). Unsold goods are goods physically offered at
+  shopping time but not sold (D-354). Travel-feasibility details depend on DQ-01.
 - **Queen strictness** defaults to friendly: workers decide autonomously.
   Higher strictness allows more queen influence (D-54/D-90).
 - Initially and at every level from friendly through very strict the queen
@@ -113,8 +122,13 @@ These suggestions do not add powers or replace existing household, market or
 resource rules unless the designer confirms them.
 
 ## Open (`TODO(design)`)
-- Exact shopping time, market access, ordering and settlement
-  (D-05/D-86/D-91/D-318).
+- D-354/D-355/D-360 set core shopping timing/access/order (1h before close, shop
+  10 min before close, present sellers only, random market, continue to reachable
+  markets; random offer evaluation with saved seeded RNG, but food priority when
+  queen has too little food; market closes earlier so longest-travel seller gets
+  home for dinner). "Too little food" means less than twice the amount needed to
+  pay owed food wages and eat (D-360). Remaining: travel-feasibility calculation
+  (DQ-01) and no-night/other event edge cases.
 - D-139/D-308 food payments: exact planning sequence and extraordinary
   interruptions. Her own market purchases are delivered under D-195/D-196.
 - Exact scale values, thresholds, cumulative behavior and frequency of
