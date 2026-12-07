@@ -29,6 +29,8 @@ Exit: build ok, 3 contract tests pass (plain `swift test` fails without these fl
 
 ## 2. Balance and rules in code (simulation developer, `GameCore`)
 
+Started: `Balance.swift` (calendar, weather, food), `SeededRandom.swift` (SplitMix64) and `WorldCalendar.swift` (seasons, weather, temperature, slip chance) with tests. Still to do: remaining balance numbers, `World`, engine.
+
 AI prompt: "Read AGENTS.md, roles/02-simulation-developer.md, roles/specs/README.md
 and the decision log. In `GameCore/Sources/GameCore` add `Balance.swift` with
 every number from the decisions (no magic numbers elsewhere), a seeded RNG
@@ -48,7 +50,13 @@ mice, collapse rules. Produce `WorldSnapshot` (contract v5) via
 Exit: 30 in-game days run without crash, negative resources or impossible
 states (QA brief); same seed gives the same snapshot.
 
+Progress: first slice adds seeded starter state, clock, weather and meals with
+starvation/game-over handling and v5 snapshots. Production and other step 3
+systems remain; the 30-day clock soak supplies test-only food reserves.
+
 ## 4. Persistence
+
+Started: `Persistence/` package (system SQLite3 wrapper, `GameStore` with schema version, exact save, five backups, corrupt-file quarantine; 4 tests pass). The world is stored as a JSON blob until the engine exists; normalized tables, event history and multi-game selection are still to do.
 
 ```sh
 mkdir -p Persistence && cd Persistence && swift package init --type library --name Persistence
@@ -60,7 +68,7 @@ crash recovery, event history paging for `events(matching:)`. Never edit a save
 in place."
 Exit: round-trip test (save, load, compare snapshots); corrupt-file test.
 
-## 5. App package and `.app` build script (AI)
+## 5. App package and `.app` build script (done)
 
 AI prompt: "Add an `App/` Swift package (executable target `APerfectLittleWorld`,
 SwiftUI, macOS 14, depends on local `GameCore` and `Persistence`) with a minimal
@@ -83,11 +91,16 @@ only. First run of an unsigned-by-Apple app may need right-click > Open once.
 AI prompt: "Read roles/04-front-end-developer.md, roles/shared/ui-feasibility.md
 and open mockups/dorp-kaart-voorbeeld.html in a browser as the visual reference.
 Create `MockGameController` returning `MockWorldSnapshot.make()`, then build the
-village map, the four tables, castle popup, building popups, clock with
+3D village map (`roles/specs/map-3d.md`, SceneKit), the four tables, castle popup, building popups, clock with
 temperature, settings (language Dutch/English, event subscriptions) and
 notifications. The UI reads `WorldSnapshot` only; no game rules in views."
 Exit: app runs on mock data; screenshots compared side by side with the mockup.
 No SwiftUI Previews: run the `.app` to check.
+
+First map slice: SceneKit renders the v5 mock snapshot with fixed-angle pan/zoom,
+selection and debug season/weather/time/style controls. Castle, pond and trees
+use decorative anchors because their positions are absent from v5; outdoor demo
+villagers are explicitly opt-in. Interiors, movement and full mockup UI remain.
 
 ## 7. Connect and verify
 

@@ -157,6 +157,10 @@ re-check, persistence of season/day/weather state, and QA scenarios below.
 | XCTest file | ⚠️ added, not run: no `Package.swift` and no XCTest in Command Line Tools |
 | Running window / visual check | ⚠️ not done: run the built `.app` once the app target exists (no Xcode, D-400) |
 
+## Snow and heatwave chance (D-402)
+
+Per weather change: 20% snow in winter and 20% heatwave in summer; otherwise good weather.
+
 ## Sources
 
 - Designer requirements, 2026-12-07.
