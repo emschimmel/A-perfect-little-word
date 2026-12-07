@@ -319,6 +319,15 @@ the current machine, say so.
   per-type severity and subscriptions, filters, and dismissible two-second
   side notifications. The current v2 UI contract is insufficient; revise it
   through the agreed versioned process before implementation.
+- The mockup also shows proposed seasons/weather (20-day seasons starting in
+  summer; temperature per season, 6-hour weather blocks, first at 03:00, nights
+  10 °C colder; snow only in winter, heatwave only in summer, good weather
+  always; slip chance 0% at 0 °C to 75% at −10 °C), per-building wall and roof
+  colours, and a castle with eight rooms, staff, a jester and a treasury. See
+  `roles/specs/seasons.md`, `building-customization.md` and `castle-court.md`.
+  The castle staff, jester placement and chest rule are mockup-only proposals
+  (see the castle spec), not confirmed rules. The per-building map-layout
+  dropdown (5 alternatives per type) is also a mockup-only demo.
 - D-210–D-216 specify separate local games, exact saves on switching/normal
   quit, game selection and deletion, and reset of every setting except language
   when a new game starts.

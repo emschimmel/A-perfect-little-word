@@ -1,14 +1,13 @@
 # Professions / jobs
 
-Status: Core profession rules recorded; assignment and economy dependencies
-remain open (D-25/D-54/D-139).
+Status: `Decided`; assignment and economy dependencies decided (D-387, D-391, D-396).
 
 ## Rules
 - Adults may work in a profession at skill level 1; children become adults on
   reaching level 10 in any skill (D-77).
 - Workers may follow a profession or work for a need. In friendly mode they
   choose autonomously; queen strictness can influence or override choices
-  (D-54/D-81/D-90). The assignment algorithm remains open.
+  (D-54/D-81/D-90). The assignment algorithm: D-387.
 - The draft identifies wood/iron/stone gatherers, hunters, farmers,
   wood/iron/stone crafters, builders, teachers and market sellers. Farming and
   hunting are food skills; trading and teaching are support skills (D-35).
@@ -28,12 +27,10 @@ remain open (D-25/D-54/D-139).
   in the same field, other work or a move (D-294), subject to existing
   eligibility and availability rules.
 
-## Remaining dependencies (`TODO(design)`)
-- Additional professions and workplace mappings, if any, are not decided.
-- [jobs-assignment-ai.md](jobs-assignment-ai.md): how workers and the queen
-  choose and prioritize assignments, including first teacher selection.
-- [economy-money.md](economy-money.md): goods ownership, settlement and
-  remaining food-payment mechanics (D-04/D-09/D-139).
+## Closed dependencies
+- No additional professions or workplace mappings in v1 (D-396).
+- Assignment, priorities and first-teacher selection: D-387.
+- Goods ownership, settlement and food payment: D-388/D-391.
 
 ## Needed data-contract fields
 - current job/profession (already in worker snapshot)

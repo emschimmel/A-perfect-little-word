@@ -180,10 +180,19 @@
   /* House interior popup */
   .house-modal { position:fixed; inset:0; z-index:80; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(28,38,62,0.48); }
   .house-modal-card { width:min(1060px,96vw); max-height:82vh; display:flex; flex-direction:column; background:#fff; border-radius:20px; border:2px solid #e2e8f7; box-shadow:0 24px 70px rgba(30,40,80,0.35); overflow:auto; }
-  .house-modal-head { display:flex; align-items:flex-start; gap:14px; padding:14px 18px 10px; background:linear-gradient(90deg,#f8fbff,#f7f2ff); border-bottom:1px solid #e7ecf8; }
-  .house-modal-title { margin:0; font-size:20px; color:#3a4a8f; }
+  .house-modal-head { display:flex; align-items:flex-start; gap:10px 14px; flex-wrap:wrap; padding:12px 16px 10px; background:linear-gradient(90deg,#f8fbff,#f7f2ff); border-bottom:1px solid #e7ecf8; }
+  .house-modal-title { margin:0; font-size:19px; line-height:1.2; color:#3a4a8f; }
+  /* Left block: title + subtitle on one line, all inputs side by side below it */
+  .house-modal-head > div:first-child { flex:1 0 620px; min-width:0; display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; }
+  .house-modal-head > div:first-child .house-modal-title { order:1; }
+  .house-modal-head > div:first-child .house-modal-sub { order:2; margin:0; padding:2px 9px; border-radius:999px; background:#fff; border:1px solid #e1e7f5; }
+  .house-modal-head > div:first-child .place-head-tools { order:3; flex:0 1 auto; }
+  .house-modal-head > div:first-child > label { order:3; padding:3px 8px; border:1px solid #dbe3f3; border-radius:10px; background:#fff; }
+  .house-modal-head > div:first-child > label input { border:0; outline:none; background:transparent; padding:3px 2px; }
+  .house-modal-head > div:first-child .hi-demo { order:2; }
+  .house-modal-close { order:4; }
   .house-modal-sub { font-size:12px; font-weight:700; color:#7a86a3; margin-top:2px; }
-  .house-modal-stats { display:flex; flex-wrap:wrap; gap:6px; margin-left:auto; justify-content:flex-end; align-items:center; }
+  .house-modal-stats { display:flex; flex-wrap:wrap; gap:5px; margin-left:auto; justify-content:flex-end; align-items:center; max-width:340px; order:4; }
   .hi-stat { display:inline-flex; align-items:center; gap:5px; padding:3px 9px; border-radius:999px; background:#fff; border:1px solid #e1e7f5; font-size:12px; font-weight:700; color:#55607a; white-space:nowrap; }
   .hi-stat svg { width:15px; height:15px; }
   .hi-stat .hi-num { font-weight:800; color:#3a4a8f; font-variant-numeric:tabular-nums; }
@@ -232,7 +241,16 @@
   .place-badge { display:inline-block; margin-left:6px; padding:1px 6px; border-radius:999px; background:#eaf6ec; border:1px solid #cfe8d2; color:#3f8a5a; font-size:10px; font-weight:800; }
   .place-badge.demo { background:#fff6e4; border-color:#f0ddb8; color:#a97426; }
   .place-badge.warn { background:#fdeeee; border-color:#f0c9c9; color:#b54848; }
-  .place-head-tools { display:flex; align-items:flex-end; gap:10px; flex-wrap:wrap; }
+  .place-head-tools { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .place-head-tools > label, .place-head-tools .head-appearance > label { padding:3px 8px; border:1px solid #dbe3f3; border-radius:10px; background:#fff; box-shadow:0 1px 2px rgba(60,80,140,.06); }
+  .place-head-tools > label:focus-within { border-color:#9db8f0; box-shadow:0 0 0 3px #e3ecff; }
+  .place-head-tools > label input[type=text] { border:0; padding:3px 2px; min-width:130px; background:transparent; outline:none; }
+  .place-head-tools > label input[type=text]:focus { outline:none; }
+  .place-head-tools > label select { border:0; background:transparent; padding:3px 2px; min-width:0; }
+  .place-head-tools .head-appearance { margin-left:0; gap:8px; }
+  .place-head-tools .head-appearance > label { gap:6px; }
+  .place-head-tools .head-appearance select { min-width:110px; width:auto; }
+  .place-head-tools .head-appearance select.layout-select { min-width:150px; font-weight:700; color:#3a4a8f; cursor:pointer; }
   .place-head-tools label { display:flex; align-items:center; gap:6px; font-size:10px; font-weight:800; letter-spacing:0.02em; color:#7a86a3; text-transform:uppercase; }
   .place-head-tools input, .place-head-tools select { min-width:150px; max-width:230px; padding:6px 9px; border:1px solid #cfdceb; border-radius:9px; background:#fff; color:#3a4a8f; font:inherit; font-size:13px; font-weight:700; }
   .place-head-tools input:focus, .place-head-tools select:focus { outline:2px solid #bcd2ff; outline-offset:1px; }
@@ -293,13 +311,8 @@
   #snowLayer circle:nth-child(5n) { animation-delay:-3.1s; }
   @keyframes snowfall { from { transform:translateY(-40px); } to { transform:translateY(600px); } }
   /* Proposed castle: the lowered deck always lies across the moat. */
-  #villageSvg .bridge-down { display:inline; transform-origin:510px 218px; transition:transform .52s ease; }
+  #villageSvg .bridge-down { display:inline; }
   #villageSvg .bridge-up { display:none; }
-  #villageSvg.bridge-closed .bridge-down,
-  #villageSvg.bridge-opening .bridge-down { transform:scaleY(.13); }
-  #villageSvg.bridge-open .bridge-down,
-  #villageSvg.bridge-closing .bridge-down { transform:scaleY(1); }
-  #villageSvg.bridge-closed .bridge-up { display:inline; }
   .bridge-state { font-size:11px; font-weight:800; fill:#5b4a2a; }
   /* Proposed building customization controls in both door popups */
   .appearance-controls { display:flex; gap:10px; align-items:center; flex-wrap:wrap; padding:8px 12px; border-top:1px solid #eef2fb; background:#fafcff; }
@@ -308,9 +321,12 @@
   .appearance-controls select { padding:5px 8px; border:1px solid #cfdceb; border-radius:9px; background:#fff; color:#3a4a8f; font:inherit; font-size:12px; font-weight:700; }
   .appearance-note { font-size:10px; font-weight:700; color:#9aa3b6; }
   .head-appearance { display:inline-flex; gap:6px; align-items:center; margin-left:6px; }
-  .head-appearance label { display:inline-flex; gap:5px; align-items:center; padding:2px 5px; border:1px solid #e4e9f4; border-radius:8px; background:#fff; }
+  .head-appearance label { display:inline-flex; gap:5px; align-items:center; }
   .head-appearance input[type=color] { width:30px; height:24px; padding:0; border:1px solid #cfdceb; border-radius:6px; background:#fff; cursor:pointer; }
-  .head-appearance svg { display:block; width:16px; height:16px; }
+  .place-head-tools .head-appearance input[type=color], .place-head-tools input[type=color] { min-width:0; max-width:none; width:34px; height:26px; padding:0; border-radius:6px; }
+  .head-appearance svg { display:block; width:20px; height:20px; }
+  .head-appearance input[type=color] { border:0 !important; border-radius:6px; }
+  .appearance-controls:empty { display:none; }
   .head-appearance .head-appearance-label { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
   .castle-room-tab { font-size:12px; }
   .castle-room-tab.active { background:#b08a3a; border-color:#b08a3a; }
@@ -1116,8 +1132,6 @@
             <!-- MARKT (nog niet gebouwd in starter) -->
             <g id="marketArea" data-building="true" data-built="false" style="display:none" transform="translate(470,470)" filter="url(#shadow)">
               <rect x="0" y="25" width="140" height="55" rx="8" data-color-part="market" fill="#fff3d9" stroke="#ead7a8" stroke-width="2"/>
-              <polygon points="-5,25 70,-10 145,25" data-roof-part="market" fill="#ffb3a7" stroke="#e08f84" stroke-width="2"/>
-              <polygon points="10,25 70,0 130,25" data-roof-part="market" fill="#ffd4ce" opacity="0.7"/>
               <line x1="20" y1="25" x2="20" y2="80" stroke="#d8c7a0" stroke-width="2"/>
               <line x1="120" y1="25" x2="120" y2="80" stroke="#d8c7a0" stroke-width="2"/>
               <rect x="35" y="45" width="20" height="16" rx="3" fill="#f6d97a"/>
@@ -2014,17 +2028,17 @@
       <div class="house-modal-head">
         <div>
           <h3 class="house-modal-title" id="houseModalTitle">Huis</h3>
-          <div class="place-head-tools"><label for="houseName">Naam <input id="houseName" type="text" onchange="updateHouseName(this.value)"></label><span id="houseHeadAppearance"></span></div>
+          <div class="place-head-tools"><label for="houseName">Naam <input id="houseName" aria-label="Naam van het huis" type="text" onchange="updateHouseName(this.value)"></label><span id="houseHeadAppearance"></span></div>
           <div class="house-modal-sub" id="houseModalSub">Begane grond</div>
-        </div>
-        <div class="house-modal-stats" id="houseModalStats"></div>
-        <div class="hi-demo" title="Alleen om de mockup te bekijken: aantal plekken in dit huis.">
+          <div class="hi-demo" title="Alleen om de mockup te bekijken: aantal plekken in dit huis.">
           <span>demo plekken</span>
           <button type="button" onclick="changeHouseCapacity(-1)" aria-label="Minder plekken">−</button>
           <span id="houseDemoCapacity">2</span>
           <button type="button" onclick="changeHouseCapacity(1)" aria-label="Meer plekken">+</button>
           <button type="button" class="hi-demo-pill" id="houseDemoBabyBtn" onclick="cycleDemoBaby()" title="Laat een baby of peuter zien (mockup-only)">baby: uit</button>
         </div>
+        </div>
+        <div class="house-modal-stats" id="houseModalStats"></div>
         <button type="button" class="house-modal-close" onclick="closeHouseInterior()" aria-label="Sluit het huis">✕</button>
       </div>
       <div class="appearance-controls" id="houseAppearanceControls"></div>
@@ -2042,9 +2056,9 @@
           <h3 class="house-modal-title" id="placeModalTitle">Gebouw</h3>
           <div class="place-head-tools" id="placeHeadTools" style="display:none;"></div>
           <div class="house-modal-sub" id="placeModalSub"></div>
+          <div class="hi-demo" id="placeDemo" style="display:none;"></div>
         </div>
         <div class="house-modal-stats" id="placeModalStats"></div>
-        <div class="hi-demo" id="placeDemo" style="display:none;"></div>
         <button type="button" class="house-modal-close" onclick="closePlaceInterior()" aria-label="Sluit dit gebouw">✕</button>
       </div>
       <div class="appearance-controls" id="placeAppearanceControls"></div>
@@ -2137,7 +2151,7 @@
       'craft-wood': {color:'#ffe7c9', roof:'#cc8f5c', skin:null},
       'craft-stone': {color:'#eceff3', roof:'#aeb9c8', skin:null},
       'craft-iron': {color:'#e9eef7', roof:'#9aa9c2', skin:null},
-      market: {color:'#fff3d9', roof:'#e08f84', skin:null},
+      market: {color:'#fff3d9', roof:null, skin:null},
       coop1: {color:'#d8b07a', roof:'#a84e42', skin:null},
       farm1: {color:'#ecdca0', roof:null, skin:null},
       farm2: {color:'#ecdca0', roof:null, skin:null}
@@ -2865,16 +2879,19 @@
       const roof = buildingHasRoof(id)
         ? `<label title="Dakkleur"><span class="head-appearance-label">Dakkleur</span>${roofIconSVG}<input type="color" value="${entry.roof}" data-roof-color-for="${id}" onchange="setBuildingRoof('${id}', this.value)" aria-label="Dakkleur van dit gebouw"></label>`
         : '';
-      return `<span class="head-appearance" data-head-appearance="${id}">
+      const skinField = (id === 'house1' || id === 'house2') ? appearanceControlsHTML(id) : '';
+      return `<span class="head-appearance" data-head-appearance="${id}" title="Mockup: kleuren en layout, geen spelregel">
         <label title="Muurkleur"><span class="head-appearance-label">Muurkleur</span>${brickIconSVG}<input type="color" value="${entry.color}" data-wall-color-for="${id}" onchange="setBuildingColor('${id}', this.value)" aria-label="Muurkleur van dit gebouw"></label>
         ${roof}
+        ${layoutSelectHTML(id)}
+        ${skinField}
       </span>`;
     }
 
     function appearanceControlsHTML(id) {
       const entry = buildingAppearances[id] || {color:'#ffffff', roof:null, skin:null};
       const isHouse = id === 'house1' || id === 'house2';
-      let skin = '<span class="appearance-note">Alleen muur- en dakkleur: skins voor niet-huizen zijn nog niet besloten.</span>';
+      let skin = '';
       if (isHouse) {
         const options = houseSkins.map((skinOption, index) => {
           const selected = entry.skin === index ? ' selected' : '';
@@ -2883,20 +2900,20 @@
         }).join('');
         skin = `<label>Uiterlijk <select onchange="setBuildingSkin('${id}', this.value)" aria-label="Uiterlijk van dit huis">${options}</select></label>`;
       }
-      return skin + '<span class="appearance-note">Muur- en dakkleur staan in de bovenste balk · mockup — geen spelregel</span>';
+      return skin;
     }
 
     function renderHouseAppearanceControls() {
       const id = houseState.houseId;
       if (id && buildingAppearances[id]) {
-        setHTML('houseAppearanceControls', appearanceControlsHTML(id));
+        setHTML('houseAppearanceControls', '');
         setHTML('houseHeadAppearance', headAppearanceHTML(id));
       }
     }
 
     function renderPlaceAppearanceControls() {
       const id = currentBuildingID();
-      if (id && buildingAppearances[id]) setHTML('placeAppearanceControls', appearanceControlsHTML(id));
+      setHTML('placeAppearanceControls', '');
     }
 
     function syncHeadAppearanceValues(id) {
@@ -2929,9 +2946,225 @@
       renderHouseAppearanceControls();
     }
 
+    const layoutTargets = {
+      main: {gid:'mainBuildingMap', kind:'castle'},
+      house1: {gid:'house1Map', kind:'roofed', b:{x:10,y:48,w:140,h:92}, cx:80, top:90, side:'r'},
+      house2: {gid:'house2Map', kind:'roofed', b:{x:10,y:48,w:140,h:92}, cx:80, top:90, side:'r'},
+      school: {gid:'bld-school', kind:'roofed', b:{x:10,y:44,w:120,h:80}, cx:70, top:78, side:'r'},
+      'gather-wood': {gid:'bld-wood-office', kind:'roofed', b:{x:10,y:40,w:110,h:76}, cx:65, top:72, side:'l'},
+      'gather-hunt': {gid:'bld-hunt-office', kind:'roofed', b:{x:10,y:40,w:110,h:76}, cx:65, top:72, side:'r'},
+      'craft-wood': {gid:'bld-woodworker', kind:'roofed', b:{x:0,y:40,w:120,h:80}, cx:87, top:90, side:'l'},
+      'craft-stone': {gid:'bld-stonemason', kind:'roofed', b:{x:0,y:40,w:120,h:80}, cx:87, top:90, side:'l'},
+      'craft-iron': {gid:'bld-smith', kind:'roofed', b:{x:0,y:40,w:120,h:80}, cx:87, top:90, side:'l'},
+      market: {gid:'marketArea', kind:'market'},
+      coop1: {gid:'chickenCoopMap', kind:'roofed', b:{x:0,y:28,w:90,h:55}, cx:45, top:48, side:'r'},
+      farm1: {gid:'farmArea', kind:'farm'},
+      farm2: {gid:'farmArea2Content', kind:'farm'}
+    };
+    const layoutOptions = {
+      roofed: [['Standaard','🏠'], ['Veranda','🏡'], ['Torentje','🗼'], ['Aanbouw','🏘️'], ['Tuin met hek','🌷'], ['Serre','🪟']],
+      castle: [['Standaard','🏰'], ['Vlaggen','🚩'], ['Ringmuur','🧱'], ['Wachttoren','🔭'], ['Binnenhof met tuin','🌳'], ['Gouden koepels','👑']],
+      market: [['Standaard','🛒'], ['Tweede rij kramen','🧺'], ['Fontein','⛲'], ['Kratten en tonnen','📦'], ['Vlaggetjes','🎏'], ['Bloemenkraam','💐']],
+      farm: [['Standaard','🌾'], ['Windmolen','🌬️'], ['Hek rondom','🚧'], ['Schuur en silo','🏚️'], ['Boomgaard','🍎'], ['Vijver en vogelverschrikker','🦆']]
+    };
+
+    function layoutKindFor(id) {
+      return layoutTargets[id] ? layoutTargets[id].kind : null;
+    }
+
+    function layoutSelectHTML(id) {
+      const kind = layoutKindFor(id);
+      if (!kind) return '';
+      const current = (buildingAppearances[id] && buildingAppearances[id].layout) || 0;
+      const options = layoutOptions[kind].map((option, index) =>
+        `<option value="${index}"${index === current ? ' selected' : ''}>${option[1]} ${option[0]}</option>`).join('');
+      return `<label title="Layout van dit gebouw op de kaart (mockup)"><span class="head-appearance-label">Layout</span><select class="layout-select" onchange="setBuildingLayout('${id}', this.value)" aria-label="Layout op de kaart">${options}</select></label>`;
+    }
+
+    function layoutRoofed(id, v, t) {
+      const b = t.b, g = b.y + b.h, cx = t.cx, top = t.top;
+      const wall = `data-color-part="${id}" stroke="#00000033" stroke-width="2"`;
+      const roof = `data-roof-part="${id}" stroke="#00000033" stroke-width="2"`;
+      const win = 'fill="#e3f4ff" stroke="#a8cceb" stroke-width="2"';
+      const left = t.side === 'l';
+      const sx = left ? b.x - 38 : b.x + b.w - 2;
+      if (v === 1) return `
+        <polygon ${roof} points="${cx-28},${top-4} ${cx+28},${top-4} ${cx+34},${top+8} ${cx-34},${top+8}"/>
+        <rect x="${cx-31}" y="${top+8}" width="4" height="${g-top-8}" fill="#a87a4e"/>
+        <rect x="${cx+27}" y="${top+8}" width="4" height="${g-top-8}" fill="#a87a4e"/>`;
+      if (v === 2) return `
+        <rect ${wall} x="${b.x-22}" y="${b.y-8}" width="26" height="${b.h+8}" rx="4"/>
+        <polygon ${roof} points="${b.x-27},${b.y-8} ${b.x-9},${b.y-38} ${b.x+9},${b.y-8}"/>
+        <rect x="${b.x-15}" y="${b.y+6}" width="10" height="16" rx="5" ${win}/>
+        <rect x="${b.x-15}" y="${b.y+36}" width="10" height="16" rx="5" ${win}/>`;
+      if (v === 3) return `
+        <rect ${wall} x="${sx}" y="${g-46}" width="40" height="46" rx="5"/>
+        <polygon ${roof} points="${sx-5},${g-46} ${sx+20},${g-68} ${sx+45},${g-46}"/>
+        <rect x="${sx+10}" y="${g-34}" width="20" height="18" rx="5" ${win}/>`;
+      if (v === 4) {
+        let pickets = '';
+        for (let x = b.x - 10; x <= b.x + b.w + 10; x += 8) {
+          if (Math.abs(x - cx) < 30) continue;
+          pickets += `<rect x="${x}" y="${g-14}" width="4" height="14" rx="1.5" fill="#fffaf0" stroke="#c9b898" stroke-width="1"/>`;
+        }
+        const flowers = [-6, 12, b.w - 14, b.w + 4].map((dx, i) =>
+          `<circle cx="${b.x+dx}" cy="${g-17}" r="3.2" fill="${['#ff8fb1','#ffd86b','#ff8fb1','#b79cff'][i]}"/>`).join('');
+        return `${pickets}
+        <rect x="${b.x-10}" y="${g-12}" width="${cx-30-b.x+10}" height="2.5" fill="#c9b898"/>
+        <rect x="${cx+30}" y="${g-12}" width="${b.x+b.w+10-cx-30}" height="2.5" fill="#c9b898"/>
+        ${flowers}
+        <circle cx="${b.x-12}" cy="${g-6}" r="9" fill="#6fbf73" stroke="#4f9a54" stroke-width="2"/>
+        <circle cx="${b.x+b.w+12}" cy="${g-6}" r="9" fill="#6fbf73" stroke="#4f9a54" stroke-width="2"/>`;
+      }
+      if (v === 5) return `
+        <rect x="${sx}" y="${g-40}" width="36" height="40" rx="3" fill="#dff4ff" fill-opacity=".85" stroke="#9fc7ea" stroke-width="2"/>
+        <path d="M${sx+12} ${g-40} V${g} M${sx+24} ${g-40} V${g}" stroke="#9fc7ea" stroke-width="1.5"/>
+        <polygon ${roof} points="${sx-4},${g-40} ${sx+8},${g-54} ${sx+28},${g-54} ${sx+40},${g-40}"/>
+        <circle cx="${sx+9}" cy="${g-10}" r="6" fill="#6fbf73"/><circle cx="${sx+27}" cy="${g-12}" r="7" fill="#58a860"/>
+        <circle cx="${sx+27}" cy="${g-18}" r="2.5" fill="#ff8fb1"/>`;
+      return '';
+    }
+
+    function layoutCastle(id, v) {
+      const wall = `data-color-part="${id}" stroke="#b9a878" stroke-width="2.5"`;
+      const roof = `data-roof-part="${id}" stroke="#4f6fbf" stroke-width="2.5"`;
+      if (v === 1) {
+        let flags = '';
+        for (let i = 0; i < 8; i++) {
+          const x = 48 + i * 14;
+          flags += `<polygon points="${x},56 ${x+10},56 ${x+5},68" fill="${['#ff8fa3','#ffd86b','#7ec8ff','#8fdc9b'][i % 4]}" stroke="#00000022"/>`;
+        }
+        return `${flags}
+          <path d="M23 -9 V-34 M167 -9 V-34 M96 50 V12" stroke="#7a5a30" stroke-width="2.5"/>
+          <polygon points="23,-34 46,-27 23,-20" fill="#e5484d" stroke="#a82a30" stroke-width="1.5"/>
+          <polygon points="167,-34 190,-27 167,-20" fill="#e5484d" stroke="#a82a30" stroke-width="1.5"/>
+          <polygon points="96,12 118,19 96,26" fill="#ffd96a" stroke="#d8aa2f" stroke-width="1.5"/>`;
+      }
+      if (v === 2) {
+        let teeth = '';
+        for (let x = -14; x < 200; x += 16) {
+          if (x > 56 && x < 128) continue;
+          teeth += `<rect ${wall} x="${x}" y="128" width="10" height="9" rx="1.5"/>`;
+        }
+        return `${teeth}
+          <rect ${wall} x="-14" y="137" width="76" height="17" rx="2"/>
+          <rect ${wall} x="128" y="137" width="76" height="17" rx="2"/>
+          <path d="M-14 146 H62 M128 146 H204" stroke="#d8c9a2" stroke-width="1.5"/>
+          <rect ${wall} x="-20" y="120" width="16" height="34" rx="3"/><rect ${wall} x="196" y="120" width="16" height="34" rx="3"/>
+          <polygon ${roof} points="-24,120 -12,102 0,120"/><polygon ${roof} points="192,120 204,102 216,120"/>`;
+      }
+      if (v === 3) return `
+        <rect ${wall} x="80" y="-22" width="32" height="74" rx="4"/>
+        <polygon ${roof} points="74,-22 96,-56 118,-22"/>
+        <path d="M92 -8 a4 4 0 0 1 8 0 v12 h-8 z" fill="#dff4ff" stroke="#9fc7ea" stroke-width="1.5"/>
+        <path d="M96 -56 V-70" stroke="#7a5a30" stroke-width="2"/><polygon points="96,-70 112,-65 96,-60" fill="#ffd96a" stroke="#d8aa2f"/>`;
+      if (v === 4) return `
+        <rect x="-18" y="150" width="224" height="12" rx="6" fill="#8fd18f" opacity=".85"/>
+        <rect x="66" y="158" width="58" height="6" fill="#e8dcc8" opacity="0"/>
+        <ellipse cx="-4" cy="150" rx="12" ry="10" fill="#4f9a54" stroke="#3a7a40" stroke-width="2"/>
+        <ellipse cx="-4" cy="122" rx="9" ry="22" fill="#5fb866" stroke="#3a7a40" stroke-width="2"/>
+        <ellipse cx="198" cy="122" rx="9" ry="22" fill="#5fb866" stroke="#3a7a40" stroke-width="2"/>
+        <ellipse cx="198" cy="150" rx="12" ry="10" fill="#4f9a54" stroke="#3a7a40" stroke-width="2"/>
+        ${[22, 40, 58, 132, 150, 168].map((x, i) => `<circle cx="${x}" cy="157" r="4" fill="${['#ff8fb1','#ffd86b','#b79cff'][i % 3]}"/>`).join('')}`;
+      if (v === 5) return ['23:44', '167:44'].map(p => {
+        const [cx] = p.split(':').map(Number);
+        return `<path ${roof} d="M${cx-24} 44 C${cx-32} 18 ${cx-8} 10 ${cx} -16 C${cx+8} 10 ${cx+32} 18 ${cx+24} 44 Z"/>
+          <path d="M${cx-24} 44 H${cx+24}" stroke="#d8aa2f" stroke-width="5"/>
+          <circle cx="${cx}" cy="-18" r="4" fill="#ffd96a" stroke="#d8aa2f" stroke-width="1.5"/>
+          <path d="M${cx} -22 V-32" stroke="#d8aa2f" stroke-width="2"/>`;
+      }).join('');
+      return '';
+    }
+
+    function layoutMarket(v) {
+      if (v === 1) return [10, 50, 90].map((x, i) => `
+        <rect x="${x}" y="8" width="40" height="8" rx="2" fill="#c9a06a" stroke="#9a7040" stroke-width="1.5"/>
+        <rect x="${x+4}" y="1" width="12" height="8" rx="2" fill="${['#f6d97a','#cde8b0','#f4a8a0'][i]}"/>
+        <rect x="${x+20}" y="2" width="14" height="7" rx="2" fill="${['#d7c4a0','#f6d97a','#b8d8ff'][i]}"/>`).join('');
+      if (v === 2) return `
+        <ellipse cx="-22" cy="62" rx="24" ry="9" fill="#cfe9ff" stroke="#8fb4d8" stroke-width="2"/>
+        <ellipse cx="-22" cy="58" rx="14" ry="5" fill="#e8f6ff" stroke="#8fb4d8" stroke-width="1.5"/>
+        <path d="M-22 58 V40 M-22 40 q-8 -6 -12 4 M-22 40 q8 -6 12 4" stroke="#6aa8e0" stroke-width="2" fill="none" stroke-linecap="round"/>`;
+      if (v === 3) return `
+        <ellipse cx="156" cy="68" rx="9" ry="11" fill="#b88962" stroke="#8a6040" stroke-width="2"/>
+        <path d="M147 62 H165 M147 74 H165" stroke="#8a6040" stroke-width="1.5"/>
+        <ellipse cx="156" cy="57" rx="9" ry="3" fill="#d2a06a"/>
+        <rect x="-26" y="62" width="18" height="18" rx="2" fill="#d2a06a" stroke="#9a7040" stroke-width="1.5"/>
+        <rect x="-22" y="46" width="18" height="16" rx="2" fill="#e0b07a" stroke="#9a7040" stroke-width="1.5"/>
+        <rect x="-12" y="30" width="16" height="16" rx="2" fill="#d2a06a" stroke="#9a7040" stroke-width="1.5"/>`;
+      if (v === 4) return `
+        <path d="M0 14 Q35 30 70 14 T140 14" fill="none" stroke="#7a5a30" stroke-width="1.5"/>
+        ${[8, 28, 48, 68, 88, 108, 128].map((x, i) => `<polygon points="${x},15 ${x+10},15 ${x+5},27" fill="${['#ff8fa3','#ffd86b','#7ec8ff','#8fdc9b'][i % 4]}" stroke="#00000022"/>`).join('')}
+        <path d="M0 14 V80 M140 14 V80" stroke="#7a5a30" stroke-width="3"/>`;
+      if (v === 5) return `
+        <rect x="6" y="66" width="128" height="10" rx="3" fill="#a87a4e" stroke="#7a5a30" stroke-width="1.5"/>
+        ${[16, 32, 48, 64, 80, 96, 112, 126].map((x, i) => `<circle cx="${x}" cy="62" r="5.5" fill="${['#ff8fb1','#ffd86b','#b79cff','#ff9f6b'][i % 4]}" stroke="#00000022"/><path d="M${x} 67 V73" stroke="#4f9a54" stroke-width="2"/>`).join('')}`;
+      return '';
+    }
+
+    function layoutFarm(v) {
+      if (v === 1) return `
+        <polygon points="136,6 170,6 163,-30 143,-30" fill="#e8d8b8" stroke="#a88a58" stroke-width="2"/>
+        <polygon points="140,-30 166,-30 153,-42" fill="#c96b5a" stroke="#a84e42" stroke-width="2"/>
+        <g><animateTransform attributeName="transform" type="rotate" from="0 153 -26" to="360 153 -26" dur="8s" repeatCount="indefinite"/>
+          <path d="M153 -26 L153 -62 M153 -26 L153 10 M153 -26 L189 -26 M153 -26 L117 -26" stroke="#8a6a40" stroke-width="3" stroke-linecap="round"/></g>
+        <circle cx="153" cy="-26" r="3.5" fill="#6a4a28"/>`;
+      if (v === 2) return `
+        <rect x="-8" y="-8" width="181" height="121" rx="14" fill="none" stroke="#9a7040" stroke-width="5" stroke-dasharray="2 9" stroke-linecap="round"/>
+        <rect x="64" y="104" width="38" height="9" rx="2" fill="#b88962" stroke="#8a6040" stroke-width="1.5"/>`;
+      if (v === 3) return `
+        <rect x="-50" y="46" width="44" height="54" rx="3" fill="#d9625a" stroke="#a84040" stroke-width="2"/>
+        <polygon points="-56,46 -28,22 0,46" fill="#a84040" stroke="#7a2e2e" stroke-width="2"/>
+        <rect x="-36" y="68" width="16" height="32" rx="2" fill="#f6e8d0" stroke="#a84040" stroke-width="1.5"/>
+        <path d="M-36 68 L-20 100 M-20 68 L-36 100" stroke="#a84040" stroke-width="1.5"/>
+        <rect x="-78" y="34" width="20" height="66" rx="3" fill="#cfd7e2" stroke="#8e99a8" stroke-width="2"/>
+        <path d="M-78 34 a10 9 0 0 1 20 0" fill="#aeb9c8" stroke="#8e99a8" stroke-width="2"/>`;
+      if (v === 4) return [14, 44, 74, 104, 134].map((x, i) => `
+        <rect x="${x+9}" y="114" width="4" height="12" fill="#8a6040"/>
+        <circle cx="${x+11}" cy="110" r="11" fill="#5fb866" stroke="#3a7a40" stroke-width="2"/>
+        <circle cx="${x+6}" cy="108" r="2.3" fill="#e5484d"/><circle cx="${x+15}" cy="113" r="2.3" fill="#e5484d"/><circle cx="${x+13}" cy="105" r="2.3" fill="#ffd86b"/>`).join('');
+      if (v === 5) return `
+        <ellipse cx="190" cy="78" rx="26" ry="15" fill="#bfe3ff" stroke="#8fb4d8" stroke-width="2"/>
+        <ellipse cx="186" cy="82" rx="3" ry="1.6" fill="#fff" opacity=".7"/>
+        <circle cx="196" cy="76" r="3" fill="#fff"/><circle cx="199" cy="75" r="1.2" fill="#f4a54a"/>
+        <path d="M-16 20 V64 M-30 32 H-2" stroke="#8a6a40" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="-16" cy="16" r="6" fill="#f2d8a8" stroke="#8a6a40" stroke-width="1.5"/>
+        <polygon points="-24,12 -8,12 -16,0" fill="#6a4a28"/>`;
+      return '';
+    }
+
+    function applyLayout(id) {
+      const t = layoutTargets[id];
+      const target = t && document.getElementById(t.gid);
+      if (!target) return;
+      target.querySelectorAll(`:scope > [data-layout-extra="${id}"]`).forEach(node => node.remove());
+      const v = (buildingAppearances[id] && buildingAppearances[id].layout) || 0;
+      if (!v) return;
+      const markup = t.kind === 'castle' ? layoutCastle(id, v)
+        : t.kind === 'market' ? layoutMarket(v)
+        : t.kind === 'farm' ? layoutFarm(v)
+        : layoutRoofed(id, v, t);
+      if (!markup) return;
+      const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      group.setAttribute('data-layout-extra', id);
+      group.setAttribute('pointer-events', 'none');
+      group.innerHTML = markup;
+      target.appendChild(group);
+    }
+
+    function setBuildingLayout(id, value) {
+      const entry = buildingAppearances[id];
+      const kind = layoutKindFor(id);
+      const index = Number(value);
+      if (!entry || !kind || !Number.isInteger(index) || index < 0 || index >= layoutOptions[kind].length) return;
+      entry.layout = index;
+      applyAppearance(id);
+    }
+
     function applyAppearance(id) {
       const entry = buildingAppearances[id];
       if (!entry) return;
+      applyLayout(id);
       document.querySelectorAll(`[data-color-part="${id}"]`).forEach(element => element.setAttribute('fill', entry.color));
       document.querySelectorAll(`[data-skin-part="${id}"]`).forEach(element => {
         const index = entry.skin;
@@ -3002,6 +3235,7 @@
       if (jesterPhaseAt(before) !== jesterPhaseAt(jesterElapsedMinutes) ||
           Math.floor(before / jesterCycleMinutes) !== Math.floor(jesterElapsedMinutes / jesterCycleMinutes)) {
         updateJester();
+        if (placeState.type === 'main') renderPlaceInterior();
       }
     }
 
@@ -4256,7 +4490,8 @@
       const combinedTools = (headTools || '') + (buildingID ? headAppearanceHTML(buildingID) : '');
       if (toolsBox) {
         toolsBox.style.display = combinedTools ? 'flex' : 'none';
-        setHTML('placeHeadTools', combinedTools);
+        const toolsKey = placeState.type + '|' + buildingID + '|' + combinedTools;
+        if (toolsBox.dataset.key !== toolsKey) { setHTML('placeHeadTools', combinedTools); toolsBox.dataset.key = toolsKey; }
       }
       setHTML('placeModalStats', stats || '');
       setHTML('placeDemo', demo || '');
@@ -5716,7 +5951,7 @@
        Main building / queen interior
        ------------------------------------------------------------ */
 
-    const mainBuildingDemo = { level: 1, earned: 0, spent: 50, food: 5 };
+    const mainBuildingDemo = { level: 1, earned: 0, spent: 50, food: 5, balance: 12500 };
 
     function queenStrictnessValue() {
       const el = document.getElementById('queenStrictness');
@@ -5765,6 +6000,67 @@
       if (slider) slider.value = String(mapZoom * 100);
       mapPan = { x: x - 500, y: y - 280 };
       applyMapTransform();
+    }
+
+    // Mockup-only castle staff (3 chefs, 4 guards, 3 servants, 2 prisoners) and their fixed spots.
+    const castleNpcs = [
+      { id: 'chef1', name: 'Chef-kok', room: 'kitchen', x: 300, y: 380, color: '#f4f4f4' },
+      { id: 'chef2', name: 'Chef-kok', room: 'kitchen', x: 440, y: 380, color: '#f4f4f4' },
+      { id: 'chef3', name: 'Chef-kok', room: 'kitchen', x: 580, y: 380, color: '#f4f4f4' },
+      { id: 'prisoner1', name: 'Gevangene', room: 'dungeon', x: 250, y: 250, color: '#9a9aa2' },
+      { id: 'prisoner2', name: 'Gevangene', room: 'dungeon', x: 750, y: 250, color: '#9a9aa2' },
+      { id: 'guard1', name: 'Wacht', room: 'staff', x: 170, y: 310, color: '#5b7fd4' },
+      { id: 'guard2', name: 'Wacht', room: 'staff', x: 330, y: 310, color: '#5b7fd4' },
+      { id: 'guard3', name: 'Wacht', room: 'staff', x: 677, y: 300, color: '#5b7fd4', sleeps: true },
+      { id: 'guard4', name: 'Wacht', room: 'staff', x: 752, y: 300, color: '#5b7fd4', sleeps: true },
+      { id: 'servant1', name: 'Bediende', room: 'staff', x: 827, y: 300, color: '#b08a6a', sleeps: true },
+      { id: 'servant2', name: 'Bediende', room: 'staff', x: 902, y: 300, color: '#b08a6a', sleeps: true },
+      { id: 'servant3', name: 'Bediende', room: 'staff', x: 677, y: 390, color: '#b08a6a', sleeps: true }
+    ];
+    const castlePeople = [
+      { name: 'Chef-koks (3)', room: 'kitchen', color: '#9a9a9a', text: 'Koken voor de eetzaal' },
+      { name: 'Gevangenen (2)', room: 'dungeon', color: '#9a9aa2', text: 'Zitten achter de tralies' },
+      { name: 'Wachten (4)', room: 'staff', color: '#5b7fd4', text: 'Wapenkamer en slaapruimte' },
+      { name: 'Bedienden (3)', room: 'staff', color: '#b08a6a', text: 'Slaapruimte van het personeel' }
+    ];
+
+    // The jester performs next to the queen; when she is away he picks another castle NPC (deterministic per cycle).
+    function jesterWhere() {
+      const queen = queenWhere(placeMinutes());
+      if (queen.text === 'Slaapt') {
+        return { room: 'staff', x: 752, y: 390, where: castleRoomByID.staff.label, text: 'Slaapt bij het personeel', icon: '', sleeping: true };
+      }
+      const cycle = Math.floor(Math.max(0, jesterElapsedMinutes) / jesterCycleMinutes);
+      if (jesterPhaseAt(jesterElapsedMinutes) !== 'performing') {
+        return { room: 'staff', x: 330, y: 400, where: castleRoomByID.staff.label, text: 'Rust uit', icon: '😴' };
+      }
+      const item = jesterAnimations[jesterAnimationForCycle(cycle)];
+      const text = item.label.charAt(0).toUpperCase() + item.label.slice(1);
+      if (queen.room && castleRoomByID[queen.room]) {
+        const throne = queen.room === 'throne';
+        return { room: queen.room, x: throne ? 400 : 400, y: throne ? 390 : 250, where: castleRoomByID[queen.room].label, text: text + ' bij de koningin', icon: item.icon };
+      }
+      const npc = castleNpcs[(cycle * 5 + 3) % castleNpcs.length];
+      return { room: npc.room, x: npc.x + (npc.x > 800 ? -55 : 55), y: npc.y, where: castleRoomByID[npc.room].label, text: `${text} bij ${npc.name.toLowerCase()}`, icon: item.icon };
+    }
+
+    function jesterFigure(x, y, icon, sleeping) {
+      return `<g transform="translate(${x},${y})"><ellipse cx="0" cy="40" rx="22" ry="7" fill="rgba(60,60,60,0.16)"/>
+        <path d="M-12 8 Q0 0 12 8 L10 36 Q0 40 -10 36 Z" fill="#8b7cf0" stroke="#5b4fc0" stroke-width="2"/>
+        <path d="M0 8 L0 36" stroke="#e8b93a" stroke-width="3"/>
+        <circle cx="0" cy="-4" r="11" fill="#ffd7b3" stroke="#d9b08a" stroke-width="1.5"/>
+        <path d="M-12 -8 L-20 -26 L-6 -14 L0 -30 L6 -14 L20 -26 L12 -8 Z" fill="#b5464a" stroke="#8a2f3a" stroke-width="2"/>
+        <circle cx="-20" cy="-26" r="3" fill="#ffd96a"/><circle cx="0" cy="-30" r="3" fill="#ffd96a"/><circle cx="20" cy="-26" r="3" fill="#ffd96a"/>
+        <circle cx="-4" cy="-4" r="1.3" fill="#3f3333"/><circle cx="4" cy="-4" r="1.3" fill="#3f3333"/>
+        <path d="M-4 2 Q0 6 4 2" stroke="#5a3e3a" stroke-width="1.3" fill="none"/>
+        ${sleeping ? '<text x="16" y="-18" font-size="15" font-weight="800" fill="#7a86a3">z</text><text x="24" y="-28" font-size="11" font-weight="800" fill="#7a86a3">z</text>' : `<text x="22" y="-4" font-size="18">${icon}</text>`}
+        <g transform="translate(0,-44)"><rect x="-26" y="-9" width="52" height="15" rx="7" fill="#fff" stroke="#dbe2f3"/><text x="0" y="2" text-anchor="middle" font-size="10" font-weight="800" fill="#8b7cf0">Hofnar</text></g></g>`;
+    }
+
+    function clickJesterActivity() {
+      const target = jesterWhere();
+      if (placeState.type === 'main') setCastleRoom(target.room);
+      else openPlaceInterior('main', { castleRoom: target.room });
     }
 
     function clickQueenActivity() {
@@ -5902,84 +6198,159 @@
       throne: 'Troonzaal', kitchen: 'Keuken', dining: 'Eetzaal', balcony: 'Balkon',
       dungeon: 'Kerker', treasury: 'Schatkamer', bedroom: 'Slaapkamer', staff: 'Wapenzaal'
     };
-    const castleStairRooms = ['balcony', 'dungeon', 'treasury', 'bedroom'];
+    // Rooms reached by luxury stairs (up from the throne room, except the dungeon which lies below it).
+    const castleStairDir = { balcony: 'up', treasury: 'up', bedroom: 'up', dungeon: 'down' };
 
-    function castleDoor(roomID, x, y, width, height, kind) {
-      const room = castleRoomByID[roomID];
-      if (!room) return '';
-      const isStair = kind === 'stair';
-      const icon = isStair ? '🪜' : '🚪';
-      const label = castleShortLabels[roomID] || room.label;
-      return `<g class="castle-door-hit" role="button" tabindex="0"
-          onclick="event.stopPropagation(); setCastleRoom('${roomID}')"
-          onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault(); event.stopPropagation(); setCastleRoom('${roomID}')}">
-        <title>Ga naar ${escapeText(room.label)}</title>
-        <rect class="castle-door-bg" x="${x}" y="${y}" width="${width}" height="${height}" rx="8" fill="${isStair ? '#fff3d9' : '#b9895c'}" stroke="${isStair ? '#b08a3a' : '#7a4f2e'}" stroke-width="3"/>
-        <rect x="${x + 5}" y="${y + 5}" width="${width - 10}" height="${Math.max(12, height - 24)}" rx="5" fill="${isStair ? '#f0dca8' : '#8a5a2a'}"/>
-        <text x="${x + width / 2}" y="${y + 23}" text-anchor="middle" font-size="15">${icon}</text>
-        <text class="castle-door-label" x="${x + width / 2}" y="${y + height - 7}" text-anchor="middle">${escapeText(label)}</text>
-      </g>`;
-    }
-
+    // Same style as the school: stair blocks and doors in a band along the bottom of the room.
     function castleFooter(currentID) {
       const room = castleRoomByID[currentID] || castleRooms[0];
-      const links = room.connections;
-      const left = 20;
-      const gap = 8;
-      const exitWidth = 160;
-      const exitX = 1000 - 20 - exitWidth;
-      const available = exitX - left - 12;
-      const width = Math.min(140, Math.floor((available - gap * Math.max(0, links.length - 1)) / Math.max(1, links.length)));
-      const y = 500;
-      const height = 52;
-      const doors = links.map((id, index) => {
-        const kind = castleStairRooms.includes(id) || castleStairRooms.includes(currentID) ? 'stair' : 'door';
-        return castleDoor(id, left + index * (width + gap), y, width, height, kind);
-      }).join('');
-      const exit = `<g class="castle-door-hit" role="button" tabindex="0"
-          onclick="event.stopPropagation(); closePlaceInterior()"
-          onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault(); event.stopPropagation(); closePlaceInterior()}">
-        <rect class="castle-door-bg" x="${exitX}" y="${y}" width="${exitWidth}" height="${height}" rx="8" fill="#8a5a2a" stroke="#5f3d27" stroke-width="3"/>
-        <rect x="${exitX + 5}" y="${y + 5}" width="${exitWidth - 10}" height="${height - 24}" rx="5" fill="#5f3d27"/>
-        <text x="${exitX + exitWidth / 2}" y="${y + 23}" text-anchor="middle" font-size="15">🚪</text>
-        <text class="castle-door-label" x="${exitX + exitWidth / 2}" y="${y + height - 7}" text-anchor="middle" fill="#fff8dc">naar buiten</text>
-      </g>`;
-      return doors + exit;
+      const items = room.connections.map(id => {
+        if (castleStairDir[id]) return { id, stair: castleStairDir[id] };
+        if (castleStairDir[currentID]) return { id, stair: castleStairDir[currentID] === 'up' ? 'down' : 'up' };
+        return { id, door: true };
+      });
+      items.push({ exit: true });
+      const w = 100, h = 50, y = 474;
+      const gap = (948 - items.length * w) / (items.length + 1);
+      const p = ['<rect x="26" y="470" width="948" height="58" rx="8" fill="#f3e6c8" stroke="#d8c08a" stroke-width="2"/>'];
+      items.forEach((it, i) => {
+        const x = 26 + gap + i * (w + gap);
+        if (it.exit) {
+          p.push(`<g class="hi-garden-door" style="cursor:pointer" onclick="closePlaceInterior()">
+            <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="5" fill="#b07d4f" stroke="#8f6239" stroke-width="3"/>
+            <rect x="${x + 10}" y="${y + 8}" width="${w - 20}" height="34" rx="3" fill="#dff4ff" stroke="#9fc7ea" stroke-width="2"/>
+            <circle cx="${x + w - 14}" cy="${y + 27}" r="3.5" fill="#f4d79a"/>
+            <text x="${x + w / 2}" y="${y + h + 20}" text-anchor="middle" font-size="10" font-weight="800" fill="#6b5a45">deur — naar buiten</text>
+          </g>`);
+        } else if (it.stair) {
+          p.push(hiStairBlock(x, y, w, h, it.stair, castleShortLabels[it.id], `setCastleRoom('${it.id}')`));
+        } else {
+          p.push(`<g class="hi-garden-door" style="cursor:pointer" onclick="setCastleRoom('${it.id}')">
+            <title>Ga naar ${escapeText(castleRoomByID[it.id].label)}</title>
+            <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="5" fill="#7fb85f" stroke="#5f8f43" stroke-width="3"/>
+            <rect x="${x + 10}" y="${y + 8}" width="${w - 20}" height="34" rx="3" fill="#e3f6d6" stroke="#a8d18c" stroke-width="2"/>
+            <circle cx="${x + w - 14}" cy="${y + 27}" r="3.5" fill="#f4d79a"/>
+            <text x="${x + w / 2}" y="${y + h + 20}" text-anchor="middle" font-size="10" font-weight="800" fill="#4f6f38">deur naar ${escapeText(castleShortLabels[it.id].toLowerCase())}</text>
+          </g>`);
+        }
+      });
+      return p.join('');
     }
 
-    function balconyBackdrop() {
+    function balconyBackdrop(dark) {
+      const wall = dark ? '#6f6b66' : '#d9d2c2', line = dark ? '#4a4742' : '#9a9080', roof = dark ? '#4a3225' : '#8a5a3a';
       const p = [];
-      p.push('<rect x="0" y="0" width="1000" height="560" fill="#cfeaf8"/>');
-      p.push('<circle cx="800" cy="72" r="36" fill="#ffe38a" opacity="0.95"/>');
-      p.push('<g fill="#ffffff" opacity="0.85"><ellipse cx="170" cy="70" rx="54" ry="24"/><ellipse cx="224" cy="60" rx="38" ry="20"/><ellipse cx="640" cy="104" rx="46" ry="20"/><ellipse cx="684" cy="96" rx="32" ry="16"/></g>');
-      p.push('<path d="M0 290 Q140 225 280 290 T560 290 T840 290 T1000 270 L1000 560 L0 560 Z" fill="#b9dfa8"/>');
-      p.push('<path d="M0 330 Q180 275 360 330 T720 330 T1000 320 L1000 560 L0 560 Z" fill="#93cc84"/>');
+      p.push(`<rect x="0" y="0" width="1000" height="560" fill="${dark ? '#141c34' : '#cfeaf8'}"/>`);
+      if (dark) {
+        p.push('<g fill="#fff8d8">' + Array.from({length: 40}, (_, i) => `<circle cx="${(i * 197) % 1000}" cy="${(i * 61) % 170 + 8}" r="${i % 4 ? 1.2 : 2}"/>`).join('') + '</g>');
+        p.push('<circle cx="800" cy="72" r="34" fill="#f4f0d0"/><circle cx="812" cy="64" r="30" fill="#141c34"/>');
+      } else {
+        p.push('<circle cx="800" cy="72" r="36" fill="#ffe38a" opacity="0.95"/>');
+        p.push('<g fill="#ffffff" opacity="0.85"><ellipse cx="170" cy="70" rx="54" ry="24"/><ellipse cx="224" cy="60" rx="38" ry="20"/><ellipse cx="640" cy="104" rx="46" ry="20"/><ellipse cx="684" cy="96" rx="32" ry="16"/></g>');
+      }
+      p.push(`<path d="M0 290 Q140 225 280 290 T560 290 T840 290 T1000 270 L1000 560 L0 560 Z" fill="${dark ? '#2c4632' : '#b9dfa8'}"/>`);
+      p.push(`<path d="M0 330 Q180 275 360 330 T720 330 T1000 320 L1000 560 L0 560 Z" fill="${dark ? '#35513a' : '#93cc84'}"/>`);
       // The balcony is outside: the castle facade stays visible behind the railing.
-      p.push('<g stroke="#9a9080" stroke-width="3">');
-      p.push('<rect x="-10" y="110" width="190" height="250" fill="#d9d2c2"/>');
-      p.push('<rect x="820" y="110" width="190" height="250" fill="#d9d2c2"/>');
-      p.push('<rect x="120" y="180" width="760" height="140" fill="#d9d2c2"/>');
-      for (let x = 120; x < 880; x += 48) p.push(`<rect x="${x}" y="160" width="32" height="24" fill="#d9d2c2"/>`);
-      p.push('<polygon points="-20,112 85,40 190,112" fill="#8a5a3a"/>');
-      p.push('<polygon points="810,112 915,40 1020,112" fill="#8a5a3a"/>');
-      p.push('<rect x="54" y="170" width="42" height="66" rx="9" fill="#5b7fd4" stroke="#3e5c9a"/>');
-      p.push('<rect x="904" y="170" width="42" height="66" rx="9" fill="#5b7fd4" stroke="#3e5c9a"/>');
-      p.push('<rect x="360" y="204" width="52" height="72" rx="9" fill="#8fb7d9" stroke="#3e5c9a"/>');
-      p.push('<rect x="588" y="204" width="52" height="72" rx="9" fill="#8fb7d9" stroke="#3e5c9a"/>');
+      p.push(`<g stroke="${line}" stroke-width="3">`);
+      p.push(`<rect x="-10" y="110" width="190" height="250" fill="${wall}"/>`);
+      p.push(`<rect x="820" y="110" width="190" height="250" fill="${wall}"/>`);
+      p.push(`<rect x="120" y="180" width="760" height="140" fill="${wall}"/>`);
+      for (let x = 120; x < 880; x += 48) p.push(`<rect x="${x}" y="160" width="32" height="24" fill="${wall}"/>`);
+      p.push(`<polygon points="-20,112 85,40 190,112" fill="${roof}"/>`);
+      p.push(`<polygon points="810,112 915,40 1020,112" fill="${roof}"/>`);
+      const glass = dark ? '#ffe3a0' : '#8fb7d9';
+      p.push(`<rect x="54" y="170" width="42" height="66" rx="9" fill="${dark ? '#ffe3a0' : '#5b7fd4'}" stroke="#3e5c9a"/>`);
+      p.push(`<rect x="904" y="170" width="42" height="66" rx="9" fill="${dark ? '#ffe3a0' : '#5b7fd4'}" stroke="#3e5c9a"/>`);
+      p.push(`<rect x="360" y="204" width="52" height="72" rx="9" fill="${glass}" stroke="#3e5c9a"/>`);
+      p.push(`<rect x="588" y="204" width="52" height="72" rx="9" fill="${glass}" stroke="#3e5c9a"/>`);
       p.push('<path d="M140 190 h42 v74 l-21 -15 l-21 15 Z" fill="#b5464a" stroke="#8a2f3a"/>');
       p.push('<path d="M818 190 h42 v74 l-21 -15 l-21 15 Z" fill="#5b7fd4" stroke="#3e5c9a"/>');
       p.push('</g>');
       return p.join('');
     }
 
+    function castleChest(x, y, scale) {
+      return `<g transform="translate(${x},${y}) scale(${scale})">
+        <ellipse cx="50" cy="72" rx="58" ry="8" fill="rgba(60,40,20,0.22)"/>
+        <rect x="0" y="26" width="100" height="44" rx="5" fill="#8a5a2a" stroke="#4f3219" stroke-width="3"/>
+        <path d="M0 28 Q0 2 50 2 Q100 2 100 28 Z" fill="#a8743f" stroke="#4f3219" stroke-width="3"/>
+        <rect x="12" y="4" width="10" height="66" fill="#c9a43a" stroke="#4f3219" stroke-width="2"/><rect x="78" y="4" width="10" height="66" fill="#c9a43a" stroke="#4f3219" stroke-width="2"/>
+        <rect x="0" y="26" width="100" height="6" fill="#c9a43a" stroke="#4f3219" stroke-width="2"/>
+        <rect x="42" y="22" width="16" height="20" rx="4" fill="#ffd96a" stroke="#8a6a1a" stroke-width="2"/><circle cx="50" cy="31" r="2.6" fill="#4f3219"/>
+      </g>`;
+    }
+
+    // One extra chest per 10.000 coins on top of the two base chests; rendering is capped at 15 chests.
+    function castleTreasury() {
+      const coins = mainBuildingDemo.balance;
+      const total = 2 + Math.floor(coins / 10000);
+      const shown = Math.min(15, total);
+      const perRow = 5, rows = Math.ceil(shown / perRow);
+      const scale = rows > 2 ? 0.8 : 1;
+      const p = [];
+      for (let i = 0; i < shown; i++) {
+        const row = Math.floor(i / perRow), inRow = Math.min(perRow, shown - row * perRow);
+        const col = i % perRow;
+        const x = 500 - (inRow * 130 - 30) / 2 + col * 130;
+        p.push(castleChest(x, 165 + row * 82 * scale, scale));
+      }
+      // Heap of coins plus 20 loose coins beside it
+      const heap = [];
+      for (let i = 0; i < 70; i++) {
+        const row = Math.floor(Math.sqrt(i * 1.6));
+        const x = 360 + ((i * 37) % 100) * 1.1 + row * 2;
+        const y = 440 - row * 9 - ((i * 13) % 6);
+        const hw = Math.max(8, 70 - row * 9);
+        heap.push(`<ellipse cx="${(440 + ((i * 53) % (hw * 2)) - hw).toFixed(0)}" cy="${y}" rx="9" ry="4.5" fill="${i % 3 ? '#ffd96a' : '#e8b93a'}" stroke="#b08a3a" stroke-width="1.2"/>`);
+      }
+      p.push('<path d="M340 446 Q440 330 540 446 Z" fill="#e8c25a" stroke="#b08a3a" stroke-width="3"/>');
+      p.push(heap.join(''));
+      for (let i = 0; i < 20; i++) {
+        p.push(`<ellipse cx="${590 + (i * 41) % 190}" cy="${405 + (i * 23) % 44}" rx="9" ry="4.5" fill="#ffd96a" stroke="#b08a3a" stroke-width="1.5"/>`);
+      }
+      p.push(hiLabel(330, 150, `Schatkamer: ${total} kisten · ${mainBuildingDemo.balance.toLocaleString('nl-NL')} munten`, '#7a5a10'));
+      if (total > shown) p.push(hiLabel(820, 190, `+${total - shown} kisten`, '#7a5a10'));
+      return p.join('');
+    }
+
+    function castleStaffFigures(id, dark) {
+      const night = placeIsNight();
+      const out = [];
+      castleNpcs.filter(n => n.room === id).forEach(n => {
+        const figure = hiPerson(n.x, n.y, n.color, n.name, !!n.sleeps && night);
+        // Prisoner name tags would sit behind the bars, so they are drawn below the cell instead.
+        out.push(n.room === 'dungeon' ? figure.replace(/<g transform="translate\(0,-30\)">[\s\S]*?<\/g>/, '') : figure);
+        if (n.id.startsWith('chef')) out.push(`<g transform="translate(${n.x},${n.y - 12})"><rect x="-8" y="-9" width="16" height="8" rx="3" fill="#fff" stroke="#d8d8d8" stroke-width="2"/><ellipse cx="0" cy="-11" rx="11" ry="8" fill="#fff" stroke="#d8d8d8" stroke-width="2"/></g>`);
+      });
+      if (id === 'dungeon') {
+        // vertical bars in front of both cells
+        [[150, 350], [650, 850]].forEach(([x1, x2]) => {
+          out.push(`<rect x="${x1}" y="110" width="${x2 - x1}" height="220" fill="none" stroke="#4a4a52" stroke-width="6"/>`);
+          for (let x = x1 + 20; x < x2; x += 20) out.push(`<line x1="${x}" y1="110" x2="${x}" y2="330" stroke="#4a4a52" stroke-width="5"/>`);
+        });
+        castleNpcs.filter(n => n.room === 'dungeon').forEach(n => out.push(hiLabel(n.x - 28, 352, n.name, '#e8dcc8')));
+        out.push('<g transform="translate(500,430)"><ellipse cx="0" cy="0" rx="18" ry="9" fill="#6f6560" stroke="#4a4340" stroke-width="2"/><circle cx="17" cy="-3" r="6" fill="#6f6560" stroke="#4a4340" stroke-width="2"/><circle cx="20" cy="-5" r="1.4" fill="#e55"/><path d="M-18 0 Q-34 8 -42 -4" fill="none" stroke="#4a4340" stroke-width="3" stroke-linecap="round"/><title>Rat</title></g>');
+        out.push(hiLabel(485, 456, 'Rat', '#e8dcc8'));
+      } else if (id === 'treasury') {
+        out.push(castleTreasury());
+      }
+      return out.join('');
+    }
+
     function castleRoomDecor(id, dark) {
       const paintings = '<rect x="120" y="86" width="80" height="58" rx="5" fill="#8fb7d9" stroke="#d8aa2f" stroke-width="4"/><rect x="800" y="86" width="80" height="58" rx="5" fill="#e8a0a0" stroke="#d8aa2f" stroke-width="4"/>';
       const decor = {
-        kitchen: `<rect x="250" y="120" width="500" height="220" rx="10" fill="#e8c9a0" stroke="#b8936a" stroke-width="3"/>
-          <rect x="290" y="170" width="160" height="140" rx="8" fill="#7a4f2e"/><path d="M320 260 Q370 190 420 260 Z" fill="#ffb04a" opacity="${dark ? '0.95' : '0.6'}"/>
-          <rect x="500" y="150" width="230" height="18" rx="6" fill="#8a5a2a"/><circle cx="540" cy="132" r="20" fill="#c9d4e5" stroke="#8e99a8" stroke-width="3"/><circle cx="600" cy="130" r="16" fill="#d8aa2f"/><circle cx="660" cy="134" r="18" fill="#8bc46a"/>
-          <rect x="490" y="300" width="260" height="14" rx="5" fill="#8a5a2a"/><rect x="510" y="314" width="10" height="50" fill="#8a5a2a"/><rect x="720" y="314" width="10" height="50" fill="#8a5a2a"/>
-          ${hiLabel(500, 410, 'Keuken: koken voor de eetzaal', '#8a5a2a')}`,
+        kitchen: `<rect x="60" y="90" width="880" height="400" rx="10" fill="#f3e3c4" stroke="#b8936a" stroke-width="3"/>
+          <rect x="60" y="360" width="880" height="130" fill="#d9c7a6"/>
+          <rect x="90" y="110" width="110" height="250" rx="10" fill="#dfe8f2" stroke="#8e99a8" stroke-width="3"/><line x1="90" y1="205" x2="200" y2="205" stroke="#8e99a8" stroke-width="3"/><rect x="184" y="140" width="6" height="45" rx="3" fill="#8e99a8"/><rect x="184" y="225" width="6" height="60" rx="3" fill="#8e99a8"/>
+          <text x="145" y="378" text-anchor="middle" font-size="12" font-weight="800" fill="#6f7a8a">koelkast</text>
+          <rect x="230" y="120" width="230" height="70" rx="8" fill="#a8743f" stroke="#5f3d27" stroke-width="3"/><line x1="345" y1="120" x2="345" y2="190" stroke="#5f3d27" stroke-width="3"/><circle cx="335" cy="155" r="4" fill="#ffe59a"/><circle cx="355" cy="155" r="4" fill="#ffe59a"/>
+          <rect x="230" y="270" width="230" height="90" rx="8" fill="#a8743f" stroke="#5f3d27" stroke-width="3"/><line x1="345" y1="270" x2="345" y2="360" stroke="#5f3d27" stroke-width="3"/><circle cx="335" cy="315" r="4" fill="#ffe59a"/><circle cx="355" cy="315" r="4" fill="#ffe59a"/>
+          <text x="345" y="112" text-anchor="middle" font-size="12" font-weight="800" fill="#6f7a8a">kasten</text>
+          <rect x="520" y="200" width="200" height="160" rx="10" fill="#4a4a52" stroke="#2f2f35" stroke-width="3"/><rect x="545" y="235" width="150" height="100" rx="8" fill="#2f2f35"/><path d="M590 320 Q620 250 650 320 Z" fill="#ffb04a" opacity="${dark ? '0.95' : '0.7'}"/><circle cx="560" cy="218" r="7" fill="#c9d4e5"/><circle cx="620" cy="218" r="7" fill="#c9d4e5"/><circle cx="680" cy="218" r="7" fill="#c9d4e5"/>
+          <text x="620" y="192" text-anchor="middle" font-size="12" font-weight="800" fill="#6f7a8a">oven</text>
+          <rect x="760" y="300" width="150" height="14" rx="5" fill="#8a5a2a"/><rect x="775" y="314" width="10" height="60" fill="#8a5a2a"/><rect x="885" y="314" width="10" height="60" fill="#8a5a2a"/><circle cx="800" cy="290" r="12" fill="#e8a13a"/><circle cx="835" cy="292" r="10" fill="#c95a4a"/><circle cx="870" cy="290" r="11" fill="#8bc46a"/>
+          ${hiLabel(500, 520, 'Luxe keuken: altijd minstens één chef-kok', '#8a5a2a')}`,
         dining: `${paintings}<rect x="150" y="300" width="700" height="34" rx="8" fill="#8a5a2a" stroke="#5f3d27" stroke-width="3"/>
           <rect x="150" y="334" width="18" height="120" fill="#8a5a2a"/><rect x="832" y="334" width="18" height="120" fill="#8a5a2a"/>
           ${[240,360,480,600,720].map(x => `<circle cx="${x}" cy="290" r="16" fill="#fff4c2" stroke="#d8aa2f" stroke-width="2"/><rect x="${x - 22}" y="220" width="44" height="56" rx="8" fill="#b5464a" stroke="#e8b93a" stroke-width="3"/>`).join('')}
@@ -5988,16 +6359,11 @@
           ${[100,190,280,370,460,550,640,730,820,910].map(x => `<rect x="${x - 6}" y="210" width="12" height="90" rx="5" fill="#e8c25a" stroke="#b08a3a" stroke-width="2"/>`).join('')}
           <rect x="60" y="196" width="880" height="18" rx="8" fill="#e8c25a" stroke="#b08a3a" stroke-width="3"/>
           <g opacity="0.85"><rect x="160" y="400" width="80" height="60" fill="#fff3ef" stroke="#d9665a" stroke-width="3"/><polygon points="150,400 200,360 250,400" fill="#e86a5e"/><rect x="680" y="410" width="90" height="60" fill="#f2f7ff" stroke="#5b8def" stroke-width="3"/><polygon points="670,410 725,370 780,410" fill="#a9d2ff"/></g>
-          ${hiLabel(500, 486, 'Balkon boven de troon: uitzicht op het dorp en het kasteel', '#7a5a10')}`,
+          ${hiLabel(500, 486, 'Balkon boven de troon: uitzicht op het dorp en het hoofdgebouw', '#7a5a10')}`,
         dungeon: `<rect x="60" y="80" width="880" height="390" fill="#8e8e96"/><g stroke="#6f6f78" stroke-width="3" opacity="0.8">${[100,170,240,310,380,450,520,590,660,730,800,870].map(x => `<line x1="${x}" y1="80" x2="${x}" y2="470"/>`).join('')}${[120,190,260,330,400,470].map(y => `<line x1="60" y1="${y}" x2="940" y2="${y}"/>`).join('')}</g>
-          <line x1="300" y1="80" x2="300" y2="230" stroke="#5a5a62" stroke-width="5"/><line x1="700" y1="80" x2="700" y2="230" stroke="#5a5a62" stroke-width="5"/>
-          <rect x="282" y="230" width="36" height="46" rx="6" fill="#9a9aa2" stroke="#5a5a62" stroke-width="3"/><rect x="682" y="230" width="36" height="46" rx="6" fill="#9a9aa2" stroke="#5a5a62" stroke-width="3"/>
-          <circle cx="500" cy="180" r="20" fill="#ffb04a" opacity="${dark ? '0.9' : '0.55'}"/>${hiLabel(500, 430, 'Kerker onder de troon', '#e8dcc8')}`,
-        treasury: `<rect x="150" y="150" width="700" height="280" rx="10" fill="#f7e8c8" stroke="#d8aa2f" stroke-width="3"/>
-          <rect x="220" y="260" width="180" height="110" rx="8" fill="#8a5a2a" stroke="#5f3d27" stroke-width="4"/><rect x="600" y="260" width="180" height="110" rx="8" fill="#8a5a2a" stroke="#5f3d27" stroke-width="4"/>
-          <circle cx="310" cy="310" r="8" fill="#ffe59a"/><circle cx="690" cy="310" r="8" fill="#ffe59a"/>
-          <ellipse cx="500" cy="360" rx="120" ry="34" fill="#e8c25a" stroke="#b08a3a" stroke-width="3"/><circle cx="470" cy="330" r="16" fill="#ffd96a"/><circle cx="520" cy="330" r="18" fill="#ffd96a"/><circle cx="550" cy="350" r="14" fill="#ffd96a"/>
-          ${hiLabel(500, 470, 'Schatkamer in de rechtertoren', '#7a5a10')}`,
+          <rect x="150" y="110" width="200" height="220" fill="#6b6b73"/><rect x="650" y="110" width="200" height="220" fill="#6b6b73"/>
+          <circle cx="500" cy="180" r="20" fill="#ffb04a" opacity="${dark ? '0.9' : '0.55'}"/>${hiLabel(430, 380, 'Kerker onder de troon', '#e8dcc8')}`,
+        treasury: `<rect x="100" y="120" width="800" height="340" rx="10" fill="#f7e8c8" stroke="#d8aa2f" stroke-width="3"/>`,
         bedroom: `<rect x="250" y="150" width="500" height="260" rx="10" fill="#8a2f3a" stroke="#c99a2a" stroke-width="4"/>
           <rect x="190" y="110" width="18" height="300" rx="6" fill="#d8aa2f"/><rect x="792" y="110" width="18" height="300" rx="6" fill="#d8aa2f"/>
           <path d="M190 110 Q500 30 810 110" fill="none" stroke="#e8b93a" stroke-width="8"/>
@@ -6008,9 +6374,9 @@
           <path d="M120 130 L540 130" stroke="#8a6a42" stroke-width="8"/>
           ${[170,240,310,380,450].map(x => `<line x1="${x}" y1="130" x2="${x}" y2="250" stroke="#c9d4e5" stroke-width="6"/><polygon points="${x - 6},250 ${x + 6},250 ${x},280" fill="#d8aa2f"/>`).join('')}
           <path d="M190 150 Q220 200 190 330" fill="#8b7cf0" stroke="#5b4fc0" stroke-width="3"/><path d="M420 150 Q450 200 420 330" fill="#b5464a" stroke="#8a2f3a" stroke-width="3"/>
-          <rect x="640" y="300" width="300" height="120" rx="8" fill="#f7e8c8" stroke="#b8936a" stroke-width="3"/>
-          <rect x="670" y="320" width="110" height="40" rx="6" fill="#fff8e6" stroke="#d8aa2f" stroke-width="2"/><rect x="800" y="320" width="110" height="40" rx="6" fill="#fff8e6" stroke="#d8aa2f" stroke-width="2"/>
-          <line x1="640" y1="370" x2="940" y2="370" stroke="#b8936a" stroke-width="3"/>${hiLabel(790, 460, 'zeer kleine slaapruimte voor wachten en bedienden', '#7a5a10')}`
+          <rect x="640" y="272" width="300" height="176" rx="8" fill="#f7e8c8" stroke="#b8936a" stroke-width="3"/>
+          ${[300, 390].map(y => [677, 752, 827, 902].map(x => `<rect x="${x - 31}" y="${y + 6}" width="62" height="38" rx="6" fill="#fff8e6" stroke="#d8aa2f" stroke-width="2"/><rect x="${x - 27}" y="${y + 9}" width="20" height="14" rx="5" fill="#dfe8ff" stroke="#a8b8e0" stroke-width="1.5"/><rect x="${x - 31}" y="${y + 6}" width="4" height="38" rx="2" fill="#b8936a"/>`).join('')).join('')}
+          ${hiLabel(600, 460, 'zeer kleine slaapruimte voor wachten en bedienden', '#7a5a10')}`
       };
       return decor[id] || '';
     }
@@ -6023,7 +6389,7 @@
       }
       const p = [];
       if (room.id === 'balcony') {
-        p.push(balconyBackdrop());
+        p.push(balconyBackdrop(dark));
         p.push('<rect x="0" y="0" width="1000" height="560" fill="none" stroke="#d8aa2f" stroke-width="10"/>');
       } else {
         p.push('<rect x="0" y="0" width="1000" height="560" fill="#f7e8c8"/>');
@@ -6031,7 +6397,10 @@
         p.push(hiWindow(420, 62, 160, 112, dark, '#d46a6a'));
       }
       p.push(castleRoomDecor(room.id, dark));
-      if (where.room === room.id) p.push(queenFigure(500, 250));
+      p.push(castleStaffFigures(room.id, dark));
+      if (where.room === room.id) p.push(queenFigure(room.id === 'kitchen' ? 380 : 500, 250));
+      const jester = jesterWhere();
+      if (jester.room === room.id) p.push(jesterFigure(jester.x, jester.y, jester.icon, jester.sleeping));
       p.push(castleFooter(room.id));
       return hiSvg(p.join(''));
     }
@@ -6075,14 +6444,9 @@
       if (where.where === 'Troonzaal') {
         p.push(queenFigure(500, 258));
       }
-      // door: click to close
-      p.push(`<g class="hi-garden-door" style="cursor:pointer" onclick="closePlaceInterior()">
-        <rect x="432" y="420" width="136" height="104" rx="8" fill="#8a5a2a" stroke="#5f3d27" stroke-width="4"/>
-        <rect x="446" y="432" width="50" height="80" rx="4" fill="#c98f63" stroke="#8d6542" stroke-width="2"/>
-        <rect x="504" y="432" width="50" height="80" rx="4" fill="#c98f63" stroke="#8d6542" stroke-width="2"/>
-        <circle cx="534" cy="474" r="3.2" fill="#ffe59a"/><circle cx="466" cy="474" r="3.2" fill="#ffe59a"/>
-        <text x="500" y="546" text-anchor="middle" font-size="10" font-weight="800" fill="#fff8dc">deur — klik om te sluiten</text>
-      </g>`);
+      p.push(castleStaffFigures('throne', dark));
+      const jester = jesterWhere();
+      if (jester.room === 'throne') p.push(jesterFigure(jester.x, jester.y, jester.icon, jester.sleeping));
       return hiSvg(p.join(''));
     }
 
@@ -6098,14 +6462,18 @@
         placeStat(`🪙 <span class="hi-num">${m.earned}</span> verdiend`, 'coins'),
         placeStat(`💸 <span class="hi-num">${m.spent}</span> uitgegeven`),
         placeStat(`🍞 <span class="hi-num">${m.food}</span> eten`),
+        placeStat(`🏦 <span class="hi-num">${m.balance.toLocaleString('nl-NL')}</span> in kas`),
         placeStat(`⚖️ ${queenStrictnessShort(strictness)}`),
         placeStat(`🕒 <span class="hi-num">${placeClock()}</span>`)
       ].join('');
-      const demo = '<span class="hi-demo-pill" title="Kamers, deuren en trappen zijn mockup-voorbeelden; bereikbaarheid is nog niet besloten.">demo-kasteel</span>';
+      const demo = '<span class="hi-demo-pill" title="Kamers, deuren en trappen zijn mockup-voorbeelden; bereikbaarheid is nog niet besloten.">demo-hoofdgebouw</span>';
       placeSetCommon(names.mainBuilding || 'Hoofdgebouw', `${room.icon} ${room.label} · ${room.level}`, stats, demo, castleRoomTabs(room.id), mainBuildingHeadTools());
       setHTML('placeStage', renderCastleStage(room.id, dark, where));
       const rows = [];
       rows.push(placePersonRow(names.queen || 'Koningin', '#d4a72c', where.text, where.where, where.away, 'clickQueenActivity()', ' · klik om te volgen'));
+      const jesterNow = jesterWhere();
+      rows.push(placePersonRow('Hofnar', '#8b7cf0', jesterNow.text, jesterNow.where, false, 'clickJesterActivity()', ' · klik om te volgen'));
+      castlePeople.forEach(person => rows.push(placePersonRow(person.name, person.color, person.text, castleRoomByID[person.room].label, false, `setCastleRoom('${person.room}')`, ' · klik om te bekijken')));
       if (where.outdoor) rows.push('<div class="hi-note">De koningin is buiten op het binnenplein. Klik op haar activiteit om de popup te sluiten en de kaart op haar te richten.</div>');
       else if (where.away) rows.push('<div class="hi-note">De koningin is nu in de markt. Klik op haar activiteit om die popup te openen.</div>');
       else if (where.room && where.room !== room.id && castleRoomByID[where.room]) rows.push(`<div class="hi-note">De koningin is nu in ${escapeText(castleRoomByID[where.room].label)}. Klik op haar activiteit om daarheen te gaan.</div>`);

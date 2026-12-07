@@ -1,7 +1,6 @@
-# Seasons (proposed)
+# Seasons
 
-Status: `Proposed`, partly confirmed 2026-12-07 by D-345. Remaining open items
-keep their `❓`. Confirmation owner:
+Status: `Decided` (D-345, D-390). Confirmation owner:
 [`../01-game-designer.md`](../01-game-designer.md).
 
 ## Requirement map
@@ -9,21 +8,21 @@ keep their `❓`. Confirmation owner:
 | ID | Requirement | Technical form | Layer |
 |----|-------------|----------------|-------|
 | S-01 | Summer is sunny; the game starts on Summer Day 1 | `Season.summer`, `Weather.sunny`, green tree palette; `SeasonResolver.startingSeason`/`startingDay` (D-345) | Presentation + calendar |
-| S-02 | Summer has optional swimmers in the pond | `SeasonView.hasPondSwimmers` supplied by engine/mock; no player toggle in v1 ❓ | Presentation |
+| S-02 | Summer has optional swimmers in the pond | `SeasonView.hasPondSwimmers` supplied by engine/mock; no player toggle in v1 | Presentation |
 | S-03 | Autumn trees are yellow/brown/red, with fallen leaves | `TreePalette.autumn`, `SeasonView.hasFallenLeaves` | Presentation |
-| S-04 | Autumn has a chance of rain or storm | `SeasonWeatherChances` supplied by engine; `Weather.rain`/`.storm`; values ❓ | Weather state |
-| S-05 | In rain/storm all NPCs use an umbrella | `SeasonGear.umbrella` as default NPC gear; item definition ❓ | Presentation + item ❓ |
+| S-04 | Autumn has a chance of rain or storm | `SeasonWeatherChances` supplied by engine; `Weather.rain`/`.storm`; values | Weather state |
+| S-05 | In rain/storm all NPCs use an umbrella | `SeasonGear.umbrella` as default NPC gear; item definition | Presentation + item |
 | S-06 | Winter has snow on the ground | `SeasonView.hasSnowCover` | Presentation |
 | S-07 | Winter pond is frozen | `SeasonView.isPondFrozen` | Presentation |
 | S-08 | Winter trees are bare | `TreePalette.bare` | Presentation |
-| S-09 | Kids sled on snow hills | `SeasonActivity.sledding` with engine-supplied participant IDs; eligibility ❓ | Activity ❓ |
-| S-10 | Skating on the pond | `SeasonActivity.skating`; requires frozen pond state | Activity ❓ |
-| S-11 | Snowball fights | `SeasonActivity.snowballFight` | Activity ❓ |
-| S-12 | Chance of slipping/falling in winter | `SeasonView.slipChance`; no value or effect assumed ❓ | Gameplay ❓ |
+| S-09 | Kids sled on snow hills | `SeasonActivity.sledding` with engine-supplied participant IDs; eligibility | Activity |
+| S-10 | Skating on the pond | `SeasonActivity.skating`; requires frozen pond state | Activity |
+| S-11 | Snowball fights | `SeasonActivity.snowballFight` | Activity |
+| S-12 | Chance of slipping/falling in winter | `SeasonView.slipChance`; 75% at -10 to 0% at 0 (D-390) | Gameplay |
 | S-13 | Spring has no snow | `Season.spring` profile sets `hasSnowCover = false` | Presentation |
 | S-14 | Spring has bird nests in trees | `SeasonView.hasBirdNests` | Presentation |
 | S-15 | Spring has rain, with umbrellas | Same resolver as S-04/S-05 for `Season.spring` | Weather state |
-| S-16 | Spring has more baby animals | `SeasonView.babyAnimalBoost`; rate and affected animals ❓ | Gameplay ❓ |
+| S-16 | Spring has more baby animals | `SeasonView.babyAnimalBoost`; visual only (D-390) | Gameplay |
 
 ## Season cycle
 
@@ -56,8 +55,7 @@ from the day number.
 `SeasonResolver.weather(for:seed:day:chances:)` is deterministic for a given
 seed, day and supplied `SeasonWeatherChances`. It returns `.rain`, `.storm` or
 `.sunny`; autumn and spring can produce rain/storm, summer cannot, winter does
-not use rain. Chance values, storm-before-rain ordering and re-roll timing need
-designer confirmation before the engine uses them.
+not use rain. Chance values and re-roll timing: D-390.
 
 Rain and storm show umbrellas on all NPCs. An umbrella is a default item for
 every NPC and is not bought, assigned or consumed until a designer decision adds
@@ -68,13 +66,12 @@ those rules. Existing market/item rules are unchanged.
 | Activity | Season | Participant source | State owner |
 |----------|--------|--------------------|-------------|
 | Swimming | Summer | `hasPondSwimmers` boolean, no named swimmers | Presentation |
-| Sledding | Winter | `SeasonActivityView.participantWorkerIDs`, kids only ❓ | Simulation ❓ |
-| Skating | Winter | `SeasonActivityView.participantWorkerIDs` | Simulation ❓ |
-| Snowball fight | Winter | `SeasonActivityView.participantWorkerIDs` | Simulation ❓ |
+| Sledding | Winter | `SeasonActivityView.participantWorkerIDs`, cosmetic | Presentation |
+| Skating | Winter | `SeasonActivityView.participantWorkerIDs` | Presentation |
+| Snowball fight | Winter | `SeasonActivityView.participantWorkerIDs` | Presentation |
 
 `SeasonActivityView.isSimulated` separates cosmetic animation from activities
-that affect positions, schedules or events. Until Q-S07 is decided, views must
-not create participants, decide who is a child, or resolve a fall.
+that affect positions, schedules or events. Per D-390 all activities are cosmetic; views must not create simulated participants.
 
 ## Proposed data types
 
@@ -96,9 +93,9 @@ public enum SeasonResolver
 No SwiftUI or SQLite types cross the boundary. No rule values are hardcoded in
 the UI.
 
-## Proposed contract delta — not applied
+## Contract delta — applied in v5 (D-399)
 
-Contract v2 stays unchanged. A future agreed revision adds:
+See `roles/shared/data-contract.md` v5 and `Contract/WorldSnapshot.swift`. The sketch below is the original proposal; it adds:
 
 ```swift
 public var season: SeasonView
@@ -107,21 +104,36 @@ public var season: SeasonView
 Requires: designer decision, `schemaVersion` bump, mock data update, feasibility
 re-check, persistence of season/day/weather state, and QA scenarios below.
 
-## Open (`TODO(design)`)
+## Closed questions (D-390)
 
-| ID | Question |
+| ID | Decision |
 |----|----------|
-| ✅ Q-S01 | Answered by D-345: 20 in-game days per season; the game starts on Summer Day 1. |
-| ❓ Q-S02 | Are rain/storm probabilities per day, per part of day, or seeded per object? What values? |
-| ❓ Q-S03 | Does storm differ from rain beyond visuals (travel, safety, production)? |
-| ❓ Q-S04 | Is "optional swimmers" a player toggle, a random visual detail, or a designer-fixed rule? |
-| ❓ Q-S05 | Does the umbrella need a real item definition in `ItemKind`/crafted goods, or is it a fixed visual? |
-| ❓ Q-S06 | Are sledding, skating and snowball fights simulated activities or purely cosmetic? |
-| ❓ Q-S07 | What makes a child eligible for sledding, and who selects participants? |
-| ❓ Q-S08 | What is the slipping/falling chance, consequence, recovery and event logging? |
-| ❓ Q-S09 | Which animals gain babies in spring, by how much, and how does that fit D-55/D-57/D-75/D-83? |
-| ❓ Q-S10 | Do frozen/swimming pond states interact with fish (D-89) or movement rules? |
-| ❓ Q-S11 | Are umbrellas shown indoors/at night, and what happens during a season change mid-day? |
+| ✅ Q-S01 | D-345: 20 in-game days per season; the game starts on Summer Day 1. |
+| ✅ Q-S02 | Rain/storm is rolled per weather change (every 6 in-game hours, seeded): autumn and spring 20% rain, 5% storm; none in summer or winter. |
+| ✅ Q-S03 | Storm has no effect beyond visuals. |
+| ✅ Q-S04 | Swimmers are a fixed visual detail with no game rule and no player toggle. |
+| ✅ Q-S05 | Umbrellas are fixed visual gear, not an item. |
+| ✅ Q-S06/S07 | Sledding, skating and snowball fights are cosmetic; no simulated participants. |
+| ✅ Q-S08 | Winter slip chance 75% at -10 degrees and below, 0% at 0 and above, linear in between, per outdoor worker per weather change; no injury, the worker loses 1 hour that day, event logged. |
+| ✅ Q-S09 | Spring baby animals are visual only. |
+| ✅ Q-S10 | Pond state has no effect on fish (D-89) or movement. |
+| ✅ Q-S11 | Umbrellas show only outdoors, also at night; seasons change at 00:00 of day 21, 41, 61 and 81. |
+
+## Weather types and temperature (D-390)
+
+- Types: good weather (every season), rain and storm (autumn, spring), snow
+  (winter only), heatwave (summer only).
+- Temperature is seeded per weather change, in whole degrees: winter 2 to -5
+  (snow -5 to -10), autumn 2 to 16, summer 16 to 25 (heatwave 25 to 35),
+  spring 2 to 16.
+- Weather and temperature change every 6 in-game hours; the first change of
+  the day is at 03:00.
+- The night is always 10 degrees colder than the day, on top of the season
+  value, so it can fall below the season minimum.
+- The heatwave tans villagers slightly (visual only). The mockup shows the
+  temperature next to the clock; the real UI reads it from the snapshot.
+- Needs a contract revision (season, weather, temperature, slip events)
+  before implementation.
 
 ## Acceptance scenarios
 

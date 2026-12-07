@@ -103,10 +103,9 @@ the decision log before being added.
 
 ## Interface and implementation dependencies
 
-Contract v2 has only a localized-looking `message`, a limited `EventKind` and
+Contract v5 (D-399) adds structured events (`kind`, `facts`, `minuteOfDay`), `newEvents` and `GameController.events(matching:)` paging. The paragraph below describes the old v2 limits that motivated it. Contract v2 had only a localized-looking `message`, a limited `EventKind` and
 the latest 200 events. It cannot satisfy structured translation, new types,
 timestamps, full-history paging or live event delivery. The simulation and
 front-end owners must agree and version a contract revision, update Swift mock
 data and the feasibility report, and add an engine-mediated history/event
-delivery interface; the UI must not query SQLite directly. No contract revision
-or implementation is implied by these design decisions.
+delivery interface; the UI must not query SQLite directly. The engine, persistence and UI are still not implemented.

@@ -14,6 +14,13 @@ is not the game and does not save edits on reload. The original request is
 [first-draft.md](first-draft.md); the work is split by role in [roles/](roles/).
 AI agents must read [AGENTS.md](AGENTS.md) first.
 
+The mockup also demonstrates proposed seasons and weather with a temperature
+next to the clock, wall and roof colour pickers plus a map-layout dropdown (standard + 5
+alternatives per building type) in each building popup, and a
+castle popup with eight rooms. Castle staff, jester placement and treasury
+chests are demo proposals listed in
+[roles/specs/castle-court.md](roles/specs/castle-court.md), not decided rules.
+
 ## Requirements
 
 - **Two Macs**, both on macOS 14 or newer (decision D-27).

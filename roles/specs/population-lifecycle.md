@@ -1,6 +1,6 @@
 # Population / lifecycle
 
-Status: `Proposed`
+Status: `Decided`
 
 ## Purpose
 Define birth, aging, adulthood, death, and adoption.
@@ -36,7 +36,7 @@ Define birth, aging, adulthood, death, and adoption.
 - No house for 2 days -> worker death (draft line 74).
 - Residents cannot be evicted; a normal move is only to an available house and
   must not cause homelessness (D-169). Exceptional causes of homelessness
-  remain open; the two-day rule still applies if they occur.
+  do not exist in v1 (D-389); the two-day rule still applies.
 - Four consecutive missed meals cause death regardless of money (D-165),
   superseding the draft starvation condition.
 - Queen cannot die (draft line 89).
@@ -45,7 +45,7 @@ Define birth, aging, adulthood, death, and adoption.
   the village (D-149). Starting over requires confirmation and a local backup
   of the old game (D-150). Game over appears immediately after the final death
   (D-151), and reopening restores the game-over state (D-152).
-  Simultaneous-event ordering remains open; D-210–D-216 cover save management
+  Event ordering: D-389; D-210–D-216 cover save management
   and backup retention/restoration.
 - A child may learn multiple skills. The child's age is their highest skill
   level. As soon as any skill reaches level 10, the child becomes an adult.
@@ -53,8 +53,7 @@ Define birth, aging, adulthood, death, and adoption.
 - Female workers desire children. In very strict mode, the queen never forces
   a woman who already has two children to have another (D-81). D-90 adds a
   more-strict two-child rule and an extremely-strict forced-child decision
-  even for a woman living as the only adult; their interaction and effects on
-  D-34/D-37 requirements remain open.
+  even for a woman living as the only adult; interaction: D-389.
 - At more strict, no child can be added to a house already containing two
   children. At very strict, only when a house has more than two children (D-100),
   the queen moves children to another house with a
@@ -65,7 +64,7 @@ Define birth, aging, adulthood, death, and adoption.
   available money if less, paid to the queen without debt for the shortfall
   (D-92/D-237).
 - Evaluate the trigger daily and immediately on strictness changes or a child
-  joining a house (D-102); event ordering remains open.
+  joining a house (D-102); event ordering: D-389.
 - For this intervention choose the child with the lowest sum of all skill
   levels (D-94), randomly among ties (D-99); for a transfer prioritize the eligible house with a spare room
   and the most food (D-95); equal-food ties go to the house with the most
@@ -111,36 +110,27 @@ Define birth, aging, adulthood, death, and adoption.
   adults. A woman with strong desire in a full house may give a child to a
   house with space even if it lacks food or money, unless a very strict queen
   disallows it (D-81). This family transfer is not automatically equated to
-  D-45 orphan adoption; their relationship and fees remain open.
+  D-45 orphan adoption; relationship and fees: D-389.
 
-## Open (`TODO(design)`)
-- D-17: Household money and goods remain on a resident's death (D-330); if the
-  house becomes empty they remain there until vacant-house collapse, then go to
-  the main building (D-331). A dead villager remains visible in the worker table
-  with a died remark, no job, and name cannot be changed (D-349). Other household
-  disappearance and items outside its stock remain open.
-- D-15 `v1`: Eligible couples have a seeded 10% daily chance (D-326). Require
-  one day's food for all current residents and the prospective child, with no
-  separate money-balance minimum (D-327). Birth itself has no extra food or
-  coin cost (D-328); the couple may try again from the next day if eligible,
-  with no cooldown (D-329). Timing and queen-directed births remain open.
-- D-37 details: "adult in the home" exact rule during moves/deaths same tick.
-- D-334: An assigned adult prevents parentless death without adoption;
-  timing when the adult later leaves remains open.
-- D-81: How do family transfers interact with D-45's orphan adoption fee and
-  food requirement, and D-37's adult-in-home rule? Who decides and pays?
-- D-80/D-81: How are child desire, risk tolerance and the two-children condition
-  calculated, and how do they interact with D-34's birth prerequisites?
-- D-90: Does extreme strictness override the two-child rule, partner, capacity
-  or food/money conditions? How is a child protected under D-37 when only one
-  adult lives in the house?
-- D-92–D-113: How are trigger events ordered and adult moves handled? How are
-  other simultaneous deadlines resolved, and when is adoption food assessed
-  relative to consumption?
-- D-118–D-127: When are allowance food and later purchases consumed?
-  How do forced transfers interact with D-45 and D-37? The queen receives the
-  D-92 household payment (D-237).
-- Gender representation details beyond draft (be respectful/consistent; follow design decisions).
+## Closed questions (D-389)
+- An adult assigned under D-334 who later leaves: the child counts as without
+  an adult again and the one-day rule restarts at that moment.
+- Family transfer (D-81) is not adoption: free, no food check, no queen
+  decision; the child moves at 00:00 to the house with space.
+- Extreme strictness overrides only the woman's wish and the two-child rule;
+  the D-326 chance, D-327 food and a free slot stay required. A child in a
+  house with one adult stays protected by D-37.
+- Daily order: 1) deaths (hunger/homeless), 2) moves at 00:00, 3) queen
+  interventions (D-92), 4) adoption, 5) birth check, 6) work; by worker ID
+  within a step. Game over ends the day immediately (D-151).
+- Moving adult's food is added to the new house when the move completes and
+  counts for the next meal; shortfall purchases happen before departure at
+  the known price.
+- Births are decided at the daily 00:00 check; a newborn has age 0 (no skill
+  progress). The queen cannot force a birth outside D-90.
+- Items outside household stock do not exist in v1; a household disappears
+  only through vacant-house collapse (D-331).
+- Adult age is not modelled; gender representation follows the draft.
 
 ## Needed data-contract fields
 - Worker kind (adult/child) exists. For children, age is the highest skill level (D-343); adult age is not decided.
@@ -148,5 +138,5 @@ Define birth, aging, adulthood, death, and adoption.
 - Orphan/adoption state is likely internal sim state; may need event/log visibility.
 
 ## Sources
-- `roles/01-game-designer.md`: D-15, D-16, D-34, D-37, D-39, D-45
+- `roles/01-game-designer.md`: D-15, D-16, D-34, D-37, D-39, D-45, D-389
 - `first-draft.md`: lines 42-43, 69-76

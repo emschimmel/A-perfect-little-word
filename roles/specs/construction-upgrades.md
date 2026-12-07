@@ -1,6 +1,6 @@
 # Construction and upgrades
 
-Status: `Proposed`
+Status: `Decided`
 
 ## Purpose
 Define how buildings are built/upgraded, costs, duration, and level limits.
@@ -9,15 +9,15 @@ Define how buildings are built/upgraded, costs, duration, and level limits.
 - Buildings can be upgraded by skilled workers (draft).
 - A newly constructed building is completed at the end of the workday and
   opens for work the next calendar day; there are no half workdays (D-284).
-  Automatic completion also opens it the next calendar day (D-291); exact
-  workday-end timing remains open.
+  Automatic completion also opens it the next calendar day (D-291); only
+  whole workdays count (D-386).
 - **Funding (D-347, replaces prior D-315/D-321 assignment):** for a **house
   upgrade**, the household pays the coin cost and also pays/provides the
   materials needed for the build. For **constructing a new building**, costs
   come from the queen. For **upgrading a workplace building** (non-house
   building/project), costs come from the queen. Exact coin costs, what "costs"
   includes (coins/materials/both), and source/settlement rules are
-  `TODO(design)`.
+  settled by D-386.
 - A worker may build or upgrade the same building on consecutive days, but is
   not required to do so and may choose a different job the next day
   (D-85/D-346). Two idle days still lose upgrade progress; paid materials
@@ -34,7 +34,7 @@ Define how buildings are built/upgraded, costs, duration, and level limits.
   assigned builders and set each required material quantity to
   `ceil(base quantity × (100 − (s − 1)) / 100)`. The requirement is fixed at
   project start; later skill, tool or assignment changes do not recalculate it.
-  Partial-day work remains open; 15 base workdays is not a guaranteed maximum
+  Partial-day work does not count (D-386); 15 base workdays is not a guaranteed maximum
   elapsed calendar duration. These modifiers do not add costs or time to D-72
   automatic completions.
 - Adults may work at skill level 1; children become adults at level 10 in any
@@ -59,9 +59,7 @@ Define how buildings are built/upgraded, costs, duration, and level limits.
   being constructed or upgraded (D-261). If the fifth gain occurs during
   initial construction, complete the building at level 1 and reset the counter
   without extra construction time or resources (D-262). A builder works on
-  one building per day (D-263); interrupted tasks and committed materials
-  remain open apart from paid-material treatment on automatic completion
-  (D-322).
+  one building per day (D-263); interrupted days follow D-386 and paid materials stay consumed (D-322).
 - If normal and automatic completion of initial construction coincide, finish
   it once at level 1, clear construction progress and reset the skill-gain
   counter; do not add a second level (D-291).
@@ -79,18 +77,19 @@ Define how buildings are built/upgraded, costs, duration, and level limits.
   (D-322).
 - Only buildings that are built should appear on map (UI rule; implies build state exists).
 
-## Open (`TODO(design)`)
-- Can a level 1 building work during construction/upgrade, or is it paused?
-- D-12: Exact timing, exceptional interruptions and cancellation remain open;
-  funding household, base costs and work are decided (D-310/D-311/D-321).
-- D-25: Exact ordering when a worker could both gather and build (skill vs house need vs building need).
-- Prerequisites and any buildable buildings beyond the types listed in the
-  draft and subsequent design proposals.
-- Farm construction has no additional animal, seed or land prerequisites
-  (D-340); project selection and general map placement remain open.
-- D-72/D-314: Extraordinary interrupted tasks and other simultaneous-event
-  interactions remain open; paid-material handling for automatic completion
-  and two idle days is decided (D-322).
+## Closed questions (D-386)
+- An existing building keeps operating during an upgrade; a new building
+  opens the next calendar day (D-284).
+- Only whole workdays count; an interrupted day yields 0 work units and
+  progress stays. Idle-day loss follows D-322. There are no half workdays.
+- Projects cannot be cancelled; they run until complete.
+- Gather-or-build priority: own house upgrade, then queen build project, then
+  gathering (D-25).
+- Coins: the queen pays 10 coins x target level for a new building (level 1)
+  or a workplace upgrade, plus the D-310 materials. Houses: D-385.
+- The engine starts projects for the queen automatically in a fixed order,
+  seeded by the world seed. There is no player project selection in v1.
+- Farms have no extra prerequisites (D-340); placement follows D-381.
 
 ## Needed data-contract fields
 - Building level (exists).
@@ -98,5 +97,5 @@ Define how buildings are built/upgraded, costs, duration, and level limits.
 - Upgrade progress/time remaining (optional/TBD).
 
 ## Sources
-- `roles/01-game-designer.md`: D-07, D-12, D-25, D-46, D-72, D-85
+- `roles/01-game-designer.md`: D-07, D-12, D-25, D-46, D-72, D-85, D-386
 - `first-draft.md`: lines 54-57, 96-105

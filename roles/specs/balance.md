@@ -1,7 +1,7 @@
 # Balance tables
 
 Status: building, production and many economy values are recorded; unspecified
-prices and other details remain open. The decision log in
+prices are decided (D-317/D-380). The decision log in
 `../01-game-designer.md` remains authoritative; `❓` means not decided.
 Do not treat examples or empty cells as implemented rules.
 
@@ -18,7 +18,7 @@ Furniture-driven house upgrades require no builder work or extra materials
 
 **Funding (D-347):** household pays coin cost + materials for house upgrades;
 queen pays costs for new-building construction and workplace-building upgrades.
-Coin amounts and what "costs" includes are `TODO(design)`.
+Coin amounts: D-385 (houses) and D-386 (new buildings, workplace upgrades).
 
 | Building | Level | Slots | Source |
 |----------|-------|-------|--------|
@@ -85,7 +85,7 @@ Gathering/hunting sight radius in standard house-widths:
 | Queen spending limit | None; unlimited funds | D-91 |
 | Gathering chest chance / reward | 0.5% per object actually gathered / 1,000 coins | D-84/D-296 |
 | Food / raw wood / iron / stone base price per unit | 10 coins each | D-317 |
-| Prices of any future unnamed tradeable item | ❓ | D-04 |
+| Prices of any future unnamed tradeable item | none in v1 (only named goods exist) | D-380/D-396 |
 
 Prices and thresholds for crafts are in
 [crafted-goods.md](crafted-goods.md) (D-79/D-299). Each crafting output unit

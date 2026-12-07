@@ -1,15 +1,14 @@
 # Travel and distances
 
-Status: shared movement and distance rules are partly decided; coordinate
-system, absolute speeds, route calculation and several reachability cases
-remain open. This is a specification, not an implemented simulation.
+Status: `Decided` (D-392). This is a specification, not an implemented
+simulation.
 
 ## Purpose and boundaries
 
 Collect the shared travel constraints needed by work, school, gathering and
 animal behavior. The designer's decision log remains authoritative. Map layout
 and placement, discovery, task selection and animal behavior retain their own
-specifications; this document does not resolve their open questions.
+specifications; this document does not resolve their open questions (see D-392 for travel).
 
 ## Decided constraints
 
@@ -45,25 +44,32 @@ specifications; this document does not resolve their open questions.
 - Pause freezes game time, and changing game speed does not change simulated
   outcomes (D-82/D-215). Exact saves include in-progress movement (D-211).
 
-## Open (`TODO(design)`)
+## Closed questions (D-392)
 
-- ❓ World coordinate system and scale, absolute adult movement speed, travel-time
-  calculation and shared route/pathfinding rules, including obstacles, water
-  and unreachable routes (D-191/D-197/D-200). Cat speed and mouse speed depend
-  on the same adult speed; do not invent separate values.
-- ❓ Which entity positions affect gameplay, and how are placement and
-  reachability established? Building placement remains in
-  [world-map-layout.md](world-map-layout.md).
-- ❓ How is the 18:00 return guarantee evaluated, including activity duration,
-  changing conditions and the behavior when no task is reachable (D-167)?
-- ❓ How are travel-feasible workplaces selected, what is the priority among
-  D-294 alternatives, and what happens if none is available? School placement,
-  accessibility and what happens when school cannot be reached also remain open.
-- ❓ Exact work and market transitions, seller availability and queen access,
-  including how buying and travel fit the day and return deadlines.
-- ❓ Discovery/exploration timing, knowledge sharing and the treatment of a lost
-  target remain in [gathering-discovery.md](gathering-discovery.md); travel
-  alone does not determine the D-62 two-object eligibility test.
+- **Speed:** an adult walks 1 standard house-width per in-game minute (60 per
+  hour); cats the same, mice half. Road travel takes 0.75x the time (D-370).
+- **Coordinates and routes:** a 2D grid in standard house-widths, integer
+  coordinates, y downwards. A route is the shortest path in 8 directions (a
+  diagonal step costs sqrt(2)) around obstacles such as water and buildings;
+  no path means unreachable.
+- **Positions that matter:** houses, buildings, villagers, cats, mice and
+  gatherable resources (D-381).
+- **18:00 guarantee:** a task is selectable only if outward travel, task
+  duration and return travel finish before 18:00. If the route is blocked on
+  the way, the worker walks straight home.
+- **Alternatives (D-294):** closer workplace in the same field, then another
+  job, then a move (D-387); otherwise the worker learns or stays home.
+- **School:** children walk within the 06:30-07:00 rule; if school is
+  unreachable or too far the child stays home that day without learning and
+  an event is logged.
+- **Market:** the seller travels there and back, buyers and the queen use the
+  same speed, travel counts in the D-355 closing time, and a party that
+  cannot arrive in time skips that day.
+- **Night and work minutes:** night changes only visuals; work runs from
+  07:00 to the 18:00 deadline; the market opens at 07:00 and closes per D-355
+  (the mockup's 19:00 is demo only).
+- Discovery and the D-62 two-object test stay in
+  [gathering-discovery.md](gathering-discovery.md) (D-66).
 
 ## Data and persistence dependencies
 

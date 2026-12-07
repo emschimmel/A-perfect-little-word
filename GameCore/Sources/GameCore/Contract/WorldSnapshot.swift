@@ -1,0 +1,329 @@
+//
+//  WorldSnapshot.swift
+//  GameCore
+//
+//  Engine <-> UI data contract, schemaVersion 5 (roles/shared/data-contract.md).
+//  Legacy prototype types in VillageData.swift share some names (ID, Skill,
+//  BuildingType); retire that file when the engine lands.
+//
+
+import Foundation
+
+public typealias ID = Int64
+
+// MARK: - Basic enums
+
+public enum Sex: String, Codable, Sendable, CaseIterable { case male, female }
+public enum WorkerKind: String, Codable, Sendable { case child, adult }
+
+public enum WorkerActivity: String, Codable, Sendable {
+    case gatheringWood, gatheringIron, gatheringStone
+    case craftingWood, craftingIron, craftingStone
+    case building, upgrading
+    case studying, teaching, playing
+    case trading, hunting, farming, collectingEggs
+    case buyingFood, sleeping, idle, dead
+}
+
+public enum Skill: String, Codable, Sendable, CaseIterable {
+    case woodWorking, ironWorking, stoneWorking, buildingEfficiency
+    case woodGathering, ironGathering, stoneGathering
+    case hunting, farming, trading, teaching
+}
+
+public struct SkillLevel: Codable, Hashable, Sendable, Identifiable {
+    public var skill: Skill
+    public var level: Int
+    public var id: Skill { skill }
+}
+
+public enum ResourceKind: String, Codable, Sendable, CaseIterable {
+    case wood, iron, stone, food, luxury
+}
+
+public struct ResourceAmount: Codable, Hashable, Sendable {
+    public var resource: ResourceKind
+    public var amount: Int
+}
+
+public struct ItemPrice: Codable, Hashable, Sendable {
+    public var item: String
+    public var price: Int
+}
+
+public enum BuildingType: String, Codable, Sendable, CaseIterable {
+    case main, house, school
+    case forge, stoneMasonry, woodWorker
+    case farmPlants, farmAnimals, chickenCoop
+    case woodGathererOffice, ironGathererOffice, stoneGathererOffice, huntingOffice
+    case market
+}
+
+public enum BuildingStatus: String, Codable, Sendable {
+    case idle, active, upgrading, underConstruction
+}
+
+/// Integer grid position (D-392); one cell is one house-width.
+public struct GridPoint: Codable, Hashable, Sendable {
+    public var x: Int
+    public var y: Int
+}
+
+/// Per-building presentation choices (D-376); hex strings such as "#a0522d".
+public struct BuildingAppearance: Codable, Hashable, Sendable {
+    public var wallColorHex: String
+    public var roofColorHex: String?    // nil when the building has no roof
+    public var layoutIndex: Int         // 0 = standard
+}
+
+// MARK: - Seasons and weather (D-390)
+
+public enum Season: String, Codable, Sendable, CaseIterable { case summer, autumn, winter, spring }
+public enum Weather: String, Codable, Sendable { case sunny, rain, storm, snow, heatwave }
+
+public struct SeasonView: Codable, Hashable, Sendable {
+    public var season: Season
+    public var dayInSeason: Int         // 1...20
+    public var weather: Weather
+    public var temperatureCelsius: Int  // includes the night offset
+    public var slipChance: Double       // 0...0.75, winter only
+    public var hasSnowCover: Bool
+    public var isPondFrozen: Bool
+    public var hasFallenLeaves: Bool
+    public var hasBirdNests: Bool
+    public var hasPondSwimmers: Bool
+    public var babyAnimalBoost: Bool
+}
+
+// MARK: - Worker, house, building
+
+public struct WorkerView: Codable, Identifiable, Hashable, Sendable {
+    public var id: ID
+    public var name: String
+    public var sex: Sex
+    public var kind: WorkerKind
+    public var age: Int?                // child: highest skill level (D-343)
+    public var isDead: Bool             // D-349
+    public var activity: WorkerActivity
+    public var activityText: String
+    public var skills: [SkillLevel]
+    public var homeID: ID?
+    public var homeName: String?
+    public var workplaceID: ID?
+    public var workplaceName: String?
+    public var studyingSkill: Skill?
+    public var earnedYesterday: Int?
+    public var position: GridPoint?     // nil = inside a building (D-392)
+    public var destination: GridPoint?  // current target; route is not exposed
+    public var insideBuildingID: ID?
+    public var knownObjectCount: Int    // D-393 per-worker knowledge
+    public var hasUmbrella: Bool
+    public var isTanned: Bool           // heatwave visual (D-390)
+}
+
+public struct HouseView: Codable, Identifiable, Hashable, Sendable {
+    public var id: ID
+    public var name: String
+    public var level: Int
+    public var capacity: Int
+    public var residentIDs: [ID]
+    public var residentNames: [String]
+    public var householdBudget: Int
+    public var inventory: [ResourceAmount]
+    public var taxPerDay: Int
+    public var isStarving: Bool
+    public var position: GridPoint
+    public var appearance: BuildingAppearance
+}
+
+public struct BuildingView: Codable, Identifiable, Hashable, Sendable {
+    public var id: ID
+    public var name: String?
+    public var type: BuildingType
+    public var level: Int
+    public var status: BuildingStatus
+    public var assignedWorkerIDs: [ID]
+    public var workerCapacity: Int
+    public var upgradeProgress: Double?
+    public var upgradeTargetLevel: Int?
+    public var position: GridPoint
+    public var appearance: BuildingAppearance
+}
+
+// MARK: - Queen, castle, jester (D-367...D-376, D-398)
+
+/// Named strictness levels in the D-90 order (D-398).
+public enum QueenStrictness: String, Codable, Sendable, CaseIterable {
+    case friendly, lessEasy, medium, moreStrict, strict, veryStrict, extremelyStrict
+}
+
+public enum CastleRoom: String, Codable, Sendable, CaseIterable {
+    case throneRoom, kitchen, diningHall, balcony, dungeon
+    case treasury, bedroom, staffQuarters
+}
+
+public enum DrawbridgeState: String, Codable, Sendable { case closed, opening, open, closing }
+
+public enum JesterAnimation: String, Codable, Sendable { case handstand, juggling, playingWithFood }
+
+public enum StaffRole: String, Codable, Sendable { case chef, guardDuty, servant, prisoner }
+
+public struct CastleStaffView: Codable, Hashable, Sendable {
+    public var role: StaffRole
+    public var count: Int
+}
+
+public struct CastleRoomView: Codable, Hashable, Sendable, Identifiable {
+    public var room: CastleRoom
+    public var staff: [CastleStaffView]
+    public var chestCount: Int          // treasury only; one chest per 10000 coins
+    public var id: CastleRoom { room }
+}
+
+public struct JesterView: Codable, Hashable, Sendable {
+    public var room: CastleRoom
+    public var animation: JesterAnimation?  // nil while idle
+    public var cycleIndex: Int              // saved with the game (D-374)
+    public var minutesIntoCycle: Int
+}
+
+public struct CastleView: Codable, Hashable, Sendable {
+    public var bridge: DrawbridgeState
+    public var bridgeMinutesLeft: Int
+    public var queenRoom: CastleRoom
+    public var queenActivityText: String
+    public var queenTargetBuildingID: ID?   // click navigation target (D-347/D-375)
+    public var rooms: [CastleRoomView]
+    public var jester: JesterView?
+    public var appearance: BuildingAppearance
+}
+
+public struct QueenView: Codable, Hashable, Sendable {
+    public var name: String
+    public var mainBuildingLevel: Int
+    public var moneySpentTotal: Int
+    public var moneyEarnedTotal: Int
+    public var spentToday: Int
+    public var food: Int
+    public var strictness: QueenStrictness
+}
+
+// MARK: - Market, school, coop
+
+public struct MarketView: Codable, Identifiable, Hashable, Sendable {
+    public var id: ID
+    public var buildingID: ID
+    public var prices: [ItemPrice]
+    public var workerIDs: [ID]
+    public var isOpen: Bool
+    public var unusedDays: Int          // collapses after 2 (D-31)
+}
+
+public struct SchoolView: Codable, Hashable, Sendable {
+    public var buildingID: ID
+    public var teacherIDs: [ID]
+    public var pupilIDs: [ID]
+    public var isInSession: Bool
+    public var playgroundIDs: [ID]      // D-87/D-394
+}
+
+public struct CoopAnimalView: Codable, Hashable, Sendable {
+    public var name: String
+    public var isRooster: Bool
+    public var isChick: Bool
+    public var motherName: String?
+    public var isBroody: Bool
+}
+
+public struct CoopView: Codable, Identifiable, Hashable, Sendable {
+    public var id: ID
+    public var buildingID: ID
+    public var animals: [CoopAnimalView]
+    public var eggsUncollected: Int
+    public var broodyDaysLeft: Int
+}
+
+// MARK: - Events (D-204...D-209)
+
+public enum EventKind: String, Codable, Sendable, CaseIterable {
+    case gameOver, villagerDeath, queenIntervention, starvationWarning, childAtRisk
+    case buildingCollapse, homelessness, birth, adulthood, adoption, move
+    case starvationRecovery, skillLevelUp, buildingCompleted, buildingUpgradeCompleted
+    case constructionAbandoned, marketOpened, gatheringChest, mouseFoodLoss
+    case catCatchesMouse, mouseAppearsOrDies, buildingWorkStarted, marketTrade
+    case jobOrStudyAssignment, catAssignedOrRehomed, coopLifecycle
+    case slippedOnIce
+}
+
+public enum EventSeverity: String, Codable, Sendable, CaseIterable, Comparable {
+    case low, normal, high, critical
+    public static func < (a: Self, b: Self) -> Bool {
+        allCases.firstIndex(of: a)! < allCases.firstIndex(of: b)!
+    }
+}
+
+/// One structured fact; names are frozen at event time, IDs may point to removed entities.
+public struct EventFact: Codable, Hashable, Sendable {
+    public var key: String              // e.g. "subject", "cause", "skill", "level"
+    public var text: String?
+    public var number: Int?
+    public var entityID: ID?
+}
+
+public struct GameEventView: Codable, Identifiable, Hashable, Sendable {
+    public var id: ID
+    public var day: Int
+    public var minuteOfDay: Int         // 0..<1440
+    public var kind: EventKind
+    public var defaultSeverity: EventSeverity
+    public var facts: [EventFact]
+}
+
+public struct EventQuery: Codable, Hashable, Sendable {
+    public var kinds: Set<EventKind>?   // nil = all
+    public var minSeverity: EventSeverity?
+    public var beforeEventID: ID?       // newest first paging
+    public var limit: Int
+}
+
+public struct EventPage: Codable, Sendable {
+    public var events: [GameEventView]
+    public var hasMore: Bool
+}
+
+// MARK: - Snapshot
+
+public struct WorldSnapshot: Codable, Sendable {
+    public var schemaVersion: Int       // == 5 for this contract
+    public var day: Int
+    public var dayProgress: Double
+    public var isPaused: Bool
+    public var speed: Double
+    public var season: SeasonView
+    public var workers: [WorkerView]
+    public var houses: [HouseView]
+    public var buildings: [BuildingView]
+    public var castle: CastleView
+    public var queen: QueenView
+    public var market: MarketView?
+    public var school: SchoolView?
+    public var coops: [CoopView]
+    public var resourceTotals: [ResourceAmount]
+    public var newEvents: [GameEventView]   // emitted since the previous snapshot
+    public var latestEventID: ID
+    public var isGameOver: Bool
+    public var savedAt: Date?
+}
+
+// MARK: - Controller
+
+@MainActor
+public protocol GameController: AnyObject {
+    var snapshot: WorldSnapshot { get }
+
+    func pause()
+    func resume()
+    func setSpeed(_ multiplier: Double)
+    func setQueenStrictness(_ level: QueenStrictness)
+    func events(matching query: EventQuery) async throws -> EventPage
+}

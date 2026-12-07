@@ -1,7 +1,6 @@
 # Skills
 
-Status: `Confirmed` — core v1 skill rules are decided. Implementation still
-depends on the separately open work, school, tool and map rules below.
+Status: `Decided` (core v1 skill rules; D-396 closes tools and ordering).
 
 ## Rules
 - A child may learn multiple skills. The child's age is their highest skill
@@ -17,8 +16,7 @@ depends on the separately open work, school, tool and map rules below.
   (D-270). There is at most one work-based roll per worker and skill per day,
   even if both plant gathering and farm work qualify for farming; these rolls
   do not count toward the D-72 building-upgrade counter. The separate
-  14:15 pencil roll and the level-40 cap still apply. Detailed role-work
-  eligibility remains open.
+  14:15 pencil roll and the level-40 cap still apply. Role-work eligibility: the role must actually have been worked that day (D-396).
 - A seller who works at a market with goods offered qualifies for the trading
   skill roll even without any sale; merely buying does not qualify (D-280).
 - With no students to teach, a teacher chooses another activity and receives
@@ -69,8 +67,7 @@ depends on the separately open work, school, tool and map rules below.
   learning before the pencil roll; if the pencil reaches level 40, discard
   the remainder as well (D-259/D-290). Students stay for the full school
   day (D-269); teachers also stay the full school day (D-275). For multiple
-  teachers use the student's assigned teacher (D-276); assignment and
-  exceptional events remain open.
+  teachers use the student's assigned teacher (D-276); assignment: D-394.
 - Higher gathering or hunting skill increases discovery sight, but not yield
   per collected object (D-67/D-271). Sight radius is
   `1 + (effectiveSkill − 1) / 13` standard house-widths (D-273). Workplace
@@ -80,8 +77,7 @@ depends on the separately open work, school, tool and map rules below.
   applicable effective work skill and the main-building production bonus
   (D-76/D-304/D-342). The bonus does not alter skill levels.
 - Trading skill changes the seller's price using the D-267 formula; see
-  [market.md](market.md). Other effects and prices without a listed base
-  remain open.
+  [market.md](market.md). Other effects and prices: none in v1 (D-396).
 - There is no separate skill-based wage bonus in v1; fixed food wages and
   sale-price effects retain their existing rules (D-272).
 - There is no additional hidden skill-to-profession match bonus beyond the
@@ -105,7 +101,7 @@ depends on the separately open work, school, tool and map rules below.
   pencil first and distributes others to students they choose; if already at
   maximum level, the teacher gives students priority and takes one last.
   Apply the same distribution principle to other workplace tools (D-254);
-  allocation details remain open.
+  allocation: D-396.
 - The 11 listed skills are wood/iron/stone working (crafting); wood/iron/stone
   gathering (gathering); hunting and farming (food); teaching, trading and
   building efficiency (support) (D-350, replaces D-35 categories). v1 adds no
@@ -117,19 +113,10 @@ depends on the separately open work, school, tool and map rules below.
   arrow to the next level. The "vandaag +1 geoefend" badge after 14:15 is a demo
   presentation only; real learning uses the D-259 progress formula.
 
-## Dependencies still open (`TODO(design)`)
-- [jobs-assignment-ai.md](jobs-assignment-ai.md) and
-  [construction-upgrades.md](construction-upgrades.md): work eligibility,
-  interrupted assignments and construction timing; base materials are
-  specified in D-310/D-313.
-- [crafted-goods.md](crafted-goods.md): tool ownership, allocation and
-  interactions between different kinds; ordering the pencil roll against
-  other simultaneous events.
-- [school-playground.md](school-playground.md): teacher and student
-  assignments, exceptional events and travel from the 06:30 breakfast end
-  to arrive by 07:00 (D-293).
-- [travel-distances.md](travel-distances.md): shared movement and distances;
-  [gathering-discovery.md](gathering-discovery.md): discovery algorithm.
+## Closed dependencies (D-396)
+- Work eligibility, interrupted assignments and construction timing:
+  D-386/D-387. Tools and the pencil-roll ordering: D-396. School assignment
+  and travel: D-392/D-394. Discovery: D-393.
 
 ## Needed data-contract fields
 - full skill list per worker (already in contract as `skills`)

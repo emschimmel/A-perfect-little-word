@@ -1,7 +1,6 @@
 # Buildings / workplaces
 
-Status: `Confirmed` — core vacancy, use and collapse rules are decided.
-Construction and type-specific work criteria remain separate dependencies.
+Status: `Decided` (core vacancy, use and collapse rules; D-398).
 
 ## Rules
 - Building types include main building, houses, school, gathering offices, crafting workplaces, markets, farms, etc. (per draft/design).
@@ -32,8 +31,7 @@ Construction and type-specific work criteria remain separate dependencies.
   resets the counter (D-283). School and main-building exceptions still
   apply. A newly built workplace opens the next calendar day after construction
   finishes at workday end; that opening day is its first possible unused day
-  (D-284). D-287/D-341 specify market and farm work; criteria for other
-  building types remain open.
+  (D-284). D-287/D-341 specify market and farm work; other types: a day counts as worked if any worker actually worked there (D-398).
 - If actual work starts exactly at the 00:00 collapse deadline, process it
   first, reset the unused count and keep the building standing (D-285).
   Assignment alone does not count, and this does not permit night work.
@@ -55,14 +53,12 @@ Construction and type-specific work criteria remain separate dependencies.
   consecutive calendar days with actual work and resets after an unused day.
   Record complete elapsed days while retaining partial-day state (D-289).
 
-## Separate dependencies (`TODO(design)`)
-- Building-type work eligibility and handling of exceptional events remain
-  with the relevant workplace, farm and assignment specifications.
-- Production's handling of a main-building level change during a workday
-  remains open (D-342).
-- Construction prerequisites and any additional types beyond the draft's
-  listed buildings; the starting buildings are recorded in the designer
-  summary / D-28. The draft's starting list excludes farms and markets (D-07).
+## Closed dependencies (D-396/D-398)
+- Work eligibility and exceptional events: D-387/D-396.
+- A main-building level change during a workday applies the next morning
+  (D-396).
+- Construction prerequisites and types: D-386; only the draft's buildings
+  exist in v1 (D-380). The starting list excludes farms and markets (D-07).
 
 ## Needed data-contract fields
 - `isBuilt` / existence in snapshot

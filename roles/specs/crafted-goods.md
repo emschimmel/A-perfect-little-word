@@ -1,6 +1,6 @@
 # Crafted goods and tools
 
-Status: core product and crafting rules confirmed (D-79/D-297–D-301).
+Status: `Decided` (D-79/D-297–D-301, D-396).
 Builder-led construction costs are decided (D-310/D-313); inventory,
 allocation and market details remain separate dependencies. The game engine
 does not yet implement these rules.
@@ -46,13 +46,11 @@ bonuses (D-301). This does not change the pencil's separate roll.
 For a teacher or student using a pencil, roll its 1% chance once per day on
 which they teach or attend a lesson (D-253). A successful roll increases the
 teacher's teaching skill or the student's one skill being taught that day
-(D-255/D-257). Make the roll after school at 14:15 (D-256); ordering against
-other simultaneous events remains open.
+(D-255/D-257). Make the roll after school at 14:15 (D-256); ordering: D-396.
 The holder gets the pencil chance. When distributing pencils the teacher
 takes one first, then gives the others to students they choose; at maximum
 level the teacher prioritizes students and takes one last. Apply the same
-distribution principle to tools at other workplaces (D-254). Availability,
-eligible recipients and selection at other workplaces remain open.
+distribution principle to tools at other workplaces (D-254). Allocation: D-396.
 
 Each whole D-76 output unit is one finished item (D-297). Wood, iron and
 stone crafts use 10 units of their respective household raw material per
@@ -80,28 +78,15 @@ fixed quantities (D-313). D-72 automatic upgrades require no extra materials.
   material from the market. Products, amounts, worker names and market trips are
   demo values; they do not set production quantities or seller behavior.
 
-## Open (`TODO(design)`)
-- Names, appearance and selection of individual decorative products.
-- Builder project selection and cancellation remain open; materials already
-  paid on automatic completion remain consumed (D-321/D-322).
-- How are purchases, ownership and allocation handled? Any interaction
-  between different kinds of tools remains open; same-kind stacking and
-  expiry are decided (D-301).
-- How is the 14:15 roll ordered against simultaneous events? How are pencils obtained, assigned and
-  transferred to students? A child cannot purchase one at a market (D-87),
-  and a skill cannot exceed level 40 (D-73).
-- How do market supply, producer prediction and communication resolve when
-  several workers want the same input?
-
-## Needed data-contract fields
-- per crafting building: level, workers, current product/activity, today's output
-- per worker: material-fetching vs crafting activity and target product
-- input and finished-item stock shown in the interior
-
-These are not in `shared/data-contract.md` yet; propose a versioned addition
-after the remaining inventory and allocation details are decided, so the UI
-does not invent them.
-
-See [production-rates.md](production-rates.md),
-[construction-upgrades.md](construction-upgrades.md) and
-[jobs-assignment-ai.md](jobs-assignment-ai.md).
+## Closed questions (D-396)
+- Decorative products: names, appearance and selection are presentation only;
+  v1 has only the catalogue in this file (D-380).
+- Builder project selection and cancellation: D-386.
+- Tools are household stock, allocated in worker-ID order at the workplace,
+  one per kind per person (D-301). Different kinds do not interact. Only
+  adults buy tools at markets (D-87); pencils and other workplace tools are
+  distributed by the D-254 principle in ID order.
+- The 14:15 pencil roll runs after normal learning, in worker-ID order,
+  before day-end rolls.
+- Several workers wanting the same input: worker-ID order from household
+  stock; at the market first come first served (D-360).

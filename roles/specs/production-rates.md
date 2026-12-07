@@ -1,7 +1,7 @@
 # Production rates
 
-Status: `Confirmed` for core rates (D-40/D-74/D-76/D-153/D-302–D-304/D-342).
-Input allocation, travel and interrupted work remain separate
+Status: `Decided` (D-40/D-74/D-76/D-153/D-302–D-304/D-342, D-396).
+Input allocation, travel and interrupted work: D-392/D-396; separate
 implementation dependencies.
 
 ## Purpose
@@ -31,13 +31,12 @@ Define how much work produces per day/tick and how inputs convert to outputs.
 - Wood, iron and stone crafting use wood, iron and stone respectively, from
   household resources. Woodworkers above skill 20 also consume one nail per
   item; insufficient nails for planned output prevent crafting that day.
-  No other ingredients are needed (D-298). Allocation among workers remains open.
+  No other ingredients are needed (D-298). Allocation: D-396.
 - Each hunted animal provides **20 food** to the hunter's household (D-74);
   two animals yield 40 food.
 - Each collected edible plant yields **10 food** for the gatherer's household;
   two plants yield 20 (D-153/D-154). It enters the household inventory when
-  brought home (D-171); treatment of already-gathered food when a villager
-  becomes homeless remains open.
+  brought home (D-171); food already gathered by a homeless villager is lost (D-393).
 - Farm and crafting production are calculated **per worker** and combined
   (D-76), replacing the earlier D-75 farm formula and D-41 fixed output.
 - All farm types use the same per-worker formula without a type multiplier
@@ -73,22 +72,16 @@ Craft input stays 10 units per worker; nail requirements use final item count
 (D-298). Gathering, hunting, school and construction do not receive this bonus.
 An adult can work at skill 1 (D-77); capacity is limited by D-78.
 
-## Open (`TODO(design)`)
-- Wood/iron/stone gathering offices map to their respective resources; hunters
-  and farmers produce food (D-71/D-74/D-76). Any other workplace-to-output
-  mappings remain open.
-- If inputs cannot cover all crafting workers, how and when are they
-  allocated? What if inputs become unavailable after a craft is planned
-  (D-260)?
-- Tool availability and allocation, changes in effective skill during a
-  workday, and production for interrupted work remain open (D-304).
-- Which main-building level applies if it changes during a workday remains
-  open (D-342).
-- Resource competition and exact daily ordering remain open (D-63);
-  population does not change replenishment rates (D-323).
-- The relevant gathering skill increases sight distance and the chance of
-  finding objects (D-67/D-273); discovery mechanics remain open (D-66).
-- Market/trading throughput.
+## Closed questions (D-396)
+- Workplace-to-output mappings are as listed; there are no others in v1.
+- Crafting inputs are reserved per worker at the morning choice from
+  household stock in worker-ID order (10 units each); a worker without inputs
+  chooses another task (D-260/D-387).
+- Effective skill and the main-building level are fixed at the morning
+  choice; changes during the day apply the next morning (D-342).
+- Interrupted work gives no output that day (D-386).
+- Competition and daily ordering: D-324/D-393/D-396. Discovery: D-393.
+- Market throughput is unlimited (D-359).
 
 Detailed collection, replenishment and discovery questions are grouped in
 [gathering-discovery.md](gathering-discovery.md); balance tables are in

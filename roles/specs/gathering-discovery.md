@@ -1,6 +1,6 @@
 # Gathering and discovery
 
-Status: D-40, D-62, D-65, D-67–D-71 recorded; D-63/D-66 remain open.
+Status: `Decided` (D-40, D-62–D-71, D-393).
 This is a gameplay specification, not an implemented simulation.
 
 ## Confirmed rules
@@ -23,10 +23,9 @@ This is a gameplay specification, not an implemented simulation.
   (D-171); an arrival at 18:00 is processed before the evening meal (D-172).
   Distant gathering targets may only
   be chosen if return by 18:00 is guaranteed; activities and travel cannot
-  overrun that deadline (D-167). Travel calculations and what to do when no
-  reachable target exists remain open.
+  overrun that deadline (D-167). Travel: D-392; target lost: D-393.
 - An exceptionally homeless villager cannot gather food until housed again
-  (D-170); the treatment of food already gathered remains open.
+  (D-170); food already gathered is lost (D-393).
 - For each kind collected during the day, one object is added. Each kind not
   collected gains a random 0–4 objects. New objects can be collected the next
   day; there is a hard cap of 50 objects per kind, including undiscovered
@@ -43,8 +42,7 @@ This is a gameplay specification, not an implemented simulation.
   objects; it does not increase yield per collected object (D-67/D-271). The
   discovery radius from the worker's position is `1 + (s − 1) / 13` standard
   house-widths, using relevant effective skill `s` in 1–40: one width at
-  level 1, four at level 40 (D-273). Map units, movement, obstacles and
-  discovery mechanics remain open (D-66).
+  level 1, four at level 40 (D-273). Map units, movement and obstacles: D-392; discovery: D-393.
 - Gathering and hunting workplace levels do not increase yield per worker or
   per object; extra worker slots can increase total output (D-78/D-302).
   Relevant tools affect discovery sight rather than yield (D-273/D-304).
@@ -56,7 +54,7 @@ This is a gameplay specification, not an implemented simulation.
 - For each object actually gathered, roll once with saved seeded randomness:
   a 0.5% chance of a chest containing 1,000 coins. Credit a find to the
   finder's current household at collection, repaying housing-tax debt first
-  (D-84/D-296). A finder without an assigned house remains open.
+  (D-84/D-296). A finder without a house: D-391.
 
 ## Resource-to-skill mapping (D-71)
 
@@ -71,23 +69,20 @@ This is a gameplay specification, not an implemented simulation.
 Hunting and farming remain in the food skill category (D-35), even when their
 map objects are collected using these gathering rules.
 
-## Open questions for the designer
-- **Stock and timing (D-63):** replenishment is per kind, not per worker or
-  population (D-62/D-69/D-323); its exact place in the day and interaction
-  with assignment and collection remain open.
-- **Availability and competition (D-63/D-66):** does "available" for D-62's
-  two-object requirement mean discovered, reachable or physically present?
-  What happens if a target becomes unavailable after the day starts?
-- **Discovery (D-66):** how do workers explore, when do they discover
-  objects, and does knowledge persist or
-  get shared? How does lack of knowledge affect task selection?
-- **Alternative tasks (D-25/D-54/D-63):** how are household needs, eligibility
-  and queen strictness weighed when choosing work or study?
-- **Homeless chest finder (D-296):** how is a find handled if the finder has no
-  assigned house, and how is it ordered against unrelated simultaneous events?
-  Chest chance, amount and ordinary household credit are already decided
-  (D-296). Discovery and competition for objects remain separate questions
-  (D-63/D-66).
+## Closed questions (D-393)
+- **Available:** discovered by that worker, reachable (D-392) and not yet
+  collected; the morning choice counts only those.
+- **Knowledge:** per worker, persistent until the object is collected or the
+  worker dies; not shared.
+- **Exploring:** a worker without two known objects of the kind walks around
+  the village, discovers objects within the D-273 radius and gathers once two
+  are known; fewer than two before the 18:00 deadline means no yield.
+- **Replenishment:** at 00:00, before the morning choice (D-69/D-323).
+- **Target lost on the way:** take the nearest other known object if the 18:00
+  limit allows, otherwise go home.
+- **Homeless gatherer:** food already gathered by an exceptionally homeless
+  villager (D-170) is lost. A chest found without a house follows D-391.
+- **Alternative tasks:** D-387.
 
 ## Decided (recorded here for context)
 - **Competition (D-324):** first arrival collects an available object; for

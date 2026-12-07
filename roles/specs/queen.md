@@ -1,6 +1,6 @@
 # Queen (proposal)
 
-Status: D-44/D-54/D-86/D-90–D-93 recorded; exact scale mechanics remain open.
+Status: `Decided` (D-44/D-54/D-86/D-90–D-93, D-398).
 
 ## Rules
 - Queen lives in the main building and cannot die (draft).
@@ -121,29 +121,20 @@ and produce (D-93). This is a tendency, not a guarantee or a new learning rate.
 These suggestions do not add powers or replace existing household, market or
 resource rules unless the designer confirms them.
 
-## Open (`TODO(design)`)
-- D-354/D-355/D-360 set core shopping timing/access/order (1h before close, shop
-  10 min before close, present sellers only, random market, continue to reachable
-  markets; random offer evaluation with saved seeded RNG, but food priority when
-  queen has too little food; market closes earlier so longest-travel seller gets
-  home for dinner). "Too little food" means less than twice the amount needed to
-  pay owed food wages and eat (D-360). Remaining: travel-feasibility calculation
-  (DQ-01) and no-night/other event edge cases.
-- D-139/D-308 food payments: exact planning sequence and extraordinary
-  interruptions. Her own market purchases are delivered under D-195/D-196.
-- Exact scale values, thresholds, cumulative behavior and frequency of
-  interventions; representation as slider or named levels.
-- Classification of basic versus luxury goods, ordering of conflicting
-  directives, limits on building and learning overrides.
-- D-102 event ordering and remaining interactions with D-37/D-45. The D-45
-  adoption fee and the separate D-92 charge go to the queen (D-237). How does
-  the household limit interact with extreme forced births and birth prerequisites?
-- Ordering of purchases and consumption after a moving adult's allowance is
-  transferred, subject to market rules. An assigned adult protects the child
-  without formal adoption (D-129/D-334).
-- Specific skill selection and how the extreme-strictness education goal
-  interacts with other school rules; the learning formula is decided (D-259).
-- Whether any proposed additions should become rules.
+## Closed questions (D-398)
+- Shopping: D-354/D-355/D-360; travel D-392; food wages D-391.
+- Scale: seven named levels in the D-90 order, each including the powers of
+  lower levels; the UI shows names. She intervenes every morning on the D-387
+  choice for all affected workers.
+- Basic goods: food and raw wood/iron/stone. Luxury goods: all crafted goods.
+- Conflicting directives: the higher scale level wins, then worker-ID order.
+- Building and learning overrides have no limit beyond the D-387 score and
+  the 18:00 rule.
+- Extremely strict education (D-93): a child gets the skill closest to level
+  10.
+- Forced births, household limit and birth prerequisites: D-389(c). Ordering
+  after a moving adult's allowance: D-389(e)/D-397.
+- The proposed additions in this file are not v1 rules.
 
 ## Needed data-contract fields
 - `queenStrictness` (0-100 or enum)

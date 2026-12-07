@@ -1,7 +1,6 @@
 # Day/night schedule (proposal)
 
-Status: clock, meals, sunrise, sunset and school window are decided
-(D-87/D-166/D-184/D-186/D-215); other schedule details remain proposed.
+Status: `Decided` (D-87/D-166/D-184/D-186/D-215, D-392, D-397).
 
 ## Rules
 - One in-game day takes 5 real minutes at 1× and runs from 00:00 to the next
@@ -31,15 +30,13 @@ Status: clock, meals, sunrise, sunset and school window are decided
   simulated day (see [save-time-controls.md](save-time-controls.md)).
 
 - Proposed seasons ([`seasons.md`](seasons.md)) reuse this day clock; season
-  length and starting season are `TODO(design)`.
+  length and starting season: D-345.
 
-## Open (`TODO(design)`)
-- Exact minute schedule for work/market transitions.
-- Travel calculations, school placement and behavior if the 06:30–07:00
-  journey cannot be completed in time remain open (D-293); see
-  [travel-distances.md](travel-distances.md).
-- Whether night affects production or only visuals/schedule.
-- Exact task resolution and ordering around day boundaries.
+## Closed questions (D-392/D-397)
+- Work/market minutes, travel, school reachability and night: decided in
+  D-392; see [travel-distances.md](travel-distances.md). Night affects only
+  visuals, not production.
+- Ordering around day boundaries: D-397.
 
 ## Needed data-contract fields
 - `villageClockMinutes` or equivalent display time

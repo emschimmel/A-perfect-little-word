@@ -1,0 +1,97 @@
+//
+//  MockWorldSnapshot.swift
+//  GameCore
+//
+//  Mock snapshot for contract schemaVersion 5; follows the HTML mockup start village.
+//
+
+import Foundation
+
+public enum MockWorldSnapshot {
+    public static func make() -> WorldSnapshot {
+        let wall = BuildingAppearance(wallColorHex: "#c9a27a", roofColorHex: "#8b3a2f", layoutIndex: 0)
+        let noRoof = BuildingAppearance(wallColorHex: "#c9a27a", roofColorHex: nil, layoutIndex: 0)
+
+        func worker(_ id: ID, _ name: String, _ sex: Sex, _ kind: WorkerKind, _ activity: WorkerActivity,
+                    _ text: String, home: ID, homeName: String, skills: [SkillLevel]) -> WorkerView {
+            WorkerView(id: id, name: name, sex: sex, kind: kind, age: kind == .child ? skills.map(\.level).max() : nil,
+                       isDead: false, activity: activity, activityText: text, skills: skills,
+                       homeID: home, homeName: homeName, workplaceID: nil, workplaceName: nil,
+                       studyingSkill: nil, earnedYesterday: nil, position: nil, destination: nil,
+                       insideBuildingID: home, knownObjectCount: 0, hasUmbrella: false, isTanned: false)
+        }
+
+        let workers = [
+            worker(1, "Tom", .male, .adult, .gatheringWood, "Gathering wood", home: 1, homeName: "Huis Eik",
+                   skills: [SkillLevel(skill: .woodGathering, level: 10)]),
+            worker(2, "Sara", .female, .adult, .teaching, "Teaching", home: 1, homeName: "Huis Eik",
+                   skills: [SkillLevel(skill: .ironGathering, level: 10), SkillLevel(skill: .trading, level: 3)]),
+            worker(3, "Mo", .male, .adult, .hunting, "Hunting", home: 2, homeName: "Huis Berk",
+                   skills: [SkillLevel(skill: .hunting, level: 10)]),
+            worker(4, "Lina", .female, .child, .studying, "Studying wood gathering", home: 2, homeName: "Huis Berk",
+                   skills: [SkillLevel(skill: .woodGathering, level: 2)]),
+        ]
+
+        let houses = [
+            HouseView(id: 1, name: "Huis Eik", level: 1, capacity: 2, residentIDs: [1, 2],
+                      residentNames: ["Tom", "Sara"], householdBudget: 120,
+                      inventory: [ResourceAmount(resource: .wood, amount: 20), ResourceAmount(resource: .food, amount: 30)],
+                      taxPerDay: 0, isStarving: false, position: GridPoint(x: 4, y: 6), appearance: wall),
+            HouseView(id: 2, name: "Huis Berk", level: 1, capacity: 2, residentIDs: [3, 4],
+                      residentNames: ["Mo", "Lina"], householdBudget: 90,
+                      inventory: [ResourceAmount(resource: .wood, amount: 10), ResourceAmount(resource: .food, amount: 30)],
+                      taxPerDay: 0, isStarving: false, position: GridPoint(x: 8, y: 6), appearance: wall),
+        ]
+
+        let buildings = [
+            BuildingView(id: 101, name: nil, type: .woodGathererOffice, level: 1, status: .active,
+                         assignedWorkerIDs: [1], workerCapacity: 1, upgradeProgress: nil, upgradeTargetLevel: nil,
+                         position: GridPoint(x: 12, y: 6), appearance: wall),
+            BuildingView(id: 105, name: nil, type: .school, level: 1, status: .active,
+                         assignedWorkerIDs: [2], workerCapacity: 1, upgradeProgress: nil, upgradeTargetLevel: nil,
+                         position: GridPoint(x: 16, y: 6), appearance: wall),
+            BuildingView(id: 301, name: nil, type: .chickenCoop, level: 1, status: .active,
+                         assignedWorkerIDs: [], workerCapacity: 0, upgradeProgress: nil, upgradeTargetLevel: nil,
+                         position: GridPoint(x: 20, y: 6), appearance: noRoof),
+        ]
+
+        let castle = CastleView(
+            bridge: .closed, bridgeMinutesLeft: 0, queenRoom: .throneRoom,
+            queenActivityText: "Sitting on the throne", queenTargetBuildingID: nil,
+            rooms: [
+                CastleRoomView(room: .kitchen, staff: [CastleStaffView(role: .chef, count: 3)], chestCount: 0),
+                CastleRoomView(room: .dungeon, staff: [CastleStaffView(role: .prisoner, count: 2)], chestCount: 0),
+                CastleRoomView(room: .treasury, staff: [], chestCount: 1),
+                CastleRoomView(room: .staffQuarters, staff: [
+                    CastleStaffView(role: .guardDuty, count: 4), CastleStaffView(role: .servant, count: 3),
+                ], chestCount: 0),
+            ],
+            jester: JesterView(room: .throneRoom, animation: .juggling, cycleIndex: 0, minutesIntoCycle: 5),
+            appearance: wall)
+
+        return WorldSnapshot(
+            schemaVersion: 5, day: 1, dayProgress: 0.3, isPaused: false, speed: 1,
+            season: SeasonView(season: .summer, dayInSeason: 1, weather: .sunny, temperatureCelsius: 20,
+                               slipChance: 0, hasSnowCover: false, isPondFrozen: false, hasFallenLeaves: false,
+                               hasBirdNests: false, hasPondSwimmers: true, babyAnimalBoost: false),
+            workers: workers, houses: houses, buildings: buildings, castle: castle,
+            queen: QueenView(name: "Koningin", mainBuildingLevel: 1, moneySpentTotal: 0, moneyEarnedTotal: 0,
+                             spentToday: 0, food: 100, strictness: .friendly),
+            market: nil,
+            school: SchoolView(buildingID: 105, teacherIDs: [2], pupilIDs: [4], isInSession: true, playgroundIDs: []),
+            coops: [CoopView(id: 301, buildingID: 301, animals: [
+                CoopAnimalView(name: "Karel", isRooster: true, isChick: false, motherName: nil, isBroody: false),
+                CoopAnimalView(name: "Tok", isRooster: false, isChick: false, motherName: nil, isBroody: false),
+                CoopAnimalView(name: "Piep", isRooster: false, isChick: false, motherName: nil, isBroody: false),
+                CoopAnimalView(name: "Veer", isRooster: false, isChick: false, motherName: nil, isBroody: false),
+                CoopAnimalView(name: "Kip", isRooster: false, isChick: false, motherName: nil, isBroody: false),
+            ], eggsUncollected: 0, broodyDaysLeft: 0)],
+            resourceTotals: [ResourceAmount(resource: .wood, amount: 30), ResourceAmount(resource: .food, amount: 160)],
+            newEvents: [
+                GameEventView(id: 1, day: 1, minuteOfDay: 0, kind: .jobOrStudyAssignment, defaultSeverity: .low,
+                              facts: [EventFact(key: "subject", text: "Tom", number: nil, entityID: 1),
+                                      EventFact(key: "workplace", text: nil, number: nil, entityID: 101)]),
+            ],
+            latestEventID: 1, isGameOver: false, savedAt: nil)
+    }
+}

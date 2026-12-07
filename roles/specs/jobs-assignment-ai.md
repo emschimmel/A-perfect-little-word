@@ -1,6 +1,6 @@
 # Jobs / assignment / AI
 
-Status: `Proposed`
+Status: `Decided`
 
 ## Purpose
 Define how workers choose or are assigned jobs.
@@ -45,15 +45,26 @@ Define how workers choose or are assigned jobs.
   otherwise the queen appoints someone (D-333). Suitability and the trigger
   remain open.
 
-## Open (`TODO(design)`)
-- D-10/D-11: Skill and full-day school formulas are decided; exact
-  assignment planning and extraordinary interruptions remain open.
-- D-25/D-54: Assignment algorithm, balancing skill, house and building needs.
-- D-25 `v1`: Ordering when a worker could both gather and build.
-- Exact meaning of strictness levels (thresholds/behavior).
-- Job priority when hungry/homeless/building unfinished.
-- D-81: How are desires, messages, anticipated demand and queen directives
-  represented, weighed and updated? What happens on conflicting goals?
+## Closed questions (D-387)
+- Assignment: each morning, in worker-ID order, the highest-scoring task wins
+  (survival 3, household 2, village need 1); ties by profession/skill, then
+  saved seeded randomness.
+- Hunger, homelessness or an unfinished building: hunger and homelessness are
+  survival, so food and earning come before building or learning.
+- Queen intervention (at the D-90 level) overrides the morning choice with
+  the same scoring but survival 4, village need 3, household 2; otherwise the
+  worker's own choice stands.
+- Gatherer without two objects / crafter without inputs: highest-scoring other
+  task (learning = village need 1), ties by seed.
+- Travel (D-294): closer workplace in the same field, then another job, then
+  a move; otherwise the day is spent learning or at home without work.
+- D-81: no message system; desires and demand derive from yesterday's stock
+  and sales; conflicting goals go to the highest score.
+- First teacher (D-333): volunteer is the adult with the highest teaching
+  skill (lowest ID on a tie); triggered when school-age children are present
+  and there is no teacher; otherwise the queen appoints the same person.
+- Gather-or-build order: D-386(d).
+- Discovery details stay in `gathering-discovery.md` (D-66).
 
 ## Needed data-contract fields
 - Current job/assignment (exists).
@@ -61,6 +72,6 @@ Define how workers choose or are assigned jobs.
 - Optional assignment reason/debug (TBD).
 
 ## Sources
-- `roles/01-game-designer.md`: D-10, D-11, D-25, D-54, D-62, D-63, D-66
+- `roles/01-game-designer.md`: D-10, D-11, D-25, D-54, D-62, D-63, D-66, D-387
 - `first-draft.md`: lines 24, 53-57, 96-105, 134-135
 - [gathering-discovery.md](gathering-discovery.md)

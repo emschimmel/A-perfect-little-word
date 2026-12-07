@@ -15,35 +15,35 @@ Purpose: make gameplay manageable by splitting rules into small, element-specifi
 
 ## Spec index
 - `shared-entities.md` — confirmed shared properties, IDs and naming
-- `day-night-schedule.md` — village clock, sun up/down, day/night behavior
+- `day-night-schedule.md` — village clock, sun up/down, day/night behavior. Decided (D-397/D-398)
 - `save-time-controls.md` — clock, pause/speed, multiple saves and recovery
-- `world-map-layout.md` — map layout/visibility/zoom-pan behavior
-- `travel-distances.md` — shared movement, distances, reachability and open travel rules
-- `queen.md` — queen role, shopping and strictness/autonomy
-- `buildings.md` — confirmed core building use, vacancy and collapse; construction dependencies remain open
-- `houses.md` — housing, household rules, collapse/adoption constraints
-- `construction-upgrades.md` — build/upgrade costs, duration, levels
-- `skills.md` — confirmed core skill effects, growth and learning; cross-system dependencies remain open
-- `professions.md` — jobs/assignments and queen influence
-- `jobs-assignment-ai.md` — autonomous assignment and queen strictness
-- `population-lifecycle.md` — birth, aging, death, adoption
-- `needs-food-health.md` — food needs, starvation, no-house rules
-- `economy-money.md` — currency flow, wages, taxes, prices
-- `resources-items.md` — resources/items and storage categories
-- `crafted-goods.md` — crafted product catalog, tools and material requirements
-- `gathering-discovery.md` — resource objects, collection, discovery and growth
-- `production-rates.md` — production/crafting/farm rates
-- `balance.md` — confirmed values and open balance tables
-- `farms.md` — confirmed core farm types, care, production and failure; shared dependencies remain open
-- `chickens.md` — coops, hens, roosters, chicks and egg rules
+- `world-map-layout.md` — map layout/visibility/zoom-pan behavior; decided (D-381)
+- `travel-distances.md` — shared movement, distances, reachability and open travel rules. Decided (D-392)
+- `queen.md` — queen role, shopping and strictness/autonomy. Decided (D-397/D-398)
+- `buildings.md` — confirmed core building use, vacancy and collapse; Decided (D-398)
+- `houses.md` — housing, household rules, collapse/adoption constraints; decided (D-385)
+- `construction-upgrades.md` — build/upgrade costs, duration, levels. Decided (D-386)
+- `skills.md` — confirmed core skill effects, growth and learning; cross-system dependencies remain open. Decided (D-396)
+- `professions.md` — jobs/assignments and queen influence. Decided (D-396)
+- `jobs-assignment-ai.md` — autonomous assignment and queen strictness. Decided (D-387)
+- `population-lifecycle.md` — birth, aging, death, adoption. Decided (D-389)
+- `needs-food-health.md` — food needs, starvation, no-house rules. Decided (D-397/D-398)
+- `economy-money.md` — currency flow, wages, taxes, prices. Decided (D-391)
+- `resources-items.md` — resources/items and storage categories; decided (D-380)
+- `crafted-goods.md` — crafted product catalog, tools and material requirements. Decided (D-396)
+- `gathering-discovery.md` — resource objects, collection, discovery and growth. Decided (D-393)
+- `production-rates.md` — production/crafting/farm rates. Decided (D-396)
+- `balance.md` — confirmed values and open balance tables. Decided (D-396)
+- `farms.md` — confirmed core farm types, care, production and failure; Decided (D-398)
+- `chickens.md` — coops, hens, roosters, chicks and egg rules. Decided (D-395)
 - `cats-and-mice.md` — decided cat and mouse behavior and shared travel dependencies
-- `animals-wildlife.md` — wild animals and fish; links to animal-specific specs
-- `market.md` — buying/selling visibility and rules
-- `school-playground.md` — school hours, playground after school
+- `animals-wildlife.md` — wild animals and fish; links to animal-specific specs. Decided (D-397/D-398)
+- `market.md` — buying/selling visibility and rules. Decided (D-388)
+- `school-playground.md` — school hours, playground after school. Decided (D-394)
 - `events-log.md` — decided event catalog, localization, settings and notifications
-- `castle-court.md` — proposed castle map scene, interior rooms/navigation, bridge timing and jester tracker; D-343/D-344/D-346/D-347 confirmed, remaining Q-C03–Q-C09 open
-- `building-customization.md` — proposed door-popup color picker and five house skins; open decisions Q-BC01–Q-BC08
-- `seasons.md` — proposed seasonal visuals, weather, umbrella gear and winter/spring activities; season length/start confirmed (D-345), remaining Q-S02–Q-S11 open
+- `castle-court.md` — decided castle map scene, interior rooms/navigation, bridge timing and jester (D-343–D-347, D-367–D-375); Q-C03–Q-C09 closed
+- `building-customization.md` — decided (D-365, D-376): wall/roof colour, map layout and five house skins in the door popup; Q-BC01–Q-BC08 closed
+- `seasons.md` — proposed seasonal visuals, weather, umbrella gear and winter/spring activities; Decided (D-345, D-390)
 
 ## Rule for new gameplay details
 1. Add/confirm rule in `../01-game-designer.md` (D-xx, or `TODO(design)` if unknown).

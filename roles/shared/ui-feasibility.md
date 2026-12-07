@@ -13,6 +13,14 @@ The original prototype did not cover D-210–D-216's settings, multiple saved
 games, exact mid-day save and restoration, or save management. Those require a
 versioned contract revision and fresh feasibility and visual checks.
 
+## Contract v5 (D-399)
+
+`Contract/WorldSnapshot.swift` and `MockWorldSnapshot.swift` typecheck with
+`swiftc -typecheck -parse-as-library` against the macOS 14 target. Not run, not
+previewed and no visual check: no Xcode. Settings, multiple saved games and
+exact mid-day saves (D-210–D-216) still have no contract type; they belong to
+the app/persistence layer.
+
 ## Verdict
 
 **Yes, the UI as briefed is possible.** Every column the original draft requires

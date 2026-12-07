@@ -1,19 +1,17 @@
 # School and playground
 
-Status: schedule and playground rules confirmed (D-87).
+Status: `Decided` (D-87, D-394).
 
 ## Rules
 - School starts at the start of daylight and ends at **14:15** (D-87).
 - Students stay for the full 07:00–14:15 school day and do not leave early;
   school closes in time for them to get home for the 18:00 meal. Another
-  school can be built when the village becomes too large (D-269); placement,
-  construction trigger and travel calculations remain open.
+  school can be built when the village becomes too large (D-269); an extra school is built per D-394 and placed per D-381; travel: D-392.
 - Teacher slots follow D-312: one at levels 1–5, two at 6–10, three at
   11–15, four at 16–19 and five at 20 or higher. Each working teacher can
-  teach at most ten assigned students simultaneously. Assignment remains open.
+  teach at most ten assigned students simultaneously. Assignment: D-394.
 - Teachers also stay for the full 07:00–14:15 school day; teaching is their
-  main activity for that day (D-275). Teacher selection and exceptional
-  events remain open.
+  main activity for that day (D-275). Teacher selection: D-387/D-394; no activity changes after the morning choice.
 - A teacher without students to teach that day chooses another activity; they
   receive no teacher food wage or teaching-work skill roll for the day
   (D-277).
@@ -25,16 +23,14 @@ Status: schedule and playground rules confirmed (D-87).
 - At the lowest school and teacher levels, the base rate is one level in the
   chosen skill per school day (D-258). For a full day, D-259 specifies
   teacher/school progression at 14:15, before the pencil roll; use the teacher
-  assigned to that student (D-276). Assignment and exceptional events remain
-  open. See [skills.md](skills.md).
+  assigned to that student (D-276). Assignment: D-394. See [skills.md](skills.md).
 - After school ends, school-age children can play in the playground to keep
   busy; only school-age children use it (D-87).
 - Children cannot buy anything at the market (D-87).
 - A teacher can teach without any teaching skill, at a base rate; higher
   teaching skill makes teaching faster (D-143/D-259).
 - When the community needs its first teacher, a suitable worker volunteers;
-  otherwise the queen appoints someone (D-333). Suitability, candidate
-  selection and the trigger remain open.
+  otherwise the queen appoints someone (D-333). Suitability, selection and trigger: D-387.
 - A child's path to accelerated adulthood is reaching level 10 in a skill at
   school. Friendly children may prefer learning several skills to level 9;
   under extremely strict rule the queen favors reaching level 10 in one skill
@@ -63,16 +59,21 @@ Status: schedule and playground rules confirmed (D-87).
   **demo** badge for the skill practiced that day. Actual learning follows
   D-259; the badge must not become the engine's rule.
 
-## Related decisions still open
-- Breakfast ends at home at 06:30, leaving time to reach school by 07:00
-  (D-293). Travel calculations, placement and handling of an unreachable
-  school remain open; see [travel-distances.md](travel-distances.md).
-- School-age eligibility is not yet defined; do not assume all children or an
-  age threshold. A child's age is their highest skill level, and adulthood is
-  determined by reaching skill level 10 (D-77/D-343).
-- Teacher assignments and treatment of exceptional events or activity
-  changes (D-257/D-269).
-- First-teacher suitability, selection among candidates and trigger (D-19/D-25/D-333).
+## Closed questions (D-394)
+- Breakfast ends at 06:30 (D-293); travel and an unreachable school follow
+  D-392 (the child stays home that day, event logged).
+- Every child (no skill at level 10) is school-age; adults learn only under
+  the normal adult learning rules.
+- Each morning students are assigned in ID order, children first, then adults
+  who chose to learn, to teachers with a free place (max 10 per teacher). A
+  student without a place chooses another task or stays home.
+- An extra school is built automatically (D-386) when there are more students
+  than teacher places across all schools and the queen can pay; placed per
+  D-381.
+- After the morning choice there are no activity changes during the school
+  day; deaths and moves happen before it (D-389), so a missing teacher
+  simply has no students that day.
+- First-teacher selection: D-387.
 
 ## Needed data-contract fields
 - school schedule/state (optional)

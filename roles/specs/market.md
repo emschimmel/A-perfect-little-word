@@ -1,13 +1,11 @@
-# Market (proposal)
+# Market
 
-Status: `Proposed` (D-51), related D-04/D-33
+Status: `Decided` (D-51, D-388), related D-04/D-33
 
 ## Rules
 - Trading requires a market (D-33 existing).
 - There is no market at game start. A first market is built automatically when
-  enough resources are available; its exact construction conditions remain open
-  (draft). D-347 states the queen pays costs for constructing a new building
-  (including markets); exact cost scope remains `TODO(design)`.
+  enough resources are available; see D-388 for conditions and cost (queen pays, D-347).
 - Workers may stop by the market after work; workers may buy until 10 in-game
   minutes before market closing (D-354). The queen may also buy at markets.
 - A market closes when the first seller needs to leave so they can be home in
@@ -15,7 +13,7 @@ Status: `Proposed` (D-51), related D-04/D-33
 - A buyer only buys when there is a seller offering something.
 - The seller chooses what to offer from goods available in their household,
   subject to existing queen-strictness rules (D-316). Competing sellers and
-  allocation of shared stock remain open.
+  stock allocation: D-355/D-388.
 - A seller at the market may also buy there; spend money carried first, then
   household money, so they may return home without money (D-354).
 - Children cannot buy anything at the market (D-87).
@@ -40,13 +38,11 @@ Status: `Proposed` (D-51), related D-04/D-33
   first. Sale money is received by the seller's household once the seller returns
   home (D-354). Workers earn coins through sales rather than additional coin
   wages; another household's purchase transfers existing money, while a queen
-  purchase injects money (D-229/D-295). Goods ownership and stock allocation
-  remain open.
+  purchase injects money (D-229/D-295). Goods belong to the seller's household (D-388).
 - No market buying/selling at night.
 - Food purchases enter the buyer's household or the queen's main-building
   inventory only on physical delivery; an arrival at 18:00 precedes dinner
-  (D-176/D-177/D-196). Other purchased goods' destination and trade settlement
-  details remain open (D-51).
+  (D-176/D-177/D-196). Other purchased goods go to the buyer's household on arrival home (D-388).
 - Crafted tools are sold via markets, and prices for listed crafts are in
   [crafted-goods.md](crafted-goods.md) (D-79).
 - Workers who want to buy have priority over the queen. She buys last and is
@@ -57,7 +53,7 @@ Status: `Proposed` (D-51), related D-04/D-33
   sellers physically present at that moment. Roll a seeded independent 75%
   purchase chance for each remaining offered unit (D-318). Unsold goods are
   goods physically offered at shopping time but not sold (D-354). Travel
-  feasibility and within-offer ordering remain open.
+  feasibility is tracked under DQ-01; ordering is D-355/D-360.
 
 ## Mockup interior (presentation only)
 - The market is hidden in the starter village. A mockup-only "Voorbeeldgebouwen
@@ -73,10 +69,16 @@ Status: `Proposed` (D-51), related D-04/D-33
   values; they do not decide seller selection, prices, ordering or end-of-day
   trading (all still open above).
 
-## Open (`TODO(design)`)
-- Base-price determination for any future goods not yet listed in D-79/D-317.
-- D-354/D-355 give market close/queen timing windows; travel-feasibility
-  calculation is tracked under DQ-01 (travel model), not as an open market rule.
+## Closed questions (D-388)
+- First market: built automatically once the village has an adult with a
+  tradable good in stock and the queen can pay the materials; it starts the
+  next day (D-386).
+- Cost: 10 coins plus D-310 level-1 materials, paid by the queen (D-386).
+- Purchased non-food goods go to the buyer's household stock on arrival home;
+  queen purchases go to the main building.
+- Goods offered belong to the seller's household (D-316, D-358).
+- Only goods in D-79/D-317 exist in v1 (D-380), so no further base prices.
+- Travel feasibility is tracked under DQ-01 (travel model).
 
 ## Decided (recorded here for context)
 - Base market prices for currently named goods are decided: food/raw

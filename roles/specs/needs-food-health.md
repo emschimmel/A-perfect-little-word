@@ -1,7 +1,6 @@
 # Needs / food / health
 
-Status: `Confirmed` for core food rules; assignment planning, travel and
-exceptional event ordering remain separate dependencies.
+Status: `Decided` (D-09, D-397).
 
 ## Purpose
 Define daily needs, starvation, and death conditions.
@@ -16,8 +15,7 @@ Define daily needs, starvation, and death conditions.
   Restaurants are a possible later-version idea, not v1 scope.
 - Gathered food must be brought home first. Distant tasks can be chosen only
   when return by 18:00 is guaranteed; activities and travel cannot overrun
-  this deadline (D-167). Travel calculations and no-reachable-task behavior
-  remain open.
+  this deadline (D-167). Travel: D-392.
 - Food brought home exactly at 18:00 is added to household inventory before
   the evening meal is allocated (D-172).
 - Shared return and reachability dependencies are tracked in
@@ -60,12 +58,11 @@ Define daily needs, starvation, and death conditions.
   for food; the mouse can eat only if at least 5 remains (D-187/D-293).
 - A villager dies immediately after four consecutive missed meals, regardless
   of household money; a complete meal resets the run (D-165). The queen cannot
-  die. Ordering against simultaneous events remains open.
+  die. Ordering: D-397.
 - A homeless villager cannot eat until housed again; missed meals count toward
-  D-165 separately from the two-day homelessness rule (D-168). Ordering of
-  coincident death deadlines remains open.
+  D-165 separately from the two-day homelessness rule (D-168). Coincident deaths: D-397.
 - Residents cannot be evicted, and normal moves require an available house;
-  homelessness is exceptional and its possible causes remain open (D-169).
+  homelessness is exceptional and it has no rule-based cause in v1 (D-169/D-385).
 - No house for 2 days -> worker death (draft line 74).
 - Queen cannot die.
 - A child normally needs an adult in the home (D-37). The queen-directed
@@ -74,13 +71,10 @@ Define daily needs, starvation, and death conditions.
   [population-lifecycle.md](population-lifecycle.md) for timer and adoption
   details.
 
-## Open (`TODO(design)`)
-- D-09 core food rules are decided. Work assignment planning, travel and
-  exceptional cross-system ordering remain separate dependencies.
-- Ordering when meals, death and other events happen at the same time (D-165).
-- D-334 settles the presence of another assigned adult; timing when that adult
-  leaves and other simultaneous events remain open.
-- Health/sickness system (not mentioned; do not invent).
+## Closed questions (D-397)
+- Ordering of meals, deaths and other same-time events: D-397.
+- An assigned adult who leaves: D-389(a).
+- There is no health or sickness system in v1.
 
 ## Needed data-contract fields
 - Food in house storage (exists).

@@ -1,6 +1,7 @@
 # World / map layout
 
-Status: `Proposed`
+Status: `Decided` (D-381). Discovery mechanics remain in
+[gathering-discovery.md](gathering-discovery.md) (D-66).
 
 ## Purpose
 Define what the map represents and which map behaviors are visual vs gameplay.
@@ -44,17 +45,13 @@ Define what the map represents and which map behaviors are visual vs gameplay.
   (D-60/D-65/D-200/D-201); do not assume all positions are purely visual.
 - Schedule visuals (work/school/home/night) must match simulation schedule rules.
 
-## Open (`TODO(design)`)
-- Map coordinate/layout system (fixed layout vs generated).
-- Building placement rules for new buildings.
-- Which other entities need simulated positions vs decorative animation;
-  cats, mice, houses and gatherer discovery already have gameplay-relevant
-  positions (D-65/D-179/D-200/D-201).
-- Gatherer discovery, visibility and exploration mechanics (D-66; see
-  [gathering-discovery.md](gathering-discovery.md)).
+## Closed questions
+- Layout system: starter buildings use fixed anchor points; new buildings are placed by the engine on a free spot with a fixed, seed-based rule (D-381).
+- Simulated positions: houses, buildings, villagers, cats, mice and gatherable resources. Decorative only: fish, birds, wild animals at the map side, weather, trees/bushes (D-381).
+- Gatherer discovery, visibility and exploration: not decided here; see D-66 in [gathering-discovery.md](gathering-discovery.md).
 
 ## Needed data-contract fields
-- Built building list/positions (if not fixed layout).
+- Built building list/positions (engine-placed new buildings, D-381).
 - Optional entity positions/states for richer simulation-driven map.
 
 ## Sources

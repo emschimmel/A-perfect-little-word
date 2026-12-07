@@ -1,7 +1,7 @@
 # Animals and wildlife
 
-Status: animal roles, hunting and food effects confirmed (D-89); details of
-individual animal systems are in the linked specifications.
+Status: `Decided` (D-89, D-398); individual animal systems are in the linked
+specifications.
 
 ## Rules
 - Chicken and coop requirements are in [chickens.md](chickens.md).
@@ -19,13 +19,12 @@ individual animal systems are in the linked specifications.
   can show them swimming and occasionally jumping.
 
 - Proposed seasons ([`seasons.md`](seasons.md)) can freeze the pond in winter
-  and add optional summer swimmers; interaction with fish (D-89) and movement is
-  `TODO(design)`.
+  and add optional summer swimmers; no effect on fish (D-89) or movement (D-390).
 
-## Open (`TODO(design)`)
-- Wild animal visual varieties and their distribution; the existing global
-  gatherable-object replenishment rules still apply (D-62/D-69).
-- Chicken lifecycle details are tracked in [chickens.md](chickens.md).
+## Closed questions (D-398)
+- Wild animal visual varieties and their distribution are presentation only;
+  the replenishment rules stay D-62/D-69.
+- Chicken details: [chickens.md](chickens.md) (D-395).
 
 ## Needed data-contract fields
 - Wildlife state needed to distinguish gatherable animals from decoration.

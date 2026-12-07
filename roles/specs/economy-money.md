@@ -1,6 +1,6 @@
 # Economy / money
 
-Status: `Proposed` (rules partially confirmed)
+Status: `Decided` (D-391)
 
 ## Purpose
 Define how currency enters, moves, and leaves the village.
@@ -11,7 +11,7 @@ Define how currency enters, moves, and leaves the village.
 - On a resident's death, household money and goods remain with the household;
   no personal inheritance is distributed (D-330). When a vacant house
   collapses, its remaining money and goods transfer to the queen's main
-  building (D-331); other household disappearance cases remain open.
+  building (D-331); other disappearance cases: D-389.
 - Each of the four starting adults receives 100 coins, pooled into each
   household: 200 coins per starting house before initial tax (D-146/D-319).
 - When an adult moves, old-household money stays there except for the
@@ -24,7 +24,7 @@ Define how currency enters, moves, and leaves the village.
   heavily regardless of her needs and has no spending limit (D-91). Gathering
   chests give 1,000 coins on a successful 0.5% roll per object actually
   gathered; credit the finder's current household at collection, with ordinary
-  debt repayment (D-84/D-296). A finder without an assigned house remains open.
+  debt repayment (D-84/D-296). A finder without a house: D-391.
 - Workers earn coins by selling their goods at markets, not through additional
   coin wages. The buyer pays the seller's household, with ordinary debt
   repayment. Another household's purchase transfers existing money; a queen
@@ -34,8 +34,7 @@ Define how currency enters, moves, and leaves the village.
   goods at day end (D-86).
 - Food bought at a market becomes available to the buyer's household only
   after the buyer physically brings it home (D-176); an arrival at 18:00 is
-  processed before the evening meal (D-177). Moving-food allowance interactions
-  remain open.
+  processed before the evening meal (D-177). Moving-food allowance: D-389.
 - Only teachers and builders receive a fixed payment, of 15 food per worker
   per day. Initially and at every level from friendly through very strict, the
   queen provides it. In extremely strict mode, she demands it from other households, prioritizing the one with
@@ -114,29 +113,19 @@ Define how currency enters, moves, and leaves the village.
   food (D-42). The queen starts with no other goods (D-320); her money remains
   unlimited. Houses built later start with zero food (D-155).
 
-## Open (`TODO(design)`)
-- D-02 monetary outflows and the wage-related tax exemption are decided
-  (D-226–D-238/D-241/D-248/D-249). Wage planning, underlying same-time event
-  ordering and property outside household stock remain separate questions
-  (D-330/D-331).
-- D-05 `v1`: Queen shopping timing, access and market/offer ordering;
-  per-unit purchase chance is decided (D-318).
-- Household budget spending limits outside the market and queen interactions.
-  Household property on death and vacant-house collapse is decided
-  (D-330/D-331); other disappearance cases remain open.
-- D-139/D-308: Resolve the exact wage-planning sequence and extraordinary
-  interruptions. The queen has finite food stock and buys/fetches food
-  herself (D-173/D-195/D-196); food sources beyond existing rules remain open.
-- D-04/D-295: Goods ownership, stock allocation and settlement details remain
-  open. D-296: How a homeless finder receives chest coins remains open.
-- D-347 funding change: exact coin costs for house upgrades; what "costs"
-  include for queen-funded new buildings and workplace upgrades (coins,
-  materials, or both); source/settlement timing; and reconciliation with
-  D-310/D-311/D-314/D-315/D-321/D-322 remain open.
-- Prices for any future goods not yet named in D-79/D-317 remain open. All
-  currently named goods have base prices (food/raw wood/iron/stone D-317;
-  crafted goods D-79/D-299), and D-267 specifies trading-skill effects on
-  actual sale prices.
+## Closed questions (D-391)
+- Chest finder without a house: not possible through a rule in v1 (D-385); in
+  an exceptional case the 1,000 coins go to the main building.
+- Wage planning: the morning plan (D-307) reserves the food wage for teachers
+  and builders from main-building stock; a shortage does not change the day's
+  choice and follows D-139.
+- The queen has no food sources beyond her finite stock and market purchases
+  (D-173/D-195/D-196).
+- Household spending limits: D-385. Goods ownership and settlement: D-388.
+  Construction costs: D-386. Prices: D-79/D-317 (only named goods exist, D-380).
+  Other household disappearance: D-389. Queen shopping: D-354/D-355/D-318.
+- Same-time event ordering for meals, tax, wage and market is tracked under
+  DQ-05.
 
 ## Needed data-contract fields
 - Household budget (exists).

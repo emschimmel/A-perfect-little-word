@@ -1,6 +1,6 @@
 # Engine ↔ UI Data Contract
 
-**Version 4 — draft.** Owner: simulation developer. Consumers: front-end and
+**Version 5 — draft.** Owner: simulation developer. Consumers: front-end and
 persistence. Changes are announced, never made silently; update this file and bump
 the version first.
 
@@ -9,6 +9,30 @@ child's age is their highest skill level; adult age is not decided.
 
 **v4 change (D-349):** added `WorkerView.isDead` so dead villagers remain
 visible in the worker table with a died remark, no job, and non-editable name.
+
+**v5 change (D-399, DQ-20/DQ-21):** adds the fields the closed specs need.
+The exact types live in
+[`GameCore/Sources/GameCore/Contract/WorldSnapshot.swift`](../../GameCore/Sources/GameCore/Contract/WorldSnapshot.swift)
+(typechecked; mock in `MockWorldSnapshot.swift`). The type listings below are the
+v4 baseline; where they differ, the v5 section and that file win.
+
+| Area | v5 addition | Decision |
+|------|-------------|----------|
+| Time/weather | `WorldSnapshot.season: SeasonView` (season, day in season, weather incl. snow/heatwave, temperature °C, slip chance, visual flags) | D-345, D-390 |
+| Positions | `GridPoint` on workers, houses, buildings; `destination`, `insideBuildingID`; no routes | D-392, D-393 |
+| Appearance | `BuildingAppearance` (wall colour, roof colour or nil, layout index) on houses, buildings, castle | D-376 |
+| Castle | `castle: CastleView` (drawbridge, queen room/activity/target, rooms with staff and chest count, jester) | D-367–D-375 |
+| Queen | `QueenView.strictness: QueenStrictness` (7 named levels); `dailyBudget` removed; `GameController.setQueenStrictness` | D-398 |
+| Market | `MarketView.prices: [ItemPrice]` (ResourceAmount shortcut removed), `isOpen`, `unusedDays` | D-31, D-388 |
+| School | `school: SchoolView` (teachers, pupils, in session, playground) | D-394 |
+| Coop | `coops: [CoopView]` with `CoopAnimalView`, eggs, broody days | D-395 |
+| Worker | `playing`, `sleeping`, `collectingEggs` activities; `knownObjectCount`, `hasUmbrella`, `isTanned` | D-390, D-393–D-395 |
+| Events | `EventKind` = full catalogue plus `slippedOnIce`; `message` replaced by `minuteOfDay`, `defaultSeverity`, `facts: [EventFact]`; `newEvents` + `latestEventID` in the snapshot (replaces the 200-event list); `GameController.events(matching:)` pages the full history | D-204–D-209, D-390 |
+
+Event settings (language, per-type subscriptions and severity overrides,
+filters) are local UI preferences, not part of the snapshot or the save
+(D-205/D-207/D-213). Severity shown to the player is the override or
+`defaultSeverity`. The UI renders and translates text from `kind` and `facts`.
 
 This is the only interface between the simulation and the front-end. The UI reads
 a `WorldSnapshot`; it never reads SQLite or calls engine rules. The persistence
@@ -172,7 +196,6 @@ public struct QueenView: Codable, Hashable, Sendable {
     public var mainBuildingLevel: Int
     public var moneySpentTotal: Int
     public var moneyEarnedTotal: Int
-    public var dailyBudget: Int         // set by main building level
     public var spentToday: Int
     public var food: Int
 }
@@ -189,10 +212,7 @@ public struct MarketView: Codable, Identifiable, Hashable, Sendable {
 }
 ```
 
-> `prices` needs a proper `ItemPrice { item: String; price: Int }` in an
-> agreed versioned contract revision. Crafting items are defined (D-297);
-> market and inventory details remain open. Do not ship the `ResourceAmount`
-> shortcut.
+> v5: `prices` is `[ItemPrice]` (`item`, `price`); the `ResourceAmount` shortcut is removed.
 
 ### Events
 
@@ -209,7 +229,7 @@ public struct GameEventView: Codable, Identifiable, Hashable, Sendable {
 
 ```swift
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 4 for this contract
+    public var schemaVersion: Int       // == 5 for this contract (v4 listing; see v5 section)
     public var day: Int                 // starts at 1
     public var dayProgress: Double      // 0...1 within the current day
     public var isPaused: Bool

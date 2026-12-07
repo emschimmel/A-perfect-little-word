@@ -1,6 +1,8 @@
-# Houses (proposal)
+# Houses
 
-Status: `Proposed` (D-14, D-36, D-37, D-45, D-47)
+Status: `Decided` (D-14, D-36, D-37, D-45, D-47, D-385). Strictness and
+family-transfer details live in `population-lifecycle.md` (D-92); construction
+project selection/cancellation lives in `construction-upgrades.md`.
 
 ## Rules
 - House is a residence (not workplace).
@@ -35,7 +37,7 @@ Status: `Proposed` (D-14, D-36, D-37, D-45, D-47)
   because it has no adult resident (D-144); child-safety rules still apply.
 - No house for 2 days -> worker death (draft line 74).
 - A resident cannot be evicted; normal moves require an available house and do
-  not cause homelessness. Exceptional causes remain open (D-169).
+  not cause homelessness. There are no exceptional causes in v1 (D-385).
 - A child normally cannot live without at least 1 adult in the home (D-37).
   After a queen-directed transfer to a house without an adult, the child can
   wait two in-game days for an adult to move in before dying (D-104), but the
@@ -45,7 +47,7 @@ Status: `Proposed` (D-14, D-36, D-37, D-45, D-47)
   specifies the two-day deadline.
 - At more strict, a house already containing two children cannot have another
   child added. Very and extremely strict handling of children and household
-  payments is specified in D-92; transfer and timing details remain open.
+  payments is specified in D-92; transfer and timing details are handled in `population-lifecycle.md`.
 - If a child remains in a house without parents or another assigned adult the
   one-day parentless death rule can apply (D-45/D-334). Official adoption
   costs 100 coins paid to the queen and requires one day's food for all
@@ -62,19 +64,13 @@ Status: `Proposed` (D-14, D-36, D-37, D-45, D-47)
   budget, residents, cats, and an unlabeled cat-add action column. List resident
   and cat names on separate lines; sort houses by level descending.
 
-## Open (`TODO(design)`)
-- Household spending limits and property outside household stock remain open;
-  household property on death and vacant-house collapse is decided (D-330/D-331).
-- Construction project selection and other cancellations. Base
-  costs/work use D-310/D-311; furniture upgrade behavior uses D-80/D-314;
-  paid materials on automatic completion or two idle days use D-322.
-  **Funding changed by D-347:** household pays coin cost + materials for house
-  upgrades; queen pays costs for new-building construction and workplace-building
-  upgrades. Exact coin amounts and what "costs" includes remain `TODO(design)`.
-- Move/adoption flow details.
-- D-80: Furniture ownership and counter timing, household-size changes and
-  birth-risk interactions. Interaction with D-347's house-upgrade coin/material
-  payment remains `TODO(design)`.
+## Closed questions (D-385)
+- Spending: no household spending limit; no property outside household stock in v1.
+- House upgrade cost: the household pays 10 coins x the new level plus the D-310 materials (D-347 funding otherwise unchanged).
+- Moves: the queen assigns an available house; the move takes effect at 00:00. Adoption follows D-45/D-109/D-110 without extra steps.
+- Furniture belongs to the house and stays when residents move; the upgrade counter counts only furniture in the house and resets to 0 at each level (D-292).
+- Birth chance and risk tolerance (D-80) are evaluated at the daily check using current furniture and residents.
+- Construction project selection and cancellation: see `construction-upgrades.md`.
 
 ## Needed data-contract fields
 - `emptyDays` (for collapse timing)

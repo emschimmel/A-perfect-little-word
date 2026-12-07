@@ -1,8 +1,6 @@
 # Farms
 
-Status: `Confirmed` for core farm rules (D-52/D-337–D-341). General
-assignment, travel, interrupted work and construction placement remain
-separate implementation dependencies.
+Status: `Decided` (D-52/D-337–D-341, D-398).
 
 ## Rules
 - Multiple farms can exist.
@@ -69,13 +67,11 @@ clicked in the farm table. The old separate name/type editor is replaced.
   are presentation examples, not balance data. The type selector remains
   mockup-only and does not establish player control (D-52).
 
-## Separate dependencies (`TODO(design)`)
-- General job assignment, type-selection policy and queen interventions.
-- Exact workday-end time, travel and production during interrupted work; see
-  [travel-distances.md](travel-distances.md) for shared movement dependencies.
-- Temporary workplace stock and exceptional transfers, including existing
-  food not yet brought home if a farm collapses.
-- General project selection and map placement.
+## Closed dependencies (D-398)
+- Assignment and queen interventions: D-387/D-398. Travel: D-392.
+- Interrupted work gives no output that day (D-396).
+- Food not yet brought home when a farm collapses is lost.
+- Project selection: D-386; placement: D-381.
 
 ## Needed data-contract fields
 - Farm building/entity list (if farms become separate entities)
