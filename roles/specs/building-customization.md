@@ -74,7 +74,7 @@ to `GameController`.
 
 ## Contract delta — applied in v5 (D-399)
 
-See `roles/shared/data-contract.md` v5 and `Contract/WorldSnapshot.swift`. The sketch below is the original proposal; it adds:
+See `roles/shared/data-contract.md` v5 and `WorldSnapshot.swift`. The sketch below is the original proposal; it adds:
 
 ```swift
 public var appearances: [BuildingAppearanceView] // sorted by buildingID
@@ -116,7 +116,7 @@ update, feasibility re-check, persistence store, and QA scenarios below.
 | `swiftc -typecheck`, macOS 14 target, model + SwiftUI files | ✅ no errors |
 | Pure assertions (five skins, ordered updates) | ✅ pass |
 | XCTest file | ⚠️ added, not run: no `Package.swift` and no XCTest in Command Line Tools |
-| Running window / visual check | ⚠️ not done: Xcode not installed on either Mac |
+| Running window / visual check | ⚠️ not done: run the built `.app` once the app target exists (no Xcode, D-400) |
 
 ## Sources
 
@@ -124,7 +124,7 @@ update, feasibility re-check, persistence store, and QA scenarios below.
 - [`../04-front-end-developer.md`](../04-front-end-developer.md): door-triggered overlays, editable names, no game logic in views.
 - [`../01-game-designer.md`](../01-game-designer.md): D-21 player agency, D-210/D-211 local saves.
 - [`building-customization.swift`](../../GameCore/Sources/GameCore/BuildingCustomization.swift) and
-  [`CastleViews.swift`](../../AIGame/Castle/CastleViews.swift).
+  [`CastleViews.swift`](../../App/Sources/APerfectLittleWorld/Castle/CastleViews.swift).
 - [`castle-court.md`](castle-court.md): castle popup shares the same door-action rule.
 
 ## Mockup additions 2026-12-07 (proposals, not decisions)

@@ -95,7 +95,7 @@ the UI.
 
 ## Contract delta — applied in v5 (D-399)
 
-See `roles/shared/data-contract.md` v5 and `Contract/WorldSnapshot.swift`. The sketch below is the original proposal; it adds:
+See `roles/shared/data-contract.md` v5 and `WorldSnapshot.swift`. The sketch below is the original proposal; it adds:
 
 ```swift
 public var season: SeasonView
@@ -152,10 +152,10 @@ re-check, persistence of season/day/weather state, and QA scenarios below.
 
 | Check | Result |
 |-------|--------|
-| `swiftc -typecheck`, macOS 14 target, new model + SwiftUI files | ✅ no errors; the preliminary `VillageData.swift` still has pre-existing errors and was excluded |
+| `swiftc -typecheck`, macOS 14 target, new model + SwiftUI files | ✅ no errors |
 | Pure assertions (cycle, weather determinism, profiles) | ✅ pass |
 | XCTest file | ⚠️ added, not run: no `Package.swift` and no XCTest in Command Line Tools |
-| Running window / visual check | ⚠️ not done: Xcode not installed on either Mac |
+| Running window / visual check | ⚠️ not done: run the built `.app` once the app target exists (no Xcode, D-400) |
 
 ## Sources
 

@@ -90,8 +90,8 @@ separate `Persistence` module.
 ## File location
 
 ```
-~/Library/Application Support/AIGame/games/<game-id>/game.sqlite
-~/Library/Application Support/AIGame/games/<game-id>/backups/
+~/Library/Application Support/A Perfect Little World/games/<game-id>/game.sqlite
+~/Library/Application Support/A Perfect Little World/games/<game-id>/backups/
 ```
 
 This per-game layout is an implementation proposal; the required isolation and

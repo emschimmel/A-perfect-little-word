@@ -6,8 +6,8 @@ SwiftUI on the two target Macs (macOS 14+).
 **Method:** typecheck and link a prototype view using the same types, tables,
 clock, popovers and inspector; inspect the installed SDK and toolchain.
 
-The API check ran on the planning Mac. The front-end Mac is macOS 14+ but does not
-have Xcode yet, so its visual checks are still pending.
+The API check ran on the planning Mac. The front-end Mac is macOS 14+; Xcode is not used (D-400),
+so its visual checks are done by running the built `.app`.
 
 The original prototype did not cover D-210–D-216's settings, multiple saved
 games, exact mid-day save and restoration, or save management. Those require a
@@ -15,9 +15,9 @@ versioned contract revision and fresh feasibility and visual checks.
 
 ## Contract v5 (D-399)
 
-`Contract/WorldSnapshot.swift` and `MockWorldSnapshot.swift` typecheck with
+`WorldSnapshot.swift` and `MockWorldSnapshot.swift` typecheck with
 `swiftc -typecheck -parse-as-library` against the macOS 14 target. Not run, not
-previewed and no visual check: no Xcode. Settings, multiple saved games and
+previewed and no visual check yet (no app target; no Xcode, D-400). Settings, multiple saved games and
 exact mid-day saves (D-210–D-216) still have no contract type; they belong to
 the app/persistence layer.
 
@@ -29,10 +29,10 @@ types compiles cleanly against the macOS 14 API level.
 
 Two practical points:
 
-1. **Xcode is not installed on either Mac.** The planning Mac has only the
-   Command Line Tools; the front-end Mac still has to install Xcode. The code
-   compiles with `swiftc`, but running the app, SwiftUI Previews, asset catalogs
-   and app packaging need Xcode. This is the one hard prerequisite.
+1. **No Xcode (D-400).** The app is a SwiftPM executable wrapped into a `.app`
+   by a script and ad-hoc signed; a spike showed a SwiftUI window opens this
+   way. SwiftUI Previews and asset catalogs are unavailable; icons go through
+   the build script.
 2. A handful of behaviours need a specific shape (popover anchor, separate clock,
    skills sort key). All are small design decisions, not blockers; they are now
    reflected in brief 04 and the contract.
@@ -42,10 +42,10 @@ Two practical points:
 | Check | Result |
 |-------|--------|
 | Planning Mac | MacBook Pro, arm64, macOS **26.6.2** |
-| Front-end Mac | macOS **14 or newer**, Xcode pending install |
+| Front-end Mac | macOS **14 or newer**, Command Line Tools only |
 | Swift | **6.3.3**, target `arm64-apple-macosx26.0` |
 | macOS SDK | **26.5**, via Command Line Tools |
-| Xcode | ❌ not installed on either Mac (`/Library/Developer/CommandLineTools` is active here) |
+| Xcode | not used (D-400) (`/Library/Developer/CommandLineTools` is active here) |
 | Prototype typecheck, deployment target **macOS 14** | ✅ no errors or availability warnings |
 | Prototype link | ✅ arm64 Mach-O executable (542 KB) |
 
@@ -111,7 +111,7 @@ decision or prerequisite.
 | Accessibility | ✅ | needs labels on custom cells (work item, not a blocker) |
 | User-resizable columns | ⚠️ | widths can be set; native drag-resize must be confirmed visually in M1 |
 | 200 workers scrolling | ⚠️ | expected fine; measure in M2 with the soft cap |
-| App icon / default size | ✅ | asset catalog via Xcode |
+| App icon / default size | ✅ | icon file added by the build script |
 | Relaunch shows the same view | ✅ | snapshot from persistence; no extra UI state |
 | UI never reads SQLite or rules | ✅ | contract supports it |
 | Target OS | ✅ | macOS 14+ on both Macs (planning Mac: 26.6.2; front-end Mac: 14+) |
@@ -122,14 +122,14 @@ decision or prerequisite.
 - Contract: added optional `studyingSkill` and `earnedYesterday`.
 - Contract: added an "allowed UI computations" section (formatting/sorting yes,
   rules no).
-- Brief 04: Xcode prerequisite, verified constraints, split clock, skills sort
+- Brief 04: no-Xcode build, verified constraints, split clock, skills sort
   key, popover/inspector guidance, column-resize check.
 
 ## Risks and mitigations
 
 | Risk | Mitigation |
 |------|------------|
-| Xcode download/install is large | Install once on the front-end Mac before M0; nothing else can replace it for running/previewing |
+| No SwiftUI Previews | Run the `.app` through `scripts/build-app.sh`; compare with the mockup |
 | Visual behaviours unverified by compile | Confirm in M1 on the front-end Mac: tooltips, column drag, popover anchoring |
 | Two Macs might behave differently | Both target macOS 14+; dev uses newer OS versions, so test once on the older macOS available |
 | Table redraw cost at population cap | Soft cap 200 (D-22), compact skills cell, measure in M2 |
@@ -140,7 +140,7 @@ decision or prerequisite.
 ## Re-running the check
 
 Recreate a small prototype (or use the real app) and run the two commands above
-with a deployment target of macOS 14. For a full visual check, open the project in
-Xcode on the front-end Mac and compare against milestone M1. The pass condition is:
+with a deployment target of macOS 14. For a full visual check, run the built `.app`
+on the front-end Mac and compare against milestone M1. The pass condition is:
 all four required tables render, a day advances with one snapshot, and no table
 redraws every second. Repeat once on the designer's Mac before accepting v1.

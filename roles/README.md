@@ -19,6 +19,7 @@ draft has an owner below — nothing was dropped.
 Shared documents:
 
 - [specs/README.md](specs/README.md) — element specs, open questions and balance tables.
+- [shared/v1-build-plan.md](shared/v1-build-plan.md) — step-by-step commands to build the real v1.
 - [specs/travel-distances.md](specs/travel-distances.md) — shared travel and
   distance rules and unresolved movement dependencies.
 - [shared/glossary.md](shared/glossary.md) — one name for each concept.
@@ -106,27 +107,22 @@ mock snapshots first (see milestone M1 in brief 04).
   are maintained in brief 01 and `specs/`. The HTML mockup and preliminary Swift
   data files exist; there is no completed engine or buildable app.
 - The UI brief has been typechecked and linked against the macOS 14 API level on
-  the planning Mac — it is feasible. The front-end Mac (macOS 14+) still needs
-  Xcode installed before it can run or preview the app; the planning Mac has only
-  Command Line Tools. See [shared/ui-feasibility.md](shared/ui-feasibility.md).
-- **Incomplete for a complete simulation:** shared travel and pathfinding,
-  task assignment, market timing and allocation, and other detailed rules
-  remain open. Money sources, core crafting and production, key prices and
-  autonomy priority direction are recorded; check the designer backlog and
-  relevant specs for unresolved dependencies.
+  the planning Mac — it is feasible. Neither Mac uses Xcode (D-400): the app is built
+  with SwiftPM and a build script; there are no SwiftUI Previews. See [shared/ui-feasibility.md](shared/ui-feasibility.md).
+- **Incomplete for a complete simulation:** the engine, persistence and app are not built. All design specs are decided
+  (D-399 is the latest); balance numbers still need playtesting.
 - **Not blocked:** front-end can start today with mock data; persistence schema
   can be drafted from the data contract; QA can write the test scenarios.
 
 ## First-day checklist per role
 
-- **Designer:** read 01 and the relevant specs, resolve the remaining open
-  decisions and balance details before implementation.
+- **Designer:** read 01 and the relevant specs, answer implementation questions and tune balance numbers during playtests.
 - **Simulation:** read 01 + 02 + the contract, create the `GameCore` package and
   a day loop with placeholder rules clearly marked `TODO(design)`.
 - **Persistence:** read 03 + the contract, create the database file and the
   first schema migration.
-- **Front-end:** install Xcode, clone the private repo (see the root
+- **Front-end:** clone the private repo (see the root
   [`README.md`](../README.md)), read 04 + the contract, get a blank SwiftUI window
-  running, then build the Workers table with mock data.
+  running through `scripts/build-app.sh`, then build the Workers table with mock data.
 - **QA:** read 05, turn each draft rule into a test case, and flag rules that
   cannot be tested yet because the designer has not decided them.

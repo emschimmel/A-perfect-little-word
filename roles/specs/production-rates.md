@@ -17,11 +17,11 @@ Define how much work produces per day/tick and how inputs convert to outputs.
   than yield per collected object (D-271/D-273/D-304). Gathering and hunting
   workplace levels do not change per-worker yield; their additional worker
   slots can increase total output (D-78/D-302).
-- Each kind starts with four objects. A kind collected that day gains one;
-  every uncollected kind gains a random 0–4. Exact replenishment timing remains
-  open. These additions are available the
-  following day, up to 50 map objects per kind (D-69). If fewer than two are available at the day's start, choose
-  another occupation or learn instead; no partial gathering (D-62).
+- Each kind starts with four objects. A kind collected that day gains one; every
+  uncollected kind gains a random 0–4. These additions are available the
+  following day, up to 50 map objects per kind (D-69). If fewer than two are
+  available at the day's start, choose another occupation or learn instead; no
+  partial gathering (D-62).
 - Crafting consumes **10 input per worker/day**, if available. Output varies by
   skill and building level according to D-76 below; each output unit is one
   finished item (D-297).

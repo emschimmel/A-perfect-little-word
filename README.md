@@ -5,11 +5,10 @@ gather materials, learn skills, live in houses with shared budgets, and trade; a
 queen spends money from the main building. One in-game day lasts 5 real minutes.
 Version 1 is an autonomous simulation with a village map and tables.
 
-**Status: design and prototype.** Preliminary Swift data and mock-data files
-exist in `GameCore/`, and the interactive
+**Status: design and prototype.** The Swift package `GameCore/` (contract v5 and mock) exists, and the interactive
 [HTML mockup](mockups/dorp-kaart-voorbeeld.html) can be opened locally in a
-browser. There is no Xcode project, Swift package manifest, completed game
-engine or database yet; the macOS game is not buildable or runnable. The mockup
+browser. The `GameCore` Swift package (contract v5 + mock) builds, but there is
+no app target, completed game engine or database yet; the macOS game is not buildable or runnable. The mockup
 is not the game and does not save edits on reload. The original request is
 [first-draft.md](first-draft.md); the work is split by role in [roles/](roles/).
 AI agents must read [AGENTS.md](AGENTS.md) first.
@@ -24,10 +23,10 @@ chests are demo proposals listed in
 ## Requirements
 
 - **Two Macs**, both on macOS 14 or newer (decision D-27).
-- **Xcode** on each Mac that builds or runs the app. It is not installed on either
-  Mac yet. Install it from the App Store, launch it once, and accept its terms.
-- **Command Line Tools** (`xcode-select --install`) for `swift test`; already
-  present on the planning Mac.
+- **No Xcode** (decision 2026-12-07). Only the **Command Line Tools**
+  (`xcode-select --install`) are needed: they build the Swift packages, run the
+  tests and build the app with SwiftPM. The app is called **A Perfect Little
+  World**, is for private use only, and never goes to the App Store.
 - A **private** git remote for sharing source (decision D-26). Never make it
   public. Before the first push, confirm the remote's visibility is private; if
   it shows Public, stop and ask.
@@ -58,11 +57,10 @@ chests are demo proposals listed in
 
 ## First-time setup on a Mac
 
-1. Install Xcode from the App Store and launch it once. Confirm the active
-   developer directory points at Xcode:
+1. Install the Command Line Tools if missing and check Swift:
 
    ```sh
-   xcode-select -p          # should print /Applications/Xcode.app/Contents/Developer
+   xcode-select --install   # skip if already installed
    swift --version
    ```
 
@@ -77,12 +75,21 @@ chests are demo proposals listed in
    clone that private repository; if you do not have the URL, ask the designer.
    Never point it at a public repository.
 
-3. Once the Xcode project exists, open `AIGame.xcodeproj` and run the `AIGame`
-   scheme. Once the Swift package manifest and logic exist, pure logic can be
-   tested without Xcode:
+3. Once the app target exists, `scripts/build-app.sh` builds
+   `A Perfect Little World.app`; open it with `open`. The `GameCore` package
+   can already be tested:
 
    ```sh
    swift test --package-path GameCore
+   ```
+
+   With only the Command Line Tools, Swift Testing needs extra flags:
+
+   ```sh
+   D=/Library/Developer/CommandLineTools
+   F=$D/Library/Developer/Frameworks; L=$D/Library/Developer/usr/lib
+   swift test --package-path GameCore -Xswiftc -F -Xswiftc $F \
+     -Xlinker -F -Xlinker $F -Xlinker -rpath -Xlinker $F -Xlinker -rpath -Xlinker $L
    ```
 
 ## Daily workflow (two Macs)
@@ -108,7 +115,7 @@ never commit:
 - Saves and databases for all game instances: `game.sqlite*`,
   `game.corrupt-*.sqlite`, `backups/`
 - Build output: `DerivedData/`, `build/`, `.build/`, `.swiftpm/`
-- Personal Xcode state: `xcuserdata/`, `*.xcuserstate`
+- Build output: `.build/`, `build/`, `*.app`
 - Secrets: `.env`, certificates, provisioning profiles
 - `.DS_Store`
 

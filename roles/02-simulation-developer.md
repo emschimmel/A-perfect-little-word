@@ -60,7 +60,7 @@ From [`../first-draft.md`](../first-draft.md); numbers come from brief 01.
    15 food per worker per day; D-139/D-140 specify the provider at each
    strictness level. No additional coin wages; sales go to the seller's
    household and chest finds to the finder's household, subject to debt rules
-   (D-295/D-296). Market and food-payment details remain open. The house
+   (D-295/D-296). The house
    pools money into a household budget; the queen has no spending limit (D-91).
 6. **Housing.** Capacity 2 → 6, tax, household inventory, budget; no house for
    2 days → death; four consecutive missed meals → death regardless of money
@@ -81,8 +81,7 @@ From [`../first-draft.md`](../first-draft.md); numbers come from brief 01.
    A house is empty when nobody is assigned to live there; workplaces are
    unused when nobody works there that day. Evaluate the specified D-88
    events; house vacancy and workplace counters, collapse timing and
-   exceptions are specified in D-281–D-289. Building-specific work eligibility
-   remains open. New buildings appear automatically.
+   exceptions are specified in D-281–D-289. Building-specific work eligibility follows D-283/D-398. New buildings appear automatically.
 10. **Time.** Choose work once per day, with existing school and errand
     exceptions (D-307). One in-game day takes 5 real minutes at 1×; the
     simulation tracks the in-game clock, timed events and in-progress movement
@@ -99,8 +98,7 @@ breakfast begins at 06:00, school runs 07:00–14:15, and dinner begins at
 pencil roll (D-259/D-290); food wages and qualifying food deliveries at
 18:00 precede dinner (D-172/D-175/D-177/D-306). Workers have purchase priority
 over the queen (D-86). Specific mouse, collapse and tax ordering is in the
-relevant specs. Birth timing and unrelated simultaneous-event ordering remain
-open; D-88's reevaluation events do not establish birth timing.
+relevant specs. Birth timing and simultaneous-event order follow D-397/D-389.
 
 Emit events as they occur and support mid-day snapshots and game over
 (D-204–D-209/D-211). Document the final resolved ordering in code and here
@@ -112,8 +110,7 @@ Version 1 is autonomous; optional renaming and queen strictness are player
 settings (D-54/D-58). Strictness defaults to friendly; intervention tiers and
 unresolved interactions are recorded in D-90. Prioritize survival first,
 then household support, then village needs such as education (D-336).
-Queen intervention follows the relevant strictness rules; exact triggers,
-conflicts, tie-breaking and assignment algorithm remain open. Work is chosen
+Queen intervention follows the relevant strictness rules; triggers, conflicts and tie-breaking follow D-387/D-398. Work is chosen
 once per day (D-307). Keep the eventual policy separate from the event loop;
 do not invent missing choices.
 
@@ -136,10 +133,9 @@ GameCore (Swift package)
 - **Value snapshots:** the engine produces an immutable `WorldSnapshot`; the UI
   never mutates it. Expose a complete state at any clock time for exact saves,
   including in-progress work, movement, counters and RNG (D-211).
-- **Travel:** the engine owns gameplay-relevant positions and movement. Shared
-  speed, route calculation and reachability remain open; see
-  `specs/travel-distances.md`. Coordinate a versioned contract revision for
-  the display data instead of letting the UI determine movement.
+- **Travel:** the engine owns gameplay-relevant positions and movement. Speed,
+  routes and reachability are decided in D-392 (`specs/travel-distances.md`);
+  display data is in contract v5 (`GridPoint`, `destination`).
 - **Events:** emit the structured, language-neutral records in
   `specs/events-log.md` as actions occur (D-204–D-209). Retain complete game
   history, expose it newest first via a paged interface, and deliver new
@@ -195,7 +191,7 @@ implementation; the UI still must not call engine advancement directly.
 
 ## Deliverables
 
-- `GameCore` package with tests, buildable without Xcode UI.
+- `GameCore` package with tests, buildable with the Command Line Tools.
 - A documented day order and autonomy policy.
 - Event log and snapshot that satisfy the data contract.
 - A short `GameCore/README.md` with how to run the tests.

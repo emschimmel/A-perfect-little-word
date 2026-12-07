@@ -19,14 +19,12 @@ Define what the map represents and which map behaviors are visual vs gameplay.
   outside the village where possible. Zooming out reveals more surrounding
   terrain instead of leaving unused space (D-65).
 - Resources may exist outside a gatherer's sight and cannot be gathered until
-  discovered while walking; map zoom does not determine discovery (D-65).
-  Higher relevant skill increases sight distance and thus the chance of finding
-  resources (D-67); D-273 specifies the sight-distance formula. Exploration
-  and knowledge sharing remain open (D-66).
+  discovered while walking; map zoom does not determine discovery (D-65). Higher
+  relevant skill increases sight distance and thus the chance of finding
+  resources (D-67); D-273 specifies the sight-distance formula.
 - An unreachable workplace causes a worker to seek other work, a closer
-  workplace in the same field or a move, subject to existing rules (D-294).
-  Map scale, paths, travel times and alternative-selection policy remain open;
-  see [travel-distances.md](travel-distances.md).
+  workplace in the same field or a move, subject to existing rules (D-294). see
+  [travel-distances.md](travel-distances.md).
 - Houses are compact/small to leave room for more town space.
 - People/cats/chickens visible with distinct looks and name labels.
 - Movement: roam naturally, do not loop in same spot, do not walk backward, do not walk over water; chickens/kuikens may pause to peck.
@@ -34,10 +32,10 @@ Define what the map represents and which map behaviors are visual vs gameplay.
 - Wild animals appear at side of map.
 - Day/night visuals: night dim, lights on in houses, people inside sit in front of windows; chickens in coop at night. Sun/moon indicator is shown next to the clock (not on the map).
 
-- Seasonal visuals are proposed in [`seasons.md`](seasons.md): sunny summer,
+- Seasonal visuals are specified in [`seasons.md`](seasons.md): sunny summer,
   autumn leaves and colors, winter snow/bare trees/frozen pond, spring nests.
-  Weather chances, umbrellas and activities remain open; no season data is in
-  contract v2.
+  Weather, umbrellas and activities are decided (D-390); season data is in
+  contract v5.
 
 ## Gameplay-impacting notes (need designer confirmation)
 - Building existence/placement on map must reflect real built state.

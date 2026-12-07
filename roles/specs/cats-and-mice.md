@@ -48,11 +48,9 @@ This is a specification, not an implemented simulation.
   cutoff. Longer distances take longer to travel (D-179). It eats exactly 5;
   if none qualifies, it eats nothing. It dies after two consecutive nights
   without food, and eating resets the counter (D-178).
-- Mice move at half an adult's speed (D-191). Absolute adult speed, map scale
-  and route calculation remain open.
-  Cats and mice cannot be hunted by workers, although cats
-  still catch mice. Their appearance is for entertainment; food loss and
-  catching are gameplay effects.
+- Mice move at half an adult's speed (D-191). Cats and mice cannot be hunted by
+  workers, although cats still catch mice. Their appearance is for
+  entertainment; food loss and catching are gameplay effects.
 - Mice eat one at a time against the current stock. If a house has less than 5
   left, the next mouse seeks another suitable house (D-180). A mouse arriving
   to find insufficient food seeks the nearest currently eligible house again

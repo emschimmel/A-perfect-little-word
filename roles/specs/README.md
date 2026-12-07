@@ -23,7 +23,8 @@ Purpose: make gameplay manageable by splitting rules into small, element-specifi
 - `buildings.md` — confirmed core building use, vacancy and collapse; Decided (D-398)
 - `houses.md` — housing, household rules, collapse/adoption constraints; decided (D-385)
 - `construction-upgrades.md` — build/upgrade costs, duration, levels. Decided (D-386)
-- `skills.md` — confirmed core skill effects, growth and learning; cross-system dependencies remain open. Decided (D-396)
+- `skills.md` — confirmed core skill effects, growth and learning. Decided
+  (D-396)
 - `professions.md` — jobs/assignments and queen influence. Decided (D-396)
 - `jobs-assignment-ai.md` — autonomous assignment and queen strictness. Decided (D-387)
 - `population-lifecycle.md` — birth, aging, death, adoption. Decided (D-389)

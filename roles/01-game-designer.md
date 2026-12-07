@@ -52,7 +52,7 @@ De uitgewerkte regels zijn per element losgetrokken naar `roles/specs/`:
 
 | You own | You do not own |
 |---------|----------------|
-| Game rules and priorities | Swift code or Xcode setup |
+| Game rules and priorities | Swift code or build setup |
 | All balance numbers (costs, rates, prices, capacities) | Database schema |
 | The decision log in this document | Screen layout and colours |
 | Acceptance of a version | Writing tests (QA does, from your rules) |
@@ -81,7 +81,7 @@ the exact wording. This is the one-page version.
 - **Resources:** wood, iron, stone, animals and plants (the latter two become
   food). Money is the internal currency. Wood, iron and stone crafts consume
   their respective raw materials; upgrades require bricks instead of raw stone
-  (D-79), with exact material interactions still open.
+  (D-79), with material interactions per D-396.
 - **Money:** workers earn coins by selling goods at markets, with no separate
   skill-match wage bonus (D-272/D-295). A house pools money into one household
   budget; children cannot buy at markets (D-87). Four consecutive missed meals
@@ -130,7 +130,7 @@ the exact wording. This is the one-page version.
   have (D-33).
 - **Time:** 1 in-game day = 5 real minutes at 1×. The draft's chosen work/study
   task lasts a day; market buying takes no time (D-33), and school-age children
-  may play after school (D-87). Exact clock/task ordering remains open.
+  may play after school (D-87).
 - **UI:** the draft calls for four tables — workers, houses, other buildings,
   main building — with the columns listed in lines 125–150. Later requests add a
   map and other views; see the front-end brief.
@@ -183,20 +183,18 @@ release. Recommended answers are suggestions only.
 
 ### Economy
 
-- **D-01 `resolved` — Where does money enter the economy?** Starter budgets,
-  the queen's market purchases and gathering chests provide money
-  (D-146/D-44/D-84/D-295/D-296). Workers earn money by selling their goods,
-  not through additional coin wages; teachers and builders have their separate
-  15-food payment (D-139/D-140). Starting amounts are decided (D-319/D-320);
-  detailed market rules and food-payment planning remain open under D-04/D-05
-  and the relevant assignment and timing specifications.
-- **D-02 `resolved` — Money leaving households.** Housing tax, debt,
-  collection and market fees are specified in D-226–D-238; taxes, adoption
-  fees and D-92 charges go to the queen, and sale income to the seller.
-  Money is not destroyed as a payment (D-236). D-241/D-248/D-249 specify
-  the unpaid-wage exemption and later collection. Exact wage planning and
-  exceptional interruptions remain separate. Household property on death and
-  vacant-house collapse is specified in D-330/D-331; other cases remain open.
+- **D-01 `resolved` — Where does money enter the economy?** Starter budgets, the
+  queen's market purchases and gathering chests provide money
+  (D-146/D-44/D-84/D-295/D-296). Workers earn money by selling their goods, not
+  through additional coin wages; teachers and builders have their separate
+  15-food payment (D-139/D-140). Starting amounts are decided (D-319/D-320).
+- **D-02 `resolved` — Money leaving households.** Housing tax, debt, collection
+  and market fees are specified in D-226–D-238; taxes, adoption fees and D-92
+  charges go to the queen, and sale income to the seller. Money is not destroyed
+  as a payment (D-236). D-241/D-248/D-249 specify the unpaid-wage exemption and
+  later collection. Exact wage planning and exceptional interruptions remain
+  separate. Household property on death and vacant-house collapse is specified
+  in D-330/D-331.
 - **D-03 `resolved` — Core crafting goods.** Product thresholds, prices and
   effects are in D-79 and `specs/crafted-goods.md`; D-297–D-301 specify
   discrete output, ingredients, decorations, farm thresholds and tool lifetime.
@@ -207,15 +205,12 @@ release. Recommended answers are suggestions only.
   (D-316). Food, wood, iron and stone have a base price of 10 coins per unit
   (D-317). D-347 changes funding: the queen pays costs for constructing a new
   building (including the first market) and for workplace-building upgrades;
-  households pay coin cost + materials for house upgrades. Exact coin costs and
-  what "costs" includes remain open. Builder selection, seller selection and
-  trade timing remain open. Trading skill changes prices under D-267; workers
-  have purchasing priority over the queen (D-86).
+  households pay coin cost + materials for house upgrades. Trading skill changes
+  prices under D-267; workers have purchasing priority over the queen (D-86).
 - **D-05 `v1` — Queen purchases.** D-91 removes the shopping list and spending
   limit: her buying is not constrained by her needs. She buys only from markets,
-  after workers, and is likely to buy unsold stock at day end (D-86); the
-  chance is 75% per remaining offered unit (D-318). Exact timing, access and
-  the definition of luxury for other rules remain open.
+  after workers, and is likely to buy unsold stock at day end (D-86); the chance
+  is 75% per remaining offered unit (D-318).
 - **D-06 `resolved` — Starting money and goods.** Each starter receives
   100 coins pooled into household budgets (D-319); the queen starts with
   100 food and no other goods (D-43/D-320), and has unlimited money (D-91).
@@ -226,9 +221,9 @@ release. Recommended answers are suggestions only.
   resident and school capacities; D-310/D-311 specify common builder-led
   material costs and work by target level. D-313/D-314 specify farm materials
   and furniture upgrades. Funding is changed by D-347 (household pays coin +
-  materials for house upgrades; queen pays costs for new buildings and
-  workplace upgrades); exact coin costs and "costs" scope remain open.
-  Selection, interruptions and type-specific rules remain separate dependencies.
+  materials for house upgrades; queen pays costs for new buildings and workplace
+  upgrades). Selection, interruptions and type-specific rules remain separate
+  dependencies.
 - **D-08 `resolved` — Core production rates.** Gathering yields are fixed per
   object and gathering-building levels add worker slots, not yield
   (D-40/D-74/D-153/D-302). Farms and crafting use the per-worker D-76
@@ -248,73 +243,63 @@ release. Recommended answers are suggestions only.
   D-76, D-259/D-265/D-267/D-268/D-271–D-274. Implementation still depends on
   other open production, tool, job and school details.
 - **D-11 `resolved` — Learning formula.** Base rate and full-day school/teacher
-  progression are decided in D-258/D-259. Students learn one skill per day
-  and do not work after school that day (D-257); teacher assignments and
-  exceptional activity changes remain open.
+  progression are decided in D-258/D-259. Students learn one skill per day and
+  do not work after school that day (D-257).
 - **D-12 `v1` — Builder work.** D-268 specifies skill contributions, and
-  D-310/D-311 specify base work and costs. Consecutive work is permitted but
-  not required (D-85/D-346). D-347 changes funding: household pays coin cost +
-  materials for house upgrades; queen pays costs for new-building construction
-  and workplace-building upgrades. Committed materials are not returned on
-  automatic completion or two idle days (D-322), but D-347's funding split and
-  coin costs need reconciliation. Exceptional interruptions and exact project
-  timing remain open.
+  D-310/D-311 specify base work and costs. Consecutive work is permitted but not
+  required (D-85/D-346). D-386 sets funding: the queen pays 10 coins × target
+  level plus the D-310 materials for new buildings and workplace upgrades; a
+  household pays for its own house upgrade. Committed materials are not returned
+  on automatic completion or two idle days (D-322).
 - **D-13 `v1` — Resource nodes.** Finite map objects and their daily
   replenishment are decided in D-62/D-69; population does not change the
-  replenishment rate (D-323). First arrival gets a contested object (D-324);
-  discovery, timing and handling a lost target remain open (D-63/D-66).
-- **D-14 `v1` — Storage.** Storage capacity for currency and resources is infinite
-  (D-47). The draft places gathered resources in the worker's house and checks
-  crafting input in the household inventory. Households store resources and
-  crafted goods; there is no separate warehouse in v1 (D-325). Crafting
-  buildings have no storage; materials come from the crafting worker's
-  household and sale income goes to that worker's household (D-348). Transfers
-  and exceptions remain open.
+  replenishment rate (D-323). First arrival gets a contested object (D-324).
+- **D-14 `v1` — Storage.** Storage capacity for currency and resources is
+  infinite (D-47). The draft places gathered resources in the worker's house and
+  checks crafting input in the household inventory. Households store resources
+  and crafted goods; there is no separate warehouse in v1 (D-325). Crafting
+  buildings have no storage; materials come from the crafting worker's household
+  and sale income goes to that worker's household (D-348).
 
 ### Population
 
 - **D-15 `v1` — Birth rules.** An eligible couple has a 10% daily chance
-  (D-326). Require one day's food for all residents including the child, with
-  no separate money minimum or birth cost (D-327/D-328), and no cooldown
-  (D-329); any maximum children per couple remains open. A spare house slot is required (D-34);
-  the mother cannot work on the birth day (draft). A full house cannot
-  have a child until it has a spare resident slot (D-34); exact timing and
-  queen-directed birth interactions remain open.
+  (D-326). Require one day's food for all residents including the child, with no
+  separate money minimum or birth cost (D-327/D-328), and no cooldown (D-329). A
+  spare house slot is required (D-34); the mother cannot work on the birth day
+  (draft). A full house cannot have a child until it has a spare resident slot
+  (D-34).
 - **D-16 `resolved` — Starting pairs.** Each starting house has one male and one
   female adult (D-141); the starting professions are distributed randomly
   subject to that constraint (D-145).
-- **D-17 `v1` — Death and inheritance.** Money and goods remain in the
-  household when a resident dies; there is no separate personal inheritance
-  (D-330). If the house becomes empty, money/goods remain there until vacant-house
-  collapse, then go to the main building (D-331). An empty house owes no housing
-  tax (D-349). Dead villagers remain visible in the worker table with a died
-  remark, no job, and their name cannot be changed (D-349). D-37 normally
-  requires an adult in the child's home; D-104–D-106 specify a queen-directed
-  transfer exception, and D-334 allows an adult resident to prevent the
-  parentless deadline without adoption. Official adoption costs 100 coins paid to
-  the queen and has food requirements (D-45/D-109/D-110). Other child safety and
-  adoption interactions remain open.
+- **D-17 `v1` — Death and inheritance.** Money and goods remain in the household
+  when a resident dies; there is no separate personal inheritance (D-330). If
+  the house becomes empty, money/goods remain there until vacant-house collapse,
+  then go to the main building (D-331). An empty house owes no housing tax
+  (D-349). Dead villagers remain visible in the worker table with a died remark,
+  no job, and their name cannot be changed (D-349). D-37 normally requires an
+  adult in the child's home; D-104–D-106 specify a queen-directed transfer
+  exception, and D-334 allows an adult resident to prevent the parentless
+  deadline without adoption. Official adoption costs 100 coins paid to the queen
+  and has food requirements (D-45/D-109/D-110).
 - **D-18 `v1` — End of game.** When no villagers (adults or children) remain
   alive, show a game-over screen; the queen remains alive (D-148). The player
   can start a new game or view the village (D-149). Starting a new game requires
   confirmation and a local backup of the old game (D-150). Game over appears
   immediately when the last villager dies (D-151); reopening the game restores
-  game over and the village as it was after that death (D-152). There is no
-  win condition in v1 (D-332). Event ordering remains open; D-210–D-216
-  specify save management.
+  game over and the village as it was after that death (D-152). There is no win
+  condition in v1 (D-332). D-210–D-216 specify save management.
 - **D-19 `v1` — Teacher bootstrap.** No starter has teaching skill and there is
-  no designated first teacher (D-38). If the game decides it is beneficial for the
-  community to have a teacher, a suitable worker volunteers; otherwise the
-  queen appoints someone (D-333). A teacher
-  with no teaching skill can teach at a base rate; higher teaching skill increases
-  the rate (D-143). The formula is decided (D-259); suitability and choosing
-  among candidates remain open (D-25).
-- **D-20 `v1` — Housing edge cases.** Collapse rule clarified: main building never
-  collapses; a house collapses only when no workers live in it, after 2 days with
-  no one living in it (D-36). A house with an assigned child cannot collapse
-  from vacancy even when no adult lives there (D-144). House capacity is finite
-  (D-46/D-142). Tax cost and collection are decided (D-226–D-238);
-  other housing interactions remain open.
+  no designated first teacher (D-38). If the game decides it is beneficial for
+  the community to have a teacher, a suitable worker volunteers; otherwise the
+  queen appoints someone (D-333). A teacher with no teaching skill can teach at
+  a base rate; higher teaching skill increases the rate (D-143). The formula is
+  decided (D-259).
+- **D-20 `v1` — Housing edge cases.** Collapse rule clarified: main building
+  never collapses; a house collapses only when no workers live in it, after 2
+  days with no one living in it (D-36). A house with an assigned child cannot
+  collapse from vacancy even when no adult lives there (D-144). House capacity
+  is finite (D-46/D-142). Tax cost and collection are decided (D-226–D-238).
 
 ### Product scope
 
@@ -340,7 +325,7 @@ _Specs: `specs/world-map-layout.md`, `specs/buildings.md`, `specs/construction-u
 - **D-25 `v1` — Autonomy priorities.** Survival comes first, then household
   support, then village needs such as education (D-336). The queen takes over
   decisions at relevant strictness settings, as specified by existing queen
-  rules; exact triggers, tie-breaking and choice algorithms remain open.
+  rules.
 
 ### Open onderwerpen per specificatie
 
@@ -414,12 +399,13 @@ DQ-06 is closed and needs no further work.
 
 ## Decision log
 
-Record answers here, newest first. All other roles treat this as final.
+Record answers here, newest first. All other roles treat this as final. Older rows may still say "open"; a later decision supersedes them (all specs are closed as of D-399).
 
 | ID | Date | Decision | Replaces |
 |----|------|----------|----------|
 | D-397 | 2026-12-07 | Event ordering, all systems (generalises D-389). Each in-game day runs in this fixed order and, within a step, by worker/object ID: 00:00 season change (D-390), collapse of unused buildings (D-283/D-285 first processes work that starts at 00:00), moves (D-389), replenishment (D-393), births (D-389); 03:00/09:00/15:00/21:00 weather change (D-390); 06:00 breakfast allocation before a mouse (D-187); morning choice and queen intervention (D-387/D-307); school and work (07:00-14:15 / 18:00 limit); market (D-354/D-355); food arrival exactly at 18:00 before the evening meal (D-172/D-177), then evening meal allocation; deaths from missed meals/homelessness (D-165/D-168) are evaluated after each meal allocation, simultaneous deaths in ID order; end-of-day: tax and wages (D-139/D-226 ff.), skill rolls (D-259: normal learning, pencil at 14:15, then day-end rolls). Game over (D-151) stops the day at once. A teacher or adult leaving a child's house at the same moment follows D-389(a). Exceptional homelessness has no rule-based cause in v1 (D-385/D-389). | DQ-05 |
-| D-399 | 2026-12-07 | Data contract revised to v5 (`schemaVersion` 5): adds season/weather, grid positions, building appearance, castle/jester, strictness level, market prices as `ItemPrice`, school, coop and a structured event model with full-history paging (D-204–D-209); removes `QueenView.dailyBudget`. Exact types in `GameCore/Sources/GameCore/Contract/WorldSnapshot.swift`, summary in `roles/shared/data-contract.md`. Draft only: engine and UI are not implemented, and the new Swift files are typechecked but not run (no Xcode). | DQ-20/DQ-21 |
+| D-400 | 2026-12-07 | Build and distribution: Xcode is never installed. The app **A Perfect Little World** is a SwiftPM SwiftUI executable wrapped into a `.app` by `scripts/build-app.sh` and ad-hoc signed (bundle id `local.aperfectlittleworld`, local only); no App Store, no notarisation, private Macs only. Persistence is a single SQLite file per game through the system `SQLite3` library, no third-party package. Saves live in `~/Library/Application Support/A Perfect Little World/`. Supersedes the Xcode parts of D-27. | D-26/D-27/D-210 |
+| D-399 | 2026-12-07 | Data contract revised to v5 (`schemaVersion` 5): adds season/weather, grid positions, building appearance, castle/jester, strictness level, market prices as `ItemPrice`, school, coop and a structured event model with full-history paging (D-204–D-209); removes `QueenView.dailyBudget`. Exact types in `GameCore/Sources/GameCore/WorldSnapshot.swift`, summary in `roles/shared/data-contract.md`. Draft only: engine and UI are not implemented, and the new Swift files are typechecked but not run (no Xcode). | DQ-20/DQ-21 |
 | D-398 | 2026-12-07 | Queen strictness mechanics and remaining edge cases (designer delegated the details; defaults chosen, adjust in Balance.swift): (a) strictness is a named setting with 7 levels in the D-90 order (friendly, less easy, medium, more strict, strict, very strict, extremely strict); the UI shows names, not a slider; each level includes all powers of lower levels; (b) she intervenes every morning on the D-387 choice, for all affected workers; (c) basic goods are food and raw wood/iron/stone; luxury goods are all crafted goods in the catalogue; (d) conflicting directives: the order of the scale applies, the higher level wins, then worker-ID order; (e) building and learning overrides have no limit besides the D-387 score and the 18:00 rule; (f) at extremely strict, school selection follows D-93: a child gets the skill closest to level 10; (g) the proposed additions in queen.md are not rules and stay out of v1; (h) other building types: collapse criterion is D-283 (a day counts as worked if any worker actually worked there); farms with food not yet brought home when they collapse lose it; (i) wild animal visual varieties are presentation only; (j) no health or sickness system in v1. | DQ-05/DQ-14/queen.md |
 | D-396 | 2026-12-07 | Production/crafting close-out (designer delegated the details; mockup values are demo): (a) inputs for crafting are reserved per worker at the morning choice from household stock in worker-ID order, 10 units each; a worker who cannot get inputs chooses another task (D-260/D-387) and nothing changes later that day; (b) effective skill and the main-building level (D-342) are fixed at the morning choice for the whole day; (c) interrupted work gives no output that day (only whole workdays count, D-386); (d) tools are household stock and are allocated in worker-ID order at the workplace, one per kind per person (D-301); different kinds of tools do not interact and their bonuses apply separately; at other workplaces tools are distributed like pencils (D-254), in ID order; only adults buy tools at markets (D-87); (e) the 14:15 pencil roll runs after normal learning, in worker-ID order, before day-end rolls; (f) several workers wanting the same input are served in worker-ID order from household stock, from the market first come first served (D-360); (g) role-work rolls (D-270) need the role actually worked that day; (h) there are no other workplace-to-output mappings, no further professions and no decorative-product selection rules in v1 (D-380); market throughput is unlimited (D-359); (i) a changed main-building level or skill during the day takes effect the next morning. | DQ-18 |
 | D-395 | 2026-12-07 | Chicken close-out: (a) at game start one coop stands at a fixed anchor in the village centre (D-381) with 1 rooster, 4 hens and no chicks; (b) brooding: each day a hen has a 10% chance to become broody if there is an egg she did not lay; she broods one egg for 3 days (seeded choice of hen and egg), then one chick hatches and the egg is gone; nobody broods at 15 animals; (c) egg collection: a random adult villager comes at a random time of the day and takes at most 4 eggs (D-351); not-brooded eggs only; the 5 food per egg goes to the collector's current house (credited if the collector's house changes, to the house at collection); several collectors are served in the order of their random arrival time; (d) foraging: animals go out in groups of up to three (rooster, hens and chicks all count, D-59); a group of two or even one animal is also a group, so the minimum of three in D-49 no longer applies; a chick has one mother, chosen at hatching, and stays near her (chickens cannot die, so she is always present); chickens need no feeding and do not age. | DQ-17 |
@@ -752,7 +738,7 @@ Record answers here, newest first. All other roles treat this as final.
 | D-60 | 2026-12-06 | Once per in-game day there is a 2% chance of a mouse appearing. Mice can accumulate if no cats catch them; D-178 adds death after two consecutive nights without food. Cats roam; when a cat comes close to a mouse, the nearest cat catches it by pouncing, and the caught mouse disappears. | D-49/D-53 mouse behavior |
 | D-59 | 2026-12-06 | When a coop has 15 animals in total (hens, chicks and rooster), they may forage in groups of three at random places near the houses. All three kinds count toward groups; chicks stay near their own mothers (D-55), and the animals go inside at night (D-49). | D-49 partial |
 | D-58 | 2026-12-06 | Every name generated in the game is random. The player may optionally change a name; changing it is never required to create or continue. Generated and edited names persist until changed, and must be consistent across views. D-218–D-225 specify entity coverage, duplicate policy, fallback and validation. | D-24 and D-53 partial; generalizes D-56 |
-| D-57 | 2026-12-06 (open) | ❓ Resolve the standalone chicken/egg timing, collection eligibility and priorities, group composition and lifecycle questions in `specs/chickens.md` before implementing those details. D-337 settles the distinction between chicken farms and standalone coops. | D-25, D-49, D-52 partial |
+| D-57 | 2026-12-06 (closed by D-395) | ❓ Resolve the standalone chicken/egg timing, collection eligibility and priorities, group composition and lifecycle questions in `specs/chickens.md` before implementing those details. D-337 settles the distinction between chicken farms and standalone coops. | D-25, D-49, D-52 partial |
 | D-56 | 2026-12-06 | A newly added cat gets a random default name; the player can change it. | D-53 partial |
 | D-55 | 2026-12-06 | A coop holds at most 15 animals in total, including hens, chicks and at most one rooster. A rooster does not lay eggs. Each hen has a 33% chance per day to lay an egg. Villagers may autonomously collect available eggs for free; each collected egg gives 5 food points to the collector's house. The queen never collects eggs. The original all-hens broodiness trigger was replaced by D-83. Chicks stay close to their mother; the map distinguishes hens, chicks and roosters. The coop table shows the rooster's name, eggs laid today and uncollected eggs, without a manual collection action or separate detail block. Remaining questions are in `specs/chickens.md`. | D-49 egg production partial |
 | D-54 | 2026-12-05 (confirmed) | Queen strictness is a player setting controlling autonomy. Friendly: workers choose jobs/tasks themselves. The original middle/strict descriptions are refined by D-90's relative scale; exact thresholds and decision mechanics remain open. | D-05, D-18 |
@@ -782,7 +768,7 @@ Record answers here, newest first. All other roles treat this as final.
 | D-30 | 2026-12-05 | Originally, the building-efficiency work threshold was 5 (other skills 10); D-77 supersedes these work thresholds. Lower building skill means building/upgrading takes more resources and time; higher building skill reduces that. D-268 specifies skill modifiers; D-310/D-311 specify base time and resource costs. | — |
 | D-29 | 2026-12-05 | Money is currency (integer coins), not a collectible land resource. References to money in the draft mean an amount of money/coins; the historical draft is not to be edited. | Draft lines 46-47, 90, 149-150 (wording clarified) |
 | D-28 | 2026-12-05 | "2 worker buildings" in draft line 75 means 2 houses (residential). | Draft line 75 |
-| D-27 | 2026-12-05 | Both Macs are targets. Minimum deployment target is **macOS 14**. The front-end Mac currently has no Xcode; installing it is her first milestone. | — |
+| D-27 | 2026-12-05 | Both Macs are targets. Minimum deployment target is **macOS 14**. (Xcode is not used; see D-400.) | — |
 | D-26 | 2026-12-05 | Development happens on two Macs with a **private** git remote; the draft's "do not commit / one MacBook" constraint is replaced. Nothing is published publicly. Saves and databases are never committed. | Draft line 1 |
 
 D-26 and D-27 are settled; do not reopen them without the designer. They are

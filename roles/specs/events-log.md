@@ -29,7 +29,7 @@ Severity is a user-adjustable **per-type presentation preference**.
 | Building upgrade completed | An upgrade completes, including automatic upgrades | Normal |
 | Upgrade/construction abandoned | Construction or upgrade progress is lost | Normal |
 | Market opened | A market opens | Normal |
-| Gathering chest | A chest is found, with reward and recipient; handling a finder without a house remains open (D-296) | Normal |
+| Gathering chest | A chest is found, with reward and recipient; a finder without a house delivers it to the main building (D-391) | Normal |
 | Mouse food loss | A mouse eats household food | Normal |
 | Cat catches mouse | A cat catches a mouse | Low |
 | Mouse appears or dies of hunger | Each appearance or hunger death | Low |

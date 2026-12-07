@@ -14,9 +14,10 @@ SQLite persistence is planned so the game continues after relaunch. Other
 editing controls in the HTML mockup are for demonstration; they do not establish
 player-controlled simulation rules.
 
-**Current status: design and prototype.** The repository contains preliminary
-Swift data and mock-data files in `GameCore/` and an interactive HTML mockup, but
-no Xcode project, Swift package manifest, completed engine or database. The HTML
+**Current status: design and prototype.** The repository contains the
+Swift package `GameCore/` (target `GameCore`: the v5 engine↔UI contract and its
+mock) and an
+interactive HTML mockup, but no app target, completed engine or database. The HTML
 mockup runs in a browser; it is not the macOS game and does not persist edits.
 Do not describe the app as buildable or runnable until that changes.
 
@@ -27,8 +28,8 @@ The project is developed on two Macs and shared through a **private git remote**
 
 | Machine | Role | Current setup |
 |---------|------|---------------|
-| Planning / designer Mac | Design, review, one of the two targets | macOS 26.6.2, Swift 6.3.3, Command Line Tools only, **no Xcode** |
-| Front-end Mac (daughter, this Mac) | Development, the other target | macOS 27.0.1 (arm64), Command Line Tools only, **no Xcode installed yet** — install Xcode before building/running the app |
+| Planning / designer Mac | Design, review, one of the two targets | macOS 26.6.2, Swift 6.3.3, Command Line Tools only, **no Xcode (by decision)** |
+| Front-end Mac (daughter, this Mac) | Development, the other target | macOS 27.0.1 (arm64), Command Line Tools only, **no Xcode (by decision)**; the app is built with SwiftPM and a build script |
 
 Both Macs are targets and must run macOS **14 or newer** (D-27). The game makes no
 network calls; git is only for moving source code, not for runtime features.
@@ -52,9 +53,8 @@ Saves and databases stay local to each machine and are never committed.
 
 The [gameplay spec index](roles/specs/README.md) includes separate specifications
 for [travel and distances](roles/specs/travel-distances.md), gathering/discovery,
-cats/mice and balance. Shared travel speed, route calculation and reachability
-remain open; do not infer them from the mockup. The designer brief indexes
-remaining questions; proposed rules are not confirmed decisions.
+cats/mice and balance. Travel speed, routes and reachability are decided (D-392); do not infer them
+from the mockup. All specs are decided; new rules need a new decision.
 
 Precedence when documents disagree:
 
@@ -89,7 +89,10 @@ Precedence when documents disagree:
 6. **Never store secrets.** No API keys, tokens, credentials, certificates, or
    `.env` files in the repo.
 7. **Do not install Xcode, add package dependencies, or change the deployment
-   target without asking.** Neither Mac currently has Xcode.
+   target without asking.** Xcode will not be installed (user decision
+   2026-12-07); build with SwiftPM and Command Line Tools only. SQLite is
+   the system `SQLite3` library, not a package. The app never goes to the
+   App Store and is never notarised; it is ad-hoc signed and run locally.
 8. **Do not delete or overwrite user work**, including saves, screenshots, or
    uncommitted edits. If something looks stale or unfamiliar, inspect it first
    and ask.
@@ -101,23 +104,25 @@ Precedence when documents disagree:
 | Item | Value |
 |------|-------|
 | Planning Mac | macOS 26.6.2, arm64, Swift 6.3.3 |
-| Front-end Mac | macOS 14 or newer, Xcode pending install |
+| Front-end Mac | macOS 14 or newer, Command Line Tools only |
 | macOS SDK here | 26.5 (Command Line Tools) |
-| Xcode here | **not installed** — only `/Library/Developer/CommandLineTools` |
+| Xcode | **not used** — only `/Library/Developer/CommandLineTools` |
+| App name | A Perfect Little World (bundle id `local.aperfectlittleworld`, local only) |
 | Deployment target | macOS 14 or newer (verified against the API level) |
 | Version control | private git remote (D-26), never public |
-| Save location | per machine, under `~/Library/Application Support/AIGame/`; separate local games (D-210) |
+| Save location | per machine, under `~/Library/Application Support/A Perfect Little World/`; separate local games (D-210) |
 
 Consequences:
 
-- `swiftc` can typecheck/compile code here, but neither Mac can run or preview the
-  app until Xcode is installed. Do not attempt to install Xcode yourself; tell
-  the user if a task needs it.
-- If you scaffold the app without Xcode, say explicitly that it is unverified in
-  a running window.
-- Xcode's first launch, signing, and asset catalogs are user actions.
-- Visual checks must be repeated on the front-end Mac once it has Xcode; the
-  feasibility check was run on the planning Mac.
+- `swift build` produces the executable and `scripts/build-app.sh` wraps it in
+  `A Perfect Little World.app` (Info.plist, ad-hoc `codesign --sign -`). Open it
+  with `open`. This was verified with a spike: a SwiftUI window opens without
+  Xcode. Do not attempt to install Xcode.
+- No SwiftUI Previews, no asset catalogs and no Interface Builder; use code,
+  and put images in the bundle through the build script.
+- Tests use Swift Testing with the extra flags from the README.
+- Visual checks (screenshots compared with the mockup) are done by running the
+  `.app` on each Mac.
 
 ## Multi-machine workflow
 
@@ -152,12 +157,12 @@ ai-game/
 ├── .gitignore
 ├── first-draft.md
 ├── roles/
-├── AIGame.xcodeproj             # created in Xcode
-├── AIGame/                      # SwiftUI app target (App, views, controller)
 ├── GameCore/                    # Swift package: model, rules, engine, snapshots
 │   ├── Sources/GameCore/
 │   └── Tests/GameCoreTests/
-└── Persistence/                 # SQLite save/load, migrations
+├── Persistence/                 # Swift package: SQLite3 flat-file save/load, migrations
+├── App/                         # Swift package: SwiftUI executable (views, controller)
+└── scripts/build-app.sh         # builds and signs A Perfect Little World.app
 ```
 
 Data flow, one direction only:
@@ -178,15 +183,17 @@ GameEngine.advanceDay()
 
 ## Build and test
 
-There is no complete buildable app or Swift package yet. Once the project and
-package manifest exist, the expected commands are:
+The `GameCore` package builds and its tests pass with `swift build` /
+`swift test --package-path GameCore` (tests use Swift Testing; with only the
+Command Line Tools, `swift test` needs extra framework/rpath flags, see
+README). There is no app yet (see `roles/shared/v1-build-plan.md`). Expected commands:
 
 ```sh
 # Pure logic and rules (works with Command Line Tools)
 swift test --package-path GameCore
 
-# App (requires Xcode on the machine running it)
-xcodebuild -project AIGame.xcodeproj -scheme AIGame -configuration Debug build
+# App (Command Line Tools only; script is created in plan step 5)
+scripts/build-app.sh && open "build/A Perfect Little World.app"
 ```
 
 The HTML mockup can be opened locally in a browser. The UI feasibility report
@@ -299,9 +306,8 @@ the current machine, say so.
   and replenishment is specified in D-62. A worker's relevant skill affects
   discovery range (D-67), and actual gathering has a 1% skill-level-up roll at
   day's end (D-68). Resource-to-skill mapping is decided in D-71. Discovery
-  and task choice still have open details: D-63/D-66. Crafting growth and
-  automatic building upgrades are in D-72; their unresolved edge cases are in
-  `roles/specs/skills.md`. Do not implement guesses.
+  and task choice are closed by D-393 and D-387. Crafting growth and
+  automatic building upgrades are in D-72 and D-396. Do not implement guesses.
 - Queen injects currency through purchases (D-44); gathering chests are another
   source (D-84). She buys only at markets, after workers, and is likely to buy
   remaining goods at day end (D-86). She has unlimited funds, no spending cap
@@ -309,16 +315,14 @@ the current machine, say so.
   See `roles/specs/crafted-goods.md` for crafted goods (D-79).
 - School runs from daylight start to 14:15; playground play teaches nothing and
   is for school-age children after school. Children cannot buy at markets (D-87).
-  School-age eligibility and work-related learning timing remain open.
+  Every child is school-age; assignment follows D-394.
 - Version 1 is autonomous; optional naming and queen strictness are separate
   player settings (D-54/D-58). Strictness defaults to friendly; D-90 defines
   relative interventions. D-92 defines household child limits, relocation and
-  extreme-strictness consequences; triggers and birth-rule interactions remain
-  open.
+  extreme-strictness consequences; D-398 and D-389 settle triggers and birth-rule interactions.
 - D-204–D-209 specify a complete local event history, Dutch/English settings,
   per-type severity and subscriptions, filters, and dismissible two-second
-  side notifications. The current v2 UI contract is insufficient; revise it
-  through the agreed versioned process before implementation.
+  side notifications. Contract v5 (D-399) carries the structured event model.
 - The mockup also shows proposed seasons/weather (20-day seasons starting in
   summer; temperature per season, 6-hour weather blocks, first at 03:00, nights
   10 °C colder; snow only in winter, heatwave only in summer, good weather

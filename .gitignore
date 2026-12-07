@@ -1,0 +1,14 @@
+.DS_Store
+.build/
+.swiftpm/
+build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+.env
+game.corrupt-*
+backups/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.app/

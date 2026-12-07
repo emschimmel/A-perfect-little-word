@@ -33,14 +33,14 @@ Make the simulation **visible, readable, and pleasant to watch** in SwiftUI.
 
 ## Technology
 
-- **Swift + SwiftUI**, macOS app built in Xcode on your Mac (macOS 14 or newer).
-- **Install Xcode first** (free, App Store). It is not installed yet on your Mac.
-  The planning Mac also has only the Command Line Tools: they prove the code
-  compiles, but cannot run the app, show SwiftUI Previews, or manage the app
-  bundle. This is the only real prerequisite.
+- **Swift + SwiftUI**, macOS app (macOS 14 or newer), built **without Xcode**
+  (D-400): a SwiftPM executable in `App/`, wrapped into
+  `A Perfect Little World.app` by `scripts/build-app.sh` and ad-hoc signed.
+  Only the Command Line Tools are needed. No SwiftUI Previews: check changes by
+  running the app and comparing with `mockups/dorp-kaart-voorbeeld.html`.
 - The UI plan has been typechecked with Swift 6.3.3 against macOS 14 APIs on the
   planning Mac, so target **macOS 14 or newer**. Repeat the visual checks on your
-  own Mac once Xcode is installed. Details:
+  own Mac by running the `.app`. Details:
   [`shared/ui-feasibility.md`](shared/ui-feasibility.md).
 - Data comes through [`shared/data-contract.md`](shared/data-contract.md).
 - Word list: [`shared/glossary.md`](shared/glossary.md).
@@ -70,7 +70,7 @@ Make the simulation **visible, readable, and pleasant to watch** in SwiftUI.
   eggs laid today, uncollected and incubating; status; rooster, hen and chick names;
   and an unlabeled add-rooster/hen/chick column showing remaining capacity. List values
   and names vertically. Individual egg incubation is decided (D-83), while its
-  detailed timing and stock semantics remain open (D-57); omit the separate
+  timing and stock semantics are decided (D-395); omit the separate
   detail block and manual egg pickup. In the mockup each animal has a remove
   button and at most one rooster can be added. The actions column also removes
   the coop and its animals and eggs after confirmation.
@@ -133,9 +133,9 @@ visual style friendly, colorful, and readable. The reference mockup is
   (D-67). The mockup treats all sample resources as known until D-66.
 - For the real game, draw gameplay-relevant positions and movement from
   simulation state rather than deriving routes, speeds or reachability in the
-  view. Travel rules and open decisions are in
-  [`specs/travel-distances.md`](specs/travel-distances.md). Contract v2 lacks
-  the required position and movement fields; request an agreed, versioned
+  view. Travel rules are in
+  [`specs/travel-distances.md`](specs/travel-distances.md). Contract v5 adds
+  the position and movement fields; request an agreed, versioned
   contract revision and updated mock data before real integration. Cosmetic
   animation must not change simulated positions or event outcomes.
 - Animals/people movement: roam naturally, do not loop in the same spot, do not
@@ -254,8 +254,8 @@ their contents to scroll, while keeping the drawing proportional.
   rooster and non-broody hens roost and the chicks sleep on the straw close to
   their mother or each other. By day the other birds are outside, and the bottom
   list gives each bird's activity and location. The top shows eggs laid today,
-  uncollected eggs and incubating eggs. Broody/incubation counts are demo values
-  because their rules are still open (D-57).
+  uncollected eggs and incubating eggs. Broody/incubation counts are demo values;
+  the real rules are D-395.
 - **Gathering offices (wood and hunting):** one floor with the trade's tools, a
   desk with paperwork, a wall map, windows and a lamp. The top shows today's
   gathered amount and the building level; the bottom lists who works today and
@@ -329,8 +329,8 @@ their contents to scroll, while keeping the drawing proportional.
   the same setting as the map slider. The queen is drawn in the throne room only
   when her demo location is the throne room; the map, market and location list
   reflect the same demo location. Only the queen lives in the main building. The logbook is
-  presentation only: exact numeric thresholds, frequency and consequences are
-  still open ([`specs/queen.md`](specs/queen.md)), so the mockup entries must not
+  presentation only: exact thresholds, frequency and consequences follow D-398
+  ([`specs/queen.md`](specs/queen.md)), so the mockup entries must not
   become engine rules.
 - The interiors need snapshot fields for coop birds/eggs, gathering tasks and
   output, building levels, crafting workers/products/inputs, market stalls and
@@ -546,10 +546,11 @@ The plan works, but these five details have one correct shape. Don't fight them:
 
 ### M0 — Empty window (half a day)
 
-- [ ] Install Xcode and launch it once so it finishes setting up.
+- [ ] Check `swift --version` (Command Line Tools; no Xcode).
 - [ ] Clone the private repo (commands in the root [`README.md`](../README.md)),
       or update your copy with `git pull`.
-- [ ] Create the macOS SwiftUI app in Xcode; it launches on your Mac.
+- [ ] Create the SwiftUI app package `App/` and `scripts/build-app.sh`; the
+      `.app` opens on your Mac.
 - [ ] Add the shared contract types (or a local copy until the package exists).
 - [ ] Show a hard-coded title "AI Game — Day 1".
 
@@ -601,7 +602,7 @@ The plan works, but these five details have one correct shape. Don't fight them:
 - Data is live from the snapshot and survives relaunch (with persistence).
 - Day clock, pause and speed work.
 - The UI contains no game logic: removing the engine leaves only formatting.
-- It runs from Xcode on your Mac and on the designer's Mac without warnings you
+- It runs as the built `.app` on your Mac and on the designer's Mac without warnings you
   introduced.
 - A first-time viewer can tell, without explanation, who is doing what and
   whether the village is healthy.

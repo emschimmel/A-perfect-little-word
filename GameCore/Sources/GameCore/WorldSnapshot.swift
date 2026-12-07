@@ -3,8 +3,6 @@
 //  GameCore
 //
 //  Engine <-> UI data contract, schemaVersion 5 (roles/shared/data-contract.md).
-//  Legacy prototype types in VillageData.swift share some names (ID, Skill,
-//  BuildingType); retire that file when the engine lands.
 //
 
 import Foundation

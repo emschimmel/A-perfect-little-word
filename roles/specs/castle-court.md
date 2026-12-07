@@ -34,7 +34,7 @@ UI text.
 | Item | Owner now | Blocked on designer |
 |------|-----------|---------------------|
 | Castle silhouette, moat, crocodiles, bridge rendering, road | Front-end | Crocodiles as gatherable/hunt target; guard-controlled bridge replacement |
-| Bridge open/timer/trigger logic | Engine + shared state | Only guard availability and presentation animation timing remain open |
+| Bridge open/timer/trigger logic | Engine + shared state | Guards are visual only (D-368); animation timing is presentation |
 | Room drawings, luxury decoration, popup navigation | Front-end | Whether rooms have gameplay effects or capacity |
 | Queen's current room and activity target | Simulation, via proposed contract | Whether this replaces the mockup-only demo clock |
 | Jester animation and tracker row | Front-end | Seed source, queen reaction; animation/idle durations are fixed |
@@ -83,8 +83,7 @@ control.
 | Indoors, other building | Open that building's popup and show her inside (for example, the market during her purchase round). |
 
 `QueenActivityNavigation` supplies the action and the target; the UI does not
-infer the target from a label. The source of the queen's current activity in the
-snapshot remains open (Q-C08).
+infer the target from a label.
 
 ## State machines
 
@@ -128,7 +127,7 @@ react, the rule and a saved seed need a designer decision first (Q-C06/Q-C07).
 
 | View | File | Responsibility |
 |------|------|----------------|
-| `CastleHillView` | `AIGame/Castle/CastleViews.swift` | Hill, moat, crocodiles, drawbridge, road to village |
+| `CastleHillView` | `App/Sources/APerfectLittleWorld/Castle/CastleViews.swift` | Hill, moat, crocodiles, drawbridge, road to village |
 | `CastleInteriorPopup` | same | Existing place-overlay shell; starts at `throneRoom`; doors/stairs change room; X, Escape and backdrop close. Appearance controls are proposed in [`building-customization.md`](building-customization.md) |
 | `QueenActivityButton` | same | Clickable queen activity; calls back with `QueenActivityNavigation` for the controller to close/centre or open the target building |
 | `JesterTrackerRow` | same | Bottom overview/location tracker only; no tap target, no drag, no selection |
@@ -138,7 +137,7 @@ reachability check. It imports no SwiftUI and no SQLite.
 
 ## Contract delta — applied in v5 (D-399)
 
-See `roles/shared/data-contract.md` v5 and `Contract/WorldSnapshot.swift`. The sketch below is the original proposal; it would add:
+See `roles/shared/data-contract.md` v5 and `WorldSnapshot.swift`. The sketch below is the original proposal; it would add:
 
 ```swift
 public var castle: CastleView?      // nil until the scene data exists
@@ -152,7 +151,7 @@ re-check, and QA scenarios below. No view may read SQLite or invent these values
 
 | ID | Question |
 |----|----------|
-| ✅ Q-C01 | Answered by D-343: crocodiles are dangerous only when a character swims in the moat/water. Whether they are otherwise gatherable remains open under D-89. |
+| ✅ Q-C01 | Answered by D-343: crocodiles are dangerous only when a character swims in the moat/water. They are not gatherable (D-89). |
 | ✅ Q-C02 | Answered by D-344: automatic in v1, guard-controlled later; 60 in-game minutes per trigger, timer reset while open, reverse while closing. Animation duration/angle remains presentation. |
 | ✅ Q-C03 (D-369) | Is the castle always present, or tied to main-building existence/level? |
 | ✅ Q-C04 (D-370: 0.75×) | Does the road change travel distance or reachability? |
@@ -200,10 +199,10 @@ game rules and need a decision before the engine or contract uses them.
 
 | Check | Result |
 |-------|--------|
-| `swiftc -typecheck`, macOS 14 target, new model + SwiftUI files | ✅ no errors; the preliminary `VillageData.swift` still has pre-existing errors and was excluded |
+| `swiftc -typecheck`, macOS 14 target, new model + SwiftUI files | ✅ no errors |
 | Pure assertions (reachability, bridge sequence, jester determinism) | ✅ pass |
 | XCTest file | ⚠️ added, not run: no `Package.swift` and no XCTest in Command Line Tools |
-| Running window / visual check | ⚠️ not done: Xcode not installed on either Mac |
+| Running window / visual check | ⚠️ not done: run the built `.app` once the app target exists (no Xcode, D-400) |
 
 ## Sources
 
@@ -211,4 +210,3 @@ game rules and need a decision before the engine or contract uses them.
 - [`../04-front-end-developer.md`](../04-front-end-developer.md): map/overlay shell, tracker strip, no game logic in views.
 - [`queen.md`](queen.md): D-195 no staff in v1; D-90/D-93 queen behaviour and strictness.
 - [`world-map-layout.md`](world-map-layout.md): map presentation and open placement rules.
-- [`travel-distances.md`](travel-distances.md): shared travel rules remain open.

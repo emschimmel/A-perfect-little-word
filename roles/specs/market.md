@@ -63,11 +63,10 @@ Status: `Decided` (D-51, D-388), related D-04/D-33
   resources offered. Each stall names its seller, the amount offered and the
   amount sold; buyers animate from the edge to the relevant stall and leave.
 - The queen visits at the end of the market day (D-86). A mockup button can show
-  her visit immediately. Outside 07:00–19:00 the stalls remain as an overview but
-  the overlay is marked closed, with no buyers or queen, matching the no-night-
-  trading rule. The seller names, stock, sold amounts and queen timing are demo
-  values; they do not decide seller selection, prices, ordering or end-of-day
-  trading (all still open above).
+  her visit immediately. Outside 07:00–19:00 the stalls remain as an overview
+  but the overlay is marked closed, with no buyers or queen, matching the
+  no-night- trading rule. The seller names, stock, sold amounts and queen timing
+  are demo values.
 
 ## Closed questions (D-388)
 - First market: built automatically once the village has an adult with a

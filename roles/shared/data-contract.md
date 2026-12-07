@@ -12,7 +12,7 @@ visible in the worker table with a died remark, no job, and non-editable name.
 
 **v5 change (D-399, DQ-20/DQ-21):** adds the fields the closed specs need.
 The exact types live in
-[`GameCore/Sources/GameCore/Contract/WorldSnapshot.swift`](../../GameCore/Sources/GameCore/Contract/WorldSnapshot.swift)
+[`GameCore/Sources/GameCore/WorldSnapshot.swift`](../../GameCore/Sources/GameCore/WorldSnapshot.swift)
 (typechecked; mock in `MockWorldSnapshot.swift`). The type listings below are the
 v4 baseline; where they differ, the v5 section and that file win.
 
