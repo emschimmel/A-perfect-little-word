@@ -1,5 +1,0 @@
-in het hoofdgebouw wil ik de label naam naast het invoer veldje hebben. Ik wil zo wie zo dat bij elk gebouw waarvan de naam wijzigbaar is, dan dit aan de linkerkant aan de bovenkant van de popup ook kan. Daarmee vervalt de requirement om op de naam te klikken van de gebouwen om ze te wijzigen via de kaart. 
-in de popup van het hoofdgebouw wil ik dat er boven het logboek een mogelijkheid is om vanaf nu het strikheids niveau te wijzigen. 
-Als ik op de speelplaats op de kaart klik, dan wil ik meteen in de speelplaats etage van de school komen. 
-Ik wil ook dat alle popups minder hoog zijn zodat ze beter op mijn scherm passen.
-er staan teksten in het midden van de balzaal, haal die weg. de lokatie van de koningin klopt ook niet altijd met de lacatie van de koningin zoals die op de kaart is. 
