@@ -1,0 +1,239 @@
+import AppKit
+import SwiftUI
+import SceneKit
+import GameCore
+
+struct CastleLink {
+    let target: CastleRoom
+    let stair: Bool
+}
+
+enum CastleRooms {
+    static func title(_ room: CastleRoom) -> String {
+        switch room {
+        case .throneRoom: return "Troonzaal"
+        case .kitchen: return "Keuken"
+        case .diningHall: return "Eetzaal"
+        case .balcony: return "Balkon"
+        case .dungeon: return "Kerker"
+        case .treasury: return "Schatkamer"
+        case .bedroom: return "Slaapkamer"
+        case .staffQuarters: return "Personeelsruimte"
+        }
+    }
+    static func links(_ room: CastleRoom) -> [CastleLink] {
+        switch room {
+        case .throneRoom:
+            return [CastleLink(target: .kitchen, stair: false), CastleLink(target: .staffQuarters, stair: false),
+                    CastleLink(target: .balcony, stair: true), CastleLink(target: .dungeon, stair: true),
+                    CastleLink(target: .treasury, stair: true), CastleLink(target: .bedroom, stair: true)]
+        case .kitchen: return [CastleLink(target: .throneRoom, stair: false), CastleLink(target: .diningHall, stair: false)]
+        case .diningHall: return [CastleLink(target: .kitchen, stair: false)]
+        default: return [CastleLink(target: .throneRoom, stair: room != .staffQuarters)]
+        }
+    }
+}
+
+struct CastlePopup: View {
+    let snapshot: WorldSnapshot
+    let style: VisualStyle
+    @Environment(\.dismiss) private var dismiss
+    @State private var room: CastleRoom = .throneRoom
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                VStack(alignment: .leading) {
+                    Text("Hoofdgebouw").font(.title2.bold())
+                    Text(CastleRooms.title(room)).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("Sluit") { dismiss() }.keyboardShortcut(.cancelAction)
+            }
+            CastleRoomScene(snapshot: snapshot, style: style, room: room) { target in
+                if CastleRooms.links(room).contains(where: { $0.target == target }) { room = target }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .frame(minHeight: 360)
+            Text("Klik op een deur of trap, of kies hieronder:").font(.caption).foregroundStyle(.secondary)
+            ScrollView(.horizontal) {
+                HStack {
+                    ForEach(CastleRooms.links(room), id: \.target) { link in
+                        Button("\(link.stair ? "Trap" : "Deur"): \(CastleRooms.title(link.target))") { room = link.target }
+                    }
+                }
+            }
+            HStack {
+                Button("\(snapshot.queen.name): \(snapshot.castle.queenActivityText)") { room = snapshot.castle.queenRoom }
+                if let jester = snapshot.castle.jester {
+                    Button("Hofnar · \(CastleRooms.title(jester.room))") { room = jester.room }
+                }
+                Spacer()
+            }.font(.caption)
+        }.padding(18).frame(minWidth: 760, minHeight: 550)
+    }
+}
+
+struct CastleRoomScene: NSViewRepresentable {
+    let snapshot: WorldSnapshot
+    let style: VisualStyle
+    let room: CastleRoom
+    let onNavigate: (CastleRoom) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+    final class Coordinator { var key = "" }
+    func makeNSView(context: Context) -> MapSceneView {
+        let view = MapSceneView(); view.allowsCameraControl = false; view.isPlaying = true; view.antialiasingMode = .multisampling4X
+        view.minimumZoom = 3; view.maximumZoom = 20
+        return view
+    }
+    func updateNSView(_ view: MapSceneView, context: Context) {
+        view.onSelect = { value in
+            if let value, let target = CastleRoom(rawValue: value) { onNavigate(target) }
+        }
+        let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
+        let key = room.rawValue + style.rawValue + ((try? encoder.encode(snapshot).base64EncodedString()) ?? "")
+        guard key != context.coordinator.key else { return }
+        context.coordinator.key = key
+        let newScene = CastleInteriorBuilder(snapshot: snapshot, style: style, room: room).build()
+        view.scene = newScene
+        view.pointOfView = newScene.rootNode.childNode(withName: "mapCamera", recursively: false)
+    }
+}
+
+struct CastleInteriorBuilder {
+    let snapshot: WorldSnapshot
+    let style: VisualStyle
+    let room: CastleRoom
+
+    func build() -> SCNScene {
+        let scene = SCNScene(); let root = scene.rootNode
+        _ = Palette.configureLighting(scene: scene, snapshot: snapshot, style: style)
+        let dark = snapshot.dayProgress < 7.0 / 24 || snapshot.dayProgress >= 19.0 / 24
+        box(root, 12, 0.3, 8, 0, -0.15, 0, "#aa8560")
+        box(root, 12, 4, 0.2, 0, 2, -4, room == .balcony ? (dark ? "#33476e" : "#b4d9e8") : (room == .dungeon ? "#929095" : "#e6d5b8"))
+        box(root, 0.2, 4, 8, -6, 2, 0, room == .dungeon ? "#929095" : "#e6d5b8")
+        if room != .balcony {
+            box(root, 10.8, 0.04, 3.2, 0, 0.03, -0.5, room == .dungeon ? "#77717a" : "#b84f56")
+            for x: Float in [-4.5, 4.5] {
+                box(root, 0.8, 1.5, 0.07, x, 2.6, -3.86, "#ba6577")
+                box(root, 0.08, 3.8, 0.09, x + 0.52, 1.9, -3.86, "#d8b15e")
+            }
+        }
+        decorate(root, dark: dark)
+        let links = CastleRooms.links(room)
+        for (index, link) in links.enumerated() {
+            let x = Float(index) * 1.8 - Float(links.count - 1) * 0.9
+            navigation(root, x: x, link: link)
+        }
+        if snapshot.castle.queenRoom == room {
+            figure(root, x: -0.6, z: -1.0, clothes: "#9772bf", crown: true)
+        }
+        if snapshot.castle.jester?.room == room {
+            let jester = figure(root, x: 0.7, z: -1.0, clothes: "#cf6584", crown: false)
+            switch snapshot.castle.jester?.animation {
+            case .handstand:
+                jester.position.y = 1.15
+                jester.eulerAngles.z = .pi
+            case .juggling:
+                for x: Float in [-0.3, 0, 0.3] {
+                    let ball = SCNNode(geometry: SCNSphere(radius: 0.1))
+                    ball.geometry?.firstMaterial?.diffuse.contents = Palette.color("#efcb57")
+                    ball.position = SCNVector3(x, 1.5, 0); jester.addChildNode(ball)
+                    ball.runAction(.repeatForever(.sequence([.moveBy(x: 0, y: 0.3, z: 0, duration: 0.5), .moveBy(x: 0, y: -0.3, z: 0, duration: 0.5)])))
+                }
+            case .playingWithFood:
+                box(jester, 0.2, 0.2, 0.2, 0.3, 0.8, 0, "#e8b75c")
+            case nil: break
+            }
+        }
+        if let roomData = snapshot.castle.rooms.first(where: { $0.room == room }) {
+            var index = 0
+            for staff in roomData.staff {
+                for _ in 0..<max(0, min(staff.count, 30)) {
+                    let x = Float(index % 6) * 0.75 - 2
+                    let z = (staff.role == .prisoner && room == .dungeon ? Float(-2.2) : Float(0)) + Float(index / 6) * 0.5
+                    figure(root, x: x, z: z, clothes: staff.role == .guardDuty ? "#66819e" : "#d0b595", crown: false)
+                    index += 1
+                }
+            }
+        }
+        let camera = SCNCamera(); camera.usesOrthographicProjection = true; camera.orthographicScale = 7; camera.zFar = 100
+        let cameraNode = SCNNode(); cameraNode.name = "mapCamera"; cameraNode.camera = camera
+        cameraNode.position = SCNVector3(10, 11, 16); cameraNode.look(at: SCNVector3(0, 0.6, 0))
+        root.addChildNode(cameraNode); scene.isPaused = snapshot.isPaused
+        Palette.apply(style: style, weather: .sunny, to: scene)
+        return scene
+    }
+    @discardableResult private func box(_ parent: SCNNode, _ w: CGFloat, _ h: CGFloat, _ d: CGFloat, _ x: Float, _ y: Float, _ z: Float, _ hex: String) -> SCNNode {
+        let node = SCNNode(geometry: SCNBox(width: w, height: h, length: d, chamferRadius: 0.04))
+        node.geometry?.firstMaterial?.diffuse.contents = Palette.color(hex)
+        node.position = SCNVector3(x, y, z); parent.addChildNode(node); return node
+    }
+    private func navigation(_ root: SCNNode, x: Float, link: CastleLink) {
+        let group = SCNNode(); group.name = "select:" + link.target.rawValue; group.position = SCNVector3(x, 0, 3.0); root.addChildNode(group)
+        if link.stair {
+            for i in 0..<4 {
+                box(group, 1.3, 0.15, 0.4, 0, Float(i) * 0.15 + 0.075, Float(i) * -0.25, "#d2ad71")
+            }
+            box(group, 0.1, 0.9, 1, -0.62, 0.5, -0.35, "#e4c47d")
+        } else {
+            box(group, 1.3, 1.9, 0.3, 0, 0.95, 0, "#b49771")
+            box(group, 0.95, 1.65, 0.12, 0, 0.85, 0.18, "#755541")
+            box(group, 0.08, 0.08, 0.08, 0.3, 0.85, 0.27, "#eac862")
+        }
+    }
+    @discardableResult private func figure(_ root: SCNNode, x: Float, z: Float, clothes: String, crown: Bool) -> SCNNode {
+        let group = SCNNode(); group.position = SCNVector3(x, 0, z); root.addChildNode(group)
+        box(group, 0.4, 0.7, 0.3, 0, 0.35, 0, clothes)
+        let head = SCNNode(geometry: SCNSphere(radius: 0.22)); head.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f0c9a6")
+        head.position = SCNVector3(0, 0.9, 0); group.addChildNode(head)
+        if crown { box(group, 0.35, 0.15, 0.32, 0, 1.13, 0, "#eecb58") }
+        return group
+    }
+    private func decorate(_ root: SCNNode, dark: Bool) {
+        switch room {
+        case .throneRoom:
+            box(root, 2.3, 0.22, 1.4, 0, 0.12, -2.6, "#d3ad61")
+            box(root, 0.9, 1.5, 0.25, 0, 1.0, -2.9, "#c39248")
+            box(root, 0.8, 0.3, 0.65, 0, 0.55, -2.55, "#9e4059")
+        case .kitchen:
+            box(root, 3.4, 0.8, 1.0, 0, 0.4, -2.8, "#95745b")
+            for x: Float in [-0.8, 0, 0.8] { box(root, 0.55, 0.2, 0.5, x, 0.9, -2.8, "#b5b4aa") }
+        case .diningHall:
+            box(root, 4.2, 0.25, 1.3, 0, 0.85, -1.3, "#8e6246")
+            for x: Float in [-1.4, 0, 1.4] { box(root, 0.35, 0.8, 0.35, x, 0.4, -1.3, "#8e6246") }
+        case .balcony:
+            box(root, 9.0, 0.15, 0.2, 0, 1.1, -2.7, "#e2cb98")
+            for x: Float in [-4, -3, -2, -1, 0, 1, 2, 3, 4] { box(root, 0.12, 1.1, 0.15, x, 0.55, -2.7, "#e2cb98") }
+            box(root, 3.4, 2.6, 0.3, 0, 1.9, -3.6, "#c9a27a")
+            box(root, 0.7, 1.2, 0.15, 0, 1.1, -3.4, "#8b3a2f")
+        case .dungeon:
+            for x: Float in [-2, -1.5, -1, -0.5, 0, 0.5, 1, 1.5, 2] { box(root, 0.1, 2.4, 0.1, x, 1.2, -1.5, "#55545d") }
+        case .treasury:
+            let count = snapshot.castle.rooms.first(where: { $0.room == .treasury })?.chestCount ?? 0
+            if count > 0 {
+                for i in 0..<12 {
+                    let coin = SCNNode(geometry: SCNCylinder(radius: 0.13, height: 0.04))
+                    coin.geometry?.firstMaterial?.diffuse.contents = Palette.color("#e8c35e")
+                    coin.position = SCNVector3(Float(i % 4) * 0.2 - 0.3, 0.04 + Float(i / 4) * 0.06, -0.9)
+                    root.addChildNode(coin)
+                }
+            }
+            for index in 0..<max(0, min(count, 30)) {
+                let x = Float(index % 6) * 0.9 - 2.2, z = Float(index / 6) * 0.7 - 2.4
+                box(root, 0.8, 0.6, 0.5, x, 0.3, z, "#8a5a38")
+                box(root, 0.08, 0.62, 0.52, x, 0.31, z, "#e2be59")
+            }
+        case .bedroom:
+            box(root, 2.4, 0.5, 2.4, 0, 0.3, -2, "#8f5b50")
+            box(root, 2.1, 0.25, 2.0, 0, 0.65, -2, "#ba8199")
+            box(root, 1.6, 0.2, 0.5, 0, 0.85, -2.7, "#f1e8dc")
+        case .staffQuarters:
+            for x: Float in [-3.5, -2, -0.5, 1, 2.5] {
+                box(root, 1.1, 0.35, 1.5, x, 0.2, -2.3, "#8f725a")
+                box(root, 0.9, 0.15, 1.25, x, 0.45, -2.3, "#d0c6ae")
+            }
+        }
+    }
+}

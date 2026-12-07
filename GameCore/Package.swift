@@ -8,7 +8,7 @@ let package = Package(
         .library(name: "GameCore", targets: ["GameCore"]),
     ],
     targets: [
-        // Engine <-> UI contract (schemaVersion 5); pure Swift, no SwiftUI or SQLite.
+        // Engine <-> UI contract (schemaVersion 6); pure Swift, no SwiftUI or SQLite.
         .target(name: "GameCore"),
         .testTarget(name: "GameCoreTests", dependencies: ["GameCore"]),
     ]

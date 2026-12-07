@@ -72,7 +72,7 @@ Status: `Decided` (D-51, D-388), related D-04/D-33
 - First market: built automatically once the village has an adult with a
   tradable good in stock and the queen can pay the materials; it starts the
   next day (D-386).
-- Cost: 10 coins plus D-310 level-1 materials, paid by the queen (D-386).
+- Cost: 10 coins plus D-310 level-1 materials, paid by the queen (D-386); the first market costs 10 coins only, no materials (D-404).
 - Purchased non-food goods go to the buyer's household stock on arrival home;
   queen purchases go to the main building.
 - Goods offered belong to the seller's household (D-316, D-358).

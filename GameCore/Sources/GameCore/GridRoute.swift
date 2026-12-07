@@ -1,0 +1,73 @@
+import Foundation
+
+/// The D-392 shortest 8-direction route, including travel time (D-370).
+enum GridRoute {
+    struct Route {
+        let points: [GridPoint]
+        let distance: Double
+        let minutes: Double
+    }
+
+    private struct Entry {
+        let point: GridPoint
+        let distance: Double
+    }
+
+    static func find(from start: GridPoint, to end: GridPoint,
+                     blocked: Set<GridPoint>, roads: Set<GridPoint>) -> Route? {
+        if start == end { return Route(points: [start], distance: 0, minutes: 0) }
+        // Since the grid is unbounded, a perimeter outside every obstacle is
+        // sufficient to find any route around the finite set of blocked cells.
+        let points = Array(blocked) + [start, end]
+        guard let minX = points.map(\.x).min(), let maxX = points.map(\.x).max(),
+              let minY = points.map(\.y).min(), let maxY = points.map(\.y).max(),
+              minX > Int.min, minY > Int.min, maxX < Int.max, maxY < Int.max else { return nil }
+        let rangeX = (minX - 1)...(maxX + 1)
+        let rangeY = (minY - 1)...(maxY + 1)
+        var distance: [GridPoint: Double] = [start: 0]
+        var previous: [GridPoint: GridPoint] = [:]
+        var pending = [Entry(point: start, distance: 0)]
+        let directions = [(-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1)]
+        while !pending.isEmpty {
+            // Stable coordinate ordering makes equal-length paths reproducible.
+            pending.sort {
+                if $0.distance != $1.distance { return $0.distance > $1.distance }
+                if $0.point.y != $1.point.y { return $0.point.y > $1.point.y }
+                return $0.point.x > $1.point.x
+            }
+            let current = pending.removeLast()
+            guard current.distance == distance[current.point] else { continue }
+            if current.point == end { break }
+            for (dx, dy) in directions {
+                let (nx, xOverflow) = current.point.x.addingReportingOverflow(dx)
+                let (ny, yOverflow) = current.point.y.addingReportingOverflow(dy)
+                guard !xOverflow, !yOverflow, rangeX.contains(nx), rangeY.contains(ny) else { continue }
+                let next = GridPoint(x: nx, y: ny)
+                guard !blocked.contains(next) || next == end else { continue }
+                let length = dx != 0 && dy != 0 ? sqrt(2.0) : 1.0
+                let candidate = current.distance + length
+                if candidate < (distance[next] ?? .infinity) {
+                    distance[next] = candidate
+                    previous[next] = current.point
+                    pending.append(Entry(point: next, distance: candidate))
+                }
+            }
+        }
+        guard let total = distance[end] else { return nil }
+        var reversed = [end]
+        while let last = reversed.last, last != start {
+            guard let prior = previous[last] else { return nil }
+            reversed.append(prior)
+        }
+        let path = Array(reversed.reversed())
+        var minutes = 0.0
+        for index in 1..<path.count {
+            let a = path[index - 1], b = path[index]
+            let diagonal = a.x != b.x && a.y != b.y
+            let length = diagonal ? sqrt(2.0) : 1.0
+            let multiplier = roads.contains(a) && roads.contains(b) ? Balance.roadTravelMultiplier : 1
+            minutes += length * Balance.walkingMinutesPerHouseWidth * multiplier
+        }
+        return Route(points: path, distance: total, minutes: minutes)
+    }
+}

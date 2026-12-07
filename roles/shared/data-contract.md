@@ -1,6 +1,6 @@
 # Engine ↔ UI Data Contract
 
-**Version 5 — draft.** Owner: simulation developer. Consumers: front-end and
+**Version 6 — draft.** Owner: simulation developer. Consumers: front-end and
 persistence. Changes are announced, never made silently; update this file and bump
 the version first.
 
@@ -10,11 +10,19 @@ child's age is their highest skill level; adult age is not decided.
 **v4 change (D-349):** added `WorkerView.isDead` so dead villagers remain
 visible in the worker table with a died remark, no job, and non-editable name.
 
+**v6 change (D-406):** `WorldSnapshot.roads: [GridPoint]` and
+`squareCells: [GridPoint]` expose the engine's grid road surface and central
+square. Square cells are also included in roads; each array contains distinct
+cells in ascending y, then ascending x order. Positions share the D-392 grid
+(one house-width per cell, y downwards). Both arrays describe the current
+world, not presentation-only mockup paths. Consumers must read the v6 fields;
+v5 snapshot JSON does not contain them and requires separate migration.
+
 **v5 change (D-399, DQ-20/DQ-21):** adds the fields the closed specs need.
 The exact types live in
 [`GameCore/Sources/GameCore/WorldSnapshot.swift`](../../GameCore/Sources/GameCore/WorldSnapshot.swift)
 (typechecked; mock in `MockWorldSnapshot.swift`). The type listings below are the
-v4 baseline; where they differ, the v5 section and that file win.
+v4 baseline; where they differ, the v5/v6 sections and that file win.
 
 | Area | v5 addition | Decision |
 |------|-------------|----------|
@@ -229,7 +237,9 @@ public struct GameEventView: Codable, Identifiable, Hashable, Sendable {
 
 ```swift
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 5 for this contract (v4 listing; see v5 section)
+    public var schemaVersion: Int       // == 6 for this contract
+    public var roads: [GridPoint]        // includes square; sorted y then x
+    public var squareCells: [GridPoint] // subset of roads; sorted y then x
     public var day: Int                 // starts at 1
     public var dayProgress: Double      // 0...1 within the current day
     public var isPaused: Bool

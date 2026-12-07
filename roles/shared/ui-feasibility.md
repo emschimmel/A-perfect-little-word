@@ -13,6 +13,14 @@ The original prototype did not cover D-210–D-216's settings, multiple saved
 games, exact mid-day save and restoration, or save management. Those require a
 versioned contract revision and fresh feasibility and visual checks.
 
+## Contract v6 (D-406)
+
+The snapshot adds `roads` and `squareCells` as ordered grid-point arrays;
+square cells are also roads. GameCore and its mock compile and are exercised
+by the Swift package tests on this Mac. Rendering these fields and visual
+checks on either Mac have not been verified by this change. Existing v5
+snapshot JSON is not automatically migrated.
+
 ## Contract v5 (D-399)
 
 `WorldSnapshot.swift` and `MockWorldSnapshot.swift` typecheck with

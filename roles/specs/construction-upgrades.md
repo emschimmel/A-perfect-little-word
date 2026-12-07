@@ -76,6 +76,9 @@ Define how buildings are built/upgraded, costs, duration, and level limits.
   once and clear work progress (D-314); already paid materials remain consumed
   (D-322).
 - Only buildings that are built should appear on map (UI rule; implies build state exists).
+- D-406: new houses stand directly beside an existing road; place new buildings
+  on free road-adjacent grid cells without occupying the road or square.
+  Placement is deterministic and seed-based (D-381).
 
 ## Closed questions (D-386)
 - An existing building keeps operating during an upgrade; a new building

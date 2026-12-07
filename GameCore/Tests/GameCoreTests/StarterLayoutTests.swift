@@ -1,0 +1,93 @@
+import Foundation
+import Testing
+@testable import GameCore
+
+@Suite struct StarterLayoutTests {
+    @Test func starterAnchorsAndBuildingsAreDistinct() {
+        let world = World(seed: 42)
+        #expect(world.main.position == StarterLayout.main)
+        #expect(world.houses.map(\.position) == StarterLayout.houses)
+        #expect(world.buildings.first { $0.type == .huntingOffice }?.position == StarterLayout.huntingOffice)
+        let positions = [world.main.position] + world.houses.map(\.position) + world.buildings.map(\.position)
+        #expect(Set(positions).count == positions.count)
+    }
+
+    private func adjacent(_ a: GridPoint, _ b: GridPoint) -> Bool {
+        abs(a.x - b.x) + abs(a.y - b.y) == 1
+    }
+
+    @Test func roadsJoinCastleSquareHomesAndWorkplaces() {
+        let world = World(seed: 42)
+        let roads = Set(world.roads), square = Set(world.squareCells)
+        let positions = [world.main.position] + world.houses.map(\.position) + world.buildings.map(\.position)
+        #expect(!square.isEmpty && square.isSubset(of: roads))
+        #expect(roads.isDisjoint(with: Set(positions)))
+        #expect(roads.isDisjoint(with: StarterLayout.waterCells))
+        for position in positions {
+            #expect(roads.contains { adjacent(position, $0) })
+        }
+        var connected: Set<GridPoint> = [world.squareCells[0]]
+        var changed = true
+        while changed {
+            let next = roads.filter { p in connected.contains { adjacent(p, $0) } }
+            let old = connected.count
+            connected.formUnion(next)
+            changed = connected.count != old
+        }
+        #expect(connected == roads)
+        #expect(connected.contains { adjacent(world.main.position, $0) })
+        #expect(world.roads == StarterLayout.sorted(roads))
+        #expect(world.squareCells == StarterLayout.sorted(square))
+    }
+
+    @Test func newSitesAreFreeAndDirectlyOnExistingRoad() throws {
+        var world = World(seed: 3)
+        let position = try #require(world.newBuildingPosition())
+        #expect(world.roads.contains { adjacent(position, $0) })
+        #expect(!world.roads.contains(position))
+        #expect(!StarterLayout.waterCells.contains(position))
+        #expect(!world.gatherables.contains { $0.position == position })
+        world.houses.append(.init(id: world.nextID, name: "Example", position: position, food: 0, budget: 0))
+        let second = try #require(world.newBuildingPosition())
+        #expect(second != position)
+        #expect(world.roads.contains { adjacent(second, $0) })
+        let restored = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(world))
+        #expect(restored.newBuildingPosition() == second)
+        #expect(restored.roads == world.roads && restored.squareCells == world.squareCells)
+    }
+
+    @Test func unavailableRoadFrontageDoesNotProduceOverlappingSite() {
+        let road = Set([GridPoint(x: 0, y: 0)])
+        let occupied = Set([GridPoint(x: 0, y: 1), GridPoint(x: 0, y: -1), GridPoint(x: 1, y: 0), GridPoint(x: -1, y: 0)])
+        #expect(StarterLayout.buildingPosition(seed: 2, roads: road, occupied: occupied) == nil)
+    }
+
+    @Test func starterObjectsAreSeededAndPersisted() throws {
+        let a = World(seed: 42)
+        let b = World(seed: 42)
+        #expect(a.gatherables.count == Balance.initialObjectsPerKind * WorkRules.ObjectKind.allCases.count)
+        for kind in WorkRules.ObjectKind.allCases {
+            #expect(a.gatherables.filter { $0.kind == kind }.count == Balance.initialObjectsPerKind)
+        }
+        #expect(a.gatherables.map(\.position) == b.gatherables.map(\.position))
+        let decoded = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(a))
+        #expect(decoded.gatherables.map(\.position) == a.gatherables.map(\.position))
+        #expect(decoded.rng == a.rng)
+    }
+    @Test func gridRoutesAroundObstaclesAndAccountsForRoads() {
+        let start = GridPoint(x: 0, y: 0), end = GridPoint(x: 2, y: 0)
+        let road = Set([start, GridPoint(x: 1, y: 0), end])
+        let straight = GridRoute.find(from: start, to: end, blocked: [], roads: road)!
+        #expect(straight.distance == 2)
+        #expect(straight.minutes == 1.5)
+        let obstacle = Set([GridPoint(x: 1, y: 0)])
+        let detour = GridRoute.find(from: start, to: end, blocked: obstacle, roads: [])!
+        #expect(!detour.points.contains(GridPoint(x: 1, y: 0)))
+        #expect(abs(detour.distance - 2 * 2.0.squareRoot()) < 0.000001)
+        let enclosed = Set([-1, 0, 1].flatMap { x in
+            [-1, 0, 1].compactMap { y in x == 0 && y == 0 ? nil : GridPoint(x: x, y: y) }
+        })
+        #expect(GridRoute.find(from: start, to: GridPoint(x: 3, y: 3), blocked: enclosed, roads: []) == nil)
+    }
+
+}

@@ -2,7 +2,7 @@
 //  WorldSnapshot.swift
 //  GameCore
 //
-//  Engine <-> UI data contract, schemaVersion 5 (roles/shared/data-contract.md).
+//  Engine <-> UI data contract, schemaVersion 6 (roles/shared/data-contract.md).
 //
 
 import Foundation
@@ -292,12 +292,15 @@ public struct EventPage: Codable, Sendable {
 // MARK: - Snapshot
 
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 5 for this contract
+    public var schemaVersion: Int       // == 6 for this contract
     public var day: Int
     public var dayProgress: Double
     public var isPaused: Bool
     public var speed: Double
     public var season: SeasonView
+    /// Road surface includes square cells; both arrays are sorted by y, then x.
+    public var roads: [GridPoint]
+    public var squareCells: [GridPoint]
     public var workers: [WorkerView]
     public var houses: [HouseView]
     public var buildings: [BuildingView]

@@ -1,6 +1,6 @@
 # World / map layout
 
-Status: `Decided` (D-381). Discovery mechanics remain in
+Status: `Decided` (D-381, D-406). Discovery mechanics remain in
 [gathering-discovery.md](gathering-discovery.md) (D-66).
 
 ## Purpose
@@ -10,6 +10,13 @@ Define what the map represents and which map behaviors are visual vs gameplay.
 - Kaart view is a real kept game feature (frontend spec).
 - Map shows village from above: houses, main building, school, workplaces, paths, trees/bushes, pond, chicken coop.
 - Only buildings that are actually built appear on the map.
+- D-406: a central village square joins the castle drawbridge road and several
+  outward roads. Every house stands directly beside a road; new houses and
+  other new buildings are placed along existing roads. The engine's discrete
+  placement uses free orthogonally adjacent road cells; road and square cells
+  themselves remain unobstructed. Square cells are road surface.
+- The 3D map and simulation use this layout. The HTML mockup stays unchanged.
+  Road-to-road travel takes 0.75 times normal travel time (D-370/D-392).
 - Map supports zoom slider and click-drag pan.
 - When more buildings are added/built, map auto-zooms out to keep village visible (manual zoom/pan still possible).
 - Gatherable trees, wild animals, stones, iron and plants are visible and
@@ -44,12 +51,13 @@ Define what the map represents and which map behaviors are visual vs gameplay.
 - Schedule visuals (work/school/home/night) must match simulation schedule rules.
 
 ## Closed questions
-- Layout system: starter buildings use fixed anchor points; new buildings are placed by the engine on a free spot with a fixed, seed-based rule (D-381).
+- Layout system: starter buildings use fixed anchor points; new buildings are placed by the engine on a free road-adjacent spot using a fixed, seed-based rule (D-381/D-406).
 - Simulated positions: houses, buildings, villagers, cats, mice and gatherable resources. Decorative only: fish, birds, wild animals at the map side, weather, trees/bushes (D-381).
 - Gatherer discovery, visibility and exploration: not decided here; see D-66 in [gathering-discovery.md](gathering-discovery.md).
 
 ## Needed data-contract fields
 - Built building list/positions (engine-placed new buildings, D-381).
+- Contract v6 supplies road cells and square cells as sorted grid arrays (D-406).
 - Optional entity positions/states for richer simulation-driven map.
 
 ## Sources

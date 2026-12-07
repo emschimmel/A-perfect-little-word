@@ -3,8 +3,8 @@ import Testing
 @testable import GameCore
 
 @Suite struct ContractTests {
-    @Test func mockSnapshotHasSchemaVersion5() {
-        #expect(MockWorldSnapshot.make().schemaVersion == 5)
+    @Test func mockSnapshotHasSchemaVersion6() {
+        #expect(MockWorldSnapshot.make().schemaVersion == 6)
     }
 
     @Test func mockSnapshotRoundTripsThroughJSON() throws {
@@ -14,6 +14,8 @@ import Testing
         #expect(decoded.workers == snapshot.workers)
         #expect(decoded.castle == snapshot.castle)
         #expect(decoded.season == snapshot.season)
+        #expect(decoded.roads == snapshot.roads)
+        #expect(decoded.squareCells == snapshot.squareCells)
     }
 
     @Test func severityOrdering() {

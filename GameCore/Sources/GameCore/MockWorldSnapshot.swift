@@ -2,7 +2,7 @@
 //  MockWorldSnapshot.swift
 //  GameCore
 //
-//  Mock snapshot for contract schemaVersion 5; follows the HTML mockup start village.
+//  Mock snapshot for contract schemaVersion 6; illustrative village data.
 //
 
 import Foundation
@@ -36,23 +36,23 @@ public enum MockWorldSnapshot {
             HouseView(id: 1, name: "Huis Eik", level: 1, capacity: 2, residentIDs: [1, 2],
                       residentNames: ["Tom", "Sara"], householdBudget: 120,
                       inventory: [ResourceAmount(resource: .wood, amount: 20), ResourceAmount(resource: .food, amount: 30)],
-                      taxPerDay: 0, isStarving: false, position: GridPoint(x: 4, y: 6), appearance: wall),
+                      taxPerDay: 0, isStarving: false, position: StarterLayout.houses[0], appearance: wall),
             HouseView(id: 2, name: "Huis Berk", level: 1, capacity: 2, residentIDs: [3, 4],
                       residentNames: ["Mo", "Lina"], householdBudget: 90,
                       inventory: [ResourceAmount(resource: .wood, amount: 10), ResourceAmount(resource: .food, amount: 30)],
-                      taxPerDay: 0, isStarving: false, position: GridPoint(x: 8, y: 6), appearance: wall),
+                      taxPerDay: 0, isStarving: false, position: StarterLayout.houses[1], appearance: wall),
         ]
 
         let buildings = [
             BuildingView(id: 101, name: nil, type: .woodGathererOffice, level: 1, status: .active,
                          assignedWorkerIDs: [1], workerCapacity: 1, upgradeProgress: nil, upgradeTargetLevel: nil,
-                         position: GridPoint(x: 12, y: 6), appearance: wall),
+                         position: StarterLayout.woodOffice, appearance: wall),
             BuildingView(id: 105, name: nil, type: .school, level: 1, status: .active,
                          assignedWorkerIDs: [2], workerCapacity: 1, upgradeProgress: nil, upgradeTargetLevel: nil,
-                         position: GridPoint(x: 16, y: 6), appearance: wall),
+                         position: StarterLayout.school, appearance: wall),
             BuildingView(id: 301, name: nil, type: .chickenCoop, level: 1, status: .active,
                          assignedWorkerIDs: [], workerCapacity: 0, upgradeProgress: nil, upgradeTargetLevel: nil,
-                         position: GridPoint(x: 20, y: 6), appearance: noRoof),
+                         position: StarterLayout.coop, appearance: noRoof),
         ]
 
         let castle = CastleView(
@@ -70,10 +70,12 @@ public enum MockWorldSnapshot {
             appearance: wall)
 
         return WorldSnapshot(
-            schemaVersion: 5, day: 1, dayProgress: 0.3, isPaused: false, speed: 1,
+            schemaVersion: 6, day: 1, dayProgress: 0.3, isPaused: false, speed: 1,
             season: SeasonView(season: .summer, dayInSeason: 1, weather: .sunny, temperatureCelsius: 20,
                                slipChance: 0, hasSnowCover: false, isPondFrozen: false, hasFallenLeaves: false,
                                hasBirdNests: false, hasPondSwimmers: true, babyAnimalBoost: false),
+            roads: StarterLayout.sorted(StarterLayout.roadCells),
+            squareCells: StarterLayout.sorted(StarterLayout.squareCells),
             workers: workers, houses: houses, buildings: buildings, castle: castle,
             queen: QueenView(name: "Koningin", mainBuildingLevel: 1, moneySpentTotal: 0, moneyEarnedTotal: 0,
                              spentToday: 0, food: 100, strictness: .friendly),

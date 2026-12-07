@@ -1,0 +1,161 @@
+/// Every balance number lives here, with its decision. TODO(design) marks values the designer has not decided.
+public enum Balance {
+    // Time (D-215, D-184, D-186)
+    public static let minutesPerDay = 1440
+    public static let realSecondsPerDay = 300.0
+    public static let sunriseMinute = 7 * 60
+    public static let sunsetMinute = 19 * 60
+
+    // Seasons (D-345)
+    public static let daysPerSeason = 20
+
+    // Weather (D-390)
+    public static let weatherChangeMinutes = 6 * 60
+    public static let firstWeatherChangeMinute = 3 * 60
+    public static let nightTemperatureOffset = -10
+    public static let rainChance = 0.20
+    public static let stormChance = 0.05
+    // D-402: 20% snow in winter and 20% heatwave in summer per weather change.
+    public static let snowChance = 0.20
+    public static let heatwaveChance = 0.20
+    public static let slipChanceAtMinusTen = 0.75
+    public static let slipFreeTemperature = 0
+    public static let slipMaxTemperature = -10
+
+    // Starter village (D-141, D-142, D-145, D-319; draft lines 98–104)
+    public static let starterLevel = 1
+    public static let starterHouseCapacity = 2
+    public static let starterWorkerCapacity = 1 // D-78, D-312
+    public static let starterCoinsPerAdult = 100
+    public static let starterTradeSkill = 10
+    public static let starterBuildingSkill = 5
+    public static let starterHousingTaxPerAdult = 1 // D-226
+    public static let nameMaximumLength = 20 // D-64
+
+    // Gathering and discovery (D-40, D-62, D-69, D-74, D-153, D-273)
+    static let initialObjectsPerKind = 4
+    static let objectsPerWorkday = 2
+    static let maximumObjectsPerKind = 50
+    static let collectedKindReplenishment = 1
+    static let uncollectedKindMaximumReplenishment = 4
+    static let gathererDailyYield = 20
+    static let huntedAnimalFood = 20
+    static let gatheredPlantFood = 10
+    static let adulthoodSkillLevel = 10 // D-343
+    static let minimumWorkSkill = 1
+    static let maximumWorkSkill = 40 // D-73
+    static let sightBase = 1.0
+    static let sightSkillDivisor = 13.0
+
+    // Per-worker production and inputs (D-76, D-298, D-342, D-396)
+    static let maximumProductionBuildingLevel = 20
+    static let productionFactors = 2.0 // D-76
+    static let productionBase = 10.0
+    static let farmProductionMultiplier = 12.0
+    static let craftingProductionMultiplier = 5.0
+    static let mainBuildingBonusDivisor = 100.0
+    static let craftingInputPerWorker = 10
+    static let woodworkingNailThreshold = 20
+
+    // Work and food wages (D-139/D-140/D-293/D-296/D-68/D-270)
+    static let departureMinute = 6 * 60 + 30
+    static let workStartMinute = 7 * 60
+    static let schoolEndMinute = 14 * 60 + 15 // D-87
+    static let studentsPerTeacher = 10 // D-312
+    static let schoolProgressPerLevel = 40 // D-259
+    static let schoolProgressPerBuildingLevel = 2 // D-259
+    static let foodWage = 15
+    static let chestChance = 0.005
+    static let chestCoins = 1000
+    static let workSkillChance = 0.01
+    // TODO(design): Is one day's food the right hunger/demand threshold?
+    static let foodDemandDays = 1
+    // TODO(design): Should gathering have a nonzero per-object duration?
+    static let gatheringMinutesPerObject = 0
+
+    // House slots by level (D-142).
+    static func houseCapacity(level: Int) -> Int {
+        switch level {
+        case ...2: return 2
+        case ...4: return 3
+        case ...6: return 4
+        case ...9: return 5
+        default: return 6
+        }
+    }
+
+    // D-78/D-312: gathering, crafting, farm and teacher slots by level.
+    static func workerCapacity(level: Int) -> Int {
+        switch level {
+        case ...5: return 1
+        case ...10: return 2
+        case ...15: return 3
+        case ...19: return 4
+        default: return 5
+        }
+    }
+
+    // Market (D-267, D-317, D-318, D-354)
+    static let firstMarketCost = 10 // D-404
+    static let firstMarketWorkUnits = 100 // D-311
+    static let builderBaseWorkUnits = 100 // D-268
+    static let marketUnusedDaysBeforeCollapse = 2 // D-31/D-283
+    // TODO(design): playtest how many days of household food should be reserved (D-405).
+    static let marketFoodReserveDays = 2
+    static let basicMarketPrice = 10
+    static let marketPriceScale = 100
+    static let queenPurchaseChance = 0.75
+    static let queenArrivalBeforeClose = 60
+    static let queenShoppingBeforeClose = 10
+
+    // Population (D-326, D-327, D-329, D-90/D-389)
+    static let birthChance = 0.10
+    static let strictChildLimit = 2
+    static let adoptionFee = 100 // D-45
+
+    // Cats and mice (D-60/D-178/D-191/D-199/D-200/D-201/D-202).
+    static let mouseAppearanceChance = 0.02
+    static let mouseFood = 5
+    static let mouseFatalMissedNights = 2
+    static let mouseSpeedFactor = 2.0
+    static let catCatchRadius = 1.0 // D-201
+    static let catRoamRadius = 3
+    static let catPauseMinutes = 10
+    static let catsPerHouse = 5
+
+    // Coop (D-55/D-395).
+    static let coopStarterHens = 4
+    static let coopAnimalCapacity = 15
+    static let eggLayChance = 0.33
+    static let broodyChance = 0.10
+    static let broodDays = 3
+    static let eggsPerCollection = 4
+    static let eggFood = 5
+
+    // Grid movement (D-370, D-392)
+    static let walkingMinutesPerHouseWidth = 1.0
+    static let roadTravelMultiplier = 0.75
+
+    // Assignment priorities (D-387)
+    static let workerSurvivalScore = 3
+    static let workerHouseholdScore = 2
+    static let workerVillageScore = 1
+    static let queenSurvivalScore = 4
+    static let queenHouseholdScore = 2
+    static let queenVillageScore = 3
+
+    // Meal timing and portions (D-158, D-159, D-164, D-293)
+    public static let breakfastMinute = 6 * 60
+    public static let dinnerMinute = 18 * 60
+    public static let childBreakfastFood = 2
+    public static let childDinnerFood = 3
+    public static let mealsPerDay = 2 // D-158
+    public static let fatalMissedMeals = 4 // D-165
+
+    // Food (D-39, D-43, D-42)
+    public static let adultFoodPerDay = 10
+    public static let childFoodPerDay = 5
+    public static let queenFoodPerDay = 20
+    public static let startFoodPerHouse = 30
+    public static let startFoodMainBuilding = 100
+}
