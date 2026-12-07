@@ -141,6 +141,7 @@ import Testing
         let deaths = engine.world.events.filter { $0.kind == .villagerDeath }.map { event in
             "day\(event.day):" + event.facts.compactMap { $0.text }.joined(separator: "/")
         }
+        #expect(deaths.isEmpty, "Seed \(seed) starvation/deaths: \(deaths)")
         print("LONG-SOAK seed=\(seed) day=\(engine.world.day) alive=\(engine.world.people.filter { !$0.isDead }.count) population=\(engine.world.people.count) houses=\(engine.world.houses.count) buildings=\(engine.world.buildings.count + engine.world.houses.count + 1) dead=\(deaths) food=\(engine.world.houses.map(\.food)) queen=\(engine.world.queenFood) error=\(engine.world.failure ?? "none")")
         }
     }

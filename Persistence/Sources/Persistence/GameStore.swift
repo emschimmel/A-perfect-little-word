@@ -9,12 +9,13 @@ public struct SavedGame: Equatable {
     public var rngState: UInt64
     public var isPaused: Bool
     public var speed: Double
+    public var pendingMinutes: Double
     public var worldJSON: Data
     public init(day: Int, minuteOfDay: Int, rngSeed: UInt64, rngState: UInt64,
-                isPaused: Bool, speed: Double, worldJSON: Data) {
+                isPaused: Bool, speed: Double, worldJSON: Data, pendingMinutes: Double = 0) {
         self.day = day; self.minuteOfDay = minuteOfDay; self.rngSeed = rngSeed
         self.rngState = rngState; self.isPaused = isPaused; self.speed = speed
-        self.worldJSON = worldJSON
+        self.worldJSON = worldJSON; self.pendingMinutes = pendingMinutes
     }
 }
 
@@ -22,7 +23,7 @@ public enum StoreError: Error { case corrupt(String), newerSchema(Int), noSave }
 
 /// One game = one folder with `game.sqlite` and `backups/` (D-210–D-217).
 public final class GameStore {
-    public static let schemaVersion = 1
+    public static let schemaVersion = 2
     public static let maxBackups = 5          // D-217
 
     public let folder: URL
@@ -36,18 +37,47 @@ public final class GameStore {
             .appendingPathComponent("A Perfect Little World/games")
     }
 
-    public init(folder: URL) throws {
+    private static func timestamp(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
+        let whole = floor(date.timeIntervalSince1970)
+        let micros = Int((date.timeIntervalSince1970 - whole) * 1_000_000)
+        return formatter.string(from: Date(timeIntervalSince1970: whole)) + String(format: ".%06dZ", micros)
+    }
+
+    /// Reads only save metadata, including SQLite's WAL, without opening games for writing.
+    public static func latestGameFolder(in root: URL) throws -> URL? {
+        guard FileManager.default.fileExists(atPath: root.path) else { return nil }
+        let folders = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isDirectoryKey])
+        var latest: (URL, Date)?
+        for folder in folders.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
+            let url = folder.appendingPathComponent("game.sqlite")
+            guard FileManager.default.fileExists(atPath: url.path) else { continue }
+            let db = try SQLiteDatabase(path: url.path, readOnly: true)
+            guard case .text(let stamp)? = try db.query("SELECT saved_at FROM game WHERE id = 1").first?.first else { continue }
+            let fraction = ISO8601DateFormatter(); fraction.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            let date = fraction.date(from: stamp) ?? ISO8601DateFormatter().date(from: stamp)
+            guard let date else { throw StoreError.corrupt("Invalid save timestamp in \(folder.lastPathComponent)") }
+            if latest == nil || date > latest!.1 { latest = (folder, date) }
+        }
+        return latest?.0
+    }
+
+    public init(folder: URL, backupBeforeMigration: Bool = false) throws {
         self.folder = folder
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let path = folder.appendingPathComponent("game.sqlite").path
         let existed = FileManager.default.fileExists(atPath: path)
         do {
             db = try SQLiteDatabase(path: path)
-            try db.execute("PRAGMA journal_mode=WAL")
-            try db.execute("PRAGMA foreign_keys=ON")
             if existed, case .text(let r)? = try db.query("PRAGMA quick_check").first?.first, r != "ok" {
                 throw StoreError.corrupt(r)
             }
+            if existed && backupBeforeMigration { try makeBackup() }
+            try db.execute("PRAGMA journal_mode=WAL")
+            try db.execute("PRAGMA foreign_keys=ON")
             try migrate()
         } catch let e as StoreError {
             throw e
@@ -61,6 +91,7 @@ public final class GameStore {
         var current = 0
         if case .int(let v)? = try db.query("SELECT version FROM schema_version").first?.first { current = Int(v) }
         if current > Self.schemaVersion { throw StoreError.newerSchema(current) }
+        if current == Self.schemaVersion { return }
         try db.transaction {
             if current < 1 {
                 try db.execute("""
@@ -72,6 +103,9 @@ public final class GameStore {
                   world_json BLOB NOT NULL, saved_at TEXT NOT NULL)
                 """)
             }
+            if current < 2 {
+                try db.execute("ALTER TABLE game ADD COLUMN pending_minutes REAL NOT NULL DEFAULT 0")
+            }
             try db.execute("DELETE FROM schema_version")
             try db.execute("INSERT INTO schema_version(version) VALUES (?)", [.int(Int64(Self.schemaVersion))])
         }
@@ -81,32 +115,33 @@ public final class GameStore {
     public func save(_ g: SavedGame, now: Date = Date()) throws {
         try db.transaction {
             try db.execute("""
-            INSERT OR REPLACE INTO game(id, day, minute_of_day, rng_seed, rng_state, is_paused, speed, world_json, saved_at)
-            VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT OR REPLACE INTO game(id, day, minute_of_day, rng_seed, rng_state, is_paused, speed, world_json, saved_at, pending_minutes)
+            VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, [.int(Int64(g.day)), .int(Int64(g.minuteOfDay)),
                   .int(Int64(bitPattern: g.rngSeed)), .int(Int64(bitPattern: g.rngState)),
                   .int(g.isPaused ? 1 : 0), .real(g.speed), .blob(g.worldJSON),
-                  .text(ISO8601DateFormatter().string(from: now))])
+                   .text(Self.timestamp(now)), .real(g.pendingMinutes)])
         }
     }
 
     public func load() throws -> SavedGame {
-        guard let r = try db.query("SELECT day, minute_of_day, rng_seed, rng_state, is_paused, speed, world_json FROM game WHERE id = 1").first,
+        guard let r = try db.query("SELECT day, minute_of_day, rng_seed, rng_state, is_paused, speed, world_json, pending_minutes FROM game WHERE id = 1").first,
               case .int(let day) = r[0], case .int(let minute) = r[1], case .int(let seed) = r[2],
               case .int(let state) = r[3], case .int(let paused) = r[4], case .real(let speed) = r[5],
-              case .blob(let world) = r[6]
+              case .blob(let world) = r[6], case .real(let pending) = r[7]
         else { throw StoreError.noSave }
         return SavedGame(day: Int(day), minuteOfDay: Int(minute), rngSeed: UInt64(bitPattern: seed),
-                         rngState: UInt64(bitPattern: state), isPaused: paused != 0, speed: speed, worldJSON: world)
+                         rngState: UInt64(bitPattern: state), isPaused: paused != 0, speed: speed, worldJSON: world, pendingMinutes: pending)
     }
 
     /// Copies the checkpointed database into `backups/` and keeps the newest five (D-217).
     @discardableResult
     public func makeBackup(now: Date = Date()) throws -> URL {
-        try db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        let result = try db.query("PRAGMA wal_checkpoint(TRUNCATE)")
+        guard case .int(0)? = result.first?.first else { throw StoreError.corrupt("Could not checkpoint database for backup") }
         try FileManager.default.createDirectory(at: backupsURL, withIntermediateDirectories: true)
         let f = DateFormatter(); f.dateFormat = "yyyyMMdd-HHmmss-SSS"; f.locale = Locale(identifier: "en_US_POSIX")
-        let target = backupsURL.appendingPathComponent("game-\(f.string(from: now)).sqlite")
+        let target = backupsURL.appendingPathComponent("game-\(f.string(from: now))-\(UUID().uuidString).sqlite")
         try FileManager.default.copyItem(at: databaseURL, to: target)
         let all = try FileManager.default.contentsOfDirectory(atPath: backupsURL.path)
             .filter { $0.hasPrefix("game-") }.sorted()

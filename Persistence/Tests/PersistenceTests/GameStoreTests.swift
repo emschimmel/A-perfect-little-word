@@ -4,7 +4,7 @@ import Foundation
 
 @Suite struct GameStoreTests {
     func tmp() -> URL {
-        FileManager.default.temporaryDirectory.appendingPathComponent("aplw-\(UUID().uuidString)")
+        URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("Persistence/.store-test-\(UUID().uuidString)")
     }
     let sample = SavedGame(day: 42, minuteOfDay: 615, rngSeed: UInt64.max, rngState: 99,
                            isPaused: true, speed: 2, worldJSON: Data("{\"a\":1}".utf8))

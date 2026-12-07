@@ -4,11 +4,11 @@ import PackageDescription
 let package = Package(
     name: "App",
     platforms: [.macOS(.v14)],
-    dependencies: [.package(path: "../GameCore")],
+    dependencies: [.package(path: "../GameCore"), .package(path: "../Persistence")],
     targets: [
         .executableTarget(
             name: "APerfectLittleWorld",
-            dependencies: [.product(name: "GameCore", package: "GameCore")]
+            dependencies: [.product(name: "GameCore", package: "GameCore"), .product(name: "Persistence", package: "Persistence")]
         ),
         .testTarget(name: "APerfectLittleWorldTests", dependencies: ["APerfectLittleWorld", .product(name: "GameCore", package: "GameCore")]),
     ]

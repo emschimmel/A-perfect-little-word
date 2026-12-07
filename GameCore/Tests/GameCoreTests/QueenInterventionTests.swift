@@ -38,6 +38,40 @@ import Testing
         e.advance(minutes: Balance.schoolEndMinute)
         #expect(e.world.people[kids[0]].skills.first { $0.skill == .farming }?.level == 8)
     }
+    @Test func veryStrictSchoolFocusOverridesFriendlyChoice() {
+        var w = worldWithChildren()
+        let child = w.people.indices.first { w.people[$0].kind == .child }!
+        w.people[child].skills = [.init(skill: .farming, level: 7), .init(skill: .hunting, level: 2)]
+        w.people[w.people.count - 1].skills = [.init(skill: .hunting, level: 9), .init(skill: .farming, level: 1)]
+        w.people[w.people.count - 2].skills = [.init(skill: .hunting, level: 9), .init(skill: .farming, level: 1)]
+        let friendly = GameEngine(world: w)
+        friendly.assignJobs()
+        #expect(friendly.world.people[child].job?.studySkill == .hunting)
+        let strict = GameEngine(world: w)
+        strict.setQueenStrictness(.veryStrict)
+        #expect(strict.world.acceleratedChildIDs?.contains(w.people[child].id) == true)
+        strict.assignJobs()
+        #expect(strict.world.people[child].job?.studySkill == .farming)
+    }
+    @Test func queenPrioritizesCraftingNeededFarmItemOverHigherSkill() {
+        var w = World(seed: 77)
+        w.firstMarketEligibleDay = nil
+        w.houses[0].food = 100; w.houses[0].wood = 10
+        w.queenWood = 10; w.queenIron = 5; w.queenStone = 5
+        w.buildings.append(.init(id: w.nextID, name: "Farm", type: .farmPlants, position: GridPoint(x: 4, y: 1), level: 12))
+        w.nextID += 1
+        w.buildings.append(.init(id: w.nextID, name: "Workshop", type: .woodWorker, position: GridPoint(x: 5, y: 1)))
+        w.nextID += 1
+        w.people[0].skills = [.init(skill: .woodWorking, level: 12), .init(skill: .stoneGathering, level: 20)]
+        let friendly = GameEngine(world: w)
+        friendly.assignJobs()
+        #expect(friendly.world.people[0].job?.kind == .stone)
+        w.strictness = .lessEasy
+        let strict = GameEngine(world: w)
+        strict.assignJobs()
+        #expect(strict.world.people[0].job?.kind == .craftWood)
+        #expect(strict.world.people[0].job?.productFarmItem == .fence)
+    }
     @Test func extremeWithoutSpaceChargesOnlyAvailableFunds() {
         var w = worldWithChildren()
         w.houses[0].budget = 25

@@ -96,6 +96,7 @@ extension GameEngine {
         emit(.skillLevelUp, severity: .normal, person: world.people[i], count: newLevel, skill: target)
         if world.people[i].kind == .child && newLevel >= Balance.adulthoodSkillLevel {
             world.people[i].kind = .adult
+            world.people[i].wantsOwnHome = true
             emit(.adulthood, severity: .normal, person: world.people[i])
         }
     }

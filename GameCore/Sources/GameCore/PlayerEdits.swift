@@ -1,0 +1,51 @@
+import Foundation
+
+extension GameEngine {
+    private func validName(_ name: String) -> Bool {
+        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && name.count <= Balance.nameMaximumLength
+    }
+
+    /// Returns false for an unknown ID or invalid name; rejected edits do not mutate the world.
+    @discardableResult
+    public func renameWorker(id: ID, name: String) -> Bool {
+        guard validName(name), let index = world.people.firstIndex(where: { $0.id == id }) else { return false }
+        world.people[index].name = name
+        return true
+    }
+
+    /// Renames a house, workplace, or the main building (D-58/D-64/D-224).
+    @discardableResult
+    public func renameBuilding(id: ID, name: String) -> Bool {
+        guard validName(name) else { return false }
+        if world.main.id == id { world.main.name = name }
+        else if let i = world.houses.firstIndex(where: { $0.id == id }) { world.houses[i].name = name }
+        else if let i = world.buildings.firstIndex(where: { $0.id == id }) { world.buildings[i].name = name }
+        else { return false }
+        if world.constructionProject?.building.id == id { world.constructionProject?.building.name = name }
+        return true
+    }
+
+    /// Sets freely chosen RGB colours as #RRGGBB; nil removes the roof colour.
+    /// A roofless market rejects a roof colour. The chosen values are part of World.
+    @discardableResult
+    public func setBuildingAppearance(id: ID, wallColorHex: String, roofColorHex: String?) -> Bool {
+        func valid(_ value: String) -> Bool {
+            value.utf8.count == 7 && value.first == "#" && value.utf8.dropFirst().allSatisfy {
+                (48...57).contains($0) || (65...70).contains($0) || (97...102).contains($0)
+            }
+        }
+        guard valid(wallColorHex), roofColorHex.map(valid) ?? true else { return false }
+        func changed(_ previous: BuildingAppearance?) -> BuildingAppearance {
+            BuildingAppearance(wallColorHex: wallColorHex, roofColorHex: roofColorHex, layoutIndex: previous?.layoutIndex ?? 0)
+        }
+        if world.main.id == id { world.main.appearance = changed(world.main.appearance); return true }
+        if let i = world.houses.firstIndex(where: { $0.id == id }) {
+            world.houses[i].appearance = changed(world.houses[i].appearance); return true
+        }
+        if let i = world.buildings.firstIndex(where: { $0.id == id }) {
+            guard world.buildings[i].type != .market || roofColorHex == nil else { return false }
+            world.buildings[i].appearance = changed(world.buildings[i].appearance); return true
+        }
+        return false
+    }
+}

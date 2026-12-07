@@ -35,7 +35,8 @@ enum CastleRooms {
 }
 
 struct CastlePopup: View {
-    let snapshot: WorldSnapshot
+    @ObservedObject var controller: EngineController
+    private var snapshot: WorldSnapshot { controller.snapshot }
     let style: VisualStyle
     @Environment(\.dismiss) private var dismiss
     @State private var room: CastleRoom = .throneRoom
@@ -44,11 +45,17 @@ struct CastlePopup: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 VStack(alignment: .leading) {
-                    Text("Hoofdgebouw").font(.title2.bold())
+                    Text(controller.mainBuilding?.name ?? "Hoofdgebouw").font(.title2.bold())
                     Text(CastleRooms.title(room)).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button("Sluit") { dismiss() }.keyboardShortcut(.cancelAction)
+            }
+            if let main = controller.mainBuilding {
+                EntityEditor(controller: controller, id: main.id, isWorker: false,
+                             currentName: main.name, appearance: snapshot.castle.appearance)
+            } else {
+                Text("Aanpassen is niet beschikbaar voor voorbeelddata.").font(.caption).foregroundStyle(.secondary)
             }
             CastleRoomScene(snapshot: snapshot, style: style, room: room) { target in
                 if CastleRooms.links(room).contains(where: { $0.target == target }) { room = target }

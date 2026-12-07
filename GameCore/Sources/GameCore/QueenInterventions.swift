@@ -9,11 +9,13 @@ extension GameEngine {
                   world.people.filter({ !$0.isDead && $0.homeID == house.id && $0.kind == .child }).count < Balance.strictChildLimit else { continue }
             world.people[i].homeID = house.id
             world.people[i].adultAbsentSince = nil
+            world.people[i].queenTransferred = true
             emit(.move, severity: .normal, person: world.people[i])
         }
     }
 
     func evaluateChildInterventions() {
+        world.acceleratedChildIDs = []
         guard world.strictness == .veryStrict || world.strictness == .extremelyStrict else { return }
         for h in world.houses.indices.sorted(by: { world.houses[$0].id < world.houses[$1].id }) {
             while true {
@@ -59,8 +61,10 @@ extension GameEngine {
                     emit(.villagerDeath, severity: .critical, person: world.people[i], cause: "queen intervention")
                     if world.people.allSatisfy(\.isDead) { world.gameOver = true; emit(.gameOver, severity: .critical); return }
                 } else {
-                    // TODO(design): how should the queen prioritize accelerating
-                    // this child's schooling when no transfer destination exists?
+                    // TODO(design): where several children need acceleration,
+                    // focus the selected child on their highest skill.
+                    let childID = world.people[i].id
+                    world.acceleratedChildIDs?.append(childID)
                     break
                 }
             }

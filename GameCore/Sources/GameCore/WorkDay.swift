@@ -106,7 +106,14 @@ extension GameEngine {
                     var student = World.Job(kind: .student, buildingID: school.id, skill: 0)
                     // TODO(design): pick the child's highest existing skill; ties
                     // follow the declared skill order until study choice is specified.
-                    student.studySkill = person.skills.sorted { $0.level > $1.level }.first?.skill ?? .woodGathering
+                    let accelerating = (world.acceleratedChildIDs ?? []).contains(person.id) || world.strictness == .extremelyStrict
+                    // TODO(design): friendly children spread their studies across
+                    // known skills; directed children focus on their highest skill.
+                    let chosenSkills = person.skills.sorted {
+                        if $0.level == $1.level { return $0.skill.rawValue < $1.skill.rawValue }
+                        return accelerating ? $0.level > $1.level : $0.level < $1.level
+                    }
+                    student.studySkill = chosenSkills.first?.skill ?? .woodGathering
                     student.returnMinute = Balance.schoolEndMinute
                     world.people[i].job = student
                 }
@@ -211,7 +218,9 @@ extension GameEngine {
                     let intervenes = world.strictness != .friendly
                     let villageNeed = (kind == .wood && world.queenWood < Balance.constructionWoodPerLevel) ||
                         (kind == .iron && world.queenIron < Balance.constructionIronPerLevel) ||
-                        (kind == .stone && world.queenStone < Balance.constructionMasonryPerLevel)
+                        (kind == .stone && world.queenStone < Balance.constructionMasonryPerLevel) ||
+                        (kind == .craftWood && level >= Balance.fenceCraftMinimumSkill && farmItemDemand(.fence)) ||
+                        (kind == .craftStone && level >= Balance.grindingStoneCraftMinimumSkill && farmItemDemand(.grindingStone))
                     let need: WorkRules.Need = hungry && foodTask ? .survival : (intervenes && villageNeed ? .village : .household)
                     let score = WorkRules.score(need, queenIntervenes: intervenes)
                     candidates.append(Candidate(kind: kind, building: building, score: score, level: level))
@@ -225,6 +234,8 @@ extension GameEngine {
             }
             let chosen = tied[Int.random(in: tied.indices, using: &world.rng)]
             var job = World.Job(kind: chosen.kind, buildingID: chosen.building?.id, skill: chosen.level)
+            if chosen.kind == .craftWood && chosen.level >= Balance.fenceCraftMinimumSkill && farmItemDemand(.fence) { job.productFarmItem = .fence }
+            if chosen.kind == .craftStone && chosen.level >= Balance.grindingStoneCraftMinimumSkill && farmItemDemand(.grindingStone) { job.productFarmItem = .grindingStone }
             if chosen.kind == .craftIron {
                 job.productTool = world.people.sorted(by: { $0.id < $1.id }).compactMap { person in
                     person.isDead ? nil : demandedTool(for: person)
@@ -330,7 +341,8 @@ extension GameEngine {
             case .luxury:
                 // TODO(design): first craft product in each category is a
                 // deterministic placeholder until product selection is defined.
-                if let tool = world.people[i].job?.productTool { world.houses[h].tools.append(contentsOf: repeatElement(tool, count: amount)) }
+                if let item = world.people[i].job?.productFarmItem { world.houses[h].farmItems = (world.houses[h].farmItems ?? []) + Array(repeating: item, count: amount) }
+                else if let tool = world.people[i].job?.productTool { world.houses[h].tools.append(contentsOf: repeatElement(tool, count: amount)) }
                 else if world.people[i].job?.kind == .craftIron && (world.people[i].job?.skill ?? 0) >= Balance.nailsMinimumSkill { world.houses[h].nails += amount }
                 else if world.people[i].job?.kind == .craftStone && (world.people[i].job?.skill ?? 0) >= Balance.brickCraftMinimumSkill { world.houses[h].bricks += amount }
                 else { world.houses[h].goods += amount }
@@ -482,6 +494,7 @@ extension GameEngine {
             }
             if world.people[index].kind == .child && newLevel >= Balance.adulthoodSkillLevel {
                 world.people[index].kind = .adult
+                world.people[index].wantsOwnHome = true
                 emit(.adulthood, severity: .normal, person: world.people[index])
             }
         }

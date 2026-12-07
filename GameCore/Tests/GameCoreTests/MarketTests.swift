@@ -54,6 +54,54 @@ import Testing
         #expect(engine.world.houses[0].budget == w.houses[0].budget)
     }
 
+    @Test func hungrySellerBuysFoodWithProceedsAndCarriesItHome() throws {
+        var w = fixture()
+        w.houses[0].food = 0; w.houses[0].wood = 20; w.houses[0].budget = 0
+        w.houses[1].food = 100
+        let market = try #require(w.buildings.first { $0.type == .market })
+        w.people[0].job = .init(kind: .market, buildingID: market.id, skill: 1)
+        w.people[2].job = .init(kind: .market, buildingID: market.id, skill: 1)
+        w.people[0].position = market.position; w.people[2].position = market.position
+        let e = GameEngine(world: w)
+        e.prepareMarketDay()
+        let own = try #require(e.world.marketDay?.offers.firstIndex { $0.sellerID == w.people[0].id })
+        e.world.marketDay?.offers[own].proceeds = 200
+        e.world.minute = Balance.workStartMinute
+        e.advanceMarketMinute()
+        #expect(e.world.houses[0].food == 0)
+        #expect(e.world.people[0].carriedAmount == 20)
+        #expect(e.world.people[0].journey == nil)
+        #expect(e.world.people[0].job?.kind == .market)
+        #expect(e.world.houses[0].budget == 0)
+        #expect(e.world.marketDay?.offers[own].proceeds == 0)
+        #expect(e.world.marketDay?.offers.first { $0.sellerID == w.people[2].id }?.sold == 20)
+        e.advance(minutes: Balance.dinnerMinute - e.world.minute)
+        #expect(e.world.houses[0].food == 10)
+        #expect(e.world.people[0].position == nil)
+        #expect(e.world.people[0].workedToday)
+    }
+
+    @Test func sellerWaitsForOtherStallAndBuysBeforeQueen() throws {
+        var w = fixture()
+        w.houses[0].food = 0; w.houses[0].wood = 20
+        w.houses[1].food = 100
+        let market = try #require(w.buildings.first { $0.type == .market })
+        w.people[0].job = .init(kind: .market, buildingID: market.id, skill: 1)
+        w.people[2].job = .init(kind: .market, buildingID: market.id, skill: 1)
+        w.people[0].position = market.position
+        let e = GameEngine(world: w)
+        e.prepareMarketDay()
+        e.world.minute = Balance.workStartMinute
+        e.advanceMarketMinute()
+        #expect(e.world.people[0].carriedAmount == 0)
+        e.world.people[2].position = market.position
+        e.world.minute = try #require(e.world.marketDay?.closeMinute) - Balance.queenShoppingBeforeClose
+        e.advanceMarketMinute()
+        #expect(e.world.people[0].carriedAmount == 20)
+        #expect(e.world.houses[0].budget == 0)
+        #expect(e.world.marketDay?.queenShoppingDone == true)
+    }
+
     @Test func unusedMarketCollapsesAfterTwoDays() {
         var w = fixture()
         for i in w.people.indices { w.people[i].skills = [] }
@@ -63,6 +111,21 @@ import Testing
         #expect(engine.world.buildings.contains { $0.type == .market && $0.unusedDays == 1 })
         engine.advance(minutes: Balance.minutesPerDay)
         #expect(!engine.world.buildings.contains { $0.type == .market })
+    }
+
+    @Test func collapsedMarketCanBeRebuiltWithStandardCosts() throws {
+        var w = World(seed: 9)
+        w.firstMarketBuilt = true
+        w.queenWood = 10; w.queenIron = 5; w.queenStone = 5
+        let e = GameEngine(world: w)
+        let p = try #require(e.prepareConstruction(for: e.world.people[0]))
+        #expect(p.building.type == .market && p.isNew)
+        #expect(e.world.queenSpent == Balance.constructionCoinsPerLevel)
+        #expect(e.world.queenWood == 0 && e.world.queenIron == 0 && e.world.queenStone == 0)
+        e.world.people[0].job = .init(kind: .builder, buildingID: p.building.id, skill: 5)
+        e.world.people[0].workedToday = true
+        e.finishConstructionDay()
+        #expect(e.world.buildings.contains { $0.type == .market })
     }
 
     @Test func firstMarketStartsNextDayAndOpensFollowingDay() throws {

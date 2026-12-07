@@ -8,35 +8,45 @@ public remote (AGENTS.md rule 1).
 
 Each step lists a goal, a command to run or give to an AI, and an exit check.
 
-## Status (2026-12-07)
+## Status (2026-12-07, late evening)
 
-Estimate of the whole v1 build: **about 50% done**. Weights are my own rough
-split by effort, not a measurement; `GameCore` has 73 passing tests,
-`Persistence` 4, `App` 9; the soak runs show the balance is not yet stable.
+Estimate of the whole v1 build: **about 62% done**. Weights are my own rough
+split by effort, not a measurement. Tests: `GameCore` 86, `Persistence` 4,
+`App` 15 (last full run by me: 78/4/12; the 86 and 15 are agent-reported).
+100-day soaks on seeds 1, 12, 42 and 1337: all 4 residents alive, no invariant
+failures.
 
 | Step | Weight | Done | Status |
 |------|-------:|-----:|--------|
 | Design and specs (all decided, D-406) | 10% | 100% | ✅ done |
 | 0, 1, 5 Prerequisites, packages, `.app` build script | 5% | 100% | ✅ done |
-| 2, 3 Rules and engine (`GameCore`) | 35% | 55% | 🔶 in progress |
-| 4 Persistence (SQLite3) | 15% | 25% | 🔶 started, not connected to the app |
-| 6 Front-end (3D map, tables, popups, castle) | 25% | 45% | 🔶 in progress |
-| 7 Connect, QA and balance | 10% | 15% | ⬜ barely started |
-| **Total** | 100% | **about 50%** | |
+| 2, 3 Rules and engine (`GameCore`) | 35% | 75% | 🔶 in progress |
+| 4 Persistence (SQLite3) | 15% | 45% | 🔶 saves wired to the app as a JSON blob |
+| 6 Front-end (3D map, tables, popups, castle) | 25% | 60% | 🔶 in progress |
+| 7 Connect, QA and balance | 10% | 20% | 🔶 soaks only |
+| **Total** | 100% | **about 62%** | |
+
+Done since the last update: food distribution fixed (sellers buy first, markets
+rebuilt), builder projects and road-frontage building, tools, moving into new
+houses, strict schooling, farm items via the market, rename and colour
+functions, rename and colour pickers in the app, load/autosave/new game with
+backups.
 
 Open items that decide the next percentage points:
 
-- Engine: village does not survive reliably yet (100-day soak: 2 of 4 seeds lose
-  residents to starvation; one house can hold 1419 food while another starves);
-  residents do not move into new houses; farm items not via the market;
-  accelerated schooling, most queen overrides and tool allocation at the
-  workplace are incomplete.
-- Persistence: the world is one JSON blob; no real tables, event history,
-  game selection or autosave wired to the app.
-- Front-end: rename and colour pickers disabled (need engine functions); events
-  last only one session; language/strictness are stubs; walking jumps per cell;
-  castle interior and some popups simplified.
-- QA: the QA brief tests T-01…T-164 are not run; no second-Mac check.
+- Engine: remaining queen job overrides; tool allocation at the workplace;
+  chicken foraging groups; many `TODO(design)` choices (food reserve, move
+  selection, task durations, tie-breaks, priorities) need a designer review and
+  playtesting.
+- Persistence: world still one JSON blob; no real tables, event history,
+  game selection screen, five-backup rotation check in the app, crash recovery
+  path in the app.
+- Front-end: persistent event history and subscriptions; language and strictness
+  settings are stubs; walking jumps per cell; castle identified by a v7
+  workaround; interiors of other buildings; detail parity with the mockup;
+  popups not visually verified by me.
+- QA: tests T-01…T-164 not run; no second-Mac check; balance is only
+  soak-tested.
 
 ## 0. Prerequisites (user actions) — ✅ done
 
@@ -86,12 +96,11 @@ routes, gathering, hunting, production, market with automatic first market
 (D-404/D-405), queen shopping, population (births, orphans, adoption), cats,
 mice and chickens (partly), funded builder projects, road-frontage building,
 upgrades, tool crafting/trading, house vacancy collapse.
-Open: food distribution (starvation in soaks), moving into new houses, farm
-items via market, accelerated schooling, queen job overrides, tool allocation at
-the workplace, chicken foraging groups. Several choices are marked
+Open: remaining queen job overrides, tool allocation at the workplace,
+chicken foraging groups. Several choices are marked
 `TODO(design)` in code (reserve size, task durations, tie-breaks, priorities).
 
-## 4. Persistence — 🔶 started
+## 4. Persistence — 🔶 in progress (wired to the app)
 
 Started: `Persistence/` package (system SQLite3 wrapper, `GameStore` with schema version, exact save, five backups, corrupt-file quarantine; 4 tests pass). The world is stored as a JSON blob until the engine exists; normalized tables, event history and multi-game selection are still to do.
 
@@ -139,11 +148,12 @@ square, seasons, day/night, three visual styles D-403), eight navigable castle
 rooms, settings sheet, engine-driven snapshots (`--mock` for the mock), the four
 tables, clock with temperature, pause/speed, entity details, follow mode,
 session event log, route animation per cell.
-Open: rename and colour pickers, persistent event history and subscriptions,
+Rename and colour pickers and load/autosave/new game are done.
+Open: persistent event history and subscriptions,
 language and strictness settings, smooth walking, interiors of other buildings,
 detail parity with the mockup.
 
-## 7. Connect and verify — ⬜ not started
+## 7. Connect and verify — 🔶 soaks only
 
 ```sh
 swift test --package-path GameCore

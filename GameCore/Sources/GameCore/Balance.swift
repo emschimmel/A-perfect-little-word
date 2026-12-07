@@ -121,6 +121,10 @@ public enum Balance {
     static let farmSpecialItemsPerUpgrade = 1 // D-313
     static let brickCraftMinimumSkill = 6 // D-79
     static let brickBasePrice = 300 // D-79
+    static let fenceCraftMinimumSkill = 12 // D-79
+    static let grindingStoneCraftMinimumSkill = 14 // D-79
+    static let fenceBasePrice = 100 // D-79
+    static let grindingStoneBasePrice = 500 // D-79
 
     // Market (D-267, D-317, D-318, D-354)
     static let firstMarketCost = 10 // D-404
@@ -138,6 +142,7 @@ public enum Balance {
     // Population (D-326, D-327, D-329, D-90/D-389)
     static let birthChance = 0.10
     static let strictChildLimit = 2
+    static let movingFoodDays = 2 // D-118/D-133
     static let adoptionFee = 100 // D-45
     static let extremeChildPenalty = 1000 // D-92/D-237
 

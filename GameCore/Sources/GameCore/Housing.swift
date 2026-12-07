@@ -19,6 +19,8 @@ extension GameEngine {
             world.queenGoods += house.goods
             world.queenNails += house.nails
             world.queenBricks += house.bricks
+            world.queenFences += (house.farmItems ?? []).filter { $0 == .fence }.count
+            world.queenGrindingStones += (house.farmItems ?? []).filter { $0 == .grindingStone }.count
             world.queenTools.append(contentsOf: house.tools)
             world.queenEarned += house.budget
             emit(.buildingCollapse, severity: .high)

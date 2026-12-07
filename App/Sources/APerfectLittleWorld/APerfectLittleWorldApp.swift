@@ -1,16 +1,55 @@
 import SwiftUI
 import GameCore
+import Persistence
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    var controller: EngineController?
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let controller else { return .terminateNow }
+        return controller.saveForQuit() ? .terminateNow : .terminateCancel
+    }
+}
 
 @main
 struct APerfectLittleWorldApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @StateObject private var controller = EngineController(
+        useMock: CommandLine.arguments.contains("--mock"), saveRoot: GameStoreRoot.url)
+    @State private var confirmNewGame = false
+
     var body: some Scene {
-        WindowGroup("A Perfect Little World") { ContentView() }
-            .defaultSize(width: 1100, height: 720)
+        WindowGroup("A Perfect Little World") {
+            ContentView(controller: controller)
+                .onAppear { appDelegate.controller = controller }
+                .alert("Nieuw spel beginnen?", isPresented: $confirmNewGame) {
+                    Button("Annuleer", role: .cancel) { }
+                    Button("Nieuw spel") { _ = controller.newGame() }
+                } message: { Text("Het huidige spel wordt bewaard als een apart spel.") }
+        }
+        .defaultSize(width: 1100, height: 720)
+        .commands {
+            CommandGroup(replacing: .newItem) {
+                Button("Nieuw spel…") { confirmNewGame = true }
+                    .keyboardShortcut("n")
+                    .disabled(controller.isMock)
+            }
+        }
+    }
+}
+
+private enum GameStoreRoot {
+    static var url: URL {
+        let arguments = CommandLine.arguments
+        if let index = arguments.firstIndex(of: "--save-root"), arguments.indices.contains(index + 1) {
+            return URL(fileURLWithPath: arguments[index + 1], isDirectory: true)
+        }
+        return GameStore.defaultRoot()
     }
 }
 
 struct ContentView: View {
-    @StateObject private var controller = EngineController(useMock: CommandLine.arguments.contains("--mock"))
+    @ObservedObject var controller: EngineController
     @State private var visualStyle: VisualStyle = .lowPoly
     @State private var selection: String?
     @State private var showCastle = false
@@ -59,7 +98,9 @@ struct ContentView: View {
             } else {
                 VillageTables(section: section, snapshot: snapshot, events: controller.events) { selection = $0 }
             }
-            if let failure = controller.failure {
+            if let error = controller.persistenceError {
+                Text(error).foregroundStyle(.red).textSelection(.enabled)
+            } else if let failure = controller.failure {
                 Text("Simulatie gestopt: \(failure)").foregroundStyle(.red)
             } else if snapshot.isGameOver {
                 Text("Spel afgelopen").foregroundStyle(.red)
@@ -96,12 +137,12 @@ struct ContentView: View {
         }
         .sheet(isPresented: $showDetails, onDismiss: { selection = nil }) {
             if let selection {
-                EntityDetails(selection: selection, snapshot: snapshot, close: { showDetails = false }) { id in
+                EntityDetails(selection: selection, controller: controller, close: { showDetails = false }) { id in
                     followWorkerID = id; section = .map; showDetails = false
                 }
             }
         }
-        .sheet(isPresented: $showCastle) { CastlePopup(snapshot: snapshot, style: visualStyle) }
+        .sheet(isPresented: $showCastle) { CastlePopup(controller: controller, style: visualStyle) }
         .sheet(isPresented: $showSettings) {
             SettingsSheet(style: $visualStyle, language: $language, strictness: $strictness)
         }

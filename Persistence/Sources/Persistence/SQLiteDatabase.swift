@@ -17,10 +17,10 @@ public enum SQLValue: Equatable {
 public final class SQLiteDatabase {
     private var db: OpaquePointer?
 
-    public init(path: String) throws {
-        let flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX
+    public init(path: String, readOnly: Bool = false) throws {
+        let flags = (readOnly ? SQLITE_OPEN_READONLY : (SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE)) | SQLITE_OPEN_FULLMUTEX
         guard sqlite3_open_v2(path, &db, flags, nil) == SQLITE_OK else {
-            let e = error(); sqlite3_close(db); throw e
+            let e = error(); sqlite3_close(db); throw SQLiteError(code: e.code, message: "\(e.message): \(path)")
         }
     }
 

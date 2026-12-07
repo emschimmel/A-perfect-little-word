@@ -38,6 +38,7 @@ public final class GameEngine {
                 replenishObjects()
                 startCoopDay()
                 resolveChildMoves()
+                resolveAdultMoves()
                 evaluateChildInterventions()
                 resolveChildMoves()
                 updateChildSafety(resolveAdoption: true)
