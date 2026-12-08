@@ -114,7 +114,7 @@ re-check, persistence of season/day/weather state, and QA scenarios below.
 | ✅ Q-S04 | Swimmers are a fixed visual detail with no game rule and no player toggle. |
 | ✅ Q-S05 | Umbrellas are fixed visual gear, not an item. |
 | ✅ Q-S06/S07 | Sledding, skating and snowball fights are cosmetic; no simulated participants. |
-| ✅ Q-S08 | Winter slip chance 75% at -10 degrees and below, 0% at 0 and above, linear in between, per outdoor worker per weather change; no injury, the worker loses 1 hour that day, event logged. |
+| ✅ Q-S08 | Winter slip chance 75% at -10 degrees and below, 0% at 0 and above, linear in between, per outdoor worker per weather change; no injury or lost work; a person in transit arrives a few minutes later, with an event logged. People leave slightly earlier in winter (D-410). |
 | ✅ Q-S09 | Spring baby animals are visual only. |
 | ✅ Q-S10 | Pond state has no effect on fish (D-89) or movement. |
 | ✅ Q-S11 | Umbrellas show only outdoors, also at night; seasons change at 00:00 of day 21, 41, 61 and 81. |

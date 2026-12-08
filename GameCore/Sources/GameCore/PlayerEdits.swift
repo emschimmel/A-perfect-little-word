@@ -22,6 +22,7 @@ extension GameEngine {
         else if let i = world.buildings.firstIndex(where: { $0.id == id }) { world.buildings[i].name = name }
         else { return false }
         if world.constructionProject?.building.id == id { world.constructionProject?.building.name = name }
+        if world.deferredConstructionProject?.building.id == id { world.deferredConstructionProject?.building.name = name }
         return true
     }
 

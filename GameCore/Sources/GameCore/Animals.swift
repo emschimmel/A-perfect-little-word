@@ -68,8 +68,9 @@ extension GameEngine {
                 return a == b ? world.mice[$0.2].id < world.mice[$1.2].id : a < b
             }
             let choice = tied[Int.random(in: tied.indices, using: &world.rng)]
-            world.mice.remove(at: choice.2)
-            emit(.catCatchesMouse, severity: .normal)
+            let cat = world.cats[choice.1]
+            let mouse = world.mice.remove(at: choice.2)
+            emit(.catCatchesMouse, severity: .low, details: [EventFact(key: "cat", text: cat.name, number: nil, entityID: cat.id), EventFact(key: "mouse", text: nil, number: nil, entityID: mouse.id)])
         }
     }
 
@@ -114,7 +115,7 @@ extension GameEngine {
             if let path = route(world.cats[chosen.1].position, h.position) {
                 world.cats[chosen.1].journey = .init(points: path.points)
             }
-            emit(.catAssignedOrRehomed, severity: .normal)
+            emit(.catAssignedOrRehomed, severity: .low, details: [EventFact(key: "cat", text: world.cats[chosen.1].name, number: nil, entityID: world.cats[chosen.1].id), EventFact(key: "house", text: h.name, number: nil, entityID: h.id)])
         }
         guard createMissing else { return }
         for h in world.houses.indices.sorted(by: { world.houses[$0].id < world.houses[$1].id }) {
@@ -123,7 +124,7 @@ extension GameEngine {
             guard let name = generateChildName() else { world.simulationError = "No unique generated name available"; return }
             world.cats.append(.init(id: world.nextID, name: name, homeID: world.houses[h].id, position: world.houses[h].position))
             world.nextID += 1
-            emit(.catAssignedOrRehomed, severity: .normal)
+            emit(.catAssignedOrRehomed, severity: .low, details: [EventFact(key: "cat", text: name, number: nil, entityID: world.cats.last!.id), EventFact(key: "house", text: world.houses[h].name, number: nil, entityID: world.houses[h].id)])
         }
     }
 
@@ -166,7 +167,7 @@ extension GameEngine {
                 let house = houses[Int.random(in: houses.indices, using: &world.rng)]
                 world.mice.append(.init(id: world.nextID, position: house.position))
                 world.nextID += 1
-                emit(.mouseAppearsOrDies, severity: .normal)
+                emit(.mouseAppearsOrDies, severity: .low, details: [EventFact(key: "action", text: "appeared", number: nil, entityID: nil), EventFact(key: "mouse", text: nil, number: nil, entityID: world.mice.last!.id), EventFact(key: "house", text: house.name, number: nil, entityID: house.id)])
                 catches()
             }
             for m in world.mice.indices.sorted(by: { world.mice[$0].id < world.mice[$1].id }) {
@@ -178,7 +179,8 @@ extension GameEngine {
             for m in world.mice.indices.reversed() {
                 if !world.mice[m].ateTonight { world.mice[m].missedNights += 1 }
                 if world.mice[m].missedNights >= Balance.mouseFatalMissedNights {
-                    world.mice.remove(at: m); emit(.mouseAppearsOrDies, severity: .normal)
+                    let mouse = world.mice.remove(at: m)
+                    emit(.mouseAppearsOrDies, severity: .low, details: [EventFact(key: "action", text: "starved", number: nil, entityID: nil), EventFact(key: "mouse", text: nil, number: nil, entityID: mouse.id)])
                 } else { world.mice[m].searching = false; world.mice[m].journey = nil; world.mice[m].targetID = nil }
             }
             assignCats()
@@ -205,7 +207,7 @@ extension GameEngine {
                 if world.houses[h].food >= Balance.mouseFood {
                     world.houses[h].food -= Balance.mouseFood
                     world.mice[m].searching = false; world.mice[m].ateTonight = true; world.mice[m].missedNights = 0
-                    emit(.mouseFoodLoss, severity: .normal)
+                    emit(.mouseFoodLoss, severity: .normal, details: [EventFact(key: "mouse", text: nil, number: nil, entityID: id), EventFact(key: "house", text: world.houses[h].name, number: nil, entityID: houseID), EventFact(key: "amount", text: nil, number: Balance.mouseFood, entityID: nil)])
                 } else { search(m) }
             }
         }

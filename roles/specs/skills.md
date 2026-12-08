@@ -49,7 +49,12 @@ Status: `Decided` (core v1 skill rules; D-396 closes tools and ordering).
   upgrading it (D-261). On the fifth gain during initial construction, finish
   the building at level 1 and reset the counter, rather than upgrading it to
   level 2 (D-262). A builder works on one building per day (D-263).
-- Adults can learn in school instead of working (draft).
+- Adults can learn in school instead of working (draft). A household studies
+  only when it has enough food (D-414); the current engine checks one day's
+  needs for every resident at the morning choice. An adult whose household wants an
+  upgrade learns stone-working through level 6 for bricks (D-412/D-79); when
+  several adults want to learn brickmaking, choose randomly using the saved
+  seed (D-413).
 - A child accelerates adulthood by reaching level 10 in a skill at school.
   Friendly learning can involve several skills at level 9; extreme strictness
   most likely directs focus to one skill reaching level 10 (D-93).

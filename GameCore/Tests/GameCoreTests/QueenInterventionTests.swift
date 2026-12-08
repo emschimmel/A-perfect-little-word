@@ -5,6 +5,7 @@ import Testing
     private func worldWithChildren() -> World {
         var w = World(seed: 70)
         w.houses[0].level = 5
+        w.houses[0].food = 100
         for level in [3, 1, 2] {
             w.people.append(.init(id: w.nextID, name: "Child", sex: .female, kind: .child, homeID: w.houses[0].id, skills: [.init(skill: .farming, level: level)]))
             w.nextID += 1
@@ -53,10 +54,75 @@ import Testing
         strict.assignJobs()
         #expect(strict.world.people[child].job?.studySkill == .farming)
     }
+    @Test func extremeQueenRescueRequiresAboveAverageHouseholdValue() {
+        var w = World(seed: 70)
+        w.strictness = .extremelyStrict; w.generalRiskLevel = 6
+        w.houses[0].food = 0; w.houses[1].food = 100
+        for i in w.people.indices { w.people[i].skills = [.init(skill: .farming, level: 1)] }
+        let e = GameEngine(world: w)
+        #expect(!e.queenMayRescue(e.world.houses[0])) // Equal is not above average.
+        e.world.people[0].skills = [.init(skill: .farming, level: 20)]
+        #expect(e.queenMayRescue(e.world.houses[0]))
+        e.world.people[0].skills = []
+        #expect(!e.queenMayRescue(e.world.houses[0]))
+        // D-139: ordinary wages remain wages, not discretionary rescue.
+        e.world.people[0].job = .init(kind: .teacher, buildingID: w.buildings[0].id, skill: 1)
+        e.world.people[0].workedToday = true
+        e.payWagesAndQueenDinner()
+        #expect(e.world.houses[0].food == Balance.foodWage)
+    }
+
+    @Test func otherStrictnessDoesNotApplyEconomicRescueFilter() {
+        var w = World(seed: 70)
+        w.strictness = .veryStrict; w.generalRiskLevel = 6; w.houses[0].food = 0
+        w.people[0].skills = []; w.people[1].skills = []
+        let e = GameEngine(world: w)
+        #expect(e.queenMayRescue(e.world.houses[0]))
+    }
+
+    @Test func childPotentialUsesAttendanceAndRemainingSchoolTime() {
+        var w = World(seed: 70)
+        w.people[0].kind = .child; w.people[0].skills = [.init(skill: .farming, level: 4), .init(skill: .hunting, level: 3)]
+        w.people[0].schoolDaysAttended = 7
+        w.people[1].kind = .child; w.people[1].skills = [.init(skill: .farming, level: 4)]
+        w.people[1].schoolDaysAttended = 4
+        let e = GameEngine(world: w)
+        #expect(e.childPotential(e.world.people[0]) > e.childPotential(e.world.people[1]))
+        for strictness in [QueenStrictness.friendly, .lessEasy, .medium, .moreStrict, .strict] {
+            e.world.strictness = strictness
+            #expect(!e.queenProtectsFamilyTransfer(e.world.people[0]))
+        }
+        e.world.strictness = .veryStrict
+        #expect(e.queenProtectsFamilyTransfer(e.world.people[0]))
+        #expect(!e.queenProtectsFamilyTransfer(e.world.people[1]))
+        e.world.strictness = .extremelyStrict
+        #expect(e.queenProtectsFamilyTransfer(e.world.people[0]))
+    }
+
+    @Test func extremeQueenCurbsBirthWhenValuableChildWouldMoveIntoAdultlessHouse() {
+        var w = World(seed: 70)
+        w.strictness = .extremelyStrict; w.houses[0].level = 7; w.houses[0].food = 100
+        w.people[2].isDead = true; w.people[3].isDead = true
+        w.houses[1].food = 100
+        for attendance in [10, 0] {
+            var child = World.Person(id: w.nextID, name: "Child", sex: .female, kind: .child, homeID: w.houses[0].id, skills: [])
+            child.schoolDaysAttended = attendance
+            w.people.append(child); w.nextID += 1
+        }
+        let e = GameEngine(world: w)
+        #expect(e.queenWouldEndangerInvestedChild(home: e.world.houses[0]))
+        for _ in 0..<100 { e.checkBirths() }
+        #expect(!e.world.events.contains { $0.kind == .birth })
+        e.world.people[2].isDead = false
+        #expect(!e.queenWouldEndangerInvestedChild(home: e.world.houses[0]))
+        for _ in 0..<100 { e.checkBirths() }
+        #expect(e.world.events.contains { $0.kind == .birth })
+    }
+
     @Test func queenPrioritizesCraftingNeededFarmItemOverHigherSkill() {
         var w = World(seed: 77)
         w.firstMarketEligibleDay = nil
-        w.houses[0].food = 100; w.houses[0].wood = 10
+        w.houses[0].food = 100; w.houses[0].wood = 30
         w.queenWood = 10; w.queenIron = 5; w.queenStone = 5
         w.buildings.append(.init(id: w.nextID, name: "Farm", type: .farmPlants, position: GridPoint(x: 4, y: 1), level: 12))
         w.nextID += 1

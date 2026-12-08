@@ -6,6 +6,21 @@ This folder splits that single document into one brief per role, so several peop
 can work in parallel without stepping on each other. Every requirement in the
 draft has an owner below — nothing was dropped.
 
+## AI agent definitions
+
+Reusable project agents live in `.github/agents/`: `engine-developer` (GameCore),
+`frontend-3d-developer` (App), `persistence-developer` (Persistence),
+`qa-playtester` (QA scenarios and soaks), `spec-keeper` (decisions and document
+consistency) and `code-reviewer` (read-only review). Use them for features and
+bug fixes; update them when rules change.
+
+The other Mac uses OpenCode, which does not read `.github/agents/`. Edit only
+those source agent files and run `scripts/sync-agents.sh`; it generates
+`.opencode/agents/` (committed, as subagents; the reviewer is read-only). OpenCode
+also reads `AGENTS.md` by itself. Ask the main agent, for example: "Use the
+engine-developer subagent to ...". Design decisions belong to the designer and
+decision log, not sub-agents; agents must not invent or silently resolve rules.
+
 ## The team
 
 | # | Role | Owns | Brief |
@@ -40,8 +55,8 @@ main building and injects money into the economy; gathering chests also provide
 currency (D-84). One in-game day lasts 5 real
 minutes. In version 1 the simulation is autonomous and the player watches the
 map and tables, with pause/speed, optional renaming and queen strictness.
-SQLite persistence is planned so the game continues where it left off. The HTML
-mockup's additional edit controls are not decisions about finished-game actions.
+SQLite persistence stores local game state across launches. The HTML mockup's
+additional edit controls are not decisions about finished-game actions.
 
 The project is developed on **two Macs** (designer's and front-end developer's)
 and shared through a **private git remote** (decision D-26). The game itself makes
@@ -103,26 +118,23 @@ mock snapshots first (see milestone M1 in brief 04).
 
 ## Current status
 
-- The draft has been reviewed and the decision log and element specifications
-  are maintained in brief 01 and `specs/`. The HTML mockup and preliminary Swift
-  data files exist; there is no completed engine or buildable app.
-- The UI brief has been typechecked and linked against the macOS 14 API level on
-  the planning Mac — it is feasible. Neither Mac uses Xcode (D-400): the app is built
-  with SwiftPM and a build script; there are no SwiftUI Previews. See [shared/ui-feasibility.md](shared/ui-feasibility.md).
-- **Incomplete for a complete simulation:** the engine, persistence and app are not built. All design specs are decided
-  (D-399 is the latest); balance numbers still need playtesting.
-- **Not blocked:** front-end can start today with mock data; persistence schema
-  can be drafted from the data contract; QA can write the test scenarios.
+- The project has SwiftPM packages for the GameCore simulation engine, SQLite3
+  persistence and the SwiftUI/SceneKit app. The engine↔UI contract is v9; risk
+  levels follow D-417–D-425 and thematic building names follow D-426.
+- The three packages currently declare 167 GameCore, 8 Persistence and 33 App
+  tests. Neither Mac uses Xcode (D-400); build and test with SwiftPM and the
+  Command Line Tools. See [shared/ui-feasibility.md](shared/ui-feasibility.md).
+- **In progress:** implementation and playtesting continue; refer to the current
+  specs and [shared/v1-build-plan.md](shared/v1-build-plan.md) for status.
 
 ## First-day checklist per role
 
-- **Designer:** read 01 and the relevant specs, answer implementation questions and tune balance numbers during playtests.
-- **Simulation:** read 01 + 02 + the contract, create the `GameCore` package and
-  a day loop with placeholder rules clearly marked `TODO(design)`.
-- **Persistence:** read 03 + the contract, create the database file and the
-  first schema migration.
-- **Front-end:** clone the private repo (see the root
-  [`README.md`](../README.md)), read 04 + the contract, get a blank SwiftUI window
-  running through `scripts/build-app.sh`, then build the Workers table with mock data.
-- **QA:** read 05, turn each draft rule into a test case, and flag rules that
-  cannot be tested yet because the designer has not decided them.
+- **Designer:** maintain decisions and specs; answer open rule questions and tune
+  balance during playtests.
+- **Simulation:** read 01 + 02 + the contract; use `engine-developer` for engine
+  changes and tests.
+- **Persistence:** read 03 + the contract; use `persistence-developer` for schema,
+  save/load and migration changes.
+- **Front-end:** read 04 + the contract; use `frontend-3d-developer` for App
+  changes and verify with the build script.
+- **QA:** read 05; use `qa-playtester` to extend scenarios and report test results.

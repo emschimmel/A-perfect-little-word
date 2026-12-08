@@ -12,7 +12,7 @@ import Testing
     @Test func starterVillage() {
         let world = World(seed: 42)
         let snapshot = world.snapshot()
-        #expect(snapshot.schemaVersion == 7)
+        #expect(snapshot.schemaVersion == 9)
         #expect(snapshot.day == 1 && snapshot.dayProgress == 0)
         #expect(snapshot.workers.count == 4 && snapshot.houses.count == 2)
         #expect(snapshot.workers.filter { $0.sex == .male }.count == 2)
@@ -89,6 +89,11 @@ import Testing
         let many = GameEngine(seed: 19)
         one.advance(minutes: 1000)
         for _ in 0..<10 { many.advance(minutes: 100) }
+        let eventEncoder = JSONEncoder()
+        eventEncoder.outputFormatting = [.sortedKeys]
+        #expect(try eventEncoder.encode(one.world.events) == eventEncoder.encode(many.world.events))
+        // newEvents belongs to the most recent advance call, not the whole run.
+        one.world.newEvents = []; many.world.newEvents = []
         #expect(try data(one.snapshot) == data(many.snapshot))
     }
 
@@ -120,6 +125,7 @@ import Testing
     }
 
     @Test func hundredDaySoak() {
+        var seedsWithBirths = 0
         for seed in [UInt64(1), 12, 42, 1337] {
         let engine = GameEngine(seed: seed)
         for _ in 0..<100 {
@@ -142,8 +148,10 @@ import Testing
             "day\(event.day):" + event.facts.compactMap { $0.text }.joined(separator: "/")
         }
         #expect(deaths.isEmpty, "Seed \(seed) starvation/deaths: \(deaths)")
-        print("LONG-SOAK seed=\(seed) day=\(engine.world.day) alive=\(engine.world.people.filter { !$0.isDead }.count) population=\(engine.world.people.count) houses=\(engine.world.houses.count) buildings=\(engine.world.buildings.count + engine.world.houses.count + 1) dead=\(deaths) food=\(engine.world.houses.map(\.food)) queen=\(engine.world.queenFood) error=\(engine.world.failure ?? "none")")
+        if engine.world.events.contains(where: { $0.kind == .birth }) { seedsWithBirths += 1 }
+        print("LONG-SOAK seed=\(seed) day=\(engine.world.day) alive=\(engine.world.people.filter { !$0.isDead }.count) population=\(engine.world.people.count) houses=\(engine.world.houses.count) buildings=\(engine.world.buildings.count + engine.world.houses.count + 1) births=\(engine.world.events.filter { $0.kind == .birth }.count) houseLevels=\(engine.world.houses.map(\.level)) bricks=\(engine.world.houses.map(\.bricks)) stoneSkills=\(engine.world.people.map { engine.skill($0, .stoneWorking) }) dead=\(deaths) food=\(engine.world.houses.map(\.food)) queen=\(engine.world.queenFood) error=\(engine.world.failure ?? "none")")
         }
+        #expect(seedsWithBirths >= 3, "Births should occur in at least three seeds by day 100")
     }
 
     @Test func thirtyDaySoakWithoutFoodFixture() throws {
@@ -164,4 +172,5 @@ import Testing
             print("SOAK seed=\(seed) day=\(first.snapshot.day) minute=\(first.world.minute) alive=\(first.snapshot.workers.filter { !$0.isDead }.count) food=\(first.snapshot.houses.map { $0.inventory[0].amount }) queen=\(first.snapshot.queen.food) gameover=\(first.snapshot.isGameOver)")
         }
     }
+
 }

@@ -1,6 +1,6 @@
 # Engine ↔ UI Data Contract
 
-**Version 7 — draft.** Owner: simulation developer. Consumers: front-end and
+**Version 8 — draft.** Owner: simulation developer. Consumers: front-end and
 persistence. Changes are announced, never made silently; update this file and bump
 the version first.
 
@@ -9,6 +9,35 @@ child's age is their highest skill level; adult age is not decided.
 
 **v4 change (D-349):** added `WorkerView.isDead` so dead villagers remain
 visible in the worker table with a died remark, no job, and non-editable name.
+
+**v9 change (smooth walking):** `WorkerView` gains derived, unsaved fields
+`routeProgress: Double` (0..<1, fraction of the first step `route[0]`→`route[1]`
+already walked at the snapshot minute; 0 without a route),
+`routeStepMinutes: [Double]` (in-game minutes each remaining step takes, road
+steps ×0.75, diagonals ×√2; count = `route.count - 1`, empty without a route) and
+`isRouteDelayed: Bool` (a winter slip pauses the journey). Cats and mice are not
+in the snapshot, so they have no route data. **Interpolation:** the drawn pose at
+the snapshot is `route[0] + routeProgress × (route[1] − route[0])`. To animate
+`m` in-game minutes later (`m` = elapsed real seconds × speed × 1440 / 300, at
+most 1 until the next snapshot): start with `p = routeProgress`; for each step
+`i` from 0, `need = (1 − p) × routeStepMinutes[i]`; if `m ≥ need` then
+`m −= need`, `p = 0`, move to step `i+1`, else `p += m / routeStepMinutes[i]`
+and stop; stop at the destination. Do not extrapolate when `isRouteDelayed` or
+the route is empty; each new snapshot replaces the extrapolation. The App must
+never derive wall-clock progress itself. v8 JSON lacks the fields (migration:
+`routeProgress` 0, empty steps, `false`).
+
+**D-426 (names, no schema change):** `World(seed:language:)` and
+`GameEngine(seed:language:)` take `NameLanguage` (`.english` default, `.dutch`);
+generated building names (names in `BuildingView.name`, `HouseView.name`) follow
+that language and never change afterwards.
+
+**v8 change (D-417):** `WorldSnapshot.generalRiskLevel: Int` and
+`HouseView.riskLevel: Int` are the saved settings (0–6), and
+`HouseView.effectiveRisk: Double` is the weighted result including strictness.
+Snapshot v7 JSON lacks these fields and needs migration. Older `World` saves
+default missing settings to zero. `GameEngine.setGeneralRisk(_:)` and
+`setHouseholdRisk(houseID:_:)` reject invalid inputs and return success.
 
 **v7 change:** `CastleView.position: GridPoint` is the main-building grid
 position. `WorkerView.route: [GridPoint]` contains the current grid cell followed
@@ -30,7 +59,7 @@ v5 snapshot JSON does not contain them and requires separate migration.
 The exact types live in
 [`GameCore/Sources/GameCore/WorldSnapshot.swift`](../../GameCore/Sources/GameCore/WorldSnapshot.swift)
 (typechecked; mock in `MockWorldSnapshot.swift`). The type listings below are the
-v4 baseline; where they differ, the v5/v6/v7 sections and that file win.
+v4 baseline; where they differ, the v5/v6/v7/v8 sections and that file win.
 
 | Area | v5 addition | Decision |
 |------|-------------|----------|

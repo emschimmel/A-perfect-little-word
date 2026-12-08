@@ -3,8 +3,8 @@ import Testing
 @testable import GameCore
 
 @Suite struct ContractTests {
-    @Test func mockSnapshotHasSchemaVersion7() {
-        #expect(MockWorldSnapshot.make().schemaVersion == 7)
+    @Test func mockSnapshotHasSchemaVersion8() {
+        #expect(MockWorldSnapshot.make().schemaVersion == 9)
     }
 
     @Test func mockSnapshotRoundTripsThroughJSON() throws {

@@ -8,23 +8,23 @@ public remote (AGENTS.md rule 1).
 
 Each step lists a goal, a command to run or give to an AI, and an exit check.
 
-## Status (2026-12-07, late evening)
+## Status (2026-12-08, afternoon)
 
-Estimate of the whole v1 build: **about 62% done**. Weights are my own rough
-split by effort, not a measurement. Tests: `GameCore` 86, `Persistence` 4,
-`App` 15 (last full run by me: 78/4/12; the 86 and 15 are agent-reported).
+Estimate of the whole v1 build: **about 86% done**. Weights are my own rough
+split by effort, not a measurement. Tests (all run by me): `GameCore` 167,
+`Persistence` 8, `App` 33.
 100-day soaks on seeds 1, 12, 42 and 1337: all 4 residents alive, no invariant
 failures.
 
 | Step | Weight | Done | Status |
 |------|-------:|-----:|--------|
-| Design and specs (all decided, D-406) | 10% | 100% | ✅ done |
+| Design and specs (all decided, D-426) | 10% | 100% | ✅ done |
 | 0, 1, 5 Prerequisites, packages, `.app` build script | 5% | 100% | ✅ done |
-| 2, 3 Rules and engine (`GameCore`) | 35% | 75% | 🔶 in progress |
-| 4 Persistence (SQLite3) | 15% | 45% | 🔶 saves wired to the app as a JSON blob |
-| 6 Front-end (3D map, tables, popups, castle) | 25% | 60% | 🔶 in progress |
-| 7 Connect, QA and balance | 10% | 20% | 🔶 soaks only |
-| **Total** | 100% | **about 62%** | |
+| 2, 3 Rules and engine (`GameCore`) | 35% | 95% | 🔶 contract v9, building names, risk levels done; queen rescue open |
+| 4 Persistence (SQLite3) | 15% | 85% | 🔶 schema v2, events, game index, recovery wired in |
+| 6 Front-end (3D map, tables, popups, castle) | 25% | 88% | 🔶 smooth walking, house/school interiors done; popups not tried in a real window |
+| 7 Connect, QA and balance | 10% | 30% | 🔶 soaks, first QA run, risk log |
+| **Total** | 100% | **about 86%** | |
 
 Done since the last update: food distribution fixed (sellers buy first, markets
 rebuilt), builder projects and road-frontage building, tools, moving into new

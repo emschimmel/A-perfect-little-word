@@ -37,9 +37,9 @@ public enum WorldCalendar {
         var rng = SplitMix64.derived(seed: seed, periodIndex(day: day, minute: minute))
         let weather = pickWeather(season: weatherSeason, roll: rng.nextUnit())
         let range = temperatureRange(season: weatherSeason, weather: weather)
-        let day = range.lowerBound + Int(rng.nextUnit() * Double(range.count))
-        let temp = isNight(minute: minute) ? day + Balance.nightTemperatureOffset : day
-        return Conditions(weather: weather, daytimeTemperature: day, temperature: temp,
+        let daytime = range.lowerBound + Int(rng.nextUnit() * Double(range.count))
+        let temp = isNight(minute: minute) ? daytime + Balance.nightTemperatureOffset : daytime
+        return Conditions(weather: weather, daytimeTemperature: daytime, temperature: temp,
                           slipChance: season(day: day) == .winter ? slipChance(temperature: temp) : 0)
     }
 

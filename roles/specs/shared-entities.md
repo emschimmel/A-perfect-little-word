@@ -24,6 +24,14 @@ Status: `Confirmed` (D-58/D-64/D-218–D-225); not yet implemented.
   characters, digits and duplicates are allowed. Reject invalid names with
   feedback and preserve the previous name; the 20-grapheme limit applies
   (D-64/D-224).
+- **Building names (D-426)**: generated building names (main building, houses,
+  every workplace type, school, market, farm, coop; also newly built ones) are
+  humorous and thematic per building type, drawn from per-type, per-language
+  lists (Dutch/English, at least 12 each, in `GameCore/Sources/GameCore/BuildingNames.swift`)
+  in the language selected when the world is created (`World(seed:language:)`,
+  default English); stored names never change when the language changes later.
+  D-218–D-225 still apply; when a type's list is exhausted a fixed adjective is
+  prefixed (never digits). Villager, queen, pet and village names are unchanged.
 - **Type/kind**: element-specific enum (worker kind, building type, farm type).
 - **Level/status**: where applicable (building level, worker alive/dead, farm care status).
 

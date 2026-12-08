@@ -113,4 +113,56 @@ import Testing
         }
     }
 
+    @Test func transferredChildLogsBothDeadlinesOnce() {
+        var w = World(seed: 9)
+        w.people[0].kind = .child; w.people[0].queenTransferred = true
+        w.people[1].isDead = true
+        let e = GameEngine(world: w)
+        e.updateChildSafety(resolveAdoption: false)
+        e.updateChildSafety(resolveAdoption: false)
+        let causes = e.world.events.filter { $0.kind == .childAtRisk }.flatMap { $0.facts.filter { $0.key == "cause" }.compactMap(\.text) }
+        #expect(causes == ["parentless", "no adult"])
+    }
+
+    @Test func extremeForcedBirthRecordsDecisionAndBirthSeparately() throws {
+        var result: GameEngine?
+        for seed in UInt64(0)..<100 {
+            var w = World(seed: seed)
+            w.strictness = .extremelyStrict
+            w.people[0].sex = .female
+            w.people[1].isDead = true
+            let e = GameEngine(world: w)
+            e.checkBirths()
+            if e.world.people.count > 4 { result = e; break }
+        }
+        let e = try #require(result)
+        #expect(e.world.events.contains { $0.kind == .queenIntervention && $0.facts.contains { $0.key == "action" && $0.text == "forcedBirth" } })
+        #expect(e.world.events.contains { $0.kind == .birth })
+    }
+    @Test func birthEligibilityHonorsCapacityFoodAndNoMoneyMinimum() {
+        var births = 0
+        for seed in UInt64(0)..<100 {
+            var w = World(seed: seed)
+            w.houses[0].level = 3
+            w.houses[0].food = 2 * Balance.adultFoodPerDay + Balance.childFoodPerDay
+            w.houses[0].budget = 0
+            let eligible = GameEngine(world: w)
+            eligible.checkBirths()
+            if eligible.world.people.count > w.people.count {
+                births += 1
+                #expect(eligible.world.houses[0].food == w.houses[0].food)
+                #expect(eligible.world.houses[0].budget == 0)
+            }
+            w.houses[0].food -= 1
+            let insufficient = GameEngine(world: w)
+            insufficient.checkBirths()
+            #expect(insufficient.world.people.count == w.people.count)
+            w.houses[0].food += 1
+            w.houses[0].level = 2
+            let full = GameEngine(world: w)
+            full.checkBirths()
+            #expect(full.world.people.count == w.people.count)
+        }
+        #expect(births > 0)
+    }
 }

@@ -16,7 +16,8 @@ Status: `Decided` (D-87, D-394).
   receive no teacher food wage or teaching-work skill roll for the day
   (D-277).
 - People learn only during that window. Playing in the playground does not
-  teach skills (D-87).
+  teach skills (D-87). A household studies only when it has enough food;
+  otherwise adults gather or produce food (D-414).
 - A student learns one skill per day and cannot work after school on that
   day; errands such as market visits or visiting the chicken coop are
   exceptions (D-257). Children still cannot buy at markets (D-87).

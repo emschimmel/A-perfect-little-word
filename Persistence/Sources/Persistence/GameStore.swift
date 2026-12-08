@@ -19,7 +19,7 @@ public struct SavedGame: Equatable {
     }
 }
 
-public enum StoreError: Error { case corrupt(String), newerSchema(Int), noSave }
+public enum StoreError: Error { case corrupt(String), newerSchema(Int), noSave, invalidGameID(String), gameNotFound(String) }
 
 /// One game = one folder with `game.sqlite` and `backups/` (D-210–D-217).
 public final class GameStore {
@@ -27,9 +27,9 @@ public final class GameStore {
     public static let maxBackups = 5          // D-217
 
     public let folder: URL
-    private var db: SQLiteDatabase
-    private var databaseURL: URL { folder.appendingPathComponent("game.sqlite") }
-    private var backupsURL: URL { folder.appendingPathComponent("backups") }
+    var db: SQLiteDatabase
+    var databaseURL: URL { folder.appendingPathComponent("game.sqlite") }
+    var backupsURL: URL { folder.appendingPathComponent("backups") }
 
     /// Default root: `~/Library/Application Support/A Perfect Little World/games`.
     public static func defaultRoot() -> URL {
@@ -37,7 +37,7 @@ public final class GameStore {
             .appendingPathComponent("A Perfect Little World/games")
     }
 
-    private static func timestamp(_ date: Date) -> String {
+    static func timestamp(_ date: Date) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = TimeZone(secondsFromGMT: 0)
@@ -91,7 +91,11 @@ public final class GameStore {
         var current = 0
         if case .int(let v)? = try db.query("SELECT version FROM schema_version").first?.first { current = Int(v) }
         if current > Self.schemaVersion { throw StoreError.newerSchema(current) }
-        if current == Self.schemaVersion { return }
+        if current == Self.schemaVersion {
+            try db.transaction { try ensureV2Schema() }
+            try ensureGameMetadata()
+            return
+        }
         try db.transaction {
             if current < 1 {
                 try db.execute("""
@@ -103,12 +107,52 @@ public final class GameStore {
                   world_json BLOB NOT NULL, saved_at TEXT NOT NULL)
                 """)
             }
-            if current < 2 {
-                try db.execute("ALTER TABLE game ADD COLUMN pending_minutes REAL NOT NULL DEFAULT 0")
-            }
+            try ensureV2Schema()
             try db.execute("DELETE FROM schema_version")
             try db.execute("INSERT INTO schema_version(version) VALUES (?)", [.int(Int64(Self.schemaVersion))])
         }
+        try ensureGameMetadata()
+    }
+
+    private func ensureV2Schema() throws {
+        let columns = try db.query("PRAGMA table_info(game)").compactMap { row -> String? in
+            guard row.count > 1, case .text(let name) = row[1] else { return nil }
+            return name
+        }
+        if !columns.contains("pending_minutes") {
+            try db.execute("ALTER TABLE game ADD COLUMN pending_minutes REAL NOT NULL DEFAULT 0")
+        }
+        try db.execute("""
+        CREATE TABLE IF NOT EXISTS game_metadata(
+          id INTEGER PRIMARY KEY CHECK (id = 1), game_id TEXT NOT NULL,
+          name TEXT NOT NULL, created_at TEXT NOT NULL, last_played_at TEXT NOT NULL)
+        """)
+        try db.execute("""
+        CREATE TABLE IF NOT EXISTS events(
+          id INTEGER PRIMARY KEY AUTOINCREMENT, day INTEGER NOT NULL,
+          minute_of_day INTEGER NOT NULL CHECK (minute_of_day >= 0 AND minute_of_day < 1440),
+          type TEXT NOT NULL, severity TEXT NOT NULL, text TEXT NOT NULL,
+          facts BLOB NOT NULL DEFAULT X'', created_at TEXT NOT NULL)
+        """)
+        try db.execute("""
+        CREATE TABLE IF NOT EXISTS event_subjects(
+          event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+          subject_id INTEGER NOT NULL, PRIMARY KEY(event_id, subject_id))
+        """)
+        try db.execute("CREATE INDEX IF NOT EXISTS events_page_idx ON events(day DESC, minute_of_day DESC, id DESC)")
+        try db.execute("CREATE INDEX IF NOT EXISTS event_subjects_subject_idx ON event_subjects(subject_id, event_id)")
+        try db.execute("CREATE TRIGGER IF NOT EXISTS events_no_update BEFORE UPDATE ON events BEGIN SELECT RAISE(ABORT, 'events are append-only'); END")
+        try db.execute("CREATE TRIGGER IF NOT EXISTS events_no_delete BEFORE DELETE ON events BEGIN SELECT RAISE(ABORT, 'events are append-only'); END")
+        try db.execute("CREATE TRIGGER IF NOT EXISTS event_subjects_no_update BEFORE UPDATE ON event_subjects BEGIN SELECT RAISE(ABORT, 'events are append-only'); END")
+        try db.execute("CREATE TRIGGER IF NOT EXISTS event_subjects_no_delete BEFORE DELETE ON event_subjects BEGIN SELECT RAISE(ABORT, 'events are append-only'); END")
+    }
+
+    private func ensureGameMetadata(name: String? = nil, now: Date = Date()) throws {
+        let gameID = folder.lastPathComponent
+        try db.execute("""
+        INSERT OR IGNORE INTO game_metadata(id, game_id, name, created_at, last_played_at)
+        VALUES (1, ?, ?, ?, ?)
+        """, [.text(gameID), .text(name ?? gameID), .text(Self.timestamp(now)), .text(Self.timestamp(now))])
     }
 
     /// Exact save in one transaction (D-211); a crash leaves the previous save intact.
@@ -121,6 +165,7 @@ public final class GameStore {
                   .int(Int64(bitPattern: g.rngSeed)), .int(Int64(bitPattern: g.rngState)),
                   .int(g.isPaused ? 1 : 0), .real(g.speed), .blob(g.worldJSON),
                    .text(Self.timestamp(now)), .real(g.pendingMinutes)])
+            try db.execute("UPDATE game_metadata SET last_played_at = ? WHERE id = 1", [.text(Self.timestamp(now))])
         }
     }
 

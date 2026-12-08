@@ -18,6 +18,8 @@ Purpose: make gameplay manageable by splitting rules into small, element-specifi
 - `day-night-schedule.md` — village clock, sun up/down, day/night behavior. Decided (D-397/D-398)
 - `save-time-controls.md` — clock, pause/speed, multiple saves and recovery
 - `world-map-layout.md` — map layout/visibility/zoom-pan behavior; decided (D-381)
+- `risk-level.md` — risk levels (general and per house), weights per queen
+  strictness, extremely strict queen economics. Decided (D-417–D-425).
 - `map-3d.md` — 3D village map (SceneKit, fixed oblique camera). Decided (D-401)
 - `travel-distances.md` — shared movement, distances, reachability and open travel rules. Decided (D-392)
 - `queen.md` — queen role, shopping and strictness/autonomy. Decided (D-397/D-398)

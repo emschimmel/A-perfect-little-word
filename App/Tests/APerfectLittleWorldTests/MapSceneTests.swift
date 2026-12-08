@@ -78,7 +78,17 @@ struct MapSceneTests {
         let application = NSApplication.shared
         application.setActivationPolicy(.regular)
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 600), styleMask: [.titled], backing: .buffered, defer: false)
+        // Swift owns this window; AppKit must not release it a second time on close.
+        window.isReleasedWhenClosed = false
         let view = MapSceneView(frame: NSRect(x: 0, y: 0, width: 900, height: 600))
+        defer {
+            view.isPlaying = false
+            view.onSelect = nil
+            view.scene = nil
+            window.contentView = nil
+            window.orderOut(nil)
+            window.close()
+        }
         window.contentView = view
         window.makeKeyAndOrderFront(nil)
         var snapshot = MockWorldSnapshot.make()
@@ -133,7 +143,6 @@ struct MapSceneTests {
         view.mouseDown(with: event(.leftMouseDown, doorPoint))
         view.mouseUp(with: event(.leftMouseUp, doorPoint))
         #expect(selected == "kitchen")
-        window.close()
     }
 
     @Test func roadCellsAndWinterSurfaces() throws {
@@ -158,7 +167,7 @@ struct MapSceneTests {
     @MainActor @Test func realEngineClockAndMockFallback() {
         let controller = EngineController(seed: 42)
         #expect(!controller.isMock)
-        #expect(controller.snapshot.schemaVersion == 7)
+        #expect(controller.snapshot.schemaVersion == 9)
         let engine = GameEngine(seed: 42)
         controller.advanceElapsed(1)
         let expected = engine.advance(minutes: 4)
@@ -194,25 +203,32 @@ struct MapSceneTests {
         #expect(controller.notification == nil)
     }
 
-    @MainActor @Test func routeAnimationUsesEngineWaypoints() throws {
+
+
+    @MainActor @Test func sceneUsesSnapshotProgressAcrossRefreshes() throws {
         let view = MapSceneView(frame: NSRect(x: 0, y: 0, width: 900, height: 600))
-        var before = MockWorldSnapshot.make()
-        let cells = before.roads.filter { $0.x == before.castle.position.x }.sorted { $0.y < $1.y }
-        #expect(cells.count >= 3)
-        let route = Array(cells.prefix(3))
-        before.workers[0].position = route[0]
-        before.workers[0].route = route
-        before.workers[0].insideBuildingID = nil
-        view.update(snapshot: before, style: .lowPoly)
-        var after = before
-        after.dayProgress += 0.01
-        after.workers[0].position = route[2]
-        after.workers[0].route = [route[2]]
-        view.update(snapshot: after, style: .lowPoly)
-        let node = try #require(view.scene?.rootNode.childNode(withName: "workerID:1", recursively: false))
-        #expect(node.position.x == CGFloat(route[0].x))
-        #expect(node.position.z == CGFloat(route[0].y))
-        #expect(node.hasActions)
+        var snapshot = MockWorldSnapshot.make()
+        var start = snapshot.roads[0]
+        start.x = 0
+        start.y = 0
+        var end = start
+        end.x = 2
+        snapshot.workers[0].position = start
+        snapshot.workers[0].insideBuildingID = nil
+        snapshot.workers[0].route = [start, end]
+        snapshot.workers[0].routeProgress = 0.25
+        snapshot.workers[0].routeStepMinutes = [12]
+        view.update(snapshot: snapshot, style: .lowPoly)
+        let first = try #require(view.scene?.rootNode.childNode(withName: "workerID:1", recursively: false))
+        #expect(first.position.x == 0.5 && first.position.z == 0)
+        #expect(!first.hasActions)
+
+        snapshot.workers[0].routeProgress = 0.5
+        snapshot.dayProgress += 1.0 / 1440
+        view.update(snapshot: snapshot, style: .lowPoly)
+        let refreshed = try #require(view.scene?.rootNode.childNode(withName: "workerID:1", recursively: false))
+        #expect(refreshed.position.x == 1 && refreshed.position.z == 0)
+        #expect(!refreshed.hasActions)
     }
 
 }

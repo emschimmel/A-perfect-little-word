@@ -21,6 +21,8 @@ public enum Balance {
     public static let slipChanceAtMinusTen = 0.75
     public static let slipFreeTemperature = 0
     public static let slipMaxTemperature = -10
+    static let slipTravelDelayMinutes = 3 // D-410; TODO(design): exact delay in minutes?
+    static let winterDepartureMarginMinutes = 5 // D-410; TODO(design): exact departure margin?
 
     // Starter village (D-141, D-142, D-145, D-319; draft lines 98–104)
     public static let starterLevel = 1
@@ -131,8 +133,7 @@ public enum Balance {
     static let firstMarketWorkUnits = 100 // D-311
     static let builderBaseWorkUnits = 100 // D-268
     static let marketUnusedDaysBeforeCollapse = 2 // D-31/D-283
-    // TODO(design): playtest how many days of household food should be reserved (D-405).
-    static let marketFoodReserveDays = 2
+    static let marketFoodReserveDays = 2 // D-408
     static let basicMarketPrice = 10
     static let marketPriceScale = 100
     static let queenPurchaseChance = 0.75
@@ -158,6 +159,10 @@ public enum Balance {
 
     // Coop (D-55/D-395).
     static let coopStarterHens = 4
+    static let chickenGroupMaximum = 3 // D-395
+    static let chickenFamilyProximity = 1 // TODO(design): how close is a chick to its mother, in grid cells? D-55/D-409
+    static let chickenMoveMaxInterval = 120 // D-410; TODO(design): movement interval distribution?
+    static let chickenForageRadius = 3 // TODO(design): how far is "near" houses (D-59)?
     static let coopAnimalCapacity = 15
     static let eggLayChance = 0.33
     static let broodyChance = 0.10
@@ -191,4 +196,33 @@ public enum Balance {
     public static let queenFoodPerDay = 20
     public static let startFoodPerHouse = 30
     public static let startFoodMainBuilding = 100
+    // D-417: weights in ten-thousandths; queen risk is always zero.
+    static let riskMaximum = 6
+    static let riskWeightScale = 10_000
+    static let riskGeneralWeights = [3300, 2833, 2367, 1900, 1433, 967, 500]
+    static let riskHouseholdWeights = [5000, 4417, 3833, 3250, 2667, 2083, 1500]
+    // TODO(design): calibrate risk effects; no change when effective risk is zero.
+    static let riskBirthChancePerLevel = 0.20
+    static let riskFoodTolerancePerLevel = 0.20
+    static let riskBuildFoodTolerancePerLevel = 0.17
+    static let riskJobFoodTolerancePerLevel = 0.15
+    static let riskUpgradeEarlySlotsPerLevel = 0.21
+    static let riskMoveFoodTolerancePerLevel = 0.20
+    // TODO(design): nonlinear effects keep a strict queen near the zero-risk baseline.
+    static let riskEffectReference = 4.98 // D-417: 6 × (0.33 + 0.50)
+    static let riskBuildSkillMarginPerLevel = 1.0
+    // D-421: TODO(design): calibrate the point at which housing outranks
+    // ordinary construction and the estimated market lead time.
+    static let housingPriorityFraction = 0.5
+    static let housingMaximumPriorityFraction = 0.99
+    static let housingMarketLeadDays = 1
+    // D-419 TODO(design): economic value is skill sum × remaining-work proxy.
+    // Adult age is unspecified: give all adults the same proxy, and children
+    // the same proxy plus years still to reach adulthood.
+    static let queenEconomicAdultWorkProxy = 10
+    static let queenEconomicChildWorkProxy = 15
+    static let queenEconomicHighRiskStep = 5
+    static let queenEconomicInvestedDayWeight = 2
+    static let queenEconomicRemainingSchoolDayWeight = 1
+    static let queenEconomicBirthBonus = 0.10
 }

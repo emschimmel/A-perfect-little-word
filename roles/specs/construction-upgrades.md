@@ -6,7 +6,9 @@ Status: `Decided`
 Define how buildings are built/upgraded, costs, duration, and level limits.
 
 ## Confirmed / recorded rules
-- Buildings can be upgraded by skilled workers (draft).
+- Buildings can be upgraded by skilled workers (draft). Scarce wood goes to
+  the person's own household upgrade before village construction (D-415);
+  household and queen stocks remain separate under D-347.
 - A newly constructed building is completed at the end of the workday and
   opens for work the next calendar day; there are no half workdays (D-284).
   Automatic completion also opens it the next calendar day (D-291); only

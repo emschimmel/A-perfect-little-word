@@ -26,6 +26,7 @@ extension World {
         var queenArrival: Int?
         var queenReturn: Int?
         var queenShoppingDone = false
+        var opened: Bool? = nil
         var queenFood = 0
         var queenWood = 0
         var queenIron = 0
@@ -39,12 +40,31 @@ extension World {
 extension GameEngine {
     // TODO(design): Which non-food materials must be reserved for household needs?
     // Crafted items need typed stock before they can be offered.
+    func emitTrade(_ offer: World.MarketOffer, quantity: Int, buyer: World.Person?, market: World.Building) {
+        let seller = world.people.first { $0.id == offer.sellerID }
+        let item = offer.tool?.rawValue ?? offer.farmItem?.rawValue ?? offer.resource.rawValue
+        var facts = buildingFacts(market)
+        facts.append(EventFact(key: "seller", text: seller?.name, number: nil, entityID: offer.sellerID))
+        facts.append(EventFact(key: "buyer", text: buyer?.name ?? "queen", number: nil, entityID: buyer?.id))
+        facts.append(EventFact(key: "item", text: item, number: nil, entityID: nil))
+        facts.append(EventFact(key: "quantity", text: nil, number: quantity, entityID: nil))
+        facts.append(EventFact(key: "price", text: nil, number: quantity * offer.price, entityID: nil))
+        emit(.marketTrade, severity: .low, details: facts)
+    }
+
     func marketOfferResource(_ house: Int) -> (ResourceKind, Int)? {
         let h = world.houses[house]
         let need = world.people.filter { !$0.isDead && $0.homeID == h.id }.reduce(0) {
             $0 + ($1.kind == .adult ? Balance.adultFoodPerDay : Balance.childFoodPerDay)
         }
         let reserve = need * Balance.marketFoodReserveDays
+        // D-421: at maximum risk, offer available housing inputs ahead of
+        // food and luxuries, including stock reserved for slower upgrades.
+        if maximumHousingPriority(), let missing = newHouseMaterialShortfall() {
+            if missing.wood > 0, h.wood > 0 { return (.wood, h.wood) }
+            if missing.iron > 0, h.iron > 0 { return (.iron, h.iron) }
+            if missing.stone > 0, h.stone > 0 { return (.stone, h.stone) }
+        }
         if h.food > reserve { return (.food, h.food - reserve) }
         // TODO(design): Reserve one tool per eligible household member before
         // selling; choose the first surplus kind in catalogue order.
@@ -54,15 +74,65 @@ extension GameEngine {
             if count > reserve { return (.luxury, count - reserve) }
         }
         if let item = h.farmItems?.first { return (.luxury, h.farmItems!.filter { $0 == item }.count) }
-        // TODO(design): reserve undiscounted bricks for the next upgrade only
-        // while the house is full.
-        let residents = world.people.filter { !$0.isDead && $0.homeID == h.id }.count
-        let reserveBricks = residents >= Balance.houseCapacity(level: h.level) && h.level < Balance.maximumHouseLevel ? Balance.constructionMasonryPerLevel * (h.level + 1) : 0
-        if h.bricks > reserveBricks { return (.luxury, h.bricks - reserveBricks) }
-        if h.wood > 0 { return (.wood, h.wood) }
-        if h.iron > 0 { return (.iron, h.iron) }
-        if h.stone > 0 { return (.stone, h.stone) }
+        // D-387: survival takes priority over reserving raw upgrade stock.
+        let target = h.food >= need ? upgradeRequirements(h) : nil
+        let wood = max(0, h.wood - (target?.wood ?? 0))
+        let iron = max(0, h.iron - (target?.iron ?? 0))
+        let bricks = max(0, h.bricks - (target?.bricks ?? 0))
+        if bricks > 0 { return (.luxury, bricks) }
+        if wood > 0 { return (.wood, wood) }
+        if iron > 0 { return (.iron, iron) }
+        let stone = max(0, h.stone - craftStoneReserve(h))
+        if stone > 0 { return (.stone, stone) }
         return nil
+    }
+
+    // D-412/D-396: retain one workday's stone for a household brickmaker.
+    func craftStoneReserve(_ house: World.House) -> Int {
+        guard (upgradeShortfall(house)?.bricks ?? 0) > 0,
+              world.people.contains(where: { !$0.isDead && $0.kind == .adult && $0.homeID == house.id && skill($0, .stoneWorking) >= Balance.brickCraftMinimumSkill }) else { return 0 }
+        return Balance.craftingInputPerWorker
+    }
+
+    func craftStoneShortfall(_ house: World.House) -> Int {
+        let incoming = world.people.filter { !$0.isDead && $0.homeID == house.id }.reduce(0) { $0 + ($1.carriedCraftStone ?? 0) }
+        let offered = world.marketDay?.offers.filter { $0.houseID == house.id && $0.resource == .stone }.reduce(0) { $0 + $1.remaining } ?? 0
+        return max(0, craftStoneReserve(house) - house.stone - incoming - offered)
+    }
+
+    // D-417: plan ahead for births without exceeding the D-142 capacity.
+    // TODO(design): calibrate how early risk encourages household upgrades.
+    func householdWantsUpgrade(_ house: World.House) -> Bool {
+        let count = world.people.filter { !$0.isDead && $0.homeID == house.id }.count
+        guard count > 0 else { return false }
+        let earlySlots = Int(world.riskEffect(for: house) * Balance.riskUpgradeEarlySlotsPerLevel)
+        return count + earlySlots >= Balance.houseCapacity(level: house.level)
+    }
+
+    // D-411: plan the next upgrade using the household's best available builder.
+    func upgradeRequirements(_ house: World.House) -> (wood: Int, iron: Int, bricks: Int)? {
+        let residents = world.people.filter { !$0.isDead && $0.homeID == house.id }
+        guard householdWantsUpgrade(house), house.level < Balance.maximumHouseLevel,
+              !(world.constructionProject?.building.id == house.id && world.constructionProject?.needsRestartPayment == false) else { return nil }
+        if let project = world.constructionProject, project.building.id == house.id, project.needsRestartPayment {
+            return (project.wood, project.iron, project.masonry)
+        }
+        let level = residents.filter { $0.kind == .adult }.map { skill($0, .buildingEfficiency) }.max() ?? 0
+        // TODO(design): if nobody can build yet, reserve for a level-one builder.
+        let costs = projectMaterials(level: house.level + 1, skill: max(Balance.minimumWorkSkill, level))
+        return (costs.0, costs.1, costs.2)
+    }
+
+    func upgradeShortfall(_ house: World.House) -> (wood: Int, iron: Int, bricks: Int)? {
+        guard let required = upgradeRequirements(house) else { return nil }
+        let people = world.people.filter { !$0.isDead && $0.homeID == house.id }
+        let offers = world.marketDay?.offers.filter { $0.houseID == house.id } ?? []
+        let offeredWood = offers.filter { $0.resource == .wood }.reduce(0) { $0 + $1.remaining }
+        let offeredIron = offers.filter { $0.resource == .iron }.reduce(0) { $0 + $1.remaining }
+        let offeredBricks = offers.filter { $0.resource == .luxury && $0.tool == nil && $0.farmItem == nil }.reduce(0) { $0 + $1.remaining }
+        return (max(0, required.wood - house.wood - offeredWood - people.reduce(0) { $0 + ($1.carriedUpgradeWood ?? 0) }),
+                max(0, required.iron - house.iron - offeredIron - people.reduce(0) { $0 + ($1.carriedUpgradeIron ?? 0) }),
+                max(0, required.bricks - house.bricks - offeredBricks - people.reduce(0) { $0 + $1.carriedBricks }))
     }
 
     func prepareFirstMarket() {
@@ -73,14 +143,14 @@ extension GameEngine {
                   !person.isDead && person.kind == .adult && world.houses.contains {
                       $0.id == person.homeID && ($0.food > 0 || $0.wood > 0 || $0.iron > 0 || $0.stone > 0 || $0.goods > 0 || $0.nails > 0 || $0.bricks > 0 || !$0.tools.isEmpty || !($0.farmItems ?? []).isEmpty)
                   }
-              }), let name = generateChildName() else { return }
+              }), let name = generateBuildingName(.market) else { return }
         guard let position = world.newBuildingPosition() else { return }
         let building = World.Building(id: world.nextID, name: name, type: .market, position: position)
         world.nextID += 1
         world.firstMarketProject = .init(building: building)
         world.queenSpent += Balance.firstMarketCost
         world.queenSpentToday += Balance.firstMarketCost
-        emit(.buildingWorkStarted, severity: .normal)
+        emit(.buildingWorkStarted, severity: .low, details: buildingFacts(building))
     }
 
     func finishFirstMarketWork() {
@@ -91,17 +161,17 @@ extension GameEngine {
             if project.idleDays >= Balance.marketUnusedDaysBeforeCollapse && !project.needsRestartPayment {
                 project.workUnits = 0
                 project.needsRestartPayment = true
-                emit(.constructionAbandoned, severity: .normal)
+                emit(.constructionAbandoned, severity: .normal, details: buildingFacts(project.building))
             }
         } else {
             project.idleDays = 0
-            project.workUnits += workers.reduce(0) { $0 + Balance.builderBaseWorkUnits + max(0, ($1.job?.skill ?? 1) - 1) }
+            project.workUnits += workers.reduce(0) { $0 + builderWorkUnits($1) }
         }
         if project.workUnits >= Balance.firstMarketWorkUnits {
             world.buildings.append(project.building)
             world.firstMarketBuilt = true
             world.firstMarketProject = nil
-            emit(.buildingCompleted, severity: .normal)
+            emit(.buildingCompleted, severity: .normal, details: buildingFacts(project.building))
         } else { world.firstMarketProject = project }
     }
 
@@ -182,8 +252,8 @@ extension GameEngine {
             } ?? false)
             world.buildings[i].unusedDays = used ? 0 : world.buildings[i].unusedDays + 1
             if world.buildings[i].unusedDays >= Balance.marketUnusedDaysBeforeCollapse {
-                world.buildings.remove(at: i)
-                emit(.buildingCollapse, severity: .high)
+                let building = world.buildings.remove(at: i)
+                emit(.buildingCollapse, severity: .high, details: buildingFacts(building))
             }
         }
         world.marketDay = nil
@@ -194,6 +264,12 @@ extension GameEngine {
             for i in world.people.indices.sorted(by: { world.people[$0].id < world.people[$1].id }) where !world.people[i].isDead && world.people[i].job == nil {
                 beginFoodErrand(i)
             }
+        }
+        if let day = world.marketDay, day.opened != true, world.minute >= Balance.workStartMinute,
+           let market = world.buildings.first(where: { $0.id == day.buildingID }),
+           day.offers.contains(where: { sellerPresent($0, market: market) }) {
+            world.marketDay?.opened = true
+            emit(.marketOpened, severity: .normal, details: buildingFacts(market))
         }
         // D-354: sellers can buy without leaving their stalls. Retry while the
         // market is open because another seller may arrive after them.
@@ -220,6 +296,21 @@ extension GameEngine {
             if world.queenFood < Balance.mealsPerDay * (owed + Balance.queenFoodPerDay / Balance.mealsPerDay) {
                 units = units.filter { day.offers[$0].resource == .food } + units.filter { day.offers[$0].resource != .food }
             }
+            if maximumHousingPriority(), let missing = newHouseMaterialShortfall() {
+                // Stable partition after the seeded shuffle: residents have
+                // already bought, and the queen buys needed inputs first.
+                units = units.filter { i in
+                    (day.offers[i].resource == .wood && missing.wood > 0) ||
+                    (day.offers[i].resource == .iron && missing.iron > 0) ||
+                    (day.offers[i].resource == .stone && missing.stone > 0)
+                } + units.filter { i in
+                    !((day.offers[i].resource == .wood && missing.wood > 0) ||
+                      (day.offers[i].resource == .iron && missing.iron > 0) ||
+                      (day.offers[i].resource == .stone && missing.stone > 0))
+                }
+            }
+            let previousSales = day.offers.map(\.sold)
+            // D-318: every offered unit retains its independent 75% roll.
             for i in units where world.rng.nextUnit() < Balance.queenPurchaseChance {
                 day.offers[i].remaining -= 1
                 day.offers[i].sold += 1
@@ -236,6 +327,9 @@ extension GameEngine {
                     else if let item = day.offers[i].farmItem { day.queenFarmItems = (day.queenFarmItems ?? []) + [item] }
                     else { day.queenBricks += 1 }
                 }
+            }
+            for i in day.offers.indices where day.offers[i].sold > previousSales[i] {
+                emitTrade(day.offers[i], quantity: day.offers[i].sold - previousSales[i], buyer: nil, market: market)
             }
         }
         if let arrival = day.queenReturn, world.minute >= arrival && day.queenShoppingDone {
@@ -289,9 +383,18 @@ extension GameEngine {
             day.offers.contains { $0.tool == tool && $0.houseID != world.houses[h].id && $0.remaining > 0 && $0.price <= world.houses[h].budget }
         } ?? false
         let house = world.houses[h]
-        let full = world.people.filter { !$0.isDead && $0.homeID == house.id }.count >= Balance.houseCapacity(level: house.level)
-        let wantsBricks = full && house.level < Balance.maximumHouseLevel && house.bricks < Balance.constructionMasonryPerLevel * (house.level + 1) && day.offers.contains { $0.resource == .luxury && $0.tool == nil && $0.farmItem == nil && $0.houseID != house.id && $0.remaining > 0 && $0.price <= house.budget }
-        guard world.houses[h].food < need || wantsTool || wantsBricks else { return }
+        let shortfall = upgradeShortfall(house)
+        let wantsMaterials = day.offers.contains { offer in
+            guard offer.houseID != house.id, offer.remaining > 0, offer.price <= house.budget else { return false }
+            switch offer.resource {
+            case .wood: return (shortfall?.wood ?? 0) > 0
+            case .iron: return (shortfall?.iron ?? 0) > 0
+            case .stone: return craftStoneShortfall(house) > 0
+            case .luxury: return offer.tool == nil && offer.farmItem == nil && (shortfall?.bricks ?? 0) > 0
+            default: return false
+            }
+        }
+        guard house.food < need * Balance.marketFoodReserveDays || wantsTool || wantsMaterials else { return }
         world.people[i].position = world.houses[h].position
         if world.people[i].job == nil {
             var errand = World.Job(kind: .errand, buildingID: nil, skill: 0)
@@ -305,6 +408,7 @@ extension GameEngine {
     func buyFood(_ i: Int, returnHome: Bool = true) {
         guard var day = world.marketDay, let market = world.buildings.first(where: { $0.id == day.buildingID }),
               let h = world.houses.firstIndex(where: { $0.id == world.people[i].homeID }) else { return }
+        let previousSales = day.offers.map(\.sold)
         let need = world.people.filter { !$0.isDead && $0.homeID == world.houses[h].id }.reduce(0) {
             $0 + ($1.kind == .adult ? Balance.adultFoodPerDay : Balance.childFoodPerDay)
         }
@@ -320,7 +424,53 @@ extension GameEngine {
             }
             world.houses[h].budget -= left
         }
-        while world.houses[h].food + world.people[i].carriedAmount < need {
+        func incomingHouseholdFood() -> Int {
+            world.people.filter { !$0.isDead && $0.homeID == world.houses[h].id && $0.carriedResource == .food }.reduce(0) { $0 + $1.carriedAmount }
+        }
+        // TODO(design): choose wood, iron, bricks, then stone among materials.
+        func buyBuildingMaterials(reserve: Int = 0) {
+            for resource in [ResourceKind.wood, .iron, .luxury, .stone] {
+                while let shortfall = upgradeShortfall(world.houses[h]) {
+                    let missing = resource == .wood ? shortfall.wood : (resource == .iron ? shortfall.iron : (resource == .stone ? craftStoneShortfall(world.houses[h]) : shortfall.bricks))
+                    guard missing > 0 else { break }
+                    let available = day.offers.indices.filter { index in
+                        let offer = day.offers[index]
+                        return offer.resource == resource && (resource != .luxury || (offer.tool == nil && offer.farmItem == nil)) &&
+                            offer.houseID != world.houses[h].id && offer.remaining > 0 && offer.price <= max(0, availableMoney() - reserve) && sellerPresent(offer, market: market)
+                    }
+                    guard let price = available.map({ day.offers[$0].price }).min() else { break }
+                    let ties = available.filter { day.offers[$0].price == price }
+                    let weights = ties.map { index in Balance.marketPriceScale + skill(world.people.first { $0.id == day.offers[index].sellerID }!, .trading) }
+                    var roll = Int.random(in: 0..<weights.reduce(0, +), using: &world.rng)
+                    var selected = ties[0]
+                    for (index, weight) in zip(ties, weights) {
+                        if roll < weight { selected = index; break }; roll -= weight
+                    }
+                    charge(price)
+                    day.offers[selected].remaining -= 1
+                    day.offers[selected].sold += 1
+                    day.offers[selected].proceeds += price
+                    switch resource {
+                    case .wood: world.people[i].carriedUpgradeWood = (world.people[i].carriedUpgradeWood ?? 0) + 1
+                    case .iron: world.people[i].carriedUpgradeIron = (world.people[i].carriedUpgradeIron ?? 0) + 1
+                    case .stone: world.people[i].carriedCraftStone = (world.people[i].carriedCraftStone ?? 0) + 1
+                    default: world.people[i].carriedBricks += 1
+                    }
+                }
+            }
+        }
+        // D-422: gradually release the one-day food-money reserve. At zero
+        // retain the original food-first ordering; maximum risk reserves zero.
+        // TODO(design): confirm the linear reserve and choice of price.
+        let fraction = min(1, max(0, housingPriority(for: world.houses[h])))
+        let housingFirst = fraction > 0 && householdWantsUpgrade(world.houses[h])
+        if housingFirst {
+            let missingFood = max(0, need - world.houses[h].food - incomingHouseholdFood())
+            let foodPrice = day.offers.filter { $0.resource == .food && $0.houseID != world.houses[h].id && $0.remaining > 0 && sellerPresent($0, market: market) }.map(\.price).min() ?? world.lastFoodPrice ?? Balance.basicMarketPrice
+            let reserve = Int(ceil(Double(missingFood * foodPrice) * (1 - fraction)))
+            buyBuildingMaterials(reserve: reserve)
+        }
+        while world.houses[h].food + incomingHouseholdFood() < need * Balance.marketFoodReserveDays {
             let available = day.offers.indices.filter {
                 day.offers[$0].houseID != world.houses[h].id && day.offers[$0].resource == .food && day.offers[$0].remaining > 0 && day.offers[$0].price <= availableMoney() && sellerPresent(day.offers[$0], market: market)
             }
@@ -357,25 +507,9 @@ extension GameEngine {
                 world.people[i].carriedTools.append(tool)
             }
         }
-        let house = world.houses[h]
-        let full = world.people.filter { !$0.isDead && $0.homeID == house.id }.count >= Balance.houseCapacity(level: house.level)
-        if returnHome && full && house.level < Balance.maximumHouseLevel {
-            let needed = Balance.constructionMasonryPerLevel * (house.level + 1)
-            while world.houses[h].bricks + world.people[i].carriedBricks < needed {
-                let available = day.offers.indices.filter { day.offers[$0].resource == .luxury && day.offers[$0].tool == nil && day.offers[$0].farmItem == nil && day.offers[$0].houseID != house.id && day.offers[$0].remaining > 0 && day.offers[$0].price <= availableMoney() && sellerPresent(day.offers[$0], market: market) }
-                guard let price = available.map({ day.offers[$0].price }).min() else { break }
-                let ties = available.filter { day.offers[$0].price == price }
-                let weights = ties.map { index in Balance.marketPriceScale + skill(world.people.first { $0.id == day.offers[index].sellerID }!, .trading) }
-                var roll = Int.random(in: 0..<weights.reduce(0, +), using: &world.rng)
-                var offer = ties[0]
-                for (index, weight) in zip(ties, weights) {
-                    if roll < weight { offer = index; break }; roll -= weight
-                }
-                world.houses[h].budget -= price
-                day.offers[offer].remaining -= 1; day.offers[offer].sold += 1
-                day.offers[offer].proceeds += price
-                world.people[i].carriedBricks += 1
-            }
+        if !housingFirst && world.houses[h].food + incomingHouseholdFood() >= need { buyBuildingMaterials() }
+        for index in day.offers.indices where day.offers[index].sold > previousSales[index] {
+            emitTrade(day.offers[index], quantity: day.offers[index].sold - previousSales[index], buyer: world.people[i], market: market)
         }
         world.marketDay = day
         if returnHome { send(i, to: world.houses[h].position, purpose: .home) }

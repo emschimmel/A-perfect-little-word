@@ -68,6 +68,9 @@ everyone can collect, random timing, village-center placement). Decided (D-395).
   all count); a group of two or one is also a group, so the minimum of three
   in D-49 no longer applies. A chick has one mother, chosen at hatching, and
   stays near her; chickens cannot die, need no feeding and do not age.
+- Proximity (D-409): animals forage extremely close together, and groups may
+  also be very close to other groups. When one member wants to go elsewhere,
+  only its own group follows. Movement moments are random (D-410).
 
 ## Data needed (requested, not yet in the contract)
 - Stable coop and animal IDs, names, animal kind, coop membership and chick

@@ -70,6 +70,51 @@ extension GameEngine {
         world.people[i].tools.append(.init(kind: tool))
     }
 
+    /// Allocate only to workers physically at their workplace (D-254/D-396).
+    func allocateWorkplaceTools() {
+        guard world.minute >= Balance.workStartMinute else { return }
+        let today = world.day
+        let eligible = world.people.indices.filter { i in
+            guard !world.people[i].isDead, world.people[i].toolAllocationDay != today,
+                  let job = world.people[i].job, !job.finished, toolKind(for: job.kind) != nil,
+                  world.people[i].journey == nil, let position = world.people[i].position else { return false }
+            if let id = job.buildingID { return world.buildings.contains { $0.id == id && $0.position == position } }
+            return job.kind == .plant
+        }.sorted { a, b in
+            func priority(_ i: Int) -> Int {
+                guard world.people[i].job?.kind == .teacher else { return 1 }
+                return skill(world.people[i], .teaching) < Balance.maximumWorkSkill ? 0 : 2
+            }
+            let x = priority(a), y = priority(b)
+            return x == y ? world.people[a].id < world.people[b].id : x < y
+        }
+        for i in eligible {
+            guard let job = world.people[i].job else { continue }
+            if job.kind == .student, world.people.contains(where: { teacher in
+                !teacher.isDead && teacher.homeID == world.people[i].homeID &&
+                teacher.job?.kind == .teacher && teacher.job?.buildingID == job.buildingID &&
+                teacher.job?.finished == false && teacher.toolAllocationDay != today &&
+                skill(teacher, .teaching) < Balance.maximumWorkSkill &&
+                !teacher.tools.contains(where: { $0.kind == .pencil })
+            }) { continue }
+            if job.kind == .teacher && skill(world.people[i], .teaching) >= Balance.maximumWorkSkill,
+               world.people.contains(where: { pupil in
+                   !pupil.isDead && pupil.homeID == world.people[i].homeID &&
+                   pupil.job?.kind == .student && pupil.job?.buildingID == job.buildingID &&
+                   pupil.job?.finished == false && pupil.toolAllocationDay != today &&
+                   !pupil.tools.contains(where: { $0.kind == .pencil })
+               }) { continue }
+            allocateTool(i, for: job.kind)
+            let level = effectiveSkill(i, job: job.kind, actual: job.skill)
+            world.people[i].job?.skill = level
+            world.people[i].toolAllocationDay = today
+            if job.kind == .farm, let building = world.buildings.first(where: { $0.id == job.buildingID }),
+               let output = WorkRules.output(.farm, effectiveSkill: level, buildingLevel: building.level, mainBuildingLevel: world.mainLevel) {
+                world.people[i].job?.output = output
+            }
+        }
+    }
+
     func useTool(_ i: Int, kind: World.ToolKind) {
         guard let t = world.people[i].tools.firstIndex(where: { $0.kind == kind }),
               world.people[i].tools[t].firstUseDay == nil else { return }
@@ -96,7 +141,7 @@ extension GameEngine {
         emit(.skillLevelUp, severity: .normal, person: world.people[i], count: newLevel, skill: target)
         if world.people[i].kind == .child && newLevel >= Balance.adulthoodSkillLevel {
             world.people[i].kind = .adult
-            world.people[i].wantsOwnHome = true
+            world.people[i].wantsOwnHome = true // D-416; moves resolve at midnight (D-397).
             emit(.adulthood, severity: .normal, person: world.people[i])
         }
     }

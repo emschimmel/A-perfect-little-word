@@ -24,7 +24,7 @@ extension GameEngine {
         if world.buildings[i].craftSkillGains >= Balance.automaticUpgradeGains {
             world.buildings[i].level += 1
             world.buildings[i].craftSkillGains = 0
-            emit(.buildingUpgradeCompleted, severity: .normal)
+            emit(.buildingUpgradeCompleted, severity: .normal, details: buildingFacts(world.buildings[i]))
         }
     }
 }

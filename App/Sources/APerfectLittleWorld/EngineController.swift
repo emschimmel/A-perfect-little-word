@@ -8,7 +8,10 @@ final class EngineController: ObservableObject {
     @Published private(set) var snapshot: WorldSnapshot
     @Published private(set) var failure: String?
     @Published private(set) var events: [GameEventView] = []
-    @Published private(set) var notification: GameEventView?
+    @Published private(set) var notifications: [GameEventView] = []
+    @Published private(set) var gameGeneration = 0
+    var notification: GameEventView? { notifications.first }
+    let preferences: Preferences
     private var knownEventIDs: Set<ID> = []
     private var queuedNotifications: [GameEventView] = []
     let isMock: Bool
@@ -16,6 +19,16 @@ final class EngineController: ObservableObject {
     private let saveRoot: URL?
     private var store: GameStore?
     private var hasSaved = false
+    @Published private(set) var games: [GameSummary] = []
+    @Published private(set) var activeGameID: String?
+    @Published private(set) var hasMoreEvents = false
+    @Published private(set) var recoveryAvailable = false
+    private var eventCursor: Persistence.EventCursor?
+    private var validHistoryIDs: Set<ID> = []
+    private var validHistory: [ID: GameEventView] = [:]
+    @Published private(set) var selectionError: String?
+    @Published private(set) var failedGameID: String?
+    private var storedEventIDs: Set<ID> = []
     @Published private(set) var persistenceError: String?
 
     private struct WorldMetadata: Decodable {
@@ -41,40 +54,27 @@ final class EngineController: ObservableObject {
     private var pendingMinutes = 0.0
     private var lastTick: UInt64?
 
-    init(useMock: Bool = false, seed: UInt64 = 42, saveRoot: URL? = nil) {
+    init(useMock: Bool = false, seed: UInt64 = 42, saveRoot: URL? = nil, preferences: Preferences? = nil) {
+        self.preferences = preferences ?? Preferences()
         isMock = useMock
         self.saveRoot = useMock ? nil : saveRoot
         if useMock {
             engine = nil
             snapshot = MockWorldSnapshot.make()
         } else {
-            let engine = GameEngine(seed: seed)
+            let engine = GameEngine(seed: seed, language: self.preferences.nameLanguage)
             self.engine = engine
             snapshot = engine.snapshot
         }
         if let root = self.saveRoot {
             do {
-                if let folder = try GameStore.latestGameFolder(in: root) {
-                    let savedStore = try GameStore(folder: folder, backupBeforeMigration: true)
-                    let saved = try savedStore.load()
-                    let world = try JSONDecoder().decode(World.self, from: saved.worldJSON)
-                    let metadata = try JSONDecoder().decode(WorldMetadata.self, from: saved.worldJSON)
-                    events = Array(metadata.events.reversed())
-                    knownEventIDs = Set(metadata.events.map(\.id))
-                    guard [1.0, 2.0, 5.0, 60.0].contains(saved.speed),
-                          saved.pendingMinutes.isFinite, (0..<1).contains(saved.pendingMinutes) else {
-                        throw StoreError.corrupt("Invalid clock settings")
-                    }
-                    self.engine = GameEngine(world: world)
-                    self.snapshot = self.engine!.snapshot
-                    self.store = savedStore
-                    self.hasSaved = true
-                    self.paused = saved.isPaused
-                    self.speed = saved.speed
-                    self.pendingMinutes = saved.pendingMinutes
+                refreshGames()
+                if let latest = games.first {
+                    _ = openGame(id: latest.id, saveCurrent: false)
+                } else if try GameStore.latestGameFolder(in: root) != nil {
+                    throw StoreError.corrupt("Saved game cannot be listed")
                 } else {
-                    self.store = try GameStore(folder: root.appendingPathComponent(UUID().uuidString))
-                    guard saveGame() else { return }
+                    _ = createGame(seed: seed, saveCurrent: false)
                 }
             } catch {
                 persistenceError = "Opslaan of laden mislukt: \(error)"
@@ -85,20 +85,77 @@ final class EngineController: ObservableObject {
     }
 
     func ingest(_ incoming: [GameEventView]) {
-        for event in incoming where knownEventIDs.insert(event.id).inserted {
+        for event in incoming where !knownEventIDs.contains(event.id) {
+            if let store {
+                do {
+                    try append(event, to: store)
+                } catch {
+                    persistenceError = "Gebeurtenis opslaan mislukt: \(error)"
+                    break
+                }
+            }
+            knownEventIDs.insert(event.id)
+            validHistoryIDs.insert(event.id)
+            validHistory[event.id] = event
             events.insert(event, at: 0)
-            queuedNotifications.append(event)
+            if preferences.subscribed(event.kind) { queuedNotifications.append(event) }
         }
         showNextNotification()
     }
-    func dismissNotification() {
-        notification = nil
+    func dismissNotification(id: ID? = nil) {
+        guard let id = id ?? notifications.first?.id else { return }
+        notifications.removeAll { $0.id == id }
         showNextNotification()
+    }
+    func setSubscribed(_ value: Bool, for kind: EventKind) {
+        preferences.setSubscribed(value, for: kind)
+        if !value {
+            notifications.removeAll { $0.kind == kind }
+            queuedNotifications.removeAll { $0.kind == kind }
+            showNextNotification()
+        }
     }
     private func showNextNotification() {
-        if notification == nil && !queuedNotifications.isEmpty {
-            notification = queuedNotifications.removeFirst()
+        while notifications.count < 3 && !queuedNotifications.isEmpty {
+            notifications.append(queuedNotifications.removeFirst())
         }
+    }
+
+    func setQueenStrictness(_ level: QueenStrictness) {
+        guard let engine, persistenceError == nil, !snapshot.isGameOver else { return }
+        tick()
+        guard !snapshot.isGameOver, persistenceError == nil else { return }
+        engine.setQueenStrictness(level)
+        snapshot = engine.snapshot
+        ingest(snapshot.newEvents)
+        publishState()
+        _ = saveGame()
+    }
+
+    var canEditRisk: Bool {
+        !isMock && engine != nil && (saveRoot == nil || activeGameID != nil) &&
+            !snapshot.isGameOver && persistenceError == nil && failure == nil
+    }
+
+    @discardableResult
+    func setGeneralRisk(_ level: Int) -> Bool {
+        guard (0...6).contains(level), canEditRisk, let engine else { return false }
+        if snapshot.generalRiskLevel == level { return true }
+        tick()
+        guard canEditRisk, engine.setGeneralRisk(level) else { return false }
+        refreshAfterEdit()
+        return true
+    }
+
+    @discardableResult
+    func setHouseholdRisk(houseID: ID, _ level: Int) -> Bool {
+        guard (0...6).contains(level), canEditRisk, let engine,
+              let house = snapshot.houses.first(where: { $0.id == houseID }) else { return false }
+        if house.riskLevel == level { return true }
+        tick()
+        guard canEditRisk, engine.setHouseholdRisk(houseID: houseID, level) else { return false }
+        refreshAfterEdit()
+        return true
     }
 
     func startClock() { lastTick = DispatchTime.now().uptimeNanoseconds }
@@ -124,12 +181,13 @@ final class EngineController: ObservableObject {
                 failure = engine.world.failure
                 ingest(snapshot.newEvents)
                 remaining -= chunk
+                if persistenceError != nil { break }
                 if snapshot.day != oldDay || snapshot.isGameOver {
                     if !saveGame() { break }
                 }
                 if snapshot.isGameOver || failure != nil { break }
             }
-        } else {
+        } else if isMock {
             let total = Int(snapshot.dayProgress * 1440) + minutes
             snapshot.day += total / 1440
             snapshot.dayProgress = Double(total % 1440) / 1440
@@ -151,10 +209,19 @@ final class EngineController: ObservableObject {
     @discardableResult
     func saveGame() -> Bool {
         guard saveRoot != nil else { return true }
-        guard let engine, let store else { return false }
+        guard let engine, let store else { return activeGameID == nil && persistenceError == nil }
         do {
             let data = try JSONEncoder().encode(engine.world)
             let metadata = try JSONDecoder().decode(WorldMetadata.self, from: data)
+            for event in metadata.events where !storedEventIDs.contains(event.id) {
+                try append(event, to: store)
+                validHistoryIDs.insert(event.id); validHistory[event.id] = event
+                if knownEventIDs.insert(event.id).inserted {
+                    events.insert(event, at: 0)
+                    if preferences.subscribed(event.kind) { queuedNotifications.append(event) }
+                }
+            }
+            showNextNotification()
             if hasSaved { try store.makeBackup() }
             try store.save(SavedGame(day: metadata.day, minuteOfDay: metadata.minute,
                                      rngSeed: metadata.seed, rngState: metadata.rng.state,
@@ -175,25 +242,174 @@ final class EngineController: ObservableObject {
         return saveGame()
     }
 
-    func newGame(seed: UInt64 = 42) -> Bool {
-        tick()
-        guard let root = saveRoot, saveGame() else { return false }
+    private func append(_ event: GameEventView, to store: GameStore) throws {
+        guard !storedEventIDs.contains(event.id) else { return }
+        let data = try JSONEncoder().encode(event)
+        _ = try store.append(event: StoredEvent(day: event.day, minuteOfDay: event.minuteOfDay,
+                                                type: event.kind.rawValue, severity: event.defaultSeverity.rawValue,
+                                                subjectIDs: event.facts.compactMap(\.entityID), facts: data))
+        storedEventIDs.insert(event.id)
+    }
+
+    private func scanStoredIDs(_ store: GameStore, authoritative: [ID: GameEventView]) throws -> Set<ID> {
+        var cursor: Persistence.EventCursor?
+        var ids: Set<ID> = []
+        repeat {
+            let page = try store.events(matching: Persistence.EventQuery(pageSize: 200, cursor: cursor))
+            for record in page.events {
+                if let event = try? JSONDecoder().decode(GameEventView.self, from: record.facts), authoritative[event.id] == event { ids.insert(event.id) }
+            }
+            cursor = page.nextCursor
+        } while cursor != nil
+        return ids
+    }
+
+    func loadMoreEvents() {
+        guard let store else { return }
         do {
-            let nextEngine = GameEngine(seed: seed)
-            let nextStore = try GameStore(folder: root.appendingPathComponent(UUID().uuidString))
+            let page = try store.events(matching: Persistence.EventQuery(pageSize: 50, cursor: eventCursor))
+            let existing = Set(events.map(\.id))
+            var pageIDs = existing
+            let loaded = page.events.compactMap { try? JSONDecoder().decode(GameEventView.self, from: $0.facts) }
+                .filter { validHistory[$0.id] == $0 && pageIDs.insert($0.id).inserted }
+            events.append(contentsOf: loaded)
+            eventCursor = page.nextCursor
+            hasMoreEvents = eventCursor != nil
+        } catch { persistenceError = "Gebeurtenissen laden mislukt: \(error)" }
+    }
+
+    func refreshGames() {
+        guard let root = saveRoot else { return }
+        do {
+            var listed = try GameStore.listGames(in: root)
+            if FileManager.default.fileExists(atPath: root.path) {
+                let folders = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isDirectoryKey])
+                let ids = Set(listed.map(\.id))
+                for folder in folders where !ids.contains(folder.lastPathComponent) && FileManager.default.fileExists(atPath: folder.appendingPathComponent("game.sqlite").path) {
+                    listed.append(GameSummary(id: folder.lastPathComponent, name: folder.lastPathComponent, createdAt: .distantPast, lastPlayedAt: .distantPast, day: 1))
+                }
+            }
+            games = listed
+        } catch { selectionError = "Spellen laden mislukt: \(error)" }
+    }
+
+    @discardableResult
+    func openGame(id: String, saveCurrent: Bool = true) -> Bool {
+        guard let root = saveRoot, let entry = games.first(where: { $0.id == id }),
+              !entry.id.contains("/"), !entry.id.contains("\\"), entry.id != ".", entry.id != ".." else { return false }
+        if saveCurrent && activeGameID != nil { tick(); guard saveGame() else { return false } }
+        let folder = root.appendingPathComponent(entry.id, isDirectory: true)
+        do {
+            let nextStore = try GameStore(folder: folder, backupBeforeMigration: true)
+            let saved = try nextStore.load()
+            let world = try JSONDecoder().decode(World.self, from: saved.worldJSON)
+            let metadata = try JSONDecoder().decode(WorldMetadata.self, from: saved.worldJSON)
+            guard [1.0, 2.0, 5.0, 60.0].contains(saved.speed), saved.pendingMinutes.isFinite,
+                  (0..<1).contains(saved.pendingMinutes) else { throw StoreError.corrupt("Invalid clock settings") }
+            let authoritative = Dictionary(uniqueKeysWithValues: metadata.events.map { ($0.id, $0) })
+            var stored = try scanStoredIDs(nextStore, authoritative: authoritative)
+            for event in metadata.events where !stored.contains(event.id) {
+                let data = try JSONEncoder().encode(event)
+                _ = try nextStore.append(event: StoredEvent(day: event.day, minuteOfDay: event.minuteOfDay,
+                    type: event.kind.rawValue, severity: event.defaultSeverity.rawValue,
+                    subjectIDs: event.facts.compactMap(\.entityID), facts: data))
+                stored.insert(event.id)
+            }
+            let firstPage = try nextStore.events(matching: Persistence.EventQuery(pageSize: 50))
+            var firstIDs: Set<ID> = []
+            let firstEvents = firstPage.events.compactMap { try? JSONDecoder().decode(GameEventView.self, from: $0.facts) }
+                .filter { authoritative[$0.id] == $0 && firstIDs.insert($0.id).inserted }
+            engine = GameEngine(world: world); store = nextStore; hasSaved = true; activeGameID = id
+            snapshot = engine!.snapshot; paused = saved.isPaused; speed = saved.speed; pendingMinutes = saved.pendingMinutes
+            storedEventIDs = stored; validHistoryIDs = Set(metadata.events.map(\.id)); validHistory = authoritative; knownEventIDs = validHistoryIDs
+            events = firstEvents; eventCursor = firstPage.nextCursor; hasMoreEvents = eventCursor != nil
+            queuedNotifications = []; notifications = []
+            persistenceError = nil; selectionError = nil; failedGameID = nil; recoveryAvailable = false; failure = engine?.world.failure
+            publishState(); gameGeneration += 1; startClock()
+            return persistenceError == nil
+        } catch {
+            selectionError = "Spel laden mislukt: \(error)"
+            failedGameID = id; recoveryAvailable = true
+            return false
+        }
+    }
+
+    @discardableResult
+    func createGame(seed: UInt64 = 42, saveCurrent: Bool = true) -> Bool {
+        guard let root = saveRoot else { return false }
+        if saveCurrent && activeGameID != nil { tick(); guard saveGame() else { return false } }
+        var created: GameSummary?
+        do {
+            let summary = try GameStore.createGame(in: root, name: "Spel")
+            created = summary
+            let nextEngine = GameEngine(seed: seed, language: preferences.nameLanguage)
+            let nextStore = try GameStore(folder: root.appendingPathComponent(summary.id))
             let data = try JSONEncoder().encode(nextEngine.world)
             let meta = try JSONDecoder().decode(WorldMetadata.self, from: data)
             try nextStore.save(SavedGame(day: meta.day, minuteOfDay: meta.minute, rngSeed: meta.seed,
                                          rngState: meta.rng.state, isPaused: false, speed: 1, worldJSON: data))
-            engine = nextEngine; store = nextStore; hasSaved = true
+            engine = nextEngine; store = nextStore; hasSaved = true; activeGameID = summary.id
             paused = false; speed = 1; pendingMinutes = 0; lastTick = nil
-            failure = nil; persistenceError = nil
-            events = []; knownEventIDs = []; queuedNotifications = []; notification = nil
+            failure = nil; persistenceError = nil; selectionError = nil; failedGameID = nil; recoveryAvailable = false
+            events = []; knownEventIDs = []; storedEventIDs = []; validHistoryIDs = []; validHistory = [:]; eventCursor = nil
+            hasMoreEvents = false; queuedNotifications = []; notifications = []
+            preferences.resetGameSettings(); gameGeneration += 1
             snapshot = nextEngine.snapshot
-            ingest(snapshot.newEvents); publishState(); startClock()
+            ingest(snapshot.newEvents); publishState(); startClock(); refreshGames()
             return true
         } catch {
-            persistenceError = "Nieuw spel mislukt: \(error)"
+            if let created { try? GameStore.deleteGame(id: created.id, from: root) }
+            selectionError = "Nieuw spel mislukt: \(error)"
+            return false
+        }
+    }
+    func newGame(seed: UInt64 = 42) -> Bool { createGame(seed: seed) }
+
+    func deleteGame(id: String) -> Bool {
+        guard let root = saveRoot, games.contains(where: { $0.id == id }) else { return false }
+        let deletingActive = activeGameID == id
+        if deletingActive { tick(); guard saveGame() else { return false } }
+        do {
+            try GameStore.deleteGame(id: id, from: root)
+            if deletingActive { store = nil; engine = nil; activeGameID = nil; events = []; notifications = []; queuedNotifications = []; hasMoreEvents = false }
+            refreshGames(); return true
+        }
+        catch { selectionError = "Verwijderen mislukt: \(error)"; return false }
+    }
+
+    func recoverGame(id: String) -> Bool {
+        guard let root = saveRoot, games.contains(where: { $0.id == id }), id != activeGameID,
+              !id.contains("/"), !id.contains("\\"), id != ".", id != ".." else { return false }
+        var staging: GameSummary?
+        var destination: GameSummary?
+        do {
+            let stage = try GameStore.createGame(in: root, name: "Recovery staging")
+            staging = stage
+            let folder = root.appendingPathComponent(stage.id)
+            let sourceBackups = root.appendingPathComponent(id).appendingPathComponent("backups")
+            try FileManager.default.copyItem(at: sourceBackups, to: folder.appendingPathComponent("backups"))
+            let result = try GameStore.recoverCorruptGame(in: folder)
+            guard result.didRestore else { throw StoreError.corrupt(result.failureReason ?? "No backup") }
+            let recovered = try GameStore(folder: folder)
+            let saved = try recovered.load()
+            _ = try JSONDecoder().decode(World.self, from: saved.worldJSON)
+            let new = try GameStore.createGame(in: root, name: "Recovered game")
+            destination = new
+            let target = try GameStore(folder: root.appendingPathComponent(new.id))
+            var cursor: Persistence.EventCursor?
+            repeat {
+                let page = try recovered.events(matching: Persistence.EventQuery(pageSize: 200, cursor: cursor))
+                for event in page.events.reversed() { _ = try target.append(event: event) }
+                cursor = page.nextCursor
+            } while cursor != nil
+            try target.save(saved)
+            try GameStore.deleteGame(id: stage.id, from: root); staging = nil
+            refreshGames()
+            return openGame(id: new.id)
+        } catch {
+            if let staging { try? GameStore.deleteGame(id: staging.id, from: root) }
+            if let destination { try? GameStore.deleteGame(id: destination.id, from: root) }
+            selectionError = "Herstellen mislukt: \(error)"
             return false
         }
     }

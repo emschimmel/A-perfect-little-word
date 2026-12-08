@@ -158,3 +158,7 @@ with a deployment target of macOS 14. For a full visual check, run the built `.a
 on the front-end Mac and compare against milestone M1. The pass condition is:
 all four required tables render, a day advances with one snapshot, and no table
 redraws every second. Repeat once on the designer's Mac before accepting v1.
+
+**Contract v8 (D-417):** general and household risk steps and each household's
+effective weighted risk are exposed by the engine. Slider rendering and wiring
+have not been verified in an Xcode app.

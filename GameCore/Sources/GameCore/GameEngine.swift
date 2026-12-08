@@ -2,8 +2,23 @@
 public final class GameEngine {
     public internal(set) var world: World
 
-    public init(world: World) { self.world = world }
-    public convenience init(seed: UInt64) { self.init(world: World(seed: seed)) }
+    public init(world: World) {
+        self.world = world
+        // Older saves can contain the superseded one-hour D-390 delay.
+        let now = (world.day - 1) * Balance.minutesPerDay + world.minute
+        for i in self.world.people.indices {
+            if let until = self.world.people[i].slipDelayUntil {
+                self.world.people[i].slipDelayUntil = min(until, now + Balance.slipTravelDelayMinutes)
+            }
+        }
+    }
+
+    var departureMinute: Int {
+        Balance.departureMinute - (WorldCalendar.season(day: world.day) == .winter ? Balance.winterDepartureMarginMinutes : 0)
+    }
+    public convenience init(seed: UInt64, language: NameLanguage = .english) {
+        self.init(world: World(seed: seed, language: language))
+    }
 
     public var snapshot: WorldSnapshot { world.snapshot() }
 
@@ -11,6 +26,22 @@ public final class GameEngine {
         guard !world.gameOver else { return }
         world.strictness = level
         evaluateChildInterventions()
+    }
+
+    /// Set a D-417 risk step. Invalid values and unknown houses are rejected.
+    @discardableResult
+    public func setGeneralRisk(_ level: Int) -> Bool {
+        guard (0...Balance.riskMaximum).contains(level), !world.gameOver else { return false }
+        world.generalRiskLevel = level
+        return true
+    }
+
+    @discardableResult
+    public func setHouseholdRisk(houseID: ID, _ level: Int) -> Bool {
+        guard (0...Balance.riskMaximum).contains(level), !world.gameOver,
+              let index = world.houses.firstIndex(where: { $0.id == houseID }) else { return false }
+        world.houses[index].riskLevel = level
+        return true
     }
 
     /// Advances in-game minutes, stopping immediately at game over (D-151).
@@ -25,6 +56,10 @@ public final class GameEngine {
         while remaining > 0 && !world.gameOver && world.failure == nil {
             world.minute += 1
             remaining -= 1
+            if world.minute >= Balance.firstWeatherChangeMinute &&
+               (world.minute - Balance.firstWeatherChangeMinute) % Balance.weatherChangeMinutes == 0 {
+                applyWinterSlips()
+            }
             if world.minute == Balance.minutesPerDay {
                 world.minute = Balance.minutesPerDay - 1
                 endWorkDay()
@@ -38,6 +73,7 @@ public final class GameEngine {
                 replenishObjects()
                 startCoopDay()
                 resolveChildMoves()
+                resolveFamilyMoves()
                 resolveAdultMoves()
                 evaluateChildInterventions()
                 resolveChildMoves()
@@ -47,10 +83,11 @@ public final class GameEngine {
             } else if world.minute == Balance.breakfastMinute {
                 meal(isBreakfast: true)
                 if !world.gameOver { prepareFirstMarket(); assignJobs() }
-            } else if world.minute == Balance.departureMinute {
+            } else if world.minute == departureMinute {
                 startJourneys()
-            } else if world.minute > Balance.departureMinute && world.minute <= Balance.dinnerMinute {
+            } else if world.minute > departureMinute && world.minute <= Balance.dinnerMinute {
                 advanceWorkMinute()
+                allocateWorkplaceTools()
                 advanceMarketMinute()
                 if world.minute == Balance.dinnerMinute {
                     payWagesAndQueenDinner()
@@ -60,6 +97,35 @@ public final class GameEngine {
             if !world.gameOver { advanceCoops(); advanceAnimals(); updateChildSafety(resolveAdoption: false); updateVacantHouses() }
         }
         return snapshot
+    }
+
+    func delayedBySlip(_ person: World.Person) -> Bool {
+        guard let until = person.slipDelayUntil else { return false }
+        return (world.day - 1) * Balance.minutesPerDay + world.minute < until
+    }
+
+    // D-390: roll for each adult outdoors at each weather change in worker-ID order.
+    func applyWinterSlips() {
+        let conditions = WorldCalendar.conditions(seed: world.seed, day: world.day, minute: world.minute)
+        guard conditions.slipChance > 0 else { return }
+        for i in world.people.indices.sorted(by: { world.people[$0].id < world.people[$1].id }) {
+            let person = world.people[i]
+            guard !person.isDead, person.kind == .adult, let position = person.position,
+                  let job = person.job, !job.finished || person.journey != nil else { continue }
+            let inside = person.journey == nil && world.buildings.contains { $0.id == job.buildingID && $0.position == position && ![.farmPlants, .farmAnimals, .market].contains($0.type) }
+            guard !inside, world.rng.nextUnit() < conditions.slipChance else { continue }
+            let absoluteMinute = (world.day - 1) * Balance.minutesPerDay + world.minute
+            let delay = person.journey == nil ? 0 : Balance.slipTravelDelayMinutes
+            if delay > 0 {
+                world.people[i].slipDelayUntil = max(absoluteMinute, person.slipDelayUntil ?? absoluteMinute) + delay
+            }
+            // TODO(design): the event catalogue does not specify slip severity; use normal.
+            emit(.slippedOnIce, severity: .normal, person: person, details: [
+                EventFact(key: "temperature", text: nil, number: conditions.temperature, entityID: nil),
+                EventFact(key: "delayMinutes", text: nil, number: delay, entityID: nil),
+                EventFact(key: "x", text: nil, number: position.x, entityID: nil),
+                EventFact(key: "y", text: nil, number: position.y, entityID: nil)])
+        }
     }
 
     private func meal(isBreakfast: Bool, queenAlreadyFed: Bool = false) {
@@ -120,11 +186,24 @@ public final class GameEngine {
         }
     }
 
+    func buildingFacts(_ building: World.Building) -> [EventFact] {
+        [EventFact(key: "building", text: building.name, number: nil, entityID: building.id),
+         EventFact(key: "level", text: nil, number: building.level, entityID: nil)]
+    }
+
     func emit(_ kind: EventKind, severity: EventSeverity, person: World.Person? = nil,
-                      count: Int? = nil, cause: String? = nil, skill: Skill? = nil) {
-        var facts: [EventFact] = []
+                      count: Int? = nil, cause: String? = nil, skill: Skill? = nil,
+                      details: [EventFact] = []) {
+        var facts = details
         if let person {
             facts.append(EventFact(key: "subject", text: person.name, number: nil, entityID: person.id))
+            if let house = world.houses.first(where: { $0.id == person.homeID }) {
+                facts.append(EventFact(key: "house", text: house.name, number: nil, entityID: house.id))
+            }
+            if let point = person.position {
+                facts.append(EventFact(key: "locationX", text: nil, number: point.x, entityID: nil))
+                facts.append(EventFact(key: "locationY", text: nil, number: point.y, entityID: nil))
+            }
         }
         if let count {
             let key = kind == .starvationWarning ? "missedMeals" : (kind == .gatheringChest ? "amount" : "level")
@@ -132,8 +211,14 @@ public final class GameEngine {
         }
         if let skill { facts.append(EventFact(key: "skill", text: skill.rawValue, number: nil, entityID: nil)) }
         if let cause { facts.append(EventFact(key: "cause", text: cause, number: nil, entityID: nil)) }
+        let eventSeverity: EventSeverity
+        switch kind {
+        case .catCatchesMouse, .mouseAppearsOrDies, .buildingWorkStarted, .marketTrade, .jobOrStudyAssignment, .catAssignedOrRehomed, .coopLifecycle: eventSeverity = .low
+        case .queenIntervention: eventSeverity = .high
+        default: eventSeverity = severity
+        }
         let event = GameEventView(id: world.nextID, day: world.day, minuteOfDay: world.minute,
-                                  kind: kind, defaultSeverity: severity, facts: facts)
+                                  kind: kind, defaultSeverity: eventSeverity, facts: facts)
         world.nextID += 1
         world.events.append(event)
         world.newEvents.append(event)

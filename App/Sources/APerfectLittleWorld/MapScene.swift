@@ -26,11 +26,18 @@ struct MapScene: NSViewRepresentable {
     }
 }
 
-final class MapSceneView: SCNView {
+final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     var onSelect: ((String?) -> Void)?
     private var lastData: Data?
     private var lastStyle: VisualStyle?
-    private var lastSnapshot: WorldSnapshot?
+    private struct WorkerMotion {
+        let worker: WorkerView
+        var baselineTime: TimeInterval?
+        let speed: Double
+        let isPaused: Bool
+    }
+    private var workerMotions: [ID: WorkerMotion] = [:]
+    private let motionLock = NSRecursiveLock()
     private var mouseStart: NSPoint?
     private var lastMouse: NSPoint?
     private var dragged = false
@@ -43,36 +50,56 @@ final class MapSceneView: SCNView {
         let data = try? encoder.encode(snapshot)
         guard data != lastData || style != lastStyle || scene == nil else { return }
         lastData = data; lastStyle = style
-        let previous = lastSnapshot
-        lastSnapshot = snapshot
-        let oldCamera = pointOfView
         let newScene = SceneBuilder(snapshot: snapshot, style: style).build()
         let camera = newScene.rootNode.childNode(withName: "mapCamera", recursively: false)
-        if let oldCamera, let camera {
+        if let oldCamera = pointOfView, let camera {
             camera.position = oldCamera.position
             camera.camera?.orthographicScale = oldCamera.camera?.orthographicScale ?? 9
         }
-        if let previous, !snapshot.isPaused, !previous.isPaused {
-            let elapsedMinutes = (snapshot.day - previous.day) * 1440 + Int(snapshot.dayProgress * 1440) - Int(previous.dayProgress * 1440)
-            if elapsedMinutes > 0 {
-                let oldWorkers = Dictionary(uniqueKeysWithValues: previous.workers.map { ($0.id, $0) })
-                for worker in snapshot.workers {
-                    guard let prior = oldWorkers[worker.id], let old = prior.position,
-                          let current = worker.position, old != current,
-                          prior.route.first == old,
-                          let endIndex = prior.route.firstIndex(of: current), endIndex > 0,
-                          let node = newScene.rootNode.childNode(withName: "workerID:\(worker.id)", recursively: false) else { continue }
-                    let points = Array(prior.route.prefix(endIndex + 1))
-                    guard zip(points, points.dropFirst()).allSatisfy({ abs($0.x - $1.x) + abs($0.y - $1.y) == 1 }) else { continue }
-                    node.position = SCNVector3(Float(old.x), 0, Float(old.y))
-                    let duration = 0.1 / Double(endIndex)
-                    let moves = points.dropFirst().map { SCNAction.move(to: SCNVector3(Float($0.x), 0, Float($0.y)), duration: duration) }
-                    node.runAction(.sequence(moves))
-                }
-            }
-        }
+        motionLock.lock()
+        workerMotions = Dictionary(uniqueKeysWithValues: snapshot.workers.compactMap { worker in
+            guard worker.position != nil else { return nil }
+            return (worker.id, WorkerMotion(worker: worker, baselineTime: nil,
+                                            speed: snapshot.speed, isPaused: snapshot.isPaused))
+        })
         scene = newScene
         pointOfView = camera
+        delegate = self
+        updateWorkerPositions(at: 0)
+        motionLock.unlock()
+    }
+
+    func renderer(_ renderer: SCNSceneRenderer, updateAtTime time: TimeInterval) {
+        guard time.isFinite else { return }
+        motionLock.lock()
+        defer { motionLock.unlock() }
+        workerMotions = workerMotions.mapValues { motion in
+            guard motion.baselineTime == nil else { return motion }
+            return WorkerMotion(worker: motion.worker, baselineTime: time,
+                               speed: motion.speed, isPaused: motion.isPaused)
+        }
+        updateWorkerPositions(at: time)
+    }
+
+    private func updateWorkerPositions(at time: TimeInterval) {
+        motionLock.lock()
+        defer { motionLock.unlock() }
+        guard let root = scene?.rootNode else { return }
+        for (id, motion) in workerMotions {
+            guard let node = root.childNode(withName: "workerID:\(id)", recursively: false),
+                  let position = motion.worker.position else { continue }
+            let route = motion.worker.route.isEmpty ? [position] : motion.worker.route
+            guard let pose = WorkerRouteInterpolator.position(
+                route: route,
+                progress: motion.worker.routeProgress,
+                stepMinutes: motion.worker.routeStepMinutes,
+                elapsedRealSeconds: motion.baselineTime.map { max(0, time - $0) } ?? 0,
+                speed: motion.speed,
+                isPaused: motion.isPaused,
+                isDelayed: motion.worker.isRouteDelayed
+            ) else { continue }
+            node.position = SCNVector3(Float(pose.x), 0, Float(pose.y))
+        }
     }
 
     func follow(id: ID?, snapshot: WorldSnapshot) {
@@ -82,7 +109,8 @@ final class MapSceneView: SCNView {
         }
         let point = worker.position ?? snapshot.houses.first(where: { $0.id == worker.insideBuildingID })?.position ?? snapshot.buildings.first(where: { $0.id == worker.insideBuildingID })?.position
         guard let point else { return }
-        let x = CGFloat(point.x) + 18, z = CGFloat(point.y) + 25
+        let carrier = scene?.rootNode.childNode(withName: "workerID:\(id)", recursively: false)?.presentation.position
+        let x = (carrier?.x ?? CGFloat(point.x)) + 18, z = (carrier?.z ?? CGFloat(point.y)) + 25
         if followID != id || camera.position.x != x || camera.position.z != z {
             camera.position = SCNVector3(x, camera.position.y, z)
         }
@@ -133,5 +161,62 @@ final class MapSceneView: SCNView {
     private func zoom(by factor: Double) {
         guard let camera = pointOfView?.camera else { return }
         camera.orthographicScale = min(maximumZoom, max(minimumZoom, camera.orthographicScale * factor))
+    }
+}
+
+
+struct WorkerRouteInterpolator {
+    struct Position: Equatable {
+        let x: Double
+        let y: Double
+    }
+
+    static func position(
+        route: [GridPoint],
+        progress: Double,
+        stepMinutes: [Double],
+        elapsedRealSeconds: Double,
+        speed: Double,
+        isPaused: Bool,
+        isDelayed: Bool
+    ) -> Position? {
+        guard let first = route.first else { return nil }
+        guard route.count > 1 else { return Position(x: Double(first.x), y: Double(first.y)) }
+
+        var segmentProgress = progress.isFinite ? min(1, max(0, progress)) : 0
+        var current = 0
+        var remaining = 0.0
+        if !isPaused, !isDelayed, elapsedRealSeconds.isFinite, elapsedRealSeconds > 0,
+           speed.isFinite, speed > 0 {
+            remaining = elapsedRealSeconds * speed * 1440 / 300
+        }
+
+        while current < route.count - 1 {
+            let start = route[current]
+            let end = route[current + 1]
+            guard current < stepMinutes.count,
+                  stepMinutes[current].isFinite, stepMinutes[current] > 0 else {
+                return interpolate(start, end, fraction: segmentProgress)
+            }
+            let needed = (1 - segmentProgress) * stepMinutes[current]
+            if remaining >= needed {
+                remaining -= needed
+                current += 1
+                segmentProgress = 0
+                if current == route.count - 1 {
+                    return Position(x: Double(route[current].x), y: Double(route[current].y))
+                }
+            } else {
+                segmentProgress += remaining / stepMinutes[current]
+                return interpolate(start, end, fraction: segmentProgress)
+            }
+        }
+        let destination = route[route.count - 1]
+        return Position(x: Double(destination.x), y: Double(destination.y))
+    }
+
+    private static func interpolate(_ start: GridPoint, _ end: GridPoint, fraction: Double) -> Position {
+        Position(x: Double(start.x) + fraction * Double(end.x - start.x),
+                 y: Double(start.y) + fraction * Double(end.y - start.y))
     }
 }

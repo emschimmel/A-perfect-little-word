@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import GameCore
 
@@ -70,4 +71,105 @@ import Testing
         }
     }
 
+    @Test func winterConditionsUseCalendarDayNotTemperature() {
+        let winter = WorldCalendar.conditions(seed: 42, day: 45, minute: 9 * 60)
+        #expect(winter.slipChance == WorldCalendar.slipChance(temperature: winter.temperature))
+        let summer = WorldCalendar.conditions(seed: 42, day: 1, minute: 3 * 60)
+        #expect(summer.slipChance == 0)
+    }
+
+    @Test func slipDelaysJourneyAndSurvivesSave() throws {
+        let day = 41, minute = 9 * 60
+        let seed = (UInt64(1)...1000).first { seed in
+            let conditions = WorldCalendar.conditions(seed: seed, day: day, minute: minute)
+            var w = World(seed: seed)
+            return conditions.slipChance > 0 && w.rng.nextUnit() < conditions.slipChance
+        }!
+        var w = World(seed: seed)
+        w.day = day; w.minute = minute - 1; w.coopScheduledDay = day
+        w.coops = []; w.cats = []; w.mice = []
+        for i in 1..<w.people.count { w.people[i].isDead = true }
+        let home = w.houses.first { $0.id == w.people[0].homeID }!
+        w.people[0].position = home.position
+        w.people[0].job = .init(kind: .plant, buildingID: nil, skill: 1)
+        w.people[0].journey = .init(purpose: .exploration, points: [home.position, GridPoint(x: home.position.x + 1, y: home.position.y)])
+        let e = GameEngine(world: w)
+        e.advance(minutes: 1)
+        let event = try #require(e.snapshot.newEvents.first { $0.kind == .slippedOnIce })
+        #expect(event.facts.contains { $0.key == "delayMinutes" && $0.number == Balance.slipTravelDelayMinutes })
+        #expect(event.facts.contains { $0.key == "subject" && $0.entityID == w.people[0].id })
+        let saved = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(e.world))
+        let restored = GameEngine(world: saved)
+        e.advance(minutes: Balance.slipTravelDelayMinutes - 1)
+        restored.advance(minutes: Balance.slipTravelDelayMinutes - 1)
+        #expect(e.world.people[0].position == home.position)
+        #expect(e.world.people[0].journey?.next == 1)
+        e.advance(minutes: 1); restored.advance(minutes: 1)
+        #expect(e.world.people[0].journey?.remainingOnEdge == restored.world.people[0].journey?.remainingOnEdge)
+        #expect(e.world.people[0].journey?.remainingOnEdge != 0)
+    }
+    @Test func stationarySlipDoesNotReduceFarmOrBuilderWork() throws {
+        let day = 41, minute = 9 * 60
+        let seed = (UInt64(1)...1000).first { seed in
+            let conditions = WorldCalendar.conditions(seed: seed, day: day, minute: minute)
+            var w = World(seed: seed)
+            return conditions.slipChance > 0 && w.rng.nextUnit() < conditions.slipChance
+        }!
+        var w = World(seed: seed)
+        w.day = day; w.minute = minute
+        for i in 1..<w.people.count { w.people[i].isDead = true }
+        let farm = World.Building(id: w.nextID, name: "Farm", type: .farmPlants, position: GridPoint(x: 8, y: 1))
+        w.buildings.append(farm); w.nextID += 1
+        var job = World.Job(kind: .farm, buildingID: farm.id, skill: 1, output: 100)
+        job.returnMinute = Balance.workStartMinute + 600
+        w.people[0].job = job; w.people[0].position = farm.position
+        let e = GameEngine(world: w)
+        e.applyWinterSlips()
+        let event = try #require(e.world.events.first { $0.kind == .slippedOnIce })
+        #expect(event.facts.contains { $0.key == "delayMinutes" && $0.number == 0 })
+        #expect(e.world.people[0].slipDelayUntil == nil)
+        e.world.minute = job.returnMinute
+        e.advanceWorkMinute()
+        #expect(e.world.people[0].carriedAmount == 100)
+        job.kind = .builder
+        w.people[0].job = job
+        #expect(GameEngine(world: w).builderWorkUnits(w.people[0]) == Balance.builderBaseWorkUnits)
+    }
+    @Test func winterDepartureStartsEarlierAndKeepsSummerUnchanged() {
+        for (day, margin) in [(1, 0), (41, Balance.winterDepartureMarginMinutes)] {
+            var w = World(seed: 77)
+            w.day = day; w.coopScheduledDay = day
+            let e = GameEngine(world: w)
+            let departure = Balance.departureMinute - margin
+            e.advance(minutes: departure - 1)
+            #expect(e.world.people.allSatisfy { $0.position == nil })
+            e.advance(minutes: 1)
+            #expect(e.world.people.contains { $0.position != nil && $0.journey != nil })
+        }
+    }
+    @Test func oldHourDelayIsCappedOnRestore() {
+        var w = World(seed: 1)
+        w.day = 45; w.minute = 600
+        let now = (w.day - 1) * Balance.minutesPerDay + w.minute
+        w.people[0].slipDelayUntil = now + 60
+        let e = GameEngine(world: w)
+        #expect(e.world.people[0].slipDelayUntil == now + Balance.slipTravelDelayMinutes)
+    }
+    @Test func noSlipRollForIndoorOrNonWinterWorkers() throws {
+        var w = World(seed: 55)
+        w.day = 45; w.minute = 9 * 60
+        let school = try #require(w.buildings.first { $0.type == .school })
+        for i in 1..<w.people.count { w.people[i].isDead = true }
+        w.people[0].job = .init(kind: .teacher, buildingID: school.id, skill: 1)
+        w.people[0].position = school.position
+        let e = GameEngine(world: w)
+        let before = e.world.rng
+        e.applyWinterSlips()
+        #expect(e.world.rng == before)
+        #expect(!e.world.events.contains { $0.kind == .slippedOnIce })
+        e.world.day = 1
+        e.world.people[0].job = .init(kind: .plant, buildingID: nil, skill: 1)
+        e.applyWinterSlips()
+        #expect(e.world.rng == before)
+    }
 }

@@ -2,7 +2,7 @@
 //  WorldSnapshot.swift
 //  GameCore
 //
-//  Engine <-> UI data contract, schemaVersion 7 (roles/shared/data-contract.md).
+//  Engine <-> UI data contract, schemaVersion 9 (roles/shared/data-contract.md).
 //
 
 import Foundation
@@ -77,7 +77,7 @@ public struct BuildingAppearance: Codable, Hashable, Sendable {
 // MARK: - Seasons and weather (D-390)
 
 public enum Season: String, Codable, Sendable, CaseIterable { case summer, autumn, winter, spring }
-public enum Weather: String, Codable, Sendable { case sunny, rain, storm, snow, heatwave }
+public enum Weather: String, Codable, Sendable, CaseIterable { case sunny, rain, storm, snow, heatwave }
 
 public struct SeasonView: Codable, Hashable, Sendable {
     public var season: Season
@@ -118,6 +118,12 @@ public struct WorkerView: Codable, Identifiable, Hashable, Sendable {
     public var knownObjectCount: Int    // D-393 per-worker knowledge
     public var hasUmbrella: Bool
     public var isTanned: Bool           // heatwave visual (D-390)
+    /// Fraction 0..<1 of the first route step (route[0] -> route[1]) already walked at this minute; 0 when there is no route.
+    public var routeProgress: Double
+    /// In-game minutes each route step takes (road steps are faster); count == route.count - 1, empty without a route.
+    public var routeStepMinutes: [Double]
+    /// True while a winter slip (D-390) pauses the journey; do not extrapolate then.
+    public var isRouteDelayed: Bool
 }
 
 public struct HouseView: Codable, Identifiable, Hashable, Sendable {
@@ -131,6 +137,8 @@ public struct HouseView: Codable, Identifiable, Hashable, Sendable {
     public var inventory: [ResourceAmount]
     public var taxPerDay: Int
     public var isStarving: Bool
+    public var riskLevel: Int
+    public var effectiveRisk: Double
     public var position: GridPoint
     public var appearance: BuildingAppearance
 }
@@ -294,7 +302,8 @@ public struct EventPage: Codable, Sendable {
 // MARK: - Snapshot
 
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 7 for this contract
+    public var schemaVersion: Int       // == 9 for this contract
+    public var generalRiskLevel: Int
     public var day: Int
     public var dayProgress: Double
     public var isPaused: Bool

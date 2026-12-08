@@ -32,7 +32,10 @@ Define how workers choose or are assigned jobs.
   improve their workplace. Crafters anticipate sales and communicate with
   others about supplies and gathering (D-81).
 - Prioritize survival first, then support for the household, then village needs
-  such as education. The queen can take decisions over at the relevant
+  such as education. Households only study when they have enough food (D-414);
+  choose among adults wanting to learn brickmaking by seeded randomness (D-413).
+  Scarce wood goes to the person's own household upgrade before village
+  construction (D-415). The queen can take decisions over at the relevant
   strictness levels.
 - Less strict queen settings encourage worker communication; in stricter
   settings the queen increasingly directs assignments (D-81).

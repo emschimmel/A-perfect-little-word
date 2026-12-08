@@ -45,6 +45,7 @@ import Testing
         world.people[1].skills = [SkillLevel(skill: .farming, level: 1)]
         world.people[2].isDead = true
         world.people[3].isDead = true
+        world.houses[0].level = 3
         world.houses[0].wood = 10
         world.buildings = [
             World.Building(id: world.nextID, name: "Mill", type: .woodWorker, position: GridPoint(x: 4, y: 1)),
@@ -76,38 +77,53 @@ import Testing
         #expect(strict.world.houses[0].food == 30)
         #expect(strict.world.queenFood == 10)
     }
-    @Test func hungryAdultsCanLearnFoodSkillAtSchool() {
+    @Test func hungryHouseholdDoesNotStudyAndSeeksFood() {
         var world = World(seed: 88)
         world.firstMarketEligibleDay = nil
-        world.houses[0].food = 100
-        world.houses[1].food = 10
-        world.people[0].skills = [SkillLevel(skill: .teaching, level: 1)]
-        world.people[1].skills = [SkillLevel(skill: .woodGathering, level: 1)]
-        world.people[2].skills = [SkillLevel(skill: .ironGathering, level: 1)]
-        world.people[3].skills = [SkillLevel(skill: .stoneGathering, level: 1)]
+        world.houses[0].food = 100; world.houses[1].food = 10
+        world.people[2].skills = [SkillLevel(skill: .farming, level: 1)]
+        world.people[3].kind = .child
         let engine = GameEngine(world: world)
-        engine.advance(minutes: Balance.schoolEndMinute)
-        #expect(engine.world.people[2].skills.contains { $0.skill == .farming && $0.level >= 1 })
-        #expect(engine.world.people[3].skills.contains { $0.skill == .farming && $0.level >= 1 })
-        #expect(engine.world.people[0].workedToday)
-        engine.advance(minutes: Balance.dinnerMinute - engine.world.minute)
-        #expect(engine.world.houses[0].food == 95)
+        engine.assignJobs()
+        #expect(engine.world.people[2].job?.kind == .plant)
+        #expect(engine.world.people[3].job?.kind != .student)
     }
 
-    @Test func adultLearningDoesNotEmitAdulthood() {
+    @Test func hungryHunterDoesNotSellMaterialsInsteadOfProducingFood() {
         var world = World(seed: 88)
         world.firstMarketEligibleDay = nil
-        world.houses[0].food = 100
-        world.houses[1].food = 10
-        world.people[0].skills = [SkillLevel(skill: .teaching, level: 1)]
-        world.people[1].skills = []
-        world.people[2].skills = [SkillLevel(skill: .farming, level: 0)]
-        world.people[2].schoolProgress = [.init(skill: .farming, progress: Balance.schoolProgressPerLevel * 9)]
-        world.people[3].skills = []
+        world.buildings.append(.init(id: world.nextID, name: "Market", type: .market, position: GridPoint(x: 4, y: 4)))
+        world.houses[0].food = 0; world.houses[1].food = 0
+        world.houses[0].iron = 100
+        world.people[0].skills = [.init(skill: .hunting, level: 10)]
+        world.people[1].kind = .child
         let engine = GameEngine(world: world)
-        engine.advance(minutes: Balance.schoolEndMinute)
-        #expect(engine.world.people[2].skills.contains { $0.skill == .farming && $0.level >= 10 })
+        engine.assignJobs()
+        #expect(engine.world.people[0].job?.kind == .hunting)
+    }
+
+
+
+    @Test func adultLearningDoesNotEmitAdulthood() throws {
+        var world = World(seed: 88)
+        world.buildings.append(.init(id: world.nextID, name: "Market", type: .market, position: GridPoint(x: 4, y: 4)))
+        world.nextID += 1
+        world.houses[0].food = 100; world.houses[1].food = 100
+        world.people[0].skills = [.init(skill: .teaching, level: 1), .init(skill: .stoneWorking, level: 6), .init(skill: .farming, level: 1)]
+        world.people[1].skills = [.init(skill: .stoneWorking, level: 6)]
+        for i in [2, 3] {
+            world.people[i].skills = [.init(skill: .stoneWorking, level: 0), .init(skill: .farming, level: 1)]
+            world.people[i].schoolProgress = [.init(skill: .stoneWorking, progress: Balance.schoolProgressPerLevel * 9)]
+        }
+        let engine = GameEngine(world: world)
+        engine.advance(minutes: Balance.breakfastMinute)
+        let learner = try #require(engine.world.people.first { $0.job?.studySkill == .stoneWorking })
+        engine.advance(minutes: Balance.schoolEndMinute - engine.world.minute)
+        let student = try #require(engine.world.people.first { $0.id == learner.id })
+        #expect(engine.skill(student, .stoneWorking) >= 10)
         #expect(!engine.world.events.contains { $0.kind == .adulthood })
+        let levels = engine.world.events.filter { $0.kind == .skillLevelUp && $0.facts.contains { $0.key == "subject" && $0.entityID == learner.id } }.compactMap { $0.facts.first { $0.key == "level" }?.number }
+        #expect(levels == Array(1...10))
     }
 
     @Test func teacherAndPupilAttendAndWageIsPaid() {
@@ -126,4 +142,94 @@ import Testing
         #expect(engine.world.queenFood == 65)
     }
 
+    @Test func upgradeHouseholdStudiesStoneWorkingAtSchool() throws {
+        var w = World(seed: 55)
+        w.buildings.append(.init(id: w.nextID, name: "Market", type: .market, position: GridPoint(x: 4, y: 4)))
+        w.nextID += 1
+        w.houses[0].food = 200; w.houses[1].food = 200
+        w.people[0].skills.append(.init(skill: .farming, level: 1))
+        w.people[2].skills.append(.init(skill: .farming, level: 1))
+        let e = GameEngine(world: w)
+        e.advance(minutes: Balance.breakfastMinute)
+        let learner = try #require(e.world.people.first { $0.job?.studySkill == .stoneWorking })
+        #expect(learner.kind == .adult)
+        #expect(e.world.people.contains { $0.job?.kind == .teacher })
+        #expect(e.world.people.contains { $0.job?.kind == .market })
+        e.advance(minutes: Balance.schoolEndMinute - e.world.minute)
+        let student = try #require(e.world.people.first { $0.id == learner.id })
+        #expect(e.skill(student, .stoneWorking) >= 1)
+    }
+
+    @Test func trainedBrickmakerUsesStoneAndCraftsForHouseholdUpgrade() throws {
+        var w = World(seed: 55)
+        let position = try #require(w.newBuildingPosition())
+        w.buildings.append(.init(id: w.nextID, name: "Masonry", type: .stoneMasonry, position: position))
+        w.nextID += 1
+        w.houses[0].food = 200; w.houses[1].food = 200
+        w.houses[0].stone = Balance.craftingInputPerWorker
+        w.people[0].skills = [.init(skill: .stoneWorking, level: Balance.brickCraftMinimumSkill)]
+        w.people[2].skills.append(.init(skill: .stoneWorking, level: Balance.brickCraftMinimumSkill))
+        let e = GameEngine(world: w)
+        e.advance(minutes: Balance.breakfastMinute)
+        #expect(e.world.people[0].job?.kind == .craftStone)
+        #expect(e.world.houses[0].stone == 0)
+        let expected = try #require(e.world.people[0].job?.output)
+        e.advance(minutes: Balance.dinnerMinute - e.world.minute)
+        #expect(e.world.houses[0].bricks == expected)
+        e.world.houses[0].food = 30
+        let needed = try #require(e.upgradeRequirements(e.world.houses[0])).bricks
+        let offer = try #require(e.marketOfferResource(0))
+        #expect(offer.0 == .luxury && offer.1 == expected - needed)
+        #expect(offer.1 > 0)
+    }
+
+    @Test func fedBrickLearnerCanStudyWhenAnotherHungryHouseCanProduceFood() {
+        var w = World(seed: 55)
+        w.buildings.append(.init(id: w.nextID, name: "Market", type: .market, position: GridPoint(x: 4, y: 4)))
+        w.houses[0].food = 0; w.houses[1].food = 100
+        w.houses[0].iron = 20
+        w.people[0].skills = [.init(skill: .farming, level: 1)]
+        w.people[1].skills = [.init(skill: .stoneWorking, level: 6)]
+        w.people[2].skills = [.init(skill: .hunting, level: 10), .init(skill: .teaching, level: 10)]
+        w.people[3].skills = []
+        let e = GameEngine(world: w)
+        e.assignJobs()
+        #expect(e.world.people[3].job?.studySkill == .stoneWorking)
+    }
+
+    @Test func brickLearnersAreChosenBySavedSeed() throws {
+        var selected = Set<ID>()
+        for seed in UInt64(1)...12 {
+            var w = World(seed: seed)
+            w.buildings.append(.init(id: w.nextID, name: "Market", type: .market, position: GridPoint(x: 4, y: 4)))
+            w.nextID += 1
+            w.houses[0].food = 100; w.houses[1].food = 100
+            w.people[0].skills = [.init(skill: .teaching, level: 10), .init(skill: .stoneWorking, level: 6), .init(skill: .farming, level: 1)]
+            w.people[1].skills = [.init(skill: .stoneWorking, level: 6)]
+            w.people[2].skills = [.init(skill: .farming, level: 1)]; w.people[3].skills = []
+            let a = GameEngine(world: w)
+            let b = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(w)))
+            a.assignJobs(); b.assignJobs()
+            let choice = try #require(a.world.people.first { $0.job?.studySkill == .stoneWorking }?.id)
+            #expect(choice == b.world.people.first { $0.job?.studySkill == .stoneWorking }?.id)
+            #expect(a.world.rng == b.world.rng)
+            #expect(a.world.brickLearnerID == choice)
+            let resumed = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(a.world)))
+            resumed.assignJobs()
+            #expect(resumed.world.people.first { $0.job?.studySkill == .stoneWorking }?.id == choice)
+            selected.insert(choice)
+        }
+        #expect(selected.count == 2)
+    }
+
+    @Test func woodGathererPrioritizesOwnUpgradeOverVillageBuild() {
+        var w = World(seed: 55)
+        w.houses[0].food = 100; w.houses[0].wood = 0
+        w.people[0].skills = [.init(skill: .woodGathering, level: 1), .init(skill: .buildingEfficiency, level: 5)]
+        w.queenWood = 100; w.queenIron = 100; w.queenStone = 100
+        let e = GameEngine(world: w)
+        e.assignJobs()
+        #expect(e.world.people[0].job?.kind == .wood)
+        #expect(e.world.constructionProject?.payerHouseID != w.houses[0].id)
+    }
 }

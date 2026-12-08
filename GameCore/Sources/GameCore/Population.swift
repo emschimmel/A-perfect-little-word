@@ -18,17 +18,23 @@ extension GameEngine {
             let required = residents.reduce(Balance.childFoodPerDay) {
                 $0 + ($1.kind == .adult ? Balance.adultFoodPerDay : Balance.childFoodPerDay)
             }
-            guard home.food >= required, world.rng.nextUnit() < Balance.birthChance else { continue }
+            let risk = world.riskEffect(for: home)
+            let needed = risk >= Balance.riskEffectReference ? 0 : Int(ceil(Double(required) * max(0, 1 - risk * Balance.riskFoodTolerancePerLevel)))
+            let chance = min(1, Balance.birthChance + risk * Balance.riskBirthChancePerLevel + (forced ? Balance.queenEconomicBirthBonus : 0))
+            guard home.food >= needed, !queenWouldEndangerInvestedChild(home: home), world.rng.nextUnit() < chance else { continue }
             guard let name = generateChildName() else {
                 // D-223 explicitly requires a visible failure rather than a duplicate.
                 world.simulationError = "No unique generated name available"
                 return
             }
             let sex: Sex = Bool.random(using: &world.rng) ? .female : .male
+            if forced && (!adults.contains(where: { $0.sex == .male }) || children >= Balance.strictChildLimit) {
+                emit(.queenIntervention, severity: .high, person: mother, details: [EventFact(key: "action", text: "forcedBirth", number: nil, entityID: home.id)])
+            }
             let newborn = World.Person(id: world.nextID, name: name, sex: sex, kind: .child, homeID: home.id, skills: [])
             world.nextID += 1
             world.people.append(newborn)
-            emit(.birth, severity: .normal, person: newborn)
+            emit(.birth, severity: .normal, person: newborn, details: [EventFact(key: "mother", text: mother.name, number: nil, entityID: mother.id), EventFact(key: "house", text: home.name, number: nil, entityID: home.id)])
         }
     }
 
@@ -43,18 +49,23 @@ extension GameEngine {
             let hasAdult = world.people.contains { !$0.isDead && $0.kind == .adult && $0.homeID == homeID && homeID != nil }
             if hasAdult {
                 world.people[index].adultAbsentSince = nil
+                world.people[index].queenTransferred = false
                 continue
             }
             if world.people[index].adultAbsentSince == nil {
                 world.people[index].adultAbsentSince = now
                 emit(.childAtRisk, severity: .high, person: world.people[index], cause: "parentless")
+                if world.people[index].queenTransferred == true {
+                    emit(.childAtRisk, severity: .high, person: world.people[index], cause: "no adult")
+                }
             }
             if resolveAdoption, let destination = adoptionDestination(for: index) {
                 world.houses[destination].budget -= Balance.adoptionFee
                 world.queenEarned += Balance.adoptionFee
                 world.people[index].homeID = world.houses[destination].id
                 world.people[index].adultAbsentSince = nil
-                emit(.adoption, severity: .normal, person: world.people[index])
+                world.people[index].queenTransferred = false
+                emit(.adoption, severity: .normal, person: world.people[index], details: [EventFact(key: "house", text: world.houses[destination].name, number: nil, entityID: world.houses[destination].id), EventFact(key: "fee", text: nil, number: Balance.adoptionFee, entityID: nil)])
                 continue
             }
             guard let since = world.people[index].adultAbsentSince,
@@ -84,10 +95,21 @@ extension GameEngine {
         }
     }
 
+    /// D-426: thematic building name in the world's language, unique across all named entities.
+    func generateBuildingName(_ type: BuildingType) -> String? {
+        let projectNames = [world.firstMarketProject?.building.name, world.constructionProject?.building.name,
+                            world.deferredConstructionProject?.building.name].compactMap { $0 }
+        let used = Set(([world.villageName, world.queenName, world.main.name] + world.people.map(\.name) +
+            world.houses.map(\.name) + world.buildings.map(\.name) + projectNames + world.coops.flatMap { $0.animals.map(\.name) } + world.cats.map(\.name)).map { $0.lowercased() })
+        return BuildingNames.pick(type: type, language: world.language ?? .english, used: used, rng: &world.rng)
+    }
+
     func generateChildName() -> String? {
         let parts = ["Ada", "Bram", "Cora", "Daan", "Eira", "Freya", "Gijs", "Hugo", "Iris", "Juno", "Kato", "Luna", "Mira", "Nora", "Odin", "Puck", "Ravi", "Sofie", "Tara", "Vera", "Willem", "Yara", "Zora"]
+        let projectNames = [world.firstMarketProject?.building.name, world.constructionProject?.building.name,
+                            world.deferredConstructionProject?.building.name].compactMap { $0 }
         let used = Set(([world.villageName, world.queenName, world.main.name] + world.people.map(\.name) +
-            world.houses.map(\.name) + world.buildings.map(\.name) + world.coops.flatMap { $0.animals.map(\.name) } + world.cats.map(\.name)).map { $0.lowercased() })
+            world.houses.map(\.name) + world.buildings.map(\.name) + projectNames + world.coops.flatMap { $0.animals.map(\.name) } + world.cats.map(\.name)).map { $0.lowercased() })
         var candidates = parts.filter { !used.contains($0.lowercased()) }
         if candidates.isEmpty {
             for first in parts {

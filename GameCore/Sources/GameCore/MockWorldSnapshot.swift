@@ -2,7 +2,7 @@
 //  MockWorldSnapshot.swift
 //  GameCore
 //
-//  Mock snapshot for contract schemaVersion 7; illustrative village data.
+//  Mock snapshot for contract schemaVersion 9; illustrative village data.
 //
 
 import Foundation
@@ -18,7 +18,8 @@ public enum MockWorldSnapshot {
                        isDead: false, activity: activity, activityText: text, skills: skills,
                        homeID: home, homeName: homeName, workplaceID: nil, workplaceName: nil,
                        studyingSkill: nil, earnedYesterday: nil, position: nil, destination: nil, route: [],
-                       insideBuildingID: home, knownObjectCount: 0, hasUmbrella: false, isTanned: false)
+                       insideBuildingID: home, knownObjectCount: 0, hasUmbrella: false, isTanned: false,
+                       routeProgress: 0, routeStepMinutes: [], isRouteDelayed: false)
         }
 
         let workers = [
@@ -36,11 +37,11 @@ public enum MockWorldSnapshot {
             HouseView(id: 1, name: "Huis Eik", level: 1, capacity: 2, residentIDs: [1, 2],
                       residentNames: ["Tom", "Sara"], householdBudget: 120,
                       inventory: [ResourceAmount(resource: .wood, amount: 20), ResourceAmount(resource: .food, amount: 30)],
-                      taxPerDay: 0, isStarving: false, position: StarterLayout.houses[0], appearance: wall),
+                      taxPerDay: 0, isStarving: false, riskLevel: 0, effectiveRisk: 0, position: StarterLayout.houses[0], appearance: wall),
             HouseView(id: 2, name: "Huis Berk", level: 1, capacity: 2, residentIDs: [3, 4],
                       residentNames: ["Mo", "Lina"], householdBudget: 90,
                       inventory: [ResourceAmount(resource: .wood, amount: 10), ResourceAmount(resource: .food, amount: 30)],
-                      taxPerDay: 0, isStarving: false, position: StarterLayout.houses[1], appearance: wall),
+                      taxPerDay: 0, isStarving: false, riskLevel: 0, effectiveRisk: 0, position: StarterLayout.houses[1], appearance: wall),
         ]
 
         let buildings = [
@@ -70,7 +71,7 @@ public enum MockWorldSnapshot {
             appearance: wall)
 
         return WorldSnapshot(
-            schemaVersion: 7, day: 1, dayProgress: 0.3, isPaused: false, speed: 1,
+            schemaVersion: 9, generalRiskLevel: 0, day: 1, dayProgress: 0.3, isPaused: false, speed: 1,
             season: SeasonView(season: .summer, dayInSeason: 1, weather: .sunny, temperatureCelsius: 20,
                                slipChance: 0, hasSnowCover: false, isPondFrozen: false, hasFallenLeaves: false,
                                hasBirdNests: false, hasPondSwimmers: true, babyAnimalBoost: false),

@@ -21,6 +21,9 @@ import Testing
     }
     @Test func shortfallNeedsKnownPriceAndMoney() {
         var w = fixture(); w.houses[0].food = 15
+        w.people.append(.init(id: w.nextID, name: "Kid", sex: .female, kind: .child, homeID: w.houses[2].id, skills: []))
+        w.people[w.people.count - 1].queenTransferred = true
+        w.people[2].isDead = true; w.people[3].isDead = true
         let e = GameEngine(world: w)
         e.resolveAdultMoves()
         #expect(e.world.people[0].homeID == w.houses[0].id)
@@ -30,6 +33,85 @@ import Testing
         #expect(e.world.houses[0].food == 10 && e.world.houses[0].budget == 50)
         #expect(e.world.houses[2].food == 5 && e.world.houses[2].budget == 150)
     }
+    @Test func voluntaryMoverWaitsForFoodWhenOnlyPriceIsKnown() {
+        var w = fixture(); w.houses[0].food = 15; w.lastFoodPrice = 10
+        let e = GameEngine(world: w)
+        e.resolveAdultMoves()
+        #expect(e.world.people[0].homeID == w.houses[0].id)
+        #expect(e.world.people[0].wantsOwnHome == true)
+        #expect(e.world.houses[0].food == 15 && e.world.houses[0].budget == 200)
+        e.world.houses[0].food = 30
+        e.resolveAdultMoves()
+        #expect(e.world.people[0].homeID == w.houses[2].id)
+        #expect(e.world.houses[2].food == 20)
+    }
+
+    @Test func riskAllowsVoluntaryMoverToTakeCashForFoodShortfall() {
+        var w = fixture(); w.houses[0].food = 15; w.lastFoodPrice = 10
+        let e = GameEngine(world: w)
+        #expect(e.setGeneralRisk(6))
+        #expect(e.setHouseholdRisk(houseID: w.houses[0].id, 6))
+        e.resolveAdultMoves()
+        #expect(e.world.people[0].homeID == w.houses[2].id)
+        #expect(e.world.houses[0].food == 10 && e.world.houses[0].budget == 50)
+        #expect(e.world.houses[2].food == 5 && e.world.houses[2].budget == 150)
+    }
+
+    @Test func fullRiskyFamilyTransfersChildToOccupiedHomeWithoutExceedingCapacity() {
+        var w = World(seed: 9)
+        w.houses[0].level = 3; w.houses[1].level = 3
+        w.people.append(.init(id: w.nextID, name: "Kid", sex: .female, kind: .child, homeID: w.houses[0].id, skills: []))
+        let e = GameEngine(world: w)
+        e.resolveFamilyMoves()
+        #expect(e.world.people.last?.homeID == w.houses[0].id)
+        #expect(e.setGeneralRisk(6)); #expect(e.setHouseholdRisk(houseID: w.houses[0].id, 6))
+        e.resolveFamilyMoves()
+        #expect(e.world.people.last?.homeID == w.houses[1].id)
+        #expect(e.world.people.last?.queenTransferred == false)
+        #expect(e.world.people.filter { !$0.isDead && $0.homeID == w.houses[1].id }.count == Balance.houseCapacity(level: 3))
+        #expect(!e.world.events.contains { $0.kind == .adoption })
+        e.resolveFamilyMoves()
+        #expect(e.world.people.last?.homeID == w.houses[1].id)
+    }
+
+    @Test func familyTransferDoesNotLeaveChildAlone() {
+        var w = World(seed: 9)
+        w.houses[0].level = 3; w.people[2].isDead = true; w.people[3].isDead = true
+        w.people.append(.init(id: w.nextID, name: "Kid", sex: .female, kind: .child, homeID: w.houses[0].id, skills: []))
+        let e = GameEngine(world: w)
+        #expect(e.setGeneralRisk(6)); #expect(e.setHouseholdRisk(houseID: w.houses[0].id, 6))
+        e.resolveFamilyMoves()
+        #expect(e.world.people.last?.homeID == w.houses[0].id)
+    }
+
+    @Test func riskyNewAdultPrefersAnAvailableOppositeSexPartner() {
+        var w = World(seed: 9)
+        w.houses[0].level = 3; w.houses[0].food = 100
+        var newcomer = w.people[0]
+        newcomer.id = w.nextID; w.nextID += 1
+        newcomer.wantsOwnHome = true
+        w.people.append(newcomer)
+        w.houses[1].level = 3
+        w.people[2].isDead = true
+        w.people[3].sex = .female
+        w.houses.append(.init(id: w.nextID, name: "Empty", position: GridPoint(x: 4, y: 1), food: 0, budget: 0))
+        let e = GameEngine(world: w)
+        #expect(e.setGeneralRisk(6)); #expect(e.setHouseholdRisk(houseID: w.houses[0].id, 6))
+        e.resolveAdultMoves()
+        #expect(e.world.people.first { $0.id == newcomer.id }?.homeID == w.houses[1].id)
+    }
+
+    @Test func newAdultCanMoveToOccupiedHouseAtRisk() {
+        var w = World(seed: 9)
+        w.people[0].wantsOwnHome = true; w.houses[0].food = 30
+        w.houses[1].level = 3
+        let e = GameEngine(world: w)
+        #expect(e.setGeneralRisk(6)); #expect(e.setHouseholdRisk(houseID: w.houses[0].id, 6))
+        e.resolveAdultMoves()
+        #expect(e.world.people[0].homeID == w.houses[1].id)
+        #expect(e.world.people.filter { !$0.isDead && $0.homeID == w.houses[1].id }.count == 3)
+    }
+
     @Test func adultDoesNotLeaveChildWithoutAdult() {
         var w = fixture()
         w.people[1].kind = .child
@@ -37,15 +119,15 @@ import Testing
         e.resolveAdultMoves()
         #expect(e.world.people[0].homeID == w.houses[0].id)
     }
-    @Test func fullFamilySeeksSpaceWithoutAbandoningChild() {
+    @Test func fullFamilyDoesNotSplitWhenItStillFits() {
         var w = fixture(); w.people[0].wantsOwnHome = false
         w.houses[0].level = 3; w.houses[0].food = 35
         w.people.append(.init(id: w.nextID, name: "Kid", sex: .female, kind: .child, homeID: w.houses[0].id, skills: []))
         let e = GameEngine(world: w)
         e.resolveAdultMoves()
-        #expect(e.world.people[0].homeID == w.houses[2].id)
+        #expect(e.world.people[0].homeID == w.houses[0].id)
         #expect(e.world.people[1].homeID == w.houses[0].id)
-        #expect(e.world.houses[0].food == 15)
+        #expect(e.world.houses[0].food == 35)
     }
     @Test func rescuesChildOnlyHouse() {
         var w = fixture(); w.people[0].wantsOwnHome = false
@@ -56,5 +138,33 @@ import Testing
         #expect(e.world.people[0].homeID == w.houses[2].id)
         e.updateChildSafety(resolveAdoption: true)
         #expect(!e.world.people.last!.isDead)
+    }
+    @Test func childBecomesAdultAndLooksForHomeUntilMidnightMove() throws {
+        var w = World(seed: 77)
+        w.houses[0].food = 100; w.houses[1].food = 100
+        w.people[1].kind = .child
+        w.people[1].skills = [.init(skill: .woodGathering, level: 9)]
+        w.houses.append(.init(id: w.nextID, name: "New", position: GridPoint(x: 4, y: 1), food: 0, budget: 0))
+        w.nextID += 1
+        let e = GameEngine(world: w)
+        e.advance(minutes: Balance.schoolEndMinute)
+        #expect(e.world.people[1].kind == .adult)
+        #expect(e.world.people[1].wantsOwnHome == true)
+        #expect(e.world.people[1].homeID == w.houses[0].id)
+        e.advance(minutes: Balance.minutesPerDay - e.world.minute)
+        #expect(e.world.people[1].homeID == w.houses[2].id)
+        #expect(e.world.people[1].wantsOwnHome == false)
+    }
+    @Test func newAdultWaitsWhenNoVacancyOrChildWouldBeAlone() {
+        var w = World(seed: 9)
+        w.people[0].wantsOwnHome = true
+        let e = GameEngine(world: w)
+        e.resolveAdultMoves()
+        #expect(e.world.people[0].wantsOwnHome == true)
+        e.world.houses.append(.init(id: e.world.nextID, name: "New", position: GridPoint(x: 4, y: 1), food: 0, budget: 0))
+        e.world.people[1].kind = .child
+        e.resolveAdultMoves()
+        #expect(e.world.people[0].homeID == w.houses[0].id)
+        #expect(e.world.people[0].wantsOwnHome == true)
     }
 }

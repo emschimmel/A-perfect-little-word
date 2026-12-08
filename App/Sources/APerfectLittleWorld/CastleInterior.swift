@@ -36,6 +36,7 @@ enum CastleRooms {
 
 struct CastlePopup: View {
     @ObservedObject var controller: EngineController
+    @EnvironmentObject private var preferences: Preferences
     private var snapshot: WorldSnapshot { controller.snapshot }
     let style: VisualStyle
     @Environment(\.dismiss) private var dismiss
@@ -45,35 +46,35 @@ struct CastlePopup: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 VStack(alignment: .leading) {
-                    Text(controller.mainBuilding?.name ?? "Hoofdgebouw").font(.title2.bold())
-                    Text(CastleRooms.title(room)).foregroundStyle(.secondary)
+                    Text(controller.mainBuilding?.name ?? preferences.text("Hoofdgebouw")).font(.title2.bold())
+                    Text(preferences.text(CastleRooms.title(room))).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button("Sluit") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(preferences.text("Sluit")) { dismiss() }.keyboardShortcut(.cancelAction)
             }
             if let main = controller.mainBuilding {
                 EntityEditor(controller: controller, id: main.id, isWorker: false,
                              currentName: main.name, appearance: snapshot.castle.appearance)
             } else {
-                Text("Aanpassen is niet beschikbaar voor voorbeelddata.").font(.caption).foregroundStyle(.secondary)
+                Text(preferences.text("Aanpassen is niet beschikbaar voor voorbeelddata.")).font(.caption).foregroundStyle(.secondary)
             }
             CastleRoomScene(snapshot: snapshot, style: style, room: room) { target in
                 if CastleRooms.links(room).contains(where: { $0.target == target }) { room = target }
             }
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .frame(minHeight: 360)
-            Text("Klik op een deur of trap, of kies hieronder:").font(.caption).foregroundStyle(.secondary)
+            Text(preferences.text("Klik op een deur of trap, of kies hieronder:")).font(.caption).foregroundStyle(.secondary)
             ScrollView(.horizontal) {
                 HStack {
                     ForEach(CastleRooms.links(room), id: \.target) { link in
-                        Button("\(link.stair ? "Trap" : "Deur"): \(CastleRooms.title(link.target))") { room = link.target }
+                        Button("\(preferences.text(link.stair ? "Trap" : "Deur")): \(preferences.text(CastleRooms.title(link.target)))") { room = link.target }
                     }
                 }
             }
             HStack {
-                Button("\(snapshot.queen.name): \(snapshot.castle.queenActivityText)") { room = snapshot.castle.queenRoom }
+                Button("\(snapshot.queen.name): \(preferences.text(snapshot.castle.queenActivityText))") { room = snapshot.castle.queenRoom }
                 if let jester = snapshot.castle.jester {
-                    Button("Hofnar · \(CastleRooms.title(jester.room))") { room = jester.room }
+                    Button("\(preferences.text("Hofnar")) · \(preferences.text(CastleRooms.title(jester.room)))") { room = jester.room }
                 }
                 Spacer()
             }.font(.caption)

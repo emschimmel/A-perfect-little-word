@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import GameCore
 
@@ -17,6 +18,191 @@ import Testing
         #expect(e.world.houses[0].level == 1)
         e.finishConstructionDay()
         #expect(e.world.houses[0].level == 2)
+        #expect(e.world.constructionProject == nil)
+    }
+
+    private func addAdultSeekingHome(_ world: inout World) {
+        world.houses[0].level = 3
+        world.houses[0].food = 100
+        var adult = world.people[0]
+        adult.id = world.nextID; world.nextID += 1
+        adult.wantsOwnHome = true
+        world.people.append(adult)
+    }
+
+    @Test func riskChoosesFasterNewHouseWhenBothOptionsReady() throws {
+        var w = World(seed: 8)
+        w.houses[0].wood = 20; w.houses[0].iron = 10; w.houses[0].bricks = 10
+        w.queenWood = 10; w.queenIron = 5; w.queenStone = 5
+        addAdultSeekingHome(&w)
+        w.houses[0].wood = 40; w.houses[0].iron = 20; w.houses[0].bricks = 20
+        let e = GameEngine(world: w)
+        #expect(e.setGeneralRisk(6)); #expect(e.setHouseholdRisk(houseID: w.houses[0].id, 6))
+        let project = try #require(e.prepareConstruction(for: e.world.people[0]))
+        #expect(project.isNew && project.building.type == .house)
+        #expect(e.world.houses[0].wood == 40)
+    }
+
+    @Test func riskChoosesAffordableUpgradeWhenNewHouseCannotBePaid() throws {
+        var w = World(seed: 8)
+        w.houses[0].wood = 20; w.houses[0].iron = 10; w.houses[0].bricks = 10
+        let e = GameEngine(world: w)
+        #expect(e.setGeneralRisk(6)); #expect(e.setHouseholdRisk(houseID: w.houses[0].id, 6))
+        let project = try #require(e.prepareConstruction(for: e.world.people[0]))
+        #expect(!project.isNew && project.payerHouseID == w.houses[0].id)
+    }
+
+    @Test func newHouseMustCreateAnActionableBirthSlot() {
+        var w = World(seed: 8)
+        w.queenWood = 10; w.queenIron = 5; w.queenStone = 5
+        let e = GameEngine(world: w)
+        #expect(e.setGeneralRisk(6)); #expect(e.setHouseholdRisk(houseID: w.houses[0].id, 6))
+        e.world.people[0].wantsOwnHome = true
+        #expect(!e.newHouseCanFreeSlot()) // Splitting the starter couple cannot enable a birth.
+        #expect(e.housingCompletionEstimates(home: e.world.houses[0], builder: e.world.people[0]).newHouse == .infinity)
+    }
+
+    @Test func housingEstimateIncludesFutureMaterialSupply() {
+        var w = World(seed: 8)
+        w.buildings.append(.init(id: w.nextID, name: "Market", type: .market, position: GridPoint(x: 4, y: 4)))
+        w.nextID += 1
+        w.houses[0].wood = 50; w.houses[0].iron = 30; w.houses[0].bricks = 30
+        w.houses[1].wood = 10; w.houses[1].iron = 5; w.houses[1].stone = 5
+        addAdultSeekingHome(&w)
+        w.houses[0].wood = 100; w.houses[0].iron = 50; w.houses[0].bricks = 50
+        let e = GameEngine(world: w)
+        #expect(e.setGeneralRisk(6)); #expect(e.setHouseholdRisk(houseID: w.houses[0].id, 6))
+        let estimate = e.housingCompletionEstimates(home: e.world.houses[0], builder: e.world.people[0])
+        #expect(estimate.newHouse < estimate.upgrade)
+        #expect(e.prepareConstruction(for: e.world.people[0]) == nil)
+        #expect(e.world.houses[0].wood == 100) // Wait for the faster house.
+    }
+
+    @Test func maxRiskAssignsBuilderAheadOfTeacherAndMarket() throws {
+        var w = World(seed: 8)
+        w.queenWood = 10; w.queenIron = 5; w.queenStone = 5
+        w.houses[0].food = 0
+        addAdultSeekingHome(&w)
+        w.houses[1].level = 3; w.houses[1].food = 100
+        w.people.append(.init(id: w.nextID, name: "Schoolchild", sex: .female, kind: .child, homeID: w.houses[1].id, skills: []))
+        w.nextID += 1
+        let e = GameEngine(world: w)
+        #expect(e.setGeneralRisk(6))
+        for h in w.houses { #expect(e.setHouseholdRisk(houseID: h.id, 6)) }
+        e.assignJobs()
+        let project = try #require(e.world.constructionProject)
+        #expect(project.building.type == .house)
+        #expect(e.world.people[0].job?.kind == .builder)
+        #expect(e.world.people[0].job?.buildingID == project.building.id)
+        #expect(e.world.people.contains { $0.job?.kind == .teacher })
+    }
+
+    @Test func generatedNamesExcludeDeferredProjectNames() throws {
+        var w = World(seed: 8)
+        w.houses[0].level = 3
+        w.queenWood = 10; w.queenIron = 5; w.queenStone = 5
+        let e = GameEngine(world: w)
+        var project = try #require(e.prepareConstruction(for: e.world.people[0]))
+        project.building.name = "Ada"
+        e.world.constructionProject = nil
+        e.world.deferredConstructionProject = project
+        for _ in 0..<200 { #expect(e.generateChildName()?.lowercased() != "ada") }
+    }
+
+    @Test func maximumRiskPausesNonhousingProjectWithoutCancellingIt() throws {
+        var w = World(seed: 8)
+        w.houses[0].level = 3
+        w.queenWood = 30; w.queenIron = 15; w.queenStone = 15
+        let e = GameEngine(world: w)
+        let old = try #require(e.prepareConstruction(for: e.world.people[0]))
+        #expect(old.building.type != .house)
+        e.world.constructionProject?.workUnits = 50
+        addAdultSeekingHome(&e.world)
+        #expect(e.setGeneralRisk(6))
+        for h in e.world.houses { #expect(e.setHouseholdRisk(houseID: h.id, 6)) }
+        e.assignJobs()
+        let housing = try #require(e.world.constructionProject)
+        #expect(housing.building.type == .house)
+        #expect(housing.building.position != old.building.position)
+        #expect(e.world.deferredConstructionProject?.building.id == old.building.id)
+        let saved = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(e.world))
+        #expect(saved.deferredConstructionProject?.building.id == old.building.id)
+        #expect(saved.newBuildingPosition() != old.building.position)
+        let builder = try #require(e.world.people.firstIndex { $0.job?.buildingID == housing.building.id })
+        e.world.people[builder].workedToday = true
+        e.finishConstructionDay()
+        #expect(e.world.constructionProject?.building.id == old.building.id)
+        #expect(e.world.constructionProject?.workUnits == 50)
+        e.world.people[builder].workedToday = false
+        e.finishConstructionDay()
+        #expect(e.world.constructionProject?.needsRestartPayment == true)
+        #expect(e.world.constructionProject?.workUnits == 0)
+    }
+
+    @Test func usableHousingSlotStopsExistingNonhousingWork() throws {
+        var w = World(seed: 8)
+        w.houses[0].level = 3
+        w.queenWood = 10; w.queenIron = 5; w.queenStone = 5
+        let e = GameEngine(world: w)
+        let old = try #require(e.prepareConstruction(for: e.world.people[0]))
+        #expect(old.building.type != .house)
+        addAdultSeekingHome(&e.world)
+        #expect(e.setGeneralRisk(6)); #expect(e.setHouseholdRisk(houseID: w.houses[0].id, 6))
+        #expect(e.housingDemand() && e.newHouseCanFreeSlot())
+        e.assignJobs()
+        #expect(!e.world.people.contains { $0.job?.kind == .builder && $0.job?.buildingID == old.building.id })
+        #expect(e.world.constructionProject?.building.id == old.building.id || e.world.deferredConstructionProject?.building.id == old.building.id)
+    }
+
+    @Test func nonhousingWorkContinuesWhenNoNewHouseCanFreeSlot() throws {
+        var w = World(seed: 8)
+        w.houses[0].level = 3
+        w.queenWood = 10; w.queenIron = 5; w.queenStone = 5
+        let e = GameEngine(world: w)
+        let old = try #require(e.prepareConstruction(for: e.world.people[0]))
+        #expect(old.building.type != .house && old.building.type != .stoneMasonry)
+        e.world.houses[0].level = 1
+        #expect(e.setGeneralRisk(6)); #expect(e.setHouseholdRisk(houseID: w.houses[0].id, 6))
+        #expect(e.housingDemand() && !e.newHouseCanFreeSlot())
+        #expect(e.prepareConstruction(for: e.world.people[0])?.building.id == old.building.id)
+        e.assignJobs()
+        #expect(e.world.constructionProject?.building.id == old.building.id)
+        #expect(e.world.deferredConstructionProject == nil)
+    }
+
+    @Test func highRiskCanBuildAndResumeMasonryForHousing() throws {
+        var w = World(seed: 8)
+        w.queenWood = 30; w.queenIron = 15; w.queenStone = 15
+        w.people[0].skills.append(.init(skill: .stoneWorking, level: Balance.brickCraftMinimumSkill))
+        let e = GameEngine(world: w)
+        #expect(e.setGeneralRisk(6)); #expect(e.setHouseholdRisk(houseID: w.houses[0].id, 6))
+        let project = try #require(e.prepareConstruction(for: e.world.people[0]))
+        #expect(project.building.type == .stoneMasonry)
+        #expect(e.prepareConstruction(for: e.world.people[0])?.building.id == project.building.id)
+        e.world.houses[0].food = 100
+        e.assignJobs()
+        #expect(e.world.people.contains { $0.job?.kind == .builder && $0.job?.buildingID == project.building.id })
+    }
+
+    @Test func housingDemandAllowsOtherProjectsBeforeAMoverIsReady() throws {
+        var w = World(seed: 8)
+        w.queenWood = 100; w.queenIron = 100; w.queenStone = 100
+        let e = GameEngine(world: w)
+        #expect(e.setGeneralRisk(6)); #expect(e.setHouseholdRisk(houseID: w.houses[0].id, 6))
+        #expect(e.housingDemand() && !e.newHouseCanFreeSlot())
+        let project = try #require(e.prepareConstruction(for: e.world.people[0]))
+        #expect(project.building.type != .house)
+        #expect(e.world.queenWood < 100)
+    }
+
+    @Test func maxRiskReservesMaterialsFromNonhousingConstruction() {
+        var w = World(seed: 8)
+        w.houses[0].food = 100; w.houses[1].food = 100
+        w.queenWood = 0; w.queenIron = 0; w.queenStone = 0
+        addAdultSeekingHome(&w)
+        let e = GameEngine(world: w)
+        #expect(e.setGeneralRisk(6)); #expect(e.setHouseholdRisk(houseID: w.houses[0].id, 6))
+        #expect(e.prepareConstruction(for: e.world.people[0]) == nil)
         #expect(e.world.constructionProject == nil)
     }
 
@@ -108,5 +294,15 @@ import Testing
         _ = e.prepareConstruction(for: e.world.people[0])
         #expect(e.world.queenSpent == 20)
         #expect(e.world.constructionProject?.needsRestartPayment == false)
+    }
+    @Test func householdUpgradeBeforeMarketReconstruction() throws {
+        var w = World(seed: 8)
+        w.firstMarketBuilt = true
+        w.houses[0].wood = 20; w.houses[0].iron = 10; w.houses[0].bricks = 10
+        w.queenWood = 100; w.queenIron = 100; w.queenStone = 100
+        let e = GameEngine(world: w)
+        let project = try #require(e.prepareConstruction(for: e.world.people[0]))
+        #expect(project.payerHouseID == w.houses[0].id)
+        #expect(e.world.queenWood == 100)
     }
 }

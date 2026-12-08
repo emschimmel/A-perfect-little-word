@@ -10,16 +10,17 @@ gather wood, iron and stone, process materials, learn skills, live in houses wit
 shared budgets, have children, and buy food. A queen spends money from the main
 building. One in-game day lasts 5 real minutes. Version 1 is autonomous, with a
 map, tables, pause/speed controls, optional renaming and queen-strictness setting.
-SQLite persistence is planned so the game continues after relaunch. Other
+SQLite persistence stores local game state across launches. Other
 editing controls in the HTML mockup are for demonstration; they do not establish
 player-controlled simulation rules.
 
-**Current status: design and prototype.** The repository contains the
-Swift package `GameCore/` (target `GameCore`: the v5 engine↔UI contract and its
-mock) and an
-interactive HTML mockup, but no app target, completed engine or database. The HTML
-mockup runs in a browser; it is not the macOS game and does not persist edits.
-Do not describe the app as buildable or runnable until that changes.
+**Current status: implementation in progress.** The repository has SwiftPM packages
+for `GameCore/` (simulation engine, contract v9), `Persistence/` (local SQLite3)
+and `App/` (SwiftUI app with a SceneKit map), plus `scripts/build-app.sh`. The
+HTML mockup remains a browser reference/demo and does not persist edits. Risk
+levels follow D-417–D-425 (`roles/specs/risk-level.md`); thematic building names
+follow D-426. The packages currently declare 167 GameCore, 8 Persistence and 33
+App tests.
 
 ## Two machines, one private repository
 
@@ -62,6 +63,14 @@ Precedence when documents disagree:
 2. `roles/shared/data-contract.md` (for the shape of UI data).
 3. `first-draft.md` (original intent).
 4. Everything else.
+
+## Reusable AI agents
+
+The six project agents in `.github/agents/` are `engine-developer`,
+`frontend-3d-developer`, `persistence-developer`, `qa-playtester`, `spec-keeper`
+and `code-reviewer`. For the Mac using OpenCode, run `scripts/sync-agents.sh` to
+generate `.opencode/agents/`. Design decisions belong to the designer and the
+decision log; sub-agents must not invent or silently decide game rules.
 
 ## Hard rules
 
@@ -145,10 +154,10 @@ Consequences:
 6. Configure git identity separately on each Mac; do not set global identity on
    someone else's account.
 
-## Planned architecture
+## Architecture
 
-Preliminary `GameCore` data files exist; the app, engine and persistence are
-still to be built. When scaffolding, use this shape unless the user says otherwise:
+The app, engine and persistence are SwiftPM packages. Keep this separation as
+work continues:
 
 ```
 ai-game/
@@ -183,16 +192,14 @@ GameEngine.advanceDay()
 
 ## Build and test
 
-The `GameCore` package builds and its tests pass with `swift build` /
-`swift test --package-path GameCore` (tests use Swift Testing; with only the
-Command Line Tools, `swift test` needs extra framework/rpath flags, see
-README). There is no app yet (see `roles/shared/v1-build-plan.md`). Expected commands:
+The three SwiftPM packages have 167 GameCore, 8 Persistence and 33 App test
+declarations. Tests use Swift Testing; with only the Command Line Tools, `swift
+test` needs extra framework/rpath flags (see README). Build and test commands:
 
 ```sh
-# Pure logic and rules (works with Command Line Tools)
 swift test --package-path GameCore
-
-# App (Command Line Tools only; script is created in plan step 5)
+swift test --package-path Persistence
+swift test --package-path App
 scripts/build-app.sh && open "build/A Perfect Little World.app"
 ```
 
@@ -322,7 +329,9 @@ the current machine, say so.
   extreme-strictness consequences; D-398 and D-389 settle triggers and birth-rule interactions.
 - D-204–D-209 specify a complete local event history, Dutch/English settings,
   per-type severity and subscriptions, filters, and dismissible two-second
-  side notifications. Contract v5 (D-399) carries the structured event model.
+  side notifications. The current engine↔UI contract is v9; risk settings are
+  represented in the snapshot under D-417–D-425, and generated thematic building
+  names follow D-426.
 - The mockup also shows proposed seasons/weather (20-day seasons starting in
   summer; temperature per season, 6-hour weather blocks, first at 03:00, nights
   10 °C colder; snow only in winter, heatwave only in summer, good weather

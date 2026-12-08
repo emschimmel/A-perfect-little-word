@@ -81,7 +81,10 @@ Define birth, aging, adulthood, death, and adoption.
   Friendly children may favor several skills at level 9; under extreme
   strictness children most likely focus on one skill to reach 10 and leave
   sooner, in support of village expansion (D-93).
-- Newly adult children desire their own home without leaving another child to
+- As soon as a child becomes an adult, they look for their own house (D-416).
+  Moves still happen at 00:00 and must obey capacity, food allowances and the
+  rule against leaving another child without an adult (D-37/D-389).
+  Newly adult children desire their own home without leaving another child to
   die; they may prefer an opposite-gender partner, learn building and seek a
   home or suitable workplace, with communication and queen direction (D-81).
 - When an adult moves from an existing house, they may take food to last two days. If the old house

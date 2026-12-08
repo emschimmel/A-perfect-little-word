@@ -1,0 +1,103 @@
+import Testing
+import SceneKit
+import GameCore
+@testable import APerfectLittleWorld
+
+struct BuildingInteriorTests {
+    @Test func occupantsFollowSnapshotRatherThanAssignments() throws {
+        var snapshot = MockWorldSnapshot.make()
+        snapshot.workers[0].activity = .sleeping
+        snapshot.workers[1].position = snapshot.houses[0].position
+        snapshot.workers[1].insideBuildingID = nil
+        snapshot.workers[3].insideBuildingID = 105
+        snapshot.workers[3].activity = .studying
+        snapshot.workers[3].studyingSkill = .woodGathering
+        let house = BuildingInteriorBuilder(snapshot: snapshot, id: 1, isSchool: false, floor: 1, style: .lowPoly).build()
+        #expect(house.rootNode.childNode(withName: "occupant:1:sleeping", recursively: true) != nil)
+        #expect(house.rootNode.childNode(withName: "occupant:2:teaching", recursively: true) == nil)
+        let school = BuildingInteriorBuilder(snapshot: snapshot, id: 105, isSchool: true, floor: 1, style: .lowPoly).build()
+        let child = try #require(school.rootNode.childNode(withName: "occupant:4:studying", recursively: true))
+        #expect(child.scale.x == 0.75)
+        #expect(school.rootNode.childNode(withName: "occupant:2:teaching", recursively: true) == nil)
+        snapshot.workers[3].isDead = true
+        let after = BuildingInteriorBuilder(snapshot: snapshot, id: 105, isSchool: true, floor: 1, style: .lowPoly).build()
+        #expect(after.rootNode.childNode(withName: "occupant:4:studying", recursively: true) == nil)
+    }
+
+    @Test func changingActivityAndLocationMovesFiguresWithoutInventingOccupants() throws {
+        var snapshot = MockWorldSnapshot.make()
+        snapshot.workers[3].insideBuildingID = 105
+        snapshot.workers[3].position = nil
+        snapshot.workers[3].activity = .studying
+        snapshot.workers[3].studyingSkill = .trading
+        let classroom = BuildingInteriorBuilder(snapshot: snapshot, id: 105, isSchool: true, floor: 3, style: .lowPoly)
+        #expect(classroom.displayFloor(for: snapshot.workers[3]) == 3)
+        let pupil = try #require(classroom.build().rootNode.childNode(withName: "occupant:4:studying", recursively: true))
+        #expect(pupil.childNode(withName: "activityBook", recursively: true) != nil)
+        snapshot.workers[3].position = snapshot.buildings[1].position
+        let outside = BuildingInteriorBuilder(snapshot: snapshot, id: 105, isSchool: true, floor: 3, style: .lowPoly)
+        #expect(outside.occupants.isEmpty)
+        #expect(outside.build().rootNode.childNode(withName: "occupant:4:studying", recursively: true) == nil)
+    }
+
+    @Test func floorsNavigationAndStyles() {
+        var snapshot = MockWorldSnapshot.make()
+        snapshot.houses[0].capacity = 4
+        for style in VisualStyle.allCases {
+            for floor in 0..<4 {
+                let scene = BuildingInteriorBuilder(snapshot: snapshot, id: 105, isSchool: true, floor: floor, style: style).build()
+                #expect(scene.rootNode.childNode(withName: "schoolStyleDoor", recursively: true) != nil)
+                #expect(scene.rootNode.childNode(withName: "blackboard:0", recursively: true) != nil)
+                #expect(scene.rootNode.childNode(withName: "blackboard:2", recursively: true) != nil)
+                #expect((scene.rootNode.childNode(withName: "select:floor:\(floor + 1)", recursively: true) != nil) == (floor < 3))
+                #expect((scene.rootNode.childNode(withName: "select:floor:\(floor - 1)", recursively: true) != nil) == (floor > 0))
+                #expect(scene.rootNode.childNode(withName: "mapCamera", recursively: false)?.camera?.usesOrthographicProjection == true)
+            }
+            for floor in 0..<3 {
+                let scene = BuildingInteriorBuilder(snapshot: snapshot, id: 1, isSchool: false, floor: floor, style: style).build()
+                #expect((scene.rootNode.childNode(withName: "select:floor:\(floor + 1)", recursively: true) != nil) == (floor < 2))
+                #expect(scene.rootNode.childNode(withName: "schoolStyleDoor", recursively: true) != nil)
+                #expect((scene.rootNode.childNode(withName: "bath", recursively: true) != nil) == (floor == 1))
+            }
+        }
+    }
+
+    @MainActor @Test func renderedStairIsSelectable() throws {
+        let application = NSApplication.shared
+        application.setActivationPolicy(.regular)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 600), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let view = MapSceneView(frame: NSRect(x: 0, y: 0, width: 900, height: 600))
+        defer { view.isPlaying = false; view.scene = nil; window.contentView = nil; window.orderOut(nil); window.close() }
+        window.contentView = view
+        window.makeKeyAndOrderFront(nil)
+        view.scene = BuildingInteriorBuilder(snapshot: MockWorldSnapshot.make(), id: 105, isSchool: true, floor: 0, style: .lowPoly).build()
+        view.pointOfView = view.scene?.rootNode.childNode(withName: "mapCamera", recursively: false)
+        view.display()
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.3))
+        let stair = try #require(view.scene?.rootNode.childNode(withName: "select:floor:1", recursively: true))
+        let projected = view.projectPoint(stair.convertPosition(SCNVector3(0, 0.3, -0.5), to: nil))
+        let point = NSPoint(x: projected.x, y: projected.y)
+        var selected: String?
+        view.onSelect = { selected = $0 }
+        func event(_ type: NSEvent.EventType) -> NSEvent {
+            NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!
+        }
+        view.mouseDown(with: event(.leftMouseDown))
+        view.mouseUp(with: event(.leftMouseUp))
+        #expect(selected == "floor:1")
+    }
+
+    @Test func nightLightsAndWindows() {
+        var snapshot = MockWorldSnapshot.make()
+        snapshot.dayProgress = 0.5
+        let day = BuildingInteriorBuilder(snapshot: snapshot, id: 1, isSchool: false, floor: 0, style: .lowPoly).build()
+        snapshot.dayProgress = 0
+        let night = BuildingInteriorBuilder(snapshot: snapshot, id: 1, isSchool: false, floor: 0, style: .lowPoly).build()
+        #expect(day.rootNode.childNode(withName: "nightLight", recursively: true) == nil)
+        #expect(night.rootNode.childNode(withName: "nightLight", recursively: true) != nil)
+        let dayColor = day.rootNode.childNode(withName: "window:0", recursively: true)?.geometry?.firstMaterial?.diffuse.contents as? NSColor
+        let nightColor = night.rootNode.childNode(withName: "window:0", recursively: true)?.geometry?.firstMaterial?.diffuse.contents as? NSColor
+        #expect(dayColor != nightColor)
+    }
+}

@@ -5,13 +5,15 @@ gather materials, learn skills, live in houses with shared budgets, and trade; a
 queen spends money from the main building. One in-game day lasts 5 real minutes.
 Version 1 is an autonomous simulation with a village map and tables.
 
-**Status: design and prototype.** The Swift package `GameCore/` (contract v5 and mock) exists, and the interactive
-[HTML mockup](mockups/dorp-kaart-voorbeeld.html) can be opened locally in a
-browser. The `GameCore` Swift package (contract v5 + mock) builds, but there is
-no app target, completed game engine or database yet; the macOS game is not buildable or runnable. The mockup
-is not the game and does not save edits on reload. The original request is
-[first-draft.md](first-draft.md); the work is split by role in [roles/](roles/).
-AI agents must read [AGENTS.md](AGENTS.md) first.
+**Status: implementation in progress.** The SwiftPM packages `GameCore/`,
+`Persistence/` and `App/` contain the simulation engine, local SQLite3 persistence
+and a SwiftUI/SceneKit app. The engine↔UI contract is v9; risk levels follow
+D-417–D-425 ([spec](roles/specs/risk-level.md)) and thematic building names follow
+D-426. Current test declarations: 167 GameCore, 8 Persistence and 33 App. The
+[HTML mockup](mockups/dorp-kaart-voorbeeld.html) remains a browser reference/demo;
+it does not persist edits. The original request is [first-draft.md](first-draft.md);
+work is split by role in [roles/](roles/). AI agents must read [AGENTS.md](AGENTS.md)
+first.
 
 The mockup also demonstrates proposed seasons and weather with a temperature
 next to the clock, wall and roof colour pickers plus a map-layout dropdown (standard + 5
@@ -19,6 +21,13 @@ alternatives per building type) in each building popup, and a
 castle popup with eight rooms. Castle staff, jester placement and treasury
 chests are demo proposals listed in
 [roles/specs/castle-court.md](roles/specs/castle-court.md), not decided rules.
+
+## Reusable AI agents
+
+The six agents in `.github/agents/` cover engine, front end, persistence, QA,
+specs and read-only review. On the Mac using OpenCode, run
+`scripts/sync-agents.sh` to generate `.opencode/agents/`. Design decisions belong
+to the designer, not sub-agents; agents must implement only decided rules.
 
 ## Requirements
 
@@ -75,12 +84,14 @@ chests are demo proposals listed in
    clone that private repository; if you do not have the URL, ask the designer.
    Never point it at a public repository.
 
-3. Once the app target exists, `scripts/build-app.sh` builds
-   `A Perfect Little World.app`; open it with `open`. The `GameCore` package
-   can already be tested:
+3. Build the SwiftPM app with `scripts/build-app.sh`; it creates
+   `A Perfect Little World.app`, which can be opened with `open`. Tests are in
+   all three packages:
 
    ```sh
    swift test --package-path GameCore
+   swift test --package-path Persistence
+   swift test --package-path App
    ```
 
    With only the Command Line Tools, Swift Testing needs extra flags:
