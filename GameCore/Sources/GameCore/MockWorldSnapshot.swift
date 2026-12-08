@@ -2,7 +2,7 @@
 //  MockWorldSnapshot.swift
 //  GameCore
 //
-//  Mock snapshot for contract schemaVersion 9; illustrative village data.
+//  Mock snapshot for contract schemaVersion 11; illustrative village data.
 //
 
 import Foundation
@@ -57,7 +57,7 @@ public enum MockWorldSnapshot {
         ]
 
         let castle = CastleView(
-            position: StarterLayout.main, bridge: .closed, bridgeMinutesLeft: 0, queenRoom: .throneRoom,
+            id: 100, name: "Castle Overthinking", level: 1, position: StarterLayout.main, bridge: .closed, bridgeMinutesLeft: 0, queenRoom: .throneRoom,
             queenActivityText: "Sitting on the throne", queenTargetBuildingID: nil,
             rooms: [
                 CastleRoomView(room: .kitchen, staff: [CastleStaffView(role: .chef, count: 3)], chestCount: 0),
@@ -71,7 +71,7 @@ public enum MockWorldSnapshot {
             appearance: wall)
 
         return WorldSnapshot(
-            schemaVersion: 9, generalRiskLevel: 0, day: 1, dayProgress: 0.3, isPaused: false, speed: 1,
+            schemaVersion: 12, generalRiskLevel: 0, day: 1, dayProgress: 0.3, isPaused: false, speed: 1,
             season: SeasonView(season: .summer, dayInSeason: 1, weather: .sunny, temperatureCelsius: 20,
                                slipChance: 0, hasSnowCover: false, isPondFrozen: false, hasFallenLeaves: false,
                                hasBirdNests: false, hasPondSwimmers: true, babyAnimalBoost: false),
@@ -89,6 +89,11 @@ public enum MockWorldSnapshot {
                 CoopAnimalView(name: "Veer", isRooster: false, isChick: false, motherName: nil, isBroody: false),
                 CoopAnimalView(name: "Kip", isRooster: false, isChick: false, motherName: nil, isBroody: false),
             ], eggsUncollected: 0, broodyDaysLeft: 0)],
+            animals: [
+                AnimalView(id: 401, name: "Mimi", kind: .cat, position: GridPoint(x: 1, y: 1),
+                           route: [GridPoint(x: 1, y: 1), GridPoint(x: 2, y: 1)], routeProgress: 0.5, routeStepMinutes: [1]),
+                AnimalView(id: 402, name: nil, kind: .mouse, position: GridPoint(x: 3, y: 3), route: [], routeProgress: 0, routeStepMinutes: []),
+            ],
             resourceTotals: [ResourceAmount(resource: .wood, amount: 30), ResourceAmount(resource: .food, amount: 160)],
             newEvents: [
                 GameEventView(id: 1, day: 1, minuteOfDay: 0, kind: .jobOrStudyAssignment, defaultSeverity: .low,

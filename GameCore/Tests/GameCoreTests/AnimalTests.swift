@@ -16,6 +16,7 @@ import Testing
 
     @Test func catchPrecedesMouseFoodAndSunriseStarvation() {
         var world = World(seed: 11)
+        for i in world.houses.indices { world.houses[i].food = 30 } // fixture: independent of the D-429 start food
         world.coops = []
         world.minute = Balance.sunriseMinute - 1
         let house = world.houses[0]
@@ -34,6 +35,7 @@ import Testing
 
     @Test func mouseEatsAndStarvesAfterTwoMissedNights() {
         var world = World(seed: 10)
+        for i in world.houses.indices { world.houses[i].food = 30 } // fixture: independent of the D-429 start food
         world.coops = []; world.cats = []; world.minute = Balance.sunsetMinute - 1
         let house = world.houses[0]
         world.mice = [.init(id: world.nextID, position: house.position)]
@@ -56,6 +58,7 @@ import Testing
 
     @Test func eggsRespectBroodingAndCollectionLimit() {
         var world = World(seed: 99)
+        for i in world.houses.indices { world.houses[i].food = 30 } // fixture: independent of the D-429 start food
         world.cats = []
         let coop = world.coops[0]
         let hens = coop.animals.filter { $0.kind == .hen }

@@ -64,18 +64,41 @@ public struct EventPage: Equatable {
     }
 }
 
+/// Lightweight index fields supplied by App on every completed/exact save.
+public struct GameSummaryData: Equatable {
+    public var villageName: String
+    public var population: Int
+    public var season: String
+    public var isGameOver: Bool
+    public init(villageName: String, population: Int, season: String, isGameOver: Bool = false) {
+        self.villageName = villageName
+        self.population = population
+        self.season = season
+        self.isGameOver = isGameOver
+    }
+}
+
 public struct GameSummary: Equatable {
     public let id: String
+    /// Existing name property retained for source compatibility; this is the village name.
     public let name: String
+    public var villageName: String { name }
     public let createdAt: Date
     public let lastPlayedAt: Date
     public let day: Int
-    public init(id: String, name: String, createdAt: Date, lastPlayedAt: Date, day: Int) {
+    public let population: Int
+    public let season: String
+    public let isGameOver: Bool
+    public init(id: String, name: String, createdAt: Date, lastPlayedAt: Date, day: Int,
+                population: Int = 0, season: String = "", isGameOver: Bool = false) {
         self.id = id
         self.name = name
         self.createdAt = createdAt
         self.lastPlayedAt = lastPlayedAt
         self.day = day
+        self.population = population
+        self.season = season
+        self.isGameOver = isGameOver
     }
 }
 

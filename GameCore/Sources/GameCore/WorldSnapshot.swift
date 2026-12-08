@@ -2,7 +2,7 @@
 //  WorldSnapshot.swift
 //  GameCore
 //
-//  Engine <-> UI data contract, schemaVersion 9 (roles/shared/data-contract.md).
+//  Engine <-> UI data contract, schemaVersion 11 (roles/shared/data-contract.md).
 //
 
 import Foundation
@@ -195,6 +195,9 @@ public struct JesterView: Codable, Hashable, Sendable {
 }
 
 public struct CastleView: Codable, Hashable, Sendable {
+    public var id: ID                    // main-building entity ID (renaming/appearance edits, D-218/D-376)
+    public var name: String             // main-building name (D-426)
+    public var level: Int               // main-building level (no maximum)
     public var position: GridPoint
     public var bridge: DrawbridgeState
     public var bridgeMinutesLeft: Int
@@ -218,13 +221,24 @@ public struct QueenView: Codable, Hashable, Sendable {
 
 // MARK: - Market, school, coop
 
+/// One of the market's 10 sale places (D-432/D-433). Places 0...3 are priority
+/// places for food, wood, stone, iron; 4...9 are free places.
+public struct MarketStallView: Codable, Hashable, Sendable {
+    public var index: Int
+    public var priorityKind: ResourceKind?  // nil for a free place
+    public var sellerID: ID?                // nil: nobody uses the place today
+    public var item: String?                // goods offered (a tool or farm item name, else the resource)
+    public var price: Int?
+}
+
 public struct MarketView: Codable, Identifiable, Hashable, Sendable {
     public var id: ID
     public var buildingID: ID
     public var prices: [ItemPrice]
     public var workerIDs: [ID]
     public var isOpen: Bool
-    public var unusedDays: Int          // collapses after 2 (D-31)
+    public var unusedDays: Int          // collapses after 2 (D-31); never for the last market (D-432)
+    public var stalls: [MarketStallView] // v12: always 10, ordered by `index`
 }
 
 public struct SchoolView: Codable, Hashable, Sendable {
@@ -249,6 +263,21 @@ public struct CoopView: Codable, Identifiable, Hashable, Sendable {
     public var animals: [CoopAnimalView]
     public var eggsUncollected: Int
     public var broodyDaysLeft: Int
+}
+
+// MARK: - Animals (D-428)
+
+public enum AnimalKind: String, Codable, Sendable, CaseIterable { case cat, mouse, rooster, hen, chick }
+
+/// An animal with the same smooth route fields as `WorkerView` (see data-contract.md, v9/v11).
+public struct AnimalView: Codable, Identifiable, Hashable, Sendable {
+    public var id: ID
+    public var name: String?            // nil for mice
+    public var kind: AnimalKind
+    public var position: GridPoint?     // nil = inside the coop (chickens at night)
+    public var route: [GridPoint]       // current cell, then remaining cells; empty when stationary
+    public var routeProgress: Double    // 0..<1 of the first step already walked
+    public var routeStepMinutes: [Double] // in-game minutes per step; no road speed bonus for animals
 }
 
 // MARK: - Events (D-204...D-209)
@@ -302,7 +331,7 @@ public struct EventPage: Codable, Sendable {
 // MARK: - Snapshot
 
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 9 for this contract
+    public var schemaVersion: Int       // == 11 for this contract
     public var generalRiskLevel: Int
     public var day: Int
     public var dayProgress: Double
@@ -320,6 +349,7 @@ public struct WorldSnapshot: Codable, Sendable {
     public var market: MarketView?
     public var school: SchoolView?
     public var coops: [CoopView]
+    public var animals: [AnimalView]    // cats, mice and foraging chickens, sorted by kind then ID
     public var resourceTotals: [ResourceAmount]
     public var newEvents: [GameEventView]   // emitted since the previous snapshot
     public var latestEventID: ID

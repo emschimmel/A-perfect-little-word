@@ -22,8 +22,8 @@ struct GameSelection: View {
                     ForEach(controller.games, id: \.id) { game in
                         HStack {
                             VStack(alignment: .leading) {
-                                Text(game.name).bold()
-                                Text("\(preferences.text("Dag")) \(game.day) · \(preferences.text("Created")): \(game.createdAt.formatted()) · \(preferences.text("Last played")): \(game.lastPlayedAt.formatted())")
+                                Text(game.villageName).bold()
+                                Text("\(preferences.text("Dag")) \(game.day) · \(preferences.text("Population")): \(game.population) · \(preferences.text(game.season))\(game.isGameOver ? " · \(preferences.text("Spel afgelopen"))" : "") · \(preferences.text("Last played")): \(game.lastPlayedAt.formatted())")
                                     .font(.caption).foregroundStyle(.secondary)
                             }
                             Spacer()

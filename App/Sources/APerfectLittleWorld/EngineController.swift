@@ -19,6 +19,7 @@ final class EngineController: ObservableObject {
     private let saveRoot: URL?
     private var store: GameStore?
     private var hasSaved = false
+    private var terminalBackupSaved = false
     @Published private(set) var games: [GameSummary] = []
     @Published private(set) var activeGameID: String?
     @Published private(set) var hasMoreEvents = false
@@ -33,22 +34,13 @@ final class EngineController: ObservableObject {
 
     private struct WorldMetadata: Decodable {
         struct RNG: Decodable { let state: UInt64 }
-        struct Main: Decodable { let id: ID; let name: String }
         let seed: UInt64
         let rng: RNG
         let day: Int
         let minute: Int
         let events: [GameEventView]
-        let main: Main
     }
 
-    // The v7 snapshot omits the main building's ID and name; expose them from
-    // the engine's Codable state until the contract provides those fields.
-    var mainBuilding: (id: ID, name: String)? {
-        guard let engine, let data = try? JSONEncoder().encode(engine.world),
-              let metadata = try? JSONDecoder().decode(WorldMetadata.self, from: data) else { return nil }
-        return (metadata.main.id, metadata.main.name)
-    }
     private var paused = false
     private var speed = 1.0
     private var pendingMinutes = 0.0
@@ -206,6 +198,11 @@ final class EngineController: ObservableObject {
         speed = value
         publishState()
     }
+    private func summary(for snapshot: WorldSnapshot, name: String) -> GameSummaryData {
+        GameSummaryData(villageName: name, population: snapshot.workers.filter { !$0.isDead }.count,
+                        season: snapshot.season.season.rawValue, isGameOver: snapshot.isGameOver)
+    }
+
     @discardableResult
     func saveGame() -> Bool {
         guard saveRoot != nil else { return true }
@@ -223,10 +220,18 @@ final class EngineController: ObservableObject {
             }
             showNextNotification()
             if hasSaved { try store.makeBackup() }
-            try store.save(SavedGame(day: metadata.day, minuteOfDay: metadata.minute,
-                                     rngSeed: metadata.seed, rngState: metadata.rng.state,
-                                     isPaused: paused, speed: speed, worldJSON: data,
-                                     pendingMinutes: pendingMinutes))
+            let saved = SavedGame(day: metadata.day, minuteOfDay: metadata.minute,
+                                  rngSeed: metadata.seed, rngState: metadata.rng.state,
+                                  isPaused: paused, speed: speed, worldJSON: data,
+                                  pendingMinutes: pendingMinutes)
+            let name = games.first(where: { $0.id == activeGameID })?.villageName ?? "Spel"
+            let details = summary(for: snapshot, name: name)
+            if snapshot.isGameOver && !terminalBackupSaved {
+                _ = try store.saveGameOver(saved, summary: details)
+                terminalBackupSaved = true
+            } else {
+                try store.save(saved, summary: details)
+            }
             hasSaved = true
             persistenceError = nil
             return true
@@ -320,7 +325,10 @@ final class EngineController: ObservableObject {
             let firstEvents = firstPage.events.compactMap { try? JSONDecoder().decode(GameEventView.self, from: $0.facts) }
                 .filter { authoritative[$0.id] == $0 && firstIDs.insert($0.id).inserted }
             engine = GameEngine(world: world); store = nextStore; hasSaved = true; activeGameID = id
-            snapshot = engine!.snapshot; paused = saved.isPaused; speed = saved.speed; pendingMinutes = saved.pendingMinutes
+            snapshot = engine!.snapshot
+            let backups = (try? FileManager.default.contentsOfDirectory(atPath: folder.appendingPathComponent("backups").path)) ?? []
+            terminalBackupSaved = snapshot.isGameOver && backups.contains { $0.hasPrefix("game-over-") && $0.hasSuffix(".sqlite") }
+            paused = saved.isPaused; speed = saved.speed; pendingMinutes = saved.pendingMinutes
             storedEventIDs = stored; validHistoryIDs = Set(metadata.events.map(\.id)); validHistory = authoritative; knownEventIDs = validHistoryIDs
             events = firstEvents; eventCursor = firstPage.nextCursor; hasMoreEvents = eventCursor != nil
             queuedNotifications = []; notifications = []
@@ -347,8 +355,9 @@ final class EngineController: ObservableObject {
             let data = try JSONEncoder().encode(nextEngine.world)
             let meta = try JSONDecoder().decode(WorldMetadata.self, from: data)
             try nextStore.save(SavedGame(day: meta.day, minuteOfDay: meta.minute, rngSeed: meta.seed,
-                                         rngState: meta.rng.state, isPaused: false, speed: 1, worldJSON: data))
-            engine = nextEngine; store = nextStore; hasSaved = true; activeGameID = summary.id
+                                         rngState: meta.rng.state, isPaused: false, speed: 1, worldJSON: data),
+                               summary: self.summary(for: nextEngine.snapshot, name: summary.villageName))
+            engine = nextEngine; store = nextStore; hasSaved = true; terminalBackupSaved = false; activeGameID = summary.id
             paused = false; speed = 1; pendingMinutes = 0; lastTick = nil
             failure = nil; persistenceError = nil; selectionError = nil; failedGameID = nil; recoveryAvailable = false
             events = []; knownEventIDs = []; storedEventIDs = []; validHistoryIDs = []; validHistory = [:]; eventCursor = nil
@@ -392,7 +401,7 @@ final class EngineController: ObservableObject {
             guard result.didRestore else { throw StoreError.corrupt(result.failureReason ?? "No backup") }
             let recovered = try GameStore(folder: folder)
             let saved = try recovered.load()
-            _ = try JSONDecoder().decode(World.self, from: saved.worldJSON)
+            let recoveredWorld = try JSONDecoder().decode(World.self, from: saved.worldJSON)
             let new = try GameStore.createGame(in: root, name: "Recovered game")
             destination = new
             let target = try GameStore(folder: root.appendingPathComponent(new.id))
@@ -402,7 +411,7 @@ final class EngineController: ObservableObject {
                 for event in page.events.reversed() { _ = try target.append(event: event) }
                 cursor = page.nextCursor
             } while cursor != nil
-            try target.save(saved)
+            try target.save(saved, summary: summary(for: recoveredWorld.snapshot(), name: new.villageName))
             try GameStore.deleteGame(id: stage.id, from: root); staging = nil
             refreshGames()
             return openGame(id: new.id)
@@ -440,7 +449,7 @@ final class EngineController: ObservableObject {
     }
 
     func appearance(id: ID) -> BuildingAppearance? {
-        if id == mainBuilding?.id { return snapshot.castle.appearance }
+        if id == snapshot.castle.id { return snapshot.castle.appearance }
         return snapshot.houses.first(where: { $0.id == id })?.appearance
             ?? snapshot.buildings.first(where: { $0.id == id })?.appearance
     }

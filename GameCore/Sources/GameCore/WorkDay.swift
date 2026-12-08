@@ -37,6 +37,13 @@ extension GameEngine {
         return house.food >= need
     }
 
+    // D-431: some household cannot feed itself today and no household offers
+    // food on the market, so adults who can produce food should do so.
+    func villageFoodShortage() -> Bool {
+        world.houses.contains { !householdHasLearningFood($0) } &&
+            !world.houses.indices.contains { marketOfferResource($0)?.0 == .food }
+    }
+
     func jobAssignmentOrder() -> [Int] {
         // D-417: with risk, prefer an eligible lower-skill builder within the
         // calibrated margin of the best available builder. At zero, retain ID order.
@@ -117,8 +124,10 @@ extension GameEngine {
         }.map(\.id).sorted()
         // D-412/D-413: choose among eligible brickmaking students using the
         // saved random generator and a stable candidate order.
+        let foodShortage = villageFoodShortage()
         let brickCandidates = world.people.filter { person in
             guard person.id != priorityBuilderID,
+                  !(foodShortage && (skill(person, .hunting) >= Balance.minimumWorkSkill || skill(person, .farming) >= Balance.minimumWorkSkill)),
                   world.buildings.contains(where: { $0.type == .market && $0.unusedDays == 0 }),
                   !person.isDead, person.kind == .adult,
                   let house = world.houses.first(where: { $0.id == person.homeID }),
@@ -140,14 +149,12 @@ extension GameEngine {
             guard othersCanEat else { return false }
             return !world.people.contains { !$0.isDead && $0.homeID == house.id && skill($0, .stoneWorking) >= Balance.brickCraftMinimumSkill }
         }.sorted { $0.id < $1.id }
-        // TODO(design): retain the randomly chosen learner until qualified;
-        // interruptions for food do not make a household start over.
-        var brickLearner: ID?
-        if let prior = world.brickLearnerID, brickCandidates.contains(where: { $0.id == prior }) {
-            brickLearner = prior
-        } else if !brickCandidates.isEmpty {
-            brickLearner = brickCandidates[Int.random(in: brickCandidates.indices, using: &world.rng)].id
-            world.brickLearnerID = brickLearner
+        // D-427 (Q14/Q15): drawn anew every day (seeded), one learner per household,
+        // and several households' learners may study bricks at the same time.
+        var brickLearners: [ID] = []
+        for houseID in Set(brickCandidates.compactMap(\.homeID)).sorted() {
+            let pool = brickCandidates.filter { $0.homeID == houseID }
+            brickLearners.append(pool[Int.random(in: pool.indices, using: &world.rng)].id)
         }
         // D-414: learn a food skill only while the learner's household can eat.
         // TODO(design): one adult from a household without food skills studies
@@ -165,8 +172,8 @@ extension GameEngine {
                 Balance.schoolEndMinute + Int(ceil(back.minutes)) <= Balance.dinnerMinute
         }.sorted { $0.id < $1.id }
         let foodLearners = foodCandidates.first.map { [$0.id] } ?? []
-        if !foodLearners.isEmpty { brickLearner = nil }
-        var learners = (foodLearners + (brickLearner.map { [$0] } ?? [])).sorted()
+        if !foodLearners.isEmpty { brickLearners = [] }
+        var learners = (foodLearners + brickLearners).sorted()
         func chooseTeacher(_ learners: [ID]) -> ID? {
             children.isEmpty && learners.isEmpty ? nil : world.people.filter { person in
             guard person.id != priorityBuilderID, !person.isDead, person.kind == .adult, !learners.contains(person.id), let school,
@@ -175,7 +182,7 @@ extension GameEngine {
                   let back = route(school.position, house.position) else { return false }
             let canGatherFood = (skill(person, .farming) >= Balance.minimumWorkSkill && world.gatherables.filter { $0.kind == .plant }.count >= Balance.objectsPerWorkday) ||
                 (skill(person, .hunting) >= Balance.minimumWorkSkill && world.gatherables.filter { $0.kind == .wildAnimal }.count >= Balance.objectsPerWorkday)
-            if !householdHasLearningFood(house) && canGatherFood { return false }
+            if (!householdHasLearningFood(house) || foodShortage) && canGatherFood { return false }
             return trip.minutes <= Double(Balance.workStartMinute - departureMinute) &&
                 Balance.schoolEndMinute + Int(ceil(back.minutes)) <= Balance.dinnerMinute
         }.sorted {
@@ -196,7 +203,7 @@ extension GameEngine {
                     Balance.workStartMinute + Int(ceil(back.minutes)) <= Balance.dinnerMinute
             }
             if !sellerAvailable {
-                brickLearner = nil
+                brickLearners = []
                 learners = []
                 teacherID = chooseTeacher(learners)
             }
@@ -242,7 +249,7 @@ extension GameEngine {
                     let canProduceFood = (plantsAvailable && skill(seller, .farming) >= Balance.minimumWorkSkill) ||
                         (animalsAvailable && skill(seller, .hunting) >= Balance.minimumWorkSkill &&
                          world.buildings.contains { $0.type == .huntingOffice })
-                    if house.food < foodNeed, !foodForSale, canProduceFood { continue }
+                    if house.food < foodNeed || foodShortage, !foodForSale, canProduceFood { continue }
                     // D-415: gather wood for this household's upgrade first.
                     let otherSeller = world.people.contains { other in
                         guard !other.isDead, other.kind == .adult, other.homeID != house.id,
@@ -310,7 +317,7 @@ extension GameEngine {
             }
             if teacherID != nil, pupils.contains(person.id), let school {
                 var student = World.Job(kind: .student, buildingID: school.id, skill: 0)
-                student.studySkill = person.id == brickLearner ? .stoneWorking : .farming
+                student.studySkill = brickLearners.contains(person.id) ? .stoneWorking : .farming
                 student.returnMinute = Balance.schoolEndMinute
                 world.people[i].job = student
                 continue

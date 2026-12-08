@@ -17,6 +17,8 @@ extension World {
     struct ChickenGroup: Codable, Sendable {
         var animalIDs: [ID]
         var position: GridPoint
+        var movedFrom: GridPoint? = nil   // D-428: derived walking display of the latest one-cell move
+        var movedAtMinute: Int? = nil
     }
     struct Coop: Codable, Sendable {
         var buildingID: ID
@@ -49,7 +51,7 @@ extension GameEngine {
             for egg in hatched {
                 guard world.coops[c].animals.count < Balance.coopAnimalCapacity,
                       let henID = egg.broodyHenID else { continue }
-                guard let name = generateChildName() else { world.simulationError = "No unique generated name available"; return }
+                guard let name = generateChildName(animalStream: egg.id) else { world.simulationError = "No unique generated name available"; return }
                 let chickID = world.nextID
                 world.coops[c].animals.append(.init(id: chickID, name: name, kind: .chick, motherID: henID))
                 world.nextID += 1
@@ -61,16 +63,17 @@ extension GameEngine {
             // time; D-395 does not specify a distribution or collector frequency.
             let hens = world.coops[c].animals.filter { $0.kind == .hen }.sorted { $0.id < $1.id }
             for hen in hens {
-                if world.rng.nextUnit() < Balance.eggLayChance {
-                    let minute = Int.random(in: Balance.workStartMinute..<Balance.dinnerMinute, using: &world.rng)
+                var stream = animalRNG(hen.id, 7)
+                if stream.nextUnit() < Balance.eggLayChance {
+                    let minute = Int.random(in: Balance.workStartMinute..<Balance.dinnerMinute, using: &stream)
                     world.coops[c].laySchedule.append(.init(id: hen.id, minute: minute))
                 }
                 let incubating = world.coops[c].eggs.filter { $0.broodyHenID != nil }.count
                 let candidates = world.coops[c].eggs.filter { $0.broodyHenID == nil && $0.motherID != hen.id }.sorted { $0.id < $1.id }
                 if !world.coops[c].eggs.contains(where: { $0.broodyHenID == hen.id }),
                    world.coops[c].animals.count + incubating < Balance.coopAnimalCapacity,
-                   !candidates.isEmpty, world.rng.nextUnit() < Balance.broodyChance {
-                    let egg = candidates[Int.random(in: candidates.indices, using: &world.rng)]
+                   !candidates.isEmpty, stream.nextUnit() < Balance.broodyChance {
+                    let egg = candidates[Int.random(in: candidates.indices, using: &stream)]
                     if let i = world.coops[c].eggs.firstIndex(where: { $0.id == egg.id }) {
                         world.coops[c].eggs[i].broodyHenID = hen.id
                         world.coops[c].eggs[i].hatchDay = world.day + Balance.broodDays
@@ -80,8 +83,9 @@ extension GameEngine {
             }
             let adults = world.people.filter { !$0.isDead && $0.kind == .adult && $0.homeID != nil }.map(\.id).sorted()
             if !adults.isEmpty {
-                let id = adults[Int.random(in: adults.indices, using: &world.rng)]
-                let minute = Int.random(in: Balance.workStartMinute..<Balance.dinnerMinute, using: &world.rng)
+                var stream = animalRNG(world.coops[c].buildingID, 8)
+                let id = adults[Int.random(in: adults.indices, using: &stream)]
+                let minute = Int.random(in: Balance.workStartMinute..<Balance.dinnerMinute, using: &stream)
                 world.coops[c].collection = .init(id: id, minute: minute)
             } else { world.coops[c].collection = nil }
         }
@@ -99,10 +103,11 @@ extension GameEngine {
             var groups: [World.ChickenGroup] = []
             var assigned = Set<ID>()
             for bird in animals where bird.kind != .chick {
-                let house = houses[Int.random(in: houses.indices, using: &world.rng)]
+                var stream = animalRNG(bird.id, 9)
+                let house = houses[Int.random(in: houses.indices, using: &stream)]
                 let radius = Balance.chickenForageRadius
                 let candidates = (-radius...radius).flatMap { x in (-radius...radius).map { y in GridPoint(x: house.position.x + x, y: house.position.y + y) } }.filter { !blockedCells.contains($0) }
-                let point = candidates.isEmpty ? house.position : candidates[Int.random(in: candidates.indices, using: &world.rng)]
+                let point = candidates.isEmpty ? house.position : candidates[Int.random(in: candidates.indices, using: &stream)]
                 let chicks = animals.filter { $0.kind == .chick && $0.motherID == bird.id }
                 let family = [bird.id] + chicks.map(\.id)
                 assigned.formUnion(family)
@@ -116,9 +121,21 @@ extension GameEngine {
                 }
             }
             for bird in animals where !assigned.contains(bird.id) {
-                // TODO(design): if a restored orphan chick has no mother, keep it near the coop.
-                let position = world.buildings.first { $0.id == world.coops[c].buildingID }?.position ?? houses[0].position
-                groups.append(.init(animalIDs: [bird.id], position: position))
+                // D-427 (Q25): an orphan chick stays with the nearest hen (distance from the coop; lowest group first on ties).
+                let coopPosition = world.buildings.first { $0.id == world.coops[c].buildingID }?.position ?? houses[0].position
+                let henGroups = groups.indices.filter { g in
+                    groups[g].animalIDs.contains { id in animals.contains { $0.id == id && $0.kind != .chick } }
+                }
+                func distance(_ p: GridPoint) -> Int { max(abs(p.x - coopPosition.x), abs(p.y - coopPosition.y)) }
+                let nearest = henGroups.min { a, b in
+                    let da = distance(groups[a].position), db = distance(groups[b].position)
+                    return da != db ? da < db : a < b
+                }
+                if bird.kind == .chick, let nearest, groups[nearest].animalIDs.count < Balance.chickenGroupMaximum {
+                    groups[nearest].animalIDs.append(bird.id)
+                } else {
+                    groups.append(.init(animalIDs: [bird.id], position: nearest.map { groups[$0].position } ?? coopPosition))
+                }
             }
             world.coops[c].foragingGroups = groups
             scheduleChickenMove(c)
@@ -127,7 +144,8 @@ extension GameEngine {
 
     func scheduleChickenMove(_ c: Int) {
         // TODO(design): movement interval distribution; use a uniform seeded delay.
-        world.coops[c].nextForagingMoveMinute = world.minute + Int.random(in: 1...Balance.chickenMoveMaxInterval, using: &world.rng)
+        var stream = animalRNG(world.coops[c].buildingID, 10)
+        world.coops[c].nextForagingMoveMinute = world.minute + Int.random(in: 1...Balance.chickenMoveMaxInterval, using: &stream)
     }
 
     /// D-409: only the selected bird's group follows; other groups retain their positions.
@@ -148,6 +166,8 @@ extension GameEngine {
             let b = motherGroup == index ? position : groups[motherGroup].position
             if max(abs(a.x - b.x), abs(a.y - b.y)) > Balance.chickenFamilyProximity { return false }
         }
+        groups[index].movedFrom = groups[index].position
+        groups[index].movedAtMinute = world.minute
         groups[index].position = position
         world.coops[coopIndex].foragingGroups = groups
         return true
@@ -156,10 +176,11 @@ extension GameEngine {
     func moveForagingGroup(_ c: Int) {
         guard let groups = world.coops[c].foragingGroups, !groups.isEmpty else { return }
         // TODO(design): member choice and destination distribution are unspecified.
-        let group = groups[Int.random(in: groups.indices, using: &world.rng)]
+        var stream = animalRNG(world.coops[c].buildingID, 12)
+        let group = groups[Int.random(in: groups.indices, using: &stream)]
         guard let member = group.animalIDs.first else { return }
         let offsets = [GridPoint(x: -1, y: 0), GridPoint(x: 0, y: -1), GridPoint(x: 0, y: 1), GridPoint(x: 1, y: 0)]
-        let offset = offsets[Int.random(in: offsets.indices, using: &world.rng)]
+        let offset = offsets[Int.random(in: offsets.indices, using: &stream)]
         _ = moveChickenGroup(coopIndex: c, memberID: member, to: GridPoint(x: group.position.x + offset.x, y: group.position.y + offset.y))
     }
 

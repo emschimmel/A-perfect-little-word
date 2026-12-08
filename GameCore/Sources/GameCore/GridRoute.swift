@@ -14,7 +14,8 @@ enum GridRoute {
     }
 
     static func find(from start: GridPoint, to end: GridPoint,
-                     blocked: Set<GridPoint>, roads: Set<GridPoint>) -> Route? {
+                     blocked: Set<GridPoint>, roads: Set<GridPoint>,
+                     cellFactor: ((GridPoint) -> Double)? = nil) -> Route? {
         if start == end { return Route(points: [start], distance: 0, minutes: 0) }
         // Since the grid is unbounded, a perimeter outside every obstacle is
         // sufficient to find any route around the finite set of blocked cells.
@@ -45,7 +46,7 @@ enum GridRoute {
                 let next = GridPoint(x: nx, y: ny)
                 guard !blocked.contains(next) || next == end else { continue }
                 let length = dx != 0 && dy != 0 ? sqrt(2.0) : 1.0
-                let candidate = current.distance + length
+                let candidate = current.distance + length * (cellFactor?(next) ?? 1)
                 if candidate < (distance[next] ?? .infinity) {
                     distance[next] = candidate
                     previous[next] = current.point
@@ -53,19 +54,20 @@ enum GridRoute {
                 }
             }
         }
-        guard let total = distance[end] else { return nil }
+        guard distance[end] != nil else { return nil }
         var reversed = [end]
         while let last = reversed.last, last != start {
             guard let prior = previous[last] else { return nil }
             reversed.append(prior)
         }
         let path = Array(reversed.reversed())
-        var minutes = 0.0
+        var minutes = 0.0, total = 0.0
         for index in 1..<path.count {
             let a = path[index - 1], b = path[index]
             let diagonal = a.x != b.x && a.y != b.y
             let length = diagonal ? sqrt(2.0) : 1.0
             let multiplier = roads.contains(a) && roads.contains(b) ? Balance.roadTravelMultiplier : 1
+            total += length
             minutes += length * Balance.walkingMinutesPerHouseWidth * multiplier
         }
         return Route(points: path, distance: total, minutes: minutes)

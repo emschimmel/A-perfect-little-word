@@ -25,13 +25,13 @@ struct EntityEditTests {
     @MainActor @Test func colorsMainBuildingAndScene() throws {
         let controller = EngineController(seed: 42)
         let house = try #require(controller.snapshot.houses.first)
-        let main = try #require(controller.mainBuilding)
+        let main = controller.snapshot.castle
         let before = controller.snapshot
         #expect(controller.setAppearance(id: house.id, wall: "#11AA33", roof: "#3344CC") == .success)
         let appearance = try #require(controller.appearance(id: house.id))
         #expect(appearance.wallColorHex == "#11AA33" && appearance.roofColorHex == "#3344CC")
         #expect(controller.rename(id: main.id, name: "Kasteel", isWorker: false) == .success)
-        #expect(controller.mainBuilding?.name == "Kasteel")
+        #expect(controller.snapshot.castle.name == "Kasteel")
         #expect(controller.setAppearance(id: main.id, wall: "#ABCDEF", roof: "#113355") == .success)
         #expect(controller.snapshot.castle.appearance.wallColorHex == "#ABCDEF")
         for style in VisualStyle.allCases {
@@ -56,14 +56,14 @@ struct EntityEditTests {
         defer { try? FileManager.default.removeItem(at: root) }
         let first = EngineController(seed: 42, saveRoot: root)
         let house = try #require(first.snapshot.houses.first)
-        let main = try #require(first.mainBuilding)
+        let main = first.snapshot.castle
         #expect(first.rename(id: house.id, name: "Eigen huis", isWorker: false) == .success)
         #expect(first.setAppearance(id: house.id, wall: "#AABBCC", roof: "#123456") == .success)
         #expect(first.rename(id: main.id, name: "Mijn kasteel", isWorker: false) == .success)
         let restored = EngineController(seed: 999, saveRoot: root)
         #expect(restored.snapshot.houses.first(where: { $0.id == house.id })?.name == "Eigen huis")
         #expect(restored.appearance(id: house.id)?.roofColorHex == "#123456")
-        #expect(restored.mainBuilding?.name == "Mijn kasteel")
+        #expect(restored.snapshot.castle.name == "Mijn kasteel")
         #expect(restored.persistenceError == nil)
     }
 }

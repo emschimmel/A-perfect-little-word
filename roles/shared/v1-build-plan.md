@@ -1,6 +1,6 @@
 # v1 build plan (commands and steps)
 
-Goal: build the real macOS v1 from the decided specs (all decided up to D-406).
+Goal: build the real macOS v1 from the decided specs (all decided up to D-433).
 `mockups/dorp-kaart-voorbeeld.html` stays untouched and working: it is the
 front-end's visual reference. Never edit it as part of these steps unless a
 design decision changes. Do not commit unless the user asks; never push to a
@@ -8,45 +8,51 @@ public remote (AGENTS.md rule 1).
 
 Each step lists a goal, a command to run or give to an AI, and an exit check.
 
-## Status (2026-12-08, afternoon)
+## Status (2026-12-08, evening)
 
-Estimate of the whole v1 build: **about 86% done**. Weights are my own rough
-split by effort, not a measurement. Tests (all run by me): `GameCore` 167,
-`Persistence` 8, `App` 33.
-100-day soaks on seeds 1, 12, 42 and 1337: all 4 residents alive, no invariant
-failures.
+Estimate of the whole v1 build: **about 91% done**. Weights are my own rough
+split by effort, not a measurement. Tests (all run by me): `GameCore` 178,
+`Persistence` 11, `App` 46.
+100-day soaks on seeds 1, 12, 42 and 1337: no invariant failures; deaths by
+starvation are still possible (D-430/D-431: seed 12 loses a resident on day 67).
 
 | Step | Weight | Done | Status |
 |------|-------:|-----:|--------|
 | Design and specs (all decided, D-426) | 10% | 100% | ✅ done |
 | 0, 1, 5 Prerequisites, packages, `.app` build script | 5% | 100% | ✅ done |
-| 2, 3 Rules and engine (`GameCore`) | 35% | 95% | 🔶 contract v9, building names, risk levels done; queen rescue open |
-| 4 Persistence (SQLite3) | 15% | 85% | 🔶 schema v2, events, game index, recovery wired in |
-| 6 Front-end (3D map, tables, popups, castle) | 25% | 88% | 🔶 smooth walking, house/school interiors done; popups not tried in a real window |
-| 7 Connect, QA and balance | 10% | 30% | 🔶 soaks, first QA run, risk log |
-| **Total** | 100% | **about 86%** | |
+| 2, 3 Rules and engine (`GameCore`) | 35% | 98% | 🔶 contract v12, animals, markets with 10 stalls, risk levels done; extra markets have no own view; deaths still possible (D-430) |
+| 4 Persistence (SQLite3) | 15% | 92% | 🔶 schema v3, game summaries, pinned game-over backup, relaunch test |
+| 6 Front-end (3D map, tables, popups, castle) | 25% | 95% | 🔶 interiors, market popup, animals, detail tables; no popup seen in a real window |
+| 7 Connect, QA and balance | 10% | 45% | 🔶 soaks, QA rounds, risk log; real-window and second-Mac checks open |
+| **Total** | 100% | **about 91%** | |
 
-Done since the last update: food distribution fixed (sellers buy first, markets
-rebuilt), builder projects and road-frontage building, tools, moving into new
-houses, strict schooling, farm items via the market, rename and colour
-functions, rename and colour pickers in the app, load/autosave/new game with
-backups.
+Done since the last update: decisions D-407…D-433 (risk levels, food and
+market rules, answers to all open design questions, 4 days of starter food,
+last market never collapses, 10 market stalls with 4 priority places); contract
+v8…v12 (risk, route interpolation, explicit castle, animals with routes, market
+stalls); thematic building names (Dutch/English); smooth walking; persistence
+schema v3 (game summaries, pinned game-over backup, v2→v3 migration, relaunch
+test); event history and subscriptions; game selection, language and strictness
+settings; house, school, castle, market, playground and garden popups; table
+and detail parity; animals in the 3D map; `AGENTS.md`, `README.md` and the agent
+files updated.
 
 Open items that decide the next percentage points:
 
-- Engine: remaining queen job overrides; tool allocation at the workplace;
-  chicken foraging groups; many `TODO(design)` choices (food reserve, move
-  selection, task durations, tie-breaks, priorities) need a designer review and
-  playtesting.
-- Persistence: world still one JSON blob; no real tables, event history,
-  game selection screen, five-backup rotation check in the app, crash recovery
-  path in the app.
-- Front-end: persistent event history and subscriptions; language and strictness
-  settings are stubs; walking jumps per cell; castle identified by a v7
-  workaround; interiors of other buildings; detail parity with the mockup;
-  popups not visually verified by me.
-- QA: tests T-01…T-164 not run; no second-Mac check; balance is only
-  soak-tested.
+- Engine: the snapshot describes only the first market (several markets would
+  need contract v13 and a rule for spreading sellers); a resident can still
+  starve in a newly formed third house (seed 12, day 67, undiagnosed); animal
+  house-side weight and arrival time at the market are `TODO(design)`; queen
+  rescue mechanics follow D-419/D-420 only roughly.
+- Persistence: world is still one JSON blob; the five-backup rotation and crash
+  recovery are tested in the package, not by a real crash.
+- Front-end: no popup or walking animation has been seen by me in a real window
+  (screenshots fail); snapshot gaps: house cat names/count, animal
+  details, workplace inventory/production, adult age, worker earnings, upgrade
+  progress, playground occupants, exact room/bed positions.
+- QA: tests T-01…T-164 mostly not run by hand; no second-Mac check; balance is
+  soak-tested only; OpenCode and Copilot recognising the agent files is untested.
+- Commit: nothing here is committed yet; the user commits.
 
 ## 0. Prerequisites (user actions) — ✅ done
 

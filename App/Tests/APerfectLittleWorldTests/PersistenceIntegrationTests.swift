@@ -38,6 +38,65 @@ import Persistence
         #expect(first.snapshot.workers == restored.snapshot.workers)
     }
 
+    @MainActor @Test func relaunchPreservesPlayedSnapshotRisksAndNames() throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let first = EngineController(seed: 123, saveRoot: dir)
+        let house = try #require(first.snapshot.houses.first)
+        let worker = try #require(first.snapshot.workers.first)
+        #expect(first.setGeneralRisk(5))
+        #expect(first.setHouseholdRisk(houseID: house.id, 3))
+        #expect(first.rename(id: house.id, name: "Garden House", isWorker: false) == .success)
+        #expect(first.rename(id: worker.id, name: "Robin", isWorker: true) == .success)
+        first.advanceElapsed(620)
+        #expect(first.snapshot.day >= 3)
+        #expect(first.failure == nil && first.persistenceError == nil)
+        #expect(first.saveGame())
+        let expected = first.snapshot
+        let folder = try #require(try GameStore.latestGameFolder(in: dir))
+        #expect(FileManager.default.fileExists(atPath: folder.appendingPathComponent("game.sqlite").path))
+        let restored = EngineController(seed: 999, saveRoot: dir)
+        #expect(restored.persistenceError == nil && restored.selectionError == nil)
+        #expect(restored.snapshot.generalRiskLevel == 5)
+        #expect(restored.snapshot.houses.first { $0.id == house.id }?.riskLevel == 3)
+        #expect(restored.snapshot.houses.first { $0.id == house.id }?.name == "Garden House")
+        #expect(restored.snapshot.workers.first { $0.id == worker.id }?.name == "Robin")
+        let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
+        #expect(try encoder.encode(restored.snapshot) == encoder.encode(expected))
+    }
+
+    @MainActor @Test func saveRefreshesSummaryAndPinsGameOver() throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let first = EngineController(seed: 123, saveRoot: dir)
+        first.advanceElapsed(300)
+        #expect(first.saveGame())
+        let id = try #require(first.activeGameID)
+        let summary = try #require(GameStore.listGames(in: dir).first { $0.id == id })
+        #expect(summary.day == first.snapshot.day)
+        #expect(summary.population == first.snapshot.workers.filter { !$0.isDead }.count)
+        #expect(summary.season == first.snapshot.season.season.rawValue)
+        #expect(!summary.isGameOver)
+        let folder = dir.appendingPathComponent(id)
+        let store = try GameStore(folder: folder)
+        var saved = try store.load()
+        var object = try #require(JSONSerialization.jsonObject(with: saved.worldJSON) as? [String: Any])
+        object["gameOver"] = true
+        saved.worldJSON = try JSONSerialization.data(withJSONObject: object)
+        try store.save(saved)
+        let terminal = EngineController(saveRoot: dir)
+        #expect(terminal.snapshot.isGameOver)
+        #expect(terminal.saveGame())
+        let updated = try #require(GameStore.listGames(in: dir).first { $0.id == id })
+        #expect(updated.isGameOver)
+        let backupFolder = folder.appendingPathComponent("backups")
+        let pinned = try FileManager.default.contentsOfDirectory(atPath: backupFolder.path).filter { $0.hasPrefix("game-over-") }
+        #expect(pinned.count == 1)
+        #expect(terminal.saveGame())
+        #expect(try FileManager.default.contentsOfDirectory(atPath: backupFolder.path).filter { $0.hasPrefix("game-over-") }.count == 1)
+        let reloaded = EngineController(saveRoot: dir)
+        #expect(reloaded.snapshot.isGameOver && reloaded.saveGame())
+        #expect(try FileManager.default.contentsOfDirectory(atPath: backupFolder.path).filter { $0.hasPrefix("game-over-") }.count == 1)
+    }
+
     @MainActor @Test func autosaveEachDayAndSeparateNewGame() throws {
         let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
         let controller = EngineController(seed: 123, saveRoot: dir)
@@ -150,6 +209,33 @@ import Persistence
         let restored = EngineController(seed: 1, saveRoot: dir)
         #expect(restored.events.count == controller.events.count)
         #expect(restored.notifications.isEmpty)
+    }
+
+    @MainActor @Test func v11AnimalsAndWorldRoundTripAndContinue() throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let first = EngineController(seed: 123, saveRoot: dir)
+        #expect(first.snapshot.schemaVersion == 12)
+        #expect(first.snapshot.houses.allSatisfy { house in
+            house.inventory.first { $0.resource == .food }?.amount == 80
+        })
+        first.advanceElapsed(75.37)
+        #expect(first.saveGame())
+        let expected = first.snapshot.animals
+        #expect(expected.contains { $0.kind == .cat })
+        let id = try #require(first.activeGameID)
+        let store = try GameStore(folder: dir.appendingPathComponent(id))
+        let saved = try store.load()
+        let world = try JSONDecoder().decode(World.self, from: saved.worldJSON)
+        let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
+        let original = try JSONSerialization.jsonObject(with: saved.worldJSON) as? NSDictionary
+        let roundTrip = try JSONSerialization.jsonObject(with: encoder.encode(world)) as? NSDictionary
+        #expect(original == roundTrip)
+        let restored = EngineController(seed: 999, saveRoot: dir)
+        #expect(restored.snapshot.schemaVersion == 12)
+        #expect(restored.snapshot.animals == expected)
+        first.advanceElapsed(5); restored.advanceElapsed(5)
+        #expect(first.snapshot.animals == restored.snapshot.animals)
+        #expect(first.snapshot.workers == restored.snapshot.workers)
     }
 
 }

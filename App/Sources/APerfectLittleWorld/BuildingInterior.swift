@@ -18,7 +18,7 @@ struct BuildingInteriorPopup: View {
     private var interior: BuildingInteriorBuilder {
         BuildingInteriorBuilder(snapshot: snapshot, id: id, isSchool: isSchool, floor: floor, style: style)
     }
-    private var people: [WorkerView] { interior.occupants }
+    private var people: [WorkerView] { interior.listedPeople }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -29,11 +29,12 @@ struct BuildingInteriorPopup: View {
             }
             if house != nil || building != nil {
                 Picker(preferences.text("Verdieping"), selection: $floor) {
+                    Text(preferences.text(isSchool ? "Speeltuin" : "Tuin")).tag(-1)
                     ForEach(0..<floors, id: \.self) { index in
                         Text(index == 0 ? preferences.text("Begane grond") : "\(preferences.text("Verdieping")) \(index)").tag(index)
                     }
                 }.pickerStyle(.segmented)
-                if isSchool {
+                if isSchool && floor >= 0 {
                     HStack {
                         ForEach(0..<3, id: \.self) { index in
                             let skill = BuildingInteriorBuilder.schoolSkills[min(floor, 3)][index]
@@ -42,8 +43,8 @@ struct BuildingInteriorPopup: View {
                         }
                     }
                 }
-                BuildingInteriorScene(snapshot: snapshot, id: id, isSchool: isSchool, floor: min(floor, floors - 1), style: style) { target in
-                    if (0..<floors).contains(target) { floor = target }
+                BuildingInteriorScene(snapshot: snapshot, id: id, isSchool: isSchool, floor: max(-1, min(floor, floors - 1)), style: style) { target in
+                    if (-1..<floors).contains(target) { floor = target }
                 }.frame(minHeight: 300).clipShape(RoundedRectangle(cornerRadius: 12))
                 Text(preferences.text("Kamers en posities zijn illustratief; exacte kamerindeling is niet beschikbaar."))
                     .font(.caption).foregroundStyle(.secondary)
@@ -52,7 +53,7 @@ struct BuildingInteriorPopup: View {
                         if people.isEmpty { Text(preferences.text("Niemand binnen")) }
                         ForEach(people) { person in
                             Button {
-                                floor = interior.displayFloor(for: person)
+                                if let target = interior.displayFloor(for: person) { floor = target }
                             } label: {
                                 HStack {
                                     Text(person.name).bold()
@@ -61,7 +62,7 @@ struct BuildingInteriorPopup: View {
                                         Text("· \(preferences.text(skill.rawValue))")
                                     }
                                     Spacer()
-                                    Text("\(preferences.text("Verdieping")) \(interior.displayFloor(for: person))")
+                                    Text(interior.displayFloor(for: person).map { $0 == -1 ? preferences.text("Speeltuin") : "\(preferences.text("Verdieping")) \($0)" } ?? preferences.text(person.insideBuildingID == id ? "Kamer onbekend" : "Niet binnen"))
                                         .foregroundStyle(.secondary)
                                 }.contentShape(Rectangle())
                             }.buttonStyle(.plain)
@@ -124,8 +125,24 @@ struct BuildingInteriorBuilder {
     var occupants: [WorkerView] {
         snapshot.workers.filter { !$0.isDead && $0.position == nil && $0.insideBuildingID == id }
     }
-    // The snapshot has no room or floor; placement is a visual illustration only.
-    func displayFloor(for person: WorkerView) -> Int {
+    var playgroundPeople: [WorkerView] {
+        guard isSchool, let school = snapshot.school, school.buildingID == id else { return [] }
+        let ids = Set(school.playgroundIDs)
+        return snapshot.workers.filter { !$0.isDead && ids.contains($0.id) }
+    }
+    var listedPeople: [WorkerView] {
+        if isSchool {
+            let ids = Set(occupants.map(\.id) + playgroundPeople.map(\.id))
+            return snapshot.workers.filter { ids.contains($0.id) }
+        }
+        guard let house = snapshot.houses.first(where: { $0.id == id }) else { return [] }
+        let ids = Set(house.residentIDs)
+        return snapshot.workers.filter { ids.contains($0.id) }
+    }
+    // Classroom and bed placement are illustrative; the snapshot has no room or bed assignment.
+    func displayFloor(for person: WorkerView) -> Int? {
+        if isSchool && playgroundPeople.contains(where: { $0.id == person.id }) { return -1 }
+        guard occupants.contains(where: { $0.id == person.id }) else { return nil }
         if isSchool, person.activity == .studying, let skill = person.studyingSkill,
            let index = Self.schoolSkills.firstIndex(where: { $0.contains(skill) }) { return index }
         if !isSchool && person.activity == .sleeping {
@@ -133,7 +150,7 @@ struct BuildingInteriorBuilder {
             let index = sleepers.firstIndex(where: { $0.id == person.id }) ?? 0
             return floorCount > 2 && index >= 4 ? 2 : 1
         }
-        return 0
+        return nil
     }
     static let schoolSkills: [[Skill?]] = [
         [.woodWorking, .ironWorking, .stoneWorking],
@@ -145,6 +162,16 @@ struct BuildingInteriorBuilder {
     func build() -> SCNScene {
         let scene = SCNScene(), root = scene.rootNode
         _ = Palette.configureLighting(scene: scene, snapshot: snapshot, style: style)
+        if floor == -1 {
+            exterior(root)
+            if isSchool {
+                for (index, person) in playgroundPeople.enumerated() { figure(root, person: person, index: index) }
+            }
+            camera(root)
+            scene.isPaused = snapshot.isPaused
+            Palette.apply(style: style, weather: snapshot.season.weather, to: scene)
+            return scene
+        }
         let dark = snapshot.dayProgress < 7.0 / 24 || snapshot.dayProgress >= 19.0 / 24
         box(root, "floor", 12, 0.3, 8, 0, -0.15, 0, isSchool ? "#dfd5ed" : "#c69b75")
         box(root, "backWall", 12, 4, 0.2, 0, 2, -4, isSchool ? "#f4effb" : "#f4e3ce")
@@ -162,23 +189,72 @@ struct BuildingInteriorBuilder {
         }
         if isSchool { school(root) } else { house(root) }
         door(root, x: 0)
+        if floor == 0 { exteriorDoor(root, target: -1, x: 2.5) }
         if floor > 0 { stair(root, x: -4.8, target: floor - 1, up: false) }
         if floor + 1 < floorCount { stair(root, x: 4.8, target: floor + 1, up: true) }
-        let visible = occupants.filter { displayFloor(for: $0) == floor }
+        let visible = occupants.filter { person in displayFloor(for: person) == floor && !playgroundPeople.contains(where: { $0.id == person.id }) }
         for (index, person) in visible.enumerated() {
             figure(root, person: person, index: index)
         }
-        let camera = SCNCamera(); camera.usesOrthographicProjection = true; camera.orthographicScale = 7; camera.zFar = 100
-        let node = SCNNode(); node.name = "mapCamera"; node.camera = camera
-        node.position = SCNVector3(10, 11, 16); node.look(at: SCNVector3(0, 0.6, 0)); root.addChildNode(node)
+        camera(root)
         scene.isPaused = snapshot.isPaused
         Palette.apply(style: style, weather: .sunny, to: scene)
         return scene
+    }
+    private func camera(_ root: SCNNode) {
+        let camera = SCNCamera(); camera.usesOrthographicProjection = true; camera.orthographicScale = 7; camera.zFar = 100
+        let node = SCNNode(); node.name = "mapCamera"; node.camera = camera
+        node.position = SCNVector3(10, 11, 16); node.look(at: SCNVector3(0, 0.6, 0)); root.addChildNode(node)
     }
     @discardableResult private func box(_ parent: SCNNode, _ name: String, _ w: CGFloat, _ h: CGFloat, _ d: CGFloat, _ x: Float, _ y: Float, _ z: Float, _ color: String) -> SCNNode {
         let node = SCNNode(geometry: SCNBox(width: w, height: h, length: d, chamferRadius: 0.04))
         node.name = name; node.position = SCNVector3(x, y, z); node.geometry?.firstMaterial?.diffuse.contents = Palette.color(color)
         parent.addChildNode(node); return node
+    }
+    private func exterior(_ root: SCNNode) {
+        box(root, "exteriorGround", 12, 0.3, 8, 0, -0.15, 0, "#9fc886")
+        box(root, "exteriorFacade", 12, 4, 0.3, 0, 2, -4, isSchool ? "#f4effb" : "#f4e3ce")
+        for x: Float in [-4, 0, 4] {
+            box(root, "exteriorWindow", 1.25, 1, 0.1, x, 2.8, -3.8, "#b9e3f5")
+        }
+        exteriorDoor(root, target: 0, x: 0, z: -3.7)
+        if isSchool {
+            swing(root, x: -4)
+            box(root, "seesawBase", 0.4, 0.6, 0.6, 0, 0.3, 0, "#9b7955")
+            let plank = box(root, "seesaw", 2.4, 0.15, 0.5, 0, 0.7, 0, "#e4ad55")
+            plank.eulerAngles.z = 0.15
+            slide(root, x: 3.5)
+        } else {
+            box(root, "gardenTable", 1.7, 0.15, 1, -3.8, 0.8, 0, "#a97952")
+            for x: Float in [-4.6, -3] { box(root, "gardenSeat", 0.55, 0.4, 0.55, x, 0.2, 1, "#c49b71") }
+            box(root, "barbecue", 0.9, 0.6, 0.7, -1.6, 0.75, -0.5, "#44494b")
+            box(root, "barbecueLeg", 0.16, 0.7, 0.16, -1.6, 0.35, -0.5, "#555b5d")
+            if let house = snapshot.houses.first(where: { $0.id == id }),
+               snapshot.workers.contains(where: { house.residentIDs.contains($0.id) && !$0.isDead && $0.kind == .child }) {
+                swing(root, x: 1.2)
+                slide(root, x: 4)
+                box(root, "sandbox", 1.8, 0.25, 1.4, 2.8, 0.12, 2.2, "#e6c994")
+            }
+        }
+    }
+    private func exteriorDoor(_ root: SCNNode, target: Int, x: Float, z: Float = 3) {
+        let group = SCNNode(); group.name = "select:floor:\(target)"; group.position = SCNVector3(x, 0, z); root.addChildNode(group)
+        box(group, "exteriorDoor", 1.2, 2, 0.25, 0, 1, 0, "#b07d4f")
+        box(group, "doorHandle", 0.12, 0.12, 0.12, 0.4, 0.9, 0.18, "#f4d79a")
+    }
+    private func swing(_ root: SCNNode, x: Float) {
+        let group = SCNNode(); group.name = "swing"; group.position = SCNVector3(x, 0, 0); root.addChildNode(group)
+        for dx: Float in [-1, 1] { box(group, "swingPost", 0.15, 2.2, 0.15, dx, 1.1, 0, "#997b5e") }
+        box(group, "swingBeam", 2.2, 0.15, 0.15, 0, 2.2, 0, "#997b5e")
+        for dx: Float in [-0.35, 0.35] { box(group, "swingRope", 0.05, 1.3, 0.05, dx, 1.45, 0, "#eae0ca") }
+        box(group, "swingSeat", 0.9, 0.12, 0.5, 0, 0.8, 0, "#d88b78")
+    }
+    private func slide(_ root: SCNNode, x: Float) {
+        let group = SCNNode(); group.name = "slide"; group.position = SCNVector3(x, 0, 0); root.addChildNode(group)
+        box(group, "slidePlatform", 1, 0.15, 0.8, 0, 1.6, -0.5, "#d9aa67")
+        let slope = box(group, "slideSlope", 1, 0.12, 2.6, 0, 0.8, 0.6, "#e48b71")
+        slope.eulerAngles.x = -0.55
+        for dx: Float in [-0.4, 0.4] { box(group, "slidePost", 0.12, 1.6, 0.12, dx, 0.8, -0.5, "#997b5e") }
     }
     private func house(_ root: SCNNode) {
         if floor == 0 {
@@ -239,7 +315,7 @@ struct BuildingInteriorBuilder {
     }
     private func figure(_ root: SCNNode, person: WorkerView, index: Int) {
         let group = SCNNode(); group.name = "occupant:\(person.id):\(person.activity.rawValue)"
-        if isSchool, person.activity == .studying, let skill = person.studyingSkill,
+        if isSchool, floor >= 0, person.activity == .studying, let skill = person.studyingSkill,
            let room = Self.schoolSkills[floor].firstIndex(of: skill) {
             group.position = SCNVector3(Float(room) * 4 - 4 + Float(index % 3) * 0.55 - 0.55, 0, -0.8 + Float(index / 9) * 0.55)
         } else if !isSchool && person.activity == .sleeping {

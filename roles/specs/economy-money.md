@@ -109,8 +109,8 @@ Define how currency enters, moves, and leaves the village.
   1,000 coins or all its available money if less, paid to the queen; the
   shortfall does not become debt (D-237).
 - Storage capacity for currency/resources is infinite (D-47).
-- At game start, the main building has 100 food (D-43) and each house has 30
-  food (D-42). The queen starts with no other goods (D-320); her money remains
+- At game start, the main building has 100 food (D-43) and each starter house has 4 days of
+  food for its residents (2 adults = 80, D-429; was 30 in D-42). The queen starts with no other goods (D-320); her money remains
   unlimited. Houses built later start with zero food (D-155).
 
 ## Closed questions (D-391)
@@ -136,3 +136,7 @@ Define how currency enters, moves, and leaves the village.
 ## Sources
 - `roles/01-game-designer.md`: D-01, D-02, D-05, D-06, D-17, D-42, D-43, D-44, D-47
 - `first-draft.md`: lines 38-39, 58-60, 77-82
+
+## D-431 purchase order
+
+Food (up to the 2-day market reserve) is paid before upgrade materials; see `needs-food-health.md`.

@@ -1,6 +1,6 @@
 # Engine ↔ UI Data Contract
 
-**Version 8 — draft.** Owner: simulation developer. Consumers: front-end and
+**Version 11 — draft.** Owner: simulation developer. Consumers: front-end and
 persistence. Changes are announced, never made silently; update this file and bump
 the version first.
 
@@ -10,13 +10,40 @@ child's age is their highest skill level; adult age is not decided.
 **v4 change (D-349):** added `WorkerView.isDead` so dead villagers remain
 visible in the worker table with a died remark, no job, and non-editable name.
 
+**v12 change (D-432/D-433, market stalls):** `MarketView` gains `stalls: [MarketStallView]` (always 10, ordered by `index`: 0...3 are priority places for food, wood, stone, iron — see `priorityKind` — and 4...9 are free). Each stall has `sellerID`, `item` and `price` (all nil when unused today). A priority place that no seller of its kind takes shows the other seller's goods; the App must draw stall occupancy from `stalls`, not from `workerIDs`/`prices`. The last market never collapses (D-432). `market` describes the one trading market (the first market, the only one that trades; multi-market routing is TODO(design)); its stalls are empty on days when it has no market day. Additional markets appear only as `buildings` entries without a `MarketView`. App must accept schemaVersion 12.
+
+**v11 change (D-428, animals):** new `WorldSnapshot.animals: [AnimalView]` (after
+`coops`), sorted cats, mice, then coop birds, each by id. `AnimalView`: `id`,
+`name: String?` (nil for mice), `kind: AnimalKind` (`cat`, `mouse`, `rooster`,
+`hen`, `chick`), `position: GridPoint?` (current cell; equals `route[0]` when a
+route exists), `route: [GridPoint]`, `routeProgress: Double` and
+`routeStepMinutes: [Double]` with exactly the semantics and **the same
+interpolation algorithm as the v9 worker fields**. Differences: animals get no
+road speed bonus (steps are 1 or √2 house-widths × the base walking minutes;
+mice use their own speed factor); cats and mice prefer cells next to houses or
+buildings and other animals avoid them (`Balance.animalHouseSideWeight`,
+TODO(design) placeholder). Cats and mice are always listed; chickens only while
+foraging in daylight (inside the coop they are absent). A chicken move is a
+one-step route `[from, to]` with progress 0 and a one-minute step. Derived data,
+not saved. v10 JSON lacks `animals` (migration: empty array). D-427 behaviour
+notes (no snapshot change): movers take no food or money; births and adoption
+prefer the household with the most free slots; the brick learner is drawn anew
+each day per household (several may study); an orphan chick stays at the
+nearest hen group; animal movement, timing and naming use their own stream derived from (seed, day, minute, entity id) and never draw from the shared world RNG; a skill tie in task choice is a seeded draw.
+
+**v10 change (explicit castle):** `CastleView` gains `id: ID` (the main-building
+entity ID; the same ID `GameEngine.renameBuilding(id:name:)` and the appearance
+edits accept), `name: String` and `level: Int` (equals `QueenView.mainBuildingLevel`).
+The main building is never in `WorldSnapshot.buildings` or `houses`; the App reads
+everything about it from `snapshot.castle` and must not look at `engine.world.main`.
+v9 JSON lacks the three fields.
+
 **v9 change (smooth walking):** `WorkerView` gains derived, unsaved fields
 `routeProgress: Double` (0..<1, fraction of the first step `route[0]`→`route[1]`
 already walked at the snapshot minute; 0 without a route),
 `routeStepMinutes: [Double]` (in-game minutes each remaining step takes, road
 steps ×0.75, diagonals ×√2; count = `route.count - 1`, empty without a route) and
-`isRouteDelayed: Bool` (a winter slip pauses the journey). Cats and mice are not
-in the snapshot, so they have no route data. **Interpolation:** the drawn pose at
+`isRouteDelayed: Bool` (a winter slip pauses the journey). Animals get the same fields in v11 (`AnimalView`). **Interpolation:** the drawn pose at
 the snapshot is `route[0] + routeProgress × (route[1] − route[0])`. To animate
 `m` in-game minutes later (`m` = elapsed real seconds × speed × 1440 / 300, at
 most 1 until the next snapshot): start with `p = routeProgress`; for each step
@@ -43,8 +70,7 @@ default missing settings to zero. `GameEngine.setGeneralRisk(_:)` and
 position. `WorkerView.route: [GridPoint]` contains the current grid cell followed
 by all remaining route cells, including the destination; it is empty when there
 is no journey or the worker is dead. Routes are ordered and may change as the
-simulation chooses new journeys; a snapshot does not contain sub-cell travel
-progress. The UI must not infer the route itself. v6 JSON lacks these fields and
+simulation chooses new journeys; sub-cell travel progress is added in v9. The UI must not infer the route itself. v6 JSON lacks these fields and
 requires a separate migration.
 
 **v6 change (D-406):** `WorldSnapshot.roads: [GridPoint]` and
@@ -254,6 +280,9 @@ public struct MarketView: Codable, Identifiable, Hashable, Sendable {
     public var buildingID: ID
     public var prices: [ResourceAmount] // reuse amount as price? see note below
     public var workerIDs: [ID]
+    public var isOpen: Bool
+    public var unusedDays: Int
+    public var stalls: [MarketStallView] // v12
 }
 ```
 
@@ -274,7 +303,7 @@ public struct GameEventView: Codable, Identifiable, Hashable, Sendable {
 
 ```swift
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 7 for this contract
+    public var schemaVersion: Int       // == 11 for this contract
     public var roads: [GridPoint]        // includes square; sorted y then x
     public var squareCells: [GridPoint] // subset of roads; sorted y then x
     public var day: Int                 // starts at 1
@@ -286,6 +315,7 @@ public struct WorldSnapshot: Codable, Sendable {
     public var buildings: [BuildingView]// workplaces only; excludes houses and main
     public var queen: QueenView
     public var market: MarketView?      // nil until the first market exists
+    public var animals: [AnimalView]    // v11; cats, mice, foraging chickens
     public var resourceTotals: [ResourceAmount] // whole village, glossary order
     public var events: [GameEventView]  // newest first, max 200
     public var isGameOver: Bool         // per D-18

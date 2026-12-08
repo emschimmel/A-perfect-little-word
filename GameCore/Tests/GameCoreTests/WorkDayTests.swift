@@ -15,7 +15,7 @@ import Testing
         #expect(houses.reduce(0) { $0 + $1.wood } > 0)
         #expect(houses.reduce(0) { $0 + $1.iron } > 0)
         #expect(houses.reduce(0) { $0 + $1.stone } > 0)
-        #expect(houses.reduce(0) { $0 + $1.food } == 60)
+        #expect(houses.reduce(0) { $0 + $1.food } == 2 * 2 * Balance.adultFoodPerDay * Balance.startFoodDaysPerHouse) // D-429
         #expect(engine.snapshot.resourceTotals.first { $0.resource == .wood }?.amount == houses.reduce(0) { $0 + $1.wood })
     }
 
@@ -39,6 +39,8 @@ import Testing
 
     @Test func craftAndFarmUseInputsAndDelivery() {
         var world = World(seed: 5)
+        for i in world.houses.indices { world.houses[i].food = 30 } // fixture: independent of the D-429 start food
+        for i in world.houses.indices { world.houses[i].food = 30 } // fixture: independent of the D-429 start food
         world.buildings = []
         world.gatherables = []
         world.people[0].skills = [SkillLevel(skill: .woodWorking, level: 1)]
@@ -64,6 +66,7 @@ import Testing
 
     @Test func wagePriorityAndFullPortions() {
         var world = World(seed: 5)
+        for i in world.houses.indices { world.houses[i].food = 30 } // fixture: independent of the D-429 start food
         world.queenFood = 20
         world.people[0].job = World.Job(kind: .teacher, buildingID: nil, skill: 0)
         world.people[0].workedToday = true
@@ -128,6 +131,7 @@ import Testing
 
     @Test func teacherAndPupilAttendAndWageIsPaid() {
         var world = World(seed: 77)
+        for i in world.houses.indices { world.houses[i].food = 30 } // fixture: independent of the D-429 start food
         world.people[1].kind = .child
         world.people[1].skills = [SkillLevel(skill: .woodGathering, level: 3)]
         let engine = GameEngine(world: world)
@@ -138,7 +142,9 @@ import Testing
         #expect(engine.world.people[1].skills.first?.level == 4)
         #expect(engine.world.people[0].workedToday)
         engine.advance(minutes: Balance.dinnerMinute - engine.world.minute)
-        #expect(engine.world.houses[0].food == 30)
+        // A collected egg (seeded animal stream) adds food independently of the wage logic under test.
+        let collectedEggs = engine.world.events.filter { $0.kind == .coopLifecycle && $0.facts.contains { $0.text == "collected" } }.count
+        #expect(engine.world.houses[0].food == 30 + collectedEggs * Balance.eggFood)
         #expect(engine.world.queenFood == 65)
     }
 
@@ -197,7 +203,7 @@ import Testing
         #expect(e.world.people[3].job?.studySkill == .stoneWorking)
     }
 
-    @Test func brickLearnersAreChosenBySavedSeed() throws {
+    @Test func brickLearnerIsDrawnAnewEachDaySeeded() throws {
         var selected = Set<ID>()
         for seed in UInt64(1)...12 {
             var w = World(seed: seed)
@@ -213,10 +219,6 @@ import Testing
             let choice = try #require(a.world.people.first { $0.job?.studySkill == .stoneWorking }?.id)
             #expect(choice == b.world.people.first { $0.job?.studySkill == .stoneWorking }?.id)
             #expect(a.world.rng == b.world.rng)
-            #expect(a.world.brickLearnerID == choice)
-            let resumed = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(a.world)))
-            resumed.assignJobs()
-            #expect(resumed.world.people.first { $0.job?.studySkill == .stoneWorking }?.id == choice)
             selected.insert(choice)
         }
         #expect(selected.count == 2)

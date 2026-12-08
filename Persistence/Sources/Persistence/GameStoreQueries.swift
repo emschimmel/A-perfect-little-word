@@ -80,8 +80,8 @@ extension GameStore {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
         do {
             let store = try GameStore(folder: folder)
-            try store.db.execute("UPDATE game_metadata SET name = ?, created_at = ?, last_played_at = ? WHERE id = 1",
-                                 [.text(name), .text(timestamp(now)), .text(timestamp(now))])
+            try store.db.execute("UPDATE game_metadata SET name = ?, village_name = ?, created_at = ?, last_played_at = ? WHERE id = 1",
+                                 [.text(name), .text(name), .text(timestamp(now)), .text(timestamp(now))])
             return GameSummary(id: id, name: name, createdAt: now, lastPlayedAt: now, day: 1)
         } catch {
             try? FileManager.default.removeItem(at: folder)
@@ -89,7 +89,7 @@ extension GameStore {
         }
     }
 
-    /// Lists the root's game folders without updating last-played timestamps.
+    /// Lists the root's games using only indexed metadata, without decoding saved worlds or updating timestamps.
     public static func listGames(in root: URL) throws -> [GameSummary] {
         guard FileManager.default.fileExists(atPath: root.path) else { return [] }
         let children = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isDirectoryKey])
@@ -99,28 +99,16 @@ extension GameStore {
             guard FileManager.default.fileExists(atPath: databaseURL.path) else { continue }
             let database = (try? SQLiteDatabase(path: databaseURL.path, readOnly: true))
                 ?? (try? SQLiteDatabase(path: databaseURL.path, readOnly: true, immutable: true))
-            guard let database else { continue }
-            let metadata = (try? database.query("SELECT game_id, name, created_at, last_played_at FROM game_metadata WHERE id = 1"))?.first
-            let saved = (try? database.query("SELECT day, saved_at FROM game WHERE id = 1"))?.first
-            var id = folder.lastPathComponent
-            var name = id
-            var createdAt = Date.distantPast
-            var lastPlayedAt = Date.distantPast
-            if let metadata, metadata.count == 4,
-               case .text(let storedID) = metadata[0], case .text(let storedName) = metadata[1],
-               case .text(let created) = metadata[2], case .text(let played) = metadata[3] {
-                id = storedID; name = storedName
-                createdAt = parseStoreTimestamp(created) ?? createdAt
-                lastPlayedAt = parseStoreTimestamp(played) ?? lastPlayedAt
-            }
-            var day = 1
-            if let saved, saved.count == 2, case .int(let savedDay) = saved[0] {
-                day = Int(savedDay)
-                if lastPlayedAt == .distantPast, case .text(let timestamp) = saved[1] {
-                    lastPlayedAt = parseStoreTimestamp(timestamp) ?? lastPlayedAt
-                }
-            }
-            games.append(GameSummary(id: id, name: name, createdAt: createdAt, lastPlayedAt: lastPlayedAt, day: day))
+            guard let database,
+                  let row = (try? database.query("SELECT game_id, village_name, created_at, last_played_at, day, population, season, is_game_over FROM game_metadata WHERE id = 1"))?.first,
+                  row.count == 8,
+                  case .text(let id) = row[0], case .text(let name) = row[1],
+                  case .text(let createdText) = row[2], case .text(let playedText) = row[3],
+                  case .int(let day) = row[4], case .int(let population) = row[5],
+                  case .text(let season) = row[6], case .int(let isGameOver) = row[7],
+                  let createdAt = parseStoreTimestamp(createdText), let lastPlayedAt = parseStoreTimestamp(playedText) else { continue }
+            games.append(GameSummary(id: id, name: name, createdAt: createdAt, lastPlayedAt: lastPlayedAt,
+                                     day: Int(day), population: Int(population), season: season, isGameOver: isGameOver != 0))
         }
         return games.sorted { $0.lastPlayedAt == $1.lastPlayedAt ? $0.id < $1.id : $0.lastPlayedAt > $1.lastPlayedAt }
     }
@@ -144,7 +132,8 @@ extension GameStore {
         let primary = folder.appendingPathComponent("game.sqlite")
         let backups = folder.appendingPathComponent("backups")
         let names = (try? FileManager.default.contentsOfDirectory(atPath: backups.path)) ?? []
-        let candidates = names.filter { $0.hasPrefix("game-") && $0.hasSuffix(".sqlite") }.sorted(by: >)
+        let candidates = names.filter { ($0.hasPrefix("game-") || $0.hasPrefix("game-over-")) && $0.hasSuffix(".sqlite") }
+            .sorted { backupSortKey($0) > backupSortKey($1) }
         var selected: URL?
         for name in candidates {
             let candidate = backups.appendingPathComponent(name)
@@ -154,6 +143,8 @@ extension GameStore {
             guard checkRows.first?.first == .text("ok") else { continue }
             guard let versionValue = versionRows.first?.first, case .int(let version) = versionValue,
                   version <= Int64(schemaVersion) else { continue }
+            let savedState = (try? candidateDB.query("SELECT day FROM game WHERE id = 1")) ?? []
+            guard savedState.first?.first != nil else { continue }
             selected = candidate
             break
         }
@@ -184,6 +175,10 @@ extension GameStore {
         }
         return destination
     }
+}
+
+func backupSortKey(_ name: String) -> String {
+    name.hasPrefix("game-over-") ? String(name.dropFirst("game-over-".count)) : String(name.dropFirst("game-".count))
 }
 
 private func parseStoreTimestamp(_ value: String) -> Date? {

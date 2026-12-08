@@ -19,8 +19,15 @@ Status: `Decided` (D-51, D-388), related D-04/D-33
 - Children cannot buy anything at the market (D-87).
 - Selling takes a full day, buying takes no time, and sellers cannot sell what
   they do not have. Trading skill affects the seller's income (D-33).
-- No limit to market stalls/seller slots; multiple eligible workers may sell
-  (D-359, overrides D-312 market-slot limits).
+- D-432 (supersedes D-359's "no limit"): a market has at most 10 sale places.
+  D-433 assigns 4 priority places (one each for food, wood, stone and iron) and
+  6 free places. A matching-kind seller has precedence for its priority place
+  while present; if no matching seller is present, any other seller without a
+  place may use it first-come, first-served. Free places are also first-come,
+  first-served. When potential offers exceed all markets' places, another market
+  is built (existing construction trigger). The last market never collapses from
+  disuse; extra markets collapse after 2 unused days (D-31). Multi-market seller
+  routing is still TODO(design): only the first market trades.
 - A seller who works at the market with goods offered qualifies for the
   day-end trading skill roll even if nothing sells; merely buying does not
   qualify (D-270/D-280).
@@ -105,8 +112,8 @@ Status: `Decided` (D-51, D-388), related D-04/D-33
   arrival; if the carrier dies in transit they transfer without loss to that
   carrier's household stock, and if only interrupted the carrier keeps them
   (D-364).
-- Each seller has own stall and may offer different quantities; no market stall
-  limit (D-355/D-359). Price uses D-267/D-361.
+- Sellers may offer different quantities; market place limits and priority
+  assignment follow D-432/D-433. Price uses D-267/D-361.
 - Buyer choice: prefer lowest D-267 price; on a price tie use saved seeded RNG
   weighted by `1 + 0.01 * tradingSkill` per seller (D-356/D-362). Worker
   purchase ordering: first come, first served; ties random seeded (D-360).
@@ -122,3 +129,16 @@ Status: `Decided` (D-51, D-388), related D-04/D-33
 
 These fields are not in `shared/data-contract.md` yet; propose a versioned
 addition rather than reading market state in the view.
+
+## D-433 priority places
+
+Each market has 4 priority places (one each for food, wood, stone and iron) and 6
+free places. A matching-kind seller has precedence for its priority place while
+present. If no matching seller is present, another seller without a place may
+use the unclaimed place first-come, first-served; free places are first-come,
+first-served too. Do not invent an arrival-time tiebreaker.
+
+The snapshot does not expose a seller-to-place/offer association. The App must
+not infer or claim which seller occupies which place; show allocation only after
+a versioned contract change exposes it. Market overview fields remain a
+versioned contract requirement (see above).

@@ -62,7 +62,7 @@ Gathering/hunting sight radius in standard house-widths:
 | Food per child per day | 5 | D-43 |
 | Food per queen per day | 20 | D-43 |
 | Morning / evening food | adult 5 / 5; child 2 / 3; queen 10 / 10 | D-158/D-159 |
-| Starting food per house | 30 | D-42 |
+| Starting food per house | 4 days × residents' daily need (2 adults = 80) | D-429 (was 30, D-42) |
 | Food in a newly built house after game start | 0 | D-155 |
 | Ordinary food spoilage | None in v1 at any storage location; uncollected coop overflow food expires after 2 days | D-83/D-156/D-157 |
 | Starting food in main building | 100 | D-43 |

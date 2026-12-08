@@ -150,8 +150,12 @@ struct ContentView: View {
         }
         .sheet(isPresented: $showDetails, onDismiss: { selection = nil }) {
             if let selection {
-                EntityDetails(selection: selection, controller: controller, style: visualStyle, close: { showDetails = false }) { id in
-                    followWorkerID = id; section = .map; showDetails = false
+                if let id = MarketInteriorPresentation.marketID(for: selection, in: snapshot) {
+                    MarketInteriorPopup(controller: controller, id: id, style: visualStyle)
+                } else {
+                    EntityDetails(selection: selection, controller: controller, style: visualStyle, close: { showDetails = false }) { id in
+                        followWorkerID = id; section = .map; showDetails = false
+                    }
                 }
             }
         }

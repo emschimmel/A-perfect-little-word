@@ -7,6 +7,7 @@ import Testing
         var first: GameEngine?
         for seed in UInt64(0)..<100 {
             var world = World(seed: seed)
+        for i in world.houses.indices { world.houses[i].food = 30 } // fixture: independent of the D-429 start food
             world.houses[0].level = 3
             let engine = GameEngine(world: world)
             engine.checkBirths()

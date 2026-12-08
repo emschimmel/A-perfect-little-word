@@ -133,6 +133,8 @@ public enum Balance {
     static let firstMarketWorkUnits = 100 // D-311
     static let builderBaseWorkUnits = 100 // D-268
     static let marketUnusedDaysBeforeCollapse = 2 // D-31/D-283
+    static let marketOfferSlots = 10 // D-432: sale places per market
+    static let marketPriorityKinds: [ResourceKind] = [.food, .wood, .stone, .iron] // D-433: one priority place each
     static let marketFoodReserveDays = 2 // D-408
     static let basicMarketPrice = 10
     static let marketPriceScale = 100
@@ -143,7 +145,6 @@ public enum Balance {
     // Population (D-326, D-327, D-329, D-90/D-389)
     static let birthChance = 0.10
     static let strictChildLimit = 2
-    static let movingFoodDays = 2 // D-118/D-133
     static let adoptionFee = 100 // D-45
     static let extremeChildPenalty = 1000 // D-92/D-237
 
@@ -160,6 +161,9 @@ public enum Balance {
     // Coop (D-55/D-395).
     static let coopStarterHens = 4
     static let chickenGroupMaximum = 3 // D-395
+    /// D-428: extra cost factor for a step onto a cell that is (cats/mice) not, or (other animals) is, next to a house.
+    /// TODO(design): exact distance weight; 0.5 is a simple placeholder, not a decided value.
+    static let animalHouseSideWeight = 0.5
     static let chickenFamilyProximity = 1 // TODO(design): how close is a chick to its mother, in grid cells? D-55/D-409
     static let chickenMoveMaxInterval = 120 // D-410; TODO(design): movement interval distribution?
     static let chickenForageRadius = 3 // TODO(design): how far is "near" houses (D-59)?
@@ -194,7 +198,7 @@ public enum Balance {
     public static let adultFoodPerDay = 10
     public static let childFoodPerDay = 5
     public static let queenFoodPerDay = 20
-    public static let startFoodPerHouse = 30
+    public static let startFoodDaysPerHouse = 4 // D-429: food for all of a starter house's residents
     public static let startFoodMainBuilding = 100
     // D-417: weights in ten-thousandths; queen risk is always zero.
     static let riskMaximum = 6
@@ -207,7 +211,6 @@ public enum Balance {
     static let riskBuildFoodTolerancePerLevel = 0.17
     static let riskJobFoodTolerancePerLevel = 0.15
     static let riskUpgradeEarlySlotsPerLevel = 0.21
-    static let riskMoveFoodTolerancePerLevel = 0.20
     // TODO(design): nonlinear effects keep a strict queen near the zero-risk baseline.
     static let riskEffectReference = 4.98 // D-417: 6 × (0.33 + 0.50)
     static let riskBuildSkillMarginPerLevel = 1.0

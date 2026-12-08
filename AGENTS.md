@@ -282,7 +282,7 @@ the current machine, say so.
   school, one wood/iron/stone gatherer office, one hunting office, all level 1.
   The draft's starting list contains no farm or market.
 - School exists at start and never collapses from disuse; markets collapse after 2
-  unused days (D-31). Trading requires a market (D-33).
+  unused days (D-31) except the last remaining market (D-432); a market has at most 10 sale places. Trading requires a market (D-33).
 - Main building never collapses. A house collapses only when no workers live in it
   after 2 days with no one living in it (D-36). No house for 2 days → worker
   death; four consecutive missed meals → death regardless of money (D-165);
@@ -294,8 +294,9 @@ the current machine, say so.
   `roles/specs/population-lifecycle.md` for deadlines. No designated first teacher;
   appoint/volunteer when beneficial (D-38).
 - Base rates: adult eats 10 food/day, child eats 5 food/day, queen eats 20
-  food/day (D-39, D-43). At game start each house has 30 food and the main
-  building has 100 food (D-42, D-43). Gatherers get 20 resources/day (D-40); farm and
+  food/day (D-39, D-43). At game start each starter house has food for 4 days for all
+  its residents (2 adults = 80, D-429, superseding D-42) and the main
+  building has 100 food (D-43). Gatherers get 20 resources/day (D-40); farm and
   crafting output use the per-worker D-76 formulas and D-342 main-building
   bonus, with 10 input per crafting
   worker when available.

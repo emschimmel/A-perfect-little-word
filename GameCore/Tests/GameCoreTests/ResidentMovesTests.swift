@@ -10,51 +10,25 @@ import Testing
         w.nextID += 1
         return w
     }
-    @Test func newAdultMovesAtMidnightTakingFoodAndLeavingReserve() {
+    @Test func newAdultMovesAtMidnightTakingNothing() {
         let e = GameEngine(world: fixture())
         let id = e.world.people[0].id, destination = e.world.houses[2].id
         e.advance(minutes: Balance.minutesPerDay - 1)
         #expect(e.world.people.first { $0.id == id }?.homeID != destination)
+        let sourceFood = e.world.houses[0].food, sourceBudget = e.world.houses[0].budget
         e.advance(minutes: 1)
         #expect(e.world.people.first { $0.id == id }?.homeID == destination)
-        #expect(e.world.houses[2].food == 20)
-    }
-    @Test func shortfallNeedsKnownPriceAndMoney() {
-        var w = fixture(); w.houses[0].food = 15
-        w.people.append(.init(id: w.nextID, name: "Kid", sex: .female, kind: .child, homeID: w.houses[2].id, skills: []))
-        w.people[w.people.count - 1].queenTransferred = true
-        w.people[2].isDead = true; w.people[3].isDead = true
-        let e = GameEngine(world: w)
-        e.resolveAdultMoves()
-        #expect(e.world.people[0].homeID == w.houses[0].id)
-        e.world.lastFoodPrice = 10
-        e.resolveAdultMoves()
-        #expect(e.world.people[0].homeID == w.houses[2].id)
-        #expect(e.world.houses[0].food == 10 && e.world.houses[0].budget == 50)
-        #expect(e.world.houses[2].food == 5 && e.world.houses[2].budget == 150)
-    }
-    @Test func voluntaryMoverWaitsForFoodWhenOnlyPriceIsKnown() {
-        var w = fixture(); w.houses[0].food = 15; w.lastFoodPrice = 10
-        let e = GameEngine(world: w)
-        e.resolveAdultMoves()
-        #expect(e.world.people[0].homeID == w.houses[0].id)
-        #expect(e.world.people[0].wantsOwnHome == true)
-        #expect(e.world.houses[0].food == 15 && e.world.houses[0].budget == 200)
-        e.world.houses[0].food = 30
-        e.resolveAdultMoves()
-        #expect(e.world.people[0].homeID == w.houses[2].id)
-        #expect(e.world.houses[2].food == 20)
+        #expect(e.world.houses[2].food == 0 && e.world.houses[2].budget == 0)
+        #expect(e.world.houses[0].food <= sourceFood && e.world.houses[0].budget >= sourceBudget)
     }
 
-    @Test func riskAllowsVoluntaryMoverToTakeCashForFoodShortfall() {
-        var w = fixture(); w.houses[0].food = 15; w.lastFoodPrice = 10
+    @Test func moverNeedsNoFoodOrMoneyAndTakesNone() {
+        var w = fixture(); w.houses[0].food = 15
         let e = GameEngine(world: w)
-        #expect(e.setGeneralRisk(6))
-        #expect(e.setHouseholdRisk(houseID: w.houses[0].id, 6))
         e.resolveAdultMoves()
         #expect(e.world.people[0].homeID == w.houses[2].id)
-        #expect(e.world.houses[0].food == 10 && e.world.houses[0].budget == 50)
-        #expect(e.world.houses[2].food == 5 && e.world.houses[2].budget == 150)
+        #expect(e.world.houses[0].food == 15 && e.world.houses[0].budget == 200)
+        #expect(e.world.houses[2].food == 0 && e.world.houses[2].budget == 0)
     }
 
     @Test func fullRiskyFamilyTransfersChildToOccupiedHomeWithoutExceedingCapacity() {

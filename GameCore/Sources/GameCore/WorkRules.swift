@@ -120,5 +120,5 @@ enum WorkRules {
     }
 }
 
-// TODO(design): Agree a task duration, exact skill tie-break, and the stock
+// D-427: a skill tie in task choice is a seeded draw (WorkDay.swift). TODO(design): task duration and the stock
 // thresholds that constitute survival or household demand (D-387/D-392).

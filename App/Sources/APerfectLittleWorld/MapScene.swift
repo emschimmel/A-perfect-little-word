@@ -30,13 +30,17 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     var onSelect: ((String?) -> Void)?
     private var lastData: Data?
     private var lastStyle: VisualStyle?
-    private struct WorkerMotion {
-        let worker: WorkerView
+    private struct RouteMotion {
+        let position: GridPoint
+        let route: [GridPoint]
+        let progress: Double
+        let stepMinutes: [Double]
+        let isDelayed: Bool
         var baselineTime: TimeInterval?
         let speed: Double
         let isPaused: Bool
     }
-    private var workerMotions: [ID: WorkerMotion] = [:]
+    private var motions: [String: RouteMotion] = [:]
     private let motionLock = NSRecursiveLock()
     private var mouseStart: NSPoint?
     private var lastMouse: NSPoint?
@@ -57,15 +61,22 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             camera.camera?.orthographicScale = oldCamera.camera?.orthographicScale ?? 9
         }
         motionLock.lock()
-        workerMotions = Dictionary(uniqueKeysWithValues: snapshot.workers.compactMap { worker in
-            guard worker.position != nil else { return nil }
-            return (worker.id, WorkerMotion(worker: worker, baselineTime: nil,
-                                            speed: snapshot.speed, isPaused: snapshot.isPaused))
+        motions = Dictionary(uniqueKeysWithValues: snapshot.workers.compactMap { worker in
+            guard let position = worker.position, !worker.isDead else { return nil }
+            return ("workerID:\(worker.id)", RouteMotion(position: position, route: worker.route,
+                progress: worker.routeProgress, stepMinutes: worker.routeStepMinutes,
+                isDelayed: worker.isRouteDelayed, baselineTime: nil,
+                speed: snapshot.speed, isPaused: snapshot.isPaused))
+        } + snapshot.animals.compactMap { animal in
+            guard let position = animal.position else { return nil }
+            return ("animalID:\(animal.id)", RouteMotion(position: position, route: animal.route,
+                progress: animal.routeProgress, stepMinutes: animal.routeStepMinutes,
+                isDelayed: false, baselineTime: nil, speed: snapshot.speed, isPaused: snapshot.isPaused))
         })
         scene = newScene
         pointOfView = camera
         delegate = self
-        updateWorkerPositions(at: 0)
+        updatePositions(at: 0)
         motionLock.unlock()
     }
 
@@ -73,30 +84,29 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         guard time.isFinite else { return }
         motionLock.lock()
         defer { motionLock.unlock() }
-        workerMotions = workerMotions.mapValues { motion in
-            guard motion.baselineTime == nil else { return motion }
-            return WorkerMotion(worker: motion.worker, baselineTime: time,
-                               speed: motion.speed, isPaused: motion.isPaused)
+        motions = motions.mapValues { motion in
+            var motion = motion
+            if motion.baselineTime == nil { motion.baselineTime = time }
+            return motion
         }
-        updateWorkerPositions(at: time)
+        updatePositions(at: time)
     }
 
-    private func updateWorkerPositions(at time: TimeInterval) {
+    private func updatePositions(at time: TimeInterval) {
         motionLock.lock()
         defer { motionLock.unlock() }
         guard let root = scene?.rootNode else { return }
-        for (id, motion) in workerMotions {
-            guard let node = root.childNode(withName: "workerID:\(id)", recursively: false),
-                  let position = motion.worker.position else { continue }
-            let route = motion.worker.route.isEmpty ? [position] : motion.worker.route
+        for (name, motion) in motions {
+            guard let node = root.childNode(withName: name, recursively: false) else { continue }
+            let route = motion.route.isEmpty ? [motion.position] : motion.route
             guard let pose = WorkerRouteInterpolator.position(
                 route: route,
-                progress: motion.worker.routeProgress,
-                stepMinutes: motion.worker.routeStepMinutes,
+                progress: motion.progress,
+                stepMinutes: motion.stepMinutes,
                 elapsedRealSeconds: motion.baselineTime.map { max(0, time - $0) } ?? 0,
                 speed: motion.speed,
                 isPaused: motion.isPaused,
-                isDelayed: motion.worker.isRouteDelayed
+                isDelayed: motion.isDelayed
             ) else { continue }
             node.position = SCNVector3(Float(pose.x), 0, Float(pose.y))
         }

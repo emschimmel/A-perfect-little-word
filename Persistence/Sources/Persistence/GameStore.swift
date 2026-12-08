@@ -23,7 +23,7 @@ public enum StoreError: Error { case corrupt(String), newerSchema(Int), noSave, 
 
 /// One game = one folder with `game.sqlite` and `backups/` (D-210–D-217).
 public final class GameStore {
-    public static let schemaVersion = 2
+    public static let schemaVersion = 3
     public static let maxBackups = 5          // D-217
 
     public let folder: URL
@@ -92,8 +92,11 @@ public final class GameStore {
         if case .int(let v)? = try db.query("SELECT version FROM schema_version").first?.first { current = Int(v) }
         if current > Self.schemaVersion { throw StoreError.newerSchema(current) }
         if current == Self.schemaVersion {
-            try db.transaction { try ensureV2Schema() }
-            try ensureGameMetadata()
+            try db.transaction {
+                try ensureV2Schema()
+                try ensureV3Schema()
+                try ensureGameMetadata()
+            }
             return
         }
         try db.transaction {
@@ -108,10 +111,12 @@ public final class GameStore {
                 """)
             }
             try ensureV2Schema()
+            if current < 3 { try ensureV3Schema() }
+            try ensureGameMetadata()
+            try db.execute("UPDATE game_metadata SET day = COALESCE((SELECT day FROM game WHERE id = 1), 1), last_played_at = COALESCE((SELECT saved_at FROM game WHERE id = 1), last_played_at) WHERE id = 1")
             try db.execute("DELETE FROM schema_version")
             try db.execute("INSERT INTO schema_version(version) VALUES (?)", [.int(Int64(Self.schemaVersion))])
         }
-        try ensureGameMetadata()
     }
 
     private func ensureV2Schema() throws {
@@ -147,16 +152,34 @@ public final class GameStore {
         try db.execute("CREATE TRIGGER IF NOT EXISTS event_subjects_no_delete BEFORE DELETE ON event_subjects BEGIN SELECT RAISE(ABORT, 'events are append-only'); END")
     }
 
+    private func ensureV3Schema() throws {
+        let columns = try db.query("PRAGMA table_info(game_metadata)").compactMap { row -> String? in
+            guard row.count > 1, case .text(let name) = row[1] else { return nil }
+            return name
+        }
+        let additions: [(String, String)] = [
+            ("village_name", "TEXT NOT NULL DEFAULT ''"),
+            ("day", "INTEGER NOT NULL DEFAULT 1"),
+            ("population", "INTEGER NOT NULL DEFAULT 0"),
+            ("season", "TEXT NOT NULL DEFAULT ''"),
+            ("is_game_over", "INTEGER NOT NULL DEFAULT 0")
+        ]
+        for (name, definition) in additions where !columns.contains(name) {
+            try db.execute("ALTER TABLE game_metadata ADD COLUMN \(name) \(definition)")
+        }
+        try db.execute("UPDATE game_metadata SET village_name = name WHERE village_name = ''")
+    }
+
     private func ensureGameMetadata(name: String? = nil, now: Date = Date()) throws {
         let gameID = folder.lastPathComponent
         try db.execute("""
-        INSERT OR IGNORE INTO game_metadata(id, game_id, name, created_at, last_played_at)
-        VALUES (1, ?, ?, ?, ?)
-        """, [.text(gameID), .text(name ?? gameID), .text(Self.timestamp(now)), .text(Self.timestamp(now))])
+        INSERT OR IGNORE INTO game_metadata(id, game_id, name, village_name, day, population, season, is_game_over, created_at, last_played_at)
+        VALUES (1, ?, ?, ?, 1, 0, '', 0, ?, ?)
+        """, [.text(gameID), .text(name ?? gameID), .text(name ?? gameID), .text(Self.timestamp(now)), .text(Self.timestamp(now))])
     }
 
-    /// Exact save in one transaction (D-211); a crash leaves the previous save intact.
-    public func save(_ g: SavedGame, now: Date = Date()) throws {
+    /// Exact save and full lightweight-index refresh in one transaction (D-211).
+    public func save(_ g: SavedGame, summary: GameSummaryData, now: Date = Date()) throws {
         try db.transaction {
             try db.execute("""
             INSERT OR REPLACE INTO game(id, day, minute_of_day, rng_seed, rng_state, is_paused, speed, world_json, saved_at, pending_minutes)
@@ -164,9 +187,36 @@ public final class GameStore {
             """, [.int(Int64(g.day)), .int(Int64(g.minuteOfDay)),
                   .int(Int64(bitPattern: g.rngSeed)), .int(Int64(bitPattern: g.rngState)),
                   .int(g.isPaused ? 1 : 0), .real(g.speed), .blob(g.worldJSON),
-                   .text(Self.timestamp(now)), .real(g.pendingMinutes)])
-            try db.execute("UPDATE game_metadata SET last_played_at = ? WHERE id = 1", [.text(Self.timestamp(now))])
+                  .text(Self.timestamp(now)), .real(g.pendingMinutes)])
+            guard summary.population >= 0 else { throw StoreError.corrupt("Population cannot be negative") }
+            try db.execute("""
+            UPDATE game_metadata SET name = ?, village_name = ?, day = ?, population = ?, season = ?,
+              is_game_over = ?, last_played_at = ? WHERE id = 1
+            """, [.text(summary.villageName), .text(summary.villageName), .int(Int64(g.day)),
+                  .int(Int64(summary.population)), .text(summary.season), .int(summary.isGameOver ? 1 : 0),
+                  .text(Self.timestamp(now))])
         }
+    }
+
+    /// Backward-compatible save for callers not yet passing index metadata.
+    /// Existing name, population, season and game-over state are preserved; day/time still update.
+    public func save(_ g: SavedGame, now: Date = Date()) throws {
+        guard let row = try db.query("SELECT village_name, population, season, is_game_over FROM game_metadata WHERE id = 1").first,
+              row.count == 4, case .text(let villageName) = row[0], case .int(let population) = row[1],
+              case .text(let season) = row[2], case .int(let isGameOver) = row[3] else {
+            throw StoreError.corrupt("Missing game summary metadata")
+        }
+        try save(g, summary: GameSummaryData(villageName: villageName, population: Int(population),
+                                             season: season, isGameOver: isGameOver != 0), now: now)
+    }
+
+    /// Saves the terminal state immediately and creates a pinned game-over recovery copy.
+    @discardableResult
+    public func saveGameOver(_ g: SavedGame, summary: GameSummaryData, now: Date = Date()) throws -> URL {
+        var terminal = summary
+        terminal.isGameOver = true
+        try save(g, summary: terminal, now: now)
+        return try makeGameOverBackup(now: now)
     }
 
     public func load() throws -> SavedGame {
@@ -179,20 +229,31 @@ public final class GameStore {
                          rngState: UInt64(bitPattern: state), isPaused: paused != 0, speed: speed, worldJSON: world, pendingMinutes: pending)
     }
 
-    /// Copies the checkpointed database into `backups/` and keeps the newest five (D-217).
+    /// Copies the checkpointed database into `backups/` and keeps the newest five completed-day copies (D-217).
     @discardableResult
     public func makeBackup(now: Date = Date()) throws -> URL {
-        let result = try db.query("PRAGMA wal_checkpoint(TRUNCATE)")
-        guard case .int(0)? = result.first?.first else { throw StoreError.corrupt("Could not checkpoint database for backup") }
-        try FileManager.default.createDirectory(at: backupsURL, withIntermediateDirectories: true)
-        let f = DateFormatter(); f.dateFormat = "yyyyMMdd-HHmmss-SSS"; f.locale = Locale(identifier: "en_US_POSIX")
-        let target = backupsURL.appendingPathComponent("game-\(f.string(from: now))-\(UUID().uuidString).sqlite")
-        try FileManager.default.copyItem(at: databaseURL, to: target)
+        let target = try createBackup(prefix: "game", now: now)
         let all = try FileManager.default.contentsOfDirectory(atPath: backupsURL.path)
-            .filter { $0.hasPrefix("game-") }.sorted()
+            .filter { $0.hasPrefix("game-") && !$0.hasPrefix("game-over-") && $0.hasSuffix(".sqlite") }.sorted()
         for old in all.dropLast(Self.maxBackups) {
             try FileManager.default.removeItem(at: backupsURL.appendingPathComponent(old))
         }
+        return target
+    }
+
+    /// Creates a pinned game-over copy which is not removed by completed-day backup rotation.
+    @discardableResult
+    public func makeGameOverBackup(now: Date = Date()) throws -> URL {
+        try createBackup(prefix: "game-over", now: now)
+    }
+
+    private func createBackup(prefix: String, now: Date) throws -> URL {
+        let result = try db.query("PRAGMA wal_checkpoint(TRUNCATE)")
+        guard case .int(0)? = result.first?.first else { throw StoreError.corrupt("Could not checkpoint database for backup") }
+        try FileManager.default.createDirectory(at: backupsURL, withIntermediateDirectories: true)
+        let formatter = DateFormatter(); formatter.dateFormat = "yyyyMMdd-HHmmss-SSS"; formatter.locale = Locale(identifier: "en_US_POSIX")
+        let target = backupsURL.appendingPathComponent("\(prefix)-\(formatter.string(from: now))-\(UUID().uuidString).sqlite")
+        try FileManager.default.copyItem(at: databaseURL, to: target)
         return target
     }
 
@@ -211,6 +272,7 @@ public final class GameStore {
     /// Latest backup, if any, for crash/corruption recovery.
     public func latestBackup() -> URL? {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: backupsURL.path)) ?? []
-        return names.filter { $0.hasPrefix("game-") }.sorted().last.map { backupsURL.appendingPathComponent($0) }
+        let candidates = names.filter { ($0.hasPrefix("game-") || $0.hasPrefix("game-over-")) && $0.hasSuffix(".sqlite") }
+        return candidates.sorted { backupSortKey($0) > backupSortKey($1) }.first.map { backupsURL.appendingPathComponent($0) }
     }
 }

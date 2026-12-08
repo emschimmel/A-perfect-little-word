@@ -3,8 +3,12 @@ import Foundation
 extension GameEngine {
     /// Daily birth checks (D-326/D-327/D-389). No stock is consumed.
     func checkBirths() {
+        // D-427: when several households qualify, the one with the most free slots goes first.
         let motherIDs = world.people.filter { !$0.isDead && $0.kind == .adult && $0.sex == .female }
-            .map(\.id).sorted()
+            .sorted { a, b in
+                let slotsA = freeSlots(homeID: a.homeID), slotsB = freeSlots(homeID: b.homeID)
+                return slotsA != slotsB ? slotsA > slotsB : a.id < b.id
+            }.map(\.id)
         for motherID in motherIDs {
             guard let mother = world.people.first(where: { $0.id == motherID }),
                   let home = world.houses.first(where: { $0.id == mother.homeID }) else { continue }
@@ -80,10 +84,18 @@ extension GameEngine {
         }
     }
 
+    func freeSlots(homeID: ID?) -> Int {
+        guard let house = world.houses.first(where: { $0.id == homeID }) else { return 0 }
+        return Balance.houseCapacity(level: house.level) - world.people.filter { !$0.isDead && $0.homeID == house.id }.count
+    }
+
     private func adoptionDestination(for childIndex: Int) -> Int? {
         let child = world.people[childIndex]
-        // TODO(design): when several households qualify, select the lowest ID.
-        return world.houses.indices.sorted { world.houses[$0].id < world.houses[$1].id }.first { index in
+        // D-427: the qualifying household with the most free slots wins; ties go to the lowest ID.
+        return world.houses.indices.sorted {
+            let a = freeSlots(homeID: world.houses[$0].id), b = freeSlots(homeID: world.houses[$1].id)
+            return a != b ? a > b : world.houses[$0].id < world.houses[$1].id
+        }.first { index in
             let house = world.houses[index]
             let residents = world.people.filter { !$0.isDead && $0.homeID == house.id }
             let food = residents.reduce(Balance.childFoodPerDay) {
@@ -104,7 +116,14 @@ extension GameEngine {
         return BuildingNames.pick(type: type, language: world.language ?? .english, used: used, rng: &world.rng)
     }
 
-    func generateChildName() -> String? {
+    /// Animal movement, timing and naming use their own stream derived from
+    /// (seed, day, minute, entity id), so they never consume the shared world RNG.
+    func animalRNG(_ id: ID, _ salt: UInt64) -> SplitMix64 {
+        SplitMix64.derived(seed: world.seed ^ (salt &* 0xA24B_AED4_963E_E407),
+                           (world.day - 1) * Balance.minutesPerDay + world.minute, Int(truncatingIfNeeded: id))
+    }
+
+    func generateChildName(animalStream: ID? = nil) -> String? {
         let parts = ["Ada", "Bram", "Cora", "Daan", "Eira", "Freya", "Gijs", "Hugo", "Iris", "Juno", "Kato", "Luna", "Mira", "Nora", "Odin", "Puck", "Ravi", "Sofie", "Tara", "Vera", "Willem", "Yara", "Zora"]
         let projectNames = [world.firstMarketProject?.building.name, world.constructionProject?.building.name,
                             world.deferredConstructionProject?.building.name].compactMap { $0 }
@@ -122,6 +141,10 @@ extension GameEngine {
             }
         }
         guard !candidates.isEmpty else { return nil }
+        if let animalStream {
+            var stream = animalRNG(animalStream, 11)
+            return candidates[Int.random(in: candidates.indices, using: &stream)]
+        }
         return candidates[Int.random(in: candidates.indices, using: &world.rng)]
     }
 }

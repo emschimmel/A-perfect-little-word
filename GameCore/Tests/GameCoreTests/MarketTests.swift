@@ -176,15 +176,59 @@ import Testing
         #expect(e.world.marketDay?.queenShoppingDone == true)
     }
 
-    @Test func unusedMarketCollapsesAfterTwoDays() {
+    @Test func lastMarketNeverCollapsesButExtraMarketDoes() throws {
         var w = fixture()
         for i in w.people.indices { w.people[i].skills = [] }
         for i in w.houses.indices { w.houses[i].food = 0 }
+        let first = try #require(w.buildings.first { $0.type == .market })
+        let position = try #require(w.newBuildingPosition())
+        w.buildings.append(.init(id: w.nextID, name: "Spare Bazaar", type: .market, position: position))
+        w.nextID += 1
         let engine = GameEngine(world: w)
         engine.advance(minutes: Balance.minutesPerDay)
-        #expect(engine.world.buildings.contains { $0.type == .market && $0.unusedDays == 1 })
+        #expect(engine.world.buildings.filter { $0.type == .market }.count == 2)
         engine.advance(minutes: Balance.minutesPerDay)
-        #expect(!engine.world.buildings.contains { $0.type == .market })
+        // D-432: only one of the two unused markets collapses; the last stays.
+        #expect(engine.world.buildings.filter { $0.type == .market }.count == 1)
+        engine.advance(minutes: 3 * Balance.minutesPerDay)
+        #expect(engine.world.buildings.filter { $0.type == .market }.count == 1)
+        _ = first
+    }
+
+    @Test func marketHasAtMostTenSalePlaces() {
+        #expect(Balance.marketOfferSlots == 10)
+        let e = GameEngine(world: fixture())
+        #expect(!e.marketPlacesShort())
+    }
+
+    @Test func unclaimedPriorityPlacesGoToWaitingSellers() throws {
+        var w = fixture()
+        let market = try #require(w.buildings.first { $0.type == .market }
+        )
+        let personTemplate = w.people[0], houseTemplate = w.houses[0]
+        w.people = []; w.houses = []
+        for _ in 0..<12 {
+            var h = houseTemplate
+            h.id = w.nextID; w.nextID += 1
+            h.food = 10_000
+            w.houses.append(h)
+            var p = personTemplate
+            p.id = w.nextID; w.nextID += 1
+            p.homeID = h.id
+            p.job = .init(kind: .market, buildingID: market.id, skill: 1)
+            w.people.append(p)
+        }
+        let e = GameEngine(world: w)
+        e.prepareMarketDay()
+        let offers = try #require(e.world.marketDay?.offers)
+        // 12 food sellers: 1 food priority + 6 free + the 3 unclaimed priority places.
+        #expect(offers.count == Balance.marketOfferSlots)
+        #expect(Set(offers.map(\.sellerID)).count == offers.count)
+        #expect(Set(offers.compactMap(\.stall)) == Set(0..<Balance.marketOfferSlots))
+        let stalls = e.snapshot.market?.stalls ?? []
+        #expect(stalls.count == 10)
+        #expect(stalls.allSatisfy { $0.sellerID != nil && $0.item == "food" })
+        #expect(stalls[0].priorityKind == .food && stalls[4].priorityKind == nil)
     }
 
     @Test func collapsedMarketCanBeRebuiltWithStandardCosts() throws {
@@ -312,7 +356,7 @@ import Testing
     @Test func sellerBuysPartialUpgradeStockWithProceedsButNotFromOwnHouse() throws {
         var w = fixture()
         let market = try #require(w.buildings.first { $0.type == .market })
-        w.houses[0].food = 30; w.houses[0].budget = 0
+        w.houses[0].food = 100; w.houses[0].budget = 0
         for i in [0, 2] {
             w.people[i].position = market.position
             w.people[i].job = .init(kind: .market, buildingID: market.id, skill: 1)

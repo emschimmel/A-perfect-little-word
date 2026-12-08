@@ -100,43 +100,108 @@ struct EntityDetails: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack { Text(title).font(.title2.bold()); Spacer(); Button(preferences.text("Sluit"), action: close).keyboardShortcut(.cancelAction) }
-            if let id, worker != nil || house != nil || building != nil {
-                EntityEditor(controller: controller, id: id, isWorker: worker != nil, currentName: title,
-                             appearance: house?.appearance ?? building?.appearance)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    if let id, worker != nil || house != nil || building != nil, worker?.isDead != true {
+                        EntityEditor(controller: controller, id: id, isWorker: worker != nil, currentName: title,
+                                     appearance: house?.appearance ?? building?.appearance)
+                    }
+                    if let worker {
+                        workerDetails(worker)
+                    } else if let house {
+                        houseDetails(house)
+                    } else if let building {
+                        buildingDetails(building)
+                    } else { Text(preferences.text("Dit object is niet meer beschikbaar.")) }
+                    Text(detailText("Unavailable values", preferences)).font(.caption).foregroundStyle(.secondary)
+                }.frame(maxWidth: .infinity, alignment: .leading)
             }
-            if let worker {
-                LabeledContent(preferences.text("Activiteit"), value: preferences.text(worker.activity.rawValue))
-                LabeledContent(preferences.text("Thuis"), value: worker.homeName ?? "—")
-                LabeledContent(preferences.text("Werkplek"), value: worker.workplaceName ?? "—")
-                LabeledContent(preferences.text("Vaardigheden"), value: worker.skills.map { "\(preferences.text($0.skill.rawValue)) \($0.level)" }.joined(separator: ", "))
-                Button(preferences.text("Volg op kaart")) { follow(worker.id) }.disabled(worker.isDead || (worker.position == nil && worker.insideBuildingID == nil))
-            } else if let house {
-                Button(preferences.text("Bekijk interieur")) { showInterior = true }
-                LabeledContent(preferences.text("Level"), value: "\(house.level)")
-                LabeledContent(preferences.text("Bewoners"), value: house.residentNames.joined(separator: ", "))
-                LabeledContent(preferences.text("Household risk"), value: "\(house.riskLevel)")
-                LabeledContent(preferences.text("Effective risk")) {
-                    Text(house.effectiveRisk, format: .number.precision(.fractionLength(2)))
-                }.help(preferences.text("Risk weights depend on queen strictness."))
-            } else if let building {
-                if building.type == .school {
-                    Button(preferences.text("Bekijk interieur")) { showInterior = true }
-                }
-                LabeledContent(preferences.text("Type"), value: preferences.text(building.type.rawValue))
-                LabeledContent(preferences.text("Level"), value: "\(building.level)")
-                LabeledContent(preferences.text("Status"), value: preferences.text(building.status.rawValue))
-            } else { Text(preferences.text("Dit object is niet meer beschikbaar.")) }
-        }.padding(20).frame(minWidth: 430)
+        }.padding(20).frame(minWidth: 480, idealWidth: 560, minHeight: 350, idealHeight: 580)
         .sheet(isPresented: $showInterior) {
             if let id {
                 BuildingInteriorPopup(controller: controller, id: id, isSchool: building?.type == .school, style: style)
             }
         }
     }
+
+    @ViewBuilder private func workerDetails(_ worker: WorkerView) -> some View {
+        LabeledContent(preferences.text("Geslacht"), value: preferences.text(worker.sex.rawValue))
+        LabeledContent(preferences.text("Leeftijd"), value: preferences.text(worker.kind.rawValue))
+        LabeledContent(detailText("Age in levels", preferences), value: "\(worker.age ?? 0)")
+        LabeledContent(preferences.text("Activiteit"), value: preferences.text(worker.activity.rawValue))
+        if let skill = worker.studyingSkill {
+            LabeledContent(detailText("Study target", preferences), value: preferences.text(skill.rawValue))
+        }
+        LabeledContent(preferences.text("Thuis"), value: DetailPresentation.home(worker, in: snapshot) ?? "0")
+        LabeledContent(preferences.text("Werkplek"), value: DetailPresentation.workplace(worker, in: snapshot, preferences: preferences) ?? "0")
+        LabeledContent(detailText("Earned yesterday", preferences), value: "\(worker.earnedYesterday ?? 0)")
+        LabeledContent(preferences.text("Vaardigheden"), value: worker.skills.isEmpty ? detailText("No skills", preferences) : worker.skills.map { "\(preferences.text($0.skill.rawValue)) \($0.level)" }.joined(separator: ", "))
+        Button(preferences.text("Volg op kaart")) { follow(worker.id) }.disabled(worker.isDead || (worker.position == nil && worker.insideBuildingID == nil))
+    }
+
+    @ViewBuilder private func houseDetails(_ house: HouseView) -> some View {
+        Button(preferences.text("Bekijk interieur")) { showInterior = true }
+        LabeledContent(preferences.text("Level"), value: "\(house.level)")
+        LabeledContent(preferences.text("Plek"), value: "\(house.residentIDs.count) / \(house.capacity)")
+        LabeledContent(preferences.text("Bewoners"), value: list(house.residentNames, empty: "No residents"))
+        LabeledContent(preferences.text("Budget"), value: "\(house.householdBudget) \(preferences.text("munten"))")
+        LabeledContent(preferences.text("Voorraad"), value: house.inventory.isEmpty ? detailText("No stock", preferences) : house.inventory.map { "\(preferences.text($0.resource.rawValue)): \($0.amount)" }.joined(separator: ", "))
+        LabeledContent(detailText("Tax per day", preferences), value: "\(house.taxPerDay)")
+        LabeledContent(detailText("Starvation warning", preferences), value: yesNo(house.isStarving))
+        LabeledContent(preferences.text("Katten"), value: "0")
+        LabeledContent(preferences.text("Household risk"), value: "\(house.riskLevel)")
+        LabeledContent(preferences.text("Effective risk")) {
+            Text(house.effectiveRisk, format: .number.precision(.fractionLength(2)))
+        }.help(preferences.text("Risk weights depend on queen strictness."))
+    }
+
+    @ViewBuilder private func buildingDetails(_ building: BuildingView) -> some View {
+        if building.type == .school {
+            Button(preferences.text("Bekijk interieur")) { showInterior = true }
+        }
+        LabeledContent(preferences.text("Type"), value: preferences.text(building.type.rawValue))
+        LabeledContent(preferences.text("Level"), value: "\(building.level)")
+        LabeledContent(preferences.text("Werkers"), value: "\(building.assignedWorkerIDs.count) / \(building.workerCapacity)")
+        LabeledContent(detailText("Assigned workers", preferences), value: names(building.assignedWorkerIDs, empty: "No workers"))
+        LabeledContent(preferences.text("Duur"), value: "\(DetailPresentation.duration(building, in: snapshot) ?? 0)")
+            .help(detailText(DetailPresentation.duration(building, in: snapshot) == nil ? "Duration unavailable" : "Unused days", preferences))
+        LabeledContent(preferences.text("Status"), value: preferences.text(building.status.rawValue))
+        if let progress = building.upgradeProgress {
+            LabeledContent(detailText("Upgrade progress", preferences)) { Text(progress, format: .percent.precision(.fractionLength(0))) }
+        }
+        if let target = building.upgradeTargetLevel { LabeledContent(detailText("Upgrade target", preferences), value: "\(target)") }
+        if let school = snapshot.school, school.buildingID == building.id {
+            LabeledContent(detailText("School session", preferences), value: yesNo(school.isInSession))
+            LabeledContent(detailText("Teachers", preferences), value: names(school.teacherIDs, empty: "No workers"))
+            LabeledContent(detailText("Pupils", preferences), value: names(school.pupilIDs, empty: "No residents"))
+            LabeledContent(detailText("Playground", preferences), value: names(school.playgroundIDs, empty: "No residents"))
+        }
+        if let market = snapshot.market, market.buildingID == building.id {
+            LabeledContent(detailText("Market open", preferences), value: yesNo(market.isOpen))
+            LabeledContent(detailText("Prices", preferences), value: market.prices.isEmpty ? detailText("No prices", preferences) : market.prices.map { "\(preferences.text($0.item)): \($0.price)" }.joined(separator: ", "))
+        }
+        if let coop = snapshot.coops.first(where: { $0.buildingID == building.id }) {
+            LabeledContent(detailText("Uncollected eggs", preferences), value: "\(coop.eggsUncollected)")
+            LabeledContent(detailText("Broody days left", preferences), value: "\(coop.broodyDaysLeft)")
+            Text(detailText("Animals", preferences)).font(.headline)
+            if coop.animals.isEmpty { Text(detailText("No animals", preferences)).foregroundStyle(.secondary) }
+            ForEach(Array(coop.animals.enumerated()), id: \.offset) { _, animal in
+                DisclosureGroup(animal.name) {
+                    LabeledContent(preferences.text("Type"), value: detailText(DetailPresentation.animalType(animal), preferences))
+                    LabeledContent(detailText("Mother", preferences), value: animal.motherName ?? "0")
+                    LabeledContent(detailText("Broody", preferences), value: yesNo(animal.isBroody))
+                }
+            }
+        }
+    }
+
+    private func yesNo(_ value: Bool) -> String { detailText(value ? "Yes" : "No", preferences) }
+    private func list(_ values: [String], empty: String) -> String { values.isEmpty ? detailText(empty, preferences) : values.joined(separator: ", ") }
+    private func names(_ ids: [ID], empty: String) -> String { list(DetailPresentation.workerNames(ids, in: snapshot), empty: empty) }
     private var parts: [String] { selection.split(separator: ":").map(String.init) }
     private var id: ID? { parts.count == 2 ? ID(parts[1]) : nil }
     private var worker: WorkerView? { guard parts.first == "worker", let id else { return nil }; return snapshot.workers.first { $0.id == id } }
     private var house: HouseView? { guard parts.first == "house", let id else { return nil }; return snapshot.houses.first { $0.id == id } }
     private var building: BuildingView? { guard parts.first == "building", let id else { return nil }; return snapshot.buildings.first { $0.id == id } }
-    private var title: String { worker?.name ?? house?.name ?? building?.name ?? building?.type.rawValue ?? "Details" }
+    private var title: String { worker?.name ?? house?.name ?? building?.name ?? building.map { preferences.text($0.type.rawValue) } ?? preferences.text("Details") }
 }

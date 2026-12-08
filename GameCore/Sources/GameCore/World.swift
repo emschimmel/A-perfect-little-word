@@ -178,7 +178,7 @@ public struct World: Codable, Sendable {
     }
     var lastFoodPrice: Int? = nil
     var acceleratedChildIDs: [ID]? = nil
-    var brickLearnerID: ID? = nil // D-413/D-412; retained until the learner is no longer eligible.
+    var brickLearnerID: ID? = nil // Obsolete since D-427 (drawn anew daily); kept so old saves decode.
     var generalRiskLevel: Int? = nil // D-417; nil in older saves means zero.
     var strictness: QueenStrictness = .friendly
     var pendingChildMoves: [PendingChildMove] = []
@@ -231,9 +231,9 @@ public struct World: Codable, Sendable {
         let villageName = name()
         let queenName = name()
         let main = Building(id: allocateID(), name: buildingName(.main), type: .main, position: StarterLayout.main)
-        let houses = (1...2).map { index in
+        var houses = (1...2).map { index in
             House(id: allocateID(), name: buildingName(.house), position: StarterLayout.houses[index - 1],
-                  food: Balance.startFoodPerHouse,
+                  food: 0,
                   budget: Balance.starterCoinsPerAdult * Balance.starterHouseCapacity)
         }
         let types: [BuildingType] = [.school, .woodGathererOffice, .ironGathererOffice,
@@ -254,6 +254,10 @@ public struct World: Codable, Sendable {
                 people.append(Person(id: allocateID(), name: name(), sex: sex, kind: .adult,
                                      homeID: house.id, skills: skills))
             }
+        }
+        for index in houses.indices { // D-429: resident count x daily need x days
+            houses[index].food = people.filter { $0.homeID == houses[index].id }
+                .reduce(0) { $0 + ($1.kind == .adult ? Balance.adultFoodPerDay : Balance.childFoodPerDay) } * Balance.startFoodDaysPerHouse
         }
         var ordinal = 0
         var gatherables: [Gatherable] = []
@@ -311,6 +315,41 @@ public struct World: Codable, Sendable {
         }
         let progress = journey.remainingOnEdge > 0 ? min(max(1 - journey.remainingOnEdge / steps[0], 0), 0.999999) : 0
         return (progress, steps)
+    }
+
+    /// Derived animal positions and walking data (D-428); animals never use the road bonus.
+    func animalViews() -> [AnimalView] {
+        func timing(_ journey: AnimalJourney?, speed: Double) -> (route: [GridPoint], progress: Double, steps: [Double]) {
+            guard let journey, journey.next >= 1, journey.next < journey.points.count else { return ([], 0, []) }
+            let points = Array(journey.points[(journey.next - 1)...])
+            let steps = zip(points, points.dropFirst()).map { a, b -> Double in
+                (a.x != b.x && a.y != b.y ? 2.0.squareRoot() : 1.0) * Balance.walkingMinutesPerHouseWidth * speed
+            }
+            let progress = journey.remaining > 0 ? min(max(1 - journey.remaining / steps[0], 0), 0.999999) : 0
+            return (points, progress, steps)
+        }
+        var views: [AnimalView] = []
+        for cat in cats.sorted(by: { $0.id < $1.id }) {
+            let t = timing(cat.journey, speed: 1)
+            views.append(AnimalView(id: cat.id, name: cat.name, kind: .cat, position: cat.position, route: t.route, routeProgress: t.progress, routeStepMinutes: t.steps))
+        }
+        for mouse in mice.sorted(by: { $0.id < $1.id }) {
+            let t = timing(mouse.journey, speed: Balance.mouseSpeedFactor)
+            views.append(AnimalView(id: mouse.id, name: nil, kind: .mouse, position: mouse.position, route: t.route, routeProgress: t.progress, routeStepMinutes: t.steps))
+        }
+        for coop in coops {
+            for bird in coop.animals.sorted(by: { $0.id < $1.id }) {
+                guard let group = coop.foragingGroups?.first(where: { $0.animalIDs.contains(bird.id) }) else { continue }
+                let kind: AnimalKind = bird.kind == .rooster ? .rooster : (bird.kind == .hen ? .hen : .chick)
+                var route: [GridPoint] = [], progress = 0.0, steps: [Double] = []
+                if let from = group.movedFrom, let at = group.movedAtMinute, minute - at < 1, from != group.position {
+                    let step = (from.x != group.position.x && from.y != group.position.y ? 2.0.squareRoot() : 1.0) * Balance.walkingMinutesPerHouseWidth
+                    route = [from, group.position]; steps = [step]; progress = 0
+                }
+                views.append(AnimalView(id: bird.id, name: bird.name, kind: kind, position: route.first ?? group.position, route: route, routeProgress: progress, routeStepMinutes: steps))
+            }
+        }
+        return views
     }
 
     func effectiveRisk(for house: House) -> Double {
@@ -388,20 +427,29 @@ public struct World: Codable, Sendable {
             hasFallenLeaves: season == .autumn, hasBirdNests: season == .spring,
             hasPondSwimmers: season == .summer, babyAnimalBoost: season == .spring)
         // Court animation and staffing are outside this first simulation slice.
-        let castle = CastleView(position: main.position, bridge: .closed, bridgeMinutesLeft: 0, queenRoom: .throneRoom,
+        let castle = CastleView(id: main.id, name: main.name, level: mainLevel, position: main.position, bridge: .closed, bridgeMinutesLeft: 0, queenRoom: .throneRoom,
             queenActivityText: "At home", queenTargetBuildingID: nil,
             rooms: CastleRoom.allCases.map { CastleRoomView(room: $0, staff: [], chestCount: 0) },
             jester: nil, appearance: main.appearance ?? appearance)
-        return WorldSnapshot(schemaVersion: 9, generalRiskLevel: generalRiskLevel ?? 0, day: day,
+        return WorldSnapshot(schemaVersion: 12, generalRiskLevel: generalRiskLevel ?? 0, day: day,
             dayProgress: Double(minute) / Double(Balance.minutesPerDay), isPaused: false, speed: 1,
             season: seasonView, roads: StarterLayout.sorted(Set(roads)), squareCells: StarterLayout.sorted(Set(squareCells)), workers: workerViews, houses: houseViews, buildings: buildingViews,
             castle: castle, queen: QueenView(name: queenName, mainBuildingLevel: mainLevel,
                 moneySpentTotal: queenSpent, moneyEarnedTotal: queenEarned, spentToday: queenSpentToday, food: queenFood, strictness: strictness),
             market: buildings.first { $0.type == .market }.map { market in
-                MarketView(id: market.id, buildingID: market.id, prices: marketDay?.offers.map {
+                // Offers belong to the trading market (marketDay.buildingID); other markets have no offers.
+                let day = marketDay?.buildingID == market.id ? marketDay : nil
+                return MarketView(id: market.id, buildingID: market.id, prices: day?.offers.map {
                     ItemPrice(item: $0.resource.rawValue, price: $0.price)
-                } ?? [], workerIDs: marketDay?.offers.map(\.sellerID) ?? [],
-                    isOpen: marketDay != nil && minute >= Balance.workStartMinute && minute < (marketDay?.closeMinute ?? 0), unusedDays: market.unusedDays)
+                } ?? [], workerIDs: day?.offers.map(\.sellerID) ?? [],
+                    isOpen: day != nil && minute >= Balance.workStartMinute && minute < (day?.closeMinute ?? 0), unusedDays: market.unusedDays,
+                    stalls: (0..<Balance.marketOfferSlots).map { index in
+                        let offer = day?.offers.first { $0.stall == index }
+                        return MarketStallView(index: index,
+                            priorityKind: index < Balance.marketPriorityKinds.count ? Balance.marketPriorityKinds[index] : nil,
+                            sellerID: offer?.sellerID, item: offer.map { $0.tool?.rawValue ?? $0.farmItem?.rawValue ?? $0.resource.rawValue },
+                            price: offer?.price)
+                    })
             }, school: buildings.first { $0.type == .school }.map {
                 let schoolID = $0.id
                 let teachers = people.filter { !$0.isDead && $0.job?.kind == .teacher && $0.job?.buildingID == schoolID && $0.job?.finished == false }.map(\.id)
@@ -418,7 +466,7 @@ public struct World: Codable, Sendable {
                             isBroody: coop.eggs.contains { $0.broodyHenID == bird.id })
                     }, eggsUncollected: coop.eggs.count,
                     broodyDaysLeft: coop.eggs.compactMap { $0.hatchDay }.map { max(0, $0 - day) }.min() ?? 0)
-            }, resourceTotals: ResourceKind.allCases.map { kind in
+            }, animals: animalViews(), resourceTotals: ResourceKind.allCases.map { kind in
                 ResourceAmount(resource: kind, amount: (marketDay?.offers.filter { $0.resource == kind }.reduce(0) { $0 + $1.remaining } ?? 0) + (kind == .food ? (marketDay?.queenFood ?? 0) : (kind == .wood ? (marketDay?.queenWood ?? 0) : (kind == .iron ? (marketDay?.queenIron ?? 0) : (kind == .stone ? (marketDay?.queenStone ?? 0) : (kind == .luxury ? ((marketDay?.queenTools.count ?? 0) + (marketDay?.queenBricks ?? 0) + (marketDay?.queenFarmItems?.count ?? 0)) : 0))))) + people.reduce(0) { $0 + ($1.carriedResource == kind ? $1.carriedAmount : 0) + (kind == .wood ? ($1.carriedUpgradeWood ?? 0) : 0) + (kind == .iron ? ($1.carriedUpgradeIron ?? 0) : 0) + (kind == .stone ? ($1.carriedCraftStone ?? 0) : 0) + (kind == .luxury ? $1.tools.count + $1.carriedTools.count + $1.carriedBricks + ($1.carriedFarmItems?.count ?? 0) : 0) } + houses.reduce(kind == .food ? queenFood : (kind == .wood ? queenWood : (kind == .iron ? queenIron : (kind == .stone ? queenStone : (kind == .luxury ? queenGoods + queenNails + queenBricks + queenFences + queenGrindingStones + queenTools.count : 0))))) { total, house in
                     switch kind {
                     case .food: return total + house.food

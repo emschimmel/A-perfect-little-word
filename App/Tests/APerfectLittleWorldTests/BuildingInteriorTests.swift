@@ -50,7 +50,7 @@ struct BuildingInteriorTests {
                 #expect(scene.rootNode.childNode(withName: "blackboard:0", recursively: true) != nil)
                 #expect(scene.rootNode.childNode(withName: "blackboard:2", recursively: true) != nil)
                 #expect((scene.rootNode.childNode(withName: "select:floor:\(floor + 1)", recursively: true) != nil) == (floor < 3))
-                #expect((scene.rootNode.childNode(withName: "select:floor:\(floor - 1)", recursively: true) != nil) == (floor > 0))
+                #expect((scene.rootNode.childNode(withName: "select:floor:\(floor - 1)", recursively: true) != nil) == true)
                 #expect(scene.rootNode.childNode(withName: "mapCamera", recursively: false)?.camera?.usesOrthographicProjection == true)
             }
             for floor in 0..<3 {
@@ -60,6 +60,37 @@ struct BuildingInteriorTests {
                 #expect((scene.rootNode.childNode(withName: "bath", recursively: true) != nil) == (floor == 1))
             }
         }
+    }
+
+    @Test func exteriorNavigationAndSnapshotOccupancy() throws {
+        var snapshot = MockWorldSnapshot.make()
+        let child = snapshot.workers.firstIndex { $0.kind == .child }!
+        snapshot.school?.playgroundIDs = [snapshot.workers[child].id]
+        snapshot.workers[child].position = snapshot.buildings[1].position
+        snapshot.workers[child].insideBuildingID = nil
+        snapshot.workers[child].activity = .playing
+        let school = BuildingInteriorBuilder(snapshot: snapshot, id: 105, isSchool: true, floor: -1, style: .lowPoly)
+        let scene = school.build()
+        for name in ["swing", "slide", "seesaw", "select:floor:0"] {
+            #expect(scene.rootNode.childNode(withName: name, recursively: true) != nil)
+        }
+        #expect(scene.rootNode.childNode(withName: "occupant:\(snapshot.workers[child].id):playing", recursively: true) != nil)
+        #expect(school.displayFloor(for: snapshot.workers[child]) == -1)
+        let ground = BuildingInteriorBuilder(snapshot: snapshot, id: 105, isSchool: true, floor: 0, style: .lowPoly).build()
+        #expect(ground.rootNode.childNode(withName: "select:floor:-1", recursively: true) != nil)
+        snapshot.school?.playgroundIDs = []
+        #expect(BuildingInteriorBuilder(snapshot: snapshot, id: 105, isSchool: true, floor: -1, style: .lowPoly).playgroundPeople.isEmpty)
+
+        let houseID = snapshot.houses[0].id
+        snapshot.houses[0].residentIDs.append(snapshot.workers[child].id)
+        let garden = BuildingInteriorBuilder(snapshot: snapshot, id: houseID, isSchool: false, floor: -1, style: .lowPoly)
+        for name in ["barbecue", "gardenTable", "swing", "slide", "sandbox", "select:floor:0"] {
+            #expect(garden.build().rootNode.childNode(withName: name, recursively: true) != nil)
+        }
+        #expect(garden.listedPeople.contains { $0.id == snapshot.workers[child].id })
+        #expect(garden.displayFloor(for: snapshot.workers[child]) == nil)
+        snapshot.houses[0].residentIDs.removeAll { $0 == snapshot.workers[child].id }
+        #expect(BuildingInteriorBuilder(snapshot: snapshot, id: houseID, isSchool: false, floor: -1, style: .lowPoly).build().rootNode.childNode(withName: "sandbox", recursively: true) == nil)
     }
 
     @MainActor @Test func renderedStairIsSelectable() throws {

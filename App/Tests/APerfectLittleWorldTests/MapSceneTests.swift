@@ -167,7 +167,7 @@ struct MapSceneTests {
     @MainActor @Test func realEngineClockAndMockFallback() {
         let controller = EngineController(seed: 42)
         #expect(!controller.isMock)
-        #expect(controller.snapshot.schemaVersion == 9)
+        #expect(controller.snapshot.schemaVersion == 12)
         let engine = GameEngine(seed: 42)
         controller.advanceElapsed(1)
         let expected = engine.advance(minutes: 4)
@@ -229,6 +229,48 @@ struct MapSceneTests {
         let refreshed = try #require(view.scene?.rootNode.childNode(withName: "workerID:1", recursively: false))
         #expect(refreshed.position.x == 1 && refreshed.position.z == 0)
         #expect(!refreshed.hasActions)
+    }
+
+    @MainActor @Test func animalsFollowSnapshotRoutesAndDisappearWhenAbsent() throws {
+        let view = MapSceneView(frame: NSRect(x: 0, y: 0, width: 900, height: 600))
+        var snapshot = MockWorldSnapshot.make()
+        let start = snapshot.roads[0]
+        var end = start; end.x += 2
+        var cat = try #require(snapshot.animals.first { $0.kind == .cat })
+        cat.position = start; cat.route = [start, end]
+        cat.routeProgress = 0.25; cat.routeStepMinutes = [12]
+        var mouse = try #require(snapshot.animals.first { $0.kind == .mouse })
+        mouse.position = start; mouse.route = []
+        var birds = [AnimalView]()
+        for (index, kind) in [AnimalKind.rooster, .hen, .chick].enumerated() {
+            var bird = cat; bird.id = Int64(900 + index); bird.kind = kind
+            birds.append(bird)
+        }
+        var hidden = cat; hidden.id = 999; hidden.position = nil
+        snapshot.animals = [cat, mouse] + birds + [hidden]
+        snapshot.isPaused = false; snapshot.speed = 1
+        view.update(snapshot: snapshot, style: .lowPoly)
+        let root = try #require(view.scene?.rootNode)
+        let catNode = try #require(root.childNode(withName: "animalID:\(cat.id)", recursively: false))
+        #expect(abs(catNode.position.x - CGFloat(start.x) - 0.5) < 0.001)
+        #expect(root.childNodes.filter { $0.name?.hasPrefix("animalID:") == true }.count == 5)
+        for kind in AnimalKind.allCases {
+            #expect(root.childNode(withName: "animal:\(kind.rawValue)", recursively: true) != nil)
+        }
+        view.renderer(view, updateAtTime: 100)
+        view.renderer(view, updateAtTime: 100.5)
+        #expect(abs(catNode.position.x - CGFloat(start.x) - 0.9) < 0.001)
+        #expect(root.childNode(withName: "animalID:\(mouse.id)", recursively: false)?.position.x == CGFloat(start.x))
+
+        snapshot.isPaused = true; snapshot.animals.removeAll { $0.id == mouse.id }
+        snapshot.animals[0].routeProgress = 0.5
+        view.update(snapshot: snapshot, style: .lowPoly)
+        let refreshed = try #require(view.scene?.rootNode)
+        let pausedCat = try #require(refreshed.childNode(withName: "animalID:\(cat.id)", recursively: false))
+        #expect(refreshed.childNode(withName: "animalID:\(mouse.id)", recursively: false) == nil)
+        view.renderer(view, updateAtTime: 200)
+        view.renderer(view, updateAtTime: 210)
+        #expect(abs(pausedCat.position.x - CGFloat(start.x) - 1) < 0.001)
     }
 
 }

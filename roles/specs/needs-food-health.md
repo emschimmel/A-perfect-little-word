@@ -41,7 +41,7 @@ Define daily needs, starvation, and death conditions.
   (D-160/D-161). Villagers receive only complete portions: skip a person if their
   portion cannot be supplied and continue to the next person; unserved food
   stays in the household (D-162).
-- At game start, every house has 30 food (D-42); the main building starts with
+- At game start, every starter house has food for 4 days for all its residents (2 adults = 80, D-429; was 30 in D-42); the main building starts with
   100 food (D-43). Houses built after game start begin with zero food (D-155).
 - The queen eats from the main building's actual stock, not an unlimited
   source. If fewer than 10 units are available, she eats the available amount
@@ -83,3 +83,9 @@ Define daily needs, starvation, and death conditions.
 ## Sources
 - `roles/01-game-designer.md`: D-09, D-37, D-39, D-42, D-43, D-45
 - `first-draft.md`: lines 74-76
+
+## D-431 food supply
+
+- A household buys food on the market before building materials: coins for the missing 2-day food reserve are kept back when buying upgrade materials.
+- When some household cannot feed itself and no household offers food, food-capable adults do not teach, study bricks or sell materials; they produce food.
+- No rescue or charity rule. The last market never collapses (D-432), so food can always be traded. Row: D-431 in `roles/01-game-designer.md`.

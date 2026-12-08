@@ -15,6 +15,7 @@ struct VillageTables: View {
     let open: (String) -> Void
     @State private var minimumSeverity: EventSeverity = .low
     @State private var kindFilter = ""
+    @State private var expandedSkills: Set<ID> = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -50,12 +51,23 @@ struct VillageTables: View {
                                 Button(worker.name) { open("worker:\(worker.id)") }
                                 Text(preferences.text(worker.sex.rawValue))
                                 Text(preferences.text(worker.kind.rawValue))
-                                Text(preferences.text(worker.activity.rawValue))
                                 VStack(alignment: .leading) {
-                                    ForEach(worker.skills) { skill in Text("• \(preferences.text(skill.skill.rawValue)) \(skill.level)") }
+                                    Text(preferences.text(worker.activity.rawValue))
+                                    if let skill = worker.studyingSkill { Text("\(detailText("Study target", preferences)): \(preferences.text(skill.rawValue))").foregroundStyle(.secondary) }
                                 }
-                                Text(worker.homeName ?? "0")
-                                Text(worker.workplaceName ?? "0")
+                                VStack(alignment: .leading) {
+                                    if worker.skills.isEmpty { Text(detailText("No skills", preferences)).foregroundStyle(.secondary) }
+                                    ForEach(Array((expandedSkills.contains(worker.id) ? worker.skills : Array(worker.skills.prefix(3))))) { skill in
+                                        Text("• \(preferences.text(skill.skill.rawValue)) \(skill.level)")
+                                    }
+                                    if worker.skills.count > 3 {
+                                        Button(expandedSkills.contains(worker.id) ? detailText("Fewer skills", preferences) : "+\(worker.skills.count - 3) \(detailText("More skills", preferences))") {
+                                            if expandedSkills.contains(worker.id) { expandedSkills.remove(worker.id) } else { expandedSkills.insert(worker.id) }
+                                        }
+                                    }
+                                }
+                                Text(DetailPresentation.home(worker, in: snapshot) ?? "0")
+                                Text(DetailPresentation.workplace(worker, in: snapshot, preferences: preferences) ?? "0")
                             }
                         }
                     case .houses:
@@ -66,10 +78,14 @@ struct VillageTables: View {
                                 Text("\(house.level)")
                                 Text("\(house.residentIDs.count) / \(house.capacity)")
                                 VStack(alignment: .leading) {
+                                    if house.inventory.isEmpty { Text(detailText("No stock", preferences)).foregroundStyle(.secondary) }
                                     ForEach(Array(house.inventory.enumerated()), id: \.offset) { _, item in Text("• \(preferences.text(item.resource.rawValue)): \(item.amount)") }
                                 }
                                 Text("\(house.householdBudget)")
-                                VStack(alignment: .leading) { ForEach(Array(house.residentNames.enumerated()), id: \.offset) { _, name in Text("• " + name) } }
+                                VStack(alignment: .leading) {
+                                    if house.residentNames.isEmpty { Text(detailText("No residents", preferences)).foregroundStyle(.secondary) }
+                                    ForEach(Array(house.residentNames.enumerated()), id: \.offset) { _, name in Text("• " + name) }
+                                }
                                 Text("0")
                                 RiskSlider(value: house.riskLevel, label: "\(preferences.text("Household risk")): \(house.name)", enabled: controller.canEditRisk) {
                                     _ = controller.setHouseholdRisk(houseID: house.id, $0)
@@ -86,7 +102,11 @@ struct VillageTables: View {
                                 Text(preferences.text(building.type.rawValue))
                                 Text("\(building.level)")
                                 Text("\(building.assignedWorkerIDs.count) / \(building.workerCapacity)")
-                                Text("0")
+                                if let days = DetailPresentation.duration(building, in: snapshot) {
+                                    Text("\(days) · \(detailText("Unused days", preferences))")
+                                } else {
+                                    Text("0").help(detailText("Duration unavailable", preferences))
+                                }
                                 Text(preferences.text(building.status.rawValue))
                             }
                         }
@@ -121,7 +141,7 @@ struct VillageTables: View {
                 Button(preferences.text("Load more"), action: loadMoreEvents)
             }
             if section == .houses || section == .buildings {
-                Text(preferences.text("— = niet beschikbaar in de huidige snapshot.")).font(.caption).foregroundStyle(.secondary)
+                Text(detailText("Unavailable values", preferences)).font(.caption).foregroundStyle(.secondary)
             }
         }
     }

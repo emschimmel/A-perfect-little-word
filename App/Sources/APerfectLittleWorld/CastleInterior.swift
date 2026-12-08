@@ -46,18 +46,14 @@ struct CastlePopup: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 VStack(alignment: .leading) {
-                    Text(controller.mainBuilding?.name ?? preferences.text("Hoofdgebouw")).font(.title2.bold())
+                    Text(snapshot.castle.name).font(.title2.bold())
                     Text(preferences.text(CastleRooms.title(room))).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button(preferences.text("Sluit")) { dismiss() }.keyboardShortcut(.cancelAction)
             }
-            if let main = controller.mainBuilding {
-                EntityEditor(controller: controller, id: main.id, isWorker: false,
-                             currentName: main.name, appearance: snapshot.castle.appearance)
-            } else {
-                Text(preferences.text("Aanpassen is niet beschikbaar voor voorbeelddata.")).font(.caption).foregroundStyle(.secondary)
-            }
+            EntityEditor(controller: controller, id: snapshot.castle.id, isWorker: false,
+                         currentName: snapshot.castle.name, appearance: snapshot.castle.appearance)
             CastleRoomScene(snapshot: snapshot, style: style, room: room) { target in
                 if CastleRooms.links(room).contains(where: { $0.target == target }) { room = target }
             }

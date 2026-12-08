@@ -4,7 +4,7 @@ import Testing
 
 @Suite struct ContractTests {
     @Test func mockSnapshotHasSchemaVersion8() {
-        #expect(MockWorldSnapshot.make().schemaVersion == 9)
+        #expect(MockWorldSnapshot.make().schemaVersion == 12)
     }
 
     @Test func mockSnapshotRoundTripsThroughJSON() throws {
@@ -35,5 +35,17 @@ import Testing
 
     @Test func severityOrdering() {
         #expect(EventSeverity.low < .critical)
+    }
+}
+
+@Suite struct CastleContractTests {
+    @Test func castleExposesMainBuildingIdentity() {
+        let engine = GameEngine(seed: 3)
+        let castle = engine.snapshot.castle
+        #expect(castle.id == engine.world.main.id)
+        #expect(castle.name == engine.world.main.name)
+        #expect(castle.level == engine.snapshot.queen.mainBuildingLevel)
+        #expect(!engine.snapshot.buildings.contains { $0.id == castle.id })
+        #expect(engine.snapshot.houses.allSatisfy { $0.id != castle.id })
     }
 }

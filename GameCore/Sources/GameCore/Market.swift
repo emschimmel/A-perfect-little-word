@@ -18,6 +18,7 @@ extension World {
         var price: Int
         var tool: ToolKind? = nil
         var farmItem: FarmItem? = nil
+        var stall: Int? = nil // D-433: 0..<4 priority (food, wood, stone, iron), 4..<10 free
     }
     struct MarketDay: Codable, Sendable {
         var buildingID: ID
@@ -183,11 +184,54 @@ extension GameEngine {
         world.firstMarketEligibleDay = world.day + 1
     }
 
+    // D-432: more potential offers than the markets' total places means another market is needed.
+    func marketPlacesShort() -> Bool {
+        let marketCount = world.buildings.filter { $0.type == .market }.count
+        guard marketCount > 0 else { return false }
+        let potential = world.houses.indices.filter { marketOfferResource($0) != nil }.reduce(0) { total, h in
+            total + world.people.filter { !$0.isDead && $0.kind == .adult && $0.homeID == world.houses[h].id }.count
+        }
+        return potential > marketCount * Balance.marketOfferSlots
+    }
+
     func prepareMarketDay() {
         world.marketDay = nil
         // Multiple-market routing is not yet implemented; only the first is used.
         guard let market = world.buildings.first(where: { $0.type == .market }) else { return }
-        let sellers = world.people.indices.filter { world.people[$0].job?.kind == .market && world.people[$0].job?.buildingID == market.id }
+        var sellers = world.people.indices.filter { world.people[$0].job?.kind == .market && world.people[$0].job?.buildingID == market.id }
+        // D-432/D-433: arrival order = shortest walk first, then lowest ID.
+        sellers.sort { a, b in
+            func minutes(_ i: Int) -> Double {
+                world.houses.first { $0.id == world.people[i].homeID }.flatMap { route($0.position, market.position)?.minutes } ?? .infinity
+            }
+            let ma = minutes(a), mb = minutes(b)
+            return ma == mb ? world.people[a].id < world.people[b].id : ma < mb
+        }
+        // D-433: 4 priority places (food, wood, stone, iron) + 6 free places. A
+        // seller of the kind has precedence; a priority place nobody of its kind
+        // claims goes to the first other seller who is left without a place.
+        var accepted = Set<Int>()
+        var stallOf: [Int: Int] = [:]
+        var nextFree = Balance.marketPriorityKinds.count
+        var priorityTaken = Set<ResourceKind>()
+        var freeTaken = 0
+        var overflow: [Int] = []
+        for i in sellers {
+            guard let h = world.houses.firstIndex(where: { $0.id == world.people[i].homeID }),
+                  let (resource, _) = marketOfferResource(h) else { continue }
+            if Balance.marketPriorityKinds.contains(resource), !priorityTaken.contains(resource) {
+                priorityTaken.insert(resource); accepted.insert(i)
+                stallOf[i] = Balance.marketPriorityKinds.firstIndex(of: resource)!
+            } else if freeTaken < Balance.marketOfferSlots - Balance.marketPriorityKinds.count {
+                freeTaken += 1; accepted.insert(i)
+                stallOf[i] = nextFree; nextFree += 1
+            } else {
+                overflow.append(i)
+            }
+        }
+        let unclaimed = Balance.marketPriorityKinds.count - priorityTaken.count
+        let unclaimedStalls = Balance.marketPriorityKinds.indices.filter { !priorityTaken.contains(Balance.marketPriorityKinds[$0]) }
+        for (i, stall) in zip(overflow.prefix(unclaimed), unclaimedStalls) { accepted.insert(i); stallOf[i] = stall }
         var close = Balance.dinnerMinute
         for i in sellers {
             guard let home = world.houses.first(where: { $0.id == world.people[i].homeID }),
@@ -198,6 +242,10 @@ extension GameEngine {
         for i in sellers {
             guard let h = world.houses.firstIndex(where: { $0.id == world.people[i].homeID }),
                   let (resource, amount) = marketOfferResource(h) else {
+                world.people[i].job = nil
+                continue
+            }
+            guard accepted.contains(i) else {
                 world.people[i].job = nil
                 continue
             }
@@ -224,7 +272,7 @@ extension GameEngine {
             let level = max(Balance.minimumWorkSkill, skill(world.people[i], .trading))
             let basePrice = resource == .luxury ? (farmItem?.price ?? (tool == nil ? Balance.brickBasePrice : Balance.toolBasePrice)) : Balance.basicMarketPrice
             let price = (basePrice * (Balance.marketPriceScale + max(0, level - 1)) + Balance.marketPriceScale / 2) / Balance.marketPriceScale
-            offers.append(.init(sellerID: world.people[i].id, houseID: world.houses[h].id, resource: resource, remaining: amount, price: price, tool: tool, farmItem: farmItem))
+            offers.append(.init(sellerID: world.people[i].id, houseID: world.houses[h].id, resource: resource, remaining: amount, price: price, tool: tool, farmItem: farmItem, stall: stallOf[i]))
             world.people[i].job?.returnMinute = close
         }
         guard !offers.isEmpty else { return }
@@ -251,7 +299,9 @@ extension GameEngine {
                 world.people.contains { $0.id == offer.sellerID && $0.workedToday }
             } ?? false)
             world.buildings[i].unusedDays = used ? 0 : world.buildings[i].unusedDays + 1
-            if world.buildings[i].unusedDays >= Balance.marketUnusedDaysBeforeCollapse {
+            // D-432: the last remaining market never collapses from disuse.
+            if world.buildings[i].unusedDays >= Balance.marketUnusedDaysBeforeCollapse,
+               world.buildings.filter({ $0.type == .market }).count > 1 {
                 let building = world.buildings.remove(at: i)
                 emit(.buildingCollapse, severity: .high, details: buildingFacts(building))
             }
@@ -507,7 +557,13 @@ extension GameEngine {
                 world.people[i].carriedTools.append(tool)
             }
         }
-        if !housingFirst && world.houses[h].food + incomingHouseholdFood() >= need { buyBuildingMaterials() }
+        if !housingFirst && world.houses[h].food + incomingHouseholdFood() >= need {
+            // D-431: food comes before materials; keep the coins for the food
+            // the household still lacks for its market reserve.
+            let missingFood = max(0, need * Balance.marketFoodReserveDays - world.houses[h].food - incomingHouseholdFood())
+            let foodPrice = day.offers.filter { $0.resource == .food && $0.houseID != world.houses[h].id && $0.remaining > 0 && sellerPresent($0, market: market) }.map(\.price).min() ?? world.lastFoodPrice ?? Balance.basicMarketPrice
+            buyBuildingMaterials(reserve: missingFood * foodPrice)
+        }
         for index in day.offers.indices where day.offers[index].sold > previousSales[index] {
             emitTrade(day.offers[index], quantity: day.offers[index].sold - previousSales[index], buyer: world.people[i], market: market)
         }

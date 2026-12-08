@@ -80,25 +80,7 @@ extension GameEngine {
             // D-418: a newly adult resident may use any available occupied
             // home at positive risk; D-37 and capacity still apply.
             if !rescue && !destResidents.isEmpty && world.riskEffect(for: world.houses[source]) == 0 { continue }
-            let reserve = remaining.reduce(0) { $0 + ($1.kind == .adult ? Balance.adultFoodPerDay : Balance.childFoodPerDay) }
-            let available = world.houses[source].food - reserve
-            guard available >= 0 else { continue }
-            let food = min(available, Balance.movingFoodDays * Balance.adultFoodPerDay)
-            let shortfall = Balance.movingFoodDays * Balance.adultFoodPerDay - food
-            // TODO(design): voluntary movers tolerate less actual food at higher
-            // risk; cash still covers the D-119/D-127 allowance shortfall.
-            let risk = world.riskEffect(for: world.houses[source])
-            let minimumFood = Int(ceil(Double(Balance.movingFoodDays * Balance.adultFoodPerDay) *
-                max(0, 1 - risk * Balance.riskMoveFoodTolerancePerLevel)))
-            if !rescue && !overCapacity && food < minimumFood { continue }
-            guard shortfall == 0 || world.lastFoodPrice != nil else { continue }
-            // TODO(design): the moving-adult purchase versus transferable cash
-            // wording differs between D-389(e) and D-127/D-131. Preserve the
-            // allowance using the latest known market price; no debt is modelled.
-            let cost = shortfall * (world.lastFoodPrice ?? 0)
-            guard world.houses[source].budget >= cost else { continue }
-            world.houses[source].food -= food; world.houses[source].budget -= cost
-            world.houses[destination].food += food; world.houses[destination].budget += cost
+            // D-427: a mover takes no food, money or materials along.
             world.people[i].homeID = world.houses[destination].id
             world.people[i].wantsOwnHome = false
             emit(.move, severity: .normal, person: world.people[i], details: [EventFact(key: "from", text: world.houses[source].name, number: nil, entityID: sourceID), EventFact(key: "to", text: world.houses[destination].name, number: nil, entityID: world.houses[destination].id)])

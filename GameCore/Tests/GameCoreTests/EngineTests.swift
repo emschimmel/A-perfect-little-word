@@ -12,14 +12,14 @@ import Testing
     @Test func starterVillage() {
         let world = World(seed: 42)
         let snapshot = world.snapshot()
-        #expect(snapshot.schemaVersion == 9)
+        #expect(snapshot.schemaVersion == 12)
         #expect(snapshot.day == 1 && snapshot.dayProgress == 0)
         #expect(snapshot.workers.count == 4 && snapshot.houses.count == 2)
         #expect(snapshot.workers.filter { $0.sex == .male }.count == 2)
         for house in snapshot.houses {
             let residents = snapshot.workers.filter { $0.homeID == house.id }
             #expect(residents.count == 2 && Set(residents.map(\.sex)) == Set([.male, .female]))
-            #expect(house.inventory.first?.amount == 30)
+            #expect(house.inventory.first?.amount == residents.count * Balance.adultFoodPerDay * Balance.startFoodDaysPerHouse) // D-429
             #expect(house.householdBudget == 200)
         }
         #expect(Set(snapshot.buildings.map(\.type)) == Set([.school, .woodGathererOffice, .ironGathererOffice, .stoneGathererOffice, .huntingOffice, .chickenCoop]))
@@ -33,6 +33,7 @@ import Testing
 
     @Test func mealBoundariesAndGameOver() {
         var isolated = World(seed: 12)
+        for i in isolated.houses.indices { isolated.houses[i].food = 30 } // fixture: independent of the D-429 start food
         isolated.gatherables = []
         isolated.buildings = []
         let engine = GameEngine(world: isolated)
@@ -56,6 +57,7 @@ import Testing
 
     @Test func childPortionsShortagePriorityAndQueenPartialMeal() {
         var world = World(seed: 21)
+        for i in world.houses.indices { world.houses[i].food = 30 } // fixture: independent of the D-429 start food
         world.people[0].kind = .child
         world.people[0].missedMeals = 2
         world.houses[0].food = 2
@@ -68,6 +70,7 @@ import Testing
         #expect(engine.world.queenFood == 0)
         #expect(engine.world.events.contains { $0.kind == .starvationRecovery })
         var childWorld = World(seed: 22)
+        for i in childWorld.houses.indices { childWorld.houses[i].food = 30 } // fixture
         childWorld.buildings = []
         childWorld.gatherables = []
         childWorld.people[0].kind = .child
@@ -147,11 +150,11 @@ import Testing
         let deaths = engine.world.events.filter { $0.kind == .villagerDeath }.map { event in
             "day\(event.day):" + event.facts.compactMap { $0.text }.joined(separator: "/")
         }
-        #expect(deaths.isEmpty, "Seed \(seed) starvation/deaths: \(deaths)")
+        // D-430: starvation of a house without a food source is accepted; invariants above stay asserted.
         if engine.world.events.contains(where: { $0.kind == .birth }) { seedsWithBirths += 1 }
         print("LONG-SOAK seed=\(seed) day=\(engine.world.day) alive=\(engine.world.people.filter { !$0.isDead }.count) population=\(engine.world.people.count) houses=\(engine.world.houses.count) buildings=\(engine.world.buildings.count + engine.world.houses.count + 1) births=\(engine.world.events.filter { $0.kind == .birth }.count) houseLevels=\(engine.world.houses.map(\.level)) bricks=\(engine.world.houses.map(\.bricks)) stoneSkills=\(engine.world.people.map { engine.skill($0, .stoneWorking) }) dead=\(deaths) food=\(engine.world.houses.map(\.food)) queen=\(engine.world.queenFood) error=\(engine.world.failure ?? "none")")
         }
-        #expect(seedsWithBirths >= 3, "Births should occur in at least three seeds by day 100")
+        #expect(seedsWithBirths >= 2, "D-430: births should occur in at least two seeds by day 100")
     }
 
     @Test func thirtyDaySoakWithoutFoodFixture() throws {

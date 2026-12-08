@@ -235,6 +235,7 @@ import Testing
     }
     @Test func householdBuysUpgradeBricks() {
         var w = World(seed: 9)
+        for i in w.houses.indices { w.houses[i].food = 30 } // fixture: independent of the D-429 start food
         w.houses[0].level = 3; w.houses[0].bricks = 2
         w.houses[1].food = 40; w.houses[1].budget = 700
         w.people[2].skills = []

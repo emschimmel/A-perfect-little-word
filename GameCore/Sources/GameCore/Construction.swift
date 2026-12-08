@@ -80,14 +80,7 @@ extension GameEngine {
             let canHaveChildren = remaining.contains { $0.kind == .adult && $0.sex == .female } &&
                 (world.strictness == .extremelyStrict || remaining.contains { $0.kind == .adult && $0.sex == .male })
             guard canHaveChildren else { return false }
-            let reserve = remaining.reduce(0) { $0 + ($1.kind == .adult ? Balance.adultFoodPerDay : Balance.childFoodPerDay) }
-            let available = home.food - reserve
-            guard available >= 0 else { return false }
-            let allowance = Balance.movingFoodDays * Balance.adultFoodPerDay
-            let food = min(available, allowance), shortfall = allowance - food
-            let minimum = Int(ceil(Double(allowance) * max(0, 1 - world.riskEffect(for: home) * Balance.riskMoveFoodTolerancePerLevel)))
-            guard food >= minimum, shortfall == 0 || world.lastFoodPrice != nil else { return false }
-            return home.budget >= shortfall * (world.lastFoodPrice ?? 0)
+            return true // D-427: a mover takes nothing along, so no food or money condition
         }
     }
 
@@ -248,9 +241,9 @@ extension GameEngine {
         // D-423/D-425: prerequisites remain eligible; reserve other projects
         // only when a new house can create a usable slot.
         if world.firstMarketProject != nil { return nil }
-        // TODO(design): prioritize restoring the only market over other new
-        // projects so that households can resume trading (D-33/D-386).
-        if (!housingDemand() || !newHouseCanFreeSlot()), world.firstMarketBuilt, !world.buildings.contains(where: { $0.type == .market }),
+        // D-432: the last market never collapses; another is built when offers
+        // exceed the markets' total sale places. TODO(design): route sellers to several markets.
+        if (!housingDemand() || !newHouseCanFreeSlot()), world.firstMarketBuilt, !world.buildings.contains(where: { $0.type == .market }) || marketPlacesShort(),
            let position = world.newBuildingPosition(), reachable(position) {
             let costs = projectMaterials(level: Balance.starterLevel, skill: level)
             if world.queenWood >= costs.0, world.queenIron >= costs.1, world.queenStone >= costs.2,

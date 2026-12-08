@@ -66,6 +66,9 @@ struct SceneBuilder {
         for worker in snapshot.workers where !worker.isDead {
             if let position = worker.position { villager(root, worker: worker, position: position) }
         }
+        for animal in snapshot.animals {
+            if let position = animal.position { animalFigure(root, animal: animal, position: position) }
+        }
         let camera = SCNCamera(); camera.usesOrthographicProjection = true; camera.orthographicScale = 9
         camera.zFar = 5000
         let cameraNode = SCNNode(); cameraNode.name = "mapCamera"; cameraNode.camera = camera
@@ -188,6 +191,41 @@ struct SceneBuilder {
         particles.spreadingAngle = snow ? 15 : 4
         let emitter = SCNNode(); emitter.name = "weather"; emitter.position = SCNVector3(x, 12, z)
         emitter.addParticleSystem(particles); root.addChildNode(emitter)
+    }
+    private func animalFigure(_ root: SCNNode, animal: AnimalView, position: GridPoint) {
+        let carrier = SCNNode(); carrier.name = "animalID:\(animal.id)"
+        carrier.position = SCNVector3(Float(position.x), 0, Float(position.y)); root.addChildNode(carrier)
+        let color: NSColor
+        let size: CGFloat
+        switch animal.kind {
+        case .cat: color = Palette.color("#b88662"); size = 0.18
+        case .mouse: color = Palette.color("#85817d"); size = 0.075
+        case .rooster: color = Palette.color("#c87853"); size = 0.15
+        case .hen: color = Palette.color("#efe1be"); size = 0.14
+        case .chick: color = Palette.color("#f4d86c"); size = 0.085
+        }
+        let body = SCNNode(geometry: SCNSphere(radius: size))
+        body.name = "animal:\(animal.kind.rawValue)"
+        body.geometry?.firstMaterial?.diffuse.contents = color
+        body.position = SCNVector3(0, size, 0); carrier.addChildNode(body)
+        if animal.kind == .cat || animal.kind == .mouse {
+            for side: Float in [-1, 1] {
+                let ear = SCNNode(geometry: SCNSphere(radius: size * 0.35))
+                ear.geometry?.firstMaterial?.diffuse.contents = color
+                ear.position = SCNVector3(side * Float(size * 0.65), Float(size * 1.8), 0)
+                carrier.addChildNode(ear)
+            }
+        } else {
+            let beak = SCNNode(geometry: SCNSphere(radius: size * 0.3))
+            beak.geometry?.firstMaterial?.diffuse.contents = Palette.color("#e9a43c")
+            beak.position = SCNVector3(0, Float(size * 1.2), Float(size))
+            carrier.addChildNode(beak)
+            if animal.kind == .rooster {
+                let comb = SCNNode(geometry: SCNSphere(radius: size * 0.35))
+                comb.geometry?.firstMaterial?.diffuse.contents = Palette.color("#c84444")
+                comb.position = SCNVector3(0, Float(size * 2), 0); carrier.addChildNode(comb)
+            }
+        }
     }
     private func villager(_ root: SCNNode, worker: WorkerView, position: GridPoint) {
         let carrier = SCNNode(); carrier.name = "workerID:\(worker.id)"
