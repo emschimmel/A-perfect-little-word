@@ -555,8 +555,14 @@ public struct World: Codable, Sendable {
             hasFallenLeaves: season == .autumn, hasBirdNests: season == .spring,
             hasPondSwimmers: season == .summer, babyAnimalBoost: season == .spring)
         // Court animation and staffing are outside this first simulation slice.
+        let queenMarket: Building? = {
+            guard let days = marketDays, days.count == 1, let day = days.first,
+                  let arrival = day.queenArrival, !day.queenShoppingDone,
+                  minute >= arrival, minute < day.closeMinute - Balance.queenShoppingBeforeClose else { return nil }
+            return buildings.first { $0.id == day.buildingID && $0.type == .market }
+        }()
         let castle = CastleView(id: main.id, name: main.name, level: mainLevel, position: main.position, bridge: .closed, bridgeMinutesLeft: 0, queenRoom: .throneRoom,
-            queenActivityText: "At home", queenTargetBuildingID: nil,
+            queenActivityText: queenMarket == nil ? "At home" : "At market", queenTargetBuildingID: queenMarket?.id,
             rooms: CastleRoom.allCases.map { CastleRoomView(room: $0, staff: [], chestCount: 0) },
             jester: nil, appearance: main.appearance ?? appearance)
         return WorldSnapshot(schemaVersion: 14, generalRiskLevel: generalRiskLevel ?? 0, day: day,

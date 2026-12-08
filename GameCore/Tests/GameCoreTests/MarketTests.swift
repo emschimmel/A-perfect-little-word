@@ -16,6 +16,32 @@ import Testing
         return w
     }
 
+    @Test func queenMarketSnapshotUsesOnlyUnambiguousScheduledVisit() throws {
+        var w = fixture()
+        let market = try #require(w.buildings.first { $0.type == .market })
+        w.marketDays = [.init(buildingID: market.id, closeMinute: 1000, offers: [],
+                              queenArrival: 940, queenReturn: 1005)]
+        w.minute = 939
+        #expect(w.snapshot().castle.queenTargetBuildingID == nil)
+        let restored = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(w))
+        let engine = GameEngine(world: restored)
+        #expect(engine.advance(minutes: 1).castle.queenTargetBuildingID == market.id)
+        w.minute = 940
+        #expect(w.snapshot().castle.queenTargetBuildingID == market.id)
+        #expect(w.snapshot().castle.queenActivityText == "At market")
+        w.minute = 989
+        #expect(w.snapshot().castle.queenTargetBuildingID == market.id)
+        w.minute = 990
+        #expect(w.snapshot().castle.queenTargetBuildingID == nil)
+        w.minute = 950
+        w.marketDays?[0].queenShoppingDone = true
+        #expect(w.snapshot().castle.queenTargetBuildingID == nil)
+        w.marketDays?[0].queenShoppingDone = false
+        w.marketDays?.append(.init(buildingID: market.id + 1, closeMinute: 1000, offers: [],
+                                    queenArrival: 940, queenReturn: 1005))
+        #expect(w.snapshot().castle.queenTargetBuildingID == nil)
+    }
+
     @Test func maximumRiskOffersNeededHousingMaterialBeforeSurplusFood() {
         var w = fixture()
         w.houses[0].level = 3

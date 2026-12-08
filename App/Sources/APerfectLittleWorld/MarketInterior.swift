@@ -131,6 +131,16 @@ struct MarketInteriorBuilder {
                     if let item = stallData.item { goods(group, item: item) }
                 }
             }
+            if snapshot.castle.queenTargetBuildingID == id {
+                let queen = SCNNode(); queen.name = "queen"
+                queen.position = SCNVector3(0, 0, 0)
+                root.addChildNode(queen)
+                box(queen, "queenBody", 0.4, 0.7, 0.3, 0, 0.35, 0, "#9772bf")
+                let head = SCNNode(geometry: SCNSphere(radius: 0.22))
+                head.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f0c9a6")
+                head.position = SCNVector3(0, 0.9, 0); queen.addChildNode(head)
+                box(queen, "queenCrown", 0.35, 0.13, 0.3, 0, 1.15, 0, "#efcb57")
+            }
         }
         let dark = snapshot.dayProgress < 7.0 / 24 || snapshot.dayProgress >= 19.0 / 24
         for x: Float in [-7, 7] {

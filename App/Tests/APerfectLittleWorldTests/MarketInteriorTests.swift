@@ -5,6 +5,17 @@ import GameCore
 @testable import APerfectLittleWorld
 
 struct MarketInteriorTests {
+    @Test func queenAppearsOnlyAtHerSnapshotMarket() throws {
+        var snapshot = MockWorldSnapshot.make()
+        let id = snapshot.buildings[0].id
+        snapshot.buildings[0].type = .market
+        snapshot.castle.queenTargetBuildingID = id
+        let market = MarketInteriorBuilder(snapshot: snapshot, id: id, style: .lowPoly).build()
+        #expect(market.rootNode.childNode(withName: "queen", recursively: true) != nil)
+        snapshot.castle.queenTargetBuildingID = snapshot.castle.id
+        let empty = MarketInteriorBuilder(snapshot: snapshot, id: id, style: .lowPoly).build()
+        #expect(empty.rootNode.childNode(withName: "queen", recursively: true) == nil)
+    }
     private func snapshot() throws -> WorldSnapshot {
         var snapshot = MockWorldSnapshot.make()
         snapshot.buildings[0].type = .market

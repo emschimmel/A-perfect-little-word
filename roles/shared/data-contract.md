@@ -37,6 +37,15 @@ visible in the worker table with a died remark, no job, and non-editable name.
   decoded. The mock snapshot demonstrates v14; consumers accept schemaVersion
   14.
 
+**Queen market projection (D-354/D-375; no schema change):** when exactly one
+market day exists and its recorded queen arrival has been reached but shopping
+has not started, `castle.queenTargetBuildingID` identifies that market and
+`queenActivityText` is `At market`. Its interior displays the queen in an
+illustrative location. Other times retain the existing castle placeholder:
+the engine does not track the queen's route, room, or a sequential itinerary
+between multiple markets. In particular, that placeholder must not be taken as
+evidence of her actual location.
+
 **v12 change (D-432/D-433, market stalls):** `MarketView` gains `stalls: [MarketStallView]` (always 10, ordered by `index`: 0...3 are priority places for food, wood, stone, iron — see `priorityKind` — and 4...9 are free). Each stall has `sellerID`, `item` and `price` (all nil when unused today). A priority place that no seller of its kind takes shows the other seller's goods; the App must draw stall occupancy from `stalls`, not from `workerIDs`/`prices`. The last market never collapses (D-432). In v12 only the first market traded; this limitation was superseded by v13 above.
 
 **v11 change (D-428, animals):** new `WorldSnapshot.animals: [AnimalView]` (after
