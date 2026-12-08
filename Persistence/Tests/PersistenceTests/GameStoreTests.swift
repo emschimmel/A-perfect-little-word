@@ -34,16 +34,43 @@ import Foundation
         #expect(try GameStore(folder: copy).load() == sample)
     }
 
-    @Test func corruptFileIsReportedAndQuarantined() throws {
+    @Test func backupRotationOrdersSavesWithinSameMillisecond() throws {
+        let dir = tmp(); defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try GameStore(folder: dir)
+        var backups: [URL] = []
+        for i in 0..<7 {
+            var value = sample
+            value.day = i + 1
+            try store.save(value, summary: summary)
+            backups.append(try store.makeBackup(now: Date(timeIntervalSince1970: 1_000 + Double(i) / 1_000_000)))
+        }
+        #expect(!FileManager.default.fileExists(atPath: backups[0].path))
+        #expect(!FileManager.default.fileExists(atPath: backups[1].path))
+        for backup in backups.dropFirst(2) { #expect(FileManager.default.fileExists(atPath: backup.path)) }
+    }
+
+    @Test func rejectedCompletedDayBackupDoesNotDisplaceValidCopies() throws {
+        let dir = tmp(); defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try GameStore(folder: dir)
+        try store.save(sample, summary: summary)
+        for i in 0..<5 {
+            try store.makeBackup(for: sample, summary: summary, now: Date(timeIntervalSince1970: Double(1_000 + i)))
+        }
+        let before = Set(try FileManager.default.contentsOfDirectory(atPath: store.backupsURL.path))
+        var stale = sample
+        stale.day += 1
+        #expect(throws: StoreError.self) {
+            try store.makeBackup(for: stale, summary: summary, now: Date(timeIntervalSince1970: 2_000))
+        }
+        #expect(Set(try FileManager.default.contentsOfDirectory(atPath: store.backupsURL.path)) == before)
+    }
+
+    @Test func corruptFileIsReportedAndPreserved() throws {
         let dir = tmp(); defer { try? FileManager.default.removeItem(at: dir) }
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         try Data("this is not a database at all, definitely not".utf8).write(to: dir.appendingPathComponent("game.sqlite"))
         #expect(throws: StoreError.self) { try GameStore(folder: dir) }
-        try GameStore.quarantineCorrupt(folder: dir)
-        let names = try FileManager.default.contentsOfDirectory(atPath: dir.path)
-        #expect(names.contains { $0.hasPrefix("game.corrupt-") })
-        let fresh = try GameStore(folder: dir)
-        #expect(throws: StoreError.self) { try fresh.load() }
+        #expect(try Data(contentsOf: dir.appendingPathComponent("game.sqlite")) == Data("this is not a database at all, definitely not".utf8))
     }
 
     @Test func newerSchemaIsRefused() throws {
@@ -157,7 +184,7 @@ import Foundation
         """)
         try database.execute("INSERT INTO game_metadata VALUES (1, 'legacy-v2', 'Old village', '2026-01-01T00:00:00.000000Z', '2026-01-01T00:00:00.000000Z')")
 
-        let store = try GameStore(folder: dir)
+        let store = try GameStore(folder: dir, backupBeforeMigration: true)
         let loaded = try store.load()
         #expect(loaded.day == 12)
         #expect(loaded.minuteOfDay == 73)
@@ -170,6 +197,14 @@ import Foundation
         #expect(!index.isGameOver)
         #expect(index.lastPlayedAt == ISO8601DateFormatter().date(from: "2026-01-02T03:04:05Z"))
         #expect(try database.query("SELECT version FROM schema_version").first?.first == .int(3))
+        let backups = try FileManager.default.contentsOfDirectory(atPath: store.backupsURL.path)
+        let migration = try #require(backups.first { $0.hasPrefix("migration-") })
+        let beforeMigration = try SQLiteDatabase(path: store.backupsURL.appendingPathComponent(migration).path,
+                                                 readOnly: true, immutable: true)
+        #expect(try beforeMigration.query("SELECT version FROM schema_version").first?.first == .int(2))
+        for i in 0..<7 { try store.makeBackup(now: Date(timeIntervalSince1970: Double(1_000 + i))) }
+        #expect(FileManager.default.fileExists(atPath: store.backupsURL.appendingPathComponent(migration).path))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: store.backupsURL.path).filter { $0.hasPrefix("game-") }.count == 5)
     }
 
     @Test func gameOverSaveUpdatesSummaryAndPinnedBackupSurvivesRotation() throws {
@@ -183,6 +218,11 @@ import Foundation
             summary: GameSummaryData(villageName: "Autumn Vale", population: 0, season: "autumn"), now: finalTime)
         #expect(try store.load() == finalState)
         #expect(pinned.lastPathComponent.hasPrefix("game-over-"))
+        let pinnedDB = try SQLiteDatabase(path: pinned.path, readOnly: true, immutable: true)
+        #expect(try pinnedDB.query("SELECT day, minute_of_day, rng_seed, rng_state, is_paused, speed, world_json FROM game WHERE id = 1").first ==
+                [.int(7), .int(905), .int(17), .int(18), .int(1), .real(5), .blob(finalState.worldJSON)])
+        #expect(try pinnedDB.query("SELECT village_name, day, population, season, is_game_over FROM game_metadata WHERE id = 1").first ==
+                [.text("Autumn Vale"), .int(7), .int(0), .text("autumn"), .int(1)])
         for offset in 1...7 {
             try store.save(SavedGame(day: 7 + offset, minuteOfDay: 0, rngSeed: 17, rngState: 18,
                                      isPaused: true, speed: 1, worldJSON: Data("next".utf8)),
@@ -204,6 +244,62 @@ import Foundation
         #expect(store.latestBackup()?.lastPathComponent.hasPrefix("game-") == true)
     }
 
+    @Test func summaryRebuildPreservesTimestampsAndRejectsStaleWorld() throws {
+        let root = tmp(); defer { try? FileManager.default.removeItem(at: root) }
+        let created = Date(timeIntervalSince1970: 1_000)
+        let savedAt = Date(timeIntervalSince1970: 2_000)
+        let game = try GameStore.createGame(in: root, name: "Old", now: created)
+        let store = try GameStore(folder: root.appendingPathComponent(game.id))
+        try store.save(sample, summary: summary, now: savedAt)
+        let rebuilt = GameSummaryData(villageName: "Actual", population: 3, season: "winter", isGameOver: true)
+        try store.refreshSummary(for: sample, summary: rebuilt)
+        let entry = try #require(GameStore.listGames(in: root).first)
+        #expect(entry.villageName == "Actual" && entry.population == 3 && entry.season == "winter" && entry.isGameOver)
+        #expect(entry.createdAt == created && entry.lastPlayedAt == savedAt && entry.day == sample.day)
+        var stale = sample
+        stale.day += 1
+        #expect(throws: StoreError.self) { try store.refreshSummary(for: stale, summary: summary) }
+        #expect(try store.load() == sample)
+        #expect(try GameStore.listGames(in: root).first == entry)
+    }
+
+    @Test func gameOverBackupFailureIsReportedAndCanBeRetried() throws {
+        let root = tmp(); defer { try? FileManager.default.removeItem(at: root) }
+        let game = try GameStore.createGame(in: root, name: "Village")
+        let store = try GameStore(folder: root.appendingPathComponent(game.id))
+        try store.save(sample, summary: summary)
+        #expect(throws: StoreError.self) { try store.makeGameOverBackup() }
+        try Data("blocks backup directory".utf8).write(to: store.backupsURL)
+        #expect(throws: (any Error).self) { try store.saveGameOver(sample, summary: summary) }
+        #expect(try store.load() == sample)
+        #expect(try GameStore.listGames(in: root).first?.isGameOver == true)
+        try FileManager.default.removeItem(at: store.backupsURL)
+        let pinned = try store.saveGameOver(sample, summary: summary)
+        #expect(FileManager.default.fileExists(atPath: pinned.path))
+        var stale = sample
+        stale.day += 1
+        #expect(throws: StoreError.self) { try store.makeGameOverBackup(for: stale, summary: summary) }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: store.backupsURL.path)
+            .filter { $0.hasPrefix("game-over-") }.count == 1)
+    }
+
+    @Test func legacyPinnedBackupIsRetainedButDoesNotStandInForCurrentTerminalState() throws {
+        let root = tmp(); defer { try? FileManager.default.removeItem(at: root) }
+        let game = try GameStore.createGame(in: root, name: "Village")
+        let store = try GameStore(folder: root.appendingPathComponent(game.id))
+        try store.save(sample, summary: summary)
+        try FileManager.default.createDirectory(at: store.backupsURL, withIntermediateDirectories: true)
+        let legacy = store.backupsURL.appendingPathComponent("game-over-old.sqlite")
+        let db = try SQLiteDatabase(path: legacy.path)
+        try db.execute("CREATE TABLE schema_version(version INTEGER NOT NULL)")
+        try db.execute("INSERT INTO schema_version VALUES (2)")
+        #expect(try !store.hasGameOverBackup(for: sample, summary: summary))
+        let pinned = try store.saveGameOver(sample, summary: summary)
+        #expect(try store.hasGameOverBackup(for: sample, summary: summary))
+        #expect(FileManager.default.fileExists(atPath: legacy.path))
+        #expect(FileManager.default.fileExists(atPath: pinned.path))
+    }
+
 
     @Test func legacySaveOverloadPreservesExistingIndexMetadata() throws {
         let root = tmp(); defer { try? FileManager.default.removeItem(at: root) }
@@ -220,6 +316,133 @@ import Foundation
         #expect(summary.season == "winter")
         #expect(summary.isGameOver)
         #expect(summary.day == 43)
+    }
+
+
+    @Test func truncatedDatabaseCanRestoreNewestBackupWithoutOverwritingOriginal() throws {
+        let dir = tmp(); defer { try? FileManager.default.removeItem(at: dir) }
+        func writeBackups() throws {
+            let store = try GameStore(folder: dir)
+            for day in 1...7 {
+                let value = SavedGame(day: day, minuteOfDay: day * 10, rngSeed: 1, rngState: UInt64(day),
+                                      isPaused: false, speed: 1, worldJSON: Data("day-\(day)".utf8))
+                try store.save(value, summary: GameSummaryData(villageName: "Crash Test", population: day, season: "winter"),
+                               now: Date(timeIntervalSince1970: Double(day * 100)))
+                try store.makeBackup(now: Date(timeIntervalSince1970: Double(day * 100)))
+            }
+        }
+        try writeBackups()
+        let backupNames = try FileManager.default.contentsOfDirectory(atPath: dir.appendingPathComponent("backups").path)
+        #expect(backupNames.filter { $0.hasPrefix("game-") }.count == GameStore.maxBackups)
+        let main = dir.appendingPathComponent("game.sqlite")
+        let bytes = try Data(contentsOf: main)
+        try Data(bytes.prefix(32)).write(to: main)
+
+        #expect(throws: StoreError.self) { try GameStore(folder: dir) }
+        #expect(try Data(contentsOf: main) == Data(bytes.prefix(32)))
+        let recoveryFolder = dir.appendingPathComponent("recovered", isDirectory: true)
+        try FileManager.default.createDirectory(at: recoveryFolder, withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: main, to: recoveryFolder.appendingPathComponent("game.sqlite"))
+        try FileManager.default.copyItem(at: dir.appendingPathComponent("backups"),
+                                         to: recoveryFolder.appendingPathComponent("backups"))
+        let recovery = try GameStore.recoverCorruptGame(in: recoveryFolder)
+        #expect(recovery.didRestore)
+        let loaded = try GameStore(folder: recoveryFolder).load()
+        #expect(loaded.day == 7)
+        #expect(loaded.worldJSON == Data("day-7".utf8))
+        #expect(try Data(contentsOf: main) == Data(bytes.prefix(32)))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: recoveryFolder.path).contains { $0.hasPrefix("game.corrupt-") })
+    }
+
+    @Test func leftoverCrashJournalAndTemporaryFileDoNotReplaceCommittedSave() throws {
+        let dir = tmp(); defer { try? FileManager.default.removeItem(at: dir) }
+        let committed = SavedGame(day: 21, minuteOfDay: 700, rngSeed: 11, rngState: 12,
+                                  isPaused: true, speed: 2, worldJSON: Data("committed".utf8))
+        func saveAndBackup() throws {
+            let store = try GameStore(folder: dir)
+            try store.save(committed, summary: GameSummaryData(villageName: "Crash Test", population: 2, season: "spring"))
+            try store.makeBackup(now: Date(timeIntervalSince1970: 2_100))
+        }
+        try saveAndBackup()
+        let primary = dir.appendingPathComponent("game.sqlite")
+        let committedBytes = try Data(contentsOf: primary)
+        try Data(committedBytes.prefix(32)).write(to: primary)
+        try Data().write(to: dir.appendingPathComponent("game.sqlite-journal"))
+        try Data("partial next save".utf8).write(to: dir.appendingPathComponent("game.sqlite.tmp"))
+        #expect(throws: StoreError.self) { try GameStore(folder: dir) }
+        let recoveryFolder = dir.appendingPathComponent("crash-recovery", isDirectory: true)
+        try FileManager.default.createDirectory(at: recoveryFolder, withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: primary, to: recoveryFolder.appendingPathComponent("game.sqlite"))
+        try FileManager.default.copyItem(at: dir.appendingPathComponent("backups"),
+                                         to: recoveryFolder.appendingPathComponent("backups"))
+        try Data().write(to: recoveryFolder.appendingPathComponent("game.sqlite-journal"))
+        try Data("partial next save".utf8).write(to: recoveryFolder.appendingPathComponent("game.sqlite.tmp"))
+        let result = try GameStore.recoverCorruptGame(in: recoveryFolder)
+        #expect(result.didRestore)
+        #expect(try GameStore(folder: recoveryFolder).load() == committed)
+        #expect(result.quarantinedURL?.lastPathComponent.hasPrefix("game.corrupt-") == true)
+        #expect(!FileManager.default.fileExists(atPath: recoveryFolder.appendingPathComponent("game.sqlite-journal").path))
+        #expect(FileManager.default.fileExists(atPath: recoveryFolder.appendingPathComponent("game.sqlite.tmp").path))
+        #expect(try Data(contentsOf: primary) == Data(committedBytes.prefix(32)))
+    }
+
+    @Test func failedTransactionalSaveLeavesPreviousWorldAndIndexIntact() throws {
+        let root = tmp(); defer { try? FileManager.default.removeItem(at: root) }
+        let dir = root.appendingPathComponent("game")
+        let store = try GameStore(folder: dir)
+        let committed = SavedGame(day: 31, minuteOfDay: 100, rngSeed: 3, rngState: 4,
+                                  isPaused: false, speed: 1, worldJSON: Data("previous".utf8))
+        try store.save(committed, summary: GameSummaryData(villageName: "Stable", population: 5, season: "summer"))
+        let rejected = SavedGame(day: 32, minuteOfDay: 200, rngSeed: 9, rngState: 10,
+                                 isPaused: true, speed: 5, worldJSON: Data("must rollback".utf8))
+        #expect(throws: StoreError.self) {
+            try store.save(rejected, summary: GameSummaryData(villageName: "Broken", population: -1, season: "autumn"))
+        }
+        let reopened = try GameStore(folder: dir)
+        #expect(try reopened.load() == committed)
+        let summary = try #require(GameStore.listGames(in: root)
+            .first(where: { $0.id == dir.lastPathComponent }))
+        #expect(summary.villageName == "Stable")
+        #expect(summary.population == 5)
+        #expect(summary.day == 31)
+    }
+
+    @Test func worldJSONIsPreservedAsOpaqueCurrentContractPayload() throws {
+        let dir = tmp(); defer { try? FileManager.default.removeItem(at: dir) }
+        let currentPayload = Data("""
+        {"contractVersion":12,"day":4,"newNestedField":{"future":true},"events":[],"optionalField":null}
+        """.utf8)
+        let game = SavedGame(day: 4, minuteOfDay: 55, rngSeed: 15, rngState: 16,
+                             isPaused: false, speed: 1, worldJSON: currentPayload)
+        let store = try GameStore(folder: dir)
+        try store.save(game, summary: GameSummaryData(villageName: "JSON", population: 1, season: "summer"))
+        #expect(try GameStore(folder: dir).load().worldJSON == currentPayload)
+    }
+
+
+    @Test func recoveryCopyLoadsNewestBackupWhenPrimarySaveIsMissing() throws {
+        let dir = tmp(); defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try GameStore(folder: dir)
+        let first = SavedGame(day: 1, minuteOfDay: 0, rngSeed: 1, rngState: 1,
+                             isPaused: false, speed: 1, worldJSON: Data("first".utf8))
+        let newest = SavedGame(day: 2, minuteOfDay: 99, rngSeed: 1, rngState: 2,
+                              isPaused: false, speed: 1, worldJSON: Data("newest".utf8))
+        try store.save(first, summary: GameSummaryData(villageName: "Fallback", population: 2, season: "spring"))
+        try store.makeBackup(now: Date(timeIntervalSince1970: 1_000))
+        try store.save(newest, summary: GameSummaryData(villageName: "Fallback", population: 1, season: "spring"))
+        try store.makeBackup(now: Date(timeIntervalSince1970: 2_000))
+        try store.db.execute("DELETE FROM game WHERE id = 1")
+        #expect(throws: StoreError.self) { try store.load() }
+        let recoveryFolder = dir.appendingPathComponent("recovered", isDirectory: true)
+        try FileManager.default.createDirectory(at: recoveryFolder, withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: dir.appendingPathComponent("game.sqlite"),
+                                         to: recoveryFolder.appendingPathComponent("game.sqlite"))
+        try FileManager.default.copyItem(at: dir.appendingPathComponent("backups"),
+                                         to: recoveryFolder.appendingPathComponent("backups"))
+        #expect(try GameStore.recoverCorruptGame(in: recoveryFolder).didRestore)
+        #expect(try GameStore(folder: recoveryFolder).load() == newest)
+        #expect(throws: StoreError.self) { try store.load() }
+        #expect(FileManager.default.fileExists(atPath: dir.appendingPathComponent("game.sqlite").path))
     }
 
 }

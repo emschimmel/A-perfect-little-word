@@ -99,16 +99,22 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         for (name, motion) in motions {
             guard let node = root.childNode(withName: name, recursively: false) else { continue }
             let route = motion.route.isEmpty ? [motion.position] : motion.route
-            guard let pose = WorkerRouteInterpolator.position(
+            guard let sample = WorkerRouteInterpolator.sample(
                 route: route,
                 progress: motion.progress,
                 stepMinutes: motion.stepMinutes,
                 elapsedRealSeconds: motion.baselineTime.map { max(0, time - $0) } ?? 0,
                 speed: motion.speed,
                 isPaused: motion.isPaused,
-                isDelayed: motion.isDelayed
+                isDelayed: motion.isDelayed,
+                maximumElapsedMinutes: 1
             ) else { continue }
+            let pose = sample.position
             node.position = SCNVector3(Float(pose.x), 0, Float(pose.y))
+            if name.hasPrefix("animalID:"), let direction = sample.direction,
+               let model = node.childNode(withName: "animalDirection", recursively: false) {
+                model.eulerAngles.y = CGFloat(atan2(direction.x, direction.y))
+            }
         }
     }
 
@@ -181,6 +187,11 @@ struct WorkerRouteInterpolator {
         let y: Double
     }
 
+    struct Sample {
+        let position: Position
+        let direction: Position?
+    }
+
     static func position(
         route: [GridPoint],
         progress: Double,
@@ -190,8 +201,25 @@ struct WorkerRouteInterpolator {
         isPaused: Bool,
         isDelayed: Bool
     ) -> Position? {
+        sample(route: route, progress: progress, stepMinutes: stepMinutes,
+               elapsedRealSeconds: elapsedRealSeconds, speed: speed, isPaused: isPaused,
+               isDelayed: isDelayed)?.position
+    }
+
+    static func sample(
+        route: [GridPoint],
+        progress: Double,
+        stepMinutes: [Double],
+        elapsedRealSeconds: Double,
+        speed: Double,
+        isPaused: Bool,
+        isDelayed: Bool,
+        maximumElapsedMinutes: Double? = nil
+    ) -> Sample? {
         guard let first = route.first else { return nil }
-        guard route.count > 1 else { return Position(x: Double(first.x), y: Double(first.y)) }
+        guard route.count > 1 else {
+            return Sample(position: Position(x: Double(first.x), y: Double(first.y)), direction: nil)
+        }
 
         var segmentProgress = progress.isFinite ? min(1, max(0, progress)) : 0
         var current = 0
@@ -200,13 +228,16 @@ struct WorkerRouteInterpolator {
            speed.isFinite, speed > 0 {
             remaining = elapsedRealSeconds * speed * 1440 / 300
         }
+        if let maximumElapsedMinutes {
+            remaining = min(remaining, max(0, maximumElapsedMinutes))
+        }
 
         while current < route.count - 1 {
             let start = route[current]
             let end = route[current + 1]
             guard current < stepMinutes.count,
                   stepMinutes[current].isFinite, stepMinutes[current] > 0 else {
-                return interpolate(start, end, fraction: segmentProgress)
+                return sample(start, end, fraction: segmentProgress)
             }
             let needed = (1 - segmentProgress) * stepMinutes[current]
             if remaining >= needed {
@@ -214,19 +245,22 @@ struct WorkerRouteInterpolator {
                 current += 1
                 segmentProgress = 0
                 if current == route.count - 1 {
-                    return Position(x: Double(route[current].x), y: Double(route[current].y))
+                    return sample(start, end, fraction: 1)
                 }
             } else {
                 segmentProgress += remaining / stepMinutes[current]
-                return interpolate(start, end, fraction: segmentProgress)
+                return sample(start, end, fraction: segmentProgress)
             }
         }
         let destination = route[route.count - 1]
-        return Position(x: Double(destination.x), y: Double(destination.y))
+        return Sample(position: Position(x: Double(destination.x), y: Double(destination.y)), direction: nil)
     }
 
-    private static func interpolate(_ start: GridPoint, _ end: GridPoint, fraction: Double) -> Position {
-        Position(x: Double(start.x) + fraction * Double(end.x - start.x),
-                 y: Double(start.y) + fraction * Double(end.y - start.y))
+    private static func sample(_ start: GridPoint, _ end: GridPoint, fraction: Double) -> Sample {
+        let dx = Double(end.x) - Double(start.x)
+        let dy = Double(end.y) - Double(start.y)
+        return Sample(position: Position(x: Double(start.x) + fraction * dx,
+                                         y: Double(start.y) + fraction * dy),
+                      direction: dx == 0 && dy == 0 ? nil : Position(x: dx, y: dy))
     }
 }

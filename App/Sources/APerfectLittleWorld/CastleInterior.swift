@@ -41,6 +41,7 @@ struct CastlePopup: View {
     let style: VisualStyle
     @Environment(\.dismiss) private var dismiss
     @State private var room: CastleRoom = .throneRoom
+    @State private var outside = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -54,27 +55,74 @@ struct CastlePopup: View {
             }
             EntityEditor(controller: controller, id: snapshot.castle.id, isWorker: false,
                          currentName: snapshot.castle.name, appearance: snapshot.castle.appearance)
-            CastleRoomScene(snapshot: snapshot, style: style, room: room) { target in
-                if CastleRooms.links(room).contains(where: { $0.target == target }) { room = target }
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-            .frame(minHeight: 360)
-            Text(preferences.text("Klik op een deur of trap, of kies hieronder:")).font(.caption).foregroundStyle(.secondary)
-            ScrollView(.horizontal) {
-                HStack {
-                    ForEach(CastleRooms.links(room), id: \.target) { link in
-                        Button("\(preferences.text(link.stair ? "Trap" : "Deur")): \(preferences.text(CastleRooms.title(link.target)))") { room = link.target }
+            Picker(preferences.language == .nl ? "Weergave" : "View", selection: $outside) {
+                Text(preferences.language == .nl ? "Binnen" : "Inside").tag(false)
+                Text(preferences.language == .nl ? "Buiten" : "Outside").tag(true)
+            }.pickerStyle(.segmented).frame(width: 220)
+            if outside {
+                CastleExteriorScene(snapshot: snapshot, style: style)
+                    .clipShape(RoundedRectangle(cornerRadius: 12)).frame(minHeight: 360)
+            } else {
+                CastleRoomScene(snapshot: snapshot, style: style, room: room) { target in
+                    if CastleRooms.links(room).contains(where: { $0.target == target }) { room = target }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .frame(minHeight: 360)
+                Text(preferences.text("Klik op een deur of trap, of kies hieronder:")).font(.caption).foregroundStyle(.secondary)
+                ScrollView(.horizontal) {
+                    HStack {
+                        ForEach(CastleRooms.links(room), id: \.target) { link in
+                            Button("\(preferences.text(link.stair ? "Trap" : "Deur")): \(preferences.text(CastleRooms.title(link.target)))") { room = link.target }
+                        }
                     }
                 }
             }
             HStack {
-                Button("\(snapshot.queen.name): \(preferences.text(snapshot.castle.queenActivityText))") { room = snapshot.castle.queenRoom }
+                Button("\(snapshot.queen.name): \(preferences.text(snapshot.castle.queenActivityText))") { outside = false; room = snapshot.castle.queenRoom }
+                    .disabled(snapshot.castle.queenTargetBuildingID.map { $0 != snapshot.castle.id } ?? false)
                 if let jester = snapshot.castle.jester {
-                    Button("\(preferences.text("Hofnar")) · \(preferences.text(CastleRooms.title(jester.room)))") { room = jester.room }
+                    Button("\(preferences.text("Hofnar")) · \(preferences.text(CastleRooms.title(jester.room)))") { outside = false; room = jester.room }
                 }
                 Spacer()
             }.font(.caption)
         }.padding(18).frame(minWidth: 760, minHeight: 550)
+    }
+}
+
+struct CastleExteriorScene: NSViewRepresentable {
+    let snapshot: WorldSnapshot
+    let style: VisualStyle
+    final class Coordinator { var key = "" }
+    func makeCoordinator() -> Coordinator { Coordinator() }
+    func makeNSView(context: Context) -> MapSceneView {
+        let view = MapSceneView(); view.allowsCameraControl = false; view.isPlaying = true
+        view.antialiasingMode = .multisampling4X; view.minimumZoom = 1; view.maximumZoom = 10
+        return view
+    }
+    func updateNSView(_ view: MapSceneView, context: Context) {
+        let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
+        let key = style.rawValue + ((try? encoder.encode(snapshot).base64EncodedString()) ?? "")
+        guard key != context.coordinator.key else { return }
+        context.coordinator.key = key
+        let old = view.pointOfView
+        let scene = CastleExteriorBuilder(snapshot: snapshot, style: style).build()
+        let camera = scene.rootNode.childNode(withName: "mapCamera", recursively: false)
+        if let old, let camera { camera.position = old.position; camera.camera?.orthographicScale = old.camera?.orthographicScale ?? 2 }
+        view.scene = scene; view.pointOfView = camera
+    }
+}
+
+struct CastleExteriorBuilder {
+    let snapshot: WorldSnapshot
+    let style: VisualStyle
+    func build() -> SCNScene {
+        let scene = SceneBuilder(snapshot: snapshot, style: style).build()
+        let camera = scene.rootNode.childNode(withName: "mapCamera", recursively: false)
+        let position = snapshot.castle.position
+        camera?.position = SCNVector3(Float(position.x) + 4, 6, Float(position.y) + 6)
+        camera?.look(at: SCNVector3(Float(position.x), 0.5, Float(position.y)))
+        camera?.camera?.orthographicScale = 2
+        return scene
     }
 }
 
@@ -99,9 +147,15 @@ struct CastleRoomScene: NSViewRepresentable {
         let key = room.rawValue + style.rawValue + ((try? encoder.encode(snapshot).base64EncodedString()) ?? "")
         guard key != context.coordinator.key else { return }
         context.coordinator.key = key
+        let previous = view.pointOfView
         let newScene = CastleInteriorBuilder(snapshot: snapshot, style: style, room: room).build()
+        let camera = newScene.rootNode.childNode(withName: "mapCamera", recursively: false)
+        if let previous, let camera {
+            camera.position = previous.position
+            camera.camera?.orthographicScale = previous.camera?.orthographicScale ?? 7
+        }
         view.scene = newScene
-        view.pointOfView = newScene.rootNode.childNode(withName: "mapCamera", recursively: false)
+        view.pointOfView = camera
     }
 }
 
@@ -123,6 +177,16 @@ struct CastleInteriorBuilder {
                 box(root, 0.8, 1.5, 0.07, x, 2.6, -3.86, "#ba6577")
                 box(root, 0.08, 3.8, 0.09, x + 0.52, 1.9, -3.86, "#d8b15e")
             }
+            for x: Float in [-3, 0, 3] {
+                let lamp = box(root, 0.55, 0.18, 0.55, x, 3.65, -1.5, dark ? "#ffdc86" : "#eee1c5")
+                lamp.name = "lamp"
+                if dark {
+                    lamp.geometry?.firstMaterial?.emission.contents = Palette.color("#9c6722")
+                    let light = SCNLight(); light.type = .omni; light.color = Palette.color("#ffdb98"); light.intensity = 350
+                    let node = SCNNode(); node.name = "nightLight"; node.light = light
+                    node.position = SCNVector3(x, 3.4, -1.5); root.addChildNode(node)
+                }
+            }
         }
         decorate(root, dark: dark)
         let links = CastleRooms.links(room)
@@ -130,8 +194,9 @@ struct CastleInteriorBuilder {
             let x = Float(index) * 1.8 - Float(links.count - 1) * 0.9
             navigation(root, x: x, link: link)
         }
-        if snapshot.castle.queenRoom == room {
-            figure(root, x: -0.6, z: -1.0, clothes: "#9772bf", crown: true)
+        if snapshot.castle.queenRoom == room &&
+            (snapshot.castle.queenTargetBuildingID == nil || snapshot.castle.queenTargetBuildingID == snapshot.castle.id) {
+            figure(root, x: -0.6, z: -1.0, clothes: "#9772bf", crown: true).name = "queen"
         }
         if snapshot.castle.jester?.room == room {
             let jester = figure(root, x: 0.7, z: -1.0, clothes: "#cf6584", crown: false)

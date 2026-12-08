@@ -119,9 +119,9 @@ mock snapshots first (see milestone M1 in brief 04).
 ## Current status
 
 - The project has SwiftPM packages for the GameCore simulation engine, SQLite3
-  persistence and the SwiftUI/SceneKit app. The engine↔UI contract is v9; risk
+  persistence and the SwiftUI/SceneKit app. The engine↔UI contract is v14; risk
   levels follow D-417–D-425 and thematic building names follow D-426.
-- The three packages currently declare 167 GameCore, 8 Persistence and 33 App
+- The three packages currently declare 183 GameCore, 21 Persistence and 75 App
   tests. Neither Mac uses Xcode (D-400); build and test with SwiftPM and the
   Command Line Tools. See [shared/ui-feasibility.md](shared/ui-feasibility.md).
 - **In progress:** implementation and playtesting continue; refer to the current

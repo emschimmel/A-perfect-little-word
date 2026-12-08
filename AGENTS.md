@@ -330,7 +330,7 @@ the current machine, say so.
   extreme-strictness consequences; D-398 and D-389 settle triggers and birth-rule interactions.
 - D-204–D-209 specify a complete local event history, Dutch/English settings,
   per-type severity and subscriptions, filters, and dismissible two-second
-  side notifications. The current engine↔UI contract is v9; risk settings are
+  side notifications. The current engine↔UI contract is v14; risk settings are
   represented in the snapshot under D-417–D-425, and generated thematic building
   names follow D-426.
 - The mockup also shows proposed seasons/weather (20-day seasons starting in

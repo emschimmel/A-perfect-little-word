@@ -26,8 +26,12 @@ Status: `Decided` (D-51, D-388), related D-04/D-33
   place may use it first-come, first-served. Free places are also first-come,
   first-served. When potential offers exceed all markets' places, another market
   is built (existing construction trigger). The last market never collapses from
-  disuse; extra markets collapse after 2 unused days (D-31). Multi-market seller
-  routing is still TODO(design): only the first market trades.
+  disuse; extra markets collapse after 2 unused days (D-31). D-434: every
+  market trades. A seller goes to the market closest to their home (walking
+  time, lowest ID on ties); the seller living closest to a market has
+  precedence there; the 10 places / 4 priority places apply per market. The
+  queen shops in every market's day (TODO(design): split of her purchases
+  across markets).
 - A seller who works at the market with goods offered qualifies for the
   day-end trading skill roll even if nothing sells; merely buying does not
   qualify (D-270/D-280).

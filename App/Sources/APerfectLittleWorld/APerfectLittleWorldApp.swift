@@ -29,6 +29,9 @@ struct APerfectLittleWorldApp: App {
             ContentView(controller: controller)
                 .environmentObject(preferences)
                 .onAppear { appDelegate.controller = controller }
+                .onChange(of: confirmNewGame) { _, shown in
+                    if !shown { controller.endGameConfirmation() }
+                }
                 .alert(preferences.text("Nieuw spel beginnen?"), isPresented: $confirmNewGame) {
                     Button(preferences.text("Annuleer"), role: .cancel) { }
                     Button(preferences.text("Nieuw spel")) { _ = controller.newGame() }
@@ -37,7 +40,7 @@ struct APerfectLittleWorldApp: App {
         .defaultSize(width: 1100, height: 720)
         .commands {
             CommandGroup(replacing: .newItem) {
-                Button(preferences.text("Nieuw spel…")) { confirmNewGame = true }
+                Button(preferences.text("Nieuw spel…")) { controller.beginGameConfirmation(); confirmNewGame = true }
                     .keyboardShortcut("n")
                     .disabled(controller.isMock)
             }
@@ -86,7 +89,9 @@ struct ContentView: View {
                 Picker(preferences.text("Snelheid"), selection: Binding(get: { snapshot.speed }, set: { controller.setSpeed($0) })) {
                     ForEach([1.0, 2.0, 5.0, 60.0], id: \.self) { Text("\(Int($0))×").tag($0) }
                 }.labelsHidden().frame(width: 70)
-                Button(preferences.text("Saved games"), systemImage: "externaldrive") { controller.refreshGames(); showGames = true }.disabled(controller.isMock)
+                Button(preferences.text("Saved games"), systemImage: "externaldrive") {
+                    controller.beginGameSelection(); controller.refreshGames(); showGames = true
+                }.disabled(controller.isMock)
                 Button(preferences.text("Instellingen"), systemImage: "gearshape") { showSettings = true }
             }
             Picker(preferences.text("Weergave"), selection: $section) {
@@ -109,8 +114,9 @@ struct ContentView: View {
             }
             if let error = controller.persistenceError {
                 Text(error).foregroundStyle(.red).textSelection(.enabled)
-            } else if let failure = controller.failure {
-                Text("Simulatie gestopt: \(failure)").foregroundStyle(.red)
+            } else if let failure = controller.localizedFailure {
+                Text(preferences.language == .nl ? "Simulatie gestopt: \(failure)" : "Simulation stopped: \(failure)")
+                    .foregroundStyle(.red)
             } else if snapshot.isGameOver {
                 Text(preferences.text("Spel afgelopen")).foregroundStyle(.red)
             }
@@ -143,7 +149,11 @@ struct ContentView: View {
                 controller.tick()
             }
         }
-        .onAppear { if !controller.isMock { showGames = true; controller.refreshGames() } }
+        .onAppear {
+            if !controller.isMock && controller.activeGameID == nil {
+                controller.beginGameSelection(); showGames = true; controller.refreshGames()
+            }
+        }
         .onChange(of: selection) { _, value in
             if value == "__castle__" { showCastle = true; selection = nil }
             else if value != nil { showDetails = true }
@@ -160,7 +170,9 @@ struct ContentView: View {
             }
         }
         .sheet(isPresented: $showCastle) { CastlePopup(controller: controller, style: visualStyle) }
-        .sheet(isPresented: $showGames) { GameSelection(controller: controller) }
+        .sheet(isPresented: $showGames, onDismiss: controller.endGameSelection) {
+            GameSelection(controller: controller)
+        }
         .sheet(isPresented: $showSettings) {
             SettingsSheet(controller: controller, style: $visualStyle)
         }

@@ -17,17 +17,23 @@ struct GameSelection: View {
                 Button(preferences.text("Nieuw spel")) { confirmNew = true }
                 Button(preferences.text("Sluit")) { dismiss() }.disabled(controller.activeGameID == nil)
             }
+            if controller.games.isEmpty { Text(preferences.text("No saved games")).foregroundStyle(.secondary) }
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
-                    ForEach(controller.games, id: \.id) { game in
+                    ForEach(controller.games.sorted { $0.lastPlayedAt == $1.lastPlayedAt ? $0.id < $1.id : $0.lastPlayedAt > $1.lastPlayedAt }, id: \.id) { game in
                         HStack {
                             VStack(alignment: .leading) {
-                                Text(game.villageName).bold()
-                                Text("\(preferences.text("Dag")) \(game.day) · \(preferences.text("Population")): \(game.population) · \(preferences.text(game.season))\(game.isGameOver ? " · \(preferences.text("Spel afgelopen"))" : "") · \(preferences.text("Last played")): \(game.lastPlayedAt.formatted())")
+                                HStack {
+                                    Text(game.villageName.isEmpty ? "0" : game.villageName).bold()
+                                    if game.id == controller.activeGameID { Text(preferences.text("Active game")).font(.caption).foregroundStyle(.secondary) }
+                                }
+                                Text(GameSummaryPresentation.overview(game, preferences: preferences))
+                                    .font(.caption).foregroundStyle(.secondary)
+                                Text(GameSummaryPresentation.dates(game, preferences: preferences))
                                     .font(.caption).foregroundStyle(.secondary)
                             }
                             Spacer()
-                            Button(preferences.text("Open")) { if controller.openGame(id: game.id) { dismiss() } }
+                            Button(preferences.text(game.isGameOver ? "View village" : "Continue")) { if controller.openGame(id: game.id) { dismiss() } }
                             Button(preferences.text("Recover")) { recoveryTarget = game }
                             Button(preferences.text("Delete"), role: .destructive) { deleteTarget = game }
                         }.padding(8)
@@ -38,6 +44,7 @@ struct GameSelection: View {
                 Text(error).foregroundStyle(.red).textSelection(.enabled)
             }
         }.padding(20).frame(minWidth: 720, minHeight: 450)
+        .onAppear { controller.refreshGames() }
         .interactiveDismissDisabled(controller.activeGameID == nil)
         .confirmationDialog(preferences.text("Nieuw spel beginnen?"), isPresented: $confirmNew) {
             Button(preferences.text("Nieuw spel")) { if controller.newGame() { dismiss() } }

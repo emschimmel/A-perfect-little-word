@@ -2,7 +2,7 @@
 //  WorldSnapshot.swift
 //  GameCore
 //
-//  Engine <-> UI data contract, schemaVersion 11 (roles/shared/data-contract.md).
+// Engine <-> UI data contract, schemaVersion 14 (roles/shared/data-contract.md).
 //
 
 import Foundation
@@ -124,6 +124,13 @@ public struct WorkerView: Codable, Identifiable, Hashable, Sendable {
     public var routeStepMinutes: [Double]
     /// True while a winter slip (D-390) pauses the journey; do not extrapolate then.
     public var isRouteDelayed: Bool
+    // v14
+    /// Highest skill level (0 without skills). Adults have no `age` (TODO(design): adult age is not specified).
+    public var highestSkillLevel: Int? = nil
+    /// Coins this worker's sales brought in today; nil when this day is not tracked.
+    public var earnedToday: Int? = nil
+    /// Resources actually collected or produced today; nil when this day is not tracked.
+    public var productionToday: [ResourceAmount]? = nil
 }
 
 public struct HouseView: Codable, Identifiable, Hashable, Sendable {
@@ -141,6 +148,14 @@ public struct HouseView: Codable, Identifiable, Hashable, Sendable {
     public var effectiveRisk: Double
     public var position: GridPoint
     public var appearance: BuildingAppearance
+    // v14
+    public var catNames: [String]? = nil // cats living in this house, by cat ID
+    public var catCount: Int? = nil
+    /// Known only when the required start timestamp is available.
+    public var occupiedDays: Int? = nil
+    public var emptyDays: Int? = nil
+    /// Residents' resources actually collected or produced today.
+    public var collectedToday: [ResourceAmount]? = nil
 }
 
 public struct BuildingView: Codable, Identifiable, Hashable, Sendable {
@@ -155,6 +170,13 @@ public struct BuildingView: Codable, Identifiable, Hashable, Sendable {
     public var upgradeTargetLevel: Int?
     public var position: GridPoint
     public var appearance: BuildingAppearance
+    // v14; duration counters are completed days, retained from the previous day.
+    public var consecutiveIdleDays: Int? = nil
+    public var consecutiveActiveDays: Int? = nil
+    /// Whether anyone actually worked here during the current tracked day.
+    public var hasWorkedToday: Bool? = nil
+    /// Resources actually collected or produced today; nil when this day is not tracked.
+    public var producedToday: [ResourceAmount]? = nil
 }
 
 // MARK: - Queen, castle, jester (D-367...D-376, D-398)
@@ -255,6 +277,7 @@ public struct CoopAnimalView: Codable, Hashable, Sendable {
     public var isChick: Bool
     public var motherName: String?
     public var isBroody: Bool
+    public var id: ID? = nil            // v14
 }
 
 public struct CoopView: Codable, Identifiable, Hashable, Sendable {
@@ -263,6 +286,8 @@ public struct CoopView: Codable, Identifiable, Hashable, Sendable {
     public var animals: [CoopAnimalView]
     public var eggsUncollected: Int
     public var broodyDaysLeft: Int
+    public var eggsLaidToday: Int? = nil // v14
+    public var eggsIncubating: Int? = nil // v14: eggs a broody hen sits on
 }
 
 // MARK: - Animals (D-428)
@@ -278,6 +303,7 @@ public struct AnimalView: Codable, Identifiable, Hashable, Sendable {
     public var route: [GridPoint]       // current cell, then remaining cells; empty when stationary
     public var routeProgress: Double    // 0..<1 of the first step already walked
     public var routeStepMinutes: [Double] // in-game minutes per step; no road speed bonus for animals
+    public var homeID: ID? = nil        // v14: cat's house
 }
 
 // MARK: - Events (D-204...D-209)
@@ -331,7 +357,7 @@ public struct EventPage: Codable, Sendable {
 // MARK: - Snapshot
 
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 11 for this contract
+    public var schemaVersion: Int       // == 14 for this contract
     public var generalRiskLevel: Int
     public var day: Int
     public var dayProgress: Double
@@ -346,7 +372,8 @@ public struct WorldSnapshot: Codable, Sendable {
     public var buildings: [BuildingView]
     public var castle: CastleView
     public var queen: QueenView
-    public var market: MarketView?
+    public var markets: [MarketView]   // v13: every market, ordered by building ID (D-434)
+    public var market: MarketView? { markets.first } // convenience; not encoded
     public var school: SchoolView?
     public var coops: [CoopView]
     public var animals: [AnimalView]    // cats, mice and foraging chickens, sorted by kind then ID

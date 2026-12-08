@@ -18,8 +18,8 @@ final class EngineController: ObservableObject {
     private var engine: GameEngine?
     private let saveRoot: URL?
     private var store: GameStore?
-    private var hasSaved = false
     private var terminalBackupSaved = false
+    private var completedDayBackupPending = false
     @Published private(set) var games: [GameSummary] = []
     @Published private(set) var activeGameID: String?
     @Published private(set) var hasMoreEvents = false
@@ -27,17 +27,18 @@ final class EngineController: ObservableObject {
     private var eventCursor: Persistence.EventCursor?
     private var validHistoryIDs: Set<ID> = []
     private var validHistory: [ID: GameEventView] = [:]
-    @Published private(set) var selectionError: String?
+    @Published private var selectionIssue: ControllerIssue?
+    var selectionError: String? { selectionIssue?.text(language: preferences.language) }
     @Published private(set) var failedGameID: String?
     private var storedEventIDs: Set<ID> = []
-    @Published private(set) var persistenceError: String?
+    @Published private var persistenceIssue: ControllerIssue?
+    var persistenceError: String? { persistenceIssue?.text(language: preferences.language) }
 
     private struct WorldMetadata: Decodable {
         struct RNG: Decodable { let state: UInt64 }
         let seed: UInt64
         let rng: RNG
-        let day: Int
-        let minute: Int
+        let villageName: String
         let events: [GameEventView]
     }
 
@@ -45,6 +46,9 @@ final class EngineController: ObservableObject {
     private var speed = 1.0
     private var pendingMinutes = 0.0
     private var lastTick: UInt64?
+    private var gameSelectionIsPresented = false
+    private var gameConfirmationIsPresented = false
+    private var clockSuspended: Bool { gameSelectionIsPresented || gameConfirmationIsPresented }
 
     init(useMock: Bool = false, seed: UInt64 = 42, saveRoot: URL? = nil, preferences: Preferences? = nil) {
         self.preferences = preferences ?? Preferences()
@@ -69,7 +73,7 @@ final class EngineController: ObservableObject {
                     _ = createGame(seed: seed, saveCurrent: false)
                 }
             } catch {
-                persistenceError = "Opslaan of laden mislukt: \(error)"
+                persistenceIssue = localizedError("Opslaan of laden mislukt", "Save or load failed", error)
             }
         }
         ingest(snapshot.newEvents)
@@ -82,7 +86,7 @@ final class EngineController: ObservableObject {
                 do {
                     try append(event, to: store)
                 } catch {
-                    persistenceError = "Gebeurtenis opslaan mislukt: \(error)"
+                    persistenceIssue = localizedError("Gebeurtenis opslaan mislukt", "Saving an event failed", error)
                     break
                 }
             }
@@ -151,14 +155,36 @@ final class EngineController: ObservableObject {
     }
 
     func startClock() { lastTick = DispatchTime.now().uptimeNanoseconds }
+    func beginGameSelection() {
+        guard !isMock, !gameSelectionIsPresented else { return }
+        tick()
+        gameSelectionIsPresented = true
+    }
+    func endGameSelection() {
+        guard gameSelectionIsPresented else { return }
+        gameSelectionIsPresented = false
+        startClock()
+    }
+    func beginGameConfirmation() {
+        guard !isMock, !gameConfirmationIsPresented else { return }
+        tick()
+        gameConfirmationIsPresented = true
+    }
+    func endGameConfirmation() {
+        guard gameConfirmationIsPresented else { return }
+        gameConfirmationIsPresented = false
+        startClock()
+    }
     func tick() {
         let now = DispatchTime.now().uptimeNanoseconds
         defer { lastTick = now }
-        guard let lastTick, now >= lastTick else { return }
+        guard !clockSuspended, let lastTick, now >= lastTick else { return }
         advanceElapsed(Double(now - lastTick) / 1_000_000_000)
     }
     func advanceElapsed(_ seconds: Double) {
-        guard seconds.isFinite, seconds > 0, !paused, !snapshot.isGameOver, failure == nil, persistenceError == nil else { return }
+        guard seconds.isFinite, seconds > 0, !clockSuspended, !paused,
+              (saveRoot == nil || activeGameID != nil),
+              !snapshot.isGameOver, failure == nil, persistenceError == nil else { return }
         pendingMinutes += seconds * speed * 1440 / 300
         let minutes = Int(pendingMinutes)
         guard minutes > 0 else { return }
@@ -175,7 +201,7 @@ final class EngineController: ObservableObject {
                 remaining -= chunk
                 if persistenceError != nil { break }
                 if snapshot.day != oldDay || snapshot.isGameOver {
-                    if !saveGame() { break }
+                    if !saveGame(completedDay: snapshot.day != oldDay) { break }
                 }
                 if snapshot.isGameOver || failure != nil { break }
             }
@@ -198,15 +224,54 @@ final class EngineController: ObservableObject {
         speed = value
         publishState()
     }
+    private struct ControllerIssue {
+        let dutch: String
+        let english: String
+        let error: Error?
+
+        func text(language: Preferences.Language) -> String {
+            let nl = language == .nl
+            let prefix = nl ? dutch : english
+            guard let error else { return prefix }
+            let detail: String
+            if let store = error as? StoreError {
+                switch store {
+                case .corrupt: detail = nl ? "Het opgeslagen spel of de back-up is ongeldig." : "The saved game or backup is invalid."
+                case .newerSchema(let version): detail = nl ? "Niet-ondersteunde opslagversie \(version)." : "Unsupported save version \(version)."
+                case .noSave: detail = nl ? "Geen opgeslagen spel gevonden." : "No saved game was found."
+                case .invalidGameID(let id): detail = nl ? "Ongeldige spel-ID: \(id)." : "Invalid game ID: \(id)."
+                case .gameNotFound(let id): detail = nl ? "Spel niet gevonden: \(id)." : "Game not found: \(id)."
+                }
+            } else if error is DecodingError {
+                detail = nl ? "De opgeslagen gegevens kunnen niet worden gelezen." : "The saved data could not be read."
+            } else {
+                detail = nl ? "Controleer de opslaglocatie en toegangsrechten." : "Check the save location and permissions."
+            }
+            return "\(prefix): \(detail)"
+        }
+    }
+    private func localizedError(_ dutch: String, _ english: String, _ error: Error? = nil) -> ControllerIssue {
+        ControllerIssue(dutch: dutch, english: english, error: error)
+    }
+
+    var localizedFailure: String? {
+        guard let failure else { return nil }
+        if failure == "No unique generated name available" {
+            return preferences.language == .nl ? "Geen unieke gegenereerde naam beschikbaar." : "No unique generated name available."
+        }
+        return preferences.language == .nl ? "Onbekende simulatiefout." : "Unknown simulation error."
+    }
+
     private func summary(for snapshot: WorldSnapshot, name: String) -> GameSummaryData {
         GameSummaryData(villageName: name, population: snapshot.workers.filter { !$0.isDead }.count,
                         season: snapshot.season.season.rawValue, isGameOver: snapshot.isGameOver)
     }
 
     @discardableResult
-    func saveGame() -> Bool {
+    func saveGame(completedDay: Bool = false) -> Bool {
         guard saveRoot != nil else { return true }
         guard let engine, let store else { return activeGameID == nil && persistenceError == nil }
+        completedDayBackupPending = completedDayBackupPending || completedDay
         do {
             let data = try JSONEncoder().encode(engine.world)
             let metadata = try JSONDecoder().decode(WorldMetadata.self, from: data)
@@ -219,24 +284,26 @@ final class EngineController: ObservableObject {
                 }
             }
             showNextNotification()
-            if hasSaved { try store.makeBackup() }
-            let saved = SavedGame(day: metadata.day, minuteOfDay: metadata.minute,
+            let saved = SavedGame(day: snapshot.day, minuteOfDay: min(1439, Int((snapshot.dayProgress * 1440).rounded())),
                                   rngSeed: metadata.seed, rngState: metadata.rng.state,
                                   isPaused: paused, speed: speed, worldJSON: data,
                                   pendingMinutes: pendingMinutes)
-            let name = games.first(where: { $0.id == activeGameID })?.villageName ?? "Spel"
-            let details = summary(for: snapshot, name: name)
+            let details = summary(for: snapshot, name: metadata.villageName)
             if snapshot.isGameOver && !terminalBackupSaved {
                 _ = try store.saveGameOver(saved, summary: details)
                 terminalBackupSaved = true
             } else {
                 try store.save(saved, summary: details)
             }
-            hasSaved = true
-            persistenceError = nil
+            if completedDayBackupPending {
+                try store.makeBackup(for: saved, summary: details)
+                completedDayBackupPending = false
+            }
+            persistenceIssue = nil
+            refreshGames()
             return true
         } catch {
-            persistenceError = "Opslaan mislukt: \(error)"
+            persistenceIssue = localizedError("Opslaan mislukt", "Saving failed", error)
             return false
         }
     }
@@ -280,7 +347,7 @@ final class EngineController: ObservableObject {
             events.append(contentsOf: loaded)
             eventCursor = page.nextCursor
             hasMoreEvents = eventCursor != nil
-        } catch { persistenceError = "Gebeurtenissen laden mislukt: \(error)" }
+        } catch { persistenceIssue = localizedError("Gebeurtenissen laden mislukt", "Loading events failed", error) }
     }
 
     func refreshGames() {
@@ -290,12 +357,36 @@ final class EngineController: ObservableObject {
             if FileManager.default.fileExists(atPath: root.path) {
                 let folders = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isDirectoryKey])
                 let ids = Set(listed.map(\.id))
-                for folder in folders where !ids.contains(folder.lastPathComponent) && FileManager.default.fileExists(atPath: folder.appendingPathComponent("game.sqlite").path) {
-                    listed.append(GameSummary(id: folder.lastPathComponent, name: folder.lastPathComponent, createdAt: .distantPast, lastPlayedAt: .distantPast, day: 1))
+                var invalidFolders: [String] = []
+                for folder in folders where FileManager.default.fileExists(atPath: folder.appendingPathComponent("game.sqlite").path) {
+                    do {
+                        let legacy = try GameStore(folder: folder, backupBeforeMigration: true)
+                        let saved = try legacy.load()
+                        let world = try JSONDecoder().decode(World.self, from: saved.worldJSON)
+                        let metadata = try JSONDecoder().decode(WorldMetadata.self, from: saved.worldJSON)
+                        let details = summary(for: world.snapshot(), name: metadata.villageName)
+                        let existing = listed.first { $0.id == folder.lastPathComponent }
+                        if existing?.villageName != details.villageName || existing?.population != details.population ||
+                            existing?.season != details.season || existing?.isGameOver != details.isGameOver || existing?.day != saved.day {
+                            try legacy.refreshSummary(for: saved, summary: details)
+                        }
+                    } catch {
+                        invalidFolders.append(folder.lastPathComponent)
+                        if !ids.contains(folder.lastPathComponent) {
+                            listed.append(GameSummary(id: folder.lastPathComponent, name: folder.lastPathComponent, createdAt: .distantPast, lastPlayedAt: .distantPast, day: 1))
+                        }
+                    }
+                }
+                let refreshed = try GameStore.listGames(in: root)
+                let placeholders = listed.filter { !ids.contains($0.id) && invalidFolders.contains($0.id) }
+                listed = refreshed + placeholders
+                if !invalidFolders.isEmpty {
+                    selectionIssue = localizedError("Spellen laden mislukt", "Loading saved games failed",
+                                                    StoreError.corrupt(invalidFolders.sorted().joined(separator: ", ")))
                 }
             }
-            games = listed
-        } catch { selectionError = "Spellen laden mislukt: \(error)" }
+            games = listed.sorted { $0.lastPlayedAt > $1.lastPlayedAt }
+        } catch { selectionIssue = localizedError("Spellen laden mislukt", "Loading saved games failed", error) }
     }
 
     @discardableResult
@@ -324,19 +415,29 @@ final class EngineController: ObservableObject {
             var firstIDs: Set<ID> = []
             let firstEvents = firstPage.events.compactMap { try? JSONDecoder().decode(GameEventView.self, from: $0.facts) }
                 .filter { authoritative[$0.id] == $0 && firstIDs.insert($0.id).inserted }
-            engine = GameEngine(world: world); store = nextStore; hasSaved = true; activeGameID = id
+            let details = summary(for: world.snapshot(), name: metadata.villageName)
+            try nextStore.refreshSummary(for: saved, summary: details)
+            var terminalBackupExists = false
+            if details.isGameOver {
+                terminalBackupExists = try nextStore.hasGameOverBackup(for: saved, summary: details)
+                if !terminalBackupExists {
+                    try nextStore.makeGameOverBackup(for: saved, summary: details)
+                    terminalBackupExists = true
+                }
+            }
+            engine = GameEngine(world: world); store = nextStore; activeGameID = id
+            completedDayBackupPending = false
             snapshot = engine!.snapshot
-            let backups = (try? FileManager.default.contentsOfDirectory(atPath: folder.appendingPathComponent("backups").path)) ?? []
-            terminalBackupSaved = snapshot.isGameOver && backups.contains { $0.hasPrefix("game-over-") && $0.hasSuffix(".sqlite") }
+            terminalBackupSaved = terminalBackupExists
             paused = saved.isPaused; speed = saved.speed; pendingMinutes = saved.pendingMinutes
             storedEventIDs = stored; validHistoryIDs = Set(metadata.events.map(\.id)); validHistory = authoritative; knownEventIDs = validHistoryIDs
             events = firstEvents; eventCursor = firstPage.nextCursor; hasMoreEvents = eventCursor != nil
             queuedNotifications = []; notifications = []
-            persistenceError = nil; selectionError = nil; failedGameID = nil; recoveryAvailable = false; failure = engine?.world.failure
-            publishState(); gameGeneration += 1; startClock()
+            persistenceIssue = nil; selectionIssue = nil; failedGameID = nil; recoveryAvailable = false; failure = engine?.world.failure
+            publishState(); gameGeneration += 1; startClock(); refreshGames()
             return persistenceError == nil
         } catch {
-            selectionError = "Spel laden mislukt: \(error)"
+            selectionIssue = localizedError("Spel laden mislukt", "Loading the game failed", error)
             failedGameID = id; recoveryAvailable = true
             return false
         }
@@ -354,12 +455,13 @@ final class EngineController: ObservableObject {
             let nextStore = try GameStore(folder: root.appendingPathComponent(summary.id))
             let data = try JSONEncoder().encode(nextEngine.world)
             let meta = try JSONDecoder().decode(WorldMetadata.self, from: data)
-            try nextStore.save(SavedGame(day: meta.day, minuteOfDay: meta.minute, rngSeed: meta.seed,
+            try nextStore.save(SavedGame(day: nextEngine.snapshot.day, minuteOfDay: min(1439, Int((nextEngine.snapshot.dayProgress * 1440).rounded())), rngSeed: meta.seed,
                                          rngState: meta.rng.state, isPaused: false, speed: 1, worldJSON: data),
-                               summary: self.summary(for: nextEngine.snapshot, name: summary.villageName))
-            engine = nextEngine; store = nextStore; hasSaved = true; terminalBackupSaved = false; activeGameID = summary.id
+                               summary: self.summary(for: nextEngine.snapshot, name: meta.villageName))
+            engine = nextEngine; store = nextStore; terminalBackupSaved = false; activeGameID = summary.id
+            completedDayBackupPending = false
             paused = false; speed = 1; pendingMinutes = 0; lastTick = nil
-            failure = nil; persistenceError = nil; selectionError = nil; failedGameID = nil; recoveryAvailable = false
+            failure = nil; persistenceIssue = nil; selectionIssue = nil; failedGameID = nil; recoveryAvailable = false
             events = []; knownEventIDs = []; storedEventIDs = []; validHistoryIDs = []; validHistory = [:]; eventCursor = nil
             hasMoreEvents = false; queuedNotifications = []; notifications = []
             preferences.resetGameSettings(); gameGeneration += 1
@@ -368,7 +470,7 @@ final class EngineController: ObservableObject {
             return true
         } catch {
             if let created { try? GameStore.deleteGame(id: created.id, from: root) }
-            selectionError = "Nieuw spel mislukt: \(error)"
+            selectionIssue = localizedError("Nieuw spel mislukt", "Creating a new game failed", error)
             return false
         }
     }
@@ -383,7 +485,7 @@ final class EngineController: ObservableObject {
             if deletingActive { store = nil; engine = nil; activeGameID = nil; events = []; notifications = []; queuedNotifications = []; hasMoreEvents = false }
             refreshGames(); return true
         }
-        catch { selectionError = "Verwijderen mislukt: \(error)"; return false }
+        catch { selectionIssue = localizedError("Verwijderen mislukt", "Deleting the game failed", error); return false }
     }
 
     func recoverGame(id: String) -> Bool {
@@ -402,6 +504,7 @@ final class EngineController: ObservableObject {
             let recovered = try GameStore(folder: folder)
             let saved = try recovered.load()
             let recoveredWorld = try JSONDecoder().decode(World.self, from: saved.worldJSON)
+            let metadata = try JSONDecoder().decode(WorldMetadata.self, from: saved.worldJSON)
             let new = try GameStore.createGame(in: root, name: "Recovered game")
             destination = new
             let target = try GameStore(folder: root.appendingPathComponent(new.id))
@@ -411,14 +514,19 @@ final class EngineController: ObservableObject {
                 for event in page.events.reversed() { _ = try target.append(event: event) }
                 cursor = page.nextCursor
             } while cursor != nil
-            try target.save(saved, summary: summary(for: recoveredWorld.snapshot(), name: new.villageName))
+            let details = summary(for: recoveredWorld.snapshot(), name: metadata.villageName)
+            if details.isGameOver {
+                try target.saveGameOver(saved, summary: details)
+            } else {
+                try target.save(saved, summary: details)
+            }
             try GameStore.deleteGame(id: stage.id, from: root); staging = nil
             refreshGames()
             return openGame(id: new.id)
         } catch {
             if let staging { try? GameStore.deleteGame(id: staging.id, from: root) }
             if let destination { try? GameStore.deleteGame(id: destination.id, from: root) }
-            selectionError = "Herstellen mislukt: \(error)"
+            selectionIssue = localizedError("Herstellen mislukt", "Recovering the game failed", error)
             return false
         }
     }

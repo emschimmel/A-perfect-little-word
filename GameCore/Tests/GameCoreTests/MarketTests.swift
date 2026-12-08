@@ -231,6 +231,30 @@ import Testing
         #expect(stalls[0].priorityKind == .food && stalls[4].priorityKind == nil)
     }
 
+    @Test func everyMarketTradesAndSellersUseTheClosestOne() throws {
+        var w = fixture()
+        let first = try #require(w.buildings.first { $0.type == .market })
+        let a = w.houses[0], b = w.houses[1]
+        w.buildings.append(.init(id: w.nextID, name: "Second Market", type: .market,
+                                 position: GridPoint(x: b.position.x, y: b.position.y + 1)))
+        let secondID = w.nextID; w.nextID += 1
+        w.buildings[w.buildings.firstIndex { $0.id == first.id }!].position =
+            GridPoint(x: a.position.x, y: a.position.y + 1)
+        w.houses[0].food = 10_000; w.houses[1].food = 10_000
+        let ownerA = w.people.firstIndex { $0.homeID == a.id }!
+        let ownerB = w.people.firstIndex { $0.homeID == b.id }!
+        w.people[ownerA].job = .init(kind: .market, buildingID: first.id, skill: 1)
+        w.people[ownerB].job = .init(kind: .market, buildingID: secondID, skill: 1)
+        let e = GameEngine(world: w)
+        e.prepareMarketDay()
+        let days = try #require(e.world.marketDays)
+        #expect(days.count == 2)
+        #expect(days.first { $0.buildingID == first.id }?.offers.map(\.sellerID) == [w.people[ownerA].id])
+        #expect(days.first { $0.buildingID == secondID }?.offers.map(\.sellerID) == [w.people[ownerB].id])
+        let views = e.snapshot.markets
+        #expect(views.count == 2 && views.allSatisfy { $0.stalls.count == Balance.marketOfferSlots })
+    }
+
     @Test func collapsedMarketCanBeRebuiltWithStandardCosts() throws {
         var w = World(seed: 9)
         w.firstMarketBuilt = true

@@ -119,7 +119,11 @@ struct EntityDetails: View {
         }.padding(20).frame(minWidth: 480, idealWidth: 560, minHeight: 350, idealHeight: 580)
         .sheet(isPresented: $showInterior) {
             if let id {
-                BuildingInteriorPopup(controller: controller, id: id, isSchool: building?.type == .school, style: style)
+                if house != nil || building?.type == .school {
+                    BuildingInteriorPopup(controller: controller, id: id, isSchool: building?.type == .school, style: style)
+                } else if building != nil {
+                    WorkplaceInteriorPopup(controller: controller, id: id, style: style)
+                }
             }
         }
     }
@@ -127,14 +131,17 @@ struct EntityDetails: View {
     @ViewBuilder private func workerDetails(_ worker: WorkerView) -> some View {
         LabeledContent(preferences.text("Geslacht"), value: preferences.text(worker.sex.rawValue))
         LabeledContent(preferences.text("Leeftijd"), value: preferences.text(worker.kind.rawValue))
-        LabeledContent(detailText("Age in levels", preferences), value: "\(worker.age ?? 0)")
+        LabeledContent(detailText("Age in levels", preferences),
+                       value: worker.kind == .child ? DetailPresentation.value(worker.age, preferences: preferences) : detailText("Not available", preferences))
         LabeledContent(preferences.text("Activiteit"), value: preferences.text(worker.activity.rawValue))
         if let skill = worker.studyingSkill {
             LabeledContent(detailText("Study target", preferences), value: preferences.text(skill.rawValue))
         }
-        LabeledContent(preferences.text("Thuis"), value: DetailPresentation.home(worker, in: snapshot) ?? "0")
-        LabeledContent(preferences.text("Werkplek"), value: DetailPresentation.workplace(worker, in: snapshot, preferences: preferences) ?? "0")
-        LabeledContent(detailText("Earned yesterday", preferences), value: "\(worker.earnedYesterday ?? 0)")
+        LabeledContent(preferences.text("Thuis"), value: DetailPresentation.home(worker, in: snapshot) ?? detailText("No home", preferences))
+        LabeledContent(preferences.text("Werkplek"), value: DetailPresentation.workplace(worker, in: snapshot, preferences: preferences) ?? detailText("No workplace", preferences))
+        LabeledContent(detailText("Earned yesterday", preferences), value: DetailPresentation.value(worker.earnedYesterday, preferences: preferences))
+        LabeledContent(detailText("Earned today", preferences), value: DetailPresentation.value(worker.earnedToday, preferences: preferences))
+        LabeledContent(detailText("Collected today", preferences), value: DetailPresentation.productionText(worker.productionToday, preferences: preferences))
         LabeledContent(preferences.text("Vaardigheden"), value: worker.skills.isEmpty ? detailText("No skills", preferences) : worker.skills.map { "\(preferences.text($0.skill.rawValue)) \($0.level)" }.joined(separator: ", "))
         Button(preferences.text("Volg op kaart")) { follow(worker.id) }.disabled(worker.isDead || (worker.position == nil && worker.insideBuildingID == nil))
     }
@@ -148,7 +155,10 @@ struct EntityDetails: View {
         LabeledContent(preferences.text("Voorraad"), value: house.inventory.isEmpty ? detailText("No stock", preferences) : house.inventory.map { "\(preferences.text($0.resource.rawValue)): \($0.amount)" }.joined(separator: ", "))
         LabeledContent(detailText("Tax per day", preferences), value: "\(house.taxPerDay)")
         LabeledContent(detailText("Starvation warning", preferences), value: yesNo(house.isStarving))
-        LabeledContent(preferences.text("Katten"), value: "0")
+        LabeledContent(preferences.text("Katten"), value: DetailPresentation.value(DetailPresentation.catCount(in: house, snapshot: snapshot), preferences: preferences))
+        LabeledContent(detailText("Cat names", preferences), value: DetailPresentation.catNames(in: house, snapshot: snapshot)?.joined(separator: ", ") ?? detailText("Not available", preferences))
+        LabeledContent(preferences.text("Duur"), value: DetailPresentation.durationText(DetailPresentation.duration(house), preferences: preferences))
+        LabeledContent(detailText("Collected today", preferences), value: DetailPresentation.productionText(house.collectedToday, preferences: preferences))
         LabeledContent(preferences.text("Household risk"), value: "\(house.riskLevel)")
         LabeledContent(preferences.text("Effective risk")) {
             Text(house.effectiveRisk, format: .number.precision(.fractionLength(2)))
@@ -156,15 +166,14 @@ struct EntityDetails: View {
     }
 
     @ViewBuilder private func buildingDetails(_ building: BuildingView) -> some View {
-        if building.type == .school {
-            Button(preferences.text("Bekijk interieur")) { showInterior = true }
-        }
+        Button(preferences.text("Bekijk interieur")) { showInterior = true }
         LabeledContent(preferences.text("Type"), value: preferences.text(building.type.rawValue))
         LabeledContent(preferences.text("Level"), value: "\(building.level)")
         LabeledContent(preferences.text("Werkers"), value: "\(building.assignedWorkerIDs.count) / \(building.workerCapacity)")
         LabeledContent(detailText("Assigned workers", preferences), value: names(building.assignedWorkerIDs, empty: "No workers"))
-        LabeledContent(preferences.text("Duur"), value: "\(DetailPresentation.duration(building, in: snapshot) ?? 0)")
-            .help(detailText(DetailPresentation.duration(building, in: snapshot) == nil ? "Duration unavailable" : "Unused days", preferences))
+        LabeledContent(preferences.text("Duur"), value: DetailPresentation.durationText(DetailPresentation.duration(building, in: snapshot), preferences: preferences))
+            .help(detailText("Duration unavailable", preferences))
+        LabeledContent(detailText("Produced today", preferences), value: DetailPresentation.productionText(building.producedToday, preferences: preferences))
         LabeledContent(preferences.text("Status"), value: preferences.text(building.status.rawValue))
         if let progress = building.upgradeProgress {
             LabeledContent(detailText("Upgrade progress", preferences)) { Text(progress, format: .percent.precision(.fractionLength(0))) }
@@ -176,19 +185,21 @@ struct EntityDetails: View {
             LabeledContent(detailText("Pupils", preferences), value: names(school.pupilIDs, empty: "No residents"))
             LabeledContent(detailText("Playground", preferences), value: names(school.playgroundIDs, empty: "No residents"))
         }
-        if let market = snapshot.market, market.buildingID == building.id {
+        if let market = snapshot.markets.first(where: { $0.buildingID == building.id }) {
             LabeledContent(detailText("Market open", preferences), value: yesNo(market.isOpen))
             LabeledContent(detailText("Prices", preferences), value: market.prices.isEmpty ? detailText("No prices", preferences) : market.prices.map { "\(preferences.text($0.item)): \($0.price)" }.joined(separator: ", "))
         }
         if let coop = snapshot.coops.first(where: { $0.buildingID == building.id }) {
             LabeledContent(detailText("Uncollected eggs", preferences), value: "\(coop.eggsUncollected)")
+            LabeledContent(detailText("Eggs laid today", preferences), value: DetailPresentation.value(coop.eggsLaidToday, preferences: preferences))
+            LabeledContent(detailText("Eggs incubating", preferences), value: DetailPresentation.value(coop.eggsIncubating, preferences: preferences))
             LabeledContent(detailText("Broody days left", preferences), value: "\(coop.broodyDaysLeft)")
             Text(detailText("Animals", preferences)).font(.headline)
             if coop.animals.isEmpty { Text(detailText("No animals", preferences)).foregroundStyle(.secondary) }
             ForEach(Array(coop.animals.enumerated()), id: \.offset) { _, animal in
                 DisclosureGroup(animal.name) {
                     LabeledContent(preferences.text("Type"), value: detailText(DetailPresentation.animalType(animal), preferences))
-                    LabeledContent(detailText("Mother", preferences), value: animal.motherName ?? "0")
+                    LabeledContent(detailText("Mother", preferences), value: animal.motherName ?? detailText("No mother", preferences))
                     LabeledContent(detailText("Broody", preferences), value: yesNo(animal.isBroody))
                 }
             }

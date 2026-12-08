@@ -65,10 +65,18 @@ public final class GameEngine {
                 endWorkDay()
                 finishMarketDay()
                 finishFirstMarketWork()
+                finishBuildingUseDay()
                 finishConstructionDay()
                 world.queenSpentToday = 0
                 world.day += 1
                 world.minute = 0
+                world.dailyDataDay = world.day
+                for i in world.people.indices {
+                    world.people[i].earnedYesterday = world.people[i].earnedToday
+                    world.people[i].earnedToday = 0
+                    world.people[i].productionToday = []
+                    world.people[i].schoolAttendedToday = false
+                }
                 expireTools()
                 replenishObjects()
                 startCoopDay()

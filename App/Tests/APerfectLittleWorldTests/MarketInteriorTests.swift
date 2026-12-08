@@ -8,7 +8,7 @@ struct MarketInteriorTests {
     private func snapshot() throws -> WorldSnapshot {
         var snapshot = MockWorldSnapshot.make()
         snapshot.buildings[0].type = .market
-        snapshot.market = try JSONDecoder().decode(MarketView.self, from: Data("""
+        snapshot.markets = [try JSONDecoder().decode(MarketView.self, from: Data("""
             {"id":101,"buildingID":101,"prices":[{"item":"wood","price":12}],
              "workerIDs":[1,2,1,999],"isOpen":true,"unusedDays":0,
              "stalls":[
@@ -16,7 +16,7 @@ struct MarketInteriorTests {
                {"index":1,"priorityKind":"wood","sellerID":2,"item":"food","price":15},
                {"index":2,"priorityKind":"stone"}, {"index":3,"priorityKind":"iron"},
                {"index":4},{"index":5},{"index":6},{"index":7},{"index":8},{"index":9}]}
-            """.utf8))
+            """.utf8))]
         return snapshot
     }
 
@@ -33,7 +33,9 @@ struct MarketInteriorTests {
     }
 
     @Test func tenStallsUseSnapshotOccupancyAndDistinctPrioritySigns() throws {
-        let snapshot = try snapshot()
+        var snapshot = try snapshot()
+        snapshot.workers[0].position = nil
+        snapshot.workers[0].insideBuildingID = 101
         for style in VisualStyle.allCases {
             let scene = MarketInteriorBuilder(snapshot: snapshot, id: 101, style: style).build()
             for i in 0..<10 {
@@ -63,9 +65,24 @@ struct MarketInteriorTests {
         #expect(day.rootNode.childNode(withName: "nightLight", recursively: true) == nil)
         #expect(night.rootNode.childNode(withName: "nightLight", recursively: true) != nil)
         #expect((day.background.contents as? NSColor) != (night.background.contents as? NSColor))
-        snapshot.market = nil
+        snapshot.markets = []
         let unknown = MarketInteriorBuilder(snapshot: snapshot, id: 101, style: .lowPoly).build()
         #expect(unknown.rootNode.childNode(withName: "stall:0:unknown", recursively: true) != nil)
         #expect(MarketInteriorPresentation.market(for: 101, in: snapshot) == nil)
+    }
+
+    @Test func assignedSellerIsNotAutomaticallyPresent() throws {
+        var snapshot = try snapshot()
+        snapshot.workers[0].position = snapshot.buildings[0].position
+        snapshot.workers[0].insideBuildingID = nil
+        let away = MarketInteriorBuilder(snapshot: snapshot, id: 101, style: .lowPoly).build()
+        #expect(away.rootNode.childNode(withName: "seller:1", recursively: true) == nil)
+        snapshot.workers[0].position = nil
+        snapshot.workers[0].insideBuildingID = 101
+        let present = MarketInteriorBuilder(snapshot: snapshot, id: 101, style: .lowPoly).build()
+        #expect(present.rootNode.childNode(withName: "seller:1", recursively: true) != nil)
+        snapshot.workers[0].isDead = true
+        let dead = MarketInteriorBuilder(snapshot: snapshot, id: 101, style: .lowPoly).build()
+        #expect(dead.rootNode.childNode(withName: "seller:1", recursively: true) == nil)
     }
 }

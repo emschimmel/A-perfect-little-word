@@ -1,6 +1,6 @@
 # Engine ↔ UI Data Contract
 
-**Version 11 — draft.** Owner: simulation developer. Consumers: front-end and
+**Version 14 — draft.** Owner: simulation developer. Consumers: front-end and
 persistence. Changes are announced, never made silently; update this file and bump
 the version first.
 
@@ -10,7 +10,34 @@ child's age is their highest skill level; adult age is not decided.
 **v4 change (D-349):** added `WorkerView.isDead` so dead villagers remain
 visible in the worker table with a died remark, no job, and non-editable name.
 
-**v12 change (D-432/D-433, market stalls):** `MarketView` gains `stalls: [MarketStallView]` (always 10, ordered by `index`: 0...3 are priority places for food, wood, stone, iron — see `priorityKind` — and 4...9 are free). Each stall has `sellerID`, `item` and `price` (all nil when unused today). A priority place that no seller of its kind takes shows the other seller's goods; the App must draw stall occupancy from `stalls`, not from `workerIDs`/`prices`. The last market never collapses (D-432). `market` describes the one trading market (the first market, the only one that trades; multi-market routing is TODO(design)); its stalls are empty on days when it has no market day. Additional markets appear only as `buildings` entries without a `MarketView`. App must accept schemaVersion 12.
+**v13 change (D-434, several markets):** `WorldSnapshot.market` is replaced by `markets: [MarketView]` (one entry per market building, ordered by building ID, each with its own 10 `stalls`). All markets trade; sellers use the market closest to their home. `market` remains only as a computed `markets.first` convenience. App must accept schemaVersion 13 and draw every market from its own `MarketView`.
+
+**v14 change (daily detail data):**
+
+- `WorkerView` adds `highestSkillLevel`, `earnedToday` and `productionToday`.
+  Earnings are gross coins from that worker's actual sales only (there are no
+  coin wages); `earnedYesterday` is the prior tracked day's gross sales.
+- `HouseView` adds `catNames`/`catCount`, `occupiedDays`/`emptyDays`, and
+  `collectedToday`. Cat names are ordered by cat ID. Daily yields aggregate
+  residents' tracked collection and production; they are not current inventory.
+- `BuildingView` adds completed `consecutiveIdleDays` and
+  `consecutiveActiveDays`, `hasWorkedToday`, and `producedToday`. Only actual
+  work counts; market use remains seller work, not buyer errands. Counters do
+  not change collapse rules. Main-building/co-op duration is not applicable.
+- `AnimalView.homeID` identifies the cat's assigned house. `CoopAnimalView.id`,
+  `CoopView.eggsLaidToday`, and `eggsIncubating` expose existing animal IDs,
+  today's recorded laying events, and current broody eggs.
+- New persisted tracking fields are optional when decoding `World`, so older
+  saves still load. Exact sales/production history is not reconstructed:
+  snapshots stay unavailable for the untracked portion of a legacy save, then
+  begin at the next tracked day boundary. Existing house vacancy timestamps
+  remain usable; occupied durations of legacy houses without a start timestamp
+  stay unavailable until their next known vacancy-to-occupied transition.
+- Newly added snapshot fields are optional so older snapshot JSON can still be
+  decoded. The mock snapshot demonstrates v14; consumers accept schemaVersion
+  14.
+
+**v12 change (D-432/D-433, market stalls):** `MarketView` gains `stalls: [MarketStallView]` (always 10, ordered by `index`: 0...3 are priority places for food, wood, stone, iron — see `priorityKind` — and 4...9 are free). Each stall has `sellerID`, `item` and `price` (all nil when unused today). A priority place that no seller of its kind takes shows the other seller's goods; the App must draw stall occupancy from `stalls`, not from `workerIDs`/`prices`. The last market never collapses (D-432). In v12 only the first market traded; this limitation was superseded by v13 above.
 
 **v11 change (D-428, animals):** new `WorldSnapshot.animals: [AnimalView]` (after
 `coops`), sorted cats, mice, then coop birds, each by id. `AnimalView`: `id`,
@@ -303,7 +330,7 @@ public struct GameEventView: Codable, Identifiable, Hashable, Sendable {
 
 ```swift
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 11 for this contract
+    public var schemaVersion: Int       // == 14 for this contract
     public var roads: [GridPoint]        // includes square; sorted y then x
     public var squareCells: [GridPoint] // subset of roads; sorted y then x
     public var day: Int                 // starts at 1
@@ -314,7 +341,8 @@ public struct WorldSnapshot: Codable, Sendable {
     public var houses: [HouseView]      // sorted by name, then id
     public var buildings: [BuildingView]// workplaces only; excludes houses and main
     public var queen: QueenView
-    public var market: MarketView?      // nil until the first market exists
+    public var markets: [MarketView]    // v13: one per market building, ordered by building ID; empty until the first market exists
+    // `market` is a computed convenience (markets.first), not encoded
     public var animals: [AnimalView]    // v11; cats, mice, foraging chickens
     public var resourceTotals: [ResourceAmount] // whole village, glossary order
     public var events: [GameEventView]  // newest first, max 200

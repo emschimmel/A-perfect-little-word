@@ -30,8 +30,7 @@ import Persistence
         #expect(restored.notification == nil)
         let after = try GameStore(folder: folder).load()
         #expect(before == after)
-        let backups = try FileManager.default.contentsOfDirectory(atPath: folder.appendingPathComponent("backups").path)
-        #expect(backups.count >= 1)
+        #expect(!FileManager.default.fileExists(atPath: folder.appendingPathComponent("backups").path))
         first.togglePause(); restored.togglePause()
         first.advanceElapsed(4); restored.advanceElapsed(4)
         #expect(first.snapshot.dayProgress == restored.snapshot.dayProgress)
@@ -79,6 +78,7 @@ import Persistence
         let store = try GameStore(folder: folder)
         var saved = try store.load()
         var object = try #require(JSONSerialization.jsonObject(with: saved.worldJSON) as? [String: Any])
+        #expect(summary.villageName == (object["villageName"] as? String))
         object["gameOver"] = true
         saved.worldJSON = try JSONSerialization.data(withJSONObject: object)
         try store.save(saved)
@@ -90,11 +90,85 @@ import Persistence
         let backupFolder = folder.appendingPathComponent("backups")
         let pinned = try FileManager.default.contentsOfDirectory(atPath: backupFolder.path).filter { $0.hasPrefix("game-over-") }
         #expect(pinned.count == 1)
+        let pinnedDB = try SQLiteDatabase(path: backupFolder.appendingPathComponent(try #require(pinned.first)).path, readOnly: true, immutable: true)
+        guard case .blob(let pinnedWorld)? = try pinnedDB.query("SELECT world_json FROM game WHERE id = 1").first?.first else {
+            throw StoreError.corrupt("Missing pinned world")
+        }
+        let currentWorld = try GameStore(folder: folder).load().worldJSON
+        let pinnedJSON = try #require(JSONSerialization.jsonObject(with: pinnedWorld) as? NSDictionary)
+        let currentJSON = try #require(JSONSerialization.jsonObject(with: currentWorld) as? NSDictionary)
+        #expect(pinnedJSON.isEqual(currentJSON))
+        #expect(try pinnedDB.query("SELECT is_game_over FROM game_metadata WHERE id = 1").first?.first == .int(1))
         #expect(terminal.saveGame())
         #expect(try FileManager.default.contentsOfDirectory(atPath: backupFolder.path).filter { $0.hasPrefix("game-over-") }.count == 1)
         let reloaded = EngineController(saveRoot: dir)
         #expect(reloaded.snapshot.isGameOver && reloaded.saveGame())
         #expect(try FileManager.default.contentsOfDirectory(atPath: backupFolder.path).filter { $0.hasPrefix("game-over-") }.count == 1)
+    }
+
+    @MainActor @Test func legacyGameIsIndexedFromSavedWorldWithoutChangingLastPlayed() throws {
+        let root = root(); defer { try? FileManager.default.removeItem(at: root) }
+        let controller = EngineController(seed: 123, saveRoot: root)
+        let currentID = try #require(controller.activeGameID)
+        let current = try GameStore(folder: root.appendingPathComponent(currentID)).load()
+        let object = try #require(JSONSerialization.jsonObject(with: current.worldJSON) as? [String: Any])
+        let name = try #require(object["villageName"] as? String)
+        let folder = root.appendingPathComponent("legacy")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let db = try SQLiteDatabase(path: folder.appendingPathComponent("game.sqlite").path)
+        try db.execute("CREATE TABLE schema_version(version INTEGER NOT NULL)")
+        try db.execute("INSERT INTO schema_version VALUES (2)")
+        try db.execute("""
+        CREATE TABLE game(id INTEGER PRIMARY KEY, day INTEGER NOT NULL, minute_of_day INTEGER NOT NULL,
+          rng_seed INTEGER NOT NULL, rng_state INTEGER NOT NULL, is_paused INTEGER NOT NULL, speed REAL NOT NULL,
+          world_json BLOB NOT NULL, saved_at TEXT NOT NULL, pending_minutes REAL NOT NULL)
+        """)
+        try db.execute("INSERT INTO game VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                       [.int(Int64(current.day)), .int(Int64(current.minuteOfDay)), .int(Int64(bitPattern: current.rngSeed)),
+                        .int(Int64(bitPattern: current.rngState)), .int(current.isPaused ? 1 : 0), .real(current.speed),
+                        .blob(current.worldJSON), .text("2026-01-02T03:04:05.000000Z"), .real(current.pendingMinutes)])
+        try db.execute("""
+        CREATE TABLE game_metadata(id INTEGER PRIMARY KEY, game_id TEXT NOT NULL, name TEXT NOT NULL,
+          created_at TEXT NOT NULL, last_played_at TEXT NOT NULL)
+        """)
+        try db.execute("INSERT INTO game_metadata VALUES (1, 'legacy', 'Outdated', '2026-01-01T00:00:00.000000Z', '2026-01-02T03:04:05.000000Z')")
+        controller.refreshGames()
+        let entry = try #require(controller.games.first { $0.id == "legacy" })
+        #expect(entry.villageName == name)
+        #expect(entry.day == current.day)
+        #expect(entry.population == controller.snapshot.workers.filter { !$0.isDead }.count)
+        #expect(entry.season == controller.snapshot.season.season.rawValue)
+        #expect(entry.lastPlayedAt == ISO8601DateFormatter().date(from: "2026-01-02T03:04:05Z"))
+        #expect(try GameStore(folder: folder).load() == current)
+    }
+
+    @MainActor @Test func staleSummaryAndWrongPinnedBackupAreRepairedOnRelaunch() throws {
+        let root = root(); defer { try? FileManager.default.removeItem(at: root) }
+        let controller = EngineController(seed: 123, saveRoot: root)
+        let id = try #require(controller.activeGameID)
+        let folder = root.appendingPathComponent(id)
+        let store = try GameStore(folder: folder)
+        var saved = try store.load()
+        let oldTime = Date(timeIntervalSince1970: 1_234_567)
+        let stale = GameSummaryData(villageName: "Wrong", population: 99, season: "winter")
+        try store.saveGameOver(saved, summary: stale, now: oldTime)
+        var object = try #require(JSONSerialization.jsonObject(with: saved.worldJSON) as? [String: Any])
+        let actualName = try #require(object["villageName"] as? String)
+        object["gameOver"] = true
+        saved.worldJSON = try JSONSerialization.data(withJSONObject: object)
+        try store.save(saved, summary: stale, now: oldTime)
+        let reopened = EngineController(seed: 999, saveRoot: root)
+        #expect(reopened.snapshot.isGameOver)
+        #expect(reopened.selectionError == nil && reopened.persistenceError == nil)
+        let entry = try #require(reopened.games.first { $0.id == id })
+        #expect(entry.villageName == actualName && entry.isGameOver)
+        #expect(entry.population == reopened.snapshot.workers.filter { !$0.isDead }.count)
+        #expect(entry.season == reopened.snapshot.season.season.rawValue)
+        #expect(entry.lastPlayedAt == oldTime)
+        let details = GameSummaryData(villageName: actualName, population: entry.population, season: entry.season, isGameOver: true)
+        #expect(try store.hasGameOverBackup(for: saved, summary: details))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.appendingPathComponent("backups").path)
+            .filter { $0.hasPrefix("game-over-") }.count == 2)
     }
 
     @MainActor @Test func autosaveEachDayAndSeparateNewGame() throws {
@@ -106,15 +180,49 @@ import Persistence
         #expect(try firstStore.load().day == 3)
         let backups = try FileManager.default.contentsOfDirectory(atPath: firstFolder.appendingPathComponent("backups").path)
         #expect(backups.count == 2)
+        let backupDays = try backups.map { name -> Int64 in
+            let db = try SQLiteDatabase(path: firstFolder.appendingPathComponent("backups").appendingPathComponent(name).path,
+                                        readOnly: true, immutable: true)
+            guard case .int(let day)? = try db.query("SELECT day FROM game WHERE id = 1").first?.first else {
+                throw StoreError.corrupt("Missing day in completed-day backup")
+            }
+            return day
+        }.sorted()
+        #expect(backupDays == [2, 3])
+        for _ in 0..<7 { #expect(controller.saveGame()) }
+        #expect(Set(try FileManager.default.contentsOfDirectory(atPath: firstFolder.appendingPathComponent("backups").path)) == Set(backups))
         controller.advanceElapsed(10)
+        controller.beginGameSelection()
+        let minute = Int((controller.snapshot.dayProgress * 1440).rounded())
         #expect(controller.newGame(seed: 555))
         #expect(controller.snapshot.day == 1)
         let secondFolder = try #require(try GameStore.latestGameFolder(in: dir))
         #expect(firstFolder != secondFolder)
-        #expect(try firstStore.load().minuteOfDay == 48)
+        #expect(try firstStore.load().minuteOfDay == minute)
         let restored = EngineController(saveRoot: dir)
         #expect(restored.snapshot.day == 1)
         #expect(restored.persistenceError == nil)
+    }
+
+    @MainActor @Test func completedDayBackupFailureIsReportedAndRetried() throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let controller = EngineController(seed: 123, saveRoot: dir)
+        let id = try #require(controller.activeGameID)
+        let folder = dir.appendingPathComponent(id)
+        let backups = folder.appendingPathComponent("backups")
+        try Data("blocked".utf8).write(to: backups)
+        controller.advanceElapsed(300)
+        #expect(controller.persistenceError != nil)
+        let saved = try GameStore(folder: folder).load()
+        #expect(saved.day == 2)
+        try FileManager.default.removeItem(at: backups)
+        #expect(controller.saveGame())
+        #expect(controller.persistenceError == nil)
+        let names = try FileManager.default.contentsOfDirectory(atPath: backups.path)
+        #expect(names.count == 1)
+        let backup = try SQLiteDatabase(path: backups.appendingPathComponent(try #require(names.first)).path,
+                                        readOnly: true, immutable: true)
+        #expect(try backup.query("SELECT day FROM game WHERE id = 1").first?.first == .int(2))
     }
 
     @MainActor @Test func corruptSaveIsNotReplaced() throws {
@@ -179,7 +287,7 @@ import Persistence
         let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
         let controller = EngineController(seed: 123, saveRoot: dir)
         let damaged = try #require(controller.activeGameID)
-        controller.advanceElapsed(10)
+        controller.advanceElapsed(300)
         #expect(controller.saveGame())
         #expect(controller.newGame(seed: 555))
         let active = try #require(controller.activeGameID)
@@ -214,7 +322,7 @@ import Persistence
     @MainActor @Test func v11AnimalsAndWorldRoundTripAndContinue() throws {
         let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
         let first = EngineController(seed: 123, saveRoot: dir)
-        #expect(first.snapshot.schemaVersion == 12)
+        #expect(first.snapshot.schemaVersion == 14)
         #expect(first.snapshot.houses.allSatisfy { house in
             house.inventory.first { $0.resource == .food }?.amount == 80
         })
@@ -231,7 +339,7 @@ import Persistence
         let roundTrip = try JSONSerialization.jsonObject(with: encoder.encode(world)) as? NSDictionary
         #expect(original == roundTrip)
         let restored = EngineController(seed: 999, saveRoot: dir)
-        #expect(restored.snapshot.schemaVersion == 12)
+        #expect(restored.snapshot.schemaVersion == 14)
         #expect(restored.snapshot.animals == expected)
         first.advanceElapsed(5); restored.advanceElapsed(5)
         #expect(first.snapshot.animals == restored.snapshot.animals)

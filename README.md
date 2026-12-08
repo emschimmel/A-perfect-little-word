@@ -7,9 +7,9 @@ Version 1 is an autonomous simulation with a village map and tables.
 
 **Status: implementation in progress.** The SwiftPM packages `GameCore/`,
 `Persistence/` and `App/` contain the simulation engine, local SQLite3 persistence
-and a SwiftUI/SceneKit app. The engine↔UI contract is v9; risk levels follow
+and a SwiftUI/SceneKit app. The engine↔UI contract is v14; risk levels follow
 D-417–D-425 ([spec](roles/specs/risk-level.md)) and thematic building names follow
-D-426. Current test declarations: 167 GameCore, 8 Persistence and 33 App. The
+D-426. Current test declarations: 183 GameCore, 21 Persistence and 75 App. The
 [HTML mockup](mockups/dorp-kaart-voorbeeld.html) remains a browser reference/demo;
 it does not persist edits. The original request is [first-draft.md](first-draft.md);
 work is split by role in [roles/](roles/). AI agents must read [AGENTS.md](AGENTS.md)

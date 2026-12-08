@@ -1,6 +1,6 @@
 # v1 build plan (commands and steps)
 
-Goal: build the real macOS v1 from the decided specs (all decided up to D-433).
+Goal: build the real macOS v1 from the decided specs (through D-434).
 `mockups/dorp-kaart-voorbeeld.html` stays untouched and working: it is the
 front-end's visual reference. Never edit it as part of these steps unless a
 design decision changes. Do not commit unless the user asks; never push to a
@@ -11,47 +11,46 @@ Each step lists a goal, a command to run or give to an AI, and an exit check.
 ## Status (2026-12-08, evening)
 
 Estimate of the whole v1 build: **about 91% done**. Weights are my own rough
-split by effort, not a measurement. Tests (all run by me): `GameCore` 178,
-`Persistence` 11, `App` 46.
-100-day soaks on seeds 1, 12, 42 and 1337: no invariant failures; deaths by
-starvation are still possible (D-430/D-431: seed 12 loses a resident on day 67).
+split by effort, not a measurement. Latest full runs: `GameCore` 183,
+`Persistence` 21, `App` 75 tests. The App release executable builds; the
+existing app bundle was not overwritten. The 100-day soaks include seeds 1,
+12, 42 and 1337; starvation deaths remain possible under D-430/D-431.
 
 | Step | Weight | Done | Status |
 |------|-------:|-----:|--------|
-| Design and specs (all decided, D-426) | 10% | 100% | ✅ done |
+| Design and specs (through D-434) | 10% | 100% | ✅ decisions recorded; some implementation details remain open |
 | 0, 1, 5 Prerequisites, packages, `.app` build script | 5% | 100% | ✅ done |
-| 2, 3 Rules and engine (`GameCore`) | 35% | 98% | 🔶 contract v12, animals, markets with 10 stalls, risk levels done; extra markets have no own view; deaths still possible (D-430) |
-| 4 Persistence (SQLite3) | 15% | 92% | 🔶 schema v3, game summaries, pinned game-over backup, relaunch test |
-| 6 Front-end (3D map, tables, popups, castle) | 25% | 95% | 🔶 interiors, market popup, animals, detail tables; no popup seen in a real window |
-| 7 Connect, QA and balance | 10% | 45% | 🔶 soaks, QA rounds, risk log; real-window and second-Mac checks open |
+| 2, 3 Rules and engine (`GameCore`) | 35% | 98% | 🔶 contract v14, animal routes, multiple markets and daily detail tracking; starvation remains possible |
+| 4 Persistence (SQLite3) | 15% | 92% | 🔶 schema v3, summaries, pinned game-over backup, completed-day rotation and recovery tests |
+| 6 Front-end (3D map, tables, popups, castle) | 25% | 95% | 🔶 interiors, animal routes and detail tables; visual and navigation checks remain |
+| 7 Connect, QA and balance | 10% | 45% | 🔶 soaks, QA rounds, risk log; real-window checks open; second-Mac check deferred until completion |
 | **Total** | 100% | **about 91%** | |
 
-Done since the last update: decisions D-407…D-433 (risk levels, food and
+Done since the last update: decisions D-407…D-434 (risk levels, food and
 market rules, answers to all open design questions, 4 days of starter food,
 last market never collapses, 10 market stalls with 4 priority places); contract
-v8…v12 (risk, route interpolation, explicit castle, animals with routes, market
-stalls); thematic building names (Dutch/English); smooth walking; persistence
-schema v3 (game summaries, pinned game-over backup, v2→v3 migration, relaunch
-test); event history and subscriptions; game selection, language and strictness
-settings; house, school, castle, market, playground and garden popups; table
-and detail parity; animals in the 3D map; `AGENTS.md`, `README.md` and the agent
-files updated.
+v8…v14 (risk, route interpolation, explicit castle, animals, multiple markets,
+and daily detail data); thematic building names (Dutch/English); smooth walking;
+persistence schema v3 (game summaries, pinned game-over backup, completed-day
+rotation, migrations and relaunch tests); event history and subscriptions; game
+selection, language and strictness settings; house, school, castle, market,
+playground, garden and workplace interiors; detail tables; animals on the 3D map.
 
 Open items that decide the next percentage points:
 
-- Engine: the snapshot describes only the first market (several markets would
-  need contract v13 and a rule for spreading sellers); a resident can still
-  starve in a newly formed third house (seed 12, day 67, undiagnosed); animal
-  house-side weight and arrival time at the market are `TODO(design)`; queen
-  rescue mechanics follow D-419/D-420 only roughly.
+- Engine: starvation remains possible; the previously observed seed-12 death
+  was not diagnosed. Review remaining `TODO(design)` choices and queen rescue
+  mechanics against the decisions.
 - Persistence: world is still one JSON blob; the five-backup rotation and crash
   recovery are tested in the package, not by a real crash.
-- Front-end: no popup or walking animation has been seen by me in a real window
-  (screenshots fail); snapshot gaps: house cat names/count, animal
-  details, workplace inventory/production, adult age, worker earnings, upgrade
-  progress, playground occupants, exact room/bed positions.
-- QA: tests T-01…T-164 mostly not run by hand; no second-Mac check; balance is
-  soak-tested only; OpenCode and Copilot recognising the agent files is untested.
+- Front-end: house and school popups were opened using accessibility clicks, but
+  visual appearance, castle and walking still need a real-window check. Some
+  old-save history remains unavailable until tracked; exact room/bed positions,
+  castle occupancy and playground occupants need further integration. D-347
+  navigation to other buildings or the map remains open.
+- QA: tests T-01…T-164 mostly not run by hand; balance is soak-tested only;
+  OpenCode and Copilot recognising the agent files is untested. The second-Mac
+  check is deferred until the work is finished.
 - Commit: nothing here is committed yet; the user commits.
 
 ## 0. Prerequisites (user actions) — ✅ done
@@ -96,7 +95,7 @@ mice, collapse rules. Produce `WorldSnapshot` (contract v5) via
 Exit: 30 in-game days run without crash, negative resources or impossible
 states (QA brief); same seed gives the same snapshot.
 
-Done (contract now v7): seeded starter world with roads and village square
+Done (contract now v14): seeded starter world with roads and village square
 (D-406), clock, weather, meals, starvation, job assignment, grid travel and
 routes, gathering, hunting, production, market with automatic first market
 (D-404/D-405), queen shopping, population (births, orphans, adoption), cats,
@@ -108,7 +107,10 @@ chicken foraging groups. Several choices are marked
 
 ## 4. Persistence — 🔶 in progress (wired to the app)
 
-Started: `Persistence/` package (system SQLite3 wrapper, `GameStore` with schema version, exact save, five backups, corrupt-file quarantine; 4 tests pass). The world is stored as a JSON blob until the engine exists; normalized tables, event history and multi-game selection are still to do.
+Done: `Persistence/` uses system SQLite3, schema v3, exact saves, completed-day
+backups, pinned game-over backups, corrupt-file recovery, event history, game
+summaries and multi-game selection. The world is stored as a JSON blob;
+normalization and a real-crash recovery check remain open.
 
 ```sh
 mkdir -p Persistence && cd Persistence && swift package init --type library --name Persistence
@@ -153,11 +155,10 @@ Done: SceneKit 3D map (fixed oblique camera, pan/zoom, selection, roads and
 square, seasons, day/night, three visual styles D-403), eight navigable castle
 rooms, settings sheet, engine-driven snapshots (`--mock` for the mock), the four
 tables, clock with temperature, pause/speed, entity details, follow mode,
-session event log, route animation per cell.
-Rename and colour pickers and load/autosave/new game are done.
-Open: persistent event history and subscriptions,
-language and strictness settings, smooth walking, interiors of other buildings,
-detail parity with the mockup.
+persistent event history and subscriptions, smooth route animation, rename and
+colour pickers, load/autosave/new game, and building interiors.
+Open: visual verification, D-347 navigation, and remaining snapshot-dependent
+occupancy and historical detail data.
 
 ## 7. Connect and verify — 🔶 soaks only
 
@@ -166,8 +167,9 @@ swift test --package-path GameCore
 swift test --package-path Persistence
 swift test --package-path App   # same rpath flags as step 1
 ```
-Then run the QA brief (`roles/05-qa-playtester.md`: T-01…T-164, 30-day soak
-twice, copied-save check on both Macs). Report what could not be verified.
+Then run the applicable QA brief (`roles/05-qa-playtester.md`: T-01…T-164,
+30-day soak twice). Defer the copied-save check on the second Mac until the
+work is finished. Report what could not be verified.
 
 ## Working rules for every AI session
 

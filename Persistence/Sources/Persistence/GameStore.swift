@@ -75,7 +75,16 @@ public final class GameStore {
             if existed, case .text(let r)? = try db.query("PRAGMA quick_check").first?.first, r != "ok" {
                 throw StoreError.corrupt(r)
             }
-            if existed && backupBeforeMigration { try makeBackup() }
+            if existed && backupBeforeMigration {
+                let hasVersion = try db.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'schema_version'").first != nil
+                let version: Int64
+                if hasVersion, case .int(let value)? = try db.query("SELECT version FROM schema_version").first?.first {
+                    version = value
+                } else {
+                    version = 0
+                }
+                if version < Int64(Self.schemaVersion) { _ = try createBackup(prefix: "migration", now: Date()) }
+            }
             try db.execute("PRAGMA journal_mode=WAL")
             try db.execute("PRAGMA foreign_keys=ON")
             try migrate()
@@ -210,17 +219,37 @@ public final class GameStore {
                                              season: season, isGameOver: isGameOver != 0), now: now)
     }
 
+    /// Rebuild a migrated or stale index from the decoded saved world without
+    /// changing the save or its last-played timestamp.
+    public func refreshSummary(for saved: SavedGame, summary: GameSummaryData) throws {
+        guard summary.population >= 0 else { throw StoreError.corrupt("Population cannot be negative") }
+        try db.transaction {
+            guard try loadCurrentSave() == saved else {
+                throw StoreError.corrupt("Saved game changed while rebuilding its summary")
+            }
+            try db.execute("""
+            UPDATE game_metadata SET name = ?, village_name = ?, day = ?, population = ?, season = ?,
+              is_game_over = ? WHERE id = 1
+            """, [.text(summary.villageName), .text(summary.villageName), .int(Int64(saved.day)),
+                  .int(Int64(summary.population)), .text(summary.season), .int(summary.isGameOver ? 1 : 0)])
+        }
+    }
+
     /// Saves the terminal state immediately and creates a pinned game-over recovery copy.
     @discardableResult
     public func saveGameOver(_ g: SavedGame, summary: GameSummaryData, now: Date = Date()) throws -> URL {
         var terminal = summary
         terminal.isGameOver = true
         try save(g, summary: terminal, now: now)
-        return try makeGameOverBackup(now: now)
+        return try makeGameOverBackup(for: g, summary: terminal, now: now)
     }
 
-    public func load() throws -> SavedGame {
-        guard let r = try db.query("SELECT day, minute_of_day, rng_seed, rng_state, is_paused, speed, world_json, pending_minutes FROM game WHERE id = 1").first,
+    public func load() throws -> SavedGame { try loadCurrentSave() }
+
+    private func loadCurrentSave() throws -> SavedGame { try Self.readSave(from: db) }
+
+    private static func readSave(from database: SQLiteDatabase) throws -> SavedGame {
+        guard let r = try database.query("SELECT day, minute_of_day, rng_seed, rng_state, is_paused, speed, world_json, pending_minutes FROM game WHERE id = 1").first,
               case .int(let day) = r[0], case .int(let minute) = r[1], case .int(let seed) = r[2],
               case .int(let state) = r[3], case .int(let paused) = r[4], case .real(let speed) = r[5],
               case .blob(let world) = r[6], case .real(let pending) = r[7]
@@ -229,31 +258,124 @@ public final class GameStore {
                          rngState: UInt64(bitPattern: state), isPaused: paused != 0, speed: speed, worldJSON: world, pendingMinutes: pending)
     }
 
-    /// Copies the checkpointed database into `backups/` and keeps the newest five completed-day copies (D-217).
+    /// Copies the checkpointed completed-day save and keeps the newest five (D-216).
     @discardableResult
     public func makeBackup(now: Date = Date()) throws -> URL {
         let target = try createBackup(prefix: "game", now: now)
+        try rotateCompletedDayBackups()
+        return target
+    }
+
+    /// Validate the copied completed-day save before allowing it to enter rotation.
+    @discardableResult
+    public func makeBackup(for saved: SavedGame, summary: GameSummaryData, now: Date = Date()) throws -> URL {
+        let target = try createBackup(prefix: "game", now: now)
+        try validateBackup(target, saved: saved, summary: summary)
+        try rotateCompletedDayBackups()
+        return target
+    }
+
+    private func rotateCompletedDayBackups() throws {
         let all = try FileManager.default.contentsOfDirectory(atPath: backupsURL.path)
             .filter { $0.hasPrefix("game-") && !$0.hasPrefix("game-over-") && $0.hasSuffix(".sqlite") }.sorted()
         for old in all.dropLast(Self.maxBackups) {
             try FileManager.default.removeItem(at: backupsURL.appendingPathComponent(old))
         }
-        return target
     }
 
     /// Creates a pinned game-over copy which is not removed by completed-day backup rotation.
     @discardableResult
     public func makeGameOverBackup(now: Date = Date()) throws -> URL {
-        try createBackup(prefix: "game-over", now: now)
+        guard let row = try db.query("SELECT village_name, population, season, is_game_over FROM game_metadata WHERE id = 1").first,
+              row.count == 4, case .text(let name) = row[0], case .int(let population) = row[1],
+              case .text(let season) = row[2], case .int(1) = row[3] else {
+            throw StoreError.corrupt("Cannot pin a non-terminal game")
+        }
+        return try makeGameOverBackup(for: loadCurrentSave(),
+            summary: GameSummaryData(villageName: name, population: Int(population), season: season, isGameOver: true), now: now)
+    }
+
+    /// Only a pinned copy of this exact terminal state counts as its backup.
+    public func hasGameOverBackup(for saved: SavedGame, summary: GameSummaryData) throws -> Bool {
+        guard FileManager.default.fileExists(atPath: backupsURL.path) else { return false }
+        var terminal = summary
+        terminal.isGameOver = true
+        let names = try FileManager.default.contentsOfDirectory(atPath: backupsURL.path)
+            .filter { $0.hasPrefix("game-over-") && $0.hasSuffix(".sqlite") }
+        for name in names {
+            if try Self.backupMatches(backupsURL.appendingPathComponent(name), saved: saved, summary: terminal) { return true }
+        }
+        return false
+    }
+
+    @discardableResult
+    public func makeGameOverBackup(for saved: SavedGame, summary: GameSummaryData, now: Date = Date()) throws -> URL {
+        let target = try createBackup(prefix: "game-over", now: now)
+        var terminal = summary
+        terminal.isGameOver = true
+        try validateBackup(target, saved: saved, summary: terminal)
+        return target
+    }
+
+    private func validateBackup(_ target: URL, saved: SavedGame, summary: GameSummaryData) throws {
+        do {
+            guard try Self.backupMatches(target, saved: saved, summary: summary) else {
+                throw StoreError.corrupt("Backup does not match the saved state")
+            }
+        } catch {
+            do { try FileManager.default.removeItem(at: target) }
+            catch { throw StoreError.corrupt("Could not remove invalid backup: \(error)") }
+            throw error
+        }
+    }
+
+    private static func backupMatches(_ url: URL, saved: SavedGame, summary: GameSummaryData) throws -> Bool {
+        let backup = try SQLiteDatabase(path: url.path, readOnly: true, immutable: true)
+        guard try backup.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'schema_version'").first != nil,
+              case .int(let version)? = try backup.query("SELECT version FROM schema_version").first?.first else {
+            throw StoreError.corrupt("Invalid game-over backup schema")
+        }
+        if version < 3 { return false }
+        if version > Int64(schemaVersion) { throw StoreError.newerSchema(Int(version)) }
+        let metadata = try backup.query("SELECT village_name, day, population, season, is_game_over FROM game_metadata WHERE id = 1").first
+        var stored = try Self.readSave(from: backup)
+        var expected = saved
+        let sameWorld = equivalentWorldJSON(stored.worldJSON, expected.worldJSON)
+        stored.worldJSON = Data()
+        expected.worldJSON = Data()
+        return stored == expected && sameWorld &&
+            metadata == [.text(summary.villageName), .int(Int64(saved.day)), .int(Int64(summary.population)),
+                         .text(summary.season), .int(summary.isGameOver ? 1 : 0)]
+    }
+
+    private static func equivalentWorldJSON(_ lhs: Data, _ rhs: Data) -> Bool {
+        if lhs == rhs { return true }
+        guard let a = try? JSONSerialization.jsonObject(with: lhs, options: [.fragmentsAllowed]) as? NSObject,
+              let b = try? JSONSerialization.jsonObject(with: rhs, options: [.fragmentsAllowed]) as? NSObject else { return false }
+        return a.isEqual(b)
     }
 
     private func createBackup(prefix: String, now: Date) throws -> URL {
         let result = try db.query("PRAGMA wal_checkpoint(TRUNCATE)")
         guard case .int(0)? = result.first?.first else { throw StoreError.corrupt("Could not checkpoint database for backup") }
         try FileManager.default.createDirectory(at: backupsURL, withIntermediateDirectories: true)
-        let formatter = DateFormatter(); formatter.dateFormat = "yyyyMMdd-HHmmss-SSS"; formatter.locale = Locale(identifier: "en_US_POSIX")
-        let target = backupsURL.appendingPathComponent("\(prefix)-\(formatter.string(from: now))-\(UUID().uuidString).sqlite")
-        try FileManager.default.copyItem(at: databaseURL, to: target)
+        let formatter = DateFormatter(); formatter.dateFormat = "yyyyMMdd-HHmmss"; formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        let seconds = floor(now.timeIntervalSince1970)
+        let micros = Int((now.timeIntervalSince1970 - seconds) * 1_000_000)
+        let stamp = formatter.string(from: Date(timeIntervalSince1970: seconds)) + String(format: "-%06d", micros)
+        let target = backupsURL.appendingPathComponent("\(prefix)-\(stamp)-\(UUID().uuidString).sqlite")
+        let staging = backupsURL.appendingPathComponent(".backup-\(UUID().uuidString)")
+        do {
+            try FileManager.default.copyItem(at: databaseURL, to: staging)
+            try FileManager.default.moveItem(at: staging, to: target)
+        } catch {
+            if FileManager.default.fileExists(atPath: staging.path) {
+                do { try FileManager.default.removeItem(at: staging) }
+                catch { throw StoreError.corrupt("Could not remove incomplete backup: \(error)") }
+            }
+            throw error
+        }
         return target
     }
 
@@ -263,7 +385,7 @@ public final class GameStore {
         let src = folder.appendingPathComponent("game.sqlite")
         let dst = folder.appendingPathComponent("game.corrupt-\(Int(now.timeIntervalSince1970))")
         try FileManager.default.moveItem(at: src, to: dst)
-        for ext in ["-wal", "-shm"] {
+        for ext in ["-wal", "-shm", "-journal"] {
             let s = URL(fileURLWithPath: src.path + ext)
             if FileManager.default.fileExists(atPath: s.path) { try? FileManager.default.removeItem(at: s) }
         }
@@ -272,7 +394,7 @@ public final class GameStore {
     /// Latest backup, if any, for crash/corruption recovery.
     public func latestBackup() -> URL? {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: backupsURL.path)) ?? []
-        let candidates = names.filter { ($0.hasPrefix("game-") || $0.hasPrefix("game-over-")) && $0.hasSuffix(".sqlite") }
+        let candidates = names.filter { ($0.hasPrefix("game-") || $0.hasPrefix("migration-")) && $0.hasSuffix(".sqlite") }
         return candidates.sorted { backupSortKey($0) > backupSortKey($1) }.first.map { backupsURL.appendingPathComponent($0) }
     }
 }

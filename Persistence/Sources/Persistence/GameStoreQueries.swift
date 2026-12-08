@@ -97,8 +97,7 @@ extension GameStore {
         for folder in children where (try? folder.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
             let databaseURL = folder.appendingPathComponent("game.sqlite")
             guard FileManager.default.fileExists(atPath: databaseURL.path) else { continue }
-            let database = (try? SQLiteDatabase(path: databaseURL.path, readOnly: true))
-                ?? (try? SQLiteDatabase(path: databaseURL.path, readOnly: true, immutable: true))
+            let database = try? SQLiteDatabase(path: databaseURL.path, readOnly: true)
             guard let database,
                   let row = (try? database.query("SELECT game_id, village_name, created_at, last_played_at, day, population, season, is_game_over FROM game_metadata WHERE id = 1"))?.first,
                   row.count == 8,
@@ -132,7 +131,7 @@ extension GameStore {
         let primary = folder.appendingPathComponent("game.sqlite")
         let backups = folder.appendingPathComponent("backups")
         let names = (try? FileManager.default.contentsOfDirectory(atPath: backups.path)) ?? []
-        let candidates = names.filter { ($0.hasPrefix("game-") || $0.hasPrefix("game-over-")) && $0.hasSuffix(".sqlite") }
+        let candidates = names.filter { ($0.hasPrefix("game-") || $0.hasPrefix("migration-")) && $0.hasSuffix(".sqlite") }
             .sorted { backupSortKey($0) > backupSortKey($1) }
         var selected: URL?
         for name in candidates {
@@ -169,7 +168,7 @@ extension GameStore {
         let destination = source.deletingLastPathComponent().appendingPathComponent(
             "game.corrupt-\(Int(now.timeIntervalSince1970))-\(UUID().uuidString.lowercased())")
         try FileManager.default.moveItem(at: source, to: destination)
-        for suffix in ["-wal", "-shm"] {
+        for suffix in ["-wal", "-shm", "-journal"] {
             let sidecar = URL(fileURLWithPath: source.path + suffix)
             if FileManager.default.fileExists(atPath: sidecar.path) { try? FileManager.default.removeItem(at: sidecar) }
         }
@@ -178,7 +177,9 @@ extension GameStore {
 }
 
 func backupSortKey(_ name: String) -> String {
-    name.hasPrefix("game-over-") ? String(name.dropFirst("game-over-".count)) : String(name.dropFirst("game-".count))
+    if name.hasPrefix("game-over-") { return String(name.dropFirst("game-over-".count)) }
+    if name.hasPrefix("migration-") { return String(name.dropFirst("migration-".count)) }
+    return String(name.dropFirst("game-".count))
 }
 
 private func parseStoreTimestamp(_ value: String) -> Date? {

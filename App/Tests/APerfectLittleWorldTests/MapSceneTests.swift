@@ -167,7 +167,7 @@ struct MapSceneTests {
     @MainActor @Test func realEngineClockAndMockFallback() {
         let controller = EngineController(seed: 42)
         #expect(!controller.isMock)
-        #expect(controller.snapshot.schemaVersion == 12)
+        #expect(controller.snapshot.schemaVersion == 14)
         let engine = GameEngine(seed: 42)
         controller.advanceElapsed(1)
         let expected = engine.advance(minutes: 4)
@@ -259,7 +259,7 @@ struct MapSceneTests {
         }
         view.renderer(view, updateAtTime: 100)
         view.renderer(view, updateAtTime: 100.5)
-        #expect(abs(catNode.position.x - CGFloat(start.x) - 0.9) < 0.001)
+        #expect(abs(catNode.position.x - CGFloat(start.x) - 2.0 / 3.0) < 0.001)
         #expect(root.childNode(withName: "animalID:\(mouse.id)", recursively: false)?.position.x == CGFloat(start.x))
 
         snapshot.isPaused = true; snapshot.animals.removeAll { $0.id == mouse.id }

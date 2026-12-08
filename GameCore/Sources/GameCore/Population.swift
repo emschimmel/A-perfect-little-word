@@ -35,7 +35,8 @@ extension GameEngine {
             if forced && (!adults.contains(where: { $0.sex == .male }) || children >= Balance.strictChildLimit) {
                 emit(.queenIntervention, severity: .high, person: mother, details: [EventFact(key: "action", text: "forcedBirth", number: nil, entityID: home.id)])
             }
-            let newborn = World.Person(id: world.nextID, name: name, sex: sex, kind: .child, homeID: home.id, skills: [])
+            let newborn = World.Person(id: world.nextID, name: name, sex: sex, kind: .child,
+                homeID: home.id, skills: [], earnedYesterday: 0)
             world.nextID += 1
             world.people.append(newborn)
             emit(.birth, severity: .normal, person: newborn, details: [EventFact(key: "mother", text: mother.name, number: nil, entityID: mother.id), EventFact(key: "house", text: home.name, number: nil, entityID: home.id)])

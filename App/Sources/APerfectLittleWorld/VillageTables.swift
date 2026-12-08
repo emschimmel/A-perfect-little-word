@@ -13,7 +13,7 @@ struct VillageTables: View {
     var hasMoreEvents = false
     var loadMoreEvents: () -> Void = {}
     let open: (String) -> Void
-    @State private var minimumSeverity: EventSeverity = .low
+    @State private var severityFilter = ""
     @State private var kindFilter = ""
     @State private var expandedSkills: Set<ID> = []
 
@@ -30,22 +30,25 @@ struct VillageTables: View {
             }
             if section == .events {
                 HStack {
-                    Picker(preferences.text("Minimum ernst"), selection: $minimumSeverity) {
-                        ForEach(EventSeverity.allCases, id: \.self) { Text(preferences.text($0.rawValue)).tag($0) }
+                    Picker(preferences.text("Severity filter"), selection: $severityFilter) {
+                        Text(preferences.text("Alle")).tag("")
+                        ForEach(EventSeverity.allCases, id: \.self) { Text(preferences.text($0.rawValue)).tag($0.rawValue) }
                     }.frame(width: 230)
                     Picker(preferences.text("Event type"), selection: $kindFilter) {
                         Text(preferences.text("Alle")).tag("")
                         ForEach(EventKind.allCases, id: \.self) { Text(preferences.text($0.rawValue)).tag($0.rawValue) }
                     }.frame(width: 260)
                 }
-                if filteredEvents.isEmpty { Text(preferences.text("No events")).foregroundStyle(.secondary) }
+                if filteredEvents.isEmpty {
+                    Text(preferences.text(hasMoreEvents ? "More events may match" : "No events")).foregroundStyle(.secondary)
+                }
             }
             GeometryReader { geometry in
               ScrollView([.horizontal, .vertical]) {
                 Grid(alignment: .topLeading, horizontalSpacing: 18, verticalSpacing: 12) {
                     switch section {
                     case .workers:
-                        header(["Naam", "Geslacht", "Leeftijd", "Activiteit", "Vaardigheden", "Woont in", "Werkt in"])
+                        header(["Naam", "Geslacht", "Soort", "Activiteit", "Vaardigheden", "Woont in", "Werkt in"])
                         ForEach(snapshot.workers) { worker in
                             GridRow(alignment: .top) {
                                 Button(worker.name) { open("worker:\(worker.id)") }
@@ -66,12 +69,12 @@ struct VillageTables: View {
                                         }
                                     }
                                 }
-                                Text(DetailPresentation.home(worker, in: snapshot) ?? "0")
-                                Text(DetailPresentation.workplace(worker, in: snapshot, preferences: preferences) ?? "0")
+                                Text(DetailPresentation.home(worker, in: snapshot) ?? detailText("No home", preferences))
+                                Text(DetailPresentation.workplace(worker, in: snapshot, preferences: preferences) ?? detailText("No workplace", preferences))
                             }
                         }
                     case .houses:
-                        header(["Naam", "Level", "Plek", "Voorraad", "Budget", "Bewoners", "Katten", "Household risk", "Effective risk"])
+                        header(["Naam", "Level", "Plek", "Voorraad", "Opbrengst vandaag", "Budget", "Bewoners", "Katten", "Duur", "Household risk", "Effective risk"])
                         ForEach(snapshot.houses.sorted { $0.level == $1.level ? $0.name < $1.name : $0.level > $1.level }) { house in
                             GridRow(alignment: .top) {
                                 Button(house.name) { open("house:\(house.id)") }
@@ -81,12 +84,20 @@ struct VillageTables: View {
                                     if house.inventory.isEmpty { Text(detailText("No stock", preferences)).foregroundStyle(.secondary) }
                                     ForEach(Array(house.inventory.enumerated()), id: \.offset) { _, item in Text("• \(preferences.text(item.resource.rawValue)): \(item.amount)") }
                                 }
+                                Text(DetailPresentation.productionText(house.collectedToday, preferences: preferences))
                                 Text("\(house.householdBudget)")
                                 VStack(alignment: .leading) {
                                     if house.residentNames.isEmpty { Text(detailText("No residents", preferences)).foregroundStyle(.secondary) }
                                     ForEach(Array(house.residentNames.enumerated()), id: \.offset) { _, name in Text("• " + name) }
                                 }
-                                Text("0")
+                                VStack(alignment: .leading) {
+                                    Text(DetailPresentation.value(DetailPresentation.catCount(in: house, snapshot: snapshot), preferences: preferences))
+                                    if let names = DetailPresentation.catNames(in: house, snapshot: snapshot) {
+                                        if names.isEmpty { Text(detailText("No animals", preferences)).foregroundStyle(.secondary) }
+                                        ForEach(Array(names.enumerated()), id: \.offset) { _, name in Text("• \(name)") }
+                                    }
+                                }
+                                Text(DetailPresentation.durationText(DetailPresentation.duration(house), preferences: preferences))
                                 RiskSlider(value: house.riskLevel, label: "\(preferences.text("Household risk")): \(house.name)", enabled: controller.canEditRisk) {
                                     _ = controller.setHouseholdRisk(houseID: house.id, $0)
                                 }.frame(width: 150).help(preferences.text("Risk weights depend on queen strictness."))
@@ -95,18 +106,15 @@ struct VillageTables: View {
                             }
                         }
                     case .buildings:
-                        header(["Naam", "Type", "Level", "Werkers", "Duur", "Status"])
+                        header(["Naam", "Type", "Level", "Werkers", "Duur", "Productie vandaag", "Status"])
                         ForEach(snapshot.buildings) { building in
                             GridRow(alignment: .top) {
                                 Button(building.name ?? preferences.text(building.type.rawValue)) { open("building:\(building.id)") }
                                 Text(preferences.text(building.type.rawValue))
                                 Text("\(building.level)")
                                 Text("\(building.assignedWorkerIDs.count) / \(building.workerCapacity)")
-                                if let days = DetailPresentation.duration(building, in: snapshot) {
-                                    Text("\(days) · \(detailText("Unused days", preferences))")
-                                } else {
-                                    Text("0").help(detailText("Duration unavailable", preferences))
-                                }
+                                Text(DetailPresentation.durationText(DetailPresentation.duration(building, in: snapshot), preferences: preferences))
+                                Text(DetailPresentation.productionText(building.producedToday, preferences: preferences))
                                 Text(preferences.text(building.status.rawValue))
                             }
                         }
@@ -115,9 +123,13 @@ struct VillageTables: View {
                         ForEach(Array(snapshot.resourceTotals.enumerated()), id: \.offset) { _, resource in
                             GridRow(alignment: .top) { Text(preferences.text(resource.resource.rawValue)); Text("\(resource.amount)") }
                         }
-                        GridRow { Text(preferences.text("Hoofdgebouw")).bold(); Text("\(preferences.text("Level")) \(snapshot.queen.mainBuildingLevel)") }
-                        GridRow { Text(preferences.text("Uitgegeven")); Text("\(snapshot.queen.moneySpentTotal) \(preferences.text("munten"))") }
-                        GridRow { Text(preferences.text("Verdiend")); Text("\(snapshot.queen.moneyEarnedTotal) \(preferences.text("munten"))") }
+                        header(["Hoofdgebouw", "Level", "Uitgegeven", "Verdiend"])
+                        GridRow(alignment: .top) {
+                            Button(snapshot.castle.name) { open("__castle__") }
+                            Text("\(snapshot.castle.level)")
+                            Text("\(snapshot.queen.moneySpentTotal) \(preferences.text("munten"))")
+                            Text("\(snapshot.queen.moneyEarnedTotal) \(preferences.text("munten"))")
+                        }
                         GridRow { Text(preferences.text("Eten koningin")); Text("\(snapshot.queen.food)") }
                     case .events:
                         header(["Dag", "Tijd", "Ernst", "Gebeurtenis", "Details"])
@@ -146,8 +158,7 @@ struct VillageTables: View {
         }
     }
     private var filteredEvents: [GameEventView] {
-        events.filter { preferences.severity($0) >= minimumSeverity && (kindFilter.isEmpty || $0.kind.rawValue == kindFilter) }
-            .sorted { ($0.day, $0.minuteOfDay, $0.id) > ($1.day, $1.minuteOfDay, $1.id) }
+        EventPresentation.filtered(events, kind: kindFilter, severity: severityFilter, preferences: preferences)
     }
     private func header(_ titles: [String]) -> some View {
         GridRow(alignment: .top) { ForEach(Array(titles.enumerated()), id: \.offset) { _, title in Text(preferences.text(title)).font(.caption.bold()).foregroundStyle(.secondary) } }
@@ -155,10 +166,5 @@ struct VillageTables: View {
 }
 
 @MainActor func eventSummary(_ event: GameEventView, preferences: Preferences) -> String {
-    event.facts.map { fact in
-        if let text = fact.text { return "\(preferences.text(fact.key)): \(["cause", "skill", "activity"].contains(fact.key) ? preferences.text(text) : text)" }
-        if let number = fact.number { return "\(preferences.text(fact.key)): \(number)" }
-        if let id = fact.entityID { return "\(preferences.text(fact.key)): #\(id)" }
-        return preferences.text(fact.key)
-    }.joined(separator: " · ")
+    EventPresentation.summary(event, preferences: preferences)
 }

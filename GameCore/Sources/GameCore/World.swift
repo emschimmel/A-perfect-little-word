@@ -27,6 +27,10 @@ public struct World: Codable, Sendable {
         var collectedToday = 0
         var collectedKind: WorkRules.ObjectKind? = nil
         var workedToday = false
+        var earnedToday: Int? = 0
+        var earnedYesterday: Int? = nil
+        var productionToday: [ResourceAmount]? = []
+        var schoolAttendedToday: Bool? = false
         var toolAllocationDay: Int? = nil
         var slipDelayUntil: Int? = nil
         var shoppedToday = false
@@ -60,6 +64,7 @@ public struct World: Codable, Sendable {
         var farmItems: [FarmItem]? = nil
         var tools: [ToolKind] = []
         var vacantSince: Int? = nil
+        var occupiedSince: Int? = nil
         var appearance: BuildingAppearance? = nil
         var riskLevel: Int? = nil // D-417; nil in older saves means zero.
     }
@@ -71,6 +76,8 @@ public struct World: Codable, Sendable {
         var position: GridPoint
         var level = Balance.starterLevel
         var unusedDays = 0
+        var consecutiveIdleDays: Int? = 0
+        var consecutiveActiveDays: Int? = 0
         var craftSkillGains = 0
         var appearance: BuildingAppearance? = nil
     }
@@ -155,6 +162,10 @@ public struct World: Codable, Sendable {
     var rng: SplitMix64
     var day = 1
     var minute = 0
+    /// Day for which daily earning/production snapshots are complete; nil in legacy saves.
+    var dailyDataDay: Int? = 1
+    /// Day the existing person work flags were reset for; nil in legacy saves.
+    var workStateDay: Int? = 1
     var nextID: ID = 1
     var villageName: String
     var queenName: String
@@ -190,7 +201,20 @@ public struct World: Codable, Sendable {
     var queenStone = 0
     var queenGoods = 0
     var queenNails = 0
-    var marketDay: MarketDay? = nil
+    // D-434: every market trades; one MarketDay per market. `marketDay` is the
+    // day selected by `activeMarketDay` (default: the first) for single-market logic.
+    var marketDays: [MarketDay]? = nil
+    var activeMarketDay: Int? = nil
+    var marketDay: MarketDay? {
+        get { marketDays.flatMap { $0.indices.contains(activeMarketDay ?? 0) ? $0[activeMarketDay ?? 0] : nil } }
+        set {
+            guard let newValue else { marketDays = nil; activeMarketDay = nil; return }
+            if var days = marketDays, days.indices.contains(activeMarketDay ?? 0) {
+                days[activeMarketDay ?? 0] = newValue; marketDays = days
+            } else { marketDays = (marketDays ?? []) + [newValue] }
+        }
+    }
+    var allMarketOffers: [MarketOffer] { (marketDays ?? []).flatMap(\.offers) }
     var firstMarketEligibleDay: Int? = 2 // D-388: initial food is tradable; starts next day.
     var firstMarketBuilt = false
     var firstMarketProject: MarketProject? = nil
@@ -234,7 +258,8 @@ public struct World: Codable, Sendable {
         var houses = (1...2).map { index in
             House(id: allocateID(), name: buildingName(.house), position: StarterLayout.houses[index - 1],
                   food: 0,
-                  budget: Balance.starterCoinsPerAdult * Balance.starterHouseCapacity)
+                  budget: Balance.starterCoinsPerAdult * Balance.starterHouseCapacity,
+                  occupiedSince: 0)
         }
         let types: [BuildingType] = [.school, .woodGathererOffice, .ironGathererOffice,
                                      .stoneGathererOffice, .huntingOffice]
@@ -317,6 +342,41 @@ public struct World: Codable, Sendable {
         return (progress, steps)
     }
 
+    private func didWorkToday(_ person: Person, at building: Building) -> Bool {
+        if person.workedToday || person.schoolAttendedToday == true { return true }
+        guard let job = person.job, job.buildingID == building.id, !job.finished,
+              minute >= Balance.workStartMinute else { return false }
+        if job.kind == .market {
+            let hasOffer = (marketDays ?? []).contains { day in
+                day.buildingID == building.id && day.offers.contains { $0.sellerID == person.id }
+            }
+            return hasOffer && person.journey == nil && person.position == building.position
+        }
+        if job.kind == .teacher || job.kind == .student {
+            guard person.journey == nil, person.position == building.position else { return false }
+            let teacher: Person?
+            if job.kind == .teacher {
+                teacher = person
+            } else {
+                teacher = people.first { candidate in
+                    candidate.job?.kind == .teacher && candidate.job?.buildingID == building.id &&
+                        candidate.job?.pupils.contains(person.id) == true &&
+                        candidate.journey == nil && candidate.position == building.position
+                }
+            }
+            guard let teacher else { return false }
+            return teacher.job?.pupils.contains { pupilID in
+                people.contains { pupil in
+                    pupil.id == pupilID && !pupil.isDead &&
+                        pupil.job?.kind == .student && pupil.journey == nil &&
+                        pupil.position == building.position
+                }
+            } == true
+        }
+        guard [.farm, .craftWood, .craftIron, .craftStone, .builder].contains(job.kind) else { return false }
+        return person.journey == nil && person.position == building.position
+    }
+
     /// Derived animal positions and walking data (D-428); animals never use the road bonus.
     func animalViews() -> [AnimalView] {
         func timing(_ journey: AnimalJourney?, speed: Double) -> (route: [GridPoint], progress: Double, steps: [Double]) {
@@ -331,7 +391,7 @@ public struct World: Codable, Sendable {
         var views: [AnimalView] = []
         for cat in cats.sorted(by: { $0.id < $1.id }) {
             let t = timing(cat.journey, speed: 1)
-            views.append(AnimalView(id: cat.id, name: cat.name, kind: .cat, position: cat.position, route: t.route, routeProgress: t.progress, routeStepMinutes: t.steps))
+            views.append(AnimalView(id: cat.id, name: cat.name, kind: .cat, position: cat.position, route: t.route, routeProgress: t.progress, routeStepMinutes: t.steps, homeID: cat.homeID))
         }
         for mouse in mice.sorted(by: { $0.id < $1.id }) {
             let t = timing(mouse.journey, speed: Balance.mouseSpeedFactor)
@@ -364,12 +424,75 @@ public struct World: Codable, Sendable {
         return risk * risk * risk / (Balance.riskEffectReference * Balance.riskEffectReference)
     }
 
+    private func workerView(_ person: Person, weather: Weather) -> WorkerView {
+        let home = houses.first { $0.id == person.homeID }
+        let age: Int? = person.kind == .child ? person.skills.map(\.level).max() ?? 0 : nil
+        let activity: WorkerActivity
+        if person.isDead {
+            activity = .dead
+        } else if person.journey?.purpose == .shopping || (person.shoppedToday && person.journey?.purpose == .home) {
+            activity = .buyingFood
+        } else if person.job?.finished == false, let kind = person.job?.kind {
+            activity = kind.activity
+        } else {
+            activity = .idle
+        }
+        let workplace = buildings.first { $0.id == person.job?.buildingID }
+        let isInsideWorkplace = person.journey == nil && person.position != nil &&
+            person.position == workplace?.position &&
+            ![BuildingType.farmPlants, .farmAnimals, .market].contains(where: { $0 == workplace?.type })
+        let isOutdoors = person.position != nil && !person.isDead && !isInsideWorkplace
+        let routeTiming = person.isDead ? (progress: 0.0, steps: [Double]()) : routeTimes(person.journey)
+        let homeID: ID? = person.isDead ? nil : home?.id
+        let destination: GridPoint? = person.isDead ? nil : person.journey?.points.last
+        let route: [GridPoint]
+        if person.isDead {
+            route = []
+        } else if let journey = person.journey {
+            route = Array(journey.points[max(0, journey.next - 1)...])
+        } else {
+            route = []
+        }
+        let insideBuildingID: ID? = isOutdoors ? nil : (isInsideWorkplace ? workplace?.id : homeID)
+        let now = (day - 1) * Balance.minutesPerDay + minute
+        let isDelayed = routeTiming.steps.isEmpty ? false : (person.slipDelayUntil.map { now < $0 } ?? false)
+        let activityText = person.isDead ? "Died" : (activity == .idle ? "Idle" : activity.rawValue)
+        let highestSkillLevel = person.skills.map(\.level).max() ?? 0
+        let earnedToday = dailyDataDay == day ? person.earnedToday : nil
+        let productionToday = dailyDataDay == day ? person.productionToday : nil
+        let workplaceID: ID? = person.isDead ? nil : workplace?.id
+        let workplaceName: String? = person.isDead ? nil : workplace?.name
+        let studyTarget: Skill? = person.job?.kind == .student ? person.job?.studySkill : nil
+        let currentPosition: GridPoint? = isOutdoors ? person.position : nil
+        let umbrella = isOutdoors && (weather == .rain || weather == .storm)
+        let tanned = isOutdoors && weather == .heatwave
+        return WorkerView(
+            id: person.id, name: person.name, sex: person.sex, kind: person.kind,
+            age: age, isDead: person.isDead, activity: activity,
+            activityText: activityText, skills: person.skills,
+            homeID: homeID, homeName: person.isDead ? nil : home?.name,
+            workplaceID: workplaceID, workplaceName: workplaceName,
+            studyingSkill: studyTarget, earnedYesterday: person.earnedYesterday,
+            position: currentPosition, destination: destination, route: route,
+            insideBuildingID: insideBuildingID, knownObjectCount: person.knownObjects.count,
+            hasUmbrella: umbrella, isTanned: tanned,
+            routeProgress: routeTiming.progress, routeStepMinutes: routeTiming.steps,
+            isRouteDelayed: isDelayed, highestSkillLevel: highestSkillLevel,
+            earnedToday: earnedToday, productionToday: productionToday)
+    }
+
     /// Arrays are stable: workers and houses by name then ID; buildings by ID.
     /// `newEvents` contains events produced by the most recent advance call.
     public func snapshot() -> WorldSnapshot {
         let conditions = WorldCalendar.conditions(seed: seed, day: day, minute: minute)
         let season = WorldCalendar.season(day: day)
         let appearance = BuildingAppearance(wallColorHex: "#c9a27a", roofColorHex: "#8b3a2f", layoutIndex: 0)
+        func aggregateProduction(_ entries: [[ResourceAmount]]) -> [ResourceAmount] {
+            ResourceKind.allCases.compactMap { kind in
+                let amount = entries.flatMap { $0 }.filter { $0.resource == kind }.reduce(0) { $0 + $1.amount }
+                return amount == 0 ? nil : ResourceAmount(resource: kind, amount: amount)
+            }
+        }
         let houseViews: [HouseView] = houses.map { house -> HouseView in
             let residents: [Person] = people.filter { !$0.isDead && $0.homeID == house.id }.sorted { $0.id < $1.id }
             let residentIDs: [ID] = residents.map { $0.id }
@@ -387,39 +510,44 @@ public struct World: Codable, Sendable {
                 inventory: inventory, taxPerDay: adultCount * Balance.starterHousingTaxPerAdult,
                 isStarving: starving, riskLevel: house.riskLevel ?? 0, effectiveRisk: effectiveRisk(for: house), position: house.position, appearance: house.appearance ?? appearance)
         }.sorted { $0.name == $1.name ? $0.id < $1.id : $0.name < $1.name }
-        let workerViews: [WorkerView] = people.map { person -> WorkerView in
-            let home: House? = houses.first { $0.id == person.homeID }
-            let age: Int? = person.kind == .child ? (person.skills.map { $0.level }.max() ?? 0) : nil
-            let activity: WorkerActivity = person.isDead ? .dead : (person.journey?.purpose == .shopping || (person.shoppedToday && person.journey?.purpose == .home) ? .buyingFood : (person.job?.finished == false ? person.job!.kind.activity : .idle))
-            let workplace = buildings.first { $0.id == person.job?.buildingID }
-            let insideWorkplace = person.journey == nil && person.position != nil && person.position == workplace?.position &&
-                ![BuildingType.farmPlants, .farmAnimals, .market].contains(where: { $0 == workplace?.type })
-            let outdoors = person.position != nil && !person.isDead && !insideWorkplace
-            let routeTiming = person.isDead ? (progress: 0.0, steps: [Double]()) : routeTimes(person.journey)
-            let homeID: ID? = person.isDead ? nil : home?.id
-            let homeName: String? = person.isDead ? nil : home?.name
-            return WorkerView(id: person.id, name: person.name, sex: person.sex, kind: person.kind,
-                age: age, isDead: person.isDead, activity: activity,
-                activityText: person.isDead ? "Died" : (activity == .idle ? "Idle" : activity.rawValue), skills: person.skills,
-                homeID: homeID, homeName: homeName,
-                workplaceID: person.isDead ? nil : workplace?.id, workplaceName: person.isDead ? nil : workplace?.name,
-                studyingSkill: person.job?.kind == .student ? person.job?.studySkill : nil, earnedYesterday: nil,
-                position: outdoors ? person.position : nil, destination: person.isDead ? nil : person.journey?.points.last,
-                route: person.isDead ? [] : person.journey.map { journey in
-                    Array(journey.points[max(0, journey.next - 1)...])
-                } ?? [],
-                insideBuildingID: outdoors ? nil : (insideWorkplace ? workplace?.id : homeID),
-                knownObjectCount: person.knownObjects.count,
-                hasUmbrella: outdoors && (conditions.weather == .rain || conditions.weather == .storm),
-                isTanned: outdoors && conditions.weather == .heatwave,
-                routeProgress: routeTiming.progress, routeStepMinutes: routeTiming.steps,
-                isRouteDelayed: routeTiming.steps.isEmpty ? false : (person.slipDelayUntil.map { (day - 1) * Balance.minutesPerDay + minute < $0 } ?? false))
-        }.sorted { $0.name == $1.name ? $0.id < $1.id : $0.name < $1.name }
+        var workerViews: [WorkerView] = []
+        for person in people {
+            workerViews.append(workerView(person, weather: conditions.weather))
+        }
+        workerViews.sort { $0.name == $1.name ? $0.id < $1.id : $0.name < $1.name }
+        let houseViewsWithDailyData: [HouseView] = houseViews.map { house -> HouseView in
+            var view = house
+            let catsForHouse = cats.filter { $0.homeID == house.id }.sorted { $0.id < $1.id }
+            view.catNames = catsForHouse.map(\.name)
+            view.catCount = catsForHouse.count
+            if let since = houses.first(where: { $0.id == house.id })?.occupiedSince {
+                view.occupiedDays = house.residentIDs.isEmpty ? nil : max(0, ((day - 1) * Balance.minutesPerDay + minute - since) / Balance.minutesPerDay)
+            }
+            if let since = houses.first(where: { $0.id == house.id })?.vacantSince {
+                view.emptyDays = house.residentIDs.isEmpty ? max(0, ((day - 1) * Balance.minutesPerDay + minute - since) / Balance.minutesPerDay) : nil
+            }
+            if dailyDataDay == day {
+                let residents = people.filter { !$0.isDead && $0.homeID == house.id && $0.kind == .adult }
+                if residents.allSatisfy({ $0.productionToday != nil }) {
+                    view.collectedToday = aggregateProduction(residents.compactMap(\.productionToday))
+                }
+            }
+            return view
+        }
         let buildingViews = buildings.sorted { $0.id < $1.id }.map { building in
             let assigned = people.filter { !$0.isDead && $0.job?.buildingID == building.id && $0.job?.finished == false && $0.job?.kind != .student }.map(\.id)
+            let currentWorkers = people.filter { !$0.isDead && $0.job?.buildingID == building.id }
+            let hasWorkedToday: Bool? = dailyDataDay == day
+                ? (workStateDay == day && currentWorkers.contains { didWorkToday($0, at: building) })
+                : nil
+            let production: [ResourceAmount]? = dailyDataDay == day && currentWorkers.allSatisfy({ $0.productionToday != nil })
+                ? aggregateProduction(currentWorkers.compactMap(\.productionToday)) : nil
             return BuildingView(id: building.id, name: building.name, type: building.type, level: building.level,
                 status: (constructionProject?.building.id == building.id || deferredConstructionProject?.building.id == building.id) ? .upgrading : (assigned.isEmpty ? .idle : .active), assignedWorkerIDs: assigned, workerCapacity: Balance.workerCapacity(level: building.level),
-                upgradeProgress: nil, upgradeTargetLevel: nil, position: building.position, appearance: building.appearance ?? BuildingAppearance(wallColorHex: appearance.wallColorHex, roofColorHex: building.type == .market ? nil : appearance.roofColorHex, layoutIndex: appearance.layoutIndex))
+                upgradeProgress: nil, upgradeTargetLevel: nil, position: building.position, appearance: building.appearance ?? BuildingAppearance(wallColorHex: appearance.wallColorHex, roofColorHex: building.type == .market ? nil : appearance.roofColorHex, layoutIndex: appearance.layoutIndex),
+                consecutiveIdleDays: building.consecutiveIdleDays,
+                consecutiveActiveDays: building.consecutiveActiveDays,
+                hasWorkedToday: hasWorkedToday, producedToday: production)
         }
         let seasonView = SeasonView(season: season, dayInSeason: WorldCalendar.dayInSeason(day: day),
             weather: conditions.weather, temperatureCelsius: conditions.temperature, slipChance: conditions.slipChance,
@@ -431,14 +559,14 @@ public struct World: Codable, Sendable {
             queenActivityText: "At home", queenTargetBuildingID: nil,
             rooms: CastleRoom.allCases.map { CastleRoomView(room: $0, staff: [], chestCount: 0) },
             jester: nil, appearance: main.appearance ?? appearance)
-        return WorldSnapshot(schemaVersion: 12, generalRiskLevel: generalRiskLevel ?? 0, day: day,
+        return WorldSnapshot(schemaVersion: 14, generalRiskLevel: generalRiskLevel ?? 0, day: day,
             dayProgress: Double(minute) / Double(Balance.minutesPerDay), isPaused: false, speed: 1,
-            season: seasonView, roads: StarterLayout.sorted(Set(roads)), squareCells: StarterLayout.sorted(Set(squareCells)), workers: workerViews, houses: houseViews, buildings: buildingViews,
+            season: seasonView, roads: StarterLayout.sorted(Set(roads)), squareCells: StarterLayout.sorted(Set(squareCells)), workers: workerViews, houses: houseViewsWithDailyData, buildings: buildingViews,
             castle: castle, queen: QueenView(name: queenName, mainBuildingLevel: mainLevel,
                 moneySpentTotal: queenSpent, moneyEarnedTotal: queenEarned, spentToday: queenSpentToday, food: queenFood, strictness: strictness),
-            market: buildings.first { $0.type == .market }.map { market in
-                // Offers belong to the trading market (marketDay.buildingID); other markets have no offers.
-                let day = marketDay?.buildingID == market.id ? marketDay : nil
+            markets: buildings.filter { $0.type == .market }.sorted { $0.id < $1.id }.map { market in
+                // Offers belong to the market day of this building (D-434).
+                let day = (marketDays ?? []).first { $0.buildingID == market.id }
                 return MarketView(id: market.id, buildingID: market.id, prices: day?.offers.map {
                     ItemPrice(item: $0.resource.rawValue, price: $0.price)
                 } ?? [], workerIDs: day?.offers.map(\.sellerID) ?? [],
@@ -463,11 +591,18 @@ public struct World: Codable, Sendable {
                         CoopAnimalView(name: bird.name, isRooster: bird.kind == .rooster,
                             isChick: bird.kind == .chick,
                             motherName: coop.animals.first { $0.id == bird.motherID }?.name,
-                            isBroody: coop.eggs.contains { $0.broodyHenID == bird.id })
+                            isBroody: coop.eggs.contains { $0.broodyHenID == bird.id },
+                            id: bird.id)
                     }, eggsUncollected: coop.eggs.count,
-                    broodyDaysLeft: coop.eggs.compactMap { $0.hatchDay }.map { max(0, $0 - day) }.min() ?? 0)
+                    broodyDaysLeft: coop.eggs.compactMap { $0.hatchDay }.map { max(0, $0 - day) }.min() ?? 0,
+                    eggsLaidToday: dailyDataDay == day ? events.filter { event in
+                        event.day == day && event.kind == .coopLifecycle &&
+                            event.facts.contains { $0.key == "action" && $0.text == "laid" } &&
+                            event.facts.contains { $0.key == "building" && $0.entityID == coop.buildingID }
+                    }.count : nil,
+                    eggsIncubating: coop.eggs.filter { $0.broodyHenID != nil }.count)
             }, animals: animalViews(), resourceTotals: ResourceKind.allCases.map { kind in
-                ResourceAmount(resource: kind, amount: (marketDay?.offers.filter { $0.resource == kind }.reduce(0) { $0 + $1.remaining } ?? 0) + (kind == .food ? (marketDay?.queenFood ?? 0) : (kind == .wood ? (marketDay?.queenWood ?? 0) : (kind == .iron ? (marketDay?.queenIron ?? 0) : (kind == .stone ? (marketDay?.queenStone ?? 0) : (kind == .luxury ? ((marketDay?.queenTools.count ?? 0) + (marketDay?.queenBricks ?? 0) + (marketDay?.queenFarmItems?.count ?? 0)) : 0))))) + people.reduce(0) { $0 + ($1.carriedResource == kind ? $1.carriedAmount : 0) + (kind == .wood ? ($1.carriedUpgradeWood ?? 0) : 0) + (kind == .iron ? ($1.carriedUpgradeIron ?? 0) : 0) + (kind == .stone ? ($1.carriedCraftStone ?? 0) : 0) + (kind == .luxury ? $1.tools.count + $1.carriedTools.count + $1.carriedBricks + ($1.carriedFarmItems?.count ?? 0) : 0) } + houses.reduce(kind == .food ? queenFood : (kind == .wood ? queenWood : (kind == .iron ? queenIron : (kind == .stone ? queenStone : (kind == .luxury ? queenGoods + queenNails + queenBricks + queenFences + queenGrindingStones + queenTools.count : 0))))) { total, house in
+                ResourceAmount(resource: kind, amount: allMarketOffers.filter { $0.resource == kind }.reduce(0) { $0 + $1.remaining } + (kind == .food ? (marketDays ?? []).reduce(0) { $0 + $1.queenFood } : (kind == .wood ? (marketDays ?? []).reduce(0) { $0 + $1.queenWood } : (kind == .iron ? (marketDays ?? []).reduce(0) { $0 + $1.queenIron } : (kind == .stone ? (marketDays ?? []).reduce(0) { $0 + $1.queenStone } : (kind == .luxury ? ((marketDays ?? []).reduce(0) { $0 + $1.queenTools.count } + (marketDays ?? []).reduce(0) { $0 + $1.queenBricks } + (marketDays ?? []).reduce(0) { $0 + ($1.queenFarmItems?.count ?? 0) }) : 0))))) + people.reduce(0) { $0 + ($1.carriedResource == kind ? $1.carriedAmount : 0) + (kind == .wood ? ($1.carriedUpgradeWood ?? 0) : 0) + (kind == .iron ? ($1.carriedUpgradeIron ?? 0) : 0) + (kind == .stone ? ($1.carriedCraftStone ?? 0) : 0) + (kind == .luxury ? $1.tools.count + $1.carriedTools.count + $1.carriedBricks + ($1.carriedFarmItems?.count ?? 0) : 0) } + houses.reduce(kind == .food ? queenFood : (kind == .wood ? queenWood : (kind == .iron ? queenIron : (kind == .stone ? queenStone : (kind == .luxury ? queenGoods + queenNails + queenBricks + queenFences + queenGrindingStones + queenTools.count : 0))))) { total, house in
                     switch kind {
                     case .food: return total + house.food
                     case .wood: return total + house.wood

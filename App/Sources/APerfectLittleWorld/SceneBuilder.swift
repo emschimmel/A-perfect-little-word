@@ -195,6 +195,7 @@ struct SceneBuilder {
     private func animalFigure(_ root: SCNNode, animal: AnimalView, position: GridPoint) {
         let carrier = SCNNode(); carrier.name = "animalID:\(animal.id)"
         carrier.position = SCNVector3(Float(position.x), 0, Float(position.y)); root.addChildNode(carrier)
+        let model = SCNNode(); model.name = "animalDirection"; carrier.addChildNode(model)
         let color: NSColor
         let size: CGFloat
         switch animal.kind {
@@ -204,27 +205,37 @@ struct SceneBuilder {
         case .hen: color = Palette.color("#efe1be"); size = 0.14
         case .chick: color = Palette.color("#f4d86c"); size = 0.085
         }
-        let body = SCNNode(geometry: SCNSphere(radius: size))
-        body.name = "animal:\(animal.kind.rawValue)"
+        let body = SCNNode(geometry: SCNSphere(radius: size)); body.name = "animal:\(animal.kind.rawValue)"
         body.geometry?.firstMaterial?.diffuse.contents = color
-        body.position = SCNVector3(0, size, 0); carrier.addChildNode(body)
+        body.position = SCNVector3(0, size, 0); body.scale = SCNVector3(1, 0.9, 1.25); model.addChildNode(body)
         if animal.kind == .cat || animal.kind == .mouse {
             for side: Float in [-1, 1] {
-                let ear = SCNNode(geometry: SCNSphere(radius: size * 0.35))
+                let ear = SCNNode(geometry: SCNSphere(radius: size * 0.35)); ear.name = "animalEar"
                 ear.geometry?.firstMaterial?.diffuse.contents = color
-                ear.position = SCNVector3(side * Float(size * 0.65), Float(size * 1.8), 0)
-                carrier.addChildNode(ear)
+                ear.position = SCNVector3(side * Float(size * 0.65), Float(size * 1.8), Float(size * 0.65))
+                model.addChildNode(ear)
             }
+            let tail = box(model, size * 0.22, size * 0.22, size * 1.5, 0, Float(size * 1.1), -Float(size * 1.5), color)
+            tail.name = "animalTail"; tail.eulerAngles.x = -0.3
         } else {
-            let beak = SCNNode(geometry: SCNSphere(radius: size * 0.3))
-            beak.geometry?.firstMaterial?.diffuse.contents = Palette.color("#e9a43c")
-            beak.position = SCNVector3(0, Float(size * 1.2), Float(size))
-            carrier.addChildNode(beak)
-            if animal.kind == .rooster {
-                let comb = SCNNode(geometry: SCNSphere(radius: size * 0.35))
-                comb.geometry?.firstMaterial?.diffuse.contents = Palette.color("#c84444")
-                comb.position = SCNVector3(0, Float(size * 2), 0); carrier.addChildNode(comb)
+            for side: Float in [-1, 1] {
+                let wing = SCNNode(geometry: SCNSphere(radius: size * 0.48)); wing.name = "birdWing"
+                wing.geometry?.firstMaterial?.diffuse.contents = color
+                wing.position = SCNVector3(side * Float(size * 0.85), Float(size), 0); wing.scale = SCNVector3(0.55, 0.8, 1.2); model.addChildNode(wing)
             }
+            let beak = SCNNode(geometry: SCNCone(topRadius: 0, bottomRadius: size * 0.3, height: size * 0.6)); beak.name = "birdBeak"
+            beak.geometry?.firstMaterial?.diffuse.contents = Palette.color("#e9a43c")
+            beak.position = SCNVector3(0, Float(size * 1.2), Float(size * 1.2)); beak.eulerAngles.x = .pi / 2; model.addChildNode(beak)
+            if animal.kind == .rooster {
+                let comb = SCNNode(geometry: SCNSphere(radius: size * 0.35)); comb.name = "roosterComb"
+                comb.geometry?.firstMaterial?.diffuse.contents = Palette.color("#c84444")
+                comb.position = SCNVector3(0, Float(size * 1.9), Float(size * 0.45)); model.addChildNode(comb)
+            }
+        }
+        for side: Float in [-1, 1] {
+            let eye = SCNNode(geometry: SCNSphere(radius: size * 0.1)); eye.name = "animalEye"
+            eye.geometry?.firstMaterial?.diffuse.contents = NSColor.black
+            eye.position = SCNVector3(side * Float(size * 0.4), Float(size * 1.35), Float(size * 1.05)); model.addChildNode(eye)
         }
     }
     private func villager(_ root: SCNNode, worker: WorkerView, position: GridPoint) {

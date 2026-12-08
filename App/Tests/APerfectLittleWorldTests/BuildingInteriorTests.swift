@@ -130,5 +130,26 @@ struct BuildingInteriorTests {
         let dayColor = day.rootNode.childNode(withName: "window:0", recursively: true)?.geometry?.firstMaterial?.diffuse.contents as? NSColor
         let nightColor = night.rootNode.childNode(withName: "window:0", recursively: true)?.geometry?.firstMaterial?.diffuse.contents as? NSColor
         #expect(dayColor != nightColor)
+        let dayGarden = BuildingInteriorBuilder(snapshot: { var s = snapshot; s.dayProgress = 0.5; return s }(), id: 1, isSchool: false, floor: -1, style: .lowPoly).build()
+        let nightGarden = BuildingInteriorBuilder(snapshot: snapshot, id: 1, isSchool: false, floor: -1, style: .lowPoly).build()
+        let dayWindow = dayGarden.rootNode.childNode(withName: "exteriorWindow", recursively: true)?.geometry?.firstMaterial
+        let nightWindow = nightGarden.rootNode.childNode(withName: "exteriorWindow", recursively: true)?.geometry?.firstMaterial
+        #expect((dayWindow?.diffuse.contents as? NSColor) != (nightWindow?.diffuse.contents as? NSColor))
+    }
+
+    @Test func unknownRoomsRemainVisibleAndExtraBedsFollowCapacity() {
+        var snapshot = MockWorldSnapshot.make()
+        let id = snapshot.houses[0].id
+        snapshot.workers[0].insideBuildingID = id
+        snapshot.workers[0].position = nil
+        snapshot.workers[0].activity = .idle
+        let ground = BuildingInteriorBuilder(snapshot: snapshot, id: id, isSchool: false, floor: 0, style: .lowPoly)
+        #expect(ground.displayFloor(for: snapshot.workers[0]) == 0)
+        #expect(ground.build().rootNode.childNode(withName: "occupant:\(snapshot.workers[0].id):idle", recursively: true) != nil)
+        for capacity in 4...6 {
+            snapshot.houses[0].capacity = capacity
+            let scene = BuildingInteriorBuilder(snapshot: snapshot, id: id, isSchool: false, floor: 2, style: .lowPoly).build()
+            #expect(scene.rootNode.childNodes.filter { $0.name == "bed" }.count == capacity - 3)
+        }
     }
 }

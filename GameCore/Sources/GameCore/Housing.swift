@@ -6,9 +6,13 @@ extension GameEngine {
         for i in world.houses.indices.reversed() {
             let id = world.houses[i].id
             if world.people.contains(where: { !$0.isDead && $0.homeID == id }) {
+                if world.houses[i].vacantSince != nil {
+                    world.houses[i].occupiedSince = now
+                }
                 world.houses[i].vacantSince = nil
                 continue
             }
+            world.houses[i].occupiedSince = nil
             if world.houses[i].vacantSince == nil { world.houses[i].vacantSince = now }
             guard let since = world.houses[i].vacantSince, now - since >= Balance.houseVacancyMinutes else { continue }
             let house = world.houses.remove(at: i)

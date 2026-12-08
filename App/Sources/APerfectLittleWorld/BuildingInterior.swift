@@ -34,6 +34,12 @@ struct BuildingInteriorPopup: View {
                         Text(index == 0 ? preferences.text("Begane grond") : "\(preferences.text("Verdieping")) \(index)").tag(index)
                     }
                 }.pickerStyle(.segmented)
+                HStack {
+                    Button(preferences.language == .nl ? "Vorige verdieping" : "Previous floor") { floor -= 1 }
+                        .keyboardShortcut(.downArrow, modifiers: []).disabled(floor <= -1)
+                    Button(preferences.language == .nl ? "Volgende verdieping" : "Next floor") { floor += 1 }
+                        .keyboardShortcut(.upArrow, modifiers: []).disabled(floor >= floors - 1)
+                }.font(.caption)
                 if isSchool && floor >= 0 {
                     HStack {
                         ForEach(0..<3, id: \.self) { index in
@@ -62,7 +68,7 @@ struct BuildingInteriorPopup: View {
                                         Text("· \(preferences.text(skill.rawValue))")
                                     }
                                     Spacer()
-                                    Text(interior.displayFloor(for: person).map { $0 == -1 ? preferences.text("Speeltuin") : "\(preferences.text("Verdieping")) \($0)" } ?? preferences.text(person.insideBuildingID == id ? "Kamer onbekend" : "Niet binnen"))
+                                    Text(interior.displayFloor(for: person).map { $0 == -1 ? preferences.text("Speeltuin") : "\(preferences.text("Verdieping")) \($0) · \(preferences.language == .nl ? "illustratief" : "illustrative")" } ?? preferences.text(person.insideBuildingID == id ? "Kamer onbekend" : "Niet binnen"))
                                         .foregroundStyle(.secondary)
                                 }.contentShape(Rectangle())
                             }.buttonStyle(.plain)
@@ -150,7 +156,9 @@ struct BuildingInteriorBuilder {
             let index = sleepers.firstIndex(where: { $0.id == person.id }) ?? 0
             return floorCount > 2 && index >= 4 ? 2 : 1
         }
-        return nil
+        // The snapshot confirms the building, but not a room. Place remaining
+        // occupants on the ground floor as an explicitly illustrative fallback.
+        return 0
     }
     static let schoolSkills: [[Skill?]] = [
         [.woodWorking, .ironWorking, .stoneWorking],
@@ -214,8 +222,10 @@ struct BuildingInteriorBuilder {
     private func exterior(_ root: SCNNode) {
         box(root, "exteriorGround", 12, 0.3, 8, 0, -0.15, 0, "#9fc886")
         box(root, "exteriorFacade", 12, 4, 0.3, 0, 2, -4, isSchool ? "#f4effb" : "#f4e3ce")
+        let dark = snapshot.dayProgress < 7.0 / 24 || snapshot.dayProgress >= 19.0 / 24
         for x: Float in [-4, 0, 4] {
-            box(root, "exteriorWindow", 1.25, 1, 0.1, x, 2.8, -3.8, "#b9e3f5")
+            let window = box(root, "exteriorWindow", 1.25, 1, 0.1, x, 2.8, -3.8, dark ? "#ffd889" : "#b9e3f5")
+            if dark { window.geometry?.firstMaterial?.emission.contents = Palette.color("#9c6722") }
         }
         exteriorDoor(root, target: 0, x: 0, z: -3.7)
         if isSchool {
@@ -265,7 +275,9 @@ struct BuildingInteriorBuilder {
             box(root, "sofa", 2.3, 0.6, 0.8, 3.5, 0.35, -2.3, "#a8b7d4")
             box(root, "sofaBack", 2.3, 0.6, 0.2, 3.5, 0.75, -2.6, "#8d9fbd")
         } else {
-            for x: Float in (floor == 1 ? [-4, 0] : [-4, 0, 4]) {
+            let capacity = snapshot.houses.first(where: { $0.id == id })?.capacity ?? 0
+            let bedroomXs: [Float] = floor == 1 ? [-4, 0] : Array([Float(-4), 0, 4].prefix(max(0, min(3, capacity - 3))))
+            for x in bedroomXs {
                 box(root, "bed", 1.8, 0.4, 2.2, x, 0.25, -2, "#a57d65")
                 box(root, "blanket", 1.65, 0.2, 1.6, x, 0.55, -1.8, "#c5b4db")
                 box(root, "pillow", 1.2, 0.16, 0.45, x, 0.65, -2.6, "#fff8ed")

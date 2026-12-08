@@ -4,15 +4,24 @@ import GameCore
 @MainActor
 func detailText(_ key: String, _ preferences: Preferences) -> String {
     let strings: [String: (String, String)] = [
-        "Unavailable values": ("0 kan betekenen dat gegevens niet beschikbaar zijn.", "0 may mean data is unavailable."),
+        "Unavailable values": ("— betekent dat gegevens niet beschikbaar zijn in de huidige snapshot.", "— means data is unavailable in the current snapshot."),
+        "Not available": ("Niet beschikbaar", "Not available"),
         "No skills": ("Geen vaardigheden", "No skills"),
         "No residents": ("Geen bewoners", "No residents"),
         "No stock": ("Geen voorraad", "No stock"),
         "No animals": ("Geen dieren", "No animals"),
         "No workers": ("Geen werkers", "No workers"),
+        "No home": ("Geen huis", "No home"),
+        "No workplace": ("Geen werkplek", "No workplace"),
         "Age in levels": ("Leeftijd (vaardigheidsniveau)", "Age (skill level)"),
         "Study target": ("Studiedoel", "Study target"),
         "Earned yesterday": ("Gisteren verdiend", "Earned yesterday"),
+        "Earned today": ("Vandaag verdiend", "Earned today"),
+        "Collected today": ("Vandaag verzameld", "Collected today"),
+        "Produced today": ("Vandaag geproduceerd", "Produced today"),
+        "Cat names": ("Katten", "Cat names"),
+        "Eggs laid today": ("Vandaag gelegde eieren", "Eggs laid today"),
+        "Eggs incubating": ("Eieren in broed", "Eggs incubating"),
         "Tax per day": ("Belasting per dag", "Tax per day"),
         "Starvation warning": ("Hongerwaarschuwing", "Starvation warning"),
         "Yes": ("Ja", "Yes"), "No": ("Nee", "No"),
@@ -20,6 +29,11 @@ func detailText(_ key: String, _ preferences: Preferences) -> String {
         "Upgrade target": ("Doelniveau", "Target level"),
         "Assigned workers": ("Toegewezen werkers", "Assigned workers"),
         "Unused days": ("Dagen ongebruikt", "Days unused"),
+        "Days empty": ("dagen leeg", "days empty"),
+        "Days occupied": ("dagen bewoond", "days occupied"),
+        "Complete days in use": ("volledige dagen in gebruik", "complete days in use"),
+        "Today": ("vandaag", "today"),
+        "Not applicable": ("Niet van toepassing", "Not applicable"),
         "Duration unavailable": ("Duur niet beschikbaar", "Duration unavailable"),
         "School session": ("School geopend", "School in session"),
         "Teachers": ("Leraren", "Teachers"), "Pupils": ("Leerlingen", "Pupils"),
@@ -40,6 +54,15 @@ func detailText(_ key: String, _ preferences: Preferences) -> String {
 }
 
 enum DetailPresentation {
+    enum Duration: Equatable {
+        case empty(Int)
+        case occupied(Int)
+        case idle(Int)
+        case active(completeDays: Int?, today: Bool)
+        case notApplicable
+        case unavailable
+    }
+
     static func workerNames(_ ids: [ID], in snapshot: WorldSnapshot) -> [String] {
         let workers = Dictionary(snapshot.workers.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
         return ids.map { workers[$0] ?? "#\($0)" }
@@ -49,15 +72,77 @@ enum DetailPresentation {
         worker.homeName ?? snapshot.houses.first(where: { $0.id == worker.homeID })?.name
     }
 
+    @MainActor static func value(_ value: Int?, preferences: Preferences) -> String {
+        value.map(String.init) ?? detailText("Not available", preferences)
+    }
+
     @MainActor static func workplace(_ worker: WorkerView, in snapshot: WorldSnapshot, preferences: Preferences) -> String? {
         if let name = worker.workplaceName { return name }
         guard let building = snapshot.buildings.first(where: { $0.id == worker.workplaceID }) else { return nil }
         return building.name ?? preferences.text(building.type.rawValue)
     }
 
-    static func duration(_ building: BuildingView, in snapshot: WorldSnapshot) -> Int? {
-        guard let market = snapshot.market, market.buildingID == building.id else { return nil }
-        return market.unusedDays
+    static func catCount(in house: HouseView, snapshot: WorldSnapshot) -> Int? {
+        if let count = house.catCount { return count }
+        let cats = snapshot.animals.filter { $0.kind == .cat }
+        guard cats.allSatisfy({ $0.homeID != nil }) else { return nil }
+        return cats.filter { $0.homeID == house.id }.count
+    }
+
+    static func catNames(in house: HouseView, snapshot: WorldSnapshot) -> [String]? {
+        if let names = house.catNames { return names }
+        let cats = snapshot.animals.filter { $0.kind == .cat }
+        guard cats.allSatisfy({ $0.homeID != nil }) else { return nil }
+        return cats.filter { $0.homeID == house.id }.compactMap(\.name)
+    }
+
+    static func duration(_ house: HouseView) -> Duration {
+        if house.residentIDs.isEmpty {
+            return house.emptyDays.map(Duration.empty) ?? .unavailable
+        }
+        return house.occupiedDays.map(Duration.occupied) ?? .unavailable
+    }
+
+    static func duration(_ building: BuildingView, in snapshot: WorldSnapshot) -> Duration {
+        guard building.type != .main && building.type != .chickenCoop else { return .notApplicable }
+        if building.hasWorkedToday == true {
+            return .active(completeDays: building.consecutiveActiveDays, today: true)
+        }
+        if let idle = building.consecutiveIdleDays, let active = building.consecutiveActiveDays {
+            if idle > 0 { return .idle(idle) }
+            if active > 0 { return .active(completeDays: active, today: false) }
+            return .idle(0)
+        }
+        if let market = snapshot.markets.first(where: { $0.buildingID == building.id }),
+           building.hasWorkedToday == nil {
+            return .idle(market.unusedDays)
+        }
+        return .unavailable
+    }
+
+    @MainActor static func durationText(_ duration: Duration, preferences: Preferences) -> String {
+        switch duration {
+        case .empty(let days):
+            return "\(days) \(detailText("Days empty", preferences))"
+        case .occupied(let days):
+            return "\(days) \(detailText("Days occupied", preferences))"
+        case .idle(let days):
+            return "\(days) \(detailText("Days unused", preferences))"
+        case .active(let completeDays, let today):
+            let prefix = completeDays.map(String.init) ?? detailText("Not available", preferences)
+            let completed = "\(prefix) \(detailText("Complete days in use", preferences))"
+            return today ? "\(completed) + \(detailText("Today", preferences))" : completed
+        case .notApplicable:
+            return detailText("Not applicable", preferences)
+        case .unavailable:
+            return detailText("Not available", preferences)
+        }
+    }
+
+    @MainActor static func productionText(_ amounts: [ResourceAmount]?, preferences: Preferences) -> String {
+        guard let amounts else { return detailText("Not available", preferences) }
+        guard !amounts.isEmpty else { return "0" }
+        return amounts.map { "\(preferences.text($0.resource.rawValue)): \($0.amount)" }.joined(separator: ", ")
     }
 
     static func animalType(_ animal: CoopAnimalView) -> String {

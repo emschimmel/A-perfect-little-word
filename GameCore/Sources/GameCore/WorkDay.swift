@@ -72,6 +72,7 @@ extension GameEngine {
     }
 
     func assignJobs() {
+        world.workStateDay = world.day
         let previous = Dictionary(uniqueKeysWithValues: world.people.map { ($0.id, $0.job.map { "\($0.kind.rawValue):\($0.buildingID ?? 0):\($0.studySkill?.rawValue ?? "")" }) })
         world.marketDay = nil
         let school = world.buildings.first { $0.type == .school }
@@ -193,11 +194,12 @@ extension GameEngine {
         var teacherID = chooseTeacher(learners)
         // D-387: don't close the only market by assigning every potential
         // seller to D-412 schooling. Other study choices are unchanged.
-        if !learners.isEmpty, let market = world.buildings.first(where: { $0.type == .market }) {
+        if !learners.isEmpty, world.buildings.contains(where: { $0.type == .market }) {
             let sellerAvailable = world.people.contains { person in
                 guard !person.isDead, person.kind == .adult, person.id != priorityBuilderID, person.id != teacherID,
                       !learners.contains(person.id), let h = world.houses.firstIndex(where: { $0.id == person.homeID }),
-                      marketOfferResource(h) != nil, let out = route(world.houses[h].position, market.position),
+                      marketOfferResource(h) != nil, let market = closestMarket(to: world.houses[h].position),
+                      let out = route(world.houses[h].position, market.position),
                       let back = route(market.position, world.houses[h].position) else { return false }
                 return out.minutes <= Double(Balance.workStartMinute - departureMinute) &&
                     Balance.workStartMinute + Int(ceil(back.minutes)) <= Balance.dinnerMinute
@@ -212,9 +214,10 @@ extension GameEngine {
         // TODO(design): one seller per household; favor a worker without food
         // skills so the household can still produce food (D-405).
         var sellerIDs = Set<ID>()
-        if let market = world.buildings.first(where: { $0.type == .market }) {
+        if world.buildings.contains(where: { $0.type == .market }) {
             for h in world.houses.indices.sorted(by: { world.houses[$0].id < world.houses[$1].id }) {
-                guard marketOfferResource(h) != nil else { continue }
+                // D-434: a seller goes to the market closest to their home.
+                guard marketOfferResource(h) != nil, let market = closestMarket(to: world.houses[h].position) else { continue }
                 let eligible = world.people.filter { person in
                     guard person.id != priorityBuilderID, !person.isDead, person.kind == .adult, person.homeID == world.houses[h].id,
                           !(skill(person, .stoneWorking) >= Balance.brickCraftMinimumSkill &&
@@ -256,6 +259,7 @@ extension GameEngine {
                               other.id != teacherID, !pupils.contains(other.id),
                               let h = world.houses.firstIndex(where: { $0.id == other.homeID }),
                               marketOfferResource(h) != nil,
+                              let market = closestMarket(to: world.houses[h].position),
                               let out = route(world.houses[h].position, market.position),
                               let back = route(market.position, world.houses[h].position) else { return false }
                         return out.minutes <= Double(Balance.workStartMinute - departureMinute) &&
@@ -333,7 +337,7 @@ extension GameEngine {
                 world.people[i].job = teaching
                 continue
             }
-            if sellerIDs.contains(person.id), let market = world.buildings.first(where: { $0.type == .market }) {
+            if sellerIDs.contains(person.id), let market = closestMarket(to: house.position) {
                 world.people[i].job = World.Job(kind: .market, buildingID: market.id,
                                                 skill: max(Balance.minimumWorkSkill, skill(person, .trading)))
                 continue
@@ -418,6 +422,7 @@ extension GameEngine {
                    world.gatherables.filter({ $0.kind == object }).count < Balance.objectsPerWorkday { continue }
                 let buildings = world.buildings.filter { building in
                     workplaceType(kind).contains(building.type) &&
+                    (kind != .market || building.id == closestMarket(to: house.position)?.id) &&
                     (kind == .market || world.people.filter { $0.job?.buildingID == building.id && $0.job?.kind != .student }.count < Balance.workerCapacity(level: building.level))
                 }
                 let possible = kind == .plant ? [nil] : buildings.map { Optional($0) }
@@ -623,7 +628,9 @@ extension GameEngine {
         world.people[i].workedToday = true
         if let tool = toolKind(for: job.kind) { useTool(i, kind: tool) }
         world.people[i].carriedResource = kind.resource
-        world.people[i].carriedAmount += kind.fullDayYield / Balance.objectsPerWorkday
+        let yield = kind.fullDayYield / Balance.objectsPerWorkday
+        world.people[i].carriedAmount += yield
+        recordDailyProduction(for: i, resource: kind.resource, amount: yield)
         if world.rng.nextUnit() < Balance.chestChance {
             var recipient = EventFact(key: "recipient", text: world.main.name, number: nil, entityID: world.main.id)
             if let h = world.houses.firstIndex(where: { $0.id == world.people[i].homeID }) {
@@ -652,6 +659,9 @@ extension GameEngine {
                     if job.kind != .builder || world.people[i].position == world.firstMarketProject?.building.position || world.people[i].position == world.constructionProject?.building.position {
                         world.people[i].workedToday = true
                         if let tool = toolKind(for: job.kind) { useTool(i, kind: tool) }
+                        if [.farm, .craftWood, .craftIron, .craftStone].contains(job.kind) {
+                            recordDailyProduction(for: i, resource: job.kind == .farm ? .food : .luxury, amount: job.output)
+                        }
                     }
                 }
                 if job.kind != .teacher && job.kind != .student && job.kind != .builder && job.kind != .market {
@@ -721,6 +731,7 @@ extension GameEngine {
         world.people[teacher].workedToday = true
         for index in pupils {
             guard let study = world.people[index].job?.studySkill else { continue }
+            world.people[index].schoolAttendedToday = true
             let previousDays = world.people[index].schoolDaysAttended ?? world.people[index].skills.reduce(0) { $0 + $1.level }
             world.people[index].schoolDaysAttended = previousDays + 1
             if !world.people[index].skills.contains(where: { $0.skill == study }) {
@@ -764,6 +775,7 @@ extension GameEngine {
             if job.kind == .market && !world.people[i].skills.contains(where: { $0.skill == .trading }) {
                 world.people[i].skills.append(SkillLevel(skill: .trading, level: Balance.minimumWorkSkill))
             }
+
             guard let levelIndex = world.people[i].skills.firstIndex(where: { $0.skill == targetSkill }) else { continue }
             if world.rng.nextUnit() < Balance.workSkillChance && world.people[i].skills[levelIndex].level < Balance.maximumWorkSkill {
                 world.people[i].skills[levelIndex].level += 1
@@ -771,6 +783,39 @@ extension GameEngine {
                     recordBuildingSkillGain(buildingID: id)
                 }
                 emit(.skillLevelUp, severity: .normal, person: world.people[i], count: world.people[i].skills[levelIndex].level, skill: targetSkill)
+            }
+        }
+    }
+
+    func recordDailyProduction(for personIndex: Int, resource: ResourceKind, amount: Int) {
+        guard amount > 0, world.dailyDataDay == world.day,
+              var production = world.people[personIndex].productionToday else { return }
+        if let index = production.firstIndex(where: { $0.resource == resource }) {
+            production[index].amount += amount
+        } else {
+            production.append(ResourceAmount(resource: resource, amount: amount))
+            production.sort {
+                (ResourceKind.allCases.firstIndex(of: $0.resource) ?? 0) <
+                    (ResourceKind.allCases.firstIndex(of: $1.resource) ?? 0)
+            }
+        }
+        world.people[personIndex].productionToday = production
+    }
+
+    func finishBuildingUseDay() {
+        for index in world.buildings.indices where world.buildings[index].type != .chickenCoop {
+            let building = world.buildings[index]
+            let used = world.people.contains { person in
+                guard !person.isDead, person.job?.buildingID == building.id else { return false }
+                if building.type == .market { return person.job?.kind == .market && person.workedToday }
+                return person.workedToday || (person.schoolAttendedToday ?? false)
+            }
+            if used {
+                world.buildings[index].consecutiveActiveDays = (building.consecutiveActiveDays ?? 0) + 1
+                world.buildings[index].consecutiveIdleDays = 0
+            } else {
+                world.buildings[index].consecutiveActiveDays = 0
+                world.buildings[index].consecutiveIdleDays = (building.consecutiveIdleDays ?? 0) + 1
             }
         }
     }

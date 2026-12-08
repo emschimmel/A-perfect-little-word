@@ -2,7 +2,7 @@
 //  MockWorldSnapshot.swift
 //  GameCore
 //
-//  Mock snapshot for contract schemaVersion 11; illustrative village data.
+//  Mock snapshot for contract schemaVersion 14; illustrative village data.
 //
 
 import Foundation
@@ -37,23 +37,30 @@ public enum MockWorldSnapshot {
             HouseView(id: 1, name: "Huis Eik", level: 1, capacity: 2, residentIDs: [1, 2],
                       residentNames: ["Tom", "Sara"], householdBudget: 120,
                       inventory: [ResourceAmount(resource: .wood, amount: 20), ResourceAmount(resource: .food, amount: 30)],
-                      taxPerDay: 0, isStarving: false, riskLevel: 0, effectiveRisk: 0, position: StarterLayout.houses[0], appearance: wall),
+                      taxPerDay: 0, isStarving: false, riskLevel: 0, effectiveRisk: 0, position: StarterLayout.houses[0], appearance: wall,
+                      catNames: ["Mimi"], catCount: 1, occupiedDays: 0, emptyDays: nil,
+                      collectedToday: [ResourceAmount(resource: .wood, amount: 10)]),
             HouseView(id: 2, name: "Huis Berk", level: 1, capacity: 2, residentIDs: [3, 4],
                       residentNames: ["Mo", "Lina"], householdBudget: 90,
                       inventory: [ResourceAmount(resource: .wood, amount: 10), ResourceAmount(resource: .food, amount: 30)],
-                      taxPerDay: 0, isStarving: false, riskLevel: 0, effectiveRisk: 0, position: StarterLayout.houses[1], appearance: wall),
+                      taxPerDay: 0, isStarving: false, riskLevel: 0, effectiveRisk: 0, position: StarterLayout.houses[1], appearance: wall,
+                      catNames: [], catCount: 0, occupiedDays: 0, emptyDays: nil, collectedToday: []),
         ]
 
         let buildings = [
             BuildingView(id: 101, name: nil, type: .woodGathererOffice, level: 1, status: .active,
                          assignedWorkerIDs: [1], workerCapacity: 1, upgradeProgress: nil, upgradeTargetLevel: nil,
-                         position: StarterLayout.woodOffice, appearance: wall),
+                         position: StarterLayout.woodOffice, appearance: wall,
+                         consecutiveIdleDays: 0, consecutiveActiveDays: 1, hasWorkedToday: true,
+                         producedToday: [ResourceAmount(resource: .wood, amount: 10)]),
             BuildingView(id: 105, name: nil, type: .school, level: 1, status: .active,
                          assignedWorkerIDs: [2], workerCapacity: 1, upgradeProgress: nil, upgradeTargetLevel: nil,
-                         position: StarterLayout.school, appearance: wall),
+                         position: StarterLayout.school, appearance: wall,
+                         consecutiveIdleDays: 0, consecutiveActiveDays: 1, hasWorkedToday: true, producedToday: []),
             BuildingView(id: 301, name: nil, type: .chickenCoop, level: 1, status: .active,
                          assignedWorkerIDs: [], workerCapacity: 0, upgradeProgress: nil, upgradeTargetLevel: nil,
-                         position: StarterLayout.coop, appearance: noRoof),
+                         position: StarterLayout.coop, appearance: noRoof,
+                         consecutiveIdleDays: nil, consecutiveActiveDays: nil, hasWorkedToday: nil, producedToday: nil),
         ]
 
         let castle = CastleView(
@@ -71,7 +78,7 @@ public enum MockWorldSnapshot {
             appearance: wall)
 
         return WorldSnapshot(
-            schemaVersion: 12, generalRiskLevel: 0, day: 1, dayProgress: 0.3, isPaused: false, speed: 1,
+            schemaVersion: 14, generalRiskLevel: 0, day: 1, dayProgress: 0.3, isPaused: false, speed: 1,
             season: SeasonView(season: .summer, dayInSeason: 1, weather: .sunny, temperatureCelsius: 20,
                                slipChance: 0, hasSnowCover: false, isPondFrozen: false, hasFallenLeaves: false,
                                hasBirdNests: false, hasPondSwimmers: true, babyAnimalBoost: false),
@@ -80,18 +87,18 @@ public enum MockWorldSnapshot {
             workers: workers, houses: houses, buildings: buildings, castle: castle,
             queen: QueenView(name: "Koningin", mainBuildingLevel: 1, moneySpentTotal: 0, moneyEarnedTotal: 0,
                              spentToday: 0, food: 100, strictness: .friendly),
-            market: nil,
+            markets: [],
             school: SchoolView(buildingID: 105, teacherIDs: [2], pupilIDs: [4], isInSession: true, playgroundIDs: []),
             coops: [CoopView(id: 301, buildingID: 301, animals: [
-                CoopAnimalView(name: "Karel", isRooster: true, isChick: false, motherName: nil, isBroody: false),
-                CoopAnimalView(name: "Tok", isRooster: false, isChick: false, motherName: nil, isBroody: false),
-                CoopAnimalView(name: "Piep", isRooster: false, isChick: false, motherName: nil, isBroody: false),
-                CoopAnimalView(name: "Veer", isRooster: false, isChick: false, motherName: nil, isBroody: false),
-                CoopAnimalView(name: "Kip", isRooster: false, isChick: false, motherName: nil, isBroody: false),
-            ], eggsUncollected: 0, broodyDaysLeft: 0)],
+                CoopAnimalView(name: "Karel", isRooster: true, isChick: false, motherName: nil, isBroody: false, id: 302),
+                CoopAnimalView(name: "Tok", isRooster: false, isChick: false, motherName: nil, isBroody: false, id: 303),
+                CoopAnimalView(name: "Piep", isRooster: false, isChick: false, motherName: nil, isBroody: false, id: 304),
+                CoopAnimalView(name: "Veer", isRooster: false, isChick: false, motherName: nil, isBroody: false, id: 305),
+                CoopAnimalView(name: "Kip", isRooster: false, isChick: false, motherName: nil, isBroody: false, id: 306),
+            ], eggsUncollected: 0, broodyDaysLeft: 0, eggsLaidToday: 0, eggsIncubating: 0)],
             animals: [
                 AnimalView(id: 401, name: "Mimi", kind: .cat, position: GridPoint(x: 1, y: 1),
-                           route: [GridPoint(x: 1, y: 1), GridPoint(x: 2, y: 1)], routeProgress: 0.5, routeStepMinutes: [1]),
+                           route: [GridPoint(x: 1, y: 1), GridPoint(x: 2, y: 1)], routeProgress: 0.5, routeStepMinutes: [1], homeID: 1),
                 AnimalView(id: 402, name: nil, kind: .mouse, position: GridPoint(x: 3, y: 3), route: [], routeProgress: 0, routeStepMinutes: []),
             ],
             resourceTotals: [ResourceAmount(resource: .wood, amount: 30), ResourceAmount(resource: .food, amount: 160)],

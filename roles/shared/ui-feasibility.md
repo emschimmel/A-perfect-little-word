@@ -162,3 +162,32 @@ redraws every second. Repeat once on the designer's Mac before accepting v1.
 **Contract v8 (D-417):** general and household risk steps and each household's
 effective weighted risk are exposed by the engine. Slider rendering and wiring
 have not been verified in an Xcode app.
+
+## Contract v14 (daily table and detail data)
+
+The v14 snapshot adds house cat names/counts, house occupied/empty durations,
+daily resident yields, per-worker sales earnings and production, workplace
+use-duration counters, coop egg counts, and each cat's assigned house. The App
+formats these values in Dutch and English and distinguishes known zero from
+unavailable history. These are snapshot projections; the UI still reads no
+engine rules or persistence.
+
+World-save additions are optional for backwards decoding. A legacy save does
+not recover past seller earnings or non-market workplace-use history; those
+values remain unavailable until tracking has a complete day. Existing persisted
+house vacancy timestamps remain usable, while an occupied legacy house without
+an assignment-start timestamp remains unavailable until its next known
+vacancy-to-occupied transition. No first-run Xcode window or visual check was
+performed as part of this contract revision.
+
+| Detail requirement | v14 field(s) | Result |
+|--------------------|--------------|--------|
+| Cats assigned to each house | `AnimalView.homeID`, `HouseView.catNames` / `catCount` | ✅ exact world state |
+| Yesterday/today worker sale earnings | `WorkerView.earnedYesterday` / `earnedToday` | ⚠️ exact only for tracked days; legacy sales are not reconstructible |
+| House daily resource yield | `HouseView.collectedToday` | ⚠️ exact only for tracked days; not equivalent to current inventory |
+| Workplace production and use duration | `BuildingView.producedToday`, active/idle day counters, `hasWorkedToday` | ⚠️ exact after a complete tracked day; legacy counters start unknown |
+| House occupied/empty duration | `HouseView.occupiedDays` / `emptyDays` | ⚠️ uses persisted vacancy or tracked occupancy timestamps |
+| Coop egg laying/incubation | `CoopView.eggsLaidToday` / `eggsIncubating` | ✅ current-day event history and broody-egg state |
+
+GameCore/App SwiftPM verification and the App visual check remain separate; this
+contract update does not claim that a running window was verified.

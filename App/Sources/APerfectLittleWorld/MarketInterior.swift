@@ -11,8 +11,7 @@ struct MarketInteriorPresentation {
         return id
     }
     static func market(for id: ID, in snapshot: WorldSnapshot) -> MarketView? {
-        guard let market = snapshot.market, market.buildingID == id else { return nil }
-        return market
+        snapshot.markets.first { $0.buildingID == id }
     }
     static func sellerNames(for id: ID, in snapshot: WorldSnapshot) -> [String] {
         guard let market = market(for: id, in: snapshot) else { return [] }
@@ -41,7 +40,9 @@ struct MarketInteriorPopup: View {
                 Spacer()
                 Button(preferences.text("Sluit")) { dismiss() }.keyboardShortcut(.cancelAction)
             }
-            if building != nil {
+            if let building {
+                EntityEditor(controller: controller, id: building.id, isWorker: false,
+                             currentName: building.name ?? preferences.text("market"), appearance: building.appearance)
                 MarketInteriorScene(snapshot: snapshot, id: id, style: style)
                     .frame(minHeight: 340).clipShape(RoundedRectangle(cornerRadius: 12))
                 HStack {
@@ -55,8 +56,8 @@ struct MarketInteriorPopup: View {
                     if let market { Text(market.isOpen ? text("Open", "Open") : text("Closed", "Gesloten")) }
                 }.font(.caption)
                 if let market {
-                    Text(text("Stall assignments shown for today; figures are illustrative.",
-                              "Kraamindeling van vandaag; figuren zijn illustratief."))
+                    Text(text("Stall assignments are for today; sellers appear only when the snapshot places them inside.",
+                              "Kraamindeling van vandaag; verkopers verschijnen alleen als de snapshot hen binnen plaatst."))
                         .font(.caption).foregroundStyle(.secondary)
                     ScrollView {
                         VStack(alignment: .leading, spacing: 3) {
@@ -176,7 +177,9 @@ struct MarketInteriorBuilder {
         }
     }
     private func seller(_ root: SCNNode, id: ID) {
-        guard let person = snapshot.workers.first(where: { $0.id == id }) else { return }
+        guard let person = snapshot.workers.first(where: {
+            $0.id == id && !$0.isDead && $0.position == nil && $0.insideBuildingID == self.id
+        }) else { return }
         let group = SCNNode(); group.name = "seller:\(id)"; group.position = SCNVector3(0, 0, -0.75); root.addChildNode(group)
         if person.kind == .child { group.scale = SCNVector3(0.75, 0.75, 0.75) }
         box(group, "sellerBody", 0.4, 0.7, 0.3, 0, 0.35, 0, "#5b8def")

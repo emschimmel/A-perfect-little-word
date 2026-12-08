@@ -114,7 +114,7 @@ extension GameEngine {
             default: return total
             }
         }
-        let offered = (world.marketDay?.offers ?? []).filter { offer in
+        let offered = world.allMarketOffers.filter { offer in
             offer.houseID != houseID && offer.resource == resource &&
                 (resource != .luxury || (offer.tool == nil && offer.farmItem == nil))
         }.reduce(0) { $0 + $1.remaining }
@@ -331,7 +331,9 @@ extension GameEngine {
         }
         guard project.workUnits >= min(project.targetLevel, Balance.maximumConstructionWorkdays) * Balance.builderBaseWorkUnits else { world.constructionProject = project; return }
         if project.isNew && project.building.type == .house {
-            world.houses.append(.init(id: project.building.id, name: project.building.name, position: project.building.position, food: 0, budget: 0))
+            let now = (world.day - 1) * Balance.minutesPerDay + world.minute
+            world.houses.append(.init(id: project.building.id, name: project.building.name,
+                position: project.building.position, food: 0, budget: 0, vacantSince: now))
         } else if project.isNew {
             world.buildings.append(project.building)
         } else if let i = world.houses.firstIndex(where: { $0.id == project.building.id }) {
