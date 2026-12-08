@@ -397,12 +397,57 @@ DQ-06 is closed and needs no further work.
 | DQ-20 | ✅ closed (D-399) | Data contract vNext | Add only fields required by newly decided rules (travel/positions/routes, market offers, school-age/activity, counters) with schema bump + mock/feasibility updates. | `roles/shared/data-contract.md` |
 | DQ-21 | ✅ closed (D-399) | Events/log UI contract | Versioned contract revision for D-204–D-209 before implementation. | `specs/events-log.md`, `roles/shared/data-contract.md` |
 
+### Remaining implementation choices to review
+
+D-427 answers many older code comments; the remaining markers are not all
+new rules or immediate blockers. Preserve current behavior until its relation
+to the decisions is checked:
+
+- ❓ Market and work choices: material and tool reserves, buying order and
+  reserve price; brick and food learning, seller selection and the handling
+  of food surplus that may not actually reach a market.
+- ❓ Movement and activities: adult move selection beyond D-427 Q11; chicken
+  lay/collection and group-movement distributions; study-skill tie selection.
+- ❓ Risk and animal-route weights: the existing values remain in place;
+  D-424/D-427 defer risk calibration until after playtesting, and D-428
+  leaves the animal distance weight unspecified.
+- Adult chronological age is not specified; the contract deliberately
+  exposes no adult age. Decided-but-incomplete implementation is tracked
+  separately with `TODO(implementation)` in GameCore.
+
 ## Decision log
 
 Record answers here, newest first. All other roles treat this as final. Older rows may still say "open"; a later decision supersedes them (all specs are closed as of D-399).
 
 | ID | Date | Decision | Replaces |
 |----|------|----------|----------|
+| D-461 | 2026-12-08 | For a non-market visit, the queen chooses randomly among all eligible buildings. | D-454 visit destination |
+| D-460 | 2026-12-08 | If nobody is inside when the queen arrives for a non-market visit, she returns home; the attempted visit counts as that day's visit. | D-459 empty on arrival |
+| D-459 | 2026-12-08 | The queen may visit a house, school or workplace only when at least one resident or worker is inside. | D-454 visit eligibility |
+| D-458 | 2026-12-08 | On a day suitable for a non-market visit, the queen has a 50% random chance of making one, subject to D-455–D-457. | D-454 visit frequency |
+| D-457 | 2026-12-08 | A queen's non-market visit lasts a random 30–60 in-game minutes, excluding travel time. | D-454 visit duration |
+| D-456 | 2026-12-08 | If a non-market visit conflicts with a possible market visit, the market visit takes priority and the non-market visit is cancelled. | D-454 visit priority |
+| D-455 | 2026-12-08 | The queen makes at most one non-market visit per in-game day, provided there is sufficient time. | D-454 visit frequency |
+| D-454 | 2026-12-08 | In addition to visiting markets, the queen occasionally visits houses, schools and other workplaces. These visits have no additional gameplay effect. | Queen's non-market visits |
+| D-453 | 2026-12-08 | Resolve D-422/D-431 purchase-order ambiguity: at higher risk a household may buy housing materials before food even if that leaves too little money for food. The D-422 risk-scaled food-money reserve remains; at zero risk food takes priority. Food demand and production still follow D-431. | D-422/D-431 purchase order |
+| D-452 | 2026-12-08 | When D-449–D-451 indicate a need for more workplace capacity, choose between upgrading an existing workplace and building an additional one according to which provides extra places soonest. Existing construction priorities and constraints still apply. | D-449 capacity choice |
+| D-451 | 2026-12-08 | For D-449, demand for an additional workplace means both a shortage of its products and people wanting to work there who cannot obtain a place. | D-449 demand |
+| D-450 | 2026-12-08 | For D-449, a workplace is full when all its places are occupied by people actually working there; assignment without work is insufficient. | D-449 workplace fullness |
+| D-449 | 2026-12-08 | The village needs more workplace capacity of an existing type when demand for that type persists for two consecutive in-game days and the existing workplaces of that type are full. Construction remains subject to existing priorities, resources and other rules. | D-427 Q7 additional-workplace trigger |
+| D-448 | 2026-12-08 | The jester's good-mood effect lasts until the next performance begins, whether or not the queen attends that next performance. | D-371 mood expiry |
+| D-447 | 2026-12-08 | The queen attends a jester performance only when she is present for the entire 15 in-game minutes. | D-446 attendance definition |
+| D-446 | 2026-12-08 | A completed jester performance gives the queen the D-371 good-mood effect only if she attends it. Performances for other castle characters while she is away do not affect her mood. | D-371 attendance |
+| D-445 | 2026-12-08 | After dinner, the queen continues moving between main-building rooms until bedtime at 22:00. | Queen's evening activities |
+| D-444 | 2026-12-08 | The queen eats both breakfast and dinner in the main building's dining hall. | Queen's meal location |
+| D-443 | 2026-12-08 | The queen's breakfast lasts from 07:00 to 07:30; she cannot depart for a market before 07:30. Her breakfast food is allocated at 07:00 (D-439). | Queen's breakfast duration |
+| D-442 | 2026-12-08 | The dungeon is a possible destination during the queen's daytime rounds. | D-440 room choice |
+| D-441 | 2026-12-08 | While the queen spends daytime in the main building without a scheduled meal or market visit, she changes rooms after a random period of 60–120 in-game minutes. | Queen's daytime room timing |
+| D-440 | 2026-12-08 | During the day, when she is not travelling or shopping, the queen moves autonomously between the throne room, balcony, treasury and other main-building rooms. | Queen's daytime activities |
+| D-439 | 2026-12-08 | The queen eats breakfast at 07:00 after waking, instead of at 06:00. Other residents' breakfast and everyone's evening meal retain their existing timing. The queen's breakfast still uses available main-building food without wage reservations. | D-164/D-293/D-397 queen breakfast timing |
+| D-438 | 2026-12-08 | The queen sleeps in the main building's bedroom from 22:00 until 07:00. While she sleeps, the jester sleeps in the staff sleeping quarters (D-367). | Queen's sleep schedule |
+| D-437 | 2026-12-08 | The queen visits each market at most once per day; she does not return to repeat purchase attempts at a market she has already visited that day. | D-354 repeat visits |
+| D-436 | 2026-12-08 | If the queen reaches a subsequent market after its shopping window starts (10 minutes before closing), but before it closes, she shops immediately on arrival. Existing travel and return-home deadlines still apply. | D-354 timing for subsequent markets |
+| D-435 | 2026-12-08 | After visiting her first, randomly selected market (D-354), the queen chooses the closest reachable market for her next visit. Repeat while another market can be visited in time. | D-354 next-market selection |
 | D-397 | 2026-12-07 | Event ordering, all systems (generalises D-389). Each in-game day runs in this fixed order and, within a step, by worker/object ID: 00:00 season change (D-390), collapse of unused buildings (D-283/D-285 first processes work that starts at 00:00), moves (D-389), replenishment (D-393), births (D-389); 03:00/09:00/15:00/21:00 weather change (D-390); 06:00 breakfast allocation before a mouse (D-187); morning choice and queen intervention (D-387/D-307); school and work (07:00-14:15 / 18:00 limit); market (D-354/D-355); food arrival exactly at 18:00 before the evening meal (D-172/D-177), then evening meal allocation; deaths from missed meals/homelessness (D-165/D-168) are evaluated after each meal allocation, simultaneous deaths in ID order; end-of-day: tax and wages (D-139/D-226 ff.), skill rolls (D-259: normal learning, pencil at 14:15, then day-end rolls). Game over (D-151) stops the day at once. A teacher or adult leaving a child's house at the same moment follows D-389(a). Exceptional homelessness has no rule-based cause in v1 (D-385/D-389). | DQ-05 |
 | D-426 | 2026-12-08 | Building names are generated **thematically and humorously by function** (e.g. a school: "Center of Stupidity"; a house: "Odin's Cave"), per building type, in the **selected language** (Dutch or English) at the time the name is generated; stored names do not change when the language is switched later. All D-218–D-225 rules still apply (unique case-insensitively, no digits in generated names, at most 20 characters, editable by the player). Villager, queen, pet and village names are unchanged. Name lists per type are content (not game rules); the lists live in one place. | `World.swift` naming, `roles/specs/shared-entities.md` |
 | D-427 | 2026-12-09 | Answers to the 28 open design questions (Q1–Q28; the question file has been removed). **Kept as proposed (option A):** Q1 value proxy, only the "above village average" threshold is fixed; Q2 queen intervenes every day, scaled with strictness (D-90); Q3 fastest-tracked child = highest skill, tie → lowest ID; Q4 risk effects stay until after playtest; Q5 school-day proxy for old saves; Q6 fastest completion wins, workplace upgrade lowest level first; Q7 workplaces are built by need (shortage trigger per type); Q8 a collapsed only market gets absolute construction priority; Q9 supply/market wait estimates stay, calibrate after playtest; Q10 building-skill margin = 1 level per risk step; Q11 partner first, then lowest ID; Q16 current reserve; Q17 work tool first, then household, then ID; Q18 fixed first craft product, anticipate next farm level; Q19 1 day of food, 0 min per gathered object; Q20 linear food-money reserve; Q21 friendly spreads studies, directed focuses highest skill; Q22 slip 3 min / winter margin 5 min / severity normal; Q23 chicken interval uniform 1–120 min; Q24 chick 1 cell, near houses 3 cells; Q26 scout goes to nearest unknown object. **Changed by the designer:** Q12 **a mover takes nothing along** (no food, money or materials); Q13 when several households qualify for a child or adoption, the one with **most free slots** wins; Q14 the brick learner is **drawn again every day** (supersedes the "stays chosen" part of D-413); Q15 **several adults may study bricks at the same time**; Q25 an orphan chick after restoring an old save stays with the **nearest hen**; Q27 skill tie in task choice is a **seeded draw**, not lowest ID. | `GameCore` engine |

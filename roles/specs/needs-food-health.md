@@ -10,7 +10,8 @@ Define daily needs, starvation, and death conditions.
 - There are morning and evening meals (D-158). Adults eat 5 at each meal and
   the queen eats 10 at each; children eat 2 in the morning and 3 in the evening
   to keep whole units (D-159). Meals are at home from 06:00–06:30 and
-  18:00–18:30 (D-164/D-166/D-293). Residents leave after the morning meal and
+  18:00–18:30 (D-164/D-166/D-293); the queen instead eats breakfast at 07:00
+  after waking (D-439). Residents leave after the morning meal and
   return in time for the evening meal; they do not carry meals to eat on the way.
   Restaurants are a possible later-version idea, not v1 scope.
 - Gathered food must be brought home first. Distant tasks can be chosen only
@@ -86,6 +87,9 @@ Define daily needs, starvation, and death conditions.
 
 ## D-431 food supply
 
-- A household buys food on the market before building materials: coins for the missing 2-day food reserve are kept back when buying upgrade materials.
+- At zero risk, a household buys food before building materials, up to its
+  2-day food reserve. Higher risk permits material purchases first with a
+  risk-scaled food-money reserve; at maximum risk no food-money reserve
+  remains (D-422/D-453).
 - When some household cannot feed itself and no household offers food, food-capable adults do not teach, study bricks or sell materials; they produce food.
 - No rescue or charity rule. The last market never collapses (D-432), so food can always be traded. Row: D-431 in `roles/01-game-designer.md`.

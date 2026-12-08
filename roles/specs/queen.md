@@ -4,6 +4,23 @@ Status: `Decided` (D-44/D-54/D-86/D-90–D-93, D-398).
 
 ## Rules
 - Queen lives in the main building and cannot die (draft).
+- She sleeps in the main building's bedroom from 22:00 until 07:00, then
+  eats breakfast from 07:00 to 07:30. Breakfast food is allocated at 07:00;
+  she cannot depart for a market before 07:30 (D-438/D-439/D-443).
+- She eats breakfast and dinner in the main building's dining hall (D-444).
+- During the day, when not travelling or shopping, she moves autonomously
+  between the throne room, balcony, treasury and other rooms (D-440). Without
+  a scheduled meal or market visit, she changes rooms after a random period
+  of 60–120 in-game minutes (D-441). The dungeon is a possible destination
+  (D-442). After dinner she continues moving between rooms until bedtime
+  (D-445).
+- She also occasionally visits houses, schools and other workplaces, at most
+  once per day if there is enough time, with a 50% chance on suitable days;
+  these visits have no additional   gameplay effect. At least one resident or worker must be inside the visited
+  building; she chooses randomly among eligible buildings. If nobody is inside on arrival, she returns home and the attempted
+  visit counts for the day. A visit lasts a random 30–60 in-game minutes excluding
+  travel. A conflicting market visit takes priority and cancels the non-market
+  visit (D-454–D-461).
 - She eats from the main building's actual food stock, initially 100; it is not
   unlimited. At a meal with fewer than 10 food units, she eats what is available
   without consequences (D-173), unlike villagers who receive only whole portions.
@@ -26,9 +43,13 @@ Status: `Decided` (D-44/D-54/D-86/D-90–D-93, D-398).
   beyond existing rules. She evaluates remaining offered units in saved-seeded
   random order, but gives food priority when she has too little food (less than
   twice the amount needed to pay owed food wages and eat, D-355/D-360). If she
-  can make it to another market before it closes, she travels there and also
-  starts 10 in-game minutes before that market closes, continuing until all
-  markets are closed (D-354). For each remaining offered unit, independently
+  can visit another market in time, she travels to the closest reachable
+  market and starts shopping 10 in-game minutes before that market closes.
+  If she arrives later but before closing, she shops immediately on arrival;
+  travel and return-home deadlines still apply (D-354/D-435/D-436).
+  She continues while further markets can be visited in time, visiting each
+  market at most once per day (D-437).
+  For each remaining offered unit, independently
   roll a seeded 75% chance (D-318). Unsold goods are goods physically offered at
   shopping time but not sold (D-354). Travel-feasibility details depend on DQ-01.
 - **Queen strictness** defaults to friendly: workers decide autonomously.

@@ -26,7 +26,7 @@ UI text.
 | C-11 | All rooms reachable through the popup via luxury stairs or doors | Undirected `CastleLayout` graph; every room reachable from `.throneRoom`; both doors and stairs navigate | Presentation |
 | C-12 | Court jester is not playable and not controllable | No `WorkerView`, `WorkerKind`, `WorkerActivity`, assignment, needs or death. No map body and no table row | Presentation |
 | C-13 | Jester visible in the bottom overview panel (location tracker) and in the main-building popup, never on the map (D-367) | `JesterTrackerRow` in the status/location strip; no other placement | Presentation |
-| C-14 | Jester performs random funny animations (handstand, juggling, playing with food) to make the queen laugh | 15 in-game minutes of animation followed by 30 in-game minutes idle (D-346); `JesterSchedule`; deterministic from supplied seed + cycle index. Each completed performance gives the queen a good mood: 5% chance of a milder decision (D-371) | Presentation + engine rule |
+| C-14 | Jester performs random funny animations (handstand, juggling, playing with food) to make the queen laugh | 15 in-game minutes of animation followed by 30 in-game minutes idle (D-346); `JesterSchedule`; deterministic from supplied seed + cycle index. A completed performance gives the queen a good mood only if she attended all 15 minutes: 5% chance of a milder decision until the next performance begins, whether she attends it or not (D-371/D-446–D-448) | Presentation + engine rule |
 | C-15 | Queen popup's current activity is clickable | `QueenActivityNavigation`: outdoors → close popup and centre the camera on the queen; indoors → open the target building popup and show the queen inside (D-347). Target data is engine-supplied (D-375) | Front-end + shared target data |
 
 ## Classification
@@ -116,12 +116,11 @@ Rules and edge cases:
 
 ### Jester
 
-`JesterAnimation.next(seed:tick:)` maps a supplied seed and cycle index to
-`.handstand`, `.juggling` or `.playingWithFood`. One animation runs for 15
-in-game minutes, followed by 30 in-game minutes idle (D-346). The tracker stays
-visible during idle and shows the idle phase; the jester is never placed on the
-map. No wall-clock randomness and no engine state mutation. If the queen must
-react, the rule and a saved seed need a designer decision first (Q-C06/Q-C07).
+The world seed, day number and saved cycle index determine the animation:
+`.handstand`, `.juggling` or `.playingWithFood` (D-374). One animation runs
+for 15 in-game minutes, followed by 30 in-game minutes idle (D-346). The
+tracker stays visible during idle; the jester is never placed on the map.
+The engine tracks attendance and the good-mood effect (D-446–D-448).
 
 ## UI shape
 
@@ -193,7 +192,7 @@ game rules and need a decision before the engine or contract uses them.
 | Castle staff in the mockup: 3 chefs, 4 guards, 3 servants, 2 prisoners behind vertical bars, 1 rat. Visual only in v1 | ✅ D-368 |
 | Treasury: heap of coins plus 20 loose coins; chests look like chests; 2 base chests plus 1 per full 10.000 coins (render capped at 15). The 12.500 balance is demo data | ✅ D-368 (reads the main building's balance) |
 | Balcony shows the castle facade and turns to night with the day/night clock | Mockup only |
-| Jester sleeps in the staff sleeping quarters while the queen sleeps (before 07:00 and from 22:00 in the mockup); 8 beds there: 4 guards, 3 servants, jester | ✅ D-367 |
+| Jester sleeps in the staff sleeping quarters while the queen sleeps, 22:00–07:00; 8 beds there: 4 guards, 3 servants, jester | ✅ D-367/D-438 |
 
 ## Verification
 

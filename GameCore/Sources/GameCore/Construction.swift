@@ -53,7 +53,7 @@ extension GameEngine {
 
     // D-418/D-421: estimate work plus material acquisition, not just ready
     // projects. Future supply and seller availability are only projections.
-    // TODO(design): confirm supply-rate and market lead-time estimates.
+    // D-427 Q9: retain these estimates until playtesting.
     func housingPriority(for house: World.House) -> Double {
         world.riskEffect(for: house) / Balance.riskEffectReference
     }
@@ -183,8 +183,7 @@ extension GameEngine {
         return (newTime, upgradeTime)
     }
 
-    // TODO(design): Should full households trigger house upgrades before new housing,
-    // and which workplace needs an upgrade? Use the lowest ID among eligible targets.
+    // TODO(implementation): apply D-427 Q6 and D-449–D-452 to workplace upgrades.
     func prepareConstruction(for worker: World.Person, housingOnly: Bool = false) -> World.ConstructionProject? {
         guard let home = world.houses.first(where: { $0.id == worker.homeID }),
               world.firstMarketProject == nil || housingPriority(for: home) >= Balance.housingMaximumPriorityFraction else { return nil }
@@ -242,7 +241,7 @@ extension GameEngine {
         // only when a new house can create a usable slot.
         if world.firstMarketProject != nil { return nil }
         // D-432: the last market never collapses; another is built when offers
-        // exceed the markets' total sale places. TODO(design): route sellers to several markets.
+        // exceed the markets' total sale places; D-434 assigns sellers to markets.
         if (!housingDemand() || !newHouseCanFreeSlot()), world.firstMarketBuilt, !world.buildings.contains(where: { $0.type == .market }) || marketPlacesShort(),
            let position = world.newBuildingPosition(), reachable(position) {
             let costs = projectMaterials(level: Balance.starterLevel, skill: level)
@@ -279,8 +278,8 @@ extension GameEngine {
         }
         // D-425: keep inputs for housing when a new house can free a slot.
         if housingDemand() && newHouseCanFreeSlot() { return nil }
-        // TODO(design): Which workplaces should the village build first and
-        // when does each become necessary? Use a seed-rotated fixed order.
+        // TODO(implementation): D-427 Q7 requires need-based workplace construction;
+        // this seed-rotated order currently builds missing types without that check.
         let types: [BuildingType] = [.stoneMasonry, .forge, .woodWorker, .farmPlants, .farmAnimals]
         let offset = Int(world.seed % UInt64(types.count))
         let ordered = Array(types[offset...] + types[..<offset])
@@ -294,8 +293,8 @@ extension GameEngine {
                 if payProject(project) { world.nextID += 1; world.constructionProject = project; emit(.buildingWorkStarted, severity: .low, details: buildingFacts(project.building) + [EventFact(key: "targetLevel", text: nil, number: project.targetLevel, entityID: nil)]); return project }
             }
         }
-        // TODO(design): project demand/ordering for workplace upgrades is not
-        // specified. Select the lowest-ID affordable workplace.
+        // TODO(implementation): D-427 Q6 prioritizes the lowest-level workplace;
+        // D-449–D-452 also govern capacity demand and upgrade/build choice.
         for building in world.buildings.sorted(by: { $0.id < $1.id }) where [.woodGathererOffice, .ironGathererOffice, .stoneGathererOffice, .huntingOffice, .woodWorker, .forge, .stoneMasonry, .farmPlants, .farmAnimals].contains(building.type) && building.level < Balance.maximumProductionBuildingLevel {
             guard reachable(building.position) else { continue }
             let target = building.level + 1, costs = projectMaterials(level: target, skill: level)

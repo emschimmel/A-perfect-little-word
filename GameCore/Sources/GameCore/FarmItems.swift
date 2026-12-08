@@ -17,8 +17,7 @@ extension World {
 }
 
 extension GameEngine {
-    // TODO(design): anticipate the next level of any existing farm; produce
-    // the first item still missing from queen, household and in-flight stocks.
+    // D-427 Q18: anticipate the next farm level and produce the first missing item.
     func farmItemDemand(_ item: World.FarmItem) -> Bool {
         let threshold = item == .fence ? Balance.farmFenceUpgradeLevel : Balance.farmGrindingStoneUpgradeLevel
         guard world.buildings.contains(where: { [.farmPlants, .farmAnimals].contains($0.type) && $0.level + 1 >= threshold && $0.level < Balance.maximumProductionBuildingLevel }) else { return false }

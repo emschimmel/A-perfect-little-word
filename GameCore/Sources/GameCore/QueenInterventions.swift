@@ -19,8 +19,8 @@ extension GameEngine {
         return householdEconomicValue(house) * values.count > values.reduce(0, +)
     }
 
-    // TODO(design): old saves lack attendance history. Skill levels approximate
-    // the invested days for such saves; explicit zero attendance is preserved.
+    // D-427 Q5: approximate old saves' missing attendance from skill levels;
+    // explicit zero attendance is preserved.
     func childPotential(_ child: World.Person) -> Int {
         let invested = child.schoolDaysAttended ?? child.skills.reduce(0) { $0 + $1.level }
         let highest = child.skills.map(\.level).max() ?? 0
@@ -130,8 +130,8 @@ extension GameEngine {
                     emit(.villagerDeath, severity: .critical, person: world.people[i], cause: "queen intervention")
                     if world.people.allSatisfy(\.isDead) { world.gameOver = true; emit(.gameOver, severity: .critical); return }
                 } else {
-                    // TODO(design): where several children need acceleration,
-                    // focus the selected child on their highest skill.
+                    // TODO(implementation): reconcile D-427 Q3 acceleration
+                    // selection with D-94's child selection for intervention.
                     let childID = world.people[i].id
                     world.acceleratedChildIDs?.append(childID)
                     break

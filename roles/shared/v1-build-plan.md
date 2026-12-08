@@ -38,9 +38,15 @@ playground, garden and workplace interiors; detail tables; animals on the 3D map
 
 Open items that decide the next percentage points:
 
-- Engine: starvation remains possible; the previously observed seed-12 death
-  was not diagnosed. Review remaining `TODO(design)` choices and queen rescue
-  mechanics against the decisions.
+- Decisions D-435–D-461 refine queen travel, meals and castle activities, the
+  jester's mood effect, workplace capacity and risk-related purchasing. They
+  are documented, but have not all been implemented or verified in the engine
+  or app.
+- Engine: starvation remains possible. D-431's risk-calibration log diagnoses
+  the earlier seed-12 death; later deaths and queen rescue mechanics still need
+  playtesting. Stale design questions covered by D-427 have been marked with
+  their decisions. Remaining `TODO(design)` entries need review; separate
+  `TODO(implementation)` entries identify decided but incomplete behavior.
 - Persistence: world is still one JSON blob; the five-backup rotation and crash
   recovery are tested in the package, not by a real crash.
 - Front-end: house and school popups were opened using accessibility clicks, but
@@ -106,9 +112,11 @@ routes, gathering, hunting, production, market with automatic first market
 (D-404/D-405), queen shopping, population (births, orphans, adoption), cats,
 mice and chickens (partly), funded builder projects, road-frontage building,
 upgrades, tool crafting/trading, house vacancy collapse.
-Open: remaining queen job overrides, tool allocation at the workplace,
-chicken foraging groups. Several choices are marked
-`TODO(design)` in code (reserve size, task durations, tie-breaks, priorities).
+Open: queen job overrides, tool-demand priority, need-based workplace
+construction and capacity, child acceleration selection, and chicken foraging
+edge cases. Remaining `TODO(design)` entries include risk calibration after
+playtesting, animal-route weighting and some assignment and purchasing details;
+do not confuse these with decided `TODO(implementation)` items.
 
 ## 4. Persistence — 🔶 in progress (wired to the app)
 

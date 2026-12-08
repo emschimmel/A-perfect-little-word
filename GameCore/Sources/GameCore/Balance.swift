@@ -21,8 +21,8 @@ public enum Balance {
     public static let slipChanceAtMinusTen = 0.75
     public static let slipFreeTemperature = 0
     public static let slipMaxTemperature = -10
-    static let slipTravelDelayMinutes = 3 // D-410; TODO(design): exact delay in minutes?
-    static let winterDepartureMarginMinutes = 5 // D-410; TODO(design): exact departure margin?
+    static let slipTravelDelayMinutes = 3 // D-410/D-427 Q22
+    static let winterDepartureMarginMinutes = 5 // D-410/D-427 Q22
 
     // Starter village (D-141, D-142, D-145, D-319; draft lines 98–104)
     public static let starterLevel = 1
@@ -70,10 +70,8 @@ public enum Balance {
     static let chestChance = 0.005
     static let chestCoins = 1000
     static let workSkillChance = 0.01
-    // TODO(design): Is one day's food the right hunger/demand threshold?
-    static let foodDemandDays = 1
-    // TODO(design): Should gathering have a nonzero per-object duration?
-    static let gatheringMinutesPerObject = 0
+    static let foodDemandDays = 1 // D-427 Q19
+    static let gatheringMinutesPerObject = 0 // D-427 Q19
 
     static let houseVacancyMinutes = 2 * minutesPerDay // D-281/D-282
     static let maximumHouseLevel = 10 // D-46
@@ -164,9 +162,9 @@ public enum Balance {
     /// D-428: extra cost factor for a step onto a cell that is (cats/mice) not, or (other animals) is, next to a house.
     /// TODO(design): exact distance weight; 0.5 is a simple placeholder, not a decided value.
     static let animalHouseSideWeight = 0.5
-    static let chickenFamilyProximity = 1 // TODO(design): how close is a chick to its mother, in grid cells? D-55/D-409
-    static let chickenMoveMaxInterval = 120 // D-410; TODO(design): movement interval distribution?
-    static let chickenForageRadius = 3 // TODO(design): how far is "near" houses (D-59)?
+    static let chickenFamilyProximity = 1 // D-55/D-409/D-427 Q24
+    static let chickenMoveMaxInterval = 120 // D-410/D-427 Q23
+    static let chickenForageRadius = 3 // D-59/D-427 Q24
     static let coopAnimalCapacity = 15
     static let eggLayChance = 0.33
     static let broodyChance = 0.10

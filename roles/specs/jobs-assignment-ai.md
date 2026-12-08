@@ -41,6 +41,14 @@ Define how workers choose or are assigned jobs.
   settings the queen increasingly directs assignments (D-81).
 - When the community needs a first teacher, a suitable volunteer is preferred;
   otherwise the queen appoints someone (D-333).
+- An additional workplace of an existing type is needed when demand persists
+  for two consecutive in-game days and all workplaces of that type are full.
+  A workplace is full only when all its places are occupied by people actually
+  working there; assignment alone is insufficient. Demand requires both a
+  shortage of its products and people who want to work there but cannot obtain
+  a place. Choose between upgrading and building according to which provides
+  extra places soonest. Existing construction priorities and resource
+  requirements still apply (D-449–D-452).
 
 ## Closed questions (D-387)
 - Assignment: each morning, in worker-ID order, the highest-scoring task wins

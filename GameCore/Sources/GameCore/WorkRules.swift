@@ -120,5 +120,6 @@ enum WorkRules {
     }
 }
 
-// D-427: a skill tie in task choice is a seeded draw (WorkDay.swift). TODO(design): task duration and the stock
-// thresholds that constitute survival or household demand (D-387/D-392).
+// D-427: skill ties use a seeded draw; the food threshold is one day and
+// gathering takes zero minutes per object (Q19/Q27). Other task durations and
+// demand thresholds still need review against D-387/D-392.

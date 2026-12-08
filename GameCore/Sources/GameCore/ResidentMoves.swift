@@ -56,8 +56,7 @@ extension GameEngine {
                 }
                 let aRisk = atRisk(a), bRisk = atRisk(b)
                 if aRisk != bRisk { return aRisk }
-                // D-81: a newly adult mover may prefer an opposite-gender
-                // partner. TODO(design): this preference's strength is open.
+                // D-427 Q11: prefer a partner, then the lowest-ID destination.
                 if world.riskEffect(for: world.houses[source]) > 0 {
                     func hasPartner(_ h: Int) -> Bool {
                         let residents = world.people.filter { !$0.isDead && $0.homeID == world.houses[h].id && $0.kind == .adult }

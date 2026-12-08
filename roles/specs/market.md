@@ -59,8 +59,11 @@ Status: `Decided` (D-51, D-388), related D-04/D-33
 - Workers who want to buy have priority over the queen. She buys last and is
   likely to buy unsold goods at day end; she has no spending limit (D-86/D-91).
   The queen physically travels to a random market 1 in-game hour before close,
-  waits, and starts shopping 10 in-game minutes before close; she may continue
-  to other reachable markets before they close (D-354). She shops only from
+  waits, and starts shopping 10 in-game minutes before close; she continues
+  to the closest reachable market she can visit in time. On a subsequent market,
+  arrival within the final 10 minutes means shopping immediately, before close;
+  travel and return-home deadlines still apply (D-354/D-435/D-436). She visits
+  each market at most once per day (D-437). She shops only from
   sellers physically present at that moment. Roll a seeded independent 75%
   purchase chance for each remaining offered unit (D-318). Unsold goods are
   goods physically offered at shopping time but not sold (D-354). Travel

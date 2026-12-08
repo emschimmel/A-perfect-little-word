@@ -143,7 +143,7 @@ extension GameEngine {
     }
 
     func scheduleChickenMove(_ c: Int) {
-        // TODO(design): movement interval distribution; use a uniform seeded delay.
+        // D-427 Q23: uniformly distributed seeded delay from 1 to 120 minutes.
         var stream = animalRNG(world.coops[c].buildingID, 10)
         world.coops[c].nextForagingMoveMinute = world.minute + Int.random(in: 1...Balance.chickenMoveMaxInterval, using: &stream)
     }

@@ -127,7 +127,7 @@ public final class GameEngine {
             if delay > 0 {
                 world.people[i].slipDelayUntil = max(absoluteMinute, person.slipDelayUntil ?? absoluteMinute) + delay
             }
-            // TODO(design): the event catalogue does not specify slip severity; use normal.
+            // D-427 Q22: a slip has normal severity.
             emit(.slippedOnIce, severity: .normal, person: person, details: [
                 EventFact(key: "temperature", text: nil, number: conditions.temperature, entityID: nil),
                 EventFact(key: "delayMinutes", text: nil, number: delay, entityID: nil),

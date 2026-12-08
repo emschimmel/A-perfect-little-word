@@ -7,6 +7,8 @@ Status: `Decided` (D-87/D-166/D-184/D-186/D-215, D-392, D-397).
   00:00; 24 in-game hours progress linearly (D-215).
 - In v1 residents eat at home 06:00–06:30 and 18:00–18:30; they leave after
   breakfast and must be back by the evening meal (D-166/D-167/D-293).
+- The queen wakes at 07:00 and eats breakfast until 07:30; she cannot leave for
+  a market before 07:30 (D-438/D-439/D-443).
 - Sun rises at **07:00** (D-184).
 - Sun sets at **19:00** (D-186); mice search for food between sunset and
   sunrise at 07:00.

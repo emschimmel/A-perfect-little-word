@@ -47,7 +47,7 @@ extension GameEngine {
     func jobAssignmentOrder() -> [Int] {
         // D-417: with risk, prefer an eligible lower-skill builder within the
         // calibrated margin of the best available builder. At zero, retain ID order.
-        // TODO(design): confirm the margin and how building quotas select builders.
+        // D-427 Q10: the margin is one skill level per effective risk step.
         let bestBuildSkill = world.people.filter { !$0.isDead && $0.kind == .adult }
             .map { skill($0, .buildingEfficiency) }.max() ?? 0
         func riskyBuilderRank(_ person: World.Person) -> Int {
@@ -301,7 +301,7 @@ extension GameEngine {
                     // TODO(design): pick the child's highest existing skill; ties
                     // follow the declared skill order until study choice is specified.
                     let accelerating = (world.acceleratedChildIDs ?? []).contains(person.id) || world.strictness == .extremelyStrict
-                    // TODO(design): friendly children spread their studies across
+                    // D-427 Q21: friendly children spread their studies across
                     // known skills; directed children focus on their highest skill.
                     let chosenSkills = person.skills.sorted {
                         if $0.level == $1.level { return $0.skill.rawValue < $1.skill.rawValue }
@@ -342,8 +342,7 @@ extension GameEngine {
                                                 skill: max(Balance.minimumWorkSkill, skill(person, .trading)))
                 continue
             }
-            // TODO(design): use one day's remaining household need to flag
-            // survival; rank by relevant skill, then seeded choice on ties.
+            // D-427 Q19/Q27: one day's food need; skill ties use a seeded draw.
             let needed = world.people.filter { !$0.isDead && $0.homeID == house.id }.reduce(0) {
                 $0 + ($1.kind == .adult ? Balance.adultFoodPerDay : Balance.childFoodPerDay)
             } * Balance.foodDemandDays
@@ -443,9 +442,9 @@ extension GameEngine {
                     if kind == .craftIron && house.iron < Balance.craftingInputPerWorker { continue }
                     if kind == .craftStone && house.stone < Balance.craftingInputPerWorker { continue }
                     let foodTask = kind == .hunting || kind == .plant || kind == .farm || kind == .market
-                    // TODO(design): How often should the queen intervene and what
-                    // material shortages count as village needs? Intervene each day
-                    // above friendly and prioritize materials for a level-one build.
+                    // D-398/D-427 Q2: intervene each day above friendly.
+                    // TODO(implementation): check all material needs and the
+                    // D-90 strictness thresholds, not just level-one build needs.
                     let intervenes = world.strictness != .friendly
                     let villageNeed = (kind == .wood && world.queenWood < Balance.constructionWoodPerLevel) ||
                         (kind == .iron && world.queenIron < Balance.constructionIronPerLevel) ||
@@ -564,8 +563,7 @@ extension GameEngine {
               let home = world.houses.first(where: { $0.id == world.people[i].homeID }) else { return }
         discover(i)
         let known = world.gatherables.filter { $0.kind == kind && world.people[i].knownObjects.contains($0.id) }
-        // TODO(design): exploration heads towards the nearest not-yet-known
-        // object; the exploration route/waypoint policy is not specified.
+        // D-427 Q26: exploration heads towards the nearest unknown object.
         let gathering = known.count >= Balance.objectsPerWorkday || world.people[i].collectedToday > 0
         let objects = gathering ? known : world.gatherables.filter { $0.kind == kind && !world.people[i].knownObjects.contains($0.id) }
         let candidates = objects.compactMap { object -> (World.Gatherable, GridRoute.Route)? in
@@ -586,8 +584,7 @@ extension GameEngine {
             case .iron: world.houses[h].iron += amount
             case .stone: world.houses[h].stone += amount
             case .luxury:
-                // TODO(design): first craft product in each category is a
-                // deterministic placeholder until product selection is defined.
+                // D-427 Q18 retains the deterministic craft product choice.
                 if let item = world.people[i].job?.productFarmItem { world.houses[h].farmItems = (world.houses[h].farmItems ?? []) + Array(repeating: item, count: amount) }
                 else if let tool = world.people[i].job?.productTool { world.houses[h].tools.append(contentsOf: repeatElement(tool, count: amount)) }
                 else if world.people[i].job?.kind == .craftIron && (world.people[i].job?.skill ?? 0) >= Balance.nailsMinimumSkill { world.houses[h].nails += amount }

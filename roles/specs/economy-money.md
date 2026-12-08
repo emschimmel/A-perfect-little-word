@@ -137,6 +137,9 @@ Define how currency enters, moves, and leaves the village.
 - `roles/01-game-designer.md`: D-01, D-02, D-05, D-06, D-17, D-42, D-43, D-44, D-47
 - `first-draft.md`: lines 38-39, 58-60, 77-82
 
-## D-431 purchase order
+## D-431/D-453 purchase order
 
-Food (up to the 2-day market reserve) is paid before upgrade materials; see `needs-food-health.md`.
+At zero risk, food up to the 2-day market reserve takes priority over upgrade
+materials. At higher risk, households may buy housing materials first, subject
+to the risk-scaled food-money reserve; at maximum risk no food-money reserve
+remains (D-422/D-453).

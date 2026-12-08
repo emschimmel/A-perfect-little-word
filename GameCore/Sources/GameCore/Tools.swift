@@ -37,9 +37,8 @@ extension GameEngine {
         }
     }
 
-    // TODO(design): how should competing household/workplace demands be ranked?
-    // This placeholder allocates by worker ID.
-    // TODO(design): choose the first needed eligible product in catalogue order.
+    // TODO(implementation): D-427 Q17 prioritizes work tool, then household,
+    // then worker ID; current demand selection does not account for work first.
     func needsTool(_ tool: World.ToolKind, person: World.Person) -> Bool {
             let needed: Bool
             switch tool {

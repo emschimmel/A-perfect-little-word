@@ -562,7 +562,8 @@ extension GameEngine {
         }
         // D-422: gradually release the one-day food-money reserve. At zero
         // retain the original food-first ordering; maximum risk reserves zero.
-        // TODO(design): confirm the linear reserve and choice of price.
+        // D-427 Q20: the food-money reserve scales linearly with risk.
+        // TODO(design): price used for the food-money reserve.
         let fraction = min(1, max(0, housingPriority(for: world.houses[h])))
         let housingFirst = fraction > 0 && householdWantsUpgrade(world.houses[h])
         if housingFirst {
