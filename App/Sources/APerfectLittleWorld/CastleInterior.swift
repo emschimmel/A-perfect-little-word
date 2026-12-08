@@ -34,11 +34,33 @@ enum CastleRooms {
     }
 }
 
+enum QueenNavigationDestination: Equatable {
+    case castle(CastleRoom)
+    case house(ID)
+    case school(ID)
+    case market(ID)
+    case workplace(ID)
+
+    static func resolve(in snapshot: WorldSnapshot) -> Self? {
+        guard let id = snapshot.castle.queenTargetBuildingID, id != snapshot.castle.id else {
+            return .castle(snapshot.castle.queenRoom)
+        }
+        if snapshot.houses.contains(where: { $0.id == id }) { return .house(id) }
+        guard let building = snapshot.buildings.first(where: { $0.id == id }) else { return nil }
+        switch building.type {
+        case .school: return .school(id)
+        case .market: return .market(id)
+        default: return .workplace(id)
+        }
+    }
+}
+
 struct CastlePopup: View {
     @ObservedObject var controller: EngineController
     @EnvironmentObject private var preferences: Preferences
     private var snapshot: WorldSnapshot { controller.snapshot }
     let style: VisualStyle
+    let openQueenDestination: (QueenNavigationDestination) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var room: CastleRoom = .throneRoom
     @State private var outside = false
@@ -78,8 +100,16 @@ struct CastlePopup: View {
                 }
             }
             HStack {
-                Button("\(snapshot.queen.name): \(preferences.text(snapshot.castle.queenActivityText))") { outside = false; room = snapshot.castle.queenRoom }
-                    .disabled(snapshot.castle.queenTargetBuildingID.map { $0 != snapshot.castle.id } ?? false)
+                Button("\(snapshot.queen.name): \(preferences.text(snapshot.castle.queenActivityText))") {
+                    guard let destination = QueenNavigationDestination.resolve(in: snapshot) else { return }
+                    if case let .castle(targetRoom) = destination {
+                        outside = false
+                        room = targetRoom
+                    } else {
+                        openQueenDestination(destination)
+                    }
+                }
+                .disabled(QueenNavigationDestination.resolve(in: snapshot) == nil)
                 if let jester = snapshot.castle.jester {
                     Button("\(preferences.text("Hofnar")) · \(preferences.text(CastleRooms.title(jester.room)))") { outside = false; room = jester.room }
                 }

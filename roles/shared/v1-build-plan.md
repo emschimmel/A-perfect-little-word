@@ -12,7 +12,7 @@ Each step lists a goal, a command to run or give to an AI, and an exit check.
 
 Estimate of the whole v1 build: **about 91% done**. Weights are my own rough
 split by effort, not a measurement. Latest full runs: `GameCore` 183,
-`Persistence` 21, `App` 75 tests. The App release executable builds; the
+`Persistence` 21, `App` 76 tests. The App release executable builds; the
 existing app bundle was not overwritten. The 100-day soaks include seeds 1,
 12, 42 and 1337; starvation deaths remain possible under D-430/D-431.
 
@@ -46,8 +46,12 @@ Open items that decide the next percentage points:
 - Front-end: house and school popups were opened using accessibility clicks, but
   visual appearance, castle and walking still need a real-window check. Some
   old-save history remains unavailable until tracked; exact room/bed positions,
-  castle occupancy and playground occupants need further integration. D-347
-  navigation to other buildings or the map remains open.
+  castle occupancy and playground occupants need further integration. The
+  queen's activity button now opens a supplied house, school, market or workplace
+  target after the castle closes. D-347 remains incomplete: the engine currently
+  supplies a fixed castle activity, and the snapshot lacks a queen map position
+  and confirmed room/indoor location for other buildings. Those cases and the
+  popup transition still need end-to-end verification.
 - QA: tests T-01…T-164 mostly not run by hand; balance is soak-tested only;
   OpenCode and Copilot recognising the agent files is untested. The second-Mac
   check is deferred until the work is finished.

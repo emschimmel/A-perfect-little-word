@@ -64,6 +64,9 @@ struct ContentView: View {
     @State private var visualStyle: VisualStyle = .lowPoly
     @State private var selection: String?
     @State private var showCastle = false
+    @State private var pendingQueenDestination: QueenNavigationDestination?
+    @State private var queenDestination: QueenNavigationDestination?
+    @State private var showQueenDestination = false
     @State private var showDetails = false
     @State private var section: VillageTables.Section = .map
     @State private var followWorkerID: ID?
@@ -169,7 +172,32 @@ struct ContentView: View {
                 }
             }
         }
-        .sheet(isPresented: $showCastle) { CastlePopup(controller: controller, style: visualStyle) }
+        .sheet(isPresented: $showCastle, onDismiss: {
+            if let pendingQueenDestination {
+                queenDestination = pendingQueenDestination
+                self.pendingQueenDestination = nil
+                showQueenDestination = true
+            }
+        }) {
+            CastlePopup(controller: controller, style: visualStyle) { destination in
+                pendingQueenDestination = destination
+                showCastle = false
+            }
+        }
+        .sheet(isPresented: $showQueenDestination, onDismiss: { queenDestination = nil }) {
+            switch queenDestination {
+            case .house(let id):
+                BuildingInteriorPopup(controller: controller, id: id, isSchool: false, style: visualStyle)
+            case .school(let id):
+                BuildingInteriorPopup(controller: controller, id: id, isSchool: true, style: visualStyle)
+            case .market(let id):
+                MarketInteriorPopup(controller: controller, id: id, style: visualStyle)
+            case .workplace(let id):
+                WorkplaceInteriorPopup(controller: controller, id: id, style: visualStyle)
+            case .castle, nil:
+                EmptyView()
+            }
+        }
         .sheet(isPresented: $showGames, onDismiss: controller.endGameSelection) {
             GameSelection(controller: controller)
         }
