@@ -28,6 +28,8 @@ implementation before replacing it and ask about genuinely undecided rules.
   non-market visits and market priority (D-435–D-445/D-454–D-461/D-463/D-464).
 - [ ] Complete the decided castle court, bridge, jester and mood behaviour,
   and queen strictness and food-wage behaviour where still missing.
+  Queen market crossings trigger the saved 60-minute bridge timer; animated
+  opening/closing transitions and other crossings are not yet integrated.
 - [ ] Connect actual queen location and activity to the map and relevant
   interiors and navigation. Where the current contract is insufficient, agree
   and version its changes before implementation.
@@ -77,8 +79,9 @@ Open items that decide the next percentage points:
   are documented, but have not all been implemented or verified in the engine
   or app. Queen breakfast is allocated at 07:00, and the existing first-market
   schedule cannot depart before 07:30 (D-439/D-443). Contract v15 adds the
-  persisted multi-market journey and outdoor location; room schedules and
-  non-market visits are not implemented.
+  persisted multi-market journey and outdoor location. Castle-room schedules
+  now include meals, sleep and seeded room changes; non-market visits remain
+  unimplemented.
 - Engine: starvation remains possible. D-431's risk-calibration log diagnoses
   the earlier seed-12 death; later deaths and queen rescue mechanics still need
   playtesting. Stale design questions covered by D-427 have been marked with
@@ -92,9 +95,9 @@ Open items that decide the next percentage points:
   castle occupancy and playground occupants need further integration. The
   queen's activity button opens a supplied house, school, market or workplace
   target after the castle closes. The queen's actual market journey supplies
-  the market target and outdoor map position. D-347 remains incomplete for
-  castle room schedules and non-market visits; when at home the room remains
-  a placeholder. Popup transitions and map following need visual verification.
+  the market target and outdoor map position. Castle navigation uses the
+  scheduled room; non-market visits remain unimplemented. Popup transitions
+  and map following need visual verification.
 - QA: tests T-01…T-164 mostly not run by hand; balance is soak-tested only;
   OpenCode and Copilot recognising the agent files is untested. The second-Mac
   check is deferred until the work is finished.

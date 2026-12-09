@@ -14,7 +14,8 @@ the main building only on return. Older snapshot JSON decodes with nil fields.
 Older saves without an itinerary do not reconstruct an unknown location;
 previously purchased goods in transit are still delivered at their saved return
 time, and actual tracking begins when the next market day is prepared.
-Castle-room scheduling and non-market visits remain incomplete.
+The queen's castle room follows her persisted room schedule and meal/sleep
+times. Non-market visits remain incomplete.
 
 **v3 change (D-343):** `WorkerView.ageInDays` replaced by `age: Int?` where a
 child's age is their highest skill level; adult age is not decided.

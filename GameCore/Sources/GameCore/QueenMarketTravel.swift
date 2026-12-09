@@ -1,6 +1,43 @@
 import Foundation
 
 extension GameEngine {
+    func triggerCastleBridge() {
+        world.bridgeOpenUntil = (world.day - 1) * Balance.minutesPerDay + world.minute + Balance.bridgeOpenMinutes
+    }
+
+    func advanceQueenCourt() {
+        let now = (world.day - 1) * Balance.minutesPerDay + world.minute
+        let trip = world.queenMarketTrip
+        let away = trip?.day == world.day &&
+            (trip?.phase == .outbound || trip?.phase == .waiting || trip?.phase == .returning)
+        var court = world.queenCourt ?? World.QueenCourt(
+            room: .throneRoom, nextChange: nil, wasAway: false,
+            rng: SplitMix64.derived(seed: world.seed, 0x4351))
+        if away {
+            court.wasAway = true
+            court.nextChange = nil
+        } else if world.minute < Balance.queenBreakfastMinute || world.minute >= Balance.queenBedtimeMinute {
+            court.room = .bedroom
+            court.nextChange = nil
+            court.wasAway = false
+        } else if world.minute < Balance.queenEarliestDepartureMinute ||
+                    (world.minute >= Balance.dinnerMinute && world.minute < Balance.queenDinnerEndMinute) {
+            court.room = .diningHall
+            court.nextChange = nil
+            court.wasAway = false
+        } else if court.nextChange == nil || court.wasAway {
+            court.nextChange = now + Int.random(in: Balance.queenRoomMinimumMinutes...Balance.queenRoomMaximumMinutes,
+                                                using: &court.rng)
+            court.wasAway = false
+        } else if let next = court.nextChange, now >= next {
+            let rooms = CastleRoom.allCases.filter { $0 != court.room }
+            court.room = rooms[Int.random(in: rooms.indices, using: &court.rng)]
+            court.nextChange = now + Int.random(in: Balance.queenRoomMinimumMinutes...Balance.queenRoomMaximumMinutes,
+                                                using: &court.rng)
+        }
+        world.queenCourt = court
+    }
+
     private func queenMarketDay(_ id: ID?) -> World.MarketDay? {
         (world.marketDays ?? []).first { $0.buildingID == id }
     }
@@ -113,6 +150,7 @@ extension GameEngine {
             if world.minute >= departure {
                 trip.journey = World.Journey(purpose: .shopping, points: outward.points)
                 trip.phase = .outbound
+                triggerCastleBridge()
             }
             world.queenMarketTrip = trip
             return
@@ -139,6 +177,7 @@ extension GameEngine {
             trip.journey = nil
             if trip.phase == .returning {
                 trip.phase = .done
+                triggerCastleBridge()
                 deliverQueenPurchases()
             } else {
                 trip.phase = .waiting

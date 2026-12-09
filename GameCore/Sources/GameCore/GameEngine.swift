@@ -108,7 +108,7 @@ public final class GameEngine {
                     meal(isBreakfast: false, queenAlreadyFed: true)
                 }
             }
-            if !world.gameOver { advanceCoops(); advanceAnimals(); updateChildSafety(resolveAdoption: false); updateVacantHouses() }
+            if !world.gameOver { advanceQueenCourt(); advanceCoops(); advanceAnimals(); updateChildSafety(resolveAdoption: false); updateVacantHouses() }
         }
         return snapshot
     }

@@ -214,6 +214,14 @@ public struct World: Codable, Sendable {
     }
     // Optional for saves created before queen travel was tracked.
     var queenMarketTrip: QueenMarketTrip? = nil
+    struct QueenCourt: Codable, Sendable {
+        var room: CastleRoom
+        var nextChange: Int?
+        var wasAway: Bool
+        var rng: SplitMix64
+    }
+    var queenCourt: QueenCourt? = nil
+    var bridgeOpenUntil: Int? = nil
     // D-434: every market trades; one MarketDay per market. `marketDay` is the
     // day selected by `activeMarketDay` (default: the first) for single-market logic.
     var marketDays: [MarketDay]? = nil
@@ -574,8 +582,20 @@ public struct World: Codable, Sendable {
         let queenRoutePoints = queenJourney.map { Array($0.points[max(0, $0.next - 1)...]) }
         let queenRouteTiming = routeTimes(queenJourney)
         let queenOutdoors = trip?.phase == .outbound || trip?.phase == .returning
-        let castle = CastleView(id: main.id, name: main.name, level: mainLevel, position: main.position, bridge: .closed, bridgeMinutesLeft: 0, queenRoom: .throneRoom,
-            queenActivityText: queenOutdoors ? "Travelling" : (queenMarket == nil ? "At home" : "At market"), queenTargetBuildingID: queenMarket?.id,
+        let queenRoom: CastleRoom = {
+            if minute < Balance.queenBreakfastMinute || minute >= Balance.queenBedtimeMinute { return .bedroom }
+            if minute < Balance.queenEarliestDepartureMinute ||
+                (minute >= Balance.dinnerMinute && minute < Balance.queenDinnerEndMinute) { return .diningHall }
+            return queenCourt?.room ?? .throneRoom
+        }()
+        let activity = queenOutdoors ? "Travelling" : (queenMarket != nil ? "At market" :
+            (minute < Balance.queenBreakfastMinute || minute >= Balance.queenBedtimeMinute ? "Sleeping" :
+                ((minute >= Balance.queenBreakfastMinute && minute < Balance.queenEarliestDepartureMinute) ||
+                 (minute >= Balance.dinnerMinute && minute < Balance.queenDinnerEndMinute) ? "Eating" : "At home")))
+        let absoluteMinute = (day - 1) * Balance.minutesPerDay + minute
+        let bridgeLeft = max(0, (bridgeOpenUntil ?? absoluteMinute) - absoluteMinute)
+        let castle = CastleView(id: main.id, name: main.name, level: mainLevel, position: main.position, bridge: bridgeLeft > 0 ? .open : .closed, bridgeMinutesLeft: bridgeLeft, queenRoom: queenRoom,
+            queenActivityText: activity, queenTargetBuildingID: queenMarket?.id,
             rooms: CastleRoom.allCases.map { CastleRoomView(room: $0, staff: [], chestCount: 0) },
             jester: nil, appearance: main.appearance ?? appearance,
             queenPosition: queenOutdoors ? trip?.position : nil,
