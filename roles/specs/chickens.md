@@ -15,17 +15,19 @@ everyone can collect, random timing, village-center placement). Decided (D-395).
 - A coop holds at most **15 animals total**, counting hens, chicks and its
   optional rooster. There is at most one rooster per coop; it lays no eggs (D-55).
 - Workers cannot hunt chickens (D-89).
-- Chickens live in a coop, are group animals (groups of up to 3, D-395) and go
-  inside at night (D-49).
+- Chickens live in a coop, are group animals and go inside at night (D-49).
+  Groups contain at most three animals, except that a hen and all her chicks
+  remain one group even when their family is larger (D-395/D-470).
 - A chick stays close to its own mother on the map. Hens, chicks and roosters
   have recognizably different appearances (D-55).
-- When a coop has 15 animals total, they may forage in groups of three at
+- When a coop has 15 animals total, they may forage in groups at
   random locations near the houses. Hens, chicks and the rooster all count;
   chicks remain near their mothers, including when groups separate (D-59).
 
 ## Eggs and collection (D-55/D-83/D-351/D-352)
 - Each hen has a **33% chance per in-game day** to lay an egg.
-- An egg can be laid at any time during the day (D-83).
+- An egg can be laid at a seeded random time anywhere in the 24-hour day,
+  including at night (D-475, overriding D-83's daytime restriction).
 - Eggs do not expire (D-352).
 - Everyone can collect eggs (D-351). Collection timing may be random (D-351).
 - Eggs being brooded by a hen cannot be collected (D-353).
@@ -63,14 +65,24 @@ everyone can collect, random timing, village-center placement). Decided (D-395).
 - Collection: a random adult villager comes at a random time of the day and
   takes at most 4 eggs that are not being brooded. Each egg gives 5 food to
   the collector's house at collection. Collectors are served in order of
-  their random arrival time.
-- Groups: animals forage in groups of up to three (rooster, hens and chicks
-  all count); a group of two or one is also a group, so the minimum of three
-  in D-49 no longer applies. A chick has one mother, chosen at hatching, and
-  stays near her; chickens cannot die, need no feeding and do not age.
+  their actual arrival time; exact simultaneous arrivals use a saved seeded
+  random order (D-478). Each adult may visit each coop at most once per
+  in-game day at a randomly selected time from 07:00 inclusive to 18:00 exclusive
+  (D-471/D-476). Each adult independently has a seeded 50% chance per day per
+  coop of being selected (D-473). If busy at that time, the
+  adult waits until their activity ends and visits only if they can still
+  return home by the evening meal; otherwise the visit is skipped (D-472).
+- Groups: animals normally forage in groups of up to three (rooster, hens and
+  chicks all count); a group of two or one is also a group. A hen and all her
+  chicks always form one group, including when their family exceeds three
+  animals (D-470). A chick has one mother, chosen at hatching; chickens
+  cannot die, need no feeding and do not age.
 - Proximity (D-409): animals forage extremely close together, and groups may
   also be very close to other groups. When one member wants to go elsewhere,
-  only its own group follows. Movement moments are random (D-410).
+  only its own group follows. Movement moments are random (D-410); each group
+  has the same seeded chance of being selected, regardless of size (D-477).
+  If a chosen direction is inaccessible, choose another accessible direction;
+  stay put only if none is accessible (D-479).
 
 ## Data needed (requested, not yet in the contract)
 - Stable coop and animal IDs, names, animal kind, coop membership and chick

@@ -222,4 +222,27 @@ import Testing
         #expect(restored.world.jesterState?.goodMood == false)
         #expect(engine.snapshot.castle.jester == restored.snapshot.castle.jester)
     }
+
+    @Test func goodMoodUsesSavedRandomnessAndExpiresAtNextPerformance() throws {
+        let engine = GameEngine(seed: 812)
+        engine.world.minute = 435
+        engine.world.strictness = .extremelyStrict
+        engine.world.jesterState = .init(day: engine.world.day, cycle: 0, room: .diningHall,
+                                          animation: .juggling, attended: true, goodMood: true)
+        let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world)))
+        var milder = 0
+        for _ in 0..<10_000 {
+            let result = engine.queenDecisionStrictness()
+            #expect(result == restored.queenDecisionStrictness())
+            #expect(result == .veryStrict || result == .extremelyStrict)
+            if result == .veryStrict { milder += 1 }
+        }
+        #expect((400...600).contains(milder))
+        #expect(engine.world.strictness == .extremelyStrict)
+        engine.world.minute = 465
+        for _ in 0..<100 { #expect(engine.queenDecisionStrictness() == .extremelyStrict) }
+        engine.world.minute = 435
+        engine.world.strictness = .friendly
+        for _ in 0..<100 { #expect(engine.queenDecisionStrictness() == .friendly) }
+    }
 }

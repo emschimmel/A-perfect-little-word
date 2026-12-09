@@ -31,7 +31,8 @@ to the designer, not sub-agents; agents must implement only decided rules.
 
 ## Requirements
 
-- **Two Macs**, both on macOS 14 or newer (decision D-27).
+- **One development Mac** for building and verification (D-469); the app
+  supports macOS 14 or newer (D-27). The second Mac is not part of this process.
 - **No Xcode** (decision 2026-12-07). Only the **Command Line Tools**
   (`xcode-select --install`) are needed: they build the Swift packages, run the
   tests and build the app with SwiftPM. The app is called **A Perfect Little
@@ -103,7 +104,7 @@ to the designer, not sub-agents; agents must implement only decided rules.
      -Xlinker -F -Xlinker $F -Xlinker -rpath -Xlinker $F -Xlinker -rpath -Xlinker $L
    ```
 
-## Daily workflow (two Macs)
+## Daily workflow
 
 ```sh
 git pull --rebase                 # start from the latest shared state

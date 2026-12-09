@@ -8,11 +8,18 @@ struct WorkplaceInteriorPopup: View {
     let style: VisualStyle
     @EnvironmentObject private var preferences: Preferences
     @Environment(\.dismiss) private var dismiss
-    @State private var barn = false
+    @State private var barn: Bool
     private var snapshot: WorldSnapshot { controller.snapshot }
     private var building: BuildingView? { snapshot.buildings.first { $0.id == id } }
     private var coop: CoopView? { snapshot.coops.first { $0.buildingID == id } }
     private func text(_ en: String, _ nl: String) -> String { preferences.language == .nl ? nl : en }
+
+    init(controller: EngineController, id: ID, style: VisualStyle, initialBarn: Bool = false) {
+        self.controller = controller
+        self.id = id
+        self.style = style
+        _barn = State(initialValue: initialBarn)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -131,6 +138,7 @@ struct WorkplaceInteriorBuilder {
         if !outside {
             let people = snapshot.workers.filter { !$0.isDead && $0.position == nil && $0.insideBuildingID == id }
             for (index, person) in people.enumerated() { figure(root, person: person, index: index) }
+            if QueenNavigationDestination.isInside(id, in: snapshot) { BuildingInteriorBuilder.addVisitingQueen(to: root) }
         }
         if building.type == .chickenCoop, let coop = snapshot.coops.first(where: { $0.buildingID == id }) {
             let ids = Set(coop.animals.map(\.id).filter { $0 != 0 })

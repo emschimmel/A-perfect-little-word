@@ -69,8 +69,8 @@ route exists), `route: [GridPoint]`, `routeProgress: Double` and
 interpolation algorithm as the v9 worker fields**. Differences: animals get no
 road speed bonus (steps are 1 or √2 house-widths × the base walking minutes;
 mice use their own speed factor); cats and mice prefer cells next to houses or
-buildings and other animals avoid them (`Balance.animalHouseSideWeight`,
-TODO(design) placeholder). Cats and mice are always listed; chickens only while
+buildings and other animals avoid them (`Balance.animalHouseSideWeight`, 50%
+route cost outside the preferred zone, D-474). Cats and mice are always listed; chickens only while
 foraging in daylight (inside the coop they are absent). A chicken move is a
 one-step route `[from, to]` with progress 0 and a one-minute step. Derived data,
 not saved. v10 JSON lacks `animals` (migration: empty array). D-427 behaviour

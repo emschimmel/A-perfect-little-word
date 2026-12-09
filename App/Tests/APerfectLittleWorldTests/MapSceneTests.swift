@@ -124,6 +124,9 @@ struct MapSceneTests {
         var snapshot = MockWorldSnapshot.make()
         let villagerPoint = snapshot.roads.max { $0.x < $1.x }!
         snapshot.workers[0].position = villagerPoint
+        var queenPoint = villagerPoint
+        queenPoint.x += 3
+        snapshot.castle.queenPosition = queenPoint
         view.update(snapshot: snapshot, style: .lowPoly)
         view.display()
         RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.3))
@@ -151,6 +154,12 @@ struct MapSceneTests {
         view.mouseDown(with: event(.leftMouseDown, workerPoint))
         view.mouseUp(with: event(.leftMouseUp, workerPoint))
         #expect(selected == "worker:1")
+        let queen = try #require(scene.rootNode.childNode(withName: "select:__queen__", recursively: true))
+        let queenPoint3 = view.projectPoint(queen.convertPosition(SCNVector3(0, 0.74, 0), to: nil))
+        let queenScreenPoint = NSPoint(x: queenPoint3.x, y: queenPoint3.y)
+        view.mouseDown(with: event(.leftMouseDown, queenScreenPoint))
+        view.mouseUp(with: event(.leftMouseUp, queenScreenPoint))
+        #expect(selected == "__queen__")
         let camera = try #require(view.pointOfView)
         let before = camera.position
         view.mouseDown(with: event(.leftMouseDown, NSPoint(x: 300, y: 300)))

@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import GameCore
 
@@ -36,15 +37,16 @@ import Testing
         let e = GameEngine(world: w)
         e.setQueenStrictness(.veryStrict)
         #expect(e.world.pendingChildMoves.isEmpty)
+        #expect(e.world.acceleratedChildIDs == [w.people[kids[1]].id])
         e.advance(minutes: Balance.schoolEndMinute)
-        #expect(e.world.people[kids[0]].skills.first { $0.skill == .farming }?.level == 8)
+        #expect(e.world.people[kids[1]].skills.first { $0.skill == .hunting }?.level == 9)
     }
     @Test func veryStrictSchoolFocusOverridesFriendlyChoice() {
         var w = worldWithChildren()
         let child = w.people.indices.first { w.people[$0].kind == .child }!
-        w.people[child].skills = [.init(skill: .farming, level: 7), .init(skill: .hunting, level: 2)]
-        w.people[w.people.count - 1].skills = [.init(skill: .hunting, level: 9), .init(skill: .farming, level: 1)]
-        w.people[w.people.count - 2].skills = [.init(skill: .hunting, level: 9), .init(skill: .farming, level: 1)]
+        w.people[child].skills = [.init(skill: .farming, level: 9), .init(skill: .hunting, level: 2)]
+        w.people[w.people.count - 1].skills = [.init(skill: .hunting, level: 8), .init(skill: .farming, level: 1)]
+        w.people[w.people.count - 2].skills = [.init(skill: .hunting, level: 8), .init(skill: .farming, level: 1)]
         let friendly = GameEngine(world: w)
         friendly.assignJobs()
         #expect(friendly.world.people[child].job?.studySkill == .hunting)
@@ -142,9 +144,34 @@ import Testing
         var w = worldWithChildren()
         w.houses[0].budget = 25
         let e = GameEngine(world: w)
+        let previousEarnings = e.world.queenEarned
+        let availableBudget = e.world.houses[0].budget
         e.setQueenStrictness(.extremelyStrict)
         #expect(e.world.people.filter { $0.kind == .child && $0.isDead }.count == 1)
         #expect(e.world.houses[0].budget == 0)
-        #expect(e.world.queenEarned == 25)
+        #expect(e.world.queenEarned - previousEarnings == availableBudget)
+    }
+
+    @Test func goodMoodCanTurnExtremeChildInterventionIntoAcceleration() throws {
+        var world = worldWithChildren()
+        world.strictness = .extremelyStrict
+        world.minute = 435
+        world.jesterState = .init(day: world.day, cycle: 0, room: .diningHall,
+                                  animation: .juggling, attended: true, goodMood: true)
+        let engine = GameEngine(world: world)
+        let seed = try #require((0..<1000).first { value in
+            var rng = SplitMix64(seed: UInt64(value))
+            return rng.nextUnit() < 0.05
+        })
+        engine.world.rng = SplitMix64(seed: UInt64(seed))
+        let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world)))
+        for game in [engine, restored] {
+            game.evaluateChildInterventions()
+            #expect(game.world.people.filter { $0.kind == .child && $0.isDead }.isEmpty)
+            #expect(game.world.acceleratedChildIDs?.count == 1)
+            #expect(game.world.strictness == .extremelyStrict)
+        }
+        #expect(engine.world.acceleratedChildIDs == restored.world.acceleratedChildIDs)
+        #expect(engine.world.rng == restored.world.rng)
     }
 }

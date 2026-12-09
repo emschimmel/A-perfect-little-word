@@ -105,7 +105,15 @@ import Testing
         let e = GameEngine(world: w)
         e.beginChickenForaging()
         let groups = try #require(e.world.coops[0].foragingGroups)
-        #expect(groups.allSatisfy { (1...3).contains($0.animalIDs.count) })
+        #expect(groups.filter { $0.animalIDs.count > 3 }.allSatisfy { group in
+            group.animalIDs.contains { id in
+                e.world.coops[0].animals.contains { bird in
+                    bird.id == id && bird.kind == .hen &&
+                        e.world.coops[0].animals.filter { $0.motherID == id }.allSatisfy { group.animalIDs.contains($0.id) }
+                }
+            }
+        })
+        #expect(groups.first { $0.animalIDs.contains(mother) }?.animalIDs.count == 4)
         #expect(groups.contains { $0.animalIDs.count == 1 })
         #expect(Set(groups.flatMap(\.animalIDs)).count == 15)
         let motherPosition = try #require(groups.first { $0.animalIDs.contains(mother) }?.position)
@@ -137,6 +145,40 @@ import Testing
         a.advance(minutes: 1600); b.advance(minutes: 1600)
         let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
         #expect(try encoder.encode(a.world) == encoder.encode(b.world))
+    }
+
+    @Test func eggCollectionSchedulesPersistAndWaitForBusyResidents() throws {
+        var w = World(seed: 812)
+        w.minute = Balance.workStartMinute
+        let adult = w.people[0]
+        w.coops[0].collections = [.init(id: adult.id, minute: w.minute)]
+        w.people[0].job = .init(kind: .teacher, buildingID: nil, skill: 0)
+        let engine = GameEngine(world: w)
+        engine.advanceCoops()
+        #expect(engine.world.coops[0].collections.count == 1)
+        let restored = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world))
+        let replay = GameEngine(world: restored)
+        for item in [engine, replay] {
+            item.world.minute += 1
+            item.world.people[0].job?.finished = true
+            item.advanceCoops()
+            #expect(item.world.coops[0].collections.isEmpty)
+            #expect(item.world.people[0].journey?.purpose == .eggs)
+        }
+        let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
+        #expect(try encoder.encode(engine.world) == encoder.encode(replay.world))
+    }
+
+    @Test func layingAtMidnightOccursOnlyOnce() {
+        var w = World(seed: 35)
+        w.minute = 0
+        let hen = w.coops[0].animals.first { $0.kind == .hen }!
+        w.coops[0].laySchedule = [.init(id: hen.id, minute: 0)]
+        let engine = GameEngine(world: w)
+        engine.advanceCoops()
+        engine.advanceCoops()
+        #expect(engine.world.coops[0].eggs.count == 1)
+        #expect(engine.world.coops[0].laySchedule.isEmpty)
     }
     @Test func movingOneChickenOnlyMovesItsOwnGroup() throws {
         var w = World(seed: 55)

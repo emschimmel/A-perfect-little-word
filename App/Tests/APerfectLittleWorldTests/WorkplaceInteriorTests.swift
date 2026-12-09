@@ -5,6 +5,22 @@ import GameCore
 @testable import APerfectLittleWorld
 
 struct WorkplaceInteriorTests {
+    @Test func visitingQueenAppearsOnlyInHerCurrentInterior() {
+        var snapshot = MockWorldSnapshot.make()
+        let id = snapshot.buildings[0].id
+        snapshot.buildings[0].type = .woodGathererOffice
+        snapshot.castle.queenTargetBuildingID = id
+        let workplace = WorkplaceInteriorBuilder(snapshot: snapshot, id: id, barn: false, style: .lowPoly).build()
+        #expect(workplace.rootNode.childNode(withName: "queen", recursively: true) != nil)
+        let house = BuildingInteriorBuilder(snapshot: snapshot, id: id, isSchool: false, floor: 0, style: .lowPoly).build()
+        #expect(house.rootNode.childNode(withName: "queen", recursively: true) != nil)
+        let upstairs = BuildingInteriorBuilder(snapshot: snapshot, id: id, isSchool: false, floor: 1, style: .lowPoly).build()
+        #expect(upstairs.rootNode.childNode(withName: "queen", recursively: true) == nil)
+        snapshot.castle.queenTargetBuildingID = nil
+        let absent = WorkplaceInteriorBuilder(snapshot: snapshot, id: id, barn: false, style: .lowPoly).build()
+        #expect(absent.rootNode.childNode(withName: "queen", recursively: true) == nil)
+    }
+
     @Test func everyWorkplaceHasMatchingFixturesAndFixedCamera() {
         var snapshot = MockWorldSnapshot.make()
         let id = snapshot.buildings[0].id

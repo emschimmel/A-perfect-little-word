@@ -76,6 +76,8 @@ Define how currency enters, moves, and leaves the village.
   expected future purchases; extra food can still permit later payment.
   A dissatisfied worker can seek other work under the assignment rules
   (D-245). On day 1, decide after initial setup and before tax (D-246).
+  The queen uses a provisional work estimate that does not commit the
+  workers' actual morning choices (D-480).
   The daily work choice is made once; post-choice shortages do not cause a
   same-day change of work (D-307).
 - Collect a previously exempted 1-coin tax immediately if the full wage is

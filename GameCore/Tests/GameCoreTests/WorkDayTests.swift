@@ -143,7 +143,11 @@ import Testing
         #expect(engine.world.people[0].workedToday)
         engine.advance(minutes: Balance.dinnerMinute - engine.world.minute)
         // A collected egg (seeded animal stream) adds food independently of the wage logic under test.
-        let collectedEggs = engine.world.events.filter { $0.kind == .coopLifecycle && $0.facts.contains { $0.text == "collected" } }.count
+        let houseID = world.houses[0].id
+        let collectedEggs = engine.world.events.filter {
+            $0.kind == .coopLifecycle && $0.facts.contains { $0.text == "collected" } &&
+                $0.facts.contains { $0.key == "house" && $0.entityID == houseID }
+        }.count
         #expect(engine.world.houses[0].food == 30 + collectedEggs * Balance.eggFood)
         #expect(engine.world.queenFood == 65)
     }

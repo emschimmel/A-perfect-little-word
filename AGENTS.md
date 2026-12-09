@@ -22,17 +22,17 @@ levels follow D-417–D-425 (`roles/specs/risk-level.md`); thematic building nam
 follow D-426. The packages currently declare 167 GameCore, 8 Persistence and 33
 App tests.
 
-## Two machines, one private repository
+## Development machine and private repository
 
 The project is developed on two Macs and shared through a **private git remote**
 (decision D-26):
 
 | Machine | Role | Current setup |
 |---------|------|---------------|
-| Planning / designer Mac | Design, review, one of the two targets | macOS 26.6.2, Swift 6.3.3, Command Line Tools only, **no Xcode (by decision)** |
-| Front-end Mac (daughter, this Mac) | Development, the other target | macOS 27.0.1 (arm64), Command Line Tools only, **no Xcode (by decision)**; the app is built with SwiftPM and a build script |
+| Planning / designer Mac | Design and review; not involved in building or verification (D-469) | Command Line Tools only; no Xcode |
+| Front-end Mac (daughter, this Mac) | Development, building and verification | Command Line Tools only, **no Xcode (by decision)**; the app is built with SwiftPM and a build script |
 
-Both Macs are targets and must run macOS **14 or newer** (D-27). The game makes no
+The app supports macOS **14 or newer** (D-27). The game makes no
 network calls; git is only for moving source code, not for runtime features.
 Saves and databases stay local to each machine and are never committed.
 
@@ -131,7 +131,7 @@ Consequences:
   and put images in the bundle through the build script.
 - Tests use Swift Testing with the extra flags from the README.
 - Visual checks (screenshots compared with the mockup) are done by running the
-  `.app` on each Mac.
+  `.app` on the development Mac (D-469).
 
 ## Multi-machine workflow
 
@@ -149,8 +149,8 @@ Consequences:
    and add appropriate ignore rules when the task calls for them.
 4. Saves are per machine and are not synced by git. To reproduce a bug, copy the
    save file manually (with the app closed) and say which machine it came from.
-5. A change is not done until it builds on its target Mac; for cross-cutting
-   changes, check both Macs (or state which one was not checked).
+5. A change is not done until it builds on the development Mac. Do not require
+   a build or verification on the second Mac (D-469).
 6. Configure git identity separately on each Mac; do not set global identity on
    someone else's account.
 
@@ -257,14 +257,14 @@ the current machine, say so.
   impossible states (see QA brief).
 - Normal quit and game switching save the exact current state; crash recovery
   restores the latest successful save, and game over saves immediately
-  (D-152/D-211). Verify on both Macs.
+  (D-152/D-211). Verify on the development Mac.
 - All four required tables show every column from lines 125–150 of the draft.
 - A new viewer can tell who is doing what and whether the village is healthy.
 
 ## Facts not to get wrong
 
-- Two Macs, one private git remote (D-26); both are targets, minimum macOS 14
-  (D-27). The game itself is offline; saves stay local.
+- One development Mac for building and verification (D-469); private git remote
+  (D-26); minimum macOS 14 (D-27). The game is offline; saves stay local.
 - One day = 5 real minutes; pause stops time; speed only changes how fast days
   pass, not what happens in a day.
 - Breakfast ends at 06:30 and residents must return home by the 18:00 evening

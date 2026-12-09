@@ -25,7 +25,7 @@ extension World {
         var animals: [Chicken]
         var eggs: [Egg] = []
         var laySchedule: [ChickenSchedule] = []
-        var collection: ChickenSchedule? = nil
+        var collections: [ChickenSchedule] = []
         var foragingGroups: [ChickenGroup]? = nil
         var nextForagingMoveMinute: Int? = nil
     }
@@ -59,13 +59,11 @@ extension GameEngine {
                 emit(.coopLifecycle, severity: .low, details: coopFacts(c, action: "hatched", eggID: egg.id, animalID: chickID, animalName: name))
             }
             world.coops[c].laySchedule = []
-            // TODO(design): choose one uniformly random daytime lay/collection
-            // time; D-395 does not specify a distribution or collector frequency.
             let hens = world.coops[c].animals.filter { $0.kind == .hen }.sorted { $0.id < $1.id }
             for hen in hens {
                 var stream = animalRNG(hen.id, 7)
                 if stream.nextUnit() < Balance.eggLayChance {
-                    let minute = Int.random(in: Balance.workStartMinute..<Balance.dinnerMinute, using: &stream)
+                    let minute = Int.random(in: 0..<Balance.minutesPerDay, using: &stream)
                     world.coops[c].laySchedule.append(.init(id: hen.id, minute: minute))
                 }
                 let incubating = world.coops[c].eggs.filter { $0.broodyHenID != nil }.count
@@ -82,12 +80,12 @@ extension GameEngine {
                 }
             }
             let adults = world.people.filter { !$0.isDead && $0.kind == .adult && $0.homeID != nil }.map(\.id).sorted()
-            if !adults.isEmpty {
-                var stream = animalRNG(world.coops[c].buildingID, 8)
-                let id = adults[Int.random(in: adults.indices, using: &stream)]
-                let minute = Int.random(in: Balance.workStartMinute..<Balance.dinnerMinute, using: &stream)
-                world.coops[c].collection = .init(id: id, minute: minute)
-            } else { world.coops[c].collection = nil }
+            var stream = animalRNG(world.coops[c].buildingID, 8)
+            world.coops[c].collections = adults.compactMap { id in
+                guard stream.nextUnit() < 0.5 else { return nil }
+                return .init(id: id, minute: Int.random(in: Balance.workStartMinute..<Balance.dinnerMinute, using: &stream))
+            }
+            layScheduledEggs(c)
         }
     }
 
@@ -115,9 +113,7 @@ extension GameEngine {
                    let open = groups.firstIndex(where: { $0.animalIDs.count + family.count <= Balance.chickenGroupMaximum }) {
                     groups[open].animalIDs.append(contentsOf: family)
                 } else {
-                    for offset in stride(from: 0, to: family.count, by: Balance.chickenGroupMaximum) {
-                        groups.append(.init(animalIDs: Array(family[offset..<min(offset + Balance.chickenGroupMaximum, family.count)]), position: point))
-                    }
+                    groups.append(.init(animalIDs: family, position: point))
                 }
             }
             for bird in animals where !assigned.contains(bird.id) {
@@ -175,13 +171,27 @@ extension GameEngine {
 
     func moveForagingGroup(_ c: Int) {
         guard let groups = world.coops[c].foragingGroups, !groups.isEmpty else { return }
-        // TODO(design): member choice and destination distribution are unspecified.
         var stream = animalRNG(world.coops[c].buildingID, 12)
         let group = groups[Int.random(in: groups.indices, using: &stream)]
         guard let member = group.animalIDs.first else { return }
-        let offsets = [GridPoint(x: -1, y: 0), GridPoint(x: 0, y: -1), GridPoint(x: 0, y: 1), GridPoint(x: 1, y: 0)]
-        let offset = offsets[Int.random(in: offsets.indices, using: &stream)]
-        _ = moveChickenGroup(coopIndex: c, memberID: member, to: GridPoint(x: group.position.x + offset.x, y: group.position.y + offset.y))
+        var offsets = [GridPoint(x: -1, y: 0), GridPoint(x: 0, y: -1), GridPoint(x: 0, y: 1), GridPoint(x: 1, y: 0)]
+        offsets.shuffle(using: &stream)
+        for offset in offsets {
+            if moveChickenGroup(coopIndex: c, memberID: member, to: GridPoint(x: group.position.x + offset.x, y: group.position.y + offset.y)) { break }
+        }
+    }
+
+    private func layScheduledEggs(_ c: Int) {
+        let minute = world.minute
+        let laying = world.coops[c].laySchedule.filter { $0.minute == minute }.sorted { $0.id < $1.id }
+        world.coops[c].laySchedule.removeAll { $0.minute == minute }
+        for entry in laying {
+            let eggID = world.nextID
+            world.coops[c].eggs.append(.init(id: eggID, motherID: entry.id))
+            world.nextID += 1
+            let hen = world.coops[c].animals.first { $0.id == entry.id }
+            emit(.coopLifecycle, severity: .low, details: coopFacts(c, action: "laid", eggID: eggID, animalID: entry.id, animalName: hen?.name))
+        }
     }
 
     func advanceCoops() {
@@ -199,22 +209,21 @@ extension GameEngine {
             for c in world.coops.indices { world.coops[c].foragingGroups = []; world.coops[c].nextForagingMoveMinute = nil }
         }
         for c in world.coops.indices {
-            let laying = world.coops[c].laySchedule.filter { $0.minute == world.minute }.sorted { $0.id < $1.id }
-            for entry in laying {
-                let eggID = world.nextID
-                world.coops[c].eggs.append(.init(id: eggID, motherID: entry.id))
-                world.nextID += 1
-                let hen = world.coops[c].animals.first { $0.id == entry.id }
-                emit(.coopLifecycle, severity: .low, details: coopFacts(c, action: "laid", eggID: eggID, animalID: entry.id, animalName: hen?.name))
-            }
-            if let visit = world.coops[c].collection, visit.minute == world.minute,
-               let i = world.people.firstIndex(where: { $0.id == visit.id && !$0.isDead && $0.kind == .adult }),
-               let home = world.houses.first(where: { $0.id == world.people[i].homeID }),
-               let coop = world.buildings.first(where: { $0.id == world.coops[c].buildingID }),
-               world.people[i].position == nil, world.people[i].journey == nil,
-               world.people[i].job == nil || world.people[i].job?.finished == true,
-               let outward = route(home.position, coop.position), let back = route(coop.position, home.position),
-               world.minute + Int(ceil(outward.minutes + back.minutes)) <= Balance.dinnerMinute {
+            layScheduledEggs(c)
+            let due = world.coops[c].collections.filter { $0.minute <= world.minute }
+                .sorted { $0.minute == $1.minute ? $0.id < $1.id : $0.minute < $1.minute }
+            for visit in due {
+                guard let i = world.people.firstIndex(where: { $0.id == visit.id && !$0.isDead && $0.kind == .adult }),
+                      let home = world.houses.first(where: { $0.id == world.people[i].homeID }),
+                      let coop = world.buildings.first(where: { $0.id == world.coops[c].buildingID }),
+                      let outward = route(home.position, coop.position), let back = route(coop.position, home.position),
+                      world.minute + Int(ceil(outward.minutes)) + Int(ceil(back.minutes)) <= Balance.dinnerMinute else {
+                    world.coops[c].collections.removeAll { $0.id == visit.id }
+                    continue
+                }
+                guard world.people[i].position == nil, world.people[i].journey == nil,
+                      world.people[i].job == nil || world.people[i].job?.finished == true else { continue }
+                world.coops[c].collections.removeAll { $0.id == visit.id }
                 world.people[i].position = home.position
                 if world.people[i].job == nil {
                     var job = World.Job(kind: .errand, buildingID: nil, skill: 0)

@@ -38,7 +38,7 @@ struct MapScene: NSViewRepresentable {
         view.onSelect = { selection = $0 }
         view.update(snapshot: snapshot, style: style)
         view.follow(id: followWorkerID, snapshot: snapshot)
-        if followQueen { view.followQueen(snapshot: snapshot) }
+        view.setQueenFollow(followQueen, snapshot: snapshot)
     }
 }
 
@@ -62,6 +62,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     private var lastMouse: NSPoint?
     private var dragged = false
     private var followID: ID?
+    private var isFollowingQueen = false
     var minimumZoom: Double = 9 / 1.7
     var maximumZoom: Double = 900
 
@@ -138,6 +139,9 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                 model.eulerAngles.y = CGFloat(atan2(direction.x, direction.y))
             }
         }
+        if isFollowingQueen, let queen = root.childNode(withName: "queen", recursively: false) {
+            centerCamera(x: queen.position.x, z: queen.position.z)
+        }
     }
 
     func follow(id: ID?, snapshot: WorldSnapshot) {
@@ -155,11 +159,21 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         followID = id
     }
 
-    func followQueen(snapshot: WorldSnapshot) {
-        guard let point = snapshot.castle.queenPosition, let camera = pointOfView else { return }
-        let carrier = scene?.rootNode.childNode(withName: "queen", recursively: false)?.presentation.position
-        camera.position = SCNVector3((carrier?.x ?? CGFloat(point.x)) + 18, camera.position.y,
-                                     (carrier?.z ?? CGFloat(point.y)) + 25)
+    func setQueenFollow(_ enabled: Bool, snapshot: WorldSnapshot) {
+        motionLock.lock()
+        defer { motionLock.unlock() }
+        isFollowingQueen = enabled
+        guard enabled else { return }
+        if let queen = scene?.rootNode.childNode(withName: "queen", recursively: false) {
+            centerCamera(x: queen.position.x, z: queen.position.z)
+        } else if let point = QueenNavigationDestination.mapPosition(in: snapshot) {
+            centerCamera(x: CGFloat(point.x), z: CGFloat(point.y))
+        }
+    }
+
+    private func centerCamera(x: CGFloat, z: CGFloat) {
+        guard let camera = pointOfView else { return }
+        camera.position = SCNVector3(x + 18, camera.position.y, z + 25)
     }
 
     override func mouseDown(with event: NSEvent) {

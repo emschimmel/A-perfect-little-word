@@ -408,9 +408,8 @@ to the decisions is checked:
   of food surplus that may not actually reach a market.
 - ❓ Movement and activities: adult move selection beyond D-427 Q11; chicken
   lay/collection and group-movement distributions; study-skill tie selection.
-- ❓ Housing-priority calibration and animal-route weights: the existing
-  values remain in place; D-428 leaves the animal distance weight unspecified.
-  The risk-level balance itself is confirmed by D-462.
+- ❓ Housing-priority calibration: the existing values remain in place. Animal
+  route weight is decided in D-474; the risk-level balance is confirmed by D-462.
 - Adult chronological age is not specified; the contract deliberately
   exposes no adult age. Decided-but-incomplete implementation is tracked
   separately with `TODO(implementation)` in GameCore.
@@ -421,6 +420,18 @@ Record answers here, newest first. All other roles treat this as final. Older ro
 
 | ID | Date | Decision | Replaces |
 |----|------|----------|----------|
+| D-480 | 2026-12-09 | Before 00:00, the queen makes a provisional work and food-wage estimate for the coming day using information available then, without anticipated purchases. This estimate determines that day's tax exemptions and does not commit or replace the actual morning work choice. Make the corresponding estimate after initial setup for day 1. | Clarifies D-245/D-246 and D-397 |
+| D-479 | 2026-12-09 | When a foraging chicken group's chosen movement direction is inaccessible, select another accessible direction. The group stays in place only if no direction is accessible. Existing house-proximity and obstacle constraints apply. | Clarifies D-409/D-410 |
+| D-478 | 2026-12-09 | Adults arriving at the same coop at exactly the same time collect in an order drawn from saved seeded game randomness. Each takes at most four available non-brooded eggs in that order. | Clarifies D-395 simultaneous collectors |
+| D-477 | 2026-12-09 | At each chicken-foraging movement moment, choose one group with equal seeded probability per group, regardless of its number of animals. Only the chosen group moves together, subject to existing movement constraints. | Clarifies D-409/D-410 |
+| D-476 | 2026-12-09 | Select egg-collection attempt times between 07:00 inclusive and 18:00 exclusive. A collector must be able to return home by the 18:00 evening meal (D-472). | Clarifies D-471 collection time |
+| D-475 | 2026-12-09 | A hen's daily egg, when laid, can be laid at a seeded randomly selected time anywhere in the 24-hour day, including at night. The existing daily laying chance is unchanged. | Replaces D-83 daytime-only laying |
+| D-474 | 2026-12-09 | For animal route selection, a step outside the animal's preferred house/building-adjacent zone has a 50% higher route cost. Cats and mice prefer the adjacent zone; other animals prefer the non-adjacent zone. This changes route choice, not walking speed. | Resolves D-428 route weight |
+| D-473 | 2026-12-09 | Each adult independently has a 50% chance per day per coop of being selected for an egg-collection attempt. Selection and visit time use seeded randomness; D-471/D-472 still apply. | Clarifies D-471 selection |
+| D-472 | 2026-12-09 | If an adult is busy at their selected egg-collection time, the visit waits until the activity ends. They then visit only if they can return home by the evening meal; otherwise the visit is skipped for that day. | Clarifies D-471 |
+| D-471 | 2026-12-09 | Each adult villager may visit each coop at most once per in-game day to collect eggs, at a randomly selected time. Multiple collectors are served in actual arrival order as in D-395. | Clarifies D-395 collection frequency |
+| D-470 | 2026-12-09 | A foraging hen and all her chicks always remain in one group. If the family contains more than three animals, that group may exceed three; other groups retain the maximum of three. When a group moves, its members move together. | Family-size exception to D-395/D-409 |
+| D-469 | 2026-12-09 | The second Mac is not involved in building or verifying the app and is not a completion requirement. Build and verify on the development Mac; the minimum supported macOS version remains unchanged. | Clarifies D-26/D-27 |
 | D-468 | 2026-12-09 | Treasury chest count uses the queen's cumulative earned coins: two base chests plus one per full 10,000 earned. Spending does not reduce this count; the queen's funds remain unlimited. This is presentation only. | Clarifies D-368/D-372 |
 | D-467 | 2026-12-09 | When the last seller sells out and leaves, the market closes immediately. | Clarifies D-354 market closure |
 | D-466 | 2026-12-09 | When a seller sells out, recompute market closing from the remaining sellers. A queen already waiting at the market waits until ten minutes before the newly computed closing time. | Clarifies D-354 market timing |

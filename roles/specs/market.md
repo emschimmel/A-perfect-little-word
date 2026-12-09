@@ -35,8 +35,7 @@ Status: `Decided` (D-51, D-388), related D-04/D-33
   market trades. A seller goes to the market closest to their home (walking
   time, lowest ID on ties); the seller living closest to a market has
   precedence there; the 10 places / 4 priority places apply per market. The
-  queen visits reachable markets sequentially under D-435–D-437; the engine's
-  sequential itinerary is not yet implemented.
+  queen visits reachable markets sequentially under D-435–D-437.
 - A seller who works at the market with goods offered qualifies for the
   day-end trading skill roll even if nothing sells; merely buying does not
   qualify (D-270/D-280).
@@ -130,17 +129,12 @@ Status: `Decided` (D-51, D-388), related D-04/D-33
   weighted by `1 + 0.01 * tradingSkill` per seller (D-356/D-362). Worker
   purchase ordering: first come, first served; ties random seeded (D-360).
 
-## Needed data-contract fields
-- market seller present / offers
-- active trade event or market activity state
-- per stall: seller, resource, amount offered and amount sold, so the overview
-  and bottom list can be filled
-- buyer presence and target stall, plus whether the queen has visited (optional;
-  the mockup animates these)
-- household resource delta/money delta (via simulation)
-
-These fields are not in `shared/data-contract.md` yet; propose a versioned
-addition rather than reading market state in the view.
+## Data contract
+Contract v15 exposes market opening status and, for each stall, its assigned
+seller, item and price. The App also uses worker location and journey fields to
+show sellers and goods only when the seller is present. Amounts offered and
+sold, and a buyer's target stall, are not exposed; any addition needs the
+agreed versioned contract process.
 
 ## D-433 priority places
 
@@ -150,7 +144,6 @@ present. If no matching seller is present, another seller without a place may
 use the unclaimed place first-come, first-served; free places are first-come,
 first-served too. Do not invent an arrival-time tiebreaker.
 
-The snapshot does not expose a seller-to-place/offer association. The App must
-not infer or claim which seller occupies which place; show allocation only after
-a versioned contract change exposes it. Market overview fields remain a
-versioned contract requirement (see above).
+The snapshot exposes the seller-to-place association through `MarketStallView`.
+Assignments and physical presence are distinct: a seller travelling to or from
+the market is not drawn at their assigned stall.

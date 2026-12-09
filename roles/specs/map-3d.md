@@ -20,7 +20,7 @@ Status: Decided (D-401). Scope: the village map view only.
 
 ## Not decided here
 
-Animation detail (walk cycles) and shadows are implementation choices; test on both Macs.
+Animation detail (walk cycles) and shadows are implementation choices; test on the development Mac (D-469).
 
 ## Sources
 

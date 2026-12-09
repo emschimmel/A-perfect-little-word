@@ -71,11 +71,12 @@ struct SceneBuilder {
         if let position = snapshot.castle.queenPosition {
             let queen = SCNNode(); queen.name = "queen"
             queen.position = SCNVector3(Float(position.x), 0, Float(position.y)); root.addChildNode(queen)
-            cylinder(queen, 0.2, 0.55, 0, 0.28, 0, Palette.color("#9b4aaf"))
+            let selectable = SCNNode(); selectable.name = "select:__queen__"; queen.addChildNode(selectable)
+            cylinder(selectable, 0.2, 0.55, 0, 0.28, 0, Palette.color("#9b4aaf"))
             let head = SCNNode(geometry: SCNSphere(radius: 0.19))
             head.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f2c9a2")
-            head.position = SCNVector3(0, 0.74, 0); queen.addChildNode(head)
-            cylinder(queen, 0.16, 0.09, 0, 0.94, 0, Palette.color("#e5b94c"))
+            head.position = SCNVector3(0, 0.74, 0); selectable.addChildNode(head)
+            cylinder(selectable, 0.16, 0.09, 0, 0.94, 0, Palette.color("#e5b94c"))
         }
         for animal in snapshot.animals {
             if let position = animal.position { animalFigure(root, animal: animal, position: position) }

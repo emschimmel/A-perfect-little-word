@@ -11,7 +11,7 @@ struct MarketInteriorTests {
         snapshot.buildings[0].type = .market
         snapshot.castle.queenTargetBuildingID = id
         let market = MarketInteriorBuilder(snapshot: snapshot, id: id, style: .lowPoly).build()
-        #expect(market.rootNode.childNode(withName: "queen", recursively: true) != nil)
+        #expect(market.rootNode.childNodes.filter { $0.name == "queen" }.count == 1)
         snapshot.castle.queenTargetBuildingID = snapshot.castle.id
         let empty = MarketInteriorBuilder(snapshot: snapshot, id: id, style: .lowPoly).build()
         #expect(empty.rootNode.childNode(withName: "queen", recursively: true) == nil)
@@ -47,6 +47,10 @@ struct MarketInteriorTests {
         var snapshot = try snapshot()
         snapshot.workers[0].position = nil
         snapshot.workers[0].insideBuildingID = 101
+        snapshot.workers[1].position = snapshot.buildings[0].position
+        snapshot.workers[1].workplaceID = 101
+        snapshot.workers[1].destination = nil
+        snapshot.workers[1].route = []
         for style in VisualStyle.allCases {
             let scene = MarketInteriorBuilder(snapshot: snapshot, id: 101, style: style).build()
             for i in 0..<10 {
@@ -84,10 +88,22 @@ struct MarketInteriorTests {
 
     @Test func assignedSellerIsNotAutomaticallyPresent() throws {
         var snapshot = try snapshot()
-        snapshot.workers[0].position = snapshot.buildings[0].position
+        snapshot.workers[0].position = snapshot.houses[0].position
         snapshot.workers[0].insideBuildingID = nil
         let away = MarketInteriorBuilder(snapshot: snapshot, id: 101, style: .lowPoly).build()
         #expect(away.rootNode.childNode(withName: "seller:1", recursively: true) == nil)
+        #expect(away.rootNode.childNode(withName: "stall:0:empty", recursively: true)?.childNode(withName: "goods:wood", recursively: true) == nil)
+        snapshot.workers[0].position = snapshot.buildings[0].position
+        snapshot.workers[0].workplaceID = 101
+        snapshot.workers[0].destination = nil
+        snapshot.workers[0].route = []
+        let outdoors = MarketInteriorBuilder(snapshot: snapshot, id: 101, style: .lowPoly).build()
+        #expect(outdoors.rootNode.childNode(withName: "stall:0:occupied", recursively: true)?.childNode(withName: "seller:1", recursively: true) != nil)
+        #expect(outdoors.rootNode.childNode(withName: "goods:wood", recursively: true) != nil)
+        snapshot.workers[0].destination = snapshot.houses[0].position
+        let departing = MarketInteriorBuilder(snapshot: snapshot, id: 101, style: .lowPoly).build()
+        #expect(departing.rootNode.childNode(withName: "seller:1", recursively: true) == nil)
+        snapshot.workers[0].destination = nil
         snapshot.workers[0].position = nil
         snapshot.workers[0].insideBuildingID = 101
         let present = MarketInteriorBuilder(snapshot: snapshot, id: 101, style: .lowPoly).build()

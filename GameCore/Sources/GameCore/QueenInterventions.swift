@@ -1,4 +1,20 @@
 extension GameEngine {
+    // Call once for an actual decision, not for forecasts or ongoing settings.
+    func queenDecisionStrictness() -> QueenStrictness {
+        let levels = QueenStrictness.allCases
+        let index = levels.firstIndex(of: world.strictness)!
+        guard index > 0, let jester = world.jesterState, jester.goodMood else {
+            return world.strictness
+        }
+        let cycleLength = Balance.jesterPerformanceMinutes + Balance.jesterRestMinutes
+        let nextStart = Balance.queenBreakfastMinute + (jester.cycle + 1) * cycleLength
+        let expired = jester.day == world.day
+            ? nextStart < Balance.queenBedtimeMinute && world.minute >= nextStart
+            : jester.day < world.day - 1 || world.minute >= Balance.queenBreakfastMinute
+        guard !expired, jester.day <= world.day else { return world.strictness }
+        return world.rng.nextUnit() < 0.05 ? levels[index - 1] : world.strictness
+    }
+
     // D-419: chronological adult ages are unavailable; equal adult lifetimes
     // are a deterministic proxy, not invented persisted ages.
     func economicPotential(_ person: World.Person) -> Int {
@@ -28,16 +44,17 @@ extension GameEngine {
         return invested * Balance.queenEconomicInvestedDayWeight + remaining * Balance.queenEconomicRemainingSchoolDayWeight
     }
 
-    func queenProtectsFamilyTransfer(_ child: World.Person) -> Bool {
-        guard world.strictness == .veryStrict || world.strictness == .extremelyStrict else { return false }
+    func queenProtectsFamilyTransfer(_ child: World.Person, strictness: QueenStrictness? = nil) -> Bool {
+        let level = strictness ?? world.strictness
+        guard level == .veryStrict || level == .extremelyStrict else { return false }
         let children = world.people.filter { !$0.isDead && $0.kind == .child }
         return childPotential(child) * children.count > children.reduce(0) { $0 + childPotential($1) }
     }
 
     // D-419/D-420: a newborn enters the existing D-92 selection pool at
     // skill zero; do not pretend it necessarily displaces an older child.
-    func queenWouldEndangerInvestedChild(home: World.House) -> Bool {
-        guard world.strictness == .extremelyStrict else { return false }
+    func queenWouldEndangerInvestedChild(home: World.House, strictness: QueenStrictness? = nil) -> Bool {
+        guard (strictness ?? world.strictness) == .extremelyStrict else { return false }
         let homeChildren = world.people.filter { !$0.isDead && $0.homeID == home.id && $0.kind == .child }
         guard homeChildren.count >= Balance.strictChildLimit else { return false }
         let zeroSkill = homeChildren.filter { $0.skills.reduce(0) { $0 + $1.level } == 0 }
@@ -94,6 +111,8 @@ extension GameEngine {
                     !world.pendingChildMoves.contains(where: { $0.childID == world.people[index].id })
                 }
                 guard children.count > Balance.strictChildLimit else { break }
+                let decision = queenDecisionStrictness()
+                guard decision == .veryStrict || decision == .extremelyStrict else { break }
                 let lowest = children.map { world.people[$0].skills.reduce(0) { $0 + $1.level } }.min()!
                 let tied = children.filter { world.people[$0].skills.reduce(0) { $0 + $1.level } == lowest }.sorted { world.people[$0].id < world.people[$1].id }
                 let i = tied[Int.random(in: tied.indices, using: &world.rng)]
@@ -122,17 +141,24 @@ extension GameEngine {
                     let chosen = ties[Int.random(in: ties.indices, using: &world.rng)]
                     world.pendingChildMoves.append(.init(childID: world.people[i].id, destinationID: world.houses[chosen].id))
                     emit(.queenIntervention, severity: .high, person: world.people[i], details: [EventFact(key: "action", text: "relocation", number: nil, entityID: world.houses[chosen].id)])
-                } else if world.strictness == .extremelyStrict {
+                } else if decision == .extremelyStrict {
                     let penalty = min(world.houses[h].budget, Balance.extremeChildPenalty)
                     world.houses[h].budget -= penalty; world.queenEarned += penalty
+                    handleDeathInventory(i)
                     world.people[i].isDead = true
+                    settleMarketReservationOnDeath(for: world.people[i].id)
                     emit(.queenIntervention, severity: .high, person: world.people[i], details: [EventFact(key: "action", text: "death", number: penalty, entityID: nil)])
                     emit(.villagerDeath, severity: .critical, person: world.people[i], cause: "queen intervention")
                     if world.people.allSatisfy(\.isDead) { world.gameOver = true; emit(.gameOver, severity: .critical); return }
                 } else {
-                    // TODO(implementation): reconcile D-427 Q3 acceleration
-                    // selection with D-94's child selection for intervention.
-                    let childID = world.people[i].id
+                    // D-427 Q3: accelerating a child is distinct from selecting
+                    // the least-skilled child for a transfer under D-94.
+                    let fastest = children.min { a, b in
+                        let aHighest = world.people[a].skills.map(\.level).max() ?? 0
+                        let bHighest = world.people[b].skills.map(\.level).max() ?? 0
+                        return aHighest == bHighest ? world.people[a].id < world.people[b].id : aHighest > bHighest
+                    }!
+                    let childID = world.people[fastest].id
                     world.acceleratedChildIDs?.append(childID)
                     break
                 }

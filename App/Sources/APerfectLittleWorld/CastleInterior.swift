@@ -55,6 +55,40 @@ enum QueenNavigationDestination: Equatable {
         default: return .workplace(id)
         }
     }
+
+    static func isInside(_ id: ID, in snapshot: WorldSnapshot) -> Bool {
+        snapshot.castle.queenPosition == nil && snapshot.castle.queenTargetBuildingID == id
+    }
+
+    static func mapPosition(in snapshot: WorldSnapshot) -> GridPoint? {
+        if let position = snapshot.castle.queenPosition { return position }
+        switch resolve(in: snapshot) {
+        case .castle: return snapshot.castle.position
+        case .house(let id): return snapshot.houses.first { $0.id == id }?.position
+        case .school(let id), .market(let id), .workplace(let id):
+            return snapshot.buildings.first { $0.id == id }?.position
+        case .outdoors, nil: return nil
+        }
+    }
+}
+
+struct QueenPopup: View {
+    @ObservedObject var controller: EngineController
+    @EnvironmentObject private var preferences: Preferences
+    @Environment(\.dismiss) private var dismiss
+    let openQueenDestination: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Text(controller.snapshot.queen.name).font(.title2.bold())
+                Spacer()
+                Button(preferences.text("Sluit")) { dismiss() }.keyboardShortcut(.cancelAction)
+            }
+            Button(preferences.text(controller.snapshot.castle.queenActivityText), action: openQueenDestination)
+                .disabled(QueenNavigationDestination.resolve(in: controller.snapshot) == nil)
+        }.padding(20).frame(minWidth: 360)
+    }
 }
 
 struct CastlePopup: View {
@@ -64,8 +98,16 @@ struct CastlePopup: View {
     let style: VisualStyle
     let openQueenDestination: (QueenNavigationDestination) -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var room: CastleRoom = .throneRoom
+    @State private var room: CastleRoom
     @State private var outside = false
+
+    init(controller: EngineController, style: VisualStyle, initialRoom: CastleRoom = .throneRoom,
+         openQueenDestination: @escaping (QueenNavigationDestination) -> Void) {
+        self.controller = controller
+        self.style = style
+        self.openQueenDestination = openQueenDestination
+        _room = State(initialValue: initialRoom)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {

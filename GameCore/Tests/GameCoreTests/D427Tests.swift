@@ -68,8 +68,9 @@ import Testing
         w.houses[0].food = 7; w.houses[0].budget = 11
         w.houses[1].food = 5; w.houses[1].budget = 3
         let e = GameEngine(world: w)
+        let budgets = e.world.houses.map(\.budget)
         e.resolveAdultMoves()
-        #expect(e.world.houses[0].food == 7 && e.world.houses[0].budget == 11)
-        #expect(e.world.houses[1].food == 5 && e.world.houses[1].budget == 3)
+        #expect(e.world.houses[0].food == 7 && e.world.houses[0].budget == budgets[0])
+        #expect(e.world.houses[1].food == 5 && e.world.houses[1].budget == budgets[1])
     }
 }

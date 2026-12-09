@@ -13,6 +13,14 @@ struct MarketInteriorPresentation {
     static func market(for id: ID, in snapshot: WorldSnapshot) -> MarketView? {
         snapshot.markets.first { $0.buildingID == id }
     }
+    static func presentSeller(_ sellerID: ID, at id: ID, in snapshot: WorldSnapshot) -> WorkerView? {
+        guard let market = snapshot.buildings.first(where: { $0.id == id && $0.type == .market }) else { return nil }
+        return snapshot.workers.first {
+            $0.id == sellerID && !$0.isDead &&
+                (($0.position == nil && $0.insideBuildingID == id) ||
+                 ($0.position == market.position && $0.workplaceID == id && $0.destination == nil && $0.route.isEmpty))
+        }
+    }
     static func sellerNames(for id: ID, in snapshot: WorldSnapshot) -> [String] {
         guard let market = market(for: id, in: snapshot) else { return [] }
         var seen: Set<ID> = []
@@ -56,8 +64,8 @@ struct MarketInteriorPopup: View {
                     if let market { Text(market.isOpen ? text("Open", "Open") : text("Closed", "Gesloten")) }
                 }.font(.caption)
                 if let market {
-                    Text(text("Stall assignments are for today; sellers appear only when the snapshot places them inside.",
-                              "Kraamindeling van vandaag; verkopers verschijnen alleen als de snapshot hen binnen plaatst."))
+                    Text(text("Stall assignments are for today; sellers appear only when present at the market.",
+                              "Kraamindeling van vandaag; verkopers verschijnen alleen wanneer zij op de markt aanwezig zijn."))
                         .font(.caption).foregroundStyle(.secondary)
                     ScrollView {
                         VStack(alignment: .leading, spacing: 3) {
@@ -120,27 +128,28 @@ struct MarketInteriorBuilder {
             for column in 0..<5 {
                 let index = row * 5 + column
                 let stallData = MarketInteriorPresentation.market(for: id, in: snapshot)?.stalls.first { $0.index == index }
-                let state = stallData.map { $0.sellerID == nil ? "empty" : "occupied" } ?? "unknown"
+                let person = stallData?.sellerID.flatMap { MarketInteriorPresentation.presentSeller($0, at: id, in: snapshot) }
+                let state = stallData == nil ? "unknown" : (person == nil ? "empty" : "occupied")
                 let group = SCNNode(); group.name = "stall:\(index):\(state)"
                 group.position = SCNVector3(Float(column - 2) * 2.7, 0, row == 0 ? -2.6 : 2.6)
                 if row == 1 { group.eulerAngles.y = .pi }
                 root.addChildNode(group)
                 stall(group, index: index)
-                if let stallData, let sellerID = stallData.sellerID {
-                    seller(group, id: sellerID)
+                if let stallData, let person {
+                    seller(group, person: person)
                     if let item = stallData.item { goods(group, item: item) }
                 }
             }
-            if snapshot.castle.queenTargetBuildingID == id {
-                let queen = SCNNode(); queen.name = "queen"
-                queen.position = SCNVector3(0, 0, 0)
-                root.addChildNode(queen)
-                box(queen, "queenBody", 0.4, 0.7, 0.3, 0, 0.35, 0, "#9772bf")
-                let head = SCNNode(geometry: SCNSphere(radius: 0.22))
-                head.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f0c9a6")
-                head.position = SCNVector3(0, 0.9, 0); queen.addChildNode(head)
-                box(queen, "queenCrown", 0.35, 0.13, 0.3, 0, 1.15, 0, "#efcb57")
-            }
+        }
+        if QueenNavigationDestination.isInside(id, in: snapshot) {
+            let queen = SCNNode(); queen.name = "queen"
+            queen.position = SCNVector3(0, 0, 0)
+            root.addChildNode(queen)
+            box(queen, "queenBody", 0.4, 0.7, 0.3, 0, 0.35, 0, "#9772bf")
+            let head = SCNNode(geometry: SCNSphere(radius: 0.22))
+            head.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f0c9a6")
+            head.position = SCNVector3(0, 0.9, 0); queen.addChildNode(head)
+            box(queen, "queenCrown", 0.35, 0.13, 0.3, 0, 1.15, 0, "#efcb57")
         }
         let dark = snapshot.dayProgress < 7.0 / 24 || snapshot.dayProgress >= 19.0 / 24
         for x: Float in [-7, 7] {
@@ -186,11 +195,8 @@ struct MarketInteriorBuilder {
             box(root, "freeSymbol", 0.35, 0.04, 0.12, 0, 1.5, 0.66, "#8e775f")
         }
     }
-    private func seller(_ root: SCNNode, id: ID) {
-        guard let person = snapshot.workers.first(where: {
-            $0.id == id && !$0.isDead && $0.position == nil && $0.insideBuildingID == self.id
-        }) else { return }
-        let group = SCNNode(); group.name = "seller:\(id)"; group.position = SCNVector3(0, 0, -0.75); root.addChildNode(group)
+    private func seller(_ root: SCNNode, person: WorkerView) {
+        let group = SCNNode(); group.name = "seller:\(person.id)"; group.position = SCNVector3(0, 0, -0.75); root.addChildNode(group)
         if person.kind == .child { group.scale = SCNVector3(0.75, 0.75, 0.75) }
         box(group, "sellerBody", 0.4, 0.7, 0.3, 0, 0.35, 0, "#5b8def")
         let head = SCNNode(geometry: SCNSphere(radius: 0.22)); head.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f0c9a6")

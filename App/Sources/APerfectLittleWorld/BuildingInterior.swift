@@ -204,10 +204,33 @@ struct BuildingInteriorBuilder {
         for (index, person) in visible.enumerated() {
             figure(root, person: person, index: index)
         }
+        if floor == 0 && QueenNavigationDestination.isInside(id, in: snapshot) {
+            Self.addVisitingQueen(to: root)
+        }
         camera(root)
         scene.isPaused = snapshot.isPaused
         Palette.apply(style: style, weather: .sunny, to: scene)
         return scene
+    }
+
+    static func addVisitingQueen(to root: SCNNode) {
+        let queen = SCNNode()
+        queen.name = "queen"
+        queen.position = SCNVector3(3.5, 0, 1.5)
+        func part(_ name: String, geometry: SCNGeometry, position: SCNVector3, color: String) {
+            let node = SCNNode(geometry: geometry)
+            node.name = name
+            node.position = position
+            node.geometry?.firstMaterial?.diffuse.contents = Palette.color(color)
+            queen.addChildNode(node)
+        }
+        part("queenBody", geometry: SCNBox(width: 0.4, height: 0.7, length: 0.3, chamferRadius: 0.03),
+             position: SCNVector3(0, 0.35, 0), color: "#9772bf")
+        part("queenHead", geometry: SCNSphere(radius: 0.22),
+             position: SCNVector3(0, 0.9, 0), color: "#f0c9a6")
+        part("queenCrown", geometry: SCNBox(width: 0.35, height: 0.13, length: 0.3, chamferRadius: 0.03),
+             position: SCNVector3(0, 1.15, 0), color: "#efcb57")
+        root.addChildNode(queen)
     }
     private func camera(_ root: SCNNode) {
         let camera = SCNCamera(); camera.usesOrthographicProjection = true; camera.orthographicScale = 7; camera.zFar = 100

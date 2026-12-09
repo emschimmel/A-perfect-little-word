@@ -19,7 +19,8 @@ import Testing
         e.advance(minutes: 1)
         #expect(e.world.people.first { $0.id == id }?.homeID == destination)
         #expect(e.world.houses[2].food == 0 && e.world.houses[2].budget == 0)
-        #expect(e.world.houses[0].food <= sourceFood && e.world.houses[0].budget >= sourceBudget)
+        #expect(e.world.houses[0].food <= sourceFood && e.world.houses[0].budget == sourceBudget - 1)
+        #expect(e.world.houses[2].housingTaxDebt == 1)
     }
 
     @Test func moverNeedsNoFoodOrMoneyAndTakesNone() {
@@ -27,7 +28,7 @@ import Testing
         let e = GameEngine(world: w)
         e.resolveAdultMoves()
         #expect(e.world.people[0].homeID == w.houses[2].id)
-        #expect(e.world.houses[0].food == 15 && e.world.houses[0].budget == 200)
+        #expect(e.world.houses[0].food == 15 && e.world.houses[0].budget == 198)
         #expect(e.world.houses[2].food == 0 && e.world.houses[2].budget == 0)
     }
 

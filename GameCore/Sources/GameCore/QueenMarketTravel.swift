@@ -9,7 +9,9 @@ extension GameEngine {
         let phase = elapsed % cycleLength
         let trip = world.queenMarketTrip
         let away = trip?.day == world.day &&
-            (trip?.phase == .outbound || trip?.phase == .waiting || trip?.phase == .returning)
+            (trip?.phase == .outbound || trip?.phase == .waiting || trip?.phase == .returning) ||
+            (world.queenVisitTrip?.day == world.day &&
+             [.outbound, .visiting, .returning].contains(world.queenVisitTrip?.phase))
         let queenRoom = world.queenCourt?.room ?? .throneRoom
         if world.jesterState?.day != world.day || world.jesterState?.cycle != cycle {
             var rng = SplitMix64.derived(seed: world.seed, world.day, cycle)
@@ -66,7 +68,9 @@ extension GameEngine {
         let now = (world.day - 1) * Balance.minutesPerDay + world.minute
         let trip = world.queenMarketTrip
         let away = trip?.day == world.day &&
-            (trip?.phase == .outbound || trip?.phase == .waiting || trip?.phase == .returning)
+            (trip?.phase == .outbound || trip?.phase == .waiting || trip?.phase == .returning) ||
+            (world.queenVisitTrip?.day == world.day &&
+             [.outbound, .visiting, .returning].contains(world.queenVisitTrip?.phase))
         var court = world.queenCourt ?? World.QueenCourt(
             room: .throneRoom, nextChange: nil, wasAway: false,
             rng: SplitMix64.derived(seed: world.seed, 0x4351))
@@ -178,26 +182,21 @@ extension GameEngine {
                       let market = world.buildings.first(where: { $0.id == day.buildingID }),
                       let outward = route(trip.position, market.position),
                       let back = route(market.position, world.main.position) else { return false }
-                return queenCanReachFirstMarket(close: day.closeMinute, outwardMinutes: Int(ceil(outward.minutes)),
-                                                returnMinutes: Int(ceil(back.minutes)))
+                let travel = Int(ceil(outward.minutes))
+                let departure = day.closeMinute - Balance.queenArrivalBeforeClose - travel
+                let earliestDeparture = world.minute + (world.castleBridge.state == .open ? 0 : Balance.bridgeTransitionMinutes)
+                return departure >= earliestDeparture &&
+                    queenCanReachFirstMarket(close: day.closeMinute, outwardMinutes: travel,
+                                             returnMinutes: Int(ceil(back.minutes)))
             }
             if queenMarketDay(trip.marketID).map({ !feasible($0) }) ?? true {
-                let alternatives = (world.marketDays ?? []).filter { day in
-                    guard day.buildingID != trip.marketID, feasible(day),
-                          let market = world.buildings.first(where: { $0.id == day.buildingID }),
-                          let outward = route(trip.position, market.position) else { return false }
-                    return day.closeMinute - Balance.queenArrivalBeforeClose - Int(ceil(outward.minutes)) - Balance.bridgeTransitionMinutes >= world.minute
-                }
+                let alternatives = (world.marketDays ?? []).filter { $0.buildingID != trip.marketID && feasible($0) }
                 trip.marketID = (alternatives.count == 1 ? alternatives.first : alternatives.randomElement(using: &world.rng))?.buildingID
             }
             guard let day = queenMarketDay(trip.marketID),
                   let market = world.buildings.first(where: { $0.id == trip.marketID }),
                   let outward = route(trip.position, market.position),
-                  let back = route(market.position, world.main.position),
-                  day.offers.contains(where: { $0.remaining > 0 }),
-                  queenCanReachFirstMarket(close: day.closeMinute,
-                                           outwardMinutes: Int(ceil(outward.minutes)),
-                                           returnMinutes: Int(ceil(back.minutes))) else {
+                  feasible(day) else {
                 trip.phase = .done
                 world.queenMarketTrip = trip
                 return

@@ -11,6 +11,9 @@ public final class GameEngine {
                 self.world.people[i].slipDelayUntil = min(until, now + Balance.slipTravelDelayMinutes)
             }
         }
+        if self.world.minute == 0 {
+            assessHousingTaxIfNeeded()
+        }
     }
 
     var departureMinute: Int {
@@ -67,6 +70,7 @@ public final class GameEngine {
             }
             if world.minute == Balance.minutesPerDay {
                 world.minute = Balance.minutesPerDay - 1
+                let unpaidWageForecast = forecastUnpaidWages(for: world.day + 1)
                 endWorkDay()
                 finishMarketDay()
                 finishFirstMarketWork()
@@ -75,6 +79,7 @@ public final class GameEngine {
                 world.queenSpentToday = 0
                 world.day += 1
                 world.minute = 0
+                updateVacantHouses()
                 world.dailyDataDay = world.day
                 for i in world.people.indices {
                     world.people[i].earnedYesterday = world.people[i].earnedToday
@@ -92,6 +97,7 @@ public final class GameEngine {
                 resolveChildMoves()
                 updateChildSafety(resolveAdoption: true)
                 if !world.gameOver { checkBirths(); evaluateChildInterventions() }
+                if !world.gameOver { assessHousingTaxIfNeeded(forecast: unpaidWageForecast) }
                 scheduleFirstMarketIfNeeded()
             } else if world.minute == Balance.breakfastMinute {
                 meal(isBreakfast: true, queenAlreadyFed: true)
@@ -101,7 +107,10 @@ public final class GameEngine {
             } else if world.minute > departureMinute && world.minute <= Balance.dinnerMinute {
                 advanceWorkMinute()
                 allocateWorkplaceTools()
-                advanceQueenMarketTravel()
+                advanceQueenVisit()
+                if world.queenVisitTrip?.day != world.day || world.queenVisitTrip?.phase == .done {
+                    advanceQueenMarketTravel()
+                }
                 advanceMarketMinute()
                 finishQueenMarketMinute()
                 if world.minute == Balance.dinnerMinute {
@@ -110,6 +119,13 @@ public final class GameEngine {
                 }
             }
             if !world.gameOver { advanceQueenCourt(); advanceJester(); advanceCoops(); advanceAnimals(); updateChildSafety(resolveAdoption: false); updateVacantHouses() }
+            if !world.gameOver && world.minute > Balance.dinnerMinute {
+                retryUnpaidFoodWagesIfFundable()
+            }
+            if !world.gameOver, var prohibitions = world.foodWageProhibitions, !prohibitions.isEmpty {
+                liftFundableFoodWageProhibitions(&prohibitions)
+                world.foodWageProhibitions = prohibitions
+            }
         }
         return snapshot
     }
@@ -187,7 +203,9 @@ public final class GameEngine {
                 world.people[index].missedMeals += 1
                 let person = world.people[index]
                 if person.missedMeals >= Balance.fatalMissedMeals {
+                    handleDeathInventory(index)
                     world.people[index].isDead = true
+                    settleMarketReservationOnDeath(for: world.people[index].id)
                     emit(.villagerDeath, severity: .critical, person: person, cause: "starvation")
                     if world.people.allSatisfy(\.isDead) {
                         world.gameOver = true

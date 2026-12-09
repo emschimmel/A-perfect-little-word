@@ -61,7 +61,8 @@ additional edit controls are not decisions about finished-game actions.
 The project is developed on **two Macs** (designer's and front-end developer's)
 and shared through a **private git remote** (decision D-26). The game itself makes
 no network calls, saves are local to each machine, and nothing is published
-publicly. Both Macs are targets and run macOS 14 or newer (D-27).
+publicly. Building and verification use only the development Mac (D-469);
+the app supports macOS 14 or newer (D-27).
 
 ## Ground rules for everyone
 

@@ -90,10 +90,12 @@ import Testing
         w.people[0].position = market.position
         let e = GameEngine(world: w)
         e.prepareMarketDay()
+        e.refreshMarketStalls()
+        let startingBudget = e.world.houses[1].budget
         e.world.people[2].position = market.position
         e.buyFood(2)
         #expect(e.world.people[2].carriedTools == [.pickaxe])
-        #expect(e.world.houses[1].budget == 100)
+        #expect(e.world.houses[1].budget == startingBudget - 300)
         #expect(e.world.marketDay?.offers.first?.remaining == 1)
     }
     @Test func craftspersonProducesNeededTools() {

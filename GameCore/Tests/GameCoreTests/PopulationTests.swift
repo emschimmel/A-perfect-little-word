@@ -18,7 +18,7 @@ import Testing
         #expect(baby.kind == .child)
         #expect(baby.homeID == engine.world.houses[0].id)
         #expect(engine.world.houses[0].food == 30)
-        #expect(engine.world.houses[0].budget == 200)
+        #expect(engine.world.houses[0].budget == 198)
         #expect(engine.snapshot.workers.first { $0.id == baby.id }?.age == 0)
         #expect(engine.world.events.last?.kind == .birth)
         let names = engine.world.people.map { $0.name.lowercased() } + engine.world.houses.map { $0.name.lowercased() } + engine.world.buildings.map { $0.name.lowercased() } + [engine.world.main.name.lowercased(), engine.world.villageName.lowercased(), engine.world.queenName.lowercased()]
@@ -59,8 +59,8 @@ import Testing
         let engine = GameEngine(world: world)
         engine.advance(minutes: 1)
         #expect(engine.world.people[0].homeID == world.houses[1].id)
-        #expect(engine.world.houses[1].budget == 100)
-        #expect(engine.world.queenEarned == 100)
+        #expect(engine.world.houses[1].budget == 98)
+        #expect(engine.world.queenEarned == 102)
         #expect(engine.world.events.contains { $0.kind == .adoption })
         #expect(!engine.world.people[0].isDead)
     }

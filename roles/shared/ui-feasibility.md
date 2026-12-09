@@ -135,7 +135,7 @@ decision or prerequisite.
 | App icon / default size | ✅ | icon file added by the build script |
 | Relaunch shows the same view | ✅ | snapshot from persistence; no extra UI state |
 | UI never reads SQLite or rules | ✅ | contract supports it |
-| Target OS | ✅ | macOS 14+ on both Macs (planning Mac: 26.6.2; front-end Mac: 14+) |
+| Target OS | ✅ | macOS 14+; building and verification are on the development Mac only (D-469) |
 
 ## Adjustments applied to the project
 

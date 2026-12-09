@@ -43,6 +43,17 @@ public struct World: Codable, Sendable {
         var tools: [Tool] = []
     }
 
+    struct HousingTaxAssessment: Codable, Sendable {
+        var personID: ID
+        var houseID: ID
+        var wageExempt: Bool
+    }
+
+    struct HouseholdFoodWageCredit: Codable, Sendable {
+        var houseID: ID
+        var amount: Int
+    }
+
     struct SkillProgress: Codable, Sendable {
         var skill: Skill
         var progress: Int
@@ -54,6 +65,7 @@ public struct World: Codable, Sendable {
         var position: GridPoint
         var food: Int
         var budget: Int
+        var housingTaxDebt: Int? = nil
         var level = Balance.starterLevel
         var wood = 0
         var iron = 0
@@ -194,6 +206,13 @@ public struct World: Codable, Sendable {
     var strictness: QueenStrictness = .friendly
     var pendingChildMoves: [PendingChildMove] = []
     var queenEarned = 0
+    var housingTaxAssessedDay: Int? = nil
+    var housingTaxAssessments: [HousingTaxAssessment]? = nil
+    var housingTaxExemptionsResolved: Bool? = nil
+    var foodWagePaidIDs: [ID]? = nil
+    var foodWageCredits: [HouseholdFoodWageCredit]? = nil
+    var foodWageProhibitions: [FoodWageProfessionProhibition]? = nil
+    var queenDinnerPaidDay: Int? = nil
     var queenSpent = 0
     var queenSpentToday = 0
     var queenWood = 0
@@ -215,6 +234,18 @@ public struct World: Codable, Sendable {
     }
     // Optional for saves created before queen travel was tracked.
     var queenMarketTrip: QueenMarketTrip? = nil
+    struct QueenVisitTrip: Codable, Sendable {
+        enum Phase: String, Codable, Sendable { case openingBridge, outbound, visiting, returning, done }
+        var day: Int
+        var phase: Phase
+        var buildingID: ID?
+        var position: GridPoint
+        var journey: Journey?
+        var duration: Int
+        var visitEnd: Int?
+        var bridgeRequested = false
+    }
+    var queenVisitTrip: QueenVisitTrip? = nil
     struct QueenCourt: Codable, Sendable {
         var room: CastleRoom
         var nextChange: Int?
@@ -460,7 +491,7 @@ public struct World: Codable, Sendable {
         return risk * risk * risk / (Balance.riskEffectReference * Balance.riskEffectReference)
     }
 
-    private func workerView(_ person: Person, weather: Weather) -> WorkerView {
+    func workerView(_ person: Person, weather: Weather) -> WorkerView {
         let home = houses.first { $0.id == person.homeID }
         let age: Int? = person.kind == .child ? person.skills.map(\.level).max() ?? 0 : nil
         let activity: WorkerActivity
@@ -591,29 +622,35 @@ public struct World: Codable, Sendable {
             hasFallenLeaves: season == .autumn, hasBirdNests: season == .spring,
             hasPondSwimmers: season == .summer, babyAnimalBoost: season == .spring)
         let trip = queenMarketTrip.flatMap { $0.day == day ? $0 : nil }
+        let visit = queenVisitTrip.flatMap { $0.day == day ? $0 : nil }
+        let visiting = visit?.phase == .visiting
+        let visitOutdoors = visit?.phase == .outbound || visit?.phase == .returning
         let queenMarket = trip?.phase == .waiting ? buildings.first { $0.id == trip?.marketID } : nil
-        let queenJourney = trip?.journey
+        let queenJourney = visitOutdoors ? visit?.journey : trip?.journey
+        let queenPosition = visitOutdoors ? visit?.position : trip?.position
+        let outbound = visit?.phase == .outbound || (!visitOutdoors && trip?.phase == .outbound)
+        let returning = visit?.phase == .returning || (!visitOutdoors && trip?.phase == .returning)
         var queenRoutePoints = queenJourney.map { Array($0.points[max(0, $0.next - 1)...]) }
         var queenRouteTiming = routeTimes(queenJourney)
-        if trip?.phase == .outbound && trip?.position == main.position && queenJourney?.remainingOnEdge == 0 && castleBridge.state != .open {
-            queenRoutePoints = trip.map { [$0.position] }
+        if outbound && queenPosition == main.position && queenJourney?.remainingOnEdge == 0 && castleBridge.state != .open {
+            queenRoutePoints = queenPosition.map { [$0] }
             queenRouteTiming = (0, [])
-        } else if trip?.phase == .returning && castleBridge.state != .open,
+        } else if returning && castleBridge.state != .open,
                   let points = queenRoutePoints, points.last == main.position {
             queenRoutePoints = Array(points.dropLast())
             queenRouteTiming.steps = Array(queenRouteTiming.steps.prefix(max(0, points.count - 2)))
         }
-        let queenOutdoors = trip?.phase == .outbound || trip?.phase == .returning
+        let queenOutdoors = visitOutdoors || trip?.phase == .outbound || trip?.phase == .returning
         let queenRoom: CastleRoom = {
             if minute < Balance.queenBreakfastMinute || minute >= Balance.queenBedtimeMinute { return .bedroom }
             if minute < Balance.queenEarliestDepartureMinute ||
                 (minute >= Balance.dinnerMinute && minute < Balance.queenDinnerEndMinute) { return .diningHall }
             return queenCourt?.room ?? .throneRoom
         }()
-        let activity = queenOutdoors ? "Travelling" : (queenMarket != nil ? "At market" :
+        let activity = queenOutdoors ? "Travelling" : (visiting ? "Visiting" : (queenMarket != nil ? "At market" :
             (minute < Balance.queenBreakfastMinute || minute >= Balance.queenBedtimeMinute ? "Sleeping" :
                 ((minute >= Balance.queenBreakfastMinute && minute < Balance.queenEarliestDepartureMinute) ||
-                 (minute >= Balance.dinnerMinute && minute < Balance.queenDinnerEndMinute) ? "Eating" : "At home")))
+                 (minute >= Balance.dinnerMinute && minute < Balance.queenDinnerEndMinute) ? "Eating" : "At home"))))
         let absoluteMinute = (day - 1) * Balance.minutesPerDay + minute
         let bridgeLeft = castleBridge.state == .open ? max(0, (castleBridge.openUntil ?? absoluteMinute) - absoluteMinute) : 0
         let jester: JesterView = {
@@ -631,7 +668,7 @@ public struct World: Codable, Sendable {
                               cycleIndex: state.cycle, minutesIntoCycle: phase)
         }()
         let castle = CastleView(id: main.id, name: main.name, level: mainLevel, position: main.position, bridge: castleBridge.state, bridgeMinutesLeft: bridgeLeft, queenRoom: queenRoom,
-            queenActivityText: activity, queenTargetBuildingID: queenMarket?.id,
+            queenActivityText: activity, queenTargetBuildingID: visiting ? visit?.buildingID : queenMarket?.id,
             rooms: CastleRoom.allCases.map { room in
                 let staff: [CastleStaffView]
                 switch room {
@@ -644,7 +681,7 @@ public struct World: Codable, Sendable {
                 return CastleRoomView(room: room, staff: staff, chestCount: chestCount)
             },
             jester: jester, appearance: main.appearance ?? appearance,
-            queenPosition: queenOutdoors ? trip?.position : nil,
+            queenPosition: queenOutdoors ? queenPosition : nil,
             queenRoute: queenOutdoors ? queenRoutePoints : nil,
             queenRouteProgress: queenOutdoors ? queenRouteTiming.progress : nil,
             queenRouteStepMinutes: queenOutdoors ? queenRouteTiming.steps : nil)
@@ -656,10 +693,16 @@ public struct World: Codable, Sendable {
             markets: buildings.filter { $0.type == .market }.sorted { $0.id < $1.id }.map { market in
                 // Offers belong to the market day of this building (D-434).
                 let day = (marketDays ?? []).first { $0.buildingID == market.id }
+                let presentSeller = day?.offers.contains { offer in
+                    offer.remaining > 0 && (day?.dynamicStalls != true || offer.stall != nil) && people.contains {
+                        $0.id == offer.sellerID && !$0.isDead && $0.position == market.position &&
+                            $0.journey == nil && $0.job?.finished == false
+                    }
+                } ?? false
                 return MarketView(id: market.id, buildingID: market.id, prices: day?.offers.map {
                     ItemPrice(item: $0.resource.rawValue, price: $0.price)
                 } ?? [], workerIDs: day?.offers.map(\.sellerID) ?? [],
-                    isOpen: day != nil && minute >= Balance.workStartMinute && minute < (day?.closeMinute ?? 0), unusedDays: market.unusedDays,
+                    isOpen: presentSeller && minute >= Balance.workStartMinute && minute < (day?.closeMinute ?? 0), unusedDays: market.unusedDays,
                     stalls: (0..<Balance.marketOfferSlots).map { index in
                         let offer = day?.offers.first { $0.stall == index && $0.remaining > 0 }
                         return MarketStallView(index: index,

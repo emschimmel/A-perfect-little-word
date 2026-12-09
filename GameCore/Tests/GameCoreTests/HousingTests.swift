@@ -16,7 +16,7 @@ import Testing
         #expect(!engine.world.houses.contains { $0.id == w.houses[0].id })
         #expect(engine.world.queenFood == food + houseFood)
         #expect(engine.world.queenWood == 7 && engine.world.queenGoods == 2)
-        #expect(engine.world.queenEarned == 200)
+        #expect(engine.world.queenEarned == 206)
     }
     @Test func assignedChildPreventsVacancy() {
         var w = World(seed: 24)

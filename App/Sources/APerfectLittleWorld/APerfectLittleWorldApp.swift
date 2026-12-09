@@ -64,7 +64,8 @@ struct ContentView: View {
     @State private var visualStyle: VisualStyle = .lowPoly
     @State private var selection: String?
     @State private var showCastle = false
-    @State private var pendingQueenDestination: QueenNavigationDestination?
+    @State private var showQueen = false
+    @State private var pendingQueenNavigation = false
     @State private var queenDestination: QueenNavigationDestination?
     @State private var showQueenDestination = false
     @State private var showDetails = false
@@ -172,6 +173,7 @@ struct ContentView: View {
         }
         .onChange(of: selection) { _, value in
             if value == "__castle__" { showCastle = true; selection = nil }
+            else if value == "__queen__" { showQueen = true; selection = nil }
             else if value != nil { showDetails = true }
         }
         .sheet(isPresented: $showDetails, onDismiss: { selection = nil }) {
@@ -185,25 +187,22 @@ struct ContentView: View {
                 }
             }
         }
-        .sheet(isPresented: $showCastle, onDismiss: {
-            if let pendingQueenDestination {
-                if pendingQueenDestination == .outdoors {
-                    followWorkerID = nil
-                    followQueen = true
-                    section = .map
-                } else {
-                    queenDestination = pendingQueenDestination
-                    showQueenDestination = true
-                }
-                self.pendingQueenDestination = nil
-            }
-        }) {
-            CastlePopup(controller: controller, style: visualStyle) { destination in
-                pendingQueenDestination = destination
+        .sheet(isPresented: $showCastle, onDismiss: finishQueenNavigation) {
+            CastlePopup(controller: controller, style: visualStyle) { _ in
+                pendingQueenNavigation = true
                 showCastle = false
             }
         }
-        .sheet(isPresented: $showQueenDestination, onDismiss: { queenDestination = nil }) {
+        .sheet(isPresented: $showQueen, onDismiss: finishQueenNavigation) {
+            QueenPopup(controller: controller) {
+                pendingQueenNavigation = true
+                showQueen = false
+            }
+        }
+        .sheet(isPresented: $showQueenDestination, onDismiss: {
+            queenDestination = nil
+            finishQueenNavigation()
+        }) {
             switch queenDestination {
             case .house(let id):
                 BuildingInteriorPopup(controller: controller, id: id, isSchool: false, style: visualStyle)
@@ -212,8 +211,14 @@ struct ContentView: View {
             case .market(let id):
                 MarketInteriorPopup(controller: controller, id: id, style: visualStyle)
             case .workplace(let id):
-                WorkplaceInteriorPopup(controller: controller, id: id, style: visualStyle)
-            case .castle, .outdoors, nil:
+                WorkplaceInteriorPopup(controller: controller, id: id, style: visualStyle,
+                                       initialBarn: snapshot.buildings.first(where: { $0.id == id })?.type == .farmAnimals)
+            case .castle(let room):
+                CastlePopup(controller: controller, style: visualStyle, initialRoom: room) { _ in
+                    pendingQueenNavigation = true
+                    showQueenDestination = false
+                }
+            case .outdoors, nil:
                 EmptyView()
             }
         }
@@ -222,6 +227,21 @@ struct ContentView: View {
         }
         .sheet(isPresented: $showSettings) {
             SettingsSheet(controller: controller, style: $visualStyle)
+        }
+    }
+
+    private func finishQueenNavigation() {
+        guard pendingQueenNavigation else { return }
+        pendingQueenNavigation = false
+        guard let destination = QueenNavigationDestination.resolve(in: snapshot) else { return }
+        followWorkerID = nil
+        if destination == .outdoors {
+            followQueen = true
+            section = .map
+        } else {
+            followQueen = false
+            queenDestination = destination
+            showQueenDestination = true
         }
     }
 }

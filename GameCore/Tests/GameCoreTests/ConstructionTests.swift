@@ -8,9 +8,10 @@ import Testing
         w.firstMarketEligibleDay = nil
         w.houses[0].wood = 20; w.houses[0].iron = 10; w.houses[0].bricks = 10
         let e = GameEngine(world: w)
+        let startingBudget = e.world.houses[0].budget
         let project = e.prepareConstruction(for: e.world.people[0])!
         #expect(project.payerHouseID == w.houses[0].id)
-        #expect(e.world.houses[0].budget == 180)
+        #expect(e.world.houses[0].budget == startingBudget - 20)
         #expect(e.world.houses[0].wood == 0 && e.world.houses[0].iron == 0 && e.world.houses[0].bricks == 0)
         e.world.people[0].job = .init(kind: .builder, buildingID: project.building.id, skill: 5)
         e.world.people[0].workedToday = true
@@ -245,10 +246,12 @@ import Testing
         w.people[0].position = market.position
         let e = GameEngine(world: w)
         e.prepareMarketDay()
+        e.refreshMarketStalls()
+        let startingBudget = e.world.houses[1].budget
         e.world.people[2].position = market.position
         e.buyFood(2)
         #expect(e.world.people[2].carriedBricks == 2)
-        #expect(e.world.houses[1].budget == 100)
+        #expect(e.world.houses[1].budget == startingBudget - 600)
         #expect(e.world.marketDay?.offers.first?.remaining == 0)
     }
     @Test func farmUpgradeRequiresFixedFence() {
