@@ -408,9 +408,9 @@ to the decisions is checked:
   of food surplus that may not actually reach a market.
 - ❓ Movement and activities: adult move selection beyond D-427 Q11; chicken
   lay/collection and group-movement distributions; study-skill tie selection.
-- ❓ Risk and animal-route weights: the existing values remain in place;
-  D-424/D-427 defer risk calibration until after playtesting, and D-428
-  leaves the animal distance weight unspecified.
+- ❓ Housing-priority calibration and animal-route weights: the existing
+  values remain in place; D-428 leaves the animal distance weight unspecified.
+  The risk-level balance itself is confirmed by D-462.
 - Adult chronological age is not specified; the contract deliberately
   exposes no adult age. Decided-but-incomplete implementation is tracked
   separately with `TODO(implementation)` in GameCore.
@@ -421,6 +421,7 @@ Record answers here, newest first. All other roles treat this as final. Older ro
 
 | ID | Date | Decision | Replaces |
 |----|------|----------|----------|
+| D-462 | 2026-12-09 | The existing risk-level balance was already agreed during development and is fixed for v1. Keep the current nonlinear risk effect, birth and food-tolerance values, and builder skill margin; playtesting verifies behavior rather than reopening the balance decision. Changes require a new designer decision. | Clarifies D-424/D-427 Q4 |
 | D-461 | 2026-12-08 | For a non-market visit, the queen chooses randomly among all eligible buildings. | D-454 visit destination |
 | D-460 | 2026-12-08 | If nobody is inside when the queen arrives for a non-market visit, she returns home; the attempted visit counts as that day's visit. | D-459 empty on arrival |
 | D-459 | 2026-12-08 | The queen may visit a house, school or workplace only when at least one resident or worker is inside. | D-454 visit eligibility |

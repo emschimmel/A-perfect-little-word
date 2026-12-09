@@ -203,13 +203,13 @@ public enum Balance {
     static let riskWeightScale = 10_000
     static let riskGeneralWeights = [3300, 2833, 2367, 1900, 1433, 967, 500]
     static let riskHouseholdWeights = [5000, 4417, 3833, 3250, 2667, 2083, 1500]
-    // TODO(design): calibrate risk effects; no change when effective risk is zero.
+    // D-462: agreed v1 risk effects; no change when effective risk is zero.
     static let riskBirthChancePerLevel = 0.20
     static let riskFoodTolerancePerLevel = 0.20
     static let riskBuildFoodTolerancePerLevel = 0.17
     static let riskJobFoodTolerancePerLevel = 0.15
     static let riskUpgradeEarlySlotsPerLevel = 0.21
-    // TODO(design): nonlinear effects keep a strict queen near the zero-risk baseline.
+    // D-462: retain the nonlinear effect used by World.riskEffect(for:).
     static let riskEffectReference = 4.98 // D-417: 6 × (0.33 + 0.50)
     static let riskBuildSkillMarginPerLevel = 1.0
     // D-421: TODO(design): calibrate the point at which housing outranks

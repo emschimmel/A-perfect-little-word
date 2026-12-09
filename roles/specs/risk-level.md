@@ -1,7 +1,8 @@
 # Risk level (D-417)
 
-Status: `Decided` for structure and weights; per-level effect numbers are calibrated
-against the target below. D-424 stops further tuning until playtesting.
+Status: `Decided`. The risk-level balance was agreed during development and is
+fixed for v1 (D-462). Playtesting verifies the behavior; any change requires a
+new designer decision.
 
 ## Settings
 | Setting | Where | Steps | Default |
@@ -60,10 +61,14 @@ Maximum general and household risk with the friendliest queen: about
 **4 new children and about 3 deaths from too little food in 100 days** (D-424, lowered from 10 / 5).
 Strict queens reduce the effective risk through the weights above.
 
-## Open (TODO(design))
-- Exact per-level mapping from effective risk to birth, food tolerance and skill
-  margin (revisit after playtesting).
-- The lowest acceptable build skill.
+## Decisions and follow-up
+- **Lowest build skill:** an adult can build from building-efficiency level 1
+  (D-77/D-343). Higher risk does not permit level 0.
+- **Builder margin:** the retained margin is one skill level per effective risk
+  step (D-427 Q10). The current implementation applies it to its nonlinear
+  risk effect, rather than directly to the slider setting.
+- **Birth and food effects:** the existing risk-effect formula and values are
+  the agreed v1 balance (D-462). They are not an open design question.
 
 ## Contract
 Risk levels (general and per house) must be in the snapshot and the save: contract

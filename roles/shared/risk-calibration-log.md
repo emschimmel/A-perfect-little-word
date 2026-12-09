@@ -1,6 +1,6 @@
 # Risk calibration log
 
-**Status: stopped, D-424; D-425 adopts iteration 8's housing-priority relaxation.** No further calibration until playtesting; first-market and masonry prerequisites remain permitted (D-423).
+**Status: stopped, D-424; D-425 adopts iteration 8's housing-priority relaxation.** D-462 confirms the existing risk-level balance for v1; playtesting verifies it and changes require a new designer decision. First-market and masonry prerequisites remain permitted (D-423).
 
 **Current hypothesis:** Housing upgrades and competition between food and materials limit births; new houses require a safe adult move to create a usable birth slot. The retained configuration averages 3.5 births and 2.5 starvation deaths, within the D-424 acceptance ranges.
 

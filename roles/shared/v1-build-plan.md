@@ -85,7 +85,7 @@ Exit: build ok, contract tests pass (plain `swift test` fails without these flag
 
 ## 2. Balance and rules in code (simulation developer, `GameCore`) — 🔶 mostly done
 
-Done: `Balance.swift`, `SeededRandom.swift` (SplitMix64), `WorldCalendar.swift` (seasons, weather, temperature, slip chance, D-402), `WorkRules.swift`. Still to do: remaining balance numbers (some are `TODO(design)`), tuning after playtests.
+Done: `Balance.swift`, `SeededRandom.swift` (SplitMix64), `WorldCalendar.swift` (seasons, weather, temperature, slip chance, D-402), `WorkRules.swift`. The risk-level balance is fixed for v1 (D-462); other `TODO(design)` choices still need review and playtests verify the agreed behavior.
 
 AI prompt: "Read AGENTS.md, roles/02-simulation-developer.md, roles/specs/README.md
 and the decision log. In `GameCore/Sources/GameCore` add `Balance.swift` with
@@ -114,8 +114,8 @@ mice and chickens (partly), funded builder projects, road-frontage building,
 upgrades, tool crafting/trading, house vacancy collapse.
 Open: queen job overrides, tool-demand priority, need-based workplace
 construction and capacity, child acceleration selection, and chicken foraging
-edge cases. Remaining `TODO(design)` entries include risk calibration after
-playtesting, animal-route weighting and some assignment and purchasing details;
+edge cases. Remaining `TODO(design)` entries include housing-priority
+calibration, animal-route weighting and some assignment and purchasing details;
 do not confuse these with decided `TODO(implementation)` items.
 
 ## 4. Persistence — 🔶 in progress (wired to the app)
