@@ -520,11 +520,6 @@ extension GameEngine {
             var job = World.Job(kind: chosen.kind, buildingID: chosen.building?.id, skill: chosen.level)
             if chosen.kind == .craftWood && chosen.level >= Balance.fenceCraftMinimumSkill && farmItemDemand(.fence) { job.productFarmItem = .fence }
             if chosen.kind == .craftStone && !needsBricks && chosen.level >= Balance.grindingStoneCraftMinimumSkill && farmItemDemand(.grindingStone) { job.productFarmItem = .grindingStone }
-            if chosen.kind == .craftIron {
-                job.productTool = world.people.sorted(by: { $0.id < $1.id }).compactMap { person in
-                    person.isDead ? nil : demandedTool(for: person)
-                }.first { $0.minimumSkill <= chosen.level }
-            }
             if chosen.kind == .farm || [.craftWood, .craftIron, .craftStone].contains(chosen.kind) {
                 guard let building = chosen.building,
                       let output = WorkRules.output(chosen.kind == .farm ? .farm : .craft,
@@ -549,6 +544,11 @@ extension GameEngine {
                 emit(.queenIntervention, severity: .high, person: person,
                      details: [EventFact(key: "activity", text: chosen.kind.rawValue, number: nil, entityID: chosen.building?.id)])
             }
+        }
+        for i in world.people.indices.sorted(by: { world.people[$0].id < world.people[$1].id }) {
+            guard !world.people[i].isDead, let job = world.people[i].job, job.kind == .craftIron else { continue }
+            let tool = preferredToolDemand(for: world.people[i], craftSkill: job.skill)
+            world.people[i].job?.productTool = tool
         }
         for person in world.people.sorted(by: { $0.id < $1.id }) {
             guard !person.isDead, let job = person.job else { continue }

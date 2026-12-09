@@ -145,8 +145,7 @@ import Testing
         e.recordWorkplaceCapacityDemand()
         let data = try JSONEncoder().encode(e.world)
         let reloaded = GameEngine(world: try JSONDecoder().decode(World.self, from: data))
+        #expect(e.world.workplaceDemandStreaks != nil)
         #expect(reloaded.world.workplaceDemandStreaks == e.world.workplaceDemandStreaks)
-        // Persisting needs World.workplaceDemandStreaks to be a stored property.
-        #expect(WorkplaceCapacity.streaksPersisted == (e.world.workplaceDemandStreaks != nil))
     }
 }
