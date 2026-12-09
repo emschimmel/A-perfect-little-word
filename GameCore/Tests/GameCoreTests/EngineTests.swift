@@ -41,8 +41,10 @@ import Testing
         #expect(engine.snapshot.queen.food == 100)
         engine.advance(minutes: 1)
         #expect(engine.snapshot.houses.allSatisfy { $0.inventory[0].amount == 20 })
+        #expect(engine.snapshot.queen.food == 100)
+        engine.advance(minutes: Balance.queenBreakfastMinute - Balance.breakfastMinute)
         #expect(engine.snapshot.queen.food == 90)
-        engine.advance(minutes: Balance.dinnerMinute - Balance.breakfastMinute)
+        engine.advance(minutes: Balance.dinnerMinute - Balance.queenBreakfastMinute)
         #expect(engine.snapshot.houses.allSatisfy { $0.inventory[0].amount == 10 })
         engine.advance(minutes: Balance.minutesPerDay * 30)
         #expect(engine.snapshot.isGameOver)
@@ -67,6 +69,8 @@ import Testing
         #expect(engine.world.people[0].missedMeals == 0)
         #expect(engine.world.people[1].missedMeals == 1)
         #expect(engine.world.houses[0].food == 0)
+        #expect(engine.world.queenFood == 3)
+        engine.advance(minutes: Balance.queenBreakfastMinute - Balance.breakfastMinute)
         #expect(engine.world.queenFood == 0)
         #expect(engine.world.events.contains { $0.kind == .starvationRecovery })
         var childWorld = World(seed: 22)
@@ -77,6 +81,20 @@ import Testing
         let dinnerEngine = GameEngine(world: childWorld)
         dinnerEngine.advance(minutes: Balance.dinnerMinute)
         #expect(dinnerEngine.world.houses[0].food == 15)
+    }
+
+    @Test func queenBreakfastTimingSurvivesSaveAndReload() throws {
+        let engine = GameEngine(seed: 123)
+        engine.advance(minutes: Balance.queenBreakfastMinute - 1)
+        #expect(engine.world.queenFood == Balance.startFoodMainBuilding)
+        let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world)))
+        engine.advance(minutes: 1)
+        restored.advance(minutes: 1)
+        #expect(engine.world.queenFood == Balance.startFoodMainBuilding - Balance.queenFoodPerDay / Balance.mealsPerDay)
+        #expect(restored.world.queenFood == engine.world.queenFood)
+        let afterMeal = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world)))
+        afterMeal.advance(minutes: 1)
+        #expect(afterMeal.world.queenFood == engine.world.queenFood)
     }
 
     @Test func saveRestoreAndChunkingAreDeterministic() throws {

@@ -221,6 +221,11 @@ extension GameEngine {
         return true
     }
 
+    func queenCanReachFirstMarket(close: Int, outwardMinutes: Int, returnMinutes: Int) -> Bool {
+        close - Balance.queenArrivalBeforeClose - outwardMinutes >= Balance.queenEarliestDepartureMinute &&
+        close - Balance.queenShoppingBeforeClose + returnMinutes <= Balance.dinnerMinute
+    }
+
     func prepareMarketDay() {
         world.marketDays = nil
         world.activeMarketDay = nil
@@ -311,8 +316,8 @@ extension GameEngine {
         if let price = offers.filter({ $0.resource == .food }).map(\.price).min() { world.lastFoodPrice = price }
         var day = World.MarketDay(buildingID: market.id, closeMinute: close, offers: offers)
         if let outward = route(world.main.position, market.position), let back = route(market.position, world.main.position),
-           close - Balance.queenArrivalBeforeClose - Int(ceil(outward.minutes)) >= Balance.workStartMinute,
-           close - Balance.queenShoppingBeforeClose + Int(ceil(back.minutes)) <= Balance.dinnerMinute {
+           queenCanReachFirstMarket(close: close, outwardMinutes: Int(ceil(outward.minutes)),
+                                    returnMinutes: Int(ceil(back.minutes))) {
             day.queenArrival = close - Balance.queenArrivalBeforeClose
             day.queenReturn = close - Balance.queenShoppingBeforeClose + Int(ceil(back.minutes))
         }

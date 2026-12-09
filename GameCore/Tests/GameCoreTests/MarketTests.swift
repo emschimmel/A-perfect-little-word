@@ -16,6 +16,16 @@ import Testing
         return w
     }
 
+    @Test func queenFirstMarketRequiresDepartureAfterBreakfastAndReturnByDinner() {
+        let engine = GameEngine(seed: 123)
+        let close = Balance.queenEarliestDepartureMinute + Balance.queenArrivalBeforeClose + 12
+        #expect(engine.queenCanReachFirstMarket(close: close, outwardMinutes: 12, returnMinutes: 1))
+        #expect(!engine.queenCanReachFirstMarket(close: close, outwardMinutes: 13, returnMinutes: 1))
+        let lateClose = Balance.dinnerMinute - 20 + Balance.queenShoppingBeforeClose
+        #expect(engine.queenCanReachFirstMarket(close: lateClose, outwardMinutes: 12, returnMinutes: 20))
+        #expect(!engine.queenCanReachFirstMarket(close: lateClose, outwardMinutes: 12, returnMinutes: 21))
+    }
+
     @Test func queenMarketSnapshotUsesOnlyUnambiguousScheduledVisit() throws {
         var w = fixture()
         let market = try #require(w.buildings.first { $0.type == .market })
@@ -116,7 +126,8 @@ import Testing
         let offer = try #require(engine.world.marketDay?.offers.first)
         #expect(offer.resource == .food && offer.price == 11)
         #expect(engine.world.houses[0].food == 40)
-        #expect(engine.snapshot.resourceTotals.first { $0.resource == .food }?.amount == 180)
+        // The queen has not eaten breakfast yet at 06:30 (D-439).
+        #expect(engine.snapshot.resourceTotals.first { $0.resource == .food }?.amount == 190)
         let start = engine.world.houses[0].budget
         let close = try #require(engine.world.marketDay?.closeMinute)
         engine.advance(minutes: close - Balance.queenShoppingBeforeClose - engine.world.minute)

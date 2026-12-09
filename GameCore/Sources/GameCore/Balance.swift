@@ -62,6 +62,8 @@ public enum Balance {
     // Work and food wages (D-139/D-140/D-293/D-296/D-68/D-270)
     static let departureMinute = 6 * 60 + 30
     static let workStartMinute = 7 * 60
+    static let queenBreakfastMinute = 7 * 60 // D-439
+    static let queenEarliestDepartureMinute = 7 * 60 + 30 // D-443
     static let schoolEndMinute = 14 * 60 + 15 // D-87
     static let studentsPerTeacher = 10 // D-312
     static let schoolProgressPerLevel = 40 // D-259

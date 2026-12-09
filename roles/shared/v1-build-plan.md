@@ -41,7 +41,9 @@ Open items that decide the next percentage points:
 - Decisions D-435–D-461 refine queen travel, meals and castle activities, the
   jester's mood effect, workplace capacity and risk-related purchasing. They
   are documented, but have not all been implemented or verified in the engine
-  or app.
+  or app. Queen breakfast is allocated at 07:00, and the existing first-market
+  schedule cannot depart before 07:30 (D-439/D-443); the multi-market itinerary
+  and actual movement remain incomplete.
 - Engine: starvation remains possible. D-431's risk-calibration log diagnoses
   the earlier seed-12 death; later deaths and queen rescue mechanics still need
   playtesting. Stale design questions covered by D-427 have been marked with

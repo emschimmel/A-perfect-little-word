@@ -60,6 +60,10 @@ public final class GameEngine {
                (world.minute - Balance.firstWeatherChangeMinute) % Balance.weatherChangeMinutes == 0 {
                 applyWinterSlips()
             }
+            if world.minute == Balance.queenBreakfastMinute {
+                let portion = Balance.queenFoodPerDay / Balance.mealsPerDay
+                world.queenFood -= min(world.queenFood, portion)
+            }
             if world.minute == Balance.minutesPerDay {
                 world.minute = Balance.minutesPerDay - 1
                 endWorkDay()
@@ -89,7 +93,7 @@ public final class GameEngine {
                 if !world.gameOver { checkBirths(); evaluateChildInterventions() }
                 scheduleFirstMarketIfNeeded()
             } else if world.minute == Balance.breakfastMinute {
-                meal(isBreakfast: true)
+                meal(isBreakfast: true, queenAlreadyFed: true)
                 if !world.gameOver { prepareFirstMarket(); assignJobs() }
             } else if world.minute == departureMinute {
                 startJourneys()
