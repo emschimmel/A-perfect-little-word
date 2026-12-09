@@ -201,6 +201,19 @@ public struct World: Codable, Sendable {
     var queenStone = 0
     var queenGoods = 0
     var queenNails = 0
+    struct QueenMarketTrip: Codable, Sendable {
+        enum Phase: String, Codable, Sendable { case planned, outbound, waiting, returning, done }
+        var day: Int
+        var phase: Phase
+        var marketID: ID?
+        var position: GridPoint
+        var journey: Journey?
+        var visited: [ID] = []
+        var plannedClose: Int? = nil
+        var departureMinute: Int? = nil
+    }
+    // Optional for saves created before queen travel was tracked.
+    var queenMarketTrip: QueenMarketTrip? = nil
     // D-434: every market trades; one MarketDay per market. `marketDay` is the
     // day selected by `activeMarketDay` (default: the first) for single-market logic.
     var marketDays: [MarketDay]? = nil
@@ -555,17 +568,21 @@ public struct World: Codable, Sendable {
             hasFallenLeaves: season == .autumn, hasBirdNests: season == .spring,
             hasPondSwimmers: season == .summer, babyAnimalBoost: season == .spring)
         // Court animation and staffing are outside this first simulation slice.
-        let queenMarket: Building? = {
-            guard let days = marketDays, days.count == 1, let day = days.first,
-                  let arrival = day.queenArrival, !day.queenShoppingDone,
-                  minute >= arrival, minute < day.closeMinute - Balance.queenShoppingBeforeClose else { return nil }
-            return buildings.first { $0.id == day.buildingID && $0.type == .market }
-        }()
+        let trip = queenMarketTrip.flatMap { $0.day == day ? $0 : nil }
+        let queenMarket = trip?.phase == .waiting ? buildings.first { $0.id == trip?.marketID } : nil
+        let queenJourney = trip?.journey
+        let queenRoutePoints = queenJourney.map { Array($0.points[max(0, $0.next - 1)...]) }
+        let queenRouteTiming = routeTimes(queenJourney)
+        let queenOutdoors = trip?.phase == .outbound || trip?.phase == .returning
         let castle = CastleView(id: main.id, name: main.name, level: mainLevel, position: main.position, bridge: .closed, bridgeMinutesLeft: 0, queenRoom: .throneRoom,
-            queenActivityText: queenMarket == nil ? "At home" : "At market", queenTargetBuildingID: queenMarket?.id,
+            queenActivityText: queenOutdoors ? "Travelling" : (queenMarket == nil ? "At home" : "At market"), queenTargetBuildingID: queenMarket?.id,
             rooms: CastleRoom.allCases.map { CastleRoomView(room: $0, staff: [], chestCount: 0) },
-            jester: nil, appearance: main.appearance ?? appearance)
-        return WorldSnapshot(schemaVersion: 14, generalRiskLevel: generalRiskLevel ?? 0, day: day,
+            jester: nil, appearance: main.appearance ?? appearance,
+            queenPosition: queenOutdoors ? trip?.position : nil,
+            queenRoute: queenOutdoors ? queenRoutePoints : nil,
+            queenRouteProgress: queenOutdoors ? queenRouteTiming.progress : nil,
+            queenRouteStepMinutes: queenOutdoors ? queenRouteTiming.steps : nil)
+        return WorldSnapshot(schemaVersion: 15, generalRiskLevel: generalRiskLevel ?? 0, day: day,
             dayProgress: Double(minute) / Double(Balance.minutesPerDay), isPaused: false, speed: 1,
             season: seasonView, roads: StarterLayout.sorted(Set(roads)), squareCells: StarterLayout.sorted(Set(squareCells)), workers: workerViews, houses: houseViewsWithDailyData, buildings: buildingViews,
             castle: castle, queen: QueenView(name: queenName, mainBuildingLevel: mainLevel,
@@ -578,7 +595,7 @@ public struct World: Codable, Sendable {
                 } ?? [], workerIDs: day?.offers.map(\.sellerID) ?? [],
                     isOpen: day != nil && minute >= Balance.workStartMinute && minute < (day?.closeMinute ?? 0), unusedDays: market.unusedDays,
                     stalls: (0..<Balance.marketOfferSlots).map { index in
-                        let offer = day?.offers.first { $0.stall == index }
+                        let offer = day?.offers.first { $0.stall == index && $0.remaining > 0 }
                         return MarketStallView(index: index,
                             priorityKind: index < Balance.marketPriorityKinds.count ? Balance.marketPriorityKinds[index] : nil,
                             sellerID: offer?.sellerID, item: offer.map { $0.tool?.rawValue ?? $0.farmItem?.rawValue ?? $0.resource.rawValue },

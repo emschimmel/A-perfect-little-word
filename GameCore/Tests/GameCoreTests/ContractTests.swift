@@ -4,7 +4,7 @@ import Testing
 
 @Suite struct ContractTests {
     @Test func mockSnapshotHasCurrentSchemaVersion() {
-        #expect(MockWorldSnapshot.make().schemaVersion == 14)
+        #expect(MockWorldSnapshot.make().schemaVersion == 15)
     }
 
     @Test func mockSnapshotRoundTripsThroughJSON() throws {
@@ -31,6 +31,30 @@ import Testing
         #expect(engine.snapshot.castle.position == engine.world.main.position)
         let restored = try JSONDecoder().decode(WorldSnapshot.self, from: JSONEncoder().encode(engine.snapshot))
         #expect(restored.workers.first { $0.id == person.id }?.route == view.route)
+    }
+
+    @Test func queenJourneySnapshotAndLegacySnapshotDecode() throws {
+        var world = World(seed: 91)
+        let destination = GridPoint(x: world.main.position.x + 1, y: world.main.position.y)
+        world.queenMarketTrip = .init(day: world.day, phase: .outbound, marketID: nil,
+                                      position: world.main.position,
+                                      journey: .init(purpose: .shopping, points: [world.main.position, destination],
+                                                     remainingOnEdge: 0.5))
+        let snapshot = world.snapshot()
+        #expect(snapshot.castle.queenPosition == world.main.position)
+        #expect(snapshot.castle.queenRoute == [world.main.position, destination])
+        #expect(snapshot.castle.queenRouteProgress != nil)
+        let decoded = try JSONDecoder().decode(WorldSnapshot.self, from: JSONEncoder().encode(snapshot))
+        #expect(decoded.castle == snapshot.castle)
+
+        var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(snapshot)) as? [String: Any])
+        var castle = try #require(json["castle"] as? [String: Any])
+        for key in ["queenPosition", "queenRoute", "queenRouteProgress", "queenRouteStepMinutes"] {
+            castle.removeValue(forKey: key)
+        }
+        json["castle"] = castle
+        let legacy = try JSONDecoder().decode(WorldSnapshot.self, from: JSONSerialization.data(withJSONObject: json))
+        #expect(legacy.castle.queenPosition == nil)
     }
 
     @Test func severityOrdering() {

@@ -8,6 +8,40 @@ public remote (AGENTS.md rule 1).
 
 Each step lists a goal, a command to run or give to an AI, and an exit check.
 
+## Next build goal: markets and queen
+
+Bring the market and queen features to a build-complete state before moving on
+to unrelated v1 work. Existing decisions remain authoritative; review existing
+implementation before replacing it and ask about genuinely undecided rules.
+
+- [ ] Audit the market and queen decisions against the engine, persistence,
+  contract, app and QA scenarios; identify existing coverage and remaining gaps.
+- [ ] Complete market construction, stalls, seller presence, worker-first
+  trading, pricing, reservations, physical delivery and market closure
+  according to the decisions, including multiple markets and sold-out seller
+  departure and recalculated closing (D-465–D-467).
+  The implementation covers sold-out departure, retained proceeds,
+  empty stalls and recalculated closing. Queen market travel is persisted and
+  uses current closing times; complete edge-case and visual verification remains.
+- [ ] Implement the queen's persisted daily schedule, actual room and journey,
+  sequential market itinerary, shopping and return with purchases; handle
+  non-market visits and market priority (D-435–D-445/D-454–D-461/D-463/D-464).
+- [ ] Complete the decided castle court, bridge, jester and mood behaviour,
+  and queen strictness and food-wage behaviour where still missing.
+- [ ] Connect actual queen location and activity to the map and relevant
+  interiors and navigation. Where the current contract is insufficient, agree
+  and version its changes before implementation.
+- [ ] Add regression coverage for timing boundaries, multiple markets,
+  interruptions, inventory and money conservation, save/reload and seeded
+  determinism; update and execute relevant QA scenarios, including T-170,
+  T-171 and T-174.
+
+Exit: all applicable decided market and queen behaviour is implemented and
+wired end-to-end, required package checks pass, and relevant real-window
+behaviour is checked on this Mac. Record any genuinely blocked decisions or
+unchecked behaviour explicitly rather than calling it complete. The second-Mac
+check remains deferred until the rest of the work is finished.
+
 ## Status (2026-12-08, evening)
 
 Estimate of the whole v1 build: **about 91% done**. Weights are my own rough
@@ -20,7 +54,7 @@ existing app bundle was not overwritten. The 100-day soaks include seeds 1,
 |------|-------:|-----:|--------|
 | Design and specs (through D-434) | 10% | 100% | ✅ decisions recorded; some implementation details remain open |
 | 0, 1, 5 Prerequisites, packages, `.app` build script | 5% | 100% | ✅ done |
-| 2, 3 Rules and engine (`GameCore`) | 35% | 98% | 🔶 contract v14, animal routes, multiple markets and daily detail tracking; starvation remains possible |
+| 2, 3 Rules and engine (`GameCore`) | 35% | 98% | 🔶 contract v15, animal routes, queen market travel and daily detail tracking; starvation remains possible |
 | 4 Persistence (SQLite3) | 15% | 92% | 🔶 schema v3, summaries, pinned game-over backup, completed-day rotation and recovery tests |
 | 6 Front-end (3D map, tables, popups, castle) | 25% | 95% | 🔶 interiors, animal routes and detail tables; visual and navigation checks remain |
 | 7 Connect, QA and balance | 10% | 45% | 🔶 soaks, QA rounds, risk log; real-window checks open; second-Mac check deferred until completion |
@@ -42,8 +76,9 @@ Open items that decide the next percentage points:
   jester's mood effect, workplace capacity and risk-related purchasing. They
   are documented, but have not all been implemented or verified in the engine
   or app. Queen breakfast is allocated at 07:00, and the existing first-market
-  schedule cannot depart before 07:30 (D-439/D-443); the multi-market itinerary
-  and actual movement remain incomplete.
+  schedule cannot depart before 07:30 (D-439/D-443). Contract v15 adds the
+  persisted multi-market journey and outdoor location; room schedules and
+  non-market visits are not implemented.
 - Engine: starvation remains possible. D-431's risk-calibration log diagnoses
   the earlier seed-12 death; later deaths and queen rescue mechanics still need
   playtesting. Stale design questions covered by D-427 have been marked with
@@ -56,11 +91,10 @@ Open items that decide the next percentage points:
   old-save history remains unavailable until tracked; exact room/bed positions,
   castle occupancy and playground occupants need further integration. The
   queen's activity button opens a supplied house, school, market or workplace
-  target after the castle closes. A single market's scheduled waiting period
-  now supplies a target and displays the queen there. D-347 remains incomplete:
-  the engine does not track the queen's route, actual castle room or sequential
-  visits to multiple markets; outside that period the castle is a placeholder.
-  The popup transition still needs end-to-end visual verification.
+  target after the castle closes. The queen's actual market journey supplies
+  the market target and outdoor map position. D-347 remains incomplete for
+  castle room schedules and non-market visits; when at home the room remains
+  a placeholder. Popup transitions and map following need visual verification.
 - QA: tests T-01…T-164 mostly not run by hand; balance is soak-tested only;
   OpenCode and Copilot recognising the agent files is untested. The second-Mac
   check is deferred until the work is finished.

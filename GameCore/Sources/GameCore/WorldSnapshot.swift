@@ -2,7 +2,7 @@
 //  WorldSnapshot.swift
 //  GameCore
 //
-// Engine <-> UI data contract, schemaVersion 14 (roles/shared/data-contract.md).
+// Engine <-> UI data contract, schemaVersion 15 (roles/shared/data-contract.md).
 //
 
 import Foundation
@@ -229,6 +229,10 @@ public struct CastleView: Codable, Hashable, Sendable {
     public var rooms: [CastleRoomView]
     public var jester: JesterView?
     public var appearance: BuildingAppearance
+    public var queenPosition: GridPoint? = nil
+    public var queenRoute: [GridPoint]? = nil
+    public var queenRouteProgress: Double? = nil
+    public var queenRouteStepMinutes: [Double]? = nil
 }
 
 public struct QueenView: Codable, Hashable, Sendable {
@@ -357,7 +361,7 @@ public struct EventPage: Codable, Sendable {
 // MARK: - Snapshot
 
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 14 for this contract
+    public var schemaVersion: Int       // == 15 for this contract
     public var generalRiskLevel: Int
     public var day: Int
     public var dayProgress: Double

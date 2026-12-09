@@ -322,7 +322,7 @@ import Persistence
     @MainActor @Test func v11AnimalsAndWorldRoundTripAndContinue() throws {
         let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
         let first = EngineController(seed: 123, saveRoot: dir)
-        #expect(first.snapshot.schemaVersion == 14)
+        #expect(first.snapshot.schemaVersion == 15)
         #expect(first.snapshot.houses.allSatisfy { house in
             house.inventory.first { $0.resource == .food }?.amount == 80
         })
@@ -339,7 +339,7 @@ import Persistence
         let roundTrip = try JSONSerialization.jsonObject(with: encoder.encode(world)) as? NSDictionary
         #expect(original == roundTrip)
         let restored = EngineController(seed: 999, saveRoot: dir)
-        #expect(restored.snapshot.schemaVersion == 14)
+        #expect(restored.snapshot.schemaVersion == 15)
         #expect(restored.snapshot.animals == expected)
         first.advanceElapsed(5); restored.advanceElapsed(5)
         #expect(first.snapshot.animals == restored.snapshot.animals)

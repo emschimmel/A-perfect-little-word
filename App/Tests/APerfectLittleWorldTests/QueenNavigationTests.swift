@@ -7,6 +7,9 @@ struct QueenNavigationTests {
         var snapshot = MockWorldSnapshot.make()
         snapshot.castle.queenRoom = .bedroom
         #expect(QueenNavigationDestination.resolve(in: snapshot) == .castle(.bedroom))
+        snapshot.castle.queenPosition = snapshot.castle.position
+        #expect(QueenNavigationDestination.resolve(in: snapshot) == .outdoors)
+        snapshot.castle.queenPosition = nil
         snapshot.castle.queenTargetBuildingID = snapshot.castle.id
         #expect(QueenNavigationDestination.resolve(in: snapshot) == .castle(.bedroom))
 

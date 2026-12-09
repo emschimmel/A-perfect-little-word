@@ -32,9 +32,13 @@ import Testing
         let encoded = try JSONEncoder().encode(e.world)
         let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: encoded))
         restored.world.minute = try #require(restored.world.marketDay?.closeMinute) - Balance.queenShoppingBeforeClose
+        restored.world.queenMarketTrip = .init(day: restored.world.day, phase: .waiting, marketID: market.id, position: market.position)
         restored.advanceMarketMinute()
-        restored.world.minute = try #require(restored.world.marketDay?.queenReturn)
-        restored.advanceMarketMinute()
+        restored.finishQueenMarketMinute()
+        for _ in 0..<100 where restored.world.queenMarketTrip?.phase != .done {
+            restored.world.minute += 1
+            restored.advanceQueenMarketTravel()
+        }
         #expect((item == .fence ? restored.world.queenFences : restored.world.queenGrindingStones) > 0)
         restored.settleSeller(0)
         let returned = (restored.world.houses[0].farmItems ?? []).count

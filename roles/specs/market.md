@@ -10,6 +10,11 @@ Status: `Decided` (D-51, D-388), related D-04/D-33
   minutes before market closing (D-354). The queen may also buy at markets.
 - A market closes when the first seller needs to leave so they can be home in
   time for dinner (D-354).
+- A seller whose offered goods sell out leaves for home immediately, vacates
+  their stall and does not return to sell that day (D-465). Recalculate closing
+  from the remaining sellers; a queen already waiting waits until ten minutes
+  before the new closing time (D-466). When the last seller sells out, the
+  market closes immediately (D-467).
 - A buyer only buys when there is a seller offering something.
 - The seller chooses what to offer from goods available in their household,
   subject to existing queen-strictness rules (D-316). Competing sellers and
@@ -30,8 +35,8 @@ Status: `Decided` (D-51, D-388), related D-04/D-33
   market trades. A seller goes to the market closest to their home (walking
   time, lowest ID on ties); the seller living closest to a market has
   precedence there; the 10 places / 4 priority places apply per market. The
-  queen shops in every market's day (TODO(design): split of her purchases
-  across markets).
+  queen visits reachable markets sequentially under D-435–D-437; the engine's
+  sequential itinerary is not yet implemented.
 - A seller who works at the market with goods offered qualifies for the
   day-end trading skill roll even if nothing sells; merely buying does not
   qualify (D-270/D-280).

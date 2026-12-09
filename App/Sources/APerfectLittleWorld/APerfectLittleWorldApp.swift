@@ -70,6 +70,7 @@ struct ContentView: View {
     @State private var showDetails = false
     @State private var section: VillageTables.Section = .map
     @State private var followWorkerID: ID?
+    @State private var followQueen = false
     @State private var showSettings = false
     @State private var showGames = false
 
@@ -102,12 +103,17 @@ struct ContentView: View {
             }.pickerStyle(.segmented)
             if section == .map {
                 ZStack(alignment: .topTrailing) {
-                    MapScene(snapshot: snapshot, style: visualStyle, selection: $selection, followWorkerID: followWorkerID)
+                    MapScene(snapshot: snapshot, style: visualStyle, selection: $selection, followWorkerID: followWorkerID, followQueen: followQueen)
                         .clipShape(RoundedRectangle(cornerRadius: 16))
                     if let id = followWorkerID {
                         HStack {
                             Text("\(preferences.text("Volgt")) \(snapshot.workers.first(where: { $0.id == id })?.name ?? "—")")
                             Button(preferences.text("Stop")) { followWorkerID = nil }
+                        }.padding(8).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8)).padding(10)
+                    } else if followQueen {
+                        HStack {
+                            Text("\(preferences.text("Volgt")) \(snapshot.queen.name)")
+                            Button(preferences.text("Stop")) { followQueen = false }
                         }.padding(8).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8)).padding(10)
                     }
                 }
@@ -167,16 +173,22 @@ struct ContentView: View {
                     MarketInteriorPopup(controller: controller, id: id, style: visualStyle)
                 } else {
                     EntityDetails(selection: selection, controller: controller, style: visualStyle, close: { showDetails = false }) { id in
-                        followWorkerID = id; section = .map; showDetails = false
+                        followQueen = false; followWorkerID = id; section = .map; showDetails = false
                     }
                 }
             }
         }
         .sheet(isPresented: $showCastle, onDismiss: {
             if let pendingQueenDestination {
-                queenDestination = pendingQueenDestination
+                if pendingQueenDestination == .outdoors {
+                    followWorkerID = nil
+                    followQueen = true
+                    section = .map
+                } else {
+                    queenDestination = pendingQueenDestination
+                    showQueenDestination = true
+                }
                 self.pendingQueenDestination = nil
-                showQueenDestination = true
             }
         }) {
             CastlePopup(controller: controller, style: visualStyle) { destination in
@@ -194,7 +206,7 @@ struct ContentView: View {
                 MarketInteriorPopup(controller: controller, id: id, style: visualStyle)
             case .workplace(let id):
                 WorkplaceInteriorPopup(controller: controller, id: id, style: visualStyle)
-            case .castle, nil:
+            case .castle, .outdoors, nil:
                 EmptyView()
             }
         }

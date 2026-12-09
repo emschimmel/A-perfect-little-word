@@ -1,8 +1,20 @@
 # Engine ↔ UI Data Contract
 
-**Version 14 — draft.** Owner: simulation developer. Consumers: front-end and
+**Version 15 — draft.** Owner: simulation developer. Consumers: front-end and
 persistence. Changes are announced, never made silently; update this file and bump
 the version first.
+
+**v15 change (queen market travel, D-347/D-354/D-435–D-437):** `CastleView`
+adds optional `queenPosition`, `queenRoute`, `queenRouteProgress` and
+`queenRouteStepMinutes`, with the same interpolation semantics as worker
+routes. Position is present only while the queen is outdoors; while she is at
+a market `queenTargetBuildingID` identifies the market. The engine persists
+her selected market, journey and visited markets; purchases are delivered to
+the main building only on return. Older snapshot JSON decodes with nil fields.
+Older saves without an itinerary do not reconstruct an unknown location;
+previously purchased goods in transit are still delivered at their saved return
+time, and actual tracking begins when the next market day is prepared.
+Castle-room scheduling and non-market visits remain incomplete.
 
 **v3 change (D-343):** `WorkerView.ageInDays` replaced by `age: Int?` where a
 child's age is their highest skill level; adult age is not decided.
@@ -37,14 +49,9 @@ visible in the worker table with a died remark, no job, and non-editable name.
   decoded. The mock snapshot demonstrates v14; consumers accept schemaVersion
   14.
 
-**Queen market projection (D-354/D-375; no schema change):** when exactly one
-market day exists and its recorded queen arrival has been reached but shopping
-has not started, `castle.queenTargetBuildingID` identifies that market and
-`queenActivityText` is `At market`. Its interior displays the queen in an
-illustrative location. Other times retain the existing castle placeholder:
-the engine does not track the queen's route, room, or a sequential itinerary
-between multiple markets. In particular, that placeholder must not be taken as
-evidence of her actual location.
+**Sold-out stalls (D-465; no schema shape change):** `MarketStallView` no
+longer identifies a seller once their offered goods are exhausted and they
+leave; the offer remains in simulation state until proceeds settle at home.
 
 **v12 change (D-432/D-433, market stalls):** `MarketView` gains `stalls: [MarketStallView]` (always 10, ordered by `index`: 0...3 are priority places for food, wood, stone, iron — see `priorityKind` — and 4...9 are free). Each stall has `sellerID`, `item` and `price` (all nil when unused today). A priority place that no seller of its kind takes shows the other seller's goods; the App must draw stall occupancy from `stalls`, not from `workerIDs`/`prices`. The last market never collapses (D-432). In v12 only the first market traded; this limitation was superseded by v13 above.
 

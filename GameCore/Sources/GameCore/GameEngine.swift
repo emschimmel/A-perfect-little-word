@@ -100,7 +100,9 @@ public final class GameEngine {
             } else if world.minute > departureMinute && world.minute <= Balance.dinnerMinute {
                 advanceWorkMinute()
                 allocateWorkplaceTools()
+                advanceQueenMarketTravel()
                 advanceMarketMinute()
+                finishQueenMarketMinute()
                 if world.minute == Balance.dinnerMinute {
                     payWagesAndQueenDinner()
                     meal(isBreakfast: false, queenAlreadyFed: true)

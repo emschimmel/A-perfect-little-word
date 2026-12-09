@@ -7,20 +7,21 @@ Status: `Decided` (D-44/D-54/D-86/D-90–D-93, D-398).
 - She sleeps in the main building's bedroom from 22:00 until 07:00, then
   eats breakfast from 07:00 to 07:30. Breakfast food is allocated at 07:00;
   she cannot depart for a market before 07:30 (D-438/D-439/D-443).
-- She eats breakfast and dinner in the main building's dining hall (D-444).
+- She eats breakfast and dinner in the main building's dining hall (D-444);
+  dinner lasts from 18:00 to 18:30 (D-464).
 - During the day, when not travelling or shopping, she moves autonomously
   between the throne room, balcony, treasury and other rooms (D-440). Without
   a scheduled meal or market visit, she changes rooms after a random period
   of 60–120 in-game minutes (D-441). The dungeon is a possible destination
   (D-442). After dinner she continues moving between rooms until bedtime
   (D-445).
-- She also occasionally visits houses, schools and other workplaces, at most
+- At 09:00 she considers visiting houses, schools and other workplaces, at most
   once per day if there is enough time, with a 50% chance on suitable days;
   these visits have no additional   gameplay effect. At least one resident or worker must be inside the visited
   building; she chooses randomly among eligible buildings. If nobody is inside on arrival, she returns home and the attempted
   visit counts for the day. A visit lasts a random 30–60 in-game minutes excluding
   travel. A conflicting market visit takes priority and cancels the non-market
-  visit (D-454–D-461).
+  visit (D-454–D-461/D-463).
 - She eats from the main building's actual food stock, initially 100; it is not
   unlimited. At a meal with fewer than 10 food units, she eats what is available
   without consequences (D-173), unlike villagers who receive only whole portions.

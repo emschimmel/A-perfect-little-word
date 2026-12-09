@@ -1,0 +1,167 @@
+import Foundation
+
+extension GameEngine {
+    private func queenMarketDay(_ id: ID?) -> World.MarketDay? {
+        (world.marketDays ?? []).first { $0.buildingID == id }
+    }
+
+    private func queenRoute(to target: GridPoint, trip: inout World.QueenMarketTrip) -> Bool {
+        guard let path = route(trip.position, target) else { return false }
+        trip.journey = World.Journey(purpose: .shopping, points: path.points)
+        return true
+    }
+
+    private func deliverQueenPurchases(legacyDueOnly: Bool = false) {
+        guard var days = world.marketDays else { return }
+        for i in days.indices {
+            if legacyDueOnly {
+                guard days[i].queenShoppingDone, let arrival = days[i].queenReturn,
+                      arrival <= world.minute else { continue }
+            }
+            world.queenFood += days[i].queenFood; days[i].queenFood = 0
+            world.queenWood += days[i].queenWood; days[i].queenWood = 0
+            world.queenIron += days[i].queenIron; days[i].queenIron = 0
+            world.queenStone += days[i].queenStone; days[i].queenStone = 0
+            world.queenTools.append(contentsOf: days[i].queenTools); days[i].queenTools = []
+            world.queenBricks += days[i].queenBricks; days[i].queenBricks = 0
+            world.queenFences += (days[i].queenFarmItems ?? []).filter { $0 == .fence }.count
+            world.queenGrindingStones += (days[i].queenFarmItems ?? []).filter { $0 == .grindingStone }.count
+            days[i].queenFarmItems = []
+            days[i].queenReturn = nil
+        }
+        world.marketDays = days
+    }
+
+    private func queenReturnHome(_ trip: inout World.QueenMarketTrip) {
+        trip.marketID = nil
+        if trip.position == world.main.position {
+            trip.phase = .done
+            trip.journey = nil
+            deliverQueenPurchases()
+        } else if queenRoute(to: world.main.position, trip: &trip) {
+            trip.phase = .returning
+        } else {
+            world.simulationError = "Queen cannot find a route home."
+        }
+    }
+
+    private func queenNextMarket(_ trip: inout World.QueenMarketTrip) {
+        let candidates = (world.marketDays ?? []).compactMap { day -> (World.MarketDay, World.Building, GridRoute.Route)? in
+            guard !trip.visited.contains(day.buildingID), !day.queenShoppingDone,
+                  day.offers.contains(where: { $0.remaining > 0 }),
+                  let market = world.buildings.first(where: { $0.id == day.buildingID }),
+                  let outward = route(trip.position, market.position),
+                  let back = route(market.position, world.main.position) else { return nil }
+            let arrival = world.minute + Int(ceil(outward.minutes))
+            let shopping = max(arrival, day.closeMinute - Balance.queenShoppingBeforeClose)
+            guard arrival < day.closeMinute,
+                  shopping + Int(ceil(back.minutes)) <= Balance.dinnerMinute else { return nil }
+            return (day, market, outward)
+        }.sorted {
+            $0.2.minutes == $1.2.minutes ? $0.0.buildingID < $1.0.buildingID : $0.2.minutes < $1.2.minutes
+        }
+        guard let candidate = candidates.first else { queenReturnHome(&trip); return }
+        trip.marketID = candidate.0.buildingID
+        trip.journey = World.Journey(purpose: .shopping, points: candidate.2.points)
+        trip.phase = .outbound
+    }
+
+    func advanceQueenMarketTravel() {
+        guard var trip = world.queenMarketTrip, trip.day == world.day else {
+            // Legacy saves may already contain purchased goods in transit.
+            deliverQueenPurchases(legacyDueOnly: true)
+            return
+        }
+        if trip.phase == .planned {
+            if let selected = queenMarketDay(trip.marketID), selected.closeMinute == trip.plannedClose,
+               selected.offers.contains(where: { $0.remaining > 0 }), let departure = trip.departureMinute,
+               world.minute < departure {
+                return
+            }
+            func feasible(_ day: World.MarketDay) -> Bool {
+                guard day.offers.contains(where: { $0.remaining > 0 }),
+                      let market = world.buildings.first(where: { $0.id == day.buildingID }),
+                      let outward = route(trip.position, market.position),
+                      let back = route(market.position, world.main.position) else { return false }
+                return queenCanReachFirstMarket(close: day.closeMinute, outwardMinutes: Int(ceil(outward.minutes)),
+                                                returnMinutes: Int(ceil(back.minutes)))
+            }
+            if queenMarketDay(trip.marketID).map({ !feasible($0) }) ?? true {
+                let alternatives = (world.marketDays ?? []).filter { day in
+                    guard day.buildingID != trip.marketID, feasible(day),
+                          let market = world.buildings.first(where: { $0.id == day.buildingID }),
+                          let outward = route(trip.position, market.position) else { return false }
+                    return day.closeMinute - Balance.queenArrivalBeforeClose - Int(ceil(outward.minutes)) >= world.minute
+                }
+                trip.marketID = (alternatives.count == 1 ? alternatives.first : alternatives.randomElement(using: &world.rng))?.buildingID
+            }
+            guard let day = queenMarketDay(trip.marketID),
+                  let market = world.buildings.first(where: { $0.id == trip.marketID }),
+                  let outward = route(trip.position, market.position),
+                  let back = route(market.position, world.main.position),
+                  day.offers.contains(where: { $0.remaining > 0 }),
+                  queenCanReachFirstMarket(close: day.closeMinute,
+                                           outwardMinutes: Int(ceil(outward.minutes)),
+                                           returnMinutes: Int(ceil(back.minutes))) else {
+                trip.phase = .done
+                world.queenMarketTrip = trip
+                return
+            }
+            let departure = day.closeMinute - Balance.queenArrivalBeforeClose - Int(ceil(outward.minutes))
+            trip.plannedClose = day.closeMinute
+            trip.departureMinute = departure
+            if world.minute >= departure {
+                trip.journey = World.Journey(purpose: .shopping, points: outward.points)
+                trip.phase = .outbound
+            }
+            world.queenMarketTrip = trip
+            return
+        }
+        guard trip.phase == .outbound || trip.phase == .returning, var journey = trip.journey else { return }
+        var time = 1.0
+        while journey.next < journey.points.count && time > 0 {
+            let a = journey.points[journey.next - 1], b = journey.points[journey.next]
+            if journey.remainingOnEdge == 0 {
+                let length = a.x != b.x && a.y != b.y ? sqrt(2.0) : 1.0
+                let road = world.roads.contains(a) && world.roads.contains(b) ? Balance.roadTravelMultiplier : 1.0
+                journey.remainingOnEdge = length * Balance.walkingMinutesPerHouseWidth * road
+            }
+            let elapsed = min(time, journey.remainingOnEdge)
+            time -= elapsed
+            journey.remainingOnEdge -= elapsed
+            if journey.remainingOnEdge < 1e-10 {
+                journey.remainingOnEdge = 0
+                trip.position = b
+                journey.next += 1
+            }
+        }
+        if journey.next >= journey.points.count {
+            trip.journey = nil
+            if trip.phase == .returning {
+                trip.phase = .done
+                deliverQueenPurchases()
+            } else {
+                trip.phase = .waiting
+                if let id = trip.marketID, !trip.visited.contains(id) { trip.visited.append(id) }
+            }
+        } else {
+            trip.journey = journey
+        }
+        world.queenMarketTrip = trip
+    }
+
+    func finishQueenMarketMinute() {
+        guard var trip = world.queenMarketTrip, trip.day == world.day, trip.phase == .waiting else { return }
+        guard let day = queenMarketDay(trip.marketID),
+              let back = route(trip.position, world.main.position) else {
+            queenReturnHome(&trip)
+            world.queenMarketTrip = trip
+            return
+        }
+        if day.queenShoppingDone || world.minute >= day.closeMinute ||
+            world.minute + Int(ceil(back.minutes)) >= Balance.dinnerMinute {
+            queenNextMarket(&trip)
+        }
+        world.queenMarketTrip = trip
+    }
+}

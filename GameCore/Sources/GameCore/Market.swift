@@ -232,6 +232,10 @@ extension GameEngine {
         for market in world.buildings.filter({ $0.type == .market }).sorted(by: { $0.id < $1.id }) {
             prepareMarketDay(at: market)
         }
+        let choices = (world.marketDays ?? []).filter { $0.queenArrival != nil }
+        let first = choices.count == 1 ? choices.first : choices.randomElement(using: &world.rng)
+        world.queenMarketTrip = .init(day: world.day, phase: first == nil ? .done : .planned,
+                                      marketID: first?.buildingID, position: world.main.position)
     }
 
     private func prepareMarketDay(at market: World.Building) {
@@ -269,12 +273,6 @@ extension GameEngine {
         let unclaimed = Balance.marketPriorityKinds.count - priorityTaken.count
         let unclaimedStalls = Balance.marketPriorityKinds.indices.filter { !priorityTaken.contains(Balance.marketPriorityKinds[$0]) }
         for (i, stall) in zip(overflow.prefix(unclaimed), unclaimedStalls) { accepted.insert(i); stallOf[i] = stall }
-        var close = Balance.dinnerMinute
-        for i in sellers {
-            guard let home = world.houses.first(where: { $0.id == world.people[i].homeID }),
-                  let trip = route(market.position, home.position) else { continue }
-            close = min(close, Balance.dinnerMinute - Int(ceil(trip.minutes)))
-        }
         var offers: [World.MarketOffer] = []
         for i in sellers {
             guard let h = world.houses.firstIndex(where: { $0.id == world.people[i].homeID }),
@@ -310,9 +308,17 @@ extension GameEngine {
             let basePrice = resource == .luxury ? (farmItem?.price ?? (tool == nil ? Balance.brickBasePrice : Balance.toolBasePrice)) : Balance.basicMarketPrice
             let price = (basePrice * (Balance.marketPriceScale + max(0, level - 1)) + Balance.marketPriceScale / 2) / Balance.marketPriceScale
             offers.append(.init(sellerID: world.people[i].id, houseID: world.houses[h].id, resource: resource, remaining: amount, price: price, tool: tool, farmItem: farmItem, stall: stallOf[i]))
-            world.people[i].job?.returnMinute = close
         }
         guard !offers.isEmpty else { return }
+        var close = Balance.dinnerMinute
+        for offer in offers {
+            guard let home = world.houses.first(where: { $0.id == offer.houseID }),
+                  let trip = route(market.position, home.position) else { continue }
+            close = min(close, Balance.dinnerMinute - Int(ceil(trip.minutes)))
+        }
+        for i in sellers where offers.contains(where: { $0.sellerID == world.people[i].id }) {
+            world.people[i].job?.returnMinute = close
+        }
         if let price = offers.filter({ $0.resource == .food }).map(\.price).min() { world.lastFoodPrice = price }
         var day = World.MarketDay(buildingID: market.id, closeMinute: close, offers: offers)
         if let outward = route(world.main.position, market.position), let back = route(market.position, world.main.position),
@@ -327,6 +333,58 @@ extension GameEngine {
     private func sellerPresent(_ offer: World.MarketOffer, market: World.Building) -> Bool {
         guard let seller = world.people.first(where: { $0.id == offer.sellerID }) else { return false }
         return !seller.isDead && seller.position == market.position && seller.journey == nil && seller.job?.finished == false
+    }
+
+    // Keep the offer until the seller returns: proceeds are settled at home.
+    func departSoldOutSellers() {
+        guard var day = world.marketDay,
+              let market = world.buildings.first(where: { $0.id == day.buildingID }) else { return }
+        var departed = false
+        for offer in day.offers where offer.remaining == 0 && offer.sold > 0 {
+            guard let i = world.people.firstIndex(where: { $0.id == offer.sellerID }),
+                  sellerPresent(offer, market: market),
+                  let home = world.houses.first(where: { $0.id == offer.houseID }),
+                  route(market.position, home.position) != nil else { continue }
+            world.people[i].workedToday = true
+            world.people[i].job?.finished = true
+            send(i, to: home.position, purpose: .home)
+            departed = true
+        }
+        guard departed else { return }
+        let remaining = day.offers.filter { offer in
+            offer.remaining > 0 && world.people.contains {
+                $0.id == offer.sellerID && !$0.isDead && $0.job?.finished == false
+            }
+        }
+        if remaining.isEmpty {
+            day.closeMinute = world.minute
+            if !day.queenShoppingDone { day.queenArrival = nil; day.queenReturn = nil }
+        } else {
+            var close = Balance.dinnerMinute
+            for offer in remaining {
+                guard let home = world.houses.first(where: { $0.id == offer.houseID }),
+                      let trip = route(market.position, home.position) else { continue }
+                close = min(close, Balance.dinnerMinute - Int(ceil(trip.minutes)))
+            }
+            day.closeMinute = close
+            for offer in remaining {
+                if let i = world.people.firstIndex(where: { $0.id == offer.sellerID }) {
+                    world.people[i].job?.returnMinute = close
+                }
+            }
+            if !day.queenShoppingDone, let arrival = day.queenArrival,
+               let back = route(market.position, world.main.position) {
+                let returnMinute = close - Balance.queenShoppingBeforeClose + Int(ceil(back.minutes))
+                if returnMinute > Balance.dinnerMinute {
+                    day.queenArrival = nil
+                    day.queenReturn = nil
+                } else {
+                    if world.minute < arrival { day.queenArrival = close - Balance.queenArrivalBeforeClose }
+                    day.queenReturn = returnMinute
+                }
+            }
+        }
+        world.marketDay = day
     }
 
     func finishMarketDay() {
@@ -382,11 +440,17 @@ extension GameEngine {
                 world.people[$0].position == market.position && world.people[$0].journey == nil &&
                 world.people[$0].job?.finished == false
             }.sorted { world.people[$0].id < world.people[$1].id }
-            for i in sellers { buyFood(i, returnHome: false) }
+            for i in sellers where world.people[i].job?.finished == false {
+                buyFood(i, returnHome: false)
+            }
         }
         guard var day = world.marketDay, let market = world.buildings.first(where: { $0.id == day.buildingID }) else { return }
-        if !day.queenShoppingDone, day.queenArrival != nil,
-           world.minute == day.closeMinute - Balance.queenShoppingBeforeClose {
+        if !day.queenShoppingDone, let trip = world.queenMarketTrip,
+           trip.day == world.day, trip.phase == .waiting, trip.marketID == day.buildingID,
+           world.minute >= day.closeMinute - Balance.queenShoppingBeforeClose,
+           world.minute < day.closeMinute,
+           let home = route(market.position, world.main.position),
+           world.minute + Int(ceil(home.minutes)) <= Balance.dinnerMinute {
             day.queenShoppingDone = true
             var units: [Int] = []
             for i in day.offers.indices where sellerPresent(day.offers[i], market: market) {
@@ -434,19 +498,8 @@ extension GameEngine {
                 emitTrade(day.offers[i], quantity: day.offers[i].sold - previousSales[i], buyer: nil, market: market)
             }
         }
-        if let arrival = day.queenReturn, world.minute >= arrival && day.queenShoppingDone {
-            world.queenFood += day.queenFood; day.queenFood = 0
-            world.queenWood += day.queenWood; day.queenWood = 0
-            world.queenIron += day.queenIron; day.queenIron = 0
-            world.queenStone += day.queenStone; day.queenStone = 0
-            world.queenTools.append(contentsOf: day.queenTools); day.queenTools = []
-            world.queenBricks += day.queenBricks; day.queenBricks = 0
-            world.queenFences += (day.queenFarmItems ?? []).filter { $0 == .fence }.count
-            world.queenGrindingStones += (day.queenFarmItems ?? []).filter { $0 == .grindingStone }.count
-            day.queenFarmItems = []
-            day.queenReturn = nil
-        }
         world.marketDay = day
+        departSoldOutSellers()
     }
 
     func settleSeller(_ i: Int) {
@@ -627,6 +680,7 @@ extension GameEngine {
             emitTrade(day.offers[index], quantity: day.offers[index].sold - previousSales[index], buyer: world.people[i], market: market)
         }
         world.marketDay = day
+        departSoldOutSellers()
         if returnHome { send(i, to: world.houses[h].position, purpose: .home) }
     }
 }

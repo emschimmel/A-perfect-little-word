@@ -13,6 +13,13 @@ The original prototype did not cover D-210–D-216's settings, multiple saved
 games, exact mid-day save and restoration, or save management. Those require a
 versioned contract revision and fresh feasibility and visual checks.
 
+## Contract v15 (queen market journey)
+
+The queen uses the existing route interpolation model for her map marker;
+outdoor activity navigation follows that marker. A market interior uses the
+engine-supplied target. The real-window appearance and navigation have not yet
+been visually checked, and castle-room scheduling remains incomplete.
+
 ## Contract v7 (castle and worker routes)
 
 Castle position and remaining worker route are supplied as grid coordinates.

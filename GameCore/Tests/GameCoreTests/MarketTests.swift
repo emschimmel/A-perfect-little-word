@@ -26,30 +26,22 @@ import Testing
         #expect(!engine.queenCanReachFirstMarket(close: lateClose, outwardMinutes: 12, returnMinutes: 21))
     }
 
-    @Test func queenMarketSnapshotUsesOnlyUnambiguousScheduledVisit() throws {
+    @Test func queenMarketSnapshotUsesActualPersistedLocation() throws {
         var w = fixture()
         let market = try #require(w.buildings.first { $0.type == .market })
         w.marketDays = [.init(buildingID: market.id, closeMinute: 1000, offers: [],
                               queenArrival: 940, queenReturn: 1005)]
-        w.minute = 939
-        #expect(w.snapshot().castle.queenTargetBuildingID == nil)
-        let restored = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(w))
-        let engine = GameEngine(world: restored)
-        #expect(engine.advance(minutes: 1).castle.queenTargetBuildingID == market.id)
         w.minute = 940
+        #expect(w.snapshot().castle.queenTargetBuildingID == nil)
+        w.queenMarketTrip = .init(day: w.day, phase: .waiting, marketID: market.id, position: market.position)
         #expect(w.snapshot().castle.queenTargetBuildingID == market.id)
         #expect(w.snapshot().castle.queenActivityText == "At market")
-        w.minute = 989
-        #expect(w.snapshot().castle.queenTargetBuildingID == market.id)
-        w.minute = 990
+        let restored = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(w))
+        #expect(restored.snapshot().castle.queenTargetBuildingID == market.id)
+        w.queenMarketTrip?.phase = .returning
+        w.queenMarketTrip?.journey = .init(purpose: .home, points: [market.position, w.main.position])
         #expect(w.snapshot().castle.queenTargetBuildingID == nil)
-        w.minute = 950
-        w.marketDays?[0].queenShoppingDone = true
-        #expect(w.snapshot().castle.queenTargetBuildingID == nil)
-        w.marketDays?[0].queenShoppingDone = false
-        w.marketDays?.append(.init(buildingID: market.id + 1, closeMinute: 1000, offers: [],
-                                    queenArrival: 940, queenReturn: 1005))
-        #expect(w.snapshot().castle.queenTargetBuildingID == nil)
+        #expect(w.snapshot().castle.queenPosition == market.position)
     }
 
     @Test func maximumRiskOffersNeededHousingMaterialBeforeSurplusFood() {
@@ -181,13 +173,13 @@ import Testing
         e.advanceMarketMinute()
         #expect(e.world.houses[0].food == 0)
         #expect(e.world.people[0].carriedAmount == 20)
-        #expect(e.world.people[0].journey == nil)
+        #expect(e.world.people[0].journey?.purpose == .home)
         #expect(e.world.people[0].job?.kind == .market)
         #expect(e.world.houses[0].budget == 0)
         #expect(e.world.marketDay?.offers[own].proceeds == 20 * (e.world.marketDay?.offers[own].price ?? 0))
         #expect(e.world.marketDay?.offers.first { $0.sellerID == w.people[2].id }?.sold == 20)
         e.advance(minutes: Balance.dinnerMinute - e.world.minute)
-        #expect(e.world.houses[0].food == 30)
+        #expect(e.world.houses[0].food == 10)
         #expect(e.world.people[0].position == nil)
         #expect(e.world.people[0].workedToday)
     }
@@ -207,6 +199,7 @@ import Testing
         #expect(e.world.people[0].carriedAmount == 0)
         e.world.people[2].position = market.position
         e.world.minute = try #require(e.world.marketDay?.closeMinute) - Balance.queenShoppingBeforeClose
+        e.world.queenMarketTrip = .init(day: e.world.day, phase: .waiting, marketID: market.id, position: market.position)
         e.advanceMarketMinute()
         #expect(e.world.people[0].carriedAmount == 20)
         #expect(e.world.houses[0].budget == 0)
@@ -236,6 +229,213 @@ import Testing
         #expect(Balance.marketOfferSlots == 10)
         let e = GameEngine(world: fixture())
         #expect(!e.marketPlacesShort())
+    }
+
+    @Test func sellerWithoutOfferDoesNotChangeClosingTime() throws {
+        var w = fixture()
+        let market = try #require(w.buildings.first { $0.type == .market })
+        w.houses[1].position = GridPoint(x: 25, y: 25)
+        w.houses[1].food = 0
+        w.people[0].job = .init(kind: .market, buildingID: market.id, skill: 1)
+        w.people[2].job = .init(kind: .market, buildingID: market.id, skill: 1)
+        let e = GameEngine(world: w)
+        let actualReturn = try #require(e.route(market.position, w.houses[0].position))
+        let absentReturn = try #require(e.route(market.position, w.houses[1].position))
+        #expect(absentReturn.minutes > actualReturn.minutes)
+        e.prepareMarketDay()
+        let day = try #require(e.world.marketDay)
+        #expect(day.offers.map(\.sellerID) == [w.people[0].id])
+        #expect(day.closeMinute == Balance.dinnerMinute - Int(ceil(actualReturn.minutes)))
+        #expect(e.world.people[2].job == nil)
+    }
+
+    @Test func soldOutSellerDepartsAndRecalculatesMarketClosing() throws {
+        var w = fixture()
+        let market = try #require(w.buildings.first { $0.type == .market })
+        w.houses[0].position = GridPoint(x: 15, y: 15)
+        w.houses[1].position = GridPoint(x: 5, y: 4)
+        for i in [0, 2] {
+            w.people[i].job = .init(kind: .market, buildingID: market.id, skill: 1)
+            w.people[i].position = market.position
+        }
+        w.minute = 900
+        w.marketDay = .init(buildingID: market.id, closeMinute: 920, offers: [
+            .init(sellerID: w.people[0].id, houseID: w.houses[0].id, resource: .food,
+                  remaining: 0, sold: 1, proceeds: 10, price: 10, stall: 0),
+            .init(sellerID: w.people[2].id, houseID: w.houses[1].id, resource: .wood,
+                  remaining: 5, price: 10, stall: 1)
+        ], queenArrival: 890, queenReturn: 950)
+        let e = GameEngine(world: w)
+        e.departSoldOutSellers()
+        let close = Balance.dinnerMinute - Int(ceil(try #require(e.route(market.position, w.houses[1].position)).minutes))
+        #expect(e.world.marketDay?.closeMinute == close)
+        #expect(e.world.marketDay?.queenArrival == 890)
+        #expect(e.world.marketDay?.queenReturn == close - Balance.queenShoppingBeforeClose +
+                Int(ceil(try #require(e.route(market.position, w.main.position)).minutes)))
+        #expect(e.world.people[0].journey?.purpose == .home)
+        #expect(e.world.people[0].job?.finished == true)
+        #expect(e.world.people[0].workedToday)
+        #expect(e.world.people[2].job?.returnMinute == close)
+        #expect(e.snapshot.market?.stalls[0].sellerID == nil)
+        #expect(e.world.houses[0].budget == w.houses[0].budget)
+        let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(e.world)))
+        e.advance(minutes: 50)
+        restored.advance(minutes: 50)
+        #expect(e.world.marketDay?.queenShoppingDone == false)
+        #expect(e.world.houses[0].budget == w.houses[0].budget + 10)
+        #expect(restored.world.houses[0].budget == e.world.houses[0].budget)
+    }
+
+    @Test func lastSoldOutSellerClosesMarketImmediately() throws {
+        var w = fixture()
+        let market = try #require(w.buildings.first { $0.type == .market })
+        w.minute = 900
+        w.people[0].job = .init(kind: .market, buildingID: market.id, skill: 1)
+        w.people[0].position = market.position
+        w.marketDay = .init(buildingID: market.id, closeMinute: 1000, offers: [
+            .init(sellerID: w.people[0].id, houseID: w.houses[0].id, resource: .food,
+                  remaining: 0, sold: 1, proceeds: 10, price: 10, stall: 0)
+        ], queenArrival: 890, queenReturn: 995)
+        let e = GameEngine(world: w)
+        e.departSoldOutSellers()
+        #expect(e.world.marketDay?.closeMinute == 900)
+        #expect(e.world.marketDay?.queenArrival == nil)
+        #expect(e.world.marketDay?.queenReturn == nil)
+        #expect(e.snapshot.market?.isOpen == false)
+    }
+
+    @Test func queenVisitsMarketsSequentiallyAndDeliversAfterReturn() throws {
+        var w = fixture()
+        let first = try #require(w.buildings.first { $0.type == .market })
+        let second = World.Building(id: w.nextID, name: "Second", type: .market,
+                                    position: GridPoint(x: 5, y: 4))
+        w.nextID += 1
+        w.buildings.append(second)
+        w.minute = 909
+        for (index, market) in [(0, first), (2, second)] {
+            w.people[index].job = .init(kind: .market, buildingID: market.id, skill: 1)
+            w.people[index].job?.returnMinute = 930
+            w.people[index].position = market.position
+            w.houses[index / 2].food = 100
+        }
+        w.marketDays = [
+            .init(buildingID: first.id, closeMinute: 920, offers: [
+                .init(sellerID: w.people[0].id, houseID: w.houses[0].id,
+                      resource: .wood, remaining: 100, price: 10, stall: 1)
+            ], queenArrival: 860, queenReturn: 930),
+            .init(buildingID: second.id, closeMinute: 930, offers: [
+                .init(sellerID: w.people[2].id, houseID: w.houses[1].id,
+                      resource: .iron, remaining: 100, price: 10, stall: 2)
+            ], queenArrival: 870, queenReturn: 940)
+        ]
+        w.queenMarketTrip = .init(day: w.day, phase: .waiting, marketID: first.id,
+                                  position: first.position, visited: [first.id])
+        let engine = GameEngine(world: w)
+        engine.advance(minutes: 1)
+        #expect(engine.world.marketDays?[0].queenShoppingDone == true)
+        #expect(engine.world.marketDays?[1].queenShoppingDone == false)
+        #expect(engine.world.queenMarketTrip?.phase == .outbound)
+        #expect(engine.world.queenWood == 0)
+        let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world)))
+        engine.advance(minutes: 50)
+        restored.advance(minutes: 50)
+        #expect(engine.world.marketDays?[1].queenShoppingDone == true)
+        #expect(engine.world.queenMarketTrip?.visited == [first.id, second.id])
+        #expect(engine.world.queenMarketTrip?.phase == .done)
+        #expect(engine.world.queenWood > 0 && engine.world.queenIron > 0)
+        #expect(engine.world.queenWood == restored.world.queenWood)
+        #expect(engine.world.queenIron == restored.world.queenIron)
+        #expect(engine.world.rng == restored.world.rng)
+    }
+
+    @Test func firstQueenMarketIsSeededAndChosenOnlyOnce() throws {
+        var choices = Set<ID>()
+        for seed in UInt64(1)...20 {
+            var w = fixture()
+            let first = try #require(w.buildings.first { $0.type == .market })
+            let second = World.Building(id: w.nextID, name: "Second", type: .market,
+                                        position: GridPoint(x: 5, y: 4))
+            w.nextID += 1
+            w.buildings.append(second)
+            w.rng = SplitMix64(seed: seed)
+            w.houses[1].food = 100
+            w.people[0].job = .init(kind: .market, buildingID: first.id, skill: 1)
+            w.people[2].job = .init(kind: .market, buildingID: second.id, skill: 1)
+            let engine = GameEngine(world: w)
+            engine.prepareMarketDay()
+            let selected = try #require(engine.world.queenMarketTrip?.marketID)
+            choices.insert(selected)
+            let restored = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world))
+            #expect(restored.queenMarketTrip?.marketID == selected)
+        }
+        #expect(choices.count == 2)
+    }
+
+    @Test func legacyQueenPurchasesAreDeliveredOnce() throws {
+        var w = fixture()
+        let market = try #require(w.buildings.first { $0.type == .market })
+        w.minute = 899
+        w.marketDay = .init(buildingID: market.id, closeMinute: 890, offers: [],
+                            queenArrival: 830, queenReturn: 900, queenShoppingDone: true,
+                            queenFood: 7, queenWood: 2)
+        let engine = GameEngine(world: w)
+        engine.advance(minutes: 1)
+        #expect(engine.world.queenFood == w.queenFood + 7)
+        #expect(engine.world.queenWood == 2)
+        engine.advance(minutes: 1)
+        #expect(engine.world.queenFood == w.queenFood + 7)
+        #expect(engine.world.queenWood == 2)
+    }
+
+    @Test func queenWaitsForRevisedClosingAfterSellerSellsOut() throws {
+        var w = fixture()
+        let market = try #require(w.buildings.first { $0.type == .market })
+        w.houses[0].position = GridPoint(x: 12, y: 12)
+        w.houses[1].position = w.main.position
+        w.minute = 900
+        for i in [0, 2] {
+            w.people[i].job = .init(kind: .market, buildingID: market.id, skill: 1)
+            w.people[i].position = market.position
+            w.houses[i / 2].food = 100
+        }
+        w.marketDay = .init(buildingID: market.id, closeMinute: 920, offers: [
+            .init(sellerID: w.people[0].id, houseID: w.houses[0].id, resource: .wood,
+                  remaining: 0, sold: 1, proceeds: 10, price: 10, stall: 1),
+            .init(sellerID: w.people[2].id, houseID: w.houses[1].id, resource: .iron,
+                  remaining: 100, price: 10, stall: 2)
+        ], queenArrival: 860, queenReturn: 930)
+        w.queenMarketTrip = .init(day: w.day, phase: .waiting, marketID: market.id,
+                                  position: market.position, visited: [market.id])
+        let engine = GameEngine(world: w)
+        engine.departSoldOutSellers()
+        let newClose = try #require(engine.world.marketDay?.closeMinute)
+        #expect(newClose > 920)
+        engine.advance(minutes: 10)
+        #expect(engine.world.marketDay?.queenShoppingDone == false)
+        #expect(engine.world.queenMarketTrip?.phase == .waiting)
+        engine.advance(minutes: newClose - Balance.queenShoppingBeforeClose - engine.world.minute)
+        #expect(engine.world.marketDay?.queenShoppingDone == true)
+        #expect(engine.world.queenSpent > 0)
+    }
+
+    @Test func queenShopsImmediatelyWhenNextMarketIsInFinalTenMinutes() throws {
+        var w = fixture()
+        let market = try #require(w.buildings.first { $0.type == .market })
+        w.minute = 915
+        w.people[0].job = .init(kind: .market, buildingID: market.id, skill: 1)
+        w.people[0].position = market.position
+        w.marketDay = .init(buildingID: market.id, closeMinute: 920, offers: [
+            .init(sellerID: w.people[0].id, houseID: w.houses[0].id,
+                  resource: .wood, remaining: 100, price: 10, stall: 1)
+        ], queenArrival: nil, queenReturn: nil)
+        w.queenMarketTrip = .init(day: w.day, phase: .outbound, marketID: market.id,
+                                  position: market.position,
+                                  journey: .init(purpose: .shopping, points: [market.position]))
+        let engine = GameEngine(world: w)
+        engine.advance(minutes: 1)
+        #expect(engine.world.marketDay?.queenShoppingDone == true)
+        #expect(engine.world.queenSpent > 0)
+        #expect(engine.world.queenMarketTrip?.visited == [market.id])
     }
 
     @Test func unclaimedPriorityPlacesGoToWaitingSellers() throws {

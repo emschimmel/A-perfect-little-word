@@ -36,12 +36,14 @@ enum CastleRooms {
 
 enum QueenNavigationDestination: Equatable {
     case castle(CastleRoom)
+    case outdoors
     case house(ID)
     case school(ID)
     case market(ID)
     case workplace(ID)
 
     static func resolve(in snapshot: WorldSnapshot) -> Self? {
+        if snapshot.castle.queenPosition != nil { return .outdoors }
         guard let id = snapshot.castle.queenTargetBuildingID, id != snapshot.castle.id else {
             return .castle(snapshot.castle.queenRoom)
         }
@@ -224,7 +226,7 @@ struct CastleInteriorBuilder {
             let x = Float(index) * 1.8 - Float(links.count - 1) * 0.9
             navigation(root, x: x, link: link)
         }
-        if snapshot.castle.queenRoom == room &&
+        if snapshot.castle.queenPosition == nil && snapshot.castle.queenRoom == room &&
             (snapshot.castle.queenTargetBuildingID == nil || snapshot.castle.queenTargetBuildingID == snapshot.castle.id) {
             figure(root, x: -0.6, z: -1.0, clothes: "#9772bf", crown: true).name = "queen"
         }

@@ -421,6 +421,11 @@ Record answers here, newest first. All other roles treat this as final. Older ro
 
 | ID | Date | Decision | Replaces |
 |----|------|----------|----------|
+| D-467 | 2026-12-09 | When the last seller sells out and leaves, the market closes immediately. | Clarifies D-354 market closure |
+| D-466 | 2026-12-09 | When a seller sells out, recompute market closing from the remaining sellers. A queen already waiting at the market waits until ten minutes before the newly computed closing time. | Clarifies D-354 market timing |
+| D-465 | 2026-12-09 | A seller who has sold all their offered goods leaves for home immediately, vacates their stall and does not return to sell that day. That seller no longer determines market closing. | Clarifies D-354 seller departure |
+| D-464 | 2026-12-09 | The queen's dinner in the dining hall lasts from 18:00 to 18:30. Afterward she resumes her evening room activities until 22:00. | Clarifies D-444/D-445 |
+| D-463 | 2026-12-09 | At 09:00 the queen considers a non-market visit: on a suitable day she has the existing 50% chance and chooses among eligible occupied buildings. Market priority, visit duration and return deadlines remain unchanged. | Clarifies D-454–D-461 |
 | D-462 | 2026-12-09 | The existing risk-level balance was already agreed during development and is fixed for v1. Keep the current nonlinear risk effect, birth and food-tolerance values, and builder skill margin; playtesting verifies behavior rather than reopening the balance decision. Changes require a new designer decision. | Clarifies D-424/D-427 Q4 |
 | D-461 | 2026-12-08 | For a non-market visit, the queen chooses randomly among all eligible buildings. | D-454 visit destination |
 | D-460 | 2026-12-08 | If nobody is inside when the queen arrives for a non-market visit, she returns home; the attempted visit counts as that day's visit. | D-459 empty on arrival |

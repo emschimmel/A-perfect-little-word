@@ -8,6 +8,7 @@ struct MapScene: NSViewRepresentable {
     let style: VisualStyle
     @Binding var selection: String?
     var followWorkerID: ID? = nil
+    var followQueen = false
 
     func makeNSView(context: Context) -> MapSceneView {
         let view = MapSceneView()
@@ -23,6 +24,7 @@ struct MapScene: NSViewRepresentable {
         view.onSelect = { selection = $0 }
         view.update(snapshot: snapshot, style: style)
         view.follow(id: followWorkerID, snapshot: snapshot)
+        if followQueen { view.followQueen(snapshot: snapshot) }
     }
 }
 
@@ -61,6 +63,11 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             camera.camera?.orthographicScale = oldCamera.camera?.orthographicScale ?? 9
         }
         motionLock.lock()
+        let queenMotion: [(String, RouteMotion)] = snapshot.castle.queenPosition.map { position in
+            [("queen", RouteMotion(position: position, route: snapshot.castle.queenRoute ?? [],
+                progress: snapshot.castle.queenRouteProgress ?? 0, stepMinutes: snapshot.castle.queenRouteStepMinutes ?? [],
+                isDelayed: false, baselineTime: nil, speed: snapshot.speed, isPaused: snapshot.isPaused))]
+        } ?? []
         motions = Dictionary(uniqueKeysWithValues: snapshot.workers.compactMap { worker in
             guard let position = worker.position, !worker.isDead else { return nil }
             return ("workerID:\(worker.id)", RouteMotion(position: position, route: worker.route,
@@ -72,7 +79,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             return ("animalID:\(animal.id)", RouteMotion(position: position, route: animal.route,
                 progress: animal.routeProgress, stepMinutes: animal.routeStepMinutes,
                 isDelayed: false, baselineTime: nil, speed: snapshot.speed, isPaused: snapshot.isPaused))
-        })
+        } + queenMotion)
         scene = newScene
         pointOfView = camera
         delegate = self
@@ -131,6 +138,13 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             camera.position = SCNVector3(x, camera.position.y, z)
         }
         followID = id
+    }
+
+    func followQueen(snapshot: WorldSnapshot) {
+        guard let point = snapshot.castle.queenPosition, let camera = pointOfView else { return }
+        let carrier = scene?.rootNode.childNode(withName: "queen", recursively: false)?.presentation.position
+        camera.position = SCNVector3((carrier?.x ?? CGFloat(point.x)) + 18, camera.position.y,
+                                     (carrier?.z ?? CGFloat(point.y)) + 25)
     }
 
     override func mouseDown(with event: NSEvent) {
