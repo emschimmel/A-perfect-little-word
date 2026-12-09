@@ -18,12 +18,38 @@ import Testing
 
     @Test func queenFirstMarketRequiresDepartureAfterBreakfastAndReturnByDinner() {
         let engine = GameEngine(seed: 123)
-        let close = Balance.queenEarliestDepartureMinute + Balance.queenArrivalBeforeClose + 12
+        let close = Balance.queenEarliestDepartureMinute + Balance.queenArrivalBeforeClose + 12 + Balance.bridgeTransitionMinutes
         #expect(engine.queenCanReachFirstMarket(close: close, outwardMinutes: 12, returnMinutes: 1))
         #expect(!engine.queenCanReachFirstMarket(close: close, outwardMinutes: 13, returnMinutes: 1))
-        let lateClose = Balance.dinnerMinute - 20 + Balance.queenShoppingBeforeClose
+        let lateClose = Balance.dinnerMinute - 20 + Balance.queenShoppingBeforeClose - Balance.bridgeTransitionMinutes
         #expect(engine.queenCanReachFirstMarket(close: lateClose, outwardMinutes: 12, returnMinutes: 20))
         #expect(!engine.queenCanReachFirstMarket(close: lateClose, outwardMinutes: 12, returnMinutes: 21))
+    }
+
+    @Test func queenOpensBridgeBeforeLeavingForMarket() throws {
+        var world = fixture()
+        let market = try #require(world.buildings.first { $0.type == .market })
+        let engine = GameEngine(world: world)
+        let travel = Int(ceil(try #require(engine.route(world.main.position, market.position)).minutes))
+        let close = 700
+        let departure = close - Balance.queenArrivalBeforeClose - travel
+        world.minute = departure - Balance.bridgeTransitionMinutes
+        world.marketDays = [.init(buildingID: market.id, closeMinute: close, offers: [
+            .init(sellerID: world.people[0].id, houseID: world.houses[0].id, resource: .wood,
+                  remaining: 5, price: 10, stall: 0)
+        ])]
+        world.queenMarketTrip = .init(day: world.day, phase: .planned, marketID: market.id, position: world.main.position)
+        engine.world = world
+        engine.advanceQueenMarketTravel()
+        #expect(engine.world.castleBridge.state == .opening)
+        #expect(engine.world.queenMarketTrip?.phase == .planned)
+        #expect(engine.snapshot.castle.queenPosition == nil)
+        engine.world.minute += 1
+        engine.advanceCastleBridge()
+        engine.advanceQueenMarketTravel()
+        #expect(engine.world.castleBridge.state == .open)
+        #expect(engine.world.queenMarketTrip?.phase == .outbound)
+        #expect(engine.world.queenMarketTrip?.position == world.main.position)
     }
 
     @Test func queenMarketSnapshotUsesActualPersistedLocation() throws {
@@ -271,7 +297,7 @@ import Testing
         #expect(e.world.marketDay?.closeMinute == close)
         #expect(e.world.marketDay?.queenArrival == 890)
         #expect(e.world.marketDay?.queenReturn == close - Balance.queenShoppingBeforeClose +
-                Int(ceil(try #require(e.route(market.position, w.main.position)).minutes)))
+                Int(ceil(try #require(e.route(market.position, w.main.position)).minutes)) + Balance.bridgeTransitionMinutes)
         #expect(e.world.people[0].journey?.purpose == .home)
         #expect(e.world.people[0].job?.finished == true)
         #expect(e.world.people[0].workedToday)

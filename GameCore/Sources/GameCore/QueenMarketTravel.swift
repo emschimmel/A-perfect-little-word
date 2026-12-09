@@ -1,8 +1,65 @@
 import Foundation
 
 extension GameEngine {
+    func advanceJester() {
+        guard world.minute >= Balance.queenBreakfastMinute, world.minute < Balance.queenBedtimeMinute else { return }
+        let elapsed = world.minute - Balance.queenBreakfastMinute
+        let cycleLength = Balance.jesterPerformanceMinutes + Balance.jesterRestMinutes
+        let cycle = elapsed / cycleLength
+        let phase = elapsed % cycleLength
+        let trip = world.queenMarketTrip
+        let away = trip?.day == world.day &&
+            (trip?.phase == .outbound || trip?.phase == .waiting || trip?.phase == .returning)
+        let queenRoom = world.queenCourt?.room ?? .throneRoom
+        if world.jesterState?.day != world.day || world.jesterState?.cycle != cycle {
+            var rng = SplitMix64.derived(seed: world.seed, world.day, cycle)
+            let animations = [JesterAnimation.handstand, .juggling, .playingWithFood]
+            let otherRooms: [CastleRoom] = Array(repeating: .kitchen, count: 3)
+                + Array(repeating: .staffQuarters, count: 7) + Array(repeating: .dungeon, count: 2)
+            let animation = animations[Int.random(in: animations.indices, using: &rng)]
+            let room = away ? otherRooms[Int.random(in: otherRooms.indices, using: &rng)] : queenRoom
+            world.jesterState = .init(day: world.day, cycle: cycle, room: room, animation: animation,
+                                      attended: phase == 0 && !away, goodMood: false)
+        }
+        guard var jester = world.jesterState else { return }
+        if phase < Balance.jesterPerformanceMinutes {
+            if away { jester.attended = false }
+            else { jester.room = queenRoom }
+        } else if phase == Balance.jesterPerformanceMinutes && jester.attended {
+            jester.goodMood = true
+        }
+        world.jesterState = jester
+    }
+
     func triggerCastleBridge() {
-        world.bridgeOpenUntil = (world.day - 1) * Balance.minutesPerDay + world.minute + Balance.bridgeOpenMinutes
+        let now = (world.day - 1) * Balance.minutesPerDay + world.minute
+        switch world.castleBridge.state {
+        case .closed, .closing:
+            world.castleBridge.state = .opening
+            world.castleBridge.changedAt = now
+            world.castleBridge.openUntil = nil
+        case .opening: break
+        case .open:
+            world.castleBridge.openUntil = now + Balance.bridgeOpenMinutes
+        }
+    }
+
+    func advanceCastleBridge() {
+        let now = (world.day - 1) * Balance.minutesPerDay + world.minute
+        switch world.castleBridge.state {
+        case .opening where now - world.castleBridge.changedAt >= Balance.bridgeTransitionMinutes:
+            world.castleBridge.state = .open
+            world.castleBridge.changedAt = now
+            world.castleBridge.openUntil = now + Balance.bridgeOpenMinutes
+        case .open where now >= (world.castleBridge.openUntil ?? now):
+            world.castleBridge.state = .closing
+            world.castleBridge.changedAt = now
+            world.castleBridge.openUntil = nil
+        case .closing where now - world.castleBridge.changedAt >= Balance.bridgeTransitionMinutes:
+            world.castleBridge.state = .closed
+            world.castleBridge.changedAt = now
+        default: break
+        }
     }
 
     func advanceQueenCourt() {
@@ -77,6 +134,7 @@ extension GameEngine {
             deliverQueenPurchases()
         } else if queenRoute(to: world.main.position, trip: &trip) {
             trip.phase = .returning
+            trip.bridgeRequested = false
         } else {
             world.simulationError = "Queen cannot find a route home."
         }
@@ -92,7 +150,7 @@ extension GameEngine {
             let arrival = world.minute + Int(ceil(outward.minutes))
             let shopping = max(arrival, day.closeMinute - Balance.queenShoppingBeforeClose)
             guard arrival < day.closeMinute,
-                  shopping + Int(ceil(back.minutes)) <= Balance.dinnerMinute else { return nil }
+                  shopping + Int(ceil(back.minutes)) + Balance.bridgeTransitionMinutes <= Balance.dinnerMinute else { return nil }
             return (day, market, outward)
         }.sorted {
             $0.2.minutes == $1.2.minutes ? $0.0.buildingID < $1.0.buildingID : $0.2.minutes < $1.2.minutes
@@ -112,7 +170,7 @@ extension GameEngine {
         if trip.phase == .planned {
             if let selected = queenMarketDay(trip.marketID), selected.closeMinute == trip.plannedClose,
                selected.offers.contains(where: { $0.remaining > 0 }), let departure = trip.departureMinute,
-               world.minute < departure {
+               world.minute < departure - Balance.bridgeTransitionMinutes {
                 return
             }
             func feasible(_ day: World.MarketDay) -> Bool {
@@ -128,7 +186,7 @@ extension GameEngine {
                     guard day.buildingID != trip.marketID, feasible(day),
                           let market = world.buildings.first(where: { $0.id == day.buildingID }),
                           let outward = route(trip.position, market.position) else { return false }
-                    return day.closeMinute - Balance.queenArrivalBeforeClose - Int(ceil(outward.minutes)) >= world.minute
+                    return day.closeMinute - Balance.queenArrivalBeforeClose - Int(ceil(outward.minutes)) - Balance.bridgeTransitionMinutes >= world.minute
                 }
                 trip.marketID = (alternatives.count == 1 ? alternatives.first : alternatives.randomElement(using: &world.rng))?.buildingID
             }
@@ -147,10 +205,13 @@ extension GameEngine {
             let departure = day.closeMinute - Balance.queenArrivalBeforeClose - Int(ceil(outward.minutes))
             trip.plannedClose = day.closeMinute
             trip.departureMinute = departure
-            if world.minute >= departure {
+            if world.minute >= departure - Balance.bridgeTransitionMinutes && !trip.bridgeRequested {
+                triggerCastleBridge()
+                trip.bridgeRequested = true
+            }
+            if world.minute >= departure && world.castleBridge.state == .open {
                 trip.journey = World.Journey(purpose: .shopping, points: outward.points)
                 trip.phase = .outbound
-                triggerCastleBridge()
             }
             world.queenMarketTrip = trip
             return
@@ -159,6 +220,13 @@ extension GameEngine {
         var time = 1.0
         while journey.next < journey.points.count && time > 0 {
             let a = journey.points[journey.next - 1], b = journey.points[journey.next]
+            if trip.phase == .returning && b == world.main.position && journey.remainingOnEdge == 0 {
+                if !trip.bridgeRequested {
+                    triggerCastleBridge()
+                    trip.bridgeRequested = true
+                }
+                guard world.castleBridge.state == .open else { break }
+            }
             if journey.remainingOnEdge == 0 {
                 let length = a.x != b.x && a.y != b.y ? sqrt(2.0) : 1.0
                 let road = world.roads.contains(a) && world.roads.contains(b) ? Balance.roadTravelMultiplier : 1.0
@@ -177,7 +245,6 @@ extension GameEngine {
             trip.journey = nil
             if trip.phase == .returning {
                 trip.phase = .done
-                triggerCastleBridge()
                 deliverQueenPurchases()
             } else {
                 trip.phase = .waiting
@@ -198,7 +265,7 @@ extension GameEngine {
             return
         }
         if day.queenShoppingDone || world.minute >= day.closeMinute ||
-            world.minute + Int(ceil(back.minutes)) >= Balance.dinnerMinute {
+            world.minute + Int(ceil(back.minutes)) + Balance.bridgeTransitionMinutes >= Balance.dinnerMinute {
             queenNextMarket(&trip)
         }
         world.queenMarketTrip = trip

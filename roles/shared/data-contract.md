@@ -54,6 +54,10 @@ visible in the worker table with a died remark, no job, and non-editable name.
 longer identifies a seller once their offered goods are exhausted and they
 leave; the offer remains in simulation state until proceeds settle at home.
 
+**Treasury (D-468; no schema shape change):** `CastleRoomView.chestCount`
+is two plus one per full 10,000 coins earned by the queen. Spending does not
+reduce it and the queen's funds remain unlimited. The mock uses two base chests.
+
 **v12 change (D-432/D-433, market stalls):** `MarketView` gains `stalls: [MarketStallView]` (always 10, ordered by `index`: 0...3 are priority places for food, wood, stone, iron — see `priorityKind` — and 4...9 are free). Each stall has `sellerID`, `item` and `price` (all nil when unused today). A priority place that no seller of its kind takes shows the other seller's goods; the App must draw stall occupancy from `stalls`, not from `workerIDs`/`prices`. The last market never collapses (D-432). In v12 only the first market traded; this limitation was superseded by v13 above.
 
 **v11 change (D-428, animals):** new `WorldSnapshot.animals: [AnimalView]` (after

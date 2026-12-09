@@ -211,6 +211,7 @@ public struct World: Codable, Sendable {
         var visited: [ID] = []
         var plannedClose: Int? = nil
         var departureMinute: Int? = nil
+        var bridgeRequested = false
     }
     // Optional for saves created before queen travel was tracked.
     var queenMarketTrip: QueenMarketTrip? = nil
@@ -221,7 +222,21 @@ public struct World: Codable, Sendable {
         var rng: SplitMix64
     }
     var queenCourt: QueenCourt? = nil
-    var bridgeOpenUntil: Int? = nil
+    struct CastleBridge: Codable, Sendable {
+        var state: DrawbridgeState = .closed
+        var changedAt: Int = 0
+        var openUntil: Int? = nil
+    }
+    var castleBridge = CastleBridge()
+    struct JesterState: Codable, Sendable {
+        var day: Int
+        var cycle: Int
+        var room: CastleRoom
+        var animation: JesterAnimation
+        var attended: Bool
+        var goodMood: Bool
+    }
+    var jesterState: JesterState? = nil
     // D-434: every market trades; one MarketDay per market. `marketDay` is the
     // day selected by `activeMarketDay` (default: the first) for single-market logic.
     var marketDays: [MarketDay]? = nil
@@ -575,12 +590,19 @@ public struct World: Codable, Sendable {
             hasSnowCover: season == .winter, isPondFrozen: season == .winter,
             hasFallenLeaves: season == .autumn, hasBirdNests: season == .spring,
             hasPondSwimmers: season == .summer, babyAnimalBoost: season == .spring)
-        // Court animation and staffing are outside this first simulation slice.
         let trip = queenMarketTrip.flatMap { $0.day == day ? $0 : nil }
         let queenMarket = trip?.phase == .waiting ? buildings.first { $0.id == trip?.marketID } : nil
         let queenJourney = trip?.journey
-        let queenRoutePoints = queenJourney.map { Array($0.points[max(0, $0.next - 1)...]) }
-        let queenRouteTiming = routeTimes(queenJourney)
+        var queenRoutePoints = queenJourney.map { Array($0.points[max(0, $0.next - 1)...]) }
+        var queenRouteTiming = routeTimes(queenJourney)
+        if trip?.phase == .outbound && trip?.position == main.position && queenJourney?.remainingOnEdge == 0 && castleBridge.state != .open {
+            queenRoutePoints = trip.map { [$0.position] }
+            queenRouteTiming = (0, [])
+        } else if trip?.phase == .returning && castleBridge.state != .open,
+                  let points = queenRoutePoints, points.last == main.position {
+            queenRoutePoints = Array(points.dropLast())
+            queenRouteTiming.steps = Array(queenRouteTiming.steps.prefix(max(0, points.count - 2)))
+        }
         let queenOutdoors = trip?.phase == .outbound || trip?.phase == .returning
         let queenRoom: CastleRoom = {
             if minute < Balance.queenBreakfastMinute || minute >= Balance.queenBedtimeMinute { return .bedroom }
@@ -593,11 +615,35 @@ public struct World: Codable, Sendable {
                 ((minute >= Balance.queenBreakfastMinute && minute < Balance.queenEarliestDepartureMinute) ||
                  (minute >= Balance.dinnerMinute && minute < Balance.queenDinnerEndMinute) ? "Eating" : "At home")))
         let absoluteMinute = (day - 1) * Balance.minutesPerDay + minute
-        let bridgeLeft = max(0, (bridgeOpenUntil ?? absoluteMinute) - absoluteMinute)
-        let castle = CastleView(id: main.id, name: main.name, level: mainLevel, position: main.position, bridge: bridgeLeft > 0 ? .open : .closed, bridgeMinutesLeft: bridgeLeft, queenRoom: queenRoom,
+        let bridgeLeft = castleBridge.state == .open ? max(0, (castleBridge.openUntil ?? absoluteMinute) - absoluteMinute) : 0
+        let jester: JesterView = {
+            guard minute >= Balance.queenBreakfastMinute, minute < Balance.queenBedtimeMinute else {
+                return JesterView(room: .staffQuarters, animation: nil, cycleIndex: jesterState?.cycle ?? 0, minutesIntoCycle: 0)
+            }
+            let elapsed = minute - Balance.queenBreakfastMinute
+            let cycleMinutes = Balance.jesterPerformanceMinutes + Balance.jesterRestMinutes
+            let phase = elapsed % cycleMinutes
+            guard let state = jesterState, state.day == day, state.cycle == elapsed / cycleMinutes else {
+                return JesterView(room: .staffQuarters, animation: nil, cycleIndex: elapsed / cycleMinutes, minutesIntoCycle: phase)
+            }
+            return JesterView(room: phase < Balance.jesterPerformanceMinutes ? state.room : .staffQuarters,
+                              animation: phase < Balance.jesterPerformanceMinutes ? state.animation : nil,
+                              cycleIndex: state.cycle, minutesIntoCycle: phase)
+        }()
+        let castle = CastleView(id: main.id, name: main.name, level: mainLevel, position: main.position, bridge: castleBridge.state, bridgeMinutesLeft: bridgeLeft, queenRoom: queenRoom,
             queenActivityText: activity, queenTargetBuildingID: queenMarket?.id,
-            rooms: CastleRoom.allCases.map { CastleRoomView(room: $0, staff: [], chestCount: 0) },
-            jester: nil, appearance: main.appearance ?? appearance,
+            rooms: CastleRoom.allCases.map { room in
+                let staff: [CastleStaffView]
+                switch room {
+                case .kitchen: staff = [.init(role: .chef, count: 3)]
+                case .staffQuarters: staff = [.init(role: .guardDuty, count: 4), .init(role: .servant, count: 3)]
+                case .dungeon: staff = [.init(role: .prisoner, count: 2)]
+                default: staff = []
+                }
+                let chestCount = room == .treasury ? 2 + max(0, queenEarned) / 10_000 : 0
+                return CastleRoomView(room: room, staff: staff, chestCount: chestCount)
+            },
+            jester: jester, appearance: main.appearance ?? appearance,
             queenPosition: queenOutdoors ? trip?.position : nil,
             queenRoute: queenOutdoors ? queenRoutePoints : nil,
             queenRouteProgress: queenOutdoors ? queenRouteTiming.progress : nil,

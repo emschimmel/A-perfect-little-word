@@ -92,6 +92,10 @@ struct CastlePopup: View {
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 12))
                 .frame(minHeight: 360)
+                if room == .treasury, let treasury = snapshot.castle.rooms.first(where: { $0.room == .treasury }) {
+                    Text("\(preferences.text("Schatkisten")): \(treasury.chestCount) · \(preferences.text("Totale inkomsten")): \(snapshot.queen.moneyEarnedTotal) \(preferences.text("munten"))")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 Text(preferences.text("Klik op een deur of trap, of kies hieronder:")).font(.caption).foregroundStyle(.secondary)
                 ScrollView(.horizontal) {
                     HStack {
@@ -140,6 +144,7 @@ struct CastleExteriorScene: NSViewRepresentable {
         let scene = CastleExteriorBuilder(snapshot: snapshot, style: style).build()
         let camera = scene.rootNode.childNode(withName: "mapCamera", recursively: false)
         if let old, let camera { camera.position = old.position; camera.camera?.orthographicScale = old.camera?.orthographicScale ?? 2 }
+        BridgePresentation.transfer(from: view.scene, to: scene, snapshot: snapshot)
         view.scene = scene; view.pointOfView = camera
     }
 }
@@ -232,10 +237,16 @@ struct CastleInteriorBuilder {
         }
         if snapshot.castle.jester?.room == room {
             let jester = figure(root, x: 0.7, z: -1.0, clothes: "#cf6584", crown: false)
+            jester.name = "jester"
             switch snapshot.castle.jester?.animation {
             case .handstand:
                 jester.position.y = 1.15
                 jester.eulerAngles.z = .pi
+                jester.runAction(.repeatForever(.sequence([
+                    .rotateBy(x: 0, y: 0, z: 0.12, duration: 0.4),
+                    .rotateBy(x: 0, y: 0, z: -0.24, duration: 0.8),
+                    .rotateBy(x: 0, y: 0, z: 0.12, duration: 0.4)
+                ])))
             case .juggling:
                 for x: Float in [-0.3, 0, 0.3] {
                     let ball = SCNNode(geometry: SCNSphere(radius: 0.1))
@@ -244,8 +255,16 @@ struct CastleInteriorBuilder {
                     ball.runAction(.repeatForever(.sequence([.moveBy(x: 0, y: 0.3, z: 0, duration: 0.5), .moveBy(x: 0, y: -0.3, z: 0, duration: 0.5)])))
                 }
             case .playingWithFood:
-                box(jester, 0.2, 0.2, 0.2, 0.3, 0.8, 0, "#e8b75c")
-            case nil: break
+                let food = box(jester, 0.2, 0.2, 0.2, 0.3, 0.8, 0, "#e8b75c")
+                food.runAction(.repeatForever(.sequence([
+                    .moveBy(x: 0, y: 0.3, z: 0, duration: 0.4),
+                    .moveBy(x: 0, y: -0.3, z: 0, duration: 0.4)
+                ])))
+            case nil:
+                if snapshot.dayProgress < 7.0 / 24 || snapshot.dayProgress >= 22.0 / 24 {
+                    jester.position = SCNVector3(1, 0.6, -2.7)
+                    jester.eulerAngles.x = .pi / 2
+                }
             }
         }
         if let roomData = snapshot.castle.rooms.first(where: { $0.room == room }) {
@@ -313,18 +332,38 @@ struct CastleInteriorBuilder {
             for x: Float in [-2, -1.5, -1, -0.5, 0, 0.5, 1, 1.5, 2] { box(root, 0.1, 2.4, 0.1, x, 1.2, -1.5, "#55545d") }
         case .treasury:
             let count = snapshot.castle.rooms.first(where: { $0.room == .treasury })?.chestCount ?? 0
-            if count > 0 {
-                for i in 0..<12 {
-                    let coin = SCNNode(geometry: SCNCylinder(radius: 0.13, height: 0.04))
-                    coin.geometry?.firstMaterial?.diffuse.contents = Palette.color("#e8c35e")
-                    coin.position = SCNVector3(Float(i % 4) * 0.2 - 0.3, 0.04 + Float(i / 4) * 0.06, -0.9)
-                    root.addChildNode(coin)
+            let pile = SCNNode(); pile.name = "treasuryCoinPile"; pile.position = SCNVector3(2.6, 0, -0.8)
+            root.addChildNode(pile)
+            for layer in 0..<4 {
+                let width = 4 - layer
+                for row in 0..<width {
+                    for column in 0..<width {
+                        let coin = SCNNode(geometry: SCNCylinder(radius: 0.14, height: 0.06))
+                        coin.geometry?.firstMaterial?.diffuse.contents = Palette.color(layer % 2 == 0 ? "#e8c35e" : "#f2d579")
+                        coin.position = SCNVector3((Float(column) - Float(width - 1) / 2) * 0.24,
+                                                   0.04 + Float(layer) * 0.06,
+                                                   (Float(row) - Float(width - 1) / 2) * 0.24)
+                        pile.addChildNode(coin)
+                    }
                 }
             }
-            for index in 0..<max(0, min(count, 30)) {
-                let x = Float(index % 6) * 0.9 - 2.2, z = Float(index / 6) * 0.7 - 2.4
-                box(root, 0.8, 0.6, 0.5, x, 0.3, z, "#8a5a38")
-                box(root, 0.08, 0.62, 0.52, x, 0.31, z, "#e2be59")
+            let loose = SCNNode(); loose.name = "treasuryLooseCoins"; root.addChildNode(loose)
+            for index in 0..<20 {
+                let coin = SCNNode(geometry: SCNCylinder(radius: 0.12, height: 0.045))
+                coin.geometry?.firstMaterial?.diffuse.contents = Palette.color("#e8c35e")
+                coin.position = SCNVector3(1.3 + Float(index % 5) * 0.55, 0.04, 0.15 + Float(index / 5) * 0.43)
+                loose.addChildNode(coin)
+            }
+            for index in 0..<max(0, min(count, 15)) {
+                let chest = SCNNode(); chest.name = "treasuryChest"
+                chest.position = SCNVector3(Float(index % 5) * 1.03 - 3.8, Float(index / 5) * 0.69, -2.6)
+                root.addChildNode(chest)
+                box(chest, 0.9, 0.46, 0.65, 0, 0.23, 0, "#80502f")
+                box(chest, 0.96, 0.18, 0.7, 0, 0.55, 0, "#a66b3c")
+                for x: Float in [-0.28, 0.28] {
+                    box(chest, 0.09, 0.65, 0.72, x, 0.32, 0, "#d5ad50")
+                }
+                box(chest, 0.18, 0.2, 0.05, 0, 0.42, 0.36, "#f2cf65")
             }
         case .bedroom:
             box(root, 2.4, 0.5, 2.4, 0, 0.3, -2, "#8f5b50")

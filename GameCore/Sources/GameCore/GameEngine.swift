@@ -56,6 +56,7 @@ public final class GameEngine {
         while remaining > 0 && !world.gameOver && world.failure == nil {
             world.minute += 1
             remaining -= 1
+            advanceCastleBridge()
             if world.minute >= Balance.firstWeatherChangeMinute &&
                (world.minute - Balance.firstWeatherChangeMinute) % Balance.weatherChangeMinutes == 0 {
                 applyWinterSlips()
@@ -108,7 +109,7 @@ public final class GameEngine {
                     meal(isBreakfast: false, queenAlreadyFed: true)
                 }
             }
-            if !world.gameOver { advanceQueenCourt(); advanceCoops(); advanceAnimals(); updateChildSafety(resolveAdoption: false); updateVacantHouses() }
+            if !world.gameOver { advanceQueenCourt(); advanceJester(); advanceCoops(); advanceAnimals(); updateChildSafety(resolveAdoption: false); updateVacantHouses() }
         }
         return snapshot
     }

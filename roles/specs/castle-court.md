@@ -113,6 +113,9 @@ Rules and edge cases:
 - `isPassable` is true only in `open`. Opening/closing animation duration and
   angle are presentation details; no player bridge control appears in v1.
 - Travel still follows [`travel-distances.md`](travel-distances.md).
+- The current minute-resolution implementation uses one in-game minute for
+  each visual transition. Market route planning reserves this time before
+  departure and return; the 60-minute open timer excludes the transition.
 
 ### Jester
 
@@ -190,7 +193,7 @@ game rules and need a decision before the engine or contract uses them.
 | Jester performs next to the queen when she is in the castle, otherwise next to a random other castle NPC (deterministic per cycle); idle phase in the staff room | ✅ D-367 |
 | Clicking the queen's block ("Koningin … klik om te volgen") opens her room; the block is the first cell of the people grid | Follows D-347 |
 | Castle staff in the mockup: 3 chefs, 4 guards, 3 servants, 2 prisoners behind vertical bars, 1 rat. Visual only in v1 | ✅ D-368 |
-| Treasury: heap of coins plus 20 loose coins; chests look like chests; 2 base chests plus 1 per full 10.000 coins (render capped at 15). The 12.500 balance is demo data | ✅ D-368 (reads the main building's balance) |
+| Treasury: heap of coins plus 20 loose coins; chests look like chests; 2 base chests plus 1 per full 10.000 coins earned by the queen (render capped at 15; the actual count is shown). The 12.500 balance is demo data | ✅ D-368/D-468 |
 | Balcony shows the castle facade and turns to night with the day/night clock | Mockup only |
 | Jester sleeps in the staff sleeping quarters while the queen sleeps, 22:00–07:00; 8 beds there: 4 guards, 3 servants, jester | ✅ D-367/D-438 |
 

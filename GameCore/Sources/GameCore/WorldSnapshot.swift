@@ -205,7 +205,7 @@ public struct CastleStaffView: Codable, Hashable, Sendable {
 public struct CastleRoomView: Codable, Hashable, Sendable, Identifiable {
     public var room: CastleRoom
     public var staff: [CastleStaffView]
-    public var chestCount: Int          // treasury only; one chest per 10000 coins
+    public var chestCount: Int          // treasury: two plus one per 10000 earned coins (D-468)
     public var id: CastleRoom { room }
 }
 

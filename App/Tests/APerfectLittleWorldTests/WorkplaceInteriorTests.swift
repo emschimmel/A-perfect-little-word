@@ -52,6 +52,20 @@ struct WorkplaceInteriorTests {
         #expect(unknown.rootNode.childNode(withName: "bird:501", recursively: true) == nil)
     }
 
+    @Test func treasuryDrawsChestsPileAndTwentyLooseCoins() throws {
+        var snapshot = MockWorldSnapshot.make()
+        let treasuryIndex = try #require(snapshot.castle.rooms.firstIndex { $0.room == .treasury })
+        for count in [2, 3, 15, 20] {
+            snapshot.castle.rooms[treasuryIndex].chestCount = count
+            let scene = CastleInteriorBuilder(snapshot: snapshot, style: .lowPoly, room: .treasury).build()
+            let chests = scene.rootNode.childNodes.filter { $0.name == "treasuryChest" }
+            #expect(chests.count == min(count, 15))
+            #expect(chests.allSatisfy { $0.childNodes.count >= 5 })
+            #expect(scene.rootNode.childNode(withName: "treasuryCoinPile", recursively: true)?.childNodes.count == 30)
+            #expect(scene.rootNode.childNode(withName: "treasuryLooseCoins", recursively: true)?.childNodes.count == 20)
+        }
+    }
+
     @Test func castleQueenAndLightsFollowSnapshot() {
         var snapshot = MockWorldSnapshot.make()
         snapshot.dayProgress = 0.5

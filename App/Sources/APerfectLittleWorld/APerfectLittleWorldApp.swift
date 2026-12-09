@@ -121,6 +121,13 @@ struct ContentView: View {
                 VillageTables(section: section, snapshot: snapshot, controller: controller, events: controller.events, hasMoreEvents: controller.hasMoreEvents, loadMoreEvents: controller.loadMoreEvents) { selection = $0 }
                     .id(controller.gameGeneration)
             }
+            if let jester = snapshot.castle.jester {
+                HStack {
+                    Image(systemName: "person.fill")
+                    Text(preferences.text("Hofnar")).bold()
+                    Text(preferences.text(CastleRooms.title(jester.room)))
+                }.font(.caption).foregroundStyle(.secondary)
+            }
             if let error = controller.persistenceError {
                 Text(error).foregroundStyle(.red).textSelection(.enabled)
             } else if let failure = controller.localizedFailure {

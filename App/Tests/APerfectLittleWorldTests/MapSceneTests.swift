@@ -58,6 +58,7 @@ struct MapSceneTests {
             for link in CastleRooms.links(room) {
                 #expect(CastleRooms.links(link.target).contains { $0.target == room })
             }
+
             for style in VisualStyle.allCases {
                 let scene = CastleInteriorBuilder(snapshot: snapshot, style: style, room: room).build()
                 for link in CastleRooms.links(room) {
@@ -72,6 +73,35 @@ struct MapSceneTests {
         let closed = SceneBuilder(snapshot: snapshot, style: .lowPoly).build()
         #expect(rain.rootNode.childNode(withName: "weather", recursively: true)?.particleSystems?.isEmpty == false)
         #expect(rain.rootNode.childNode(withName: "drawbridge", recursively: true)?.eulerAngles.x != closed.rootNode.childNode(withName: "drawbridge", recursively: true)?.eulerAngles.x)
+    }
+
+    @Test func bridgeTransitionSurvivesSceneReplacementAndPausing() throws {
+        var snapshot = MockWorldSnapshot.make()
+        snapshot.castle.bridge = .closed
+        let closed = SceneBuilder(snapshot: snapshot, style: .lowPoly).build()
+        snapshot.castle.bridge = .opening
+        snapshot.isPaused = true
+        let opening = SceneBuilder(snapshot: snapshot, style: .lowPoly).build()
+        BridgePresentation.transfer(from: closed, to: opening, snapshot: snapshot)
+        let bridge = try #require(opening.rootNode.childNode(withName: "drawbridge", recursively: true))
+        #expect(opening.isPaused)
+        #expect(bridge.action(forKey: "bridgeTransition") != nil)
+        #expect(abs(bridge.eulerAngles.x + .pi / 2) < 0.001)
+        #expect(bridge.childNodes.contains { $0.geometry != nil })
+        let duration = try #require(bridge.action(forKey: "bridgeTransition")).duration
+        snapshot.isPaused = false
+        snapshot.speed = 2
+        let fast = SceneBuilder(snapshot: snapshot, style: .lowPoly).build()
+        BridgePresentation.transfer(from: nil, to: fast, snapshot: snapshot)
+        let fastBridge = try #require(fast.rootNode.childNode(withName: "drawbridge", recursively: true))
+        let fastDuration = try #require(fastBridge.action(forKey: "bridgeTransition")).duration
+        #expect(abs(duration / 2 - fastDuration) < 0.0001)
+        snapshot.castle.bridge = .closing
+        let closing = SceneBuilder(snapshot: snapshot, style: .lowPoly).build()
+        BridgePresentation.transfer(from: nil, to: closing, snapshot: snapshot)
+        let closingBridge = try #require(closing.rootNode.childNode(withName: "drawbridge", recursively: true))
+        #expect(closingBridge.action(forKey: "bridgeTransition") != nil)
+        #expect(abs(closingBridge.eulerAngles.x) < 0.001)
     }
 
     @MainActor @Test func interactionOnRenderedView() throws {

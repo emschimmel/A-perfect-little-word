@@ -421,6 +421,7 @@ Record answers here, newest first. All other roles treat this as final. Older ro
 
 | ID | Date | Decision | Replaces |
 |----|------|----------|----------|
+| D-468 | 2026-12-09 | Treasury chest count uses the queen's cumulative earned coins: two base chests plus one per full 10,000 earned. Spending does not reduce this count; the queen's funds remain unlimited. This is presentation only. | Clarifies D-368/D-372 |
 | D-467 | 2026-12-09 | When the last seller sells out and leaves, the market closes immediately. | Clarifies D-354 market closure |
 | D-466 | 2026-12-09 | When a seller sells out, recompute market closing from the remaining sellers. A queen already waiting at the market waits until ten minutes before the newly computed closing time. | Clarifies D-354 market timing |
 | D-465 | 2026-12-09 | A seller who has sold all their offered goods leaves for home immediately, vacates their stall and does not return to sell that day. That seller no longer determines market closing. | Clarifies D-354 seller departure |

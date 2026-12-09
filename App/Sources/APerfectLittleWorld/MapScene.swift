@@ -3,6 +3,20 @@ import SwiftUI
 import SceneKit
 import GameCore
 
+enum BridgePresentation {
+    static func transfer(from oldScene: SCNScene?, to newScene: SCNScene, snapshot: WorldSnapshot) {
+        guard let bridge = newScene.rootNode.childNode(withName: "drawbridge", recursively: true) else { return }
+        guard snapshot.castle.bridge == .opening || snapshot.castle.bridge == .closing else { return }
+        let target = bridge.eulerAngles.x
+        let old = oldScene?.rootNode.childNode(withName: "drawbridge", recursively: true)
+        let current = old?.presentation.eulerAngles.x ?? (snapshot.castle.bridge == .opening ? -.pi / 2 : 0)
+        guard abs(target - current) > 0.001 else { return }
+        bridge.eulerAngles.x = current
+        let duration = (300.0 / 1440.0) / max(snapshot.speed, 1) * Double(abs(target - current) / (.pi / 2))
+        bridge.runAction(.rotateTo(x: target, y: 0, z: 0, duration: duration), forKey: "bridgeTransition")
+    }
+}
+
 struct MapScene: NSViewRepresentable {
     let snapshot: WorldSnapshot
     let style: VisualStyle
@@ -80,6 +94,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                 progress: animal.routeProgress, stepMinutes: animal.routeStepMinutes,
                 isDelayed: false, baselineTime: nil, speed: snapshot.speed, isPaused: snapshot.isPaused))
         } + queenMotion)
+        BridgePresentation.transfer(from: scene, to: newScene, snapshot: snapshot)
         scene = newScene
         pointOfView = camera
         delegate = self

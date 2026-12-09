@@ -63,6 +63,23 @@ import Testing
 }
 
 @Suite struct CastleContractTests {
+    @Test func treasuryChestsReflectEarningsNotSpending() throws {
+        var world = World(seed: 3)
+        func chests(_ world: World) -> Int? {
+            world.snapshot().castle.rooms.first { $0.room == .treasury }?.chestCount
+        }
+        #expect(chests(world) == 2)
+        world.queenEarned = 9_999
+        #expect(chests(world) == 2)
+        world.queenEarned = 10_000
+        world.queenSpent = 99_999
+        #expect(chests(world) == 3)
+        world.queenEarned = 20_000
+        let restored = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(world))
+        #expect(chests(restored) == 4)
+        #expect(restored.snapshot().queen.moneyEarnedTotal == 20_000)
+    }
+
     @Test func castleExposesMainBuildingIdentity() {
         let engine = GameEngine(seed: 3)
         let castle = engine.snapshot.castle

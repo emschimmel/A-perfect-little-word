@@ -222,8 +222,8 @@ extension GameEngine {
     }
 
     func queenCanReachFirstMarket(close: Int, outwardMinutes: Int, returnMinutes: Int) -> Bool {
-        close - Balance.queenArrivalBeforeClose - outwardMinutes >= Balance.queenEarliestDepartureMinute &&
-        close - Balance.queenShoppingBeforeClose + returnMinutes <= Balance.dinnerMinute
+        close - Balance.queenArrivalBeforeClose - outwardMinutes - Balance.bridgeTransitionMinutes >= Balance.queenEarliestDepartureMinute &&
+        close - Balance.queenShoppingBeforeClose + returnMinutes + Balance.bridgeTransitionMinutes <= Balance.dinnerMinute
     }
 
     func prepareMarketDay() {
@@ -325,7 +325,7 @@ extension GameEngine {
            queenCanReachFirstMarket(close: close, outwardMinutes: Int(ceil(outward.minutes)),
                                     returnMinutes: Int(ceil(back.minutes))) {
             day.queenArrival = close - Balance.queenArrivalBeforeClose
-            day.queenReturn = close - Balance.queenShoppingBeforeClose + Int(ceil(back.minutes))
+            day.queenReturn = close - Balance.queenShoppingBeforeClose + Int(ceil(back.minutes)) + Balance.bridgeTransitionMinutes
         }
         world.marketDays = (world.marketDays ?? []) + [day]
     }
@@ -374,7 +374,7 @@ extension GameEngine {
             }
             if !day.queenShoppingDone, let arrival = day.queenArrival,
                let back = route(market.position, world.main.position) {
-                let returnMinute = close - Balance.queenShoppingBeforeClose + Int(ceil(back.minutes))
+                let returnMinute = close - Balance.queenShoppingBeforeClose + Int(ceil(back.minutes)) + Balance.bridgeTransitionMinutes
                 if returnMinute > Balance.dinnerMinute {
                     day.queenArrival = nil
                     day.queenReturn = nil
@@ -450,7 +450,7 @@ extension GameEngine {
            world.minute >= day.closeMinute - Balance.queenShoppingBeforeClose,
            world.minute < day.closeMinute,
            let home = route(market.position, world.main.position),
-           world.minute + Int(ceil(home.minutes)) <= Balance.dinnerMinute {
+           world.minute + Int(ceil(home.minutes)) + Balance.bridgeTransitionMinutes <= Balance.dinnerMinute {
             day.queenShoppingDone = true
             var units: [Int] = []
             for i in day.offers.indices where sellerPresent(day.offers[i], market: market) {

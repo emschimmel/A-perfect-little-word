@@ -37,6 +37,7 @@ import Testing
         restored.finishQueenMarketMinute()
         for _ in 0..<100 where restored.world.queenMarketTrip?.phase != .done {
             restored.world.minute += 1
+            restored.advanceCastleBridge()
             restored.advanceQueenMarketTravel()
         }
         #expect((item == .fence ? restored.world.queenFences : restored.world.queenGrindingStones) > 0)

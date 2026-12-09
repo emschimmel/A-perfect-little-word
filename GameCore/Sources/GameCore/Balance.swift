@@ -69,6 +69,9 @@ public enum Balance {
     static let queenRoomMinimumMinutes = 60 // D-441
     static let queenRoomMaximumMinutes = 120 // D-441
     static let bridgeOpenMinutes = 60 // D-344
+    static let bridgeTransitionMinutes = 1 // Presentation duration at minute resolution, D-344.
+    static let jesterPerformanceMinutes = 15 // D-346
+    static let jesterRestMinutes = 30 // D-346
     static let schoolEndMinute = 14 * 60 + 15 // D-87
     static let studentsPerTeacher = 10 // D-312
     static let schoolProgressPerLevel = 40 // D-259

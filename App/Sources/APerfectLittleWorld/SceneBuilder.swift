@@ -32,10 +32,12 @@ struct SceneBuilder {
         cylinder(root, 0.58, 0.08, castleX, 0.03, castleZ, Palette.color("#78b6c8")).name = "terrain"
         cylinder(root, 0.46, 0.2, castleX, 0.14, castleZ, Palette.color(snapshot.season.hasSnowCover ? "#e1e9e9" : "#91b968")).name = "terrain"
         castle(root, x: castleX, z: castleZ, light: sunlight)
-        let bridge = box(root, 0.25, 0.06, 0.45, castleX, 0.15, castleZ + 0.55, Palette.color("#a77a4e"))
+        let bridge = SCNNode()
         bridge.name = "drawbridge"
+        bridge.position = SCNVector3(castleX, 0.15, castleZ + 0.325)
+        root.addChildNode(bridge)
+        box(bridge, 0.25, 0.06, 0.45, 0, 0, 0.225, Palette.color("#a77a4e"))
         if snapshot.castle.bridge == .closed || snapshot.castle.bridge == .closing {
-            bridge.position = SCNVector3(castleX, 0.36, castleZ + 0.35)
             bridge.eulerAngles.x = -.pi / 2
         }
         let pondX = Float(xs.min() ?? 0) - 4, pondZ = Float(zs.max() ?? 8) + 4

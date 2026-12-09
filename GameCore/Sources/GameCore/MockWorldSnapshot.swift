@@ -69,7 +69,7 @@ public enum MockWorldSnapshot {
             rooms: [
                 CastleRoomView(room: .kitchen, staff: [CastleStaffView(role: .chef, count: 3)], chestCount: 0),
                 CastleRoomView(room: .dungeon, staff: [CastleStaffView(role: .prisoner, count: 2)], chestCount: 0),
-                CastleRoomView(room: .treasury, staff: [], chestCount: 1),
+                CastleRoomView(room: .treasury, staff: [], chestCount: 2),
                 CastleRoomView(room: .staffQuarters, staff: [
                     CastleStaffView(role: .guardDuty, count: 4), CastleStaffView(role: .servant, count: 3),
                 ], chestCount: 0),

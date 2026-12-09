@@ -44,6 +44,15 @@ bugs that another role can fix without guessing.
    move one save manually (with the app closed). Saves are per machine and never
    travel through git; note the source Mac in the report.
 
+## Castle court checks
+
+| Scenario | Expected result | Status |
+|----------|-----------------|--------|
+| Jester cadence and reload | 15 minutes performing, 30 resting; sleeps 22:00–07:00. Same seed and saved cycle reproduce the performance and location. | ⬜ Window check; schedule and reload covered by `QueenCourtTests` |
+| Jester attendance | Mood starts only after the queen attends the complete performance and ends at the next performance. A queen decision has a 5% chance of one category less strict during the mood (D-371/D-446–D-448). | ⬜ Attendance covered by `QueenCourtTests`; decision effect not connected |
+| Bridge transitions | Both map and castle exterior animate, including pause and reversal. The 60-minute timer starts when fully open, and nobody crosses before then (D-344). Check both directions, save/reload and arrival before dinner. | ⬜ Window check; engine transitions, queen crossings and presentation action covered by `QueenCourtTests`, `MarketTests` and `MapSceneTests` |
+| Treasury | Two chests at start, one additional chest per full 10,000 earned; spending does not remove chests. Show the real count even above 15 rendered chests, a coin heap and 20 loose coins; restore the same count after reload (D-368/D-468). | ⬜ Window check; snapshot and scene structure covered by `CastleContractTests` and `WorkplaceInteriorTests` |
+
 ## Core test scenarios
 
 Statuses: ⬜ not run · ✅ pass · ❌ fail · ⚠️ blocked by a design decision (none at the moment; all specs are decided).
