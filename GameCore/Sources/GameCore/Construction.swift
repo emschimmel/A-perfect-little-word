@@ -28,7 +28,7 @@ extension GameEngine {
         return (amount(Balance.constructionWoodPerLevel), amount(Balance.constructionIronPerLevel), amount(Balance.constructionMasonryPerLevel))
     }
 
-    private func payProject(_ project: World.ConstructionProject) -> Bool {
+    func payProject(_ project: World.ConstructionProject) -> Bool {
         let coins = project.targetLevel * Balance.constructionCoinsPerLevel
         if let id = project.payerHouseID {
             guard let h = world.houses.firstIndex(where: { $0.id == id }), world.houses[h].budget >= coins,
@@ -102,7 +102,7 @@ extension GameEngine {
         }
     }
 
-    private func estimatedSupplyDays(_ missing: Int, resource: ResourceKind, excluding houseID: ID?) -> Double {
+    func estimatedSupplyDays(_ missing: Int, resource: ResourceKind, excluding houseID: ID?) -> Double {
         guard missing > 0 else { return 0 }
         guard world.buildings.contains(where: { $0.type == .market }) else { return .infinity }
         let householdStock = world.houses.filter { $0.id != houseID }.reduce(0) { total, house in
@@ -183,7 +183,6 @@ extension GameEngine {
         return (newTime, upgradeTime)
     }
 
-    // TODO(implementation): apply D-427 Q6 and D-449–D-452 to workplace upgrades.
     func prepareConstruction(for worker: World.Person, housingOnly: Bool = false) -> World.ConstructionProject? {
         guard let home = world.houses.first(where: { $0.id == worker.homeID }),
               world.firstMarketProject == nil || housingPriority(for: home) >= Balance.housingMaximumPriorityFraction else { return nil }
@@ -278,10 +277,15 @@ extension GameEngine {
         }
         // D-425: keep inputs for housing when a new house can free a slot.
         if housingDemand() && newHouseCanFreeSlot() { return nil }
-        // TODO(implementation): D-427 Q7 requires need-based workplace construction;
-        // this seed-rotated order currently builds missing types without that check.
-        let types: [BuildingType] = [.stoneMasonry, .forge, .woodWorker, .farmPlants, .farmAnimals]
-        let offset = Int(world.seed % UInt64(types.count))
+        // D-427 Q7/D-449–D-452: build or upgrade by sustained need once the
+        // streaks can be saved; until then missing types keep a seed-rotated order.
+        if WorkplaceCapacity.streaksPersisted {
+            for group in workplaceGroupsInOrder(WorkplaceCapacity.needed(world.workplaceDemandStreaks ?? [])) {
+                if let project = prepareCapacityProject(group, builderLevel: level, reachable: reachable) { return project }
+            }
+        }
+        let types: [BuildingType] = WorkplaceCapacity.streaksPersisted ? [] : [.stoneMasonry, .forge, .woodWorker, .farmPlants, .farmAnimals]
+        let offset = types.isEmpty ? 0 : Int(world.seed % UInt64(types.count))
         let ordered = Array(types[offset...] + types[..<offset])
         if let position = world.newBuildingPosition(), reachable(position),
            let type = ordered.first(where: { type in !world.buildings.contains(where: { $0.type == type }) }) {
@@ -293,9 +297,8 @@ extension GameEngine {
                 if payProject(project) { world.nextID += 1; world.constructionProject = project; emit(.buildingWorkStarted, severity: .low, details: buildingFacts(project.building) + [EventFact(key: "targetLevel", text: nil, number: project.targetLevel, entityID: nil)]); return project }
             }
         }
-        // TODO(implementation): D-427 Q6 prioritizes the lowest-level workplace;
-        // D-449–D-452 also govern capacity demand and upgrade/build choice.
-        for building in world.buildings.sorted(by: { $0.id < $1.id }) where [.woodGathererOffice, .ironGathererOffice, .stoneGathererOffice, .huntingOffice, .woodWorker, .forge, .stoneMasonry, .farmPlants, .farmAnimals].contains(building.type) && building.level < Balance.maximumProductionBuildingLevel {
+        // D-427 Q6: otherwise upgrade the lowest-level workplace first.
+        for building in world.buildings.sorted(by: { ($0.level, $0.id) < ($1.level, $1.id) }) where [.woodGathererOffice, .ironGathererOffice, .stoneGathererOffice, .huntingOffice, .woodWorker, .forge, .stoneMasonry, .farmPlants, .farmAnimals].contains(building.type) && building.level < Balance.maximumProductionBuildingLevel {
             guard reachable(building.position) else { continue }
             let target = building.level + 1, costs = projectMaterials(level: target, skill: level)
             var project = World.ConstructionProject(building: building, isNew: false, targetLevel: target, payerHouseID: nil, wood: costs.0, iron: costs.1, masonry: costs.2)
@@ -306,6 +309,7 @@ extension GameEngine {
     }
 
     func finishConstructionDay() {
+        recordWorkplaceCapacityDemand()
         if var deferred = world.deferredConstructionProject {
             // D-322 still applies to a paused project; it is not cancelled.
             deferred.idleDays += 1

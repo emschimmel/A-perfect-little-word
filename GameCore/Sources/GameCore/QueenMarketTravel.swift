@@ -103,6 +103,42 @@ extension GameEngine {
         (world.marketDays ?? []).first { $0.buildingID == id }
     }
 
+    private func queenFirstMarketFeasible(_ day: World.MarketDay, from position: GridPoint) -> Bool {
+        guard !day.queenShoppingDone, day.offers.contains(where: { $0.remaining > 0 }),
+              let market = world.buildings.first(where: { $0.id == day.buildingID }),
+              let outward = route(position, market.position),
+              let back = route(market.position, world.main.position) else { return false }
+        let travel = Int(ceil(outward.minutes))
+        let departure = day.closeMinute - Balance.queenArrivalBeforeClose - travel
+        let now = (world.day - 1) * Balance.minutesPerDay + world.minute
+        let bridgeWait: Int
+        switch world.castleBridge.state {
+        case .open: bridgeWait = 0
+        case .opening:
+            bridgeWait = max(0, Balance.bridgeTransitionMinutes - (now - world.castleBridge.changedAt))
+        case .closed, .closing: bridgeWait = Balance.bridgeTransitionMinutes
+        }
+        return departure >= world.minute + bridgeWait &&
+            queenCanReachFirstMarket(close: day.closeMinute, outwardMinutes: travel,
+                                     returnMinutes: Int(ceil(back.minutes)))
+    }
+
+    // A sell-out may move closing later, making an initially impossible first trip possible.
+    func reconsiderFirstQueenMarket() {
+        guard var trip = world.queenMarketTrip, trip.day == world.day, trip.phase == .done,
+              trip.visited.isEmpty, trip.position == world.main.position else { return }
+        let candidates = (world.marketDays ?? []).filter {
+            queenFirstMarketFeasible($0, from: trip.position)
+        }.sorted { $0.buildingID < $1.buildingID }
+        guard let day = candidates.count == 1 ? candidates.first : candidates.randomElement(using: &world.rng) else { return }
+        trip.phase = .planned
+        trip.marketID = day.buildingID
+        trip.plannedClose = nil
+        trip.departureMinute = nil
+        trip.bridgeRequested = false
+        world.queenMarketTrip = trip
+    }
+
     private func queenRoute(to target: GridPoint, trip: inout World.QueenMarketTrip) -> Bool {
         guard let path = route(trip.position, target) else { return false }
         trip.journey = World.Journey(purpose: .shopping, points: path.points)
@@ -166,6 +202,7 @@ extension GameEngine {
     }
 
     func advanceQueenMarketTravel() {
+        reconsiderFirstQueenMarket()
         guard var trip = world.queenMarketTrip, trip.day == world.day else {
             // Legacy saves may already contain purchased goods in transit.
             deliverQueenPurchases(legacyDueOnly: true)
@@ -178,16 +215,7 @@ extension GameEngine {
                 return
             }
             func feasible(_ day: World.MarketDay) -> Bool {
-                guard day.offers.contains(where: { $0.remaining > 0 }),
-                      let market = world.buildings.first(where: { $0.id == day.buildingID }),
-                      let outward = route(trip.position, market.position),
-                      let back = route(market.position, world.main.position) else { return false }
-                let travel = Int(ceil(outward.minutes))
-                let departure = day.closeMinute - Balance.queenArrivalBeforeClose - travel
-                let earliestDeparture = world.minute + (world.castleBridge.state == .open ? 0 : Balance.bridgeTransitionMinutes)
-                return departure >= earliestDeparture &&
-                    queenCanReachFirstMarket(close: day.closeMinute, outwardMinutes: travel,
-                                             returnMinutes: Int(ceil(back.minutes)))
+                queenFirstMarketFeasible(day, from: trip.position)
             }
             if queenMarketDay(trip.marketID).map({ !feasible($0) }) ?? true {
                 let alternatives = (world.marketDays ?? []).filter { $0.buildingID != trip.marketID && feasible($0) }
@@ -202,6 +230,9 @@ extension GameEngine {
                 return
             }
             let departure = day.closeMinute - Balance.queenArrivalBeforeClose - Int(ceil(outward.minutes))
+            if trip.departureMinute != departure {
+                trip.bridgeRequested = false
+            }
             trip.plannedClose = day.closeMinute
             trip.departureMinute = departure
             if world.minute >= departure - Balance.bridgeTransitionMinutes && !trip.bridgeRequested {

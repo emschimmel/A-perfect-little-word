@@ -48,7 +48,7 @@ import Testing
     @Test func simultaneousShoppersUseSavedRandomOrder() throws {
         var winners: Set<ID> = []
         for seed in 0..<32 {
-            let world = try competingShoppers(seed: UInt64(seed), minute: 690)
+            let world = try competingShoppers(seed: UInt64(seed), minute: 689)
             let restored = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(world))
             let engine = GameEngine(world: world)
             let replay = GameEngine(world: restored)
@@ -63,7 +63,7 @@ import Testing
     }
 
     @Test func earlierShopperWinsWithinSameMinute() throws {
-        let world = try competingShoppers(seed: 3, minute: 690, firstArrival: 0.8, secondArrival: 0.2)
+        let world = try competingShoppers(seed: 3, minute: 689, firstArrival: 0.8, secondArrival: 0.2)
         let engine = GameEngine(world: world)
         engine.advanceWorkMinute()
         #expect(engine.world.people[1].carriedAmount == 0)
@@ -72,7 +72,7 @@ import Testing
 
     @Test func shopperOnlySeesSellerAfterActualArrivalWithinMinute() throws {
         for (sellerTime, shopperTime, expected) in [(0.8, 0.2, 0), (0.2, 0.8, 1)] {
-            var world = try competingShoppers(seed: 3, minute: 690, firstArrival: shopperTime)
+            var world = try competingShoppers(seed: 3, minute: 689, firstArrival: shopperTime)
             let market = try #require(world.buildings.first { $0.type == .market })
             let previous = GridPoint(x: market.position.x - 1, y: market.position.y)
             world.people[2].isDead = true
@@ -88,7 +88,7 @@ import Testing
     }
 
     @Test func shopperArrivingAfterCutoffReturnsWithoutBuying() throws {
-        let world = try competingShoppers(seed: 3, minute: 691)
+        let world = try competingShoppers(seed: 3, minute: 690)
         let engine = GameEngine(world: world)
         engine.advanceWorkMinute()
         #expect(engine.world.marketDay?.offers[0].remaining == 1)
@@ -96,6 +96,126 @@ import Testing
             #expect(engine.world.people[i].carriedAmount == 0)
             #expect(engine.world.people[i].journey?.purpose == .home)
         }
+    }
+
+    @Test func shopperAtExactCutoffCanBuyButLaterArrivalCannot() throws {
+        for (minute, elapsed, expected) in [(689, 1.0, 1), (690, 0.01, 0)] {
+            var world = try competingShoppers(seed: 3, minute: minute, firstArrival: elapsed)
+            world.people[2].isDead = true
+            let engine = GameEngine(world: world)
+            engine.advanceWorkMinute()
+            #expect(engine.world.people[1].carriedAmount == expected)
+        }
+    }
+
+    private func sellerAndShopper(seed: UInt64, sellerTime: Double, shopperTime: Double) throws -> World {
+        var world = try competingShoppers(seed: seed, minute: 689, firstArrival: sellerTime, secondArrival: shopperTime)
+        let market = try #require(world.buildings.first { $0.type == .market })
+        world.people[1].job = .init(kind: .market, buildingID: market.id, skill: 1)
+        world.people[1].journey?.purpose = .workplace
+        world.marketDay?.dynamicStalls = true
+        world.marketDay?.offers[0].arrivedAt = 680
+        let offer = World.MarketOffer(sellerID: world.people[1].id, houseID: world.people[1].homeID!,
+                                      resource: .wood, remaining: 1, price: 10)
+        world.marketDay?.offers.append(offer)
+        return world
+    }
+
+    @Test func sellerAndShopperCompeteInPhysicalArrivalOrder() throws {
+        for (sellerTime, shopperTime, sellerWins) in [(0.2, 0.8, true), (0.8, 0.2, false)] {
+            let world = try sellerAndShopper(seed: 4, sellerTime: sellerTime, shopperTime: shopperTime)
+            let engine = GameEngine(world: world)
+            engine.advanceWorkMinute()
+            #expect(engine.world.people[1].carriedAmount == (sellerWins ? 1 : 0))
+            #expect(engine.world.people[2].carriedAmount == (sellerWins ? 0 : 1))
+        }
+    }
+
+    @Test func simultaneousSellerAndShopperUseSavedSeededOrder() throws {
+        var winners: Set<ID> = []
+        for seed in 0..<32 {
+            let world = try sellerAndShopper(seed: UInt64(seed), sellerTime: 0.5, shopperTime: 0.5)
+            let restored = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(world))
+            let engine = GameEngine(world: world)
+            let replay = GameEngine(world: restored)
+            engine.advanceWorkMinute()
+            replay.advanceWorkMinute()
+            let winner = try #require(engine.world.people.first { $0.carriedAmount == 1 }?.id)
+            winners.insert(winner)
+            #expect(replay.world.people.first { $0.carriedAmount == 1 }?.id == winner)
+            #expect(replay.world.rng == engine.world.rng)
+        }
+        #expect(winners.count == 2)
+    }
+
+    @Test func soldOutStallIsReassignedDuringSamePurchase() throws {
+        var w = fixture()
+        let market = try #require(w.buildings.first { $0.type == .market })
+        let personTemplate = w.people[0], houseTemplate = w.houses[0]
+        w.people = []; w.houses = []
+        var offers: [World.MarketOffer] = []
+        for n in 0..<11 {
+            var house = houseTemplate
+            house.id = w.nextID; w.nextID += 1
+            house.food = 0
+            w.houses.append(house)
+            var person = personTemplate
+            person.id = w.nextID; w.nextID += 1
+            person.homeID = house.id
+            person.job = .init(kind: .market, buildingID: market.id, skill: 1)
+            person.position = market.position
+            w.people.append(person)
+            offers.append(.init(sellerID: person.id, houseID: house.id, resource: .food,
+                                remaining: 1, price: 10, arrivedAt: Double(500 + n)))
+        }
+        var buyerHouse = houseTemplate
+        buyerHouse.id = w.nextID; w.nextID += 1
+        buyerHouse.food = 0; buyerHouse.budget = 110
+        w.houses.append(buyerHouse)
+        var buyer = personTemplate
+        buyer.id = w.nextID; w.nextID += 1
+        buyer.homeID = buyerHouse.id
+        buyer.position = market.position
+        buyer.job = .init(kind: .errand, buildingID: nil, skill: 0)
+        w.people.append(buyer)
+        w.minute = 600
+        w.marketDay = .init(buildingID: market.id, closeMinute: 1000, offers: offers)
+        w.marketDay?.dynamicStalls = true
+        let engine = GameEngine(world: w)
+        engine.refreshMarketStalls()
+        #expect(engine.world.marketDay?.offers.filter { $0.stall != nil }.count == 10)
+        let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world)))
+        engine.buyFood(11)
+        restored.buyFood(11)
+        #expect(engine.world.people[11].carriedAmount == 11)
+        #expect(engine.world.marketDay?.offers.allSatisfy { $0.sold == 1 && $0.stall == nil } == true)
+        #expect(engine.world.marketDay?.closeMinute == 600)
+        #expect(restored.world.people[11].carriedAmount == 11)
+        #expect(restored.world.rng == engine.world.rng)
+    }
+
+    @Test func sellerBuysToolUsingProceedsOnlyOnce() throws {
+        var w = fixture()
+        let market = try #require(w.buildings.first { $0.type == .market })
+        w.houses[0].food = 100; w.houses[0].budget = 0
+        w.people[0].skills = [.init(skill: .ironGathering, level: 1)]
+        for i in [0, 2] {
+            w.people[i].job = .init(kind: .market, buildingID: market.id, skill: 1)
+            w.people[i].position = market.position
+        }
+        w.marketDay = .init(buildingID: market.id, closeMinute: 900, offers: [
+            .init(sellerID: w.people[0].id, houseID: w.houses[0].id, resource: .wood,
+                  remaining: 1, proceeds: 600, price: 10),
+            .init(sellerID: w.people[2].id, houseID: w.houses[1].id, resource: .luxury,
+                  remaining: 2, price: 300, tool: .pickaxe)
+        ])
+        let engine = GameEngine(world: w)
+        engine.buyFood(0, returnHome: false)
+        engine.buyFood(0, returnHome: false)
+        #expect(engine.world.people[0].carriedTools == [.pickaxe])
+        #expect(engine.world.houses[0].budget == 0)
+        #expect(engine.world.marketDay?.offers[0].proceeds == 300)
+        #expect(engine.world.marketDay?.offers[1].remaining == 1)
     }
 
     @Test func marketSnapshotRequiresPresentSeller() throws {
@@ -317,8 +437,12 @@ import Testing
         e.world.minute = Balance.workStartMinute
         e.advanceMarketMinute()
         #expect(e.world.people[0].carriedAmount == 0)
-        e.world.people[2].position = market.position
-        e.world.minute = try #require(e.world.marketDay?.closeMinute) - Balance.queenShoppingBeforeClose
+        let previous = GridPoint(x: market.position.x - 1, y: market.position.y)
+        e.world.people[2].position = previous
+        e.world.people[2].journey = .init(purpose: .workplace, points: [previous, market.position], remainingOnEdge: 0.5)
+        e.world.minute = try #require(e.world.marketDay?.closeMinute) - Balance.queenShoppingBeforeClose - 1
+        e.advanceWorkMinute()
+        e.world.minute += 1
         e.world.queenMarketTrip = .init(day: e.world.day, phase: .waiting, marketID: market.id, position: market.position)
         e.advanceMarketMinute()
         #expect(e.world.people[0].carriedAmount == 20)
@@ -367,6 +491,81 @@ import Testing
         #expect(day.offers.map(\.sellerID) == [w.people[0].id])
         #expect(day.closeMinute == Balance.dinnerMinute - Int(ceil(actualReturn.minutes)))
         #expect(e.world.people[2].job == nil)
+    }
+
+    @Test func interruptedSellerAtHomeReleasesReservationImmediately() throws {
+        var w = fixture()
+        let market = try #require(w.buildings.first { $0.type == .market })
+        w.people[0].job = .init(kind: .market, buildingID: market.id, skill: 1)
+        let engine = GameEngine(world: w)
+        engine.prepareMarketDay()
+        let offer = try #require(engine.world.marketDay?.offers.first)
+        #expect(engine.world.houses[0].food == w.houses[0].food - offer.remaining)
+        engine.releaseMarketReservation(for: 0)
+        engine.releaseMarketReservation(for: 0)
+        #expect(engine.world.houses[0].food == w.houses[0].food)
+        #expect(engine.world.marketDay?.offers[0].remaining == 0)
+        #expect(engine.world.marketDay?.closeMinute == w.minute)
+    }
+
+    @Test func interruptedSellerCarriesUnsoldGoodsAndProceedsUntilHome() throws {
+        var w = fixture()
+        let market = try #require(w.buildings.first { $0.type == .market })
+        w.minute = 600
+        w.people[0].job = .init(kind: .market, buildingID: market.id, skill: 1)
+        w.people[0].position = market.position
+        w.people[2].job = .init(kind: .market, buildingID: market.id, skill: 1)
+        w.people[2].position = market.position
+        w.marketDay = .init(buildingID: market.id, closeMinute: 900, offers: [
+            .init(sellerID: w.people[0].id, houseID: w.houses[0].id, resource: .food,
+                  remaining: 7, sold: 1, proceeds: 10, price: 10, stall: 0),
+            .init(sellerID: w.people[2].id, houseID: w.houses[1].id, resource: .wood,
+                  remaining: 3, price: 10, stall: 1)
+        ])
+        w.marketDay?.dynamicStalls = true
+        let engine = GameEngine(world: w)
+        engine.releaseMarketReservation(for: 0)
+        engine.releaseMarketReservation(for: 0)
+        #expect(engine.world.people[0].carriedResource == .food)
+        #expect(engine.world.people[0].carriedAmount == 7)
+        #expect(engine.world.marketDay?.offers[0].remaining == 0)
+        #expect(engine.world.marketDay?.offers[0].proceeds == 10)
+        #expect(engine.world.houses[0].food == w.houses[0].food)
+        #expect(engine.world.houses[0].budget == w.houses[0].budget)
+        let expectedClose = Balance.dinnerMinute - Int(ceil(try #require(engine.route(market.position, w.houses[1].position)).minutes))
+        #expect(engine.world.marketDay?.closeMinute == expectedClose)
+        engine.world.people[0].job?.finished = true
+        engine.send(0, to: w.houses[0].position, purpose: .home)
+        let replay = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world)))
+        engine.advance(minutes: 50)
+        replay.advance(minutes: 50)
+        #expect(engine.world.houses[0].food == w.houses[0].food + 7)
+        #expect(engine.world.houses[0].budget == w.houses[0].budget + 10)
+        #expect(replay.world.houses[0].food == engine.world.houses[0].food)
+        #expect(replay.world.houses[0].budget == engine.world.houses[0].budget)
+    }
+
+    @Test func interruptedSellerDeathTransfersGoodsAndProceedsOnce() throws {
+        var w = fixture()
+        let market = try #require(w.buildings.first { $0.type == .market })
+        w.minute = 600
+        w.people[0].job = .init(kind: .market, buildingID: market.id, skill: 1)
+        w.people[0].position = market.position
+        w.marketDay = .init(buildingID: market.id, closeMinute: 900, offers: [
+            .init(sellerID: w.people[0].id, houseID: w.houses[0].id, resource: .wood,
+                  remaining: 8, sold: 1, proceeds: 10, price: 10, stall: 1)
+        ])
+        let engine = GameEngine(world: w)
+        engine.releaseMarketReservation(for: 0)
+        #expect(engine.world.people[0].carriedUpgradeWood == 8)
+        #expect(engine.world.houses[0].wood == w.houses[0].wood)
+        engine.handleDeathInventory(0)
+        engine.world.people[0].isDead = true
+        engine.settleMarketReservationOnDeath(for: w.people[0].id)
+        engine.settleMarketReservationOnDeath(for: w.people[0].id)
+        #expect(engine.world.houses[0].wood == w.houses[0].wood + 8)
+        #expect(engine.world.houses[0].budget == w.houses[0].budget + 10)
+        #expect(engine.world.people[0].carriedUpgradeWood == nil)
     }
 
     @Test func soldOutSellerDepartsAndRecalculatesMarketClosing() throws {

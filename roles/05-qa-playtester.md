@@ -40,9 +40,9 @@ bugs that another role can fix without guessing.
    never edit a save you intend to report on (copy it first).
 5. **Two runs** — every scenario must pass on a fresh save *and* on a continued
    save, because load/save bugs hide on day 1.
-6. **Two Macs** — run the cross-Mac check (T-23) near release: build on both, and
-   move one save manually (with the app closed). Saves are per machine and never
-   travel through git; note the source Mac in the report.
+6. **Development Mac** — run T-23 on the development Mac. The second Mac is
+   not involved in building or verification (D-469). Saves stay local and never
+   travel through git.
 
 ## Castle court checks
 

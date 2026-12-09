@@ -27,8 +27,8 @@ extension GameEngine {
         world.people.filter { !$0.isDead && $0.homeID == house.id }.reduce(0) { $0 + economicPotential($1) }
     }
 
-    func queenMayRescue(_ house: World.House) -> Bool {
-        guard world.strictness == .extremelyStrict,
+    func queenMayRescue(_ house: World.House, strictness: QueenStrictness? = nil) -> Bool {
+        guard (strictness ?? world.strictness) == .extremelyStrict,
               max(world.generalRiskLevel ?? 0, house.riskLevel ?? 0) >= Balance.queenEconomicHighRiskStep,
               !householdHasLearningFood(house) else { return true }
         let values = world.houses.map { householdEconomicValue($0) }

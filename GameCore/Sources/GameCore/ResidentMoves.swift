@@ -12,16 +12,24 @@ extension GameEngine {
                   residents.contains(where: { $0.kind == .adult && $0.sex == .female }),
                   let child = residents.filter({ $0.kind == .child && !moved.contains($0.id) }).min(by: { $0.id < $1.id }) else { continue }
             // D-37: unlike a queen transfer, a family transfer cannot abandon a child.
-            let destination = world.houses.sorted { $0.id < $1.id }.first { house in
+            let destinations = world.houses.sorted { $0.id < $1.id }.filter { house in
                 guard house.id != sourceID, house.id != child.familyTransferFromHomeID else { return false }
                 let people = world.people.filter { !$0.isDead && $0.homeID == house.id }
                 return people.count < Balance.houseCapacity(level: house.level) &&
-                    people.contains { $0.kind == .adult } &&
-                    (!(world.strictness == .moreStrict || world.strictness == .strict) ||
-                     people.filter { $0.kind == .child }.count < Balance.strictChildLimit)
+                    people.contains { $0.kind == .adult }
+            }
+            let enforcesLimit = world.strictness == .moreStrict || world.strictness == .strict
+            let limitingDestination = destinations.first.map { house in
+                world.people.filter { !$0.isDead && $0.homeID == house.id && $0.kind == .child }.count >= Balance.strictChildLimit
+            } ?? false
+            let decision = enforcesLimit && limitingDestination ? queenDecisionStrictness() : world.strictness
+            let destination = destinations.first { house in
+                !(decision == .moreStrict || decision == .strict) ||
+                    world.people.filter { !$0.isDead && $0.homeID == house.id && $0.kind == .child }.count < Balance.strictChildLimit
             }
             guard let destination, let index = world.people.firstIndex(where: { $0.id == child.id }) else { continue }
-            if queenProtectsFamilyTransfer(child) {
+            if queenProtectsFamilyTransfer(child),
+               queenProtectsFamilyTransfer(child, strictness: queenDecisionStrictness()) {
                 emit(.queenIntervention, severity: .normal, person: child, details: [EventFact(key: "action", text: "protectFamilyTransfer", number: nil, entityID: sourceID)])
                 continue
             }

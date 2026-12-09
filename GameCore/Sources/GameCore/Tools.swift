@@ -37,27 +37,71 @@ extension GameEngine {
         }
     }
 
-    // TODO(implementation): D-427 Q17 prioritizes work tool, then household,
-    // then worker ID; current demand selection does not account for work first.
     func needsTool(_ tool: World.ToolKind, person: World.Person) -> Bool {
-            let needed: Bool
-            switch tool {
-            case .shovel: needed = skill(person, .farming) > 0
-            case .pencil: needed = person.kind == .child || skill(person, .teaching) > 0
-            case .pickaxe: needed = skill(person, .ironGathering) > 0 || skill(person, .stoneGathering) > 0
-            case .gun: needed = skill(person, .hunting) > 0
+        let needed: Bool
+        switch tool {
+        case .shovel: needed = skill(person, .farming) > 0
+        case .pencil: needed = person.kind == .child || skill(person, .teaching) > 0
+        case .pickaxe: needed = skill(person, .ironGathering) > 0 || skill(person, .stoneGathering) > 0
+        case .gun: needed = skill(person, .hunting) > 0
+        }
+        let workTool = person.job.flatMap { toolKind(for: $0.kind) } == tool
+        return (needed || workTool) && !person.tools.contains(where: { $0.kind == tool })
+    }
+
+    private struct ToolDemand {
+        let personID: ID
+        let houseID: ID
+        let tool: World.ToolKind
+        let work: Bool
+    }
+
+    private func toolDemands(preferredHouseID: ID?) -> [ToolDemand] {
+        let tools = World.ToolKind.allCases
+        let requests = world.people.filter { !$0.isDead }.flatMap { person -> [ToolDemand] in
+            guard let houseID = person.homeID, world.houses.contains(where: { $0.id == houseID }) else { return [] }
+            let workTool = person.job.flatMap { toolKind(for: $0.kind) }
+            return tools.filter { needsTool($0, person: person) }.map {
+                ToolDemand(personID: person.id, houseID: houseID, tool: $0, work: $0 == workTool)
             }
-            return needed && !person.tools.contains(where: { $0.kind == tool })
+        }
+        let ordered = requests.sorted { a, b in
+            if a.work != b.work { return a.work }
+            let aHouse = a.houseID == preferredHouseID
+            let bHouse = b.houseID == preferredHouseID
+            if aHouse != bHouse { return aHouse }
+            if a.personID != b.personID { return a.personID < b.personID }
+            return tools.firstIndex(of: a.tool)! < tools.firstIndex(of: b.tool)!
+        }
+
+        // Stock and purchases on the way home each satisfy one household request.
+        var available: [ID: [World.ToolKind: Int]] = [:]
+        for house in world.houses {
+            for tool in house.tools { available[house.id, default: [:]][tool, default: 0] += 1 }
+        }
+        for person in world.people where !person.isDead {
+            guard let houseID = person.homeID else { continue }
+            for tool in person.carriedTools { available[houseID, default: [:]][tool, default: 0] += 1 }
+        }
+        return ordered.filter { request in
+            let count = available[request.houseID]?[request.tool] ?? 0
+            guard count > 0 else { return true }
+            available[request.houseID]?[request.tool] = count - 1
+            return false
+        }
     }
 
     func demandedTool(for person: World.Person) -> World.ToolKind? {
-        let house = world.houses.first { $0.id == person.homeID }
-        return World.ToolKind.allCases.first { needsTool($0, person: person) && !(house?.tools.contains($0) ?? false) }
+        toolDemands(preferredHouseID: person.homeID).first { $0.personID == person.id }?.tool
     }
 
     func householdToolDemand(for person: World.Person) -> World.ToolKind? {
-        if let own = demandedTool(for: person) { return own }
-        return world.people.filter { !$0.isDead && $0.homeID == person.homeID }.sorted { $0.id < $1.id }.compactMap { demandedTool(for: $0) }.first
+        guard let houseID = person.homeID else { return nil }
+        return toolDemands(preferredHouseID: houseID).first { $0.houseID == houseID }?.tool
+    }
+
+    func preferredToolDemand(for person: World.Person, craftSkill: Int) -> World.ToolKind? {
+        toolDemands(preferredHouseID: person.homeID).first { $0.tool.minimumSkill <= craftSkill }?.tool
     }
 
     func allocateTool(_ i: Int, for kind: World.WorkKind) {

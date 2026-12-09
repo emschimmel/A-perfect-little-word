@@ -174,4 +174,173 @@ import Testing
         #expect(engine.world.acceleratedChildIDs == restored.world.acceleratedChildIDs)
         #expect(engine.world.rng == restored.world.rng)
     }
+
+    private func attendPerformance(_ engine: GameEngine) {
+        for minute in 420...435 {
+            engine.world.minute = minute
+            engine.advanceQueenCourt()
+            engine.advanceJester()
+        }
+    }
+
+    private func mildSeed(then predicate: (inout SplitMix64) -> Bool = { _ in true }) throws -> UInt64 {
+        try #require((0..<100_000).lazy.map(UInt64.init).first { seed in
+            var rng = SplitMix64(seed: seed)
+            return rng.nextUnit() < 0.05 && predicate(&rng)
+        })
+    }
+
+    private func encodedPeople(_ world: World) throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        return try encoder.encode(world.people)
+    }
+
+    @Test func attendedPerformanceAllowsBirthOtherwiseBlockedByQueen() throws {
+        var world = World(seed: 70)
+        world.strictness = .moreStrict
+        world.houses[0].level = 7
+        world.houses[0].food = 100
+        world.houses[1].food = 0
+        for _ in 0..<2 {
+            world.people.append(.init(id: world.nextID, name: "Child", sex: .female,
+                                      kind: .child, homeID: world.houses[0].id, skills: []))
+            world.nextID += 1
+        }
+        let engine = GameEngine(world: world)
+        attendPerformance(engine)
+        #expect(engine.world.jesterState?.goodMood == true)
+        engine.world.rng = SplitMix64(seed: try mildSeed { $0.nextUnit() < Balance.birthChance })
+        let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world)))
+        let absent = GameEngine(world: engine.world)
+        absent.world.jesterState?.goodMood = false
+        for game in [engine, restored, absent] { game.checkBirths() }
+        #expect(engine.world.events.filter { $0.kind == .birth }.count == 1)
+        #expect(absent.world.events.allSatisfy { $0.kind != .birth })
+        #expect(try encodedPeople(engine.world) == encodedPeople(restored.world))
+        #expect(engine.world.rng == restored.world.rng)
+        #expect(engine.world.strictness == .moreStrict)
+    }
+
+    @Test func attendedPerformanceCanPermitProtectedFamilyTransfer() throws {
+        var world = World(seed: 70)
+        world.strictness = .veryStrict
+        world.generalRiskLevel = 6
+        world.houses[0].level = 5
+        world.houses[1].level = 3
+        for attendance in [20, 0] {
+            var child = World.Person(id: world.nextID, name: "Child", sex: .female,
+                                     kind: .child, homeID: world.houses[0].id, skills: [])
+            child.schoolDaysAttended = attendance
+            world.people.append(child)
+            world.nextID += 1
+        }
+        let childID = world.people[4].id
+        let engine = GameEngine(world: world)
+        attendPerformance(engine)
+        #expect(engine.queenProtectsFamilyTransfer(engine.world.people[4]))
+        engine.world.rng = SplitMix64(seed: try mildSeed())
+        let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world)))
+        let absent = GameEngine(world: engine.world)
+        absent.world.jesterState?.goodMood = false
+        for game in [engine, restored, absent] { game.resolveFamilyMoves() }
+        #expect(engine.world.people.first { $0.id == childID }?.homeID == world.houses[1].id)
+        #expect(absent.world.people.first { $0.id == childID }?.homeID == world.houses[0].id)
+        #expect(try encodedPeople(engine.world) == encodedPeople(restored.world))
+        #expect(engine.world.rng == restored.world.rng)
+        #expect(engine.world.strictness == .veryStrict)
+    }
+
+    @Test func attendedPerformanceCanRelaxFamilyTransferChildLimit() throws {
+        var world = World(seed: 70)
+        world.strictness = .moreStrict
+        world.generalRiskLevel = 6
+        world.houses[0].level = 3
+        world.houses[1].level = 7
+        let destinationAdult = try #require(world.people.indices.first { world.people[$0].homeID == world.houses[1].id })
+        world.people[destinationAdult].isDead = true
+        let movingID = world.nextID
+        for homeID in [world.houses[0].id, world.houses[1].id, world.houses[1].id] {
+            world.people.append(.init(id: world.nextID, name: "Child", sex: .female,
+                                      kind: .child, homeID: homeID, skills: []))
+            world.nextID += 1
+        }
+        let engine = GameEngine(world: world)
+        attendPerformance(engine)
+        engine.world.rng = SplitMix64(seed: try mildSeed())
+        let absent = GameEngine(world: engine.world)
+        absent.world.jesterState?.goodMood = false
+        engine.resolveFamilyMoves()
+        absent.resolveFamilyMoves()
+        #expect(engine.world.people.first { $0.id == movingID }?.homeID == world.houses[1].id)
+        #expect(absent.world.people.first { $0.id == movingID }?.homeID == world.houses[0].id)
+    }
+
+    @Test func attendedPerformanceCanPreventForcedBirth() throws {
+        var world = World(seed: 70)
+        world.strictness = .extremelyStrict
+        world.houses[0].level = 3
+        world.houses[0].food = 100
+        world.houses[1].food = 0
+        let father = try #require(world.people.indices.first {
+            world.people[$0].homeID == world.houses[0].id && world.people[$0].sex == .male
+        })
+        world.people[father].isDead = true
+        let engine = GameEngine(world: world)
+        attendPerformance(engine)
+        let seed = try mildSeed()
+        engine.world.rng = SplitMix64(seed: seed)
+        let absent = GameEngine(world: engine.world)
+        absent.world.jesterState?.goodMood = false
+        engine.checkBirths()
+        absent.checkBirths()
+        #expect(engine.world.events.allSatisfy { $0.kind != .birth })
+        #expect(absent.world.events.contains { $0.kind == .birth })
+        #expect(engine.world.strictness == .extremelyStrict)
+    }
+
+    @Test func noEligibleBirthOrFamilyMoveDoesNotRollForMood() throws {
+        var world = World(seed: 70)
+        world.strictness = .extremelyStrict
+        world.houses[0].food = 0
+        world.houses[1].food = 0
+        let engine = GameEngine(world: world)
+        attendPerformance(engine)
+        engine.world.rng = SplitMix64(seed: try mildSeed())
+        let before = engine.world.rng
+        engine.checkBirths()
+        engine.resolveFamilyMoves()
+        #expect(engine.world.rng == before)
+    }
+
+    @Test func advancingThroughPerformanceAffectsOnlyTheCurrentDecision() throws {
+        var world = worldWithChildren()
+        world.houses[0].level = 7
+        let engine = GameEngine(world: world)
+        engine.world.minute = 419
+        engine.advance(minutes: 16)
+        #expect(engine.world.minute == 435)
+        #expect(engine.world.jesterState?.goodMood == true)
+        engine.world.rng = SplitMix64(seed: try mildSeed())
+        let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world)))
+        for game in [engine, restored] {
+            game.setQueenStrictness(.extremelyStrict)
+            #expect(game.world.people.filter { $0.kind == .child && $0.isDead }.isEmpty)
+            #expect(game.world.acceleratedChildIDs?.count == 1)
+            #expect(game.world.strictness == .extremelyStrict)
+        }
+        #expect(engine.world.rng == restored.world.rng)
+
+        engine.advance(minutes: 30)
+        #expect(engine.world.minute == 465)
+        #expect(engine.world.jesterState?.goodMood == false)
+        engine.world.rng = SplitMix64(seed: try mildSeed())
+        let before = engine.world.rng
+        engine.evaluateChildInterventions()
+        #expect(engine.world.people.filter { $0.kind == .child && $0.isDead }.count == 1)
+        // The expired mood must not consume a decision roll.
+        var expected = before
+        _ = Int.random(in: 0..<1, using: &expected)
+        #expect(engine.world.rng == expected)
+    }
 }

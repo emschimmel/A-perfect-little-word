@@ -287,6 +287,7 @@ public struct World: Codable, Sendable {
     var firstMarketProject: MarketProject? = nil
     var constructionProject: ConstructionProject? = nil
     var deferredConstructionProject: ConstructionProject? = nil // D-421: paused without cancellation.
+    var workplaceDemandStreaks: [WorkplaceDemandStreak]? = nil // D-449; nil in older saves means no streak.
     var queenBricks = 0
     var queenFences = 0
     var queenGrindingStones = 0

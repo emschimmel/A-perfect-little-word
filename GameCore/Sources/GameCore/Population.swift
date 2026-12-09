@@ -15,17 +15,27 @@ extension GameEngine {
             let residents = world.people.filter { !$0.isDead && $0.homeID == home.id }
             let adults = residents.filter { $0.kind == .adult }
             let children = residents.filter { $0.kind == .child }.count
-            let forced = world.strictness == .extremelyStrict
+            let hasPartner = adults.contains { $0.sex == .male }
             guard residents.count < Balance.houseCapacity(level: home.level),
-                  adults.contains(where: { $0.sex == .male }) || (forced && adults.count == 1),
-                  forced || ![QueenStrictness.moreStrict, .strict, .veryStrict].contains(world.strictness) || children < Balance.strictChildLimit else { continue }
+                  hasPartner || (world.strictness == .extremelyStrict && adults.count == 1) else { continue }
             let required = residents.reduce(Balance.childFoodPerDay) {
                 $0 + ($1.kind == .adult ? Balance.adultFoodPerDay : Balance.childFoodPerDay)
             }
             let risk = world.riskEffect(for: home)
             let needed = risk >= Balance.riskEffectReference ? 0 : Int(ceil(Double(required) * max(0, 1 - risk * Balance.riskFoodTolerancePerLevel)))
+            guard home.food >= needed else { continue }
+            // One decision for this potential birth; risk weights remain the
+            // persistent setting rather than the temporary mood outcome.
+            let needsDecision = world.strictness == .extremelyStrict ||
+                (children >= Balance.strictChildLimit &&
+                 [QueenStrictness.moreStrict, .strict, .veryStrict].contains(world.strictness))
+            let decision = needsDecision ? queenDecisionStrictness() : world.strictness
+            let forced = decision == .extremelyStrict
+            guard hasPartner || (forced && adults.count == 1),
+                  forced || ![QueenStrictness.moreStrict, .strict, .veryStrict].contains(decision) || children < Balance.strictChildLimit,
+                  !queenWouldEndangerInvestedChild(home: home, strictness: decision) else { continue }
             let chance = min(1, Balance.birthChance + risk * Balance.riskBirthChancePerLevel + (forced ? Balance.queenEconomicBirthBonus : 0))
-            guard home.food >= needed, !queenWouldEndangerInvestedChild(home: home), world.rng.nextUnit() < chance else { continue }
+            guard world.rng.nextUnit() < chance else { continue }
             guard let name = generateChildName() else {
                 // D-223 explicitly requires a visible failure rather than a duplicate.
                 world.simulationError = "No unique generated name available"

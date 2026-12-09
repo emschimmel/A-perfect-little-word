@@ -3,6 +3,111 @@ import Testing
 @testable import GameCore
 
 @Suite struct ToolsTests {
+    @Test func demandPrioritizesWorkThenHouseholdThenWorkerID() {
+        var w = World(seed: 120)
+        for i in w.people.indices { w.people[i].skills = []; w.people[i].job = nil }
+        let buyer = w.people[0]
+        w.people[0].skills = [.init(skill: .farming, level: 1)]
+        w.people[1].skills = [.init(skill: .hunting, level: 1)]
+        w.people[1].job = .init(kind: .hunting, buildingID: nil, skill: 1)
+        w.people[2].skills = [.init(skill: .ironGathering, level: 1)]
+        w.people[2].job = .init(kind: .iron, buildingID: nil, skill: 1)
+        let e = GameEngine(world: w)
+
+        #expect(e.householdToolDemand(for: buyer) == .gun)
+        #expect(e.preferredToolDemand(for: buyer, craftSkill: 16) == .gun)
+        #expect(e.preferredToolDemand(for: buyer, craftSkill: 14) == .pickaxe)
+
+        e.world.people[1].job = nil
+        e.world.people[2].job = nil
+        #expect(e.householdToolDemand(for: buyer) == .shovel)
+        #expect(e.preferredToolDemand(for: buyer, craftSkill: 16) == .shovel)
+
+        e.world.people[0].skills = []
+        #expect(e.preferredToolDemand(for: buyer, craftSkill: 16) == .gun)
+    }
+
+    @Test func demandReservesEachStockedOrIncomingToolOnlyOnce() {
+        var w = World(seed: 121)
+        for i in w.people.indices { w.people[i].skills = []; w.people[i].job = nil }
+        w.people[0].skills = [.init(skill: .ironGathering, level: 1)]
+        w.people[1].skills = [.init(skill: .stoneGathering, level: 1)]
+        w.people[1].job = .init(kind: .stone, buildingID: nil, skill: 1)
+        w.houses[0].tools = [.pickaxe]
+        let e = GameEngine(world: w)
+
+        #expect(e.demandedTool(for: w.people[1]) == nil)
+        #expect(e.demandedTool(for: w.people[0]) == .pickaxe)
+        #expect(e.householdToolDemand(for: w.people[1]) == .pickaxe)
+        e.world.people[0].carriedTools = [.pickaxe]
+        #expect(e.householdToolDemand(for: w.people[1]) == nil)
+        e.world.people[0].carriedTools = []
+        e.world.people[0].tools = [.init(kind: .pickaxe)]
+        #expect(e.householdToolDemand(for: w.people[1]) == nil)
+    }
+
+    @Test func demandExcludesDeadAndHomelessPeople() {
+        var w = World(seed: 122)
+        for i in w.people.indices { w.people[i].skills = []; w.people[i].job = nil }
+        w.people[0].skills = [.init(skill: .farming, level: 1)]
+        w.people[0].isDead = true
+        w.people[1].skills = [.init(skill: .hunting, level: 1)]
+        w.people[1].homeID = nil
+        let e = GameEngine(world: w)
+        #expect(e.householdToolDemand(for: w.people[1]) == nil)
+        #expect(e.preferredToolDemand(for: w.people[2], craftSkill: 16) == nil)
+    }
+
+    @Test func competingDemandsRemainDeterministicAfterSaveReloadAndReordering() throws {
+        var w = World(seed: 123)
+        for i in w.people.indices { w.people[i].skills = []; w.people[i].job = nil }
+        w.people[0].skills = [.init(skill: .ironGathering, level: 1)]
+        w.people[1].skills = [.init(skill: .hunting, level: 1)]
+        w.people[0].job = .init(kind: .iron, buildingID: nil, skill: 1)
+        w.people[1].job = .init(kind: .hunting, buildingID: nil, skill: 1)
+        w.people[2].skills = [.init(skill: .farming, level: 1)]
+        w.people[2].job = .init(kind: .farm, buildingID: nil, skill: 1)
+        let buyer = w.people[0]
+        let original = GameEngine(world: w)
+        let restoredWorld = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(w))
+        var reorderedWorld = restoredWorld
+        reorderedWorld.people.reverse()
+        reorderedWorld.houses.reverse()
+        let restored = GameEngine(world: restoredWorld)
+        let reordered = GameEngine(world: reorderedWorld)
+
+        for engine in [original, restored, reordered] {
+            #expect(engine.householdToolDemand(for: buyer) == .pickaxe)
+            #expect(engine.preferredToolDemand(for: buyer, craftSkill: 16) == .pickaxe)
+            #expect(engine.preferredToolDemand(for: buyer, craftSkill: 10) == .shovel)
+        }
+    }
+
+    @Test func competingWorkplaceAllocationMatchesAfterSaveReload() throws {
+        var w = World(seed: 124)
+        let office = try #require(w.buildings.first { $0.type == .ironGathererOffice })
+        w.minute = Balance.workStartMinute
+        w.houses[0].tools = [.pickaxe]
+        for i in 0...1 {
+            w.people[i].job = .init(kind: .iron, buildingID: office.id, skill: 1)
+            w.people[i].position = office.position
+        }
+        let lowID = w.people[0].id
+        let highID = w.people[1].id
+        var decoded = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(w))
+        decoded.people.reverse()
+        let original = GameEngine(world: w)
+        let restored = GameEngine(world: decoded)
+        for engine in [original, restored] {
+            engine.allocateWorkplaceTools()
+            let low = try #require(engine.world.people.first { $0.id == lowID })
+            let high = try #require(engine.world.people.first { $0.id == highID })
+            #expect(low.tools.map(\.kind) == [.pickaxe])
+            #expect(high.tools.isEmpty)
+            #expect(engine.world.houses[0].tools.isEmpty)
+        }
+    }
+
     @Test func toolAllocationBonusAndSavedExpiry() throws {
         var w = World(seed: 9)
         w.houses[0].tools = [.pickaxe]
@@ -110,6 +215,26 @@ import Testing
         e.advance(minutes: Balance.dinnerMinute)
         #expect(e.world.houses[0].tools.contains(.shovel))
     }
+
+    @Test func craftspersonPrioritizesAnotherWorkersActualWorkTool() throws {
+        var w = World(seed: 5)
+        w.firstMarketEligibleDay = nil
+        let forge = World.Building(id: w.nextID, name: "Forge", type: .forge, position: GridPoint(x: 4, y: 1))
+        w.nextID += 1
+        w.buildings.append(forge)
+        w.people[0].skills = [.init(skill: .ironWorking, level: 16), .init(skill: .farming, level: 1)]
+        w.people[1].skills = [.init(skill: .hunting, level: 1)]
+        for i in 2..<w.people.count { w.people[i].isDead = true }
+        w.houses[0].food = 100
+        w.houses[0].iron = 10
+        let e = GameEngine(world: w)
+        e.assignJobs()
+
+        #expect(e.world.people[0].job?.kind == .craftIron)
+        #expect(e.world.people[1].job?.kind == .hunting)
+        #expect(e.world.people[0].job?.productTool == .gun)
+    }
+
     @Test func strictQueenDoesNotOverrideForToolDemand() {
         var w = World(seed: 11)
         w.firstMarketEligibleDay = nil

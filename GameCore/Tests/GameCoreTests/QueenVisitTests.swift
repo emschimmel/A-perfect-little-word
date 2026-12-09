@@ -195,4 +195,116 @@ import Testing
         #expect(engine.world.queenVisitTrip?.position == next)
         #expect(engine.world.queenVisitTrip?.journey?.points.first == next)
     }
+
+    @Test func laterMarketClosingReopensInitiallyImpossibleTripAndInterruptsVisit() throws {
+        let engine = GameEngine(seed: 55)
+        let home = engine.world.main.position
+        let house = try #require(engine.world.houses.first)
+        let market = World.Building(id: 801, name: "Market", type: .market, position: house.position)
+        engine.world.buildings.append(market)
+        let outward = Int(ceil(try #require(engine.route(home, market.position)).minutes))
+        let back = Int(ceil(try #require(engine.route(house.position, home)).minutes))
+        engine.world.minute = 600
+        engine.world.marketDays = [.init(buildingID: market.id, closeMinute: 600, offers: [
+            .init(sellerID: engine.world.people[0].id, houseID: house.id, resource: .wood, remaining: 1, price: 10)
+        ])]
+        engine.world.queenMarketTrip = .init(day: engine.world.day, phase: .done, marketID: nil, position: home)
+        engine.world.queenVisitTrip = .init(day: engine.world.day, phase: .visiting, buildingID: house.id,
+                                            position: house.position, duration: 60, visitEnd: 660)
+        engine.advanceQueenVisit()
+        #expect(engine.world.queenMarketTrip?.phase == .done)
+        #expect(engine.world.queenVisitTrip?.phase == .visiting)
+
+        let deadline = 600 + back + Balance.bridgeTransitionMinutes
+        engine.world.marketDays?[0].closeMinute = deadline + Balance.queenArrivalBeforeClose +
+            outward + Balance.bridgeTransitionMinutes
+        let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world)))
+        for game in [engine, restored] { game.advanceQueenVisit() }
+        #expect(engine.world.queenMarketTrip?.phase == .planned)
+        #expect(engine.world.queenMarketTrip?.marketID == market.id)
+        #expect(engine.world.queenVisitTrip?.phase == .returning)
+        let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
+        #expect(try encoder.encode(engine.world) == encoder.encode(restored.world))
+    }
+
+    @Test func completedMarketIsNotReplannedAfterClosingChanges() throws {
+        let engine = GameEngine(seed: 55)
+        let house = try #require(engine.world.houses.first)
+        let market = World.Building(id: 801, name: "Market", type: .market, position: house.position)
+        engine.world.buildings.append(market)
+        engine.world.minute = 600
+        engine.world.marketDays = [.init(buildingID: market.id, closeMinute: 900, offers: [
+            .init(sellerID: engine.world.people[0].id, houseID: house.id, resource: .wood, remaining: 1, price: 10)
+        ])]
+        engine.world.queenMarketTrip = .init(day: engine.world.day, phase: .done, marketID: nil,
+                                             position: engine.world.main.position, visited: [market.id])
+        let rng = engine.world.rng
+        engine.advanceQueenMarketTravel()
+        #expect(engine.world.queenMarketTrip?.phase == .done)
+        #expect(engine.world.rng == rng)
+    }
+
+    @Test func delayedClosingRetriggersBridgeForReplannedMarketTrip() throws {
+        let engine = GameEngine(seed: 55)
+        let house = try #require(engine.world.houses.first)
+        let home = engine.world.main.position
+        let market = World.Building(id: 801, name: "Market", type: .market, position: house.position)
+        engine.world.buildings.append(market)
+        let travel = Int(ceil(try #require(engine.route(home, market.position)).minutes))
+        let departure = 600 + Balance.bridgeTransitionMinutes
+        engine.world.minute = 600
+        engine.world.marketDays = [.init(buildingID: market.id,
+                                         closeMinute: departure + Balance.queenArrivalBeforeClose + travel,
+                                         offers: [.init(sellerID: engine.world.people[0].id, houseID: house.id,
+                                                        resource: .wood, remaining: 1, price: 10)])]
+        engine.world.queenMarketTrip = .init(day: engine.world.day, phase: .planned,
+                                             marketID: market.id, position: home)
+        engine.advanceQueenMarketTravel()
+        #expect(engine.world.castleBridge.state == .opening)
+        #expect(engine.world.queenMarketTrip?.bridgeRequested == true)
+
+        let newDeparture = departure + Balance.bridgeOpenMinutes + 5
+        engine.world.marketDays?[0].closeMinute = newDeparture + Balance.queenArrivalBeforeClose + travel
+        let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world)))
+        for minute in 601...newDeparture {
+            for game in [engine, restored] {
+                game.world.minute = minute
+                game.advanceCastleBridge()
+                game.advanceQueenMarketTravel()
+            }
+        }
+        #expect(engine.world.queenMarketTrip?.phase == .outbound)
+        #expect(engine.world.castleBridge.state == .open)
+        let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
+        #expect(try encoder.encode(engine.world) == encoder.encode(restored.world))
+    }
+
+    @Test func nextMarketIsClosestReachableUnvisitedMarket() throws {
+        let engine = GameEngine(seed: 55)
+        let house = try #require(engine.world.houses.first)
+        let positions = engine.world.buildings.map(\.position).filter { $0 != house.position }
+        let reachable = positions.compactMap { point -> (GridPoint, Double)? in
+            guard let route = engine.route(house.position, point),
+                  engine.route(point, engine.world.main.position) != nil else { return nil }
+            return (point, route.minutes)
+        }.sorted { $0.1 < $1.1 }
+        #expect(reachable.count >= 3)
+        guard reachable.count >= 3 else { return }
+        let first = World.Building(id: 800, name: "First", type: .market, position: house.position)
+        let alreadyVisited = World.Building(id: 801, name: "Visited", type: .market, position: reachable[0].0)
+        let closest = World.Building(id: 802, name: "Closest", type: .market, position: reachable[1].0)
+        let farther = World.Building(id: 803, name: "Farther", type: .market, position: reachable[2].0)
+        engine.world.buildings.append(contentsOf: [first, alreadyVisited, closest, farther])
+        engine.world.minute = 650
+        let offer = World.MarketOffer(sellerID: engine.world.people[0].id, houseID: house.id,
+                                      resource: .wood, remaining: 1, price: 10)
+        engine.world.marketDays = [first, alreadyVisited, closest, farther].map {
+            .init(buildingID: $0.id, closeMinute: 800, offers: [offer], queenShoppingDone: $0.id == first.id)
+        }
+        engine.world.queenMarketTrip = .init(day: engine.world.day, phase: .waiting, marketID: first.id,
+                                             position: first.position, visited: [first.id, alreadyVisited.id])
+        engine.finishQueenMarketMinute()
+        #expect(engine.world.queenMarketTrip?.phase == .outbound)
+        #expect(engine.world.queenMarketTrip?.marketID == closest.id)
+    }
 }

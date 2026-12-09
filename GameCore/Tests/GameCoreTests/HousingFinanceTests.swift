@@ -253,4 +253,68 @@ import Testing
             #expect(game.world.houses[0].housingTaxDebt == 1)
         }
     }
+
+    @Test func extremeShortageDoesNotShuffleIneligibleDonors() {
+        var world = World(seed: 712)
+        world.minute = Balance.dinnerMinute
+        world.strictness = .extremelyStrict
+        world.people[0].job = .init(kind: .teacher, buildingID: nil, skill: 1)
+        world.people[0].workedToday = true
+        world.houses[1].food = 5
+        world.houses.append(.init(id: world.nextID, name: "Donor", position: .init(x: 0, y: 0), food: 5, budget: 0))
+        let engine = GameEngine(world: world)
+        let before = engine.world.rng
+        engine.payWagesAndQueenDinner()
+        #expect(engine.world.rng == before)
+        #expect(engine.world.houses.map(\.food) == world.houses.map(\.food))
+        #expect(engine.world.foodWagePaidIDs?.isEmpty != false)
+    }
+
+    @Test func nextDayPlanningDoesNotTreatYesterdayWagesAsNewCredits() {
+        var world = World(seed: 714)
+        world.minute = Balance.minutesPerDay - 1
+        world.strictness = .extremelyStrict
+        world.people[0].skills = [.init(skill: .teaching, level: 10)]
+        world.people[1].kind = .child
+        world.people[2].isDead = true
+        world.people[3].isDead = true
+        world.houses[0].food = 100
+        world.houses[1].food = Balance.foodWage
+        world.foodWageCredits = [.init(houseID: world.houses[1].id, amount: Balance.foodWage)]
+        world.foodWageProhibitions = [
+            .init(personID: world.people[0].id, profession: .teacher, effectiveDay: world.day + 1)
+        ]
+        let engine = GameEngine(world: world)
+        let plan = engine.provisionalWagePlan(for: world.day + 1)
+        #expect(plan.world.people[0].job?.kind == .teacher)
+        #expect(engine.world.foodWageCredits?.first?.amount == Balance.foodWage)
+        #expect(engine.world.foodWageProhibitions?.count == 1)
+    }
+
+    @Test func extremeLateWageCombinesDonorsOnlyOnceAfterReload() throws {
+        var world = World(seed: 713)
+        world.minute = Balance.dinnerMinute
+        world.strictness = .extremelyStrict
+        world.queenFood = 100
+        world.people[0].job = .init(kind: .teacher, buildingID: nil, skill: 1)
+        world.people[0].workedToday = true
+        world.houses[1].food = 7
+        world.houses.append(.init(id: world.nextID, name: "Donor", position: .init(x: 0, y: 0), food: 7, budget: 0))
+        let engine = GameEngine(world: world)
+        engine.payWagesAndQueenDinner()
+        let afterDinner = engine.world.queenFood
+        let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world)))
+        for game in [engine, restored] {
+            game.world.houses[2].food += 1
+            let recipientFood = game.world.houses[0].food
+            game.retryUnpaidFoodWagesIfFundable()
+            #expect(game.world.houses[0].food == recipientFood + Balance.foodWage)
+            #expect(game.world.houses[1].food + game.world.houses[2].food == 0)
+            #expect(game.world.queenFood == afterDinner)
+            game.retryUnpaidFoodWagesIfFundable()
+            #expect(game.world.houses[0].food == recipientFood + Balance.foodWage)
+            #expect(game.world.foodWagePaidIDs?.filter { $0 == world.people[0].id }.count == 1)
+        }
+        #expect(engine.world.rng == restored.world.rng)
+    }
 }

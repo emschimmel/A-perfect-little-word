@@ -71,7 +71,18 @@ extension GameEngine {
         }
     }
 
-    func assignJobs() {
+    func economicRescueDecision(for house: World.House, forecast: Bool = false) -> Bool {
+        guard world.strictness == .extremelyStrict, !householdHasLearningFood(house),
+              max(world.generalRiskLevel ?? 0, house.riskLevel ?? 0) >= Balance.queenEconomicHighRiskStep else { return false }
+        if queenMayRescue(house) { return true }
+        guard !forecast else { return false }
+        return queenMayRescue(house, strictness: queenDecisionStrictness())
+    }
+
+    func assignJobs(forecast: Bool = false) {
+        func decisionStrictness() -> QueenStrictness {
+            forecast ? world.strictness : queenDecisionStrictness()
+        }
         var prohibitions = world.foodWageProhibitions ?? []
         liftFundableFoodWageProhibitions(&prohibitions)
         world.foodWageProhibitions = prohibitions
@@ -289,6 +300,7 @@ extension GameEngine {
             world.people[i].workedToday = false
             world.people[i].shoppedToday = false
         }
+        var rescueDecisions: [ID: Bool] = [:]
         for i in jobAssignmentOrder() {
             guard !world.people[i].isDead,
                   let houseIndex = world.houses.firstIndex(where: { $0.id == world.people[i].homeID }) else { continue }
@@ -305,7 +317,13 @@ extension GameEngine {
                     var student = World.Job(kind: .student, buildingID: school.id, skill: 0)
                     // TODO(design): pick the child's highest existing skill; ties
                     // follow the declared skill order until study choice is specified.
-                    let accelerating = (world.acceleratedChildIDs ?? []).contains(person.id) || world.strictness == .extremelyStrict
+                    let accelerated = (world.acceleratedChildIDs ?? []).contains(person.id)
+                    let orderedSkills = person.skills.sorted {
+                        $0.level == $1.level ? $0.skill.rawValue < $1.skill.rawValue : $0.level < $1.level
+                    }
+                    let hasStudyChoice = orderedSkills.first?.skill != orderedSkills.last?.skill
+                    let accelerating = accelerated ||
+                        (world.strictness == .extremelyStrict && hasStudyChoice && decisionStrictness() == .extremelyStrict)
                     // D-427 Q21: friendly children spread their studies across
                     // known skills; directed children focus on their highest skill.
                     let chosenSkills = person.skills.sorted {
@@ -357,8 +375,13 @@ extension GameEngine {
             let expanded = occupants.contains { $0.kind == .child } || occupants.count < Balance.houseCapacity(level: house.level)
             let risk = expanded ? world.riskEffect(for: house) : 0
             let buildFoodThreshold = Int(ceil(Double(needed) * max(0, 1 - risk * Balance.riskBuildFoodTolerancePerLevel)))
-            let economicRescue = world.strictness == .extremelyStrict && !householdHasLearningFood(house) &&
-                max(world.generalRiskLevel ?? 0, house.riskLevel ?? 0) >= Balance.queenEconomicHighRiskStep && queenMayRescue(house)
+            let economicRescue: Bool
+            if let prior = rescueDecisions[house.id] {
+                economicRescue = prior
+            } else {
+                economicRescue = economicRescueDecision(for: house, forecast: forecast)
+                rescueDecisions[house.id] = economicRescue
+            }
             let hungry = economicRescue || house.food < Int(ceil(Double(needed) * max(0, 1 - risk * Balance.riskJobFoodTolerancePerLevel)))
             let avoidBuilding = house.food < buildFoodThreshold
             let needsUpgradeWood = (upgradeShortfall(house)?.wood ?? 0) > 0 &&
@@ -422,6 +445,7 @@ extension GameEngine {
                 let level: Int
             }
             var candidates: [Candidate] = []
+            var workDecision: QueenStrictness?
             for kind in kinds {
                 let level = skill(person, kind.skill)
                 guard level >= Balance.minimumWorkSkill else { continue }
@@ -453,7 +477,8 @@ extension GameEngine {
                     // D-398/D-427 Q2: intervene each day above friendly.
                     // TODO(implementation): check all material needs and the
                     // D-90 strictness thresholds, not just level-one build needs.
-                    let intervenes = world.strictness != .friendly
+                    if workDecision == nil { workDecision = decisionStrictness() }
+                    let intervenes = workDecision != .friendly
                     let villageNeed = (kind == .wood && world.queenWood < Balance.constructionWoodPerLevel) ||
                         (kind == .iron && world.queenIron < Balance.constructionIronPerLevel) ||
                         (kind == .stone && world.queenStone < Balance.constructionMasonryPerLevel) ||
@@ -520,7 +545,7 @@ extension GameEngine {
                 }
             }
             world.people[i].job = job
-            if world.strictness != .friendly && (chosen.ordinaryScore != ordinaryBest || chosen.level != ordinarySkill) {
+            if workDecision != .friendly && (chosen.ordinaryScore != ordinaryBest || chosen.level != ordinarySkill) {
                 emit(.queenIntervention, severity: .high, person: person,
                      details: [EventFact(key: "activity", text: chosen.kind.rawValue, number: nil, entityID: chosen.building?.id)])
             }
@@ -670,7 +695,8 @@ extension GameEngine {
                world.minute >= job.returnMinute,
                let home = world.houses.first(where: { $0.id == world.people[i].homeID }), world.people[i].journey == nil {
                 if job.kind != .teacher && job.kind != .student {
-                    if job.kind != .builder || world.people[i].position == world.firstMarketProject?.building.position || world.people[i].position == world.constructionProject?.building.position {
+                    if job.kind != .market &&
+                        (job.kind != .builder || world.people[i].position == world.firstMarketProject?.building.position || world.people[i].position == world.constructionProject?.building.position) {
                         world.people[i].workedToday = true
                         if let tool = toolKind(for: job.kind) { useTool(i, kind: tool) }
                         if [.farm, .craftWood, .craftIron, .craftStone].contains(job.kind) {
@@ -737,21 +763,37 @@ extension GameEngine {
                 first = end
             }
         }
-        shoppers.sort { $0.elapsed == $1.elapsed ? world.people[$0.index].id < world.people[$1.index].id : $0.elapsed < $1.elapsed }
+        var marketArrivals = shoppers.map { (index: $0.index, elapsed: $0.elapsed, seller: false) }
+        for (id, time) in sellerArrivals {
+            if let i = world.people.firstIndex(where: { $0.id == id }) {
+                marketArrivals.append((i, time - Double(world.minute), true))
+            }
+        }
+        marketArrivals.sort {
+            $0.elapsed == $1.elapsed ? world.people[$0.index].id < world.people[$1.index].id : $0.elapsed < $1.elapsed
+        }
         var first = 0
-        while first < shoppers.count {
+        while first < marketArrivals.count {
             var end = first + 1
-            while end < shoppers.count && shoppers[end].elapsed - shoppers[first].elapsed < 1e-9 { end += 1 }
-            var tied = shoppers[first..<end].map(\.index)
-            if tied.count > 1 { tied.shuffle(using: &world.rng) }
-            let marketTime = Double(world.minute) + shoppers[first].elapsed
+            while end < marketArrivals.count && marketArrivals[end].elapsed - marketArrivals[first].elapsed < 1e-9 { end += 1 }
+            let marketTime = Double(world.minute) + marketArrivals[first].elapsed
             refreshMarketStalls(asOf: marketTime)
-            for i in tied {
+            let arrivedMarkets = Set(marketArrivals[first..<end].compactMap { event in
+                event.seller ? world.people[event.index].job?.buildingID : nil
+            })
+            for marketID in arrivedMarkets.sorted() {
+                buyForWaitingMarketSellers(at: marketID, before: marketTime)
+            }
+            var tied = Array(marketArrivals[first..<end])
+            if tied.count > 1 { tied.shuffle(using: &world.rng) }
+            for event in tied {
+                let i = event.index
                 if selectMarketDay(for: i), let day = world.marketDay,
-                   world.minute >= Balance.workStartMinute,
-                   world.minute <= day.closeMinute - Balance.queenShoppingBeforeClose {
-                    buyFood(i, marketTime: marketTime)
-                } else if let home = world.houses.first(where: { $0.id == world.people[i].homeID }) {
+                   marketTime >= Double(Balance.workStartMinute),
+                   marketTime <= Double(day.closeMinute - Balance.queenShoppingBeforeClose),
+                   !world.people[i].isDead, world.people[i].job?.finished == false || !event.seller {
+                    buyFood(i, returnHome: !event.seller, marketTime: marketTime)
+                } else if !event.seller, let home = world.houses.first(where: { $0.id == world.people[i].homeID }) {
                     send(i, to: home.position, purpose: .home)
                 }
             }
@@ -939,13 +981,13 @@ extension GameEngine {
                     let paidAsWage = credits.first(where: { $0.houseID == houseID })?.amount ?? 0
                     return (houseID, max(0, world.houses[index].food - paidAsWage))
                 })
+                guard eligible.reduce(0, { $0 + (donorStock[world.houses[$1].id] ?? 0) }) >= Balance.foodWage else { continue }
                 let ranks = Set(eligible.map { donorStock[world.houses[$0].id] ?? 0 }).sorted(by: >)
                 let donors = ranks.flatMap { rank -> [Int] in
                     var tied = eligible.filter { donorStock[world.houses[$0].id] == rank }
                     tied.shuffle(using: &world.rng)
                     return tied
                 }
-                guard eligible.reduce(0, { $0 + (donorStock[world.houses[$1].id] ?? 0) }) >= Balance.foodWage else { continue }
                 var left = Balance.foodWage
                 for donor in donors {
                     let donorID = world.houses[donor].id

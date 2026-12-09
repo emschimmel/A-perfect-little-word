@@ -42,19 +42,28 @@ extension GameEngine {
     /// Estimate unpaid food wages using only stock present before midnight;
     /// this fixes tax exemptions for the whole day (D-241/D-245/D-249).
     func forecastUnpaidWages(for day: Int) -> Set<ID> {
+        let planner = provisionalWagePlan(for: day)
+        let unpaid = planner.unpaidWagesForPlannedJobs()
+        world.rng = planner.world.rng
+        return unpaid
+    }
+
+    func provisionalWagePlan(for day: Int) -> GameEngine {
         var estimate = world
         estimate.day = day
         estimate.minute = 1
+        if day > world.day {
+            estimate.foodWageCredits = []
+            estimate.foodWagePaidIDs = []
+        }
         let planner = GameEngine(world: estimate)
         planner.world.minute = 0
-        planner.assignJobs()
+        planner.assignJobs(forecast: true)
         // Assignment can reserve resources on the copy; the wage forecast
         // must use actual stock available before midnight, not those reserves.
         planner.world.houses = world.houses
         planner.world.queenFood = world.queenFood
-        let unpaid = planner.unpaidWagesForPlannedJobs()
-        world.rng = planner.world.rng
-        return unpaid
+        return planner
     }
 
     private func unpaidWagesForPlannedJobs() -> Set<ID> {

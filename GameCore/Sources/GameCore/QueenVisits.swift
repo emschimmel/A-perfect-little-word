@@ -37,6 +37,7 @@ extension GameEngine {
     }
 
     func advanceQueenVisit() {
+        reconsiderFirstQueenMarket()
         if world.minute == 9 * 60, world.queenVisitTrip?.day != world.day {
             if let trip = world.queenMarketTrip, trip.day == world.day,
                [.outbound, .waiting, .returning].contains(trip.phase) {
