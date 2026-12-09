@@ -277,25 +277,9 @@ extension GameEngine {
         }
         // D-425: keep inputs for housing when a new house can free a slot.
         if housingDemand() && newHouseCanFreeSlot() { return nil }
-        // D-427 Q7/D-449–D-452: build or upgrade by sustained need once the
-        // streaks can be saved; until then missing types keep a seed-rotated order.
-        if WorkplaceCapacity.streaksPersisted {
-            for group in workplaceGroupsInOrder(WorkplaceCapacity.needed(world.workplaceDemandStreaks ?? [])) {
-                if let project = prepareCapacityProject(group, builderLevel: level, reachable: reachable) { return project }
-            }
-        }
-        let types: [BuildingType] = WorkplaceCapacity.streaksPersisted ? [] : [.stoneMasonry, .forge, .woodWorker, .farmPlants, .farmAnimals]
-        let offset = types.isEmpty ? 0 : Int(world.seed % UInt64(types.count))
-        let ordered = Array(types[offset...] + types[..<offset])
-        if let position = world.newBuildingPosition(), reachable(position),
-           let type = ordered.first(where: { type in !world.buildings.contains(where: { $0.type == type }) }) {
-            let costs = projectMaterials(level: Balance.starterLevel, skill: level)
-            if world.queenWood >= costs.0, world.queenIron >= costs.1, world.queenStone >= costs.2,
-               let name = generateBuildingName(type) {
-                let building = World.Building(id: world.nextID, name: name, type: type, position: position)
-                let project = World.ConstructionProject(building: building, isNew: true, targetLevel: Balance.starterLevel, payerHouseID: nil, wood: costs.0, iron: costs.1, masonry: costs.2)
-                if payProject(project) { world.nextID += 1; world.constructionProject = project; emit(.buildingWorkStarted, severity: .low, details: buildingFacts(project.building) + [EventFact(key: "targetLevel", text: nil, number: project.targetLevel, entityID: nil)]); return project }
-            }
+        // D-427 Q7/D-449–D-452: workplaces are built or upgraded by sustained need.
+        for group in workplaceGroupsInOrder(WorkplaceCapacity.needed(world.workplaceDemandStreaks ?? [])) {
+            if let project = prepareCapacityProject(group, builderLevel: level, reachable: reachable) { return project }
         }
         // D-427 Q6: otherwise upgrade the lowest-level workplace first.
         for building in world.buildings.sorted(by: { ($0.level, $0.id) < ($1.level, $1.id) }) where [.woodGathererOffice, .ironGathererOffice, .stoneGathererOffice, .huntingOffice, .woodWorker, .forge, .stoneMasonry, .farmPlants, .farmAnimals].contains(building.type) && building.level < Balance.maximumProductionBuildingLevel {

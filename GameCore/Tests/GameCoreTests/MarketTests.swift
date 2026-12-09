@@ -568,6 +568,40 @@ import Testing
         #expect(engine.world.people[0].carriedUpgradeWood == nil)
     }
 
+    @Test func interruptedTravellingSellerKeepsEachKindOfUnsoldStock() throws {
+        for resource in [ResourceKind.food, .wood, .iron, .stone, .luxury] {
+            for kind in (resource == .luxury ? 0...2 : 0...0) {
+                var w = fixture()
+                let market = try #require(w.buildings.first { $0.type == .market })
+                w.minute = 600
+                w.people[0].job = .init(kind: .market, buildingID: market.id, skill: 1)
+                w.people[0].position = w.houses[0].position
+                w.people[0].journey = .init(purpose: .workplace,
+                                           points: [w.houses[0].position, market.position], remainingOnEdge: 0.5)
+                let offer = World.MarketOffer(sellerID: w.people[0].id, houseID: w.houses[0].id,
+                                              resource: resource, remaining: 3, price: 10,
+                                              tool: kind == 1 ? .pickaxe : nil,
+                                              farmItem: kind == 2 ? .fence : nil)
+                w.marketDay = .init(buildingID: market.id, closeMinute: 900, offers: [offer])
+                let engine = GameEngine(world: w)
+                engine.releaseMarketReservation(for: 0)
+                let p = engine.world.people[0]
+                switch resource {
+                case .food: #expect(p.carriedResource == .food && p.carriedAmount == 3)
+                case .wood: #expect(p.carriedUpgradeWood == 3)
+                case .iron: #expect(p.carriedUpgradeIron == 3)
+                case .stone: #expect(p.carriedCraftStone == 3)
+                case .luxury:
+                    if kind == 1 { #expect(p.carriedTools == [.pickaxe, .pickaxe, .pickaxe]) }
+                    else if kind == 2 { #expect(p.carriedFarmItems == [.fence, .fence, .fence]) }
+                    else { #expect(p.carriedBricks == 3) }
+                }
+                #expect(engine.world.marketDay?.offers[0].remaining == 0)
+                #expect(engine.world.marketDay?.closeMinute == 600)
+            }
+        }
+    }
+
     @Test func soldOutSellerDepartsAndRecalculatesMarketClosing() throws {
         var w = fixture()
         w.coops = []
