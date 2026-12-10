@@ -1,4 +1,5 @@
 import Foundation
+import AppKit
 import Testing
 import GameCore
 import Persistence
@@ -35,6 +36,29 @@ import Persistence
         first.advanceElapsed(4); restored.advanceElapsed(4)
         #expect(first.snapshot.dayProgress == restored.snapshot.dayProgress)
         #expect(first.snapshot.workers == restored.snapshot.workers)
+    }
+
+    @MainActor @Test func quitSavesExactStateAndRefusesWhenSaveFails() throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let controller = EngineController(seed: 123, saveRoot: dir)
+        controller.advanceElapsed(12.37)
+        controller.setSpeed(2)
+        let expected = controller.snapshot
+        let delegate = AppDelegate()
+        delegate.controller = controller
+        #expect(delegate.applicationShouldTerminate(NSApplication.shared) == .terminateNow)
+        let restored = EngineController(seed: 999, saveRoot: dir)
+        #expect(restored.snapshot.dayProgress == expected.dayProgress)
+        #expect(restored.snapshot.speed == expected.speed)
+        #expect(restored.snapshot.workers == expected.workers)
+
+        let folder = dir.appendingPathComponent(try #require(controller.activeGameID))
+        let backups = folder.appendingPathComponent("backups")
+        try Data("blocked".utf8).write(to: backups)
+        controller.advanceElapsed(300)
+        #expect(controller.persistenceError != nil)
+        #expect(delegate.applicationShouldTerminate(NSApplication.shared) == .terminateCancel)
+        #expect(controller.persistenceError != nil)
     }
 
     @MainActor @Test func relaunchPreservesPlayedSnapshotRisksAndNames() throws {

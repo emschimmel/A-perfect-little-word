@@ -500,6 +500,13 @@ public struct World: Codable, Sendable {
         return risk * risk * risk / (Balance.riskEffectReference * Balance.riskEffectReference)
     }
 
+    private func isPlayingAtSchool(_ person: Person, school: Building) -> Bool {
+        !person.isDead && person.kind == .child && person.schoolAttendedToday == true &&
+            minute >= Balance.schoolEndMinute && minute < Balance.dinnerMinute &&
+            person.job?.kind == .student && person.job?.buildingID == school.id &&
+            person.job?.finished == false && person.position == school.position && person.journey == nil
+    }
+
     func workerView(_ person: Person, weather: Weather) -> WorkerView {
         let home = houses.first { $0.id == person.homeID }
         let age: Int? = person.kind == .child ? person.skills.map(\.level).max() ?? 0 : nil
@@ -508,6 +515,9 @@ public struct World: Codable, Sendable {
             activity = .dead
         } else if person.journey?.purpose == .shopping || (person.shoppedToday && person.journey?.purpose == .home) {
             activity = .buyingFood
+        } else if let school = buildings.first(where: { $0.id == person.job?.buildingID && $0.type == .school }),
+                  isPlayingAtSchool(person, school: school) {
+            activity = .playing
         } else if person.job?.finished == false, let kind = person.job?.kind {
             activity = kind.activity
         } else {
@@ -719,13 +729,14 @@ public struct World: Codable, Sendable {
                             sellerID: offer?.sellerID, item: offer.map { $0.tool?.rawValue ?? $0.farmItem?.rawValue ?? $0.resource.rawValue },
                             price: offer?.price)
                     })
-            }, school: buildings.first { $0.type == .school }.map {
-                let schoolID = $0.id
+            }, school: buildings.first { $0.type == .school }.map { school in
+                let schoolID = school.id
                 let teachers = people.filter { !$0.isDead && $0.job?.kind == .teacher && $0.job?.buildingID == schoolID && $0.job?.finished == false }.map(\.id)
                 let pupils = people.filter { !$0.isDead && $0.job?.kind == .student && $0.job?.buildingID == schoolID && $0.job?.finished == false }.map(\.id)
+                let playground = people.filter { isPlayingAtSchool($0, school: school) }.map(\.id).sorted()
                 return SchoolView(buildingID: schoolID, teacherIDs: teachers, pupilIDs: pupils,
                     isInSession: minute >= Balance.workStartMinute && minute < Balance.schoolEndMinute && !teachers.isEmpty && !pupils.isEmpty,
-                    playgroundIDs: [])
+                    playgroundIDs: playground)
             }, coops: coops.map { coop in
                 CoopView(id: coop.buildingID, buildingID: coop.buildingID,
                     animals: coop.animals.map { bird in

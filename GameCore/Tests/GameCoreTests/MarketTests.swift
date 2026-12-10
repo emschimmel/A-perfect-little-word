@@ -320,6 +320,24 @@ import Testing
         #expect(e.world.houses[1].budget == 0)
     }
 
+    @Test func zeroRiskBuysFoodBeforeUpgradeBricks() throws {
+        var w = fixture()
+        let market = try #require(w.buildings.first { $0.type == .market })
+        w.houses[1].food = 0; w.houses[1].budget = Balance.brickBasePrice + 2
+        for i in [0, 1] {
+            w.people[i].job = .init(kind: .market, buildingID: market.id, skill: 0)
+            w.people[i].position = market.position
+        }
+        w.marketDay = .init(buildingID: market.id, closeMinute: Balance.dinnerMinute, offers: [
+            .init(sellerID: w.people[0].id, houseID: w.houses[0].id, resource: .food, remaining: 20, price: Balance.basicMarketPrice),
+            .init(sellerID: w.people[1].id, houseID: w.houses[0].id, resource: .luxury, remaining: 1, price: Balance.brickBasePrice)
+        ], queenArrival: nil, queenReturn: nil)
+        let e = GameEngine(world: w)
+        e.buyFood(2)
+        #expect(e.world.people[2].carriedAmount > 0)
+        #expect(e.world.people[2].carriedBricks == 0)
+    }
+
     @Test func intermediateRiskReservesSomeFoodMoneyBeforeMaterials() throws {
         var w = fixture()
         let market = try #require(w.buildings.first { $0.type == .market })

@@ -310,6 +310,42 @@ import Testing
         #expect(restored.world.houses[0].housingTaxDebt == 1)
     }
 
+    @Test(arguments: [true, false])
+    func deferredWageTaxDoesNotChargeMissingOriginalHouse(houseCollapsed: Bool) throws {
+        var world = World(seed: 705)
+        world.queenFood = 0
+        world.people[0].skills = [.init(skill: .teaching, level: 10)]
+        world.people[1].kind = .child
+        if !houseCollapsed { world.people[0].homeID = nil }
+        let engine = GameEngine(world: world)
+        let personID = world.people[0].id
+        let originalHouse = world.houses[0].id
+        engine.world.people[0].homeID = world.houses[1].id
+        engine.world.people[0].job = .init(kind: .teacher, buildingID: nil, skill: 10)
+        engine.world.people[0].workedToday = true
+        if houseCollapsed {
+            #expect(engine.world.housingTaxAssessments?.first { $0.personID == personID }?.wageExempt == true)
+            engine.world.houses.removeAll { $0.id == originalHouse }
+        } else {
+            #expect(engine.world.housingTaxAssessments?.first { $0.personID == personID } == nil)
+        }
+        engine.world.queenFood = Balance.foodWage
+        let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world)))
+        for game in [engine, restored] {
+            let before = try #require(game.world.houses.first { $0.id == world.houses[1].id })
+            let earned = game.world.queenEarned
+            game.payWagesAndQueenDinner()
+            let after = try #require(game.world.houses.first { $0.id == before.id })
+            #expect(after.food == before.food + Balance.foodWage)
+            #expect(after.budget == before.budget)
+            #expect(after.housingTaxDebt == before.housingTaxDebt)
+            #expect(game.world.queenEarned == earned)
+            #expect(game.world.foodWagePaidIDs?.filter { $0 == personID }.count == 1)
+            game.payWagesAndQueenDinner()
+            #expect(game.world.queenEarned == earned)
+        }
+    }
+
     @Test func wagePaymentAtDinnerIsFullAndPrecedesHouseholdDinner() throws {
         var world = World(seed: 706)
         world.people[0].skills = [.init(skill: .teaching, level: 1)]

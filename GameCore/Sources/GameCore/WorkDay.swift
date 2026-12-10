@@ -764,13 +764,25 @@ extension GameEngine {
             if returnsOnly && !returningMarketSeller(world.people[i]) { continue }
             guard !world.people[i].isDead, let job = world.people[i].job, !job.finished || world.people[i].journey != nil else { continue }
             if world.people[i].journey != nil && delayedBySlip(world.people[i]) { continue }
+            if world.minute >= Balance.schoolEndMinute, job.kind == .student,
+               world.people[i].kind == .child, world.people[i].schoolAttendedToday == true,
+               world.people[i].journey == nil,
+               let school = world.buildings.first(where: { $0.id == job.buildingID && $0.type == .school }),
+               world.people[i].position == school.position,
+               let home = world.houses.first(where: { $0.id == world.people[i].homeID }) {
+                // D-481: play until the latest departure using the current route.
+                let back = route(school.position, home.position)
+                world.people[i].job?.returnMinute = back.map {
+                    max(Balance.schoolEndMinute, Balance.dinnerMinute - Int(ceil($0.minutes)))
+                } ?? Balance.schoolEndMinute
+            }
             if !job.finished, world.minute >= Balance.workStartMinute, world.people[i].journey == nil,
                let tool = toolKind(for: job.kind), tool != .pencil,
                (job.kind.objectKind != nil || world.buildings.contains(where: { $0.id == job.buildingID && $0.position == world.people[i].position })) {
                 useTool(i, kind: tool)
             }
             if !job.finished && world.minute >= Balance.workStartMinute, job.kind.objectKind == nil,
-               world.minute >= job.returnMinute,
+               world.minute >= (world.people[i].job?.returnMinute ?? job.returnMinute),
                let home = world.houses.first(where: { $0.id == world.people[i].homeID }), world.people[i].journey == nil {
                 if job.kind != .teacher && job.kind != .student {
                     if job.kind != .market &&

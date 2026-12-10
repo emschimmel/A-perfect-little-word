@@ -125,11 +125,12 @@ import Testing
         let student = try #require(engine.world.people.first { $0.id == learner.id })
         #expect(engine.skill(student, .stoneWorking) >= 10)
         #expect(!engine.world.events.contains { $0.kind == .adulthood })
+        #expect(!(engine.snapshot.school?.playgroundIDs.contains(learner.id) ?? false))
         let levels = engine.world.events.filter { $0.kind == .skillLevelUp && $0.facts.contains { $0.key == "subject" && $0.entityID == learner.id } }.compactMap { $0.facts.first { $0.key == "level" }?.number }
         #expect(levels == Array(1...10))
     }
 
-    @Test func teacherAndPupilAttendAndWageIsPaid() {
+    @Test func teacherAndPupilAttendAndWageIsPaid() throws {
         var world = World(seed: 77)
         for i in world.houses.indices { world.houses[i].food = 30 } // fixture: independent of the D-429 start food
         world.people[1].kind = .child
@@ -141,7 +142,20 @@ import Testing
         engine.advance(minutes: Balance.schoolEndMinute - engine.world.minute)
         #expect(engine.world.people[1].skills.first?.level == 4)
         #expect(engine.world.people[0].workedToday)
+        let childID = world.people[1].id
+        #expect(engine.snapshot.school?.playgroundIDs == [childID])
+        #expect(engine.snapshot.workers.first { $0.id == childID }?.activity == .playing)
+        let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world)))
+        #expect(restored.snapshot.school?.playgroundIDs == [childID])
         engine.advance(minutes: Balance.dinnerMinute - engine.world.minute)
+        restored.advance(minutes: Balance.dinnerMinute - restored.world.minute)
+        #expect(engine.snapshot.school?.playgroundIDs.isEmpty == true)
+        #expect(engine.world.people[1].position == nil)
+        #expect(engine.world.people[1].journey == nil)
+        #expect(engine.world.people[1].skills.first?.level == 4)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        #expect(try encoder.encode(engine.world) == encoder.encode(restored.world))
         // A collected egg (seeded animal stream) adds food independently of the wage logic under test.
         let houseID = world.houses[0].id
         let collectedEggs = engine.world.events.filter {

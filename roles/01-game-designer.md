@@ -427,6 +427,7 @@ Record answers here, newest first. All other roles treat this as final. Older ro
 
 | ID | Date | Decision | Replaces |
 |----|------|----------|----------|
+| D-481 | 2026-12-10 | After school, children who attended play in the playground and leave in time to reach home for the 18:00 evening meal using the existing travel rules. Adults do not use the playground. | Clarifies D-87 playground participation and departure |
 | D-480 | 2026-12-09 | Before 00:00, the queen makes a provisional work and food-wage estimate for the coming day using information available then, without anticipated purchases. This estimate determines that day's tax exemptions and does not commit or replace the actual morning work choice. Make the corresponding estimate after initial setup for day 1. | Clarifies D-245/D-246 and D-397 |
 | D-479 | 2026-12-09 | When a foraging chicken group's chosen movement direction is inaccessible, select another accessible direction. The group stays in place only if no direction is accessible. Existing house-proximity and obstacle constraints apply. | Clarifies D-409/D-410 |
 | D-478 | 2026-12-09 | Adults arriving at the same coop at exactly the same time collect in an order drawn from saved seeded game randomness. Each takes at most four available non-brooded eggs in that order. | Clarifies D-395 simultaneous collectors |

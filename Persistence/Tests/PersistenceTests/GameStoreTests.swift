@@ -386,6 +386,40 @@ import Foundation
         #expect(try Data(contentsOf: primary) == Data(committedBytes.prefix(32)))
     }
 
+    @Test func crashSnapshotKeepsUncheckpointedCommitAndDropsOpenTransaction() throws {
+        let root = tmp(); defer { try? FileManager.default.removeItem(at: root) }
+        let live = root.appendingPathComponent("live")
+        let crashedRoot = root.appendingPathComponent("crashed")
+        let crashed = crashedRoot.appendingPathComponent("live")
+        let backedUp = SavedGame(day: 8, minuteOfDay: 10, rngSeed: 5, rngState: 8,
+                                 isPaused: false, speed: 1, worldJSON: Data("backed-up".utf8))
+        let committed = SavedGame(day: 9, minuteOfDay: 20, rngSeed: 5, rngState: 9,
+                                  isPaused: false, speed: 2, worldJSON: Data("wal-only".utf8), pendingMinutes: 0.5)
+        let store = try GameStore(folder: live)
+        try store.save(backedUp, summary: GameSummaryData(villageName: "Crash", population: 3, season: "spring"))
+        try store.makeBackup(for: backedUp, summary: GameSummaryData(villageName: "Crash", population: 3, season: "spring"))
+        try store.save(committed, summary: GameSummaryData(villageName: "Crash", population: 2, season: "spring"))
+        let wal = live.appendingPathComponent("game.sqlite-wal")
+        #expect(((try? FileManager.default.attributesOfItem(atPath: wal.path)[.size] as? Int) ?? 0) > 0)
+        try store.db.execute("BEGIN IMMEDIATE")
+        try store.db.execute("UPDATE game SET day = 10, world_json = X'00' WHERE id = 1")
+        try store.db.execute("UPDATE game_metadata SET day = 10, population = 99 WHERE id = 1")
+        // Copy the files as they are on disk while the writer is mid-transaction, as after a process kill.
+        try FileManager.default.createDirectory(at: crashed, withIntermediateDirectories: true)
+        for name in try FileManager.default.contentsOfDirectory(atPath: live.path) {
+            try FileManager.default.copyItem(at: live.appendingPathComponent(name), to: crashed.appendingPathComponent(name))
+        }
+        try store.db.execute("ROLLBACK")
+        try Data("partial".utf8).write(to: crashed.appendingPathComponent("backups/.backup-\(UUID().uuidString)"))
+
+        let reopened = try GameStore(folder: crashed)
+        #expect(try reopened.load() == committed)
+        let listed = try #require(GameStore.listGames(in: crashedRoot).first { $0.id == "live" })
+        #expect(listed.day == 9)
+        #expect(listed.population == 2)
+        #expect(reopened.latestBackup()?.lastPathComponent.hasPrefix("game-") == true)
+    }
+
     @Test func failedTransactionalSaveLeavesPreviousWorldAndIndexIntact() throws {
         let root = tmp(); defer { try? FileManager.default.removeItem(at: root) }
         let dir = root.appendingPathComponent("game")

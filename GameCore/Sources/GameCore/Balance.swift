@@ -169,8 +169,7 @@ public enum Balance {
     // Coop (D-55/D-395).
     static let coopStarterHens = 4
     static let chickenGroupMaximum = 3 // D-395
-    /// D-428: extra cost factor for a step onto a cell that is (cats/mice) not, or (other animals) is, next to a house.
-    /// TODO(design): exact distance weight; 0.5 is a simple placeholder, not a decided value.
+    /// D-474: extra cost for a step outside the animal's preferred house-adjacent zone.
     static let animalHouseSideWeight = 0.5
     static let chickenFamilyProximity = 1 // D-55/D-409/D-427 Q24
     static let chickenMoveMaxInterval = 120 // D-410/D-427 Q23

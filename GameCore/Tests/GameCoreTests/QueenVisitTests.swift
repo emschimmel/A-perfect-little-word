@@ -368,4 +368,40 @@ import Testing
         #expect(engine.world.queenMarketTrip?.phase == .outbound)
         #expect(engine.world.queenMarketTrip?.marketID == closest.id)
     }
+
+    @Test func visitRollCoversBothOutcomesWithBoundedDurationAndVariedDestinations() {
+        var visits = 0, skips = 0
+        var destinations = Set<ID>()
+        for seed in 0..<300 {
+            let engine = GameEngine(seed: UInt64(seed))
+            engine.world.minute = 9 * 60
+            engine.advanceQueenVisit()
+            guard let trip = engine.world.queenVisitTrip else { continue }
+            if trip.phase == .openingBridge {
+                visits += 1
+                destinations.insert(trip.buildingID ?? -1)
+                #expect((30...60).contains(trip.duration))
+            } else {
+                skips += 1
+                #expect(trip.phase == .done && trip.buildingID == nil)
+            }
+        }
+        #expect(visits > 100 && skips > 100)
+        #expect(destinations.count > 1)
+    }
+
+    @Test func atMostOneVisitAttemptPerDayEvenAfterItEnds() throws {
+        let engine = try scheduledVisit()
+        for minute in 541...1079 {
+            engine.world.minute = minute
+            engine.advanceCastleBridge()
+            engine.advanceQueenVisit()
+        }
+        #expect(engine.world.queenVisitTrip?.phase == .done)
+        let rng = engine.world.rng
+        engine.world.minute = 9 * 60
+        engine.advanceQueenVisit()
+        #expect(engine.world.queenVisitTrip?.phase == .done)
+        #expect(engine.world.rng == rng)
+    }
 }

@@ -25,8 +25,9 @@ Status: `Decided` (D-87, D-394).
   chosen skill per school day (D-258). For a full day, D-259 specifies
   teacher/school progression at 14:15, before the pencil roll; use the teacher
   assigned to that student (D-276). Assignment: D-394. See [skills.md](skills.md).
-- After school ends, school-age children can play in the playground to keep
-  busy; only school-age children use it (D-87).
+- After school, children who attended play in the playground and leave in time
+  to reach home for the 18:00 evening meal using existing travel rules. Adults
+  do not use the playground (D-87/D-481).
 - Children cannot buy anything at the market (D-87).
 - A teacher can teach without any teaching skill, at a base rate; higher
   teaching skill makes teaching faster (D-143/D-259).
