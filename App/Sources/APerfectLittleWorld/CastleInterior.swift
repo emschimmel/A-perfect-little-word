@@ -111,29 +111,48 @@ struct CastlePopup: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                VStack(alignment: .leading) {
-                    Text(snapshot.castle.name).font(.title2.bold())
-                    Text(preferences.text(CastleRooms.title(room))).foregroundStyle(.secondary)
-                }
-                Spacer()
-                Button(preferences.text("Sluit")) { dismiss() }.keyboardShortcut(.cancelAction)
-            }
+            header
             EntityEditor(controller: controller, id: snapshot.castle.id, isWorker: false,
                          currentName: snapshot.castle.name, appearance: snapshot.castle.appearance)
+                .fixedSize(horizontal: false, vertical: true)
+            Divider()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    interior
+                    overview
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }.padding(18).frame(minWidth: 760, idealWidth: 800, minHeight: 550, idealHeight: 750)
+    }
+
+    private var header: some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(snapshot.castle.name).font(.title2.bold())
+                    .accessibilityAddTraits(.isHeader)
+                Text("\(preferences.text("main")) · \(preferences.text(CastleRooms.title(room)))")
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button(preferences.text("Sluit")) { dismiss() }.keyboardShortcut(.cancelAction)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var interior: some View {
+        VStack(alignment: .leading, spacing: 10) {
             Picker(preferences.language == .nl ? "Weergave" : "View", selection: $outside) {
                 Text(preferences.language == .nl ? "Binnen" : "Inside").tag(false)
                 Text(preferences.language == .nl ? "Buiten" : "Outside").tag(true)
             }.pickerStyle(.segmented).frame(width: 220)
             if outside {
                 CastleExteriorScene(snapshot: snapshot, style: style)
-                    .clipShape(RoundedRectangle(cornerRadius: 12)).frame(minHeight: 360)
+                    .frame(height: 360).clipShape(RoundedRectangle(cornerRadius: 12))
             } else {
                 CastleRoomScene(snapshot: snapshot, style: style, room: room) { target in
                     if CastleRooms.links(room).contains(where: { $0.target == target }) { room = target }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 12))
-                .frame(minHeight: 360)
+                .frame(height: 360).clipShape(RoundedRectangle(cornerRadius: 12))
                 if room == .treasury, let treasury = snapshot.castle.rooms.first(where: { $0.room == .treasury }) {
                     Text("\(preferences.text("Schatkisten")): \(treasury.chestCount) · \(preferences.text("Totale inkomsten")): \(snapshot.queen.moneyEarnedTotal) \(preferences.text("munten"))")
                         .font(.caption).foregroundStyle(.secondary)
@@ -147,8 +166,53 @@ struct CastlePopup: View {
                     }
                 }
             }
-            HStack {
-                Button("\(snapshot.queen.name): \(preferences.text(snapshot.castle.queenActivityText))") {
+        }
+    }
+
+    private var overview: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            BuildingDetailTables {
+                DetailTablePanel(preferences.language == .nl ? "Inkomsten, uitgaven en voorraad" : "Income, spending and stock") {
+                    financesTable
+                }
+            } trailing: {
+                DetailTablePanel(preferences.language == .nl ? "Personen" : "People") {
+                    peopleTable
+                }
+            }
+            Text(preferences.language == .nl
+                 ? "Alleen de voedselvoorraad van de koningin is beschikbaar; personeel is illustratief."
+                 : "Only the queen's food stock is available; staff are illustrative.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private var financesTable: some View {
+        Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 8) {
+            GridRow {
+                Text(preferences.text("Totale inkomsten"))
+                Text("\(snapshot.queen.moneyEarnedTotal) \(preferences.text("munten"))")
+            }
+            GridRow {
+                Text(preferences.language == .nl ? "Totale uitgaven" : "Total spending")
+                Text("\(snapshot.queen.moneySpentTotal) \(preferences.text("munten"))")
+            }
+            GridRow {
+                Text(preferences.language == .nl ? "Uitgaven vandaag" : "Spent today")
+                Text("\(snapshot.queen.spentToday) \(preferences.text("munten"))")
+            }
+            GridRow {
+                Text(preferences.text("Eten koningin"))
+                Text("\(snapshot.queen.food)")
+            }
+        }
+    }
+
+    private var peopleTable: some View {
+        Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 8) {
+            GridRow {
+                Text(preferences.text("queen"))
+                Button {
                     guard let destination = QueenNavigationDestination.resolve(in: snapshot) else { return }
                     if case let .castle(targetRoom) = destination {
                         outside = false
@@ -156,14 +220,51 @@ struct CastlePopup: View {
                     } else {
                         openQueenDestination(destination)
                     }
+                } label: {
+                    Text("\(snapshot.queen.name): \(preferences.text(snapshot.castle.queenActivityText))")
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .disabled(QueenNavigationDestination.resolve(in: snapshot) == nil)
-                if let jester = snapshot.castle.jester {
-                    Button("\(preferences.text("Hofnar")) · \(preferences.text(CastleRooms.title(jester.room)))") { outside = false; room = jester.room }
+            }
+            if let jester = snapshot.castle.jester {
+                GridRow {
+                    Text(preferences.text("Hofnar"))
+                    Button(preferences.text(CastleRooms.title(jester.room))) {
+                        outside = false
+                        room = jester.room
+                    }
                 }
-                Spacer()
-            }.font(.caption)
-        }.padding(18).frame(minWidth: 760, minHeight: 550)
+            }
+            ForEach(snapshot.workers.filter { !$0.isDead && $0.insideBuildingID == snapshot.castle.id }) { worker in
+                GridRow {
+                    Text(worker.name)
+                    Text(preferences.language == .nl ? "In het kasteel · kamer onbekend" : "In the castle · room unknown")
+                        .foregroundStyle(.secondary)
+                }
+            }
+            ForEach(snapshot.castle.rooms) { roomData in
+                ForEach(Array(roomData.staff.enumerated()), id: \.offset) { _, staff in
+                    if staff.count > 0 {
+                        GridRow {
+                            Text("\(staff.count) × \(staffTitle(staff.role))")
+                            Button(preferences.text(CastleRooms.title(roomData.room))) {
+                                outside = false
+                                room = roomData.room
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func staffTitle(_ role: StaffRole) -> String {
+        switch role {
+        case .chef: return preferences.language == .nl ? "koks" : "chefs"
+        case .guardDuty: return preferences.language == .nl ? "bewakers" : "guards"
+        case .servant: return preferences.language == .nl ? "bedienden" : "servants"
+        case .prisoner: return preferences.language == .nl ? "gevangenen" : "prisoners"
+        }
     }
 }
 

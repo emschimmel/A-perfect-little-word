@@ -69,6 +69,10 @@ struct ContentView: View {
     @State private var queenDestination: QueenNavigationDestination?
     @State private var showQueenDestination = false
     @State private var showDetails = false
+    @State private var pendingWorkerID: ID?
+    @State private var workerDestination: String?
+    @State private var destinationWorkerID: ID?
+    @State private var showWorkerDestination = false
     @State private var section: VillageTables.Section = .map
     @State private var followWorkerID: ID?
     @State private var followQueen = false
@@ -185,14 +189,25 @@ struct ContentView: View {
             else if value == "__queen__" { showQueen = true; selection = nil }
             else if value != nil { showDetails = true }
         }
-        .sheet(isPresented: $showDetails, onDismiss: { selection = nil }) {
+        .sheet(isPresented: $showDetails, onDismiss: {
+            selection = nil
+            finishWorkerNavigation()
+        }) {
             if let selection {
-                if let id = MarketInteriorPresentation.marketID(for: selection, in: snapshot) {
-                    MarketInteriorPopup(controller: controller, id: id, style: visualStyle)
-                } else {
-                    EntityDetails(selection: selection, controller: controller, style: visualStyle, close: { showDetails = false }) { id in
-                        followQueen = false; followWorkerID = id; section = .map; showDetails = false
-                    }
+                EntityDetails(selection: selection, controller: controller, style: visualStyle, close: { showDetails = false }) { id in
+                    pendingWorkerID = id; showDetails = false
+                }
+            }
+        }
+        .sheet(isPresented: $showWorkerDestination, onDismiss: {
+            workerDestination = nil
+            destinationWorkerID = nil
+            finishWorkerNavigation()
+        }) {
+            if let workerDestination {
+                EntityDetails(selection: workerDestination, controller: controller, style: visualStyle,
+                              close: { showWorkerDestination = false }, initialWorkerID: destinationWorkerID) { id in
+                    pendingWorkerID = id; showWorkerDestination = false
                 }
             }
         }
@@ -211,17 +226,20 @@ struct ContentView: View {
         .sheet(isPresented: $showQueenDestination, onDismiss: {
             queenDestination = nil
             finishQueenNavigation()
+            finishWorkerNavigation()
         }) {
             switch queenDestination {
             case .house(let id):
-                BuildingInteriorPopup(controller: controller, id: id, isSchool: false, style: visualStyle)
-            case .school(let id):
-                BuildingInteriorPopup(controller: controller, id: id, isSchool: true, style: visualStyle)
-            case .market(let id):
-                MarketInteriorPopup(controller: controller, id: id, style: visualStyle)
-            case .workplace(let id):
-                WorkplaceInteriorPopup(controller: controller, id: id, style: visualStyle,
-                                       initialBarn: snapshot.buildings.first(where: { $0.id == id })?.type == .farmAnimals)
+                EntityDetails(selection: "house:\(id)", controller: controller, style: visualStyle,
+                              close: { showQueenDestination = false }) { workerID in
+                    pendingWorkerID = workerID; showQueenDestination = false
+                }
+            case .school(let id), .market(let id), .workplace(let id):
+                EntityDetails(selection: "building:\(id)", controller: controller, style: visualStyle,
+                              close: { showQueenDestination = false },
+                              initialBarn: snapshot.buildings.first(where: { $0.id == id })?.type == .farmAnimals) { workerID in
+                    pendingWorkerID = workerID; showQueenDestination = false
+                }
             case .castle(let room):
                 CastlePopup(controller: controller, style: visualStyle, initialRoom: room) { _ in
                     pendingQueenNavigation = true
@@ -246,6 +264,28 @@ struct ContentView: View {
     private func stopFollowing() {
         followWorkerID = nil
         followQueen = false
+    }
+
+    private func finishWorkerNavigation() {
+        guard let id = pendingWorkerID else { return }
+        pendingWorkerID = nil
+        guard let worker = snapshot.workers.first(where: { $0.id == id && !$0.isDead }) else { return }
+        followQueen = false
+        followWorkerID = id
+        section = .map
+        guard worker.position == nil, let buildingID = worker.insideBuildingID else { return }
+        if snapshot.houses.contains(where: { $0.id == buildingID }) {
+            workerDestination = "house:\(buildingID)"
+        } else if snapshot.buildings.contains(where: { $0.id == buildingID }) {
+            workerDestination = "building:\(buildingID)"
+        } else if buildingID == snapshot.castle.id {
+            showCastle = true
+            return
+        } else {
+            return
+        }
+        destinationWorkerID = id
+        showWorkerDestination = true
     }
 
     private func moveMap(_ dx: CGFloat, _ dy: CGFloat) {

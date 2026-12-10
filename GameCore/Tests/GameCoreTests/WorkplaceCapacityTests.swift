@@ -528,8 +528,18 @@ import Testing
     @Test func actualMorningAndDayEndContinueAcrossReload() throws {
         let e = choiceEngine()
         e.world.queenWood = 0
+        let schoolID = e.world.nextID
+        e.world.buildings.append(.init(id: schoolID, name: "School", type: .school, position: StarterLayout.school))
+        e.world.nextID += 1
+        e.world.people[2].isDead = false
+        e.world.people[2].skills = [.init(skill: .teaching, level: 10), .init(skill: .woodGathering, level: 8)]
+        e.world.people[3].isDead = false
+        e.world.people[3].kind = .child
         e.advance(minutes: Balance.breakfastMinute)
-        #expect(e.workplaceUnfilledWorkers(.wood) == 1)
+        #expect(e.world.people[1].job?.kind == .iron)
+        #expect(e.world.people[2].job?.kind == .teacher)
+        #expect(e.world.people[3].job?.kind == .student)
+        #expect(e.workplaceUnfilledWorkers(.wood) == 2)
         let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(e.world)))
         e.advance(minutes: Balance.minutesPerDay - e.world.minute)
         restored.advance(minutes: Balance.minutesPerDay - restored.world.minute)

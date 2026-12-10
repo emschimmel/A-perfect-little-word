@@ -4,7 +4,7 @@ import Testing
 
 @Suite struct ContractTests {
     @Test func mockSnapshotHasCurrentSchemaVersion() {
-        #expect(MockWorldSnapshot.make().schemaVersion == 15)
+        #expect(MockWorldSnapshot.make().schemaVersion == 16)
     }
 
     @Test func mockSnapshotRoundTripsThroughJSON() throws {

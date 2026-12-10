@@ -29,23 +29,40 @@ extension GameEngine {
     /// Sets freely chosen RGB colours as #RRGGBB; nil removes the roof colour.
     /// A roofless market rejects a roof colour. The chosen values are part of World.
     @discardableResult
-    public func setBuildingAppearance(id: ID, wallColorHex: String, roofColorHex: String?) -> Bool {
+    public func setBuildingAppearance(id: ID, wallColorHex: String, roofColorHex: String?, layoutIndex: Int? = nil,
+                                      houseSkinIndex: Int? = nil) -> Bool {
         func valid(_ value: String) -> Bool {
             value.utf8.count == 7 && value.first == "#" && value.utf8.dropFirst().allSatisfy {
                 (48...57).contains($0) || (65...70).contains($0) || (97...102).contains($0)
             }
         }
-        guard valid(wallColorHex), roofColorHex.map(valid) ?? true else { return false }
+        guard valid(wallColorHex), roofColorHex.map(valid) ?? true,
+              layoutIndex.map({ (0...5).contains($0) }) ?? true,
+              houseSkinIndex.map({ (0...5).contains($0) }) ?? true else { return false }
         func changed(_ previous: BuildingAppearance?) -> BuildingAppearance {
-            BuildingAppearance(wallColorHex: wallColorHex, roofColorHex: roofColorHex, layoutIndex: previous?.layoutIndex ?? 0)
+            BuildingAppearance(wallColorHex: wallColorHex, roofColorHex: roofColorHex,
+                               layoutIndex: layoutIndex ?? previous?.layoutIndex ?? 0,
+                               houseSkinIndex: previous?.houseSkinIndex)
         }
-        if world.main.id == id { world.main.appearance = changed(world.main.appearance); return true }
+        if world.main.id == id {
+            guard houseSkinIndex == nil else { return false }
+            world.main.appearance = changed(world.main.appearance)
+            return true
+        }
         if let i = world.houses.firstIndex(where: { $0.id == id }) {
-            world.houses[i].appearance = changed(world.houses[i].appearance); return true
+            let previous = world.houses[i].appearance
+            let fallbackSkin = previous?.houseSkinIndex ?? previous?.layoutIndex ?? 0
+            world.houses[i].appearance = BuildingAppearance(
+                wallColorHex: wallColorHex, roofColorHex: roofColorHex,
+                layoutIndex: layoutIndex ?? previous?.layoutIndex ?? 0,
+                houseSkinIndex: houseSkinIndex ?? fallbackSkin
+            )
+            return true
         }
         if let i = world.buildings.firstIndex(where: { $0.id == id }) {
-            guard world.buildings[i].type != .market || roofColorHex == nil else { return false }
-            world.buildings[i].appearance = changed(world.buildings[i].appearance); return true
+            guard houseSkinIndex == nil, world.buildings[i].type != .market || roofColorHex == nil else { return false }
+            world.buildings[i].appearance = changed(world.buildings[i].appearance)
+            return true
         }
         return false
     }

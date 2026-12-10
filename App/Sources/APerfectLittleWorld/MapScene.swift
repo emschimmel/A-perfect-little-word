@@ -302,7 +302,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         if let mouseStart, hypot(point.x - mouseStart.x, point.y - mouseStart.y) > 3 { dragged = true }
         if isMap {
             guard dragged else { return }
-            pan(dx: point.x - lastMouse.x, dy: point.y - lastMouse.y)
+            pan(dx: point.x - lastMouse.x, dy: lastMouse.y - point.y)
             self.lastMouse = point
             return
         }

@@ -33,6 +33,7 @@ struct SceneBuilder {
                 }
             }
         }
+        villageDecorations(root, sunlight: sunlight)
         let castleX = Float(snapshot.castle.position.x), castleZ = Float(snapshot.castle.position.y)
         cylinder(root, 0.58, 0.08, castleX, 0.03, castleZ, Palette.color("#78b6c8")).name = "terrain"
         cylinder(root, 0.46, 0.2, castleX, 0.14, castleZ, Palette.color(snapshot.season.hasSnowCover ? "#e1e9e9" : "#91b968")).name = "terrain"
@@ -109,6 +110,64 @@ struct SceneBuilder {
         default: return type.rawValue
         }
     }
+
+    private func villageDecorations(_ root: SCNNode, sunlight: Double) {
+        let occupied = Set(snapshot.roads + snapshot.houses.map(\.position) +
+                           snapshot.buildings.map(\.position) + [snapshot.castle.position])
+        let roads = snapshot.roads.sorted { $0.y == $1.y ? $0.x < $1.x : $0.y < $1.y }
+        var used = Set<GridPoint>()
+        let directions = [(0, -1), (1, 0), (0, 1), (-1, 0)]
+        for (index, road) in roads.enumerated() where index.isMultiple(of: 2) {
+            for (dx, dy) in directions {
+                var point = road
+                point.x += dx
+                point.y += dy
+                guard !occupied.contains(point), !used.contains(point),
+                      abs(point.x - snapshot.castle.position.x) + abs(point.y - snapshot.castle.position.y) > 1 else { continue }
+                used.insert(point)
+                let x = Float(road.x) + Float(dx) * 0.68
+                let z = Float(road.y) + Float(dy) * 0.68
+                if index.isMultiple(of: 4) {
+                    streetLamp(root, x: x, z: z, lit: sunlight < 0.1)
+                } else {
+                    garden(root, x: x, z: z, index: index)
+                }
+                break
+            }
+        }
+    }
+
+    private func streetLamp(_ root: SCNNode, x: Float, z: Float, lit: Bool) {
+        let lamp = SCNNode(); lamp.name = "streetLamp"
+        lamp.position = SCNVector3(x, 0, z); root.addChildNode(lamp)
+        let metal = Palette.color("#5e645d")
+        cylinder(lamp, 0.11, 0.08, 0, 0.04, 0, metal)
+        cylinder(lamp, 0.045, 0.95, 0, 0.51, 0, metal)
+        let glass = box(lamp, 0.2, 0.25, 0.2, 0, 1.08, 0, Palette.color(lit ? "#ffe5a0" : "#cbdedb"))
+        glass.name = "lampGlass"
+        if lit { glass.geometry?.firstMaterial?.emission.contents = Palette.color("#c1883d") }
+        roof(lamp, radius: 0.19, height: 0.16, x: 0, y: 1.28, z: 0, color: metal)
+    }
+
+    private func garden(_ root: SCNNode, x: Float, z: Float, index: Int) {
+        let garden = SCNNode(); garden.name = "villageGarden"
+        garden.position = SCNVector3(x, 0, z); root.addChildNode(garden)
+        for (offset, radius): (Float, CGFloat) in [(-0.15, 0.16), (0.03, 0.2), (0.2, 0.14)] {
+            let shrub = SCNNode(geometry: SCNSphere(radius: radius))
+            shrub.geometry?.firstMaterial?.diffuse.contents = snapshot.season.hasSnowCover
+                ? Palette.color("#cedfd9") : Palette.foliage(snapshot.season, index: index)
+            shrub.position = SCNVector3(offset, Float(radius) * 0.65, 0)
+            garden.addChildNode(shrub)
+        }
+        if !snapshot.season.hasSnowCover {
+            for offset: Float in [-0.12, 0.12] {
+                let flower = SCNNode(geometry: SCNSphere(radius: 0.045))
+                flower.geometry?.firstMaterial?.diffuse.contents = Palette.color(offset < 0 ? "#f5d477" : "#df8195")
+                flower.position = SCNVector3(offset, 0.13, 0.17)
+                garden.addChildNode(flower)
+            }
+        }
+    }
     @discardableResult private func box(_ parent: SCNNode, _ w: CGFloat, _ h: CGFloat, _ d: CGFloat, _ x: Float, _ y: Float, _ z: Float, _ color: NSColor) -> SCNNode {
         let chamfer = min(0.08, min(w, min(h, d)) / 2)
         let node = SCNNode(geometry: SCNBox(width: w, height: h, length: d, chamferRadius: chamfer))
@@ -129,6 +188,10 @@ struct SceneBuilder {
         let group = SCNNode(); group.position = SCNVector3(Float(position.x), 0, Float(position.y))
         group.name = "select:" + name; group.scale = SCNVector3(0.64, 0.64, 0.64); root.addChildNode(group)
         let wall = Palette.color(appearance.wallColorHex)
+        if type == .market {
+            market(group, layout: appearance.layoutIndex, color: wall)
+            return
+        }
         let width: CGFloat = type == .school ? 1.55 : 1.15
         box(group, width, 1.05, 1.1, 0, 0.525, 0, wall)
         if let roofHex = appearance.roofColorHex {
@@ -150,6 +213,308 @@ struct SceneBuilder {
         if snapshot.season.hasSnowCover && appearance.roofColorHex != nil {
             roof(group, radius: width * 0.83, height: 0.72, x: 0, y: 1.42, z: 0, color: Palette.color("#f0f7f7"))
         }
+        buildingLayout(group, index: appearance.layoutIndex, width: width, wall: wall,
+                       roofColor: appearance.roofColorHex.map { Palette.color($0) })
+        buildingDetails(group, type: type)
+        let themedIndex = type == .house ? (appearance.houseSkinIndex ?? appearance.layoutIndex) : appearance.layoutIndex
+        themedDetails(group, type: type, index: themedIndex)
+        professionSign(group, type: type)
+    }
+
+    private func market(_ group: SCNNode, layout: Int, color: NSColor) {
+        let wood = Palette.color("#80583d")
+        let produce = [Palette.color("#d77851"), Palette.color("#e5c25e"), Palette.color("#82a75e")]
+        box(group, 1.42, 0.08, 1.28, 0, 0.04, 0, Palette.color("#c7b497")).name = "marketGround"
+        // The six arrangements are open-air counters, not a roof or enclosed building.
+        let arrangements: [[(Float, Float, Bool)]] = [
+            [(-0.4, 0, false), (0.4, 0, false)],
+            [(-0.4, -0.25, false), (0.4, 0.25, false)],
+            [(-0.35, -0.3, true), (0.35, 0.3, true)],
+            [(-0.4, -0.22, false), (0.4, -0.22, false), (0, 0.38, true)],
+            [(-0.4, 0, false), (0.4, 0, false), (0, -0.4, true)],
+            [(-0.38, -0.28, true), (0.38, -0.28, true), (0, 0.32, true)]
+        ]
+        let chosen = (0..<arrangements.count).contains(layout) ? layout : 0
+        for (index, (x, z, sideways)) in arrangements[chosen].enumerated() {
+            let stall = SCNNode(); stall.position = SCNVector3(x, 0, z)
+            if sideways { stall.eulerAngles.y = .pi / 2 }
+            group.addChildNode(stall)
+            box(stall, 0.48, 0.09, 0.28, 0, 0.43, 0, color).name = "marketCounter"
+            for side: Float in [-1, 1] {
+                box(stall, 0.07, 0.4, 0.07, side * 0.19, 0.21, 0, wood)
+            }
+            for item in 0..<3 {
+                let good = SCNNode(geometry: SCNSphere(radius: 0.065))
+                good.geometry?.firstMaterial?.diffuse.contents = produce[(index + item) % produce.count]
+                good.position = SCNVector3(-0.14 + Float(item) * 0.14, 0.54, 0)
+                stall.addChildNode(good)
+            }
+        }
+    }
+
+    private func buildingLayout(_ group: SCNNode, index: Int, width: CGFloat, wall: NSColor, roofColor: NSColor?) {
+        let wood = Palette.color("#80583d")
+        let roofTint = snapshot.season.hasSnowCover ? Palette.color("#f0f7f7") : roofColor
+        switch index {
+        case 1:
+            // A covered entrance, with a clear view of the existing door.
+            for side: Float in [-1, 1] {
+                box(group, 0.08, 0.68, 0.08, side * 0.35, 0.34, 0.84, wall)
+            }
+            if let roofTint { box(group, 0.86, 0.12, 0.48, 0, 0.73, 0.75, roofTint) }
+        case 2:
+            box(group, 0.4, 0.68, 0.65, Float(width / 2) + 0.14, 0.34, -0.12, wall)
+            if let roofTint {
+                roof(group, radius: 0.52, height: 0.35, x: Float(width / 2) + 0.14, y: 0.85, z: -0.12, color: roofTint)
+            }
+        case 3:
+            box(group, 0.4, 0.4, 0.34, 0, 1.22, 0.38, wall)
+            if let roofTint { roof(group, radius: 0.36, height: 0.3, x: 0, y: 1.57, z: 0.38, color: roofTint) }
+            box(group, 0.18, 0.16, 0.03, 0, 1.25, 0.56, Palette.color("#b4dce6"))
+        case 4:
+            box(group, 0.3, 0.5, 0.28, -Float(width / 2), 0.55, 0.5, wall)
+            if let roofTint { box(group, 0.38, 0.09, 0.36, -Float(width / 2), 0.84, 0.5, roofTint) }
+            box(group, 0.2, 0.22, 0.03, -Float(width / 2), 0.57, 0.66, Palette.color("#b4dce6"))
+        case 5:
+            box(group, 0.86, 0.1, 0.32, 0, 0.94, 0.68, wall)
+            for side: Float in [-1, 1] {
+                box(group, 0.06, 0.3, 0.06, side * 0.38, 1.12, 0.81, wood)
+            }
+            box(group, 0.82, 0.06, 0.06, 0, 1.26, 0.81, wood)
+        default: break
+        }
+    }
+
+    private func buildingDetails(_ group: SCNNode, type: BuildingType) {
+        let wood = Palette.color("#80583d"), metal = Palette.color("#87939a")
+        switch type {
+        case .chickenCoop:
+            // A chicken silhouette, nest and ladder identify the coop even when empty.
+            let bird = SCNNode(geometry: SCNSphere(radius: 0.16))
+            bird.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f4e3bf")
+            bird.position = SCNVector3(0.4, 0.96, 0.62); group.addChildNode(bird)
+            box(group, 0.08, 0.12, 0.06, 0.4, 1.13, 0.64, Palette.color("#d74b48"))
+            box(group, 0.09, 0.06, 0.08, 0.4, 0.96, 0.78, Palette.color("#e9a43c"))
+            cylinder(group, 0.18, 0.09, -0.43, 0.09, 0.78, Palette.color("#c6a567"))
+            for rung: Float in [0.12, 0.22, 0.32] {
+                box(group, 0.23, 0.04, 0.08, 0, rung, 0.72 + (0.32 - rung) * 0.5, wood)
+            }
+        case .woodGathererOffice, .woodWorker:
+            for y: Float in [0.13, 0.27, 0.41] {
+                let log = cylinder(group, 0.11, 0.48, 0.67, y, 0.22, wood)
+                log.eulerAngles.x = .pi / 2
+            }
+            if type == .woodWorker {
+                box(group, 0.3, 0.06, 0.22, -0.62, 0.4, 0.35, wood)
+                box(group, 0.05, 0.4, 0.05, -0.62, 0.2, 0.35, wood)
+            } else {
+                let axe = box(group, 0.06, 0.44, 0.06, -0.55, 0.27, 0.61, wood)
+                axe.eulerAngles.z = -0.35
+                box(group, 0.21, 0.12, 0.06, -0.47, 0.46, 0.61, metal)
+            }
+        case .ironGathererOffice, .stoneGathererOffice:
+            let ore = type == .ironGathererOffice ? metal : Palette.color("#b5aba0")
+            for (x, z): (Float, Float) in [(0.56, 0.52), (0.68, 0.36), (0.51, 0.3)] {
+                box(group, 0.22, 0.18, 0.2, x, 0.12, z, ore)
+            }
+            let handle = box(group, 0.06, 0.5, 0.06, -0.55, 0.3, 0.6, wood)
+            handle.eulerAngles.z = -0.35
+            let pick = box(group, 0.32, 0.07, 0.07, -0.46, 0.52, 0.6, metal)
+            pick.eulerAngles.z = 0.2
+        case .forge:
+            box(group, 0.28, 0.18, 0.22, 0.65, 0.27, 0.35, metal)
+            box(group, 0.15, 0.24, 0.15, 0.65, 0.12, 0.35, wood)
+            box(group, 0.18, 0.15, 0.12, -0.53, 0.12, 0.7, Palette.color("#e87943"))
+        case .stoneMasonry:
+            for (x, y): (Float, Float) in [(0.55, 0.12), (0.75, 0.12), (0.65, 0.3)] {
+                box(group, 0.19, 0.16, 0.22, x, y, 0.35, Palette.color("#b5aba0"))
+            }
+            box(group, 0.06, 0.38, 0.06, -0.55, 0.25, 0.62, wood)
+            box(group, 0.22, 0.1, 0.08, -0.55, 0.44, 0.62, metal)
+        case .huntingOffice:
+            for side: Float in [-1, 1] {
+                let antler = box(group, 0.06, 0.27, 0.06, side * 0.16, 1.0, 0.6, wood)
+                antler.eulerAngles.z = CGFloat(side) * -0.55
+            }
+            box(group, 0.2, 0.12, 0.08, 0, 0.89, 0.6, wood)
+        case .farmPlants:
+            for x: Float in [-0.62, -0.48] {
+                box(group, 0.08, 0.25, 0.08, x, 0.16, 0.72, Palette.color("#8fad5c"))
+                box(group, 0.12, 0.1, 0.12, x, 0.32, 0.72, Palette.color("#e3c66e"))
+            }
+        case .farmAnimals:
+            for x: Float in [-0.7, -0.4] {
+                box(group, 0.06, 0.4, 0.06, x, 0.2, 0.78, wood)
+            }
+            box(group, 0.36, 0.06, 0.06, -0.55, 0.28, 0.78, wood)
+            box(group, 0.36, 0.06, 0.06, -0.55, 0.13, 0.78, wood)
+        case .school:
+            box(group, 0.28, 0.24, 0.05, 0, 1.05, 0.58, Palette.color("#597d65"))
+            box(group, 0.16, 0.025, 0.02, 0, 1.05, 0.62, Palette.color("#f4e9d3"))
+        case .main, .house, .market: break
+        }
+    }
+
+    private func professionSign(_ group: SCNNode, type: BuildingType) {
+        let color: NSColor
+        switch type {
+        case .woodWorker: color = Palette.color("#64f6a2")
+        case .forge: color = Palette.color("#ff9971")
+        case .stoneMasonry: color = Palette.color("#8bd5ff")
+        default: return
+        }
+        let sign = SCNNode(); sign.name = "professionSign:\(type.rawValue)"
+        sign.position = SCNVector3(0, 1.07, 0.64); group.addChildNode(sign)
+        box(sign, 0.65, 0.3, 0.07, 0, 0, 0, Palette.color("#384348"))
+        func stroke(_ w: CGFloat, _ h: CGFloat, _ x: Float, _ y: Float, angle: CGFloat = 0) {
+            let part = box(sign, w, h, 0.04, x, y, 0.065, color)
+            part.eulerAngles.z = angle
+            part.geometry?.firstMaterial?.emission.contents = color
+        }
+        switch type {
+        case .woodWorker:
+            stroke(0.06, 0.19, 0, 0)
+            stroke(0.22, 0.06, 0, 0.07)
+            stroke(0.14, 0.06, 0, 0.015)
+        case .forge:
+            stroke(0.28, 0.07, 0, 0.03)
+            stroke(0.10, 0.12, 0, -0.035)
+            stroke(0.22, 0.05, 0, -0.1)
+        case .stoneMasonry:
+            stroke(0.3, 0.05, 0, 0.065)
+            stroke(0.3, 0.05, 0, -0.005)
+            stroke(0.3, 0.05, 0, -0.075)
+            stroke(0.04, 0.08, -0.06, 0.035)
+            stroke(0.04, 0.08, 0.07, -0.04)
+        default: break
+        }
+    }
+
+    private func themedDetails(_ group: SCNNode, type: BuildingType, index: Int) {
+        guard (1...5).contains(index) else { return }
+        let detail = SCNNode()
+        detail.name = "themedDesign:\(type.rawValue):\(index)"
+        group.addChildNode(detail)
+        let wood = Palette.color("#795438")
+        let stone = Palette.color("#b5aaa0")
+        let green = Palette.color("#6a9857")
+        let gold = Palette.color("#e3c677")
+
+        if type == .house {
+            switch index {
+            case 1:
+                for x: Float in [-0.52, 0.52] {
+                    box(detail, 0.07, 0.94, 0.03, x, 0.53, 0.6, wood)
+                }
+                box(detail, 1.08, 0.07, 0.03, 0, 0.95, 0.6, wood)
+                for side: Float in [-1, 1] {
+                    let beam = box(detail, 0.06, 0.43, 0.03, side * 0.26, 0.28, 0.6, wood)
+                    beam.eulerAngles.z = CGFloat(side) * 0.85
+                }
+            case 2:
+                for row in 0..<3 {
+                    for column in 0..<4 {
+                        let x = -0.46 + Float(column) * 0.29 + (row.isMultiple(of: 2) ? 0 : 0.07)
+                        box(detail, 0.23, 0.08, 0.035, x, 0.07 + Float(row) * 0.1, 0.6, stone)
+                    }
+                }
+            case 3:
+                for side: Float in [-1, 1] {
+                    box(detail, 0.09, 0.3, 0.035, side * 0.54, 0.67, 0.61, green)
+                    box(detail, 0.12, 0.4, 0.12, side * 0.73, 0.2, 0.45, wood)
+                    let shrub = SCNNode(geometry: SCNSphere(radius: 0.15))
+                    shrub.geometry?.firstMaterial?.diffuse.contents = green
+                    shrub.position = SCNVector3(side * 0.73, 0.48, 0.45)
+                    detail.addChildNode(shrub)
+                }
+            case 4:
+                for side: Float in [-1, 1] {
+                    box(detail, 0.3, 0.12, 0.15, side * 0.37, 0.48, 0.65, wood)
+                    for offset: Float in [-0.08, 0, 0.08] {
+                        let flower = SCNNode(geometry: SCNSphere(radius: 0.045))
+                        flower.geometry?.firstMaterial?.diffuse.contents = Palette.color(offset == 0 ? "#f5d477" : "#dc7188")
+                        flower.position = SCNVector3(side * 0.37 + offset, 0.58, 0.66)
+                        detail.addChildNode(flower)
+                    }
+                }
+            case 5:
+                for side: Float in [-1, 1] {
+                    box(detail, 0.07, 0.75, 0.07, side * 0.5, 0.38, 0.76, wood)
+                }
+                box(detail, 1.08, 0.08, 0.12, 0, 0.75, 0.76, wood)
+                box(detail, 0.22, 0.18, 0.05, 0, 1.08, 0.59, gold)
+            default: break
+            }
+            return
+        }
+
+        let count = index
+        switch type {
+        case .woodGathererOffice, .woodWorker:
+            for i in 0..<count {
+                let log = cylinder(detail, 0.065, 0.35, -0.72, 0.08 + Float(i) * 0.13, -0.25, wood)
+                log.eulerAngles.x = .pi / 2
+            }
+        case .ironGathererOffice, .stoneGathererOffice, .stoneMasonry:
+            let material = type == .ironGathererOffice ? Palette.color("#78828c") : stone
+            for i in 0..<count {
+                box(detail, 0.18, 0.14, 0.2, -0.72, 0.08 + Float(i) * 0.14, -0.2, material)
+            }
+        case .forge:
+            for i in 0..<count {
+                box(detail, 0.08, 0.28, 0.08, -0.72, 0.15 + Float(i) * 0.14, -0.2,
+                    i.isMultiple(of: 2) ? Palette.color("#d97b43") : Palette.color("#8a9297"))
+            }
+        case .huntingOffice:
+            for i in 0..<count {
+                let arrow = box(detail, 0.035, 0.42, 0.035, -0.72 + Float(i) * 0.08, 0.28, -0.25, wood)
+                arrow.eulerAngles.z = -0.2
+                box(detail, 0.08, 0.08, 0.04, -0.68 + Float(i) * 0.08, 0.49, -0.25, gold)
+            }
+        case .chickenCoop:
+            for i in 0..<count {
+                cylinder(detail, 0.1, 0.08, -0.7, 0.07 + Float(i) * 0.09, -0.25, gold)
+            }
+            box(detail, 0.35, 0.07, 0.05, -0.7, 0.18, 0.18, wood)
+        case .farmPlants, .farmAnimals:
+            switch index {
+            case 1:
+                cylinder(detail, 0.19, 0.75, -0.72, 0.38, -0.2, stone)
+                roof(detail, radius: 0.24, height: 0.22, x: -0.72, y: 0.86, z: -0.2, color: gold, segments: 12)
+            case 2:
+                cylinder(detail, 0.16, 0.7, -0.72, 0.35, -0.2, stone)
+                let blades = SCNNode(); blades.name = "windmillBlades"; blades.position = SCNVector3(-0.72, 0.66, 0.01)
+                detail.addChildNode(blades)
+                box(blades, 0.65, 0.07, 0.05, 0, 0, 0, wood)
+                box(blades, 0.07, 0.65, 0.05, 0, 0, 0, wood)
+                cylinder(blades, 0.07, 0.08, 0, 0, 0, gold).eulerAngles.x = .pi / 2
+            case 3:
+                for row in 0..<3 {
+                    for column in 0..<(3 - row) {
+                        box(detail, 0.22, 0.16, 0.26, -0.9 + Float(column) * 0.24 + Float(row) * 0.12,
+                            0.08 + Float(row) * 0.16, -0.2, gold)
+                    }
+                }
+            case 4:
+                for x: Float in [-0.92, -0.65, -0.38] {
+                    box(detail, 0.06, 0.34, 0.06, x, 0.17, -0.12, wood)
+                }
+                box(detail, 0.6, 0.06, 0.06, -0.65, 0.25, -0.12, wood)
+                box(detail, 0.6, 0.06, 0.06, -0.65, 0.12, -0.12, wood)
+            case 5:
+                box(detail, 0.5, 0.55, 0.48, -0.74, 0.275, -0.22, Palette.color("#b77960"))
+                roof(detail, radius: 0.43, height: 0.3, x: -0.74, y: 0.69, z: -0.22, color: wood)
+                box(detail, 0.18, 0.28, 0.04, -0.74, 0.14, 0.04, wood)
+            default: break
+            }
+        case .school:
+            for i in 0..<count {
+                box(detail, 0.1, 0.2, 0.12, -0.67 + Float(i) * 0.12, 0.23, 0.6,
+                    i.isMultiple(of: 2) ? Palette.color("#d77867") : Palette.color("#6c9bb2"))
+            }
+            box(detail, 0.7, 0.06, 0.16, -0.42, 0.11, 0.62, wood)
+        case .main, .house, .market: break
+        }
     }
     private func castle(_ root: SCNNode, x: Float, z: Float, light: Double) {
         let group = SCNNode(); group.name = "select:__castle__"; group.position = SCNVector3(x, 0.25, z); group.scale = SCNVector3(0.23, 0.23, 0.23); root.addChildNode(group)
@@ -169,6 +534,40 @@ struct SceneBuilder {
             roof(group, radius: 2.1, height: 0.8, x: 0, y: 2.6, z: 0, color: roofColor)
             if snapshot.season.hasSnowCover {
                 roof(group, radius: 2.12, height: 0.82, x: 0, y: 2.63, z: 0, color: Palette.color("#f0f7f7"))
+            }
+        }
+        let index = snapshot.castle.appearance.layoutIndex
+        let layoutRoof = snapshot.season.hasSnowCover && roofColor != nil ? Palette.color("#f0f7f7") : roofColor
+        switch index {
+        case 1:
+            for side: Float in [-1, 1] {
+                box(group, 0.24, 1.1, 0.24, side * 0.62, 0.55, 1.4, wall)
+            }
+            if let layoutRoof { box(group, 1.55, 0.18, 0.65, 0, 1.2, 1.35, layoutRoof) }
+        case 2:
+            cylinder(group, 0.52, 2.0, -1.65, 1.0, -0.7, wall)
+            if let layoutRoof { roof(group, radius: 0.65, height: 0.85, x: -1.65, y: 2.42, z: -0.7, color: layoutRoof, segments: 12) }
+        case 3:
+            box(group, 0.85, 0.8, 0.7, 0, 2.4, 0, wall)
+            if let layoutRoof { roof(group, radius: 0.8, height: 0.6, x: 0, y: 3.1, z: 0, color: layoutRoof) }
+        case 4:
+            for side: Float in [-1, 1] {
+                box(group, 0.42, 0.5, 0.3, side * 0.85, 1.75, 1.13, wall)
+                if let layoutRoof { box(group, 0.5, 0.1, 0.4, side * 0.85, 2.05, 1.15, layoutRoof) }
+            }
+        case 5:
+            box(group, 1.35, 0.15, 0.5, 0, 1.3, 1.25, wall)
+            for side: Float in [-1, 1] {
+                box(group, 0.13, 0.45, 0.13, side * 0.6, 1.55, 1.43, wall)
+            }
+            box(group, 1.3, 0.1, 0.13, 0, 1.8, 1.43, wall)
+        default: break
+        }
+        if index > 0 {
+            for side: Float in [-1, 1] {
+                let poleX = side * (0.8 + Float(index % 2) * 0.2)
+                cylinder(group, 0.045, 0.7, poleX, 2.85, 0.85, Palette.color("#aa8d55"))
+                box(group, 0.34, 0.22, 0.04, poleX + 0.16, 3.08, 0.85, Palette.color(index.isMultiple(of: 2) ? "#587fc1" : "#c65c63"))
             }
         }
     }

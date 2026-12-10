@@ -143,8 +143,12 @@ struct WorkplaceInteriorBuilder {
             BuildingInteriorBuilder.addVisitingQueen(to: root)
         }
         if building.type == .chickenCoop, let coop = snapshot.coops.first(where: { $0.buildingID == id }) {
-            let ids = Set(coop.animals.map(\.id).filter { $0 != 0 })
-            let birds = snapshot.animals.filter { ids.contains($0.id) && $0.position == nil && [.hen, .chick, .rooster].contains($0.kind) }
+            // The map list omits birds that are inside; the coop roster retains them.
+            let outsideIDs = Set(snapshot.animals.compactMap { $0.position == nil ? nil : $0.id })
+            let birds = coop.animals.filter {
+                guard let id = $0.id, id != 0 else { return false }
+                return !outsideIDs.contains(id)
+            }
             for (index, bird) in birds.enumerated() { birdFigure(root, bird: bird, index: index) }
         }
         let camera = SCNCamera(); camera.usesOrthographicProjection = true; camera.orthographicScale = 7; camera.zFar = 100
@@ -156,13 +160,37 @@ struct WorkplaceInteriorBuilder {
     }
     private func office(_ root: SCNNode, type: BuildingType) {
         box(root, "desk", 2.2, 0.2, 1, -2, 0.8, -2, "#ad805b")
+        for x: Float in [-2.8, -1.2] { box(root, "deskLeg", 0.15, 0.8, 0.15, x, 0.4, -2, "#80583d") }
         box(root, "paperwork", 0.7, 0.05, 0.45, -2, 0.93, -2, "#f5ecd7")
         box(root, "wallMap", 2, 1.1, 0.08, 2, 2.1, -3.85, "#bbcf9c")
         box(root, "officeTool:\(type.rawValue)", 0.2, 1.4, 0.2, 4, 0.8, -3, "#7d604a")
+        box(root, "shelf", 2, 0.15, 0.5, -4.4, 2, -3.6, "#98704c")
+        for i in 0..<4 {
+            box(root, "book", 0.22, 0.4, 0.28, -5 + Float(i) * 0.3, 2.27, -3.55,
+                i.isMultiple(of: 2) ? "#9b5b4b" : "#6e8d75")
+        }
+        box(root, "supplyCrate", 1, 0.8, 0.8, 4.5, 0.4, 0, "#a77a4e")
+        switch type {
+        case .woodGathererOffice:
+            box(root, "woodStack", 1.5, 0.5, 0.7, 2.5, 0.25, 1.5, "#a57950")
+        case .ironGathererOffice:
+            box(root, "ironOre", 1.2, 0.5, 0.8, 2.5, 0.25, 1.5, "#737783")
+        case .stoneGathererOffice:
+            box(root, "stonePile", 1.2, 0.5, 0.8, 2.5, 0.25, 1.5, "#a9aaa4")
+        case .huntingOffice:
+            box(root, "bow", 0.12, 1.1, 0.12, 3.5, 1.2, -3.7, "#745037")
+            box(root, "quiver", 0.35, 0.65, 0.3, 4.1, 0.4, -2, "#a3764c")
+        default: break
+        }
     }
     private func workshop(_ root: SCNNode, type: BuildingType) {
         box(root, "workbench", 3, 0.18, 1.1, -1, 0.8, -2, "#a97952")
         box(root, "materialPile", 1.3, 0.6, 1, 3.5, 0.3, -2.5, type == .woodWorker ? "#a67850" : "#999da1")
+        box(root, "toolShelf", 2.5, 0.15, 0.45, -3.8, 2.1, -3.6, "#8d6949")
+        for i in 0..<3 {
+            box(root, "shelfTool", 0.12, 0.55, 0.12, -4.5 + Float(i) * 0.55, 2.45, -3.55, "#687784")
+        }
+        box(root, "workshopCrate", 1, 0.8, 0.8, 4.4, 0.4, 1.4, "#a77a4e")
         switch type {
         case .woodWorker:
             box(root, "chairInProgress", 0.7, 0.55, 0.7, -1, 1.2, -2, "#d2ad71")
@@ -207,16 +235,18 @@ struct WorkplaceInteriorBuilder {
         let head = SCNNode(geometry: SCNSphere(radius: 0.22)); head.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f0c9a6")
         head.position = SCNVector3(0, 0.9, 0); group.addChildNode(head)
     }
-    private func birdFigure(_ root: SCNNode, bird: AnimalView, index: Int) {
-        let group = SCNNode(); group.name = "bird:\(bird.id)"
+    private func birdFigure(_ root: SCNNode, bird: CoopAnimalView, index: Int) {
+        guard let id = bird.id else { return }
+        let group = SCNNode(); group.name = "bird:\(id)"
         group.position = SCNVector3(Float(index % 8) * 0.75 - 2.5, 0, Float(index / 8) * 0.7)
-        if bird.kind == .chick { group.scale = SCNVector3(0.65, 0.65, 0.65) }
+        if bird.isChick { group.scale = SCNVector3(0.65, 0.65, 0.65) }
         root.addChildNode(group)
-        box(group, "birdBody", 0.5, 0.4, 0.65, 0, 0.3, 0, bird.kind == .chick ? "#f5d477" : "#f2eadc")
+        let color = bird.isChick ? "#f5d477" : "#f2eadc"
+        box(group, "birdBody", 0.5, 0.4, 0.65, 0, 0.3, 0, color)
         let head = SCNNode(geometry: SCNSphere(radius: 0.17))
-        head.geometry?.firstMaterial?.diffuse.contents = Palette.color(bird.kind == .chick ? "#f5d477" : "#f2eadc")
+        head.geometry?.firstMaterial?.diffuse.contents = Palette.color(color)
         head.position = SCNVector3(0, 0.55, 0.25); group.addChildNode(head)
-        if bird.kind == .rooster { box(group, "roosterComb", 0.12, 0.2, 0.2, 0, 0.75, 0.25, "#c7544f") }
+        if bird.isRooster { box(group, "roosterComb", 0.12, 0.2, 0.2, 0, 0.75, 0.25, "#c7544f") }
     }
     @discardableResult private func box(_ parent: SCNNode, _ name: String, _ w: CGFloat, _ h: CGFloat, _ d: CGFloat, _ x: Float, _ y: Float, _ z: Float, _ color: String) -> SCNNode {
         let node = SCNNode(geometry: SCNBox(width: w, height: h, length: d, chamferRadius: 0.04))

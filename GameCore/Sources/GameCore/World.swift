@@ -715,7 +715,7 @@ public struct World: Codable, Sendable {
             queenRoute: queenOutdoors ? queenRoutePoints : nil,
             queenRouteProgress: queenOutdoors ? queenRouteTiming.progress : nil,
             queenRouteStepMinutes: queenOutdoors ? queenRouteTiming.steps : nil)
-        return WorldSnapshot(schemaVersion: 15, generalRiskLevel: generalRiskLevel ?? 0, day: day,
+        return WorldSnapshot(schemaVersion: 16, generalRiskLevel: generalRiskLevel ?? 0, day: day,
             dayProgress: Double(minute) / Double(Balance.minutesPerDay), isPaused: false, speed: 1,
             season: seasonView, roads: StarterLayout.sorted(Set(roads)), squareCells: StarterLayout.sorted(Set(squareCells)), workers: workerViews, houses: houseViewsWithDailyData, buildings: buildingViews,
             castle: castle, queen: QueenView(name: queenName, mainBuildingLevel: mainLevel,

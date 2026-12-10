@@ -15,7 +15,7 @@ editing controls in the HTML mockup are for demonstration; they do not establish
 player-controlled simulation rules.
 
 **Current status: implementation in progress.** The repository has SwiftPM packages
-for `GameCore/` (simulation engine, contract v15), `Persistence/` (local SQLite3)
+for `GameCore/` (simulation engine, contract v16), `Persistence/` (local SQLite3)
 and `App/` (SwiftUI app with a SceneKit map), plus `scripts/build-app.sh`. The
 HTML mockup remains a browser reference/demo and does not persist edits. Risk
 levels follow D-417–D-425 (`roles/specs/risk-level.md`); thematic building names
@@ -330,7 +330,7 @@ the current machine, say so.
   extreme-strictness consequences; D-398 and D-389 settle triggers and birth-rule interactions.
 - D-204–D-209 specify a complete local event history, Dutch/English settings,
   per-type severity and subscriptions, filters, and dismissible two-second
-  side notifications. The current engine↔UI contract is v15; risk settings are
+  side notifications. The current engine↔UI contract is v16; risk settings are
   represented in the snapshot under D-417–D-425, and generated thematic building
   names follow D-426.
 - Seasons/weather are decided (20-day seasons starting in

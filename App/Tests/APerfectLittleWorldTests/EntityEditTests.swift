@@ -59,10 +59,14 @@ struct EntityEditTests {
         let main = first.snapshot.castle
         #expect(first.rename(id: house.id, name: "Eigen huis", isWorker: false) == .success)
         #expect(first.setAppearance(id: house.id, wall: "#AABBCC", roof: "#123456") == .success)
+        #expect(first.setAppearance(id: house.id, wall: "#AABBCC", roof: "#123456", layout: 5) == .success)
+        #expect(first.setAppearance(id: house.id, wall: "#AABBCC", roof: "#123456", houseSkin: 3) == .success)
         #expect(first.rename(id: main.id, name: "Mijn kasteel", isWorker: false) == .success)
         let restored = EngineController(seed: 999, saveRoot: root)
         #expect(restored.snapshot.houses.first(where: { $0.id == house.id })?.name == "Eigen huis")
         #expect(restored.appearance(id: house.id)?.roofColorHex == "#123456")
+        #expect(restored.appearance(id: house.id)?.layoutIndex == 5)
+        #expect(restored.appearance(id: house.id)?.houseSkinIndex == 3)
         #expect(restored.snapshot.castle.name == "Mijn kasteel")
         #expect(restored.persistenceError == nil)
     }

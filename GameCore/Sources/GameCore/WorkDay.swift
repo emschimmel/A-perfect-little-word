@@ -339,12 +339,12 @@ extension GameEngine {
             guard !world.people[i].isDead,
                   let houseIndex = world.houses.firstIndex(where: { $0.id == world.people[i].homeID }) else { continue }
             let person = world.people[i], house = world.houses[houseIndex]
+            var earlyJob: World.Job?
             if person.id == priorityBuilderID, let project = world.constructionProject,
                let back = route(project.building.position, house.position) {
                 var job = World.Job(kind: .builder, buildingID: project.building.id, skill: skill(person, .buildingEfficiency))
                 job.returnMinute = Balance.dinnerMinute - Int(ceil(back.minutes))
-                world.people[i].job = job
-                continue
+                earlyJob = job
             }
             if person.kind == .child {
                 if teacherID != nil, pupils.contains(person.id), let school {
@@ -374,33 +374,28 @@ extension GameEngine {
                 }
                 continue
             }
-            if teacherID != nil, pupils.contains(person.id), let school {
+            if earlyJob == nil, teacherID != nil, pupils.contains(person.id), let school {
                 var student = World.Job(kind: .student, buildingID: school.id, skill: 0)
                 student.studySkill = brickLearners.contains(person.id) ? .stoneWorking : .farming
                 student.returnMinute = Balance.schoolEndMinute
-                world.people[i].job = student
-                continue
-            }
-            // D-387/D-394: the first teacher is the best available adult.
-            if person.id == teacherID, let school, let trip = route(house.position, school.position),
+                earlyJob = student
+            } else if earlyJob == nil, person.id == teacherID, let school, let trip = route(house.position, school.position),
                trip.minutes <= Double(Balance.workStartMinute - departureMinute),
                let back = route(school.position, house.position),
                Balance.schoolEndMinute + Int(ceil(back.minutes)) <= Balance.dinnerMinute {
                 var teaching = World.Job(kind: .teacher, buildingID: school.id, skill: skill(person, .teaching))
                 teaching.pupils = Array(pupils)
                 teaching.returnMinute = Balance.schoolEndMinute
-                world.people[i].job = teaching
-                continue
-            }
-            if sellerIDs.contains(person.id), let market = closestMarket(to: house.position) {
-                world.people[i].job = World.Job(kind: .market, buildingID: market.id,
-                                                skill: max(Balance.minimumWorkSkill, skill(person, .trading)))
-                continue
+                earlyJob = teaching
+            } else if earlyJob == nil, sellerIDs.contains(person.id), let market = closestMarket(to: house.position) {
+                earlyJob = World.Job(kind: .market, buildingID: market.id,
+                                     skill: max(Balance.minimumWorkSkill, skill(person, .trading)))
             }
             // D-427 Q19/Q27: one day's food need; skill ties use a seeded draw.
             let needed = world.people.filter { !$0.isDead && $0.homeID == house.id }.reduce(0) {
                 $0 + ($1.kind == .adult ? Balance.adultFoodPerDay : Balance.childFoodPerDay)
             } * Balance.foodDemandDays
+            var preferenceRNG = world.rng
             // TODO(design): do not risk the starter family before it has room
             // for a child; apply food risk once expansion is possible.
             let occupants = world.people.filter { !$0.isDead && $0.homeID == house.id }
@@ -412,6 +407,8 @@ extension GameEngine {
                 economicRescue = prior
             } else {
                 economicRescue = economicRescueDecision(for: house, forecast: forecast)
+            }
+            if earlyJob == nil, rescueDecisions[house.id] == nil {
                 rescueDecisions[house.id] = economicRescue
             }
             let hungry = economicRescue || house.food < Int(ceil(Double(needed) * max(0, 1 - risk * Balance.riskJobFoodTolerancePerLevel)))
@@ -436,7 +433,7 @@ extension GameEngine {
             }
             let protectFoodProducer = world.houses.contains { !householdHasLearningFood($0) } &&
                 (skill(person, .hunting) >= Balance.minimumWorkSkill || skill(person, .farming) >= Balance.minimumWorkSkill) && anotherMarketBuilder
-            if !isFoodWageProfessionProhibited(prohibitions, personID: person.id, kind: .builder),
+            if earlyJob == nil, !isFoodWageProfessionProhibited(prohibitions, personID: person.id, kind: .builder),
                !avoidBuilding, !canCraftBricks, !protectFoodProducer, let project = world.firstMarketProject,
                !world.people.contains(where: { $0.job?.kind == .builder && $0.job?.buildingID == project.building.id }),
                skill(person, .buildingEfficiency) >= Balance.minimumWorkSkill,
@@ -453,10 +450,10 @@ extension GameEngine {
                 }
                 var job = World.Job(kind: .builder, buildingID: project.building.id, skill: skill(person, .buildingEfficiency))
                 job.returnMinute = Balance.dinnerMinute - Int(ceil(back.minutes))
-                world.people[i].job = job
-                continue
+                earlyJob = job
+                preferenceRNG = world.rng
             }
-            if !isFoodWageProfessionProhibited(prohibitions, personID: person.id, kind: .builder),
+            if earlyJob == nil, !isFoodWageProfessionProhibited(prohibitions, personID: person.id, kind: .builder),
                !avoidBuilding, !canCraftBricks, !protectFoodProducer, (!needsUpgradeWood || world.constructionProject != nil),
                !world.people.contains(where: { $0.job?.kind == .builder && $0.job?.buildingID == world.constructionProject?.building.id }),
                let project = prepareConstruction(for: person),
@@ -466,8 +463,8 @@ extension GameEngine {
                Balance.workStartMinute + Int(ceil(back.minutes)) <= Balance.dinnerMinute {
                 var job = World.Job(kind: .builder, buildingID: project.building.id, skill: skill(person, .buildingEfficiency))
                 job.returnMinute = Balance.dinnerMinute - Int(ceil(back.minutes))
-                world.people[i].job = job
-                continue
+                earlyJob = job
+                preferenceRNG = world.rng
             }
             struct Candidate {
                 let kind: World.WorkKind
@@ -561,12 +558,19 @@ extension GameEngine {
                 guard candidate.blocked, let group = WorkplaceGroup.allCases.first(where: { $0.workKinds.contains(candidate.kind) }) else { return true }
                 return !available.contains { group.workKinds.contains($0.kind) }
             }
-            guard let preferred = choose(preferredPool) else { continue }
+            let preferred = choose(preferredPool)
+            if !forecast, let preferred, preferred.blocked,
+               let group = WorkplaceGroup.allCases.first(where: { $0.workKinds.contains(preferred.kind) }) {
+                world.blockedWorkplaceChoices?.append(.init(personID: person.id, group: group))
+            }
+            if let earlyJob {
+                world.rng = preferenceRNG
+                world.people[i].job = earlyJob
+                continue
+            }
+            guard let preferred else { continue }
             let chosen: Candidate
             if preferred.blocked {
-                if !forecast, let group = WorkplaceGroup.allCases.first(where: { $0.workKinds.contains(preferred.kind) }) {
-                    world.blockedWorkplaceChoices?.append(.init(personID: person.id, group: group))
-                }
                 guard let fallback = choose(available) else { continue }
                 chosen = fallback
             } else {

@@ -55,7 +55,13 @@ computation.
 Appearance fields were added in v5 (D-399); their current shape is in
 [`data-contract.md`](../shared/data-contract.md) and `WorldSnapshot.swift`.
 The engine exposes `setBuildingAppearance` for colours. Decision D-366/D-376
-also requires layout and house-skin editing; check implementation separately.
+also requires layout and house-skin editing. The app now offers and immediately
+saves layout indices 0–5 for every building, with corresponding map variants.
+House layouts have distinct half-timbered, stone, woodland, flower and country
+details; workplace variants add details matching their profession, while market
+choices remain open-air arrangements. Contract v16 adds an independent
+`houseSkinIndex` for houses, with a fallback to the legacy house layout look in
+older saves. Real-window visual verification remains open.
 
 ## Closed questions
 

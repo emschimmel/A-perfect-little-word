@@ -64,24 +64,30 @@ struct WorkplaceInteriorTests {
     }
 
     @Test func coopOnlyShowsBirdsLocatedInsideThatCoop() throws {
-        var snapshot = MockWorldSnapshot.make()
-        let id = snapshot.buildings[0].id
-        snapshot.buildings[0].type = .chickenCoop
-        snapshot.coops[0].buildingID = id
-        snapshot.coops[0].animals[0].id = 501
+        var snapshot = GameEngine(seed: 42).snapshot
+        let coop = try #require(snapshot.coops.first)
+        let id = coop.buildingID
+        let building = try #require(snapshot.buildings.first { $0.id == id })
+        let rooster = try #require(coop.animals.first { $0.isRooster })
+        let roosterID = try #require(rooster.id)
+        let expected = try coop.animals.map { "bird:\(try #require($0.id))" }
+        #expect(snapshot.animals.allSatisfy { !expected.contains("bird:\($0.id)") })
+        let night = WorkplaceInteriorBuilder(snapshot: snapshot, id: id, barn: false, style: .lowPoly).build()
+        #expect(night.rootNode.childNodes.compactMap(\.name).filter { $0.hasPrefix("bird:") } == expected)
+        #expect(night.rootNode.childNode(withName: "roosterComb", recursively: true) != nil)
+
         var bird = try #require(snapshot.animals.first)
-        bird.id = 501; bird.kind = .rooster; bird.position = nil
-        snapshot.animals = [bird]
-        let scene = WorkplaceInteriorBuilder(snapshot: snapshot, id: id, barn: false, style: .lowPoly).build()
-        #expect(scene.rootNode.childNode(withName: "bird:501", recursively: true) != nil)
-        #expect(scene.rootNode.childNode(withName: "roosterComb", recursively: true) != nil)
-        snapshot.animals[0].position = snapshot.buildings[0].position
+        bird.id = roosterID; bird.kind = .rooster; bird.position = building.position
+        snapshot.animals.append(bird)
         let outside = WorkplaceInteriorBuilder(snapshot: snapshot, id: id, barn: false, style: .lowPoly).build()
-        #expect(outside.rootNode.childNode(withName: "bird:501", recursively: true) == nil)
-        snapshot.animals[0].position = nil
-        snapshot.coops[0].animals[0].id = 0
+        #expect(outside.rootNode.childNodes.compactMap(\.name).filter { $0.hasPrefix("bird:") } ==
+                expected.filter { $0 != "bird:\(roosterID)" })
+        snapshot.animals.removeLast()
+        let roosterIndex = try #require(coop.animals.firstIndex { $0.id == roosterID })
+        snapshot.coops[0].animals[roosterIndex].id = 0
         let unknown = WorkplaceInteriorBuilder(snapshot: snapshot, id: id, barn: false, style: .lowPoly).build()
-        #expect(unknown.rootNode.childNode(withName: "bird:501", recursively: true) == nil)
+        #expect(unknown.rootNode.childNodes.compactMap(\.name).filter { $0.hasPrefix("bird:") } ==
+                expected.filter { $0 != "bird:\(roosterID)" })
     }
 
     @Test func treasuryDrawsChestsPileAndTwentyLooseCoins() throws {

@@ -2,7 +2,7 @@
 //  MockWorldSnapshot.swift
 //  GameCore
 //
-//  Mock snapshot for contract schemaVersion 15; illustrative village data.
+//  Mock snapshot for contract schemaVersion 16; illustrative village data.
 //
 
 import Foundation
@@ -78,7 +78,7 @@ public enum MockWorldSnapshot {
             appearance: wall)
 
         return WorldSnapshot(
-            schemaVersion: 15, generalRiskLevel: 0, day: 1, dayProgress: 0.3, isPaused: false, speed: 1,
+            schemaVersion: 16, generalRiskLevel: 0, day: 1, dayProgress: 0.3, isPaused: false, speed: 1,
             season: SeasonView(season: .summer, dayInSeason: 1, weather: .sunny, temperatureCelsius: 20,
                                slipChance: 0, hasSnowCover: false, isPondFrozen: false, hasFallenLeaves: false,
                                hasBirdNests: false, hasPondSwimmers: true, babyAnimalBoost: false),

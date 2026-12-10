@@ -12,7 +12,7 @@ import Testing
     @Test func starterVillage() {
         let world = World(seed: 42)
         let snapshot = world.snapshot()
-        #expect(snapshot.schemaVersion == 15)
+        #expect(snapshot.schemaVersion == 16)
         #expect(snapshot.day == 1 && snapshot.dayProgress == 0)
         #expect(snapshot.workers.count == 4 && snapshot.houses.count == 2)
         #expect(snapshot.workers.filter { $0.sex == .male }.count == 2)

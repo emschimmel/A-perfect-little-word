@@ -46,8 +46,8 @@ extension GameEngine {
 
     /// Resolve adult moves at midnight before adoption and child deadlines (D-385/D-389).
     func resolveAdultMoves() {
-        // TODO(design): choose the lowest-ID eligible adult and destination;
-        // prioritize a child-only house, then a newly adult resident seeking a home.
+        // Adults are processed by ID (D-397); a child-only house at risk comes first
+        // (D-37), then a partner (D-427 Q11), then the lowest house ID.
         for i in world.people.indices.sorted(by: { world.people[$0].id < world.people[$1].id }) {
             guard !world.people[i].isDead, world.people[i].kind == .adult,
                   let sourceID = world.people[i].homeID,

@@ -18,6 +18,21 @@ struct MapSceneTests {
         let person = try #require(scene.rootNode.childNode(withName: "select:worker:1", recursively: true))
         #expect(person.childNodes.filter { $0.name == "villagerEye" }.count == 2)
         #expect(scene.rootNode.childNode(withName: "roadStone", recursively: true) != nil)
+        #expect(scene.rootNode.childNode(withName: "streetLamp", recursively: true) != nil)
+        #expect(scene.rootNode.childNode(withName: "villageGarden", recursively: true) != nil)
+        for index in 1...5 {
+            snapshot.houses[0].appearance.layoutIndex = index
+            snapshot.houses[0].appearance.houseSkinIndex = index
+            for type in BuildingType.allCases where type != .main && type != .house && type != .market {
+                snapshot.buildings[0].type = type
+                snapshot.buildings[0].appearance.layoutIndex = index
+                let variant = SceneBuilder(snapshot: snapshot, style: .lowPoly).build()
+                let variantHouse = try #require(variant.rootNode.childNode(withName: "select:house:1", recursively: true))
+                let workplace = try #require(variant.rootNode.childNode(withName: "select:building:101", recursively: true))
+                #expect(variantHouse.childNode(withName: "themedDesign:house:\(index)", recursively: false)?.childNodes.isEmpty == false)
+                #expect(workplace.childNode(withName: "themedDesign:\(type.rawValue):\(index)", recursively: false)?.childNodes.isEmpty == false)
+            }
+        }
     }
 
     @Test func snapshotPositionsAndIndoorWorkers() {
@@ -48,6 +63,9 @@ struct MapSceneTests {
         #expect(summerGround != winterGround)
         #expect(summerPond != winterPond)
         #expect((summer.background.contents as? NSColor) != (winter.background.contents as? NSColor))
+        let dayLamp = summer.rootNode.childNode(withName: "lampGlass", recursively: true)
+        let nightLamp = winter.rootNode.childNode(withName: "lampGlass", recursively: true)
+        #expect(dayLamp?.geometry?.firstMaterial?.emission.contents as? NSColor != nightLamp?.geometry?.firstMaterial?.emission.contents as? NSColor)
     }
 
     @Test func stylesKeepPositionsAndAddOnlyOutlinesOrLighting() {
@@ -191,8 +209,19 @@ struct MapSceneTests {
         view.mouseDragged(with: event(.leftMouseDragged, NSPoint(x: 360, y: 330)))
         view.mouseUp(with: event(.leftMouseUp, NSPoint(x: 360, y: 330)))
         #expect(camera.position.x != before.x || camera.position.z != before.z)
+        view.display()
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
+        let beforeVerticalDrag = view.projectPoint(SCNVector3(0, 0, 0)).y
+        view.mouseDown(with: event(.leftMouseDown, NSPoint(x: 400, y: 300)))
+        view.mouseDragged(with: event(.leftMouseDragged, NSPoint(x: 400, y: 350)))
+        view.mouseUp(with: event(.leftMouseUp, NSPoint(x: 400, y: 350)))
+        view.display()
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
+        let afterVerticalDrag = view.projectPoint(SCNVector3(0, 0, 0)).y
+        #expect(afterVerticalDrag > beforeVerticalDrag)
         let originalScale = try #require(camera.camera).orthographicScale
         let cgScroll = try #require(CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: 2, wheel2: 0, wheel3: 0))
+        cgScroll.flags = .maskControl
         let zoomEvent = try #require(NSEvent(cgEvent: cgScroll))
         view.scrollWheel(with: zoomEvent)
         #expect(try #require(camera.camera).orthographicScale < originalScale)
@@ -231,7 +260,7 @@ struct MapSceneTests {
     @MainActor @Test func realEngineClockAndMockFallback() {
         let controller = EngineController(seed: 42)
         #expect(!controller.isMock)
-        #expect(controller.snapshot.schemaVersion == 15)
+        #expect(controller.snapshot.schemaVersion == 16)
         let engine = GameEngine(seed: 42)
         controller.advanceElapsed(1)
         let expected = engine.advance(minutes: 4)

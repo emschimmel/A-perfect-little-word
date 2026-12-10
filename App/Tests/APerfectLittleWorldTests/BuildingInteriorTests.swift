@@ -1,5 +1,6 @@
 import Testing
 import SceneKit
+import SwiftUI
 import GameCore
 @testable import APerfectLittleWorld
 
@@ -40,21 +41,37 @@ struct BuildingInteriorTests {
         #expect(outside.build().rootNode.childNode(withName: "occupant:4:studying", recursively: true) == nil)
     }
 
-    @Test func floorsNavigationAndStyles() {
+    @MainActor @Test func floorsNavigationAndStyles() throws {
         var snapshot = MockWorldSnapshot.make()
         snapshot.houses[0].capacity = 4
+        let suite = "BuildingInteriorTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let preferences = Preferences(defaults: defaults)
         for style in VisualStyle.allCases {
             for floor in 0..<4 {
-                let scene = BuildingInteriorBuilder(snapshot: snapshot, id: 105, isSchool: true, floor: floor, style: style).build()
-                #expect(scene.rootNode.childNode(withName: "schoolStyleDoor", recursively: true) != nil)
-                #expect(scene.rootNode.childNode(withName: "blackboard:0", recursively: true) != nil)
-                #expect(scene.rootNode.childNode(withName: "blackboard:2", recursively: true) != nil)
-                #expect((scene.rootNode.childNode(withName: "select:floor:\(floor + 1)", recursively: true) != nil) == (floor < 3))
-                #expect((scene.rootNode.childNode(withName: "select:floor:\(floor - 1)", recursively: true) != nil) == true)
-                #expect(scene.rootNode.childNode(withName: "mapCamera", recursively: false)?.camera?.usesOrthographicProjection == true)
+                let builder = BuildingInteriorBuilder(snapshot: snapshot, id: 105, isSchool: true, floor: floor, style: style)
+                for language in Preferences.Language.allCases {
+                    preferences.language = language
+                    let scene = builder.build(classroomTitle: preferences.text)
+                    let signs = scene.rootNode.childNodes.filter { $0.name?.hasPrefix("classroomSign:") == true }
+                    #expect(signs.count == 3)
+                    for (index, skill) in BuildingInteriorBuilder.schoolSkills[floor].enumerated() {
+                        let sign = try #require(signs.first { $0.name == "classroomSign:\(index)" })
+                        let board = try #require(scene.rootNode.childNode(withName: "blackboard:\(index)", recursively: false))
+                        let label = try #require(sign.childNode(withName: "classroomSignText", recursively: false)?.geometry as? SCNText)
+                        #expect(sign.position.x == board.position.x)
+                        #expect(label.string as? String == preferences.text(skill?.rawValue ?? "Leeshoek"))
+                    }
+                    #expect(scene.rootNode.childNode(withName: "schoolStyleDoor", recursively: true) != nil)
+                    #expect((scene.rootNode.childNode(withName: "select:floor:\(floor + 1)", recursively: true) != nil) == (floor < 3))
+                    #expect(scene.rootNode.childNode(withName: "select:floor:\(floor - 1)", recursively: true) != nil)
+                    #expect(scene.rootNode.childNode(withName: "mapCamera", recursively: false)?.camera?.usesOrthographicProjection == true)
+                }
             }
             for floor in 0..<3 {
                 let scene = BuildingInteriorBuilder(snapshot: snapshot, id: 1, isSchool: false, floor: floor, style: style).build()
+                #expect(!scene.rootNode.childNodes.contains { $0.name?.hasPrefix("classroomSign:") == true })
                 #expect((scene.rootNode.childNode(withName: "select:floor:\(floor + 1)", recursively: true) != nil) == (floor < 2))
                 #expect(scene.rootNode.childNode(withName: "schoolStyleDoor", recursively: true) != nil)
                 #expect((scene.rootNode.childNode(withName: "bath", recursively: true) != nil) == (floor == 1))
@@ -71,6 +88,7 @@ struct BuildingInteriorTests {
         snapshot.workers[child].activity = .playing
         let school = BuildingInteriorBuilder(snapshot: snapshot, id: 105, isSchool: true, floor: -1, style: .lowPoly)
         let scene = school.build()
+        #expect(!scene.rootNode.childNodes.contains { $0.name?.hasPrefix("classroomSign:") == true })
         for name in ["swing", "slide", "seesaw", "select:floor:0"] {
             #expect(scene.rootNode.childNode(withName: name, recursively: true) != nil)
         }
@@ -96,27 +114,54 @@ struct BuildingInteriorTests {
     @MainActor @Test func renderedStairIsSelectable() throws {
         let application = NSApplication.shared
         application.setActivationPolicy(.regular)
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 600), styleMask: [.titled], backing: .buffered, defer: false)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 320), styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        let view = MapSceneView(frame: NSRect(x: 0, y: 0, width: 900, height: 600))
-        defer { view.isPlaying = false; view.scene = nil; window.contentView = nil; window.orderOut(nil); window.close() }
-        window.contentView = view
+        let suite = "BuildingInteriorTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let preferences = Preferences(defaults: defaults)
+        preferences.language = .nl
+        var selectedFloor: Int?
+        let hosted = NSHostingView(rootView: BuildingInteriorScene(snapshot: MockWorldSnapshot.make(),
+            id: 105, isSchool: true, floor: 0, style: .lowPoly) { selectedFloor = $0 }.environmentObject(preferences))
+        defer { window.contentView = nil; window.orderOut(nil); window.close() }
+        window.contentView = hosted
         window.makeKeyAndOrderFront(nil)
-        view.scene = BuildingInteriorBuilder(snapshot: MockWorldSnapshot.make(), id: 105, isSchool: true, floor: 0, style: .lowPoly).build()
-        view.pointOfView = view.scene?.rootNode.childNode(withName: "mapCamera", recursively: false)
+        hosted.layoutSubtreeIfNeeded()
+        func sceneView(in view: NSView) -> MapSceneView? {
+            (view as? MapSceneView) ?? view.subviews.lazy.compactMap { sceneView(in: $0) }.first
+        }
+        let view = try #require(sceneView(in: hosted))
+        defer { view.isPlaying = false; view.scene = nil }
         view.display()
         RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.3))
+        func signTitle(_ index: Int) -> String? {
+            let sign = view.scene?.rootNode.childNode(withName: "classroomSign:\(index)", recursively: false)
+            return (sign?.childNode(withName: "classroomSignText", recursively: false)?.geometry as? SCNText)?.string as? String
+        }
+        #expect(signTitle(0) == "Houtbewerking")
+        for index in 0..<3 {
+            let sign = try #require(view.scene?.rootNode.childNode(withName: "classroomSign:\(index)", recursively: false))
+            let projected = view.projectPoint(sign.convertPosition(SCNVector3(0, 0, 0.06), to: nil))
+            let point = NSPoint(x: projected.x, y: projected.y)
+            #expect(view.bounds.contains(point))
+            let hit = view.hitTest(point, options: nil).first?.node
+            #expect(hit === sign || hit?.parent === sign)
+        }
+        view.pointOfView?.camera?.orthographicScale = 8
+        preferences.language = .en
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.3))
+        #expect(signTitle(0) == "Woodworking")
+        #expect(view.pointOfView?.camera?.orthographicScale == 8)
         let stair = try #require(view.scene?.rootNode.childNode(withName: "select:floor:1", recursively: true))
         let projected = view.projectPoint(stair.convertPosition(SCNVector3(0, 0.3, -0.5), to: nil))
         let point = NSPoint(x: projected.x, y: projected.y)
-        var selected: String?
-        view.onSelect = { selected = $0 }
         func event(_ type: NSEvent.EventType) -> NSEvent {
             NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!
         }
         view.mouseDown(with: event(.leftMouseDown))
         view.mouseUp(with: event(.leftMouseUp))
-        #expect(selected == "floor:1")
+        #expect(selectedFloor == 1)
     }
 
     @Test func nightLightsAndWindows() {

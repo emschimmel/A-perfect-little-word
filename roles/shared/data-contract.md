@@ -1,8 +1,16 @@
 # Engine ↔ UI Data Contract
 
-**Version 15 — draft.** Owner: simulation developer. Consumers: front-end and
+**Version 16 — draft.** Owner: simulation developer. Consumers: front-end and
 persistence. Changes are announced, never made silently; update this file and bump
 the version first.
+
+**v16 change (D-376, independent house skins):** `BuildingAppearance` adds
+optional `houseSkinIndex` (0...5, standard plus five alternatives). It applies
+only to houses; other buildings leave it nil. A missing value in an older save
+or snapshot displays the previously selected house `layoutIndex` as its skin,
+preserving its appearance. On the first layout or skin edit the engine stores
+an explicit skin, so the two choices thereafter remain independent. Colour
+edits preserve both choices. Appearance remains local to each game.
 
 **v15 change (queen market travel, D-347/D-354/D-435–D-437):** `CastleView`
 adds optional `queenPosition`, `queenRoute`, `queenRouteProgress` and
@@ -351,7 +359,7 @@ public struct GameEventView: Codable, Identifiable, Hashable, Sendable {
 
 ```swift
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 14 for this contract
+    public var schemaVersion: Int       // == 16 for this contract
     public var roads: [GridPoint]        // includes square; sorted y then x
     public var squareCells: [GridPoint] // subset of roads; sorted y then x
     public var day: Int                 // starts at 1

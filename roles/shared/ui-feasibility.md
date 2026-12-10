@@ -14,6 +14,13 @@ games, exact mid-day save and restoration, or save management. These now belong
 to the app/controller and persistence interfaces; see the build plan for
 current verification status.
 
+## Contract v16 (house skins)
+
+The house popup uses a separate skin picker alongside the existing layout and
+colour controls. Both choices are saved independently; old saved appearances
+retain their previously displayed skin. Real-window visual verification remains
+open.
+
 ## Contract v15 (queen market journey)
 
 The queen uses the existing route interpolation model for her map marker;

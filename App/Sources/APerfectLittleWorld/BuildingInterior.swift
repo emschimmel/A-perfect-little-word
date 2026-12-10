@@ -89,6 +89,7 @@ struct BuildingInteriorScene: NSViewRepresentable {
     let floor: Int
     let style: VisualStyle
     let onFloor: (Int) -> Void
+    @EnvironmentObject private var preferences: Preferences
 
     final class Coordinator { var key = "" }
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -104,11 +105,13 @@ struct BuildingInteriorScene: NSViewRepresentable {
             onFloor(target)
         }
         let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
-        let key = "\(id):\(isSchool):\(floor):\(style.rawValue):" + ((try? encoder.encode(snapshot).base64EncodedString()) ?? "")
+        let signLanguage = isSchool && floor >= 0 ? preferences.language.rawValue : ""
+        let key = "\(id):\(isSchool):\(floor):\(style.rawValue):\(signLanguage):" + ((try? encoder.encode(snapshot).base64EncodedString()) ?? "")
         guard key != context.coordinator.key else { return }
         context.coordinator.key = key
         let previous = view.pointOfView
-        let scene = BuildingInteriorBuilder(snapshot: snapshot, id: id, isSchool: isSchool, floor: floor, style: style).build()
+        let scene = BuildingInteriorBuilder(snapshot: snapshot, id: id, isSchool: isSchool, floor: floor, style: style)
+            .build(classroomTitle: preferences.text)
         let camera = scene.rootNode.childNode(withName: "mapCamera", recursively: false)
         if let previous, let camera {
             camera.position = previous.position
@@ -167,7 +170,7 @@ struct BuildingInteriorBuilder {
         [.trading, .teaching, nil]
     ]
 
-    func build() -> SCNScene {
+    func build(classroomTitle: (String) -> String = { $0 }) -> SCNScene {
         let scene = SCNScene(), root = scene.rootNode
         _ = Palette.configureLighting(scene: scene, snapshot: snapshot, style: style)
         if floor == -1 {
@@ -195,7 +198,7 @@ struct BuildingInteriorBuilder {
                 let node = SCNNode(); node.name = "nightLight"; node.light = light; node.position = SCNVector3(x, 3.4, -1.5); root.addChildNode(node)
             }
         }
-        if isSchool { school(root) } else { house(root) }
+        if isSchool { school(root, classroomTitle: classroomTitle) } else { house(root) }
         door(root, x: 0)
         if floor == 0 { exteriorDoor(root, target: -1, x: 2.5) }
         if floor > 0 { stair(root, x: -4.8, target: floor - 1, up: false) }
@@ -313,7 +316,7 @@ struct BuildingInteriorBuilder {
             }
         }
     }
-    private func school(_ root: SCNNode) {
+    private func school(_ root: SCNNode, classroomTitle: (String) -> String) {
         for (index, x) in [Float(-4), 0, 4].enumerated() {
             box(root, "blackboard:\(index)", 2.3, 1.2, 0.1, x, 1.7, -3.8, "#3c5a46")
             box(root, "desk", 1.8, 0.16, 0.8, x, 0.75, -1.8, "#b88962")
@@ -321,6 +324,7 @@ struct BuildingInteriorBuilder {
             box(root, "book", 0.4, 0.08, 0.3, x, 0.87, -1.8, "#5b8def")
             if index < 2 { box(root, "classroomDivider", 0.12, 2.2, 2.4, x + 2, 1.1, -2.7, "#d8c6e4") }
             let skill = Self.schoolSkills[floor][index]
+            classroomSign(root, index: index, x: x, title: classroomTitle(skill?.rawValue ?? "Leeshoek"))
             let color: String
             switch skill {
             case .woodWorking, .woodGathering: color = "#8caa6b"
@@ -334,6 +338,22 @@ struct BuildingInteriorBuilder {
             }
             box(root, "classroomAccessory:\(index)", 0.5, 0.42, 0.42, x + 0.65, 1.06, -1.8, color)
         }
+    }
+    private func classroomSign(_ root: SCNNode, index: Int, x: Float, title: String) {
+        // Mount the plaque above the window, clear of the board and furniture.
+        let sign = box(root, "classroomSign:\(index)", 3.65, 0.64, 0.1, x, 3.64, -3.84, "#fff3d4")
+        sign.geometry?.firstMaterial?.lightingModel = .constant
+        let text = SCNText(string: title, extrusionDepth: 0)
+        text.font = .systemFont(ofSize: 24, weight: .bold)
+        text.firstMaterial?.diffuse.contents = Palette.color("#26213a")
+        text.firstMaterial?.lightingModel = .constant
+        let (min, max) = text.boundingBox
+        let scale = Swift.min(3.35 / (max.x - min.x), 0.4 / (max.y - min.y))
+        let label = SCNNode(geometry: text)
+        label.name = "classroomSignText"
+        label.scale = SCNVector3(scale, scale, scale)
+        label.position = SCNVector3(-(min.x + max.x) * scale / 2, -(min.y + max.y) * scale / 2, 0.06)
+        sign.addChildNode(label)
     }
     private func door(_ root: SCNNode, x: Float) {
         let group = SCNNode(); group.name = "schoolStyleDoor"; group.position = SCNVector3(x, 0, 3); root.addChildNode(group)

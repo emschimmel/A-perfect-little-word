@@ -563,9 +563,10 @@ final class EngineController: ObservableObject {
     }
 
     @discardableResult
-    func setAppearance(id: ID, wall: String, roof: String?) -> EditResult {
+    func setAppearance(id: ID, wall: String, roof: String?, layout: Int? = nil, houseSkin: Int? = nil) -> EditResult {
         guard let engine, persistenceError == nil else { return .unavailable }
-        guard engine.setBuildingAppearance(id: id, wallColorHex: wall, roofColorHex: roof) else { return .rejected }
+        guard engine.setBuildingAppearance(id: id, wallColorHex: wall, roofColorHex: roof,
+                                           layoutIndex: layout, houseSkinIndex: houseSkin) else { return .rejected }
         refreshAfterEdit()
         return .success
     }

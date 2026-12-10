@@ -2,7 +2,7 @@
 //  WorldSnapshot.swift
 //  GameCore
 //
-// Engine <-> UI data contract, schemaVersion 15 (roles/shared/data-contract.md).
+// Engine <-> UI data contract, schemaVersion 16 (roles/shared/data-contract.md).
 //
 
 import Foundation
@@ -72,6 +72,7 @@ public struct BuildingAppearance: Codable, Hashable, Sendable {
     public var wallColorHex: String
     public var roofColorHex: String?    // nil when the building has no roof
     public var layoutIndex: Int         // 0 = standard
+    public var houseSkinIndex: Int? = nil // nil preserves the pre-v16 house layout's appearance
 }
 
 // MARK: - Seasons and weather (D-390)
@@ -361,7 +362,7 @@ public struct EventPage: Codable, Sendable {
 // MARK: - Snapshot
 
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 15 for this contract
+    public var schemaVersion: Int       // == 16 for this contract
     public var generalRiskLevel: Int
     public var day: Int
     public var dayProgress: Double

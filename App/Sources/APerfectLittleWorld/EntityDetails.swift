@@ -1,6 +1,39 @@
 import SwiftUI
 import GameCore
 
+struct BuildingDetailTables<Leading: View, Trailing: View>: View {
+    @ViewBuilder let leading: () -> Leading
+    @ViewBuilder let trailing: () -> Trailing
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 16) {
+            leading().frame(minWidth: 0, maxWidth: .infinity, alignment: .topLeading)
+            trailing().frame(minWidth: 0, maxWidth: .infinity, alignment: .topLeading)
+        }
+    }
+}
+
+struct DetailTablePanel<Content: View>: View {
+    let title: String
+    @ViewBuilder let content: () -> Content
+
+    init(_ title: String, @ViewBuilder content: @escaping () -> Content) {
+        self.title = title
+        self.content = content
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.headline).accessibilityAddTraits(.isHeader)
+            Divider()
+            content().font(.callout)
+        }
+        .padding(12)
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .topLeading)
+        .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 8))
+    }
+}
+
 struct EntityEditor: View {
     @ObservedObject var controller: EngineController
     @EnvironmentObject private var preferences: Preferences
@@ -13,31 +46,146 @@ struct EntityEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                TextField(preferences.text("Naam (maximaal 20 tekens)"), text: $draft)
-                    .onSubmit(saveName)
-                Button(preferences.text("Bewaar naam"), action: saveName)
-            }.disabled(controller.isMock)
-            if let appearance {
-                HStack(spacing: 12) {
-                    ColorPicker(selection: colorBinding(wall: true, appearance: appearance), supportsOpacity: false) {
-                        BrickIcon().frame(width: 22, height: 18).accessibilityLabel(preferences.text("Muurkleur"))
-                    }.help(preferences.text("Muurkleur"))
-                    if appearance.roofColorHex != nil {
-                        ColorPicker(selection: colorBinding(wall: false, appearance: appearance), supportsOpacity: false) {
-                            RoofIcon().frame(width: 22, height: 18).accessibilityLabel(preferences.text("Dakkleur"))
-                        }.help(preferences.text("Dakkleur"))
+            Group {
+                if let appearance, isHouse {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 12) {
+                            nameControls
+                            colorControls(appearance)
+                            appearanceMenus(appearance)
+                        }
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(spacing: 12) {
+                                nameControls
+                                colorControls(appearance)
+                            }
+                            appearanceMenus(appearance)
+                        }
                     }
-                }.disabled(controller.isMock)
+                } else {
+                    HStack(spacing: 12) {
+                        nameControls
+                        if let appearance {
+                            colorControls(appearance)
+                            appearanceMenus(appearance)
+                        }
+                    }
+                }
             }
+            .disabled(controller.isMock)
             if let error { Text(preferences.text(error)).font(.caption).foregroundStyle(.red) }
             if controller.isMock { Text(preferences.text("Aanpassen is niet beschikbaar voor voorbeelddata.")).font(.caption).foregroundStyle(.secondary) }
             if let message = controller.persistenceError { Text(message).font(.caption).foregroundStyle(.red) }
         }.onAppear { draft = currentName }
     }
 
+    private var nameControls: some View {
+        HStack(spacing: 12) {
+            TextField(preferences.text("Naam (maximaal 20 tekens)"), text: $draft)
+                .frame(minWidth: 160)
+                .onSubmit(saveName)
+            Button(preferences.text("Bewaar naam"), action: saveName)
+        }
+    }
+
+    private func colorControls(_ appearance: BuildingAppearance) -> some View {
+        HStack(spacing: 12) {
+            ColorPicker(selection: colorBinding(wall: true, appearance: appearance), supportsOpacity: false) {
+                BrickIcon().frame(width: 22, height: 18).accessibilityLabel(preferences.text("Muurkleur"))
+            }.help(preferences.text("Muurkleur"))
+            if appearance.roofColorHex != nil {
+                ColorPicker(selection: colorBinding(wall: false, appearance: appearance), supportsOpacity: false) {
+                    RoofIcon().frame(width: 22, height: 18).accessibilityLabel(preferences.text("Dakkleur"))
+                }.help(preferences.text("Dakkleur"))
+            }
+        }
+        .fixedSize(horizontal: true, vertical: false)
+    }
+
+    private func appearanceMenus(_ appearance: BuildingAppearance) -> some View {
+        HStack(spacing: 12) {
+            appearanceMenu(preferences.language == .nl ? "Indeling" : "Layout",
+                           selection: layoutBinding(appearance), name: layoutName)
+            if isHouse {
+                appearanceMenu(preferences.language == .nl ? "Huisstijl" : "House style",
+                               selection: skinBinding(appearance), name: skinName)
+            }
+        }
+        .fixedSize(horizontal: true, vertical: false)
+    }
+
+    private func appearanceMenu(_ label: String, selection: Binding<Int>, name: @escaping (Int) -> String) -> some View {
+        HStack(spacing: 6) {
+            Text(label).accessibilityHidden(true)
+            Picker(label, selection: selection) {
+                ForEach(0...5, id: \.self) { index in
+                    Text(name(index)).tag(index)
+                }
+            }
+            .pickerStyle(.menu)
+            .labelsHidden()
+            .frame(width: 145)
+        }
+    }
+
     private func saveName() {
         error = controller.rename(id: id, name: draft, isWorker: isWorker).message
+    }
+
+    private var isHouse: Bool {
+        controller.snapshot.houses.contains { $0.id == id }
+    }
+
+    private func layoutName(_ index: Int) -> String {
+        let isDutch = preferences.language == .nl
+        let type = controller.snapshot.buildings.first { $0.id == id }?.type
+        let names: [String]
+        if id == controller.snapshot.castle.id {
+            names = isDutch ? ["Standaard", "Poortvlaggen", "Zijtoren", "Daktoren", "Hoektorens", "Balkon"]
+                            : ["Standard", "Gate flags", "Side tower", "Roof tower", "Corner towers", "Balcony"]
+        } else if type == .farmPlants {
+            names = isDutch ? ["Standaard", "Graansilo", "Windmolen", "Hooiberg", "Boerenerf", "Oogstschuur"]
+                            : ["Standard", "Grain silo", "Windmill", "Haystack", "Farmyard", "Harvest barn"]
+        } else if type == .farmAnimals {
+            names = isDutch ? ["Standaard", "Voersilo", "Voermolen", "Hooiberg", "Vee-erf", "Veestal"]
+                            : ["Standard", "Feed silo", "Feed mill", "Haystack", "Livestock yard", "Livestock barn"]
+        } else if type == .market {
+            names = isDutch ? ["Standaard", "Verspringend", "Dwars", "Markthoek", "Marktplein", "Marktdriehoek"]
+                            : ["Standard", "Staggered", "Crosswise", "Market corner", "Market square", "Market triangle"]
+        } else {
+            names = isDutch ? ["Standaard", "Entree", "Bijgebouw", "Verhoogd", "Uitbouw", "Galerij"]
+                            : ["Standard", "Entrance", "Annex", "Raised", "Extension", "Gallery"]
+        }
+        return names[index]
+    }
+
+    private func skinName(_ index: Int) -> String {
+        let names = preferences.language == .nl
+            ? ["Standaard", "Vakwerk", "Stenen cottage", "Boshuis", "Bloemenhuis", "Landhuis"]
+            : ["Standard", "Half-timbered", "Stone cottage", "Woodland house", "Flower house", "Country house"]
+        return names[index]
+    }
+
+    private func layoutBinding(_ appearance: BuildingAppearance) -> Binding<Int> {
+        Binding(get: { appearance.layoutIndex }, set: { layout in
+            guard let current = controller.appearance(id: id) else {
+                error = "Dit gebouw is niet meer beschikbaar."
+                return
+            }
+            error = controller.setAppearance(id: id, wall: current.wallColorHex,
+                                             roof: current.roofColorHex, layout: layout).message
+        })
+    }
+
+    private func skinBinding(_ appearance: BuildingAppearance) -> Binding<Int> {
+        Binding(get: { appearance.houseSkinIndex ?? appearance.layoutIndex }, set: { skin in
+            guard let current = controller.appearance(id: id) else {
+                error = "Dit gebouw is niet meer beschikbaar."
+                return
+            }
+            error = controller.setAppearance(id: id, wall: current.wallColorHex, roof: current.roofColorHex,
+                                             layout: current.layoutIndex, houseSkin: skin).message
+        })
     }
 
     private func colorBinding(wall: Bool, appearance: BuildingAppearance) -> Binding<Color> {
@@ -55,7 +203,8 @@ struct EntityEditor: View {
                 return
             }
             error = controller.setAppearance(id: id, wall: wall ? hex : current.wallColorHex,
-                                             roof: wall ? current.roofColorHex : hex).message
+                                             roof: wall ? current.roofColorHex : hex,
+                                             layout: current.layoutIndex, houseSkin: current.houseSkinIndex).message
         })
     }
 }
@@ -93,13 +242,21 @@ struct EntityDetails: View {
     @EnvironmentObject private var preferences: Preferences
     let style: VisualStyle
     let close: () -> Void
+    var initialWorkerID: ID? = nil
+    var initialBarn = false
     let follow: (ID) -> Void
     private var snapshot: WorldSnapshot { controller.snapshot }
-    @State private var showInterior = false
+    @State private var floor = 0
+    @State private var barn = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack { Text(title).font(.title2.bold()); Spacer(); Button(preferences.text("Sluit"), action: close).keyboardShortcut(.cancelAction) }
+            HStack {
+                Text(title).font(.title2.bold())
+                if house != nil { Text(preferences.text("house")).foregroundStyle(.secondary) }
+                if let building { Text(preferences.text(building.type.rawValue)).foregroundStyle(.secondary) }
+                Spacer(); Button(preferences.text("Sluit"), action: close).keyboardShortcut(.cancelAction)
+            }
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     if let id, worker != nil || house != nil || building != nil, worker?.isDead != true {
@@ -109,23 +266,64 @@ struct EntityDetails: View {
                     if let worker {
                         workerDetails(worker)
                     } else if let house {
+                        interior(isSchool: false, id: house.id)
                         houseDetails(house)
                     } else if let building {
+                        if building.type == .school {
+                            interior(isSchool: true, id: building.id)
+                        } else if building.type == .market {
+                            MarketInteriorScene(snapshot: snapshot, id: building.id, style: style)
+                                .frame(height: 320).clipShape(RoundedRectangle(cornerRadius: 12))
+                        } else {
+                            if building.type == .farmAnimals {
+                                Picker(preferences.language == .nl ? "Weergave" : "View", selection: $barn) {
+                                    Text(preferences.language == .nl ? "Weide" : "Pasture").tag(false)
+                                    Text(preferences.language == .nl ? "Stal" : "Barn").tag(true)
+                                }.pickerStyle(.segmented)
+                            }
+                            WorkplaceInteriorScene(snapshot: snapshot, id: building.id, barn: barn, style: style) { barn = $0 }
+                                .frame(height: 320).clipShape(RoundedRectangle(cornerRadius: 12))
+                        }
                         buildingDetails(building)
                     } else { Text(preferences.text("Dit object is niet meer beschikbaar.")) }
                     Text(detailText("Unavailable values", preferences)).font(.caption).foregroundStyle(.secondary)
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }
-        }.padding(20).frame(minWidth: 480, idealWidth: 560, minHeight: 350, idealHeight: 580)
-        .sheet(isPresented: $showInterior) {
-            if let id {
-                if house != nil || building?.type == .school {
-                    BuildingInteriorPopup(controller: controller, id: id, isSchool: building?.type == .school, style: style)
-                } else if building != nil {
-                    WorkplaceInteriorPopup(controller: controller, id: id, style: style)
+        }.padding(20).frame(minWidth: 760, idealWidth: 800, minHeight: 550, idealHeight: 750)
+        .onAppear {
+            barn = initialBarn
+            guard let initialWorkerID, let person = snapshot.workers.first(where: { $0.id == initialWorkerID }),
+                  let id else { return }
+            if building?.type == .farmAnimals { barn = true }
+            guard house != nil || building?.type == .school else { return }
+            let builder = BuildingInteriorBuilder(snapshot: snapshot, id: id, isSchool: building?.type == .school,
+                                                  floor: 0, style: style)
+            floor = builder.displayFloor(for: person) ?? 0
+        }
+    }
+
+    @ViewBuilder private func interior(isSchool: Bool, id: ID) -> some View {
+        let floors = isSchool ? 4 : ((house?.capacity ?? 0) > 3 ? 3 : 2)
+        Picker(preferences.text("Verdieping"), selection: $floor) {
+            Text(preferences.text(isSchool ? "Speeltuin" : "Tuin")).tag(-1)
+            ForEach(0..<floors, id: \.self) { index in
+                Text(index == 0 ? preferences.text("Begane grond") : "\(preferences.text("Verdieping")) \(index)").tag(index)
+            }
+        }.pickerStyle(.segmented)
+        if isSchool && floor >= 0 {
+            HStack {
+                ForEach(0..<3, id: \.self) { index in
+                    let skill = BuildingInteriorBuilder.schoolSkills[min(floor, 3)][index]
+                    Text(skill.map { preferences.text($0.rawValue) } ?? preferences.text("Leeshoek"))
+                        .frame(maxWidth: .infinity).font(.caption.bold()).foregroundStyle(.secondary)
                 }
             }
         }
+        BuildingInteriorScene(snapshot: snapshot, id: id, isSchool: isSchool, floor: max(-1, min(floor, floors - 1)), style: style) { target in
+            if (-1..<floors).contains(target) { floor = target }
+        }.frame(height: 320).clipShape(RoundedRectangle(cornerRadius: 12))
+        Text(preferences.text("Kamers en posities zijn illustratief; exacte kamerindeling is niet beschikbaar."))
+            .font(.caption).foregroundStyle(.secondary)
     }
 
     @ViewBuilder private func workerDetails(_ worker: WorkerView) -> some View {
@@ -146,67 +344,199 @@ struct EntityDetails: View {
         Button(preferences.text("Volg op kaart")) { follow(worker.id) }.disabled(worker.isDead || (worker.position == nil && worker.insideBuildingID == nil))
     }
 
-    @ViewBuilder private func houseDetails(_ house: HouseView) -> some View {
-        Button(preferences.text("Bekijk interieur")) { showInterior = true }
-        LabeledContent(preferences.text("Level"), value: "\(house.level)")
-        LabeledContent(preferences.text("Plek"), value: "\(house.residentIDs.count) / \(house.capacity)")
-        LabeledContent(preferences.text("Bewoners"), value: list(house.residentNames, empty: "No residents"))
-        LabeledContent(preferences.text("Budget"), value: "\(house.householdBudget) \(preferences.text("munten"))")
-        LabeledContent(preferences.text("Voorraad"), value: house.inventory.isEmpty ? detailText("No stock", preferences) : house.inventory.map { "\(preferences.text($0.resource.rawValue)): \($0.amount)" }.joined(separator: ", "))
-        LabeledContent(detailText("Tax per day", preferences), value: "\(house.taxPerDay)")
-        LabeledContent(detailText("Starvation warning", preferences), value: yesNo(house.isStarving))
-        LabeledContent(preferences.text("Katten"), value: DetailPresentation.value(DetailPresentation.catCount(in: house, snapshot: snapshot), preferences: preferences))
-        LabeledContent(detailText("Cat names", preferences), value: DetailPresentation.catNames(in: house, snapshot: snapshot)?.joined(separator: ", ") ?? detailText("Not available", preferences))
-        LabeledContent(preferences.text("Duur"), value: DetailPresentation.durationText(DetailPresentation.duration(house), preferences: preferences))
-        LabeledContent(detailText("Collected today", preferences), value: DetailPresentation.productionText(house.collectedToday, preferences: preferences))
-        LabeledContent(preferences.text("Household risk"), value: "\(house.riskLevel)")
-        LabeledContent(preferences.text("Effective risk")) {
-            Text(house.effectiveRisk, format: .number.precision(.fractionLength(2)))
-        }.help(preferences.text("Risk weights depend on queen strictness."))
+    private func houseDetails(_ house: HouseView) -> some View {
+        BuildingDetailTables {
+            DetailTablePanel(preferences.language == .nl ? "Huishouden" : "Household") {
+                householdTable(house)
+            }
+        } trailing: {
+            DetailTablePanel(preferences.text("Bewoners")) {
+                residentsTable(house)
+            }
+        }
     }
 
-    @ViewBuilder private func buildingDetails(_ building: BuildingView) -> some View {
-        Button(preferences.text("Bekijk interieur")) { showInterior = true }
-        LabeledContent(preferences.text("Type"), value: preferences.text(building.type.rawValue))
-        LabeledContent(preferences.text("Level"), value: "\(building.level)")
-        LabeledContent(preferences.text("Werkers"), value: "\(building.assignedWorkerIDs.count) / \(building.workerCapacity)")
-        LabeledContent(detailText("Assigned workers", preferences), value: names(building.assignedWorkerIDs, empty: "No workers"))
-        LabeledContent(preferences.text("Duur"), value: DetailPresentation.durationText(DetailPresentation.duration(building, in: snapshot), preferences: preferences))
-            .help(detailText("Duration unavailable", preferences))
-        LabeledContent(detailText("Produced today", preferences), value: DetailPresentation.productionText(building.producedToday, preferences: preferences))
-        LabeledContent(preferences.text("Status"), value: preferences.text(building.status.rawValue))
-        if let progress = building.upgradeProgress {
-            LabeledContent(detailText("Upgrade progress", preferences)) { Text(progress, format: .percent.precision(.fractionLength(0))) }
+    @ViewBuilder private func residentsTable(_ house: HouseView) -> some View {
+        if house.residentIDs.isEmpty {
+            Text(detailText("No residents", preferences)).foregroundStyle(.secondary)
+        } else {
+            Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 6) {
+                GridRow {
+                    Text(preferences.text("Naam"))
+                    Text(preferences.text("Activiteit"))
+                    Text(preferences.language == .nl ? "Locatie" : "Location")
+                }.font(.caption.bold()).foregroundStyle(.secondary)
+                Divider()
+                residentRows(house)
+            }
         }
-        if let target = building.upgradeTargetLevel { LabeledContent(detailText("Upgrade target", preferences), value: "\(target)") }
-        if let school = snapshot.school, school.buildingID == building.id {
-            LabeledContent(detailText("School session", preferences), value: yesNo(school.isInSession))
-            LabeledContent(detailText("Teachers", preferences), value: names(school.teacherIDs, empty: "No workers"))
-            LabeledContent(detailText("Pupils", preferences), value: names(school.pupilIDs, empty: "No residents"))
-            LabeledContent(detailText("Playground", preferences), value: names(school.playgroundIDs, empty: "No residents"))
+    }
+
+    private func residentRows(_ house: HouseView) -> some View {
+        ForEach(house.residentIDs, id: \.self) { residentID in
+            if let person = snapshot.workers.first(where: { $0.id == residentID }) {
+                GridRow {
+                    Button { follow(person.id) } label: {
+                        Text(person.name).fixedSize(horizontal: false, vertical: true)
+                    }.disabled(person.isDead || (person.position == nil && person.insideBuildingID == nil))
+                    Text(preferences.text(person.activity.rawValue))
+                    Text(location(person)).foregroundStyle(.secondary)
+                }
+            } else {
+                GridRow {
+                    Text("#\(residentID)")
+                    Text(detailText("Not available", preferences)).gridCellColumns(2)
+                }
+            }
         }
-        if let market = snapshot.markets.first(where: { $0.buildingID == building.id }) {
-            LabeledContent(detailText("Market open", preferences), value: yesNo(market.isOpen))
-            LabeledContent(detailText("Prices", preferences), value: market.prices.isEmpty ? detailText("No prices", preferences) : market.prices.map { "\(preferences.text($0.item)): \($0.price)" }.joined(separator: ", "))
+    }
+
+    private func householdTable(_ house: HouseView) -> some View {
+        Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 7) {
+            infoRow(preferences.text("Level"), "\(house.level)")
+            infoRow(preferences.text("Plek"), "\(house.residentIDs.count) / \(house.capacity)")
+            infoRow(preferences.text("Budget"), "\(house.householdBudget) \(preferences.text("munten"))")
+            infoRow(preferences.text("Voorraad"), house.inventory.isEmpty ? detailText("No stock", preferences) : house.inventory.map { "\(preferences.text($0.resource.rawValue)): \($0.amount)" }.joined(separator: ", "))
+            infoRow(detailText("Tax per day", preferences), "\(house.taxPerDay)")
+            infoRow(detailText("Starvation warning", preferences), yesNo(house.isStarving))
+            infoRow(preferences.text("Katten"), DetailPresentation.value(DetailPresentation.catCount(in: house, snapshot: snapshot), preferences: preferences))
+            infoRow(detailText("Cat names", preferences), DetailPresentation.catNames(in: house, snapshot: snapshot)?.joined(separator: ", ") ?? detailText("Not available", preferences))
+            infoRow(preferences.text("Duur"), DetailPresentation.durationText(DetailPresentation.duration(house), preferences: preferences))
+            infoRow(detailText("Collected today", preferences), DetailPresentation.productionText(house.collectedToday, preferences: preferences))
+            infoRow(preferences.text("Household risk"), "\(house.riskLevel)")
+            GridRow {
+                Text(preferences.text("Effective risk")).foregroundStyle(.secondary)
+                Text(house.effectiveRisk, format: .number.precision(.fractionLength(2)))
+            }.help(preferences.text("Risk weights depend on queen strictness."))
         }
-        if let coop = snapshot.coops.first(where: { $0.buildingID == building.id }) {
-            LabeledContent(detailText("Uncollected eggs", preferences), value: "\(coop.eggsUncollected)")
-            LabeledContent(detailText("Eggs laid today", preferences), value: DetailPresentation.value(coop.eggsLaidToday, preferences: preferences))
-            LabeledContent(detailText("Eggs incubating", preferences), value: DetailPresentation.value(coop.eggsIncubating, preferences: preferences))
-            LabeledContent(detailText("Broody days left", preferences), value: "\(coop.broodyDaysLeft)")
-            Text(detailText("Animals", preferences)).font(.headline)
-            if coop.animals.isEmpty { Text(detailText("No animals", preferences)).foregroundStyle(.secondary) }
-            ForEach(Array(coop.animals.enumerated()), id: \.offset) { _, animal in
-                DisclosureGroup(animal.name) {
-                    LabeledContent(preferences.text("Type"), value: detailText(DetailPresentation.animalType(animal), preferences))
-                    LabeledContent(detailText("Mother", preferences), value: animal.motherName ?? detailText("No mother", preferences))
-                    LabeledContent(detailText("Broody", preferences), value: yesNo(animal.isBroody))
+    }
+
+    private func buildingDetails(_ building: BuildingView) -> some View {
+        let market = snapshot.markets.first { $0.buildingID == building.id }
+        let coop = snapshot.coops.first { $0.buildingID == building.id }
+        let stallsTitle = preferences.language == .nl ? "Marktkramen" : "Market stalls"
+        let workTitle = preferences.language == .nl ? "Werk en activiteit" : "Work and activity"
+        return BuildingDetailTables {
+            DetailTablePanel(preferences.language == .nl ? "Gebouw" : "Building") {
+                buildingSummary(building, market: market)
+            }
+        } trailing: {
+            if let market {
+                DetailTablePanel(stallsTitle) { marketStalls(market) }
+            } else {
+                DetailTablePanel(workTitle) {
+                    buildingActivity(building, coop: coop)
+                }
+            }
+        }
+    }
+
+    private func buildingSummary(_ building: BuildingView, market: MarketView?) -> some View {
+        Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 7) {
+            infoRow(preferences.text("Level"), "\(building.level)")
+            infoRow(preferences.text("Duur"), DetailPresentation.durationText(DetailPresentation.duration(building, in: snapshot), preferences: preferences))
+                .help(detailText("Duration unavailable", preferences))
+            infoRow(preferences.text("Status"), preferences.text(building.status.rawValue))
+            if let progress = building.upgradeProgress {
+                GridRow {
+                    Text(detailText("Upgrade progress", preferences)).foregroundStyle(.secondary)
+                    Text(progress, format: .percent.precision(.fractionLength(0)))
+                }
+            }
+            if let target = building.upgradeTargetLevel { infoRow(detailText("Upgrade target", preferences), "\(target)") }
+            if let market {
+                workRows(building)
+                infoRow(detailText("Market open", preferences), yesNo(market.isOpen))
+                infoRow(detailText("Prices", preferences), market.prices.isEmpty ? detailText("No prices", preferences) : market.prices.map { "\(preferences.text($0.item)): \($0.price)" }.joined(separator: ", "))
+            }
+        }
+    }
+
+    @ViewBuilder private func workRows(_ building: BuildingView) -> some View {
+        infoRow(preferences.text("Werkers"), "\(building.assignedWorkerIDs.count) / \(building.workerCapacity)")
+        infoRow(detailText("Assigned workers", preferences), names(building.assignedWorkerIDs, empty: "No workers"))
+        infoRow(detailText("Produced today", preferences), DetailPresentation.productionText(building.producedToday, preferences: preferences))
+    }
+
+    private func buildingActivity(_ building: BuildingView, coop: CoopView?) -> some View {
+        Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 7) {
+            workRows(building)
+            if let school = snapshot.school, school.buildingID == building.id {
+                infoRow(detailText("School session", preferences), yesNo(school.isInSession))
+                infoRow(detailText("Teachers", preferences), names(school.teacherIDs, empty: "No workers"))
+                infoRow(detailText("Pupils", preferences), names(school.pupilIDs, empty: "No residents"))
+                infoRow(detailText("Playground", preferences), names(school.playgroundIDs, empty: "No residents"))
+            }
+            if let coop {
+                infoRow(detailText("Uncollected eggs", preferences), "\(coop.eggsUncollected)")
+                infoRow(detailText("Eggs laid today", preferences), DetailPresentation.value(coop.eggsLaidToday, preferences: preferences))
+                infoRow(detailText("Eggs incubating", preferences), DetailPresentation.value(coop.eggsIncubating, preferences: preferences))
+                infoRow(detailText("Broody days left", preferences), "\(coop.broodyDaysLeft)")
+                Divider()
+                Text(detailText("Animals", preferences)).font(.headline).accessibilityAddTraits(.isHeader)
+                if coop.animals.isEmpty {
+                    Text(detailText("No animals", preferences)).foregroundStyle(.secondary)
+                }
+                ForEach(Array(coop.animals.enumerated()), id: \.offset) { _, animal in
+                    DisclosureGroup(animal.name) {
+                        LabeledContent(preferences.text("Type"), value: detailText(DetailPresentation.animalType(animal), preferences))
+                        LabeledContent(detailText("Mother", preferences), value: animal.motherName ?? detailText("No mother", preferences))
+                        LabeledContent(detailText("Broody", preferences), value: yesNo(animal.isBroody))
+                    }
+                }
+            }
+        }
+    }
+
+    private func marketStalls(_ market: MarketView) -> some View {
+        Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 6) {
+            GridRow {
+                Text("#")
+                Text(preferences.language == .nl ? "Verkoper" : "Seller")
+                Text(preferences.language == .nl ? "Product" : "Item")
+                Text(preferences.language == .nl ? "Prijs" : "Price")
+            }.font(.caption.bold()).foregroundStyle(.secondary)
+            Divider()
+            ForEach(market.stalls, id: \.index) { stall in
+                GridRow {
+                    Text("\(stall.index + 1)")
+                    if let sellerID = stall.sellerID,
+                       let seller = snapshot.workers.first(where: { $0.id == sellerID }) {
+                        Button { follow(seller.id) } label: {
+                            Text(seller.name).fixedSize(horizontal: false, vertical: true)
+                        }.disabled(seller.isDead || (seller.position == nil && seller.insideBuildingID == nil))
+                    } else {
+                        Text(stall.sellerID.map { "#\($0)" } ?? "—")
+                    }
+                    Text(stall.item.map { preferences.text($0) } ?? "—")
+                    Text(stall.price.map(String.init) ?? "—")
                 }
             }
         }
     }
 
     private func yesNo(_ value: Bool) -> String { detailText(value ? "Yes" : "No", preferences) }
+    private func infoRow(_ label: String, _ value: String) -> some View {
+        GridRow {
+            Text(label).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(value).textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+    private func location(_ person: WorkerView) -> String {
+        if let position = person.position {
+            return "\(preferences.language == .nl ? "Buiten" : "Outside") (\(position.x), \(position.y))"
+        }
+        if let id = person.insideBuildingID {
+            if id == snapshot.castle.id { return snapshot.castle.name }
+            if let house = snapshot.houses.first(where: { $0.id == id }) { return house.name }
+            if let building = snapshot.buildings.first(where: { $0.id == id }) {
+                return building.name ?? preferences.text(building.type.rawValue)
+            }
+        }
+        return detailText("Not available", preferences)
+    }
     private func list(_ values: [String], empty: String) -> String { values.isEmpty ? detailText(empty, preferences) : values.joined(separator: ", ") }
     private func names(_ ids: [ID], empty: String) -> String { list(DetailPresentation.workerNames(ids, in: snapshot), empty: empty) }
     private var parts: [String] { selection.split(separator: ":").map(String.init) }
