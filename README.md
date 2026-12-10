@@ -22,6 +22,17 @@ castle popup with eight rooms. Castle staff, jester placement and treasury
 chests are demo proposals listed in
 [roles/specs/castle-court.md](roles/specs/castle-court.md), not decided rules.
 
+## Map controls
+
+Drag the map or scroll with two fingers to pan. Pinch to zoom and twist with two
+fingers to rotate; a mouse wheel zooms. Control-scroll also zooms. The map
+toolbar offers zoom buttons and a slider, rotation and pan buttons, a low-angle
+view, and reset; each control is keyboard-accessible and labelled in Dutch or
+English. Panning stops following a person; use the existing follow action to
+resume. The low-angle view works with following on the map only: it is an
+orthographic closer view, not a separate street-view screen or a popup feature.
+Camera controls do not change simulation positions or routes.
+
 ## Reusable AI agents
 
 The six agents in `.github/agents/` cover engine, front end, persistence, QA,

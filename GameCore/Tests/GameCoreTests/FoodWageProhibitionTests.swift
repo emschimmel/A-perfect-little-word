@@ -410,7 +410,7 @@ import Testing
         world.houses[0].food = 100
         world.houses[1].food = 0
         let unbanned = GameEngine(world: world)
-        unbanned.assignJobs()
+        unbanned.assignJobs(preChoiceChecked: true)
         #expect(unbanned.world.people[0].job?.kind == .teacher)
         world.foodWageProhibitions = [
             .init(personID: world.people[0].id, profession: .teacher, effectiveDay: 2)
@@ -419,6 +419,157 @@ import Testing
         engine.assignJobs()
         #expect(engine.world.people[0].job?.kind != .teacher)
         #expect(engine.world.foodWageProhibitions?.count == 1)
+    }
+
+    @Test func knownMorningShortageProhibitsBeforeChoiceAndReloads() throws {
+        var world = World(seed: 77)
+        world.minute = Balance.breakfastMinute - 1
+        world.strictness = .extremelyStrict
+        world.people[1].kind = .child
+        world.people[0].skills = [.init(skill: .teaching, level: 40)]
+        world.people[2].isDead = true; world.people[3].isDead = true
+        world.houses[0].food = 100
+        world.houses[1].food = Balance.foodWage - 1
+        world.coops = []
+        let engine = GameEngine(world: world)
+        let replay = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(world)))
+        for game in [engine, replay] {
+            game.advance(minutes: 1)
+            #expect(game.world.people[0].job?.kind != .teacher)
+            #expect(game.world.foodWageProhibitions?.contains {
+                $0.personID == world.people[0].id && $0.profession == .teacher && $0.effectiveDay == world.day
+            } == true)
+            #expect(game.world.houses[1].food == Balance.foodWage - 1)
+        }
+        #expect(engine.world.rng == replay.world.rng)
+    }
+
+    @Test func preChoicePriorityKeepsOnlyFundableProposedProfession() throws {
+        var world = World(seed: 77)
+        world.minute = Balance.breakfastMinute
+        world.strictness = .extremelyStrict
+        world.houses[0].food = 100
+        world.houses[1].food = Balance.foodWage
+        world.people[0].skills = [.init(skill: .teaching, level: 40)]
+        world.people[0].missedMeals = 3
+        world.people[1].skills = [.init(skill: .buildingEfficiency, level: 10)]
+        world.people[1].missedMeals = 1
+        world.people[2].isDead = true; world.people[3].isDead = true
+        world.people.append(.init(id: world.nextID, name: "Child", sex: .female,
+                                  kind: .child, homeID: world.houses[0].id, skills: []))
+        world.nextID += 1
+        let market = World.Building(id: world.nextID, name: "Market", type: .market, position: .init(x: 4, y: 4))
+        world.nextID += 1
+        world.firstMarketProject = .init(building: market)
+        let engine = GameEngine(world: world)
+        let proposal = GameEngine(world: world)
+        proposal.assignJobs(preChoiceChecked: true)
+        #expect(proposal.world.people[0].job?.kind == .teacher)
+        #expect(proposal.world.people[1].job?.kind == .builder)
+        let replay = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(world)))
+        for game in [engine, replay] {
+            game.assignJobs()
+            game.planMorningFoodWages()
+            #expect(game.world.people[0].job?.kind == .teacher)
+            #expect(game.world.people[1].job?.kind != .builder)
+            #expect(game.world.foodWageProhibitions?.contains {
+                $0.personID == world.people[1].id && $0.profession == .builder && $0.effectiveDay == world.day
+            } == true)
+            game.advance(minutes: 1)
+            #expect(game.world.foodWageProhibitions?.count == 1)
+            #expect(game.world.houses[1].food == Balance.foodWage)
+        }
+        #expect(engine.world.rng == replay.world.rng)
+    }
+
+    @Test func preChoiceBanIsSubjectToJesterMoodAndDoesNotReroll() throws {
+        var world = World(seed: 77)
+        world.minute = Balance.breakfastMinute
+        world.strictness = .extremelyStrict
+        world.people[1].kind = .child
+        world.people[0].skills = [.init(skill: .teaching, level: 40)]
+        world.people[2].isDead = true; world.people[3].isDead = true
+        world.houses[0].food = 100; world.houses[1].food = 0
+        world.jesterState = .init(day: world.day, cycle: 0, room: .diningHall,
+                                  animation: .juggling, attended: true, goodMood: true)
+        let seed = try #require((0..<2_000).lazy.map(UInt64.init).first {
+            var rng = SplitMix64(seed: $0)
+            return rng.nextUnit() < 0.05
+        })
+        world.rng = SplitMix64(seed: seed)
+        let engine = GameEngine(world: world)
+        let replay = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(world)))
+        for game in [engine, replay] {
+            game.assignJobs()
+            #expect(game.world.people[0].job?.kind == .teacher)
+            #expect(game.world.foodWageProhibitions?.isEmpty == true)
+        }
+        #expect(engine.world.rng == replay.world.rng)
+    }
+
+    @Test func newlyDiscoveredShortageKeepsChoiceUntilTomorrow() throws {
+        var world = World(seed: 77)
+        world.minute = Balance.breakfastMinute
+        world.strictness = .extremelyStrict
+        world.people[1].kind = .child
+        world.people[0].skills = [.init(skill: .teaching, level: 40)]
+        world.people[2].isDead = true; world.people[3].isDead = true
+        world.houses[0].food = 100; world.houses[1].food = Balance.foodWage
+        let engine = GameEngine(world: world)
+        engine.assignJobs()
+        engine.planMorningFoodWages()
+        #expect(engine.world.people[0].job?.kind == .teacher)
+        engine.world.people[0].workedToday = true
+        engine.world.houses[1].food = 0
+        engine.world.minute = Balance.dinnerMinute
+        let replay = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world)))
+        for game in [engine, replay] {
+            game.payWagesAndQueenDinner()
+            #expect(game.world.people[0].job?.kind == .teacher)
+            #expect(game.world.foodWageProhibitions?.contains {
+                $0.personID == world.people[0].id && $0.profession == .teacher && $0.effectiveDay == world.day + 1
+            } == true)
+        }
+        #expect(engine.world.rng == replay.world.rng)
+    }
+
+    @Test func fundableProposalDoesNotCommitPreviewSideEffects() throws {
+        var world = World(seed: 77)
+        world.minute = Balance.breakfastMinute
+        world.strictness = .extremelyStrict
+        world.people[1].kind = .child
+        world.people[0].skills = [.init(skill: .teaching, level: 40)]
+        world.people[2].isDead = true; world.people[3].isDead = true
+        world.houses[0].food = 100; world.houses[1].food = Balance.foodWage
+        let actual = GameEngine(world: world)
+        let direct = GameEngine(world: world)
+        actual.assignJobs()
+        direct.assignJobs(preChoiceChecked: true)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        #expect(try encoder.encode(actual.world) == encoder.encode(direct.world))
+    }
+
+    @Test func selectedWagePreventsReusingFoodToLiftAnotherBan() throws {
+        let engine = wageEngine()
+        engine.world.minute = Balance.breakfastMinute
+        engine.world.people[0].job = .init(kind: .teacher, buildingID: nil, skill: 1)
+        engine.world.people[1].job = .init(kind: .wood, buildingID: nil, skill: 1)
+        engine.world.morningFoodWagePlan = .init(day: engine.world.day, personIDs: [engine.world.people[0].id])
+        engine.world.workStateDay = engine.world.day
+        engine.world.foodWageProhibitions = [
+            .init(personID: engine.world.people[1].id, profession: .builder, effectiveDay: engine.world.day)
+        ]
+        let replay = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world)))
+        for game in [engine, replay] {
+            game.advance(minutes: 1)
+            #expect(game.world.foodWageProhibitions?.first?.liftedAllocation == nil)
+            #expect(game.world.foodWageProhibitions?.count == 1)
+            game.world.houses[1].food += Balance.foodWage
+            game.advance(minutes: 1)
+            #expect(game.world.foodWageProhibitions?.isEmpty == true)
+        }
+        #expect(engine.world.rng == replay.world.rng)
     }
 
     @Test func freshFoodAfterCompleteWageConsumptionCanPayAnotherWorker() throws {

@@ -408,10 +408,15 @@ to the decisions is checked:
   of food surplus that may not actually reach a market.
 - ❓ Movement and activities: adult move selection beyond D-427 Q11; chicken
   lay/collection and group-movement distributions; study-skill tie selection.
+- ❓ D-427 Q25 orphan chicks: how should a chick follow its nearest hen when
+  her group is already full, and what should it do if no hen exists?
 - ❓ Housing-priority calibration: the existing values remain in place. Animal
   route weight is decided in D-474; the risk-level balance is confirmed by D-462.
 - ❓ D-452 workplace capacity: when a new workplace and an upgrade provide
   extra places in exactly the same estimated time, which should be chosen?
+- ❓ D-387/D-451 product shortage: how should yesterday's stock and sales
+  determine a shortage for each product, especially furniture and decorative
+  goods? The decisions do not specify a threshold or allocation of stock.
 - Adult chronological age is not specified; the contract deliberately
   exposes no adult age. Decided-but-incomplete implementation is tracked
   separately with `TODO(implementation)` in GameCore.

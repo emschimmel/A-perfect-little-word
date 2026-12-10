@@ -100,9 +100,10 @@ extension GameEngine {
     }
 
     /// D-450: full means every place of every existing workplace of the type is
-    /// occupied by actual work. A type without any workplace has no place at all.
+    /// occupied by actual work. D-449 applies to an existing workplace type.
     func workplaceGroupFull(_ group: WorkplaceGroup) -> Bool {
-        workplaceBuildings(group).allSatisfy {
+        let buildings = workplaceBuildings(group)
+        return !buildings.isEmpty && buildings.allSatisfy {
             workplaceOccupancy($0, group: group) >= Balance.workerCapacity(level: $0.level)
         }
     }

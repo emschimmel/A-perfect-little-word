@@ -21,6 +21,12 @@ struct MapScene: NSViewRepresentable {
     let snapshot: WorldSnapshot
     let style: VisualStyle
     @Binding var selection: String?
+    @Binding var zoom: Double
+    @Binding var rotation: Double
+    let lowAngle: Bool
+    let resetVersion: Int
+    let panCommand: MapPanCommand
+    var onManualPan: () -> Void
     var followWorkerID: ID? = nil
     var followQueen = false
 
@@ -30,20 +36,39 @@ struct MapScene: NSViewRepresentable {
         view.isPlaying = true
         view.antialiasingMode = .multisampling4X
         view.onSelect = { selection = $0 }
+        view.onZoom = { zoom = $0 }
+        view.onRotation = { rotation = $0 }
+        view.onManualPan = onManualPan
         view.update(snapshot: snapshot, style: style)
+        view.applyCamera(zoom: zoom, rotation: rotation, lowAngle: lowAngle, resetVersion: resetVersion)
+        view.ignorePreviousPanCommand(panCommand)
         return view
     }
 
     func updateNSView(_ view: MapSceneView, context: Context) {
         view.onSelect = { selection = $0 }
+        view.onZoom = { zoom = $0 }
+        view.onRotation = { rotation = $0 }
+        view.onManualPan = onManualPan
         view.update(snapshot: snapshot, style: style)
+        view.applyCamera(zoom: zoom, rotation: rotation, lowAngle: lowAngle, resetVersion: resetVersion)
+        view.applyPanCommand(panCommand)
         view.follow(id: followWorkerID, snapshot: snapshot)
         view.setQueenFollow(followQueen, snapshot: snapshot)
     }
 }
 
+struct MapPanCommand {
+    var version = 0
+    var dx: CGFloat = 0
+    var dy: CGFloat = 0
+}
+
 final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     var onSelect: ((String?) -> Void)?
+    var onZoom: ((Double) -> Void)?
+    var onRotation: ((Double) -> Void)?
+    var onManualPan: (() -> Void)?
     private var lastData: Data?
     private var lastStyle: VisualStyle?
     private struct RouteMotion {
@@ -63,8 +88,25 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     private var dragged = false
     private var followID: ID?
     private var isFollowingQueen = false
+    private var isMap = false
+    private var rotation = 0.0
+    private var lowAngle = false
+    private var resetVersion = 0
+    private var panVersion = 0
+    private var initialTarget: SCNVector3?
     var minimumZoom: Double = 9 / 1.7
     var maximumZoom: Double = 900
+    static let initialZoom = 9.0
+    static let mapMinimumZoom = 1.5
+    static let mapMaximumZoom = 900.0
+
+    static func sliderValue(for scale: Double) -> Double {
+        1 - log(scale / mapMinimumZoom) / log(mapMaximumZoom / mapMinimumZoom)
+    }
+
+    static func zoomScale(for slider: Double) -> Double {
+        mapMinimumZoom * pow(mapMaximumZoom / mapMinimumZoom, 1 - min(1, max(0, slider)))
+    }
 
     func update(snapshot: WorldSnapshot, style: VisualStyle) {
         let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
@@ -73,8 +115,14 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         lastData = data; lastStyle = style
         let newScene = SceneBuilder(snapshot: snapshot, style: style).build()
         let camera = newScene.rootNode.childNode(withName: "mapCamera", recursively: false)
+        isMap = true
+        minimumZoom = Self.mapMinimumZoom
+        if initialTarget == nil, let camera {
+            initialTarget = SCNVector3(camera.position.x - 18, 0, camera.position.z - 25)
+        }
         if let oldCamera = pointOfView, let camera {
             camera.position = oldCamera.position
+            camera.orientation = oldCamera.orientation
             camera.camera?.orthographicScale = oldCamera.camera?.orthographicScale ?? 9
         }
         motionLock.lock()
@@ -141,22 +189,23 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         }
         if isFollowingQueen, let queen = root.childNode(withName: "queen", recursively: false) {
             centerCamera(x: queen.position.x, z: queen.position.z)
+        } else if let id = followID, let worker = root.childNode(withName: "workerID:\(id)", recursively: false) {
+            centerCamera(x: worker.position.x, z: worker.position.z)
         }
     }
 
     func follow(id: ID?, snapshot: WorldSnapshot) {
-        guard let id, let worker = snapshot.workers.first(where: { $0.id == id }), let camera = pointOfView else {
+        motionLock.lock()
+        defer { motionLock.unlock() }
+        guard let id, let worker = snapshot.workers.first(where: { $0.id == id && !$0.isDead }) else {
             followID = nil
             return
         }
+        followID = id
         let point = worker.position ?? snapshot.houses.first(where: { $0.id == worker.insideBuildingID })?.position ?? snapshot.buildings.first(where: { $0.id == worker.insideBuildingID })?.position
         guard let point else { return }
-        let carrier = scene?.rootNode.childNode(withName: "workerID:\(id)", recursively: false)?.presentation.position
-        let x = (carrier?.x ?? CGFloat(point.x)) + 18, z = (carrier?.z ?? CGFloat(point.y)) + 25
-        if followID != id || camera.position.x != x || camera.position.z != z {
-            camera.position = SCNVector3(x, camera.position.y, z)
-        }
-        followID = id
+        let carrier = scene?.rootNode.childNode(withName: "workerID:\(id)", recursively: false)?.position
+        centerCamera(x: carrier?.x ?? CGFloat(point.x), z: carrier?.z ?? CGFloat(point.y))
     }
 
     func setQueenFollow(_ enabled: Bool, snapshot: WorldSnapshot) {
@@ -173,7 +222,57 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
 
     private func centerCamera(x: CGFloat, z: CGFloat) {
         guard let camera = pointOfView else { return }
-        camera.position = SCNVector3(x + 18, camera.position.y, z + 25)
+        let offset = cameraOffset
+        camera.position = SCNVector3(x + offset.x, offset.y, z + offset.z)
+    }
+
+    private var cameraOffset: SCNVector3 {
+        let c = cos(rotation), s = sin(rotation)
+        return SCNVector3(18 * c + 25 * s, lowAngle ? 8 : 24, 25 * c - 18 * s)
+    }
+
+    func applyCamera(zoom: Double, rotation newRotation: Double, lowAngle newLowAngle: Bool, resetVersion newResetVersion: Int) {
+        motionLock.lock()
+        defer { motionLock.unlock() }
+        guard let camera = pointOfView, let lens = camera.camera else { return }
+        let oldOffset = cameraOffset
+        var target = SCNVector3(camera.position.x - oldOffset.x, 0, camera.position.z - oldOffset.z)
+        if newResetVersion != resetVersion {
+            target = initialTarget ?? target
+            resetVersion = newResetVersion
+        }
+        rotation = newRotation.isFinite ? newRotation : 0
+        lowAngle = newLowAngle
+        let offset = cameraOffset
+        camera.position = SCNVector3(target.x + offset.x, offset.y, target.z + offset.z)
+        camera.look(at: target)
+        if zoom.isFinite { lens.orthographicScale = min(maximumZoom, max(minimumZoom, zoom)) }
+    }
+
+    func applyPanCommand(_ command: MapPanCommand) {
+        guard command.version != panVersion else { return }
+        panVersion = command.version
+        pan(dx: command.dx, dy: command.dy, notify: false)
+    }
+
+    func ignorePreviousPanCommand(_ command: MapPanCommand) {
+        panVersion = command.version
+    }
+
+    private func pan(dx: CGFloat, dy: CGFloat, notify: Bool = true) {
+        guard dx != 0 || dy != 0 else { return }
+        motionLock.lock()
+        defer { motionLock.unlock() }
+        guard let camera = pointOfView, let lens = camera.camera else { return }
+        let factor = lens.orthographicScale * 2 / max(bounds.height, 1)
+        let offset = cameraOffset
+        let length = hypot(offset.x, offset.z)
+        let rightX = offset.z / length, rightZ = -offset.x / length
+        camera.position.x -= (dx * rightX + dy * offset.x / length) * factor
+        camera.position.z -= (dx * rightZ + dy * offset.z / length) * factor
+        followID = nil
+        isFollowingQueen = false
+        if notify { onManualPan?() }
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -185,6 +284,12 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         guard let lastMouse, let camera = pointOfView, let lens = camera.camera else { return }
         let point = convert(event.locationInWindow, from: nil)
         if let mouseStart, hypot(point.x - mouseStart.x, point.y - mouseStart.y) > 3 { dragged = true }
+        if isMap {
+            guard dragged else { return }
+            pan(dx: point.x - lastMouse.x, dy: point.y - lastMouse.y)
+            self.lastMouse = point
+            return
+        }
         let factor = Float(lens.orthographicScale * 2 / max(bounds.height, 1))
         let dx = Float(point.x - lastMouse.x) * factor
         let dy = Float(point.y - lastMouse.y) * factor
@@ -212,14 +317,26 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         onSelect?(nil)
     }
     override func scrollWheel(with event: NSEvent) {
-        zoom(by: exp(-Double(event.scrollingDeltaY) * 0.015))
+        if isMap && event.hasPreciseScrollingDeltas && !event.modifierFlags.contains(.control) {
+            pan(dx: event.scrollingDeltaX, dy: event.scrollingDeltaY)
+        } else {
+            zoom(by: exp(-Double(event.scrollingDeltaY) * 0.015))
+        }
     }
     override func magnify(with event: NSEvent) {
         zoom(by: exp(-Double(event.magnification)))
     }
+    override func rotate(with event: NSEvent) {
+        guard isMap else { return }
+        let newRotation = rotation + Double(event.rotation) * .pi / 180
+        applyCamera(zoom: pointOfView?.camera?.orthographicScale ?? Self.initialZoom,
+                    rotation: newRotation, lowAngle: lowAngle, resetVersion: resetVersion)
+        onRotation?(newRotation)
+    }
     private func zoom(by factor: Double) {
         guard let camera = pointOfView?.camera else { return }
         camera.orthographicScale = min(maximumZoom, max(minimumZoom, camera.orthographicScale * factor))
+        onZoom?(camera.orthographicScale)
     }
 }
 

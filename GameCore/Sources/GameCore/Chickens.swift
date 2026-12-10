@@ -120,7 +120,7 @@ extension GameEngine {
                 // D-427 (Q25): an orphan chick stays with the nearest hen (distance from the coop; lowest group first on ties).
                 let coopPosition = world.buildings.first { $0.id == world.coops[c].buildingID }?.position ?? houses[0].position
                 let henGroups = groups.indices.filter { g in
-                    groups[g].animalIDs.contains { id in animals.contains { $0.id == id && $0.kind != .chick } }
+                    groups[g].animalIDs.contains { id in animals.contains { $0.id == id && $0.kind == .hen } }
                 }
                 func distance(_ p: GridPoint) -> Int { max(abs(p.x - coopPosition.x), abs(p.y - coopPosition.y)) }
                 let nearest = henGroups.min { a, b in
@@ -130,6 +130,8 @@ extension GameEngine {
                 if bird.kind == .chick, let nearest, groups[nearest].animalIDs.count < Balance.chickenGroupMaximum {
                     groups[nearest].animalIDs.append(bird.id)
                 } else {
+                    // TODO(design): D-427 Q25 does not resolve how an orphan follows a
+                    // full hen group, or what happens when no hen is available.
                     groups.append(.init(animalIDs: [bird.id], position: nearest.map { groups[$0].position } ?? coopPosition))
                 }
             }

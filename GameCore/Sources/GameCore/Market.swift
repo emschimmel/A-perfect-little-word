@@ -494,8 +494,7 @@ extension GameEngine {
                 units.append(contentsOf: repeatElement(i, count: day.offers[i].remaining))
             }
             units.shuffle(using: &world.rng)
-            let owed = outstandingPlannedFoodWages
-            if world.queenFood < Balance.mealsPerDay * (owed + Balance.queenFoodPerDay / Balance.mealsPerDay) {
+            if queenPrioritizesMarketFood {
                 units = units.filter { day.offers[$0].resource == .food } + units.filter { day.offers[$0].resource != .food }
             }
             if maximumHousingPriority(), let missing = newHouseMaterialShortfall() {

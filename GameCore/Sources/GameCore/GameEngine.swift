@@ -66,7 +66,7 @@ public final class GameEngine {
             }
             if world.minute == Balance.queenBreakfastMinute {
                 let portion = Balance.queenFoodPerDay / Balance.mealsPerDay
-                world.queenFood -= min(world.queenFood, portion)
+                withdrawQueenFood(portion, for: .breakfast)
             }
             if (world.minute > Balance.dinnerMinute || world.minute <= departureMinute),
                world.people.contains(where: {
@@ -207,7 +207,7 @@ public final class GameEngine {
     private func meal(isBreakfast: Bool, queenAlreadyFed: Bool = false) {
         // Queen consumes any partial portion; she cannot die (D-173).
         let queenPortion = Balance.queenFoodPerDay / Balance.mealsPerDay
-        if !queenAlreadyFed { world.queenFood -= min(world.queenFood, queenPortion) }
+        if !queenAlreadyFed { withdrawQueenFood(queenPortion, for: isBreakfast ? .breakfast : .dinner) }
         var served = Set<ID>()
         for houseIndex in world.houses.indices.sorted(by: { world.houses[$0].id < world.houses[$1].id }) {
             let residents = world.people.indices.filter {

@@ -407,7 +407,13 @@ import Testing
         let e = GameEngine(world: w)
         e.prepareMarketDay()
         let own = try #require(e.world.marketDay?.offers.firstIndex { $0.sellerID == w.people[0].id })
+        let other = try #require(e.world.marketDay?.offers.firstIndex { $0.sellerID == w.people[2].id })
         e.world.marketDay?.offers[own].proceeds = 200
+        // This scenario requires the hungry seller to shop first; equal
+        // arrival times are deliberately randomized by the market.
+        e.world.marketDay?.offers[own].arrivedAt = 0
+        e.world.marketDay?.offers[other].arrivedAt = 1
+        e.refreshMarketStalls()
         e.world.minute = Balance.workStartMinute
         e.advanceMarketMinute()
         #expect(e.world.houses[0].food == 0)

@@ -82,8 +82,8 @@ enum Palette {
         if season.hasSnowCover { return color("#e9f2f4") }
         switch season.season {
         case .autumn: return color("#b9be78")
-        case .spring: return color("#b8de91")
-        default: return color("#b8d990")
+        case .spring: return color("#d2edb0")
+        default: return color("#c9e8a4")
         }
     }
     static func foliage(_ season: SeasonView, index: Int) -> NSColor {

@@ -4,6 +4,22 @@ import GameCore
 @testable import APerfectLittleWorld
 
 struct MapSceneTests {
+    @Test func playfulMapKeepsGridPositionsAndAddsVisualDetail() throws {
+        var snapshot = MockWorldSnapshot.make()
+        snapshot.season.hasSnowCover = false
+        snapshot.workers[0].position = snapshot.roads[0]
+        let scene = SceneBuilder(snapshot: snapshot, style: .lowPoly).build()
+        let house = try #require(scene.rootNode.childNode(withName: "select:house:1", recursively: true))
+        #expect(house.position.x == CGFloat(snapshot.houses[0].position.x))
+        #expect(house.position.z == CGFloat(snapshot.houses[0].position.y))
+        #expect(abs(house.scale.x - 0.64) < 0.0001)
+        let wall = try #require(house.childNodes.first?.geometry as? SCNBox)
+        #expect(wall.chamferRadius > 0.03)
+        let person = try #require(scene.rootNode.childNode(withName: "select:worker:1", recursively: true))
+        #expect(person.childNodes.filter { $0.name == "villagerEye" }.count == 2)
+        #expect(scene.rootNode.childNode(withName: "roadStone", recursively: true) != nil)
+    }
+
     @Test func snapshotPositionsAndIndoorWorkers() {
         var snapshot = MockWorldSnapshot.make()
         let scene = SceneBuilder(snapshot: snapshot, style: .lowPoly).build()
@@ -160,6 +176,15 @@ struct MapSceneTests {
         view.mouseDown(with: event(.leftMouseDown, queenScreenPoint))
         view.mouseUp(with: event(.leftMouseUp, queenScreenPoint))
         #expect(selected == "__queen__")
+        view.applyCamera(zoom: 7, rotation: .pi / 2, lowAngle: false, resetVersion: 0)
+        view.display()
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.2))
+        let rotatedQueenPoint = view.projectPoint(queen.convertPosition(SCNVector3(0, 0.74, 0), to: nil))
+        selected = nil
+        let rotatedPoint = NSPoint(x: rotatedQueenPoint.x, y: rotatedQueenPoint.y)
+        view.mouseDown(with: event(.leftMouseDown, rotatedPoint))
+        view.mouseUp(with: event(.leftMouseUp, rotatedPoint))
+        #expect(selected == "__queen__")
         let camera = try #require(view.pointOfView)
         let before = camera.position
         view.mouseDown(with: event(.leftMouseDown, NSPoint(x: 300, y: 300)))
@@ -167,7 +192,7 @@ struct MapSceneTests {
         view.mouseUp(with: event(.leftMouseUp, NSPoint(x: 360, y: 330)))
         #expect(camera.position.x != before.x || camera.position.z != before.z)
         let originalScale = try #require(camera.camera).orthographicScale
-        let cgScroll = try #require(CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: 20, wheel2: 0, wheel3: 0))
+        let cgScroll = try #require(CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: 2, wheel2: 0, wheel3: 0))
         let zoomEvent = try #require(NSEvent(cgEvent: cgScroll))
         view.scrollWheel(with: zoomEvent)
         #expect(try #require(camera.camera).orthographicScale < originalScale)

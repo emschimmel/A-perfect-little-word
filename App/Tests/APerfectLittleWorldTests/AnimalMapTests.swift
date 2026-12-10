@@ -48,6 +48,65 @@ struct AnimalMapTests {
         #expect(root.childNode(withName: "animalID:799", recursively: false) == nil)
     }
 
+    @MainActor @Test func animalFiguresHaveReadableSpeciesFeaturesAndFaces() throws {
+        var snapshot = MockWorldSnapshot.make()
+        let template = try #require(snapshot.animals.first)
+        snapshot.animals = AnimalKind.allCases.enumerated().map { index, kind in
+            var animal = template
+            animal.id = Int64(700 + index)
+            animal.kind = kind
+            animal.position = point(index, 0)
+            animal.route = []
+            return animal
+        }
+        let root = SceneBuilder(snapshot: snapshot, style: .lowPoly).build().rootNode
+        var bodyRadii: [AnimalKind: CGFloat] = [:]
+        for animal in snapshot.animals {
+            let carrier = try #require(root.childNode(withName: "animalID:\(animal.id)", recursively: false))
+            let model = try #require(carrier.childNode(withName: "animalDirection", recursively: false))
+            let body = try #require(model.childNode(withName: "animal:\(animal.kind.rawValue)", recursively: false))
+            let bodyGeometry = try #require(body.geometry as? SCNSphere)
+            bodyRadii[animal.kind] = bodyGeometry.radius
+            let head = try #require(model.childNode(withName: "animalHead", recursively: false))
+            let headGeometry = try #require(head.geometry as? SCNSphere)
+            let eyes = model.childNodes.filter { $0.name == "animalEye" }
+            #expect(eyes.count == 2)
+            for eye in eyes {
+                let dx = eye.position.x - head.position.x
+                let dy = eye.position.y - head.position.y
+                let dz = eye.position.z - head.position.z
+                let distance = sqrt(dx * dx + dy * dy + dz * dz)
+                #expect(dz > 0)
+                #expect(abs(distance - headGeometry.radius) < bodyGeometry.radius * 0.1)
+            }
+            #expect(eyes.contains { $0.position.x < 0 })
+            #expect(eyes.contains { $0.position.x > 0 })
+            let mammals = animal.kind == .cat || animal.kind == .mouse
+            #expect(model.childNodes.filter { $0.name == "animalEar" }.count == (mammals ? 2 : 0))
+            #expect(model.childNodes.filter { $0.name == "animalPaw" }.count == (mammals ? 4 : 0))
+            #expect(model.childNodes.filter { $0.name == "birdWing" }.count == (mammals ? 0 : 2))
+            #expect(model.childNodes.filter { $0.name == "birdFoot" }.count == (mammals ? 0 : 2))
+            #expect((model.childNode(withName: "animalTail", recursively: false)?.geometry is SCNCapsule) == mammals)
+            #expect((model.childNode(withName: "birdTail", recursively: false) != nil) == !mammals)
+            #expect((model.childNode(withName: "roosterWattle", recursively: false) != nil) == (animal.kind == .rooster))
+            if !mammals {
+                let beak = try #require(model.childNode(withName: "birdBeak", recursively: false))
+                #expect(beak.position.z > head.position.z)
+                #expect(abs(beak.eulerAngles.x - .pi / 2) < 0.0001)
+            }
+        }
+        #expect(try #require(bodyRadii[.chick]) < #require(bodyRadii[.hen]))
+        #expect(try #require(bodyRadii[.mouse]) < #require(bodyRadii[.cat]))
+        let catID = try #require(snapshot.animals.first { $0.kind == .cat }?.id)
+        let cat = try #require(root.childNode(withName: "animalID:\(catID)", recursively: false))
+        let catEar = try #require(cat.childNode(withName: "animalEar", recursively: true))
+        #expect(catEar.geometry is SCNCone)
+        let mouseID = try #require(snapshot.animals.first { $0.kind == .mouse }?.id)
+        let mouse = try #require(root.childNode(withName: "animalID:\(mouseID)", recursively: false))
+        #expect(mouse.childNode(withName: "animalEar", recursively: true)?.geometry is SCNSphere)
+        #expect(mouse.childNode(withName: "earInner", recursively: true) != nil)
+    }
+
     @MainActor @Test func animalMotionUsesRouteSpeedPauseAndSnapshotLimit() throws {
         let view = MapSceneView(frame: .zero)
         var snapshot = MockWorldSnapshot.make()

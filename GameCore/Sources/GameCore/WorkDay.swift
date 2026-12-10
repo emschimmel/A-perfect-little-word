@@ -84,7 +84,12 @@ extension GameEngine {
         return queenMayRescue(house, strictness: queenDecisionStrictness())
     }
 
-    func assignJobs(forecast: Bool = false) {
+    func assignJobs(forecast: Bool = false, preChoiceChecked: Bool = false) {
+        if !forecast && !preChoiceChecked && world.strictness == .extremelyStrict {
+            resolveKnownFoodWageShortages()
+            assignJobs(preChoiceChecked: true)
+            return
+        }
         if !forecast {
             world.blockedWorkplaceChoicesDay = world.day
             world.blockedWorkplaceChoices = []
@@ -93,7 +98,7 @@ extension GameEngine {
             forecast ? world.strictness : queenDecisionStrictness()
         }
         var prohibitions = world.foodWageProhibitions ?? []
-        liftFundableFoodWageProhibitions(&prohibitions)
+        if !preChoiceChecked { liftFundableFoodWageProhibitions(&prohibitions) }
         world.foodWageProhibitions = prohibitions
         world.workStateDay = world.day
         let previous = Dictionary(uniqueKeysWithValues: world.people.map { ($0.id, $0.job.map { "\($0.kind.rawValue):\($0.buildingID ?? 0):\($0.studySkill?.rawValue ?? "")" }) })
@@ -1031,7 +1036,7 @@ extension GameEngine {
 
     func payWagesAndQueenDinner() {
         let queenFirst = world.strictness == .veryStrict || world.strictness == .extremelyStrict
-        func feedQueen() { world.queenFood -= min(world.queenFood, Balance.queenFoodPerDay / Balance.mealsPerDay) }
+        func feedQueen() { withdrawQueenFood(Balance.queenFoodPerDay / Balance.mealsPerDay, for: .dinner) }
         if world.queenDinnerPaidDay != world.day && queenFirst { feedQueen() }
         var recipients = world.people.indices.filter { index in
             let person = world.people[index]
@@ -1044,7 +1049,7 @@ extension GameEngine {
             guard let home = world.houses.firstIndex(where: { $0.id == world.people[i].homeID }) else { continue }
             if world.strictness != .extremelyStrict {
                 guard world.queenFood >= Balance.foodWage else { continue }
-                world.queenFood -= Balance.foodWage
+                withdrawQueenFood(Balance.foodWage, for: .wage)
             } else {
                 let homeID = world.houses[home].id
                 let credits = world.foodWageCredits ?? []

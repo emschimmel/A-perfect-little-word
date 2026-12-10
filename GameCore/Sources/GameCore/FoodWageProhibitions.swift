@@ -27,6 +27,58 @@ struct FoodWageProfessionProhibition: Codable, Equatable, Sendable {
 }
 
 extension GameEngine {
+    /// Evaluate the proposed morning jobs against food available now, before
+    /// committing assignments or any of their resource reservations.
+    func resolveKnownFoodWageShortages() {
+        var bans = world.foodWageProhibitions ?? []
+        liftFundableFoodWageProhibitions(&bans)
+        world.foodWageProhibitions = bans
+        var declined = Set<String>()
+
+        while true {
+            var proposal = world
+            let minute = proposal.minute
+            proposal.minute = 1 // Avoid an initial tax assessment on the copy.
+            let planner = GameEngine(world: proposal)
+            planner.world.minute = minute
+            planner.assignJobs(preChoiceChecked: true)
+            // Market and construction reservations in the proposal are not
+            // withdrawals for the separate wage-availability decision.
+            planner.world.houses = world.houses
+            planner.world.foodWageCredits = world.foodWageCredits
+            planner.world.rng = world.rng
+            let unpaid = planner.unpaidWagesForPlannedJobs()
+            guard !unpaid.isEmpty else { break }
+            let affected = planner.world.people.filter {
+                unpaid.contains($0.id) && FoodWageProfessionProhibition.Profession($0.job!.kind) != nil
+            }.sorted { $0.id < $1.id }
+            let pending = affected.filter { person in
+                let key = "\(person.id):\(person.job!.kind.rawValue)"
+                return !declined.contains(key) && !bans.contains {
+                    $0.personID == person.id &&
+                    $0.profession == FoodWageProfessionProhibition.Profession(person.job!.kind) &&
+                    $0.liftedAllocation == nil && $0.effectiveDay <= world.day
+                }
+            }
+            guard !pending.isEmpty else { break }
+            world.rng = planner.world.rng
+            for person in pending {
+                let profession = FoodWageProfessionProhibition.Profession(person.job!.kind)!
+                let key = "\(person.id):\(person.job!.kind.rawValue)"
+                if queenDecisionStrictness() == .extremelyStrict {
+                    bans.removeAll { $0.personID == person.id && $0.profession == profession }
+                    bans.append(.init(personID: person.id, profession: profession, effectiveDay: world.day))
+                } else {
+                    declined.insert(key)
+                }
+            }
+            bans.sort {
+                $0.personID == $1.personID ? $0.profession.rawValue < $1.profession.rawValue : $0.personID < $1.personID
+            }
+            world.foodWageProhibitions = bans
+        }
+    }
+
     /// Call after the actual D-244 wage allocation, including later retries.
     /// The unpaid set must come from that allocation, not the tax forecast.
     func recordFoodWageProhibitions(
@@ -81,6 +133,46 @@ extension GameEngine {
 
         let peopleByID = Dictionary(uniqueKeysWithValues: world.people.indices.map { (world.people[$0].id, $0) })
         var reservedPeople = Set<ID>()
+        // Existing choices already claim their wage. Test later releases
+        // against the remainder rather than promising the same food twice.
+        // This is a projection; D-309's actual withdrawal still rolls its
+        // own ties at payment and no projection advances the saved RNG.
+        if let plan = world.morningFoodWagePlan, plan.day == world.day,
+           world.minute < Balance.dinnerMinute {
+            let paid = Set(world.foodWagePaidIDs ?? [])
+            let candidates = world.people.indices.filter {
+                let person = world.people[$0]
+                return plan.personIDs.contains(person.id) && !paid.contains(person.id) && !person.isDead &&
+                    (person.job?.kind == .teacher || person.job?.kind == .builder)
+            }
+            let savedRNG = world.rng
+            let ordered = wagePriorityOrder(candidates)
+            for index in ordered {
+                let person = world.people[index]
+                guard let home = person.homeID, stocks[home] != nil else { continue }
+                if world.strictness != .extremelyStrict {
+                    guard queenStock >= Balance.foodWage else { continue }
+                    queenStock -= Balance.foodWage
+                } else {
+                    let eligible = stocks.keys.filter { $0 != home }.sorted()
+                    guard eligible.reduce(0, { $0 + (stocks[$1] ?? 0) }) >= Balance.foodWage else { continue }
+                    let ranks = Set(eligible.map { stocks[$0] ?? 0 }).sorted(by: >)
+                    let donors = ranks.flatMap { rank -> [ID] in
+                        var tied = eligible.filter { stocks[$0] == rank }
+                        tied.shuffle(using: &world.rng)
+                        return tied
+                    }
+                    var remaining = Balance.foodWage
+                    for id in donors where remaining > 0 {
+                        let amount = min(remaining, stocks[id] ?? 0)
+                        stocks[id, default: 0] -= amount
+                        remaining -= amount
+                    }
+                }
+                reservedPeople.insert(person.id)
+            }
+            world.rng = savedRNG
+        }
         for ban in prohibitions where ban.liftedAllocation != nil {
             guard reservedPeople.insert(ban.personID).inserted,
                   let personIndex = peopleByID[ban.personID],

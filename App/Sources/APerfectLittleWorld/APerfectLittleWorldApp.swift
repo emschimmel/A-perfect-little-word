@@ -72,6 +72,11 @@ struct ContentView: View {
     @State private var section: VillageTables.Section = .map
     @State private var followWorkerID: ID?
     @State private var followQueen = false
+    @State private var mapZoom = MapSceneView.initialZoom
+    @State private var mapRotation = 0.0
+    @State private var mapLowAngle = false
+    @State private var mapResetVersion = 0
+    @State private var mapPan = MapPanCommand()
     @State private var showSettings = false
     @State private var showGames = false
 
@@ -104,8 +109,12 @@ struct ContentView: View {
             }.pickerStyle(.segmented)
             if section == .map {
                 ZStack(alignment: .topTrailing) {
-                    MapScene(snapshot: snapshot, style: visualStyle, selection: $selection, followWorkerID: followWorkerID, followQueen: followQueen)
+                    MapScene(snapshot: snapshot, style: visualStyle, selection: $selection,
+                             zoom: $mapZoom, rotation: $mapRotation, lowAngle: mapLowAngle,
+                             resetVersion: mapResetVersion, panCommand: mapPan,
+                             onManualPan: stopFollowing, followWorkerID: followWorkerID, followQueen: followQueen)
                         .clipShape(RoundedRectangle(cornerRadius: 16))
+                        .overlay(alignment: .bottomLeading) { mapControls.padding(10) }
                     if let id = followWorkerID {
                         HStack {
                             Text("\(preferences.text("Volgt")) \(snapshot.workers.first(where: { $0.id == id })?.name ?? "—")")
@@ -228,6 +237,73 @@ struct ContentView: View {
         .sheet(isPresented: $showSettings) {
             SettingsSheet(controller: controller, style: $visualStyle)
         }
+    }
+
+    private func mapText(_ dutch: String, _ english: String) -> String {
+        preferences.language == .nl ? dutch : english
+    }
+
+    private func stopFollowing() {
+        followWorkerID = nil
+        followQueen = false
+    }
+
+    private func moveMap(_ dx: CGFloat, _ dy: CGFloat) {
+        stopFollowing()
+        mapPan = MapPanCommand(version: mapPan.version + 1, dx: dx, dy: dy)
+    }
+
+    private var mapControls: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                mapButton("minus.magnifyingglass", mapText("Uitzoomen", "Zoom out")) {
+                    mapZoom = min(MapSceneView.mapMaximumZoom, mapZoom * 1.25)
+                }
+                Slider(value: Binding(
+                    get: { MapSceneView.sliderValue(for: mapZoom) },
+                    set: { mapZoom = MapSceneView.zoomScale(for: $0) }
+                ), in: 0...1)
+                .frame(width: 120)
+                .accessibilityLabel(mapText("Kaartzoom", "Map zoom"))
+                .accessibilityValue(String(format: "%.1f×", MapSceneView.initialZoom / mapZoom))
+                mapButton("plus.magnifyingglass", mapText("Inzoomen", "Zoom in")) {
+                    mapZoom = max(MapSceneView.mapMinimumZoom, mapZoom / 1.25)
+                }
+                mapButton("rotate.left", mapText("Draai kaart linksom", "Rotate map left")) {
+                    mapRotation -= .pi / 8
+                }
+                mapButton("rotate.right", mapText("Draai kaart rechtsom", "Rotate map right")) {
+                    mapRotation += .pi / 8
+                }
+                Toggle(mapText("Lage hoek", "Low angle"), isOn: $mapLowAngle)
+                    .toggleStyle(.button)
+                    .help(mapText("Kijk lager over de kaart, ook tijdens volgen.", "Look across the map at a lower angle, including while following."))
+                mapButton("arrow.counterclockwise", mapText("Herstel kaart", "Reset map")) {
+                    stopFollowing()
+                    mapZoom = MapSceneView.initialZoom
+                    mapRotation = 0
+                    mapLowAngle = false
+                    mapResetVersion += 1
+                }
+            }
+            HStack(spacing: 8) {
+                mapButton("arrow.left", mapText("Kaart naar links", "Pan map left")) { moveMap(60, 0) }
+                mapButton("arrow.right", mapText("Kaart naar rechts", "Pan map right")) { moveMap(-60, 0) }
+                mapButton("arrow.up", mapText("Kaart omhoog", "Pan map up")) { moveMap(0, -60) }
+                mapButton("arrow.down", mapText("Kaart omlaag", "Pan map down")) { moveMap(0, 60) }
+                Text(mapText("Sleep of gebruik twee vingers · knijp om te zoomen · draai met twee vingers",
+                             "Drag or use two fingers · pinch to zoom · twist to rotate"))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .padding(8)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    private func mapButton(_ icon: String, _ label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) { Image(systemName: icon) }
+            .accessibilityLabel(label)
+            .help(label)
     }
 
     private func finishQueenNavigation() {

@@ -232,4 +232,118 @@ import Testing
         #expect(try enc.encode(a.world.coops) == enc.encode(b.world.coops))
         #expect(a.world.rng == b.world.rng)
     }
+
+    @Test func orphanStaysWithHenNotCloserRooster() throws {
+        var sawRoosterCloser = false
+        for seed in 0..<40 {
+            var w = World(seed: UInt64(seed))
+            let rooster = try #require(w.coops[0].animals.first { $0.kind == .rooster })
+            let hen = try #require(w.coops[0].animals.first { $0.kind == .hen })
+            w.coops[0].animals = [rooster, hen]
+            for _ in 0..<12 {
+                w.coops[0].animals.append(.init(id: w.nextID, name: "Chick", kind: .chick, motherID: hen.id))
+                w.nextID += 1
+            }
+            let orphanID = w.nextID
+            w.coops[0].animals.append(.init(id: orphanID, name: "Orphan", kind: .chick))
+            let e = GameEngine(world: w)
+            e.beginChickenForaging()
+            let groups = try #require(e.world.coops[0].foragingGroups)
+            let roosterGroup = try #require(groups.first { $0.animalIDs.contains(rooster.id) })
+            let henGroup = try #require(groups.first { $0.animalIDs.contains(hen.id) })
+            let orphanGroup = try #require(groups.first { $0.animalIDs.contains(orphanID) })
+            let coop = try #require(w.buildings.first { $0.id == w.coops[0].buildingID })
+            func distance(_ p: GridPoint) -> Int {
+                max(abs(p.x - coop.position.x), abs(p.y - coop.position.y))
+            }
+            if distance(roosterGroup.position) < distance(henGroup.position) {
+                sawRoosterCloser = true
+                #expect(orphanGroup.position == henGroup.position)
+            }
+        }
+        #expect(sawRoosterCloser)
+    }
+
+    @Test func foragingGroupTriesOtherDirectionsAndStaysWhenNoneAreAccessible() throws {
+        var w = World(seed: 55)
+        let house = w.houses[0].position
+        let e = GameEngine(world: w)
+        let radius = Balance.chickenForageRadius
+        let offsets = [(-1, 0), (0, -1), (0, 1), (1, 0)]
+        func allowed(_ point: GridPoint) -> Bool {
+            !e.blockedCells.contains(point) && w.houses.contains {
+                abs($0.position.x - point.x) <= radius && abs($0.position.y - point.y) <= radius
+            }
+        }
+        let candidates = (-radius...radius).flatMap { x in
+            (-radius...radius).map { y in GridPoint(x: house.x + x, y: house.y + y) }
+        }.filter(allowed)
+        let start = try #require(candidates.first { point in
+            let count = offsets.filter { allowed(GridPoint(x: point.x + $0.0, y: point.y + $0.1)) }.count
+            return count > 0 && count < offsets.count
+        })
+        let bird = w.coops[0].animals[0].id
+        w.coops[0].foragingGroups = [.init(animalIDs: [bird], position: start)]
+        for seed in 0..<40 {
+            var run = w
+            run.seed = UInt64(seed)
+            let engine = GameEngine(world: run)
+            engine.moveForagingGroup(0)
+            let destination = try #require(engine.world.coops[0].foragingGroups?.first?.position)
+            #expect(destination != start && allowed(destination))
+        }
+        let isolated = GridPoint(x: house.x + 100, y: house.y + 100)
+        w.coops[0].foragingGroups = [.init(animalIDs: [bird], position: isolated)]
+        let engine = GameEngine(world: w)
+        engine.moveForagingGroup(0)
+        #expect(engine.world.coops[0].foragingGroups?.first?.position == isolated)
+    }
+
+    @Test func movementDrawsOneGroupRegardlessOfItsSize() throws {
+        var w = World(seed: 55)
+        let e = GameEngine(world: w)
+        let house = w.houses[0].position
+        let start = try #require((-3...3).flatMap { x in
+            (-3...3).map { y in GridPoint(x: house.x + x, y: house.y + y) }
+        }.first { point in
+            !e.blockedCells.contains(point) &&
+                [(-1, 0), (0, -1), (0, 1), (1, 0)].contains { offset in
+                    let neighbor = GridPoint(x: point.x + offset.0, y: point.y + offset.1)
+                    return !e.blockedCells.contains(neighbor) &&
+                        abs(neighbor.x - house.x) <= Balance.chickenForageRadius &&
+                        abs(neighbor.y - house.y) <= Balance.chickenForageRadius
+                }
+        })
+        let birds = w.coops[0].animals.map(\.id)
+        w.coops[0].foragingGroups = [
+            .init(animalIDs: [birds[0]], position: start),
+            .init(animalIDs: Array(birds[1...3]), position: start)
+        ]
+        var selected = Set<Int>()
+        for seed in 0..<40 {
+            var run = w
+            run.seed = UInt64(seed)
+            let engine = GameEngine(world: run)
+            var stream = engine.animalRNG(run.coops[0].buildingID, 12)
+            let expected = Int.random(in: 0..<2, using: &stream)
+            selected.insert(expected)
+            engine.moveForagingGroup(0)
+            let groups = try #require(engine.world.coops[0].foragingGroups)
+            #expect(groups[expected].position != start)
+            #expect(groups[1 - expected].position == start)
+        }
+        #expect(selected == Set([0, 1]))
+    }
+
+    @Test func decidedAnimalRouteWeightDoesNotChangeSpeed() throws {
+        #expect(Balance.animalHouseSideWeight == 0.5) // D-474
+        let engine = GameEngine(seed: 4)
+        let home = engine.world.houses[0].position
+        for prefersHouses in [true, false] {
+            let path = try #require(engine.animalRoute(
+                GridPoint(x: home.x + 3, y: home.y + 3), home, prefersHouses: prefersHouses
+            ))
+            #expect(abs(path.minutes - path.distance * Balance.walkingMinutesPerHouseWidth) < 1e-9)
+        }
+    }
 }

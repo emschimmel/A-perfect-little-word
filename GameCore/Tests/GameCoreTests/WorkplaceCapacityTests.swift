@@ -48,7 +48,58 @@ import Testing
         #expect(e.workplaceGroupFull(.wood)) // level 1 has one place
     }
 
-    @Test func assignedWorkerHasAPlaceEvenWhenTheyHaveNotWorked() {
+    @Test func absentWorkplaceTypeIsNotFullAndClearsDemandStreak() {
+        let e = engine()
+        e.world.buildings.removeAll { $0.type == .woodGathererOffice }
+        e.world.queenWood = 0
+        e.world.blockedWorkplaceChoicesDay = e.world.day
+        e.world.blockedWorkplaceChoices = [.init(personID: e.world.people[0].id, group: .wood)]
+        e.world.workplaceDemandStreaks = [.init(group: .wood, days: 1)]
+        #expect(!e.workplaceGroupFull(.wood))
+        #expect(!e.workplaceCapacityDemand(.wood))
+        e.recordWorkplaceCapacityDemand()
+        #expect(!(e.world.workplaceDemandStreaks ?? []).contains { $0.group == .wood })
+    }
+
+    @Test func blockedChoicesCountDistinctPeopleOnlyOnRecordedDay() {
+        let e = engine()
+        let first = e.world.people[0].id, second = e.world.people[1].id
+        e.world.blockedWorkplaceChoicesDay = e.world.day
+        e.world.blockedWorkplaceChoices = [
+            .init(personID: first, group: .wood),
+            .init(personID: first, group: .wood),
+            .init(personID: second, group: .wood),
+            .init(personID: first, group: .iron)
+        ]
+        #expect(e.workplaceUnfilledWorkers(.wood) == 2)
+        #expect(e.workplaceUnfilledWorkers(.iron) == 1)
+        e.world.day += 1
+        #expect(e.workplaceUnfilledWorkers(.wood) == 0)
+        #expect(e.workplaceUnfilledWorkers(.iron) == 0)
+    }
+
+    @Test func everyExistingWorkplaceNeedsEveryPlaceActuallyWorked() {
+        let e = engine()
+        let original = wood(e)
+        let second = World.Building(id: e.world.nextID, name: "Second office", type: .woodGathererOffice,
+                                    position: GridPoint(x: 5, y: 1), level: 6)
+        e.world.buildings.append(second)
+        for i in 0...2 {
+            e.world.people[i].job = .init(kind: .wood, buildingID: i == 0 ? original.id : second.id, skill: 1)
+            e.world.people[i].workedToday = true
+        }
+        #expect(e.workplaceGroupFull(.wood))
+        e.world.people[2].workedToday = false
+        #expect(!e.workplaceGroupFull(.wood))
+        e.world.people[2].workedToday = true
+        e.world.people[2].job?.kind = .iron
+        #expect(!e.workplaceGroupFull(.wood))
+        e.world.people[2].job?.kind = .wood
+        e.world.people[0].workedToday = false
+        #expect(!e.workplaceGroupFull(.wood))
+    }
+
+    @Test func noRecordedChoiceMeansNoUnfilledWorker() {
         let e = engine()
         for i in e.world.people.indices { e.world.people[i].skills = [] }
         e.world.people[0].skills = [.init(skill: .woodGathering, level: 1)]
@@ -68,16 +119,17 @@ import Testing
         setSkill(e, 0, .woodGathering, 1); setSkill(e, 1, .woodGathering, 1)
         e.world.people[0].job = .init(kind: .wood, buildingID: office.id, skill: 1)
         e.world.people[0].workedToday = true
+        e.world.blockedWorkplaceChoicesDay = e.world.day
+        e.world.blockedWorkplaceChoices = [.init(personID: e.world.people[1].id, group: .wood)]
         #expect(e.workplaceCapacityDemand(.wood))
         e.world.queenWood = 1_000 // no shortage
         e.world.houses.indices.forEach { e.world.houses[$0].wood = 1_000 }
         #expect(!e.workplaceCapacityDemand(.wood))
         e.world.queenWood = 0
-        e.world.people[1].job = .init(kind: .iron, buildingID: nil, skill: 1) // placed elsewhere
-        e.world.people[2].job = .init(kind: .iron, buildingID: nil, skill: 1)
-        e.world.people[3].job = .init(kind: .iron, buildingID: nil, skill: 1)
+        e.world.blockedWorkplaceChoices = []
         #expect(!e.workplaceCapacityDemand(.wood)) // nobody left without a place
-        setSkill(e, 1, .woodGathering, 11)
+        e.world.blockedWorkplaceChoices = [.init(personID: e.world.people[1].id, group: .wood)]
+        e.world.people[1].job = .init(kind: .iron, buildingID: nil, skill: 1)
         #expect(e.workplaceCapacityDemand(.wood)) // a worker placed elsewhere can still want wood
         e.world.people[1].job = nil
         e.world.people[0].workedToday = false // place not actually worked
@@ -181,6 +233,8 @@ import Testing
         setSkill(e, 1, .woodGathering, 1)
         e.world.people[0].job = .init(kind: .wood, buildingID: wood(e).id, skill: 1)
         e.world.people[0].workedToday = true
+        e.world.blockedWorkplaceChoicesDay = e.world.day
+        e.world.blockedWorkplaceChoices = [.init(personID: e.world.people[1].id, group: .wood)]
         e.world.minute = Balance.minutesPerDay - 1
         e.advance(minutes: 1)
         #expect(e.world.workplaceDemandStreaks?.first(where: { $0.group == .wood })?.days == 1)
@@ -191,6 +245,8 @@ import Testing
         reloaded.world.people[0].job = .init(kind: .wood, buildingID: wood(reloaded).id, skill: 1)
         reloaded.world.people[0].workedToday = true
         reloaded.world.people[1].job = nil
+        reloaded.world.blockedWorkplaceChoicesDay = reloaded.world.day
+        reloaded.world.blockedWorkplaceChoices = [.init(personID: reloaded.world.people[1].id, group: .wood)]
         reloaded.advance(minutes: 1)
         #expect(WorkplaceCapacity.needed(reloaded.world.workplaceDemandStreaks ?? []).contains(.wood))
         reloaded.world.queenWood = 100
@@ -308,5 +364,132 @@ import Testing
         e.world.people[1].job = .init(kind: .farm, buildingID: farms[1].id, skill: 1)
         e.world.people[1].workedToday = true
         #expect(e.workplaceGroupFull(.farm))
+    }
+
+    private func choiceEngine() -> GameEngine {
+        let e = engine()
+        e.world.buildings.removeAll { ![BuildingType.woodGathererOffice, .ironGathererOffice, .huntingOffice].contains($0.type) }
+        e.world.houses.indices.forEach { e.world.houses[$0].food = 100; e.world.houses[$0].level = Balance.maximumHouseLevel }
+        e.world.people[0].skills = [.init(skill: .woodGathering, level: 10)]
+        e.world.people[1].skills = [.init(skill: .woodGathering, level: 9), .init(skill: .ironGathering, level: 1)]
+        e.world.people[2].isDead = true; e.world.people[3].isDead = true
+        return e
+    }
+
+    @Test func actualBlockedPreferenceIsRecordedWhenWorkerTakesFallback() {
+        let e = choiceEngine()
+        e.assignJobs()
+        #expect(e.world.people[0].job?.kind == .wood)
+        #expect(e.world.people[1].job?.kind == .iron)
+        #expect(e.world.blockedWorkplaceChoices == [.init(personID: e.world.people[1].id, group: .wood)])
+        #expect(e.workplaceUnfilledWorkers(.wood) == 1)
+    }
+
+    @Test func hungerOutranksBlockedWoodAndForecastDoesNotOverwriteChoices() {
+        let e = choiceEngine()
+        e.world.houses[0].food = 0
+        e.world.people[1].skills.append(.init(skill: .hunting, level: 1))
+        e.assignJobs()
+        #expect(e.world.people[1].job?.kind == .hunting)
+        #expect(e.workplaceUnfilledWorkers(.wood) == 0)
+        let before = e.world.blockedWorkplaceChoices
+        e.assignJobs(forecast: true)
+        #expect(e.world.blockedWorkplaceChoices == before)
+    }
+
+    @Test func blockedChoiceAndStreakSurviveReload() throws {
+        let e = choiceEngine()
+        e.world.queenWood = 0
+        e.assignJobs()
+        e.world.people[0].workedToday = true
+        e.recordWorkplaceCapacityDemand()
+        let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(e.world)))
+        #expect(restored.world.blockedWorkplaceChoices == e.world.blockedWorkplaceChoices)
+        #expect(restored.world.blockedWorkplaceChoicesDay == e.world.day)
+        #expect(restored.world.workplaceDemandStreaks == e.world.workplaceDemandStreaks)
+        e.world.day += 1; restored.world.day += 1
+        e.assignJobs(); restored.assignJobs()
+        e.world.people[0].workedToday = true; restored.world.people[0].workedToday = true
+        e.recordWorkplaceCapacityDemand(); restored.recordWorkplaceCapacityDemand()
+        #expect(WorkplaceCapacity.needed(e.world.workplaceDemandStreaks ?? []).contains(.wood))
+        #expect(restored.world.workplaceDemandStreaks == e.world.workplaceDemandStreaks)
+        #expect(restored.world.blockedWorkplaceChoices == e.world.blockedWorkplaceChoices)
+        #expect(restored.world.rng == e.world.rng)
+    }
+
+    @Test func freePlaceInSameFieldIsNotRejectedDemand() {
+        let e = choiceEngine()
+        e.world.buildings.append(.init(id: e.world.nextID, name: "Second office", type: .woodGathererOffice,
+                                       position: GridPoint(x: 5, y: 1)))
+        e.assignJobs()
+        #expect(e.world.people[0].job?.kind == .wood)
+        #expect(e.world.people[1].job?.kind == .wood)
+        #expect(e.workplaceUnfilledWorkers(.wood) == 0)
+    }
+
+    @Test func unavailableInputsOrObjectsAreNotCapacityRejections() {
+        let e = choiceEngine()
+        e.world.gatherables.removeAll { $0.kind == .tree }
+        e.assignJobs()
+        #expect(e.workplaceUnfilledWorkers(.wood) == 0)
+
+        let craft = choiceEngine()
+        craft.world.buildings.append(.init(id: craft.world.nextID, name: "Workshop", type: .woodWorker,
+                                           position: GridPoint(x: 5, y: 1)))
+        craft.world.people[0].skills = [.init(skill: .woodWorking, level: 10)]
+        craft.world.people[1].skills = [.init(skill: .woodWorking, level: 10), .init(skill: .ironGathering, level: 1)]
+        craft.world.houses[0].wood = Balance.craftingInputPerWorker
+        craft.assignJobs()
+        #expect(craft.world.people[0].job?.kind == .craftWood)
+        #expect(craft.world.people[1].job?.kind == .iron)
+        #expect(craft.workplaceUnfilledWorkers(.woodCraft) == 0)
+    }
+
+    @Test func distantFullWorkplaceIsNotARejectedChoice() {
+        let e = choiceEngine()
+        e.world.people[1].homeID = e.world.houses[1].id
+        e.world.houses[1].position = GridPoint(x: 50, y: 1)
+        e.assignJobs()
+        #expect(e.world.people[0].job?.kind == .wood)
+        #expect(e.workplaceUnfilledWorkers(.wood) == 0)
+    }
+
+    @Test func tiedChoiceUsesSavedSeedAndReloadsIdentically() throws {
+        for seed in 1...12 {
+            let e = choiceEngine()
+            e.world.rng = SplitMix64(seed: UInt64(seed))
+            e.world.people[1].skills = [.init(skill: .woodGathering, level: 1), .init(skill: .ironGathering, level: 1)]
+            let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(e.world)))
+            e.assignJobs(); restored.assignJobs()
+            #expect(e.world.blockedWorkplaceChoices == restored.world.blockedWorkplaceChoices)
+            #expect(e.world.people[1].job?.kind == restored.world.people[1].job?.kind)
+            #expect(e.world.rng == restored.world.rng)
+        }
+    }
+
+    @Test func oldSaveWithoutChoicesDoesNotReconstructDemand() throws {
+        let e = choiceEngine()
+        var object = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(e.world)) as? [String: Any])
+        object.removeValue(forKey: "blockedWorkplaceChoices")
+        object.removeValue(forKey: "blockedWorkplaceChoicesDay")
+        let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONSerialization.data(withJSONObject: object)))
+        #expect(restored.workplaceUnfilledWorkers(.wood) == 0)
+    }
+
+    @Test func actualMorningAndDayEndContinueAcrossReload() throws {
+        let e = choiceEngine()
+        e.world.queenWood = 0
+        e.advance(minutes: Balance.breakfastMinute)
+        #expect(e.workplaceUnfilledWorkers(.wood) == 1)
+        let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(e.world)))
+        e.advance(minutes: Balance.minutesPerDay - e.world.minute)
+        restored.advance(minutes: Balance.minutesPerDay - restored.world.minute)
+        #expect(e.world.workplaceDemandStreaks?.first(where: { $0.group == .wood })?.days == 1)
+        #expect(restored.world.workplaceDemandStreaks == e.world.workplaceDemandStreaks)
+        e.advance(minutes: Balance.minutesPerDay)
+        restored.advance(minutes: Balance.minutesPerDay)
+        #expect(WorkplaceCapacity.needed(e.world.workplaceDemandStreaks ?? []).contains(.wood))
+        #expect(restored.world.workplaceDemandStreaks == e.world.workplaceDemandStreaks)
+        #expect(restored.world.rng == e.world.rng)
     }
 }

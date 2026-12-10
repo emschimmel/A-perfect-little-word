@@ -243,6 +243,10 @@ struct CastleInteriorBuilder {
     let style: VisualStyle
     let room: CastleRoom
 
+    private var isSleepTime: Bool {
+        snapshot.dayProgress < 7.0 / 24 || snapshot.dayProgress >= 22.0 / 24
+    }
+
     func build() -> SCNScene {
         let scene = SCNScene(); let root = scene.rootNode
         _ = Palette.configureLighting(scene: scene, snapshot: snapshot, style: style)
@@ -273,13 +277,26 @@ struct CastleInteriorBuilder {
             let x = Float(index) * 1.8 - Float(links.count - 1) * 0.9
             navigation(root, x: x, link: link)
         }
-        if snapshot.castle.queenPosition == nil && snapshot.castle.queenRoom == room &&
-            (snapshot.castle.queenTargetBuildingID == nil || snapshot.castle.queenTargetBuildingID == snapshot.castle.id) {
-            figure(root, x: -0.6, z: -1.0, clothes: "#9772bf", crown: true).name = "queen"
+        let queenIsHere = snapshot.castle.queenPosition == nil && snapshot.castle.queenRoom == room &&
+            (snapshot.castle.queenTargetBuildingID == nil || snapshot.castle.queenTargetBuildingID == snapshot.castle.id)
+        if queenIsHere {
+            let queen = figure(root, x: -0.6, z: -1.0, clothes: "#9772bf", crown: true)
+            queen.name = "queen"
+            if room == .bedroom && isSleepTime {
+                queen.position = SCNVector3(0, 0.93, -1.5)
+                queen.eulerAngles.x = -.pi / 2
+            }
         }
         if snapshot.castle.jester?.room == room {
             let jester = figure(root, x: 0.7, z: -1.0, clothes: "#cf6584", crown: false)
             jester.name = "jester"
+            if snapshot.castle.jester?.animation != nil && !queenIsHere,
+               let staff = snapshot.castle.rooms.first(where: { $0.room == room })?.staff.first(where: { $0.count > 0 }) {
+                let position = staffPosition(index: 0, role: staff.role)
+                jester.position = staff.role == .prisoner && room == .dungeon
+                    ? SCNVector3(position.x, 0, position.z - 0.6)
+                    : SCNVector3(position.x + 0.6, 0, position.z)
+            }
             switch snapshot.castle.jester?.animation {
             case .handstand:
                 jester.position.y = 1.15
@@ -303,19 +320,20 @@ struct CastleInteriorBuilder {
                     .moveBy(x: 0, y: -0.3, z: 0, duration: 0.4)
                 ])))
             case nil:
-                if snapshot.dayProgress < 7.0 / 24 || snapshot.dayProgress >= 22.0 / 24 {
-                    jester.position = SCNVector3(1, 0.6, -2.7)
-                    jester.eulerAngles.x = .pi / 2
+                if room == .staffQuarters && isSleepTime {
+                    jester.position = SCNVector3(4.55, 0.68, -1.8)
+                    jester.eulerAngles.x = -.pi / 2
                 }
             }
         }
         if let roomData = snapshot.castle.rooms.first(where: { $0.room == room }) {
             var index = 0
             for staff in roomData.staff {
-                for _ in 0..<max(0, min(staff.count, 30)) {
-                    let x = Float(index % 6) * 0.75 - 2
-                    let z = (staff.role == .prisoner && room == .dungeon ? Float(-2.2) : Float(0)) + Float(index / 6) * 0.5
-                    figure(root, x: x, z: z, clothes: staff.role == .guardDuty ? "#66819e" : "#d0b595", crown: false)
+                for _ in 0..<max(0, staff.count) {
+                    let position = staffPosition(index: index, role: staff.role)
+                    let person = figure(root, x: Float(position.x), z: Float(position.z),
+                                        clothes: staff.role == .guardDuty ? "#66819e" : "#d0b595", crown: false)
+                    person.name = "staff:\(staff.role.rawValue)"
                     index += 1
                 }
             }
@@ -326,6 +344,12 @@ struct CastleInteriorBuilder {
         root.addChildNode(cameraNode); scene.isPaused = snapshot.isPaused
         Palette.apply(style: style, weather: .sunny, to: scene)
         return scene
+    }
+    private func staffPosition(index: Int, role: StaffRole) -> SCNVector3 {
+        if role == .prisoner && room == .dungeon {
+            return SCNVector3(Float(index % 5) * 0.8 - 1.6, 0, -2.2)
+        }
+        return SCNVector3(Float(index % 8) * 1.25 - 4.375, 0, 0.2 + Float(index / 8) * 0.6)
     }
     @discardableResult private func box(_ parent: SCNNode, _ w: CGFloat, _ h: CGFloat, _ d: CGFloat, _ x: Float, _ y: Float, _ z: Float, _ hex: String) -> SCNNode {
         let node = SCNNode(geometry: SCNBox(width: w, height: h, length: d, chamferRadius: 0.04))
@@ -408,12 +432,13 @@ struct CastleInteriorBuilder {
                 box(chest, 0.18, 0.2, 0.05, 0, 0.42, 0.36, "#f2cf65")
             }
         case .bedroom:
-            box(root, 2.4, 0.5, 2.4, 0, 0.3, -2, "#8f5b50")
+            box(root, 2.4, 0.5, 2.4, 0, 0.3, -2, "#8f5b50").name = "queenBed"
             box(root, 2.1, 0.25, 2.0, 0, 0.65, -2, "#ba8199")
             box(root, 1.6, 0.2, 0.5, 0, 0.85, -2.7, "#f1e8dc")
         case .staffQuarters:
-            for x: Float in [-3.5, -2, -0.5, 1, 2.5] {
-                box(root, 1.1, 0.35, 1.5, x, 0.2, -2.3, "#8f725a")
+            for index in 0..<8 {
+                let x = Float(index) * 1.3 - 4.55
+                box(root, 1.1, 0.35, 1.5, x, 0.2, -2.3, "#8f725a").name = "staffBed:\(index)"
                 box(root, 0.9, 0.15, 1.25, x, 0.45, -2.3, "#d0c6ae")
             }
         }

@@ -50,9 +50,24 @@ extension GameEngine {
     /// A claim on stock, not a transfer: breakfast can consume it and the
     /// 18:00 allocation applies the actual priority and whole-wage rules.
     var morningFoodWageReservation: Int {
-        guard world.strictness != .extremelyStrict, world.minute < Balance.dinnerMinute,
+        guard world.strictness != .extremelyStrict,
+              world.minute >= Balance.queenBreakfastMinute, world.minute < Balance.dinnerMinute,
               world.morningFoodWagePlan?.day == world.day else { return 0 }
         return min(max(0, world.queenFood), outstandingPlannedFoodWages)
+    }
+
+    enum QueenFoodUse {
+        case breakfast, dinner, wage, other
+    }
+
+    /// Only non-meal, non-wage withdrawals must leave the morning claim
+    /// untouched. Meals retain D-305's explicit breakfast and dinner priority.
+    @discardableResult
+    func withdrawQueenFood(_ requested: Int, for use: QueenFoodUse) -> Int {
+        let held = use == .other ? morningFoodWageReservation : 0
+        let amount = min(max(0, requested), max(0, world.queenFood - held))
+        world.queenFood -= amount
+        return amount
     }
 
     var outstandingPlannedFoodWages: Int {
@@ -75,10 +90,18 @@ extension GameEngine {
         }.count * Balance.foodWage
     }
 
+    var queenPrioritizesMarketFood: Bool {
+        world.queenFood < Balance.mealsPerDay *
+            (outstandingPlannedFoodWages + Balance.queenFoodPerDay / Balance.mealsPerDay)
+    }
+
     /// Estimate unpaid food wages using only stock present before midnight;
     /// this fixes tax exemptions for the whole day (D-241/D-245/D-249).
     func forecastUnpaidWages(for day: Int) -> Set<ID> {
         let planner = provisionalWagePlan(for: day)
+        // The provisional assignment is not an actual choice. Only random
+        // draws used to decide the real tax exemptions belong to the save.
+        planner.world.rng = world.rng
         let unpaid = planner.unpaidWagesForPlannedJobs()
         world.rng = planner.world.rng
         return unpaid
@@ -102,24 +125,37 @@ extension GameEngine {
         return planner
     }
 
-    private func unpaidWagesForPlannedJobs() -> Set<ID> {
+    func unpaidWagesForPlannedJobs() -> Set<ID> {
         let candidates = world.people.indices.filter {
             let person = world.people[$0]
             return !person.isDead &&
                 (person.job?.kind == .teacher || person.job?.kind == .builder) &&
                 world.houses.contains(where: { $0.id == person.homeID })
         }
-        let ordered = wagePriorityOrder(candidates)
         guard world.strictness == .extremelyStrict else {
             var available = max(0, world.queenFood)
             if world.strictness == .veryStrict {
                 available = max(0, available - Balance.queenFoodPerDay / Balance.mealsPerDay)
             }
             let payable = available / Balance.foodWage
-            return Set(ordered.dropFirst(min(payable, ordered.count)).map { world.people[$0].id })
+            if payable == 0 { return Set(candidates.map { world.people[$0].id }) }
+            if payable >= candidates.count { return [] }
+            let ordered = wagePriorityOrder(candidates)
+            return Set(ordered.dropFirst(payable).map { world.people[$0].id })
         }
 
-        var stocks = Dictionary(uniqueKeysWithValues: world.houses.map { ($0.id, max(0, $0.food)) })
+        let credits = world.foodWageCredits ?? []
+        var stocks = Dictionary(uniqueKeysWithValues: world.houses.map { house in
+            let credited = credits.first(where: { $0.houseID == house.id })?.amount ?? 0
+            return (house.id, max(0, house.food - credited))
+        })
+        if !candidates.contains(where: { index in
+            let homeID = world.people[index].homeID
+            return world.houses.filter { $0.id != homeID }.reduce(0) { $0 + (stocks[$1.id] ?? 0) } >= Balance.foodWage
+        }) {
+            return Set(candidates.map { world.people[$0].id })
+        }
+        let ordered = wagePriorityOrder(candidates)
         var unpaid = Set<ID>()
         for recipient in ordered {
             guard let homeID = world.people[recipient].homeID else { continue }

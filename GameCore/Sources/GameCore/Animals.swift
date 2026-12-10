@@ -46,7 +46,8 @@ extension GameEngine {
         return false
     }
 
-    /// D-428: cats and mice prefer cells next to houses, other animals avoid them; no road bonus.
+    /// D-428/D-474: the non-preferred zone costs 50% more for route choice, not walking speed.
+    /// Cats and mice prefer cells next to buildings; other animals avoid them.
     func animalRoute(_ start: GridPoint, _ end: GridPoint, prefersHouses: Bool) -> GridRoute.Route? {
         let houseCells = [world.main.position] + world.houses.map(\.position) + world.buildings.map(\.position)
         var nextToHouse = Set<GridPoint>()

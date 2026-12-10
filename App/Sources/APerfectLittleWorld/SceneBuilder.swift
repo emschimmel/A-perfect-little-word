@@ -26,6 +26,11 @@ struct SceneBuilder {
                     box(tile, 0.97, 0.008, 0.02, 0, 0.023, i, Palette.color(snapshot.season.hasSnowCover ? "#c7d1d1" : "#918a7f"))
                     box(tile, 0.02, 0.008, 0.97, i, 0.023, 0, Palette.color(snapshot.season.hasSnowCover ? "#c7d1d1" : "#918a7f"))
                 }
+            } else if !snapshot.season.hasSnowCover {
+                for (x, z) in [(-0.25 as Float, -0.21 as Float), (0.18, 0.12), (-0.12, 0.34)] {
+                    let stone = box(tile, 0.18, 0.008, 0.11, x, 0.023, z, Palette.color("#d7bc91"))
+                    stone.name = "roadStone"
+                }
             }
         }
         let castleX = Float(snapshot.castle.position.x), castleZ = Float(snapshot.castle.position.y)
@@ -105,7 +110,8 @@ struct SceneBuilder {
         }
     }
     @discardableResult private func box(_ parent: SCNNode, _ w: CGFloat, _ h: CGFloat, _ d: CGFloat, _ x: Float, _ y: Float, _ z: Float, _ color: NSColor) -> SCNNode {
-        let node = SCNNode(geometry: SCNBox(width: w, height: h, length: d, chamferRadius: 0.03))
+        let chamfer = min(0.08, min(w, min(h, d)) / 2)
+        let node = SCNNode(geometry: SCNBox(width: w, height: h, length: d, chamferRadius: chamfer))
         node.geometry?.firstMaterial?.diffuse.contents = color
         node.position = SCNVector3(x, y, z); parent.addChildNode(node); return node
     }
@@ -121,7 +127,7 @@ struct SceneBuilder {
     }
     private func building(_ root: SCNNode, position: GridPoint, name: String, appearance: BuildingAppearance, type: BuildingType, light: Double) {
         let group = SCNNode(); group.position = SCNVector3(Float(position.x), 0, Float(position.y))
-        group.name = "select:" + name; group.scale = SCNVector3(0.75, 0.75, 0.75); root.addChildNode(group)
+        group.name = "select:" + name; group.scale = SCNVector3(0.64, 0.64, 0.64); root.addChildNode(group)
         let wall = Palette.color(appearance.wallColorHex)
         let width: CGFloat = type == .school ? 1.55 : 1.15
         box(group, width, 1.05, 1.1, 0, 0.525, 0, wall)
@@ -212,42 +218,82 @@ struct SceneBuilder {
         let size: CGFloat
         switch animal.kind {
         case .cat: color = Palette.color("#b88662"); size = 0.18
-        case .mouse: color = Palette.color("#85817d"); size = 0.075
+        case .mouse: color = Palette.color("#aaa2a4"); size = 0.10
         case .rooster: color = Palette.color("#c87853"); size = 0.15
         case .hen: color = Palette.color("#efe1be"); size = 0.14
-        case .chick: color = Palette.color("#f4d86c"); size = 0.085
+        case .chick: color = Palette.color("#f8d85c"); size = 0.11
         }
-        let body = SCNNode(geometry: SCNSphere(radius: size)); body.name = "animal:\(animal.kind.rawValue)"
-        body.geometry?.firstMaterial?.diffuse.contents = color
-        body.position = SCNVector3(0, size, 0); body.scale = SCNVector3(1, 0.9, 1.25); model.addChildNode(body)
+        func oval(_ name: String, _ radius: CGFloat, _ x: CGFloat, _ y: CGFloat, _ z: CGFloat,
+                  _ scale: SCNVector3, _ color: NSColor) {
+            let node = SCNNode(geometry: SCNSphere(radius: radius))
+            node.name = name
+            node.geometry?.firstMaterial?.diffuse.contents = color
+            node.position = SCNVector3(x, y, z)
+            node.scale = scale
+            model.addChildNode(node)
+        }
+        let dark = Palette.color("#493d43")
+        let pink = Palette.color("#eaa5a5")
+        oval("animal:\(animal.kind.rawValue)", size, 0, size * 1.05, 0,
+             SCNVector3(1, 0.9, 1.25), color)
+        oval("animalHead", size * 0.7, 0, size * 1.65, size * 0.8,
+             SCNVector3(1, 1, 1), color)
         if animal.kind == .cat || animal.kind == .mouse {
+            let cat = animal.kind == .cat
             for side: Float in [-1, 1] {
-                let ear = SCNNode(geometry: SCNSphere(radius: size * 0.35)); ear.name = "animalEar"
-                ear.geometry?.firstMaterial?.diffuse.contents = color
-                ear.position = SCNVector3(side * Float(size * 0.65), Float(size * 1.8), Float(size * 0.65))
-                model.addChildNode(ear)
+                let x = CGFloat(side) * size
+                if cat {
+                    let ear = SCNNode(geometry: SCNCone(topRadius: 0, bottomRadius: size * 0.3, height: size * 0.65))
+                    ear.name = "animalEar"
+                    ear.geometry?.firstMaterial?.diffuse.contents = color
+                    ear.position = SCNVector3(x * 0.48, size * 2.25, size * 0.78)
+                    model.addChildNode(ear)
+                } else {
+                    oval("animalEar", size * 0.42, x * 0.52, size * 2.12, size * 0.72,
+                         SCNVector3(1, 1, 0.45), color)
+                    oval("earInner", size * 0.25, x * 0.52, size * 2.12, size * 0.91,
+                         SCNVector3(1, 1, 0.3), pink)
+                }
+                for z: CGFloat in [-0.7, 0.7] {
+                    oval("animalPaw", size * 0.25, x * 0.65, size * 0.25, size * z,
+                         SCNVector3(1, 0.65, 1.25), color)
+                }
             }
-            let tail = box(model, size * 0.22, size * 0.22, size * 1.5, 0, Float(size * 1.1), -Float(size * 1.5), color)
-            tail.name = "animalTail"; tail.eulerAngles.x = -0.3
+            let tail = SCNNode(geometry: SCNCapsule(capRadius: size * (cat ? 0.13 : 0.08), height: size * 1.7))
+            tail.name = "animalTail"
+            tail.geometry?.firstMaterial?.diffuse.contents = cat ? color : pink
+            tail.position = SCNVector3(0, size * (cat ? 1.35 : 0.8), -size * 1.55)
+            tail.eulerAngles.x = cat ? -0.65 : -.pi / 2.5
+            model.addChildNode(tail)
+            oval("animalNose", size * 0.12, 0, size * 1.5, size * 1.5,
+                 SCNVector3(1, 0.7, 0.6), pink)
         } else {
+            let wingColor = Palette.color(animal.kind == .rooster ? "#e59a65" : animal.kind == .hen ? "#ddc99f" : "#ffe993")
+            let tailColor = animal.kind == .rooster ? Palette.color("#397b78") : wingColor
             for side: Float in [-1, 1] {
-                let wing = SCNNode(geometry: SCNSphere(radius: size * 0.48)); wing.name = "birdWing"
-                wing.geometry?.firstMaterial?.diffuse.contents = color
-                wing.position = SCNVector3(side * Float(size * 0.85), Float(size), 0); wing.scale = SCNVector3(0.55, 0.8, 1.2); model.addChildNode(wing)
+                let x = CGFloat(side) * size
+                oval("birdWing", size * 0.5, x * 0.86, size * 1.15, -size * 0.12,
+                     SCNVector3(0.48, 0.8, 1.15), wingColor)
+                oval("birdFoot", size * 0.2, x * 0.42, size * 0.1, size * 0.34,
+                     SCNVector3(0.75, 0.45, 1.5), Palette.color("#e9a43c"))
             }
+            oval("birdTail", size * 0.48, 0, size * 1.6, -size * 1.05,
+                 SCNVector3(0.8, 1, 0.7), tailColor)
             let beak = SCNNode(geometry: SCNCone(topRadius: 0, bottomRadius: size * 0.3, height: size * 0.6)); beak.name = "birdBeak"
             beak.geometry?.firstMaterial?.diffuse.contents = Palette.color("#e9a43c")
-            beak.position = SCNVector3(0, Float(size * 1.2), Float(size * 1.2)); beak.eulerAngles.x = .pi / 2; model.addChildNode(beak)
+            beak.position = SCNVector3(0, size * 1.55, size * 1.55); beak.eulerAngles.x = .pi / 2; model.addChildNode(beak)
             if animal.kind == .rooster {
-                let comb = SCNNode(geometry: SCNSphere(radius: size * 0.35)); comb.name = "roosterComb"
-                comb.geometry?.firstMaterial?.diffuse.contents = Palette.color("#c84444")
-                comb.position = SCNVector3(0, Float(size * 1.9), Float(size * 0.45)); model.addChildNode(comb)
+                for z: CGFloat in [0.45, 0.75, 1.05] {
+                    oval("roosterComb", size * 0.25, 0, size * 2.33, size * z,
+                         SCNVector3(0.65, 1, 1), Palette.color("#d94949"))
+                }
+                oval("roosterWattle", size * 0.17, 0, size * 1.25, size * 1.42,
+                     SCNVector3(0.7, 1.25, 0.7), Palette.color("#d94949"))
             }
         }
         for side: Float in [-1, 1] {
-            let eye = SCNNode(geometry: SCNSphere(radius: size * 0.1)); eye.name = "animalEye"
-            eye.geometry?.firstMaterial?.diffuse.contents = NSColor.black
-            eye.position = SCNVector3(side * Float(size * 0.4), Float(size * 1.35), Float(size * 1.05)); model.addChildNode(eye)
+            oval("animalEye", size * 0.10, CGFloat(side) * size * 0.3, size * 1.8, size * 1.4,
+                 SCNVector3(1, 1, 1), dark)
         }
     }
     private func villager(_ root: SCNNode, worker: WorkerView, position: GridPoint) {
@@ -264,9 +310,24 @@ struct SceneBuilder {
         }
         for side: Float in [-1, 1] {
             box(group, 0.12, 0.32, 0.12, side * 0.13, 0.16, 0, Palette.color("#65575b"))
+            let arm = SCNNode(geometry: SCNCapsule(capRadius: 0.065, height: 0.34))
+            arm.geometry?.firstMaterial?.diffuse.contents = Palette.color(worker.sex == .female ? "#cb7595" : "#5c88b8")
+            arm.position = SCNVector3(side * 0.23, 0.37, 0)
+            arm.eulerAngles.z = CGFloat(side) * 0.16
+            group.addChildNode(arm)
         }
         let head = SCNNode(geometry: SCNSphere(radius: 0.19)); head.geometry?.firstMaterial?.diffuse.contents = Palette.color(worker.isTanned ? "#c98e65" : "#f2c9a2")
         head.position = SCNVector3(0, 0.74, 0); group.addChildNode(head)
+        let hair = SCNNode(geometry: SCNSphere(radius: 0.18))
+        hair.geometry?.firstMaterial?.diffuse.contents = Palette.color("#765343")
+        hair.scale = SCNVector3(1, 0.46, 1)
+        hair.position = SCNVector3(0, 0.88, -0.025); group.addChildNode(hair)
+        for side: Float in [-1, 1] {
+            let eye = SCNNode(geometry: SCNSphere(radius: 0.018))
+            eye.name = "villagerEye"
+            eye.geometry?.firstMaterial?.diffuse.contents = Palette.color("#3a3040")
+            eye.position = SCNVector3(side * 0.065, 0.76, 0.175); group.addChildNode(eye)
+        }
         if worker.hasUmbrella {
             cylinder(group, 0.03, 0.65, 0.2, 0.85, 0, Palette.color("#735c54"))
             roof(group, radius: 0.5, height: 0.25, x: 0.2, y: 1.22, z: 0, color: Palette.color("#d87783"), segments: 12)
