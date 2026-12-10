@@ -407,17 +407,13 @@ to the decisions is checked:
 - ❓ Market and work choices: material and tool reserves, buying order and
   reserve price; brick and food learning, seller selection and the handling
   of food surplus that may not actually reach a market.
-- ❓ Movement and activities: adult move selection beyond D-427 Q11; chicken
-  lay/collection and group-movement distributions; study-skill tie selection.
+- ❓ Movement and activities: adult move selection beyond D-427 Q11 and
+  study-skill tie selection. Chicken timing and group movement are decided in
+  D-474–D-479.
 - ❓ D-427 Q25 orphan chicks: how should a chick follow its nearest hen when
   her group is already full, and what should it do if no hen exists?
 - ❓ Housing-priority calibration: the existing values remain in place. Animal
   route weight is decided in D-474; the risk-level balance is confirmed by D-462.
-- ❓ D-452 workplace capacity: when a new workplace and an upgrade provide
-  extra places in exactly the same estimated time, which should be chosen?
-- ❓ D-387/D-451 product shortage: how should yesterday's stock and sales
-  determine a shortage for each product, especially furniture and decorative
-  goods? The decisions do not specify a threshold or allocation of stock.
 - Adult chronological age is not specified; the contract deliberately
   exposes no adult age. Decided-but-incomplete implementation is tracked
   separately with `TODO(implementation)` in GameCore.
@@ -432,6 +428,13 @@ topic when referring to either. Neither historical decision is renumbered.
 
 | ID | Date | Decision | Replaces |
 |----|------|----------|----------|
+| D-488 | 2026-12-10 | For the 100-day maximum-risk, friendly-queen acceptance check across seeds 1, 12, 42 and 1337, allow at most 24 deaths from too little food in total (an average of 6 per seed), instead of 20. The birth acceptance range and D-424 calibration target remain unchanged; this does not change the fixed v1 risk balance. | Updates starvation acceptance limit for D-424/D-462 |
+| D-487 | 2026-12-10 | When no workplace of a type exists, a shortage of its products can trigger construction of the first one even if no adult has the corresponding skill. Existing construction priorities, resources and other constraints still apply. The two-day, full-workplace and blocked-worker conditions in D-449–D-451 concern additional capacity of existing types. | Clarifies D-427 Q7 and D-449 |
+| D-486 | 2026-12-10 | When eligible products of the same workplace are scarce under D-482, produce the one with the largest difference between yesterday's sales and available stock. If shortages are equal, retain the existing product order. A shortage can override the fixed first-eligible product choice; existing eligibility and explicit requirements still apply. | Clarifies D-482; updates D-427 Q18 product choice |
+| D-485 | 2026-12-10 | Preserve existing goods whose product identity cannot be recovered, but exclude them from product-specific shortage calculations. Begin those calculations only when a complete day of identifiable data is available; do not invent missing history or product identities. | Clarifies D-482 existing saves and unknown goods |
+| D-484 | 2026-12-10 | For D-482, count each existing identifiable product once in village-wide stock, including household and queen inventories, market reservations, purchased or unsold goods in transit, assigned tools, household reserves and coop food. | Clarifies D-482 available village stock |
+| D-483 | 2026-12-10 | When upgrading an existing workplace and building a new one provide extra places in exactly the same estimated time, prefer the existing workplace upgrade. Other construction priorities and constraints still apply. | Clarifies D-452 capacity tie |
+| D-482 | 2026-12-10 | A product is scarce when the village's available stock at the end of yesterday is less than the total quantity sold of that product yesterday. With no sales, this measure alone does not signal a shortage. Existing explicit needs, such as construction materials, continue to count. | Clarifies D-387/D-451 product shortage |
 | D-481 | 2026-12-10 | After school, children who attended play in the playground and leave in time to reach home for the 18:00 evening meal using the existing travel rules. Adults do not use the playground. | Clarifies D-87 playground participation and departure |
 | D-480 | 2026-12-09 | Before 00:00, the queen makes a provisional work and food-wage estimate for the coming day using information available then, without anticipated purchases. This estimate determines that day's tax exemptions and does not commit or replace the actual morning work choice. Make the corresponding estimate after initial setup for day 1. | Clarifies D-245/D-246 and D-397 |
 | D-479 | 2026-12-09 | When a foraging chicken group's chosen movement direction is inaccessible, select another accessible direction. The group stays in place only if no direction is accessible. Existing house-proximity and obstacle constraints apply. | Clarifies D-409/D-410 |

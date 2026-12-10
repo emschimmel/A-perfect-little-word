@@ -82,7 +82,9 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         let isPaused: Bool
     }
     private var motions: [String: RouteMotion] = [:]
-    private let motionLock = NSRecursiveLock()
+    private let motionLock = NSLock()
+    private var motionGeneration = 0
+    private var motionUpdatePending = false
     private var mouseStart: NSPoint?
     private var lastMouse: NSPoint?
     private var dragged = false
@@ -125,13 +127,12 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             camera.orientation = oldCamera.orientation
             camera.camera?.orthographicScale = oldCamera.camera?.orthographicScale ?? 9
         }
-        motionLock.lock()
         let queenMotion: [(String, RouteMotion)] = snapshot.castle.queenPosition.map { position in
             [("queen", RouteMotion(position: position, route: snapshot.castle.queenRoute ?? [],
                 progress: snapshot.castle.queenRouteProgress ?? 0, stepMinutes: snapshot.castle.queenRouteStepMinutes ?? [],
                 isDelayed: false, baselineTime: nil, speed: snapshot.speed, isPaused: snapshot.isPaused))]
         } ?? []
-        motions = Dictionary(uniqueKeysWithValues: snapshot.workers.compactMap { worker in
+        let newMotions = Dictionary(uniqueKeysWithValues: snapshot.workers.compactMap { worker in
             guard let position = worker.position, !worker.isDead else { return nil }
             return ("workerID:\(worker.id)", RouteMotion(position: position, route: worker.route,
                 progress: worker.routeProgress, stepMinutes: worker.routeStepMinutes,
@@ -147,25 +148,48 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         scene = newScene
         pointOfView = camera
         delegate = self
-        updatePositions(at: 0)
+        motionLock.lock()
+        motions = newMotions
+        motionGeneration += 1
         motionLock.unlock()
+        updatePositions(newMotions, at: 0)
     }
 
     func renderer(_ renderer: SCNSceneRenderer, updateAtTime time: TimeInterval) {
         guard time.isFinite else { return }
         motionLock.lock()
-        defer { motionLock.unlock() }
         motions = motions.mapValues { motion in
             var motion = motion
             if motion.baselineTime == nil { motion.baselineTime = time }
             return motion
         }
-        updatePositions(at: time)
+        let currentMotions = motions
+        let generation = motionGeneration
+        if Thread.isMainThread {
+            motionLock.unlock()
+            updatePositions(currentMotions, at: time)
+            return
+        }
+        guard !motionUpdatePending else {
+            motionLock.unlock()
+            return
+        }
+        motionUpdatePending = true
+        motionLock.unlock()
+        // Keep SceneKit and camera changes on the main thread, outside motionLock.
+        // A queued frame from a replaced scene must not update its successor.
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.motionLock.lock()
+            self.motionUpdatePending = false
+            let isCurrent = self.motionGeneration == generation
+            self.motionLock.unlock()
+            guard isCurrent else { return }
+            self.updatePositions(currentMotions, at: time)
+        }
     }
 
-    private func updatePositions(at time: TimeInterval) {
-        motionLock.lock()
-        defer { motionLock.unlock() }
+    private func updatePositions(_ motions: [String: RouteMotion], at time: TimeInterval) {
         guard let root = scene?.rootNode else { return }
         for (name, motion) in motions {
             guard let node = root.childNode(withName: name, recursively: false) else { continue }
@@ -195,8 +219,6 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     }
 
     func follow(id: ID?, snapshot: WorldSnapshot) {
-        motionLock.lock()
-        defer { motionLock.unlock() }
         guard let id, let worker = snapshot.workers.first(where: { $0.id == id && !$0.isDead }) else {
             followID = nil
             return
@@ -209,8 +231,6 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     }
 
     func setQueenFollow(_ enabled: Bool, snapshot: WorldSnapshot) {
-        motionLock.lock()
-        defer { motionLock.unlock() }
         isFollowingQueen = enabled
         guard enabled else { return }
         if let queen = scene?.rootNode.childNode(withName: "queen", recursively: false) {
@@ -232,8 +252,6 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     }
 
     func applyCamera(zoom: Double, rotation newRotation: Double, lowAngle newLowAngle: Bool, resetVersion newResetVersion: Int) {
-        motionLock.lock()
-        defer { motionLock.unlock() }
         guard let camera = pointOfView, let lens = camera.camera else { return }
         let oldOffset = cameraOffset
         var target = SCNVector3(camera.position.x - oldOffset.x, 0, camera.position.z - oldOffset.z)
@@ -261,8 +279,6 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
 
     private func pan(dx: CGFloat, dy: CGFloat, notify: Bool = true) {
         guard dx != 0 || dy != 0 else { return }
-        motionLock.lock()
-        defer { motionLock.unlock() }
         guard let camera = pointOfView, let lens = camera.camera else { return }
         let factor = lens.orthographicScale * 2 / max(bounds.height, 1)
         let offset = cameraOffset

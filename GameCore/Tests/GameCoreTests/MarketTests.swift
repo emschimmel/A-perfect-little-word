@@ -318,6 +318,7 @@ import Testing
         #expect(e.world.people[2].carriedBricks == 1)
         #expect(e.world.people[2].carriedAmount == 0)
         #expect(e.world.houses[1].budget == 0)
+        #expect(e.world.productSalesToday?.amounts.first(where: { $0.product == .bricks })?.quantity == 1)
     }
 
     @Test func zeroRiskBuysFoodBeforeUpgradeBricks() throws {
@@ -382,7 +383,10 @@ import Testing
         #expect(engine.world.queenSpent > 0)
         #expect(engine.world.houses[0].budget == start)
         #expect(engine.world.marketDay!.queenFood > 0)
+        #expect(engine.world.productSalesToday?.amounts.first(where: { $0.product == .food })?.quantity ==
+                engine.world.allMarketOffers.filter { $0.resource == .food }.reduce(0) { $0 + $1.sold })
         let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world)))
+        #expect(restored.world.productSalesToday == engine.world.productSalesToday)
         engine.advance(minutes: Balance.dinnerMinute - engine.world.minute)
         restored.advance(minutes: Balance.dinnerMinute - restored.world.minute)
         #expect(engine.world.queenFood > 80)
@@ -390,6 +394,15 @@ import Testing
         #expect(engine.world.queenSpent == restored.world.queenSpent)
         #expect(engine.world.houses.map(\.food) == restored.world.houses.map(\.food))
         #expect(engine.world.rng == restored.world.rng)
+        let sales = engine.world.productSalesToday
+        engine.advance(minutes: Balance.minutesPerDay - engine.world.minute)
+        restored.advance(minutes: Balance.minutesPerDay - restored.world.minute)
+        #expect(engine.world.productSalesYesterday == sales)
+        #expect(restored.world.productSalesYesterday == sales)
+        #expect(engine.world.productStockYesterday?.day == engine.world.day - 1)
+        #expect(engine.world.productStockYesterday == restored.world.productStockYesterday)
+        #expect(engine.world.productSalesToday?.day == engine.world.day)
+        #expect(engine.world.productSalesToday?.amounts.isEmpty == true)
     }
 
     @Test func workersBuyBeforeQueenAndCarryFoodHome() throws {

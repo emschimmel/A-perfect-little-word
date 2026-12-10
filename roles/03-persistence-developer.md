@@ -59,6 +59,10 @@ separate `Persistence` module.
   fixed at project start, even if assignments or skills later change (D-268).
 - Preserve each tool's first-use day and expiry state so unused days, transfers
   and save/reload do not restart its ten-day period (D-278/D-279).
+- Preserve product-specific current-day sales, completed-day sales and stock,
+  identifiable goods and goods in transit for D-482–D-486. Older unidentified
+  goods stay intact and are excluded from product-specific counts; missing
+  day records are not reconstructed as zero.
 - Preserve the simulation's gatherable-resource state, worker skills and
   discovery/knowledge state (D-62/D-68/D-393).
 - Preserve each building's D-72 shared crafting skill-gain counter so that

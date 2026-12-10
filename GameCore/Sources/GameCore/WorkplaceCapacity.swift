@@ -70,7 +70,7 @@ enum WorkplaceCapacity {
 
     static func faster(build: WorkplaceCapacityOption?, upgrade: WorkplaceCapacityOption?) -> WorkplaceCapacityOption? {
         switch (build, upgrade) {
-        // TODO(design): D-452 does not decide a tie; retain the existing upgrade preference.
+        // D-483: prefer the upgrade when both options take the same time.
         case let (b?, u?):
             return b.days < u.days ? b : u
         case let (b?, nil): return b
@@ -113,9 +113,18 @@ extension GameEngine {
         return Set((world.blockedWorkplaceChoices ?? []).filter { $0.group == group }.map(\.personID)).count
     }
 
-    /// TODO(implementation): furniture and decorative-goods demand still needs
-    /// the stock and sales signals used by the D-387 morning choice.
     func workplaceProductShortage(_ group: WorkplaceGroup) -> Bool {
+        let products: [World.SoldProduct]
+        switch group {
+        case .wood: products = [.wood]
+        case .iron: products = [.iron]
+        case .stone: products = [.stone]
+        case .hunting, .farm: products = [.food]
+        case .woodCraft: products = [.woodDecoration, .furniture, .fence]
+        case .forge: products = [.ironDecoration, .nails, .shovel, .pencil, .pickaxe, .gun]
+        case .masonry: products = [.stoneDecoration, .bricks, .grindingStone]
+        }
+        if products.contains(where: { productDeficit($0).map { $0 > 0 } == true }) { return true }
         switch group {
         case .wood:
             return world.queenWood < Balance.constructionWoodPerLevel || world.houses.contains { (upgradeShortfall($0)?.wood ?? 0) > 0 }

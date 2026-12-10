@@ -19,7 +19,8 @@ current verification status.
 The queen uses the existing route interpolation model for her map marker;
 outdoor activity navigation follows that marker. A market interior uses the
 engine-supplied target. The real-window appearance and navigation have not yet
-been visually checked, and castle-room scheduling remains incomplete.
+been visually checked. Castle-room scheduling is implemented; see the build
+plan for the remaining real-window checks.
 
 ## Contract v7 (castle and worker routes)
 

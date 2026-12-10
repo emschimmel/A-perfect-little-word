@@ -113,6 +113,10 @@ public enum Balance {
     static let toolSkillBonus = 1 // D-265
     static let pencilSkillChance = 0.01 // D-253
     static let toolBasePrice = 300 // D-79
+    static let furnitureBasePrice = 300 // D-79
+    static let furnitureMinimumSkill = 6 // D-79
+    static let nailBasePrice = 200 // D-79
+    static let decorationBasePrice = 100 // D-79
     static let shovelPencilMinimumSkill = 10 // D-79
     static let pickaxeMinimumSkill = 14 // D-79
     static let gunMinimumSkill = 16 // D-79

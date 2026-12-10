@@ -84,6 +84,19 @@ extension GameEngine {
         return queenMayRescue(house, strictness: queenDecisionStrictness())
     }
 
+    private func queenRestartNeeds(_ kind: World.WorkKind, skill level: Int) -> Bool {
+        guard let project = world.constructionProject, project.payerHouseID == nil,
+              project.needsRestartPayment else { return false }
+        switch kind {
+        case .wood: return world.queenWood < project.wood
+        case .iron: return world.queenIron < project.iron
+        case .stone: return project.isNew && world.queenStone < project.masonry
+        case .craftStone:
+            return !project.isNew && level >= Balance.brickCraftMinimumSkill && world.queenBricks < project.masonry
+        default: return false
+        }
+    }
+
     func assignJobs(forecast: Bool = false, preChoiceChecked: Bool = false) {
         if !forecast && !preChoiceChecked && world.strictness == .extremelyStrict {
             resolveKnownFoodWageShortages()
@@ -336,8 +349,6 @@ extension GameEngine {
             if person.kind == .child {
                 if teacherID != nil, pupils.contains(person.id), let school {
                     var student = World.Job(kind: .student, buildingID: school.id, skill: 0)
-                    // TODO(design): pick the child's highest existing skill; ties
-                    // follow the declared skill order until study choice is specified.
                     let accelerated = (world.acceleratedChildIDs ?? []).contains(person.id)
                     let orderedSkills = person.skills.sorted {
                         $0.level == $1.level ? $0.skill.rawValue < $1.skill.rawValue : $0.level < $1.level
@@ -487,8 +498,8 @@ extension GameEngine {
                     if let building {
                         guard let outward = route(house.position, building.position),
                               outward.minutes <= Double(Balance.workStartMinute - departureMinute),
-                              let back = route(building.position, house.position) else { continue }
-                        if blocked && Balance.workStartMinute + Int(ceil(back.minutes)) > Balance.dinnerMinute { continue }
+                              let back = route(building.position, house.position),
+                              Balance.workStartMinute + Int(ceil(back.minutes)) <= Balance.dinnerMinute else { continue }
                     }
                     if kind == .market && marketOfferResource(houseIndex) == nil { continue }
                     if kind == .craftWood {
@@ -502,11 +513,13 @@ extension GameEngine {
                     if kind == .craftStone && house.stone < Balance.craftingInputPerWorker { continue }
                     let foodTask = kind == .hunting || kind == .plant || kind == .farm || kind == .market
                     // D-398/D-427 Q2: intervene each day above friendly.
-                    // TODO(implementation): check all material needs and the
-                    // D-90 strictness thresholds, not just level-one build needs.
+                    // TODO(implementation): account for other material needs
+                    // beyond level-one construction and active project restarts.
                     if workDecision == nil { workDecision = decisionStrictness() }
                     let intervenes = workDecision != .friendly
-                    let villageNeed = (kind == .wood && world.queenWood < Balance.constructionWoodPerLevel) ||
+                    let villageNeed = scarceProduct(for: kind, skill: level) != nil ||
+                        queenRestartNeeds(kind, skill: level) ||
+                        (kind == .wood && world.queenWood < Balance.constructionWoodPerLevel) ||
                         (kind == .iron && world.queenIron < Balance.constructionIronPerLevel) ||
                         (kind == .stone && world.queenStone < Balance.constructionMasonryPerLevel) ||
                         (kind == .craftWood && level >= Balance.fenceCraftMinimumSkill && farmItemDemand(.fence)) ||
@@ -564,6 +577,21 @@ extension GameEngine {
             var job = World.Job(kind: chosen.kind, buildingID: chosen.building?.id, skill: chosen.level)
             if chosen.kind == .craftWood && chosen.level >= Balance.fenceCraftMinimumSkill && farmItemDemand(.fence) { job.productFarmItem = .fence }
             if chosen.kind == .craftStone && !needsBricks && chosen.level >= Balance.grindingStoneCraftMinimumSkill && farmItemDemand(.grindingStone) { job.productFarmItem = .grindingStone }
+            if job.productFarmItem == nil {
+                let scarce = scarceProduct(for: chosen.kind, skill: chosen.level)
+                switch chosen.kind {
+                case .craftWood:
+                    if scarce == .fence { job.productFarmItem = .fence }
+                    else { job.product = scarce ?? .woodDecoration }
+                case .craftStone:
+                    if needsBricks || queenRestartNeeds(.craftStone, skill: chosen.level) { job.product = .bricks }
+                    else if scarce == .grindingStone { job.productFarmItem = .grindingStone }
+                    else { job.product = scarce ?? (chosen.level >= Balance.brickCraftMinimumSkill ? .bricks : .stoneDecoration) }
+                case .craftIron:
+                    job.product = scarce ?? (chosen.level >= Balance.nailsMinimumSkill ? .nails : .ironDecoration)
+                default: break
+                }
+            }
             if chosen.kind == .farm || [.craftWood, .craftIron, .craftStone].contains(chosen.kind) {
                 guard let building = chosen.building,
                       let output = WorkRules.output(chosen.kind == .farm ? .farm : .craft,
@@ -578,8 +606,14 @@ extension GameEngine {
                     guard world.houses[houseIndex].nails >= nails else { continue }
                     world.houses[houseIndex].wood -= Balance.craftingInputPerWorker
                     world.houses[houseIndex].nails -= nails
-                case .craftIron: world.houses[houseIndex].iron -= Balance.craftingInputPerWorker
-                case .craftStone: world.houses[houseIndex].stone -= Balance.craftingInputPerWorker
+                    job.reservedCraftInput = Balance.craftingInputPerWorker
+                    job.reservedNails = nails
+                case .craftIron:
+                    world.houses[houseIndex].iron -= Balance.craftingInputPerWorker
+                    job.reservedCraftInput = Balance.craftingInputPerWorker
+                case .craftStone:
+                    world.houses[houseIndex].stone -= Balance.craftingInputPerWorker
+                    job.reservedCraftInput = Balance.craftingInputPerWorker
                 default: break
                 }
             }
@@ -592,7 +626,23 @@ extension GameEngine {
         for i in world.people.indices.sorted(by: { world.people[$0].id < world.people[$1].id }) {
             guard !world.people[i].isDead, let job = world.people[i].job, job.kind == .craftIron else { continue }
             let tool = preferredToolDemand(for: world.people[i], craftSkill: job.skill)
-            world.people[i].job?.productTool = tool
+            if let tool {
+                world.people[i].job?.productTool = tool
+                world.people[i].job?.product = nil
+            } else if let product = world.people[i].job?.product {
+                let tool: World.ToolKind?
+                switch product {
+                case .shovel: tool = .shovel
+                case .pencil: tool = .pencil
+                case .pickaxe: tool = .pickaxe
+                case .gun: tool = .gun
+                default: tool = nil
+                }
+                if let tool {
+                    world.people[i].job?.productTool = tool
+                    world.people[i].job?.product = nil
+                }
+            }
         }
         for person in world.people.sorted(by: { $0.id < $1.id }) {
             guard !person.isDead, let job = person.job else { continue }
@@ -696,6 +746,10 @@ extension GameEngine {
                 // D-427 Q18 retains the deterministic craft product choice.
                 if let item = world.people[i].job?.productFarmItem { world.houses[h].farmItems = (world.houses[h].farmItems ?? []) + Array(repeating: item, count: amount) }
                 else if let tool = world.people[i].job?.productTool { world.houses[h].tools.append(contentsOf: repeatElement(tool, count: amount)) }
+                else if let product = world.people[i].job?.product {
+                    if product == .bricks { world.houses[h].bricks += amount }
+                    else { addNamedProductToHouse(h, product: product, amount: amount) }
+                }
                 else if world.people[i].job?.kind == .craftIron && (world.people[i].job?.skill ?? 0) >= Balance.nailsMinimumSkill { world.houses[h].nails += amount }
                 else if world.people[i].job?.kind == .craftStone && (world.people[i].job?.skill ?? 0) >= Balance.brickCraftMinimumSkill { world.houses[h].bricks += amount }
                 else { world.houses[h].goods += amount }
@@ -709,6 +763,7 @@ extension GameEngine {
             world.houses[h].iron += world.people[i].carriedUpgradeIron ?? 0
             world.houses[h].stone += world.people[i].carriedCraftStone ?? 0
             world.houses[h].farmItems = (world.houses[h].farmItems ?? []) + (world.people[i].carriedFarmItems ?? [])
+            for item in world.people[i].carriedProducts ?? [] { addNamedProductToHouse(h, product: item.product, amount: item.quantity) }
         }
         world.people[i].carriedTools = []
         world.people[i].carriedBricks = 0
@@ -716,6 +771,7 @@ extension GameEngine {
         world.people[i].carriedUpgradeIron = nil
         world.people[i].carriedCraftStone = nil
         world.people[i].carriedFarmItems = nil
+        world.people[i].carriedProducts = nil
         world.people[i].carriedAmount = 0
         world.people[i].carriedResource = nil
         settleSeller(i)
@@ -797,6 +853,8 @@ extension GameEngine {
                 if job.kind != .teacher && job.kind != .student && job.kind != .builder && job.kind != .market {
                     world.people[i].carriedResource = job.kind == .farm ? .food : .luxury
                     world.people[i].carriedAmount = job.output
+                    world.people[i].job?.reservedCraftInput = nil
+                    world.people[i].job?.reservedNails = nil
                 }
                 send(i, to: home.position, purpose: .home)
             }

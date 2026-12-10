@@ -24,6 +24,7 @@ public struct World: Codable, Sendable {
         var carriedUpgradeIron: Int? = nil
         var carriedCraftStone: Int? = nil
         var carriedFarmItems: [FarmItem]? = nil
+        var carriedProducts: [ProductSalesDay.Amount]? = nil
         var collectedToday = 0
         var collectedKind: WorkRules.ObjectKind? = nil
         var workedToday = false
@@ -76,6 +77,7 @@ public struct World: Codable, Sendable {
         var iron = 0
         var stone = 0
         var goods = 0
+        var identifiedGoods: [ProductSalesDay.Amount]? = nil
         var nails = 0
         var bricks = 0
         var farmItems: [FarmItem]? = nil
@@ -156,6 +158,9 @@ public struct World: Codable, Sendable {
         var studySkill: Skill? = nil
         var productTool: ToolKind? = nil
         var productFarmItem: FarmItem? = nil
+        var product: SoldProduct? = nil
+        var reservedCraftInput: Int? = nil
+        var reservedNails: Int? = nil
         var finished = false
         var returnMinute = Balance.dinnerMinute
     }
@@ -225,6 +230,7 @@ public struct World: Codable, Sendable {
     var queenIron = 0
     var queenStone = 0
     var queenGoods = 0
+    var queenIdentifiedGoods: [ProductSalesDay.Amount]? = nil
     var queenNails = 0
     struct QueenMarketTrip: Codable, Sendable {
         enum Phase: String, Codable, Sendable { case planned, outbound, waiting, returning, done }
@@ -296,6 +302,10 @@ public struct World: Codable, Sendable {
     var workplaceDemandStreaks: [WorkplaceDemandStreak]? = nil // D-449; nil in older saves means no streak.
     var blockedWorkplaceChoices: [BlockedWorkplaceChoice]? = nil
     var blockedWorkplaceChoicesDay: Int? = nil // D-449; nil in older saves means no streak.
+    // Missing records in older saves are unknown, not zero sales.
+    var productSalesToday: ProductSalesDay? = nil
+    var productSalesYesterday: ProductSalesDay? = nil
+    var productStockYesterday: ProductStockDay? = nil
     var queenBricks = 0
     var queenFences = 0
     var queenGrindingStones = 0
@@ -379,6 +389,7 @@ public struct World: Codable, Sendable {
         self.buildings = buildings
         self.gatherables = gatherables
         self.people = people
+        self.productSalesToday = ProductSalesDay(day: 1, amounts: [])
         // D-395: one centrally located starter coop. Use a vacant anchor.
         let coopPosition = StarterLayout.coop
         let coop = Building(id: allocateID(), name: buildingName(.chickenCoop), type: .chickenCoop, position: coopPosition)
@@ -754,15 +765,44 @@ public struct World: Codable, Sendable {
                     }.count : nil,
                     eggsIncubating: coop.eggs.filter { $0.broodyHenID != nil }.count)
             }, animals: animalViews(), resourceTotals: ResourceKind.allCases.map { kind in
-                ResourceAmount(resource: kind, amount: allMarketOffers.filter { $0.resource == kind }.reduce(0) { $0 + $1.remaining } + (kind == .food ? (marketDays ?? []).reduce(0) { $0 + $1.queenFood } : (kind == .wood ? (marketDays ?? []).reduce(0) { $0 + $1.queenWood } : (kind == .iron ? (marketDays ?? []).reduce(0) { $0 + $1.queenIron } : (kind == .stone ? (marketDays ?? []).reduce(0) { $0 + $1.queenStone } : (kind == .luxury ? ((marketDays ?? []).reduce(0) { $0 + $1.queenTools.count } + (marketDays ?? []).reduce(0) { $0 + $1.queenBricks } + (marketDays ?? []).reduce(0) { $0 + ($1.queenFarmItems?.count ?? 0) }) : 0))))) + people.reduce(0) { $0 + ($1.carriedResource == kind ? $1.carriedAmount : 0) + (kind == .wood ? ($1.carriedUpgradeWood ?? 0) : 0) + (kind == .iron ? ($1.carriedUpgradeIron ?? 0) : 0) + (kind == .stone ? ($1.carriedCraftStone ?? 0) : 0) + (kind == .luxury ? $1.tools.count + $1.carriedTools.count + $1.carriedBricks + ($1.carriedFarmItems?.count ?? 0) : 0) } + houses.reduce(kind == .food ? queenFood : (kind == .wood ? queenWood : (kind == .iron ? queenIron : (kind == .stone ? queenStone : (kind == .luxury ? queenGoods + queenNails + queenBricks + queenFences + queenGrindingStones + queenTools.count : 0))))) { total, house in
-                    switch kind {
-                    case .food: return total + house.food
-                    case .wood: return total + house.wood
-                    case .iron: return total + house.iron
-                    case .stone: return total + house.stone
-                    case .luxury: return total + house.goods + house.nails + house.bricks + house.tools.count + (house.farmItems?.count ?? 0)
-                    }
-                })
+                ResourceAmount(resource: kind, amount: resourceTotal(kind))
             }, newEvents: newEvents, latestEventID: events.last?.id ?? 0, isGameOver: gameOver, savedAt: nil)
+    }
+
+    private func resourceTotal(_ kind: ResourceKind) -> Int {
+        var total = allMarketOffers.filter { $0.resource == kind }.reduce(0) { $0 + $1.remaining }
+        for day in marketDays ?? [] {
+            switch kind {
+            case .food: total += day.queenFood
+            case .wood: total += day.queenWood
+            case .iron: total += day.queenIron
+            case .stone: total += day.queenStone
+            case .luxury:
+                total += day.queenTools.count + day.queenBricks + (day.queenFarmItems?.count ?? 0)
+                total += (day.queenProducts ?? []).reduce(0) { $0 + $1.quantity }
+            }
+        }
+        for person in people {
+            if person.carriedResource == kind { total += person.carriedAmount }
+            switch kind {
+            case .wood: total += person.carriedUpgradeWood ?? 0
+            case .iron: total += person.carriedUpgradeIron ?? 0
+            case .stone: total += person.carriedCraftStone ?? 0
+            case .luxury:
+                total += person.tools.count + person.carriedTools.count + person.carriedBricks + (person.carriedFarmItems?.count ?? 0)
+                total += (person.carriedProducts ?? []).reduce(0) { $0 + $1.quantity }
+            case .food: break
+            }
+        }
+        switch kind {
+        case .food: total += queenFood + houses.reduce(0) { $0 + $1.food }
+        case .wood: total += queenWood + houses.reduce(0) { $0 + $1.wood }
+        case .iron: total += queenIron + houses.reduce(0) { $0 + $1.iron }
+        case .stone: total += queenStone + houses.reduce(0) { $0 + $1.stone }
+        case .luxury:
+            total += queenGoods + queenNails + queenBricks + queenFences + queenGrindingStones + queenTools.count
+            total += houses.reduce(0) { $0 + $1.goods + $1.nails + $1.bricks + $1.tools.count + ($1.farmItems?.count ?? 0) }
+        }
+        return total
     }
 }

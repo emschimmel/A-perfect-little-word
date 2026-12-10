@@ -48,7 +48,24 @@ Define how workers choose or are assigned jobs.
   shortage of its products and people who want to work there but cannot obtain
   a place. Choose between upgrading and building according to which provides
   extra places soonest. Existing construction priorities and resource
-  requirements still apply (D-449–D-452).
+  requirements still apply (D-449–D-452). If both take exactly the same
+  estimated time, prefer upgrading the existing workplace (D-483).
+- If no workplace of a type exists, a shortage of its products can trigger the
+  first workplace even without an adult with the corresponding skill (D-487).
+  Existing construction priorities, resources and constraints still apply.
+- A product is scarce when yesterday's available village stock at day end is
+  lower than the quantity of that product sold yesterday. No sales alone signal
+  no shortage; existing explicit needs such as construction materials still
+  count (D-482). Count each existing identifiable product once, including
+  household and queen inventories, market reservations, goods in transit,
+  assigned tools, household reserves and coop food (D-484).
+- Preserve goods whose product identity cannot be recovered, but exclude them
+  from product-specific shortage calculations. Calculate only after a complete
+  day of identifiable data exists; do not invent history (D-485).
+- Among eligible scarce products of one workplace, produce the product with the
+  largest sales-minus-stock shortage; use the existing product order on ties.
+  This may override the first-eligible product choice, without overriding
+  eligibility or explicit requirements (D-486).
 
 ## Closed questions (D-387)
 - Assignment: each morning, in worker-ID order, the highest-scoring task wins

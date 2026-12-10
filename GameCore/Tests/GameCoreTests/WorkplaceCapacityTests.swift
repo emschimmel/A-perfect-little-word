@@ -48,7 +48,7 @@ import Testing
         #expect(e.workplaceGroupFull(.wood)) // level 1 has one place
     }
 
-    @Test func absentWorkplaceTypeIsNotFullAndClearsDemandStreak() {
+    @Test func absentWorkplaceTypeIsNotFullAndClearsDemandStreak() throws {
         let e = engine()
         e.world.buildings.removeAll { $0.type == .woodGathererOffice }
         e.world.queenWood = 0
@@ -59,6 +59,24 @@ import Testing
         #expect(!e.workplaceCapacityDemand(.wood))
         e.recordWorkplaceCapacityDemand()
         #expect(!(e.world.workplaceDemandStreaks ?? []).contains { $0.group == .wood })
+        e.world.houses.indices.forEach {
+            e.world.houses[$0].level = Balance.maximumHouseLevel
+            e.world.houses[$0].food = 100
+        }
+        e.world.people.indices.forEach { e.world.people[$0].skills = [] }
+        setSkill(e, 0, .buildingEfficiency, 5)
+        e.world.queenWood = 100; e.world.queenIron = 100; e.world.queenStone = 100
+        e.world.day = 2
+        e.world.productSalesYesterday = .init(day: 1, amounts: [.init(product: .wood, quantity: 11)])
+        e.world.productStockYesterday = .init(day: 1, amounts: [.init(product: .wood, quantity: 10)])
+        e.assignJobs()
+        let project = try #require(e.world.constructionProject)
+        #expect(project.isNew && project.building.type == .woodGathererOffice)
+        #expect(e.world.people[0].job?.buildingID == project.building.id)
+        #expect(e.world.people[0].job?.kind == .builder)
+        e.world.people[0].workedToday = true
+        e.finishConstructionDay()
+        #expect(e.workplaceBuildings(.wood).contains { $0.id == project.building.id })
     }
 
     @Test func blockedChoicesCountDistinctPeopleOnlyOnRecordedDay() {
@@ -107,7 +125,7 @@ import Testing
         #expect(e.workplaceUnfilledWorkers(.wood) == 0)
     }
 
-    @Test func demandNeedsShortageFullPlacesAndAnUnfilledWorker() {
+    @Test func demandNeedsShortageFullPlacesAndAnUnfilledWorker() throws {
         let e = engine()
         let office = wood(e)
         e.world.queenWood = 0
@@ -125,6 +143,20 @@ import Testing
         e.world.queenWood = 1_000 // no shortage
         e.world.houses.indices.forEach { e.world.houses[$0].wood = 1_000 }
         #expect(!e.workplaceCapacityDemand(.wood))
+        e.world.day = 2
+        e.world.blockedWorkplaceChoicesDay = 2
+        e.world.productSalesYesterday = .init(day: 1, amounts: [.init(product: .wood, quantity: 11)])
+        e.world.productStockYesterday = .init(day: 1, amounts: [.init(product: .wood, quantity: 10)])
+        #expect(e.workplaceCapacityDemand(.wood))
+        let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(e.world)))
+        #expect(restored.workplaceCapacityDemand(.wood))
+        e.world.productStockYesterday?.amounts[0].quantity = 11
+        #expect(!e.workplaceCapacityDemand(.wood))
+        e.world.productSalesYesterday?.amounts = []
+        e.world.productStockYesterday?.amounts = []
+        #expect(!e.workplaceCapacityDemand(.wood))
+        e.world.productSalesYesterday = nil
+        e.world.productStockYesterday = nil
         e.world.queenWood = 0
         e.world.blockedWorkplaceChoices = []
         #expect(!e.workplaceCapacityDemand(.wood)) // nobody left without a place
@@ -254,6 +286,17 @@ import Testing
         reloaded.world.queenStone = 100
         let project = try #require(reloaded.prepareConstruction(for: reloaded.world.people[0]))
         #expect(project.isNew && project.building.type == .woodGathererOffice)
+        reloaded.world.queenWood = 0
+        reloaded.world.blockedWorkplaceChoicesDay = reloaded.world.day
+        reloaded.world.blockedWorkplaceChoices = [.init(personID: reloaded.world.people[2].id, group: .wood)]
+        reloaded.world.people[0].job = .init(kind: .wood, buildingID: wood(reloaded).id, skill: 1)
+        reloaded.world.people[0].workedToday = true
+        setSkill(reloaded, 1, .buildingEfficiency, 5)
+        reloaded.world.people[1].job = .init(kind: .builder, buildingID: project.building.id, skill: 5)
+        reloaded.world.people[1].workedToday = true
+        reloaded.finishConstructionDay()
+        #expect(reloaded.workplaceBuildings(.wood).count == 2)
+        #expect(!WorkplaceCapacity.needed(reloaded.world.workplaceDemandStreaks ?? []).contains(.wood))
     }
 
     @Test func oldSaveWithoutDemandStreakStartsEmpty() throws {
@@ -472,8 +515,14 @@ import Testing
         var object = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(e.world)) as? [String: Any])
         object.removeValue(forKey: "blockedWorkplaceChoices")
         object.removeValue(forKey: "blockedWorkplaceChoicesDay")
+        object.removeValue(forKey: "productSalesToday")
+        object.removeValue(forKey: "productSalesYesterday")
+        object.removeValue(forKey: "productStockYesterday")
         let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONSerialization.data(withJSONObject: object)))
         #expect(restored.workplaceUnfilledWorkers(.wood) == 0)
+        #expect(restored.world.productSalesToday == nil)
+        #expect(restored.world.productSalesYesterday == nil)
+        #expect(restored.world.productStockYesterday == nil)
     }
 
     @Test func actualMorningAndDayEndContinueAcrossReload() throws {

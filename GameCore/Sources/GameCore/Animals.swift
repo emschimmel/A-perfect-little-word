@@ -48,12 +48,22 @@ extension GameEngine {
 
     /// D-428/D-474: the non-preferred zone costs 50% more for route choice, not walking speed.
     /// Cats and mice prefer cells next to buildings; other animals avoid them.
-    func animalRoute(_ start: GridPoint, _ end: GridPoint, prefersHouses: Bool) -> GridRoute.Route? {
+    func animalRoute(_ start: GridPoint, _ end: GridPoint, prefersHouses: Bool,
+                     roamCenter: GridPoint? = nil) -> GridRoute.Route? {
         let houseCells = [world.main.position] + world.houses.map(\.position) + world.buildings.map(\.position)
         var nextToHouse = Set<GridPoint>()
         for c in houseCells { for dx in -1...1 { for dy in -1...1 { nextToHouse.insert(GridPoint(x: c.x + dx, y: c.y + dy)) } } }
         let weight = 1 + Balance.animalHouseSideWeight
-        return GridRoute.find(from: start, to: end, blocked: blockedCells, roads: [], cellFactor: { cell in
+        var blocked = blockedCells
+        if let center = roamCenter {
+            let radius = Balance.catRoamRadius
+            for x in -(radius + 1)...(radius + 1) {
+                for y in -(radius + 1)...(radius + 1) where hypot(Double(x), Double(y)) > Double(radius) {
+                    blocked.insert(GridPoint(x: center.x + x, y: center.y + y))
+                }
+            }
+        }
+        return GridRoute.find(from: start, to: end, blocked: blocked, roads: [], cellFactor: { cell in
             nextToHouse.contains(cell) == prefersHouses ? 1 : weight
         })
     }
@@ -166,14 +176,19 @@ extension GameEngine {
                     let point = GridPoint(x: home.position.x + x, y: home.position.y + y)
                     if distance(point, home.position) <= Double(radius), !blockedCells.contains(point) || point == home.position { candidates.append(point) }
                 } }
-                let sorted = candidates.sorted { $0.x == $1.x ? $0.y < $1.y : $0.x < $1.x }
-                if !sorted.isEmpty {
-                    var stream = animalRNG(world.cats[c].id, 4)
-                    let target = sorted[Int.random(in: sorted.indices, using: &stream)]
-                    if let path = animalRoute(world.cats[c].position, target, prefersHouses: true), path.points.allSatisfy({ distance($0, home.position) <= Double(radius) }) {
+                candidates.sort { $0.x == $1.x ? $0.y < $1.y : $0.x < $1.x }
+                var stream = animalRNG(world.cats[c].id, 4)
+                candidates.shuffle(using: &stream)
+                var found = false
+                for target in candidates {
+                    if let path = animalRoute(world.cats[c].position, target, prefersHouses: true,
+                                              roamCenter: home.position) {
                         world.cats[c].journey = .init(points: path.points)
-                    } else { world.cats[c].pause = Balance.catPauseMinutes }
+                        found = true
+                        break
+                    }
                 }
+                if !found { world.cats[c].pause = Balance.catPauseMinutes }
             }
         }
         catches()

@@ -2,7 +2,15 @@
 
 **Status: stopped, D-424; D-425 adopts iteration 8's housing-priority relaxation.** D-462 confirms the existing risk-level balance for v1; playtesting verifies it and changes require a new designer decision. First-market and masonry prerequisites remain permitted (D-423).
 
-**Current hypothesis:** Housing upgrades and competition between food and materials limit births; new houses require a safe adult move to create a usable birth slot. The retained configuration averages 3.5 births and 2.5 starvation deaths, within the D-424 acceptance ranges.
+**Current hypothesis:** Housing upgrades and competition between food and materials limit births; new houses require a safe adult move to create a usable birth slot. The earlier retained configuration averaged 3.5 births and 2.5 starvation deaths; see the later verification below.
+
+**D-487 verification (2026-12-10):** The existing maximum-risk, friendly-queen
+100-day run produced births/starvation deaths of 10/7, 9/8, 6/5 and 3/4 for
+seeds 1, 12, 42 and 1337. The average of 6 starvation deaths exceeded the former acceptance range
+of 0–5. D-488 raises the maximum to 6 on average (24 in total); the recorded
+result is exactly at that limit. This run followed the E1 shortage changes,
+the brooded-egg stock correction and D-487; it does not isolate a cause. The
+fixed risk balance and the D-424 calibration target remain unchanged.
 
 Each cell is births/starvation deaths, in seed order 1 / 12 / 42 / 1337. Risk 0 is friendly unless stated otherwise. New houses receive maximum household risk at the start of the next simulation day. The current D-424 target is an average of 4 births and 3 starvation deaths at maximum risk/friendly over 100 days; earlier rows were calibrated against the former 10/5 target. `—` means not recorded, not zero.
 

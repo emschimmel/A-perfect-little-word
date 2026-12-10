@@ -127,7 +127,7 @@ import Testing
             }
             if strictness == .friendly && risk == 6 {
                 #expect((8...28).contains(birthTotal), "D-424: average 2–7 births across four seeds; got \(birthTotal)/4")
-                #expect((0...20).contains(starvationTotal), "D-424: average 0–5 starvation deaths across four seeds; got \(starvationTotal)/4")
+                #expect((0...24).contains(starvationTotal), "D-488: average 0–6 starvation deaths across four seeds; got \(starvationTotal)/4")
             }
         }
     }

@@ -114,6 +114,13 @@ extension GameEngine {
         if day > world.day {
             estimate.foodWageCredits = []
             estimate.foodWagePaidIDs = []
+            if world.productSalesToday?.day == world.day {
+                estimate.productSalesYesterday = world.productSalesToday
+                estimate.productStockYesterday = .init(day: world.day, amounts: productStocks())
+            } else {
+                estimate.productSalesYesterday = nil
+                estimate.productStockYesterday = nil
+            }
         }
         let planner = GameEngine(world: estimate)
         planner.world.minute = 0
@@ -233,11 +240,17 @@ extension GameEngine {
             if world.houses[i].vacantSince == nil { world.houses[i].vacantSince = now }
             guard let since = world.houses[i].vacantSince, now - since >= Balance.houseVacancyMinutes else { continue }
             let house = world.houses.remove(at: i)
+            for c in world.cats.indices where world.cats[c].homeID == house.id {
+                world.cats[c].position = house.position
+            }
             world.queenFood += house.food
             world.queenWood += house.wood
             world.queenIron += house.iron
             world.queenStone += house.stone
             world.queenGoods += house.goods
+            for item in house.identifiedGoods ?? [] {
+                adjustProducts(&world.queenIdentifiedGoods, product: item.product, amount: item.quantity)
+            }
             world.queenNails += house.nails
             world.queenBricks += house.bricks
             world.queenFences += (house.farmItems ?? []).filter { $0 == .fence }.count

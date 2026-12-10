@@ -202,6 +202,24 @@ import Testing
         #expect(e.world.people[2].carriedTools == [.pickaxe])
         #expect(e.world.houses[1].budget == startingBudget - 300)
         #expect(e.world.marketDay?.offers.first?.remaining == 1)
+        #expect(e.world.productSalesToday?.amounts.first(where: { $0.product == .pickaxe })?.quantity == 1)
+        #expect(e.productStocks().first(where: { $0.product == .pickaxe })?.quantity == 2)
+        e.world.houses[0].goods = 7
+        e.world.houses[0].identifiedGoods = [.init(product: .furniture, quantity: 2)]
+        e.world.queenGoods = 1
+        e.world.queenIdentifiedGoods = [.init(product: .furniture, quantity: 1)]
+        e.world.people[2].carriedProducts = [.init(product: .furniture, quantity: 3)]
+        e.world.marketDay?.queenProducts = [.init(product: .furniture, quantity: 4)]
+        #expect(e.productStocks().first(where: { $0.product == .furniture })?.quantity == 10)
+        e.world.houses[0].tools = []
+        e.world.houses[0].goods = 3
+        e.world.houses[0].identifiedGoods = [.init(product: .woodDecoration, quantity: 3)]
+        e.prepareMarketDay()
+        #expect(e.world.marketDay?.offers.first?.product == .woodDecoration)
+        #expect(e.world.houses[0].goods == 0)
+        e.releaseMarketReservation(for: 0)
+        #expect(e.world.people[0].carriedProducts?.first?.quantity == 3)
+        #expect(e.productStocks().first(where: { $0.product == .woodDecoration })?.quantity == 3)
     }
     @Test func craftspersonProducesNeededTools() {
         var w = World(seed: 5)
@@ -227,15 +245,32 @@ import Testing
         for i in 2..<w.people.count { w.people[i].isDead = true }
         w.houses[0].food = 100
         w.houses[0].iron = 10
+        w.day = 2
+        w.productSalesYesterday = .init(day: 1, amounts: [
+            .init(product: .nails, quantity: 3), .init(product: .pickaxe, quantity: 5),
+            .init(product: .gun, quantity: 5)
+        ])
+        w.productStockYesterday = .init(day: 1, amounts: [])
         let restored = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(w))
         for world in [w, restored] {
             let e = GameEngine(world: world)
+            #expect(e.scarceProduct(for: .craftIron, skill: 16) == .pickaxe)
+            #expect(e.scarceProduct(for: .craftIron, skill: 10) == .nails)
             e.assignJobs()
 
             #expect(e.world.people[0].job?.kind == .craftIron)
             #expect(e.world.people[1].job?.kind == .hunting)
             #expect(e.world.people[0].job?.productTool == .gun)
+            #expect(e.world.people[0].job?.reservedCraftInput == Balance.craftingInputPerWorker)
+            #expect(e.productStocks().first(where: { $0.product == .iron })?.quantity == Balance.craftingInputPerWorker)
+            let resumed = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(e.world)))
+            #expect(resumed.productStocks().first(where: { $0.product == .iron })?.quantity == Balance.craftingInputPerWorker)
         }
+        w.people[0].skills = [.init(skill: .ironWorking, level: 16)]
+        w.people[1].skills = []
+        let e = GameEngine(world: w)
+        e.assignJobs()
+        #expect(e.world.people[0].job?.productTool == .pickaxe)
     }
 
     @Test func competingCraftersPrioritizeTheirHouseholdWorkToolsAfterReload() throws {

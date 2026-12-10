@@ -116,7 +116,7 @@ extension GameEngine {
         }
         let offered = world.allMarketOffers.filter { offer in
             offer.houseID != houseID && offer.resource == resource &&
-                (resource != .luxury || (offer.tool == nil && offer.farmItem == nil))
+                (resource != .luxury || (offer.tool == nil && offer.farmItem == nil && offer.product == nil))
         }.reduce(0) { $0 + $1.remaining }
         let stock = householdStock + offered
         let remaining = max(0, missing - stock)
@@ -277,8 +277,13 @@ extension GameEngine {
         }
         // D-425: keep inputs for housing when a new house can free a slot.
         if housingDemand() && newHouseCanFreeSlot() { return nil }
-        // D-427 Q7/D-449–D-452: workplaces are built or upgraded by sustained need.
-        for group in workplaceGroupsInOrder(WorkplaceCapacity.needed(world.workplaceDemandStreaks ?? [])) {
+        // D-487: a missing type needs no full workplace or blocked worker.
+        let missing = Set(WorkplaceGroup.allCases.filter {
+            workplaceBuildings($0).isEmpty && workplaceProductShortage($0)
+        })
+        let needed = WorkplaceCapacity.needed(world.workplaceDemandStreaks ?? []).union(missing)
+        // D-427 Q7/D-449–D-452: additional capacity requires sustained need.
+        for group in workplaceGroupsInOrder(needed) {
             if let project = prepareCapacityProject(group, builderLevel: level, reachable: reachable) { return project }
         }
         // D-427 Q6: otherwise upgrade the lowest-level workplace first.
@@ -328,6 +333,10 @@ extension GameEngine {
         } else if let i = world.buildings.firstIndex(where: { $0.id == project.building.id }) {
             world.buildings[i].level = project.targetLevel
             world.buildings[i].craftSkillGains = project.skillGains
+        }
+        if project.isNew || Balance.workerCapacity(level: project.targetLevel) > Balance.workerCapacity(level: project.building.level),
+           let group = WorkplaceGroup.allCases.first(where: { $0.buildingTypes.contains(project.building.type) }) {
+            world.workplaceDemandStreaks?.removeAll { $0.group == group }
         }
         world.constructionProject = world.deferredConstructionProject
         world.deferredConstructionProject = nil

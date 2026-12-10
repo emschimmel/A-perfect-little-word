@@ -158,6 +158,14 @@ extension GameEngine {
             world.queenStone += days[i].queenStone; days[i].queenStone = 0
             world.queenTools.append(contentsOf: days[i].queenTools); days[i].queenTools = []
             world.queenBricks += days[i].queenBricks; days[i].queenBricks = 0
+            for item in days[i].queenProducts ?? [] {
+                if item.product == .nails { world.queenNails += item.quantity }
+                else {
+                    world.queenGoods += item.quantity
+                    adjustProducts(&world.queenIdentifiedGoods, product: item.product, amount: item.quantity)
+                }
+            }
+            days[i].queenProducts = []
             world.queenFences += (days[i].queenFarmItems ?? []).filter { $0 == .fence }.count
             world.queenGrindingStones += (days[i].queenFarmItems ?? []).filter { $0 == .grindingStone }.count
             days[i].queenFarmItems = []

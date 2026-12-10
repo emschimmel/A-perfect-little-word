@@ -79,6 +79,8 @@ public final class GameEngine {
                 world.minute = Balance.minutesPerDay - 1
                 let unpaidWageForecast = forecastUnpaidWages(for: world.day + 1)
                 endWorkDay()
+                let completedProductStock = world.productSalesToday?.day == world.day
+                    ? World.ProductStockDay(day: world.day, amounts: productStocks()) : nil
                 let pending = (world.marketDays ?? []).compactMap { day -> World.MarketDay? in
                     let offers = day.offers.filter { offer in
                         world.people.contains {
@@ -97,6 +99,9 @@ public final class GameEngine {
                 finishBuildingUseDay()
                 finishConstructionDay()
                 world.queenSpentToday = 0
+                world.productSalesYesterday = world.productSalesToday?.day == world.day ? world.productSalesToday : nil
+                world.productStockYesterday = completedProductStock
+                world.productSalesToday = .init(day: world.day + 1, amounts: [])
                 world.day += 1
                 world.minute = 0
                 world.morningFoodWagePlan = nil

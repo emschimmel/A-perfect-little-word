@@ -84,6 +84,8 @@ import Testing
         let other = world.coops[0].animals.last { $0.kind == .hen }!
         world.coops[0].eggs = [.init(id: world.nextID, motherID: other.id, broodyHenID: hen.id, hatchDay: world.day + Balance.broodDays)]
         let engine = GameEngine(world: world)
+        let totalFood = world.queenFood + world.houses.reduce(0) { $0 + $1.food }
+        #expect(engine.productStocks().first(where: { $0.product == .food })?.quantity == totalFood)
         engine.world.day += Balance.broodDays - 1
         engine.startCoopDay()
         #expect(engine.world.coops[0].animals.count == 5)

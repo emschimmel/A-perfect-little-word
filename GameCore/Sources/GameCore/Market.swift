@@ -1,6 +1,26 @@
 import Foundation
 
 extension World {
+    enum SoldProduct: String, Codable, Sendable, CaseIterable {
+        case food, wood, iron, stone, bricks, nails, shovel, pencil, pickaxe, gun, fence, grindingStone
+        case furniture, woodDecoration, ironDecoration, stoneDecoration
+    }
+
+    struct ProductSalesDay: Codable, Sendable, Equatable {
+        struct Amount: Codable, Sendable, Equatable {
+            var product: SoldProduct
+            var quantity: Int
+        }
+
+        var day: Int
+        var amounts: [Amount]
+    }
+
+    struct ProductStockDay: Codable, Sendable, Equatable {
+        var day: Int
+        var amounts: [ProductSalesDay.Amount]
+    }
+
     struct MarketProject: Codable, Sendable {
         var building: Building
         var workUnits = 0
@@ -18,6 +38,7 @@ extension World {
         var price: Int
         var tool: ToolKind? = nil
         var farmItem: FarmItem? = nil
+        var product: SoldProduct? = nil
         var stall: Int? = nil // D-433: 0..<4 priority (food, wood, stone, iron), 4..<10 free
         var arrivedAt: Double? = nil
     }
@@ -37,14 +58,27 @@ extension World {
         var queenTools: [ToolKind] = []
         var queenBricks = 0
         var queenFarmItems: [FarmItem]? = nil
+        var queenProducts: [ProductSalesDay.Amount]? = nil
     }
 }
 
 extension GameEngine {
-    // TODO(design): Which non-food materials must be reserved for household needs?
+    func recordProductSale(_ offer: World.MarketOffer, quantity: Int) {
+        guard quantity > 0, var sales = world.productSalesToday, sales.day == world.day else { return }
+        guard let product = product(of: offer) else { return }
+        if let index = sales.amounts.firstIndex(where: { $0.product == product }) {
+            sales.amounts[index].quantity += quantity
+        } else {
+            sales.amounts.append(.init(product: product, quantity: quantity))
+            sales.amounts.sort { $0.product.rawValue < $1.product.rawValue }
+        }
+        world.productSalesToday = sales
+    }
+
     func emitTrade(_ offer: World.MarketOffer, quantity: Int, buyer: World.Person?, market: World.Building) {
+        recordProductSale(offer, quantity: quantity)
         let seller = world.people.first { $0.id == offer.sellerID }
-        let item = offer.tool?.rawValue ?? offer.farmItem?.rawValue ?? offer.resource.rawValue
+        let item = offer.tool?.rawValue ?? offer.farmItem?.rawValue ?? offer.product?.rawValue ?? offer.resource.rawValue
         var facts = buildingFacts(market)
         facts.append(EventFact(key: "seller", text: seller?.name, number: nil, entityID: offer.sellerID))
         facts.append(EventFact(key: "buyer", text: buyer?.name ?? "queen", number: nil, entityID: buyer?.id))
@@ -54,6 +88,7 @@ extension GameEngine {
         emit(.marketTrade, severity: .low, details: facts)
     }
 
+    // TODO(design): Which non-food materials must be reserved for household needs?
     func marketOfferResource(_ house: Int) -> (ResourceKind, Int)? {
         let h = world.houses[house]
         let need = world.people.filter { !$0.isDead && $0.homeID == h.id }.reduce(0) {
@@ -86,6 +121,8 @@ extension GameEngine {
         if iron > 0 { return (.iron, iron) }
         let stone = max(0, h.stone - craftStoneReserve(h))
         if stone > 0 { return (.stone, stone) }
+        if h.nails > 0 { return (.luxury, h.nails) }
+        if let item = (h.identifiedGoods ?? []).first(where: { $0.quantity > 0 }) { return (.luxury, item.quantity) }
         return nil
     }
 
@@ -130,7 +167,7 @@ extension GameEngine {
         let offers = world.allMarketOffers.filter { $0.houseID == house.id }
         let offeredWood = offers.filter { $0.resource == .wood }.reduce(0) { $0 + $1.remaining }
         let offeredIron = offers.filter { $0.resource == .iron }.reduce(0) { $0 + $1.remaining }
-        let offeredBricks = offers.filter { $0.resource == .luxury && $0.tool == nil && $0.farmItem == nil }.reduce(0) { $0 + $1.remaining }
+        let offeredBricks = offers.filter { $0.resource == .luxury && $0.tool == nil && $0.farmItem == nil && $0.product == nil }.reduce(0) { $0 + $1.remaining }
         return (max(0, required.wood - house.wood - offeredWood - people.reduce(0) { $0 + ($1.carriedUpgradeWood ?? 0) }),
                 max(0, required.iron - house.iron - offeredIron - people.reduce(0) { $0 + ($1.carriedUpgradeIron ?? 0) }),
                 max(0, required.bricks - house.bricks - offeredBricks - people.reduce(0) { $0 + $1.carriedBricks }))
@@ -261,6 +298,10 @@ extension GameEngine {
                 return count > reserve
             } : nil
             let farmItem = resource == .luxury && tool == nil ? world.houses[h].farmItems?.first : nil
+            let reservedBricks = world.houses[h].food >= world.people.filter { !$0.isDead && $0.homeID == world.houses[h].id }.reduce(0, { $0 + ($1.kind == .adult ? Balance.adultFoodPerDay : Balance.childFoodPerDay) })
+                ? (upgradeRequirements(world.houses[h])?.bricks ?? 0) : 0
+            let named: World.SoldProduct? = resource == .luxury && tool == nil && farmItem == nil && world.houses[h].bricks <= reservedBricks
+                ? (world.houses[h].nails > 0 ? .nails : world.houses[h].identifiedGoods?.first(where: { $0.quantity > 0 })?.product) : nil
             switch resource {
             case .food: world.houses[h].food -= amount
             case .wood: world.houses[h].wood -= amount
@@ -268,6 +309,13 @@ extension GameEngine {
             case .stone: world.houses[h].stone -= amount
             case .luxury:
                 if let farmItem { world.houses[h].farmItems?.removeAll { $0 == farmItem } }
+                else if let named {
+                    if named == .nails { world.houses[h].nails -= amount }
+                    else {
+                        world.houses[h].goods -= amount
+                        adjustProducts(&world.houses[h].identifiedGoods, product: named, amount: -amount)
+                    }
+                }
                 else if tool == nil { world.houses[h].bricks -= amount }
                 else {
                     for _ in 0..<amount {
@@ -276,9 +324,10 @@ extension GameEngine {
                 }
             }
             let level = max(Balance.minimumWorkSkill, skill(world.people[i], .trading))
-            let basePrice = resource == .luxury ? (farmItem?.price ?? (tool == nil ? Balance.brickBasePrice : Balance.toolBasePrice)) : Balance.basicMarketPrice
+            let namedPrice = named == .nails ? Balance.nailBasePrice : (named == .furniture ? Balance.furnitureBasePrice : Balance.decorationBasePrice)
+            let basePrice = resource == .luxury ? (farmItem?.price ?? (named != nil ? namedPrice : (tool == nil ? Balance.brickBasePrice : Balance.toolBasePrice))) : Balance.basicMarketPrice
             let price = (basePrice * (Balance.marketPriceScale + max(0, level - 1)) + Balance.marketPriceScale / 2) / Balance.marketPriceScale
-            offers.append(.init(sellerID: world.people[i].id, houseID: world.houses[h].id, resource: resource, remaining: amount, price: price, tool: tool, farmItem: farmItem))
+            offers.append(.init(sellerID: world.people[i].id, houseID: world.houses[h].id, resource: resource, remaining: amount, price: price, tool: tool, farmItem: farmItem, product: named))
         }
         guard !offers.isEmpty else { return }
         var close = Balance.dinnerMinute
@@ -527,6 +576,7 @@ extension GameEngine {
                 case .luxury:
                     if let tool = day.offers[i].tool { day.queenTools.append(tool) }
                     else if let item = day.offers[i].farmItem { day.queenFarmItems = (day.queenFarmItems ?? []) + [item] }
+                    else if let product = day.offers[i].product { adjustProducts(&day.queenProducts, product: product, amount: 1) }
                     else { day.queenBricks += 1 }
                 }
             }
@@ -577,6 +627,7 @@ extension GameEngine {
         case .luxury:
             if let tool = item.tool { world.houses[h].tools.append(contentsOf: repeatElement(tool, count: item.remaining)) }
             else if let farmItem = item.farmItem { world.houses[h].farmItems = (world.houses[h].farmItems ?? []) + Array(repeating: farmItem, count: item.remaining) }
+            else if let product = item.product { addNamedProductToHouse(h, product: product, amount: item.remaining) }
             else { world.houses[h].bricks += item.remaining }
         }
         creditHouseholdBudget(houseID: world.houses[h].id, amount: item.proceeds)
@@ -668,6 +719,8 @@ extension GameEngine {
                         world.houses[h].tools.append(contentsOf: repeatElement(tool, count: offer.remaining))
                     } else if let item = offer.farmItem {
                         world.houses[h].farmItems = (world.houses[h].farmItems ?? []) + Array(repeating: item, count: offer.remaining)
+                    } else if let product = offer.product {
+                        addNamedProductToHouse(h, product: product, amount: offer.remaining)
                     } else {
                         world.houses[h].bricks += offer.remaining
                     }
@@ -689,6 +742,8 @@ extension GameEngine {
                         world.people[i].carriedTools.append(contentsOf: repeatElement(tool, count: offer.remaining))
                     } else if let item = offer.farmItem {
                         world.people[i].carriedFarmItems = (person.carriedFarmItems ?? []) + Array(repeating: item, count: offer.remaining)
+                    } else if let product = offer.product {
+                        adjustProducts(&world.people[i].carriedProducts, product: product, amount: offer.remaining)
                     } else {
                         world.people[i].carriedBricks += offer.remaining
                     }
@@ -746,7 +801,7 @@ extension GameEngine {
             case .wood: return (shortfall?.wood ?? 0) > 0
             case .iron: return (shortfall?.iron ?? 0) > 0
             case .stone: return craftStoneShortfall(house) > 0
-            case .luxury: return offer.tool == nil && offer.farmItem == nil && (shortfall?.bricks ?? 0) > 0
+            case .luxury: return offer.tool == nil && offer.farmItem == nil && offer.product == nil && (shortfall?.bricks ?? 0) > 0
             default: return false
             }
         }
@@ -798,7 +853,7 @@ extension GameEngine {
                     guard missing > 0 else { break }
                     let available = day.offers.indices.filter { index in
                         let offer = day.offers[index]
-                        return offer.resource == resource && (resource != .luxury || (offer.tool == nil && offer.farmItem == nil)) &&
+                        return offer.resource == resource && (resource != .luxury || (offer.tool == nil && offer.farmItem == nil && offer.product == nil)) &&
                             offer.houseID != world.houses[h].id && offer.remaining > 0 && offer.price <= max(0, availableMoney() - reserve) && sellerPresent(offer, market: market)
                     }
                     guard let price = available.map({ day.offers[$0].price }).min() else { break }

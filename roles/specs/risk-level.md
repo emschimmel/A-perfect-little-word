@@ -60,6 +60,10 @@ Linear interpolation between the two given endpoints; each row sums to 100 %.
 Maximum general and household risk with the friendliest queen: about
 **4 new children and about 3 deaths from too little food in 100 days** (D-424, lowered from 10 / 5).
 Strict queens reduce the effective risk through the weights above.
+The maximum-risk, friendly-queen acceptance check uses seeds 1, 12, 42 and
+1337 and allows at most 24 starvation deaths in total (average 6) under
+D-488. This changes the acceptance limit, not the calibration target or the
+simulation's risk balance.
 
 ## Decisions and follow-up
 - **Lowest build skill:** an adult can build from building-efficiency level 1

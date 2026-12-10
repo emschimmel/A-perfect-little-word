@@ -377,6 +377,11 @@ import Testing
         world.people[1].isDead = true
         world.houses[0].budget = 0
         let houseID = world.houses[0].id
+        let entrance = world.houses[0].position
+        let catID = world.cats.first { $0.homeID == houseID }!.id
+        let catIndex = world.cats.firstIndex { $0.id == catID }!
+        world.cats[catIndex].position = GridPoint(x: entrance.x + 2, y: entrance.y)
+        world.cats[catIndex].journey = .init(points: [world.cats[catIndex].position, entrance])
         let engine = GameEngine(world: world)
         engine.world.houses[0].housingTaxDebt = 2
         engine.world.houses[0].vacantSince = -Balance.houseVacancyMinutes
@@ -384,6 +389,10 @@ import Testing
         engine.updateVacantHouses()
         #expect(!engine.world.houses.contains { $0.id == houseID })
         #expect(engine.world.queenEarned == earnedBeforeCollapse)
+        let cat = engine.world.cats.first { $0.id == catID }!
+        #expect(cat.position == entrance)
+        #expect(cat.homeID == world.houses[1].id && cat.rehoming)
+        #expect(cat.journey?.points.first == entrance)
     }
 
     @Test func exemptionPlanningUsesSeededTieBreaks() {
