@@ -44,6 +44,11 @@ extension World {
         var group: WorkplaceGroup
         var days: Int
     }
+
+    struct BlockedWorkplaceChoice: Codable, Sendable, Equatable {
+        var personID: ID
+        var group: WorkplaceGroup
+    }
 }
 
 enum WorkplaceCapacity {
@@ -102,19 +107,9 @@ extension GameEngine {
         }
     }
 
-    /// TODO(implementation): this is a skill-based proxy, not the D-451 desire
-    /// captured by the morning choice. D-387 also considers needs, eligibility,
-    /// queen intervention and seeded ties. Record rejected choices there instead.
     func workplaceUnfilledWorkers(_ group: WorkplaceGroup) -> Int {
-        let workKinds = WorkplaceGroup.allCases.map(\.skill)
-        return world.people.filter { person in
-            guard !person.isDead, person.kind == .adult, person.homeID != nil,
-                  skill(person, group.skill) >= Balance.minimumWorkSkill else { return false }
-            if let job = person.job, group.workKinds.contains(job.kind), job.buildingID != nil { return false }
-            if person.job == nil { return true }
-            let best = workKinds.map { skill(person, $0) }.max() ?? 0
-            return skill(person, group.skill) == best
-        }.count
+        guard world.blockedWorkplaceChoicesDay == world.day else { return 0 }
+        return Set((world.blockedWorkplaceChoices ?? []).filter { $0.group == group }.map(\.personID)).count
     }
 
     /// TODO(implementation): furniture and decorative-goods demand still needs

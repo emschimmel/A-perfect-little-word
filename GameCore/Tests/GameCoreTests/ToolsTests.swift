@@ -238,6 +238,36 @@ import Testing
         }
     }
 
+    @Test func competingCraftersPrioritizeTheirHouseholdWorkToolsAfterReload() throws {
+        var w = World(seed: 125)
+        w.firstMarketEligibleDay = nil
+        let huntingOffice = try #require(w.buildings.first { $0.type == .huntingOffice })
+        let forge = World.Building(id: w.nextID, name: "Forge", type: .forge,
+                                   position: GridPoint(x: 4, y: 1), level: 6)
+        w.nextID += 1
+        w.buildings = [forge, huntingOffice]
+        w.people[0].skills = [.init(skill: .ironWorking, level: 16)]
+        w.people[1].skills = [.init(skill: .farming, level: 1)]
+        w.people[2].skills = [.init(skill: .ironWorking, level: 16)]
+        w.people[3].skills = [.init(skill: .hunting, level: 1)]
+        for i in w.houses.indices {
+            w.houses[i].food = 100
+            w.houses[i].iron = Balance.craftingInputPerWorker
+        }
+        let restored = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(w))
+        let engines = [GameEngine(world: w), GameEngine(world: restored)]
+        for engine in engines {
+            engine.assignJobs()
+            #expect(engine.world.people[0].job?.kind == .craftIron)
+            #expect(engine.world.people[2].job?.kind == .craftIron)
+            #expect(engine.world.people[1].job?.kind == .plant)
+            #expect(engine.world.people[3].job?.kind == .hunting)
+            #expect(engine.world.people[0].job?.productTool == .shovel)
+            #expect(engine.world.people[2].job?.productTool == .gun)
+        }
+        #expect(engines[0].world.rng == engines[1].world.rng)
+    }
+
     @Test func strictQueenDoesNotOverrideForToolDemand() {
         var w = World(seed: 11)
         w.firstMarketEligibleDay = nil

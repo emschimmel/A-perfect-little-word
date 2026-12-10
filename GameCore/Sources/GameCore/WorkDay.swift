@@ -85,6 +85,10 @@ extension GameEngine {
     }
 
     func assignJobs(forecast: Bool = false) {
+        if !forecast {
+            world.blockedWorkplaceChoicesDay = world.day
+            world.blockedWorkplaceChoices = []
+        }
         func decisionStrictness() -> QueenStrictness {
             forecast ? world.strictness : queenDecisionStrictness()
         }
@@ -455,6 +459,7 @@ extension GameEngine {
                 let score: Int
                 let ordinaryScore: Int
                 let level: Int
+                let blocked: Bool
             }
             var candidates: [Candidate] = []
             var workDecision: QueenStrictness?
@@ -465,15 +470,20 @@ extension GameEngine {
                    world.gatherables.filter({ $0.kind == object }).count < Balance.objectsPerWorkday { continue }
                 let buildings = world.buildings.filter { building in
                     workplaceType(kind).contains(building.type) &&
-                    (kind != .market || building.id == closestMarket(to: house.position)?.id) &&
-                    (kind == .market || world.people.filter { $0.job?.buildingID == building.id && $0.job?.kind != .student }.count < Balance.workerCapacity(level: building.level))
+                    (kind != .market || building.id == closestMarket(to: house.position)?.id)
                 }
                 let possible = kind == .plant ? [nil] : buildings.map { Optional($0) }
                 for building in possible {
+                    let blocked = building.map { building in
+                        kind != .market && world.people.filter {
+                            $0.job?.buildingID == building.id && $0.job?.kind != .student
+                        }.count >= Balance.workerCapacity(level: building.level)
+                    } ?? false
                     if let building {
                         guard let outward = route(house.position, building.position),
                               outward.minutes <= Double(Balance.workStartMinute - departureMinute),
-                              route(building.position, house.position) != nil else { continue }
+                              let back = route(building.position, house.position) else { continue }
+                        if blocked && Balance.workStartMinute + Int(ceil(back.minutes)) > Balance.dinnerMinute { continue }
                     }
                     if kind == .market && marketOfferResource(houseIndex) == nil { continue }
                     if kind == .craftWood {
@@ -499,36 +509,53 @@ extension GameEngine {
                     let need: WorkRules.Need = hungry && foodTask ? .survival : (intervenes && villageNeed ? .village : .household)
                     let score = WorkRules.score(need, queenIntervenes: intervenes)
                     let ordinaryNeed: WorkRules.Need = hungry && foodTask ? .survival : .household
-                    candidates.append(Candidate(kind: kind, building: building, score: score, ordinaryScore: WorkRules.score(ordinaryNeed, queenIntervenes: false), level: level))
+                    candidates.append(Candidate(kind: kind, building: building, score: score, ordinaryScore: WorkRules.score(ordinaryNeed, queenIntervenes: false), level: level, blocked: blocked))
                 }
             }
-            guard let bestScore = candidates.map(\.score).max() else { continue }
-            var scoreMatches = candidates.filter { $0.score == bestScore }
             let priorityMaterials = maximumHousingPriority() ? newHouseMaterialShortfall() : nil
-            let neededMaterialCandidates = candidates.filter { candidate in
-                (candidate.kind == .wood && (priorityMaterials?.wood ?? 0) > 0) ||
-                (candidate.kind == .iron && (priorityMaterials?.iron ?? 0) > 0) ||
-                (candidate.kind == .stone && (priorityMaterials?.stone ?? 0) > 0)
+            func choose(_ pool: [Candidate]) -> Candidate? {
+                guard let bestScore = pool.map(\.score).max() else { return nil }
+                var scoreMatches = pool.filter { $0.score == bestScore }
+                let neededMaterialCandidates = pool.filter { candidate in
+                    (candidate.kind == .wood && (priorityMaterials?.wood ?? 0) > 0) ||
+                    (candidate.kind == .iron && (priorityMaterials?.iron ?? 0) > 0) ||
+                    (candidate.kind == .stone && (priorityMaterials?.stone ?? 0) > 0)
+                }
+                if !neededMaterialCandidates.isEmpty {
+                    scoreMatches = neededMaterialCandidates
+                } else if protectFoodProducer, scoreMatches.contains(where: { [.hunting, .plant, .farm].contains($0.kind) }) {
+                    scoreMatches = scoreMatches.filter { [.hunting, .plant, .farm].contains($0.kind) }
+                } else if !hungry, needsUpgradeWood, scoreMatches.contains(where: { $0.kind == .wood }) {
+                    scoreMatches = scoreMatches.filter { $0.kind == .wood }
+                } else if !hungry, canCraftBricks, scoreMatches.contains(where: { $0.kind == .craftStone }) {
+                    scoreMatches = scoreMatches.filter { $0.kind == .craftStone }
+                }
+                let bestSkill = scoreMatches.map(\.level).max()!
+                let tied = scoreMatches.filter { $0.level == bestSkill }.sorted {
+                    ($0.building?.id ?? 0) < ($1.building?.id ?? 0)
+                }
+                return tied[Int.random(in: tied.indices, using: &world.rng)]
             }
-            if !neededMaterialCandidates.isEmpty {
-                // D-421: at maximum risk, missing housing materials outrank
-                // food and other tasks. Skill and seeded tie-breaks still apply.
-                scoreMatches = neededMaterialCandidates
-            } else if protectFoodProducer, scoreMatches.contains(where: { [.hunting, .plant, .farm].contains($0.kind) }) {
-                scoreMatches = scoreMatches.filter { [.hunting, .plant, .farm].contains($0.kind) }
-            } else if !hungry, needsUpgradeWood, scoreMatches.contains(where: { $0.kind == .wood }) {
-                // D-415: the household's upgrade takes precedence over village needs.
-                scoreMatches = scoreMatches.filter { $0.kind == .wood }
-            } else if !hungry, canCraftBricks, scoreMatches.contains(where: { $0.kind == .craftStone }) {
-                scoreMatches = scoreMatches.filter { $0.kind == .craftStone }
+            let available = candidates.filter { !$0.blocked }
+            // A free place in the same field is a closer-workplace fallback, not
+            // unmet demand for an additional place.
+            let preferredPool = candidates.filter { candidate in
+                guard candidate.blocked, let group = WorkplaceGroup.allCases.first(where: { $0.workKinds.contains(candidate.kind) }) else { return true }
+                return !available.contains { group.workKinds.contains($0.kind) }
             }
-            let bestSkill = scoreMatches.map(\.level).max()!
-            let tied = scoreMatches.filter { $0.level == bestSkill }.sorted {
-                ($0.building?.id ?? 0) < ($1.building?.id ?? 0)
+            guard let preferred = choose(preferredPool) else { continue }
+            let chosen: Candidate
+            if preferred.blocked {
+                if !forecast, let group = WorkplaceGroup.allCases.first(where: { $0.workKinds.contains(preferred.kind) }) {
+                    world.blockedWorkplaceChoices?.append(.init(personID: person.id, group: group))
+                }
+                guard let fallback = choose(available) else { continue }
+                chosen = fallback
+            } else {
+                chosen = preferred
             }
-            let chosen = tied[Int.random(in: tied.indices, using: &world.rng)]
-            let ordinaryBest = candidates.map(\.ordinaryScore).max()!
-            let ordinarySkill = candidates.filter { $0.ordinaryScore == ordinaryBest }.map(\.level).max()!
+            let ordinaryBest = available.map(\.ordinaryScore).max()!
+            let ordinarySkill = available.filter { $0.ordinaryScore == ordinaryBest }.map(\.level).max()!
             var job = World.Job(kind: chosen.kind, buildingID: chosen.building?.id, skill: chosen.level)
             if chosen.kind == .craftWood && chosen.level >= Balance.fenceCraftMinimumSkill && farmItemDemand(.fence) { job.productFarmItem = .fence }
             if chosen.kind == .craftStone && !needsBricks && chosen.level >= Balance.grindingStoneCraftMinimumSkill && farmItemDemand(.grindingStone) { job.productFarmItem = .grindingStone }

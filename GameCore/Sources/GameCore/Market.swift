@@ -494,7 +494,7 @@ extension GameEngine {
                 units.append(contentsOf: repeatElement(i, count: day.offers[i].remaining))
             }
             units.shuffle(using: &world.rng)
-            let owed = world.people.filter { !$0.isDead && $0.workedToday && ($0.job?.kind == .teacher || $0.job?.kind == .builder) }.count * Balance.foodWage
+            let owed = outstandingPlannedFoodWages
             if world.queenFood < Balance.mealsPerDay * (owed + Balance.queenFoodPerDay / Balance.mealsPerDay) {
                 units = units.filter { day.offers[$0].resource == .food } + units.filter { day.offers[$0].resource != .food }
             }

@@ -54,6 +54,11 @@ public struct World: Codable, Sendable {
         var amount: Int
     }
 
+    struct MorningFoodWagePlan: Codable, Sendable {
+        var day: Int
+        var personIDs: [ID]
+    }
+
     struct SkillProgress: Codable, Sendable {
         var skill: Skill
         var progress: Int
@@ -212,6 +217,7 @@ public struct World: Codable, Sendable {
     var foodWagePaidIDs: [ID]? = nil
     var foodWageCredits: [HouseholdFoodWageCredit]? = nil
     var foodWageProhibitions: [FoodWageProfessionProhibition]? = nil
+    var morningFoodWagePlan: MorningFoodWagePlan? = nil
     var queenDinnerPaidDay: Int? = nil
     var queenSpent = 0
     var queenSpentToday = 0
@@ -288,6 +294,8 @@ public struct World: Codable, Sendable {
     var constructionProject: ConstructionProject? = nil
     var deferredConstructionProject: ConstructionProject? = nil // D-421: paused without cancellation.
     var workplaceDemandStreaks: [WorkplaceDemandStreak]? = nil // D-449; nil in older saves means no streak.
+    var blockedWorkplaceChoices: [BlockedWorkplaceChoice]? = nil
+    var blockedWorkplaceChoicesDay: Int? = nil // D-449; nil in older saves means no streak.
     var queenBricks = 0
     var queenFences = 0
     var queenGrindingStones = 0

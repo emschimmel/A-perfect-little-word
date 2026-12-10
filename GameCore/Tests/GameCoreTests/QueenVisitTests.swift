@@ -71,6 +71,34 @@ import Testing
         #expect(engine.world.queenMarketTrip?.phase == .outbound)
     }
 
+    @Test func nineOClockVisitRollUsesSavedRandomnessOnlyOnce() throws {
+        for seed in 0..<32 {
+            let engine = GameEngine(seed: 55)
+            engine.world.minute = 9 * 60 - 1
+            engine.world.rng = SplitMix64(seed: UInt64(seed))
+            var expected = engine.world.rng
+            let shouldVisit = expected.nextUnit() < 0.5
+            let restored = GameEngine(world: try JSONDecoder().decode(
+                World.self, from: JSONEncoder().encode(engine.world)))
+
+            for game in [engine, restored] {
+                game.advanceQueenVisit()
+                #expect(game.world.queenVisitTrip == nil)
+                game.world.minute = 9 * 60
+                game.advanceQueenVisit()
+                #expect((game.world.queenVisitTrip?.phase == .openingBridge) == shouldVisit)
+                let trip = try #require(game.world.queenVisitTrip)
+                let rng = game.world.rng
+                game.advanceQueenVisit()
+                #expect(game.world.queenVisitTrip?.buildingID == trip.buildingID)
+                #expect(game.world.rng == rng)
+            }
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = .sortedKeys
+            #expect(try encoder.encode(engine.world) == encoder.encode(restored.world))
+        }
+    }
+
     @Test func occupiedSchoolCanBeVisitedAndShownAsActualDestination() throws {
         let engine = GameEngine(seed: 55)
         let school = try #require(engine.world.buildings.first { $0.type == .school })

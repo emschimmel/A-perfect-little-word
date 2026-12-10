@@ -39,6 +39,42 @@ extension GameEngine {
         }
     }
 
+    /// Record the actual choice, not the separate pre-midnight tax forecast.
+    func planMorningFoodWages() {
+        let ids = world.people.filter {
+            !$0.isDead && ($0.job?.kind == .teacher || $0.job?.kind == .builder)
+        }.map(\.id).sorted()
+        world.morningFoodWagePlan = .init(day: world.day, personIDs: ids)
+    }
+
+    /// A claim on stock, not a transfer: breakfast can consume it and the
+    /// 18:00 allocation applies the actual priority and whole-wage rules.
+    var morningFoodWageReservation: Int {
+        guard world.strictness != .extremelyStrict, world.minute < Balance.dinnerMinute,
+              world.morningFoodWagePlan?.day == world.day else { return 0 }
+        return min(max(0, world.queenFood), outstandingPlannedFoodWages)
+    }
+
+    var outstandingPlannedFoodWages: Int {
+        guard world.strictness != .extremelyStrict else { return 0 }
+        let ids: Set<ID>
+        if let plan = world.morningFoodWagePlan, plan.day == world.day {
+            ids = Set(plan.personIDs)
+        } else if world.workStateDay == world.day && world.minute >= Balance.breakfastMinute {
+            // Legacy saves did not persist the morning plan.
+            ids = Set(world.people.compactMap { person in
+                person.job?.kind == .teacher || person.job?.kind == .builder ? person.id : nil
+            })
+        } else {
+            return 0
+        }
+        let paid = Set(world.foodWagePaidIDs ?? [])
+        return world.people.filter {
+            ids.contains($0.id) && !paid.contains($0.id) && !$0.isDead &&
+                ($0.job?.kind == .teacher || $0.job?.kind == .builder)
+        }.count * Balance.foodWage
+    }
+
     /// Estimate unpaid food wages using only stock present before midnight;
     /// this fixes tax exemptions for the whole day (D-241/D-245/D-249).
     func forecastUnpaidWages(for day: Int) -> Set<ID> {

@@ -99,6 +99,7 @@ public final class GameEngine {
                 world.queenSpentToday = 0
                 world.day += 1
                 world.minute = 0
+                world.morningFoodWagePlan = nil
                 updateVacantHouses()
                 world.dailyDataDay = world.day
                 for i in world.people.indices {
@@ -121,7 +122,11 @@ public final class GameEngine {
                 scheduleFirstMarketIfNeeded()
             } else if world.minute == Balance.breakfastMinute {
                 meal(isBreakfast: true, queenAlreadyFed: true)
-                if !world.gameOver { prepareFirstMarket(); assignJobs() }
+                if !world.gameOver {
+                    prepareFirstMarket()
+                    assignJobs()
+                    planMorningFoodWages()
+                }
             } else if world.minute == departureMinute {
                 startJourneys()
                 reconcileFoodWageCredits()
@@ -138,6 +143,7 @@ public final class GameEngine {
                 finishQueenMarketMinute()
                 if world.minute == Balance.dinnerMinute {
                     payWagesAndQueenDinner()
+                    world.morningFoodWagePlan = nil
                     meal(isBreakfast: false, queenAlreadyFed: true)
                 }
             }
