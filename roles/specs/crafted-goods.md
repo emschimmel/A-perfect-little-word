@@ -2,8 +2,8 @@
 
 Status: `Decided` (D-79/D-297–D-301, D-396).
 Builder-led construction costs are decided (D-310/D-313); inventory,
-allocation and market details remain separate dependencies. The game engine
-does not yet implement these rules.
+allocation and market details remain separate dependencies. Implementation
+status is tracked in the build plan.
 
 Crafted goods are items people may want, including luxury items. The listed
 amount is each item's base price in coins; the seller's trading skill changes

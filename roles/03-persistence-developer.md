@@ -34,8 +34,8 @@ separate `Persistence` module.
   boundaries (D-211/D-214).
 - Preserve gameplay-relevant positions and in-progress movement so an exact
   save resumes without advancing time, repeating movement or changing outcomes.
-  Coordinate the representation with simulation; shared travel rules and their
-  unresolved dependencies are in `specs/travel-distances.md` (D-211).
+  Coordinate the representation with simulation; shared travel rules are
+  decided in `specs/travel-distances.md` (D-211/D-392).
 - Worker and house names, sexes, skills, budgets, inventories, building levels,
   upgrade progress, construction plans, markets and the event log all survive.
 - Preserve each house's outstanding housing-tax debt and assessment state so
@@ -49,9 +49,8 @@ separate `Persistence` module.
   interface rather than giving the UI database access. Commit with the
   corresponding world state on autosave, exact save or game over. Per-Mac UI
   preferences are not part of the game save (D-205/D-211).
-- Proposed building color/skin ([`specs/building-customization.md`](specs/building-customization.md))
-  is per-game state, not a per-Mac UI preference. Store it only after Q-BC06
-  and an agreed contract revision.
+- Building appearance is per-game state, not a per-Mac UI preference; changes
+  are saved immediately (D-376). See [`specs/building-customization.md`](specs/building-customization.md).
 - Preserve the current RNG state, not just the initial seed, so a reloaded
   game continues deterministically.
 - Preserve each student's per-skill school-learning remainder and completed
@@ -60,13 +59,13 @@ separate `Persistence` module.
   fixed at project start, even if assignments or skills later change (D-268).
 - Preserve each tool's first-use day and expiry state so unused days, transfers
   and save/reload do not restart its ten-day period (D-278/D-279).
-- Preserve the simulation's gatherable-resource state, worker skills and any
-  discovery/knowledge state once those rules are defined (D-62/D-66/D-68).
+- Preserve the simulation's gatherable-resource state, worker skills and
+  discovery/knowledge state (D-62/D-68/D-393).
 - Preserve each building's D-72 shared crafting skill-gain counter so that
   upgrades and seeded continuation remain consistent after reload; a building
   at its maximum has no counter to preserve (D-250).
-- Preserve building occupancy/use state and any empty/in-use counters needed
-  for deterministic continuation as D-88's counter details are resolved.
+- Preserve building occupancy/use state and empty/in-use counters needed
+  for deterministic continuation (D-281–D-289).
 - Preserve workplace calendar-day work status and consecutive unused-day
   counts across exact save/reload so collapse is not missed or repeated
   (D-283).
@@ -252,7 +251,7 @@ assigned once, never reused).
 **Game-over save:** Persist the village state immediately after the last
 villager dies, even mid-day, so reopening restores game over and that village
 (D-152). Keep the previous save intact and notify the player if saving fails;
-simultaneous-event ordering remains a design question.
+simultaneous-event ordering follows D-389/D-397.
 
 Use prepared statements and a single serial queue/actor around the connection.
 

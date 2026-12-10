@@ -90,18 +90,16 @@ This is a specification, not an implemented simulation.
   not by themselves establish player actions in the finished game.
 
 ## Shared dependencies
-- World coordinates, absolute adult speed and shared pathfinding, including
-  reachable routes around water, are not yet decided for the whole game. Cat
-  roaming and mouse arrival times depend on them (D-191/D-197/D-200); do not
-  substitute screen pixels or invent a separate animal travel system. See
-  [travel-distances.md](travel-distances.md).
+- World coordinates, adult speed and shared pathfinding are decided in D-392.
+  Cat roaming and mouse arrival times use those constraints and their
+  animal-specific rules (D-191/D-197/D-200); screen pixels do not define
+  distance. See [travel-distances.md](travel-distances.md).
 - Ordering of unrelated household events is tracked in their own specifications;
   D-203 specifies their ordering only relative to mouse food checks.
 
 ## Data and persistence
-- The contract does not yet include cat/mouse state. Propose the required
-  ownership and simulation-visible identity/position or equivalent data before
-  changing it. Preserve cats' home or stray status, position, roaming destination,
+- Contract v11 supplies animal positions and movement and v14 supplies cat
+  home IDs. Preserve cats' home or stray status, position, roaming destination,
   pause and rehoming state; mouse positions, targets, search/eating state and
   missed-night counts; relevant clock and food state; and RNG state for
   deterministic continuation.

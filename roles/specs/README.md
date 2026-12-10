@@ -1,4 +1,4 @@
-# Gameplay specs (proposal)
+# Gameplay specs
 
 Purpose: make gameplay manageable by splitting rules into small, element-specific specs with shared properties.
 
@@ -20,8 +20,8 @@ Purpose: make gameplay manageable by splitting rules into small, element-specifi
 - `world-map-layout.md` — map layout/visibility/zoom-pan behavior; decided (D-381)
 - `risk-level.md` — risk levels (general and per house), weights per queen
   strictness, extremely strict queen economics. Decided (D-417–D-425).
-- `map-3d.md` — 3D village map (SceneKit, fixed oblique camera). Decided (D-401)
-- `travel-distances.md` — shared movement, distances, reachability and open travel rules. Decided (D-392)
+- `map-3d.md` — 3D village map and camera. Decided (D-401)
+- `travel-distances.md` — shared movement, distances and reachability. Decided (D-392)
 - `queen.md` — queen role, shopping and strictness/autonomy. Decided (D-397/D-398)
 - `buildings.md` — confirmed core building use, vacancy and collapse; Decided (D-398)
 - `houses.md` — housing, household rules, collapse/adoption constraints; decided (D-385)
@@ -43,11 +43,11 @@ Purpose: make gameplay manageable by splitting rules into small, element-specifi
 - `cats-and-mice.md` — decided cat and mouse behavior and shared travel dependencies
 - `animals-wildlife.md` — wild animals and fish; links to animal-specific specs. Decided (D-397/D-398)
 - `market.md` — buying/selling visibility and rules. Decided (D-388)
-- `school-playground.md` — school hours, playground after school. Decided (D-394)
+- `school-playground.md` — school hours, playground after school. Decided (D-394/D-481)
 - `events-log.md` — decided event catalog, localization, settings and notifications
 - `castle-court.md` — decided castle map scene, interior rooms/navigation, bridge timing and jester (D-343–D-347, D-367–D-375); Q-C03–Q-C09 closed
 - `building-customization.md` — decided (D-365, D-376): wall/roof colour, map layout and five house skins in the door popup; Q-BC01–Q-BC08 closed
-- `seasons.md` — proposed seasonal visuals, weather, umbrella gear and winter/spring activities; Decided (D-345, D-390)
+- `seasons.md` — seasonal visuals, weather, umbrella gear and winter/spring activities; decided (D-345, D-390/D-402)
 
 ## Rule for new gameplay details
 1. Add/confirm rule in `../01-game-designer.md` (D-xx, or `TODO(design)` if unknown).

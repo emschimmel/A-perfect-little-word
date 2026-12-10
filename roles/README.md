@@ -36,7 +36,7 @@ Shared documents:
 - [specs/README.md](specs/README.md) — element specs, open questions and balance tables.
 - [shared/v1-build-plan.md](shared/v1-build-plan.md) — step-by-step commands to build the real v1.
 - [specs/travel-distances.md](specs/travel-distances.md) — shared travel and
-  distance rules and unresolved movement dependencies.
+  distance rules (D-392).
 - [shared/glossary.md](shared/glossary.md) — one name for each concept.
 - [shared/data-contract.md](shared/data-contract.md) — the only agreed interface
   between the simulation and the UI.
@@ -120,10 +120,9 @@ mock snapshots first (see milestone M1 in brief 04).
 ## Current status
 
 - The project has SwiftPM packages for the GameCore simulation engine, SQLite3
-  persistence and the SwiftUI/SceneKit app. The engine↔UI contract is v14; risk
+  persistence and the SwiftUI/SceneKit app. The engine↔UI contract is v15; risk
   levels follow D-417–D-425 and thematic building names follow D-426.
-- The three packages currently declare 183 GameCore, 21 Persistence and 75 App
-  tests. Neither Mac uses Xcode (D-400); build and test with SwiftPM and the
+- Neither Mac uses Xcode (D-400); build and test with SwiftPM and the
   Command Line Tools. See [shared/ui-feasibility.md](shared/ui-feasibility.md).
 - **In progress:** implementation and playtesting continue; refer to the current
   specs and [shared/v1-build-plan.md](shared/v1-build-plan.md) for status.

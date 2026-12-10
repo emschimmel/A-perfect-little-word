@@ -9,7 +9,9 @@ Status: `Decided` (core vacancy, use and collapse rules; D-398).
 - Its level gives a village-wide bonus of 1% per level above 1 to farm and
   wood/iron/stone crafting output; gathering, hunting, school and construction
   do not receive it (D-342). See [production-rates.md](production-rates.md).
-- School never collapses from disuse; market collapses after 2 unused days (D-31).
+- School never collapses from disuse. Once built, the last market never
+  collapses from disuse; additional markets collapse after 2 unused days
+  (D-31/D-432).
 - House collapse rule is separate (see `houses.md` / D-36).
 - Workplaces have workers/capacity and status.
 - A house is empty when zero people are assigned to live there; being away from
@@ -28,7 +30,7 @@ Status: `Decided` (core vacancy, use and collapse rules; D-398).
   empty/unused-building collapse rules (D-286).
 - Count consecutive calendar days with no actual work at a workplace or
   market. After the second, it collapses at the next 00:00; a worked day
-  resets the counter (D-283). School and main-building exceptions still
+  resets the counter (D-283). School, main-building and last-market exceptions still
   apply. A newly built workplace opens the next calendar day after construction
   finishes at workday end; that opening day is its first possible unused day
   (D-284). D-287/D-341 specify market and farm work; other types: a day counts as worked if any worker actually worked there (D-398).

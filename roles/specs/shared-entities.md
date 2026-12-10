@@ -1,6 +1,7 @@
 # Shared entities
 
-Status: `Confirmed` (D-58/D-64/D-218–D-225); not yet implemented.
+Status: `Confirmed` (D-58/D-64/D-218–D-225). Implementation status is tracked
+separately in the build plan.
 
 ## Shared properties
 - **ID**: stable `Int64`, never reused (see data contract).

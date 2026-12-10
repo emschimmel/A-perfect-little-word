@@ -75,10 +75,10 @@ This is a specification, not an implemented feature.
 
 ## Dependencies for implementation
 
-- The v2 data contract does not define game selection, metadata, exact-save
-  operations or the village clock. Agree a versioned revision and update mock
-  data and the feasibility report before implementing the UI; the UI must not
-  query SQLite directly.
+- Game selection, metadata and exact-save operations belong to the controller
+  and persistence interface, not direct UI access to SQLite. Snapshot clock
+  fields are described in the current data contract. Track implementation and
+  verification separately in the build plan.
 - Exact task transitions, interactions at 00:00 and same-time gameplay event
   ordering remain in the relevant gameplay specs; D-215 defines the clock, not
   those underlying rules.

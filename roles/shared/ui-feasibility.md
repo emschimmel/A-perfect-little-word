@@ -10,8 +10,9 @@ The API check ran on the planning Mac. The front-end Mac is macOS 14+; Xcode is 
 so its visual checks are done by running the built `.app`.
 
 The original prototype did not cover D-210–D-216's settings, multiple saved
-games, exact mid-day save and restoration, or save management. Those require a
-versioned contract revision and fresh feasibility and visual checks.
+games, exact mid-day save and restoration, or save management. These now belong
+to the app/controller and persistence interfaces; see the build plan for
+current verification status.
 
 ## Contract v15 (queen market journey)
 
@@ -23,8 +24,8 @@ been visually checked, and castle-room scheduling remains incomplete.
 ## Contract v7 (castle and worker routes)
 
 Castle position and remaining worker route are supplied as grid coordinates.
-GameCore tests exercise the data; 3D animation, rendering and cross-Mac visual
-checks have not been verified. A route does not expose sub-cell travel progress.
+At v7, the route did not expose sub-cell travel progress; v9 added it. See the
+build plan for current rendering and visual verification status.
 
 ## Contract v6 (D-406)
 
@@ -36,11 +37,10 @@ snapshot JSON is not automatically migrated.
 
 ## Contract v5 (D-399)
 
-`WorldSnapshot.swift` and `MockWorldSnapshot.swift` typecheck with
-`swiftc -typecheck -parse-as-library` against the macOS 14 target. Not run, not
-previewed and no visual check yet (no app target; no Xcode, D-400). Settings, multiple saved games and
-exact mid-day saves (D-210–D-216) still have no contract type; they belong to
-the app/persistence layer.
+The v5 prototype typechecked with `swiftc -typecheck -parse-as-library` against
+the macOS 14 target; its original check did not run an app window. Settings,
+multiple saved games and exact mid-day saves (D-210–D-216) belong to the
+app/persistence layer. See the build plan for current verification status.
 
 ## Verdict
 
@@ -152,8 +152,8 @@ decision or prerequisite.
 |------|------------|
 | No SwiftUI Previews | Run the `.app` through `scripts/build-app.sh`; compare with the mockup |
 | Visual behaviours unverified by compile | Confirm in M1 on the front-end Mac: tooltips, column drag, popover anchoring |
-| Two Macs might behave differently | Both target macOS 14+; dev uses newer OS versions, so test once on the older macOS available |
-| Table redraw cost at population cap | Soft cap 200 (D-22), compact skills cell, measure in M2 |
+| Supported Macs might behave differently | Minimum target macOS 14; building and verification use the development Mac (D-469) |
+| Table redraw cost at high population | No fixed population cap (D-335); use compact skill cells and measure performance |
 | Skills column is wide and ambiguous | 3 chips + `…`; explicit sort key or no sort |
 | macOS 14+ requirement excludes older Macs | This Mac is 26; if the app must run elsewhere, fall back to `ObservableObject` + List |
 | `isStarving` could be recomputed in the UI | Contract states it is engine-computed; QA test T-08 guards it |
@@ -164,11 +164,11 @@ Recreate a small prototype (or use the real app) and run the two commands above
 with a deployment target of macOS 14. For a full visual check, run the built `.app`
 on the front-end Mac and compare against milestone M1. The pass condition is:
 all four required tables render, a day advances with one snapshot, and no table
-redraws every second. Repeat once on the designer's Mac before accepting v1.
+redraws every second. Building and verification use the development Mac (D-469).
 
 **Contract v8 (D-417):** general and household risk steps and each household's
-effective weighted risk are exposed by the engine. Slider rendering and wiring
-have not been verified in an Xcode app.
+effective weighted risk are exposed by the engine. The original feasibility
+check did not visually verify the controls; Xcode is not used (D-400).
 
 ## Contract v14 (daily table and detail data)
 

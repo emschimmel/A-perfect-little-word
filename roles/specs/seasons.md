@@ -11,18 +11,18 @@ Status: `Decided` (D-345, D-390). Confirmation owner:
 | S-02 | Summer has optional swimmers in the pond | `SeasonView.hasPondSwimmers` supplied by engine/mock; no player toggle in v1 | Presentation |
 | S-03 | Autumn trees are yellow/brown/red, with fallen leaves | `TreePalette.autumn`, `SeasonView.hasFallenLeaves` | Presentation |
 | S-04 | Autumn has a chance of rain or storm | `SeasonWeatherChances` supplied by engine; `Weather.rain`/`.storm`; values | Weather state |
-| S-05 | In rain/storm all NPCs use an umbrella | `SeasonGear.umbrella` as default NPC gear; item definition | Presentation + item |
+| S-05 | In rain/storm NPCs outdoors use an umbrella | Fixed visual gear, not a purchased or consumed item (D-390) | Presentation |
 | S-06 | Winter has snow on the ground | `SeasonView.hasSnowCover` | Presentation |
 | S-07 | Winter pond is frozen | `SeasonView.isPondFrozen` | Presentation |
 | S-08 | Winter trees are bare | `TreePalette.bare` | Presentation |
-| S-09 | Kids sled on snow hills | `SeasonActivity.sledding` with engine-supplied participant IDs; eligibility | Activity |
-| S-10 | Skating on the pond | `SeasonActivity.skating`; requires frozen pond state | Activity |
-| S-11 | Snowball fights | `SeasonActivity.snowballFight` | Activity |
+| S-09 | Kids sled on snow hills | Cosmetic; no simulated participants (D-390) | Presentation |
+| S-10 | Skating on the frozen pond | Cosmetic; no simulated participants (D-390) | Presentation |
+| S-11 | Snowball fights | Cosmetic; no simulated participants (D-390) | Presentation |
 | S-12 | Chance of slipping/falling in winter | `SeasonView.slipChance`; 75% at -10 to 0% at 0 (D-390) | Gameplay |
 | S-13 | Spring has no snow | `Season.spring` profile sets `hasSnowCover = false` | Presentation |
 | S-14 | Spring has bird nests in trees | `SeasonView.hasBirdNests` | Presentation |
 | S-15 | Spring has rain, with umbrellas | Same resolver as S-04/S-05 for `Season.spring` | Weather state |
-| S-16 | Spring has more baby animals | `SeasonView.babyAnimalBoost`; visual only (D-390) | Gameplay |
+| S-16 | Spring has more baby animals | Visual only, no reproduction boost (D-390) | Presentation |
 
 ## Season cycle
 
@@ -52,46 +52,34 @@ from the day number.
 
 ## Weather
 
-`SeasonResolver.weather(for:seed:day:chances:)` is deterministic for a given
-seed, day and supplied `SeasonWeatherChances`. It returns `.rain`, `.storm` or
-`.sunny`; autumn and spring can produce rain/storm, summer cannot, winter does
-not use rain. Chance values and re-roll timing: D-390.
+Weather and temperature change at 03:00, 09:00, 15:00 and 21:00 (D-390).
+Good weather occurs in every season; autumn and spring also have rain and
+storm, winter can have snow and summer can have heatwaves. Rain is 20% and
+storm 5% per change in autumn/spring (D-390); snow and heatwave are each 20%
+in their respective season (D-402). Weather is seeded.
 
-Rain and storm show umbrellas on all NPCs. An umbrella is a default item for
-every NPC and is not bought, assigned or consumed until a designer decision adds
-those rules. Existing market/item rules are unchanged.
+Rain and storm show umbrellas on NPCs outdoors, including at night. Umbrellas
+are visual gear, not items that are bought, assigned or consumed (D-390).
 
 ## Activities
 
 | Activity | Season | Participant source | State owner |
 |----------|--------|--------------------|-------------|
 | Swimming | Summer | `hasPondSwimmers` boolean, no named swimmers | Presentation |
-| Sledding | Winter | `SeasonActivityView.participantWorkerIDs`, cosmetic | Presentation |
-| Skating | Winter | `SeasonActivityView.participantWorkerIDs` | Presentation |
-| Snowball fight | Winter | `SeasonActivityView.participantWorkerIDs` | Presentation |
+| Sledding | Winter | Cosmetic only | Presentation |
+| Skating | Winter | Cosmetic only | Presentation |
+| Snowball fight | Winter | Cosmetic only | Presentation |
 
-`SeasonActivityView.isSimulated` separates cosmetic animation from activities
-that affect positions, schedules or events. Per D-390 all activities are cosmetic; views must not create simulated participants.
+Per D-390 all these activities are cosmetic; views must not create simulated
+participants or affect their positions, schedules or events.
 
-## Proposed data types
+## Data types
 
-Pure types live in
-[`GameCore/Sources/GameCore/Seasons.swift`](../../GameCore/Sources/GameCore/Seasons.swift):
-
-```swift
-public enum Season: String, Codable, Sendable, CaseIterable
-public enum Weather: String, Codable, Sendable, CaseIterable
-public enum TreePalette: String, Codable, Sendable
-public enum SeasonGear: String, Codable, Sendable
-public enum SeasonActivity: String, Codable, Sendable, CaseIterable
-public struct SeasonActivityView: Codable, Hashable, Sendable, Identifiable
-public struct SeasonWeatherChances: Codable, Hashable, Sendable
-public struct SeasonView: Codable, Hashable, Sendable
-public enum SeasonResolver
-```
-
-No SwiftUI or SQLite types cross the boundary. No rule values are hardcoded in
-the UI.
+The current data types are in
+[`WorldSnapshot.swift`](../../GameCore/Sources/GameCore/WorldSnapshot.swift)
+and weather calculations are in
+[`WorldCalendar.swift`](../../GameCore/Sources/GameCore/WorldCalendar.swift).
+No SwiftUI or SQLite types cross the boundary; the UI does not calculate rules.
 
 ## Contract delta — applied in v5 (D-399)
 
@@ -101,8 +89,8 @@ See `roles/shared/data-contract.md` v5 and `WorldSnapshot.swift`. The sketch bel
 public var season: SeasonView
 ```
 
-Requires: designer decision, `schemaVersion` bump, mock data update, feasibility
-re-check, persistence of season/day/weather state, and QA scenarios below.
+The current shape and version are in the data contract. Implementation and
+verification status are tracked in the build plan.
 
 ## Closed questions (D-390)
 
@@ -132,8 +120,8 @@ re-check, persistence of season/day/weather state, and QA scenarios below.
   value, so it can fall below the season minimum.
 - The heatwave tans villagers slightly (visual only). The mockup shows the
   temperature next to the clock; the real UI reads it from the snapshot.
-- Needs a contract revision (season, weather, temperature, slip events)
-  before implementation.
+- Season, weather, temperature and slip events are in the current contract
+  (introduced in v5, D-399).
 
 ## Acceptance scenarios
 
@@ -143,10 +131,10 @@ re-check, persistence of season/day/weather state, and QA scenarios below.
 | T-S02 | Rain/storm in autumn or spring | All visible NPCs show an umbrella; no item is consumed |
 | T-S03 | Summer without swimmers and with swimmers | Both states render from `hasPondSwimmers` only |
 | T-S04 | Winter | Snow ground, bare trees, frozen pond; activity badges only from snapshot |
-| T-S05 | Deterministic weather | Same seed + day + chances always gives the same weather |
+| T-S05 | Deterministic weather | Same seed and weather-change time give the same weather |
 | T-S06 | Spring | No snow, bird nests visible, rain uses umbrellas |
 | T-S07 | Save/reload | Season, weather and supplied chances return unchanged |
-| T-S08 | Contract boundary | v2 snapshot and mock still compile; no new `BuildingType` or `ResourceKind` case |
+| T-S08 | Contract boundary | Current snapshot and mock compile; no new `BuildingType` or `ResourceKind` case |
 
 ## Verification
 
@@ -154,8 +142,8 @@ re-check, persistence of season/day/weather state, and QA scenarios below.
 |-------|--------|
 | `swiftc -typecheck`, macOS 14 target, new model + SwiftUI files | ✅ no errors |
 | Pure assertions (cycle, weather determinism, profiles) | ✅ pass |
-| XCTest file | ⚠️ added, not run: no `Package.swift` and no XCTest in Command Line Tools |
-| Running window / visual check | ⚠️ not done: run the built `.app` once the app target exists (no Xcode, D-400) |
+| Original prototype test | Historical evidence only; current package test status is in the build plan |
+| Running window / visual check | Not established by the original prototype; see the build plan |
 
 ## Snow and heatwave chance (D-402)
 

@@ -75,40 +75,21 @@ Define birth, aging, adulthood, death, and adoption.
   the two-day window (D-104). An unrelated adult assigned there prevents the
   one-day parentless death without formal adoption, payment or an adoption
   food check (D-334). Formal adoption remains optional and costs 100 coins,
-  with one day's food for all residents (D-45/D-109/D-110). The existing
-  food allowance and household tax-debt rules apply to the adult's move.
+  with one day's food for all residents (D-45/D-109/D-110). A mover takes
+  nothing along (D-427 Q12).
 - To accelerate adulthood, the child reaches level 10 in a skill at school.
   Friendly children may favor several skills at level 9; under extreme
   strictness children most likely focus on one skill to reach 10 and leave
   sooner, in support of village expansion (D-93).
 - As soon as a child becomes an adult, they look for their own house (D-416).
-  Moves still happen at 00:00 and must obey capacity, food allowances and the
+  Moves still happen at 00:00 and must obey capacity and the
   rule against leaving another child without an adult (D-37/D-389).
   Newly adult children desire their own home without leaving another child to
   die; they may prefer an opposite-gender partner, learn building and seek a
   home or suitable workplace, with communication and queen direction (D-81).
-- When an adult moves from an existing house, they may take food to last two days. If the old house
-  has less, they may take its available food plus enough money to buy the
-  shortfall; if sufficient food and money are unavailable, they cannot move
-  (D-118/D-119). Calculate the cost using the current market price of food;
-  use available offers cheapest first, pricing each offered quantity; use the
-  most recent known food price for any remainder or when no offer exists; if
-  several prices are equally recent, use the lowest (D-120–D-122/D-124–D-126).
-  Other old-household money
-  stays there (D-117). If food is insufficient and no price has ever been
-  known, the adult cannot move until enough food or a known price is available
-  (D-123). Deduct the allowance from the old household and add it to the new
-  household when the move completes (D-127), except that the money first
-  repays the receiving household's tax debt (D-230). Any remaining money for a
-  food shortfall is not reserved and may be spent on anything (D-131). This
-  requirement does not prevent an adult without an old house from moving into
-  a house (D-132). Food taken must leave at least one day's food for the old
-  household's remaining residents (D-133); this reserve is protected, while
-  money may cover the moving adult's food shortfall (D-134). If that reserve
-  is already insufficient, the adult cannot move even without taking food
-  (D-135). If the adult is the only resident, the reserve is zero (D-136).
-  The adult may take money for their shortfall even if the old household
-  cannot afford additional food afterwards (D-137).
+- A mover takes no food, money or materials to the new household (D-427 Q12).
+  This supersedes the older move-allowance and allowance-transfer rules
+  D-118–D-137 and D-230; other move and child-safety requirements still apply.
 - A house with a spare slot strongly desires to take in a child left without
   adults. A woman with strong desire in a full house may give a child to a
   house with space even if it lacks food or money, unless a very strict queen

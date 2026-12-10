@@ -1,4 +1,4 @@
-# Day/night schedule (proposal)
+# Day/night schedule
 
 Status: `Decided` (D-87/D-166/D-184/D-186/D-215, D-392, D-397).
 
@@ -31,7 +31,7 @@ Status: `Decided` (D-87/D-166/D-184/D-186/D-215, D-392, D-397).
 - Pause stops game time; speed changes elapsed real time, not the outcomes of a
   simulated day (see [save-time-controls.md](save-time-controls.md)).
 
-- Proposed seasons ([`seasons.md`](seasons.md)) reuse this day clock; season
+- Seasons ([`seasons.md`](seasons.md)) reuse this day clock; season
   length and starting season: D-345.
 
 ## Closed questions (D-392/D-397)

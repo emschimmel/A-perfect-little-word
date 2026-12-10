@@ -18,7 +18,7 @@ De uitgewerkte regels zijn per element losgetrokken naar `roles/specs/`:
 | Gedeelde eigenschappen | `specs/shared-entities.md` | D-58/D-64/D-218–D-225 namen/IDs |
 | Dag/nacht/schema | `specs/day-night-schedule.md` | D-48 |
 | Opslaan/tijd/controls | `specs/save-time-controls.md` | D-21, D-23, D-48 |
-| Wereld/kaart | `specs/world-map-layout.md` | ✅ Besloten (D-62, D-65, D-381); ontdekking blijft D-66 |
+| Wereld/kaart | `specs/world-map-layout.md` | ✅ Besloten (D-62, D-381); ontdekking D-393 |
 | Reizen/afstanden | `specs/travel-distances.md` | ✅ Besloten (D-167, D-191/D-200, D-293/D-294, D-392) |
 | Koningin | `specs/queen.md` | D-05, D-06, D-44, D-54, D-90–D-93, D-398 |
 | Gebouwen/werkplekken | `specs/buildings.md` | D-07, D-31, D-36, D-88 |
@@ -40,7 +40,7 @@ De uitgewerkte regels zijn per element losgetrokken naar `roles/specs/`:
 | Katten en muizen | `specs/cats-and-mice.md` | D-56, D-60, D-61 |
 | Dieren/wildlife | `specs/animals-wildlife.md` | D-71, D-74, D-89 |
 | Markt | `specs/market.md` | D-04, D-33, D-51, D-388 |
-| School/speeltuin | `specs/school-playground.md` | ✅ Besloten (D-10, D-11, D-19, D-31, D-50, D-87, D-394) |
+| School/speeltuin | `specs/school-playground.md` | ✅ Besloten (D-87, D-394, D-481) |
 | Gebeurtenissen/log | `specs/events-log.md` | D-204–D-209 |
 | Kasteel en hofnar | `specs/castle-court.md` | ✅ Besloten (D-343–D-347, D-367–D-375); Q-C03–Q-C09 gesloten |
 | Gebouwcustomization | `specs/building-customization.md` | ✅ Besloten (D-365, D-376); Q-BC01–Q-BC08 gesloten |
@@ -97,8 +97,8 @@ the exact wording. This is the one-page version.
   see `specs/population-lifecycle.md` for adoption conditions and deadlines.
 - **Start:** 4 adults (2 male, 2 female) with gathering/hunting level 10 and
   building level 5, each with a starting budget; 2 houses, each with one male
-  and one female starter (D-141) and 30
-  food); 1 main building; 1 school; 1 office per gathering type; 1 hunting office;
+  and one female starter (D-141), and 80 food per starter house (D-429);
+  1 main building; 1 school; 1 office per gathering type; 1 hunting office;
   scattered animals and plants. Everything level 1. No designated first teacher
   (D-38).
 - **Population:** a male and a female sharing a house may produce a child if
@@ -120,8 +120,8 @@ the exact wording. This is the one-page version.
   construction or upgrade on consecutive days, but may do so (D-85); 2
   idle days lose progress; workplace capacity increases from 1 to 5 for
   gathering/crafting buildings and farms (D-78). Main building
-  never collapses. School never collapses from disuse. Market collapses when unused
-  for 2 days. A house collapses only when no workers live in it, after 2 days with
+  never collapses. School never collapses from disuse. Extra markets collapse after
+  2 unused days; the last market does not (D-432). A house collapses only when no workers live in it, after 2 days with
   no one living in it (D-31, D-36). A house is empty when no people are assigned
   to live there; another building is empty when nobody works there that day
   (D-88). New buildings are built when resources allow.
@@ -157,8 +157,9 @@ Flagged here so they get decided once, not patched in code:
    **Resolved (D-28):** means 2 houses.
 5. ~~"Unused for 2 days → collapse" (line 106) vs. houses with residents, the main
    building, and markets — do they collapse?~~ **Resolved (D-31, D-36, D-88, D-345):**
-   school never collapses from disuse; markets/workplaces collapse after 2 unused
-   days. The queen's main building never collapses. A house where residents live
+   school never collapses from disuse; workplaces and extra markets collapse after
+   2 unused days, but the last market does not (D-432). The queen's main building
+   never collapses. A house where residents live
    counts as used; a house collapses only when no workers live in it, after 2
    days with no one living in it. A workplace/market is used for a day when at
    least one person actually works there that day.
@@ -347,9 +348,9 @@ geen besluiten; deels beantwoorde vragen blijven open.
 | Boerderijen en kaart | boerderijregels besloten; algemene plaatsing, reistijd en taaktoewijzing blijven open | [`farms.md`](specs/farms.md), [`world-map-layout.md`](specs/world-map-layout.md) |
 | Reizen en afstanden | ✅ besloten (D-392): snelheid, raster, routes, 18:00-garantie, school en markt | [`travel-distances.md`](specs/travel-distances.md) |
 | Hoofdgebouw | productiebonus en bereik besloten (D-342); timing bij een niveauverandering tijdens werk blijft een algemene productieafhankelijkheid | [`buildings.md`](specs/buildings.md), [`balance.md`](specs/balance.md) |
-| Kasteel en hofnar | krokodillen, brugtijd en koningin-navigatie besloten (D-343/D-344/D-347); hofnarritme besloten (D-346); ✅ kasteelaanwezigheid, weg (0,75), personeel (visueel), lacheffect, animatiebron, koninginlocatie en kamerdata besloten (D-367–D-375); contractrevisie volgt, geen v2-wijziging | [`castle-court.md`](specs/castle-court.md) |
-| Gebouwcustomization | ✅ besloten in D-365/D-376 (kleur, layout, skins alleen huizen, direct opslaan); contractrevisie volgt, geen v2-wijziging | [`building-customization.md`](specs/building-customization.md) |
-| Seizoenen | ✅ besloten (D-345, D-390): weertypes, temperatuur, 6-uurswissel, regenkansen, uitglijkans, cosmetische activiteiten; geen v2-contractwijziging | [`seasons.md`](specs/seasons.md) |
+| Kasteel en hofnar | besloten (D-343/D-344/D-347, D-367–D-375); contractvelden toegevoegd vanaf v5 | [`castle-court.md`](specs/castle-court.md) |
+| Gebouwcustomization | besloten in D-365/D-376 (kleur, layout, skins alleen huizen, direct opslaan); contractvelden vanaf v5 | [`building-customization.md`](specs/building-customization.md) |
+| Seizoenen | besloten (D-345, D-390/D-402): weer, temperatuur, uitglijkans en cosmetische activiteiten; contractvelden vanaf v5 | [`seasons.md`](specs/seasons.md) |
 
 ## Designer decision queue (`TODO(design)`)
 
@@ -423,7 +424,11 @@ to the decisions is checked:
 
 ## Decision log
 
-Record answers here, newest first. All other roles treat this as final. Older rows may still say "open"; a later decision supersedes them (all specs are closed as of D-399).
+Record answers here, newest first. All other roles treat this as final. Older
+rows may still say "open"; a later decision supersedes them. Open implementation
+choices are listed above. The identifier D-345 was accidentally used twice:
+one row concerns building use and collapse, the other season length; cite the
+topic when referring to either. Neither historical decision is renumbered.
 
 | ID | Date | Decision | Replaces |
 |----|------|----------|----------|

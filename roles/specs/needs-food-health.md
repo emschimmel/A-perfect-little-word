@@ -48,8 +48,7 @@ Define daily needs, starvation, and death conditions.
   source. If fewer than 10 units are available, she eats the available amount
   without consequences (D-173), an exception to the complete-portion rule.
 - Ordinary food does not spoil at any storage location in v1 (D-156/D-157).
-  Food from an overflow death at a coop still disappears after two days if
-  uncollected (D-83).
+  Chickens cannot die and eggs do not expire (D-351/D-352).
 - Each night a mouse seeks the nearest village house with at least 5 food,
   randomly choosing among equally near eligible houses. It eats 5, or nothing
   if no house qualifies. After two consecutive missed nights it dies; eating

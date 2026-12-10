@@ -84,9 +84,9 @@ Status: `Decided` (D-44/D-54/D-86/D-90–D-93, D-398).
 
 ## Strictness scale (D-90/D-92)
 
-These are relative levels, not numeric slider thresholds. “Can override” does
-not specify how often she does so or whether lower-level powers always carry
-forward.
+These are seven named levels, not numeric slider thresholds. Each level includes
+the powers of the lower levels, and the queen intervenes in the morning choice
+for affected workers (D-398).
 
 | Relative level | Designer's specified influence |
 |---|---|
@@ -98,11 +98,10 @@ forward.
 | Very strict | When a house has more than two children, place children in another house with a spare room; if none is available, do everything needed to help a child become an adult as soon as possible so they can leave (D-100). Control luxury purchases. |
 | Extremely strict | When a house has more than two children (D-101), if a child cannot be moved to another house, kill the child and charge the former household 1,000 coins or all its money if it has less. Also, D-90 allows the queen to override a woman's wishes and force a child even when she is the only adult living in the house. |
 
-D-81 says that in very strict mode the queen never forces a woman with two
-children to have another. Whether D-90's extreme forced-child rule overrides
-D-92's household limit is unresolved. The single-adult case also needs a
-decision on its interaction with D-34's partner, capacity and food/money
-conditions and D-37's child-safety rule; do not assume further exceptions.
+D-389 resolves the interaction: extreme strictness overrides the woman's wish
+and the two-child rule, but the D-326 chance, D-327 food requirement and a
+free slot still apply; D-37 protects a child in a single-adult house. There is
+no separate birth money minimum (D-327).
 
 For D-92 intervention, the selected child is the one with the lowest sum of
 all skill levels (D-94), choosing randomly among tied children (D-99). For relocation, prioritize the eligible house with a
@@ -154,12 +153,10 @@ resource rules unless the designer confirms them.
   the 18:00 rule.
 - Extremely strict education (D-93): a child gets the skill closest to level
   10.
-- Forced births, household limit and birth prerequisites: D-389(c). Ordering
-  after a moving adult's allowance: D-389(e)/D-397.
+- Forced births, household limit and birth prerequisites: D-389(c). Movers take
+  nothing with them (D-427 Q12); event ordering follows D-397.
 - The proposed additions in this file are not v1 rules.
 
-## Needed data-contract fields
-- `queenStrictness` (0-100 or enum)
-- Queen spending totals are already in the draft contract. Its `dailyBudget`
-  field reflects the superseded spending cap and needs a separately agreed
-  contract revision; it must not be used as a game rule (D-91).
+## Data contract
+Contract v5 introduced the named `QueenStrictness` and removed the superseded
+`dailyBudget`; see the current [data contract](../shared/data-contract.md).

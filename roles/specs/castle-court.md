@@ -1,8 +1,8 @@
-# Castle and court (proposal)
+# Castle and court
 
 Status: `Decided` 2026-12-07 by D-343, D-344, D-346, D-347 and D-367–D-375;
-all Q-C questions are closed. Contract fields follow in the next data-contract
-revision. Confirmation owner:
+all Q-C questions are closed. Contract fields were added in v5 (D-399).
+Confirmation owner:
 [`../01-game-designer.md`](../01-game-designer.md).
 
 Terminology: the castle **is** the main building (Hoofdgebouw); they are one
@@ -24,8 +24,8 @@ UI text.
 | C-09 | Left tower: bedroom | `.bedroom`, `CastleArea.leftTower` | Presentation |
 | C-10 | Staff room: weapon/cloak room for palace guards plus very small sleeping nooks for guards and servants | `.staffQuarters`, `CastleArea.staffWing`. Guards/servants present as visual figures only (D-368) | Presentation until decided |
 | C-11 | All rooms reachable through the popup via luxury stairs or doors | Undirected `CastleLayout` graph; every room reachable from `.throneRoom`; both doors and stairs navigate | Presentation |
-| C-12 | Court jester is not playable and not controllable | No `WorkerView`, `WorkerKind`, `WorkerActivity`, assignment, needs or death. No map body and no table row | Presentation |
-| C-13 | Jester visible in the bottom overview panel (location tracker) and in the main-building popup, never on the map (D-367) | `JesterTrackerRow` in the status/location strip; no other placement | Presentation |
+| C-12 | Court jester is not playable and not controllable | No worker assignment, needs or death; never a map body or worker-table row | Presentation |
+| C-13 | Jester visible in the bottom tracker and main-building popup; selecting his popup row opens his room (D-367) | Tracker and popup room navigation; no map body | Presentation |
 | C-14 | Jester performs random funny animations (handstand, juggling, playing with food) to make the queen laugh | 15 in-game minutes of animation followed by 30 in-game minutes idle (D-346); `JesterSchedule`; deterministic from supplied seed + cycle index. A completed performance gives the queen a good mood only if she attended all 15 minutes: 5% chance of a milder decision until the next performance begins, whether she attends it or not (D-371/D-446–D-448) | Presentation + engine rule |
 | C-15 | Queen popup's current activity is clickable | `QueenActivityNavigation`: outdoors → close popup and centre the camera on the queen; indoors → open the target building popup and show the queen inside (D-347). Target data is engine-supplied (D-375) | Front-end + shared target data |
 
@@ -36,8 +36,8 @@ UI text.
 | Castle silhouette, moat, crocodiles, bridge rendering, road | Front-end | Crocodiles as gatherable/hunt target; guard-controlled bridge replacement |
 | Bridge open/timer/trigger logic | Engine + shared state | Guards are visual only (D-368); animation timing is presentation |
 | Room drawings, luxury decoration, popup navigation | Front-end | Whether rooms have gameplay effects or capacity |
-| Queen's current room and activity target | Simulation, via proposed contract | Whether this replaces the mockup-only demo clock |
-| Jester animation and tracker row | Front-end | Seed source, queen reaction; animation/idle durations are fixed |
+| Queen's current room and activity target | Simulation, via contract | Real engine data, not the mockup clock (D-375) |
+| Jester animation and tracker row | Front-end + simulation | Seed and queen reaction are decided in D-374 and D-446–D-448 |
 | Guards and servants | Nobody in v1 | Whether D-195 is changed |
 
 ## Room layout
@@ -129,25 +129,17 @@ The engine tracks attendance and the good-mood effect (D-446–D-448).
 
 | View | File | Responsibility |
 |------|------|----------------|
-| `CastleHillView` | `App/Sources/APerfectLittleWorld/Castle/CastleViews.swift` | Hill, moat, crocodiles, drawbridge, road to village |
-| `CastleInteriorPopup` | same | Existing place-overlay shell; starts at `throneRoom`; doors/stairs change room; X, Escape and backdrop close. Appearance controls are proposed in [`building-customization.md`](building-customization.md) |
-| `QueenActivityButton` | same | Clickable queen activity; calls back with `QueenActivityNavigation` for the controller to close/centre or open the target building |
-| `JesterTrackerRow` | same | Bottom overview/location tracker only; no tap target, no drag, no selection |
+| Map scene | `App/Sources/APerfectLittleWorld/MapScene.swift` | Hill, moat, crocodiles, drawbridge, road to village |
+| Castle interior | `App/Sources/APerfectLittleWorld/CastleInterior.swift` | Room presentation and navigation; appearance requirements are in [`building-customization.md`](building-customization.md) |
+| Queen activity | App/controller | Opens the destination or follows the queen as described above |
+| Jester tracker | App/controller | Bottom tracker and selectable popup row (D-367); no map body |
 
-`GameCore/Sources/GameCore/CastleScene.swift` holds the pure data types and the
-reachability check. It imports no SwiftUI and no SQLite.
+`GameCore` supplies the castle snapshot data without importing SwiftUI or SQLite.
 
 ## Contract delta — applied in v5 (D-399)
 
-See `roles/shared/data-contract.md` v5 and `WorldSnapshot.swift`. The sketch below is the original proposal; it would add:
-
-```swift
-public var castle: CastleView?      // nil until the scene data exists
-public var jester: JesterView?      // nil = no tracker row
-```
-
-Requires: designer decision, `schemaVersion` bump, mock data update, feasibility
-re-check, and QA scenarios below. No view may read SQLite or invent these values.
+See `roles/shared/data-contract.md` and `WorldSnapshot.swift` for the current
+`CastleView` and its jester data. No view may read SQLite or invent game values.
 
 ## Closed questions
 
@@ -172,24 +164,24 @@ re-check, and QA scenarios below. No view may read SQLite or invent these values
 | T-C03 | Crocodiles | Swimming in the moat is the only danger; land, bank and bridge remain safe |
 | T-C04 | Popup navigation | Every one of the eight rooms is reachable from the throne room by doors/stairs only |
 | T-C05 | Overlay close | X, Escape and backdrop close the popup; door clicks do not start a map drag |
-| T-C06 | Jester placement | Row appears only in the bottom tracker; no map body, worker row or selection |
+| T-C06 | Jester placement | Bottom tracker and main-building popup row; selecting the popup row opens his room. No map body or worker-table row (D-367) |
 | T-C07 | Jester cadence | Animation lasts 15 in-game minutes, then idle for 30; the tracker stays visible |
 | T-C08 | Jester determinism | Same seed + cycle index always gives the same animation; no snapshot is mutated |
 | T-C09 | Bridge timer edges | Re-trigger while open resets to 60; trigger while opening keeps opening; trigger while closing reverses |
 | T-C10 | Queen activity click, outdoors | Popup closes and the camera centres on the queen; no movement starts |
 | T-C11 | Queen activity click, indoors | Target building popup opens at the correct room and shows the queen inside |
-| T-C12 | Contract boundary | v2 snapshot and mock still compile unchanged; no new `BuildingType` case |
+| T-C12 | Contract boundary | Current snapshot and mock compile; no new `BuildingType` case |
 
-## Mockup changes 2026-12-07 (designer requests; proposals, not decisions)
+## Mockup changes 2026-12-07 (designer requests)
 
-These changes exist only in `mockups/dorp-kaart-voorbeeld.html`. They add no
-game rules and need a decision before the engine or contract uses them.
+These requests were first shown in the HTML mockup. The statuses below identify
+which have since been decided; mockup presentation alone adds no game rule.
 
 | Change | Status |
 |--------|--------|
 | Drawbridge deck always lies across the moat; the raised-bridge drawing is hidden | Mockup only |
 | Rooms connect through school-style doors and house-style luxury stairs along the bottom of the room (no buttons above the room view; the tabs above stay) | Mockup only |
-| Jester row appears in the castle popup list under the room, next to the queen; clicking it opens his room. This conflicts with C-12/C-13 (bottom tracker only) | ✅ D-367; the map still never shows him |
+| Jester row appears in the castle popup list under the room, next to the queen; clicking it opens his room | ✅ D-367; the map still never shows him |
 | Jester performs next to the queen when she is in the castle, otherwise next to a random other castle NPC (deterministic per cycle); idle phase in the staff room | ✅ D-367 |
 | Clicking the queen's block ("Koningin … klik om te volgen") opens her room; the block is the first cell of the people grid | Follows D-347 |
 | Castle staff in the mockup: 3 chefs, 4 guards, 3 servants, 2 prisoners behind vertical bars, 1 rat. Visual only in v1 | ✅ D-368 |

@@ -64,7 +64,7 @@ Gathering/hunting sight radius in standard house-widths:
 | Morning / evening food | adult 5 / 5; child 2 / 3; queen 10 / 10 | D-158/D-159 |
 | Starting food per house | 4 days × residents' daily need (2 adults = 80) | D-429 (was 30, D-42) |
 | Food in a newly built house after game start | 0 | D-155 |
-| Ordinary food spoilage | None in v1 at any storage location; uncollected coop overflow food expires after 2 days | D-83/D-156/D-157 |
+| Ordinary food spoilage | None in v1 at any storage location; eggs do not expire and chickens cannot die | D-156/D-157/D-351/D-352 |
 | Starting food in main building | 100 | D-43 |
 | Wood/iron/stone gathering per full worker-day | 20 units from two objects; workplace level adds slots, not yield per worker | D-40/D-62/D-302 |
 | Crafting input / output per worker/day | 10 / 10–50 items at main-building level 1; D-342 bonus can raise rounded output at higher levels | D-76/D-342 |

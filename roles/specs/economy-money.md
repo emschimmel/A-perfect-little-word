@@ -14,10 +14,8 @@ Define how currency enters, moves, and leaves the village.
   building (D-331); other disappearance cases: D-389.
 - Each of the four starting adults receives 100 coins, pooled into each
   household: 200 coins per starting house before initial tax (D-146/D-319).
-- When an adult moves, old-household money stays there except for the
-  food-related allowance in D-118 when sufficient food is unavailable. Money
-  transferred for that allowance first repays the receiving household's
-  housing-tax debt; any remainder is not reserved (D-131/D-230).
+- When a person moves, they take no money, food or materials; household stock
+  stays with the old household (D-427 Q12).
 - Starting budgets, the queen's purchases and gathering
   chests are the recorded sources of household money (D-146/D-44/D-84).
   The **queen** injects currency through purchases (D-44); she wants to spend
@@ -34,7 +32,8 @@ Define how currency enters, moves, and leaves the village.
   goods at day end (D-86).
 - Food bought at a market becomes available to the buyer's household only
   after the buyer physically brings it home (D-176); an arrival at 18:00 is
-  processed before the evening meal (D-177). Moving-food allowance: D-389.
+  processed before the evening meal (D-177). Movers take no food along
+  (D-427 Q12).
 - Only teachers and builders receive a fixed payment, of 15 food per worker
   per day. Initially and at every level from friendly through very strict, the
   queen provides it. In extremely strict mode, she demands it from other households, prioritizing the one with
@@ -98,8 +97,8 @@ Define how currency enters, moves, and leaves the village.
   apply resolved residence changes and receipts, including old-debt repayment,
   then assess once per surviving house (D-238). If the household cannot pay in full, pay what is available
   and record the remainder as debt (D-228). On receiving money, repay debt
-  immediately from that receipt before other spending (D-229), including a
-  moving adult's allowance (D-230); no interest is charged (D-231).
+  immediately from that receipt before other spending (D-229); a mover brings
+  no allowance (D-427 Q12). No interest is charged (D-231).
 - Housing-tax debt belongs to the house and remains there when residents move
   (D-233); any remaining debt is forgiven when it collapses (D-234).
 - Buyers and sellers pay no separate market fees in v1 (D-147/D-235); the

@@ -15,7 +15,7 @@ Older saves without an itinerary do not reconstruct an unknown location;
 previously purchased goods in transit are still delivered at their saved return
 time, and actual tracking begins when the next market day is prepared.
 The queen's castle room follows her persisted room schedule and meal/sleep
-times. Non-market visits remain incomplete.
+times. Implementation status is tracked separately in the build plan.
 
 **v3 change (D-343):** `WorkerView.ageInDays` replaced by `age: Int?` where a
 child's age is their highest skill level; adult age is not decided.
@@ -287,7 +287,7 @@ public struct HouseView: Codable, Identifiable, Hashable, Sendable {
     public var householdBudget: Int     // coins
     public var inventory: [ResourceAmount] // storage capacity is infinite (D-47)
     public var taxPerDay: Int
-    public var isStarving: Bool         // suggested: no money and no food
+    public var isStarving: Bool         // at least one living resident has missed a meal
 }
 ```
 

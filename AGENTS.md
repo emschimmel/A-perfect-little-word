@@ -15,12 +15,11 @@ editing controls in the HTML mockup are for demonstration; they do not establish
 player-controlled simulation rules.
 
 **Current status: implementation in progress.** The repository has SwiftPM packages
-for `GameCore/` (simulation engine, contract v9), `Persistence/` (local SQLite3)
+for `GameCore/` (simulation engine, contract v15), `Persistence/` (local SQLite3)
 and `App/` (SwiftUI app with a SceneKit map), plus `scripts/build-app.sh`. The
 HTML mockup remains a browser reference/demo and does not persist edits. Risk
 levels follow D-417–D-425 (`roles/specs/risk-level.md`); thematic building names
-follow D-426. The packages currently declare 167 GameCore, 8 Persistence and 33
-App tests.
+follow D-426. Current verification status is in `roles/shared/v1-build-plan.md`.
 
 ## Development machine and private repository
 
@@ -55,7 +54,8 @@ Saves and databases stay local to each machine and are never committed.
 The [gameplay spec index](roles/specs/README.md) includes separate specifications
 for [travel and distances](roles/specs/travel-distances.md), gathering/discovery,
 cats/mice and balance. Travel speed, routes and reachability are decided (D-392); do not infer them
-from the mockup. All specs are decided; new rules need a new decision.
+from the mockup. Open implementation choices are recorded in the designer
+brief; new rules need a new decision.
 
 Precedence when documents disagree:
 
@@ -268,7 +268,7 @@ the current machine, say so.
 - One day = 5 real minutes; pause stops time; speed only changes how fast days
   pass, not what happens in a day.
 - Breakfast ends at 06:30 and residents must return home by the 18:00 evening
-  meal (D-167/D-293). Shared travel, distances and unresolved reachability are
+  meal (D-167/D-293). Shared travel, distances and reachability are
   in `roles/specs/travel-distances.md`; a standard house-width is unaffected
   by zoom or house upgrades (D-200).
 - A child may learn multiple skills; a child's age is their highest skill
@@ -330,18 +330,17 @@ the current machine, say so.
   extreme-strictness consequences; D-398 and D-389 settle triggers and birth-rule interactions.
 - D-204–D-209 specify a complete local event history, Dutch/English settings,
   per-type severity and subscriptions, filters, and dismissible two-second
-  side notifications. The current engine↔UI contract is v14; risk settings are
+  side notifications. The current engine↔UI contract is v15; risk settings are
   represented in the snapshot under D-417–D-425, and generated thematic building
   names follow D-426.
-- The mockup also shows proposed seasons/weather (20-day seasons starting in
+- Seasons/weather are decided (20-day seasons starting in
   summer; temperature per season, 6-hour weather blocks, first at 03:00, nights
   10 °C colder; snow only in winter, heatwave only in summer, good weather
   always; slip chance 0% at 0 °C to 75% at −10 °C), per-building wall and roof
   colours, and a castle with eight rooms, staff, a jester and a treasury. See
   `roles/specs/seasons.md`, `building-customization.md` and `castle-court.md`.
-  The castle staff, jester placement and chest rule are mockup-only proposals
-  (see the castle spec), not confirmed rules. The per-building map-layout
-  dropdown (5 alternatives per type) is also a mockup-only demo.
+  Castle staff, jester placement, chest rules and the map-layout dropdown are
+  decided in D-366–D-375/D-468; the mockup does not prove app implementation.
 - D-210–D-216 specify separate local games, exact saves on switching/normal
   quit, game selection and deletion, and reset of every setting except language
   when a new game starts.

@@ -1,7 +1,7 @@
 # Travel and distances
 
-Status: `Decided` (D-392). This is a specification, not an implemented
-simulation.
+Status: `Decided` (D-392). Implementation and verification status are tracked
+in [the build plan](../shared/v1-build-plan.md).
 
 ## Purpose and boundaries
 
@@ -75,8 +75,8 @@ specifications; this document does not resolve their open questions (see D-392 f
 
 The simulation owns gameplay-relevant positions and movement; map animation must
 reflect simulation state rather than define it. The current snapshot contract
-does not yet define the required position, route or movement fields. Agree and
-version any contract revision before exposing them. Exact saves must retain
+defines position and route fields; see [the data contract](../shared/data-contract.md).
+Exact saves must retain
 the state needed to resume in-progress movement and deterministic continuation
 (D-211); the representation is an implementation decision once rules are settled.
 

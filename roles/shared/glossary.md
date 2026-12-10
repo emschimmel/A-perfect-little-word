@@ -8,7 +8,7 @@ missing, add it here first, then use it everywhere.
 | Term | Meaning |
 |------|---------|
 | **Day** | One in-game day, numbered from 1. Always written "Day 12". |
-| **Tick / advanceDay** | The single operation that resolves one day. One day = one tick. |
+| **Simulation minute** | The engine's unit for timed transitions and movement; an in-game day has 1,440 minutes (D-211/D-215). |
 | **In-game day duration** | 5 real minutes at 1× speed. Pause stops the simulation clock. |
 | **Speed** | Simulation-clock multiplier (1×, 2×, 5×, 60×). It changes how fast days pass, never what happens in a day. |
 
@@ -33,7 +33,7 @@ missing, add it here first, then use it everywhere.
 | **Gathering office** | Wood, iron or stone gatherer office. |
 | **Crafting building** | Forge, stone masonry, wood worker. Turns raw resources into goods. |
 | **School** | Where workers learn skills; needs a teacher present to teach. Present at game start and never collapses from being unused. |
-| **Market** | Where workers/queen buy and sell; must be built before trading can start. Collapses if unused for 2 days. |
+| **Market** | Where workers/queen buy and sell; must be built before trading can start. After the first is built, the last market never collapses from disuse; additional markets collapse after 2 unused days (D-432). |
 | **Main building** | The queen's home; its level gives a village-wide farm and craft production bonus (D-342). The queen has no spending limit (D-91). |
 
 ## Rules and data
@@ -45,10 +45,10 @@ missing, add it here first, then use it everywhere.
 | **Adulthood threshold** | Level 10 in any one skill makes a child an adult; adults can work with skill level 1 (D-77/D-343). |
 | **Activity** | What a worker does during one day: gathering, crafting, building, studying, teaching, trading, hunting, farming (working at a farm), eating, idle. |
 | **Farm** | A building where farmers work to produce food. Not a resource (D-344). |
-| **Inventory** | Resources stored by a house or workplace (where exactly: D-14). Storage capacity for currency/resources is infinite (D-47). |
+| **Inventory** | Stored resources and items; ownership and storage locations follow `specs/resources-items.md`. Capacity for currency/resources is infinite (D-47). |
 | **Resource** | wood, iron, stone, food, luxury goods. **Money** is separate. Farming is not a resource. |
 | **Money / coins** | Integer currency. Write `1,240 coins`. Never "many money". |
-| **Wage** | Money a worker receives for a day of work. |
+| **Wage** | The food payment for eligible teachers and builders; market sales are not wages (D-139/D-140/D-295). |
 | **Price** | Money asked for an item at a market. |
 | **Work-day** | One worker contributing one day to construction or upgrading. |
 | **Progress** | Accumulated work-days toward an upgrade; lost after 2 idle days. |
@@ -70,8 +70,9 @@ missing, add it here first, then use it everywhere.
 ## Conventions
 
 - Dates: `Day <n>`; never a real calendar date in game text.
-- Skill list order (UI): crafting (wood, iron, stone, building), gathering (wood,
-  iron, stone), food (hunting, farming), support (trading, teaching).
+- Skill categories: crafting (wood, iron, stone working), gathering (wood, iron,
+  stone gathering), food (hunting, farming), support (building efficiency,
+  trading, teaching) (D-350).
 - Money and resource amounts are integers; never show negative values.
 - Percentages only in the UI, never stored in the database.
 - Code identifiers in English; UI labels may be short ("Build", "Wood") but must

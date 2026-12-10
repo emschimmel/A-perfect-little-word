@@ -36,7 +36,7 @@ Define resource types, produced items, and storage rules.
   each crafting output unit is one item, with inputs as in D-297/D-298.
 - Storage capacity for currency and resources is infinite (D-47).
 - Ordinary food does not spoil at any storage location in v1 (D-156/D-157);
-  the uncollected coop overflow food expiry in D-83 remains an exception.
+  chickens cannot die and eggs do not expire (D-351/D-352).
 - At game start each starter house has 4 days of food for its residents (2 adults = 80, D-429; was 30 in D-42), and the main building has 100
   food (D-43). Houses built after game start begin with zero food (D-155);
   they have no other initial inventory (D-380).

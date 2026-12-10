@@ -22,7 +22,7 @@ in one place, and expose a stable snapshot for the UI.
 
 - [`01-game-designer.md`](01-game-designer.md) — the rules and the decision log.
 - [`specs/travel-distances.md`](specs/travel-distances.md) — shared movement
-  constraints and unresolved reachability rules.
+  constraints and reachability rules (D-392).
 - [`shared/glossary.md`](shared/glossary.md) — vocabulary.
 - [`shared/data-contract.md`](shared/data-contract.md) — the output you must
   produce and the API the front-end uses.
@@ -108,7 +108,7 @@ once remaining decisions are made.
 
 Version 1 is autonomous; optional renaming and queen strictness are player
 settings (D-54/D-58). Strictness defaults to friendly; intervention tiers and
-unresolved interactions are recorded in D-90. Prioritize survival first,
+interactions are recorded in D-90/D-389/D-398. Prioritize survival first,
 then household support, then village needs such as education (D-336).
 Queen intervention follows the relevant strictness rules; triggers, conflicts and tie-breaking follow D-387/D-398. Work is chosen
 once per day (D-307). Keep the eventual policy separate from the event loop;
@@ -135,12 +135,12 @@ GameCore (Swift package)
   including in-progress work, movement, counters and RNG (D-211).
 - **Travel:** the engine owns gameplay-relevant positions and movement. Speed,
   routes and reachability are decided in D-392 (`specs/travel-distances.md`);
-  display data is in contract v5 (`GridPoint`, `destination`).
+  display data is in the current contract (`GridPoint`, routes and progress).
 - **Events:** emit the structured, language-neutral records in
   `specs/events-log.md` as actions occur (D-204–D-209). Retain complete game
   history, expose it newest first via a paged interface, and deliver new
   events live without requiring the UI to query persistence. Coordinate a
-  versioned contract change; v2's latest-200 snapshot is insufficient.
+  current contract; the historical v2 latest-200 snapshot was insufficient.
 - **Configuration:** all numbers in `Balance.swift`, loaded from the designer's
   tables. No magic numbers in the logic.
 

@@ -9,18 +9,19 @@ Version 1 is an autonomous simulation with a village map and tables.
 `Persistence/` and `App/` contain the simulation engine, local SQLite3 persistence
 and a SwiftUI/SceneKit app. The engine↔UI contract is v15; risk levels follow
 D-417–D-425 ([spec](roles/specs/risk-level.md)) and thematic building names follow
-D-426. Current test declarations: 183 GameCore, 21 Persistence and 75 App. The
+D-426. Current verification and outstanding work are in the
+[build plan](roles/shared/v1-build-plan.md). The
 [HTML mockup](mockups/dorp-kaart-voorbeeld.html) remains a browser reference/demo;
 it does not persist edits. The original request is [first-draft.md](first-draft.md);
 work is split by role in [roles/](roles/). AI agents must read [AGENTS.md](AGENTS.md)
 first.
 
-The mockup also demonstrates proposed seasons and weather with a temperature
+The mockup also demonstrates seasons and weather with a temperature
 next to the clock, wall and roof colour pickers plus a map-layout dropdown (standard + 5
 alternatives per building type) in each building popup, and a
 castle popup with eight rooms. Castle staff, jester placement and treasury
-chests are demo proposals listed in
-[roles/specs/castle-court.md](roles/specs/castle-court.md), not decided rules.
+chests are specified in [roles/specs/castle-court.md](roles/specs/castle-court.md);
+the mockup is not evidence that every app requirement is implemented.
 
 ## Map controls
 
@@ -137,8 +138,7 @@ never commit:
 
 - Saves and databases for all game instances: `game.sqlite*`,
   `game.corrupt-*.sqlite`, `backups/`
-- Build output: `DerivedData/`, `build/`, `.build/`, `.swiftpm/`
-- Build output: `.build/`, `build/`, `*.app`
+- Build output: `DerivedData/`, `build/`, `.build/`, `.swiftpm/`, `*.app`
 - Secrets: `.env`, certificates, provisioning profiles
 - `.DS_Store`
 
