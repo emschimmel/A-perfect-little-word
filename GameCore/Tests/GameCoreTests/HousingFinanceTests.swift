@@ -317,4 +317,97 @@ import Testing
         }
         #expect(engine.world.rng == restored.world.rng)
     }
+
+    @Test func initialExemptionDoesNotCommitMorningChoiceAndLaterWageTaxesOnce() throws {
+        var world = World(seed: 715)
+        world.people[0].skills = [.init(skill: .teaching, level: 10)]
+        world.people[1].kind = .child
+        world.people[2].isDead = true
+        world.people[3].isDead = true
+        world.houses[0].food = 100
+        world.houses[0].budget = 0
+        world.queenFood = 0
+        world.coops = []
+        world.buildings = [try #require(world.buildings.first { $0.type == .school })]
+        let engine = GameEngine(world: world)
+        let teacherID = world.people[0].id
+        #expect(engine.world.housingTaxAssessments?.first { $0.personID == teacherID }?.wageExempt == true)
+        #expect(engine.world.people[0].job == nil)
+
+        engine.world.queenFood = Balance.foodWage + Balance.queenFoodPerDay
+        let replay = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world)))
+        for game in [engine, replay] {
+            game.advance(minutes: Balance.breakfastMinute)
+            #expect(game.world.people[0].job?.kind == .teacher)
+            #expect(game.world.housingTaxAssessments?.first { $0.personID == teacherID }?.wageExempt == true)
+            game.advance(minutes: Balance.dinnerMinute - Balance.breakfastMinute)
+            #expect(game.world.people[0].workedToday)
+            #expect(game.world.foodWagePaidIDs?.filter { $0 == teacherID }.count == 1)
+            #expect(game.world.houses[0].housingTaxDebt == 1)
+            game.advance(minutes: 1)
+            #expect(game.world.houses[0].housingTaxDebt == 1)
+        }
+        #expect(engine.world.rng == replay.world.rng)
+    }
+
+    @Test func laterShortageDoesNotChangeWorkOrRefundInitialTax() throws {
+        var world = World(seed: 716)
+        world.people[0].skills = [.init(skill: .teaching, level: 10)]
+        world.people[1].kind = .child
+        world.people[2].isDead = true
+        world.people[3].isDead = true
+        world.houses[0].food = 100
+        world.houses[0].budget = 0
+        world.queenFood = Balance.foodWage
+        world.coops = []
+        world.buildings = [try #require(world.buildings.first { $0.type == .school })]
+        let engine = GameEngine(world: world)
+        let teacherID = world.people[0].id
+        #expect(engine.world.housingTaxAssessments?.first { $0.personID == teacherID }?.wageExempt == false)
+        #expect(engine.world.houses[0].housingTaxDebt == 1)
+        engine.advance(minutes: Balance.breakfastMinute)
+        #expect(engine.world.people[0].job?.kind == .teacher)
+        engine.world.queenFood = 0
+        let replay = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world)))
+        for game in [engine, replay] {
+            game.advance(minutes: Balance.dinnerMinute - Balance.breakfastMinute)
+            #expect(game.world.people[0].job?.kind == .teacher)
+            #expect(game.world.people[0].workedToday)
+            #expect(!(game.world.foodWagePaidIDs ?? []).contains(teacherID))
+            #expect(game.world.housingTaxAssessments?.first { $0.personID == teacherID }?.wageExempt == false)
+            #expect(game.world.houses[0].housingTaxDebt == 1)
+        }
+        #expect(engine.world.rng == replay.world.rng)
+    }
+
+    @Test func midnightForecastRemainsProvisionalThroughMorningAndLatePayment() throws {
+        var world = World(seed: 717)
+        world.minute = Balance.minutesPerDay - 1
+        world.people[0].skills = [.init(skill: .teaching, level: 10)]
+        world.people[1].kind = .child
+        world.people[2].isDead = true
+        world.people[3].isDead = true
+        world.houses[0].food = 100
+        world.houses[0].budget = 0
+        world.queenFood = 0
+        world.coops = []
+        world.buildings = [try #require(world.buildings.first { $0.type == .school })]
+        let engine = GameEngine(world: world)
+        let replay = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(world)))
+        let teacherID = world.people[0].id
+        for game in [engine, replay] {
+            game.advance(minutes: 1)
+            #expect(game.world.day == 2)
+            #expect(game.world.housingTaxAssessments?.first { $0.personID == teacherID }?.wageExempt == true)
+            #expect(game.world.people[0].job == nil)
+            game.world.queenFood = Balance.foodWage + Balance.queenFoodPerDay
+            game.advance(minutes: Balance.breakfastMinute)
+            #expect(game.world.people[0].job?.kind == .teacher)
+            game.advance(minutes: Balance.dinnerMinute - Balance.breakfastMinute)
+            #expect(game.world.people[0].workedToday)
+            #expect(game.world.foodWagePaidIDs?.filter { $0 == teacherID }.count == 1)
+            #expect(game.world.houses[0].housingTaxDebt == 1)
+        }
+        #expect(engine.world.rng == replay.world.rng)
+    }
 }

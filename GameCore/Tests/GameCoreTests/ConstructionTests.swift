@@ -31,6 +31,10 @@ import Testing
         world.people.append(adult)
     }
 
+    private func needWoodWorkplace(_ world: inout World) {
+        world.workplaceDemandStreaks = [.init(group: .wood, days: 2)]
+    }
+
     @Test func riskChoosesFasterNewHouseWhenBothOptionsReady() throws {
         var w = World(seed: 8)
         w.houses[0].wood = 20; w.houses[0].iron = 10; w.houses[0].bricks = 10
@@ -102,6 +106,7 @@ import Testing
         var w = World(seed: 8)
         w.houses[0].level = 3
         w.queenWood = 10; w.queenIron = 5; w.queenStone = 5
+        needWoodWorkplace(&w)
         let e = GameEngine(world: w)
         var project = try #require(e.prepareConstruction(for: e.world.people[0]))
         project.building.name = "Ada"
@@ -114,6 +119,7 @@ import Testing
         var w = World(seed: 8)
         w.houses[0].level = 3
         w.queenWood = 30; w.queenIron = 15; w.queenStone = 15
+        needWoodWorkplace(&w)
         let e = GameEngine(world: w)
         let old = try #require(e.prepareConstruction(for: e.world.people[0]))
         #expect(old.building.type != .house)
@@ -144,6 +150,7 @@ import Testing
         var w = World(seed: 8)
         w.houses[0].level = 3
         w.queenWood = 10; w.queenIron = 5; w.queenStone = 5
+        needWoodWorkplace(&w)
         let e = GameEngine(world: w)
         let old = try #require(e.prepareConstruction(for: e.world.people[0]))
         #expect(old.building.type != .house)
@@ -159,6 +166,7 @@ import Testing
         var w = World(seed: 8)
         w.houses[0].level = 3
         w.queenWood = 10; w.queenIron = 5; w.queenStone = 5
+        needWoodWorkplace(&w)
         let e = GameEngine(world: w)
         let old = try #require(e.prepareConstruction(for: e.world.people[0]))
         #expect(old.building.type != .house && old.building.type != .stoneMasonry)
@@ -188,6 +196,7 @@ import Testing
     @Test func housingDemandAllowsOtherProjectsBeforeAMoverIsReady() throws {
         var w = World(seed: 8)
         w.queenWood = 100; w.queenIron = 100; w.queenStone = 100
+        needWoodWorkplace(&w)
         let e = GameEngine(world: w)
         #expect(e.setGeneralRisk(6)); #expect(e.setHouseholdRisk(houseID: w.houses[0].id, 6))
         #expect(e.housingDemand() && !e.newHouseCanFreeSlot())
@@ -273,12 +282,13 @@ import Testing
         #expect(project?.targetLevel == 13)
         #expect(e.world.queenFences == 0)
     }
-    @Test func newWorkplaceOpensAfterCompletion() {
+    @Test func newWorkplaceOpensAfterCompletion() throws {
         var w = World(seed: 8)
         w.houses[0].level = 3
         w.queenWood = 10; w.queenIron = 5; w.queenStone = 5
+        needWoodWorkplace(&w)
         let e = GameEngine(world: w)
-        let p = e.prepareConstruction(for: e.world.people[0])!
+        let p = try #require(e.prepareConstruction(for: e.world.people[0]))
         #expect(p.isNew && p.building.type != .house)
         #expect(!e.world.buildings.contains { $0.id == p.building.id })
         e.world.people[0].job = .init(kind: .builder, buildingID: p.building.id, skill: 5)

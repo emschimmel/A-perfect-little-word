@@ -34,18 +34,18 @@ extension GameEngine {
         choicesFinalized: Bool
     ) {
         let paid = Set(world.foodWagePaidIDs ?? [])
-        for person in world.people where !person.isDead && person.workedToday {
+        for person in world.people.sorted(by: { $0.id < $1.id }) where !person.isDead && person.workedToday {
             guard let kind = person.job?.kind,
                   let profession = FoodWageProfessionProhibition.Profession(kind) else { continue }
             if paid.contains(person.id) {
                 prohibitions.removeAll { $0.personID == person.id && $0.profession == profession }
             } else if world.strictness == .extremelyStrict {
                 if let index = prohibitions.firstIndex(where: { $0.personID == person.id && $0.profession == profession }) {
-                    if prohibitions[index].liftedAllocation != nil {
+                    if prohibitions[index].liftedAllocation != nil && queenDecisionStrictness() == .extremelyStrict {
                         prohibitions[index].liftedAllocation = nil
                         prohibitions[index].effectiveDay = world.day + (choicesFinalized ? 1 : 0)
                     }
-                } else {
+                } else if queenDecisionStrictness() == .extremelyStrict {
                     prohibitions.append(.init(
                         personID: person.id, profession: profession,
                         effectiveDay: world.day + (choicesFinalized ? 1 : 0)

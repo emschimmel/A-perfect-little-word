@@ -68,11 +68,31 @@ public final class GameEngine {
                 let portion = Balance.queenFoodPerDay / Balance.mealsPerDay
                 world.queenFood -= min(world.queenFood, portion)
             }
+            if (world.minute > Balance.dinnerMinute || world.minute <= departureMinute),
+               world.people.contains(where: {
+                   !$0.isDead && $0.job?.kind == .market && $0.job?.finished == true &&
+                       $0.journey?.purpose == .home
+               }) {
+                advanceWorkMinute(returnsOnly: true)
+            }
             if world.minute == Balance.minutesPerDay {
                 world.minute = Balance.minutesPerDay - 1
                 let unpaidWageForecast = forecastUnpaidWages(for: world.day + 1)
                 endWorkDay()
+                let pending = (world.marketDays ?? []).compactMap { day -> World.MarketDay? in
+                    let offers = day.offers.filter { offer in
+                        world.people.contains {
+                            $0.id == offer.sellerID && !$0.isDead && $0.job?.kind == .market &&
+                                $0.job?.finished == true && $0.journey?.purpose == .home
+                        }
+                    }
+                    guard !offers.isEmpty else { return nil }
+                    return World.MarketDay(buildingID: day.buildingID, closeMinute: 0,
+                                           offers: offers, queenArrival: nil, queenReturn: nil,
+                                           queenShoppingDone: true)
+                }
                 finishMarketDay()
+                if !pending.isEmpty { world.marketDays = pending }
                 finishFirstMarketWork()
                 finishBuildingUseDay()
                 finishConstructionDay()
@@ -104,7 +124,10 @@ public final class GameEngine {
                 if !world.gameOver { prepareFirstMarket(); assignJobs() }
             } else if world.minute == departureMinute {
                 startJourneys()
+                reconcileFoodWageCredits()
+                releaseDepartingMarketSellers()
             } else if world.minute > departureMinute && world.minute <= Balance.dinnerMinute {
+                releaseDepartingMarketSellers()
                 advanceWorkMinute()
                 allocateWorkplaceTools()
                 advanceQueenVisit()
@@ -118,7 +141,11 @@ public final class GameEngine {
                     meal(isBreakfast: false, queenAlreadyFed: true)
                 }
             }
-            if !world.gameOver { advanceQueenCourt(); advanceJester(); advanceCoops(); advanceAnimals(); updateChildSafety(resolveAdoption: false); updateVacantHouses() }
+            if !world.gameOver {
+                advanceQueenCourt(); advanceJester(); advanceCoops(); advanceAnimals()
+                reconcileFoodWageCredits()
+                updateChildSafety(resolveAdoption: false); updateVacantHouses()
+            }
             if !world.gameOver && world.minute > Balance.dinnerMinute {
                 retryUnpaidFoodWagesIfFundable()
             }
@@ -133,6 +160,18 @@ public final class GameEngine {
     func delayedBySlip(_ person: World.Person) -> Bool {
         guard let until = person.slipDelayUntil else { return false }
         return (world.day - 1) * Balance.minutesPerDay + world.minute < until
+    }
+
+    // Food credited as wages cannot exceed what remains in the household.
+    // Reconcile after withdrawals before subsequent food arrivals, so newly
+    // delivered food is not mistaken for an earlier wage.
+    private func reconcileFoodWageCredits() {
+        guard var credits = world.foodWageCredits else { return }
+        for i in credits.indices {
+            let food = world.houses.first { $0.id == credits[i].houseID }?.food ?? 0
+            credits[i].amount = min(max(0, credits[i].amount), max(0, food))
+        }
+        world.foodWageCredits = credits
     }
 
     // D-390: roll for each adult outdoors at each weather change in worker-ID order.
@@ -191,6 +230,7 @@ public final class GameEngine {
                 }
             }
         }
+        reconcileFoodWageCredits()
         // Evaluate all deaths and notifications in stable worker ID order (D-397).
         for index in world.people.indices.sorted(by: { world.people[$0].id < world.people[$1].id }) {
             guard !world.people[index].isDead else { continue }
@@ -203,7 +243,14 @@ public final class GameEngine {
                 world.people[index].missedMeals += 1
                 let person = world.people[index]
                 if person.missedMeals >= Balance.fatalMissedMeals {
+                    let originalHome = world.people[index].homeID
+                    if person.job?.kind == .market, person.job?.finished == true,
+                       person.journey?.purpose == .home,
+                       let offer = world.allMarketOffers.first(where: { $0.sellerID == person.id }) {
+                        world.people[index].homeID = offer.houseID
+                    }
                     handleDeathInventory(index)
+                    world.people[index].homeID = originalHome
                     world.people[index].isDead = true
                     settleMarketReservationOnDeath(for: world.people[index].id)
                     emit(.villagerDeath, severity: .critical, person: person, cause: "starvation")

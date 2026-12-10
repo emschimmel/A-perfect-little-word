@@ -42,7 +42,6 @@ extension World {
 
 extension GameEngine {
     // TODO(design): Which non-food materials must be reserved for household needs?
-    // Crafted items need typed stock before they can be offered.
     func emitTrade(_ offer: World.MarketOffer, quantity: Int, buyer: World.Person?, market: World.Building) {
         let seller = world.people.first { $0.id == offer.sellerID }
         let item = offer.tool?.rawValue ?? offer.farmItem?.rawValue ?? offer.resource.rawValue
@@ -103,8 +102,7 @@ extension GameEngine {
         return max(0, craftStoneReserve(house) - house.stone - incoming - offered)
     }
 
-    // D-417: plan ahead for births without exceeding the D-142 capacity.
-    // TODO(design): calibrate how early risk encourages household upgrades.
+    // D-417/D-462: use the agreed risk balance to plan ahead for births.
     func householdWantsUpgrade(_ house: World.House) -> Bool {
         let count = world.people.filter { !$0.isDead && $0.homeID == house.id }.count
         guard count > 0 else { return false }
@@ -597,6 +595,52 @@ extension GameEngine {
         refreshMarketStalls()
     }
 
+    // D-363: an unreachable seller or one still travelling at closing cannot
+    // sell. All sellers at a closing market leave together (D-354).
+    func releaseDepartingMarketSellers() {
+        let departures: [(Int, Bool)] = (world.marketDays ?? []).flatMap { day in
+            day.offers.compactMap { offer in
+                guard offer.remaining > 0,
+                      let i = world.people.firstIndex(where: { $0.id == offer.sellerID }),
+                      !world.people[i].isDead, world.people[i].job?.kind == .market,
+                      world.people[i].job?.finished == false,
+                      let market = world.buildings.first(where: { $0.id == day.buildingID }) else { return nil }
+                let person = world.people[i]
+                let failedDeparture = person.journey == nil && person.position != market.position
+                let closing = world.minute >= day.closeMinute
+                guard failedDeparture || closing else { return nil }
+                return (i, person.journey?.purpose == .workplace)
+            }
+        }.sorted { world.people[$0.0].id < world.people[$1.0].id }
+
+        for (i, returningFromJourney) in departures {
+            guard let home = world.houses.first(where: { $0.id == world.people[i].homeID }),
+                  let position = world.people[i].position,
+                  let path = route(position, home.position) else {
+                world.simulationError = "Cannot return interrupted market seller \(world.people[i].id) home"
+                continue
+            }
+            let oldJourney = world.people[i].journey
+            releaseMarketReservation(for: i)
+            guard world.simulationError == nil else { return }
+            world.people[i].job?.finished = true
+            if returningFromJourney, let journey = oldJourney, journey.remainingOnEdge > 0,
+               journey.next >= 1, journey.next < journey.points.count,
+               world.routeTimes(journey).progress > 0 {
+                let from = journey.points[journey.next - 1]
+                let to = journey.points[journey.next]
+                let timing = world.routeTimes(journey)
+                guard let duration = timing.steps.first else { continue }
+                var reverse = World.Journey(purpose: .home, points: [to] + path.points)
+                reverse.remainingOnEdge = max(0, duration - journey.remainingOnEdge)
+                world.people[i].journey = reverse
+                world.people[i].position = from
+            } else {
+                world.people[i].journey = World.Journey(purpose: .home, points: path.points)
+            }
+        }
+    }
+
     /// Call before a seller abandons the market task, while their position and
     /// outgoing journey still describe where their reserved goods are.
     func releaseMarketReservation(for i: Int) {
@@ -613,7 +657,7 @@ extension GameEngine {
             let home = world.houses[h].position
             let stillAtHome = (person.position == nil || person.position == home) &&
                 (person.journey == nil ||
-                 (person.journey?.next == 1 && person.journey?.remainingOnEdge == 0))
+                 (person.journey?.next == 1 && world.routeTimes(person.journey).progress == 0))
             if stillAtHome {
                 switch offer.resource {
                 case .food: world.houses[h].food += offer.remaining

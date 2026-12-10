@@ -62,6 +62,17 @@ enum WorkplaceCapacity {
     static func needed(_ streaks: [World.WorkplaceDemandStreak]) -> Set<WorkplaceGroup> {
         Set(streaks.filter { $0.days >= requiredDemandDays }.map(\.group))
     }
+
+    static func faster(build: WorkplaceCapacityOption?, upgrade: WorkplaceCapacityOption?) -> WorkplaceCapacityOption? {
+        switch (build, upgrade) {
+        // TODO(design): D-452 does not decide a tie; retain the existing upgrade preference.
+        case let (b?, u?):
+            return b.days < u.days ? b : u
+        case let (b?, nil): return b
+        case let (nil, u?): return u
+        default: return nil
+        }
+    }
 }
 
 struct WorkplaceCapacityOption {
@@ -91,22 +102,23 @@ extension GameEngine {
         }
     }
 
-    /// D-451: adults who want this work but have no place in it. Adults without
-    /// any job today qualify; so do employed adults whose best work skill is this
-    /// one, since the morning choice favors the highest skill (D-387).
+    /// TODO(implementation): this is a skill-based proxy, not the D-451 desire
+    /// captured by the morning choice. D-387 also considers needs, eligibility,
+    /// queen intervention and seeded ties. Record rejected choices there instead.
     func workplaceUnfilledWorkers(_ group: WorkplaceGroup) -> Int {
         let workKinds = WorkplaceGroup.allCases.map(\.skill)
         return world.people.filter { person in
             guard !person.isDead, person.kind == .adult, person.homeID != nil,
                   skill(person, group.skill) >= Balance.minimumWorkSkill else { return false }
-            if let job = person.job, person.workedToday, group.workKinds.contains(job.kind) { return false }
+            if let job = person.job, group.workKinds.contains(job.kind), job.buildingID != nil { return false }
             if person.job == nil { return true }
             let best = workKinds.map { skill(person, $0) }.max() ?? 0
             return skill(person, group.skill) == best
         }.count
     }
 
-    /// D-451: product shortage, using the same demand signals the work choice uses.
+    /// TODO(implementation): furniture and decorative-goods demand still needs
+    /// the stock and sales signals used by the D-387 morning choice.
     func workplaceProductShortage(_ group: WorkplaceGroup) -> Bool {
         switch group {
         case .wood:
@@ -120,9 +132,23 @@ extension GameEngine {
         case .woodCraft:
             return farmItemDemand(.fence)
         case .forge:
-            return world.people.contains { !$0.isDead && demandedTool(for: $0) != nil }
+            return world.people.contains { !$0.isDead && demandedTool(for: $0) != nil } || woodCraftNeedsNails()
         case .masonry:
             return farmItemDemand(.grindingStone) || world.houses.contains { (upgradeShortfall($0)?.bricks ?? 0) > 0 }
+        }
+    }
+
+    private func woodCraftNeedsNails() -> Bool {
+        world.people.contains { person in
+            let level = skill(person, .woodWorking)
+            guard !person.isDead, person.kind == .adult, level > Balance.woodworkingNailThreshold,
+                  let home = world.houses.first(where: { $0.id == person.homeID }),
+                  home.wood - (upgradeRequirements(home)?.wood ?? 0) >= Balance.craftingInputPerWorker else { return false }
+            return workplaceBuildings(.woodCraft).contains { building in
+                guard let output = WorkRules.output(.craft, effectiveSkill: level, buildingLevel: building.level,
+                                                    mainBuildingLevel: world.mainLevel) else { return false }
+                return home.nails < output
+            }
         }
     }
 
@@ -153,9 +179,30 @@ extension GameEngine {
             estimatedSupplyDays(max(0, masonry - (isNew ? world.queenStone : world.queenBricks)), resource: isNew ? .stone : .luxury, excluding: nil))
     }
 
+    private func estimatedFarmItemSupplyDays(_ required: Int, item: World.FarmItem) -> Double {
+        let queen = item == .fence ? world.queenFences : world.queenGrindingStones
+        let inTransit = (world.marketDays ?? []).reduce(0) { $0 + ($1.queenFarmItems ?? []).filter { $0 == item }.count }
+        let missing = max(0, required - queen - inTransit)
+        guard missing > 0 else { return 0 }
+        guard world.buildings.contains(where: { $0.type == .market }) else { return .infinity }
+        let stock = world.houses.reduce(0) { $0 + ($1.farmItems ?? []).filter { $0 == item }.count }
+            + world.allMarketOffers.filter { $0.farmItem == item }.reduce(0) { $0 + $1.remaining }
+            + world.people.reduce(0) { $0 + ($1.carriedFarmItems ?? []).filter { $0 == item }.count }
+        let remaining = max(0, missing - stock)
+        guard remaining > 0 else { return Double(Balance.housingMarketLeadDays) }
+        let type: BuildingType = item == .fence ? .woodWorker : .stoneMasonry
+        let craft: Skill = item == .fence ? .woodWorking : .stoneWorking
+        guard let building = world.buildings.filter({ $0.type == type }).max(by: { $0.level < $1.level }),
+              let best = world.people.filter({ !$0.isDead && $0.kind == .adult })
+                .map({ skill($0, craft) }).filter({ $0 >= item.minimumSkill }).max(),
+              let output = WorkRules.output(.craft, effectiveSkill: best, buildingLevel: building.level,
+                                            mainBuildingLevel: world.mainLevel), output > 0 else { return .infinity }
+        return Double(Balance.housingMarketLeadDays) + ceil(Double(remaining) / Double(output))
+    }
+
     /// D-452: estimated days until an extra place exists, per way of getting one.
     /// An upgrade counts every level up to the first one with more places (D-427 Q6:
-    /// the soonest wins; equal times go to the lowest level, then the lowest ID).
+    /// the soonest wins; upgrades consider the lowest eligible level, then ID).
     func workplaceCapacityOptions(_ group: WorkplaceGroup, builderLevel: Int, reachable: (GridPoint) -> Bool) -> (build: WorkplaceCapacityOption?, upgrade: WorkplaceCapacityOption?) {
         guard builderLevel >= Balance.minimumWorkSkill else { return (nil, nil) }
         let rate = Double(Balance.builderBaseWorkUnits + max(0, builderLevel - 1))
@@ -169,18 +216,25 @@ extension GameEngine {
         }
         var upgrade: WorkplaceCapacityOption?
         for building in existing where building.level < Balance.maximumProductionBuildingLevel && reachable(building.position) {
-            var target = building.level + 1, wood = 0, iron = 0, masonry = 0, days = 0.0
+            let isFarm = [.farmPlants, .farmAnimals].contains(building.type)
+            var target = building.level + 1, wood = 0, iron = 0, masonry = 0, fences = 0, stones = 0, days = 0.0
             var gains = false
             while target <= Balance.maximumProductionBuildingLevel {
                 let c = projectMaterials(level: target, skill: builderLevel)
                 wood += c.0; iron += c.1; masonry += c.2
+                if isFarm && target >= Balance.farmFenceUpgradeLevel { fences += Balance.farmSpecialItemsPerUpgrade }
+                if isFarm && target >= Balance.farmGrindingStoneUpgradeLevel { stones += Balance.farmSpecialItemsPerUpgrade }
                 days += workDays(level: target, rate: rate)
                 if Balance.workerCapacity(level: target) > Balance.workerCapacity(level: building.level) { gains = true; break }
                 target += 1
             }
             guard gains else { continue }
-            let total = missingSupplyDays(wood: wood, iron: iron, masonry: masonry, isNew: false) + days
-            if upgrade == nil || total < upgrade!.days { upgrade = WorkplaceCapacityOption(building: building, type: building.type, days: total) }
+            let wait = max(missingSupplyDays(wood: wood, iron: iron, masonry: masonry, isNew: false),
+                           estimatedFarmItemSupplyDays(fences, item: .fence),
+                           estimatedFarmItemSupplyDays(stones, item: .grindingStone))
+            let total = wait + days
+            upgrade = WorkplaceCapacityOption(building: building, type: building.type, days: total)
+            break
         }
         return (build, upgrade)
     }
@@ -188,14 +242,8 @@ extension GameEngine {
     /// Starts the faster capacity project for `group`, if it can be paid now.
     func prepareCapacityProject(_ group: WorkplaceGroup, builderLevel: Int, reachable: (GridPoint) -> Bool) -> World.ConstructionProject? {
         let options = workplaceCapacityOptions(group, builderLevel: builderLevel, reachable: reachable)
-        let chosen: WorkplaceCapacityOption
-        switch (options.build, options.upgrade) {
-        // TODO(design): D-452 does not say what happens on equal times; this follows the D-418 housing rule (upgrade).
-        case let (b?, u?): chosen = b.days < u.days ? b : u
-        case let (b?, nil): chosen = b
-        case let (nil, u?): chosen = u
-        default: return nil
-        }
+        guard let chosen = WorkplaceCapacity.faster(build: options.build, upgrade: options.upgrade),
+              chosen.days.isFinite else { return nil }
         var project: World.ConstructionProject
         if let building = chosen.building {
             let target = building.level + 1, c = projectMaterials(level: target, skill: builderLevel)

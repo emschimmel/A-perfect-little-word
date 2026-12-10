@@ -31,6 +31,12 @@ import Testing
         #expect(WorkplaceCapacity.needed(s).isEmpty) // a gap restarts the count
     }
 
+    @Test func equalCapacityCompletionTimesRetainUpgradePreference() {
+        let build = WorkplaceCapacityOption(building: nil, type: .woodGathererOffice, days: 3)
+        let upgrade = WorkplaceCapacityOption(building: wood(engine()), type: .woodGathererOffice, days: 3)
+        #expect(WorkplaceCapacity.faster(build: build, upgrade: upgrade)?.building?.id == upgrade.building?.id)
+    }
+
     @Test func assignmentWithoutWorkDoesNotFillAWorkplace() {
         let e = engine()
         let office = wood(e)
@@ -42,11 +48,23 @@ import Testing
         #expect(e.workplaceGroupFull(.wood)) // level 1 has one place
     }
 
+    @Test func assignedWorkerHasAPlaceEvenWhenTheyHaveNotWorked() {
+        let e = engine()
+        for i in e.world.people.indices { e.world.people[i].skills = [] }
+        e.world.people[0].skills = [.init(skill: .woodGathering, level: 1)]
+        e.world.people[0].job = .init(kind: .wood, buildingID: wood(e).id, skill: 1)
+        #expect(e.workplaceUnfilledWorkers(.wood) == 0)
+    }
+
     @Test func demandNeedsShortageFullPlacesAndAnUnfilledWorker() {
         let e = engine()
         let office = wood(e)
         e.world.queenWood = 0
-        for i in e.world.people.indices { e.world.people[i].job = nil; e.world.people[i].workedToday = false }
+        for i in e.world.people.indices {
+            e.world.people[i].job = nil
+            e.world.people[i].workedToday = false
+            e.world.people[i].skills = [.init(skill: .ironGathering, level: 10)]
+        }
         setSkill(e, 0, .woodGathering, 1); setSkill(e, 1, .woodGathering, 1)
         e.world.people[0].job = .init(kind: .wood, buildingID: office.id, skill: 1)
         e.world.people[0].workedToday = true
@@ -59,6 +77,8 @@ import Testing
         e.world.people[2].job = .init(kind: .iron, buildingID: nil, skill: 1)
         e.world.people[3].job = .init(kind: .iron, buildingID: nil, skill: 1)
         #expect(!e.workplaceCapacityDemand(.wood)) // nobody left without a place
+        setSkill(e, 1, .woodGathering, 11)
+        #expect(e.workplaceCapacityDemand(.wood)) // a worker placed elsewhere can still want wood
         e.world.people[1].job = nil
         e.world.people[0].workedToday = false // place not actually worked
         #expect(!e.workplaceCapacityDemand(.wood))
@@ -147,5 +167,146 @@ import Testing
         let reloaded = GameEngine(world: try JSONDecoder().decode(World.self, from: data))
         #expect(e.world.workplaceDemandStreaks != nil)
         #expect(reloaded.world.workplaceDemandStreaks == e.world.workplaceDemandStreaks)
+    }
+
+    @Test func dayBoundaryReloadAndProjectSelectionUseTwoDayDemand() throws {
+        let e = engine()
+        e.world.houses.indices.forEach { e.world.houses[$0].level = 3 }
+        for i in e.world.people.indices {
+            e.world.people[i].skills = [.init(skill: .ironGathering, level: 10)]
+            e.world.people[i].job = nil
+        }
+        setSkill(e, 0, .woodGathering, 1)
+        setSkill(e, 0, .buildingEfficiency, 5)
+        setSkill(e, 1, .woodGathering, 1)
+        e.world.people[0].job = .init(kind: .wood, buildingID: wood(e).id, skill: 1)
+        e.world.people[0].workedToday = true
+        e.world.minute = Balance.minutesPerDay - 1
+        e.advance(minutes: 1)
+        #expect(e.world.workplaceDemandStreaks?.first(where: { $0.group == .wood })?.days == 1)
+        #expect(!WorkplaceCapacity.needed(e.world.workplaceDemandStreaks ?? []).contains(.wood))
+
+        let reloaded = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(e.world)))
+        reloaded.world.minute = Balance.minutesPerDay - 1
+        reloaded.world.people[0].job = .init(kind: .wood, buildingID: wood(reloaded).id, skill: 1)
+        reloaded.world.people[0].workedToday = true
+        reloaded.world.people[1].job = nil
+        reloaded.advance(minutes: 1)
+        #expect(WorkplaceCapacity.needed(reloaded.world.workplaceDemandStreaks ?? []).contains(.wood))
+        reloaded.world.queenWood = 100
+        reloaded.world.queenIron = 100
+        reloaded.world.queenStone = 100
+        let project = try #require(reloaded.prepareConstruction(for: reloaded.world.people[0]))
+        #expect(project.isNew && project.building.type == .woodGathererOffice)
+    }
+
+    @Test func oldSaveWithoutDemandStreakStartsEmpty() throws {
+        let e = engine()
+        let data = try JSONEncoder().encode(e.world)
+        var object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        object.removeValue(forKey: "workplaceDemandStreaks")
+        let old = try JSONDecoder().decode(World.self, from: JSONSerialization.data(withJSONObject: object))
+        #expect(old.workplaceDemandStreaks == nil)
+        #expect(WorkplaceCapacity.needed(old.workplaceDemandStreaks ?? []).isEmpty)
+    }
+
+    @Test func capacityUpgradeUsesLowestLevelBeforeFasterHigherLevel() throws {
+        let e = engine()
+        e.world.queenWood = 10_000; e.world.queenIron = 10_000; e.world.queenBricks = 10_000
+        let original = wood(e)
+        e.world.buildings.append(.init(id: e.world.nextID, name: "Higher", type: .woodGathererOffice,
+                                       position: GridPoint(x: 40, y: 40), level: 5))
+        let options = e.workplaceCapacityOptions(.wood, builderLevel: 40) { _ in true }
+        #expect(try #require(options.upgrade).building?.id == original.id)
+    }
+
+    @Test func missingFarmUpgradeItemsDoNotBlockAnAffordableNewFarm() throws {
+        let e = engine()
+        e.world.buildings.append(.init(id: e.world.nextID, name: "Farm", type: .farmPlants,
+                                       position: GridPoint(x: 40, y: 40), level: 12))
+        e.world.queenWood = 10_000; e.world.queenIron = 10_000
+        e.world.queenStone = 10_000; e.world.queenBricks = 10_000
+        #expect(e.world.queenFences == 0)
+        let project = try #require(e.prepareCapacityProject(.farm, builderLevel: 5) { _ in true })
+        #expect(project.isNew && project.building.type == .farmPlants)
+    }
+
+    @Test func impossibleFutureSupplyDoesNotStartPartOfAnUpgrade() {
+        let e = engine()
+        e.world.queenWood = 20; e.world.queenIron = 10; e.world.queenBricks = 10
+        e.world.queenStone = 0
+        #expect(e.prepareCapacityProject(.wood, builderLevel: 1) { _ in true } == nil)
+        #expect(e.world.constructionProject == nil)
+        #expect(e.world.queenWood == 20)
+    }
+
+    @Test func farmEstimateCountsSpecialItemsAtEveryLevel() throws {
+        let e = engine()
+        e.world.buildings.append(.init(id: e.world.nextID, name: "Farm", type: .farmPlants,
+                                       position: GridPoint(x: 40, y: 40), level: 12))
+        e.world.nextID += 1
+        e.world.queenWood = 10_000; e.world.queenIron = 10_000; e.world.queenBricks = 10_000
+        e.world.queenFences = 3; e.world.queenGrindingStones = 1
+        var upgrade = try #require(e.workplaceCapacityOptions(.farm, builderLevel: 1) { _ in true }.upgrade)
+        #expect(upgrade.days == .infinity) // level 13–16 need four fences and two stones
+        e.world.queenFences = 4; e.world.queenGrindingStones = 2
+        upgrade = try #require(e.workplaceCapacityOptions(.farm, builderLevel: 1) { _ in true }.upgrade)
+        #expect(upgrade.days == 57) // 13 + 14 + 15 + capped 15 workdays
+        e.world.queenFences = 3; e.world.queenGrindingStones = 1
+        e.world.houses[0].farmItems = [.fence, .grindingStone]
+        e.world.buildings.append(.init(id: e.world.nextID, name: "Market", type: .market, position: GridPoint(x: 4, y: 4)))
+        upgrade = try #require(e.workplaceCapacityOptions(.farm, builderLevel: 1) { _ in true }.upgrade)
+        #expect(upgrade.days == 58) // existing one-day market lead
+    }
+
+    @Test func ironCraftShortageIncludesNailsRequiredByWoodworker() {
+        let e = engine()
+        for i in e.world.people.indices { e.world.people[i].skills = [] }
+        e.world.buildings.append(.init(id: e.world.nextID, name: "Workshop", type: .woodWorker,
+                                       position: GridPoint(x: 40, y: 40)))
+        e.world.houses[0].level = Balance.maximumHouseLevel
+        e.world.houses[0].wood = Balance.craftingInputPerWorker
+        setSkill(e, 0, .woodWorking, Balance.woodworkingNailThreshold + 1)
+        #expect(e.workplaceProductShortage(.forge))
+        e.world.houses[0].nails = 1_000
+        #expect(!e.workplaceProductShortage(.forge))
+        e.world.houses[0].nails = 0
+        e.world.houses[0].wood = 0
+        #expect(!e.workplaceProductShortage(.forge))
+    }
+
+    @Test func farmEstimateAllowsProductionAndAppliesMarketLead() throws {
+        let e = engine()
+        e.world.queenWood = 10_000; e.world.queenIron = 10_000; e.world.queenBricks = 10_000
+        e.world.buildings.append(.init(id: e.world.nextID, name: "Farm", type: .farmPlants,
+                                       position: GridPoint(x: 40, y: 40), level: 14))
+        e.world.nextID += 1
+        e.world.buildings.append(.init(id: e.world.nextID, name: "Market", type: .market, position: GridPoint(x: 4, y: 4)))
+        e.world.nextID += 1
+        e.world.queenFences = 2
+        var estimate = try #require(e.workplaceCapacityOptions(.farm, builderLevel: 1) { _ in true }.upgrade)
+        #expect(estimate.days == .infinity)
+        e.world.buildings.append(.init(id: e.world.nextID, name: "Masonry", type: .stoneMasonry,
+                                       position: GridPoint(x: 41, y: 40)))
+        setSkill(e, 0, .stoneWorking, Balance.grindingStoneCraftMinimumSkill)
+        estimate = try #require(e.workplaceCapacityOptions(.farm, builderLevel: 1) { _ in true }.upgrade)
+        #expect(estimate.days == 32) // 15 + capped 15 workdays, one production and one market day
+    }
+
+    @Test func farmTypesShareFoodProductionAndCapacity() {
+        let e = engine()
+        e.world.buildings.append(.init(id: e.world.nextID, name: "Crop farm", type: .farmPlants,
+                                       position: GridPoint(x: 40, y: 40)))
+        e.world.nextID += 1
+        e.world.buildings.append(.init(id: e.world.nextID, name: "Animal farm", type: .farmAnimals,
+                                       position: GridPoint(x: 41, y: 40)))
+        let farms = e.workplaceBuildings(.farm)
+        #expect(farms.count == 2)
+        e.world.people[0].job = .init(kind: .farm, buildingID: farms[0].id, skill: 1)
+        e.world.people[0].workedToday = true
+        #expect(!e.workplaceGroupFull(.farm))
+        e.world.people[1].job = .init(kind: .farm, buildingID: farms[1].id, skill: 1)
+        e.world.people[1].workedToday = true
+        #expect(e.workplaceGroupFull(.farm))
     }
 }

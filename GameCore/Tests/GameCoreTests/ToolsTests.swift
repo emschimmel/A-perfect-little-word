@@ -227,12 +227,15 @@ import Testing
         for i in 2..<w.people.count { w.people[i].isDead = true }
         w.houses[0].food = 100
         w.houses[0].iron = 10
-        let e = GameEngine(world: w)
-        e.assignJobs()
+        let restored = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(w))
+        for world in [w, restored] {
+            let e = GameEngine(world: world)
+            e.assignJobs()
 
-        #expect(e.world.people[0].job?.kind == .craftIron)
-        #expect(e.world.people[1].job?.kind == .hunting)
-        #expect(e.world.people[0].job?.productTool == .gun)
+            #expect(e.world.people[0].job?.kind == .craftIron)
+            #expect(e.world.people[1].job?.kind == .hunting)
+            #expect(e.world.people[0].job?.productTool == .gun)
+        }
     }
 
     @Test func strictQueenDoesNotOverrideForToolDemand() {

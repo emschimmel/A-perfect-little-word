@@ -410,6 +410,8 @@ to the decisions is checked:
   lay/collection and group-movement distributions; study-skill tie selection.
 - ❓ Housing-priority calibration: the existing values remain in place. Animal
   route weight is decided in D-474; the risk-level balance is confirmed by D-462.
+- ❓ D-452 workplace capacity: when a new workplace and an upgrade provide
+  extra places in exactly the same estimated time, which should be chosen?
 - Adult chronological age is not specified; the contract deliberately
   exposes no adult age. Decided-but-incomplete implementation is tracked
   separately with `TODO(implementation)` in GameCore.
