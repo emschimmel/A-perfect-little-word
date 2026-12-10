@@ -6,7 +6,7 @@ extension GameEngine {
             return world.people.contains { !$0.isDead && $0.homeID == house.id && $0.position == nil && $0.journey == nil }
         }
         guard let building = world.buildings.first(where: { $0.id == id }),
-              ![BuildingType.farmPlants, .farmAnimals, .market].contains(building.type) else { return false }
+              building.type != .market else { return false }
         return world.people.contains {
             !$0.isDead && $0.job?.buildingID == id &&
                 $0.position == building.position && $0.journey == nil

@@ -138,7 +138,9 @@ struct WorkplaceInteriorBuilder {
         if !outside {
             let people = snapshot.workers.filter { !$0.isDead && $0.position == nil && $0.insideBuildingID == id }
             for (index, person) in people.enumerated() { figure(root, person: person, index: index) }
-            if QueenNavigationDestination.isInside(id, in: snapshot) { BuildingInteriorBuilder.addVisitingQueen(to: root) }
+        }
+        if (!outside || building.type == .farmPlants) && QueenNavigationDestination.isInside(id, in: snapshot) {
+            BuildingInteriorBuilder.addVisitingQueen(to: root)
         }
         if building.type == .chickenCoop, let coop = snapshot.coops.first(where: { $0.buildingID == id }) {
             let ids = Set(coop.animals.map(\.id).filter { $0 != 0 })

@@ -16,6 +16,9 @@ Percentages are the previous rough effort estimates from 2026-12-08, not
 measured completion or an updated assessment of the current worktree. Reassess
 them after the market and queen audit.
 
+Closing phase: do not introduce new features. Complete the agreed behavior and
+verification below; an interrupted jester performance gives no mood boost.
+
 ## Open work in dependency order
 
 Dependencies are listed explicitly; tasks without a dependency can be started
@@ -45,8 +48,8 @@ full under D-449; the separate demand path for the first workplace of a type
 still needs implementation. The targeted WorkplaceCapacity, Construction and
 Tools run passed 68 tests, but does not replace integrated T-172.
 
-Latest integrated runs after the M1 and map changes: GameCore 363 tests,
-App 95 tests and Persistence 21 tests passed. The GameCore run included 30-day
+Latest integrated runs after the latest queen-visit changes: GameCore 364 tests,
+App 96 tests and Persistence 21 tests passed. The GameCore run included 30-day
 and longer seeded soaks. The isolated test app launched earlier with a separate
 save root and preferences, but bridge, jester,
 treasury and visiting-queen displays have not been visually verified.
@@ -56,9 +59,8 @@ road-stone details and more expressive residents without changing grid positions
 `MapSceneTests` passed; the appearance still needs a real-window visual check.
 The map has zoom, pan and rotation controls and a low camera angle usable while
 following; it is not a full street view. Animal figures now have more distinct
-features. The current App suite passed 95 tests and Persistence passed 21;
-both were rerun after the latest M1 engine changes. The full GameCore suite
-passed 363 tests.
+features. The App suite passed 96 tests and the GameCore suite passed 364 tests
+after the latest queen-visit changes; Persistence passed 21 tests before them.
 
 Animal-rule review fixed orphan-hen selection and added regressions for route
 weight, group selection and movement fallback (23 targeted tests passed).
@@ -69,6 +71,15 @@ Castle interiors now include staff beds and sleeping poses for the queen and
 jester; their room presence follows the snapshot. Ten targeted tests passed.
 The snapshot does not identify a visiting worker's castle room, so the UI does
 not invent one. F1 still needs the remaining integration and visual checks.
+
+The queen-visit audit found that occupied farms were excluded despite D-454
+covering workplaces. Farm visits and their destination display were corrected;
+the targeted queen, market and wage run passed 141 tests and the workplace
+and navigation run passed 13 tests; the full App and GameCore suites passed
+after the correction. An isolated mock app process was started
+with its own bundle identifier and save root, but no usable window was observed;
+macOS denied accessibility access to the inspection process. The real-window
+M1 checks therefore remain unverified.
 
 Market reservation work: closing and failed/overdue departures release stock
 through the clock; death uses the existing death settlement. The market

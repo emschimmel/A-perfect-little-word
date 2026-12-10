@@ -149,6 +149,39 @@ import Testing
         #expect(engine.world.queenVisitTrip?.buildingID == coop.id)
     }
 
+    @Test(arguments: [BuildingType.farmPlants, .farmAnimals])
+    func occupiedFarmsAreEligibleWorkplaces(type: BuildingType) throws {
+        let engine = GameEngine(seed: 55)
+        let house = try #require(engine.world.houses.first)
+        let farm = World.Building(id: 800, name: "Farm", type: type, position: house.position)
+        engine.world.buildings.append(farm)
+        for i in engine.world.people.indices { engine.world.people[i].position = engine.world.main.position }
+        engine.world.people[0].position = farm.position
+        engine.world.people[0].job = .init(kind: .farm, buildingID: farm.id, skill: 1)
+        engine.world.minute = 540
+        for seed in 0..<200 {
+            engine.world.rng = SplitMix64(seed: UInt64(seed))
+            engine.world.queenVisitTrip = nil
+            engine.world.castleBridge = .init()
+            engine.advanceQueenVisit()
+            if engine.world.queenVisitTrip?.phase == .openingBridge { break }
+        }
+        #expect(engine.world.queenVisitTrip?.buildingID == farm.id)
+        let replay = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world)))
+        for minute in 541...1079 {
+            for game in [engine, replay] {
+                game.world.minute = minute
+                game.advanceCastleBridge()
+                game.advanceQueenVisit()
+            }
+            if engine.world.queenVisitTrip?.phase == .visiting { break }
+        }
+        #expect(engine.world.queenVisitTrip?.phase == .visiting)
+        #expect(engine.snapshot.castle.queenTargetBuildingID == farm.id)
+        #expect(replay.world.queenVisitTrip?.phase == .visiting)
+        #expect(replay.world.rng == engine.world.rng)
+    }
+
     @Test func visitYieldsToAlternativeMarketWhenSelectedMarketSellsOut() throws {
         let engine = GameEngine(seed: 55)
         let home = engine.world.main.position
