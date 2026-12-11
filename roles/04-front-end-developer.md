@@ -51,25 +51,53 @@ Make the simulation **visible, readable, and pleasant to watch** in SwiftUI.
 
 ## Requested table/UI behaviors
 
-- In all tables, align cell contents to the top and show lists as bulleted,
-  unordered lists. Use a slightly smaller font for table contents and controls
-  so columns fit more comfortably.
+### Current reviewed layout — 11 December 2026
+
+The designer considers the reported requirements mismatches in the tabs and
+top bar addressed. Preserve the reviewed layout below; do not revert it to an
+older mockup or earlier table-column description. This is not acceptance of the
+map, map popups, simulation, persistence or balance. The mockup remains a
+reference for those areas, not a source of new simulation rules.
+
+- **Top bar and navigation:** show the editable village name and day; use
+  full-width navigation tabs. Show season, weather and temperature, the village
+  clock, pause and speed controls, and settings. Speed presets are 1×, 2×, 5×,
+  20× and 60×, with an integer slider from 1× to 60× (D-503). Notifications
+  overlay content without resizing it; keep their accepted appearance.
+- **Workers:** top-aligned cards show identity with age and sex indicators,
+  editable name, skills with expandable overflow, and home/workplace.
+- **Houses:** cards show the editable name and navigation, residents and
+  capacity, stock, cats, level, budget, duration and risk. Keep resident
+  navigation, cat controls and the separate daily-output display.
+- **Buildings:** show the name, assigned workers, status and navigation on the
+  heading line, with building details, workers and production underneath.
+  Chicken coops have their own tab.
+- **Farms:** show a type icon before the editable name; place the care-today
+  status above completed days without work, with navigation at the right.
+  Type is an inline, wide dropdown. Show production on one line with the
+  type-specific illustrative product icon, and stock with a shed icon.
+  Product icons do not create separate resources; farm production is food.
+- **Chicken coops:** show the name and navigation on the heading line;
+  broodiness status is above the second column, which contains labelled egg
+  counts. Show animal counts and names with appropriate icons, mother names for
+  chicks, individual removal, and add controls. A broody status replaces idle.
+- **Main building and Events:** retain their reviewed presentation, including
+  event filtering and navigation. Do not move the jester into the general
+  overview.
+- Preserve existing name editing, accessible navigation and localized Dutch and
+  English text. Keep layouts usable at narrow and wide sizes.
+
+The following behavioural requirements continue to apply independently of the
+reviewed card layouts:
+
 - All names are limited to 20 user-perceived characters (D-64); explain the
   limit and reject longer edits without changing the existing name.
 - In the mockup, stack add buttons vertically and keep each animal's remove
   button immediately beside its name, including at narrow widths.
-- **Gebouwen tab**: show how long a building has been empty or how long it has been in use (days). This needs a data-contract field/counter (proposed).
-- **Gebouwen and Boerderijen tabs**: place the duration column immediately
-  before Status, with Status as the rightmost column.
 - **Werkers tab**: when skills overflow is shown as `+N meer`, it must be clickable to reveal the remaining skills (and collapsible again).
-- **Huizen tab**: columns are name, level, capacity, inventory, household budget,
-  residents, cats and an unlabeled cat-add action column. List names vertically
-  and sort highest level first. A new cat gets a random editable name (D-56).
-  In the mockup each cat has a remove button.
-- **Kippenhokken tab**: columns are name; counts of roosters, hens and chicks;
-  eggs laid today, uncollected and incubating; status; rooster, hen and chick names;
-  and an unlabeled add-rooster/hen/chick column showing remaining capacity. List values
-  and names vertically. Individual egg incubation is decided (D-83), while its
+- **Huizen tab**: sort highest level first. A new cat gets a random editable
+  name (D-56). In the mockup each cat has a remove button.
+- **Kippenhokken tab**: individual egg incubation is decided (D-83), while its
   timing and stock semantics are decided (D-395); omit the separate
   detail block and manual egg pickup. Players may add or remove individual
   animals for free, selecting an existing mother hen when adding a chick
@@ -179,9 +207,8 @@ visual style friendly, colorful, and readable. The reference mockup is
 - Show the **in-world village clock time** for villagers (not only the real-world
   5-minute day timer). One in-game day takes 5 real minutes, but villagers experience a full
   day clock.
-- Show that clock in the top bar, immediately left of the pause and speed buttons,
-  together with a sun/moon icon and a short "sun up / sun down" label. Do not repeat
-  it as a separate time card below the map.
+- Show that clock in the top bar, immediately left of the pause and speed
+  buttons. Do not repeat it as a separate time card below the map.
 - Sun rises at **07:00** and sets at **19:00** (display/visual rule; confirm with
   designer before engine implementation).
 - Just before sunset, villagers go home and chickens go into the coop.

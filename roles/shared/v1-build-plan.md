@@ -50,6 +50,19 @@ Also after all these changes are completed, start the game with the latest versi
 
 ## Front-end Bugs and progress
 
+### Review boundary — 11 December 2026
+
+- ✅ The designer considers the reported requirements mismatches for the tabs
+  and top bar addressed; the Farms tab is accepted. Preserve the reviewed
+  layouts and controls recorded in
+  [`../04-front-end-developer.md`](../04-front-end-developer.md#current-reviewed-layout--11-december-2026).
+- ⬜ The next feedback and visual review concern the map and its building
+  popups. Existing map and popup items below remain open until individually
+  reviewed; this boundary does not accept their current appearance.
+- 🟡 Outstanding functional checks, simulation regressions, save/reload and
+  invalidated food/risk calibration remain open independently of the completed
+  tab and top-bar mismatch review.
+
 The model fully started hallucinating and ignoring all requirements. There is a long list of bugs that it does not seem to want to resolve.
 
 The initial front-end progress estimate was 2%; the percentage has not been
@@ -99,37 +112,25 @@ Integration and verification:
   with its own `build/frontend-demo.ZzHYcV5L/demo-saves` root. Start a new game
   from the selection screen; this includes the latest cat and coop controls.
   Running-window acceptance remains open.
-- ✅ The 29 focused cat and coop engine tests pass, including deterministic
-  continuation and encoded-world round trips. SQLite and running-window
-  interaction checks for the new controls remain open.
 - 🟡 Demo build launched from `build/table-layout.pZBUyWg2/A Perfect Little World.app`
   with an isolated `build/table-layout.pZBUyWg2/demo-saves` root. Start a new
   game in its game-selection screen to exercise real interactions; it does not
   use the existing saves. Visual and interaction acceptance remain open.
-- ✅ The integrated SwiftPM app builds in release mode with the current cat and
-  coop controls. A separately signed bundle is available at
-  `build/frontend-current/A Perfect Little World.app`; existing bundles were
-  left untouched.
 - 🟡 The current release executable starts with `--mock` and remains running
   without opening a real save; window contents, interactions and visual
   comparison are not yet verified.
-- ✅ Eight focused manual-cat tests and 17 focused coop tests passed.
 - ⬜ Verify current UI changes in a running window and check save/reload through
   the app; do not overwrite existing app bundles or saves.
 
 General overview:
-- 🟡 Inspect outstanding tabs at minimum and wide window sizes, including long names,
-  editing, actions and navigation. Visual acceptance remains open.
-  Inspection app: `build/responsive-tabs.paEPfsr8/A Perfect Little World.app`;
-  isolated saves: `build/responsive-tabs.paEPfsr8/demo-saves`.
+- 🟡 Functional checks of editing, actions, navigation and save/reload remain
+  distinct from the completed tab and top-bar mismatch review.
 - 🟡 New hens and roosters receive sex-appropriate generated names (D-505).
   Existing saved and player-chosen names are not silently changed.
-- ✅ under the main part of the screen I don't want to know where the Jester is. He is part of the main building.
 
 The map:
 - 🟡 why are the puppets larger than the buildings. please scale it beter and zoom a bit more in by default. (Map figures were reduced and the default zoom adjusted; visual proportions still need checking.)
 - 🟡 also when there is someone at the market, it is a monster who invaded it. (Market figures were rescaled; visual checking remains.)
-- ✅ even worse, when you click on a monster, a crap designed popup comes up. remove that.
 - 🟡 why is there no wildlife (The map now renders real wild-animal objects from the v17 snapshot; visual checking remains.)
 - 🟡 why are there no stone or iron resources? (The map now renders their actual v17 snapshot positions; visual checking remains.)
 - 🟡 the puppets look like crap, make them more realistic arms, legs, a face with a smile, hair that is not a block. I want to see them interacting with the environment, so they need arms. (Map figures have arms, legs, faces and hair; environmental interaction remains open.)
@@ -176,7 +177,6 @@ Main building:
   figure details were added. Compare all rooms with the mock in the window.
 
 Houses:
-- ✅ the name field is longer than the name field for the main building this makes the the top with the input fields messy, please make it neater
 - 🟡 there are no walls between the rooms. in the requirement it says that there needs to be one main bedroom with a 2 person bed and that the rest of the rooms are one person bedrooms (Walls and beds were added; real-window checking remains.)
 - 🟡 the bedrooms need to be decorated in the style of the person sleeping there. There also need to be labels for whos room it is. (in the same style as the room labels in the school) (Labels are illustrative: actual room and bed assignments are not in the snapshot.)
 - 🟡 decorations of the childs rooms are clearly specified in the requirements covered by the mock. USE IT (Child furnishings and toys were added; baby age in days is not available.)
@@ -222,31 +222,20 @@ chicken coop:
   Running-window verification remains.
 - 🟡 the building does not look like a chicken coop on the map (The map model was changed; visual checking remains.)
 - 🟡 decorations are too abstract, make it pretty and there is supposed to be hay on the floor with this crappy level of detail I don't see the difference between a chicken and a stone or the floor. (Straw, nests, feeding equipment and distinct birds were added; visual checking remains.)
-- ✅ in the table with the animal names start the sentence if it is a rooster, hen or chick. In general, it can be on the same line, so avoid the silly dropdown.
 - 🟡 where are the chickens during the day? they are supposed to roam around in groups. there are enough requirements for it defined (The map uses the engine's foraging animal positions; visibility and grouping need real-window verification.)
 - 🟡 the coop is nearly invisible since it is too close to the building next to it. (The model is larger and has an elevated chicken-emblem sign without moving its simulation position; visual checking remains.)
 - 🟡 the ability to add and remove hens, the rooster (max 1) and chicks is missing, (hens and chicks to a maximum of 15) add it. it is documented behaviour and working in the mock. (Engine actions and coop-table controls were added for D-495–D-498, with 15 animals total including the rooster. Seventeen focused engine tests passed; running-app verification remains.)
 
-Farms tab:
+Farms:
 - 🟡 Farm type selection, specific crop/animal visuals and gradual farm stock
   are implemented under D-506/D-507. D-508 cancellation on collapse is
-  implemented; integrated and user inspection remain. Exact-midnight work-start
+  implemented; integrated verification remains. Exact-midnight work-start
   ordering remains unverified, and old mid-day saves cannot reconstruct work
   performed before farm work tracking existed.
-- 🟡 Farm cards have type-specific icons, an inline wider type menu, a shed
-  icon for stock and a care badge aligned above completed days without work.
-  Upgrade/construction status remains visible. Both farm map types have sheds. Door signs distinguish
-  exits from doors to gardens, playgrounds and pastures. User inspection remains.
-  Production uses type-specific illustrative icons; production remains ordinary food.
-  The current editable, paused inspection game is isolated under
-  `build/farm-review.tw0Btm08/`.
-- 🔴 The farm construction regression for seed 42 currently does not build a
-  farm within 30 days. A separate seed produced a farm for an isolated editable
-  demo; the construction failure remains unresolved.
 - 🟡 Verify field, pasture and shed visibility and opening the correct farm
   popup in the running app.
-
-Farms:
+- 🟡 Door signs distinguish exits from doors to gardens, playgrounds and
+  pastures; user inspection remains.
 - 🔴 Farm construction and hunger: the seed-42 regression currently fails to
   build a farm within 30 days, despite an earlier successful run. Investigate
   the regression. Previous hunger and risk calibrations are faulty as evidence
