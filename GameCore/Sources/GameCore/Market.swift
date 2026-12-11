@@ -157,7 +157,7 @@ extension GameEngine {
         }
         let level = residents.filter { $0.kind == .adult }.map { skill($0, .buildingEfficiency) }.max() ?? 0
         // TODO(design): if nobody can build yet, reserve for a level-one builder.
-        let costs = projectMaterials(level: house.level + 1, skill: max(Balance.minimumWorkSkill, level))
+        let costs = houseUpgradeMaterials(level: house.level + 1, skill: max(Balance.minimumWorkSkill, level))
         return (costs.0, costs.1, costs.2)
     }
 

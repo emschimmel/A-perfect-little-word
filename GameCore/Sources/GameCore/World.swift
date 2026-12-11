@@ -41,6 +41,7 @@ public struct World: Codable, Sendable {
         var wantsOwnHome: Bool? = nil
         var queenTransferred: Bool? = nil
         var familyTransferFromHomeID: ID? = nil // D-418: prevent immediate transfer loops.
+        var pregnancyDueDay: Int? = nil // D-522; absent in older saves.
         var tools: [Tool] = []
     }
 
@@ -65,6 +66,12 @@ public struct World: Codable, Sendable {
         var progress: Int
     }
 
+    struct HouseholdDinner: Codable, Sendable {
+        var day: Int
+        var location: DinnerLocation
+        var servedPersonIDs: [ID]
+    }
+
     struct House: Codable, Sendable {
         var id: ID
         var name: String
@@ -86,6 +93,7 @@ public struct World: Codable, Sendable {
         var occupiedSince: Int? = nil
         var appearance: BuildingAppearance? = nil
         var riskLevel: Int? = nil // D-417; nil in older saves means zero.
+        var dinner: HouseholdDinner? = nil // Missing in older saves: do not reconstruct.
     }
 
     struct Building: Codable, Sendable {
@@ -517,13 +525,26 @@ public struct World: Codable, Sendable {
         for coop in coops {
             for bird in coop.animals.sorted(by: { $0.id < $1.id }) {
                 guard let group = coop.foragingGroups?.first(where: { $0.animalIDs.contains(bird.id) }) else { continue }
+                let members = coop.animals.filter { group.animalIDs.contains($0.id) }.sorted { $0.id < $1.id }
+                let roosters = members.filter { $0.kind == .rooster }
+                let hens = members.filter { $0.kind == .hen }
+                let chicks = members.filter { $0.kind == .chick }
+                let leader: ID?
+                if let rooster = roosters.first {
+                    leader = rooster.id
+                } else if !hens.isEmpty {
+                    let groupKey = UInt64(bitPattern: group.animalIDs.min() ?? coop.buildingID)
+                    leader = hens[Int((seed ^ groupKey) % UInt64(hens.count))].id
+                } else {
+                    leader = chicks.first?.id
+                }
                 let kind: AnimalKind = bird.kind == .rooster ? .rooster : (bird.kind == .hen ? .hen : .chick)
                 var route: [GridPoint] = [], progress = 0.0, steps: [Double] = []
                 if let from = group.movedFrom, let at = group.movedAtMinute, minute - at < 1, from != group.position {
                     let step = (from.x != group.position.x && from.y != group.position.y ? 2.0.squareRoot() : 1.0) * Balance.walkingMinutesPerHouseWidth
                     route = [from, group.position]; steps = [step]; progress = 0
                 }
-                views.append(AnimalView(id: bird.id, name: bird.name, kind: kind, position: route.first ?? group.position, route: route, routeProgress: progress, routeStepMinutes: steps))
+                views.append(AnimalView(id: bird.id, name: bird.name, kind: kind, position: route.first ?? group.position, route: route, routeProgress: progress, routeStepMinutes: steps, chickenGroupLeaderID: leader))
             }
         }
         return views
@@ -593,6 +614,15 @@ public struct World: Codable, Sendable {
         let currentPosition: GridPoint? = isOutdoors ? person.position : nil
         let umbrella = isOutdoors && (weather == .rain || weather == .storm)
         let tanned = isOutdoors && weather == .heatwave
+        let dinnerLocation: DinnerLocation?
+        if !person.isDead, person.journey == nil, person.position == nil,
+           minute >= Balance.dinnerMinute, minute < Balance.dinnerEndMinute,
+           let dinner = home?.dinner, dinner.day == day,
+           dinner.servedPersonIDs.contains(person.id) {
+            dinnerLocation = dinner.location
+        } else {
+            dinnerLocation = nil
+        }
         return WorkerView(
             id: person.id, name: person.name, sex: person.sex, kind: person.kind,
             age: age, isDead: person.isDead, activity: activity,
@@ -605,7 +635,8 @@ public struct World: Codable, Sendable {
             hasUmbrella: umbrella, isTanned: tanned,
             routeProgress: routeTiming.progress, routeStepMinutes: routeTiming.steps,
             isRouteDelayed: isDelayed, highestSkillLevel: highestSkillLevel,
-            earnedToday: earnedToday, productionToday: productionToday)
+            earnedToday: earnedToday, productionToday: productionToday,
+            dinnerLocation: dinnerLocation, isPregnant: !person.isDead && person.pregnancyDueDay != nil)
     }
 
     /// Arrays are stable: workers and houses by name then ID; buildings by ID.
@@ -635,7 +666,8 @@ public struct World: Codable, Sendable {
                 capacity: Balance.houseCapacity(level: house.level), residentIDs: residentIDs,
                 residentNames: residentNames, householdBudget: house.budget,
                 inventory: inventory, taxPerDay: adultCount * Balance.starterHousingTaxPerAdult,
-                isStarving: starving, riskLevel: house.riskLevel ?? 0, effectiveRisk: effectiveRisk(for: house), position: house.position, appearance: house.appearance ?? appearance)
+                isStarving: starving, riskLevel: house.riskLevel ?? 0, effectiveRisk: effectiveRisk(for: house), position: house.position, appearance: house.appearance ?? appearance,
+                birthConsideration: birthConsideration(for: house))
         }.sorted { $0.name == $1.name ? $0.id < $1.id : $0.name < $1.name }
         var workerViews: [WorkerView] = []
         for person in people {
@@ -752,7 +784,7 @@ public struct World: Codable, Sendable {
             queenRoute: queenOutdoors ? queenRoutePoints : nil,
             queenRouteProgress: queenOutdoors ? queenRouteTiming.progress : nil,
             queenRouteStepMinutes: queenOutdoors ? queenRouteTiming.steps : nil)
-        return WorldSnapshot(schemaVersion: 20, villageName: villageName, queenGoodMood: queenGoodMood, generalRiskLevel: generalRiskLevel ?? 0, day: day,
+        return WorldSnapshot(schemaVersion: 25, villageName: villageName, queenGoodMood: queenGoodMood, generalRiskLevel: generalRiskLevel ?? 0, day: day,
             dayProgress: Double(minute) / Double(Balance.minutesPerDay), isPaused: false, speed: 1,
             season: seasonView, roads: StarterLayout.sorted(Set(roads)), squareCells: StarterLayout.sorted(Set(squareCells)), workers: workerViews, houses: houseViewsWithDailyData, buildings: buildingViews,
             castle: castle, queen: QueenView(name: queenName, mainBuildingLevel: mainLevel,

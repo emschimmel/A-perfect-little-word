@@ -4,8 +4,11 @@ import GameCore
 struct VillageTables: View {
     enum Section: String, CaseIterable {
         case map = "Kaart", workers = "Werkers", houses = "Huizen", buildings = "Gebouwen"
-        case farms = "Boerderijen", coops = "Kippenhokken", main = "Hoofdgebouw"
+        case farms = "Boerderijen", coops = "Kippenhokken", main = "Kasteel"
         case events = "Gebeurtenissen"
+    }
+    private enum WorkerSort {
+        case workplaceType, homeName
     }
     @EnvironmentObject private var preferences: Preferences
     let section: Section
@@ -21,6 +24,7 @@ struct VillageTables: View {
     @State private var severityFilter = ""
     @State private var kindFilter = ""
     @State private var expandedSkills: Set<ID> = []
+    @State private var workerSort: WorkerSort?
     @State private var coopResult: EngineController.CoopEditResult?
     @State private var addCoopResult: EngineController.AddCoopResult?
 
@@ -41,12 +45,10 @@ struct VillageTables: View {
                 Text(message).foregroundStyle(.red)
             }
             if section == .workers {
-                HStack {
-                    Text(preferences.text("General risk"))
-                    RiskSlider(value: snapshot.generalRiskLevel, label: preferences.text("General risk"), enabled: controller.canEditRisk) {
-                        _ = controller.setGeneralRisk($0)
-                    }.frame(width: 240)
-                }.help(preferences.text("Risk weights depend on queen strictness."))
+                ViewThatFits(in: .horizontal) {
+                    HStack { workerRiskControl; workerSortControls }
+                    VStack(alignment: .leading) { workerRiskControl; workerSortControls }
+                }
             }
             if section == .events {
                 HStack {
@@ -102,7 +104,7 @@ struct VillageTables: View {
         switch section {
         case .workers:
             LazyVStack(alignment: .leading, spacing: 12) {
-                ForEach(snapshot.workers) { worker in
+                ForEach(sortedWorkers) { worker in
                     tablePanel {
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 0), spacing: 14, alignment: .topLeading), count: 3), alignment: .leading, spacing: 10) {
                             VStack(alignment: .leading, spacing: 4) {
@@ -237,8 +239,19 @@ struct VillageTables: View {
                                 Text(EventPresentation.icon(event.kind)).accessibilityHidden(true)
                                 Text(preferences.text(event.kind.rawValue)).font(.caption.bold())
                             }
-                            Text(eventSummary(event, preferences: preferences))
+                            Text(EventPresentation.summary(event, preferences: preferences, snapshot: snapshot))
                                 .fixedSize(horizontal: false, vertical: true)
+                            if event.kind == .buildingCompleted,
+                               let id = event.facts.first(where: { $0.key == "building" })?.entityID {
+                                if snapshot.houses.contains(where: { $0.id == id }) {
+                                    Button(local("Ga naar gebouw", "Go to building")) { open("house:\(id)") }
+                                } else if snapshot.buildings.contains(where: { $0.id == id && $0.status != .underConstruction }) {
+                                    Button(local("Ga naar gebouw", "Go to building")) { open("building:\(id)") }
+                                } else {
+                                    Text(local("Gebouw niet meer beschikbaar", "Building no longer available"))
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
                         }.frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .font(.callout)
@@ -250,6 +263,94 @@ struct VillageTables: View {
             }
         case .map, .houses, .coops:
             EmptyView()
+        }
+    }
+
+    private var workerRiskControl: some View {
+        HStack {
+            Text(preferences.text("General risk"))
+            RiskSlider(value: snapshot.generalRiskLevel, label: preferences.text("General risk"), enabled: controller.canEditRisk) {
+                _ = controller.setGeneralRisk($0)
+            }.frame(width: 240)
+        }.help(preferences.text("Risk weights depend on queen strictness."))
+    }
+
+    private var workerSortControls: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack { workplaceSortButton; homeSortButton }
+            VStack(alignment: .leading) { workplaceSortButton; homeSortButton }
+        }
+    }
+
+    private var workplaceSortButton: some View {
+        workerSortButton(.workplaceType,
+                         title: local("Sorteer op soort werkplek", "Sort by workplace type"),
+                         help: local("Sorteer op gebouwtype; werkers zonder bekend type staan achteraan.",
+                                     "Sort by building type; workers without a known type appear last."))
+    }
+
+    private var homeSortButton: some View {
+        workerSortButton(.homeName,
+                         title: local("Sorteer op huisnaam", "Sort by house name"),
+                         help: local("Sorteer op huisnaam; werkers zonder bekende huisnaam staan achteraan.",
+                                     "Sort by house name; workers without a known house name appear last."))
+    }
+
+    private func workerSortButton(_ sort: WorkerSort, title: String, help: String) -> some View {
+        Button { workerSort = sort } label: {
+            HStack(spacing: 4) {
+                if workerSort == sort {
+                    Image(systemName: "checkmark").accessibilityHidden(true)
+                }
+                Text(title)
+            }
+        }
+        .buttonStyle(.bordered)
+        .help(help)
+        .accessibilityAddTraits(workerSort == sort ? .isSelected : [])
+    }
+
+    private var sortedWorkers: [WorkerView] {
+        guard let workerSort else { return snapshot.workers }
+        let locale = Locale(identifier: preferences.language == .nl ? "nl_NL" : "en_US")
+        let houses = Dictionary(snapshot.houses.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+        let buildings = Dictionary(snapshot.buildings.map { ($0.id, $0.type) }, uniquingKeysWith: { first, _ in first })
+
+        func key(_ worker: WorkerView) -> (label: String, type: String)? {
+            switch workerSort {
+            case .homeName:
+                // Prefer the current house name, so renames immediately change the order.
+                guard let name = worker.homeID.flatMap({ houses[$0] }) ?? worker.homeName else { return nil }
+                return (name, "")
+            case .workplaceType:
+                guard let id = worker.workplaceID else { return nil }
+                let type: BuildingType?
+                if id == snapshot.castle.id {
+                    type = .main
+                } else if houses[id] != nil {
+                    type = .house
+                } else {
+                    type = buildings[id]
+                }
+                guard let type else { return nil }
+                return (preferences.text(type.rawValue), type.rawValue)
+            }
+        }
+
+        let keys = Dictionary(snapshot.workers.map { ($0.id, key($0)) }, uniquingKeysWith: { first, _ in first })
+        return snapshot.workers.sorted { left, right in
+            let leftKey = keys[left.id] ?? nil
+            let rightKey = keys[right.id] ?? nil
+            switch (leftKey, rightKey) {
+            case let (leftKey?, rightKey?):
+                let comparison = leftKey.label.compare(rightKey.label, options: [.caseInsensitive, .diacriticInsensitive, .numeric], locale: locale)
+                if comparison != .orderedSame { return comparison == .orderedAscending }
+                if leftKey.type != rightKey.type { return leftKey.type < rightKey.type }
+                return left.id < right.id
+            case (_?, nil): return true
+            case (nil, _?): return false
+            case (nil, nil): return left.id < right.id
+            }
         }
     }
 
@@ -521,11 +622,53 @@ struct VillageTables: View {
                                      count: DetailPresentation.catCount(in: house, snapshot: snapshot))
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
+                    birthConsideration(house.birthConsideration)
+                        .padding(.top, 10)
                 }
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color.accentColor.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
             }
+        }
+    }
+
+    @ViewBuilder private func birthConsideration(_ consideration: BirthConsideration?) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(local("Kinderwens — huidige situatie", "Having children — current situation"))
+                .font(.caption.bold())
+            if let consideration {
+                Text(local("Vrije plekken: \(consideration.freeSlots) · Voedsel: \(consideration.foodAvailable) / \(consideration.foodRequired) nodig",
+                           "Free places: \(consideration.freeSlots) · Food: \(consideration.foodAvailable) / \(consideration.foodRequired) required"))
+                ForEach(Array(consideration.scenarios.enumerated()), id: \.offset) { _, scenario in
+                    let result = scenario.blockers.isEmpty
+                        ? local("Mogelijk, kans per vrouw: \(scenario.chance.map { $0.formatted(.percent.precision(.fractionLength(1))) } ?? "—")",
+                                "Possible, chance per woman: \(scenario.chance.map { $0.formatted(.percent.precision(.fractionLength(1))) } ?? "—")")
+                        : scenario.blockers.map(birthBlockerText).joined(separator: ", ")
+                    Text(consideration.scenarios.count > 1
+                         ? "\(preferences.text(scenario.strictness.rawValue)): \(result)"
+                         : result)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Text(local("Momentopname, geen voorspelling; geen aparte geldeis.",
+                           "Current conditions, not a prediction; no separate money requirement."))
+                    .foregroundStyle(.secondary)
+            } else {
+                Text(local("Niet beschikbaar voor deze snapshot.", "Not available for this snapshot."))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .font(.caption)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func birthBlockerText(_ blocker: BirthBlocker) -> String {
+        switch blocker {
+        case .noAdultWoman: local("geen volwassen vrouw", "no adult woman")
+        case .noSpace: local("geen vrije woonplek", "no free place")
+        case .noPartner: local("geen geschikte partner", "no eligible partner")
+        case .insufficientFood: local("te weinig voedsel", "not enough food")
+        case .queenChildLimit: local("kinderlimiet van de koningin", "queen's child limit")
+        case .queenChildSafety: local("risico voor een bestaand kind", "risk to an existing child")
         }
     }
 
@@ -761,6 +904,7 @@ struct EditableTableName: View {
     let name: String
     let enabled: Bool
     var onEditingChange: (Bool) -> Void = { _ in }
+    var singleLine = false
     let save: (String) -> String?
     @State private var editing = false
     @State private var draft = ""
@@ -772,7 +916,7 @@ struct EditableTableName: View {
             if editing {
                 HStack(spacing: 3) {
                     TextField(preferences.text("Naam"), text: $draft)
-                        .frame(minWidth: 0)
+                        .frame(minWidth: singleLine ? 160 : 0)
                         .focused($focused)
                         .onSubmit(commit)
                     Button { commit() } label: { Image(systemName: "checkmark") }
@@ -788,9 +932,13 @@ struct EditableTableName: View {
                     error = nil
                     editing = true
                 } label: {
-                    Text(name)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if singleLine {
+                        Text(name).lineLimit(1).truncationMode(.tail)
+                    } else {
+                        Text(name)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }
                 .buttonStyle(.plain)
                 .disabled(!enabled)

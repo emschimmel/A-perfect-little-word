@@ -1,8 +1,77 @@
 # Engine ↔ UI Data Contract
 
-**Version 20 — draft.** Owner: simulation developer. Consumers: front-end and
+**Version 24 — draft.** Owner: simulation developer. Consumers: front-end and
 persistence. Changes are announced, never made silently; update this file and bump
 the version first.
+
+**v24 change (birth consideration, user request):** Each `HouseView` has
+`birthConsideration: BirthConsideration?`, non-nil on every newly generated
+snapshot; missing/null on v23 or earlier means unknown, not blocked. Version 24
+and later reject a missing/null consideration. This is a **current-state
+projection**, not a recorded decision, nor a prediction of the next midnight.
+It is recomputed without random draws or saved-world changes. Events before the
+next birth check, multiple women considered sequentially, and subsequent draws
+can all change the outcome; game-over/failure also prevents normal advancement.
+
+The UI reads `house.birthConsideration` directly, localizes the enum cases, and
+updates from each snapshot. `freeSlots`, `adultWomen`, `hasAdultMale`, `children`,
+`foodAvailable`, `foodRequired` and `riskEffect` describe living residents and
+the current risk-adjusted food threshold (including the prospective child).
+The effective risk displayed elsewhere is the weighted input; `riskEffect` is
+the nonlinear value actually used for food tolerance and chance.
+`scenarios` lists the persistent queen strictness first and, **only if** current
+preliminary checks reach a queen decision and her current good mood permits
+the existing temporary relaxation, the next less-strict outcome second. Each
+scenario has `strictness`, `blockers`, and `chance`: `chance` is nil when blocked;
+otherwise it is the existing conditional birth-roll probability per considered
+woman, not a guarantee or a house-wide forecast. There is no separate money
+minimum or birth charge. Money may nevertheless affect the existing queen
+child-safety check indirectly as a destination tie-breaker.
+
+Blocker values are `noAdultWoman`, `noSpace`, `noPartner`, `insufficientFood`,
+`queenChildLimit`, and `queenChildSafety`. `noPartner` includes the condition
+that a lone woman requires an actually extreme decision; the original preliminary
+check also requires the persistent setting to be extreme. `queenChildSafety`
+represents the engine's existing invested-child/destination test, not a generic
+claim that every child is unsafe. More than one blocker can be shown; queen
+outcomes describe alternatives, not another random roll to perform in the UI.
+The current engine immediately creates the child at the check and does not
+implement D-34's birth-day work restriction; this diagnostic does not add
+pregnancy. Mock houses show blocked examples. Consumers must accept v24.
+
+**v23 change (user request, building events):** Building event facts include
+`buildingType`, whose text is the language-neutral `BuildingType.rawValue`.
+This captures the type at the time of construction or collapse, including
+houses and buildings subsequently removed or converted. Existing events may
+lack this fact; their type is unknown unless the current entity still exists,
+in which case the UI may identify it explicitly as the current type. No old
+event is rewritten. The mock includes a completed farm event.
+
+**v22 change (user decision, household dinner):** `WorkerView.dinnerLocation:
+DinnerLocation?` is `.diningRoom`, `.garden`, or nil. Only a living resident
+with a complete allocated dinner portion who is currently inside their assigned
+home has a non-nil location, from 18:00 inclusive until 18:30 exclusive (D-166,
+D-162). A fed resident still travelling retains their actual position and route;
+they are not simultaneously placed at dinner. `insideBuildingID` and map
+coordinates keep their existing meanings; the new field tells the house interior
+where to render a diner. It does not change breakfast, queen meals, or food
+allocation.
+
+At 18:00 each occupied household saves one shared dinner choice. Rain, storm,
+or temperature at or below 0 °C force `.diningRoom`; otherwise a separate
+seeded stream selects between both locations. This stream does not consume
+gameplay RNG. The saved world retains the day, choice and IDs allocated full
+portions. Missing data in an older world or snapshot remains nil rather than
+reconstructing a past meal; tracking starts at the next dinner. Absence of the
+optional snapshot field is accepted, including for v22. Consumers must accept
+schema version 22.
+
+**v21 change (D-511):** `AnimalView.chickenGroupLeaderID` identifies the
+leader of the actual outdoor foraging group; every member has the same ID.
+It is nil for cats, mice, and older snapshots. The engine selects a rooster
+first, otherwise a seed-selected hen, otherwise a chick. Laying-hen priority
+is not yet available because D-509's laying visit is not implemented. This
+projection does not consume gameplay randomness or change saved worlds.
 
 **v20 change (D-506/D-507):** `BuildingView.farmType: FarmType?` and
 `farmStock: Int?` identify a farm's specific type and ordinary food stock;
@@ -352,6 +421,11 @@ public struct WorkerView: Codable, Identifiable, Hashable, Sendable {
     public var workplaceName: String?   // convenience for the table
     public var studyingSkill: Skill?    // suggested UI extra: current study target
     public var earnedYesterday: Int?    // suggested UI extra: coins earned
+    public var dinnerLocation: DinnerLocation? // v22: currently present and fed at dinner
+}
+
+public enum DinnerLocation: String, Codable, Sendable {
+    case diningRoom, garden
 }
 ```
 
@@ -369,6 +443,26 @@ public struct HouseView: Codable, Identifiable, Hashable, Sendable {
     public var inventory: [ResourceAmount] // storage capacity is infinite (D-47)
     public var taxPerDay: Int
     public var isStarving: Bool         // at least one living resident has missed a meal
+    public var birthConsideration: BirthConsideration? // v24; nil = legacy unknown
+}
+
+public struct BirthConsideration: Codable, Hashable, Sendable {
+    public var freeSlots: Int
+    public var adultWomen: Int
+    public var hasAdultMale: Bool
+    public var children: Int
+    public var foodAvailable: Int
+    public var foodRequired: Int
+    public var riskEffect: Double
+    public var scenarios: [BirthConsiderationScenario]
+}
+public struct BirthConsiderationScenario: Codable, Hashable, Sendable {
+    public var strictness: QueenStrictness
+    public var blockers: [BirthBlocker]
+    public var chance: Double? // conditional per-woman roll; nil if blocked
+}
+public enum BirthBlocker: String, Codable, Hashable, Sendable {
+    case noAdultWoman, noSpace, noPartner, insufficientFood, queenChildLimit, queenChildSafety
 }
 ```
 
@@ -434,7 +528,7 @@ public struct GameEventView: Codable, Identifiable, Hashable, Sendable {
 
 ```swift
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 20 for newly produced snapshots
+    public var schemaVersion: Int       // == 24 for newly produced snapshots
     public var queenGoodMood: Bool?     // nil only for legacy snapshots
     public var roads: [GridPoint]        // includes square; sorted y then x
     public var squareCells: [GridPoint] // subset of roads; sorted y then x

@@ -14,6 +14,22 @@ games, exact mid-day save and restoration, or save management. These now belong
 to the app/controller and persistence interfaces; see the build plan for
 current verification status.
 
+## Contract v23 (building events)
+
+The event log can translate the recorded building type and open an existing
+completed building by its stable ID. A removed building cannot be opened.
+Legacy events without a recorded type show the current type if available,
+labelled as current; otherwise the type remains unknown.
+
+## Contract v22 (household dinner)
+
+The house interior can place a resident with a non-nil
+`WorkerView.dinnerLocation` at the dining-room or garden table. The engine
+already filters for allocated portions, actual presence and the 18:00–18:30
+window. A travelling resident remains on their real map route. Missing legacy
+data remains unknown and is not synthesized. App integration and visual
+verification are not included in this change.
+
 ## Contract v19 (queen mood)
 
 The main-building tab can show the queen's temporary good mood from the
@@ -134,6 +150,7 @@ decision or prerequisite.
 |-------------------|-------------------|---------|
 | Worker name, activity, sex, child/adult, skills, home, workplace | `WorkerView` | ✅ all present |
 | House name, level, capacity, budget, resources, residents | `HouseView` | ✅ all present |
+| Current birth considerations | `HouseView.birthConsideration` (v24) | ⚠️ Engine projection supplies localized-neutral blockers and conditional queen/chance scenarios; UI presentation and visual verification remain open. It is not the previous decision or a next-day forecast. |
 | Building type, level, worker count | `BuildingView` | ✅ present; `buildings` excludes houses and main |
 | Main building level, money spent, money earned | `QueenView` | ✅ present |
 | Suggested age | `WorkerView.age` (child = highest skill level, D-343; adult age TBD) | ✅ present (v3) |
@@ -225,6 +242,7 @@ performed as part of this contract revision.
 | House daily resource yield | `HouseView.collectedToday` | ⚠️ exact only for tracked days; not equivalent to current inventory |
 | Workplace production and use duration | `BuildingView.producedToday`, active/idle day counters, `hasWorkedToday` | ⚠️ exact after a complete tracked day; legacy counters start unknown |
 | Farm selection and stock | `BuildingView.farmType`, `farmStock`; `setFarmType(buildingID:type:)` | v20; presentation and editing require App integration |
+| Outdoor chicken groups | `AnimalView.chickenGroupLeaderID` | v21; real group identity, laying-hen priority remains unavailable |
 | House occupied/empty duration | `HouseView.occupiedDays` / `emptyDays` | ⚠️ uses persisted vacancy or tracked occupancy timestamps |
 | Coop egg laying/incubation | `CoopView.eggsLaidToday` / `eggsIncubating` | ✅ current-day event history and broody-egg state |
 

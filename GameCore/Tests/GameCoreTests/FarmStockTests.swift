@@ -85,6 +85,13 @@ import Testing
         engine.world.day += 1
         engine.finishFarmCareDay()
         #expect(!engine.world.buildings.contains { $0.id == id })
+        #expect(engine.world.events.contains { event in
+            event.kind == .buildingCollapse &&
+            event.facts.contains { $0.key == "building" && $0.entityID == id } &&
+            event.facts.contains { $0.key == "buildingType" && $0.text == BuildingType.farmPlants.rawValue }
+        })
+        let restored = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world))
+        #expect(restored.events == engine.world.events)
         #expect(engine.snapshot.resourceTotals.first { $0.resource == .food }?.amount == before - 10)
     }
 

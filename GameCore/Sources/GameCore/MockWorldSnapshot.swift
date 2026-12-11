@@ -2,7 +2,7 @@
 //  MockWorldSnapshot.swift
 //  GameCore
 //
-//  Mock snapshot for contract schemaVersion 20; illustrative village data.
+//  Mock snapshot for contract schemaVersion 24; illustrative village data.
 //
 
 import Foundation
@@ -39,12 +39,16 @@ public enum MockWorldSnapshot {
                       inventory: [ResourceAmount(resource: .wood, amount: 20), ResourceAmount(resource: .food, amount: 30)],
                       taxPerDay: 0, isStarving: false, riskLevel: 0, effectiveRisk: 0, position: StarterLayout.houses[0], appearance: wall,
                       catNames: ["Mimi"], catCount: 1, occupiedDays: 0, emptyDays: nil,
-                      collectedToday: [ResourceAmount(resource: .wood, amount: 10)]),
+                      collectedToday: [ResourceAmount(resource: .wood, amount: 10)],
+                      birthConsideration: BirthConsideration(freeSlots: 0, adultWomen: 1, hasAdultMale: true, children: 0, foodAvailable: 30, foodRequired: 25, riskEffect: 0,
+                          scenarios: [BirthConsiderationScenario(strictness: .friendly, blockers: [.noSpace], chance: nil)])),
             HouseView(id: 2, name: "Huis Berk", level: 1, capacity: 2, residentIDs: [3, 4],
                       residentNames: ["Mo", "Lina"], householdBudget: 90,
                       inventory: [ResourceAmount(resource: .wood, amount: 10), ResourceAmount(resource: .food, amount: 30)],
                       taxPerDay: 0, isStarving: false, riskLevel: 0, effectiveRisk: 0, position: StarterLayout.houses[1], appearance: wall,
-                      catNames: [], catCount: 0, occupiedDays: 0, emptyDays: nil, collectedToday: []),
+                      catNames: [], catCount: 0, occupiedDays: 0, emptyDays: nil, collectedToday: [],
+                      birthConsideration: BirthConsideration(freeSlots: 0, adultWomen: 0, hasAdultMale: true, children: 1, foodAvailable: 30, foodRequired: 20, riskEffect: 0,
+                          scenarios: [BirthConsiderationScenario(strictness: .friendly, blockers: [.noAdultWoman, .noSpace], chance: nil)])),
         ]
 
         let buildings = [
@@ -81,7 +85,7 @@ public enum MockWorldSnapshot {
             appearance: wall)
 
         return WorldSnapshot(
-            schemaVersion: 20, villageName: "Wobbleton", queenGoodMood: true, generalRiskLevel: 0, day: 1, dayProgress: 0.3, isPaused: false, speed: 1,
+            schemaVersion: 24, villageName: "Wobbleton", queenGoodMood: true, generalRiskLevel: 0, day: 1, dayProgress: Double(Balance.dinnerMinute) / Double(Balance.minutesPerDay), isPaused: false, speed: 1,
             season: SeasonView(season: .summer, dayInSeason: 1, weather: .sunny, temperatureCelsius: 20,
                                slipChance: 0, hasSnowCover: false, isPondFrozen: false, hasFallenLeaves: false,
                                hasBirdNests: false, hasPondSwimmers: true, babyAnimalBoost: false),
@@ -103,6 +107,8 @@ public enum MockWorldSnapshot {
                 AnimalView(id: 401, name: "Mimi", kind: .cat, position: GridPoint(x: 1, y: 1),
                            route: [GridPoint(x: 1, y: 1), GridPoint(x: 2, y: 1)], routeProgress: 0.5, routeStepMinutes: [1], homeID: 1),
                 AnimalView(id: 402, name: nil, kind: .mouse, position: GridPoint(x: 3, y: 3), route: [], routeProgress: 0, routeStepMinutes: []),
+                AnimalView(id: 302, name: "Karel", kind: .rooster, position: GridPoint(x: 4, y: 3), route: [], routeProgress: 0, routeStepMinutes: [], chickenGroupLeaderID: 302),
+                AnimalView(id: 303, name: "Tok", kind: .hen, position: GridPoint(x: 4, y: 3), route: [], routeProgress: 0, routeStepMinutes: [], chickenGroupLeaderID: 302),
             ],
             gatherables: [
                 GatherableView(id: 501, kind: .tree, position: GridPoint(x: -8, y: -7)),
@@ -116,7 +122,10 @@ public enum MockWorldSnapshot {
                 GameEventView(id: 1, day: 1, minuteOfDay: 0, kind: .jobOrStudyAssignment, defaultSeverity: .low,
                               facts: [EventFact(key: "subject", text: "Tom", number: nil, entityID: 1),
                                       EventFact(key: "workplace", text: nil, number: nil, entityID: 101)]),
+                GameEventView(id: 2, day: 1, minuteOfDay: 0, kind: .buildingCompleted, defaultSeverity: .normal,
+                              facts: [EventFact(key: "building", text: "Example Farm", number: nil, entityID: 106),
+                                      EventFact(key: "buildingType", text: BuildingType.farmPlants.rawValue, number: nil, entityID: nil)]),
             ],
-            latestEventID: 1, isGameOver: false, savedAt: nil)
+            latestEventID: 2, isGameOver: false, savedAt: nil)
     }
 }

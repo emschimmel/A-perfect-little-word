@@ -12,7 +12,7 @@ import Testing
         let project = e.prepareConstruction(for: e.world.people[0])!
         #expect(project.payerHouseID == w.houses[0].id)
         #expect(e.world.houses[0].budget == startingBudget - 20)
-        #expect(e.world.houses[0].wood == 0 && e.world.houses[0].iron == 0 && e.world.houses[0].bricks == 0)
+        #expect(e.world.houses[0].wood == 0 && e.world.houses[0].iron == 10 && e.world.houses[0].bricks == 10)
         e.world.people[0].job = .init(kind: .builder, buildingID: project.building.id, skill: 5)
         e.world.people[0].workedToday = true
         e.finishConstructionDay()
@@ -181,6 +181,7 @@ import Testing
 
     @Test func highRiskCanBuildAndResumeMasonryForHousing() throws {
         var w = World(seed: 8)
+        w.houses[0].level = 3
         w.queenWood = 30; w.queenIron = 15; w.queenStone = 15
         w.people[0].skills.append(.init(skill: .stoneWorking, level: Balance.brickCraftMinimumSkill))
         let e = GameEngine(world: w)
@@ -250,6 +251,7 @@ import Testing
         var w = World(seed: 9)
         for i in w.houses.indices { w.houses[i].food = 30 } // fixture: independent of the D-429 start food
         w.houses[0].level = 3; w.houses[0].bricks = 2
+        w.houses[1].level = 3; w.houses[1].riskLevel = 6; w.generalRiskLevel = 6
         w.houses[1].food = 40; w.houses[1].budget = 700
         w.people[2].skills = []
         let market = World.Building(id: w.nextID, name: "Market", type: .market, position: GridPoint(x: 4, y: 1))

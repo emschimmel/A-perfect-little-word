@@ -1,19 +1,21 @@
 # Chickens and chicken coops
 
 Status: D-55/D-83 partially confirmed; D-351/D-352 simplify v1 (no owner, no
-chicken death, eggs do not expire, broody hen hatches eggs, no egg-overflow,
-everyone can collect, random timing, village-center placement). Decided (D-395).
+chicken death, eggs do not expire, broody hen hatches eggs, everyone can
+collect, random timing, village-center placement). D-521 changes capacity.
 
 ## Animals and capacity
 - There is no coop owner (D-351).
 - In v1 chickens cannot die (D-351).
-- Eggs do not expire. A hen will get broody and hatch eggs; an egg is gone
-  after it is hatched (D-352). No egg-overflow is expected because eggs hatch
-  before overflow (D-352). Broody/hatch details: D-395.
+- Eggs do not expire. A hen can get broody and hatch an egg; it is gone
+  after hatching (D-352/D-395). Collection and hatching do not guarantee
+  that eggs cannot accumulate.
 - Workers do not care for chicken coops; empty/unused-building collapse rules
   do not apply to them (D-286). Egg collection remains separate.
-- A coop holds at most **15 animals total**, counting hens, chicks and its
-  optional rooster. There is at most one rooster per coop; it lays no eggs (D-55).
+- Players can add an animal only while the coop has fewer than **15 animals**
+  in total, counting hens, chicks and its optional rooster. Natural hatching
+  may increase the count beyond 15 (D-521). There is at most one rooster per
+  coop; it lays no eggs (D-55).
 - Workers cannot hunt chickens (D-89).
 - Chickens live in a coop, are group animals and go inside at night (D-49).
   Groups contain at most three animals, except that a hen and all her chicks
@@ -46,6 +48,9 @@ everyone can collect, random timing, village-center placement). Decided (D-395).
 - Names can be edited in place; bird removal is available in the actions menu
   rather than through an X beside each name. New hens and roosters receive
   sex-appropriate generated names (D-505), without changing existing names.
+  Additional rooster and hen names are tried before combined-name fallbacks;
+  chicks draw from both lists without assigning a sex. Names remain globally
+  unique and existing saved names are not renamed.
 - The starter coop is in the village center at its fixed anchor
   (D-351/D-381/D-395).
 - The player may add an extra coop immediately and for free from the coop tab.
@@ -53,6 +58,14 @@ everyone can collect, random timing, village-center placement). Decided (D-395).
   placement rule for new buildings (D-499).
 
 ## Mockup interior (presentation only)
+- D-511: a group follows its leader without birds overlapping. A hen wanting
+  to lay immediately leads; after she lays, the priority is rooster, random
+  hen, then chick. Laying-visit state is not implemented yet.
+- D-510: show chickens eating inside before sleep, then eating and drinking
+  together after waking and before going outside. This is visual behaviour,
+  not a simulation need; presentation timing is not yet resolved.
+- Chickens should visibly peck, turn and walk forwards, occasionally flapping
+  and attempting to jump onto something, sometimes unsuccessfully.
 - The HTML mockup lets the player click the coop door to open a one-room
   interior. It shows a straw floor, four nest boxes, a roost, a feed trough and
   a water trough.
@@ -60,13 +73,15 @@ everyone can collect, random timing, village-center placement). Decided (D-395).
   night. The bottom list names every bird with its activity and, when outside,
   a nearby location. These positions are drawings, not a rule for where each bird
   must be.
-- Brooding/incubation UI shown in older mockups is not an active v1 rule
-  (D-351). Any incubating/broody display must not be read as gameplay.
+- Brooding and incubation are active rules under D-83/D-352/D-395. Show the
+  actual snapshot values rather than the mockup's demo values. Under D-509 a
+  broody hen remains in the coop on her nest until hatching; her chicks stay
+  inside with her under the existing mother-proximity rule.
 - Players can add and remove animals for free (D-495). The player chooses a
   present mother hen when adding a chick. Removing a hen leaves her chicks in
   the coop and releases her brooded egg; existing hatched-family relationships
-  remain historical. Manual additions can fill places reserved for brooded eggs;
-  a due egg waits until a place is available. Removing a coop remains mockup-only.
+  remain historical. Brooding and hatching are not blocked by bird counts or
+  manual additions (D-521). Removing a coop remains mockup-only.
 - Orphan chicks join the nearest hen even if her group then exceeds three; if
   no hen exists, they form groups with each other, up to three (D-496).
 
@@ -75,8 +90,8 @@ everyone can collect, random timing, village-center placement). Decided (D-395).
   rooster, 4 hens and no chicks.
 - Brooding: each day a hen has a 10% chance to become broody if an egg exists
   that she did not lay; she broods one egg for 3 days (seeded choice of hen
-  and egg), then one chick hatches and the egg is gone. At 15 animals nobody
-  broods.
+  and egg), then one chick hatches and the egg is gone. Bird count does not
+  prevent brooding or hatching (D-521).
 - Collection: a random adult villager comes at a random time of the day and
   takes at most 4 eggs that are not being brooded. Each egg gives 5 food to
   the collector's house at collection. Collectors are served in order of

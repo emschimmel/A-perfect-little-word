@@ -24,8 +24,8 @@ import Testing
         #expect(world.people.allSatisfy { person in
             person.carriedAmount >= 0 && person.carriedBricks >= 0 && person.skills.allSatisfy { (0...Balance.maximumWorkSkill).contains($0.level) }
         }, "seed=\(seed), day=\(day): invalid carried resources or skill level")
-        #expect(world.coops.allSatisfy { $0.animals.count <= Balance.coopAnimalCapacity },
-                "seed=\(seed), day=\(day): coop exceeds capacity")
+        #expect(world.coops.allSatisfy { $0.animals.filter { $0.kind == .rooster }.count <= 1 },
+                "seed=\(seed), day=\(day): coop has multiple roosters")
         let structures = [world.main.position] + world.houses.map(\.position) + world.buildings.map(\.position)
         #expect(Set(structures).count == structures.count, "seed=\(seed), day=\(day): overlapping structures")
     }

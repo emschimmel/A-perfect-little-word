@@ -9,7 +9,8 @@ Do not treat examples or empty cells as implemented rules.
 
 For builder-led work targeting level `N` (initial construction: `N = 1`):
 base work is `min(N, 15)` workdays, base materials are `10N` wood, `5N` iron
-and `5N` stone for construction or bricks for upgrades (D-310/D-311). Apply
+and `5N` stone for construction or bricks for upgrades (D-310/D-311). House
+upgrades to levels 2 and 3 require wood only (D-520); other costs are unchanged. Apply
 the D-268 builder modifiers below. These are base costs, not a maximum elapsed
 calendar time. A farm upgrade additionally consumes one fence at target level
 13+ and one grinding stone at 15+, without a skill discount (D-313).
@@ -28,7 +29,7 @@ Coin amounts: D-385 (houses) and D-386 (new buildings, workplace upgrades).
 | School | any | Up to 10 students per working teacher | D-312 |
 | House | 1–2 / 3–4 / 5–6 / 7–9 / 10 | 2 / 3 / 4 / 5 / 6 residents | D-142; max level 10 |
 | Main building | any | Queen is sole resident | D-43; no maximum level |
-| Chicken coop | — | No worker care; at most 15 animals | D-55/D-286 |
+| Chicken coop | — | No worker care; manual additions only below 15 animals, natural hatching may exceed 15 | D-286/D-521 |
 
 ## Skills (D-10/D-35/D-73/D-77)
 

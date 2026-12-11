@@ -169,6 +169,8 @@ visual style friendly, colorful, and readable. The reference mockup is
   animation must not change simulated positions or event outcomes.
 - Animals/people movement: roam naturally, do not loop in the same spot, do not
   walk backward, and do not walk over water. Chickens/kuikens may pause to peck.
+- Map figure heights relative to an adult puppet: cats 50%, adult chickens 40%,
+  chicks 20% and human children 70%. Apply consistently at markets too.
 - Cats and chickens visibly roam. Cats stay near their homes; mice can be
   caught or die after two nights without food (D-178/D-200/D-201).
   Players can add cats up to five per house, rename them and remove them
@@ -241,11 +243,11 @@ visual style friendly, colorful, and readable. The reference mockup is
   while the third floor is shown, with the extra floor directly under the roof
   and sloped top edges.
 - Every room has at least one window; rooms have a ceiling lamp that is lit when
-  it is dark outside, and bedrooms have curtains. Decor follows the occupant:
-  a baby under 5 days sleeps in a crib in a baby room; from 5 days the room is a
-  child room with a single bed; child rooms add a desk, toys and wall posters
-  (colour by boy/girl); adult rooms can show a computer desk. Empty bedrooms are
-  shown as guest rooms.
+  it is dark outside, and bedrooms have curtains. Decor follows the illustrative
+  occupant: a child with skill-based age below 5 has a crib and baby toys; from
+  age 5 use a single bed, desk and older-child toys. Child-room colours and
+  posters follow the child's sex. Adult rooms can show a computer desk. Empty
+  bedrooms are shown as guest rooms.
 - Residents appear in the room where the demo clock puts them. The list at the
   bottom of the overlay always names every resident with their current activity
   and place, including residents who are away (school, work such as chopping
@@ -262,6 +264,25 @@ visual style friendly, colorful, and readable. The reference mockup is
   the database in the UI.
 
 ### Building interiors (mockup interaction)
+
+For popups showing multiple rooms, show a 50%-opacity see-through front wall.
+Doors to the rooms belong in that wall, not at the sides; rooms remain visible
+and doors remain usable. Allocate approximately 70% of the floor depth to the
+rooms and 30% to the hallway, leaving clearance between stairs and room doors.
+In house living rooms, place the sofa sideways facing a television.
+Water and food belong inside their containers; windows belong in wall openings,
+and kitchen sinks are recessed into counters. Include a refrigerator and a
+living-room sleeping basket when the house has an assigned cat. Render actual
+people and animal locations from the snapshot; do not imply an outdoor cat is
+inside merely because it has a home.
+
+For renameable entities, the popup title itself is the inline name editor; do
+not show a second name editor underneath. Show the building type immediately
+next to the non-editing name on the same row. When the colour and layout/style
+controls fit beside it, place them left-aligned between the title and close
+button. Otherwise keep the close button on the title row and move the appearance
+controls below it. Preserve name validation and cancellation. Dead workers and
+other non-editable entities remain non-editable.
 
 The mockup also opens interiors for the chicken coop, both gathering offices,
 the three crafting huts, the market, the school, each farm and the main building.
@@ -293,6 +314,19 @@ their contents to scroll, while keeping the drawing proportional.
   draws only the wood and hunting offices; the iron and stone offices in the
   building table have no map drawing, so they have no door or interior yet. This
   is an existing mockup gap, not a decision that those offices lack interiors.
+- **Gathering offices in the app — outstanding visual requirements:** the wood
+  office exterior is recognisable to the user, but its interior needs more
+  decoration; the exact additions have not been specified. Distinguish the
+  iron office exterior from the stone office, and add a glowing furnace,
+  mining equipment and hard hats inside, plus some helmets outside. Give the
+  stone office a large exterior hammer, mine carts containing stones and
+  recognisable interior details. Give the hunting office more weapons, a
+  mounted deer head, cage traps and other decorations, plus a decorative
+  hanging animal outside; address the tree obstructing the office view.
+  Keep decorations illustrative and do not move or hide real gatherable
+  objects merely to change the view. The user has accepted the gathering and
+  hunting neon signs and found the daily collected amounts clear; preserve
+  those. These additions still require implementation and visual review.
 - **Crafting huts:** one daytime workplace per material. Wood shows a bench and
   a chair in progress, stone a kiln and bricks, iron an anvil and tools; all have
   a material pile, finished items, windows and a lamp. The top shows today's
@@ -526,9 +560,11 @@ field is obsolete and needs a separately agreed contract revision.
   delete confirmation and backup recovery. Freeze game time during selection;
   before switching or quitting, save the exact state and show any error without
   discarding the current game (D-210–D-217).
-- Show subscribed events as independently dismissible right-side notifications
-  for two real seconds each; show up to three and queue the rest. Follow the
-  no-replay, unsubscribe and accessibility rules in `specs/events-log.md`.
+- Group subscribed right-side notifications by type into expandable stacks
+  with individual and whole-stack dismissal (D-518). Show up to three types;
+  collapsed stacks disappear after two real seconds, expanded stacks remain
+  until closed or collapsed. Follow the queue, no-replay, unsubscribe and
+  accessibility rules in `specs/events-log.md`.
 - The existing contract is insufficient for full history, live events,
   translation, game management and exact saves. Agree a versioned revision and updated mocks before coding
   against those features; never query SQLite in a view.

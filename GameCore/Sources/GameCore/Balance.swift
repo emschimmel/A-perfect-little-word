@@ -85,6 +85,7 @@ public enum Balance {
 
     static let houseVacancyMinutes = 2 * minutesPerDay // D-281/D-282
     static let maximumHouseLevel = 10 // D-46
+    static let woodOnlyHouseUpgradeMaximumLevel = 3 // D-520
     static let automaticUpgradeGains = 5 // D-72/D-250
 
     // House slots by level (D-142).
@@ -157,6 +158,7 @@ public enum Balance {
 
     // Population (D-326, D-327, D-329, D-90/D-389)
     static let birthChance = 0.10
+    static let pregnancyDays = 1 // D-522
     static let strictChildLimit = 2
     static let adoptionFee = 100 // D-45
     static let extremeChildPenalty = 1000 // D-92/D-237
@@ -180,7 +182,7 @@ public enum Balance {
     static let chickenFamilyProximity = 1 // D-55/D-409/D-427 Q24
     static let chickenMoveMaxInterval = 120 // D-410/D-427 Q23
     static let chickenForageRadius = 3 // D-59/D-427 Q24
-    static let coopAnimalCapacity = 15
+    static let coopAnimalCapacity = 15 // D-521: manual additions only
     static let eggLayChance = 0.33
     static let broodyChance = 0.10
     static let broodDays = 3
@@ -202,6 +204,9 @@ public enum Balance {
     // Meal timing and portions (D-158, D-159, D-164, D-293)
     public static let breakfastMinute = 6 * 60
     public static let dinnerMinute = 18 * 60
+    public static let dinnerEndMinute = dinnerMinute + 30 // D-166
+    // User decision 2026-12-11; no D-number recorded: frost excludes garden dining.
+    public static let dinnerOutdoorMinimumExclusiveCelsius = 0
     public static let childBreakfastFood = 2
     public static let childDinnerFood = 3
     public static let mealsPerDay = 2 // D-158

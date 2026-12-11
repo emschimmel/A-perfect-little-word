@@ -42,14 +42,19 @@ struct MarketInteriorPopup: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(building?.name ?? preferences.text("market")).font(.title2.bold())
-                Spacer()
-                PopupCloseButton { dismiss() }
-            }
             if let building {
                 EntityEditor(controller: controller, id: building.id, isWorker: false,
-                             currentName: building.name ?? preferences.text("market"), appearance: building.appearance)
+                             currentName: building.name ?? preferences.text("market"), appearance: building.appearance,
+                             typeLabel: preferences.text(building.type.rawValue),
+                             close: { dismiss() })
+            } else {
+                HStack {
+                    Text(preferences.text("market")).font(.title2.bold())
+                    Spacer()
+                    PopupCloseButton { dismiss() }
+                }
+            }
+            if building != nil {
                 MarketInteriorScene(snapshot: snapshot, id: id, style: style)
                     .frame(minHeight: 340).clipShape(RoundedRectangle(cornerRadius: 12))
                 if let market {

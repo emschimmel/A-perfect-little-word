@@ -34,19 +34,37 @@ enum EventPresentation {
             .sorted { ($0.day, $0.minuteOfDay, $0.id) > ($1.day, $1.minuteOfDay, $1.id) }
     }
 
-    static func summary(_ event: GameEventView, preferences: Preferences) -> String {
-        event.facts.map { fact in
+    static func summary(_ event: GameEventView, preferences: Preferences, snapshot: WorldSnapshot? = nil) -> String {
+        var parts = event.facts.map { fact in
             let label = fact.key == "building" ? preferences.text("Gebouwen") : preferences.text(fact.key)
             var values: [String] = []
             if let text = fact.text {
-                let typed = ["cause", "skill", "activity", "action", "item"].contains(fact.key)
+                let typed = ["cause", "skill", "activity", "action", "item", "buildingType"].contains(fact.key)
                 let queen = fact.key == "buyer" && fact.entityID == nil && text == "queen"
                 values.append(typed || queen ? preferences.text(text) : text)
             }
             if let number = fact.number { values.append(number.formatted(.number.locale(locale(preferences)))) }
             if values.isEmpty, let id = fact.entityID { values.append("#\(id)") }
             return values.isEmpty ? label : "\(label): \(values.joined(separator: " · "))"
-        }.joined(separator: " · ")
+        }
+        if (event.kind == .buildingCompleted || event.kind == .buildingCollapse),
+           !event.facts.contains(where: { $0.key == "buildingType" }) {
+            let id = event.facts.first(where: { $0.key == "building" })?.entityID
+            let currentType = id.flatMap { id -> BuildingType? in
+                guard let snapshot else { return nil }
+                if snapshot.houses.contains(where: { $0.id == id }) { return .house }
+                if snapshot.castle.id == id { return .main }
+                return snapshot.buildings.first(where: { $0.id == id })?.type
+            }
+            if let currentType {
+                let label = preferences.language == .nl ? "Huidig gebouwtype" : "Current building type"
+                parts.append("\(label): \(preferences.text(currentType.rawValue))")
+            } else {
+                let unknown = preferences.language == .nl ? "Gebouwtype onbekend" : "Building type unknown"
+                parts.append(unknown)
+            }
+        }
+        return parts.joined(separator: " · ")
     }
 
     static func locale(_ preferences: Preferences) -> Locale {

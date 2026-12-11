@@ -80,9 +80,49 @@ bugs that another role can fix without guessing.
 
 ## Front-end regression checks
 
+- Let a new game run on the map: check for flashing and confirm the pond stays
+  in the same position relative to the castle and buildings. Repeat while
+  paused, at different speeds, after weather changes, and while panning or
+  following a worker; fish and bridge animation must still work.
+- On a fresh game and a continued game, rotate both map views in each direction
+  for a full turn using the 36-degree buttons; drag and use the rotate gesture
+  in street view. The horizon must stay level, with follow, pan, zoom and reset
+  still working (D-512).
+- Inspect roads and adjacent buildings from several angles. Check raised road
+  details, house shrubs, resource models, farm and coop footprints, and record
+  any obstruction; the user's road report remains open.
+- Inspect deer, rabbits, boars and birds outside the village and confirm wild
+  gatherable models are hidden inside the village bounds without affecting
+  gathering. Compare the wood saw, pickaxe and forge furnace (D-513).
+- After the gathering-office additions are implemented, inspect all four
+  offices inside and out. Check the distinct iron/stone exteriors, requested
+  trade-specific props, hunting-office visibility, existing neon signs and
+  daily collected amounts. Confirm decorative objects do not alter real
+  gatherables; ask for visual acceptance rather than assuming it.
+- Compare several cats' coat colours and patterns, then save and reload and
+  confirm each cat keeps the same appearance (D-514).
+- In market and castle views, drag in all four directions at different zoom
+  levels and confirm the scene follows the pointer; reset restores the camera.
+- Rotate around ordinary buildings and the castle, checking recessed windows on
+  every side. Check the sloped castle hill, recessed moat, crocodiles and bridge.
+- Check that house gardens connect visibly to their houses and that fences have
+  an opening at the path. Compare night lighting at several locations.
+- At 18:00–18:30 inspect both indoor and garden dinner choices in suitable
+  weather and check that rain, storms and freezing temperatures keep dinner
+  indoors. Verify that only residents with food who are actually home appear
+  at the table, and that saving and reloading preserves their choice (D-515).
+- Inspect bedroom signs without an “Example” prefix and confirm the separate
+  explanatory note. For houses with and without children, inspect map gardens,
+  garden equipment and clearance from roads, playgrounds and resources.
+- At night, check the ground and buildings around several streetlights for
+  visible local illumination, including zoomed-out views.
+- Inspect actual chicken groups during turns, group moves and when groups meet.
+  Check separation and flicker; actual leader following and laying-hen priority
+  remain incomplete (D-511).
+
 | Scenario | Expected result | Status |
 |----------|-----------------|--------|
-| Speed and notifications | At 1× and 60×, with up to three notifications and long Dutch/English messages, verify small individual cards overlay the content without a white bar or covering top controls; the map and tables retain their full width and do not resize as cards appear. Cards dismiss individually or after two seconds. Check normal and narrow windows. | 🟡 Revised layout needs window check. |
+| Speed and notifications | At 1× and 60×, check up to three notification stacks with long Dutch/English messages overlay content without resizing it. Expand and scroll a large stack, dismiss individual entries and the whole stack, and check normal and narrow windows. | 🟡 Stack layout needs window check. |
 | Demo visual batch | Compare both dungeon cells, balcony vista and other castle rooms, school stairs and classrooms, house garden, gathering offices, coop nests and chicks, market stalls, pond fish and grouped birds with the mock. Confirm animations pause and visible animals and goods match the snapshot. | 🟡 Implemented and integrated; window inspection remains. |
 | Popup close and notification severity | Check red X closes each dismissible popup and Escape still works; mandatory initial game selection cannot be dismissed. Check severity colours and text readability in Dutch and English, light and dark mode. Confirm the accepted notification positions and full-width content remain unchanged. | 🟡 Implemented; window inspection remains. |
 | Coop and outdoor birds | Confirm the smaller coop clears neighbouring buildings and starter, partially filled, and full coops have distinguishable birds outdoors by day and indoors at night (D-501), subject to reachability; check chicks remain near their mothers. | 🟡 Focused engine checks pass; visual verification remains. |
@@ -91,6 +131,7 @@ bugs that another role can fix without guessing.
 | Popup backdrop and clock | Opening and closing each popup must not resize or reposition the map; popup sizes remain unchanged. The clock and every top control remain visible and usable, including pause, every speed and settings. Check backdrop dismissal, Escape, close buttons, navigation, saved-game and chicken confirmations and scrolling at 700×480. Initial game selection remains mandatory. | 🟡 Reported top-bar mismatches are addressed; popup overlays, confirmations and their interactions still need window checks. |
 | Settings and saves | Navigate settings sections, change settings, start or switch a game, and confirm the exact current state is saved. | ⬜ Window check |
 | Map and interiors | Pan, zoom, rotate and reset the map; navigate school and house floors and doors and reset interior views. Confirm selection and navigation do not change simulation state. | ⬜ Window check |
+| Popup title editing | For each renameable entity popup, click its title to edit, save and cancel; check validation, save/reload and unavailable or dead entities. Building type stays immediately next to the non-editing name on the title row, including short names; long names do not push it onto another row. At wide and narrow widths, appearance controls share the title row only when they fit, otherwise move below; the close button remains accessible. Check both languages and long names. | ⬜ Window check |
 | Detail tables | Named workplaces show their building type; coop animals show their type and name without expanding a row. Check Dutch and English. | ⬜ Window check |
 | Tab table layout | Check all tab tables use available width, have aligned headers and readable rows; verify Dutch and English at normal and narrow sizes, including horizontal scrolling and controls. | ⬜ Window check |
 | Worker identity | Check each worker has the same adult, child or baby icon as in Houses, followed by blue male or pink female text and the editable name; no separate sex label appears. Check the adult/child classification is labelled Age in both languages, renaming and navigation. | ⬜ Window check |
@@ -108,11 +149,16 @@ bugs that another role can fix without guessing.
 | Generated personal names | New starter and child names match their recorded sex; existing saved and player-chosen names are unchanged (D-491). | ⬜ |
 | Gatherables on map | Trees, iron, stone, plants and wild animals match the snapshot's object IDs and positions, disappear when gathered and reappear on replenishment; map visibility does not grant discovery (D-492). Check save/reload and older snapshot decoding. | ⬜ Window check |
 | Add household cat | Adding a cat is free, preserves globally unique generated names and cannot exceed five assigned cats; verify full houses, save/reload and automatic assignment (D-494). | ⬜ |
-| Edit coop animals | Add/remove each kind for free; reject a second rooster and more than 15 animals, choose the chick's mother from entries prefixed “Mother”/“Moeder” (including duplicate names), remove a broody mother and check her egg and orphan chicks, fill reserved brood places, and save/reload (D-495/D-496). | ⬜ |
+| Edit coop animals | Add/remove each kind for free; reject a second rooster and additions at 15 or more animals, choose the chick's mother from entries prefixed “Mother”/“Moeder” (including duplicate names), remove a broody mother and check her egg and orphan chicks, and save/reload a coop above 15 (D-495/D-496/D-521). | ⬜ |
 | Coop foraging fallback | With no reachable house-side location, check a reachable coop-side location is used; with neither available, birds stay inside without a simulation error (D-498). | ⬜ |
 | Farm construction and housing | In a fresh village with food shortage, check a farm can be built instead of repeatedly consuming materials on houses that cannot create a usable slot; check housing that can create a slot still takes its decided priority (D-425/D-487). | 🔴 Seed-42 farm construction regression currently fails; fresh running-game inspection remains. |
-| Interiors and school | Check the school bell and subject decorations, bedroom walls and transparent doors, and the child-only garden equipment. Room assignments shown as examples must not be presented as engine facts. | ⬜ Window check |
+| Interiors and school | Check the school bell and subject decorations, bedroom walls and transparent doors, and the child-only garden equipment. On every house and school floor, check rooms take approximately 70% of the depth and the hallway 30%, with clearance between stairs and room doors, 50%-opacity front walls and doors in those walls rather than the partitions; rooms and occupants remain visible, and floor, garden, playground and exit navigation still work. Check the sideways sofa faces a TV. Inspect children of both sexes at skill-based ages 4 and 5: under 5 gets a crib and baby toys; 5 and above gets a bed, desk and older-child toys. Check unknown age and sleeping poses; room assignments shown as examples must not be presented as engine facts. | ⬜ Window check |
 | Coop and gathering offices | Check roosts, nests, broody hens, visible indoor birds, straw and office equipment; confirm exit doors close their sheets. Check day/night transitions without duplicating foraging birds. | ⬜ Window check |
+| Coop popup details | In an editable game, inspect day and night, a broody hen, chicks and birds outside. Building and egg panels are stacked on the left; the complete animal list is on the right. Verify labelled egg counts and each bird's type, name, mother when known, broodiness and actual inside/outside location; unknown IDs show unavailable. No worker-capacity or idle-care state should be implied. Verify renaming and exit navigation. | ⬜ Window check |
+| Coop run and contents | Inspect the road-facing run and set-back coop beside neighbouring buildings; select the coop from the map. Resume a daytime game and observe real outdoor chickens turning, pecking and moving; verify pause and speed. Check feed and water are below their trough rims and actual uncollected eggs appear inside nests without counting incubating eggs twice. Check the isolated egg fixture before collection changes the live stock. | ⬜ Window check |
+| School occupants and worker navigation | In school, select a present student, teacher and playground child and check the illustrative floor and marker; check the empty state. From the workers tab go to a person at home, at school, in another workplace and on a journey; verify the destination and map centre match the current snapshot, including the first time the map opens. | ⬜ Window check |
+| Broody coop family | During every day and night of incubation, confirm the broody hen sits on a nest and her chicks stay close inside, including after loading a save made with her outside; once the egg hatches they can forage together again. Check feeding for half an in-game hour in the morning and evening once its timing is decided and implemented. | 🟡 Engine regression added; window check and feeding remain. |
+| Map size and rotation | Compare model heights without accessories: cat 50%, adult chicken 40%, chick 20% and child 70% of an adult puppet, including at a market. Rotate repeatedly through full turns in street view using every supported gesture; the camera stays upright. Verify overview, reset, follow and pan. | ⬜ Window check |
 | Castle rooms | Check the enclosed barred dungeon, exterior balcony and furnished dining room; all eight rooms remain navigable. | ⬜ Window check |
 
 ## Core test scenarios
@@ -144,10 +190,10 @@ Statuses: ⬜ not run · ✅ pass · ❌ fail · ⚠️ blocked by a design deci
 | T-21 | Soak 30 days | No crash, no negative resources, population/economy plausible, UI responsive at 1× and 60× | ⬜ |
 | T-22 | Last villager dies | Show game over immediately when no adults or children remain alive, while the queen remains alive (D-148/D-151). Offer a new game or viewing the village (D-149); starting over requires confirmation and retains the old selectable game and backup (D-150/D-210). Reopening restores game over and the post-death village (D-152). | ⬜ |
 | T-23 | Development Mac | The app builds and starts on the development Mac; no save or build output is in git. The second Mac is not involved (D-469). | ⬜ |
-| T-24 | Coop capacity and animals | At most 15 animals per coop including chicks and rooster; at most one rooster; map distinguishes hen, chick and rooster, with each chick near its own mother even after renaming (D-55) | ⬜ |
+| T-24 | Coop capacity and animals | At 15 or more animals reject manual additions, allow removals, and permit additions again below 15; hatching can exceed 15. At most one rooster; map distinguishes hen, chick and rooster, with each chick near its own mother even after renaming (D-55/D-521) | ⬜ |
 | T-25 | Egg production | Test seeded 33% per hen/day; no eggs from rooster; show laid-today count and uncollected stock per coop (D-55) | ⬜ |
 | T-26 | Egg collection | Workers collect autonomously at the end of their working day; no manual pickup, payment, queen pickup or overdraw; each egg adds 5 food to collector's house (D-55/D-83). | ⬜ |
-| T-27 | Broodiness and hatching | Eligible hens have a 10% daily chance to brood an egg laid by another hen for three days; the egg hatches into one chick. No brooding starts at 15 animals; chickens cannot die and eggs do not expire (D-351/D-352/D-395). | ⬜ |
+| T-27 | Broodiness and hatching | Eligible hens have a 10% daily chance to brood an egg laid by another hen for three days; the egg hatches into one chick, including at or above 15 animals and after restoring a saved waiting egg. Chickens cannot die and eggs do not expire (D-351/D-352/D-395/D-521). | ⬜ |
 | T-28 | Animal UI and night | House cats header matches its cells; new cat has a random editable name; coop table has no detail block; at night the coop interior shows its own birds even though they are absent from the map; night light is visible in actual house windows (D-48/D-55/D-56/D-428) | ⬜ |
 | T-29 | Chicken persistence | Save/reload preserves coop and animal identities, mother relation, egg stock and counters, and seeded continuation (D-55) | ⬜ |
 | T-30 | Generated names | Every generated name is random; creation never requires a rename. Optional renames appear consistently across views and survive reload; identical seeds reproduce generated names (D-58) | ⬜ |
@@ -230,7 +276,8 @@ Statuses: ⬜ not run · ✅ pass · ❌ fail · ⚠️ blocked by a design deci
 | T-105 | Starvation event transitions | Miss meals 1–3: one warning per meal with the correct count; the fourth gives death, not another warning. Eating a complete meal after a miss gives one recovery; no queen starvation warning (D-208) | ⬜ |
 | T-106 | Language and historical names | Switch Dutch/English while history and notifications are visible; all UI labels and event text change immediately, names stay unchanged. Rename or remove an entity and verify old records retain its event-time name and correct facts (D-204/D-205) | ⬜ |
 | T-107 | Event filters and severity | Independently combine type and severity filters, including empty results. Change and reset a type's severity and check old/new entries and visible notifications; hiding or unsubscribing never deletes records or changes simulation outcomes (D-204/D-207/D-209) | ⬜ |
-| T-108 | Notification timing and queue | Subscribe/unsubscribe each type; trigger four or more together. At most three appear at right, each for two real seconds from display, including during pause and at 1×/60×; dismissal advances the queue. Unsubscribing removes visible and queued items, re-enabling applies to new events, filters do not affect notifications, and keyboard dismissal works (D-206) | ⬜ |
+| T-108 | Notification timing and queue | Trigger repeated events of one type and at least four distinct types. Verify counts, all individual messages and dismissal of one or the whole stack without deleting history. At most three types appear; the rest wait in arrival order. A collapsed stack lasts two real seconds from appearance, collapse or addition; an expanded stack remains open, including during pause and at 1×/60×. Check new events while expanded, scrolling, keyboard controls, unsubscribe/re-enable, switching games and filters (D-206/D-518). | ⬜ |
+| Early house costs (D-520) | Upgrade homes to levels 2 and 3 with wood and coins but no iron or bricks; verify planning, purchases, reservation and payment. Level 4 and other buildings keep normal costs; older committed projects retain their saved costs after reload and restart. Compare population and food balance across seeds. | ⬜ |
 | T-109 | History and preferences persistence | Page through over 200 events in order, including equal-time IDs. Relaunch preserves saved history and settings without replaying notifications; exact quit/switch retains mid-day events and crash discards only events after the last save. A new game resets settings except language, retains the old game and required game-over backup; copied saves do not carry Mac preferences (D-152/D-205/D-209/D-211/D-213) | ⬜ |
 | T-110 | Multiple saved games | Create two games and switch between them mid-day; compare clock, actions, positions, RNG, events and pause/speed before and after, without advancing inactive time. Show creation/last-played times and saved summary: day 1 as day 1, game-over status and living adults plus children excluding queen. Verify a final game-over save shows zero villagers; browsing does not change timestamps (D-210–D-214/D-217) | ⬜ |
 | T-111 | New-game reset | Customize language, queen strictness, speed, filters, subscriptions and severity. Start a confirmed game: only language survives; other settings and world match defaults. Resume old game and verify its world and saved in-game settings were not overwritten. Cancel or fail creation: no reset or loss (D-213) | ⬜ |
@@ -301,6 +348,8 @@ Statuses: ⬜ not run · ✅ pass · ❌ fail · ⚠️ blocked by a design deci
 | T-173 | Food versus housing materials | At zero risk, prioritize food up to the two-day reserve; at higher risk apply the risk-scaled food-money reserve, reaching no reserve at maximum risk. Confirm food-shortage response and deterministic save/reload (D-422/D-431/D-453). | ⬜ Automated: `MarketTests` cover zero, intermediate and maximum risk ordering; dedicated two-day reserve and replay coverage remains to be verified. |
 | T-174 | Queen's non-market visits | At 09:00 on suitable days check the 50% chance, random eligible destination, at most one visit, 30–60-minute duration, market priority and meal/return deadlines. If nobody is inside on arrival she returns home and the attempt counts. Visits have no additional gameplay effect; compare save/reload (D-454–D-461/D-463). | ⬜ `QueenVisitTests` cover seeded 09:00 rolls, varying destinations, bounded duration, one attempt, empty arrival, priority and reload; end-to-end UI check remains. |
 | T-175 | Sold-out market sellers | A sold-out seller immediately travels home, vacates their stall and does not sell again that day; closing is recalculated from remaining sellers. A waiting queen follows the new closing time; the last sold-out seller closes the market immediately. Check seller proceeds, travel, save/reload and multiple markets (D-465–D-467). | ⬜ `MarketTests` cover departure, revised closure, queen waiting, proceeds and reload; combined multiple-market interruption and reload remains to be verified. |
+| T-176 | Current birth considerations | Check v24 house projections update with space, living adult woman/partner, risk-adjusted food, child limit and invested-child safety; zero money is not a separate birth blocker. With good mood, show alternative queen strictness only when an actual decision is reached, and show chance as conditional, never as a guaranteed or historical decision. Compare repeated snapshots and the original seeded birth check, including RNG and events; verify legacy snapshots report unknown. | ⬜ Tests added; not run. UI integration and visual checks remain. |
+| T-177 | Birth-day work discrepancy | D-34 says the mother cannot work on the birth day; the current engine creates the child immediately and does not implement that work restriction. Check after designer direction; do not infer pregnancy from the diagnostic. | 🔴 Known discrepancy; not addressed by the diagnostic. |
 
 ## Balance probes (design feedback, not pass/fail)
 

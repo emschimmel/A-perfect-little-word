@@ -34,8 +34,8 @@ import Testing
         try engine.removeCoopAnimal(coopID: coop, animalID: rooster.id)
         let replacement = try engine.addCoopAnimal(coopID: coop, animal: .rooster)
         let hen = try engine.addCoopAnimal(coopID: coop, animal: .hen)
-        #expect(PersonNames.male.contains(try #require(engine.world.coops[0].animals.first { $0.id == replacement }).name))
-        #expect(PersonNames.female.contains(try #require(engine.world.coops[0].animals.first { $0.id == hen }).name))
+        #expect((ChickenNames.roosters + PersonNames.male).contains(try #require(engine.world.coops[0].animals.first { $0.id == replacement }).name))
+        #expect((ChickenNames.hens + PersonNames.female).contains(try #require(engine.world.coops[0].animals.first { $0.id == hen }).name))
         try engine.renameCoopAnimal(coopID: coop, animalID: hen, name: "Gijs")
         let restored = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world))
         #expect(restored.coops[0].animals.first { $0.id == hen }?.name == "Gijs")
@@ -118,5 +118,55 @@ import Testing
         let second = engine.generateChildName(animalStream: 99)
         #expect(first == second)
         #expect(engine.world.rng == before)
+    }
+
+    @Test func chickenNamesOfferManyUniqueSinglesBeforeFallback() throws {
+        for sex in [Sex.male, .female] {
+            var used = Set(PersonNames.names(for: sex).map { $0.lowercased() })
+            var rng = SplitMix64(seed: 42)
+            let pool = Set(ChickenNames.names(for: sex).map { $0.lowercased() }).subtracting(used)
+            #expect(pool.count >= 40)
+            for _ in pool.indices {
+                let name = try #require(ChickenNames.pick(sex: sex, used: used, rng: &rng))
+                #expect(pool.contains(name.lowercased()))
+                #expect(used.insert(name.lowercased()).inserted)
+                #expect(name.count <= Balance.nameMaximumLength && !name.contains(where: \.isNumber))
+            }
+            let fallback = try #require(ChickenNames.pick(sex: sex, used: used, rng: &rng))
+            #expect(!used.contains(fallback.lowercased()))
+        }
+    }
+
+    @Test func chickenNamesAreDeterministicAndDoNotConsumeWorldRandomness() {
+        let engine = GameEngine(seed: 42)
+        let rng = engine.world.rng
+        #expect(engine.generateChickenName(sex: .male, animalStream: 99)
+                == engine.generateChickenName(sex: .male, animalStream: 99))
+        #expect(engine.generateChickenName(sex: .female, animalStream: 100)
+                == engine.generateChickenName(sex: .female, animalStream: 100))
+        #expect(engine.world.rng == rng)
+    }
+
+    @Test func chicksUseManyUniqueNamesWithoutConsumingWorldRandomness() throws {
+        var used: Set<String> = []
+        var rng = SplitMix64(seed: 41)
+        let pool = Set((ChickenNames.roosters + ChickenNames.hens).map { $0.lowercased() })
+        #expect(pool.count >= 90)
+        for _ in pool.indices {
+            let name = try #require(ChickenNames.pickChick(used: used, rng: &rng))
+            #expect(used.insert(name.lowercased()).inserted)
+            #expect(name.count <= Balance.nameMaximumLength && !name.contains(where: \.isNumber))
+        }
+        #expect(ChickenNames.pickChick(used: used, rng: &rng) == nil)
+
+        let engine = GameEngine(seed: 41)
+        let before = engine.world.rng
+        let mother = try #require(engine.world.coops[0].animals.first { $0.kind == .hen })
+        let id = try engine.addCoopAnimal(coopID: engine.world.coops[0].buildingID, animal: .chick(motherID: mother.id))
+        let chick = try #require(engine.world.coops[0].animals.first { $0.id == id })
+        #expect(pool.contains(chick.name.lowercased()))
+        #expect(engine.world.rng == before)
+        let restored = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world))
+        #expect(restored.coops[0].animals.first { $0.id == id }?.name == chick.name)
     }
 }

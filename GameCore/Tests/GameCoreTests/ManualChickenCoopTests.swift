@@ -34,6 +34,7 @@ import Testing
                 #expect(a.snapshot.buildings.contains { $0.id == id && $0.position == expectedPosition })
                 #expect(a.snapshot.coops.first { $0.id == id }?.animals.count == 4)
                 #expect(a.world.events.last?.kind == .buildingCompleted)
+                #expect(a.world.events.last?.facts.contains { $0.key == "buildingType" && $0.text == BuildingType.chickenCoop.rawValue } == true)
             }
             #expect(a.world.queenSpent == spent)
             #expect(a.world.queenWood == resources.0 && a.world.queenIron == resources.1)

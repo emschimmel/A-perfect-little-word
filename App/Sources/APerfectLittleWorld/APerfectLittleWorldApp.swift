@@ -254,6 +254,7 @@ struct ContentView: View {
             .overlay(alignment: .topTrailing) {
                 notificationColumn
                     .frame(width: min(240, max(0, geometry.size.width - 16)))
+                    .frame(maxHeight: max(0, geometry.size.height - 16), alignment: .top)
                     .padding(8)
             }
             }
@@ -644,49 +645,22 @@ struct ContentView: View {
     }
 
     private var notificationColumn: some View {
+        let kinds = controller.notifications.reduce(into: [EventKind]()) { result, event in
+            if !result.contains(event.kind) { result.append(event.kind) }
+        }
+        return ScrollView {
             VStack(alignment: .trailing, spacing: 6) {
-                ForEach(controller.notifications) { event in
-                    let severity = preferences.severity(event)
-                    HStack(alignment: .top, spacing: 8) {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(preferences.text(event.kind.rawValue)).font(.caption.bold())
-                            Text(eventSummary(event, preferences: preferences))
-                                .font(.caption).lineLimit(3)
-                            Text(preferences.text(severity.rawValue)).font(.caption2).foregroundStyle(.secondary)
-                        }
-                        Spacer(minLength: 0)
-                        Button("×") { controller.dismissNotification(id: event.id) }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(preferences.text("Sluit"))
-                    }
-                    .padding(9)
-                    .padding(.leading, 3)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
-                    .overlay(RoundedRectangle(cornerRadius: 8).fill(notificationColor(severity).opacity(0.28)).allowsHitTesting(false))
-                    .overlay(alignment: .leading) {
-                        RoundedRectangle(cornerRadius: 2)
-                            .fill(notificationColor(severity))
-                            .frame(width: 5)
-                            .padding(.vertical, 5)
-                            .padding(.leading, 3)
-                            .allowsHitTesting(false)
-                    }
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(notificationColor(severity).opacity(0.8), lineWidth: 1.5).allowsHitTesting(false))
-                    .task(id: event.id) {
-                        try? await Task.sleep(nanoseconds: 2_000_000_000)
-                        if !Task.isCancelled { controller.dismissNotification(id: event.id) }
-                    }
+                ForEach(kinds, id: \.self) { kind in
+                    NotificationStack(
+                        events: controller.notifications.filter { $0.kind == kind },
+                        preferences: preferences,
+                        dismissEvent: { controller.dismissNotification(id: $0) },
+                        dismissStack: { controller.dismissNotificationStack(kind: kind) }
+                    )
+                    .id("\(controller.gameGeneration)-\(kind.rawValue)")
                 }
             }
-    }
-
-    private func notificationColor(_ severity: EventSeverity) -> Color {
-        switch severity {
-        case .low: return .blue
-        case .normal: return .green
-        case .high: return .orange
-        case .critical: return .red
+            .allowsHitTesting(!kinds.isEmpty)
         }
     }
 
@@ -775,6 +749,12 @@ struct ContentView: View {
                     .toggleStyle(.button)
                     .help(mapText("Kijk laag over de kaart; sleep horizontaal om te draaien.",
                                   "Look across the map; drag horizontally to turn."))
+                mapButton("rotate.left", mapText("Draai linksom (10% van een ronde)", "Rotate counterclockwise (10% of a turn)")) {
+                    mapRotation = (mapRotation - 2 * .pi / 10).truncatingRemainder(dividingBy: 2 * .pi)
+                }
+                mapButton("rotate.right", mapText("Draai rechtsom (10% van een ronde)", "Rotate clockwise (10% of a turn)")) {
+                    mapRotation = (mapRotation + 2 * .pi / 10).truncatingRemainder(dividingBy: 2 * .pi)
+                }
                 mapButton("arrow.counterclockwise", mapText("Herstel kaart", "Reset map")) {
                     stopFollowing()
                     mapZoom = MapSceneView.initialZoom

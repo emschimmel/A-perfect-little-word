@@ -257,7 +257,10 @@ extension GameEngine {
             world.queenGrindingStones += (house.farmItems ?? []).filter { $0 == .grindingStone }.count
             world.queenTools.append(contentsOf: house.tools)
             world.queenEarned += house.budget
-            emit(.buildingCollapse, severity: .high, details: [EventFact(key: "building", text: house.name, number: house.level, entityID: house.id)])
+            emit(.buildingCollapse, severity: .high, details: [
+                EventFact(key: "building", text: house.name, number: house.level, entityID: house.id),
+                EventFact(key: "buildingType", text: BuildingType.house.rawValue, number: nil, entityID: nil)
+            ])
             collapsed = true
         }
         if collapsed { assignCats(createMissing: false) }

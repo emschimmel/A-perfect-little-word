@@ -27,7 +27,9 @@ Define how buildings are built/upgraded, costs, duration, and level limits.
 - Builder-led construction and upgrades targeting level `N` use base
   `min(N, 15)` workdays, `10N` wood, `5N` iron and `5N` stone for initial
   construction or bricks for upgrades; initial construction targets level 1
-  (D-310/D-311). Consume these materials for the project; starter buildings
+  (D-310/D-311). Exception D-520: house upgrades to levels 2 and 3 need
+  wood only; existing committed projects retain their fixed requirements.
+  Consume these materials for the project; starter buildings
   are not charged retroactively.
 - Apply the D-268 builder skill modifiers to this base work and materials.
   Represent each base workday by 100 work units; each full workday a builder
@@ -65,7 +67,8 @@ Define how buildings are built/upgraded, costs, duration, and level limits.
 - If normal and automatic completion of initial construction coincide, finish
   it once at level 1, clear construction progress and reset the skill-gain
   counter; do not add a second level (D-291).
-- Bricks, rather than raw stone, are required to increase building levels;
+- Bricks, rather than raw stone, are required to increase building levels,
+  except house upgrades targeting level 2 or 3 (D-520);
   farm upgrades targeting level 13 or higher require fences and those targeting
   level 15 or higher also require a grinding stone (D-79/D-300). Furniture
   can also raise a house's level (D-80). D-72 automatic crafting-building

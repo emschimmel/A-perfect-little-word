@@ -66,7 +66,7 @@ project selection/cancellation lives in `construction-upgrades.md`.
 
 ## Closed questions (D-385)
 - Spending: no household spending limit; no property outside household stock in v1.
-- House upgrade cost: the household pays 10 coins x the new level plus the D-310 materials (D-347 funding otherwise unchanged).
+- House upgrade cost: the household pays 10 coins x the new level plus the D-310 materials; upgrades to levels 2 and 3 need wood only (D-520). Existing committed project requirements remain fixed.
 - Moves: the queen assigns an available house; the move takes effect at 00:00. Adoption follows D-45/D-109/D-110 without extra steps.
 - Furniture belongs to the house and stays when residents move; the upgrade counter counts only furniture in the house and resets to 0 at each level (D-292).
 - Birth chance and risk tolerance (D-80) are evaluated at the daily check using current furniture and residents.

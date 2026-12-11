@@ -28,6 +28,11 @@ extension GameEngine {
         return (amount(Balance.constructionWoodPerLevel), amount(Balance.constructionIronPerLevel), amount(Balance.constructionMasonryPerLevel))
     }
 
+    func houseUpgradeMaterials(level: Int, skill: Int) -> (Int, Int, Int) {
+        let costs = projectMaterials(level: level, skill: skill)
+        return level <= Balance.woodOnlyHouseUpgradeMaximumLevel ? (costs.0, 0, 0) : costs
+    }
+
     func payProject(_ project: World.ConstructionProject) -> Bool {
         let coins = project.targetLevel * Balance.constructionCoinsPerLevel
         if let id = project.payerHouseID {
@@ -166,7 +171,7 @@ extension GameEngine {
             var target = home.level + 1, totalWood = 0, totalIron = 0, totalBricks = 0, totalCoins = 0
             var workDays = 0.0
             while target <= Balance.maximumHouseLevel {
-                let c = projectMaterials(level: target, skill: level)
+                let c = houseUpgradeMaterials(level: target, skill: level)
                 totalWood += c.0; totalIron += c.1; totalBricks += c.2
                 totalCoins += target * Balance.constructionCoinsPerLevel
                 workDays += ceil(Double(min(target, Balance.maximumConstructionWorkdays) * Balance.builderBaseWorkUnits) / rate)
@@ -230,7 +235,7 @@ extension GameEngine {
         }
         // D-415: an affordable household upgrade comes before new village projects.
         if householdWantsUpgrade(home), home.level < Balance.maximumHouseLevel {
-            let target = home.level + 1, costs = projectMaterials(level: target, skill: level)
+            let target = home.level + 1, costs = houseUpgradeMaterials(level: target, skill: level)
             let building = World.Building(id: home.id, name: home.name, type: .house, position: home.position, level: home.level)
             let project = World.ConstructionProject(building: building, isNew: false, targetLevel: target, payerHouseID: home.id, wood: costs.0, iron: costs.1, masonry: costs.2)
             if payProject(project) { world.constructionProject = project; emit(.buildingWorkStarted, severity: .low, details: buildingFacts(project.building) + [EventFact(key: "targetLevel", text: nil, number: project.targetLevel, entityID: nil)]); return project }

@@ -4,7 +4,7 @@ import Testing
 
 @Suite struct ContractTests {
     @Test func mockSnapshotHasCurrentSchemaVersion() {
-        #expect(MockWorldSnapshot.make().schemaVersion == 20)
+        #expect(MockWorldSnapshot.make().schemaVersion == 24)
     }
 
     @Test func mockSnapshotRoundTripsThroughJSON() throws {
@@ -12,6 +12,8 @@ import Testing
         let data = try JSONEncoder().encode(snapshot)
         let decoded = try JSONDecoder().decode(WorldSnapshot.self, from: data)
         #expect(decoded.workers == snapshot.workers)
+        #expect(decoded.workers.contains { $0.dinnerLocation == .garden })
+        #expect(decoded.workers.contains { $0.dinnerLocation == .diningRoom })
         #expect(decoded.castle == snapshot.castle)
         #expect(decoded.castle.position == StarterLayout.main)
         #expect(decoded.workers.allSatisfy { $0.route.isEmpty })
@@ -23,6 +25,39 @@ import Testing
         #expect(decoded.queenGoodMood == snapshot.queenGoodMood)
         #expect(Set(decoded.gatherables.map(\.kind)) == Set(GatherableKind.allCases))
         #expect(decoded.buildings == snapshot.buildings)
+        #expect(decoded.houses == snapshot.houses)
+        #expect(decoded.animals == snapshot.animals)
+    }
+
+    @Test func birthConsiderationIsRequiredFromV24AndUnknownForLegacy() throws {
+        var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(MockWorldSnapshot.make())) as? [String: Any])
+        var houses = try #require(json["houses"] as? [[String: Any]])
+        for i in houses.indices { houses[i].removeValue(forKey: "birthConsideration") }
+        json["houses"] = houses
+        json["schemaVersion"] = 23
+        let legacy = try JSONDecoder().decode(WorldSnapshot.self, from: JSONSerialization.data(withJSONObject: json))
+        #expect(legacy.houses.allSatisfy { $0.birthConsideration == nil })
+        json["schemaVersion"] = 24
+        #expect(throws: DecodingError.self) {
+            try JSONDecoder().decode(WorldSnapshot.self, from: JSONSerialization.data(withJSONObject: json))
+        }
+        var nullJSON = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(MockWorldSnapshot.make())) as? [String: Any])
+        var nullHouses = try #require(nullJSON["houses"] as? [[String: Any]])
+        nullHouses[0]["birthConsideration"] = NSNull()
+        nullJSON["houses"] = nullHouses
+        #expect(throws: DecodingError.self) {
+            try JSONDecoder().decode(WorldSnapshot.self, from: JSONSerialization.data(withJSONObject: nullJSON))
+        }
+    }
+
+    @Test func legacySnapshotMayOmitChickenGroupLeader() throws {
+        var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(MockWorldSnapshot.make())) as? [String: Any])
+        var animals = try #require(json["animals"] as? [[String: Any]])
+        for i in animals.indices { animals[i].removeValue(forKey: "chickenGroupLeaderID") }
+        json["animals"] = animals
+        json["schemaVersion"] = 20
+        let legacy = try JSONDecoder().decode(WorldSnapshot.self, from: JSONSerialization.data(withJSONObject: json))
+        #expect(legacy.animals.allSatisfy { $0.chickenGroupLeaderID == nil })
     }
 
     @Test func legacySnapshotMayOmitFarmFields() throws {

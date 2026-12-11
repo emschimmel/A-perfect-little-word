@@ -60,6 +60,13 @@ extension World {
         // A newly added coop may already be scheduled before the first tick.
         // Optional for compatibility with existing saved worlds.
         var manuallyScheduledDay: Int? = nil
+
+        var broodingFamilyIDs: Set<ID> {
+            let hens = Set(eggs.compactMap(\.broodyHenID))
+            return hens.union(animals.filter {
+                $0.kind == .chick && $0.motherID.map(hens.contains) == true
+            }.map(\.id))
+        }
     }
     struct ChickenSchedule: Codable, Sendable {
         var id: ID
@@ -149,6 +156,7 @@ extension GameEngine {
 
     private func coopAdditionCandidate(coopID: ID, animal: CoopAnimalAddition) throws -> (Int, String) {
         let c = try coopActionIndex(coopID)
+        // D-521: the limit applies only to player additions, not natural growth.
         guard world.coops[c].animals.count < Balance.coopAnimalCapacity else { throw CoopAnimalActionError.coopFull }
         switch animal {
         case .rooster:
@@ -167,7 +175,7 @@ extension GameEngine {
         switch animal {
         case .rooster: name = generateChickenName(sex: .male, animalStream: world.nextID)
         case .hen: name = generateChickenName(sex: .female, animalStream: world.nextID)
-        case .chick: name = generateChildName(animalStream: world.nextID)
+        case .chick: name = generateChickName(animalStream: world.nextID)
         }
         guard let name else { throw CoopAnimalActionError.nameUnavailable }
         return (c, name)
@@ -260,9 +268,8 @@ extension GameEngine {
             if world.coops[c].manuallyScheduledDay == world.day { continue }
             let hatched = world.coops[c].eggs.filter { ($0.hatchDay ?? Int.max) <= world.day }.sorted { $0.id < $1.id }
             for egg in hatched {
-                guard world.coops[c].animals.count < Balance.coopAnimalCapacity,
-                      let henID = egg.broodyHenID else { continue }
-                guard let name = generateChildName(animalStream: egg.id) else { world.simulationError = "No unique generated name available"; return }
+                guard let henID = egg.broodyHenID else { continue }
+                guard let name = generateChickName(animalStream: egg.id) else { world.simulationError = "No unique generated name available"; return }
                 let chickID = world.nextID
                 world.coops[c].animals.append(.init(id: chickID, name: name, kind: .chick, motherID: henID))
                 world.nextID += 1
@@ -277,10 +284,8 @@ extension GameEngine {
                     let minute = Int.random(in: 0..<Balance.minutesPerDay, using: &stream)
                     world.coops[c].laySchedule.append(.init(id: hen.id, minute: minute))
                 }
-                let incubating = world.coops[c].eggs.filter { $0.broodyHenID != nil }.count
                 let candidates = world.coops[c].eggs.filter { $0.broodyHenID == nil && $0.motherID != hen.id }.sorted { $0.id < $1.id }
                 if !world.coops[c].eggs.contains(where: { $0.broodyHenID == hen.id }),
-                   world.coops[c].animals.count + incubating < Balance.coopAnimalCapacity,
                    !candidates.isEmpty, stream.nextUnit() < Balance.broodyChance {
                     let egg = candidates[Int.random(in: candidates.indices, using: &stream)]
                     if let i = world.coops[c].eggs.firstIndex(where: { $0.id == egg.id }) {
@@ -292,6 +297,20 @@ extension GameEngine {
             }
             scheduleCoopCollections(c, futureOnly: false)
             layScheduledEggs(c)
+        }
+        keepBroodingFamiliesInside()
+    }
+
+    func keepBroodingFamiliesInside() {
+        for c in world.coops.indices {
+            let inside = world.coops[c].broodingFamilyIDs
+            guard !inside.isEmpty, var groups = world.coops[c].foragingGroups else { continue }
+            for i in groups.indices {
+                groups[i].animalIDs.removeAll { inside.contains($0) }
+            }
+            groups.removeAll { $0.animalIDs.isEmpty }
+            world.coops[c].foragingGroups = groups
+            if groups.isEmpty { world.coops[c].nextForagingMoveMinute = nil }
         }
     }
 
@@ -327,7 +346,8 @@ extension GameEngine {
     }
 
     private func beginChickenForaging(coopIndex c: Int, houses: [World.House]) {
-            let animals = world.coops[c].animals.sorted { $0.id < $1.id }
+            let inside = world.coops[c].broodingFamilyIDs
+            let animals = world.coops[c].animals.filter { !inside.contains($0.id) }.sorted { $0.id < $1.id }
             guard !animals.isEmpty else {
                 world.coops[c].foragingGroups = []; world.coops[c].nextForagingMoveMinute = nil; return
             }
@@ -481,6 +501,7 @@ extension GameEngine {
     }
 
     func advanceCoops() {
+        keepBroodingFamiliesInside()
         if world.minute == Balance.sunriseMinute { beginChickenForaging() }
         if world.minute > Balance.sunriseMinute && world.minute < Balance.sunsetMinute {
             for c in world.coops.indices where !(world.coops[c].foragingGroups ?? []).isEmpty {

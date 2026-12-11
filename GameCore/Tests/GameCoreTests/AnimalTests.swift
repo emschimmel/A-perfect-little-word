@@ -77,6 +77,65 @@ import Testing
         #expect(engine.world.coops[0].eggs.contains { $0.broodyHenID != nil })
     }
 
+    @Test func scheduledCollectorsCanReachDifferentCoops() throws {
+        let engine = GameEngine(seed: 41)
+        let second = try engine.addChickenCoop()
+        let first = engine.world.coops[0].buildingID
+        let coops = [first, second]
+        engine.world.minute = Balance.workStartMinute + 1
+        for index in coops.indices {
+            let hen = try #require(engine.world.coops[index].animals.first { $0.kind == .hen })
+            let eggID = engine.world.nextID
+            engine.world.nextID += 1
+            engine.world.coops[index].eggs = [.init(id: eggID, motherID: hen.id)]
+            engine.world.coops[index].collections = [.init(id: engine.world.people[index].id, minute: engine.world.minute)]
+            engine.world.people[index].position = nil
+            engine.world.people[index].journey = nil
+            engine.world.people[index].job = nil
+        }
+        engine.advanceCoops()
+        for index in coops.indices {
+            #expect(engine.world.people[index].journey?.purpose == .eggs)
+            #expect(engine.world.people[index].journey?.targetID == coops[index])
+        }
+        for _ in 0..<600 {
+            if engine.world.coops.allSatisfy({ $0.eggs.isEmpty }) { break }
+            engine.world.minute += 1
+            engine.advanceWorkMinute()
+        }
+        #expect(engine.world.coops[0].eggs.isEmpty)
+        #expect(engine.world.coops[1].eggs.isEmpty)
+        for id in coops {
+            #expect(engine.world.events.contains {
+                $0.kind == .coopLifecycle &&
+                $0.facts.contains { $0.key == "action" && $0.text == "collected" } &&
+                $0.facts.contains { $0.key == "building" && $0.entityID == id }
+            })
+        }
+    }
+
+    @Test func hensInExtraCoopsCanBrood() throws {
+        let engine = GameEngine(seed: 41)
+        _ = try engine.addChickenCoop()
+        for index in engine.world.coops.indices {
+            let hen = try #require(engine.world.coops[index].animals.first { $0.kind == .hen })
+            let eggID = engine.world.nextID
+            engine.world.nextID += 1
+            engine.world.coops[index].eggs = [.init(id: eggID, motherID: hen.id)]
+        }
+        var brooded: Set<ID> = []
+        for day in 2...61 {
+            engine.world.day = day
+            engine.world.minute = 0
+            engine.startCoopDay()
+            for coop in engine.world.coops where coop.eggs.contains(where: { $0.broodyHenID != nil }) {
+                brooded.insert(coop.buildingID)
+            }
+            if brooded.count == engine.world.coops.count { break }
+        }
+        #expect(brooded == Set(engine.world.coops.map(\.buildingID)))
+    }
+
     @Test func incubatedEggHatchesAfterThreeDaysWithMother() {
         var world = World(seed: 91)
         world.cats = []
@@ -91,8 +150,48 @@ import Testing
         #expect(engine.world.coops[0].animals.count == 5)
         engine.world.day += 1
         engine.startCoopDay()
-        #expect(engine.world.coops[0].animals.contains { $0.kind == .chick && $0.motherID == hen.id })
+        let hatched = engine.world.coops[0].animals.first { $0.kind == .chick && $0.motherID == hen.id }
+        #expect(hatched != nil)
+        #expect(hatched.map { (ChickenNames.roosters + ChickenNames.hens).contains($0.name) } == true)
         #expect(engine.world.coops[0].eggs.allSatisfy { $0.broodyHenID != hen.id })
+    }
+
+    @Test func broodingFamilyStaysInsideUntilHatchIncludingAfterReload() throws {
+        var world = World(seed: 55)
+        let hen = try #require(world.coops[0].animals.first { $0.kind == .hen })
+        let other = try #require(world.coops[0].animals.last { $0.kind == .hen })
+        let chickID = world.nextID
+        world.nextID += 1
+        world.coops[0].animals.append(.init(id: chickID, name: "Chick", kind: .chick, motherID: hen.id))
+        let eggID = world.nextID
+        world.nextID += 1
+        world.coops[0].eggs = [.init(id: eggID, motherID: other.id, broodyHenID: hen.id,
+                                     hatchDay: world.day + Balance.broodDays)]
+        world.minute = Balance.sunriseMinute
+        let position = world.houses[0].position
+        world.coops[0].foragingGroups = [.init(animalIDs: [hen.id, chickID, other.id], position: position)]
+        world.coops[0].nextForagingMoveMinute = world.minute + 1
+
+        let restored = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(world))
+        let engine = GameEngine(world: restored)
+        #expect(engine.world.coops[0].foragingGroups?.first?.animalIDs == [other.id])
+        #expect(!engine.snapshot.animals.contains { $0.id == hen.id || $0.id == chickID })
+        #expect(engine.snapshot.coops[0].animals.first { $0.id == hen.id }?.isBroody == true)
+
+        engine.beginChickenForaging()
+        for day in 0..<Balance.broodDays {
+            engine.world.day = world.day + day
+            engine.world.minute = Balance.sunriseMinute
+            engine.beginChickenForaging()
+            #expect(!engine.snapshot.animals.contains { $0.id == hen.id || $0.id == chickID })
+            #expect(engine.snapshot.animals.contains { $0.id == other.id })
+        }
+        engine.world.day = world.day + Balance.broodDays
+        engine.startCoopDay()
+        engine.beginChickenForaging()
+        let group = try #require(engine.world.coops[0].foragingGroups?.first { $0.animalIDs.contains(hen.id) })
+        #expect(group.animalIDs.contains(chickID))
+        #expect(engine.world.coops[0].eggs.allSatisfy { $0.id != eggID })
     }
 
     @Test func starterCoopForagesByDayAndReturnsAtSunset() throws {
@@ -108,6 +207,32 @@ import Testing
         e.advanceCoops()
         #expect(e.snapshot.animals.allSatisfy { !ids.contains($0.id) })
         #expect(e.world.coops[0].foragingGroups?.isEmpty == true)
+    }
+
+    @Test func snapshotIdentifiesActualChickenGroupLeaders() throws {
+        var world = World(seed: 55)
+        let birds = world.coops[0].animals
+        let rooster = try #require(birds.first { $0.kind == .rooster })
+        let hens = birds.filter { $0.kind == .hen }.sorted { $0.id < $1.id }
+        let chick = World.Chicken(id: world.nextID, name: "Chick", kind: .chick)
+        world.coops[0].animals.append(chick)
+        let position = world.houses[0].position
+        world.coops[0].foragingGroups = [
+            .init(animalIDs: [hens[0].id, rooster.id], position: position),
+            .init(animalIDs: [hens[1].id, hens[2].id], position: position),
+            .init(animalIDs: [chick.id], position: position),
+        ]
+        let rng = world.rng
+        let snapshot = world.snapshot()
+        func leader(_ id: ID) -> ID? { snapshot.animals.first { $0.id == id }?.chickenGroupLeaderID }
+        #expect(leader(rooster.id) == rooster.id)
+        #expect(leader(hens[0].id) == rooster.id)
+        #expect(leader(hens[1].id) == leader(hens[2].id))
+        #expect([hens[1].id, hens[2].id].contains(try #require(leader(hens[1].id))))
+        #expect(leader(chick.id) == chick.id)
+        #expect(world.rng == rng)
+        let restored = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(world))
+        #expect(restored.snapshot().animals == snapshot.animals)
     }
 
     @Test func emptyCoopHasNoForagingSchedule() {

@@ -49,7 +49,7 @@ import Testing
         let restoredWorld = try JSONDecoder().decode(World.self, from: encodedWorld)
         let restored = GameEngine(world: restoredWorld)
         #expect(try sortedJSON(engine.snapshot) == sortedJSON(restored.snapshot))
-        #expect(restored.snapshot.schemaVersion == 19)
+        #expect(restored.snapshot.schemaVersion == 24)
         #expect(restored.snapshot.generalRiskLevel == 6)
         #expect(restored.snapshot.houses.first { $0.id == ids[0] }?.riskLevel == 5)
         #expect(restored.snapshot.houses.first { $0.id == ids[1] }?.riskLevel == 2)

@@ -2,7 +2,7 @@
 //  WorldSnapshot.swift
 //  GameCore
 //
-// Engine <-> UI data contract, schemaVersion 20 (roles/shared/data-contract.md).
+// Engine <-> UI data contract, schemaVersion 25 (roles/shared/data-contract.md).
 //
 
 import Foundation
@@ -107,6 +107,11 @@ public struct SeasonView: Codable, Hashable, Sendable {
 
 // MARK: - Worker, house, building
 
+/// Location of an allocated household dinner, not a map-grid position.
+public enum DinnerLocation: String, Codable, Sendable {
+    case diningRoom, garden
+}
+
 public struct WorkerView: Codable, Identifiable, Hashable, Sendable {
     public var id: ID
     public var name: String
@@ -143,6 +148,36 @@ public struct WorkerView: Codable, Identifiable, Hashable, Sendable {
     public var earnedToday: Int? = nil
     /// Resources actually collected or produced today; nil when this day is not tracked.
     public var productionToday: [ResourceAmount]? = nil
+    /// Non-nil only for a fed resident currently at home during dinner.
+    public var dinnerLocation: DinnerLocation? = nil
+    /// Nil for pre-v25 snapshots; v25 always supplies a boolean.
+    public var isPregnant: Bool? = nil
+}
+
+/// A current-state projection, not the last birth decision or a prediction.
+public struct BirthConsideration: Codable, Hashable, Sendable {
+    public var freeSlots: Int
+    public var adultWomen: Int
+    public var hasAdultMale: Bool
+    public var children: Int
+    public var foodAvailable: Int
+    public var foodRequired: Int
+    public var riskEffect: Double
+    /// Possible strictness outcomes if the existing checks reach a queen decision.
+    public var scenarios: [BirthConsiderationScenario]
+    public var reservedSlots: Int? = nil
+    public var eligibleWomen: Int? = nil
+}
+
+public enum BirthBlocker: String, Codable, Hashable, Sendable {
+    case noAdultWoman, allWomenPregnant, noSpace, noPartner, insufficientFood, queenChildLimit, queenChildSafety
+}
+
+public struct BirthConsiderationScenario: Codable, Hashable, Sendable {
+    public var strictness: QueenStrictness
+    public var blockers: [BirthBlocker]
+    /// Conditional birth-roll probability, nil when this scenario is blocked.
+    public var chance: Double?
 }
 
 public struct HouseView: Codable, Identifiable, Hashable, Sendable {
@@ -168,6 +203,8 @@ public struct HouseView: Codable, Identifiable, Hashable, Sendable {
     public var emptyDays: Int? = nil
     /// Residents' resources actually collected or produced today.
     public var collectedToday: [ResourceAmount]? = nil
+    /// Nil for snapshots predating v24. Newly produced snapshots always have it.
+    public var birthConsideration: BirthConsideration? = nil
 }
 
 public struct BuildingView: Codable, Identifiable, Hashable, Sendable {
@@ -323,6 +360,7 @@ public struct AnimalView: Codable, Identifiable, Hashable, Sendable {
     public var routeProgress: Double    // 0..<1 of the first step already walked
     public var routeStepMinutes: [Double] // in-game minutes per step; no road speed bonus for animals
     public var homeID: ID? = nil        // v14: cat's house
+    public var chickenGroupLeaderID: ID? = nil // v21: actual outdoor group leader
 }
 
 // MARK: - Gatherable map objects (D-62/D-392)
@@ -388,7 +426,7 @@ public struct EventPage: Codable, Sendable {
 // MARK: - Snapshot
 
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 20 for newly produced snapshots
+    public var schemaVersion: Int       // == 25 for newly produced snapshots
     public var villageName: String?
     public var queenGoodMood: Bool?
     public var generalRiskLevel: Int
@@ -437,7 +475,21 @@ extension WorldSnapshot {
         roads = try container.decode([GridPoint].self, forKey: .roads)
         squareCells = try container.decode([GridPoint].self, forKey: .squareCells)
         workers = try container.decode([WorkerView].self, forKey: .workers)
+        if schemaVersion >= 25 && workers.contains(where: { $0.isPregnant == nil }) {
+            throw DecodingError.dataCorruptedError(forKey: .workers, in: container,
+                debugDescription: "v25 workers require isPregnant")
+        }
         houses = try container.decode([HouseView].self, forKey: .houses)
+        if schemaVersion >= 24 && houses.contains(where: { $0.birthConsideration == nil }) {
+            throw DecodingError.dataCorruptedError(forKey: .houses, in: container,
+                debugDescription: "v24 houses require birthConsideration")
+        }
+        if schemaVersion >= 25 && houses.contains(where: {
+            $0.birthConsideration?.reservedSlots == nil || $0.birthConsideration?.eligibleWomen == nil
+        }) {
+            throw DecodingError.dataCorruptedError(forKey: .houses, in: container,
+                debugDescription: "v25 birth considerations require reservation fields")
+        }
         buildings = try container.decode([BuildingView].self, forKey: .buildings)
         castle = try container.decode(CastleView.self, forKey: .castle)
         queen = try container.decode(QueenView.self, forKey: .queen)

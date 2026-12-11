@@ -43,27 +43,56 @@ enum FarmVisuals {
             oval(group, 0.32, 0.28, 0.4, 0, 0.36, 0, color)
             oval(group, 0.18, 0.18, 0.18, 0, 0.58, 0.28, color)
             box(group, 0.1, 0.08, 0.13, 0, 0.56, 0.46, "#e7a440")
-            oval(group, 0.08, 0.11, 0.08, 0, 0.75, 0.28, "#d94c41")
+            for z: Float in [0.2, 0.3, 0.4] {
+                oval(group, 0.07, 0.1, 0.07, 0, 0.76, z, "#d94c41")
+            }
+            oval(group, 0.07, 0.12, 0.06, 0, 0.48, 0.43, "#d94c41")
+            for x: Float in [-0.14, 0.14] {
+                oval(group, 0.035, 0.035, 0.035, x, 0.62, 0.4, "#302a27")
+                oval(group, 0.08, 0.18, 0.25, x * 2, 0.38, -0.02, "#e1cdb1")
+                box(group, 0.06, 0.2, 0.06, x, 0.1, 0, "#d99b42")
+                box(group, 0.12, 0.04, 0.16, x, 0.03, 0.06, "#d99b42")
+            }
+            let tail = oval(group, 0.18, 0.24, 0.12, 0, 0.54, -0.35, "#e1cdb1")
+            tail.eulerAngles.x = -0.4
         } else {
             oval(group, 0.5, 0.4, 0.7, 0, 0.55, 0, color)
             oval(group, 0.24, 0.24, 0.25, 0, 0.65, 0.43, color)
             for x: Float in [-0.25, 0.25] {
                 for z: Float in [-0.38, 0.3] {
-                    box(group, 0.1, 0.38, 0.1, x, 0.2, z, type == .sheep ? "#806c5d" : color)
+                    box(group, 0.13, 0.38, 0.13, x, 0.2, z, type == .sheep ? "#806c5d" : color)
+                    box(group, 0.15, 0.08, 0.17, x, 0.04, z + 0.02, type == .pigs ? "#bd7c78" : "#6f6055")
                 }
+                let ear = oval(group, 0.16, 0.09, 0.12, x * 1.15, 0.78, 0.4, color)
+                ear.eulerAngles.z = x < 0 ? 0.3 : -0.3
+                oval(group, 0.035, 0.04, 0.035, x * 0.57, 0.7, 0.64, "#332b27")
                 if type == .cows || type == .goats {
                     let horn = box(group, 0.07, 0.18, 0.07, x * 0.65, 0.88, 0.41, "#bba98b")
                     horn.eulerAngles.z = x < 0 ? 0.3 : -0.3
                 }
             }
+            let tail = box(group, 0.07, 0.32, 0.07, 0, 0.48, -0.7, color)
+            tail.eulerAngles.x = -0.35
             if type == .pigs {
-                oval(group, 0.17, 0.1, 0.07, 0, 0.61, 0.66, "#d47f80")
+                oval(group, 0.18, 0.12, 0.08, 0, 0.61, 0.68, "#d47f80")
+                for x: Float in [-0.07, 0.07] {
+                    oval(group, 0.025, 0.035, 0.02, x, 0.62, 0.755, "#9d5c5d")
+                }
             } else if type == .cows {
-                oval(group, 0.18, 0.12, 0.2, -0.28, 0.7, -0.1, "#554a43")
-                oval(group, 0.16, 0.09, 0.07, 0, 0.59, 0.66, "#d69d9d")
+                for side: Float in [-1, 1] {
+                    oval(group, 0.08, 0.18, 0.24, side * 0.47, 0.66, -0.12, "#554a43")
+                    oval(group, 0.07, 0.12, 0.16, side * 0.45, 0.43, 0.3, "#554a43")
+                }
+                oval(group, 0.19, 0.12, 0.08, 0, 0.58, 0.67, "#d69d9d")
+                oval(group, 0.22, 0.14, 0.22, 0, 0.23, -0.12, "#d69d9d")
+            } else if type == .goats {
+                oval(group, 0.08, 0.16, 0.08, 0, 0.42, 0.59, "#b8a484")
+                oval(group, 0.15, 0.09, 0.08, 0, 0.58, 0.66, "#b8a484")
             } else if type == .sheep {
-                for x: Float in [-0.24, 0, 0.24] {
-                    oval(group, 0.2, 0.17, 0.2, x, 0.85, 0, "#fff9ec")
+                for x: Float in [-0.3, 0, 0.3] {
+                    for z: Float in [-0.35, 0, 0.35] {
+                        oval(group, 0.2, 0.18, 0.2, x, 0.84, z, "#fff9ec")
+                    }
                 }
             }
         }

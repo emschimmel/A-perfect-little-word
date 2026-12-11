@@ -42,6 +42,8 @@ struct MapScene: NSViewRepresentable {
         view.update(snapshot: snapshot, style: style)
         view.applyCamera(zoom: zoom, rotation: rotation, lowAngle: lowAngle, resetVersion: resetVersion)
         view.ignorePreviousPanCommand(panCommand)
+        view.follow(id: followWorkerID, snapshot: snapshot)
+        view.setQueenFollow(followQueen, snapshot: snapshot)
         return view
     }
 
@@ -72,6 +74,9 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     private var lastData: Data?
     private var lastStyle: VisualStyle?
     private var lastWeather: Weather?
+    private var lastPondFrozen: Bool?
+    private var lastPondSwimmers: Bool?
+    private var lastPondCastlePosition: GridPoint?
     private struct RouteMotion {
         let position: GridPoint
         let route: [GridPoint]
@@ -81,7 +86,27 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         var baselineTime: TimeInterval?
         let speed: Double
         let isPaused: Bool
+        var chickenID: ID? = nil
+        var chickenLeaderID: ID? = nil
+        var chickenRank: Int = 0
+        var simulationMinute: Double = 0
+        var chickenOffsetX: Double = 0
+        var chickenOffsetZ: Double = 0
     }
+    // Transient drawing state only: neither the trail nor these positions are
+    // simulation locations, and nothing here is saved.
+    private struct ChickenPoint {
+        var x: Double
+        var z: Double
+    }
+    private struct ChickenDisplay {
+        var position: ChickenPoint
+        var heading: Double = 0
+    }
+    private var chickenDisplays: [ID: ChickenDisplay] = [:]
+    private var chickenTrails: [ID: [ChickenPoint]] = [:]
+    private var chickenFrameTime: TimeInterval?
+    private var chickenSnapshotMinute: Double?
     private var motions: [String: RouteMotion] = [:]
     private let motionLock = NSLock()
     private var motionGeneration = 0
@@ -118,28 +143,28 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         let sameStyle = style == lastStyle
         lastData = data; lastStyle = style
         let newScene = SceneBuilder(snapshot: snapshot, style: style).build()
+        let currentScene = scene
+        let previousCamera = pointOfView
+        SCNTransaction.begin()
+        SCNTransaction.disableActions = true
         // Snapshots arrive frequently. Keep existing precipitation alive instead of
         // restarting the particle system before its particles reach the ground.
         if lastWeather == snapshot.season.weather,
-           let previous = scene?.rootNode.childNode(withName: "weather", recursively: false),
+           let previous = currentScene?.rootNode.childNode(withName: "weather", recursively: false),
            let replacement = newScene.rootNode.childNode(withName: "weather", recursively: false) {
             previous.removeFromParentNode()
             replacement.removeFromParentNode()
             newScene.rootNode.addChildNode(previous)
         }
-        // Fish are cosmetic, but rebuilding them every snapshot would restart
-        // their swimming before it can be seen. Do not retain them across a
-        // frozen pond, a style/weather change, or a relocated pond.
-        if sameStyle, lastWeather == snapshot.season.weather,
-           let previous = scene?.rootNode.childNode(withName: "pondFish", recursively: false),
-           let replacement = newScene.rootNode.childNode(withName: "pondFish", recursively: false),
-           previous.position.x == replacement.position.x,
-           previous.position.z == replacement.position.z {
-            previous.removeFromParentNode()
-            replacement.removeFromParentNode()
-            newScene.rootNode.addChildNode(previous)
-        }
+        let keepPond = sameStyle && lastWeather == snapshot.season.weather &&
+            lastPondFrozen == snapshot.season.isPondFrozen &&
+            lastPondSwimmers == snapshot.season.hasPondSwimmers &&
+            lastPondCastlePosition == snapshot.castle.position &&
+            currentScene?.rootNode.childNode(withName: "pondGroup", recursively: false) != nil
         lastWeather = snapshot.season.weather
+        lastPondFrozen = snapshot.season.isPondFrozen
+        lastPondSwimmers = snapshot.season.hasPondSwimmers
+        lastPondCastlePosition = snapshot.castle.position
         let camera = newScene.rootNode.childNode(withName: "mapCamera", recursively: false)
         isMap = true
         minimumZoom = Self.mapMinimumZoom
@@ -148,7 +173,6 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         }
         if let oldCamera = pointOfView, let camera {
             camera.position = oldCamera.position
-            camera.orientation = oldCamera.orientation
             camera.camera?.orthographicScale = oldCamera.camera?.orthographicScale ?? 9
         }
         let queenMotion: [(String, RouteMotion)] = snapshot.castle.queenPosition.map { position in
@@ -156,6 +180,40 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                 progress: snapshot.castle.queenRouteProgress ?? 0, stepMinutes: snapshot.castle.queenRouteStepMinutes ?? [],
                 isDelayed: false, baselineTime: nil, speed: snapshot.speed, isPaused: snapshot.isPaused))]
         } ?? []
+        let birds = snapshot.animals.filter { [.rooster, .hen, .chick].contains($0.kind) && $0.position != nil }
+        let minute = Double(snapshot.day) * 1440 + snapshot.dayProgress * 1440
+        if let previous = chickenSnapshotMinute, minute < previous {
+            chickenDisplays.removeAll()
+            chickenTrails.removeAll()
+            chickenFrameTime = nil
+        }
+        chickenSnapshotMinute = minute
+        let birdIDs = Set(birds.map(\.id))
+        chickenDisplays = chickenDisplays.filter { birdIDs.contains($0.key) }
+        let leaders = Set(birds.compactMap(\.chickenGroupLeaderID))
+        chickenTrails = chickenTrails.filter { leaders.contains($0.key) }
+        let groups = Dictionary(grouping: birds.filter { $0.chickenGroupLeaderID != nil },
+                                by: { $0.chickenGroupLeaderID! })
+        var chickenRanks: [ID: Int] = [:]
+        for (leader, members) in groups {
+            let followers = members.filter { $0.id != leader }.sorted { $0.id < $1.id }
+            for (index, bird) in followers.enumerated() { chickenRanks[bird.id] = index + 1 }
+        }
+        var chickenOffsets: [ID: (Double, Double)] = [:]
+        for bird in birds {
+            let neighbours = birds.filter { $0.position == bird.position }.sorted {
+                let a = $0.chickenGroupLeaderID ?? $0.id
+                let b = $1.chickenGroupLeaderID ?? $1.id
+                if a != b { return a < b }
+                if ($0.id == a) != ($1.id == b) { return $0.id == a }
+                return $0.id < $1.id
+            }
+            guard let index = neighbours.firstIndex(where: { $0.id == bird.id }) else { continue }
+            let columns = max(1, Int(ceil(sqrt(Double(neighbours.count)))))
+            let rows = (neighbours.count + columns - 1) / columns
+            chickenOffsets[bird.id] = ((Double(index % columns) - Double(columns - 1) / 2) * 0.32,
+                                       (Double(index / columns) - Double(rows - 1) / 2) * 0.32)
+        }
         let newMotions = Dictionary(uniqueKeysWithValues: snapshot.workers.compactMap { worker in
             guard let position = worker.position, !worker.isDead else { return nil }
             return ("workerID:\(worker.id)", RouteMotion(position: position, route: worker.route,
@@ -166,11 +224,31 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             guard let position = animal.position else { return nil }
             return ("animalID:\(animal.id)", RouteMotion(position: position, route: animal.route,
                 progress: animal.routeProgress, stepMinutes: animal.routeStepMinutes,
-                isDelayed: false, baselineTime: nil, speed: snapshot.speed, isPaused: snapshot.isPaused))
+                isDelayed: false, baselineTime: nil, speed: snapshot.speed, isPaused: snapshot.isPaused,
+                chickenID: [.rooster, .hen, .chick].contains(animal.kind) ? animal.id : nil,
+                chickenLeaderID: animal.chickenGroupLeaderID,
+                chickenRank: chickenRanks[animal.id] ?? 0,
+                simulationMinute: minute,
+                chickenOffsetX: chickenOffsets[animal.id]?.0 ?? 0,
+                chickenOffsetZ: chickenOffsets[animal.id]?.1 ?? 0))
         } + queenMotion)
-        BridgePresentation.transfer(from: scene, to: newScene, snapshot: snapshot)
-        scene = newScene
-        pointOfView = camera
+        BridgePresentation.transfer(from: currentScene, to: newScene, snapshot: snapshot)
+        if let currentScene, let previousCamera {
+            for child in currentScene.rootNode.childNodes
+                where child !== previousCamera && !(keepPond && child.name == "pondGroup") {
+                child.removeFromParentNode()
+            }
+            for child in newScene.rootNode.childNodes
+                where child !== camera && !(keepPond && child.name == "pondGroup") {
+                currentScene.rootNode.addChildNode(child)
+            }
+            currentScene.background.contents = newScene.background.contents
+            currentScene.isPaused = newScene.isPaused
+        } else {
+            scene = newScene
+            pointOfView = camera
+        }
+        orientCameraUpright()
         positionWeather()
         delegate = self
         motionLock.lock()
@@ -178,6 +256,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         motionGeneration += 1
         motionLock.unlock()
         updatePositions(newMotions, at: 0)
+        SCNTransaction.commit()
     }
 
     func renderer(_ renderer: SCNSceneRenderer, updateAtTime time: TimeInterval) {
@@ -216,6 +295,10 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
 
     private func updatePositions(_ motions: [String: RouteMotion], at time: TimeInterval) {
         guard let root = scene?.rootNode else { return }
+        SCNTransaction.begin()
+        SCNTransaction.disableActions = true
+        defer { SCNTransaction.commit() }
+        var chickens: [(String, RouteMotion, WorkerRouteInterpolator.Sample)] = []
         for (name, motion) in motions {
             guard let node = root.childNode(withName: name, recursively: false) else { continue }
             let route = motion.route.isEmpty ? [motion.position] : motion.route
@@ -229,6 +312,10 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                 isDelayed: motion.isDelayed,
                 maximumElapsedMinutes: 1
             ) else { continue }
+            if motion.chickenID != nil {
+                chickens.append((name, motion, sample))
+                continue
+            }
             let pose = sample.position
             node.position = SCNVector3(Float(pose.x), 0, Float(pose.y))
             if let direction = sample.direction,
@@ -236,11 +323,118 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                 model.eulerAngles.y = CGFloat(atan2(direction.x, direction.y))
             }
         }
+        updateChickens(chickens, root: root, time: time)
         if isFollowingQueen, let queen = root.childNode(withName: "queen", recursively: false) {
             centerCamera(x: queen.position.x, z: queen.position.z)
         } else if let id = followID, let worker = root.childNode(withName: "workerID:\(id)", recursively: false) {
             centerCamera(x: worker.position.x, z: worker.position.z)
         }
+    }
+
+    private func updateChickens(
+        _ birds: [(String, RouteMotion, WorkerRouteInterpolator.Sample)], root: SCNNode, time: TimeInterval
+    ) {
+        // A zero time is the immediate scene replacement, not a rendered frame.
+        // Keeping the previous presentation positions avoids a one-frame flash
+        // at the raw grid position on every snapshot.
+        let dt: Double
+        if time > 0 {
+            dt = chickenFrameTime.map { min(0.1, max(0, time - $0)) } ?? 0
+            chickenFrameTime = time
+        } else {
+            dt = 0
+        }
+        let ordered = birds.sorted {
+            if ($0.1.chickenRank == 0) != ($1.1.chickenRank == 0) { return $0.1.chickenRank == 0 }
+            return $0.1.chickenID! < $1.1.chickenID!
+        }
+        var leaderSamples: [ID: ChickenPoint] = [:]
+        for (_, motion, sample) in ordered where motion.chickenID == motion.chickenLeaderID {
+            let id = motion.chickenID!
+            let point = ChickenPoint(x: sample.position.x, z: sample.position.y)
+            leaderSamples[id] = point
+            if time > 0 && !motion.isPaused {
+                var trail = chickenTrails[id] ?? []
+                if let last = trail.last, hypot(point.x - last.x, point.z - last.z) > 2.5 {
+                    trail.removeAll()
+                }
+                if let last = trail.last, hypot(point.x - last.x, point.z - last.z) < 0.005 {
+                    trail[trail.count - 1] = point
+                } else {
+                    trail.append(point)
+                }
+                if trail.count > 240 { trail.removeFirst(trail.count - 240) }
+                chickenTrails[id] = trail
+            }
+        }
+        var placed: [ChickenPoint] = []
+        for (name, motion, sample) in ordered {
+            guard let id = motion.chickenID,
+                  let node = root.childNode(withName: name, recursively: false) else { continue }
+            let initial = ChickenPoint(x: sample.position.x + motion.chickenOffsetX,
+                                       z: sample.position.y + motion.chickenOffsetZ)
+            var display = chickenDisplays[id] ?? ChickenDisplay(position: initial)
+            var target = initial
+            if let leader = motion.chickenLeaderID, motion.chickenRank > 0,
+               leaderSamples[leader] != nil, let trail = chickenTrails[leader], trail.count > 1 {
+                target = chickenTrailPoint(trail, distance: Double(motion.chickenRank) * 0.22)
+            }
+            let old = display.position
+            if dt > 0 && !motion.isPaused {
+                let dx = target.x - old.x, dz = target.z - old.z
+                let distance = hypot(dx, dz)
+                let step = min(distance, dt * max(0, motion.speed) * 1440 / 300 * 2.5)
+                if distance > 0.0001 {
+                    display.position.x += dx / distance * step
+                    display.position.z += dz / distance * step
+                }
+            }
+            // Resolve contacts in a stable order, including different groups.
+            // Extra clearance allows for the small pecking movement of the model.
+            if !motion.isPaused && (dt > 0 || chickenDisplays[id] == nil) {
+                for _ in 0..<4 {
+                    for other in placed {
+                        let dx = display.position.x - other.x, dz = display.position.z - other.z
+                        let distance = hypot(dx, dz)
+                        if distance < 0.23 {
+                            let angle = Double(id % 37) * 2.399963
+                            let nx = distance > 0.0001 ? dx / distance : cos(angle)
+                            let nz = distance > 0.0001 ? dz / distance : sin(angle)
+                            display.position.x += nx * (0.23 - distance)
+                            display.position.z += nz * (0.23 - distance)
+                        }
+                    }
+                }
+            }
+            placed.append(display.position)
+            let dx = display.position.x - old.x, dz = display.position.z - old.z
+            let moving = hypot(dx, dz) > 0.0001
+            if moving { display.heading = atan2(dx, dz) }
+            chickenDisplays[id] = display
+            node.position = SCNVector3(Float(display.position.x), 0, Float(display.position.z))
+            if let model = node.childNode(withName: "animalDirection", recursively: false) {
+                let elapsed = motion.isPaused ? 0 : min(1, (motion.baselineTime.map { max(0, time - $0) } ?? 0) * motion.speed * 1440 / 300)
+                let phase = (motion.simulationMinute + elapsed) * 0.4 + Double(id % 31)
+                model.position = moving ? SCNVector3Zero : SCNVector3(Float(0.015 * sin(phase * 0.63)), 0, Float(0.015 * sin(phase * 0.87)))
+                model.eulerAngles.y = CGFloat(display.heading)
+                model.eulerAngles.x = moving ? 0 : CGFloat(max(0, sin(phase * 1.7)) * 0.22)
+            }
+        }
+    }
+
+    private func chickenTrailPoint(_ trail: [ChickenPoint], distance: Double) -> ChickenPoint {
+        var remaining = distance
+        for index in stride(from: trail.count - 1, through: 1, by: -1) {
+            let end = trail[index], start = trail[index - 1]
+            let length = hypot(end.x - start.x, end.z - start.z)
+            if length >= remaining, length > 0 {
+                let fraction = remaining / length
+                return ChickenPoint(x: end.x + (start.x - end.x) * fraction,
+                                    z: end.z + (start.z - end.z) * fraction)
+            }
+            remaining -= length
+        }
+        return trail[0]
     }
 
     func follow(id: ID?, snapshot: WorldSnapshot) {
@@ -284,6 +478,13 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         return SCNVector3(18 * c + 25 * s, lowAngle ? 8 : 24, 25 * c - 18 * s)
     }
 
+    private func orientCameraUpright() {
+        guard let camera = pointOfView else { return }
+        let offset = cameraOffset
+        camera.eulerAngles = SCNVector3(-atan2(offset.y, hypot(offset.x, offset.z)),
+                                        atan2(offset.x, offset.z), 0)
+    }
+
     func applyCamera(zoom: Double, rotation newRotation: Double, lowAngle newLowAngle: Bool, resetVersion newResetVersion: Int) {
         guard let camera = pointOfView, let lens = camera.camera else { return }
         let oldOffset = cameraOffset
@@ -292,15 +493,17 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             target = initialTarget ?? target
             resetVersion = newResetVersion
         }
-        // D-490: the overview stays fixed; street view permits yaw only.
-        // Both pitches are fixed so the camera cannot turn upside down.
+        // Rotation changes yaw only; pitch and roll stay fixed in either view.
         lowAngle = newLowAngle
-        rotation = lowAngle && newRotation.isFinite
+        rotation = newRotation.isFinite
             ? newRotation.truncatingRemainder(dividingBy: 2 * .pi) : 0
         let offset = cameraOffset
+        SCNTransaction.begin()
+        SCNTransaction.disableActions = true
         camera.position = SCNVector3(target.x + offset.x, offset.y, target.z + offset.z)
-        camera.look(at: target)
+        orientCameraUpright()
         if zoom.isFinite { lens.orthographicScale = min(maximumZoom, max(minimumZoom, zoom)) }
+        SCNTransaction.commit()
         positionWeather()
     }
 
@@ -351,10 +554,12 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         }
         let factor = Float(lens.orthographicScale * 2 / max(bounds.height, 1))
         let dx = Float(point.x - lastMouse.x) * factor
-        let dy = Float(point.y - lastMouse.y) * factor
-        // The fixed camera's screen-right and ground-forward basis vectors.
-        let rightX: Float = 0.811
-        let rightZ: Float = 0.585
+        let dy = Float(lastMouse.y - point.y) * factor
+        let cameraRight = camera.convertVector(SCNVector3(1, 0, 0), to: nil)
+        let horizontalLength = hypot(Float(cameraRight.x), Float(cameraRight.z))
+        guard horizontalLength > 0.0001 else { return }
+        let rightX = Float(cameraRight.x) / horizontalLength
+        let rightZ = -Float(cameraRight.z) / horizontalLength
         let shiftX: Float = dx * rightX + dy * rightZ
         let shiftZ: Float = dx * rightZ - dy * rightX
         camera.position = SCNVector3(camera.position.x - CGFloat(shiftX), camera.position.y, camera.position.z + CGFloat(shiftZ))

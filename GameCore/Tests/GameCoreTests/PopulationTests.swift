@@ -46,6 +46,29 @@ import Testing
         }
     }
 
+    @Test func parentsCanHaveAnotherChildAfterFirstMovesOut() throws {
+        var world = World(seed: 42)
+        world.houses[0].level = 3
+        world.houses[1].level = 3
+        world.houses[0].food = 100
+        let engine = GameEngine(world: world)
+        let homeID = world.houses[0].id
+        for _ in 0..<100 {
+            if engine.world.people.contains(where: { $0.kind == .child && $0.homeID == homeID }) { break }
+            engine.checkBirths()
+        }
+        let first = try #require(engine.world.people.firstIndex { $0.kind == .child && $0.homeID == homeID })
+        let firstID = engine.world.people[first].id
+        engine.world.people[first].kind = .adult
+        engine.world.people[first].homeID = world.houses[1].id
+        for _ in 0..<100 {
+            if engine.world.people.contains(where: { $0.kind == .child && $0.homeID == homeID && $0.id != firstID }) { break }
+            engine.checkBirths()
+        }
+        #expect(engine.world.people.contains { $0.kind == .child && $0.homeID == homeID && $0.id != firstID })
+        #expect(engine.world.people.first { $0.id == firstID }?.homeID == world.houses[1].id)
+    }
+
     @Test func houseCapacityMatchesD142() {
         #expect((1...10).map { Balance.houseCapacity(level: $0) } == [2,2,3,3,4,4,5,5,5,6])
     }

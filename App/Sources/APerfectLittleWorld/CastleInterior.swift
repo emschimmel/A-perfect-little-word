@@ -34,6 +34,39 @@ enum CastleRooms {
     }
 }
 
+private enum CastleStaffPresentation {
+    struct Person {
+        let role: StaffRole
+        let index: Int
+    }
+
+    static func staff(in room: CastleRoom, snapshot: WorldSnapshot) -> [Person] {
+        let queenInside = snapshot.castle.queenPosition == nil &&
+            (snapshot.castle.queenTargetBuildingID == nil || snapshot.castle.queenTargetBuildingID == snapshot.castle.id)
+        let queenRoom = queenInside ? snapshot.castle.queenRoom : CastleRoom.throneRoom
+        let guardRooms: [CastleRoom] = [queenRoom, .throneRoom, .balcony, .treasury]
+        let servantRooms: [CastleRoom] = [.kitchen, .diningHall, .throneRoom]
+        var counts: [StaffRole: Int] = [:]
+        var result: [Person] = []
+        for roomData in snapshot.castle.rooms {
+            for group in roomData.staff {
+                for _ in 0..<max(0, group.count) {
+                    let index = counts[group.role, default: 0]
+                    counts[group.role] = index + 1
+                    let destination: CastleRoom
+                    switch group.role {
+                    case .guardDuty: destination = guardRooms[index % guardRooms.count]
+                    case .servant: destination = servantRooms[index % servantRooms.count]
+                    case .chef, .prisoner: destination = roomData.room
+                    }
+                    if destination == room { result.append(Person(role: group.role, index: index)) }
+                }
+            }
+        }
+        return result
+    }
+}
+
 enum QueenNavigationDestination: Equatable {
     case castle(CastleRoom)
     case outdoors
@@ -82,7 +115,9 @@ struct QueenPopup: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text(controller.snapshot.queen.name).font(.title2.bold())
+                EditableTableName(name: controller.snapshot.queen.name, enabled: controller.canRenameVillage) {
+                    controller.renameQueen($0).message
+                }.font(.title2.bold()).frame(width: 200, alignment: .leading)
                 Spacer()
                 PopupCloseButton {
                     if let popupDismiss { popupDismiss() } else { dismiss() }
@@ -103,7 +138,6 @@ struct CastlePopup: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.popupDismiss) private var popupDismiss
     @State private var room: CastleRoom
-    @State private var outside = false
     @State private var cameraReset = 0
 
     init(controller: EngineController, style: VisualStyle, initialRoom: CastleRoom = .throneRoom,
@@ -116,10 +150,13 @@ struct CastlePopup: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            header
             EntityEditor(controller: controller, id: snapshot.castle.id, isWorker: false,
-                         currentName: snapshot.castle.name, appearance: snapshot.castle.appearance)
+                         currentName: snapshot.castle.name, appearance: snapshot.castle.appearance,
+                         typeLabel: preferences.text("main"),
+                         close: { if let popupDismiss { popupDismiss() } else { dismiss() } })
                 .fixedSize(horizontal: false, vertical: true)
+            Text(preferences.text(CastleRooms.title(room)))
+                .foregroundStyle(.secondary)
             Divider()
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
@@ -130,52 +167,25 @@ struct CastlePopup: View {
         }.padding(18).frame(minWidth: 760, idealWidth: 800, minHeight: 550, idealHeight: 750)
     }
 
-    private var header: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(snapshot.castle.name).font(.title2.bold())
-                    .accessibilityAddTraits(.isHeader)
-                Text("\(preferences.text("main")) · \(preferences.text(CastleRooms.title(room)))")
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-            PopupCloseButton {
-                if let popupDismiss { popupDismiss() } else { dismiss() }
-            }
-        }
-        .fixedSize(horizontal: false, vertical: true)
-    }
-
     private var interior: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Picker(preferences.language == .nl ? "Weergave" : "View", selection: $outside) {
-                Text(preferences.language == .nl ? "Binnen" : "Inside").tag(false)
-                Text(preferences.language == .nl ? "Buiten" : "Outside").tag(true)
-            }.pickerStyle(.segmented).frame(width: 220)
-            HStack {
-                Spacer()
-                Button(preferences.language == .nl ? "Herstel beeld" : "Reset view") { cameraReset += 1 }
+            CastleRoomScene(snapshot: snapshot, style: style, room: room) { target in
+                if CastleRooms.links(room).contains(where: { $0.target == target }) { room = target }
             }
-            if outside {
-                CastleExteriorScene(snapshot: snapshot, style: style)
-                    .id("outside-\(cameraReset)")
-                    .frame(height: 360).clipShape(RoundedRectangle(cornerRadius: 12))
-            } else {
-                CastleRoomScene(snapshot: snapshot, style: style, room: room) { target in
-                    if CastleRooms.links(room).contains(where: { $0.target == target }) { room = target }
-                }
-                .id("inside-\(room.rawValue)-\(cameraReset)")
-                .frame(height: 360).clipShape(RoundedRectangle(cornerRadius: 12))
-                if room == .treasury, let treasury = snapshot.castle.rooms.first(where: { $0.room == .treasury }) {
-                    Text("\(preferences.text("Schatkisten")): \(treasury.chestCount) · \(preferences.text("Totale inkomsten")): \(snapshot.queen.moneyEarnedTotal) \(preferences.text("munten"))")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                Text(preferences.text("Klik op een deur of trap, of kies hieronder:")).font(.caption).foregroundStyle(.secondary)
-                ScrollView(.horizontal) {
-                    HStack {
-                        ForEach(CastleRooms.links(room), id: \.target) { link in
-                            Button("\(preferences.text(link.stair ? "Trap" : "Deur")): \(preferences.text(CastleRooms.title(link.target)))") { room = link.target }
-                        }
+            .id("inside-\(room.rawValue)-\(cameraReset)")
+            .overlay(alignment: .bottomTrailing) {
+                InteriorViewControls(dutch: preferences.language == .nl) { cameraReset += 1 }
+            }
+            .frame(height: 360).clipShape(RoundedRectangle(cornerRadius: 12))
+            if room == .treasury, let treasury = snapshot.castle.rooms.first(where: { $0.room == .treasury }) {
+                Text("\(preferences.text("Schatkisten")): \(treasury.chestCount) · \(preferences.text("Totale inkomsten")): \(snapshot.queen.moneyEarnedTotal) \(preferences.text("munten"))")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Text(preferences.text("Klik op een deur of trap, of kies hieronder:")).font(.caption).foregroundStyle(.secondary)
+            ScrollView(.horizontal) {
+                HStack {
+                    ForEach(CastleRooms.links(room), id: \.target) { link in
+                        Button("\(preferences.text(link.stair ? "Trap" : "Deur")): \(preferences.text(CastleRooms.title(link.target)))") { room = link.target }
                     }
                 }
             }
@@ -250,7 +260,6 @@ struct CastlePopup: View {
                 Button {
                     guard let destination = QueenNavigationDestination.resolve(in: snapshot) else { return }
                     if case let .castle(targetRoom) = destination {
-                        outside = false
                         room = targetRoom
                     } else {
                         openQueenDestination(destination)
@@ -265,7 +274,6 @@ struct CastlePopup: View {
                 GridRow {
                     Text(preferences.text("Hofnar"))
                     Button(preferences.text(CastleRooms.title(jester.room))) {
-                        outside = false
                         room = jester.room
                     }
                 }
@@ -278,12 +286,13 @@ struct CastlePopup: View {
                 }
             }
             ForEach(snapshot.castle.rooms) { roomData in
-                ForEach(Array(roomData.staff.enumerated()), id: \.offset) { _, staff in
-                    if staff.count > 0 {
+                let staff = CastleStaffPresentation.staff(in: roomData.room, snapshot: snapshot)
+                ForEach([StaffRole.chef, .guardDuty, .servant, .prisoner], id: \.rawValue) { role in
+                    let count = staff.filter { $0.role == role }.count
+                    if count > 0 {
                         GridRow {
-                            Text("\(staff.count) × \(staffTitle(staff.role))")
+                            Text("\(count) × \(staffTitle(role))")
                             Button(preferences.text(CastleRooms.title(roomData.room))) {
-                                outside = false
                                 room = roomData.room
                             }
                         }
@@ -300,44 +309,6 @@ struct CastlePopup: View {
         case .servant: return preferences.language == .nl ? "bedienden" : "servants"
         case .prisoner: return preferences.language == .nl ? "gevangenen" : "prisoners"
         }
-    }
-}
-
-struct CastleExteriorScene: NSViewRepresentable {
-    let snapshot: WorldSnapshot
-    let style: VisualStyle
-    final class Coordinator { var key = "" }
-    func makeCoordinator() -> Coordinator { Coordinator() }
-    func makeNSView(context: Context) -> MapSceneView {
-        let view = MapSceneView(); view.allowsCameraControl = false; view.isPlaying = true
-        view.antialiasingMode = .multisampling4X; view.minimumZoom = 1; view.maximumZoom = 10
-        return view
-    }
-    func updateNSView(_ view: MapSceneView, context: Context) {
-        let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
-        let key = style.rawValue + ((try? encoder.encode(snapshot).base64EncodedString()) ?? "")
-        guard key != context.coordinator.key else { return }
-        context.coordinator.key = key
-        let old = view.pointOfView
-        let scene = CastleExteriorBuilder(snapshot: snapshot, style: style).build()
-        let camera = scene.rootNode.childNode(withName: "mapCamera", recursively: false)
-        if let old, let camera { camera.position = old.position; camera.camera?.orthographicScale = old.camera?.orthographicScale ?? 2 }
-        BridgePresentation.transfer(from: view.scene, to: scene, snapshot: snapshot)
-        view.scene = scene; view.pointOfView = camera
-    }
-}
-
-struct CastleExteriorBuilder {
-    let snapshot: WorldSnapshot
-    let style: VisualStyle
-    func build() -> SCNScene {
-        let scene = SceneBuilder(snapshot: snapshot, style: style).build()
-        let camera = scene.rootNode.childNode(withName: "mapCamera", recursively: false)
-        let position = snapshot.castle.position
-        camera?.position = SCNVector3(Float(position.x) + 4, 6, Float(position.y) + 6)
-        camera?.look(at: SCNVector3(Float(position.x), 0.5, Float(position.y)))
-        camera?.camera?.orthographicScale = 2
-        return scene
     }
 }
 
@@ -433,8 +404,8 @@ struct CastleInteriorBuilder {
             let jester = figure(root, x: 0.7, z: -1.0, clothes: "#cf6584", crown: false)
             jester.name = "jester"
             if snapshot.castle.jester?.animation != nil && !queenIsHere,
-               let staff = snapshot.castle.rooms.first(where: { $0.room == room })?.staff.first(where: { $0.count > 0 }) {
-                let position = staffPosition(index: 0, role: staff.role)
+               let staff = CastleStaffPresentation.staff(in: room, snapshot: snapshot).first {
+                let position = staffPosition(index: staff.index, role: staff.role)
                 jester.position = staff.role == .prisoner && room == .dungeon
                     ? SCNVector3(position.x, 0, -0.7)
                     : SCNVector3(position.x + 0.6, 0, position.z)
@@ -468,17 +439,13 @@ struct CastleInteriorBuilder {
                 }
             }
         }
-        if let roomData = snapshot.castle.rooms.first(where: { $0.room == room }) {
-            var index = 0
-            for staff in roomData.staff {
-                for roleIndex in 0..<max(0, staff.count) {
-                    let position = staffPosition(index: staff.role == .prisoner ? roleIndex : index, role: staff.role)
-                    let person = figure(root, x: Float(position.x), z: Float(position.z),
-                                        clothes: staff.role == .guardDuty ? "#66819e" : "#d0b595", crown: false)
-                    person.name = "staff:\(staff.role.rawValue)"
-                    index += 1
-                }
-            }
+        for staff in CastleStaffPresentation.staff(in: room, snapshot: snapshot) {
+            let position = staffPosition(index: staff.index, role: staff.role)
+            let person = figure(root, x: Float(position.x), z: Float(position.z),
+                                clothes: staff.role == .guardDuty ? "#66819e" : (staff.role == .chef ? "#eee9dc" : "#d0b595"),
+                                crown: false)
+            person.name = "staff:\(staff.role.rawValue)"
+            decorateStaff(person, role: staff.role, index: staff.index)
         }
         let camera = SCNCamera(); camera.usesOrthographicProjection = true; camera.orthographicScale = room == .balcony ? 8.5 : 7; camera.zFar = 100
         let cameraNode = SCNNode(); cameraNode.name = "mapCamera"; cameraNode.camera = camera
@@ -492,7 +459,43 @@ struct CastleInteriorBuilder {
             let cell: Float = index % 2 == 0 ? -2.65 : 2.65
             return SCNVector3(cell + Float(index / 2 % 3 - 1) * 0.45, 0, -2.3)
         }
+        if role == .chef && room == .kitchen {
+            return SCNVector3(Float(index % 3 - 1) * 1.15, 0, -1.8)
+        }
+        if role == .guardDuty {
+            return SCNVector3(index.isMultiple(of: 2) ? -3.8 : 3.8, 0, 0.4 + Float(index / 2) * 0.8)
+        }
+        if role == .servant {
+            let phase = snapshot.dayProgress * 1440 * 0.08 + Double(index) * 2.1
+            return SCNVector3(Float(sin(phase)) * 2.6, 0, 1.1 + Float(index % 2) * 0.5)
+        }
         return SCNVector3(Float(index % 8) * 1.25 - 4.375, 0, 0.2 + Float(index / 8) * 0.6)
+    }
+    private func decorateStaff(_ person: SCNNode, role: StaffRole, index: Int) {
+        let phase = snapshot.dayProgress * 1440 * 0.24 + Double(index) * 1.7
+        switch role {
+        case .chef:
+            box(person, 0.43, 0.20, 0.36, 0, 1.18, 0, "#f7f4e8").name = "chefHat"
+            if let arm = person.childNode(withName: "arm:1", recursively: false) {
+                box(arm, 0.08, 0.55, 0.08, 0.02, -0.18, 0.24, "#a16c40").name = "cookingSpoon"
+            }
+            person.eulerAngles.y = .pi
+            person.childNode(withName: "arm:1", recursively: false)?.eulerAngles.x = CGFloat(0.65 + 0.4 * sin(phase))
+            person.childNode(withName: "arm:-1", recursively: false)?.eulerAngles.x = CGFloat(0.35 + 0.25 * sin(phase + 1.2))
+        case .guardDuty:
+            box(person, 0.10, 0.95, 0.10, 0.35, 0.55, 0, "#a7b3bd").name = "guardSword"
+            box(person, 0.35, 0.08, 0.12, 0.35, 0.35, 0, "#d5ad50")
+            box(person, 0.46, 0.13, 0.36, 0, 1.1, 0, "#879cac").name = "guardHelmet"
+        case .servant:
+            let step = sin(phase)
+            person.childNode(withName: "leg:1", recursively: false)?.eulerAngles.x = CGFloat(step * 0.35)
+            person.childNode(withName: "leg:-1", recursively: false)?.eulerAngles.x = CGFloat(-step * 0.35)
+            person.childNode(withName: "arm:1", recursively: false)?.eulerAngles.x = CGFloat(-step * 0.25)
+            person.childNode(withName: "arm:-1", recursively: false)?.eulerAngles.x = CGFloat(step * 0.25)
+            person.eulerAngles.y = cos(snapshot.dayProgress * 1440 * 0.08 + Double(index) * 2.1) >= 0 ? .pi / 2 : -.pi / 2
+        case .prisoner:
+            break
+        }
     }
     @discardableResult private func box(_ parent: SCNNode, _ w: CGFloat, _ h: CGFloat, _ d: CGFloat, _ x: Float, _ y: Float, _ z: Float, _ hex: String) -> SCNNode {
         let node = SCNNode(geometry: SCNBox(width: w, height: h, length: d, chamferRadius: 0.04))
@@ -541,11 +544,19 @@ struct CastleInteriorBuilder {
         let group = SCNNode(); group.position = SCNVector3(x, 0, z); root.addChildNode(group)
         box(group, 0.4, 0.55, 0.3, 0, 0.48, 0, clothes)
         for side: Float in [-1, 1] {
-            box(group, 0.13, 0.45, 0.15, side * 0.27, 0.48, 0, clothes)
-            box(group, 0.14, 0.27, 0.18, side * 0.11, 0.14, 0, "#64564e")
+            box(group, 0.13, 0.45, 0.15, side * 0.27, 0.48, 0, clothes).name = side < 0 ? "arm:-1" : "arm:1"
+            box(group, 0.14, 0.27, 0.18, side * 0.11, 0.14, 0, "#64564e").name = side < 0 ? "leg:-1" : "leg:1"
+            let hand = SCNNode(geometry: SCNSphere(radius: 0.075))
+            hand.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f0c9a6")
+            hand.position = SCNVector3(side * 0.27, 0.24, 0); group.addChildNode(hand)
+            box(group, 0.16, 0.09, 0.25, side * 0.11, 0.05, 0.05, "#4a3e3a")
         }
         let head = SCNNode(geometry: SCNSphere(radius: 0.22)); head.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f0c9a6")
         head.position = SCNVector3(0, 0.9, 0); group.addChildNode(head)
+        let hair = SCNNode(geometry: SCNSphere(radius: 0.22))
+        hair.geometry?.firstMaterial?.diffuse.contents = Palette.color("#765343")
+        hair.scale = SCNVector3(1, 0.4, 1); hair.position = SCNVector3(0, 1.08, -0.035); group.addChildNode(hair)
+        box(group, 0.38, 0.06, 0.04, 0, 0.37, 0.17, "#9d7657")
         for side: Float in [-1, 1] {
             let eye = SCNNode(geometry: SCNSphere(radius: 0.025))
             eye.geometry?.firstMaterial?.diffuse.contents = Palette.color("#47382f")
@@ -582,6 +593,24 @@ struct CastleInteriorBuilder {
             box(root, 1.1, 1.8, 0.9, -4.7, 0.9, -3.0, "#dce6e9").name = "kitchenPantry"
             box(root, 0.08, 1.6, 0.08, -4.3, 0.9, -2.49, "#9aa9ab")
         case .diningHall:
+            for (x, z): (Float, Float) in [(-5.1, -3.0), (-4.2, -3.15), (4.2, -3.15), (5.1, -3.0),
+                                            (-5.1, 0.6), (5.1, 0.6)] {
+                let pot = SCNNode(geometry: SCNCone(topRadius: 0.32, bottomRadius: 0.22, height: 0.5))
+                pot.name = "diningPlantPot"
+                pot.geometry?.firstMaterial?.diffuse.contents = Palette.color("#b77958")
+                pot.position = SCNVector3(x, 0.25, z)
+                root.addChildNode(pot)
+                for leaf in 0..<7 {
+                    let angle = Float(leaf) * 2.4
+                    let foliage = SCNNode(geometry: SCNSphere(radius: 0.26))
+                    foliage.name = "diningPlantLeaf"
+                    foliage.geometry?.firstMaterial?.diffuse.contents = Palette.color(leaf.isMultiple(of: 2) ? "#5d9458" : "#7bae67")
+                    foliage.scale = SCNVector3(0.55, 1.15, 0.35)
+                    foliage.position = SCNVector3(x + cos(angle) * 0.2, 0.7 + Float(leaf % 3) * 0.16, z + sin(angle) * 0.2)
+                    foliage.eulerAngles.z = CGFloat(cos(angle)) * 0.45
+                    root.addChildNode(foliage)
+                }
+            }
             box(root, 5.2, 0.22, 1.8, 0, 0.9, -1.4, "#8e6246")
             box(root, 4.8, 0.04, 1.45, 0, 1.03, -1.4, "#f5e8ce")
             box(root, 4.5, 0.03, 0.32, 0, 1.06, -1.4, "#b64e5f")

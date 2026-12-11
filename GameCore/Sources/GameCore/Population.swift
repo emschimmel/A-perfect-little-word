@@ -1,5 +1,76 @@
 import Foundation
 
+/// Shared, read-only inputs for the actual check and its current projection.
+struct BirthInputs {
+    let adults: [World.Person]
+    let children: Int
+    let hasPartner: Bool
+    let freeSlots: Int
+    let foodRequired: Int
+    let risk: Double
+}
+
+extension World {
+    func birthInputs(for home: House) -> BirthInputs {
+        let residents = people.filter { !$0.isDead && $0.homeID == home.id }
+        let adults = residents.filter { $0.kind == .adult }
+        let required = residents.reduce(Balance.childFoodPerDay) {
+            $0 + ($1.kind == .adult ? Balance.adultFoodPerDay : Balance.childFoodPerDay)
+        }
+        let risk = riskEffect(for: home)
+        let needed = risk >= Balance.riskEffectReference ? 0 : Int(ceil(Double(required) * max(0, 1 - risk * Balance.riskFoodTolerancePerLevel)))
+        return BirthInputs(adults: adults,
+            children: residents.filter { $0.kind == .child }.count,
+            hasPartner: adults.contains { $0.sex == .male },
+            freeSlots: Balance.houseCapacity(level: home.level) - residents.count,
+            foodRequired: needed, risk: risk)
+    }
+
+    func birthNeedsQueenDecision(_ inputs: BirthInputs) -> Bool {
+        strictness == .extremelyStrict ||
+            (inputs.children >= Balance.strictChildLimit &&
+             [QueenStrictness.moreStrict, .strict, .veryStrict].contains(strictness))
+    }
+
+    func birthScenario(home: House, inputs: BirthInputs, decision: QueenStrictness) -> BirthConsiderationScenario {
+        var blockers: [BirthBlocker] = []
+        if !inputs.adults.contains(where: { $0.sex == .female }) { blockers.append(.noAdultWoman) }
+        if inputs.freeSlots <= 0 { blockers.append(.noSpace) }
+        let forced = decision == .extremelyStrict
+        // The preliminary partner check uses the persistent setting, before a mood decision.
+        if !inputs.hasPartner && !(strictness == .extremelyStrict && forced && inputs.adults.count == 1) {
+            blockers.append(.noPartner)
+        }
+        if home.food < inputs.foodRequired { blockers.append(.insufficientFood) }
+        if !forced && [QueenStrictness.moreStrict, .strict, .veryStrict].contains(decision) &&
+            inputs.children >= Balance.strictChildLimit { blockers.append(.queenChildLimit) }
+        if GameEngine.queenWouldEndangerInvestedChild(world: self, home: home, strictness: decision) {
+            blockers.append(.queenChildSafety)
+        }
+        let chance = min(1, Balance.birthChance + inputs.risk * Balance.riskBirthChancePerLevel + (forced ? Balance.queenEconomicBirthBonus : 0))
+        return BirthConsiderationScenario(strictness: decision, blockers: blockers,
+                                          chance: blockers.isEmpty ? chance : nil)
+    }
+
+    func birthConsideration(for home: House) -> BirthConsideration {
+        let inputs = birthInputs(for: home)
+        let hasWoman = inputs.adults.contains { $0.sex == .female }
+        let preliminaryPartner = inputs.hasPartner || (strictness == .extremelyStrict && inputs.adults.count == 1)
+        let reachesDecision = hasWoman && inputs.freeSlots > 0 && preliminaryPartner &&
+            home.food >= inputs.foodRequired && birthNeedsQueenDecision(inputs)
+        var decisions = [strictness]
+        if reachesDecision && queenGoodMood,
+           let index = QueenStrictness.allCases.firstIndex(of: strictness), index > 0 {
+            decisions.append(QueenStrictness.allCases[index - 1])
+        }
+        return BirthConsideration(freeSlots: max(0, inputs.freeSlots),
+            adultWomen: inputs.adults.filter { $0.sex == .female }.count,
+            hasAdultMale: inputs.hasPartner, children: inputs.children,
+            foodAvailable: home.food, foodRequired: inputs.foodRequired, riskEffect: inputs.risk,
+            scenarios: decisions.map { birthScenario(home: home, inputs: inputs, decision: $0) })
+    }
+}
+
 extension GameEngine {
     /// Daily birth checks (D-326/D-327/D-389). No stock is consumed.
     func checkBirths() {
@@ -12,29 +83,17 @@ extension GameEngine {
         for motherID in motherIDs {
             guard let mother = world.people.first(where: { $0.id == motherID }),
                   let home = world.houses.first(where: { $0.id == mother.homeID }) else { continue }
-            let residents = world.people.filter { !$0.isDead && $0.homeID == home.id }
-            let adults = residents.filter { $0.kind == .adult }
-            let children = residents.filter { $0.kind == .child }.count
-            let hasPartner = adults.contains { $0.sex == .male }
-            guard residents.count < Balance.houseCapacity(level: home.level),
-                  hasPartner || (world.strictness == .extremelyStrict && adults.count == 1) else { continue }
-            let required = residents.reduce(Balance.childFoodPerDay) {
-                $0 + ($1.kind == .adult ? Balance.adultFoodPerDay : Balance.childFoodPerDay)
-            }
-            let risk = world.riskEffect(for: home)
-            let needed = risk >= Balance.riskEffectReference ? 0 : Int(ceil(Double(required) * max(0, 1 - risk * Balance.riskFoodTolerancePerLevel)))
-            guard home.food >= needed else { continue }
+            let inputs = world.birthInputs(for: home)
+            let adults = inputs.adults, children = inputs.children, hasPartner = inputs.hasPartner
+            guard inputs.freeSlots > 0,
+                  hasPartner || (world.strictness == .extremelyStrict && adults.count == 1),
+                  home.food >= inputs.foodRequired else { continue }
             // One decision for this potential birth; risk weights remain the
             // persistent setting rather than the temporary mood outcome.
-            let needsDecision = world.strictness == .extremelyStrict ||
-                (children >= Balance.strictChildLimit &&
-                 [QueenStrictness.moreStrict, .strict, .veryStrict].contains(world.strictness))
+            let needsDecision = world.birthNeedsQueenDecision(inputs)
             let decision = needsDecision ? queenDecisionStrictness() : world.strictness
             let forced = decision == .extremelyStrict
-            guard hasPartner || (forced && adults.count == 1),
-                  forced || ![QueenStrictness.moreStrict, .strict, .veryStrict].contains(decision) || children < Balance.strictChildLimit,
-                  !queenWouldEndangerInvestedChild(home: home, strictness: decision) else { continue }
-            let chance = min(1, Balance.birthChance + risk * Balance.riskBirthChancePerLevel + (forced ? Balance.queenEconomicBirthBonus : 0))
+            guard let chance = world.birthScenario(home: home, inputs: inputs, decision: decision).chance else { continue }
             guard world.rng.nextUnit() < chance else { continue }
             let sex: Sex = Bool.random(using: &world.rng) ? .female : .male
             guard let name = generatePersonName(sex: sex) else {
@@ -45,6 +104,8 @@ extension GameEngine {
             if forced && (!adults.contains(where: { $0.sex == .male }) || children >= Balance.strictChildLimit) {
                 emit(.queenIntervention, severity: .high, person: mother, details: [EventFact(key: "action", text: "forcedBirth", number: nil, entityID: home.id)])
             }
+            // TODO(design): D-34 says the mother cannot work on the birth day;
+            // the current engine creates the child immediately without that restriction.
             let newborn = World.Person(id: world.nextID, name: name, sex: sex, kind: .child,
                 homeID: home.id, skills: [], earnedYesterday: 0)
             world.nextID += 1
@@ -149,7 +210,13 @@ extension GameEngine {
 
     func generateChickenName(sex: Sex, animalStream: ID) -> String? {
         var stream = animalRNG(animalStream, 11)
-        return PersonNames.pick(sex: sex, used: usedNames(), rng: &stream)
+        return ChickenNames.pick(sex: sex, used: usedNames(), rng: &stream)
+    }
+
+    func generateChickName(animalStream: ID) -> String? {
+        var stream = animalRNG(animalStream, 11)
+        return ChickenNames.pickChick(used: usedNames(), rng: &stream)
+            ?? generateChildName(animalStream: animalStream)
     }
 
     func generateChildName(animalStream: ID? = nil) -> String? {

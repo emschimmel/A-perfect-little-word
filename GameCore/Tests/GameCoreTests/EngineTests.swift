@@ -12,7 +12,7 @@ import Testing
     @Test func starterVillage() {
         let world = World(seed: 42)
         let snapshot = world.snapshot()
-        #expect(snapshot.schemaVersion == 19)
+        #expect(snapshot.schemaVersion == 24)
         #expect(snapshot.day == 1 && snapshot.dayProgress == 0)
         #expect(snapshot.workers.count == 4 && snapshot.houses.count == 2)
         #expect(snapshot.workers.filter { $0.sex == .male }.count == 2)
@@ -161,7 +161,7 @@ import Testing
                 house.bricks >= 0 && engine.world.roads.contains { abs($0.x - house.position.x) + abs($0.y - house.position.y) == 1 }
             })
             #expect(engine.world.queenWood >= 0 && engine.world.queenIron >= 0 && engine.world.queenStone >= 0 && engine.world.queenBricks >= 0)
-            #expect(engine.world.coops.allSatisfy { $0.animals.count <= Balance.coopAnimalCapacity })
+            #expect(engine.world.coops.allSatisfy { $0.animals.filter { $0.kind == .rooster }.count <= 1 })
             #expect(engine.world.people.allSatisfy { $0.carriedAmount >= 0 && $0.skills.allSatisfy { (0...Balance.maximumWorkSkill).contains($0.level) } })
             if snapshot.isGameOver || engine.world.failure != nil { break }
         }
@@ -170,7 +170,7 @@ import Testing
         }
         // D-430: starvation of a house without a food source is accepted; invariants above stay asserted.
         if engine.world.events.contains(where: { $0.kind == .birth }) { seedsWithBirths += 1 }
-        print("LONG-SOAK seed=\(seed) day=\(engine.world.day) alive=\(engine.world.people.filter { !$0.isDead }.count) population=\(engine.world.people.count) houses=\(engine.world.houses.count) buildings=\(engine.world.buildings.count + engine.world.houses.count + 1) births=\(engine.world.events.filter { $0.kind == .birth }.count) houseLevels=\(engine.world.houses.map(\.level)) bricks=\(engine.world.houses.map(\.bricks)) stoneSkills=\(engine.world.people.map { engine.skill($0, .stoneWorking) }) dead=\(deaths) food=\(engine.world.houses.map(\.food)) queen=\(engine.world.queenFood) error=\(engine.world.failure ?? "none")")
+        print("LONG-SOAK seed=\(seed) day=\(engine.world.day) alive=\(engine.world.people.filter { !$0.isDead }.count) population=\(engine.world.people.count) houses=\(engine.world.houses.count) buildings=\(engine.world.buildings.count + engine.world.houses.count + 1) births=\(engine.world.events.filter { $0.kind == .birth }.count) coopAnimals=\(engine.world.coops.map { $0.animals.count }) houseLevels=\(engine.world.houses.map(\.level)) bricks=\(engine.world.houses.map(\.bricks)) stoneSkills=\(engine.world.people.map { engine.skill($0, .stoneWorking) }) dead=\(deaths) food=\(engine.world.houses.map(\.food)) queen=\(engine.world.queenFood) error=\(engine.world.failure ?? "none")")
         }
         #expect(seedsWithBirths >= 2, "D-430: births should occur in at least two seeds by day 100")
     }

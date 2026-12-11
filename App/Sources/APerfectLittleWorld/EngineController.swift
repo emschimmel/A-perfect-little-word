@@ -32,7 +32,11 @@ final class EngineController: ObservableObject {
     @Published private(set) var failedGameID: String?
     private var storedEventIDs: Set<ID> = []
     @Published private var persistenceIssue: ControllerIssue?
-    var persistenceError: String? { persistenceIssue?.text(language: preferences.language) }
+    // A failed new-game operation is visible without stopping the still-valid active game.
+    @Published private var creationIssue: ControllerIssue?
+    var persistenceError: String? { (persistenceIssue ?? creationIssue)?.text(language: preferences.language) }
+
+    private enum CreationError: Error { case noDifferentVillageName }
 
     private struct WorldMetadata: Decodable {
         struct RNG: Decodable { let state: UInt64 }
@@ -50,7 +54,7 @@ final class EngineController: ObservableObject {
     private var gameConfirmationIsPresented = false
     private var clockSuspended: Bool { gameSelectionIsPresented || gameConfirmationIsPresented }
 
-    init(useMock: Bool = false, seed: UInt64 = 42, saveRoot: URL? = nil, preferences: Preferences? = nil) {
+    init(useMock: Bool = false, seed: UInt64? = nil, saveRoot: URL? = nil, preferences: Preferences? = nil) {
         self.preferences = preferences ?? Preferences()
         isMock = useMock
         self.saveRoot = useMock ? nil : saveRoot
@@ -58,7 +62,7 @@ final class EngineController: ObservableObject {
             engine = nil
             snapshot = MockWorldSnapshot.make()
         } else {
-            let engine = GameEngine(seed: seed, language: self.preferences.nameLanguage)
+            let engine = GameEngine(seed: seed ?? UInt64.random(in: .min ... .max), language: self.preferences.nameLanguage)
             self.engine = engine
             snapshot = engine.snapshot
         }
@@ -103,6 +107,11 @@ final class EngineController: ObservableObject {
         notifications.removeAll { $0.id == id }
         showNextNotification()
     }
+    func dismissNotificationStack(kind: EventKind) {
+        notifications.removeAll { $0.kind == kind }
+        queuedNotifications.removeAll { $0.kind == kind }
+        showNextNotification()
+    }
     func setSubscribed(_ value: Bool, for kind: EventKind) {
         preferences.setSubscribed(value, for: kind)
         if !value {
@@ -112,15 +121,23 @@ final class EngineController: ObservableObject {
         }
     }
     private func showNextNotification() {
-        while notifications.count < 3 && !queuedNotifications.isEmpty {
-            notifications.append(queuedNotifications.removeFirst())
+        var activeKinds = Set(notifications.map(\.kind))
+        var waiting: [GameEventView] = []
+        for event in queuedNotifications {
+            if activeKinds.contains(event.kind) || activeKinds.count < 3 {
+                notifications.append(event)
+                activeKinds.insert(event.kind)
+            } else {
+                waiting.append(event)
+            }
         }
+        queuedNotifications = waiting
     }
 
     func setQueenStrictness(_ level: QueenStrictness) {
-        guard let engine, persistenceError == nil, !snapshot.isGameOver else { return }
+        guard let engine, persistenceIssue == nil, !snapshot.isGameOver else { return }
         tick()
-        guard !snapshot.isGameOver, persistenceError == nil else { return }
+        guard !snapshot.isGameOver, persistenceIssue == nil else { return }
         engine.setQueenStrictness(level)
         snapshot = engine.snapshot
         ingest(snapshot.newEvents)
@@ -130,7 +147,7 @@ final class EngineController: ObservableObject {
 
     private var canEditGame: Bool {
         !isMock && engine != nil && (saveRoot == nil || activeGameID != nil) &&
-            !snapshot.isGameOver && persistenceError == nil && failure == nil
+            !snapshot.isGameOver && persistenceIssue == nil && failure == nil
     }
 
     var canEditRisk: Bool { canEditGame }
@@ -356,7 +373,7 @@ final class EngineController: ObservableObject {
     func advanceElapsed(_ seconds: Double) {
         guard seconds.isFinite, seconds > 0, !clockSuspended, !paused,
               (saveRoot == nil || activeGameID != nil),
-              !snapshot.isGameOver, failure == nil, persistenceError == nil else { return }
+              !snapshot.isGameOver, failure == nil, persistenceIssue == nil else { return }
         pendingMinutes += seconds * speed * 1440 / 300
         let minutes = Int(pendingMinutes)
         guard minutes > 0 else { return }
@@ -371,7 +388,7 @@ final class EngineController: ObservableObject {
                 failure = engine.world.failure
                 ingest(snapshot.newEvents)
                 remaining -= chunk
-                if persistenceError != nil { break }
+                if persistenceIssue != nil { break }
                 if snapshot.day != oldDay || snapshot.isGameOver {
                     if !saveGame(completedDay: snapshot.day != oldDay) { break }
                 }
@@ -414,6 +431,8 @@ final class EngineController: ObservableObject {
                 case .invalidGameID(let id): detail = nl ? "Ongeldige spel-ID: \(id)." : "Invalid game ID: \(id)."
                 case .gameNotFound(let id): detail = nl ? "Spel niet gevonden: \(id)." : "Game not found: \(id)."
                 }
+            } else if error is CreationError {
+                detail = nl ? "Er kon geen andere dorpsnaam worden gekozen. Probeer opnieuw." : "A different village name could not be chosen. Please try again."
             } else if error is DecodingError {
                 detail = nl ? "De opgeslagen gegevens kunnen niet worden gelezen." : "The saved data could not be read."
             } else {
@@ -442,7 +461,7 @@ final class EngineController: ObservableObject {
     @discardableResult
     func saveGame(completedDay: Bool = false) -> Bool {
         guard saveRoot != nil else { return true }
-        guard let engine, let store else { return activeGameID == nil && persistenceError == nil }
+        guard let engine, let store else { return activeGameID == nil && persistenceIssue == nil }
         completedDayBackupPending = completedDayBackupPending || completedDay
         do {
             let data = try JSONEncoder().encode(engine.world)
@@ -606,9 +625,9 @@ final class EngineController: ObservableObject {
             storedEventIDs = stored; validHistoryIDs = Set(metadata.events.map(\.id)); validHistory = authoritative; knownEventIDs = validHistoryIDs
             events = firstEvents; eventCursor = firstPage.nextCursor; hasMoreEvents = eventCursor != nil
             queuedNotifications = []; notifications = []
-            persistenceIssue = nil; selectionIssue = nil; failedGameID = nil; recoveryAvailable = false; failure = engine?.world.failure
+            persistenceIssue = nil; creationIssue = nil; selectionIssue = nil; failedGameID = nil; recoveryAvailable = false; failure = engine?.world.failure
             publishState(); gameGeneration += 1; startClock(); refreshGames()
-            return persistenceError == nil
+            return persistenceIssue == nil
         } catch {
             selectionIssue = localizedError("Spel laden mislukt", "Loading the game failed", error)
             failedGameID = id; recoveryAvailable = true
@@ -617,14 +636,23 @@ final class EngineController: ObservableObject {
     }
 
     @discardableResult
-    func createGame(seed: UInt64 = 42, saveCurrent: Bool = true) -> Bool {
+    func createGame(seed: UInt64? = nil, saveCurrent: Bool = true) -> Bool {
         guard let root = saveRoot else { return false }
+        if creationIssue != nil { selectionIssue = nil; creationIssue = nil }
         if saveCurrent && activeGameID != nil { tick(); guard saveGame() else { return false } }
         var created: GameSummary?
         do {
+            var nextEngine = GameEngine(seed: seed ?? UInt64.random(in: .min ... .max), language: preferences.nameLanguage)
+            if seed == nil, activeGameID != nil, let currentName = snapshot.villageName {
+                var attempts = 1
+                while nextEngine.snapshot.villageName?.caseInsensitiveCompare(currentName) == .orderedSame {
+                    guard attempts < 32 else { throw CreationError.noDifferentVillageName }
+                    nextEngine = GameEngine(seed: UInt64.random(in: .min ... .max), language: preferences.nameLanguage)
+                    attempts += 1
+                }
+            }
             let summary = try GameStore.createGame(in: root, name: "Spel")
             created = summary
-            let nextEngine = GameEngine(seed: seed, language: preferences.nameLanguage)
             let nextStore = try GameStore(folder: root.appendingPathComponent(summary.id))
             let data = try JSONEncoder().encode(nextEngine.world)
             let meta = try JSONDecoder().decode(WorldMetadata.self, from: data)
@@ -634,7 +662,7 @@ final class EngineController: ObservableObject {
             engine = nextEngine; store = nextStore; terminalBackupSaved = false; activeGameID = summary.id
             completedDayBackupPending = false
             paused = false; speed = 1; pendingMinutes = 0; lastTick = nil
-            failure = nil; persistenceIssue = nil; selectionIssue = nil; failedGameID = nil; recoveryAvailable = false
+            failure = nil; persistenceIssue = nil; creationIssue = nil; selectionIssue = nil; failedGameID = nil; recoveryAvailable = false
             events = []; knownEventIDs = []; storedEventIDs = []; validHistoryIDs = []; validHistory = [:]; eventCursor = nil
             hasMoreEvents = false; queuedNotifications = []; notifications = []
             preferences.resetGameSettings(); gameGeneration += 1
@@ -643,11 +671,13 @@ final class EngineController: ObservableObject {
             return true
         } catch {
             if let created { try? GameStore.deleteGame(id: created.id, from: root) }
-            selectionIssue = localizedError("Nieuw spel mislukt", "Creating a new game failed", error)
+            let issue = localizedError("Nieuw spel mislukt", "Creating a new game failed", error)
+            selectionIssue = issue
+            creationIssue = issue
             return false
         }
     }
-    func newGame(seed: UInt64 = 42) -> Bool { createGame(seed: seed) }
+    func newGame(seed: UInt64? = nil) -> Bool { createGame(seed: seed) }
 
     func deleteGame(id: String) -> Bool {
         guard let root = saveRoot, games.contains(where: { $0.id == id }) else { return false }
@@ -740,7 +770,7 @@ final class EngineController: ObservableObject {
 
     @discardableResult
     func setAppearance(id: ID, wall: String, roof: String?, layout: Int? = nil, houseSkin: Int? = nil) -> EditResult {
-        guard let engine, persistenceError == nil else { return .unavailable }
+        guard let engine, persistenceIssue == nil else { return .unavailable }
         guard engine.setBuildingAppearance(id: id, wallColorHex: wall, roofColorHex: roof,
                                            layoutIndex: layout, houseSkinIndex: houseSkin) else { return .rejected }
         refreshAfterEdit()

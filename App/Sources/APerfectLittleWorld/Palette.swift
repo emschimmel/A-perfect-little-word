@@ -25,7 +25,7 @@ enum Palette {
         scene.background.contents = color(sky)
         let ambient = SCNLight(); ambient.type = .ambient
         ambient.color = color(sunlight > 0 ? "#fff3dc" : "#7184ad")
-        ambient.intensity = 260 + 380 * sunlight
+        ambient.intensity = 360 + 280 * sunlight
         let ambientNode = SCNNode(); ambientNode.light = ambient; scene.rootNode.addChildNode(ambientNode)
         let sun = SCNLight(); sun.type = .directional
         sun.color = color(overcast ? "#b4c5d3" : "#fff3d4")

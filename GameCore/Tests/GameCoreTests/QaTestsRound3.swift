@@ -18,7 +18,7 @@ import Testing
 
         let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: sortedJSON(engine.world)))
         #expect(try sortedJSON(engine.snapshot) == sortedJSON(restored.snapshot))
-        #expect(restored.snapshot.schemaVersion == 19)
+        #expect(restored.snapshot.schemaVersion == 24)
         #expect(restored.snapshot.generalRiskLevel == 6)
         #expect(restored.snapshot.houses.first { $0.id == houseIDs[0] }?.riskLevel == 5)
         #expect(restored.snapshot.houses.first { $0.id == houseIDs[1] }?.riskLevel == 2)
@@ -129,6 +129,7 @@ import Testing
                 && event.facts.contains { $0.key == "building" && $0.entityID == project.building.id }
         })
         #expect(completion.defaultSeverity == .normal)
+        #expect(completion.facts.contains { $0.key == "buildingType" && $0.text == project.building.type.rawValue })
         print("QA-EVENTS birth=day\(birth.day) death=day\(death.day):parentless construction=day\(completion.day):\(completion.kind)")
     }
 }

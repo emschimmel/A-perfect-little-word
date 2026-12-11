@@ -107,13 +107,16 @@ import Testing
         try rejectAdd(e, coop: coop, animal: .hen, error: .coopFull)
         #expect(e.eligibleCoopMotherIDs(coopID: coop).isEmpty)
         e.startCoopDay()
-        #expect(e.world.coops[0].eggs.contains { $0.id == egg && $0.broodyHenID == hen.id })
-        let removed = try #require(e.world.coops[0].animals.last)
-        try e.removeCoopAnimal(coopID: coop, animalID: removed.id)
-        e.startCoopDay()
         #expect(!e.world.coops[0].eggs.contains { $0.id == egg })
         #expect(e.world.coops[0].animals.contains { $0.kind == .chick && $0.motherID == hen.id })
+        #expect(e.world.coops[0].animals.count == Balance.coopAnimalCapacity + 1)
+        let removed = try #require(e.world.coops[0].animals.last)
+        try e.removeCoopAnimal(coopID: coop, animalID: removed.id)
         #expect(e.world.coops[0].animals.count == Balance.coopAnimalCapacity)
+        try rejectAdd(e, coop: coop, animal: .hen, error: .coopFull)
+        let next = try #require(e.world.coops[0].animals.last)
+        try e.removeCoopAnimal(coopID: coop, animalID: next.id)
+        #expect(e.canAddCoopAnimal(coopID: coop, animal: .hen))
     }
 
     @Test func removingMotherReleasesBroodingAndRetainsHistoricalRelationships() throws {

@@ -48,6 +48,10 @@ extension GameEngine {
     // D-427 Q5: approximate old saves' missing attendance from skill levels;
     // explicit zero attendance is preserved.
     func childPotential(_ child: World.Person) -> Int {
+        Self.childPotential(child)
+    }
+
+    static func childPotential(_ child: World.Person) -> Int {
         let invested = child.schoolDaysAttended ?? child.skills.reduce(0) { $0 + $1.level }
         let highest = child.skills.map(\.level).max() ?? 0
         let remaining = max(0, Balance.adulthoodSkillLevel - highest)
@@ -64,7 +68,11 @@ extension GameEngine {
     // D-419/D-420: a newborn enters the existing D-92 selection pool at
     // skill zero; do not pretend it necessarily displaces an older child.
     func queenWouldEndangerInvestedChild(home: World.House, strictness: QueenStrictness? = nil) -> Bool {
-        guard (strictness ?? world.strictness) == .extremelyStrict else { return false }
+        Self.queenWouldEndangerInvestedChild(world: world, home: home, strictness: strictness ?? world.strictness)
+    }
+
+    static func queenWouldEndangerInvestedChild(world: World, home: World.House, strictness: QueenStrictness) -> Bool {
+        guard strictness == .extremelyStrict else { return false }
         let homeChildren = world.people.filter { !$0.isDead && $0.homeID == home.id && $0.kind == .child }
         guard homeChildren.count >= Balance.strictChildLimit else { return false }
         let zeroSkill = homeChildren.filter { $0.skills.reduce(0) { $0 + $1.level } == 0 }

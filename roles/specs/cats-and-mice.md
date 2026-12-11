@@ -1,5 +1,9 @@
 # Cats and mice
 
+Cat coat colours and patterns vary and remain stable for the individual cat
+(D-514). The map derives the cosmetic appearance from the stable cat ID;
+it does not consume simulation randomness.
+
 **D-494/D-500:** The player may add a cat to a house for free, up to the
 existing limit of five per house, rename a cat and remove an individual cat.
 Automatic assignment and existing cat behaviour remain unchanged.

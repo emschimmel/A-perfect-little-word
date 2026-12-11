@@ -41,47 +41,69 @@ struct EntityEditor: View {
     let isWorker: Bool
     let currentName: String
     let appearance: BuildingAppearance?
+    var typeLabel: String? = nil
+    let close: () -> Void
     @State private var error: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Group {
-                if let appearance, isHouse {
+            if let appearance {
+                HStack(alignment: .top, spacing: 12) {
                     ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 12) {
-                            nameControls
-                            colorControls(appearance)
-                            appearanceMenus(appearance)
+                        HStack(alignment: .top, spacing: 12) {
+                            titleControls
+                            appearanceControls(appearance)
                         }
+                        .fixedSize(horizontal: true, vertical: false)
                         VStack(alignment: .leading, spacing: 8) {
-                            HStack(spacing: 12) {
-                                nameControls
-                                colorControls(appearance)
-                            }
-                            appearanceMenus(appearance)
+                            titleControls
+                            appearanceControls(appearance)
                         }
                     }
-                } else {
-                    HStack(spacing: 12) {
-                        nameControls
-                        if let appearance {
-                            colorControls(appearance)
-                            appearanceMenus(appearance)
-                        }
-                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    PopupCloseButton(action: close)
+                }
+            } else {
+                HStack(alignment: .top) {
+                    titleControls
+                    Spacer(minLength: 0)
+                    PopupCloseButton(action: close)
                 }
             }
-            .disabled(controller.isMock)
             if let error { Text(preferences.text(error)).font(.caption).foregroundStyle(.red) }
             if controller.isMock { Text(preferences.text("Aanpassen is niet beschikbaar voor voorbeelddata.")).font(.caption).foregroundStyle(.secondary) }
             if let message = controller.persistenceError { Text(message).font(.caption).foregroundStyle(.red) }
         }
     }
 
+    private func appearanceControls(_ appearance: BuildingAppearance) -> some View {
+        HStack(spacing: 12) {
+            colorControls(appearance)
+            appearanceMenus(appearance)
+        }
+        .disabled(!controller.canRenameVillage)
+        .fixedSize(horizontal: true, vertical: false)
+    }
+
     private var nameControls: some View {
-        EditableTableName(name: currentName, enabled: controller.canRenameVillage) {
+        EditableTableName(name: currentName, enabled: controller.canRenameVillage, singleLine: true) {
             controller.rename(id: id, name: $0, isWorker: isWorker).message
-        }.frame(width: 200, alignment: .leading)
+        }
+        .font(.title2.bold())
+        .frame(maxWidth: 250, alignment: .leading)
+        .fixedSize(horizontal: true, vertical: false)
+    }
+
+    private var titleControls: some View {
+        HStack(alignment: .top, spacing: 8) {
+            nameControls
+            if let typeLabel {
+                Text(typeLabel).foregroundStyle(.secondary)
+                    .font(.title2)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+        }
     }
 
     private func colorControls(_ appearance: BuildingAppearance) -> some View {
@@ -240,21 +262,23 @@ struct EntityDetails: View {
     private var snapshot: WorldSnapshot { controller.snapshot }
     @State private var floor = 0
     @State private var barn = false
+    @State private var focusedPersonID: ID?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text(title).font(.title2.bold())
-                if house != nil { Text(preferences.text("house")).foregroundStyle(.secondary) }
-                if let building { Text(preferences.text(building.type.rawValue)).foregroundStyle(.secondary) }
-                Spacer(); PopupCloseButton(action: close)
+            if let id, worker != nil || house != nil || building != nil, worker?.isDead != true {
+                EntityEditor(controller: controller, id: id, isWorker: worker != nil, currentName: title,
+                             appearance: house?.appearance ?? building?.appearance,
+                             typeLabel: house != nil ? preferences.text("house") : building.map { preferences.text($0.type.rawValue) },
+                             close: close)
+            } else {
+                HStack {
+                    Text(title).font(.title2.bold())
+                    Spacer(); PopupCloseButton(action: close)
+                }
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
-                    if let id, worker != nil || house != nil || building != nil, worker?.isDead != true {
-                        EntityEditor(controller: controller, id: id, isWorker: worker != nil, currentName: title,
-                                     appearance: house?.appearance ?? building?.appearance)
-                    }
                     if let building, building.type == .farmPlants || building.type == .farmAnimals {
                         farmHeader(building)
                     }
@@ -297,6 +321,7 @@ struct EntityDetails: View {
             let builder = BuildingInteriorBuilder(snapshot: snapshot, id: id, isSchool: building?.type == .school,
                                                   floor: 0, style: style)
             floor = builder.displayFloor(for: person) ?? 0
+            focusedPersonID = person.id
         }
     }
 
@@ -345,6 +370,10 @@ struct EntityDetails: View {
                 Text(index == 0 ? preferences.text("Begane grond") : "\(preferences.text("Verdieping")) \(index)").tag(index)
             }
         }.pickerStyle(.segmented)
+        if !isSchool && floor > 0 {
+            Text(preferences.language == .nl ? "Kamerindeling en slaapweergave zijn illustratief." : "Room assignments and sleeping poses are illustrative.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
         if isSchool && floor >= 0 {
             HStack {
                 ForEach(0..<3, id: \.self) { index in
@@ -354,9 +383,45 @@ struct EntityDetails: View {
                 }
             }
         }
-        BuildingInteriorScene(snapshot: snapshot, id: id, isSchool: isSchool, floor: max(-1, min(floor, floors - 1)), style: style) { target in
+        BuildingInteriorScene(snapshot: snapshot, id: id, isSchool: isSchool, floor: max(-1, min(floor, floors - 1)), style: style, focusedPersonID: focusedPersonID) { target in
             if (-1..<floors).contains(target) { floor = target }
         }.frame(height: 320).clipShape(RoundedRectangle(cornerRadius: 12))
+        if isSchool {
+            let builder = BuildingInteriorBuilder(snapshot: snapshot, id: id, isSchool: true, floor: floor, style: style)
+            let people = builder.listedPeople
+            DetailTablePanel(preferences.language == .nl ? "Aanwezig op school" : "People at school") {
+                if people.isEmpty {
+                    Text(preferences.language == .nl ? "Niemand aanwezig" : "Nobody present")
+                        .foregroundStyle(.secondary)
+                } else {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(people) { person in
+                            Button {
+                                guard let target = builder.displayFloor(for: person) else { return }
+                                focusedPersonID = person.id
+                                floor = target
+                            } label: {
+                                HStack {
+                                    Text(person.name).bold()
+                                    Text(preferences.text(person.activity.rawValue))
+                                    if person.activity == .studying, let skill = person.studyingSkill {
+                                        Text("· \(preferences.text(skill.rawValue))")
+                                    }
+                                    Spacer()
+                                    if let target = builder.displayFloor(for: person) {
+                                        Text(target == -1 ? preferences.text("Speeltuin") :
+                                             "\(preferences.text("Verdieping")) \(target) · \(preferences.language == .nl ? "illustratief" : "illustrative")")
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }.contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(builder.displayFloor(for: person) == nil)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     @ViewBuilder private func workerDetails(_ worker: WorkerView) -> some View {
@@ -452,17 +517,87 @@ struct EntityDetails: View {
         let market = snapshot.markets.first { $0.buildingID == building.id }
         let coop = snapshot.coops.first { $0.buildingID == building.id }
         let stallsTitle = preferences.language == .nl ? "Marktkramen" : "Market stalls"
-        let workTitle = preferences.language == .nl ? "Werk en activiteit" : "Work and activity"
+        let workTitle = coop == nil
+            ? (preferences.language == .nl ? "Werk en activiteit" : "Work and activity")
+            : detailText("Animals", preferences)
         return BuildingDetailTables {
-            DetailTablePanel(preferences.language == .nl ? "Gebouw" : "Building") {
-                buildingSummary(building, market: market)
+            if let coop {
+                VStack(alignment: .leading, spacing: 12) {
+                    DetailTablePanel(preferences.language == .nl ? "Gebouw" : "Building") {
+                        coopBuildingSummary(building)
+                    }
+                    DetailTablePanel(preferences.language == .nl ? "Eieren" : "Eggs") {
+                        coopSummary(coop)
+                    }
+                }
+            } else {
+                DetailTablePanel(preferences.language == .nl ? "Gebouw" : "Building") {
+                    buildingSummary(building, market: market)
+                }
             }
         } trailing: {
             if let market {
                 DetailTablePanel(stallsTitle) { marketStalls(market) }
+            } else if let coop {
+                DetailTablePanel(workTitle) { coopAnimals(coop) }
             } else {
                 DetailTablePanel(workTitle) {
-                    buildingActivity(building, coop: coop)
+                    buildingActivity(building)
+                }
+            }
+        }
+    }
+
+    private func coopBuildingSummary(_ building: BuildingView) -> some View {
+        Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 7) {
+            infoRow(preferences.text("Level"), "\(building.level)")
+            if building.status == .upgrading || building.status == .underConstruction {
+                infoRow(preferences.text("Status"), preferences.text(building.status.rawValue))
+            }
+            if let progress = building.upgradeProgress {
+                GridRow {
+                    Text(detailText("Upgrade progress", preferences)).foregroundStyle(.secondary)
+                    Text(progress, format: .percent.precision(.fractionLength(0)))
+                }
+            }
+            if let target = building.upgradeTargetLevel { infoRow(detailText("Upgrade target", preferences), "\(target)") }
+        }
+    }
+
+    private func coopSummary(_ coop: CoopView) -> some View {
+        Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 7) {
+            infoRow(detailText("Eggs laid today", preferences), DetailPresentation.value(coop.eggsLaidToday, preferences: preferences))
+            infoRow(detailText("Uncollected eggs", preferences), "\(coop.eggsUncollected)")
+            infoRow(detailText("Eggs incubating", preferences), DetailPresentation.value(coop.eggsIncubating, preferences: preferences))
+            if coop.animals.contains(where: \.isBroody) {
+                infoRow(detailText("Broody days left", preferences), "\(coop.broodyDaysLeft)")
+            }
+        }
+    }
+
+    private func coopAnimals(_ coop: CoopView) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            if coop.animals.isEmpty {
+                Text(detailText("No animals", preferences)).foregroundStyle(.secondary)
+            }
+            ForEach(Array(coop.animals.enumerated()), id: \.offset) { _, animal in
+                let position = animal.id.flatMap { id in snapshot.animals.first { $0.id == id }?.position }
+                let location: String = {
+                    guard let id = animal.id, id != 0, snapshot.schemaVersion >= 14 else {
+                        return detailText("Not available", preferences)
+                    }
+                    return preferences.language == .nl
+                        ? (position == nil ? "Binnen" : "Buiten")
+                        : (position == nil ? "Inside" : "Outside")
+                }()
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(detailText(DetailPresentation.animalType(animal), preferences)) \(animal.name) · \(location)")
+                    if animal.isBroody {
+                        Text(detailText("Broody", preferences)).font(.caption).foregroundStyle(.secondary)
+                    }
+                    if let mother = animal.motherName {
+                        Text("\(detailText("Mother", preferences)): \(mother)").font(.caption).foregroundStyle(.secondary)
+                    }
                 }
             }
         }
@@ -495,7 +630,7 @@ struct EntityDetails: View {
         infoRow(detailText("Produced today", preferences), DetailPresentation.productionText(building.producedToday, preferences: preferences))
     }
 
-    private func buildingActivity(_ building: BuildingView, coop: CoopView?) -> some View {
+    private func buildingActivity(_ building: BuildingView) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 7) {
                 workRows(building)
@@ -504,34 +639,6 @@ struct EntityDetails: View {
                     infoRow(detailText("Teachers", preferences), names(school.teacherIDs, empty: "No workers"))
                     infoRow(detailText("Pupils", preferences), names(school.pupilIDs, empty: "No residents"))
                     infoRow(detailText("Playground", preferences), names(school.playgroundIDs, empty: "No residents"))
-                }
-                if let coop {
-                    infoRow(detailText("Uncollected eggs", preferences), "\(coop.eggsUncollected)")
-                    infoRow(detailText("Eggs laid today", preferences), DetailPresentation.value(coop.eggsLaidToday, preferences: preferences))
-                    infoRow(detailText("Eggs incubating", preferences), DetailPresentation.value(coop.eggsIncubating, preferences: preferences))
-                    infoRow(detailText("Broody days left", preferences), "\(coop.broodyDaysLeft)")
-                    Divider()
-                    Text(detailText("Animals", preferences)).font(.headline).accessibilityAddTraits(.isHeader)
-                    if coop.animals.isEmpty {
-                        Text(detailText("No animals", preferences)).foregroundStyle(.secondary)
-                    }
-                    ForEach(Array(coop.animals.enumerated()), id: \.offset) { _, animal in
-                        GridRow {
-                            Text(detailText(DetailPresentation.animalType(animal), preferences))
-                                .foregroundStyle(.secondary)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(animal.name)
-                                if let mother = animal.motherName {
-                                    Text("\(detailText("Mother", preferences)): \(mother)")
-                                        .font(.caption).foregroundStyle(.secondary)
-                                }
-                                if animal.isBroody {
-                                    Text(detailText("Broody", preferences))
-                                        .font(.caption).foregroundStyle(.secondary)
-                                }
-                            }
-                        }
-                    }
                 }
             }
         }

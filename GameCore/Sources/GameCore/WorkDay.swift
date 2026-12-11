@@ -143,7 +143,7 @@ extension GameEngine {
                     world.people.filter { !$0.isDead && $0.homeID == house.id }.count >= Balance.houseCapacity(level: house.level)
                 } && world.queenWood >= costs.0 && world.queenIron >= costs.1 && world.queenStone >= costs.2
                 let target = home.level + 1
-                let upgrade = projectMaterials(level: target, skill: skill(person, .buildingEfficiency))
+                let upgrade = houseUpgradeMaterials(level: target, skill: skill(person, .buildingEfficiency))
                 let canStartUpgrade = home.level < Balance.maximumHouseLevel && householdWantsUpgrade(home) &&
                     home.budget >= target * Balance.constructionCoinsPerLevel && home.wood >= upgrade.0 &&
                     home.iron >= upgrade.1 && home.bricks >= upgrade.2

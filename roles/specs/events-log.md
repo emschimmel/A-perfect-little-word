@@ -53,6 +53,10 @@ the decision log before being added.
 - Each event has a stable ID, in-game day and clock time, type and structured
   facts. Preserve names as they were at the time as well as entity IDs, so a
   rename or removed entity does not erase historical meaning (D-204).
+- Building events record the building type at the time of the event. Completed
+  buildings can be opened from the log while they still exist. Older events may
+  lack a type; the current type, if available, is labelled as current rather
+  than asserted to be historical.
 - Keep all events for the lifetime of the game; no automatic deletion or
   maximum-day limit (D-209). Events are newest first; order same-time events by
   descending ID. Browse the full history, with pagination or incremental
@@ -86,13 +90,15 @@ the decision log before being added.
 
 ## Side notifications
 
-- For each newly emitted subscribed event, show a dismissible notification on
-  the right side of the app window, independently of the event-list filters.
-  It disappears two **real** seconds after it becomes visible (D-206).
-- Show at most three at once; queue the rest in event order, without dropping
-  or merging individual subscribed events. A queued notification's timer starts
-  only when displayed. Closing one immediately makes room for the next.
-  Pause and game speed do not stop or change notification timers.
+- Group newly emitted subscribed events by type in dismissible stacks on the
+  right, independently of the event-list filters (D-518). A stack shows its
+  count and can be expanded to inspect and dismiss individual notifications or
+  dismissed as a whole; the history retains every event.
+- Show at most three types at once; queue other types in first-arrival order.
+  Additional events join their visible type. A collapsed stack disappears two
+  **real** seconds after it appears, is collapsed, or receives another event.
+  An expanded stack stays visible until closed or collapsed. Dismissal makes
+  room for the next type. Pause and speed do not affect these timers.
 - Turning off a type immediately dismisses its visible notifications and
   removes its queued notifications; turning it on affects new events only.
   On switching games or quit/relaunch discard visible and queued notifications

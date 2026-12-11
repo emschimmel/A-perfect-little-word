@@ -15,6 +15,7 @@ public final class GameEngine {
     public init(world: World) {
         self.world = world
         migrateFarmTypes()
+        keepBroodingFamiliesInside()
         // Older saves can contain the superseded one-hour D-390 delay.
         let now = (world.day - 1) * Balance.minutesPerDay + world.minute
         for i in self.world.people.indices {
@@ -255,6 +256,18 @@ public final class GameEngine {
                     served.insert(world.people[index].id)
                 }
             }
+            if !isBreakfast && !residents.isEmpty {
+                let conditions = WorldCalendar.conditions(seed: world.seed, day: world.day, minute: world.minute)
+                // Independent deterministic stream: presentation must not change meal
+                // priority or any other gameplay randomness. The result is saved.
+                var choice = SplitMix64.derived(seed: world.seed ^ 0x4449_4E4E_4552, world.day,
+                                                Int(world.houses[houseIndex].id))
+                let location: DinnerLocation = Self.canDineOutside(conditions) && Bool.random(using: &choice)
+                    ? .garden : .diningRoom
+                world.houses[houseIndex].dinner = .init(
+                    day: world.day, location: location,
+                    servedPersonIDs: residents.map { world.people[$0].id }.filter { served.contains($0) })
+            }
         }
         reconcileFoodWageCredits()
         // Evaluate all deaths and notifications in stable worker ID order (D-397).
@@ -292,8 +305,14 @@ public final class GameEngine {
         }
     }
 
+    static func canDineOutside(_ conditions: WorldCalendar.Conditions) -> Bool {
+        conditions.temperature > Balance.dinnerOutdoorMinimumExclusiveCelsius &&
+            conditions.weather != .rain && conditions.weather != .storm
+    }
+
     func buildingFacts(_ building: World.Building) -> [EventFact] {
         [EventFact(key: "building", text: building.name, number: nil, entityID: building.id),
+         EventFact(key: "buildingType", text: building.type.rawValue, number: nil, entityID: nil),
          EventFact(key: "level", text: nil, number: building.level, entityID: nil)]
     }
 

@@ -303,6 +303,7 @@ import Testing
 
     @Test func maximumRiskBuysUpgradeBricksBeforeFood() throws {
         var w = fixture()
+        w.houses[1].level = 3
         let market = try #require(w.buildings.first { $0.type == .market })
         w.houses[1].food = 0; w.houses[1].budget = Balance.brickBasePrice + 2
         for i in [0, 1] {
@@ -505,6 +506,10 @@ import Testing
         engine.advance(minutes: Balance.minutesPerDay)
         // D-432: only one of the two unused markets collapses; the last stays.
         #expect(engine.world.buildings.filter { $0.type == .market }.count == 1)
+        #expect(engine.world.events.contains { event in
+            event.kind == .buildingCollapse &&
+            event.facts.contains { $0.key == "buildingType" && $0.text == BuildingType.market.rawValue }
+        })
         engine.advance(minutes: 3 * Balance.minutesPerDay)
         #expect(engine.world.buildings.filter { $0.type == .market }.count == 1)
         _ = first
@@ -1377,10 +1382,11 @@ import Testing
     }
     @Test func fullHouseBuysRawMaterialsAndBricksAndDeliversAfterSave() throws {
         var w = fixture()
+        w.houses[0].level = 3; w.houses[0].riskLevel = 6; w.generalRiskLevel = 6
         let market = try #require(w.buildings.first { $0.type == .market })
         w.minute = Balance.workStartMinute
         w.coopScheduledDay = w.day
-        w.houses[0].food = 30; w.houses[0].budget = 4000
+        w.houses[0].food = 30; w.houses[0].budget = 8000
         w.houses[1].food = 30; w.houses[1].wood = 0; w.houses[1].iron = 0; w.houses[1].bricks = 0
         w.people[0].position = market.position
         w.people[0].job = .init(kind: .errand, buildingID: nil, skill: 0)
@@ -1390,9 +1396,9 @@ import Testing
             w.people[i].job = .init(kind: .market, buildingID: market.id, skill: 1)
         }
         w.marketDay = .init(buildingID: market.id, closeMinute: Balance.dinnerMinute, offers: [
-            .init(sellerID: w.people[2].id, houseID: w.houses[1].id, resource: .wood, remaining: 25, price: 10),
-            .init(sellerID: w.people[2].id, houseID: w.houses[1].id, resource: .iron, remaining: 15, price: 10),
-            .init(sellerID: w.people[3].id, houseID: w.houses[1].id, resource: .luxury, remaining: 15, price: 300)
+            .init(sellerID: w.people[2].id, houseID: w.houses[1].id, resource: .wood, remaining: 41, price: 10),
+            .init(sellerID: w.people[2].id, houseID: w.houses[1].id, resource: .iron, remaining: 20, price: 10),
+            .init(sellerID: w.people[3].id, houseID: w.houses[1].id, resource: .luxury, remaining: 20, price: 300)
         ], queenArrival: nil, queenReturn: nil)
         let e = GameEngine(world: w)
         let need = try #require(e.upgradeShortfall(e.world.houses[0]))
@@ -1401,10 +1407,10 @@ import Testing
         #expect(e.world.people[0].carriedUpgradeIron == need.iron)
         #expect(e.world.people[0].carriedBricks == need.bricks)
         #expect(e.world.houses[0].wood == 0 && e.world.houses[0].iron == 0 && e.world.houses[0].bricks == 0)
-        #expect(e.world.houses[0].budget == 4000 - need.wood * 10 - need.iron * 10 - need.bricks * 300)
+        #expect(e.world.houses[0].budget == 8000 - need.wood * 10 - need.iron * 10 - need.bricks * 300)
         #expect(e.world.marketDay?.offers.map(\.sold) == [need.wood, need.iron, need.bricks])
-        #expect(e.snapshot.resourceTotals.first { $0.resource == .wood }?.amount == 25)
-        #expect(e.snapshot.resourceTotals.first { $0.resource == .iron }?.amount == 15)
+        #expect(e.snapshot.resourceTotals.first { $0.resource == .wood }?.amount == 41)
+        #expect(e.snapshot.resourceTotals.first { $0.resource == .iron }?.amount == 20)
         let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(e.world)))
         e.advance(minutes: 60); restored.advance(minutes: 60)
         #expect(e.world.houses[0].wood == need.wood && e.world.houses[0].iron == need.iron && e.world.houses[0].bricks == need.bricks)
@@ -1498,6 +1504,7 @@ import Testing
     }
     @Test func brickmakerBuysAndCarriesStoneUntilHome() throws {
         var w = fixture()
+        w.houses[0].level = 3; w.houses[0].riskLevel = 6; w.generalRiskLevel = 6
         let market = try #require(w.buildings.first { $0.type == .market })
         w.minute = Balance.workStartMinute
         w.coopScheduledDay = w.day

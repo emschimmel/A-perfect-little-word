@@ -388,6 +388,11 @@ import Testing
         let earnedBeforeCollapse = engine.world.queenEarned
         engine.updateVacantHouses()
         #expect(!engine.world.houses.contains { $0.id == houseID })
+        #expect(engine.world.events.contains { event in
+            event.kind == .buildingCollapse &&
+            event.facts.contains { $0.key == "building" && $0.entityID == houseID } &&
+            event.facts.contains { $0.key == "buildingType" && $0.text == BuildingType.house.rawValue }
+        })
         #expect(engine.world.queenEarned == earnedBeforeCollapse)
         let cat = engine.world.cats.first { $0.id == catID }!
         #expect(cat.position == entrance)

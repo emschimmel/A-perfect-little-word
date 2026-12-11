@@ -24,6 +24,9 @@ specifications.
 ## Closed questions (D-398)
 - Wild animal visual varieties and their distribution are presentation only;
   the replenishment rules stay D-62/D-69.
+- D-513: wildlife should not be visible within the village. The map hides
+  gatherable wildlife within the bounding rectangle of roads and buildings;
+  this does not move animals or implement simulated fleeing from people.
 - Chicken details: [chickens.md](chickens.md) (D-395).
 
 ## Needed data-contract fields

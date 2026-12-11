@@ -23,19 +23,30 @@ struct WorkplaceInteriorPopup: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(building?.name ?? building.map { preferences.text($0.type.rawValue) } ?? preferences.text("Details")).font(.title2.bold())
-                Spacer()
-                PopupCloseButton { dismiss() }
+            if let building {
+                EntityEditor(controller: controller, id: building.id, isWorker: false,
+                             currentName: building.name ?? preferences.text(building.type.rawValue),
+                             appearance: building.appearance,
+                             typeLabel: preferences.text(building.type.rawValue), close: { dismiss() })
+            } else {
+                HStack {
+                    Text(preferences.text("Details")).font(.title2.bold())
+                    Spacer()
+                    PopupCloseButton { dismiss() }
+                }
             }
             if let building {
                 HStack {
                     Text("\(preferences.text("Level")) \(building.level) · \(preferences.text(building.status.rawValue))")
-                    if [.woodGathererOffice, .ironGathererOffice, .stoneGathererOffice, .huntingOffice].contains(building.type) {
+                    if [.woodGathererOffice, .ironGathererOffice, .stoneGathererOffice, .huntingOffice,
+                        .woodWorker, .stoneMasonry, .forge].contains(building.type) {
                         let output = building.producedToday.map { amounts in
                             amounts.map { "\(preferences.text($0.resource.rawValue)) \($0.amount)" }.joined(separator: " · ")
                         }
-                        Text("· \(text("Collected today", "Vandaag verzameld")): \(output.flatMap { $0.isEmpty ? nil : $0 } ?? "—")")
+                        let label = [.woodWorker, .stoneMasonry, .forge].contains(building.type)
+                            ? text("Produced today", "Vandaag geproduceerd")
+                            : text("Collected today", "Vandaag verzameld")
+                        Text("· \(label): \(output.flatMap { $0.isEmpty ? nil : $0 } ?? "—")")
                     }
                     Spacer()
                     if building.type == .farmAnimals {
@@ -47,6 +58,15 @@ struct WorkplaceInteriorPopup: View {
                 }.font(.caption)
                 WorkplaceInteriorScene(snapshot: snapshot, id: id, barn: barn, style: style) { barn = $0 }
                     .frame(minHeight: 320).clipShape(RoundedRectangle(cornerRadius: 12))
+                if building.type == .farmAnimals {
+                    Text(text("Animals are illustrative; individual livestock is not tracked in the snapshot.",
+                              "De dieren zijn illustratief; individuele boerderijdieren staan niet in de snapshot."))
+                        .font(.caption).foregroundStyle(.secondary)
+                } else if [.woodWorker, .stoneMasonry, .forge].contains(building.type) {
+                    Text(text("Workshop objects are decorative, not a stock display.",
+                              "Werkplaatsvoorwerpen zijn decoratief en tonen geen voorraad."))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 ScrollView {
                     VStack(alignment: .leading, spacing: 4) {
                         if let coop {
@@ -120,10 +140,14 @@ struct WorkplaceInteriorBuilder {
         let dark = snapshot.dayProgress < 7.0 / 24 || snapshot.dayProgress >= 19.0 / 24
         box(root, "floor", 12, 0.3, 8, 0, -0.15, 0, outside ? "#9fc886" : (building.type == .chickenCoop ? "#dfc384" : "#c69b75"))
         if !outside {
-            box(root, "backWall", 12, 4, 0.2, 0, 2, -4, "#ecdcc4")
+            for (x, width): (Float, CGFloat) in [(-5.3, 1.4), (-2, 2.8), (2, 2.8), (5.3, 1.4)] {
+                box(root, "backWall", width, 4, 0.2, x, 2, -4, "#ecdcc4")
+            }
             box(root, "sideWall", 0.2, 4, 8, -6, 2, 0, "#decbb1")
             for x: Float in [-4, 0, 4] {
-                box(root, "window", 1.2, 1, 0.08, x, 2.8, -3.86, dark ? "#273957" : "#b9e3f5")
+                box(root, "backWall", 1.2, 2.3, 0.2, x, 1.15, -4, "#ecdcc4")
+                box(root, "backWall", 1.2, 0.7, 0.2, x, 3.65, -4, "#ecdcc4")
+                box(root, "window", 1.2, 1, 0.08, x, 2.8, -4, dark ? "#273957" : "#b9e3f5")
                 let lamp = box(root, "lamp", 0.45, 0.16, 0.45, x, 3.65, -1.5, dark ? "#ffdc86" : "#eee1c5")
                 if dark {
                     lamp.geometry?.firstMaterial?.emission.contents = Palette.color("#9c6722")
@@ -152,14 +176,16 @@ struct WorkplaceInteriorBuilder {
         if !outside && building.type != .farmAnimals { exitDoor(root) }
         if !outside {
             let people = snapshot.workers.filter { !$0.isDead && $0.position == nil && $0.insideBuildingID == id }
-            for (index, person) in people.enumerated() { figure(root, person: person, index: index) }
+            for (index, person) in people.enumerated() {
+                figure(root, person: person, index: index, farmer: building.type == .farmAnimals)
+            }
         }
         if outside && (building.type == .farmPlants || building.type == .farmAnimals) {
             let farmers = snapshot.workers.filter {
                 !$0.isDead && $0.workplaceID == id && $0.activity == .farming &&
                     $0.position == building.position && $0.route.isEmpty
             }
-            for (index, farmer) in farmers.enumerated() { figure(root, person: farmer, index: index) }
+            for (index, farmer) in farmers.enumerated() { figure(root, person: farmer, index: index, farmer: true) }
         }
         if (!outside || building.type == .farmPlants) && QueenNavigationDestination.isInside(id, in: snapshot) {
             BuildingInteriorBuilder.addVisitingQueen(to: root)
@@ -311,22 +337,88 @@ struct WorkplaceInteriorBuilder {
         head.eulerAngles.z = -0.12
     }
     private func workshop(_ root: SCNNode, type: BuildingType) {
-        box(root, "workbench", 3, 0.18, 1.1, -1, 0.8, -2, "#a97952")
-        box(root, "materialPile", 1.3, 0.6, 1, 3.5, 0.3, -2.5, type == .woodWorker ? "#a67850" : "#999da1")
-        box(root, "toolShelf", 2.5, 0.15, 0.45, -3.8, 2.1, -3.6, "#8d6949")
-        for i in 0..<3 {
-            box(root, "shelfTool", 0.12, 0.55, 0.12, -4.5 + Float(i) * 0.55, 2.45, -3.55, "#687784")
+        box(root, "workbench", 3.2, 0.18, 1.25, -1, 0.85, -2, "#a97952")
+        for x: Float in [-2.3, 0.3] {
+            for z: Float in [-2.45, -1.55] {
+                box(root, "benchLeg", 0.16, 0.8, 0.16, x, 0.4, z, "#795138")
+            }
         }
-        box(root, "workshopCrate", 1, 0.8, 0.8, 4.4, 0.4, 1.4, "#a77a4e")
+        box(root, "benchBrace", 2.7, 0.12, 0.12, -1, 0.28, -1.55, "#795138")
+        box(root, "toolBoard", 2.5, 1.25, 0.12, -3.8, 2.05, -3.75, "#a57b55")
+        box(root, "toolShelf", 2.6, 0.14, 0.45, -3.8, 1.35, -3.55, "#80583d")
+        for x: Float in [-4.6, -3.9, -3.2] {
+            box(root, "toolHandle", 0.1, 0.68, 0.1, x, 2.02, -3.58, "#795138")
+            box(root, "toolHead", 0.34, 0.12, 0.14, x, 2.35, -3.54, "#687784")
+        }
+        box(root, "workshopCrate", 1, 0.8, 0.8, 4.7, 0.4, 1.5, "#a77a4e")
+        for y: Float in [0.2, 0.6] {
+            box(root, "crateSlat", 1.02, 0.07, 0.06, 4.7, y, 1.92, "#d0a578")
+        }
         switch type {
         case .woodWorker:
-            box(root, "chairInProgress", 0.7, 0.55, 0.7, -1, 1.2, -2, "#d2ad71")
+            for i in 0..<4 {
+                box(root, "timberPlank", 1.8, 0.16, 0.45, 3.8, 0.1 + Float(i) * 0.18, -2.6, "#bf9567")
+            }
+            box(root, "chairSeat", 0.75, 0.12, 0.65, -1, 1.18, -2, "#d2ad71")
+            for x: Float in [-1.28, -0.72] {
+                for z: Float in [-2.22, -1.78] {
+                    box(root, "chairLeg", 0.1, 0.4, 0.1, x, 0.98, z, "#aa7949")
+                }
+                box(root, "chairBackPost", 0.1, 0.65, 0.1, x, 1.48, -2.22, "#aa7949")
+            }
+            box(root, "chairBack", 0.65, 0.2, 0.1, -1, 1.7, -2.22, "#d2ad71")
+            box(root, "handSawBlade", 0.9, 0.07, 0.25, -2, 0.99, -1.75, "#b4c0c2")
+            box(root, "handSawGrip", 0.18, 0.16, 0.3, -2.5, 1.02, -1.75, "#744d32")
+            box(root, "woodPlane", 0.48, 0.17, 0.25, 0.05, 1.03, -1.85, "#674b38")
+            box(root, "finishedStoolSeat", 0.85, 0.13, 0.7, 3.1, 0.72, 0.25, "#d2ad71")
+            for x: Float in [2.8, 3.4] {
+                for z: Float in [0.02, 0.48] {
+                    box(root, "finishedStoolLeg", 0.1, 0.65, 0.1, x, 0.34, z, "#a8794e")
+                }
+            }
         case .stoneMasonry:
-            box(root, "kiln", 1.4, 1.8, 1.1, 1.6, 0.9, -3, "#b47d67")
-            box(root, "bricks", 0.8, 0.25, 0.5, -1, 1.1, -2, "#bd6f5f")
+            for i in 0..<4 {
+                box(root, "stoneBlock", 0.85, 0.45, 0.7, 3.5 + Float(i % 2) * 0.9,
+                    0.23 + Float(i / 2) * 0.47, -2.5, i.isMultiple(of: 2) ? "#bcb7aa" : "#a8a89f")
+            }
+            box(root, "kilnBody", 1.7, 2, 1.25, 1.6, 1, -3.05, "#b47d67")
+            box(root, "kilnOpening", 0.95, 0.9, 0.06, 1.6, 0.64, -2.4, "#4f3832")
+            box(root, "kilnEmbers", 0.75, 0.18, 0.06, 1.6, 0.32, -2.36, "#e78947")
+            box(root, "kilnChimney", 0.65, 0.75, 0.65, 1.6, 2.3, -3.05, "#8e6456")
+            for row in 0..<2 {
+                for col in 0..<3 {
+                    box(root, "finishedBrick", 0.46, 0.22, 0.36, -1.65 + Float(col) * 0.49,
+                        1.05 + Float(row) * 0.23, -2.1, "#bd6f5f")
+                }
+            }
+            box(root, "stoneChisel", 0.1, 0.1, 0.7, 0.05, 1.0, -1.85, "#96a1a1")
+            box(root, "masonMalletHandle", 0.12, 0.09, 0.55, -2.15, 1.0, -1.8, "#8a6040")
+            box(root, "masonMalletHead", 0.35, 0.2, 0.18, -2.15, 1.05, -2.05, "#775441")
         case .forge:
-            box(root, "anvil", 1.1, 0.4, 0.6, -1, 1.1, -2, "#586676")
-            box(root, "tools", 0.8, 0.1, 0.2, 0, 0.95, -2, "#9ba6ab")
+            for i in 0..<3 {
+                box(root, "ironIngot", 0.95, 0.2, 0.45, 3.8, 0.12 + Float(i) * 0.22, -2.6, "#777f87")
+            }
+            box(root, "forgeHearth", 1.7, 0.9, 1.3, 1.6, 0.45, -3.0, "#77736e")
+            box(root, "forgeCoals", 1.25, 0.12, 0.85, 1.6, 0.94, -2.95, "#4e3530")
+            for x: Float in [1.2, 1.6, 2.0] {
+                let ember = box(root, "forgeEmber", 0.24, 0.18, 0.22, x, 1.04, -2.9, "#f18a43")
+                ember.geometry?.firstMaterial?.emission.contents = Palette.color("#7d2814")
+            }
+            box(root, "forgeHood", 1.8, 0.45, 1.3, 1.6, 2.15, -3.0, "#595e63")
+            box(root, "forgeChimney", 0.65, 1, 0.65, 1.6, 2.85, -3.0, "#595e63")
+            box(root, "anvilBase", 0.65, 0.26, 0.5, -1, 1.03, -2, "#586676")
+            box(root, "anvilWaist", 0.55, 0.25, 0.42, -1, 1.25, -2, "#586676")
+            box(root, "anvilFace", 1.15, 0.16, 0.6, -1, 1.45, -2, "#8d9ba4")
+            let horn = SCNNode(geometry: SCNCone(topRadius: 0, bottomRadius: 0.23, height: 0.55))
+            horn.name = "anvilHorn"; horn.position = SCNVector3(-1.83, 1.4, -2)
+            horn.eulerAngles.z = -.pi / 2; horn.geometry?.firstMaterial?.diffuse.contents = Palette.color("#8d9ba4")
+            root.addChildNode(horn)
+            box(root, "hammerHandle", 0.1, 0.1, 0.55, 0.1, 1.0, -1.8, "#a2764c")
+            box(root, "hammerHead", 0.35, 0.2, 0.16, 0.1, 1.05, -2.05, "#85939c")
+            for x: Float in [3.0, 3.3, 3.6] {
+                box(root, "finishedIronTool", 0.12, 0.65, 0.12, x, 0.35, 0.25, "#8a969d")
+                box(root, "finishedIronToolHead", 0.3, 0.12, 0.15, x, 0.7, 0.25, "#abb8bd")
+            }
         default: break
         }
     }
@@ -348,33 +440,32 @@ struct WorkplaceInteriorBuilder {
             box(root, "nestStraw", 1.16, 0.08, 0.85, x, 0.3, -2.97, "#edcf83")
         }
         if let coop = snapshot.coops.first(where: { $0.buildingID == id }) {
-            for i in 0..<min(coop.eggsUncollected, 12) {
+            let incubating = min(coop.eggsUncollected, max(0, coop.eggsIncubating ?? 0))
+            for i in 0..<min(coop.eggsUncollected - incubating, 12) {
                 let egg = SCNNode(geometry: SCNSphere(radius: 0.1))
                 egg.name = "egg"; egg.geometry?.firstMaterial?.diffuse.contents = Palette.color("#fff9e9")
                 egg.scale = SCNVector3(0.8, 1.1, 0.8)
                 let nestX = -4.6 + Float(i % 4) * 1.65
                 let offset = Float(i / 4) * 0.2
-                egg.position = SCNVector3(nestX + offset, 0.42, -2.7)
+                egg.position = SCNVector3(nestX + offset, 0.45, -2.9)
                 root.addChildNode(egg)
             }
             let broodyCount = coop.animals.filter { $0.isBroody && !$0.isChick && !$0.isRooster }.count
-            if broodyCount > 0, let incubating = coop.eggsIncubating {
+            if broodyCount > 0 {
                 for i in 0..<min(incubating, 12) {
                     let egg = SCNNode(geometry: SCNSphere(radius: 0.1))
                     egg.name = "incubatingEgg"; egg.geometry?.firstMaterial?.diffuse.contents = Palette.color("#fff4d8")
                     egg.scale = SCNVector3(0.8, 1.1, 0.8)
                     let nest = i % min(broodyCount, 4)
-                    egg.position = SCNVector3(-4.48 + Float(nest) * 1.65 + Float(i / min(broodyCount, 4)) * 0.16, 0.42, -2.55)
+                    egg.position = SCNVector3(-4.48 + Float(nest) * 1.65 + Float(i / min(broodyCount, 4)) * 0.16, 0.45, -2.9)
                     root.addChildNode(egg)
                 }
             }
         }
         for y: Float in [1.4, 2.2] { box(root, "roost", 10.1, 0.14, 0.16, 0, y, -0.75, "#795339") }
         for x: Float in [-5.1, 5.1] { box(root, "roostPost", 0.18, 2.25, 0.18, x, 1.12, -0.75, "#96744f") }
-        box(root, "feedTrough", 2, 0.35, 0.6, -2, 0.2, 1.5, "#b88d5e")
-        box(root, "feed", 1.8, 0.04, 0.42, -2, 0.4, 1.5, "#e8c66d")
-        box(root, "waterTrough", 1.3, 0.35, 0.6, 2, 0.2, 1.5, "#8ab5c7")
-        box(root, "water", 1.1, 0.04, 0.42, 2, 0.4, 1.5, "#d5eff6")
+        trough(root, name: "feedTrough", x: -2, z: 1.5, contents: "#e8c66d")
+        trough(root, name: "waterTrough", x: 2, z: 1.5, contents: "#d5eff6")
         box(root, "hayBale", 1.4, 0.65, 0.8, 4.7, 0.33, -2.75, "#e4c274")
         for dx: Float in [-0.38, 0.38] {
             box(root, "hayBaleTie", 0.06, 0.68, 0.83, 4.7 + dx, 0.34, -2.75, "#ad884e")
@@ -459,23 +550,66 @@ struct WorkplaceInteriorBuilder {
     }
 
     private func trough(_ root: SCNNode, name: String, x: Float, z: Float, contents: String) {
-        let trough = box(root, name, 1.6, 0.4, 0.7, x, 0.24, z, "#a8794e")
-        box(trough, "contents", 1.4, 0.05, 0.52, 0, 0.22, 0, contents)
+        let trough = SCNNode(); trough.name = name; trough.position = SCNVector3(x, 0.24, z); root.addChildNode(trough)
+        box(trough, "troughBottom", 1.6, 0.1, 0.7, 0, -0.15, 0, "#a8794e")
+        for side: Float in [-0.3, 0.3] {
+            box(trough, "troughSide", 1.6, 0.4, 0.1, 0, 0, side, "#a8794e")
+        }
+        for end: Float in [-0.75, 0.75] {
+            box(trough, "troughEnd", 0.1, 0.4, 0.7, end, 0, 0, "#a8794e")
+        }
+        box(trough, "contents", 1.4, 0.05, 0.5, 0, 0.06, 0, contents)
         for offset: Float in [-0.6, 0.6] {
             box(trough, "troughLeg", 0.13, 0.23, 0.13, offset, -0.23, 0, "#80583d")
         }
     }
-    private func figure(_ root: SCNNode, person: WorkerView, index: Int) {
+    private func figure(_ root: SCNNode, person: WorkerView, index: Int, farmer: Bool) {
         let group = SCNNode(); group.name = "occupant:\(person.id)"; group.position = SCNVector3(Float(index % 8) * 0.7 - 2.5, 0, 1.5 + Float(index / 8) * 0.6); root.addChildNode(group)
         if person.kind == .child { group.scale = SCNVector3(0.75, 0.75, 0.75) }
-        box(group, "body", 0.4, 0.7, 0.3, 0, 0.35, 0, "#5b8def")
+        if farmer {
+            for x: Float in [-0.13, 0.13] {
+                box(group, "farmerLeg", 0.16, 0.35, 0.2, x, 0.18, 0, "#5d6951")
+                box(group, "farmerBoot", 0.19, 0.12, 0.3, x, 0.06, 0.05, "#624633")
+                box(group, "farmerArm", 0.14, 0.43, 0.17, x * 2.15, 0.6, 0, "#e9c39d")
+            }
+            box(group, "farmerBody", 0.46, 0.48, 0.3, 0, 0.58, 0, "#698e59")
+            box(group, "farmerApron", 0.3, 0.4, 0.04, 0, 0.52, 0.17, "#d0ae77")
+            cylinder(group, "strawHatBrim", 0.34, 0.06, 0, 1.16, 0, "#d7b76c")
+            cylinder(group, "strawHatCrown", 0.2, 0.15, 0, 1.25, 0, "#e5cb85")
+            box(group, "hatBand", 0.38, 0.045, 0.39, 0, 1.19, 0, "#866a43")
+        } else {
+            box(group, "body", 0.4, 0.7, 0.3, 0, 0.35, 0, "#5b8def")
+            for x: Float in [-1, 1] {
+                box(group, "arm", 0.14, 0.45, 0.16, x * 0.28, 0.48, 0, "#5b8def")
+                box(group, "hand", 0.13, 0.12, 0.14, x * 0.28, 0.19, 0, "#f0c9a6")
+                box(group, "leg", 0.15, 0.29, 0.19, x * 0.11, 0.15, 0, "#665d70")
+                box(group, "shoe", 0.17, 0.09, 0.26, x * 0.11, 0.05, 0.04, "#493d43")
+            }
+        }
         let head = SCNNode(geometry: SCNSphere(radius: 0.22)); head.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f0c9a6")
         head.position = SCNVector3(0, 0.9, 0); group.addChildNode(head)
+        if !farmer {
+            let hair = SCNNode(geometry: SCNSphere(radius: 0.22))
+            hair.name = "hair"; hair.geometry?.firstMaterial?.diffuse.contents = Palette.color("#765343")
+            hair.scale = SCNVector3(1, 0.4, 1)
+            hair.position = SCNVector3(0, 1.08, -0.03); group.addChildNode(hair)
+        }
+        for x: Float in [-0.08, 0.08] {
+            box(group, "eye", 0.045, 0.05, 0.025, x, 0.93, 0.2, "#41352d")
+        }
+        box(group, "smile", 0.1, 0.025, 0.025, 0, 0.84, 0.216, "#ad7065")
     }
     private func birdFigure(_ root: SCNNode, bird: CoopAnimalView, position: SCNVector3, sitting: Bool) {
         guard let id = bird.id else { return }
         let group = SCNNode(); group.name = "bird:\(id)"
         group.position = position
+        let minute = Double(snapshot.day) * 1440 + snapshot.dayProgress * 1440
+        let phase = minute * 0.3 + Double(id % 31)
+        if !sitting && position.y == 0 {
+            group.position.x += CGFloat(0.18 * sin(phase * 0.7))
+            group.position.z += CGFloat(0.18 * sin(phase))
+            group.eulerAngles.y = CGFloat(atan2(0.7 * cos(phase * 0.7), cos(phase)))
+        }
         if bird.isChick { group.scale = SCNVector3(0.65, 0.65, 0.65) }
         root.addChildNode(group)
         let color = bird.isChick ? "#ffdf70" : (bird.isRooster ? "#fff6e8" : "#f8eee0")
@@ -487,12 +621,13 @@ struct WorkplaceInteriorBuilder {
         head.name = "birdHead"
         head.geometry?.firstMaterial?.diffuse.contents = Palette.color(color)
         let headY: Float = sitting ? 0.49 : 0.69
-        head.position = SCNVector3(0, headY, 0.32); group.addChildNode(head)
-        box(group, "beak", 0.14, 0.1, 0.16, 0, headY - 0.04, 0.53, "#e9a43e")
+        let headMovement: Float = !sitting && position.y == 0 ? Float(max(0, sin(phase * 1.8)) * 0.12) : 0
+        head.position = SCNVector3(0, headY - headMovement, 0.32); group.addChildNode(head)
+        box(group, "beak", 0.14, 0.1, 0.16, 0, headY - 0.04 - headMovement, 0.53, "#e9a43e")
         for x: Float in [-0.15, 0.15] {
             let eye = SCNNode(geometry: SCNSphere(radius: 0.035)); eye.name = "eye"
             eye.geometry?.firstMaterial?.diffuse.contents = Palette.color("#302a27")
-            eye.position = SCNVector3(x, headY + 0.035, 0.44); group.addChildNode(eye)
+            eye.position = SCNVector3(x, headY + 0.035 - headMovement, 0.44); group.addChildNode(eye)
             let wing = SCNNode(geometry: SCNSphere(radius: 0.19)); wing.name = "wing"
             wing.geometry?.firstMaterial?.diffuse.contents = Palette.color(bird.isChick ? "#f4cc58" : "#e4d3bc")
             wing.scale = SCNVector3(0.35, 0.8, 1.25)
@@ -503,7 +638,7 @@ struct WorkplaceInteriorBuilder {
             for i in 0..<(bird.isRooster ? 3 : 2) {
                 let comb = SCNNode(geometry: SCNSphere(radius: bird.isRooster ? 0.09 : 0.055))
                 comb.name = "comb"; comb.geometry?.firstMaterial?.diffuse.contents = Palette.color(bird.isRooster ? "#d8463d" : "#e98578")
-                comb.position = SCNVector3(0, headY + 0.2 + Float(i % 2) * 0.04, 0.22 + Float(i) * 0.1); group.addChildNode(comb)
+                comb.position = SCNVector3(0, headY - headMovement + 0.2 + Float(i % 2) * 0.04, 0.22 + Float(i) * 0.1); group.addChildNode(comb)
             }
             let tail = box(group, "tail", 0.2, bird.isRooster ? 0.5 : 0.25, 0.22, 0, sitting ? 0.43 : 0.62, -0.36, bird.isRooster ? "#36835b" : "#e9d8c0")
             tail.eulerAngles.x = -0.5
@@ -511,7 +646,7 @@ struct WorkplaceInteriorBuilder {
             // A small tuft and warm beak keep chicks legible against the straw.
             for dx: Float in [-0.08, 0, 0.08] {
                 let tuft = SCNNode(geometry: SCNSphere(radius: 0.07))
-                tuft.name = "chickTuft"; tuft.position = SCNVector3(dx, headY + 0.18, 0.32)
+                tuft.name = "chickTuft"; tuft.position = SCNVector3(dx, headY - headMovement + 0.18, 0.32)
                 tuft.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f4c84f"); group.addChildNode(tuft)
             }
         }
