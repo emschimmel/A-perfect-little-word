@@ -181,6 +181,16 @@ struct CastlePopup: View {
                 Text("\(preferences.text("Schatkisten")): \(treasury.chestCount) · \(preferences.text("Totale inkomsten")): \(snapshot.queen.moneyEarnedTotal) \(preferences.text("munten"))")
                     .font(.caption).foregroundStyle(.secondary)
             }
+            if room == .throneRoom {
+                Text(preferences.language == .nl ? "Het publiek is decoratief en bestaat niet uit gesimuleerde bewoners."
+                     : "The audience is decorative and does not represent simulated residents.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            if room == .staffQuarters {
+                Text(preferences.language == .nl ? "De kamerindeling is illustratief en niet aan personeel toegewezen."
+                     : "The room layout is illustrative and not assigned to staff.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Text(preferences.text("Klik op een deur of trap, of kies hieronder:")).font(.caption).foregroundStyle(.secondary)
             ScrollView(.horizontal) {
                 HStack {
@@ -569,6 +579,23 @@ struct CastleInteriorBuilder {
         }
         return group
     }
+    private func castlePlant(_ root: SCNNode, x: Float, z: Float) {
+        let pot = SCNNode(geometry: SCNCone(topRadius: 0.28, bottomRadius: 0.19, height: 0.46))
+        pot.name = "castlePlantPot"
+        pot.geometry?.firstMaterial?.diffuse.contents = Palette.color("#bd8b59")
+        pot.position = SCNVector3(x, 0.23, z)
+        root.addChildNode(pot)
+        for index in 0..<7 {
+            let angle = Float(index) * 2.4
+            let leaf = SCNNode(geometry: SCNSphere(radius: 0.26))
+            leaf.name = "castlePlantLeaf"
+            leaf.geometry?.firstMaterial?.diffuse.contents = Palette.color(index.isMultiple(of: 2) ? "#4e8753" : "#79aa69")
+            leaf.scale = SCNVector3(0.55, 1.15, 0.35)
+            leaf.position = SCNVector3(x + cos(angle) * 0.2, 0.68 + Float(index % 3) * 0.15, z + sin(angle) * 0.2)
+            leaf.eulerAngles.z = CGFloat(cos(angle)) * 0.45
+            root.addChildNode(leaf)
+        }
+    }
     private func decorate(_ root: SCNNode, dark: Bool) {
         switch room {
         case .throneRoom:
@@ -578,6 +605,17 @@ struct CastleInteriorBuilder {
             for x: Float in [-0.55, 0.55] {
                 box(root, 0.13, 0.6, 0.85, x, 0.7, -2.55, "#d5ad50")
                 box(root, 0.16, 0.16, 0.16, x, 1.08, -2.85, "#efd279")
+            }
+            box(root, 2.7, 0.09, 3.2, 0, 0.07, -0.5, "#a23956").name = "throneCarpet"
+            for x: Float in [-3.6, 3.6] {
+                castlePlant(root, x: x, z: -3.1)
+                box(root, 0.75, 1.65, 0.08, x, 2.7, -3.82, "#923c59").name = "throneBanner"
+                box(root, 0.9, 0.1, 0.12, x, 3.57, -3.76, "#e5bf61")
+            }
+            for (index, x): (Int, Float) in [-3.0, -2.1, 2.1, 3.0].enumerated() {
+                let guest = figure(root, x: x, z: 0.1, clothes: ["#6b729f", "#9d647c", "#668678", "#aa8459"][index], crown: false)
+                guest.name = "decorativeAudience"
+                guest.eulerAngles.y = .pi
             }
         case .kitchen:
             box(root, 3.4, 0.8, 1.0, 0, 0.4, -2.8, "#95745b")
@@ -592,6 +630,18 @@ struct CastleInteriorBuilder {
             box(root, 0.8, 0.08, 0.08, 3.3, 0.83, -2.32, "#c8b38a")
             box(root, 1.1, 1.8, 0.9, -4.7, 0.9, -3.0, "#dce6e9").name = "kitchenPantry"
             box(root, 0.08, 1.6, 0.08, -4.3, 0.9, -2.49, "#9aa9ab")
+            for x: Float in [-0.8, 0, 0.8] {
+                let pot = SCNNode(geometry: SCNCylinder(radius: 0.2, height: 0.22))
+                pot.name = "kitchenCookingPot"
+                pot.geometry?.firstMaterial?.diffuse.contents = Palette.color("#62666a")
+                pot.position = SCNVector3(x, 1.12, -2.8)
+                root.addChildNode(pot)
+                box(root, 0.56, 0.06, 0.08, x, 1.19, -2.8, "#45494d")
+            }
+            for x: Float in [2.4, 2.8, 3.2] {
+                box(root, 0.07, 0.55, 0.07, x, 2.4, -3.72, "#a6abb0").name = "kitchenUtensil"
+                box(root, 0.18, 0.16, 0.08, x, 2.1, -3.7, "#c1c6c7")
+            }
         case .diningHall:
             for (x, z): (Float, Float) in [(-5.1, -3.0), (-4.2, -3.15), (4.2, -3.15), (5.1, -3.0),
                                             (-5.1, 0.6), (5.1, 0.6)] {
@@ -797,12 +847,20 @@ struct CastleInteriorBuilder {
                 box(root, 0.7, 0.65, 0.65, x, 0.33, -2.6, "#8f5b50")
                 box(root, 0.12, 0.35, 0.12, x, 0.83, -2.6, "#ecd6a5")
             }
+            for (x, z): (Float, Float) in [(-4.6, -3.0), (4.6, -3.0), (-4.6, 0.1), (4.6, 0.1)] {
+                castlePlant(root, x: x, z: z)
+            }
         case .staffQuarters:
             for index in 0..<8 {
                 let x = Float(index) * 1.3 - 4.55
                 box(root, 1.1, 0.35, 1.5, x, 0.2, -2.3, "#8f725a").name = "staffBed:\(index)"
                 box(root, 0.9, 0.15, 1.25, x, 0.45, -2.3, "#d0c6ae")
+                box(root, 0.72, 0.12, 0.32, x, 0.58, -2.78, "#f5f0e2").name = "staffPillow"
+                box(root, 0.65, 0.5, 0.42, x, 0.25, -1.17, "#956a49").name = "staffChest"
+                box(root, 0.1, 0.12, 0.04, x, 0.28, -0.94, "#d8b15e")
+                box(root, 0.09, 1.65, 2.4, x - 0.62, 0.83, -2.6, "#cbbba3").name = "staffRoomPartition"
             }
+            box(root, 0.09, 1.65, 2.4, 5.17, 0.83, -2.6, "#cbbba3").name = "staffRoomPartition"
             // Guard equipment is decorative; staff assignments remain engine-owned.
             box(root, 2.4, 0.15, 0.18, -3.7, 2.45, -3.8, "#8d6948")
             for x: Float in [-4.5, -3.7, -2.9] {

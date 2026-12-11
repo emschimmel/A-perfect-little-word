@@ -664,6 +664,7 @@ struct VillageTables: View {
     private func birthBlockerText(_ blocker: BirthBlocker) -> String {
         switch blocker {
         case .noAdultWoman: local("geen volwassen vrouw", "no adult woman")
+        case .allWomenPregnant: local("alle volwassen vrouwen zijn zwanger", "all adult women are pregnant")
         case .noSpace: local("geen vrije woonplek", "no free place")
         case .noPartner: local("geen geschikte partner", "no eligible partner")
         case .insufficientFood: local("te weinig voedsel", "not enough food")

@@ -927,19 +927,45 @@ struct SceneBuilder {
                     box(group, 0.22, 0.18, 0.2, x, 0.12, z, ore)
                 }
             }
-            let handle = box(group, 0.06, 0.5, 0.06, -0.55, 0.3, 0.6, wood)
-            handle.eulerAngles.z = -0.35
-            let pick = SCNNode(); pick.name = "gathererPickaxe"
-            pick.position = SCNVector3(-0.46, 0.52, 0.6)
-            pick.eulerAngles.z = 0.2
-            group.addChildNode(pick)
-            box(pick, 0.16, 0.06, 0.06, 0, 0, 0, metal)
-            for side: Float in [-1, 1] {
-                let tip = SCNNode(geometry: SCNCone(topRadius: 0, bottomRadius: 0.035, height: 0.16))
-                tip.geometry?.firstMaterial?.diffuse.contents = metal
-                tip.position = SCNVector3(side * 0.15, -0.015, 0)
-                tip.eulerAngles.z = CGFloat(side) * -.pi / 2 - CGFloat(side) * 0.2
-                pick.addChildNode(tip)
+            if type == .ironGathererOffice {
+                let handle = box(group, 0.06, 0.5, 0.06, -0.55, 0.3, 0.6, wood)
+                handle.eulerAngles.z = -0.35
+                let pick = SCNNode(); pick.name = "gathererPickaxe"
+                pick.position = SCNVector3(-0.46, 0.52, 0.6)
+                pick.eulerAngles.z = 0.2
+                group.addChildNode(pick)
+                box(pick, 0.16, 0.06, 0.06, 0, 0, 0, metal)
+                for side: Float in [-1, 1] {
+                    let tip = SCNNode(geometry: SCNCone(topRadius: 0, bottomRadius: 0.035, height: 0.16))
+                    tip.geometry?.firstMaterial?.diffuse.contents = metal
+                    tip.position = SCNVector3(side * 0.15, -0.015, 0)
+                    tip.eulerAngles.z = CGFloat(side) * -.pi / 2 - CGFloat(side) * 0.2
+                    pick.addChildNode(tip)
+                }
+                // Illustrative hard hats on a wall shelf, not worker equipment.
+                let hats = SCNNode(); hats.name = "ironOfficeExteriorHelmets"
+                hats.position = SCNVector3(0.39, 0.7, 0.63)
+                group.addChildNode(hats)
+                box(hats, 0.35, 0.035, 0.16, 0, -0.045, 0, wood)
+                for x: Float in [-0.085, 0.085] {
+                    let helmet = SCNNode(geometry: SCNSphere(radius: 0.075))
+                    helmet.geometry?.firstMaterial?.diffuse.contents = Palette.color("#e8bf48")
+                    helmet.scale = SCNVector3(1, 0.65, 1)
+                    helmet.position = SCNVector3(x, 0.015, 0)
+                    hats.addChildNode(helmet)
+                    cylinder(hats, 0.09, 0.018, x, -0.015, 0, Palette.color("#d8a936"))
+                }
+            } else {
+                // A broad mallet, rather than the iron office's pointed pick.
+                let hammer = SCNNode(); hammer.name = "stoneOfficeExteriorHammer"
+                hammer.position = SCNVector3(-0.48, 0.48, 0.62)
+                hammer.eulerAngles.z = -0.25
+                group.addChildNode(hammer)
+                box(hammer, 0.075, 0.82, 0.075, 0, 0, 0, wood)
+                box(hammer, 0.38, 0.20, 0.14, 0, 0.38, 0, Palette.color("#777c7d"))
+                for x: Float in [-0.15, 0.15] {
+                    box(hammer, 0.035, 0.21, 0.15, x, 0.38, 0, metal)
+                }
             }
         case .forge:
             box(group, 0.28, 0.18, 0.22, 0.65, 0.27, 0.35, metal)
@@ -967,6 +993,28 @@ struct SceneBuilder {
                 antler.eulerAngles.z = CGFloat(side) * -0.55
             }
             box(group, 0.2, 0.12, 0.08, 0, 0.89, 0.6, wood)
+            // A non-graphic, decorative rabbit hanging from a facade bracket.
+            // It is not a gatherable, animal or indication of collected stock.
+            let display = SCNNode(); display.name = "huntingOfficeHangingRabbit"
+            display.position = SCNVector3(0.43, 0, 0.66)
+            group.addChildNode(display)
+            box(display, 0.19, 0.045, 0.08, 0, 1.08, -0.02, wood)
+            cylinder(display, 0.012, 0.19, 0, 0.98, 0, Palette.color("#d3bd8f"))
+            let body = SCNNode(geometry: SCNSphere(radius: 0.12))
+            body.geometry?.firstMaterial?.diffuse.contents = Palette.color("#b99a79")
+            body.scale = SCNVector3(0.72, 1.25, 0.58)
+            body.position = SCNVector3(0, 0.77, 0)
+            display.addChildNode(body)
+            let head = SCNNode(geometry: SCNSphere(radius: 0.07))
+            head.geometry?.firstMaterial?.diffuse.contents = Palette.color("#b99a79")
+            head.position = SCNVector3(0, 0.59, 0)
+            display.addChildNode(head)
+            for side: Float in [-1, 1] {
+                let ear = box(display, 0.035, 0.14, 0.035, side * 0.035, 0.50, 0, Palette.color("#b99a79"))
+                ear.eulerAngles.z = CGFloat(side) * 0.18
+                let foot = box(display, 0.035, 0.10, 0.035, side * 0.04, 0.91, 0, Palette.color("#b99a79"))
+                foot.eulerAngles.z = CGFloat(side) * -0.18
+            }
         case .farmPlants:
             break
         case .farmAnimals:
