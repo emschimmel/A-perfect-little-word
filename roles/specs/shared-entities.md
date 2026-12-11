@@ -1,6 +1,6 @@
 # Shared entities
 
-Status: `Confirmed` (D-58/D-64/D-218–D-225). Implementation status is tracked
+Status: `Confirmed` (D-58/D-64/D-218–D-225/D-491). Implementation status is tracked
 separately in the build plan.
 
 ## Shared properties
@@ -21,6 +21,10 @@ separately in the build plan.
   the name parts creatively when needed; if no valid unique name can be
   generated, report an explicit failure instead of silently duplicating it
   (D-223).
+- Generated personal names fit the person's sex (D-491). Existing saved names
+  and player-chosen names are not changed.
+- Newly generated hens and roosters use female and male names respectively
+  (D-505); existing and player-edited names are unchanged.
 - Player-entered names cannot be empty or only whitespace; spaces, special
   characters, digits and duplicates are allowed. Reject invalid names with
   feedback and preserve the previous name; the 20-grapheme limit applies
@@ -32,7 +36,8 @@ separately in the build plan.
   in the language selected when the world is created (`World(seed:language:)`,
   default English); stored names never change when the language changes later.
   D-218–D-225 still apply; when a type's list is exhausted a fixed adjective is
-  prefixed (never digits). Villager, queen, pet and village names are unchanged.
+  prefixed (never digits). Villager, queen and pet names are unchanged.
+- New villages receive seeded, language-specific funny names (D-504).
 - **Type/kind**: element-specific enum (worker kind, building type, farm type).
 - **Level/status**: where applicable (building level, worker alive/dead, farm care status).
 
@@ -42,15 +47,14 @@ separately in the build plan.
 - All building names, including houses
 - Pet and chicken names
 
-UI behavior: editable building names have a labelled field at the top left of
-their building popup; clicking a building name on the map is not required.
-People, animals and the village can still be renamed in place; table controls may
-remain available. No separate map rename panel.
+UI behavior: names can be edited in place by clicking them, saving with the
+button or Enter, and cancelling by clicking outside or pressing Escape. Building
+details remain available through a separate icon. No separate map rename panel.
 The simulation uses its seeded RNG for reproducible name generation; persistence
 stores generated and edited names.
 
 ## Needed data-contract fields (when implemented)
-- `villageName` on snapshot/world metadata
+- `villageName` is exposed in snapshot v18 and persisted in world metadata.
 - animal entities/names if animals become first-class
 - rename operations and any required display events: agree a versioned contract
   revision; the event catalog does not currently require a rename event

@@ -9,9 +9,10 @@ This is a specification, not an implemented feature.
   progression is linear: 4.8 in-game minutes per real second at 1×. Day 1 of
   a new game starts at 00:00; at each next 00:00 the day number increases
   (D-215).
-- Pause freezes game time. Speeds 1×, 2×, 5× and 60× multiply clock progression
+- Pause freezes game time. Integer speeds from 1× through 60× multiply clock progression
   without skipping game events or changing their outcomes. No time passes while
-  the app is not running or a game is inactive (D-82/D-215).
+  the app is not running or a game is inactive (D-82/D-215/D-503). Presets are
+  1×, 2×, 5×, 20× and 60×.
 - A new game starts running at 1×. Restore an existing game's last saved
   pause/running state and speed when it is opened; loading itself does not
   advance time. Freeze the active game clock during selection, confirmation and

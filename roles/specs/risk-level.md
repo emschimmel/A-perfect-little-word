@@ -4,6 +4,12 @@ Status: `Decided`. The risk-level balance was agreed during development and is
 fixed for v1 (D-462). Playtesting verifies the behavior; any change requires a
 new designer decision.
 
+**Calibration validity:** Previous food-survival calibration was performed
+with incomplete farm functionality. Its results do not validate this balance
+or the acceptance limits; reassess them after the farm rules are implemented
+and verified. Existing recorded decisions remain in effect until changed by
+the designer.
+
 ## Settings
 | Setting | Where | Steps | Default |
 |---------|-------|-------|---------|

@@ -1,5 +1,12 @@
 # Risk calibration log
 
+> **Invalid for balance conclusions (2026-12-11):** These historical
+> calibrations and food-survival conclusions were made while required farm
+> functionality was incomplete. They are retained as a record of what was
+> run, not as evidence that the intended game is balanced or that its risk
+> acceptance criteria were met. Reassess the results, balance changes and
+> acceptance limits only after the farm rules are implemented and verified.
+
 **Status: stopped, D-424; D-425 adopts iteration 8's housing-priority relaxation.** D-462 confirms the existing risk-level balance for v1; playtesting verifies it and changes require a new designer decision. First-market and masonry prerequisites remain permitted (D-423).
 
 **Current hypothesis:** Housing upgrades and competition between food and materials limit births; new houses require a safe adult move to create a usable birth slot. The earlier retained configuration averaged 3.5 births and 2.5 starvation deaths; see the later verification below.

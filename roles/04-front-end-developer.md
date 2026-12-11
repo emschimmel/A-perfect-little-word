@@ -71,9 +71,10 @@ Make the simulation **visible, readable, and pleasant to watch** in SwiftUI.
   and an unlabeled add-rooster/hen/chick column showing remaining capacity. List values
   and names vertically. Individual egg incubation is decided (D-83), while its
   timing and stock semantics are decided (D-395); omit the separate
-  detail block and manual egg pickup. In the mockup each animal has a remove
-  button and at most one rooster can be added. The actions column also removes
-  the coop and its animals and eggs after confirmation.
+  detail block and manual egg pickup. Players may add or remove individual
+  animals for free, selecting an existing mother hen when adding a chick
+  (D-495); the engine enforces the animal and rooster limits. Removing the
+  coop itself remains a mockup-only control.
 - In the HTML mockup, clickable fields in tab panels are visibly buttons; the
   selected tab is reflected in the URL and restored on reload and browser
   navigation. Mock data changes themselves are not saved by this mechanism.
@@ -142,7 +143,8 @@ visual style friendly, colorful, and readable. The reference mockup is
   walk backward, and do not walk over water. Chickens/kuikens may pause to peck.
 - Cats and chickens visibly roam. Cats stay near their homes; mice can be
   caught or die after two nights without food (D-178/D-200/D-201).
-  Mockup cat add/remove controls do not establish v1 player actions (D-198).
+  Players can add cats up to five per house, rename them and remove them
+  (D-494/D-500).
 - Pond: show fish swimming and occasionally jumping.
 - Wild animals appear at the side of the map (for hunters/gatherers flavor).
 - Chicken coop: chickens are group animals (minimum 3 in a group) and go inside
@@ -314,9 +316,8 @@ their contents to scroll, while keeping the drawing proportional.
   their current task (pasture, barn or field), change position over the day and
   have a small walking bob. The bottom list names each farmer with their current
   task and place, including market deliveries and purchases, and shows the farm's
-  status and days without care. Name, type, level, production, stock, care state
-  and farmer tasks are demo values. The type selector does not establish player
-  control: residents choose types autonomously (D-338). Actual farm work resets
+  status and days without care. Mockup values are examples; the real type
+  selector is a player control under D-506. Actual farm work resets
   the care counter; two unused days lead to failure and collapse (D-341).
 - **Main building:** clicking the main-building door opens the throne room. The
   name field at the top left renames the building in the mockup and updates the
@@ -344,7 +345,7 @@ their contents to scroll, while keeping the drawing proportional.
 
 - **Castle and court (proposed):** [`specs/castle-court.md`](specs/castle-court.md)
   covers the hill, moat, automatic drawbridge, road, eight main-building rooms
-  and the jester row in the bottom tracker. Crocodile danger, bridge timing and
+  and the jester row in the main-building popup (not the bottom tracker, D-489). Crocodile danger, bridge timing and
   queen-activity navigation are confirmed by D-343/D-344/D-347; the jester
   cadence is confirmed by D-346. Wait for the remaining Q-C03–Q-C09 answers and
   an agreed contract revision before implementing.
@@ -410,9 +411,8 @@ their contents to scroll, while keeping the drawing proportional.
 - The farm popup shows the same type visually: a pasture with animals by day or
   a barn with animals at night for livestock, a growing field for crops. It is
   described under building interiors above.
-- This mockup control does not establish player control: the initiator chooses
-  the type automatically and residents may change it, subject to queen
-  intervention (D-338).
+- The initial type is seeded and random; the player may change it freely
+  afterwards (D-506).
 - The game needs a **Boerderijen** tab/table showing per farm: name, type,
   produced today, stored amount, days not cared for, and status.
 - Actual farm work resets the care counter; after two unused calendar days

@@ -76,6 +76,7 @@ struct QueenPopup: View {
     @ObservedObject var controller: EngineController
     @EnvironmentObject private var preferences: Preferences
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.popupDismiss) private var popupDismiss
     let openQueenDestination: () -> Void
 
     var body: some View {
@@ -83,7 +84,9 @@ struct QueenPopup: View {
             HStack {
                 Text(controller.snapshot.queen.name).font(.title2.bold())
                 Spacer()
-                Button(preferences.text("Sluit")) { dismiss() }.keyboardShortcut(.cancelAction)
+                PopupCloseButton {
+                    if let popupDismiss { popupDismiss() } else { dismiss() }
+                }
             }
             Button(preferences.text(controller.snapshot.castle.queenActivityText), action: openQueenDestination)
                 .disabled(QueenNavigationDestination.resolve(in: controller.snapshot) == nil)
@@ -98,8 +101,10 @@ struct CastlePopup: View {
     let style: VisualStyle
     let openQueenDestination: (QueenNavigationDestination) -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.popupDismiss) private var popupDismiss
     @State private var room: CastleRoom
     @State private var outside = false
+    @State private var cameraReset = 0
 
     init(controller: EngineController, style: VisualStyle, initialRoom: CastleRoom = .throneRoom,
          openQueenDestination: @escaping (QueenNavigationDestination) -> Void) {
@@ -134,7 +139,9 @@ struct CastlePopup: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            Button(preferences.text("Sluit")) { dismiss() }.keyboardShortcut(.cancelAction)
+            PopupCloseButton {
+                if let popupDismiss { popupDismiss() } else { dismiss() }
+            }
         }
         .fixedSize(horizontal: false, vertical: true)
     }
@@ -145,13 +152,19 @@ struct CastlePopup: View {
                 Text(preferences.language == .nl ? "Binnen" : "Inside").tag(false)
                 Text(preferences.language == .nl ? "Buiten" : "Outside").tag(true)
             }.pickerStyle(.segmented).frame(width: 220)
+            HStack {
+                Spacer()
+                Button(preferences.language == .nl ? "Herstel beeld" : "Reset view") { cameraReset += 1 }
+            }
             if outside {
                 CastleExteriorScene(snapshot: snapshot, style: style)
+                    .id("outside-\(cameraReset)")
                     .frame(height: 360).clipShape(RoundedRectangle(cornerRadius: 12))
             } else {
                 CastleRoomScene(snapshot: snapshot, style: style, room: room) { target in
                     if CastleRooms.links(room).contains(where: { $0.target == target }) { room = target }
                 }
+                .id("inside-\(room.rawValue)-\(cameraReset)")
                 .frame(height: 360).clipShape(RoundedRectangle(cornerRadius: 12))
                 if room == .treasury, let treasury = snapshot.castle.rooms.first(where: { $0.room == .treasury }) {
                     Text("\(preferences.text("Schatkisten")): \(treasury.chestCount) · \(preferences.text("Totale inkomsten")): \(snapshot.queen.moneyEarnedTotal) \(preferences.text("munten"))")
@@ -172,18 +185,40 @@ struct CastlePopup: View {
     private var overview: some View {
         VStack(alignment: .leading, spacing: 8) {
             BuildingDetailTables {
-                DetailTablePanel(preferences.language == .nl ? "Inkomsten, uitgaven en voorraad" : "Income, spending and stock") {
-                    financesTable
-                }
-            } trailing: {
                 DetailTablePanel(preferences.language == .nl ? "Personen" : "People") {
                     peopleTable
                 }
+            } trailing: {
+                DetailTablePanel(preferences.language == .nl ? "Inkomsten, uitgaven en voorraad" : "Income, spending and stock") {
+                    financesTable
+                }
             }
+            strictnessControl
             Text(preferences.language == .nl
                  ? "Alleen de voedselvoorraad van de koningin is beschikbaar; personeel is illustratief."
                  : "Only the queen's food stock is available; staff are illustrative.")
                 .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private var strictnessControl: some View {
+        let levels = QueenStrictness.allCases
+        let level = snapshot.queen.strictness
+        return VStack(alignment: .leading, spacing: 4) {
+            Text("\(preferences.text("Strengheid")): \(preferences.text(level.rawValue))")
+                .font(.headline)
+            Slider(value: Binding(
+                get: { Double(levels.firstIndex(of: snapshot.queen.strictness) ?? 0) },
+                set: { controller.setQueenStrictness(levels[min(levels.count - 1, max(0, Int($0.rounded())))]) }
+            ), in: 0...Double(levels.count - 1), step: 1)
+                .disabled(!controller.canEditRisk)
+                .accessibilityLabel(preferences.text("Strengheid"))
+                .accessibilityValue(preferences.text(level.rawValue))
+            HStack {
+                Text(preferences.text(levels.first!.rawValue))
+                Spacer()
+                Text(preferences.text(levels.last!.rawValue))
+            }.font(.caption).foregroundStyle(.secondary)
         }
     }
 
@@ -307,6 +342,7 @@ struct CastleExteriorBuilder {
 }
 
 struct CastleRoomScene: NSViewRepresentable {
+    @EnvironmentObject private var preferences: Preferences
     let snapshot: WorldSnapshot
     let style: VisualStyle
     let room: CastleRoom
@@ -324,11 +360,11 @@ struct CastleRoomScene: NSViewRepresentable {
             if let value, let target = CastleRoom(rawValue: value) { onNavigate(target) }
         }
         let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
-        let key = room.rawValue + style.rawValue + ((try? encoder.encode(snapshot).base64EncodedString()) ?? "")
+        let key = room.rawValue + style.rawValue + preferences.language.rawValue + ((try? encoder.encode(snapshot).base64EncodedString()) ?? "")
         guard key != context.coordinator.key else { return }
         context.coordinator.key = key
         let previous = view.pointOfView
-        let newScene = CastleInteriorBuilder(snapshot: snapshot, style: style, room: room).build()
+        let newScene = CastleInteriorBuilder(snapshot: snapshot, style: style, room: room, roomTitle: preferences.text(CastleRooms.title(room))).build()
         let camera = newScene.rootNode.childNode(withName: "mapCamera", recursively: false)
         if let previous, let camera {
             camera.position = previous.position
@@ -343,6 +379,7 @@ struct CastleInteriorBuilder {
     let snapshot: WorldSnapshot
     let style: VisualStyle
     let room: CastleRoom
+    var roomTitle: String? = nil
 
     private var isSleepTime: Bool {
         snapshot.dayProgress < 7.0 / 24 || snapshot.dayProgress >= 22.0 / 24
@@ -353,9 +390,12 @@ struct CastleInteriorBuilder {
         _ = Palette.configureLighting(scene: scene, snapshot: snapshot, style: style)
         let dark = snapshot.dayProgress < 7.0 / 24 || snapshot.dayProgress >= 19.0 / 24
         box(root, 12, 0.3, 8, 0, -0.15, 0, "#aa8560")
-        box(root, 12, 4, 0.2, 0, 2, -4, room == .balcony ? (dark ? "#33476e" : "#b4d9e8") : (room == .dungeon ? "#929095" : "#e6d5b8"))
-        box(root, 0.2, 4, 8, -6, 2, 0, room == .dungeon ? "#929095" : "#e6d5b8")
+        scene.background.contents = Palette.color(dark ? "#263b60" : "#b4d9e8")
+        box(root, 12, 4, 0.2, 0, 2, -4, room == .dungeon ? "#77757b" : "#e6d5b8")
         if room != .balcony {
+            box(root, 0.2, 4, 8, -6, 2, 0, room == .dungeon ? "#77757b" : "#e6d5b8")
+        }
+        if room != .balcony && room != .dungeon {
             box(root, 10.8, 0.04, 3.2, 0, 0.03, -0.5, room == .dungeon ? "#77717a" : "#b84f56")
             for x: Float in [-4.5, 4.5] {
                 box(root, 0.8, 1.5, 0.07, x, 2.6, -3.86, "#ba6577")
@@ -373,6 +413,7 @@ struct CastleInteriorBuilder {
             }
         }
         decorate(root, dark: dark)
+        roomSign(root, title: roomTitle ?? CastleRooms.title(room))
         let links = CastleRooms.links(room)
         for (index, link) in links.enumerated() {
             let x = Float(index) * 1.8 - Float(links.count - 1) * 0.9
@@ -395,7 +436,7 @@ struct CastleInteriorBuilder {
                let staff = snapshot.castle.rooms.first(where: { $0.room == room })?.staff.first(where: { $0.count > 0 }) {
                 let position = staffPosition(index: 0, role: staff.role)
                 jester.position = staff.role == .prisoner && room == .dungeon
-                    ? SCNVector3(position.x, 0, position.z - 0.6)
+                    ? SCNVector3(position.x, 0, -0.7)
                     : SCNVector3(position.x + 0.6, 0, position.z)
             }
             switch snapshot.castle.jester?.animation {
@@ -430,8 +471,8 @@ struct CastleInteriorBuilder {
         if let roomData = snapshot.castle.rooms.first(where: { $0.room == room }) {
             var index = 0
             for staff in roomData.staff {
-                for _ in 0..<max(0, staff.count) {
-                    let position = staffPosition(index: index, role: staff.role)
+                for roleIndex in 0..<max(0, staff.count) {
+                    let position = staffPosition(index: staff.role == .prisoner ? roleIndex : index, role: staff.role)
                     let person = figure(root, x: Float(position.x), z: Float(position.z),
                                         clothes: staff.role == .guardDuty ? "#66819e" : "#d0b595", crown: false)
                     person.name = "staff:\(staff.role.rawValue)"
@@ -439,16 +480,17 @@ struct CastleInteriorBuilder {
                 }
             }
         }
-        let camera = SCNCamera(); camera.usesOrthographicProjection = true; camera.orthographicScale = 7; camera.zFar = 100
+        let camera = SCNCamera(); camera.usesOrthographicProjection = true; camera.orthographicScale = room == .balcony ? 8.5 : 7; camera.zFar = 100
         let cameraNode = SCNNode(); cameraNode.name = "mapCamera"; cameraNode.camera = camera
-        cameraNode.position = SCNVector3(10, 11, 16); cameraNode.look(at: SCNVector3(0, 0.6, 0))
+        cameraNode.position = SCNVector3(10, 11, 16); cameraNode.look(at: SCNVector3(0, 0.6, room == .balcony ? 1.4 : 0))
         root.addChildNode(cameraNode); scene.isPaused = snapshot.isPaused
         Palette.apply(style: style, weather: .sunny, to: scene)
         return scene
     }
     private func staffPosition(index: Int, role: StaffRole) -> SCNVector3 {
         if role == .prisoner && room == .dungeon {
-            return SCNVector3(Float(index % 5) * 0.8 - 1.6, 0, -2.2)
+            let cell: Float = index % 2 == 0 ? -2.65 : 2.65
+            return SCNVector3(cell + Float(index / 2 % 3 - 1) * 0.45, 0, -2.3)
         }
         return SCNVector3(Float(index % 8) * 1.25 - 4.375, 0, 0.2 + Float(index / 8) * 0.6)
     }
@@ -456,6 +498,26 @@ struct CastleInteriorBuilder {
         let node = SCNNode(geometry: SCNBox(width: w, height: h, length: d, chamferRadius: 0.04))
         node.geometry?.firstMaterial?.diffuse.contents = Palette.color(hex)
         node.position = SCNVector3(x, y, z); parent.addChildNode(node); return node
+    }
+    private func roomSign(_ root: SCNNode, title: String) {
+        let sign = box(root, 3.65, 0.64, 0.1, 0, 3.64, -3.84, "#fff3d4")
+        sign.name = "castleRoomSign"
+        sign.geometry?.firstMaterial?.lightingModel = .constant
+        let text = SCNText(string: title, extrusionDepth: 0)
+        text.font = .systemFont(ofSize: 24, weight: .bold)
+        text.firstMaterial?.diffuse.contents = Palette.color("#26213a")
+        text.firstMaterial?.lightingModel = .constant
+        let (minPoint, maxPoint) = text.boundingBox
+        let width = maxPoint.x - minPoint.x
+        let height = maxPoint.y - minPoint.y
+        guard width > 0, height > 0 else { return }
+        let scale = Swift.min(3.35 / width, 0.4 / height)
+        let label = SCNNode(geometry: text)
+        label.name = "castleRoomSignText"
+        label.scale = SCNVector3(scale, scale, scale)
+        label.position = SCNVector3(-(minPoint.x + maxPoint.x) * scale / 2,
+                                    -(minPoint.y + maxPoint.y) * scale / 2, 0.06)
+        sign.addChildNode(label)
     }
     private func navigation(_ root: SCNNode, x: Float, link: CastleLink) {
         let group = SCNNode(); group.name = "select:" + link.target.rawValue; group.position = SCNVector3(x, 0, 3.0); root.addChildNode(group)
@@ -465,17 +527,35 @@ struct CastleInteriorBuilder {
             }
             box(group, 0.1, 0.9, 1, -0.62, 0.5, -0.35, "#e4c47d")
         } else {
-            box(group, 1.3, 1.9, 0.3, 0, 0.95, 0, "#b49771")
-            box(group, 0.95, 1.65, 0.12, 0, 0.85, 0.18, "#755541")
+            for side: Float in [-0.59, 0.59] {
+                box(group, 0.12, 1.9, 0.24, side, 0.95, 0, "#b49771")
+            }
+            box(group, 1.3, 0.16, 0.24, 0, 1.84, 0, "#b49771")
+            let glass = box(group, 0.95, 1.65, 0.08, 0, 0.85, 0.18, "#dff4ff")
+            glass.geometry?.firstMaterial?.transparency = 0.35
+            glass.geometry?.firstMaterial?.isDoubleSided = true
             box(group, 0.08, 0.08, 0.08, 0.3, 0.85, 0.27, "#eac862")
         }
     }
     @discardableResult private func figure(_ root: SCNNode, x: Float, z: Float, clothes: String, crown: Bool) -> SCNNode {
         let group = SCNNode(); group.position = SCNVector3(x, 0, z); root.addChildNode(group)
-        box(group, 0.4, 0.7, 0.3, 0, 0.35, 0, clothes)
+        box(group, 0.4, 0.55, 0.3, 0, 0.48, 0, clothes)
+        for side: Float in [-1, 1] {
+            box(group, 0.13, 0.45, 0.15, side * 0.27, 0.48, 0, clothes)
+            box(group, 0.14, 0.27, 0.18, side * 0.11, 0.14, 0, "#64564e")
+        }
         let head = SCNNode(geometry: SCNSphere(radius: 0.22)); head.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f0c9a6")
         head.position = SCNVector3(0, 0.9, 0); group.addChildNode(head)
-        if crown { box(group, 0.35, 0.15, 0.32, 0, 1.13, 0, "#eecb58") }
+        for side: Float in [-1, 1] {
+            let eye = SCNNode(geometry: SCNSphere(radius: 0.025))
+            eye.geometry?.firstMaterial?.diffuse.contents = Palette.color("#47382f")
+            eye.position = SCNVector3(side * 0.075, 0.94, 0.20); group.addChildNode(eye)
+        }
+        box(group, 0.12, 0.025, 0.025, 0, 0.84, 0.215, "#a9645e")
+        if crown {
+            box(group, 0.35, 0.15, 0.32, 0, 1.13, 0, "#eecb58")
+            for x: Float in [-0.12, 0, 0.12] { box(group, 0.06, 0.12, 0.08, x, 1.23, 0, "#eecb58") }
+        }
         return group
     }
     private func decorate(_ root: SCNNode, dark: Bool) {
@@ -484,19 +564,161 @@ struct CastleInteriorBuilder {
             box(root, 2.3, 0.22, 1.4, 0, 0.12, -2.6, "#d3ad61")
             box(root, 0.9, 1.5, 0.25, 0, 1.0, -2.9, "#c39248")
             box(root, 0.8, 0.3, 0.65, 0, 0.55, -2.55, "#9e4059")
+            for x: Float in [-0.55, 0.55] {
+                box(root, 0.13, 0.6, 0.85, x, 0.7, -2.55, "#d5ad50")
+                box(root, 0.16, 0.16, 0.16, x, 1.08, -2.85, "#efd279")
+            }
         case .kitchen:
             box(root, 3.4, 0.8, 1.0, 0, 0.4, -2.8, "#95745b")
             for x: Float in [-0.8, 0, 0.8] { box(root, 0.55, 0.2, 0.5, x, 0.9, -2.8, "#b5b4aa") }
+            // Cabinets, stove and pantry are furnishings, not stock values.
+            box(root, 2.0, 0.85, 0.4, -3.3, 2.65, -3.7, "#a8744e")
+            for x: Float in [-3.8, -2.8] {
+                box(root, 0.08, 0.08, 0.08, x, 2.65, -3.46, "#e8c66b")
+            }
+            box(root, 1.35, 1.0, 0.9, 3.3, 0.5, -2.85, "#4a4b50").name = "kitchenOven"
+            box(root, 1.05, 0.55, 0.05, 3.3, 0.48, -2.37, "#292a30")
+            box(root, 0.8, 0.08, 0.08, 3.3, 0.83, -2.32, "#c8b38a")
+            box(root, 1.1, 1.8, 0.9, -4.7, 0.9, -3.0, "#dce6e9").name = "kitchenPantry"
+            box(root, 0.08, 1.6, 0.08, -4.3, 0.9, -2.49, "#9aa9ab")
         case .diningHall:
-            box(root, 4.2, 0.25, 1.3, 0, 0.85, -1.3, "#8e6246")
-            for x: Float in [-1.4, 0, 1.4] { box(root, 0.35, 0.8, 0.35, x, 0.4, -1.3, "#8e6246") }
+            box(root, 5.2, 0.22, 1.8, 0, 0.9, -1.4, "#8e6246")
+            box(root, 4.8, 0.04, 1.45, 0, 1.03, -1.4, "#f5e8ce")
+            box(root, 4.5, 0.03, 0.32, 0, 1.06, -1.4, "#b64e5f")
+            for x: Float in [-2, 2] {
+                for z: Float in [-2.05, -0.75] {
+                    box(root, 0.18, 0.85, 0.18, x, 0.43, z, "#724936")
+                }
+            }
+            for x: Float in [-1.7, -0.85, 0, 0.85, 1.7] {
+                for z: Float in [-2.7, -0.1] {
+                    box(root, 0.55, 0.12, 0.55, x, 0.48, z, "#9d704d")
+                    box(root, 0.55, 0.85, 0.12, x, 0.86, z + (z < -1 ? -0.23 : 0.23), "#9d704d")
+                    let plate = SCNNode(geometry: SCNCylinder(radius: 0.22, height: 0.035))
+                    plate.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f9f4e4")
+                    plate.position = SCNVector3(x, 1.1, z < -1 ? -1.95 : -0.85)
+                    root.addChildNode(plate)
+                }
+            }
+            for x: Float in [-1.25, 0, 1.25] {
+                let candle = box(root, 0.09, 0.35, 0.09, x, 1.25, -1.4, "#f6e8c1")
+                candle.name = "diningCandle"
+                let flame = SCNNode(geometry: SCNSphere(radius: 0.07))
+                flame.geometry?.firstMaterial?.diffuse.contents = Palette.color("#ffbf55")
+                flame.position = SCNVector3(x, 1.47, -1.4); root.addChildNode(flame)
+            }
+            for x: Float in [-3.15, 3.15] {
+                box(root, 1.2, 0.95, 0.12, x, 2.65, -3.82, "#d5ad50")
+                box(root, 1.0, 0.75, 0.08, x, 2.65, -3.73, x < 0 ? "#8fb7d9" : "#c98487")
+            }
+            for x: Float in [-1.7, -0.85, 0, 0.85, 1.7] {
+                for z: Float in [-1.75, -1.05] {
+                    let goblet = SCNNode(geometry: SCNCylinder(radius: 0.09, height: 0.2))
+                    goblet.geometry?.firstMaterial?.diffuse.contents = Palette.color("#d5ad50")
+                    goblet.position = SCNVector3(x + 0.25, 1.2, z); root.addChildNode(goblet)
+                }
+            }
+            let platter = SCNNode(geometry: SCNCylinder(radius: 0.3, height: 0.05))
+            platter.geometry?.firstMaterial?.diffuse.contents = Palette.color("#e8d4a0")
+            platter.position = SCNVector3(0.6, 1.11, -1.4); root.addChildNode(platter)
+            for (index, color) in ["#ba5452", "#e7b958", "#83a65e"].enumerated() {
+                let fruit = SCNNode(geometry: SCNSphere(radius: 0.11))
+                fruit.geometry?.firstMaterial?.diffuse.contents = Palette.color(color)
+                fruit.position = SCNVector3(0.45 + Float(index) * 0.15, 1.23, -1.4)
+                root.addChildNode(fruit)
+            }
+            box(root, 0.08, 0.65, 0.08, 0, 3.42, -0.7, "#b18a42")
+            box(root, 1.35, 0.12, 0.18, 0, 3.08, -0.7, "#d5ad50").name = "diningChandelier"
+            for x: Float in [-0.5, 0, 0.5] {
+                box(root, 0.09, 0.25, 0.09, x, 3.25, -0.7, "#f6e8c1")
+                let flame = SCNNode(geometry: SCNSphere(radius: 0.07))
+                flame.geometry?.firstMaterial?.diffuse.contents = Palette.color("#ffbf55")
+                flame.position = SCNVector3(x, 3.42, -0.7); root.addChildNode(flame)
+            }
         case .balcony:
-            box(root, 9.0, 0.15, 0.2, 0, 1.1, -2.7, "#e2cb98")
-            for x: Float in [-4, -3, -2, -1, 0, 1, 2, 3, 4] { box(root, 0.12, 1.1, 0.15, x, 0.55, -2.7, "#e2cb98") }
-            box(root, 3.4, 2.6, 0.3, 0, 1.9, -3.6, "#c9a27a")
-            box(root, 0.7, 1.2, 0.15, 0, 1.1, -3.4, "#8b3a2f")
+            balconyVillage(root, dark: dark)
+            box(root, 12, 0.25, 0.28, 0, 1.2, 1.7, "#d5bc8e").name = "balconyRail"
+            for x: Float in [-5.5, -4.5, -3.5, -2.5, -1.5, -0.5, 0.5, 1.5, 2.5, 3.5, 4.5, 5.5] {
+                box(root, 0.14, 1.2, 0.18, x, 0.6, 1.7, "#e6d3ac")
+            }
+            for x: Float in [-5.85, 5.85] {
+                box(root, 0.28, 0.25, 3.4, x, 1.2, 0, "#d5bc8e")
+                for z: Float in [-1.2, -0.2, 0.8] {
+                    box(root, 0.18, 1.2, 0.14, x, 0.6, z, "#e6d3ac")
+                }
+            }
+            for x: Float in [-4.7, 4.7] {
+                box(root, 2.1, 4.8, 0.8, x, 2.4, -3.6, "#c9b9a2")
+                let roof = SCNNode(geometry: SCNCone(topRadius: 0, bottomRadius: 1.45, height: 1.4))
+                roof.geometry?.firstMaterial?.diffuse.contents = Palette.color("#805344")
+                roof.position = SCNVector3(x, 5.5, -3.6); root.addChildNode(roof)
+                let window = box(root, 0.52, 1, 0.08, x, 2.7, -3.14, dark ? "#ffd78a" : "#86afcf")
+                if dark { window.geometry?.firstMaterial?.emission.contents = Palette.color("#8a5c25") }
+            }
+            for x: Float in [-3.1, -2.3, -1.5, -0.7, 0.1, 0.9, 1.7, 2.5, 3.3] {
+                box(root, 0.48, 0.45, 0.3, x, 4.15, -3.7, "#c9b9a2")
+            }
+            box(root, 1.25, 2.45, 0.16, 0, 1.23, -3.78, "#805a46")
+            box(root, 0.9, 1.7, 0.08, 0, 1.27, -3.67, "#a26b50")
+            for x: Float in [-2.25, 2.25] {
+                box(root, 0.82, 1.25, 0.1, x, 2.25, -3.83, "#b39a79")
+                let window = box(root, 0.62, 1.03, 0.08, x, 2.25, -3.72, dark ? "#ffd78a" : "#86afcf")
+                if dark { window.geometry?.firstMaterial?.emission.contents = Palette.color("#8a5c25") }
+                box(root, 0.06, 1.03, 0.06, x, 2.25, -3.65, "#b39a79")
+                box(root, 0.62, 0.06, 0.06, x, 2.25, -3.65, "#b39a79")
+            }
+            for x: Float in [-3.45, 3.45] {
+                box(root, 0.55, 1.15, 0.08, x, 2.35, -3.82, x < 0 ? "#b5464a" : "#5b7fd4")
+                box(root, 0.65, 0.09, 0.1, x, 2.95, -3.77, "#d5ad50")
+            }
         case .dungeon:
-            for x: Float in [-2, -1.5, -1, -0.5, 0, 0.5, 1, 1.5, 2] { box(root, 0.1, 2.4, 0.1, x, 1.2, -1.5, "#55545d") }
+            for y: Float in [0.7, 1.4, 2.1, 2.8, 3.5] {
+                box(root, 11.8, 0.04, 0.04, 0, y, -3.87, "#5e5d64")
+            }
+            for x: Float in [-5, -3.7, -2.4, -1.1, 0.2, 1.5, 2.8, 4.1, 5.4] {
+                for y: Float in [0.35, 1.75, 3.15] {
+                    box(root, 0.04, 0.65, 0.04, x, y, -3.87, "#5e5d64")
+                }
+                for y: Float in [1.05, 2.45] {
+                    box(root, 0.04, 0.65, 0.04, x + 0.65, y, -3.87, "#5e5d64")
+                }
+            }
+            for center: Float in [-2.65, 2.65] {
+                let cell = SCNNode(); cell.name = "dungeonCell"
+                cell.position = SCNVector3(center, 0, 0); root.addChildNode(cell)
+                for x: Float in [-1.9, 1.9] {
+                    box(cell, 0.22, 3.1, 2.45, x, 1.55, -2.75, "#77757b").name = "cellSideWall"
+                }
+                box(cell, 4.0, 0.3, 2.45, 0, 3.0, -2.75, "#77757b").name = "cellCeiling"
+                for x: Float in [-1.75, -1.25, -0.75, -0.25, 0.25, 0.75, 1.25, 1.75] {
+                    box(cell, 0.1, 2.8, 0.12, x, 1.4, -1.5, "#4e5056").name = "cellBar"
+                }
+                for y: Float in [0.2, 2.6] {
+                    box(cell, 3.8, 0.12, 0.16, 0, y, -1.5, "#4e5056")
+                }
+                for x: Float in [-0.65, 0.65] {
+                    box(cell, 0.12, 2.8, 0.2, x, 1.4, -1.5, "#34373d")
+                }
+                box(cell, 0.22, 0.15, 0.22, 0.48, 1.25, -1.35, "#c4a259").name = "cellLock"
+                box(cell, 1.0, 0.18, 0.65, 0, 0.35, -3.5, "#8b6b50")
+                box(cell, 0.9, 0.14, 0.55, 0, 0.52, -3.5, "#bcae8c")
+            }
+            for x: Float in [-4, 4] {
+                box(root, 0.16, 0.7, 0.16, x, 2.25, -3.8, "#6d4a36")
+                let flame = SCNNode(geometry: SCNSphere(radius: 0.2))
+                flame.geometry?.firstMaterial?.diffuse.contents = Palette.color("#ffae4f")
+                flame.geometry?.firstMaterial?.emission.contents = Palette.color("#b86920")
+                flame.position = SCNVector3(x, 2.7, -3.7); root.addChildNode(flame)
+            }
+            let rat = SCNNode(); rat.name = "dungeonRat"
+            rat.position = SCNVector3(3.6, 0.12, -0.4); root.addChildNode(rat)
+            let body = SCNNode(geometry: SCNSphere(radius: 0.2))
+            body.geometry?.firstMaterial?.diffuse.contents = Palette.color("#6f6560")
+            body.scale = SCNVector3(1.5, 0.65, 0.8); rat.addChildNode(body)
+            let head = SCNNode(geometry: SCNSphere(radius: 0.11))
+            head.geometry?.firstMaterial?.diffuse.contents = Palette.color("#6f6560")
+            head.position = SCNVector3(0.34, 0.02, 0); rat.addChildNode(head)
+            box(rat, 0.48, 0.045, 0.045, -0.48, -0.04, 0, "#806d66")
         case .treasury:
             let count = snapshot.castle.rooms.first(where: { $0.room == .treasury })?.chestCount ?? 0
             let pile = SCNNode(); pile.name = "treasuryCoinPile"; pile.position = SCNVector3(2.6, 0, -0.8)
@@ -536,12 +758,76 @@ struct CastleInteriorBuilder {
             box(root, 2.4, 0.5, 2.4, 0, 0.3, -2, "#8f5b50").name = "queenBed"
             box(root, 2.1, 0.25, 2.0, 0, 0.65, -2, "#ba8199")
             box(root, 1.6, 0.2, 0.5, 0, 0.85, -2.7, "#f1e8dc")
+            for x: Float in [-1.25, 1.25] {
+                for z: Float in [-3.15, -0.85] {
+                    box(root, 0.14, 2.6, 0.14, x, 1.3, z, "#d5ad50")
+                }
+            }
+            box(root, 2.65, 0.14, 2.45, 0, 2.55, -2, "#b45c72").name = "bedCanopy"
+            for x: Float in [-2.5, 2.5] {
+                box(root, 0.7, 0.65, 0.65, x, 0.33, -2.6, "#8f5b50")
+                box(root, 0.12, 0.35, 0.12, x, 0.83, -2.6, "#ecd6a5")
+            }
         case .staffQuarters:
             for index in 0..<8 {
                 let x = Float(index) * 1.3 - 4.55
                 box(root, 1.1, 0.35, 1.5, x, 0.2, -2.3, "#8f725a").name = "staffBed:\(index)"
                 box(root, 0.9, 0.15, 1.25, x, 0.45, -2.3, "#d0c6ae")
             }
+            // Guard equipment is decorative; staff assignments remain engine-owned.
+            box(root, 2.4, 0.15, 0.18, -3.7, 2.45, -3.8, "#8d6948")
+            for x: Float in [-4.5, -3.7, -2.9] {
+                box(root, 0.1, 1.2, 0.1, x, 1.85, -3.7, "#b7c1c6")
+                box(root, 0.45, 0.1, 0.12, x, 1.4, -3.65, "#d5ad50")
+            }
         }
+    }
+
+    /// A small, snapshot-based view beyond the railing; no invented buildings or roads.
+    private func balconyVillage(_ root: SCNNode, dark: Bool) {
+        let points = snapshot.houses.map(\.position) + snapshot.buildings.map(\.position) + snapshot.roads
+        guard !points.isEmpty else { return }
+        let minX = points.map(\.x).min() ?? 0, maxX = points.map(\.x).max() ?? 0
+        let minY = points.map(\.y).min() ?? 0, maxY = points.map(\.y).max() ?? 0
+        let spanX = max(1, Double(maxX) - Double(minX) + 1)
+        let spanY = max(1, Double(maxY) - Double(minY) + 1)
+        let scale = Float(min(0.55, 9.0 / spanX, 4.0 / spanY))
+        let midX = (Double(minX) + Double(maxX)) / 2
+        let midY = (Double(minY) + Double(maxY)) / 2
+        func position(_ point: GridPoint) -> (Float, Float) {
+            (Float(Double(point.x) - midX) * scale, 5.3 + Float(Double(point.y) - midY) * scale)
+        }
+        let village = SCNNode(); village.name = "balconyVillage"; root.addChildNode(village)
+        box(village, 11, 0.15, 5.4, 0, -1.85, 5.3,
+            snapshot.season.hasSnowCover ? "#e5f0f3" : (dark ? "#405d46" : "#91c77d"))
+        @discardableResult
+        func miniBox(_ parent: SCNNode, _ w: CGFloat, _ h: CGFloat, _ d: CGFloat,
+                     _ x: Float, _ y: Float, _ z: Float, _ color: String) -> SCNNode {
+            let node = SCNNode(geometry: SCNBox(width: w, height: h, length: d, chamferRadius: 0))
+            node.geometry?.firstMaterial?.diffuse.contents = Palette.color(color)
+            node.position = SCNVector3(x, y, z); parent.addChildNode(node)
+            return node
+        }
+        for road in snapshot.roads {
+            let (x, z) = position(road)
+            miniBox(village, CGFloat(scale * 1.02), 0.03, CGFloat(scale * 1.02),
+                    x, -1.76, z, dark ? "#887b69" : "#d5bd90")
+        }
+        func building(_ point: GridPoint, _ appearance: BuildingAppearance, _ isHouse: Bool) {
+            let (x, z) = position(point)
+            let size = CGFloat(scale * 0.72)
+            let height = CGFloat(scale * (isHouse ? 0.7 : 1.0))
+            let model = SCNNode(); model.name = "balconyVillageBuilding"
+            model.position = SCNVector3(x, -1.75, z); village.addChildNode(model)
+            miniBox(model, size, height, size, 0, Float(height / 2), 0, appearance.wallColorHex)
+            let roof = SCNNode(geometry: SCNCone(topRadius: 0, bottomRadius: size * 0.75, height: size * 0.55))
+            roof.geometry?.firstMaterial?.diffuse.contents = Palette.color(appearance.roofColorHex ?? "#9a5c4d")
+            roof.position = SCNVector3(0, Float(height + size * 0.275), 0); model.addChildNode(roof)
+            let window = miniBox(model, size * 0.22, height * 0.25, 0.02, 0, Float(height * 0.58),
+                                 Float(size / 2 + 0.02), dark ? "#ffdf94" : "#8fb7d9")
+            if dark { window.geometry?.firstMaterial?.emission.contents = Palette.color("#8a5c25") }
+        }
+        for house in snapshot.houses { building(house.position, house.appearance, true) }
+        for item in snapshot.buildings { building(item.position, item.appearance, false) }
     }
 }

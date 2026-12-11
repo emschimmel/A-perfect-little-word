@@ -8,9 +8,10 @@ Status: `Decided` (D-52/D-337–D-341, D-398).
   when the applicable construction conditions are met (draft).
 - No farm field is shown until a farm is built.
 - Each farm has a name (renameable) and a type.
-- The initiator chooses the type automatically; the queen may intervene under
-  existing strictness rules. Residents can later change it automatically,
-  directly and free of charge; only the new type applies afterwards (D-338).
+- The initial type is a seeded random choice from all eight types. Only the
+  player may change it later, directly and free, including between crops and
+  livestock. Legacy farms get a deterministic seeded type within their existing
+  category (D-506).
 - Farm types:
   - Livestock: cows, chickens, pigs, goats, sheep
   - Crops: grain, potatoes, corn
@@ -26,6 +27,8 @@ Status: `Decided` (D-52/D-337–D-341, D-398).
 - After two consecutive calendar days without work, animals/crops die or fail
   and the farm collapses at the next 00:00, following D-283–D-285 including
   their deadline ordering (D-341).
+- A farm's unfinished upgrade is cancelled if that farm collapses; materials
+  already spent are lost (D-508).
 - If only one villager works farm 2, farm 1 is not cared for that day and produces no food that day.
 - Farm building levels range from 1 to 20; worker slots increase by level
   (D-78). Each farmer produces food using their farming skill and the farm
@@ -36,9 +39,12 @@ Status: `Decided` (D-52/D-337–D-341, D-398).
 - Chicken farms produce ordinary farm food, not separate collectible eggs.
   Standalone coops are separate and follow their own egg and broodiness rules
   (D-75/D-83/D-337).
-- Each farmer's food belongs to that farmer's household and becomes available
-  to the farmer at workday end. It enters household stock only when physically
-  brought home; arrival at 18:00 is processed before dinner (D-174/D-175/D-339).
+- Food accumulates as farm stock proportionally to actual work time, rounded
+  down, reaching the normal per-worker daily output at planned departure.
+  Interrupted work leaves its accumulated food in farm stock. The next farmer
+  finishing work takes all available stock home; it enters that household's
+  inventory only on arrival, including before dinner at 18:00. Changing type
+  preserves stored food (D-174/D-175/D-507).
 - Ordinary construction rules apply without additional animal, seed or land
   prerequisites (D-340); map placement and project selection remain separate.
 - Farm upgrades targeting level 13 or higher require fences; upgrades targeting
@@ -52,7 +58,7 @@ Status: `Decided` (D-52/D-337–D-341, D-398).
 The mockup opens a farm popup when the farm is clicked on the map or its name is
 clicked in the farm table. The old separate name/type editor is replaced.
 
-- Top left: editable farm name and the type selector, side by side.
+- Top left: editable farm name and the player type selector, side by side (D-506).
 - Top right: building level, produced today and stored amount.
 - Livestock: the pasture by day, the barn at night. The barn door opens the barn
   by day; its stable door opens the empty pasture at night. The pasture has feed
@@ -64,12 +70,12 @@ clicked in the farm table. The old separate name/type editor is replaced.
   the matching scene and move over the day. The list also shows the farm status
   and days without care.
 - Demo values: levels, production, stock, worker names/tasks and the scene split
-  are presentation examples, not balance data. The type selector remains
-  mockup-only and does not establish player control (D-52).
+  are presentation examples, not balance data.
 
 ## Closed dependencies (D-398)
 - Assignment and queen interventions: D-387/D-398. Travel: D-392.
-- Interrupted work gives no output that day (D-396).
+- Interrupted farm work leaves accumulated stock (D-507); D-396 remains in
+  effect for other production.
 - Food not yet brought home when a farm collapses is lost.
 - Project selection: D-386; placement: D-381.
 

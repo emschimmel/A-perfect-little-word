@@ -3,7 +3,9 @@ import GameCore
 
 struct VillageTables: View {
     enum Section: String, CaseIterable {
-        case map = "Kaart", workers = "Werkers", houses = "Huizen", buildings = "Gebouwen", resources = "Grondstoffen", events = "Gebeurtenissen"
+        case map = "Kaart", workers = "Werkers", houses = "Huizen", buildings = "Gebouwen"
+        case farms = "Boerderijen", coops = "Kippenhokken", main = "Hoofdgebouw"
+        case events = "Gebeurtenissen"
     }
     @EnvironmentObject private var preferences: Preferences
     let section: Section
@@ -12,14 +14,32 @@ struct VillageTables: View {
     let events: [GameEventView]
     var hasMoreEvents = false
     var loadMoreEvents: () -> Void = {}
+    var followWorker: ((ID) -> Void)? = nil
+    var goToQueen: (() -> Void)? = nil
+    var goToJester: (() -> Void)? = nil
     let open: (String) -> Void
     @State private var severityFilter = ""
     @State private var kindFilter = ""
     @State private var expandedSkills: Set<ID> = []
+    @State private var coopResult: EngineController.CoopEditResult?
+    @State private var addCoopResult: EngineController.AddCoopResult?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(preferences.text(section.rawValue)).font(.title2.bold()).foregroundStyle(.indigo)
+            Text(sectionTitle).font(.title2.bold()).foregroundStyle(.indigo)
+            if section == .coops {
+                Button(local("+ Nieuw kippenhok", "+ New chicken coop")) {
+                    addCoopResult = controller.addChickenCoop()
+                }
+                .disabled(!controller.canAddChickenCoop)
+                if let addCoopResult, let message = addCoopMessage(addCoopResult) {
+                    Text(message).foregroundStyle(.red)
+                }
+            }
+            if section == .coops, let coopResult,
+               let message = coopEditMessage(coopResult, preferences: preferences) {
+                Text(message).foregroundStyle(.red)
+            }
             if section == .workers {
                 HStack {
                     Text(preferences.text("General risk"))
@@ -43,125 +63,1076 @@ struct VillageTables: View {
                     Text(preferences.text(hasMoreEvents ? "More events may match" : "No events")).foregroundStyle(.secondary)
                 }
             }
+            if section == .farms && farms.isEmpty {
+                Text(local("Er zijn nog geen boerderijen.", "There are no farms yet.")).foregroundStyle(.secondary)
+            }
+            if section == .farms {
+                Text(local("Bewoners kiezen zelf of ze boer worden. Werk op de boerderij telt als verzorging.",
+                           "Residents choose whether to become farmers. Work on the farm counts as care."))
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            if section == .coops && snapshot.coops.isEmpty {
+                Text(local("Er zijn geen kippenhokken.", "There are no chicken coops.")).foregroundStyle(.secondary)
+            }
             GeometryReader { geometry in
-              ScrollView([.horizontal, .vertical]) {
-                Grid(alignment: .topLeading, horizontalSpacing: 18, verticalSpacing: 12) {
-                    switch section {
-                    case .workers:
-                        header(["Naam", "Geslacht", "Soort", "Activiteit", "Vaardigheden", "Woont in", "Werkt in"])
-                        ForEach(snapshot.workers) { worker in
-                            GridRow(alignment: .top) {
-                                Button(worker.name) { open("worker:\(worker.id)") }
-                                Text(preferences.text(worker.sex.rawValue))
-                                Text(preferences.text(worker.kind.rawValue))
-                                VStack(alignment: .leading) {
-                                    Text(preferences.text(worker.activity.rawValue))
-                                    if let skill = worker.studyingSkill { Text("\(detailText("Study target", preferences)): \(preferences.text(skill.rawValue))").foregroundStyle(.secondary) }
-                                }
-                                VStack(alignment: .leading) {
-                                    if worker.skills.isEmpty { Text(detailText("No skills", preferences)).foregroundStyle(.secondary) }
-                                    ForEach(Array((expandedSkills.contains(worker.id) ? worker.skills : Array(worker.skills.prefix(3))))) { skill in
-                                        Text("• \(preferences.text(skill.skill.rawValue)) \(skill.level)")
-                                    }
-                                    if worker.skills.count > 3 {
-                                        Button(expandedSkills.contains(worker.id) ? detailText("Fewer skills", preferences) : "+\(worker.skills.count - 3) \(detailText("More skills", preferences))") {
-                                            if expandedSkills.contains(worker.id) { expandedSkills.remove(worker.id) } else { expandedSkills.insert(worker.id) }
-                                        }
-                                    }
-                                }
-                                Text(DetailPresentation.home(worker, in: snapshot) ?? detailText("No home", preferences))
-                                Text(DetailPresentation.workplace(worker, in: snapshot, preferences: preferences) ?? detailText("No workplace", preferences))
-                            }
-                        }
-                    case .houses:
-                        header(["Naam", "Level", "Plek", "Voorraad", "Opbrengst vandaag", "Budget", "Bewoners", "Katten", "Duur", "Household risk", "Effective risk"])
-                        ForEach(snapshot.houses.sorted { $0.level == $1.level ? $0.name < $1.name : $0.level > $1.level }) { house in
-                            GridRow(alignment: .top) {
-                                Button(house.name) { open("house:\(house.id)") }
-                                Text("\(house.level)")
-                                Text("\(house.residentIDs.count) / \(house.capacity)")
-                                VStack(alignment: .leading) {
-                                    if house.inventory.isEmpty { Text(detailText("No stock", preferences)).foregroundStyle(.secondary) }
-                                    ForEach(Array(house.inventory.enumerated()), id: \.offset) { _, item in Text("• \(preferences.text(item.resource.rawValue)): \(item.amount)") }
-                                }
-                                Text(DetailPresentation.productionText(house.collectedToday, preferences: preferences))
-                                Text("\(house.householdBudget)")
-                                VStack(alignment: .leading) {
-                                    if house.residentNames.isEmpty { Text(detailText("No residents", preferences)).foregroundStyle(.secondary) }
-                                    ForEach(Array(house.residentNames.enumerated()), id: \.offset) { _, name in Text("• " + name) }
-                                }
-                                VStack(alignment: .leading) {
-                                    Text(DetailPresentation.value(DetailPresentation.catCount(in: house, snapshot: snapshot), preferences: preferences))
-                                    if let names = DetailPresentation.catNames(in: house, snapshot: snapshot) {
-                                        if names.isEmpty { Text(detailText("No animals", preferences)).foregroundStyle(.secondary) }
-                                        ForEach(Array(names.enumerated()), id: \.offset) { _, name in Text("• \(name)") }
-                                    }
-                                }
-                                Text(DetailPresentation.durationText(DetailPresentation.duration(house), preferences: preferences))
-                                RiskSlider(value: house.riskLevel, label: "\(preferences.text("Household risk")): \(house.name)", enabled: controller.canEditRisk) {
-                                    _ = controller.setHouseholdRisk(houseID: house.id, $0)
-                                }.frame(width: 150).help(preferences.text("Risk weights depend on queen strictness."))
-                                Text(house.effectiveRisk, format: .number.precision(.fractionLength(2)))
-                                    .help(preferences.text("Risk weights depend on queen strictness."))
-                            }
-                        }
-                    case .buildings:
-                        header(["Naam", "Type", "Level", "Werkers", "Duur", "Productie vandaag", "Status"])
-                        ForEach(snapshot.buildings) { building in
-                            GridRow(alignment: .top) {
-                                Button(building.name ?? preferences.text(building.type.rawValue)) { open("building:\(building.id)") }
-                                Text(preferences.text(building.type.rawValue))
-                                Text("\(building.level)")
-                                Text("\(building.assignedWorkerIDs.count) / \(building.workerCapacity)")
-                                Text(DetailPresentation.durationText(DetailPresentation.duration(building, in: snapshot), preferences: preferences))
-                                Text(DetailPresentation.productionText(building.producedToday, preferences: preferences))
-                                Text(preferences.text(building.status.rawValue))
-                            }
-                        }
-                    case .resources:
-                        header(["Grondstof", "Totale voorraad"])
-                        ForEach(Array(snapshot.resourceTotals.enumerated()), id: \.offset) { _, resource in
-                            GridRow(alignment: .top) { Text(preferences.text(resource.resource.rawValue)); Text("\(resource.amount)") }
-                        }
-                        header(["Hoofdgebouw", "Level", "Uitgegeven", "Verdiend"])
-                        GridRow(alignment: .top) {
-                            Button(snapshot.castle.name) { open("__castle__") }
-                            Text("\(snapshot.castle.level)")
-                            Text("\(snapshot.queen.moneySpentTotal) \(preferences.text("munten"))")
-                            Text("\(snapshot.queen.moneyEarnedTotal) \(preferences.text("munten"))")
-                        }
-                        GridRow { Text(preferences.text("Eten koningin")); Text("\(snapshot.queen.food)") }
-                    case .events:
-                        header(["Dag", "Tijd", "Ernst", "Gebeurtenis", "Details"])
-                        ForEach(filteredEvents) { event in
-                            GridRow(alignment: .top) {
-                                Text("\(event.day)")
-                                Text(String(format: "%02d:%02d", event.minuteOfDay / 60, event.minuteOfDay % 60))
-                                Text(preferences.text(preferences.severity(event).rawValue))
-                                Text(preferences.text(event.kind.rawValue))
-                                Text(eventSummary(event, preferences: preferences))
-                            }
-                        }
-                    case .map: EmptyView()
-                    }
-                }.font(.callout).padding(14)
-                 .frame(minWidth: geometry.size.width, minHeight: geometry.size.height, alignment: .topLeading)
+              ScrollView(.vertical) {
+              if section == .houses {
+                  houseRows
+                      .frame(width: max(0, geometry.size.width - 28), alignment: .leading)
+                      .padding(14)
+              } else if section == .coops {
+                  coopRows(width: max(0, geometry.size.width - 28))
+                      .frame(width: max(0, geometry.size.width - 28), alignment: .leading)
+                      .padding(14)
+              } else if section != .map {
+                  otherRows(width: max(0, geometry.size.width - 28))
+                      .frame(width: max(0, geometry.size.width - 28), alignment: .leading)
+                      .padding(14)
+              }
               }
             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
              .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
+             .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.secondary.opacity(0.18)))
             if section == .events && hasMoreEvents {
                 Button(preferences.text("Load more"), action: loadMoreEvents)
             }
-            if section == .houses || section == .buildings {
-                Text(detailText("Unavailable values", preferences)).font(.caption).foregroundStyle(.secondary)
+        }
+    }
+    @ViewBuilder private func otherRows(width: CGFloat) -> some View {
+        switch section {
+        case .workers:
+            LazyVStack(alignment: .leading, spacing: 12) {
+                ForEach(snapshot.workers) { worker in
+                    tablePanel {
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 0), spacing: 14, alignment: .topLeading), count: 3), alignment: .leading, spacing: 10) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack(alignment: .top, spacing: 4) {
+                                    residentIcon(worker)
+                                    Text(preferences.text(worker.sex.rawValue))
+                                        .foregroundStyle(worker.sex == .male ? Color.blue : Color.pink)
+                                    EditableTableName(name: worker.name, enabled: controller.canRenameVillage && !worker.isDead) {
+                                        controller.rename(id: worker.id, name: $0, isWorker: true).message
+                                    }.font(.headline)
+                                    if let followWorker, !worker.isDead {
+                                        Button { followWorker(worker.id) } label: { Image(systemName: "arrow.up.right.square") }
+                                            .buttonStyle(.plain)
+                                            .help(local("Volg werker", "Follow worker"))
+                                            .accessibilityLabel(local("Ga naar \(worker.name)", "Go to \(worker.name)"))
+                                    }
+                                }
+                                Text("\(preferences.text("Leeftijd")): \(preferences.text(worker.kind.rawValue))")
+                                Text("\(preferences.text("Activiteit")): \(preferences.text(worker.activity.rawValue))")
+                                if let skill = worker.studyingSkill {
+                                    Text("\(detailText("Study target", preferences)): \(preferences.text(skill.rawValue))")
+                                }
+                            }
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(preferences.text("Vaardigheden")).font(.caption.bold()).foregroundStyle(.secondary)
+                                if worker.skills.isEmpty { Text(detailText("No skills", preferences)).foregroundStyle(.secondary) }
+                                ForEach(expandedSkills.contains(worker.id) ? worker.skills : Array(worker.skills.prefix(3))) { skill in
+                                    Text("• \(preferences.text(skill.skill.rawValue)) \(skill.level)")
+                                }
+                                if worker.skills.count > 3 {
+                                    Button(expandedSkills.contains(worker.id) ? detailText("Fewer skills", preferences) : "+\(worker.skills.count - 3) \(detailText("More skills", preferences))") {
+                                        if expandedSkills.contains(worker.id) { expandedSkills.remove(worker.id) }
+                                        else { expandedSkills.insert(worker.id) }
+                                    }
+                                }
+                            }
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("\(preferences.text("Woont in")): \(DetailPresentation.home(worker, in: snapshot) ?? detailText("No home", preferences))")
+                                Text("\(preferences.text("Werkt in")): \(DetailPresentation.workplace(worker, in: snapshot, preferences: preferences) ?? detailText("No workplace", preferences))")
+                            }
+                        }
+                    }
+                }
             }
+        case .buildings:
+            LazyVStack(alignment: .leading, spacing: 12) {
+                ForEach(snapshot.buildings.filter { $0.type != .chickenCoop }) { building in
+                    buildingRow(building, farm: false)
+                }
+            }
+        case .farms:
+            LazyVStack(alignment: .leading, spacing: 12) {
+                ForEach(farms) { building in farmRow(building, width: width) }
+            }
+        case .main:
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .top, spacing: 12) {
+                    tablePanel {
+                        HStack(alignment: .top) {
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack {
+                                    Text("👑")
+                                    EditableTableName(name: snapshot.queen.name, enabled: controller.canRenameVillage) {
+                                        controller.renameQueen($0).message
+                                    }
+                                }
+                                Text(preferences.text(snapshot.castle.queenActivityText)).foregroundStyle(.secondary)
+                            }
+                            Spacer(minLength: 4)
+                            if snapshot.queenGoodMood == true {
+                                Image(systemName: "face.smiling.fill").foregroundStyle(.green)
+                                    .accessibilityLabel(local("Goede stemming", "Good mood"))
+                            }
+                            if let goToQueen {
+                                Button(action: goToQueen) { Image(systemName: "arrow.up.right.square") }
+                                    .buttonStyle(.plain)
+                                    .disabled(QueenNavigationDestination.resolve(in: snapshot) == nil)
+                                    .help(local("Ga naar de koningin", "Go to the queen"))
+                            }
+                        }
+                    }
+                    if let jester = snapshot.castle.jester {
+                        tablePanel {
+                            HStack(alignment: .top) {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Label(preferences.text("Hofnar"), systemImage: "theatermasks")
+                                    Text(preferences.text(CastleRooms.title(jester.room))).foregroundStyle(.secondary)
+                                }
+                                Spacer(minLength: 4)
+                                if let goToJester {
+                                    Button(action: goToJester) { Image(systemName: "arrow.up.right.square") }
+                                        .buttonStyle(.plain).help(local("Ga naar de hofnar", "Go to the jester"))
+                                }
+                            }
+                        }
+                    }
+                }
+                tablePanel {
+                    HStack {
+                        EditableTableName(name: snapshot.castle.name, enabled: controller.canRenameVillage) {
+                            controller.rename(id: snapshot.castle.id, name: $0, isWorker: false).message
+                        }.font(.headline)
+                        Button { open("__castle__") } label: { Image(systemName: "arrow.up.right.square") }
+                            .buttonStyle(.plain).help(local("Open kasteel", "Open castle"))
+                    }
+                    LazyVGrid(columns: responsiveColumns, alignment: .leading, spacing: 8) {
+                        Text("\(preferences.text("Level")): \(snapshot.castle.level)")
+                        Text("\(preferences.text("Uitgegeven")): \(snapshot.queen.moneySpentTotal) \(preferences.text("munten"))")
+                        Text("\(preferences.text("Verdiend")): \(snapshot.queen.moneyEarnedTotal) \(preferences.text("munten"))")
+                        Text("\(local("Vandaag uitgegeven", "Spent today")): \(snapshot.queen.spentToday) \(preferences.text("munten"))")
+                        Text("\(preferences.text("Eten koningin")): \(snapshot.queen.food)")
+                    }
+                }
+            }
+        case .events:
+            LazyVStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 0) {
+                    tableHeader("Dag").frame(width: 50)
+                    tableHeader("Tijd").frame(width: 60)
+                    tableHeader("Ernst").frame(width: 95)
+                    tableHeader("Details").frame(maxWidth: .infinity)
+                }
+                ForEach(filteredEvents) { event in
+                    HStack(alignment: .top, spacing: 0) {
+                        Text("\(event.day)").frame(width: 50, alignment: .leading)
+                        Text(String(format: "%02d:%02d", event.minuteOfDay / 60, event.minuteOfDay % 60))
+                            .monospacedDigit().frame(width: 60, alignment: .leading)
+                        eventSeverityBadge(preferences.severity(event))
+                            .frame(width: 95, alignment: .leading)
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack(alignment: .top, spacing: 5) {
+                                Text(EventPresentation.icon(event.kind)).accessibilityHidden(true)
+                                Text(preferences.text(event.kind.rawValue)).font(.caption.bold())
+                            }
+                            Text(eventSummary(event, preferences: preferences))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }.frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .font(.callout)
+                    .padding(.vertical, 8)
+                    .overlay(alignment: .bottom) {
+                        Rectangle().fill(Color.secondary.opacity(0.14)).frame(height: 1)
+                    }
+                }
+            }
+        case .map, .houses, .coops:
+            EmptyView()
+        }
+    }
+
+    private func tablePanel<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 8, content: content)
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.accentColor.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    private func buildingRow(_ building: BuildingView, farm: Bool) -> some View {
+        tablePanel {
+            if farm {
+                HStack {
+                    buildingName(building)
+                    buildingNavigation(building)
+                }
+            } else {
+                buildingCardHeading(name: building.name ?? preferences.text(building.type.rawValue),
+                                    id: building.id, status: building.status, showWorkersHeading: true)
+            }
+            LazyVGrid(columns: farm ? responsiveColumns : Array(repeating: GridItem(.flexible(minimum: 0), spacing: 14, alignment: .topLeading), count: 3),
+                      alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Label(preferences.text(building.type.rawValue), systemImage: buildingIcon(building.type))
+                    if !farm {
+                        Text("\(preferences.text("Level")): \(building.level)")
+                        Text("\(preferences.text("Werkers")): \(building.assignedWorkerIDs.count) / \(building.workerCapacity)")
+                        Text(local("max. 5 op niveau 20", "max. 5 at level 20")).font(.caption).foregroundStyle(.secondary)
+                    }
+                    if farm {
+                        statusBadge(building.status)
+                    }
+                }
+                if !farm {
+                    VStack(alignment: .leading, spacing: 4) {
+                        if building.assignedWorkerIDs.isEmpty {
+                            Text(detailText("No workers", preferences)).foregroundStyle(.secondary)
+                        }
+                        ForEach(building.assignedWorkerIDs, id: \.self) { id in
+                            if let worker = snapshot.workers.first(where: { $0.id == id }) {
+                                HStack(alignment: .top, spacing: 5) {
+                                    residentIcon(worker)
+                                    Text(worker.name).fixedSize(horizontal: false, vertical: true)
+                                    Spacer(minLength: 4)
+                                    if let followWorker, !worker.isDead {
+                                        Button { followWorker(id) } label: { Image(systemName: "arrow.up.right.square") }
+                                            .buttonStyle(.plain)
+                                            .help(local("Ga naar \(worker.name)", "Go to \(worker.name)"))
+                                            .accessibilityLabel(local("Ga naar \(worker.name)", "Go to \(worker.name)"))
+                                    }
+                                }
+                            } else {
+                                Text("\(detailText("Not available", preferences)) (#\(id))")
+                                    .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("\(preferences.text("Productie vandaag")): \(DetailPresentation.productionText(building.producedToday, preferences: preferences))")
+                    Text("\(preferences.text("Duur")): \(DetailPresentation.durationText(DetailPresentation.duration(building, in: snapshot), preferences: preferences, includeToday: farm))")
+                    if farm {
+                        Text("\(local("Op voorraad", "In stock")): \(detailText("Not available", preferences))")
+                        Text("\(local("Volledige dagen zonder werk", "Completed days without work")): \(DetailPresentation.value(building.consecutiveIdleDays, preferences: preferences))")
+                    }
+                }
+            }
+        }
+    }
+
+    private func buildingName(_ building: BuildingView) -> some View {
+        EditableTableName(name: building.name ?? preferences.text(building.type.rawValue), enabled: controller.canRenameVillage) {
+            controller.rename(id: building.id, name: $0, isWorker: false).message
+        }.font(.headline)
+    }
+
+    private func buildingNavigation(_ building: BuildingView) -> some View {
+        buildingNavigation(id: building.id)
+    }
+
+    private func buildingNavigation(id: ID) -> some View {
+        Button { open("building:\(id)") } label: { Image(systemName: "arrow.up.right.square") }
+            .buttonStyle(.plain)
+            .help(local("Open gebouw", "Open building"))
+            .accessibilityLabel(local("Open gebouw", "Open building"))
+    }
+
+    private func farmRow(_ farm: BuildingView, width: CGFloat) -> some View {
+        let contentWidth = max(0, width - 24 - 28)
+        let columns = [
+            GridItem(.fixed(contentWidth * 0.4), spacing: 14, alignment: .topLeading),
+            GridItem(.fixed(contentWidth * 0.3), spacing: 14, alignment: .topLeading),
+            GridItem(.fixed(contentWidth * 0.3), spacing: 0, alignment: .topLeading)
+        ]
+        return tablePanel {
+            HStack(alignment: .top, spacing: 14) {
+                HStack(alignment: .top, spacing: 4) {
+                    Text(FarmPresentation.icon(farm.farmType)).accessibilityHidden(true)
+                    buildingName(farm)
+                }
+                .frame(width: contentWidth * 0.4, alignment: .leading)
+                Color.clear.frame(width: contentWidth * 0.3, height: 0).accessibilityHidden(true)
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        farmWorkBadge(farm.hasWorkedToday)
+                        if farm.status == .upgrading || farm.status == .underConstruction {
+                            statusBadge(farm.status)
+                        }
+                    }
+                    Spacer(minLength: 4)
+                    buildingNavigation(farm)
+                }
+                .frame(width: contentWidth * 0.3, alignment: .leading)
+            }
+            LazyVGrid(columns: columns, alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text("\(preferences.text("Type")):")
+                        FarmTypePicker(controller: controller, building: farm)
+                            .frame(maxWidth: .infinity)
+                    }
+                    Text("\(preferences.text("Level")): \(farm.level)")
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text(FarmPresentation.productionIcon(farm.farmType)).accessibilityHidden(true)
+                        Text("\(detailText("Produced today", preferences)): \(DetailPresentation.productionText(farm.producedToday, preferences: preferences))")
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text("🛖").accessibilityHidden(true)
+                        Text("\(local("Op voorraad", "In stock")): \(FarmPresentation.stock(farm.farmStock, preferences: preferences))")
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("\(local("Volledige dagen zonder werk", "Completed days without work")): \(DetailPresentation.value(farm.consecutiveIdleDays, preferences: preferences))")
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    private func farmWorkBadge(_ worked: Bool?) -> some View {
+        let text = worked.map {
+            $0 ? local("Vandaag verzorgd", "Taken care of today") : local("Vandaag nog niet verzorgd", "Not taken care of today")
+        } ?? detailText("Not available", preferences)
+        let color: Color = worked == true ? .green : .secondary
+        return Text(text)
+            .padding(.horizontal, 7).padding(.vertical, 3)
+            .foregroundStyle(color)
+            .background(color.opacity(0.12), in: Capsule())
+            .help(local("Werk vandaag; dit is niet de status van de oogst of dieren.",
+                        "Work today; this is not the status of the crops or animals."))
+    }
+
+    private func buildingCardHeading(name: String, id: ID, status: BuildingStatus?, showWorkersHeading: Bool = false) -> some View {
+        HStack(alignment: .top, spacing: 14) {
+            EditableTableName(name: name, enabled: controller.canRenameVillage) {
+                controller.rename(id: id, name: $0, isWorker: false).message
+            }
+            .font(.headline)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Group {
+                if showWorkersHeading {
+                    Text(detailText("Assigned workers", preferences))
+                        .font(.caption.bold())
+                        .foregroundStyle(.secondary)
+                } else {
+                    Color.clear.frame(height: 0).accessibilityHidden(true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(alignment: .top) {
+                if let status {
+                    statusBadge(status)
+                } else {
+                    Text(detailText("Not available", preferences)).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 4)
+                buildingNavigation(id: id)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var responsiveColumns: [GridItem] {
+        [GridItem(.adaptive(minimum: 210, maximum: .infinity), spacing: 14, alignment: .topLeading)]
+    }
+
+    private var houseRows: some View {
+        LazyVStack(alignment: .leading, spacing: 14) {
+            ForEach(snapshot.houses.sorted { $0.level == $1.level ? $0.name < $1.name : $0.level > $1.level }) { house in
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack {
+                        EditableTableName(name: house.name, enabled: controller.canRenameVillage) {
+                            controller.rename(id: house.id, name: $0, isWorker: false).message
+                        }
+                        Button { open("house:\(house.id)") } label: { Image(systemName: "arrow.up.right.square") }
+                            .buttonStyle(.plain)
+                            .help(local("Open huis", "Open house"))
+                    }
+                    .font(.headline)
+                    .padding(.bottom, 10)
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 0), spacing: 14, alignment: .topLeading), count: 4),
+                              alignment: .leading, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(preferences.text("Bewoners")).font(.caption.bold()).foregroundStyle(.secondary)
+                            if house.residentIDs.isEmpty {
+                                Text(detailText("No residents", preferences)).foregroundStyle(.secondary)
+                            }
+                            ForEach(Array(house.residentIDs.enumerated()), id: \.offset) { index, id in
+                                let person = snapshot.workers.first(where: { $0.id == id })
+                                HStack(alignment: .top, spacing: 5) {
+                                    if let person { residentIcon(person) }
+                                    else { Image(systemName: "person.fill").foregroundStyle(.secondary) }
+                                    Text(person?.name ?? (index < house.residentNames.count ? house.residentNames[index] : "—"))
+                                        .fixedSize(horizontal: false, vertical: true)
+                                    Spacer(minLength: 4)
+                                    if let person, !person.isDead, let followWorker {
+                                        Button { followWorker(id) } label: { Image(systemName: "arrow.up.right.square") }
+                                            .buttonStyle(.plain)
+                                            .help(local("Ga naar \(person.name)", "Go to \(person.name)"))
+                                            .accessibilityLabel(local("Ga naar \(person.name)", "Go to \(person.name)"))
+                                    }
+                                }.frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            Text("\(preferences.text("Plek")): \(house.residentIDs.count) / \(house.capacity)")
+                        }
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(preferences.text("Voorraad")).font(.caption.bold()).foregroundStyle(.secondary)
+                            if house.inventory.isEmpty {
+                                Text(detailText("No stock", preferences)).foregroundStyle(.secondary)
+                            }
+                            ForEach(Array(house.inventory.enumerated()), id: \.offset) { _, item in
+                                HStack {
+                                    Text(resourceIcon(item.resource))
+                                    Text(preferences.text(item.resource.rawValue))
+                                    Spacer(minLength: 4)
+                                    Text("\(item.amount)").monospacedDigit()
+                                }
+                            }
+                        }
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(preferences.text("Katten")).font(.caption.bold()).foregroundStyle(.secondary)
+                            HouseholdCats(controller: controller, house: house, snapshot: snapshot)
+                        }
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text("\(preferences.text("Level")): \(house.level)")
+                            Text("\(preferences.text("Budget")): \(house.householdBudget)")
+                            Text("\(preferences.text("Duur")): \(DetailPresentation.durationText(DetailPresentation.duration(house), preferences: preferences))")
+                            Text(preferences.text("Household risk")).font(.caption.bold()).foregroundStyle(.secondary)
+                            RiskSlider(value: house.riskLevel, label: "\(preferences.text("Household risk")): \(house.name)", enabled: controller.canEditRisk) {
+                                _ = controller.setHouseholdRisk(houseID: house.id, $0)
+                            }
+                            Text("\(preferences.text("Effective risk")): \(house.effectiveRisk.formatted(.number.precision(.fractionLength(2))))")
+                                .help(preferences.text("Risk weights depend on queen strictness."))
+                        }
+                    }
+                    HStack(alignment: .top, spacing: 14) {
+                        Label("\(local("Vandaag door bewoners verzameld of geproduceerd", "Collected or produced by residents today")): \(DetailPresentation.productionText(house.collectedToday, preferences: preferences))", systemImage: "shippingbox")
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .help(local("Wat de bewoners vandaag hebben verzameld of geproduceerd; dit is niet de huidige voorraad.", "What residents collected or produced today; this is not the current stock."))
+                        AddCatButton(controller: controller, houseID: house.id,
+                                     count: DetailPresentation.catCount(in: house, snapshot: snapshot))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.accentColor.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+            }
+        }
+    }
+
+    private func coopRows(width: CGFloat) -> some View {
+        let contentWidth = max(0, width - 16)
+        let widths = [contentWidth * 0.23, contentWidth * 0.27, contentWidth * 0.15,
+                      contentWidth * 0.15, contentWidth * 0.20]
+        return LazyVStack(alignment: .leading, spacing: 8) {
+            ForEach(snapshot.coops) { coop in
+                let building = snapshot.buildings.first(where: { $0.id == coop.buildingID })
+                VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .top, spacing: 0) {
+                    EditableTableName(name: building?.name ?? preferences.text("chickenCoop"), enabled: controller.canRenameVillage) {
+                        controller.rename(id: coop.buildingID, name: $0, isWorker: false).message
+                    }
+                    .font(.headline)
+                    .coopCell(widths[0])
+                    Group {
+                        if coop.animals.contains(where: \.isBroody) {
+                            coopBroodinessBadge(isBroody: true)
+                        } else if let building, building.status == .upgrading || building.status == .underConstruction {
+                            statusBadge(building.status)
+                        } else {
+                            coopBroodinessBadge(isBroody: false)
+                        }
+                    }
+                    .coopCell(widths[1])
+                    Spacer(minLength: 0)
+                    buildingNavigation(id: coop.buildingID).padding(.horizontal, 3)
+                }
+                HStack(alignment: .top, spacing: 0) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack(spacing: 2) {
+                            RoosterIcon()
+                            Text("\(coop.animals.filter { $0.isRooster && !$0.isChick }.count)")
+                        }.help(detailText("Rooster", preferences))
+                            .accessibilityLabel("\(detailText("Rooster", preferences)): \(coop.animals.filter { $0.isRooster && !$0.isChick }.count)")
+                        HStack(spacing: 2) {
+                            HenIcon()
+                            Text("\(coop.animals.filter { !$0.isRooster && !$0.isChick }.count)")
+                        }.help(detailText("Hen", preferences))
+                            .accessibilityLabel("\(detailText("Hen", preferences)): \(coop.animals.filter { !$0.isRooster && !$0.isChick }.count)")
+                        Text("🐤 \(coop.animals.filter(\.isChick).count)").help(detailText("Chick", preferences))
+                            .accessibilityLabel("\(detailText("Chick", preferences)): \(coop.animals.filter(\.isChick).count)")
+                    }.coopCell(widths[0])
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("🥚 \(detailText("Eggs laid today", preferences)): \(DetailPresentation.value(coop.eggsLaidToday, preferences: preferences))")
+                        Text("🧺 \(detailText("Uncollected eggs", preferences)): \(coop.eggsUncollected)")
+                        Text("🐣 \(detailText("Eggs incubating", preferences)): \(DetailPresentation.value(coop.eggsIncubating, preferences: preferences))")
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .coopCell(widths[1])
+                    coopNameGroup(animals: coop.animals.filter { $0.isRooster && !$0.isChick }, coopID: coop.buildingID,
+                                  emptyMessage: local("Geen haan", "No rooster")).coopCell(widths[2])
+                    coopNameGroup(animals: coop.animals.filter { !$0.isRooster && !$0.isChick }, coopID: coop.buildingID,
+                                  emptyMessage: local("Geen hennen", "No hens")).coopCell(widths[3])
+                    coopNameGroup(animals: coop.animals.filter(\.isChick), coopID: coop.buildingID,
+                                  emptyMessage: local("Geen kuikens", "No chicks")).coopCell(widths[4])
+                }
+                .font(.callout)
+                    CoopAddControls(controller: controller, coop: coop) { coopResult = $0 }
+                }
+                .padding(8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.accentColor.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+            }
+        }
+    }
+
+    private func coopNameGroup(animals: [CoopAnimalView], coopID: ID, emptyMessage: String) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            if animals.isEmpty {
+                Text(emptyMessage).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            ForEach(Array(animals.enumerated()), id: \.offset) { _, animal in
+                CoopAnimalName(controller: controller, coopID: coopID, animal: animal) { coopResult = $0 }
+                    .id(animal.id.map { "animal-\($0)" } ?? "legacy-\(animal.name)")
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var farms: [BuildingView] {
+        snapshot.buildings.filter { $0.type == .farmPlants || $0.type == .farmAnimals }
+    }
+
+    private func local(_ nl: String, _ en: String) -> String {
+        preferences.language == .nl ? nl : en
+    }
+
+    private func addCoopMessage(_ result: EngineController.AddCoopResult) -> String? {
+        switch result {
+        case .success: return nil
+        case .unavailable: return local("Kippenhok toevoegen is nu niet beschikbaar.", "Adding a chicken coop is currently unavailable.")
+        case .saveFailed: return local("Het kippenhok is toegevoegd, maar opslaan is mislukt.", "The coop was added, but saving failed.")
+        case .unexpected(let detail): return local("Kippenhok toevoegen mislukt: \(detail)", "Adding a chicken coop failed: \(detail)")
+        case .rejected(let reason):
+            switch reason {
+            case .gameOver: return local("Het spel is afgelopen.", "The game is over.")
+            case .simulationFailed: return local("De simulatie heeft een fout.", "The simulation has failed.")
+            case .noSpace: return local("Er is geen plek voor een kippenhok.", "There is no space for a chicken coop.")
+            case .idExhausted: return local("Er zijn geen nieuwe ID's beschikbaar.", "No new IDs are available.")
+            case .nameUnavailable: return local("Er zijn geen unieke namen beschikbaar.", "No unique names are available.")
+            }
+        }
+    }
+
+    private func resourceIcon(_ resource: ResourceKind) -> String {
+        switch resource {
+        case .wood: "🪵"
+        case .iron: "⚙️"
+        case .stone: "🪨"
+        case .food: "🍎"
+        case .luxury: "💎"
+        }
+    }
+
+    @ViewBuilder private func residentIcon(_ person: WorkerView) -> some View {
+        if person.kind == .child && (person.age ?? person.highestSkillLevel ?? 0) < 5 {
+            Text("👶")
+        } else {
+            HStack(spacing: 0) {
+                Text(person.kind == .child
+                     ? (person.sex == .female ? "👧" : "👦")
+                     : (person.sex == .female ? "👩" : "👨"))
+                Text(person.sex == .female ? "♀" : "♂")
+                    .font(.caption.bold())
+                    .foregroundStyle(person.sex == .female ? Color.pink : Color.blue)
+            }
+        }
+    }
+
+    private func buildingIcon(_ type: BuildingType) -> String {
+        switch type {
+        case .main: "building.columns"
+        case .house: "house"
+        case .school: "books.vertical"
+        case .forge: "hammer"
+        case .stoneMasonry: "square.stack.3d.up"
+        case .woodWorker: "wrench.and.screwdriver"
+        case .farmPlants: "leaf"
+        case .farmAnimals: "pawprint"
+        case .chickenCoop: "house"
+        case .woodGathererOffice: "tree"
+        case .ironGathererOffice: "gearshape"
+        case .stoneGathererOffice: "mountain.2"
+        case .huntingOffice: "scope"
+        case .market: "storefront"
+        }
+    }
+
+    private var sectionTitle: String {
+        switch section {
+        case .farms: return local("Boerderijen", "Farms")
+        case .coops: return local("Kippenhokken", "Chicken coops")
+        default: return preferences.text(section.rawValue)
+        }
+    }
+
+    private func statusBadge(_ status: BuildingStatus) -> some View {
+        let color = statusColor(status)
+        return Text(preferences.text(status.rawValue))
+            .padding(.horizontal, 7).padding(.vertical, 3)
+            .foregroundStyle(color)
+            .background(color.opacity(0.12), in: Capsule())
+    }
+
+    private func coopBroodinessBadge(isBroody: Bool) -> some View {
+        let color: Color = isBroody ? .orange : .secondary
+        return Text(isBroody ? detailText("Broody", preferences) : local("Niet broeds", "Not broody"))
+            .padding(.horizontal, 7).padding(.vertical, 3)
+            .foregroundStyle(color)
+            .background(color.opacity(0.12), in: Capsule())
+    }
+
+    private func statusColor(_ status: BuildingStatus) -> Color {
+        switch status {
+        case .active: .green
+        case .idle: .orange
+        case .upgrading: .blue
+        case .underConstruction: .purple
+        }
+    }
+
+    private func eventSeverityBadge(_ severity: EventSeverity) -> some View {
+        let color = eventSeverityColor(severity)
+        let symbol: String = switch severity {
+        case .low: "info.circle.fill"
+        case .normal: "checkmark.circle.fill"
+        case .high: "exclamationmark.triangle.fill"
+        case .critical: "exclamationmark.octagon.fill"
+        }
+        return Label(preferences.text(severity.rawValue), systemImage: symbol)
+            .foregroundStyle(color)
+    }
+
+    private func eventSeverityColor(_ severity: EventSeverity) -> Color {
+        switch severity {
+        case .low: .blue
+        case .normal: .green
+        case .high: .orange
+        case .critical: .red
         }
     }
     private var filteredEvents: [GameEventView] {
         EventPresentation.filtered(events, kind: kindFilter, severity: severityFilter, preferences: preferences)
     }
-    private func header(_ titles: [String]) -> some View {
-        GridRow(alignment: .top) { ForEach(Array(titles.enumerated()), id: \.offset) { _, title in Text(preferences.text(title)).font(.caption.bold()).foregroundStyle(.secondary) } }
+    private func tableHeader(_ title: String) -> some View {
+        Text(preferences.text(title))
+            .font(.caption.bold())
+            .foregroundStyle(.secondary)
+            .lineLimit(2)
+            .frame(maxWidth: 140, minHeight: 30, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 4)
+            .background(Color.accentColor.opacity(0.06))
+            .overlay(alignment: .bottom) {
+                Rectangle().fill(Color.accentColor.opacity(0.35)).frame(height: 1)
+            }
+    }
+}
+
+private extension View {
+    func coopCell(_ width: CGFloat) -> some View {
+        frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 3)
+            .frame(width: width, alignment: .topLeading)
+    }
+}
+
+struct EditableTableName: View {
+    @EnvironmentObject private var preferences: Preferences
+    let name: String
+    let enabled: Bool
+    var onEditingChange: (Bool) -> Void = { _ in }
+    let save: (String) -> String?
+    @State private var editing = false
+    @State private var draft = ""
+    @State private var error: String?
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if editing {
+                HStack(spacing: 3) {
+                    TextField(preferences.text("Naam"), text: $draft)
+                        .frame(minWidth: 0)
+                        .focused($focused)
+                        .onSubmit(commit)
+                    Button { commit() } label: { Image(systemName: "checkmark") }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(preferences.text("Bewaar naam"))
+                }
+                .background(OutsideClickMonitor { cancel() })
+                .onAppear { focused = true }
+                .onExitCommand { cancel() }
+            } else {
+                Button {
+                    draft = name
+                    error = nil
+                    editing = true
+                } label: {
+                    Text(name)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(.plain)
+                .disabled(!enabled)
+                .help(preferences.language == .nl ? "Naam wijzigen" : "Rename")
+            }
+            if let error { Text(preferences.text(error)).font(.caption).foregroundStyle(.red) }
+        }
+        .frame(minWidth: 0, alignment: .leading)
+        .onChange(of: editing) { _, isEditing in onEditingChange(isEditing) }
+    }
+
+    private func commit() {
+        if let message = save(draft) {
+            error = message
+        } else {
+            cancel()
+        }
+    }
+
+    private func cancel() {
+        editing = false
+        focused = false
+        error = nil
+    }
+}
+
+private struct HouseholdCats: View {
+    @ObservedObject var controller: EngineController
+    @EnvironmentObject private var preferences: Preferences
+    @Environment(\.confirmationPresenter) private var presentConfirmation
+    let house: HouseView
+    let snapshot: WorldSnapshot
+    @State private var error: String?
+    @State private var editingCatID: ID?
+
+    private var cats: [AnimalView] {
+        snapshot.animals.filter { $0.kind == .cat && $0.homeID == house.id }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: 5) {
+                ForEach(0..<5, id: \.self) { _ in
+                    HStack {
+                        Text("🐱")
+                        Text("Cat")
+                        Spacer(minLength: 4)
+                        Text("0").monospacedDigit()
+                    }
+                }
+            }
+            .hidden()
+            .accessibilityHidden(true)
+            .overlay(alignment: .topLeading) {
+              ScrollView(.vertical) {
+                VStack(alignment: .leading, spacing: 5) {
+                    if cats.isEmpty {
+                        if let names = DetailPresentation.catNames(in: house, snapshot: snapshot), !names.isEmpty {
+                            ForEach(Array(names.enumerated()), id: \.offset) { _, name in
+                                Text("• \(name)")
+                            }
+                        } else if let count = DetailPresentation.catCount(in: house, snapshot: snapshot), count == 0 {
+                            Text(preferences.language == .nl ? "Geen katten" : "No cats").foregroundStyle(.secondary)
+                        } else {
+                            Text(detailText("Not available", preferences)).foregroundStyle(.secondary)
+                        }
+                    }
+                    ForEach(cats) { cat in
+                        HStack(spacing: 4) {
+                            Text("🐱")
+                            EditableTableName(name: cat.name ?? "—", enabled: controller.canRenameVillage,
+                                              onEditingChange: { isEditing in
+                                if isEditing { editingCatID = cat.id }
+                                else if editingCatID == cat.id { editingCatID = nil }
+                            }) { name in
+                                let result = controller.renameCat(id: cat.id, name: name)
+                                return catEditMessage(result)
+                            }
+                            if editingCatID != cat.id {
+                                Button {
+                                    let name = cat.name ?? "—"
+                                    presentConfirmation?(InWindowConfirmation(
+                                        title: preferences.language == .nl ? "\(name) verwijderen?" : "Remove \(name)?",
+                                        message: preferences.language == .nl ? "De kat wordt uit het spel verwijderd." : "The cat will be removed from the game.",
+                                        actionTitle: preferences.language == .nl ? "Verwijder" : "Remove",
+                                        destructive: true,
+                                        action: { showResult(controller.removeCat(id: cat.id)) }))
+                                } label: { Image(systemName: "trash") }
+                                    .buttonStyle(.plain)
+                                    .help(preferences.language == .nl ? "Verwijder \(cat.name ?? "kat")" : "Remove \(cat.name ?? "cat")")
+                                    .accessibilityLabel(preferences.language == .nl ? "Verwijder \(cat.name ?? "kat")" : "Remove \(cat.name ?? "cat")")
+                                    .disabled(presentConfirmation == nil || !controller.canRemoveCat(id: cat.id))
+                            }
+                        }
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading)
+              }
+            }
+            if let error { Text(error).font(.caption).foregroundStyle(.red) }
+        }
+    }
+
+    private func showResult(_ result: EngineController.CatEditResult) {
+        error = catEditMessage(result)
+    }
+
+    private func catEditMessage(_ result: EngineController.CatEditResult) -> String? {
+        switch result {
+        case .success: return nil
+        case .unavailable: return preferences.text("Aanpassen is niet beschikbaar.")
+        case .saveFailed:
+            return preferences.language == .nl ? "De kat is aangepast, maar opslaan is mislukt." : "The cat was changed, but saving failed."
+        case .rejected(let reason):
+            switch reason {
+            case .gameOver: return preferences.language == .nl ? "Het spel is afgelopen." : "The game is over."
+            case .simulationFailed: return preferences.language == .nl ? "De simulatie heeft een fout." : "The simulation has failed."
+            case .catNotFound: return preferences.language == .nl ? "De kat bestaat niet meer." : "The cat no longer exists."
+            case .invalidName: return preferences.text("De wijziging is niet geaccepteerd.")
+            case .idExhausted: return preferences.language == .nl ? "Er zijn geen nieuwe ID's beschikbaar." : "No new IDs are available."
+            }
+        case .unexpected(let detail): return detail
+        }
+    }
+}
+
+struct AddCatButton: View {
+    @EnvironmentObject private var preferences: Preferences
+    @ObservedObject var controller: EngineController
+    let houseID: ID
+    var count: Int? = nil
+    @State private var result: EngineController.AddCatResult?
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            HStack(spacing: 8) {
+                if let count {
+                    Text("\(count) / 5").font(.caption).foregroundStyle(.secondary)
+                }
+                Button(local("Kat toevoegen", "Add cat")) {
+                    result = controller.addCat(houseID: houseID)
+                }
+                .disabled(!controller.canAddCat(houseID: houseID))
+                .help(local("Voeg gratis een kat toe aan dit huis.", "Add a cat to this house for free."))
+            }
+            .fixedSize(horizontal: true, vertical: false)
+            if let result, let message = catMessage(result) {
+                Text(message).foregroundStyle(.red)
+            }
+        }
+    }
+
+    private func local(_ nl: String, _ en: String) -> String {
+        preferences.language == .nl ? nl : en
+    }
+
+    private func catMessage(_ result: EngineController.AddCatResult) -> String? {
+        switch result {
+        case .success:
+            return nil
+        case .unavailable:
+            return local("Een kat toevoegen is nu niet beschikbaar.", "Adding a cat is currently unavailable.")
+        case .saveFailed:
+            return local("De kat is toegevoegd, maar opslaan is mislukt.", "The cat was added, but saving failed.")
+        case .unexpected(let detail):
+            return local("Kat toevoegen mislukt: \(detail)", "Adding a cat failed: \(detail)")
+        case .rejected(let error):
+            switch error {
+            case .gameOver: return local("Het spel is afgelopen.", "The game is over.")
+            case .simulationFailed: return local("De simulatie heeft een fout.", "The simulation has failed.")
+            case .houseNotFound: return local("Het huis bestaat niet meer.", "The house no longer exists.")
+            case .houseFull: return local("Dit huis heeft al het maximale aantal katten.", "This house already has the maximum number of cats.")
+            case .nameUnavailable: return local("Er is geen unieke kattennaam beschikbaar.", "No unique cat name is available.")
+            case .idExhausted: return local("Er zijn geen nieuwe dier-ID's beschikbaar.", "No new animal IDs are available.")
+            }
+        }
+    }
+
+}
+
+private struct CoopAddControls: View {
+    @EnvironmentObject private var preferences: Preferences
+    @ObservedObject var controller: EngineController
+    let coop: CoopView
+    let report: (EngineController.CoopEditResult) -> Void
+
+    private var mothers: [CoopAnimalView] {
+        let eligible = Set(controller.eligibleCoopMotherIDs(coopID: coop.buildingID))
+        return coop.animals.filter { animal in
+            guard let id = animal.id else { return false }
+            return eligible.contains(id)
+                && controller.canAddCoopAnimal(coopID: coop.buildingID, animal: .chick(motherID: id))
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Button(local("Haan toevoegen", "Add rooster")) {
+                report(controller.addCoopAnimal(coopID: coop.buildingID, animal: .rooster))
+            }.disabled(!controller.canAddCoopAnimal(coopID: coop.buildingID, animal: .rooster))
+            Button(local("Hen toevoegen", "Add hen")) {
+                report(controller.addCoopAnimal(coopID: coop.buildingID, animal: .hen))
+            }.disabled(!controller.canAddCoopAnimal(coopID: coop.buildingID, animal: .hen))
+            Menu(local("Kuiken toevoegen", "Add chick")) {
+                ForEach(Array(mothers.enumerated()), id: \.offset) { _, mother in
+                    if let id = mother.id {
+                        let name = mothers.filter { $0.name == mother.name }.count > 1 ? "\(mother.name) (#\(id))" : mother.name
+                        Button("\(detailText("Mother", preferences)): \(name)") {
+                            report(controller.addCoopAnimal(coopID: coop.buildingID, animal: .chick(motherID: id)))
+                        }
+                    }
+                }
+            }.disabled(mothers.isEmpty)
+             .help(local("Kies een aanwezige hen als moeder.", "Choose a present hen as the mother."))
+        }
+    }
+
+    private func local(_ nl: String, _ en: String) -> String {
+        preferences.language == .nl ? nl : en
+    }
+}
+
+private struct CoopAnimalName: View {
+    @EnvironmentObject private var preferences: Preferences
+    @Environment(\.confirmationPresenter) private var presentConfirmation
+    @ObservedObject var controller: EngineController
+    let coopID: ID
+    let animal: CoopAnimalView
+    let report: (EngineController.CoopEditResult) -> Void
+    @State private var editing = false
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 4) {
+            if animal.isRooster && !animal.isChick {
+                RoosterIcon()
+            } else if !animal.isChick {
+                HenIcon()
+            } else {
+                Text("🐤")
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                EditableTableName(name: animal.name, enabled: animal.id != nil && controller.canRenameVillage,
+                                  onEditingChange: { editing = $0 }) { name in
+                    guard let id = animal.id else { return preferences.text("Aanpassen is niet beschikbaar.") }
+                    let result = controller.renameCoopAnimal(coopID: coopID, animalID: id, name: name)
+                    report(result)
+                    return coopEditMessage(result, preferences: preferences)
+                }
+                if animal.isChick {
+                    Text("\(detailText("Mother", preferences)): \(animal.motherName ?? "—")")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            if !editing {
+                Button {
+                    guard let id = animal.id else { return }
+                    presentConfirmation?(InWindowConfirmation(
+                        title: local("\(animal.name) verwijderen?", "Remove \(animal.name)?"),
+                        message: "",
+                        actionTitle: local("Verwijder", "Remove"), destructive: true,
+                        action: { report(controller.removeCoopAnimal(coopID: coopID, animalID: id)) }))
+                } label: { Image(systemName: "trash") }
+                    .buttonStyle(.plain)
+                    .help(local("Verwijder \(animal.name)", "Remove \(animal.name)"))
+                    .accessibilityLabel(local("Verwijder \(animal.name)", "Remove \(animal.name)"))
+                    .disabled(animal.id.map { presentConfirmation == nil || !controller.canRemoveCoopAnimal(coopID: coopID, animalID: $0) } ?? true)
+            }
+        }
+    }
+
+    private func local(_ nl: String, _ en: String) -> String {
+        preferences.language == .nl ? nl : en
+    }
+}
+
+private struct RoosterIcon: View {
+    @EnvironmentObject private var preferences: Preferences
+
+    var body: some View {
+        HStack(spacing: 1) {
+            Canvas { context, size in
+                let sx = size.width / 22, sy = size.height / 22
+                func rect(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloat) -> CGRect {
+                    CGRect(x: x * sx, y: y * sy, width: width * sx, height: height * sy)
+                }
+                context.fill(Path(ellipseIn: rect(0, 4, 8, 11)), with: .color(.teal))
+                context.fill(Path(ellipseIn: rect(3, 10, 13, 9)), with: .color(.brown))
+                context.fill(Path(ellipseIn: rect(11, 6, 8, 9)), with: .color(.brown))
+                for x: CGFloat in [12, 14, 16] {
+                    context.fill(Path(ellipseIn: rect(x, 3, 3, 5)), with: .color(.red))
+                }
+                var beak = Path()
+                beak.move(to: CGPoint(x: 18 * sx, y: 9 * sy))
+                beak.addLine(to: CGPoint(x: 22 * sx, y: 11 * sy))
+                beak.addLine(to: CGPoint(x: 18 * sx, y: 12 * sy))
+                beak.closeSubpath()
+                context.fill(beak, with: .color(.orange))
+                context.fill(Path(ellipseIn: rect(15.8, 8, 1.3, 1.3)), with: .color(.black))
+                context.fill(Path(rect(8, 18, 1.5, 3)), with: .color(.orange))
+                context.fill(Path(rect(13, 18, 1.5, 3)), with: .color(.orange))
+            }
+            .frame(width: 22, height: 22)
+            .accessibilityHidden(true)
+            Text("♂").font(.caption.bold()).foregroundStyle(.blue)
+        }
+        .accessibilityLabel(detailText("Rooster", preferences))
+    }
+}
+
+private struct HenIcon: View {
+    @EnvironmentObject private var preferences: Preferences
+
+    var body: some View {
+        HStack(spacing: 1) {
+            Text("🐔")
+            Text("♀").font(.caption.bold()).foregroundStyle(.pink)
+        }
+        .accessibilityLabel(detailText("Hen", preferences))
+    }
+}
+
+@MainActor private func coopEditMessage(_ result: EngineController.CoopEditResult, preferences: Preferences) -> String? {
+    func local(_ nl: String, _ en: String) -> String { preferences.language == .nl ? nl : en }
+    switch result {
+    case .success: return nil
+    case .unavailable: return local("Kippen aanpassen is nu niet beschikbaar.", "Editing chickens is currently unavailable.")
+    case .saveFailed: return local("Het dier is aangepast, maar opslaan is mislukt.", "The animal was changed, but saving failed.")
+    case .unexpected(let detail): return local("Kippen aanpassen mislukt: \(detail)", "Editing chickens failed: \(detail)")
+    case .rejected(let error):
+        switch error {
+        case .gameOver: return local("Het spel is afgelopen.", "The game is over.")
+        case .simulationFailed: return local("De simulatie heeft een fout.", "The simulation has failed.")
+        case .coopNotFound: return local("Het kippenhok bestaat niet meer.", "The coop no longer exists.")
+        case .animalNotFound: return local("Het dier bestaat niet meer.", "The animal no longer exists.")
+        case .invalidName: return local("De naam mag niet leeg zijn en mag maximaal 20 tekens bevatten.", "The name cannot be empty or exceed 20 characters.")
+        case .coopFull: return local("Het kippenhok is vol.", "The coop is full.")
+        case .roosterAlreadyPresent: return local("Er is al een haan in dit hok.", "This coop already has a rooster.")
+        case .motherNotFound: return local("De gekozen moederhen is niet meer aanwezig.", "The selected mother hen is no longer present.")
+        case .idExhausted: return local("Er zijn geen nieuwe dier-ID's beschikbaar.", "No new animal IDs are available.")
+        case .nameUnavailable: return local("Er is geen unieke dierennaam beschikbaar.", "No unique animal name is available.")
+        }
     }
 }
 

@@ -1,6 +1,86 @@
 import SwiftUI
+import AppKit
 import GameCore
 import Persistence
+
+struct OutsideClickMonitor: NSViewRepresentable {
+    var onOutsideClick: () -> Void
+
+    final class Coordinator {
+        var monitor: Any?
+        var onOutsideClick: () -> Void
+        init(onOutsideClick: @escaping () -> Void) { self.onOutsideClick = onOutsideClick }
+        deinit { if let monitor { NSEvent.removeMonitor(monitor) } }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(onOutsideClick: onOutsideClick) }
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        context.coordinator.monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak view, weak coordinator = context.coordinator] event in
+            guard let view, let coordinator, let window = view.window else { return event }
+            if event.window !== window || !view.bounds.contains(view.convert(event.locationInWindow, from: nil)) {
+                DispatchQueue.main.async { coordinator.onOutsideClick() }
+            }
+            return event
+        }
+        return view
+    }
+
+    func updateNSView(_ view: NSView, context: Context) {
+        context.coordinator.onOutsideClick = onOutsideClick
+    }
+}
+
+private struct PopupDismissKey: EnvironmentKey {
+    static let defaultValue: (() -> Void)? = nil
+}
+
+extension EnvironmentValues {
+    var popupDismiss: (() -> Void)? {
+        get { self[PopupDismissKey.self] }
+        set { self[PopupDismissKey.self] = newValue }
+    }
+}
+
+struct PopupCloseButton: View {
+    @EnvironmentObject private var preferences: Preferences
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "xmark")
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 26, height: 26)
+                .background(Color.red, in: Circle())
+        }
+        .buttonStyle(.plain)
+        .help(preferences.text("Sluit"))
+        .accessibilityLabel(preferences.text("Sluit"))
+        .keyboardShortcut(.cancelAction)
+    }
+}
+
+struct InWindowConfirmation {
+    let title: String
+    let message: String
+    let actionTitle: String
+    var destructive = false
+    var cancel: () -> Void = {}
+    let action: () -> Void
+}
+
+private struct ConfirmationPresenterKey: EnvironmentKey {
+    static let defaultValue: ((InWindowConfirmation) -> Void)? = nil
+}
+
+extension EnvironmentValues {
+    var confirmationPresenter: ((InWindowConfirmation) -> Void)? {
+        get { self[ConfirmationPresenterKey.self] }
+        set { self[ConfirmationPresenterKey.self] = newValue }
+    }
+}
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -26,16 +106,12 @@ struct APerfectLittleWorldApp: App {
 
     var body: some Scene {
         WindowGroup("A Perfect Little World") {
-            ContentView(controller: controller)
+            ContentView(controller: controller, confirmNewGame: $confirmNewGame)
                 .environmentObject(preferences)
                 .onAppear { appDelegate.controller = controller }
                 .onChange(of: confirmNewGame) { _, shown in
                     if !shown { controller.endGameConfirmation() }
                 }
-                .alert(preferences.text("Nieuw spel beginnen?"), isPresented: $confirmNewGame) {
-                    Button(preferences.text("Annuleer"), role: .cancel) { }
-                    Button(preferences.text("Nieuw spel")) { _ = controller.newGame() }
-                } message: { Text(preferences.text("Het huidige spel wordt bewaard als een apart spel.")) }
         }
         .defaultSize(width: 1100, height: 720)
         .commands {
@@ -60,6 +136,7 @@ private enum GameStoreRoot {
 
 struct ContentView: View {
     @ObservedObject var controller: EngineController
+    @Binding var confirmNewGame: Bool
     @EnvironmentObject private var preferences: Preferences
     @State private var visualStyle: VisualStyle = .lowPoly
     @State private var selection: String?
@@ -83,35 +160,60 @@ struct ContentView: View {
     @State private var mapPan = MapPanCommand()
     @State private var showSettings = false
     @State private var showGames = false
+    @State private var confirmation: InWindowConfirmation?
+    @State private var editingVillage = false
+    @State private var villageDraft = ""
+    @State private var villageError: String?
+    @FocusState private var villageNameFocused: Bool
 
     private var snapshot: WorldSnapshot { controller.snapshot }
+    private var hasBasePopup: Bool {
+        showDetails || showWorkerDestination || showCastle || showQueen ||
+            showQueenDestination || showGames || showSettings
+    }
+    private var hasPopup: Bool { hasBasePopup || confirmation != nil }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("A Perfect Little World").font(.title.bold()).foregroundStyle(.indigo)
-                    Text("\(preferences.text("Dag")) \(snapshot.day) · \(preferences.text(controller.isMock ? "voorbeelddata" : "simulatie"))").foregroundStyle(.secondary)
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 20) {
+                    headerTitle
+                    Spacer()
+                    headerControls
                 }
-                Spacer()
-                Text(String(format: "%02d:%02d", Int(snapshot.dayProgress * 1440) / 60, Int(snapshot.dayProgress * 1440) % 60))
-                    .font(.title3.monospacedDigit().bold())
-                Text("\(preferences.text(snapshot.season.season.rawValue)) · \(snapshot.season.temperatureCelsius) °C")
-                    .font(.caption).foregroundStyle(.secondary)
-                Button(preferences.text(snapshot.isPaused ? "Verder" : "Pauze")) { controller.togglePause() }
-                Text(preferences.text("Snelheid")).font(.caption)
-                Picker(preferences.text("Snelheid"), selection: Binding(get: { snapshot.speed }, set: { controller.setSpeed($0) })) {
-                    ForEach([1.0, 2.0, 5.0, 60.0], id: \.self) { Text("\(Int($0))×").tag($0) }
-                }.labelsHidden().frame(width: 70)
-                Button(preferences.text("Saved games"), systemImage: "externaldrive") {
-                    controller.beginGameSelection(); controller.refreshGames(); showGames = true
-                }.disabled(controller.isMock)
-                Button(preferences.text("Instellingen"), systemImage: "gearshape") { showSettings = true }
+                VStack(alignment: .leading, spacing: 8) {
+                    headerTitle
+                    HStack(alignment: .top, spacing: 20) { headerControls }
+                }
+            }.frame(maxWidth: .infinity, alignment: .leading)
+            GeometryReader { tabGeometry in
+            ScrollView(.horizontal) {
+                HStack(spacing: 0) {
+                    ForEach(VillageTables.Section.allCases, id: \.self) { item in
+                        Button { section = item } label: {
+                            Text(preferences.text(item.rawValue))
+                                .lineLimit(1)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 7)
+                                .frame(maxWidth: .infinity)
+                                .background(section == item ? Color.accentColor.opacity(0.18) : Color.clear)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(section == item ? .isSelected : [])
+                    }
+                }
+                .frame(width: max(850, tabGeometry.size.width))
+                .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+                .clipShape(RoundedRectangle(cornerRadius: 8))
             }
-            Picker(preferences.text("Weergave"), selection: $section) {
-                ForEach(VillageTables.Section.allCases, id: \.self) { Text(preferences.text($0.rawValue)).tag($0) }
-            }.pickerStyle(.segmented)
+            }
+            .frame(height: 32)
+            VStack(alignment: .leading, spacing: 12) {
+            GeometryReader { geometry in
+            Group {
             if section == .map {
+              VStack(alignment: .leading, spacing: 8) {
+                villageStockStrip
                 ZStack(alignment: .topTrailing) {
                     MapScene(snapshot: snapshot, style: visualStyle, selection: $selection,
                              zoom: $mapZoom, rotation: $mapRotation, lowAngle: mapLowAngle,
@@ -131,16 +233,29 @@ struct ContentView: View {
                         }.padding(8).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8)).padding(10)
                     }
                 }
+              }
             } else {
-                VillageTables(section: section, snapshot: snapshot, controller: controller, events: controller.events, hasMoreEvents: controller.hasMoreEvents, loadMoreEvents: controller.loadMoreEvents) { selection = $0 }
+                VillageTables(section: section, snapshot: snapshot, controller: controller, events: controller.events,
+                              hasMoreEvents: controller.hasMoreEvents, loadMoreEvents: controller.loadMoreEvents,
+                              followWorker: { id in pendingWorkerID = id; finishWorkerNavigation() },
+                              goToQueen: { pendingQueenNavigation = true; finishQueenNavigation() },
+                              goToJester: {
+                                  guard let room = snapshot.castle.jester?.room else { return }
+                                  followQueen = false
+                                  followWorkerID = nil
+                                  queenDestination = .castle(room)
+                                  showQueenDestination = true
+                              }) { selection = $0 }
                     .id(controller.gameGeneration)
             }
-            if let jester = snapshot.castle.jester {
-                HStack {
-                    Image(systemName: "person.fill")
-                    Text(preferences.text("Hofnar")).bold()
-                    Text(preferences.text(CastleRooms.title(jester.room)))
-                }.font(.caption).foregroundStyle(.secondary)
+            }
+            .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topLeading)
+            .clipped()
+            .overlay(alignment: .topTrailing) {
+                notificationColumn
+                    .frame(width: min(240, max(0, geometry.size.width - 16)))
+                    .padding(8)
+            }
             }
             if let error = controller.persistenceError {
                 Text(error).foregroundStyle(.red).textSelection(.enabled)
@@ -150,27 +265,50 @@ struct ContentView: View {
             } else if snapshot.isGameOver {
                 Text(preferences.text("Spel afgelopen")).foregroundStyle(.red)
             }
-        }
-        .overlay(alignment: .topTrailing) {
-            VStack(alignment: .trailing, spacing: 8) {
-                ForEach(controller.notifications) { event in
-                    HStack {
-                        VStack(alignment: .leading) {
-                            Text("\(preferences.text(event.kind.rawValue)) · \(preferences.text(preferences.severity(event).rawValue))").bold()
-                            Text(eventSummary(event, preferences: preferences)).font(.caption)
+            }
+            .overlay {
+            if hasPopup {
+                GeometryReader { geometry in
+                    let availableWidth = max(0, geometry.size.width - 32)
+                    let availableHeight = max(0, geometry.size.height - 32)
+                    let popupWidth: CGFloat = showSettings ? 880 : (showQueen ? 400 : (showGames ? 720 : 800))
+                    let minimumHeight: CGFloat = showSettings ? 600 : (showQueen ? 130 : (showGames ? 450 : 550))
+                    let popupHeight = showQueen || showSettings || showGames
+                        ? minimumHeight : min(750, max(minimumHeight, availableHeight))
+                    ZStack {
+                        Color.black.opacity(0.25)
+                            .contentShape(Rectangle())
+                            .onTapGesture { dismissPopup() }
+                        if hasBasePopup {
+                            ScrollView([.horizontal, .vertical]) {
+                                popupContent
+                                    .frame(width: popupWidth, height: popupHeight)
+                                    .background(Color.white, in: RoundedRectangle(cornerRadius: 14))
+                                    .environment(\.colorScheme, .light)
+                                    .clipShape(RoundedRectangle(cornerRadius: 14))
+                                    .shadow(radius: 18)
+                            }
+                            .frame(width: min(popupWidth, availableWidth),
+                                   height: min(popupHeight, availableHeight))
                         }
-                        Button("×") { controller.dismissNotification(id: event.id) }
-                            .accessibilityLabel(preferences.text("Sluit"))
-                    }.padding(12).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
-                    .task(id: event.id) {
-                        try? await Task.sleep(nanoseconds: 2_000_000_000)
-                        if !Task.isCancelled { controller.dismissNotification(id: event.id) }
+                        if let confirmation {
+                            if hasBasePopup {
+                                Color.black.opacity(0.18)
+                                    .contentShape(Rectangle())
+                                    .onTapGesture { cancelConfirmation() }
+                            }
+                            confirmationContent(confirmation)
+                                .frame(width: min(420, availableWidth))
+                        }
                     }
+                    .frame(width: geometry.size.width, height: geometry.size.height)
                 }
-            }.padding(12)
+            }
+            }
         }
         .padding(20)
         .frame(minWidth: 700, minHeight: 480)
+        .environment(\.confirmationPresenter, { confirmation = $0 })
         .task {
             controller.startClock()
             while !Task.isCancelled {
@@ -189,45 +327,281 @@ struct ContentView: View {
             else if value == "__queen__" { showQueen = true; selection = nil }
             else if value != nil { showDetails = true }
         }
-        .sheet(isPresented: $showDetails, onDismiss: {
+        .onChange(of: showDetails) { _, shown in
+            if !shown { selection = nil; finishWorkerNavigation() }
+        }
+        .onChange(of: showWorkerDestination) { _, shown in
+            if !shown {
+                workerDestination = nil
+                destinationWorkerID = nil
+                finishWorkerNavigation()
+            }
+        }
+        .onChange(of: showCastle) { _, shown in if !shown { finishQueenNavigation() } }
+        .onChange(of: showQueen) { _, shown in if !shown { finishQueenNavigation() } }
+        .onChange(of: showQueenDestination) { _, shown in
+            if !shown {
+                queenDestination = nil
+                finishQueenNavigation()
+                finishWorkerNavigation()
+            }
+        }
+        .onChange(of: showGames) { _, shown in if !shown { controller.endGameSelection() } }
+        .onChange(of: confirmNewGame) { _, shown in
+            if shown {
+                confirmation = InWindowConfirmation(
+                    title: preferences.text("Nieuw spel beginnen?"),
+                    message: preferences.text("Het huidige spel wordt bewaard als een apart spel."),
+                    actionTitle: preferences.text("Nieuw spel"),
+                    cancel: { confirmNewGame = false },
+                    action: { confirmNewGame = false; _ = controller.newGame() })
+            }
+        }
+        .onChange(of: controller.gameGeneration) { _, _ in
+            editingVillage = false
+            villageError = nil
             selection = nil
-            finishWorkerNavigation()
-        }) {
+            showDetails = false
+            showWorkerDestination = false
+            showCastle = false
+            showQueen = false
+            showQueenDestination = false
+            pendingWorkerID = nil
+            pendingQueenNavigation = false
+            showGames = false
+        }
+    }
+
+    private func confirmationContent(_ request: InWindowConfirmation) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(request.title).font(.headline)
+            if !request.message.isEmpty {
+                Text(request.message).fixedSize(horizontal: false, vertical: true)
+            }
+            HStack {
+                Spacer()
+                Button(preferences.text("Annuleer"), action: cancelConfirmation)
+                Button(request.actionTitle, role: request.destructive ? .destructive : nil) {
+                    confirmation = nil
+                    request.action()
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(20)
+        .background(Color.white, in: RoundedRectangle(cornerRadius: 14))
+        .environment(\.colorScheme, .light)
+        .shadow(radius: 18)
+        .onExitCommand(perform: cancelConfirmation)
+    }
+
+    private func cancelConfirmation() {
+        guard let request = confirmation else { return }
+        confirmation = nil
+        request.cancel()
+    }
+
+    private var headerTitle: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(snapshot.villageName ?? "—")
+                .font(.title.bold())
+                .fixedSize(horizontal: true, vertical: false)
+                .hidden()
+                .accessibilityHidden(true)
+                .frame(minWidth: 260, minHeight: 32, alignment: .leading)
+                .overlay(alignment: .leading) {
+                    if editingVillage {
+                        HStack(spacing: 6) {
+                            TextField(preferences.text("Naam (maximaal 20 tekens)"), text: $villageDraft)
+                                .focused($villageNameFocused)
+                                .onSubmit(saveVillageName)
+                            Button(preferences.text("Bewaar naam"), action: saveVillageName)
+                        }
+                        .background(OutsideClickMonitor { cancelVillageEdit() })
+                        .onAppear { villageNameFocused = true }
+                        .onExitCommand { cancelVillageEdit() }
+                    } else {
+                        Button {
+                            villageDraft = snapshot.villageName ?? ""
+                            villageError = nil
+                            editingVillage = true
+                        } label: {
+                            Text(snapshot.villageName ?? "—").font(.title.bold()).foregroundStyle(.indigo)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(!controller.canRenameVillage || snapshot.villageName == nil)
+                        .help(preferences.language == .nl ? "Dorpsnaam wijzigen" : "Rename village")
+                    }
+                }
+            if editingVillage, let villageError {
+                Text(villageError).font(.caption).foregroundStyle(.red)
+            }
+            Text("\(preferences.text("Dag")) \(snapshot.day) · \(preferences.text(controller.isMock ? "voorbeelddata" : "simulatie"))").foregroundStyle(.secondary)
+        }
+    }
+
+    private func cancelVillageEdit() {
+        editingVillage = false
+        villageError = nil
+        villageNameFocused = false
+    }
+
+    private func saveVillageName() {
+        let result = controller.renameVillage(villageDraft)
+        if case .success = result {
+            editingVillage = false
+            villageError = nil
+        } else {
+            villageError = result.message.map(preferences.text)
+        }
+    }
+
+    private var headerControls: some View {
+        Group {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 5) {
+                    Image(systemName: seasonSymbol).foregroundStyle(seasonColor)
+                    Text("\(preferences.text(snapshot.season.season.rawValue)) · \(preferences.text("Dag")) \(snapshot.season.dayInSeason)")
+                }
+                HStack(spacing: 5) {
+                    Image(systemName: weatherSymbol).foregroundStyle(weatherColor)
+                    Text(preferences.text(snapshot.season.weather.rawValue))
+                    Image(systemName: "thermometer.medium").foregroundStyle(temperatureColor)
+                    Text("\(snapshot.season.temperatureCelsius) °C").monospacedDigit()
+                }
+            }
+            .font(.system(size: 16))
+            .frame(height: 46, alignment: .topLeading)
+            HStack(spacing: 5) {
+                Image(systemName: "clock")
+                VillageClock(snapshot: snapshot)
+            }
+            .font(.system(size: 32, weight: .semibold))
+            .frame(height: 46, alignment: .topLeading)
+            VStack(alignment: .leading, spacing: 3) {
+                Spacer(minLength: 0)
+                HStack(spacing: 3) {
+                    ForEach([1.0, 2.0, 5.0, 20.0, 60.0], id: \.self) { speed in
+                        Button("\(Int(speed))×") { controller.setSpeed(speed) }
+                            .controlSize(.small)
+                            .tint(snapshot.speed == speed ? .accentColor : .secondary)
+                            .background(snapshot.speed == speed ? Color.accentColor.opacity(0.18) : Color.clear,
+                                        in: RoundedRectangle(cornerRadius: 4))
+                            .accessibilityLabel("\(preferences.text("Snelheid")) \(Int(speed))×")
+                            .accessibilityAddTraits(snapshot.speed == speed ? .isSelected : [])
+                    }
+                }
+                .fixedSize(horizontal: true, vertical: false)
+            }
+            .frame(height: 46, alignment: .topLeading)
+            .overlay(alignment: .top) {
+                HStack(spacing: 5) {
+                    Button {
+                        controller.togglePause()
+                    } label: {
+                        Image(systemName: snapshot.isPaused ? "play.fill" : "pause.fill")
+                    }
+                    .accessibilityLabel(preferences.text(snapshot.isPaused ? "Verder" : "Pauze"))
+                    .help(preferences.text(snapshot.isPaused ? "Verder" : "Pauze"))
+                    Slider(value: Binding(
+                        get: { snapshot.speed },
+                        set: { controller.setSpeed($0) }
+                    ), in: 1...60, step: 1)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityLabel(preferences.text("Snelheid"))
+                    Text("\(Int(snapshot.speed))×").monospacedDigit().frame(minWidth: 32, alignment: .trailing)
+                }
+            }
+            Button {
+                if showSettings {
+                    if showGames || controller.isMock || controller.activeGameID != nil { showSettings = false }
+                } else {
+                    showSettings = true
+                }
+            } label: {
+                Image(systemName: "gearshape")
+                    .frame(width: 46, height: 46)
+                    .contentShape(RoundedRectangle(cornerRadius: 6))
+                    .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.secondary.opacity(0.5)))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(preferences.text("Instellingen"))
+            .help(preferences.text("Instellingen"))
+            .frame(height: 46, alignment: .top)
+        }
+    }
+
+    private var seasonSymbol: String {
+        switch snapshot.season.season {
+        case .spring: "leaf"
+        case .summer: "sun.max.fill"
+        case .autumn: "leaf.fill"
+        case .winter: "snowflake"
+        }
+    }
+
+    private var seasonColor: Color {
+        switch snapshot.season.season {
+        case .spring: .green
+        case .summer: .yellow
+        case .autumn: .orange
+        case .winter: .blue
+        }
+    }
+
+    private var weatherSymbol: String {
+        switch snapshot.season.weather {
+        case .sunny, .heatwave: "sun.max.fill"
+        case .rain: "cloud.rain.fill"
+        case .storm: "cloud.bolt.rain.fill"
+        case .snow: "cloud.snow.fill"
+        }
+    }
+
+    private var weatherColor: Color {
+        switch snapshot.season.weather {
+        case .sunny: .yellow
+        case .heatwave: .red
+        case .rain, .snow: .blue
+        case .storm: .purple
+        }
+    }
+
+    private var temperatureColor: Color {
+        let temperature = snapshot.season.temperatureCelsius
+        return temperature <= 0 ? .blue : (temperature < 15 ? .cyan : (temperature < 25 ? .orange : .red))
+    }
+
+    @ViewBuilder private var popupContent: some View {
+        Group {
+        if showSettings {
+            SettingsSheet(controller: controller, style: $visualStyle,
+                          gameSelectionAlreadyPresented: showGames)
+        } else if showDetails {
             if let selection {
                 EntityDetails(selection: selection, controller: controller, style: visualStyle, close: { showDetails = false }) { id in
                     pendingWorkerID = id; showDetails = false
                 }
             }
-        }
-        .sheet(isPresented: $showWorkerDestination, onDismiss: {
-            workerDestination = nil
-            destinationWorkerID = nil
-            finishWorkerNavigation()
-        }) {
+        } else if showWorkerDestination {
             if let workerDestination {
                 EntityDetails(selection: workerDestination, controller: controller, style: visualStyle,
                               close: { showWorkerDestination = false }, initialWorkerID: destinationWorkerID) { id in
                     pendingWorkerID = id; showWorkerDestination = false
                 }
             }
-        }
-        .sheet(isPresented: $showCastle, onDismiss: finishQueenNavigation) {
+        } else if showCastle {
             CastlePopup(controller: controller, style: visualStyle) { _ in
                 pendingQueenNavigation = true
                 showCastle = false
             }
-        }
-        .sheet(isPresented: $showQueen, onDismiss: finishQueenNavigation) {
+        } else if showQueen {
             QueenPopup(controller: controller) {
                 pendingQueenNavigation = true
                 showQueen = false
             }
-        }
-        .sheet(isPresented: $showQueenDestination, onDismiss: {
-            queenDestination = nil
-            finishQueenNavigation()
-            finishWorkerNavigation()
-        }) {
+        } else if showQueenDestination {
+            Group {
             switch queenDestination {
             case .house(let id):
                 EntityDetails(selection: "house:\(id)", controller: controller, style: visualStyle,
@@ -248,17 +622,115 @@ struct ContentView: View {
             case .outdoors, nil:
                 EmptyView()
             }
+            }
+        } else if showGames {
+            GameSelection(controller: controller, onFinished: { showGames = false })
         }
-        .sheet(isPresented: $showGames, onDismiss: controller.endGameSelection) {
-            GameSelection(controller: controller)
         }
-        .sheet(isPresented: $showSettings) {
-            SettingsSheet(controller: controller, style: $visualStyle)
+        .environment(\.popupDismiss, dismissPopup)
+        .onExitCommand(perform: dismissPopup)
+    }
+
+    private func dismissPopup() {
+        if confirmation != nil { cancelConfirmation() }
+        else if showSettings, showGames || controller.isMock || controller.activeGameID != nil { showSettings = false }
+        else if showSettings { return }
+        else if showDetails { showDetails = false }
+        else if showWorkerDestination { showWorkerDestination = false }
+        else if showCastle { showCastle = false }
+        else if showQueen { showQueen = false }
+        else if showQueenDestination { showQueenDestination = false }
+        else if showGames, controller.activeGameID != nil { showGames = false }
+    }
+
+    private var notificationColumn: some View {
+            VStack(alignment: .trailing, spacing: 6) {
+                ForEach(controller.notifications) { event in
+                    let severity = preferences.severity(event)
+                    HStack(alignment: .top, spacing: 8) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(preferences.text(event.kind.rawValue)).font(.caption.bold())
+                            Text(eventSummary(event, preferences: preferences))
+                                .font(.caption).lineLimit(3)
+                            Text(preferences.text(severity.rawValue)).font(.caption2).foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 0)
+                        Button("×") { controller.dismissNotification(id: event.id) }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(preferences.text("Sluit"))
+                    }
+                    .padding(9)
+                    .padding(.leading, 3)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8).fill(notificationColor(severity).opacity(0.28)).allowsHitTesting(false))
+                    .overlay(alignment: .leading) {
+                        RoundedRectangle(cornerRadius: 2)
+                            .fill(notificationColor(severity))
+                            .frame(width: 5)
+                            .padding(.vertical, 5)
+                            .padding(.leading, 3)
+                            .allowsHitTesting(false)
+                    }
+                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(notificationColor(severity).opacity(0.8), lineWidth: 1.5).allowsHitTesting(false))
+                    .task(id: event.id) {
+                        try? await Task.sleep(nanoseconds: 2_000_000_000)
+                        if !Task.isCancelled { controller.dismissNotification(id: event.id) }
+                    }
+                }
+            }
+    }
+
+    private func notificationColor(_ severity: EventSeverity) -> Color {
+        switch severity {
+        case .low: return .blue
+        case .normal: return .green
+        case .high: return .orange
+        case .critical: return .red
         }
     }
 
     private func mapText(_ dutch: String, _ english: String) -> String {
         preferences.language == .nl ? dutch : english
+    }
+
+    private var villageStockStrip: some View {
+        HStack(alignment: .center, spacing: 10) {
+            Text(mapText("Dorpsvoorraad", "Village stock"))
+                .font(.caption.bold())
+                .foregroundStyle(.secondary)
+            ScrollView(.horizontal) {
+                HStack(spacing: 6) {
+                    if snapshot.resourceTotals.isEmpty {
+                        Text(detailText("Not available", preferences))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    ForEach(Array(snapshot.resourceTotals.enumerated()), id: \.offset) { _, resource in
+                        HStack(spacing: 4) {
+                            Text(resourceIcon(resource.resource)).accessibilityHidden(true)
+                            Text(preferences.text(resource.resource.rawValue))
+                            Text(resource.amount, format: .number).monospacedDigit().bold()
+                        }
+                        .font(.caption)
+                        .padding(.horizontal, 8).padding(.vertical, 5)
+                        .background(Color.accentColor.opacity(0.08), in: Capsule())
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 10).padding(.vertical, 7)
+        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    private func resourceIcon(_ kind: ResourceKind) -> String {
+        switch kind {
+        case .wood: "🪵"
+        case .iron: "⛓️"
+        case .stone: "🪨"
+        case .food: "🍞"
+        case .luxury: "💎"
+        }
     }
 
     private func stopFollowing() {
@@ -288,17 +760,10 @@ struct ContentView: View {
         showWorkerDestination = true
     }
 
-    private func moveMap(_ dx: CGFloat, _ dy: CGFloat) {
-        stopFollowing()
-        mapPan = MapPanCommand(version: mapPan.version + 1, dx: dx, dy: dy)
-    }
-
     private var mapControls: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                mapButton("minus.magnifyingglass", mapText("Uitzoomen", "Zoom out")) {
-                    mapZoom = min(MapSceneView.mapMaximumZoom, mapZoom * 1.25)
-                }
+                Text(mapText("Zoom", "Zoom")).font(.caption)
                 Slider(value: Binding(
                     get: { MapSceneView.sliderValue(for: mapZoom) },
                     set: { mapZoom = MapSceneView.zoomScale(for: $0) }
@@ -306,18 +771,10 @@ struct ContentView: View {
                 .frame(width: 120)
                 .accessibilityLabel(mapText("Kaartzoom", "Map zoom"))
                 .accessibilityValue(String(format: "%.1f×", MapSceneView.initialZoom / mapZoom))
-                mapButton("plus.magnifyingglass", mapText("Inzoomen", "Zoom in")) {
-                    mapZoom = max(MapSceneView.mapMinimumZoom, mapZoom / 1.25)
-                }
-                mapButton("rotate.left", mapText("Draai kaart linksom", "Rotate map left")) {
-                    mapRotation -= .pi / 8
-                }
-                mapButton("rotate.right", mapText("Draai kaart rechtsom", "Rotate map right")) {
-                    mapRotation += .pi / 8
-                }
-                Toggle(mapText("Lage hoek", "Low angle"), isOn: $mapLowAngle)
+                Toggle("Street view", isOn: $mapLowAngle)
                     .toggleStyle(.button)
-                    .help(mapText("Kijk lager over de kaart, ook tijdens volgen.", "Look across the map at a lower angle, including while following."))
+                    .help(mapText("Kijk laag over de kaart; sleep horizontaal om te draaien.",
+                                  "Look across the map; drag horizontally to turn."))
                 mapButton("arrow.counterclockwise", mapText("Herstel kaart", "Reset map")) {
                     stopFollowing()
                     mapZoom = MapSceneView.initialZoom
@@ -326,15 +783,12 @@ struct ContentView: View {
                     mapResetVersion += 1
                 }
             }
-            HStack(spacing: 8) {
-                mapButton("arrow.left", mapText("Kaart naar links", "Pan map left")) { moveMap(60, 0) }
-                mapButton("arrow.right", mapText("Kaart naar rechts", "Pan map right")) { moveMap(-60, 0) }
-                mapButton("arrow.up", mapText("Kaart omhoog", "Pan map up")) { moveMap(0, -60) }
-                mapButton("arrow.down", mapText("Kaart omlaag", "Pan map down")) { moveMap(0, 60) }
-                Text(mapText("Sleep of gebruik twee vingers · knijp om te zoomen · draai met twee vingers",
-                             "Drag or use two fingers · pinch to zoom · twist to rotate"))
-                    .font(.caption).foregroundStyle(.secondary)
-            }
+            Text(mapLowAngle
+                 ? mapText("Sleep om te draaien · Shift-sleep of pijltjes om te bewegen",
+                           "Drag to turn · Shift-drag or arrow keys to pan")
+                 : mapText("Sleep of gebruik pijltjes om te bewegen · knijp om te zoomen",
+                           "Drag or use arrow keys to pan · pinch to zoom"))
+                .font(.caption).foregroundStyle(.secondary)
         }
         .padding(8)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
@@ -362,25 +816,211 @@ struct ContentView: View {
     }
 }
 
+private struct VillageClock: View {
+    let snapshot: WorldSnapshot
+
+    var body: some View {
+        let minute = min(1439, max(0, Int(snapshot.dayProgress * 1440)))
+        Text(String(format: "%02d:%02d", minute / 60, minute % 60))
+            .monospacedDigit().bold()
+    }
+}
+
+private struct QueenStrictnessSlider: View {
+    @ObservedObject var controller: EngineController
+    @EnvironmentObject private var preferences: Preferences
+
+    var body: some View {
+        let levels = QueenStrictness.allCases
+        let level = controller.snapshot.queen.strictness
+        VStack(alignment: .leading, spacing: 4) {
+            Text("\(preferences.text("Strengheid")): \(preferences.text(level.rawValue))")
+            Slider(value: Binding(
+                get: { Double(levels.firstIndex(of: level) ?? 0) },
+                set: { controller.setQueenStrictness(levels[min(levels.count - 1, max(0, Int($0.rounded())))]) }
+            ), in: 0...Double(levels.count - 1), step: 1)
+            .disabled(!controller.canEditRisk)
+            .accessibilityLabel(preferences.text("Strengheid"))
+            .accessibilityValue(preferences.text(level.rawValue))
+            Text(explanation(level))
+                .font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func explanation(_ level: QueenStrictness) -> String {
+        let nl: String
+        let en: String
+        switch level {
+        case .friendly:
+            nl = "Bewoners maken hun eigen keuzes."
+            en = "Residents make their own decisions."
+        case .lessEasy:
+            nl = "De koningin kan werk en leren van volwassenen bepalen."
+            en = "The queen can override jobs and adult learning."
+        case .medium:
+            nl = "Ook bouwbeslissingen en de kinderwens kunnen worden beïnvloed."
+            en = "She can also influence building decisions and the desire for children."
+        case .moreStrict:
+            nl = "Ook gelden beperkingen voor kinderen per huis en bepaalt zij aankopen van basisgoederen."
+            en = "She also limits additional children per house and controls basic purchases."
+        case .strict:
+            nl = "Ook bepaalt zij wat kinderen leren."
+            en = "She also decides what children learn."
+        case .veryStrict:
+            nl = "Ook kan zij kinderen verplaatsen en luxe aankopen bepalen."
+            en = "She can also relocate children and control luxury purchases."
+        case .extremelyStrict:
+            nl = "Zij kan geboortes afdwingen en bij gebrek aan geschikte plaats een kind laten doden."
+            en = "She can force births and have a child killed when no suitable placement is available."
+        }
+        let cumulative = preferences.language == .nl ? " Lagere niveaus blijven gelden." : " Lower levels still apply."
+        return (preferences.language == .nl ? nl : en) + (level == .friendly ? "" : cumulative)
+    }
+}
+
 struct SettingsSheet: View {
+    private enum Section: CaseIterable {
+        case savedGames, general, game, notifications
+
+        var title: String {
+            switch self {
+            case .general: return "Algemene instellingen"
+            case .game: return "Spelinstellingen"
+            case .savedGames: return "Saved games"
+            case .notifications: return "Meldingsinstellingen"
+            }
+        }
+    }
+
     @ObservedObject var controller: EngineController
     @EnvironmentObject private var preferences: Preferences
     @Binding var style: VisualStyle
+    var gameSelectionAlreadyPresented = false
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.popupDismiss) private var popupDismiss
+    @State private var section: Section = .savedGames
+
     var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text(preferences.text("Instellingen")).font(.title2.bold())
+                Spacer()
+                PopupCloseButton(action: close)
+                    .disabled(!gameSelectionAlreadyPresented && !controller.isMock && controller.activeGameID == nil)
+            }
+            HStack(alignment: .top, spacing: 16) {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(Section.allCases, id: \.self) { item in
+                        Button {
+                            section = item
+                        } label: {
+                            Text(preferences.text(item.title))
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(8)
+                                .background(section == item ? Color.accentColor.opacity(0.15) : Color.clear,
+                                            in: RoundedRectangle(cornerRadius: 8))
+                        }
+                        .buttonStyle(.plain)
+                        .disabled((controller.isMock && item == .savedGames) ||
+                                  (!controller.isMock && controller.activeGameID == nil && item != .savedGames))
+                    }
+                    Spacer()
+                }
+                .frame(width: 170)
+                Divider()
+                Group {
+                    switch section {
+                    case .general: generalSettings
+                    case .game: gameSettings
+                    case .savedGames:
+                        GameSelection(controller: controller, embedded: true, onFinished: close)
+                    case .notifications: notificationSettings
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
+        }
+        .padding(24).frame(width: 880, height: 600)
+        .interactiveDismissDisabled(!gameSelectionAlreadyPresented && !controller.isMock && controller.activeGameID == nil)
+        .onAppear {
+            if controller.isMock {
+                section = .general
+            } else if !gameSelectionAlreadyPresented {
+                controller.beginGameSelection()
+            }
+        }
+        .onChange(of: section) { oldValue, newValue in
+            if !gameSelectionAlreadyPresented {
+                if oldValue == .savedGames { controller.endGameSelection() }
+                if newValue == .savedGames { controller.beginGameSelection() }
+            }
+        }
+        .onDisappear {
+            if section == .savedGames && !gameSelectionAlreadyPresented { controller.endGameSelection() }
+        }
+    }
+
+    private func close() {
+        if let popupDismiss { popupDismiss() } else { dismiss() }
+    }
+
+    private var generalSettings: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(preferences.text(Section.general.title)).font(.headline)
+            Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 12) {
+                GridRow {
+                    Text(preferences.text("Beeldstijl"))
+                    Picker(preferences.text("Beeldstijl"), selection: $style) {
+                        ForEach(VisualStyle.allCases, id: \.self) { Text(preferences.text($0.label)).tag($0) }
+                    }.labelsHidden().frame(width: 200, alignment: .leading)
+                }
+                GridRow {
+                    Text(preferences.text("Taal"))
+                    Picker(preferences.text("Taal"), selection: $preferences.language) {
+                        Text("Nederlands").tag(Preferences.Language.nl)
+                        Text("English").tag(Preferences.Language.en)
+                    }.labelsHidden().frame(width: 200, alignment: .leading)
+                }
+            }
+        }
+    }
+
+    private var gameSettings: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+            Text(preferences.text(Section.game.title)).font(.headline)
+            QueenStrictnessSlider(controller: controller)
+            Text(preferences.text("General risk"))
+            RiskSlider(value: controller.snapshot.generalRiskLevel, label: preferences.text("General risk"), enabled: controller.canEditRisk) {
+                _ = controller.setGeneralRisk($0)
+            }
+            riskExplanation(value: controller.snapshot.generalRiskLevel, household: false)
+            ForEach(controller.snapshot.houses) { house in
+                Text("\(preferences.text("Household risk")): \(house.name)")
+                RiskSlider(value: house.riskLevel, label: "\(preferences.text("Household risk")): \(house.name)", enabled: controller.canEditRisk) {
+                    _ = controller.setHouseholdRisk(houseID: house.id, $0)
+                }
+                riskExplanation(value: house.riskLevel, household: true)
+            }
+            }
+        }
+    }
+
+    private func riskExplanation(value: Int, household: Bool) -> some View {
+        let percent = Int((Double(value) / 6 * 100).rounded())
+        let scope = household
+            ? (preferences.language == .nl ? "dit huishouden" : "this household")
+            : (preferences.language == .nl ? "het hele dorp" : "the whole village")
+        return Text(preferences.language == .nl
+                    ? "\(percent)% van het instelbare risiconiveau voor \(scope), geen kans op een gebeurtenis. Hoger risico stimuleert geboortes, maar vergroot de kans op voedseltekort. De strengheid bepaalt de weging."
+                    : "\(percent)% of the adjustable risk level for \(scope), not the probability of an event. Higher risk encourages births but increases the chance of food shortages. Strictness determines the weighting.")
+            .font(.caption).foregroundStyle(.secondary)
+    }
+
+    private var notificationSettings: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(preferences.text("Instellingen")).font(.title2.bold())
-            Picker(preferences.text("Beeldstijl"), selection: $style) {
-                ForEach(VisualStyle.allCases, id: \.self) { Text(preferences.text($0.label)).tag($0) }
-            }
-            Picker(preferences.text("Taal"), selection: $preferences.language) {
-                Text("Nederlands").tag(Preferences.Language.nl)
-                Text("English").tag(Preferences.Language.en)
-            }
-            Picker(preferences.text("Strengheid"), selection: Binding(get: { controller.snapshot.queen.strictness }, set: { controller.setQueenStrictness($0) })) {
-                ForEach(QueenStrictness.allCases, id: \.self) { Text(preferences.text($0.rawValue)).tag($0) }
-            }.disabled(controller.isMock || controller.snapshot.isGameOver)
-            Text(preferences.text("Notifications")).font(.headline)
+            Text(preferences.text(Section.notifications.title)).font(.headline)
             ScrollView {
                 VStack(alignment: .leading) {
                     ForEach(EventKind.allCases, id: \.self) { kind in
@@ -394,8 +1034,7 @@ struct SettingsSheet: View {
                         }
                     }
                 }
-            }.frame(height: 300)
-            HStack { Spacer(); Button(preferences.text("Gereed")) { dismiss() }.keyboardShortcut(.defaultAction) }
-        }.padding(24).frame(width: 530)
+            }
+        }
     }
 }

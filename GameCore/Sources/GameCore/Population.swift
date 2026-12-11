@@ -36,12 +36,12 @@ extension GameEngine {
                   !queenWouldEndangerInvestedChild(home: home, strictness: decision) else { continue }
             let chance = min(1, Balance.birthChance + risk * Balance.riskBirthChancePerLevel + (forced ? Balance.queenEconomicBirthBonus : 0))
             guard world.rng.nextUnit() < chance else { continue }
-            guard let name = generateChildName() else {
+            let sex: Sex = Bool.random(using: &world.rng) ? .female : .male
+            guard let name = generatePersonName(sex: sex) else {
                 // D-223 explicitly requires a visible failure rather than a duplicate.
                 world.simulationError = "No unique generated name available"
                 return
             }
-            let sex: Sex = Bool.random(using: &world.rng) ? .female : .male
             if forced && (!adults.contains(where: { $0.sex == .male }) || children >= Balance.strictChildLimit) {
                 emit(.queenIntervention, severity: .high, person: mother, details: [EventFact(key: "action", text: "forcedBirth", number: nil, entityID: home.id)])
             }
@@ -136,12 +136,25 @@ extension GameEngine {
                            (world.day - 1) * Balance.minutesPerDay + world.minute, Int(truncatingIfNeeded: id))
     }
 
-    func generateChildName(animalStream: ID? = nil) -> String? {
-        let parts = ["Ada", "Bram", "Cora", "Daan", "Eira", "Freya", "Gijs", "Hugo", "Iris", "Juno", "Kato", "Luna", "Mira", "Nora", "Odin", "Puck", "Ravi", "Sofie", "Tara", "Vera", "Willem", "Yara", "Zora"]
+    private func usedNames() -> Set<String> {
         let projectNames = [world.firstMarketProject?.building.name, world.constructionProject?.building.name,
                             world.deferredConstructionProject?.building.name].compactMap { $0 }
-        let used = Set(([world.villageName, world.queenName, world.main.name] + world.people.map(\.name) +
+        return Set(([world.villageName, world.queenName, world.main.name] + world.people.map(\.name) +
             world.houses.map(\.name) + world.buildings.map(\.name) + projectNames + world.coops.flatMap { $0.animals.map(\.name) } + world.cats.map(\.name)).map { $0.lowercased() })
+    }
+
+    func generatePersonName(sex: Sex) -> String? {
+        PersonNames.pick(sex: sex, used: usedNames(), rng: &world.rng)
+    }
+
+    func generateChickenName(sex: Sex, animalStream: ID) -> String? {
+        var stream = animalRNG(animalStream, 11)
+        return PersonNames.pick(sex: sex, used: usedNames(), rng: &stream)
+    }
+
+    func generateChildName(animalStream: ID? = nil) -> String? {
+        let parts = ["Ada", "Bram", "Cora", "Daan", "Eira", "Freya", "Gijs", "Hugo", "Iris", "Juno", "Kato", "Luna", "Mira", "Nora", "Odin", "Puck", "Ravi", "Sofie", "Tara", "Vera", "Willem", "Yara", "Zora"]
+        let used = usedNames()
         var candidates = parts.filter { !used.contains($0.lowercased()) }
         if candidates.isEmpty {
             for first in parts {

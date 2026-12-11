@@ -1,9 +1,20 @@
+/// Reasons a D-494 player-requested cat could not be added.
+public enum AddCatError: Error, Equatable, Sendable {
+    case gameOver
+    case simulationFailed
+    case houseNotFound
+    case houseFull
+    case nameUnavailable
+    case idExhausted
+}
+
 /// Advances the clock, work and meal subset of the D-397 event order.
 public final class GameEngine {
     public internal(set) var world: World
 
     public init(world: World) {
         self.world = world
+        migrateFarmTypes()
         // Older saves can contain the superseded one-hour D-390 delay.
         let now = (world.day - 1) * Balance.minutesPerDay + world.minute
         for i in self.world.people.indices {
@@ -97,6 +108,7 @@ public final class GameEngine {
                 if !pending.isEmpty { world.marketDays = pending }
                 finishFirstMarketWork()
                 finishBuildingUseDay()
+                finishFarmCareDay()
                 finishConstructionDay()
                 world.queenSpentToday = 0
                 world.productSalesYesterday = world.productSalesToday?.day == world.day ? world.productSalesToday : nil
@@ -138,6 +150,9 @@ public final class GameEngine {
                 releaseDepartingMarketSellers()
             } else if world.minute > departureMinute && world.minute <= Balance.dinnerMinute {
                 releaseDepartingMarketSellers()
+                let farmArrivals = prepareFarmArrivals()
+                if !farmArrivals.isEmpty { allocateWorkplaceTools() }
+                advanceFarmWorkMinute(arrivals: farmArrivals)
                 advanceWorkMinute()
                 allocateWorkplaceTools()
                 advanceQueenVisit()

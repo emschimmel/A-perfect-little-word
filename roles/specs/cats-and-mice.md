@@ -1,5 +1,9 @@
 # Cats and mice
 
+**D-494/D-500:** The player may add a cat to a house for free, up to the
+existing limit of five per house, rename a cat and remove an individual cat.
+Automatic assignment and existing cat behaviour remain unchanged.
+
 Status: v1 cat and mouse rules decided (D-56/D-58/D-60, D-178–D-194,
 D-197–D-203). Shared map and travel rules remain dependencies.
 This is a specification, not an implemented simulation.
@@ -11,9 +15,8 @@ This is a specification, not an implemented simulation.
   strays are assigned (D-199). Names are randomly generated and optionally
   editable (D-56/D-58).
 - Cats do not consume household food, need feeding, breed, age or die in v1.
-  Their catches do not add food to household stock. Players may rename cats but
-  cannot add or remove them; mockup add/remove controls are demonstration-only
-  (D-198).
+  Their catches do not add food to household stock. Players may rename, add
+  and remove cats (D-198/D-494/D-500).
 - When a house collapses, its cats become strays at the former entrance. Each
   is assigned to an occupied house with a free cat slot. Repeatedly assign the
   closest stray-house pair, with seeded random ties, recomputing after each
@@ -86,8 +89,8 @@ This is a specification, not an implemented simulation.
   cat creation and rehoming; check catches again afterward. These rules do not
   order unrelated household events. Mice have no additional infestation
   effects in v1 (D-203).
-- In the HTML mockup cats can be added, renamed and removed. These controls do
-  not by themselves establish player actions in the finished game.
+- The HTML mockup's add, rename and remove controls are player actions in v1
+  under D-494/D-500.
 
 ## Shared dependencies
 - World coordinates, adult speed and shared pathfinding are decided in D-392.

@@ -1,8 +1,48 @@
 # Engine ↔ UI Data Contract
 
-**Version 16 — draft.** Owner: simulation developer. Consumers: front-end and
+**Version 20 — draft.** Owner: simulation developer. Consumers: front-end and
 persistence. Changes are announced, never made silently; update this file and bump
 the version first.
+
+**v20 change (D-506/D-507):** `BuildingView.farmType: FarmType?` and
+`farmStock: Int?` identify a farm's specific type and ordinary food stock;
+both are nil for other buildings and in older snapshot JSON. `FarmType` is a
+string-backed Codable enum with cases `cows`, `chickens`, `pigs`, `goats`,
+`sheep`, `grain`, `potatoes`, and `corn`. `GameEngine.setFarmType(buildingID:type:)`
+returns false for an unknown or non-farm ID, game over, or simulation failure;
+successful changes are free and preserve stock. The legacy `BuildingType`
+changes between `farmAnimals` and `farmPlants` to match the selected type.
+Saved-world migration selects a stable type within the old category without
+consuming the gameplay RNG. Consumers must accept schema version 20.
+
+**v19 change (D-446–D-448):** `WorldSnapshot.queenGoodMood` exposes the
+engine's existing temporary jester-induced good mood, using the same expiry as
+queen decisions. It does not consume randomness or change saved worlds.
+Pre-v19 snapshots may omit it (nil means unknown); v19 and later require a
+non-null boolean. The mock illustrates an active mood.
+
+**v18 change (D-504):** `WorldSnapshot.villageName` exposes the world's
+editable village name. `GameEngine.renameVillage(name:)` validates the existing
+name policy. Pre-v18 snapshots decode a missing name as nil; v18 and later
+require a non-null name. Saved worlds already contain the village name and
+require no migration. The saved-game display name follows it on save.
+
+**v17 change (map gatherables, D-62/D-392/D-393; explicitly approved):**
+`WorldSnapshot.gatherables: [GatherableView]` contains every existing
+`world.gatherables` object, including objects not yet discovered by any worker,
+in ascending ID order. `GatherableView` has `id: ID`, `kind: GatherableKind`
+and `position: GridPoint`; `GatherableKind` is a string-backed Codable enum with
+cases `tree`, `iron`, `stone`, `wildAnimal`, `plant`. Positions are the exact
+simulation grid positions (D-392), not generated or inferred by the UI. A
+gatherable wild animal is separate from `animals` (cats, mice and foraging coop
+birds); presentation-only wildlife is not included. Collection/removal and
+replenishment are reflected in the next snapshot. No game rules, saved `World`
+fields or old saves change. Pre-v17 JSON snapshots without `gatherables`
+decode it as an empty array; this does not reconstruct missing historical
+objects. For v17 and later, a missing or null `gatherables` field is a decoding
+error (an explicitly empty array is valid). Other
+legacy fields retain their existing decoding requirements. Mock data includes
+all five kinds. Consumers must accept `schemaVersion` 17.
 
 **v16 change (D-376, independent house skins):** `BuildingAppearance` adds
 optional `houseSkinIndex` (0...5, standard plus five alternatives). It applies
@@ -85,7 +125,10 @@ not saved. v10 JSON lacks `animals` (migration: empty array). D-427 behaviour
 notes (no snapshot change): movers take no food or money; births and adoption
 prefer the household with the most free slots; the brick learner is drawn anew
 each day per household (several may study); an orphan chick stays at the
-nearest hen group; animal movement, timing and naming use their own stream derived from (seed, day, minute, entity id) and never draw from the shared world RNG; a skill tie in task choice is a seeded draw.
+nearest hen group, even when it exceeds three, or joins an orphan group when
+no hen exists (D-496); animal movement, timing and naming use their own stream
+derived from (seed, day, minute, entity id) and never draw from the shared world
+RNG; a skill tie in task choice is a seeded draw.
 
 **v10 change (explicit castle):** `CastleView` gains `id: ID` (the main-building
 entity ID; the same ID `GameEngine.renameBuilding(id:name:)` and the appearance
@@ -93,6 +136,9 @@ edits accept), `name: String` and `level: Int` (equals `QueenView.mainBuildingLe
 The main building is never in `WorldSnapshot.buildings` or `houses`; the App reads
 everything about it from `snapshot.castle` and must not look at `engine.world.main`.
 v9 JSON lacks the three fields.
+`GameEngine.renameQueen(name:)` edits the existing queen name with the same
+validation as other names; the updated name is reflected in `QueenView` and the
+saved world. This action does not change the snapshot shape.
 
 **v9 change (smooth walking):** `WorkerView` gains derived, unsaved fields
 `routeProgress: Double` (0..<1, fraction of the first step `route[0]`→`route[1]`
@@ -114,6 +160,33 @@ never derive wall-clock progress itself. v8 JSON lacks the fields (migration:
 `GameEngine(seed:language:)` take `NameLanguage` (`.english` default, `.dutch`);
 generated building names (names in `BuildingView.name`, `HouseView.name`) follow
 that language and never change afterwards.
+
+**D-494 (cat action, no schema change):** the App can query
+`GameEngine.canAddCat(houseID:)` and request `addCat(houseID:)`. The engine
+enforces eligibility, names and the per-house limit; the App refreshes the
+snapshot, ingests emitted events and saves the changed world. Rejections are
+reported to the player. A save failure is reported separately because the
+in-memory cat has already been added.
+
+**D-500 (cat edits, no schema change):** the App can request
+`GameEngine.renameCat(id:name:)` and `removeCat(id:)`, and query
+`canRemoveCat(id:)`. Cats are identified by their stable `AnimalView.id`;
+the engine validates names and owns removal and subsequent stray assignment.
+The App refreshes, ingests events, saves and reports failures.
+
+**D-495 (coop actions, no schema change):** the App can query
+`GameEngine.canAddCoopAnimal(coopID:animal:)`, `eligibleCoopMotherIDs(coopID:)`
+and `canRemoveCoopAnimal(coopID:animalID:)`, then request `addCoopAnimal` or
+`removeCoopAnimal`. A chick addition includes the chosen mother's ID. The
+engine owns all eligibility and state changes; the App refreshes, ingests
+events, saves, and reports rejections or a failed save.
+`renameCoopAnimal(coopID:animalID:name:)` edits a bird's name under D-225
+without changing its ID or historical event facts.
+
+**D-499 (new coop action, no schema change):** the App requests
+`GameEngine.addChickenCoop()`. The engine creates the free coop and its initial
+animals using seeded placement, IDs and names. The App refreshes, ingests events,
+saves, and reports rejection or a failed save.
 
 **v8 change (D-417):** `WorldSnapshot.generalRiskLevel: Int` and
 `HouseView.riskLevel: Int` are the saved settings (0–6), and
@@ -312,6 +385,8 @@ public struct BuildingView: Codable, Identifiable, Hashable, Sendable {
     public var workerCapacity: Int
     public var upgradeProgress: Double? // 0...1, nil when not upgrading
     public var upgradeTargetLevel: Int? // nil when not upgrading
+    public var farmType: FarmType?      // v20; nil for non-farms
+    public var farmStock: Int?          // v20; ordinary food, nil for non-farms
 }
 ```
 
@@ -359,13 +434,14 @@ public struct GameEventView: Codable, Identifiable, Hashable, Sendable {
 
 ```swift
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 16 for this contract
+    public var schemaVersion: Int       // == 20 for newly produced snapshots
+    public var queenGoodMood: Bool?     // nil only for legacy snapshots
     public var roads: [GridPoint]        // includes square; sorted y then x
     public var squareCells: [GridPoint] // subset of roads; sorted y then x
     public var day: Int                 // starts at 1
     public var dayProgress: Double      // 0...1 within the current day
     public var isPaused: Bool
-    public var speed: Double            // 1, 2, 5, 60
+    public var speed: Double            // integer multiplier 1...60 (D-503)
     public var workers: [WorkerView]    // sorted by name, then id
     public var houses: [HouseView]      // sorted by name, then id
     public var buildings: [BuildingView]// workplaces only; excludes houses and main
@@ -373,6 +449,7 @@ public struct WorldSnapshot: Codable, Sendable {
     public var markets: [MarketView]    // v13: one per market building, ordered by building ID; empty until the first market exists
     // `market` is a computed convenience (markets.first), not encoded
     public var animals: [AnimalView]    // v11; cats, mice, foraging chickens
+    public var gatherables: [GatherableView] // v17; all kinds, ordered by ID
     public var resourceTotals: [ResourceAmount] // whole village, glossary order
     public var events: [GameEventView]  // newest first, max 200
     public var isGameOver: Bool         // per D-18
@@ -389,7 +466,7 @@ public protocol GameController: AnyObject {
 
     func pause()
     func resume()
-    func setSpeed(_ multiplier: Double) // 1, 2, 5, 60
+    func setSpeed(_ multiplier: Double) // integer multiplier 1...60 (D-503)
 }
 ```
 

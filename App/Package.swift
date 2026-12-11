@@ -10,6 +10,5 @@ let package = Package(
             name: "APerfectLittleWorld",
             dependencies: [.product(name: "GameCore", package: "GameCore"), .product(name: "Persistence", package: "Persistence")]
         ),
-        .testTarget(name: "APerfectLittleWorldTests", dependencies: ["APerfectLittleWorld", .product(name: "GameCore", package: "GameCore")]),
     ]
 )

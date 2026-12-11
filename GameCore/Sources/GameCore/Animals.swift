@@ -1,5 +1,14 @@
 import Foundation
 
+/// Rejections of D-500 player-requested cat edits.
+public enum CatActionError: Error, Equatable, Sendable {
+    case gameOver
+    case simulationFailed
+    case catNotFound
+    case invalidName
+    case idExhausted
+}
+
 extension World {
     struct AnimalJourney: Codable, Sendable {
         var points: [GridPoint]
@@ -27,6 +36,107 @@ extension World {
 }
 
 extension GameEngine {
+    private func catEditIndex(id: ID) throws -> Int {
+        guard !world.gameOver else { throw CatActionError.gameOver }
+        guard world.failure == nil else { throw CatActionError.simulationFailed }
+        guard let index = world.cats.firstIndex(where: { $0.id == id }) else {
+            throw CatActionError.catNotFound
+        }
+        return index
+    }
+
+    // D-199 can immediately rehome waiting strays when a slot is freed.
+    // Each assignment emits an event and therefore needs one unused ID.
+    private func catRemovalIndex(id: ID) throws -> Int {
+        let index = try catEditIndex(id: id)
+        let remaining = world.cats.filter { $0.id != id }
+        let houseIDs = Set(world.houses.map(\.id))
+        let strayCount = remaining.filter { $0.homeID.map { !houseIDs.contains($0) } ?? true }.count
+        var assignments = 0
+        for house in world.houses {
+            guard assignments < strayCount,
+                  world.people.contains(where: { !$0.isDead && $0.homeID == house.id }) else { continue }
+            let occupied = remaining.filter { $0.homeID == house.id }.count
+            let available = max(0, Balance.catsPerHouse - occupied)
+            assignments += min(available, strayCount - assignments)
+        }
+        if assignments > 0 {
+            guard world.nextID >= 0, let count = ID(exactly: assignments),
+                  world.nextID <= ID.max - count else { throw CatActionError.idExhausted }
+        }
+        return index
+    }
+
+    /// D-500: whether removing this cat is currently possible, without side effects.
+    public func canRemoveCat(id: ID) -> Bool {
+        (try? catRemovalIndex(id: id)) != nil
+    }
+
+    /// Remove the selected cat; waiting strays are rehomed under D-199.
+    /// No cat or event IDs are reused, and rejected edits leave the world unchanged.
+    public func removeCat(id: ID) throws {
+        let index = try catRemovalIndex(id: id)
+        world.cats.remove(at: index)
+        // TODO(design): should a manual removal have its own event type?
+        // The current event catalog specifies assignment, but not removal or renaming.
+        assignCats(createMissing: false)
+    }
+
+    /// Rename an existing cat using the D-218–D-225 player-name policy.
+    public func renameCat(id: ID, name: String) throws {
+        let index = try catEditIndex(id: id)
+        guard validName(name) else { throw CatActionError.invalidName }
+        world.cats[index].name = name
+    }
+
+    /// D-494: query the same eligibility as addCat, without changing the world.
+    public func canAddCat(houseID: ID) -> Bool {
+        (try? catAdditionCandidate(houseID: houseID)) != nil
+    }
+
+    private func catAdditionCandidate(houseID: ID) throws -> (house: World.House, name: String) {
+        guard !world.gameOver else { throw AddCatError.gameOver }
+        guard world.failure == nil else { throw AddCatError.simulationFailed }
+        guard let house = world.houses.first(where: { $0.id == houseID }) else {
+            throw AddCatError.houseNotFound
+        }
+        guard world.cats.filter({ $0.homeID == houseID }).count < Balance.catsPerHouse else {
+            throw AddCatError.houseFull
+        }
+        // Every currently catchable mouse emits one event during the immediate
+        // catch pass; all cats remain eligible after a catch (D-201).
+        let newCat = World.Cat(id: world.nextID, name: "", homeID: house.id, position: house.position)
+        let catchCount = world.mice.filter { mouse in
+            canCatch(newCat, mouse) || world.cats.contains { canCatch($0, mouse) }
+        }.count
+        guard world.nextID >= 0, let eventCount = ID(exactly: catchCount),
+              world.nextID <= ID.max - 2,
+              eventCount <= ID.max - world.nextID - 2 else {
+            throw AddCatError.idExhausted
+        }
+        guard let name = generateChildName(animalStream: house.id) else {
+            throw AddCatError.nameUnavailable
+        }
+        return (house, name)
+    }
+
+    /// D-494: add a free cat at an existing house, returning its stable ID.
+    /// All failures leave the world, RNG and events unchanged.
+    @discardableResult
+    public func addCat(houseID: ID) throws -> ID {
+        let (house, name) = try catAdditionCandidate(houseID: houseID)
+        let id = world.nextID
+        world.cats.append(.init(id: id, name: name, homeID: house.id, position: house.position))
+        world.nextID += 1
+        emit(.catAssignedOrRehomed, severity: .low, details: [
+            EventFact(key: "cat", text: name, number: nil, entityID: id),
+            EventFact(key: "house", text: house.name, number: nil, entityID: house.id)
+        ])
+        // D-201: an eligibility change triggers catches at the same time.
+        catches()
+        return id
+    }
+
     private func animalAdvance(position: inout GridPoint, journey: inout World.AnimalJourney?, speed: Double) -> Bool {
         guard var j = journey else { return false }
         var left = 1.0
@@ -72,15 +182,19 @@ extension GameEngine {
         hypot(Double(a.x - b.x), Double(a.y - b.y))
     }
 
+    private func canCatch(_ cat: World.Cat, _ mouse: World.Mouse) -> Bool {
+        guard !cat.rehoming, let home = world.houses.first(where: { $0.id == cat.homeID }) else { return false }
+        return distance(cat.position, mouse.position) <= Balance.catCatchRadius &&
+            distance(mouse.position, home.position) <= Double(Balance.catRoamRadius)
+    }
+
     private func catches() {
         while true {
             var pairs: [(Double, Int, Int)] = []
             for c in world.cats.indices {
-                guard !world.cats[c].rehoming, let h = world.houses.first(where: { $0.id == world.cats[c].homeID }) else { continue }
                 for m in world.mice.indices {
-                    let d = distance(world.cats[c].position, world.mice[m].position)
-                    if d <= Balance.catCatchRadius && distance(world.mice[m].position, h.position) <= Double(Balance.catRoamRadius) {
-                        pairs.append((d, c, m))
+                    if canCatch(world.cats[c], world.mice[m]) {
+                        pairs.append((distance(world.cats[c].position, world.mice[m].position), c, m))
                     }
                 }
             }

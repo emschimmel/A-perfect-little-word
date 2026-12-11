@@ -60,7 +60,8 @@ Status: `Decided` (core vacancy, use and collapse rules; D-398).
 - A main-building level change during a workday applies the next morning
   (D-396).
 - Construction prerequisites and types: D-386; only the draft's buildings
-  exist in v1 (D-380). The starting list excludes farms and markets (D-07).
+  exist in v1 (D-380). The starting list excludes farms; a market is present
+  from the start under D-502, superseding D-07 for markets.
 
 ## Needed data-contract fields
 - `isBuilt` / existence in snapshot

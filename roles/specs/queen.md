@@ -1,6 +1,6 @@
 # Queen (proposal)
 
-Status: `Decided` (D-44/D-54/D-86/D-90–D-93, D-398).
+Status: `Decided` (D-44/D-54/D-86/D-90–D-93, D-398/D-493).
 
 ## Rules
 - Queen lives in the main building and cannot die (draft).
@@ -84,9 +84,9 @@ Status: `Decided` (D-44/D-54/D-86/D-90–D-93, D-398).
 
 ## Strictness scale (D-90/D-92)
 
-These are seven named levels, not numeric slider thresholds. Each level includes
-the powers of the lower levels, and the queen intervenes in the morning choice
-for affected workers (D-398).
+These are seven named levels; the main-building popup uses a slider displaying
+their names (D-493). Each level includes the powers of the lower levels, and the
+queen intervenes in the morning choice for affected workers (D-398).
 
 | Relative level | Designer's specified influence |
 |---|---|

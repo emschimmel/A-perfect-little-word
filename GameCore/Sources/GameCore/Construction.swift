@@ -266,7 +266,7 @@ extension GameEngine {
         let full = !world.houses.isEmpty && world.houses.allSatisfy { house in
             world.people.filter { !$0.isDead && $0.homeID == house.id }.count >= Balance.houseCapacity(level: house.level)
         }
-        if full, (!housingDemand() || newHouseCanFreeSlot()), let position = world.newBuildingPosition(), reachable(position) {
+        if full, newHouseCanFreeSlot(), let position = world.newBuildingPosition(), reachable(position) {
             let costs = projectMaterials(level: Balance.starterLevel, skill: level)
             let building = World.Building(id: world.nextID, name: "", type: .house, position: position)
             var project = World.ConstructionProject(building: building, isNew: true, targetLevel: Balance.starterLevel, payerHouseID: nil, wood: costs.0, iron: costs.1, masonry: costs.2)

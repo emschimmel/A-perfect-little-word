@@ -18,6 +18,8 @@ import Testing
     }
     @Test func fiveBuilderGainsCompleteFirstMarketOnlyAtDayEnd() {
         let e = GameEngine(seed: 3)
+        e.world.buildings.removeAll { $0.type == .market }
+        e.world.firstMarketBuilt = false
         e.world.firstMarketEligibleDay = 1
         e.prepareFirstMarket()
         let id = e.world.firstMarketProject!.building.id

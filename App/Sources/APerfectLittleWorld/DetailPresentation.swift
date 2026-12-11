@@ -77,9 +77,12 @@ enum DetailPresentation {
     }
 
     @MainActor static func workplace(_ worker: WorkerView, in snapshot: WorldSnapshot, preferences: Preferences) -> String? {
-        if let name = worker.workplaceName { return name }
-        guard let building = snapshot.buildings.first(where: { $0.id == worker.workplaceID }) else { return nil }
-        return building.name ?? preferences.text(building.type.rawValue)
+        guard let building = snapshot.buildings.first(where: { $0.id == worker.workplaceID }) else {
+            return worker.workplaceName
+        }
+        let type = preferences.text(building.type.rawValue)
+        guard let name = worker.workplaceName ?? building.name, name != type else { return type }
+        return "\(name) (\(type))"
     }
 
     static func catCount(in house: HouseView, snapshot: WorldSnapshot) -> Int? {
@@ -120,7 +123,7 @@ enum DetailPresentation {
         return .unavailable
     }
 
-    @MainActor static func durationText(_ duration: Duration, preferences: Preferences) -> String {
+    @MainActor static func durationText(_ duration: Duration, preferences: Preferences, includeToday: Bool = true) -> String {
         switch duration {
         case .empty(let days):
             return "\(days) \(detailText("Days empty", preferences))"
@@ -131,7 +134,7 @@ enum DetailPresentation {
         case .active(let completeDays, let today):
             let prefix = completeDays.map(String.init) ?? detailText("Not available", preferences)
             let completed = "\(prefix) \(detailText("Complete days in use", preferences))"
-            return today ? "\(completed) + \(detailText("Today", preferences))" : completed
+            return today && includeToday ? "\(completed) + \(detailText("Today", preferences))" : completed
         case .notApplicable:
             return detailText("Not applicable", preferences)
         case .unavailable:

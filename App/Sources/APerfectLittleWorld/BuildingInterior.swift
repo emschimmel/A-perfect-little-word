@@ -2,6 +2,161 @@ import SwiftUI
 import SceneKit
 import GameCore
 
+// MARK: - Shared interior view: grab-pan, zoom, click and reset
+
+/// SceneKit view for building interiors. Dragging keeps the floor point under the
+/// cursor under the cursor (both axes follow the mouse), scroll/pinch zooms and a
+/// click reports the nearest `select:` node, looking through glass walls.
+final class InteriorSceneView: SCNView {
+    static let homePosition = SCNVector3(10, 11, 16)
+    static let homeTarget = SCNVector3(0, 0.6, 0)
+    static let homeScale = 7.0
+    var onSelect: ((String) -> Void)?
+    var minimumZoom = 3.0
+    var maximumZoom = 16.0
+    private var mouseStart: NSPoint?
+    private var lastMouse: NSPoint?
+    private var dragged = false
+    private var tracking: NSTrackingArea?
+
+    func resetCamera() {
+        guard let camera = pointOfView else { return }
+        camera.position = Self.homePosition
+        camera.look(at: Self.homeTarget)
+        camera.camera?.orthographicScale = Self.homeScale
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let tracking { removeTrackingArea(tracking) }
+        let area = NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
+                                  owner: self, userInfo: nil)
+        addTrackingArea(area)
+        tracking = area
+    }
+    override func mouseMoved(with event: NSEvent) {
+        let point = convert(event.locationInWindow, from: nil)
+        (selection(at: point) == nil ? NSCursor.arrow : NSCursor.pointingHand).set()
+    }
+    override func mouseExited(with event: NSEvent) { NSCursor.arrow.set() }
+    override func mouseDown(with event: NSEvent) {
+        mouseStart = convert(event.locationInWindow, from: nil)
+        lastMouse = mouseStart
+        dragged = false
+    }
+    override func mouseDragged(with event: NSEvent) {
+        guard let lastMouse, let camera = pointOfView else { return }
+        let point = convert(event.locationInWindow, from: nil)
+        if let mouseStart, hypot(point.x - mouseStart.x, point.y - mouseStart.y) > 3 { dragged = true }
+        guard dragged else { return }
+        if let from = floorPoint(lastMouse), let to = floorPoint(point) {
+            let home = Self.homePosition
+            let x = min(home.x + 9, max(home.x - 9, camera.position.x - (to.x - from.x)))
+            let z = min(home.z + 9, max(home.z - 9, camera.position.z - (to.z - from.z)))
+            camera.position = SCNVector3(x, camera.position.y, z)
+        }
+        self.lastMouse = point
+    }
+    override func mouseUp(with event: NSEvent) {
+        defer { mouseStart = nil; lastMouse = nil }
+        guard !dragged else { return }
+        if let value = selection(at: convert(event.locationInWindow, from: nil)) { onSelect?(value) }
+    }
+    override func scrollWheel(with event: NSEvent) {
+        let step = event.hasPreciseScrollingDeltas ? 0.01 : 0.06
+        zoom(by: exp(-Double(event.scrollingDeltaY) * step))
+    }
+    override func magnify(with event: NSEvent) { zoom(by: exp(-Double(event.magnification))) }
+
+    private func zoom(by factor: Double) {
+        guard let lens = pointOfView?.camera else { return }
+        lens.orthographicScale = min(maximumZoom, max(minimumZoom, lens.orthographicScale * factor))
+    }
+    /// Intersection of the view ray through `point` with the floor plane y = 0.
+    private func floorPoint(_ point: NSPoint) -> SCNVector3? {
+        let near = unprojectPoint(SCNVector3(point.x, point.y, 0))
+        let far = unprojectPoint(SCNVector3(point.x, point.y, 1))
+        let dy = far.y - near.y
+        guard abs(dy) > 0.0001 else { return nil }
+        let t = -near.y / dy
+        return SCNVector3(near.x + (far.x - near.x) * t, 0, near.z + (far.z - near.z) * t)
+    }
+    /// The `select:` value of the nearest non-glass hit, if any.
+    func selection(at point: NSPoint) -> String? {
+        let options: [SCNHitTestOption: Any] = [.searchMode: SCNHitTestSearchMode.all.rawValue]
+        hits: for hit in hitTest(point, options: options) {
+            var node: SCNNode? = hit.node
+            while let current = node {
+                if let name = current.name {
+                    if name.hasPrefix("select:") { return String(name.dropFirst(7)) }
+                    if name.hasPrefix("glass") { continue hits }
+                }
+                node = current.parent
+            }
+            return nil
+        }
+        return nil
+    }
+}
+
+/// Hosts an `InteriorSceneView`, rebuilding the scene only when `key` changes and
+/// keeping the player's pan/zoom across rebuilds until reset.
+struct InteriorSceneContainer: NSViewRepresentable {
+    let key: String
+    let resetVersion: Int
+    let build: () -> SCNScene
+    let onSelect: (String) -> Void
+
+    final class Coordinator { var key = ""; var resetVersion = 0 }
+    func makeCoordinator() -> Coordinator { Coordinator() }
+    func makeNSView(context: Context) -> InteriorSceneView {
+        let view = InteriorSceneView()
+        view.allowsCameraControl = false
+        view.isPlaying = true
+        view.antialiasingMode = .multisampling4X
+        return view
+    }
+    func updateNSView(_ view: InteriorSceneView, context: Context) {
+        view.onSelect = onSelect
+        if key != context.coordinator.key {
+            context.coordinator.key = key
+            let previous = view.pointOfView
+            let scene = build()
+            let camera = scene.rootNode.childNode(withName: "mapCamera", recursively: false)
+            if let previous, let camera {
+                camera.position = previous.position
+                camera.orientation = previous.orientation
+                camera.camera?.orthographicScale = previous.camera?.orthographicScale ?? InteriorSceneView.homeScale
+            }
+            view.scene = scene
+            view.pointOfView = camera
+        }
+        if resetVersion != context.coordinator.resetVersion {
+            context.coordinator.resetVersion = resetVersion
+            view.resetCamera()
+        }
+    }
+}
+
+/// Small overlay with the reset button for the interior's pan and zoom.
+struct InteriorViewControls: View {
+    let dutch: Bool
+    let reset: () -> Void
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(dutch ? "Slepen = schuiven · scrollen = zoomen" : "Drag to move · scroll to zoom")
+                .font(.caption2).foregroundStyle(.secondary)
+            Button(action: reset) {
+                Label(dutch ? "Herstel weergave" : "Reset view", systemImage: "arrow.counterclockwise")
+            }.controlSize(.small)
+        }
+        .padding(.horizontal, 8).padding(.vertical, 5)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+        .padding(8)
+    }
+}
+
+
 struct BuildingInteriorPopup: View {
     @ObservedObject var controller: EngineController
     let id: ID
@@ -25,7 +180,7 @@ struct BuildingInteriorPopup: View {
             HStack {
                 Text(house?.name ?? building?.name ?? preferences.text("school")).font(.title2.bold())
                 Spacer()
-                Button(preferences.text("Sluit")) { dismiss() }.keyboardShortcut(.cancelAction)
+                PopupCloseButton { dismiss() }
             }
             if house != nil || building != nil {
                 Picker(preferences.text("Verdieping"), selection: $floor) {
@@ -40,6 +195,12 @@ struct BuildingInteriorPopup: View {
                     Button(preferences.language == .nl ? "Volgende verdieping" : "Next floor") { floor += 1 }
                         .keyboardShortcut(.upArrow, modifiers: []).disabled(floor >= floors - 1)
                 }.font(.caption)
+                if let house {
+                    HStack {
+                        Text("\(preferences.text("Katten")): \(DetailPresentation.value(DetailPresentation.catCount(in: house, snapshot: snapshot), preferences: preferences))")
+                        AddCatButton(controller: controller, houseID: house.id)
+                    }
+                }
                 if isSchool && floor >= 0 {
                     HStack {
                         ForEach(0..<3, id: \.self) { index in
@@ -52,8 +213,6 @@ struct BuildingInteriorPopup: View {
                 BuildingInteriorScene(snapshot: snapshot, id: id, isSchool: isSchool, floor: max(-1, min(floor, floors - 1)), style: style) { target in
                     if (-1..<floors).contains(target) { floor = target }
                 }.frame(minHeight: 300).clipShape(RoundedRectangle(cornerRadius: 12))
-                Text(preferences.text("Kamers en posities zijn illustratief; exacte kamerindeling is niet beschikbaar."))
-                    .font(.caption).foregroundStyle(.secondary)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 4) {
                         if people.isEmpty { Text(preferences.text("Niemand binnen")) }
@@ -82,7 +241,7 @@ struct BuildingInteriorPopup: View {
     }
 }
 
-struct BuildingInteriorScene: NSViewRepresentable {
+struct BuildingInteriorScene: View {
     let snapshot: WorldSnapshot
     let id: ID
     let isSchool: Bool
@@ -90,34 +249,35 @@ struct BuildingInteriorScene: NSViewRepresentable {
     let style: VisualStyle
     let onFloor: (Int) -> Void
     @EnvironmentObject private var preferences: Preferences
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.popupDismiss) private var popupDismiss
+    @State private var resetVersion = 0
 
-    final class Coordinator { var key = "" }
-    func makeCoordinator() -> Coordinator { Coordinator() }
-    func makeNSView(context: Context) -> MapSceneView {
-        let view = MapSceneView()
-        view.allowsCameraControl = false; view.isPlaying = true; view.antialiasingMode = .multisampling4X
-        view.minimumZoom = 3; view.maximumZoom = 20
-        return view
+    init(snapshot: WorldSnapshot, id: ID, isSchool: Bool, floor: Int, style: VisualStyle, onFloor: @escaping (Int) -> Void) {
+        self.snapshot = snapshot; self.id = id; self.isSchool = isSchool
+        self.floor = floor; self.style = style; self.onFloor = onFloor
     }
-    func updateNSView(_ view: MapSceneView, context: Context) {
-        view.onSelect = { value in
-            guard let value, value.hasPrefix("floor:"), let target = Int(value.dropFirst(6)) else { return }
+
+    var body: some View {
+        let encoder = JSONEncoder()
+        let _ = encoder.outputFormatting = .sortedKeys
+        let signLanguage = preferences.language.rawValue
+        let key = "\(id):\(isSchool):\(floor):\(style.rawValue):\(signLanguage):" + ((try? encoder.encode(snapshot).base64EncodedString()) ?? "")
+        let builder = BuildingInteriorBuilder(snapshot: snapshot, id: id, isSchool: isSchool, floor: floor, style: style)
+        let title = preferences.text
+        InteriorSceneContainer(key: key, resetVersion: resetVersion, build: {
+            builder.build(classroomTitle: title, isDutch: preferences.language == .nl)
+        }) { value in
+            if value == "exit" {
+                if let popupDismiss { popupDismiss() } else { dismiss() }
+                return
+            }
+            guard value.hasPrefix("floor:"), let target = Int(value.dropFirst(6)) else { return }
             onFloor(target)
         }
-        let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
-        let signLanguage = isSchool && floor >= 0 ? preferences.language.rawValue : ""
-        let key = "\(id):\(isSchool):\(floor):\(style.rawValue):\(signLanguage):" + ((try? encoder.encode(snapshot).base64EncodedString()) ?? "")
-        guard key != context.coordinator.key else { return }
-        context.coordinator.key = key
-        let previous = view.pointOfView
-        let scene = BuildingInteriorBuilder(snapshot: snapshot, id: id, isSchool: isSchool, floor: floor, style: style)
-            .build(classroomTitle: preferences.text)
-        let camera = scene.rootNode.childNode(withName: "mapCamera", recursively: false)
-        if let previous, let camera {
-            camera.position = previous.position
-            camera.camera?.orthographicScale = previous.camera?.orthographicScale ?? 7
+        .overlay(alignment: .bottomTrailing) {
+            InteriorViewControls(dutch: preferences.language == .nl) { resetVersion += 1 }
         }
-        view.scene = scene; view.pointOfView = camera
     }
 }
 
@@ -148,6 +308,22 @@ struct BuildingInteriorBuilder {
         let ids = Set(house.residentIDs)
         return snapshot.workers.filter { ids.contains($0.id) }
     }
+    // The contract has neither bed assignments nor relationships. These stable
+    // slots are presentation examples only, never inferred couples or ages.
+    private var bedroomExamples: [[WorkerView]] {
+        let residents = listedPeople.filter { !$0.isDead }.sorted { $0.id < $1.id }
+        let adults = residents.filter { $0.kind == .adult }
+        let children = residents.filter { $0.kind == .child }
+        var rooms: [[WorkerView]] = [Array(adults.prefix(2))]
+        rooms += (Array(adults.dropFirst(2)) + children).map { [$0] }
+        return rooms
+    }
+    private func bedroomExample(_ index: Int) -> [WorkerView] {
+        index < bedroomExamples.count ? bedroomExamples[index] : []
+    }
+    private func bedroomIndex(for person: WorkerView) -> Int? {
+        bedroomExamples.firstIndex { $0.contains(where: { $0.id == person.id }) }
+    }
     // Classroom and bed placement are illustrative; the snapshot has no room or bed assignment.
     func displayFloor(for person: WorkerView) -> Int? {
         if isSchool && playgroundPeople.contains(where: { $0.id == person.id }) { return -1 }
@@ -155,9 +331,8 @@ struct BuildingInteriorBuilder {
         if isSchool, person.activity == .studying, let skill = person.studyingSkill,
            let index = Self.schoolSkills.firstIndex(where: { $0.contains(skill) }) { return index }
         if !isSchool && person.activity == .sleeping {
-            let sleepers = occupants.filter { $0.activity == .sleeping }
-            let index = sleepers.firstIndex(where: { $0.id == person.id }) ?? 0
-            return floorCount > 2 && index >= 4 ? 2 : 1
+            guard let index = bedroomIndex(for: person) else { return 1 }
+            return floorCount > 2 && index >= 2 ? 2 : 1
         }
         // The snapshot confirms the building, but not a room. Place remaining
         // occupants on the ground floor as an explicitly illustrative fallback.
@@ -170,7 +345,7 @@ struct BuildingInteriorBuilder {
         [.trading, .teaching, nil]
     ]
 
-    func build(classroomTitle: (String) -> String = { $0 }) -> SCNScene {
+    func build(classroomTitle: (String) -> String = { $0 }, isDutch: Bool = true) -> SCNScene {
         let scene = SCNScene(), root = scene.rootNode
         _ = Palette.configureLighting(scene: scene, snapshot: snapshot, style: style)
         if floor == -1 {
@@ -198,9 +373,11 @@ struct BuildingInteriorBuilder {
                 let node = SCNNode(); node.name = "nightLight"; node.light = light; node.position = SCNVector3(x, 3.4, -1.5); root.addChildNode(node)
             }
         }
-        if isSchool { school(root, classroomTitle: classroomTitle) } else { house(root) }
-        door(root, x: 0)
-        if floor == 0 { exteriorDoor(root, target: -1, x: 2.5) }
+        if isSchool { school(root, classroomTitle: classroomTitle) } else { house(root, isDutch: isDutch) }
+        if floor == 0 {
+            door(root, x: 0)
+            exteriorDoor(root, target: -1, x: 2.5)
+        }
         if floor > 0 { stair(root, x: -4.8, target: floor - 1, up: false) }
         if floor + 1 < floorCount { stair(root, x: 4.8, target: floor + 1, up: true) }
         let visible = occupants.filter { person in displayFloor(for: person) == floor && !playgroundPeople.contains(where: { $0.id == person.id }) }
@@ -255,28 +432,77 @@ struct BuildingInteriorBuilder {
         }
         exteriorDoor(root, target: 0, x: 0, z: -3.7)
         if isSchool {
+            schoolBell(root, x: 4.8, z: -3.7)
             swing(root, x: -4)
             box(root, "seesawBase", 0.4, 0.6, 0.6, 0, 0.3, 0, "#9b7955")
             let plank = box(root, "seesaw", 2.4, 0.15, 0.5, 0, 0.7, 0, "#e4ad55")
             plank.eulerAngles.z = 0.15
             slide(root, x: 3.5)
         } else {
+            box(root, "gardenPath", 1.25, 0.03, 7.5, 0, 0.02, 0, "#decbb0")
+            for x: Float in [-5.7, 5.7] {
+                for z: Float in [-3, -1.5, 0, 1.5, 3] {
+                    box(root, "fencePost", 0.12, 0.85, 0.12, x, 0.42, z, "#b08d65")
+                }
+                for y: Float in [0.3, 0.7] {
+                    box(root, "fenceRail", 0.1, 0.1, 6.2, x, y, 0, "#d0ad7d")
+                }
+            }
+            for x: Float in [-5, -3.5, -2, 2, 3.5, 5] {
+                box(root, "gardenBackFencePost", 0.12, 0.85, 0.12, x, 0.42, 3.75, "#b08d65")
+            }
+            for y: Float in [0.3, 0.7] {
+                box(root, "gardenBackFenceRail", 11.4, 0.1, 0.1, 0, y, 3.75, "#d0ad7d")
+            }
+            box(root, "patio", 4.3, 0.04, 3.2, -3.5, 0.03, 0, "#e5d7c0")
             box(root, "gardenTable", 1.7, 0.15, 1, -3.8, 0.8, 0, "#a97952")
-            for x: Float in [-4.6, -3] { box(root, "gardenSeat", 0.55, 0.4, 0.55, x, 0.2, 1, "#c49b71") }
-            box(root, "barbecue", 0.9, 0.6, 0.7, -1.6, 0.75, -0.5, "#44494b")
-            box(root, "barbecueLeg", 0.16, 0.7, 0.16, -1.6, 0.35, -0.5, "#555b5d")
+            for x: Float in [-4.45, -3.15] {
+                for z: Float in [-0.35, 0.35] { box(root, "tableLeg", 0.1, 0.75, 0.1, x, 0.4, z, "#936944") }
+            }
+            for z: Float in [-1, 1] {
+                box(root, "gardenBench", 1.8, 0.14, 0.45, -3.8, 0.48, z, "#c49b71")
+                for x: Float in [-4.45, -3.15] { box(root, "benchLeg", 0.1, 0.45, 0.1, x, 0.24, z, "#936944") }
+            }
+            box(root, "barbecue", 0.9, 0.5, 0.7, -1.6, 0.75, -1, "#44494b")
+            box(root, "barbecueGrill", 0.95, 0.07, 0.75, -1.6, 1.02, -1, "#707779")
+            for x: Float in [-1.95, -1.25] { box(root, "barbecueLeg", 0.1, 0.55, 0.1, x, 0.28, -1, "#555b5d") }
+            for z: Float in [-1.25, -1.08, -0.91, -0.74] {
+                box(root, "barbecueGrillBar", 0.8, 0.035, 0.035, -1.6, 1.07, z, "#d5d9d4")
+            }
+            box(root, "gardenTableCloth", 1.2, 0.025, 0.65, -3.8, 0.89, 0, "#f7e9d4")
+            for x: Float in [-4.15, -3.45] {
+                let plate = SCNNode(geometry: SCNCylinder(radius: 0.19, height: 0.03))
+                plate.name = "gardenPlate"; plate.position = SCNVector3(x, 0.92, 0)
+                plate.geometry?.firstMaterial?.diffuse.contents = Palette.color("#fff9eb"); root.addChildNode(plate)
+            }
+            for (index, x) in [Float(-5), -4, -3, -2, 2, 3, 4, 5].enumerated() {
+                let bloom = SCNNode(geometry: SCNSphere(radius: 0.13))
+                bloom.name = "gardenFlower"
+                bloom.position = SCNVector3(x, 0.2, 3.5)
+                bloom.geometry?.firstMaterial?.diffuse.contents = Palette.color(index.isMultiple(of: 2) ? "#eb83a6" : "#f2c65c")
+                root.addChildNode(bloom)
+                box(root, "flowerStem", 0.04, 0.22, 0.04, x, 0.1, 3.5, "#6a9c5d")
+            }
             if let house = snapshot.houses.first(where: { $0.id == id }),
                snapshot.workers.contains(where: { house.residentIDs.contains($0.id) && !$0.isDead && $0.kind == .child }) {
                 swing(root, x: 1.2)
                 slide(root, x: 4)
-                box(root, "sandbox", 1.8, 0.25, 1.4, 2.8, 0.12, 2.2, "#e6c994")
+                box(root, "sandbox", 1.8, 0.18, 1.4, 2.8, 0.09, 2.2, "#e6c994")
+                for z: Float in [1.5, 2.9] { box(root, "sandboxEdge", 1.95, 0.24, 0.12, 2.8, 0.12, z, "#b58b5f") }
+                for x: Float in [1.85, 3.75] { box(root, "sandboxEdge", 0.12, 0.24, 1.4, x, 0.12, 2.2, "#b58b5f") }
+                box(root, "sandboxToy", 0.28, 0.22, 0.28, 2.5, 0.25, 2.2, "#efae58")
+                box(root, "sandboxToy", 0.22, 0.15, 0.3, 3.1, 0.22, 2.35, "#73b5c9")
             }
         }
     }
     private func exteriorDoor(_ root: SCNNode, target: Int, x: Float, z: Float = 3) {
         let group = SCNNode(); group.name = "select:floor:\(target)"; group.position = SCNVector3(x, 0, z); root.addChildNode(group)
-        box(group, "exteriorDoor", 1.2, 2, 0.25, 0, 1, 0, "#b07d4f")
+        for dx: Float in [-0.55, 0.55] { box(group, "exteriorDoorFrame", 0.12, 2, 0.2, dx, 1, 0, "#b07d4f") }
+        box(group, "exteriorDoorFrame", 1.2, 0.12, 0.2, 0, 1.95, 0, "#b07d4f")
+        let pane = box(group, "exteriorDoorPane", 1, 1.85, 0.08, 0, 1, 0, "#c8e8ed")
+        pane.geometry?.firstMaterial?.transparency = 0.32
         box(group, "doorHandle", 0.12, 0.12, 0.12, 0.4, 0.9, 0.18, "#f4d79a")
+        DoorSign.add(to: group, destination: target == -1 ? .outdoorArea : .inside, height: 2.26)
     }
     private func swing(_ root: SCNNode, x: Float) {
         let group = SCNNode(); group.name = "swing"; group.position = SCNVector3(x, 0, 0); root.addChildNode(group)
@@ -292,51 +518,239 @@ struct BuildingInteriorBuilder {
         slope.eulerAngles.x = -0.55
         for dx: Float in [-0.4, 0.4] { box(group, "slidePost", 0.12, 1.6, 0.12, dx, 0.8, -0.5, "#997b5e") }
     }
-    private func house(_ root: SCNNode) {
+    private func house(_ root: SCNNode, isDutch: Bool) {
+        func text(_ nl: String, _ en: String) -> String { isDutch ? nl : en }
+        // Transparent partitions and framed glass doors separate the rooms while
+        // preserving the cutaway view; they do not represent navigable game state.
+        for x: Float in [-2, 2] {
+            let wall = box(root, "glassPartition", 0.12, 2.4, 2.8, x, 1.2, -2.6, "#e4d7c8")
+            wall.geometry?.firstMaterial?.transparency = 0.30
+            box(root, "partitionTrim", 0.14, 0.1, 2.8, x, 2.4, -2.6, "#bca78d")
+            for z: Float in [-1.22, -0.18] {
+                box(root, "roomDoorFrame", 0.16, 2.05, 0.1, x, 1.025, z, "#b08d72")
+            }
+            box(root, "roomDoorFrame", 0.16, 0.1, 1.14, x, 2.05, -0.7, "#b08d72")
+            let glass = box(root, "glassRoomDoor", 0.07, 1.95, 0.94, x, 1, -0.7, "#c8e8ed")
+            glass.geometry?.firstMaterial?.transparency = 0.22
+            box(root, "roomDoorHandle", 0.12, 0.09, 0.09, x + 0.1, 0.95, -0.35, "#e9c879")
+        }
         if floor == 0 {
+            classroomSign(root, index: 0, x: -4, title: text("Keuken", "Kitchen"))
+            classroomSign(root, index: 1, x: 0, title: text("Eetkamer", "Dining room"))
+            classroomSign(root, index: 2, x: 4, title: text("Woonkamer", "Living room"))
             box(root, "kitchen", 2.6, 0.16, 0.8, -3.8, 0.86, -2.7, "#d8b49a")
             for x: Float in [-4.6, -3.8, -3] { box(root, "cupboard", 0.6, 0.65, 0.6, x, 0.45, -2.6, "#ead5b4") }
+            box(root, "sink", 0.7, 0.08, 0.48, -4.5, 0.97, -2.7, "#add0dc")
+            box(root, "kitchenTap", 0.08, 0.3, 0.08, -4.5, 1.14, -2.95, "#a9b5b7")
+            box(root, "kitchenTapSpout", 0.08, 0.08, 0.23, -4.5, 1.27, -2.85, "#a9b5b7")
+            box(root, "stove", 0.7, 0.08, 0.48, -3.2, 0.97, -2.7, "#60666c")
+            for dx: Float in [-0.18, 0.18] {
+                let burner = SCNNode(geometry: SCNCylinder(radius: 0.12, height: 0.025))
+                burner.name = "stoveBurner"; burner.position = SCNVector3(-3.2 + dx, 1.03, -2.7)
+                burner.geometry?.firstMaterial?.diffuse.contents = Palette.color("#333b3d"); root.addChildNode(burner)
+            }
             box(root, "diningTable", 2.1, 0.18, 1.1, 0, 0.8, -2.1, "#a97952")
+            box(root, "tableRunner", 0.55, 0.025, 1.0, 0, 0.91, -2.1, "#f2ddc7")
+            for x: Float in [-0.65, 0.65] {
+                let plate = SCNNode(geometry: SCNCylinder(radius: 0.2, height: 0.03))
+                plate.name = "diningPlate"; plate.position = SCNVector3(x, 0.91, -2.1)
+                plate.geometry?.firstMaterial?.diffuse.contents = Palette.color("#fff9ed"); root.addChildNode(plate)
+            }
             for x: Float in [-0.8, 0.8] { box(root, "tableLeg", 0.14, 0.8, 0.14, x, 0.4, -2.1, "#936944") }
+            for x: Float in [-0.8, 0.8] {
+                for z: Float in [-3.1, -1.1] { box(root, "diningChair", 0.45, 0.4, 0.45, x, 0.2, z, "#c8a879") }
+            }
             box(root, "sofa", 2.3, 0.6, 0.8, 3.5, 0.35, -2.3, "#a8b7d4")
             box(root, "sofaBack", 2.3, 0.6, 0.2, 3.5, 0.75, -2.6, "#8d9fbd")
+            for x: Float in [2.8, 4.2] { box(root, "sofaCushion", 0.5, 0.4, 0.18, x, 0.76, -2.42, "#e5c4ba") }
+            box(root, "livingRoomRug", 2.8, 0.035, 1.5, 3.5, 0.025, -0.95, "#dfb7a5")
+            box(root, "coffeeTable", 1.1, 0.12, 0.6, 3.5, 0.45, -1.25, "#b99370")
+            box(root, "livingRoomBook", 0.35, 0.08, 0.25, 3.5, 0.56, -1.25, "#7999bc")
         } else {
             let capacity = snapshot.houses.first(where: { $0.id == id })?.capacity ?? 0
-            let bedroomXs: [Float] = floor == 1 ? [-4, 0] : Array([Float(-4), 0, 4].prefix(max(0, min(3, capacity - 3))))
-            for x in bedroomXs {
-                box(root, "bed", 1.8, 0.4, 2.2, x, 0.25, -2, "#a57d65")
-                box(root, "blanket", 1.65, 0.2, 1.6, x, 0.55, -1.8, "#c5b4db")
-                box(root, "pillow", 1.2, 0.16, 0.45, x, 0.65, -2.6, "#fff8ed")
+            let count = floor == 1 ? 2 : max(0, min(3, capacity - 3))
+            for index in 0..<count {
+                let x = Float(index * 4 - 4)
+                let slot = floor == 1 ? index : index + 2
+                let example = bedroomExample(slot)
+                let child = example.first(where: { $0.kind == .child })
+                let accent = child.map { $0.sex == .female ? "#e5a9c5" : "#9bbce7" } ?? "#c5b4db"
+                let double = slot == 0
+                let width: CGFloat = double ? 2.0 : 1.1
+                let label = example.isEmpty
+                    ? text("Gastenkamer", "Guest room")
+                    : text("Voorbeeld: ", "Example: ") + example.map(\.name).joined(separator: ", ")
+                classroomSign(root, index: index, x: x, title: label)
+                box(root, double ? "doubleBed" : "singleBed", width, 0.4, 2.2, x, 0.25, -2, "#a57d65")
+                box(root, "blanket", width - 0.15, 0.2, 1.6, x, 0.55, -1.8, accent)
+                if double {
+                    for dx: Float in [-0.47, 0.47] { box(root, "pillow", 0.75, 0.16, 0.45, x + dx, 0.65, -2.6, "#fff8ed") }
+                } else {
+                    box(root, "pillow", 0.75, 0.16, 0.45, x, 0.65, -2.6, "#fff8ed")
+                }
                 box(root, "curtain", 0.25, 1.15, 0.1, x - 0.7, 2.8, -3.8, "#cba6bb")
                 box(root, "curtain", 0.25, 1.15, 0.1, x + 0.7, 2.8, -3.8, "#cba6bb")
+                if child != nil {
+                    box(root, "childDesk", 0.75, 0.12, 0.5, x + 1.35, 0.7, -2.8, "#d7b68f")
+                    box(root, "childDeskLeg", 0.1, 0.65, 0.1, x + 1.35, 0.34, -2.8, "#ad8868")
+                    box(root, "childPoster", 0.65, 0.65, 0.08, x + 1.35, 2.3, -3.82, accent)
+                    box(root, "posterStar", 0.24, 0.24, 0.08, x + 1.35, 2.3, -3.75, "#ffed9a")
+                    box(root, "toyBox", 0.65, 0.4, 0.48, x - 1.25, 0.22, -1.2, accent)
+                    let ball = SCNNode(geometry: SCNSphere(radius: 0.16))
+                    ball.name = "toyBall"; ball.position = SCNVector3(x - 1.2, 0.17, -0.65)
+                    ball.geometry?.firstMaterial?.diffuse.contents = Palette.color("#efb85e"); root.addChildNode(ball)
+                } else {
+                    box(root, "wardrobe", 0.6, 1.8, 0.55, x + 1.5, 0.9, -3.35, "#d1b598")
+                }
             }
             if floor == 1 {
+                classroomSign(root, index: 2, x: 4, title: text("Badkamer", "Bathroom"))
                 box(root, "bath", 2.2, 0.5, 1.1, 4, 0.3, -2.1, "#e9f4f4")
                 box(root, "bathWater", 1.8, 0.06, 0.8, 4, 0.57, -2.1, "#b9e3f5")
+                box(root, "bathroomSink", 0.55, 0.22, 0.45, 5.2, 0.7, -3.1, "#f5ffff")
+            } else if count < 3 {
+                for index in count..<3 {
+                    classroomSign(root, index: index, x: Float(index * 4 - 4), title: text("Zolder", "Attic"))
+                }
             }
         }
     }
     private func school(_ root: SCNNode, classroomTitle: (String) -> String) {
+        // The bell belongs to the ground-floor entrance, not a classroom.
+        if floor == 0 { schoolBell(root, x: 1.15, z: 2.85) }
         for (index, x) in [Float(-4), 0, 4].enumerated() {
             box(root, "blackboard:\(index)", 2.3, 1.2, 0.1, x, 1.7, -3.8, "#3c5a46")
+            for line in 0..<3 {
+                box(root, "chalkWriting", line == 2 ? 1.0 : 1.55, 0.035, 0.03,
+                    x - 0.15, 1.95 - Float(line) * 0.25, -3.73, "#d5e8ce")
+            }
             box(root, "desk", 1.8, 0.16, 0.8, x, 0.75, -1.8, "#b88962")
-            box(root, "deskLeg", 0.15, 0.7, 0.15, x, 0.35, -1.8, "#8f6239")
+            for dx: Float in [-0.72, 0.72] {
+                for dz: Float in [-0.28, 0.28] {
+                    box(root, "deskLeg", 0.12, 0.7, 0.12, x + dx, 0.35, -1.8 + dz, "#8f6239")
+                }
+            }
+            box(root, "schoolChairSeat", 0.65, 0.1, 0.55, x - 0.45, 0.43, -0.85, "#c8a47a")
+            box(root, "schoolChairBack", 0.65, 0.65, 0.1, x - 0.45, 0.73, -0.55, "#ac835f")
+            for dx: Float in [-0.24, 0.24] {
+                for dz: Float in [-0.2, 0.2] {
+                    box(root, "schoolChairLeg", 0.07, 0.42, 0.07, x - 0.45 + dx, 0.21, -0.85 + dz, "#92704f")
+                }
+            }
             box(root, "book", 0.4, 0.08, 0.3, x, 0.87, -1.8, "#5b8def")
-            if index < 2 { box(root, "classroomDivider", 0.12, 2.2, 2.4, x + 2, 1.1, -2.7, "#d8c6e4") }
+            if index < 2 {
+                let dividerX = x + 2
+                box(root, "classroomDivider", 0.12, 2.2, 2.4, dividerX, 1.1, -2.7, "#d8c6e4")
+                for z: Float in [-1.22, -0.18] {
+                    box(root, "classroomDoorFrame", 0.16, 2.05, 0.1, dividerX, 1.025, z, "#a98eae")
+                }
+                box(root, "classroomDoorFrame", 0.16, 0.1, 1.14, dividerX, 2.05, -0.7, "#a98eae")
+                let glass = box(root, "glassClassroomDoor", 0.07, 1.95, 0.94, dividerX, 1, -0.7, "#c8e8ed")
+                glass.geometry?.firstMaterial?.transparency = 0.22
+                box(root, "classroomDoorHandle", 0.12, 0.09, 0.09, dividerX + 0.1, 0.95, -0.35, "#e9c879")
+            }
             let skill = Self.schoolSkills[floor][index]
             classroomSign(root, index: index, x: x, title: classroomTitle(skill?.rawValue ?? "Leeshoek"))
-            let color: String
-            switch skill {
-            case .woodWorking, .woodGathering: color = "#8caa6b"
-            case .ironWorking, .ironGathering: color = "#8394b1"
-            case .stoneWorking, .stoneGathering: color = "#aaa6a0"
-            case .buildingEfficiency: color = "#d4a15f"
-            case .hunting, .farming: color = "#81ae78"
-            case .trading: color = "#cb8f7e"
-            case .teaching: color = "#9c8ac6"
-            case nil: color = "#b0a7bb"
+            schoolAccessory(root, skill: skill, x: x + 0.65, z: -1.8)
+        }
+    }
+    private func schoolBell(_ root: SCNNode, x: Float, z: Float) {
+        box(root, "schoolBellBracket", 0.45, 0.09, 0.4, x, 3.18, z, "#8f6239")
+        let bell = SCNNode()
+        bell.name = "schoolBell"; bell.position = SCNVector3(x, 3.14, z + 0.12)
+        root.addChildNode(bell)
+        let cup = SCNNode(geometry: SCNCone(topRadius: 0.10, bottomRadius: 0.26, height: 0.34))
+        cup.name = "schoolBellCup"; cup.position = SCNVector3(0, -0.17, 0)
+        cup.geometry?.firstMaterial?.diffuse.contents = Palette.color("#e0b84e"); bell.addChildNode(cup)
+        let rim = SCNNode(geometry: SCNCylinder(radius: 0.27, height: 0.06))
+        rim.name = "bellRim"; rim.position = SCNVector3(0, -0.34, 0)
+        rim.geometry?.firstMaterial?.diffuse.contents = Palette.color("#b78732"); bell.addChildNode(rim)
+        let clapper = SCNNode(geometry: SCNSphere(radius: 0.06))
+        clapper.name = "bellClapper"; clapper.position = SCNVector3(0, -0.4, 0)
+        clapper.geometry?.firstMaterial?.diffuse.contents = Palette.color("#a5782d"); bell.addChildNode(clapper)
+
+        // The mockup's bell is a presentation cue during the first and last
+        // five minutes of school, not a sound or simulation event.
+        let minute = Int(snapshot.dayProgress * 24 * 60)
+        let isRinging = (7 * 60 ..< 7 * 60 + 5).contains(minute)
+            || (14 * 60 + 10 ..< 14 * 60 + 15).contains(minute)
+        guard isRinging, !snapshot.isPaused, !snapshot.isGameOver else { return }
+
+        let swing = SCNAction.sequence([
+            .rotateTo(x: 0, y: 0, z: 0.18, duration: 0.12),
+            .rotateTo(x: 0, y: 0, z: -0.18, duration: 0.24),
+            .rotateTo(x: 0, y: 0, z: 0, duration: 0.12),
+            .wait(duration: 0.25)
+        ])
+        swing.timingMode = .easeInEaseOut
+        bell.runAction(.repeatForever(swing), forKey: "schoolBellRinging")
+    }
+    private func schoolAccessory(_ root: SCNNode, skill: Skill?, x: Float, z: Float) {
+        func part(_ name: String, _ w: CGFloat, _ h: CGFloat, _ d: CGFloat,
+                  _ dx: Float, _ y: Float, _ dz: Float, _ color: String) {
+            box(root, name, w, h, d, x + dx, y, z + dz, color)
+        }
+        switch skill {
+        case .woodWorking:
+            part("woodworkingBoard", 0.7, 0.08, 0.32, 0, 0.91, 0, "#c59a69")
+            part("woodworkingSawBlade", 0.55, 0.12, 0.04, 0.05, 1.03, 0, "#a9b5b7")
+            part("woodworkingSawHandle", 0.12, 0.22, 0.08, -0.25, 1.06, 0, "#8f6239")
+        case .ironWorking:
+            part("anvilBase", 0.55, 0.12, 0.3, 0, 0.93, 0, "#626c76")
+            part("anvilTop", 0.68, 0.12, 0.3, 0, 1.15, 0, "#7b8994")
+            part("anvilNeck", 0.27, 0.18, 0.22, 0, 1.03, 0, "#626c76")
+            part("forgeHearth", 0.55, 0.6, 0.38, -1.2, 0.3, 0.5, "#a6745b")
+            part("forgeFire", 0.33, 0.28, 0.05, -1.2, 0.35, 0.72, "#f5a447")
+        case .stoneWorking:
+            part("masonryBlock", 0.55, 0.3, 0.35, 0, 1.04, 0, "#b2aaa0")
+            part("masonryChisel", 0.05, 0.35, 0.05, 0.28, 1.15, 0, "#65717b")
+        case .buildingEfficiency:
+            part("buildingBricks", 0.6, 0.16, 0.35, 0, 0.97, 0, "#c9795f")
+            part("buildingBrick", 0.28, 0.16, 0.35, -0.12, 1.13, 0, "#d99574")
+            for dx: Float in [-1.4, -0.85] {
+                part("scaffoldPost", 0.08, 1.3, 0.08, dx, 0.65, 0.55, "#a97d50")
             }
-            box(root, "classroomAccessory:\(index)", 0.5, 0.42, 0.42, x + 0.65, 1.06, -1.8, color)
+            part("scaffoldRail", 0.75, 0.08, 0.08, -1.12, 1.0, 0.55, "#c29a6e")
+        case .woodGathering:
+            part("log", 0.65, 0.25, 0.3, 0, 1.01, 0, "#a87347")
+            part("axeHandle", 0.07, 0.42, 0.07, 0.15, 1.22, 0, "#b48655")
+            part("axeHead", 0.3, 0.16, 0.1, 0.08, 1.39, 0, "#8996a1")
+        case .ironGathering, .stoneGathering:
+            part("sampleRock", 0.55, 0.25, 0.38, 0, 1.01, 0, skill == .ironGathering ? "#7d8c99" : "#b2aaa0")
+            part("pickHandle", 0.06, 0.42, 0.06, 0.15, 1.22, 0, "#a7794d")
+            part("pickHead", 0.45, 0.08, 0.08, 0.15, 1.42, 0, "#71818a")
+            if skill == .stoneGathering {
+                part("stoneCartTray", 0.9, 0.2, 0.5, -1.15, 0.4, 0.6, "#b88962")
+                for dx: Float in [-1.45, -0.85] {
+                    let wheel = SCNNode(geometry: SCNCylinder(radius: 0.17, height: 0.08))
+                    wheel.name = "stoneCartWheel"; wheel.position = SCNVector3(x + dx, 0.18, z + 0.9)
+                    wheel.eulerAngles.x = .pi / 2
+                    wheel.geometry?.firstMaterial?.diffuse.contents = Palette.color("#795339"); root.addChildNode(wheel)
+                }
+            }
+        case .hunting:
+            part("targetBoard", 0.6, 0.6, 0.08, 0, 1.2, 0, "#eee1be")
+            part("targetCentre", 0.22, 0.22, 0.09, 0, 1.2, 0.05, "#d67464")
+            part("targetStand", 0.08, 0.22, 0.08, 0, 0.94, 0, "#8f6239")
+        case .farming:
+            part("plantPot", 0.42, 0.24, 0.35, 0, 1, 0, "#c48267")
+            part("plantStem", 0.06, 0.38, 0.06, 0, 1.29, 0, "#6a9c5d")
+            part("plantLeaf", 0.36, 0.09, 0.18, 0, 1.35, 0, "#89b875")
+        case .trading:
+            part("marketCrate", 0.5, 0.25, 0.35, 0, 1.01, 0, "#c49b71")
+            for dx: Float in [-0.16, 0, 0.16] { part("tradeCoin", 0.12, 0.07, 0.12, dx, 1.17, 0, "#e5bd4b") }
+        case .teaching:
+            part("teachingBook", 0.6, 0.08, 0.38, 0, 0.92, 0, "#927cb8")
+            part("teachingPage", 0.53, 0.03, 0.33, 0, 0.98, 0, "#fff5db")
+            part("teachingPointer", 0.55, 0.04, 0.04, 0, 1.02, 0, "#a97d50")
+        case nil:
+            part("readingBook", 0.55, 0.12, 0.4, 0, 0.94, 0, "#7f99ce")
+            part("readingPages", 0.5, 0.04, 0.35, 0, 1.02, 0, "#fff5db")
+            part("readingShelf", 1.0, 1.0, 0.35, -1.2, 0.5, -1.4, "#b88962")
+            for i in 0..<4 {
+                part("readingShelfBook", 0.15, 0.35, 0.2, -1.53 + Float(i) * 0.2, 0.75, -1.19,
+                     i.isMultiple(of: 2) ? "#779bc5" : "#c77f70")
+            }
         }
     }
     private func classroomSign(_ root: SCNNode, index: Int, x: Float, title: String) {
@@ -356,17 +770,38 @@ struct BuildingInteriorBuilder {
         sign.addChildNode(label)
     }
     private func door(_ root: SCNNode, x: Float) {
-        let group = SCNNode(); group.name = "schoolStyleDoor"; group.position = SCNVector3(x, 0, 3); root.addChildNode(group)
-        box(group, "doorFrame", 1.3, 2, 0.22, 0, 1, 0, "#b07d4f")
-        box(group, "doorGlass", 0.95, 1.35, 0.08, 0, 1.15, 0.15, "#dff4ff")
+        let group = SCNNode(); group.name = "select:exit"; group.position = SCNVector3(x, 0, 3); root.addChildNode(group)
+        for dx: Float in [-0.6, 0.6] { box(group, "doorFrame", 0.12, 2, 0.22, dx, 1, 0, "#b07d4f") }
+        box(group, "doorFrame", 1.3, 0.12, 0.22, 0, 1.95, 0, "#b07d4f")
+        let pane = box(group, "doorPane", 1.05, 1.85, 0.08, 0, 1, 0, "#dff4ff")
+        pane.geometry?.firstMaterial?.transparency = 0.32
         box(group, "doorHandle", 0.1, 0.1, 0.1, 0.45, 0.8, 0.23, "#f4d79a")
+        DoorSign.add(to: group, destination: .exit, height: 2.26)
     }
     private func stair(_ root: SCNNode, x: Float, target: Int, up: Bool) {
-        let group = SCNNode(); group.name = "select:floor:\(target)"; group.position = SCNVector3(x, 0, 2.5); root.addChildNode(group)
-        for i in 0..<4 {
-            box(group, "stair", 1.3, 0.15, 0.4, 0, Float(i) * 0.15 + 0.075, Float(i) * (up ? -0.25 : 0.25), "#d2ad71")
+        let group = SCNNode(); group.name = "select:floor:\(target)"; group.position = SCNVector3(x, 0, 2.4); root.addChildNode(group)
+        // Descending steps recede into an opening; their tops fall away from
+        // the landing, unlike the ascending flight on the other side.
+        box(group, "stairWell", 1.65, 0.05, 2.15, 0, 0.03, 0, up ? "#b89468" : "#78664f")
+        for i in 0..<5 {
+            let height = CGFloat(up ? i + 1 : 5 - i) * 0.12
+            box(group, "stair", 1.35, height, 0.38, 0, Float(height / 2) + 0.05,
+                0.75 - Float(i) * 0.37, up ? "#d2ad71" : "#c3a077")
         }
-        box(group, "rail", 0.1, 0.9, 1, -0.62, 0.5, 0, "#e4c47d")
+        for dx: Float in [-0.75, 0.75] {
+            for dz: Float in [-0.85, 0.85] {
+                box(group, "stairPost", 0.1, 0.95, 0.1, dx, 0.48, dz, "#ad865b")
+            }
+            box(group, "rail", 0.1, 0.1, 1.8, dx, 0.9, 0, "#e4c47d")
+        }
+        let arrow = SCNText(string: up ? "↑" : "↓", extrusionDepth: 0)
+        arrow.font = .systemFont(ofSize: 24, weight: .bold)
+        arrow.firstMaterial?.diffuse.contents = Palette.color("#fff7dd")
+        arrow.firstMaterial?.lightingModel = .constant
+        let glyph = SCNNode(geometry: arrow); glyph.name = "stairDirection"
+        glyph.scale = SCNVector3(0.025, 0.025, 0.025)
+        glyph.position = SCNVector3(-0.2, 1.0, 0.8)
+        group.addChildNode(glyph)
     }
     private func figure(_ root: SCNNode, person: WorkerView, index: Int) {
         let group = SCNNode(); group.name = "occupant:\(person.id):\(person.activity.rawValue)"
@@ -374,16 +809,46 @@ struct BuildingInteriorBuilder {
            let room = Self.schoolSkills[floor].firstIndex(of: skill) {
             group.position = SCNVector3(Float(room) * 4 - 4 + Float(index % 3) * 0.55 - 0.55, 0, -0.8 + Float(index / 9) * 0.55)
         } else if !isSchool && person.activity == .sleeping {
-            let bedX: Float = floor == 1 ? (index < 2 ? -4 : 0) : (Float(index / 2) * 4 - 4)
-            group.position = SCNVector3(bedX + (index % 2 == 0 ? -0.3 : 0.3), 0.8, -2)
+            let capacity = snapshot.houses.first(where: { $0.id == id })?.capacity ?? 0
+            let roomCount = floor == 1 ? 2 : max(0, min(3, capacity - 3))
+            if let slot = bedroomIndex(for: person),
+               (floor == 1 ? slot < 2 : slot >= 2 && slot - 2 < roomCount) {
+                let room = floor == 1 ? slot : slot - 2
+                let bedX = Float(room * 4 - 4)
+                let positionInBed = bedroomExample(slot).firstIndex(where: { $0.id == person.id }) ?? 0
+                group.position = SCNVector3(bedX + (slot == 0 ? (positionInBed == 0 ? -0.35 : 0.35) : 0), 0.8, -2)
+            } else {
+                // No represented bed (e.g. a visitor or incomplete snapshot).
+                group.position = SCNVector3(Float(index % 5) * 0.65 - 1.3, 0, 1)
+            }
         } else {
             group.position = SCNVector3(Float(index % 8) * 0.65 - 2.3, 0, Float(index / 8) * 0.5 + 0.6)
         }
         if person.kind == .child { group.scale = SCNVector3(0.75, 0.75, 0.75) }
         root.addChildNode(group)
         box(group, "body", 0.4, 0.7, 0.3, 0, 0.35, 0, person.activity == .teaching ? "#8b7cf0" : "#5b8def")
+        for x: Float in [-0.28, 0.28] {
+            box(group, "arm", 0.13, 0.54, 0.14, x, 0.42, 0, person.activity == .teaching ? "#8b7cf0" : "#5b8def")
+            let hand = SCNNode(geometry: SCNSphere(radius: 0.08))
+            hand.name = "hand"; hand.position = SCNVector3(x, 0.12, 0)
+            hand.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f0c9a6"); group.addChildNode(hand)
+        }
+        for x: Float in [-0.11, 0.11] {
+            box(group, "leg", 0.14, 0.25, 0.17, x, 0.12, 0, "#665d70")
+        }
         let head = SCNNode(geometry: SCNSphere(radius: 0.22)); head.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f0c9a6")
         head.position = SCNVector3(0, 0.9, 0); group.addChildNode(head)
+        let hair = SCNNode(geometry: SCNSphere(radius: 0.22))
+        hair.name = "hair"; hair.scale = SCNVector3(1.02, 0.38, 1.02)
+        hair.position = SCNVector3(0, 1.08, -0.03)
+        hair.geometry?.firstMaterial?.diffuse.contents = Palette.color(person.sex == .female ? "#76533e" : "#5f483a")
+        group.addChildNode(hair)
+        for x: Float in [-0.075, 0.075] {
+            let eye = SCNNode(geometry: SCNSphere(radius: 0.025))
+            eye.name = "eye"; eye.position = SCNVector3(x, 0.93, 0.2)
+            eye.geometry?.firstMaterial?.diffuse.contents = Palette.color("#44342f"); group.addChildNode(eye)
+        }
+        box(group, "smile", 0.1, 0.025, 0.025, 0, 0.84, 0.216, "#ad7065")
         if person.activity == .sleeping { group.eulerAngles.z = .pi / 2 }
         if isSchool && person.activity == .studying {
             box(group, "activityBook", 0.35, 0.08, 0.25, 0.3, 0.5, 0.2, "#e8c35e")

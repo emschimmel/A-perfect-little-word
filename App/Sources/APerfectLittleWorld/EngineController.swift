@@ -128,9 +128,181 @@ final class EngineController: ObservableObject {
         _ = saveGame()
     }
 
-    var canEditRisk: Bool {
+    private var canEditGame: Bool {
         !isMock && engine != nil && (saveRoot == nil || activeGameID != nil) &&
             !snapshot.isGameOver && persistenceError == nil && failure == nil
+    }
+
+    var canEditRisk: Bool { canEditGame }
+    var canRenameVillage: Bool { canEditGame }
+
+    func setFarmType(buildingID: ID, type: FarmType) -> EditResult {
+        guard canEditGame, let engine else { return .unavailable }
+        tick()
+        guard canEditGame else { return .unavailable }
+        guard engine.setFarmType(buildingID: buildingID, type: type) else { return .rejected }
+        snapshot = engine.snapshot
+        publishState()
+        return saveGame() ? .success : .unavailable
+    }
+
+    func renameVillage(_ name: String) -> EditResult {
+        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .emptyName }
+        guard name.count <= 20 else { return .nameTooLong }
+        guard canEditGame, let engine else { return .unavailable }
+        tick()
+        guard canEditGame else { return .unavailable }
+        guard engine.renameVillage(name: name) else { return .rejected }
+        snapshot = engine.snapshot
+        publishState()
+        return saveGame() ? .success : .unavailable
+    }
+
+    func renameQueen(_ name: String) -> EditResult {
+        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .emptyName }
+        guard name.count <= 20 else { return .nameTooLong }
+        guard canEditGame, let engine else { return .unavailable }
+        tick()
+        guard canEditGame else { return .unavailable }
+        guard engine.renameQueen(name: name) else { return .rejected }
+        snapshot = engine.snapshot
+        publishState()
+        return saveGame() ? .success : .unavailable
+    }
+
+    enum AddCatResult {
+        case success, unavailable, saveFailed
+        case rejected(AddCatError)
+        case unexpected(String)
+    }
+
+    func canAddCat(houseID: ID) -> Bool {
+        canEditGame && (engine?.canAddCat(houseID: houseID) ?? false)
+    }
+
+    func addCat(houseID: ID) -> AddCatResult {
+        guard canEditGame, let engine else { return .unavailable }
+        tick()
+        guard canEditGame else { return .unavailable }
+        do {
+            try engine.addCat(houseID: houseID)
+        } catch let error as AddCatError {
+            return .rejected(error)
+        } catch {
+            return .unexpected(error.localizedDescription)
+        }
+        snapshot = engine.snapshot
+        ingest(snapshot.newEvents)
+        publishState()
+        return saveGame() ? .success : .saveFailed
+    }
+
+    enum CatEditResult {
+        case success, unavailable, saveFailed
+        case rejected(CatActionError)
+        case unexpected(String)
+    }
+
+    func canRemoveCat(id: ID) -> Bool {
+        canEditGame && (engine?.canRemoveCat(id: id) ?? false)
+    }
+
+    func removeCat(id: ID) -> CatEditResult {
+        editCat { try $0.removeCat(id: id) }
+    }
+
+    func renameCat(id: ID, name: String) -> CatEditResult {
+        editCat { try $0.renameCat(id: id, name: name) }
+    }
+
+    private func editCat(_ action: (GameEngine) throws -> Void) -> CatEditResult {
+        guard canEditGame, let engine else { return .unavailable }
+        tick()
+        guard canEditGame else { return .unavailable }
+        do {
+            try action(engine)
+        } catch let error as CatActionError {
+            return .rejected(error)
+        } catch {
+            return .unexpected(error.localizedDescription)
+        }
+        snapshot = engine.snapshot
+        ingest(snapshot.newEvents)
+        publishState()
+        return saveGame() ? .success : .saveFailed
+    }
+
+    enum CoopEditResult {
+        case success, unavailable, saveFailed
+        case rejected(CoopAnimalActionError)
+        case unexpected(String)
+    }
+
+    enum AddCoopResult {
+        case success, unavailable, saveFailed
+        case rejected(ChickenCoopActionError)
+        case unexpected(String)
+    }
+
+    var canAddChickenCoop: Bool { canEditGame }
+
+    func addChickenCoop() -> AddCoopResult {
+        guard canEditGame, let engine else { return .unavailable }
+        tick()
+        guard canEditGame else { return .unavailable }
+        do {
+            _ = try engine.addChickenCoop()
+        } catch let error as ChickenCoopActionError {
+            return .rejected(error)
+        } catch {
+            return .unexpected(error.localizedDescription)
+        }
+        snapshot = engine.snapshot
+        ingest(snapshot.newEvents)
+        publishState()
+        return saveGame() ? .success : .saveFailed
+    }
+
+    func canAddCoopAnimal(coopID: ID, animal: CoopAnimalAddition) -> Bool {
+        canEditGame && (engine?.canAddCoopAnimal(coopID: coopID, animal: animal) ?? false)
+    }
+
+    func eligibleCoopMotherIDs(coopID: ID) -> [ID] {
+        guard canEditGame, let engine else { return [] }
+        return engine.eligibleCoopMotherIDs(coopID: coopID)
+    }
+
+    func canRemoveCoopAnimal(coopID: ID, animalID: ID) -> Bool {
+        canEditGame && (engine?.canRemoveCoopAnimal(coopID: coopID, animalID: animalID) ?? false)
+    }
+
+    func addCoopAnimal(coopID: ID, animal: CoopAnimalAddition) -> CoopEditResult {
+        editCoop { _ = try $0.addCoopAnimal(coopID: coopID, animal: animal) }
+    }
+
+    func removeCoopAnimal(coopID: ID, animalID: ID) -> CoopEditResult {
+        editCoop { try $0.removeCoopAnimal(coopID: coopID, animalID: animalID) }
+    }
+
+    func renameCoopAnimal(coopID: ID, animalID: ID, name: String) -> CoopEditResult {
+        editCoop { try $0.renameCoopAnimal(coopID: coopID, animalID: animalID, name: name) }
+    }
+
+    private func editCoop(_ action: (GameEngine) throws -> Void) -> CoopEditResult {
+        guard canEditGame, let engine else { return .unavailable }
+        tick()
+        guard canEditGame else { return .unavailable }
+        do {
+            try action(engine)
+        } catch let error as CoopAnimalActionError {
+            return .rejected(error)
+        } catch {
+            return .unexpected(error.localizedDescription)
+        }
+        snapshot = engine.snapshot
+        ingest(snapshot.newEvents)
+        publishState()
+        return saveGame() ? .success : .saveFailed
     }
 
     @discardableResult
@@ -219,7 +391,7 @@ final class EngineController: ObservableObject {
         if paused { _ = saveGame() }
     }
     func setSpeed(_ value: Double) {
-        guard [1.0, 2.0, 5.0, 60.0].contains(value) else { return }
+        guard value.isFinite, (1...60).contains(value), value.rounded() == value else { return }
         tick()
         speed = value
         publishState()
@@ -400,7 +572,8 @@ final class EngineController: ObservableObject {
             let saved = try nextStore.load()
             let world = try JSONDecoder().decode(World.self, from: saved.worldJSON)
             let metadata = try JSONDecoder().decode(WorldMetadata.self, from: saved.worldJSON)
-            guard [1.0, 2.0, 5.0, 60.0].contains(saved.speed), saved.pendingMinutes.isFinite,
+            guard saved.speed.isFinite, (1...60).contains(saved.speed), saved.speed.rounded() == saved.speed,
+                  saved.pendingMinutes.isFinite,
                   (0..<1).contains(saved.pendingMinutes) else { throw StoreError.corrupt("Invalid clock settings") }
             let authoritative = Dictionary(uniqueKeysWithValues: metadata.events.map { ($0.id, $0) })
             var stored = try scanStoredIDs(nextStore, authoritative: authoritative)
@@ -549,11 +722,14 @@ final class EngineController: ObservableObject {
     func rename(id: ID, name: String, isWorker: Bool) -> EditResult {
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .emptyName }
         guard name.count <= 20 else { return .nameTooLong }
-        guard let engine, persistenceError == nil else { return .unavailable }
+        guard canEditGame, let engine else { return .unavailable }
+        tick()
+        guard canEditGame else { return .unavailable }
         let changed = isWorker ? engine.renameWorker(id: id, name: name) : engine.renameBuilding(id: id, name: name)
         guard changed else { return .rejected }
-        refreshAfterEdit()
-        return .success
+        snapshot = engine.snapshot
+        publishState()
+        return saveGame() ? .success : .unavailable
     }
 
     func appearance(id: ID) -> BuildingAppearance? {

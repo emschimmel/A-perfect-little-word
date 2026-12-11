@@ -112,7 +112,7 @@ import Testing
         project.building.name = "Ada"
         e.world.constructionProject = nil
         e.world.deferredConstructionProject = project
-        for _ in 0..<200 { #expect(e.generateChildName()?.lowercased() != "ada") }
+        for _ in 0..<200 { #expect(e.generatePersonName(sex: .female)?.lowercased() != "ada") }
     }
 
     @Test func maximumRiskPausesNonhousingProjectWithoutCancellingIt() throws {
@@ -219,7 +219,9 @@ import Testing
     @Test func queenBuildsHouseAtRoadFrontage() {
         var w = World(seed: 12)
         w.queenWood = 10; w.queenIron = 5; w.queenStone = 5
+        addAdultSeekingHome(&w)
         let e = GameEngine(world: w)
+        #expect(e.setGeneralRisk(6)); #expect(e.setHouseholdRisk(houseID: w.houses[0].id, 6))
         let p = e.prepareConstruction(for: e.world.people[0])!
         #expect(p.isNew && p.building.type == .house)
         #expect(e.world.queenSpent == 10)
@@ -238,9 +240,10 @@ import Testing
         let e = GameEngine(world: w)
         e.advance(minutes: Balance.breakfastMinute)
         #expect(e.world.people.contains { $0.job?.kind == .builder })
-        #expect(e.world.constructionProject != nil)
+        let projectID = e.world.constructionProject?.building.id
+        #expect(projectID != nil)
         e.advance(minutes: Balance.minutesPerDay - e.world.minute)
-        #expect(e.world.houses.count == 3)
+        #expect(e.world.buildings.contains { $0.id == projectID } || e.world.houses.contains { $0.id == projectID })
         #expect(e.world.constructionProject == nil)
     }
     @Test func householdBuysUpgradeBricks() {

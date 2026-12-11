@@ -410,10 +410,17 @@ to the decisions is checked:
 - ❓ Movement and activities: adult move selection beyond D-427 Q11 and
   study-skill tie selection. Chicken timing and group movement are decided in
   D-474–D-479.
-- ❓ D-427 Q25 orphan chicks: how should a chick follow its nearest hen when
-  her group is already full, and what should it do if no hen exists?
+- D-427 Q25 orphan-chick grouping is decided in D-496.
 - ❓ Housing-priority calibration: the existing values remain in place. Animal
   route weight is decided in D-474; the risk-level balance is confirmed by D-462.
+- Extra chicken coops: decided in D-499.
+- ❓ Whether manually removing a cat creates a dedicated event in the local
+  history; the current event catalog specifies assignment, not removal.
+- ❓ Whether a coop added during an in-game day receives that day's egg
+  collection rolls. The implementation currently retains only future visits;
+ The implementation currently retains only future visits;
+  confirm this edge case.
+- Daytime foraging below the 15-animal capacity is decided in D-501.
 - Adult chronological age is not specified; the contract deliberately
   exposes no adult age. Decided-but-incomplete implementation is tracked
   separately with `TODO(implementation)` in GameCore.
@@ -428,6 +435,26 @@ topic when referring to either. Neither historical decision is renumbered.
 
 | ID | Date | Decision | Replaces |
 |----|------|----------|----------|
+| D-508 | 2026-12-11 | If a farm collapses from neglect while being upgraded, the unfinished upgrade is cancelled and all materials already spent on it are lost. | Clarifies D-341/D-386 |
+| D-507 | 2026-12-11 | Farm food accumulates in farm stock proportionally to time actually worked at the farm, rounding down to whole food units and reaching the worker's normal daily output at their planned departure. The next farmer to finish work takes all available farm stock home. Food made before interrupted work remains at the farm for later collection. Changing farm type retains stock as ordinary food. | Supersedes D-339's direct-at-end production and D-396's no-output-on-interruption rule for farms only |
+| D-506 | 2026-12-11 | A new farm's initial type is a seeded random choice among cows, chickens, pigs, goats, sheep, grain, potatoes and corn. Thereafter only the player changes its type, directly and free, including between crops and livestock. Existing saved farms without a specific type receive a deterministic seeded type within their existing crop/livestock category. | Supersedes D-338's autonomous-only subsequent type choice |
+| D-505 | 2026-12-11 | Newly generated adult chicken names fit the bird's sex: hens receive female names and roosters male names. Existing saved names and player-chosen names remain unchanged; chicks retain the existing unsexed naming pool. | Clarifies D-225/D-491 |
+| D-504 | 2026-12-11 | New villages receive a seeded, randomly generated funny village name; players can rename it in the header. The saved game's displayed name is the village name. Existing name validation and existing saved names remain unchanged. | Clarifies D-58/D-218 |
+| D-503 | 2026-12-11 | The speed slider supports integer multipliers from 1× through 60×, with 1×, 2×, 5×, 20× and 60× preset buttons. Speed changes only clock progression and is restored from the saved game. | Extends the former fixed speed choices |
+| D-502 | 2026-12-11 | Every new game starts with a built, working market. Use the existing seeded free road-frontage placement and normal market rules; existing saved games are unchanged. | Supersedes the no-starter-market and first-market construction requirement in D-388/D-404 |
+| D-501 | 2026-12-11 | Chickens may forage during the day even when their coop contains fewer than 15 animals, including the starter coop. Existing group, family, reachability and night-time rules remain. | Supersedes the 15-animal foraging threshold in D-59 |
+| D-500 | 2026-12-11 | Players may remove individual cats from the houses table using an X beside the cat's name and rename them there. The add-cat control appears at the end of the house row. Existing automatic assignment and the five-cat limit remain unchanged. | Supersedes D-198's removal prohibition |
+| D-499 | 2026-12-11 | The player may add an extra chicken coop from the coop tab immediately and for free. It starts with one rooster and three hens; place it using the existing seeded placement rule for new buildings. | Adds a player action for coops |
+| D-498 | 2026-12-10 | If no reachable foraging place exists near any house, chickens may use another reachable place around their coop. If there is no reachable place there either, they stay inside. This is not a simulation error. | Clarifies D-59/D-479 |
+| D-497 | 2026-12-10 | A manually added hen receives the existing daily laying chance and random laying time for the current day; she can lay that day if the chosen time is still in the future. | Clarifies D-495 and D-475 |
+| D-496 | 2026-12-10 | A chick without an available mother stays with the nearest hen even if her group then exceeds three animals. If no hen exists, orphan chicks form groups with each other, subject to the normal group maximum. | Closes D-427 Q25 |
+| D-495 | 2026-12-10 | Players may add or remove coop animals for free. The existing limit of 15 animals in total, including at most one rooster, remains. To add a chick the player selects a present hen as its mother. Removing a hen leaves her chicks in the coop and releases any egg she is brooding. Manually added animals may occupy places otherwise reserved for brooding eggs. | Supersedes the no-edit control in D-57 |
+| D-494 | 2026-12-10 | The player may add a cat to a house for free, up to the existing maximum of five cats per house. Existing automatic assignment and cat behaviour remain unchanged. | Updates the no-add control in D-198 |
+| D-493 | 2026-12-10 | The main-building popup exposes queen strictness with a slider and named values. The seven existing strictness levels and their simulation effects are unchanged. | Updates the control presentation in D-398(a) |
+| D-492 | 2026-12-10 | Expose existing gatherable objects and their positions to the map through contract v17 so that iron, stone, wildlife and other resources reflect the simulation. Displaying an object does not change worker discovery or any game rule. | Completes the map data interface for D-62/D-65/D-381 |
+| D-491 | 2026-12-10 | Generated personal names must fit the person's sex. This does not change existing saved names or restrict player-chosen names; the existing uniqueness and length rules still apply. | Clarifies D-58/D-218–D-225 |
+| D-490 | 2026-12-10 | The map offers a street view that can rotate horizontally without separate rotation buttons or turning upside down. Pan uses keyboard input instead of directional buttons; use one zoom control rather than both a slider and zoom buttons. | Updates map controls in D-401 |
+| D-489 | 2026-12-10 | Do not show the jester in the tracker below the main screen. He remains part of the main building and is visible in its popup; his schedule and effects do not change. | Updates tracker placement in D-346/D-367 |
 | D-488 | 2026-12-10 | For the 100-day maximum-risk, friendly-queen acceptance check across seeds 1, 12, 42 and 1337, allow at most 24 deaths from too little food in total (an average of 6 per seed), instead of 20. The birth acceptance range and D-424 calibration target remain unchanged; this does not change the fixed v1 risk balance. | Updates starvation acceptance limit for D-424/D-462 |
 | D-487 | 2026-12-10 | When no workplace of a type exists, a shortage of its products can trigger construction of the first one even if no adult has the corresponding skill. Existing construction priorities, resources and other constraints still apply. The two-day, full-workplace and blocked-worker conditions in D-449–D-451 concern additional capacity of existing types. | Clarifies D-427 Q7 and D-449 |
 | D-486 | 2026-12-10 | When eligible products of the same workplace are scarce under D-482, produce the one with the largest difference between yesterday's sales and available stock. If shortages are equal, retain the existing product order. A shortage can override the fixed first-eligible product choice; existing eligibility and explicit requirements still apply. | Clarifies D-482; updates D-427 Q18 product choice |

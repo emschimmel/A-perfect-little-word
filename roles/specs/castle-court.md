@@ -25,7 +25,7 @@ UI text.
 | C-10 | Staff room: weapon/cloak room for palace guards plus very small sleeping nooks for guards and servants | `.staffQuarters`, `CastleArea.staffWing`. Guards/servants present as visual figures only (D-368) | Presentation until decided |
 | C-11 | All rooms reachable through the popup via luxury stairs or doors | Undirected `CastleLayout` graph; every room reachable from `.throneRoom`; both doors and stairs navigate | Presentation |
 | C-12 | Court jester is not playable and not controllable | No worker assignment, needs or death; never a map body or worker-table row | Presentation |
-| C-13 | Jester visible in the bottom tracker and main-building popup; selecting his popup row opens his room (D-367) | Tracker and popup room navigation; no map body | Presentation |
+| C-13 | Jester visible in the main-building popup, not the bottom tracker; selecting his popup row opens his room (D-367/D-489) | Popup room navigation; no map body | Presentation |
 | C-14 | Jester performs random funny animations (handstand, juggling, playing with food) to make the queen laugh | 15 in-game minutes of animation followed by 30 in-game minutes idle (D-346); `JesterSchedule`; deterministic from supplied seed + cycle index. A completed performance gives the queen a good mood only if she attended all 15 minutes: 5% chance of a milder decision until the next performance begins, whether she attends it or not (D-371/D-446–D-448) | Presentation + engine rule |
 | C-15 | Queen popup's current activity is clickable | `QueenActivityNavigation`: outdoors → close popup and centre the camera on the queen; indoors → open the target building popup and show the queen inside (D-347). Target data is engine-supplied (D-375) | Front-end + shared target data |
 
@@ -37,7 +37,7 @@ UI text.
 | Bridge open/timer/trigger logic | Engine + shared state | Guards are visual only (D-368); animation timing is presentation |
 | Room drawings, luxury decoration, popup navigation | Front-end | Whether rooms have gameplay effects or capacity |
 | Queen's current room and activity target | Simulation, via contract | Real engine data, not the mockup clock (D-375) |
-| Jester animation and tracker row | Front-end + simulation | Seed and queen reaction are decided in D-374 and D-446–D-448 |
+| Jester animation and popup row | Front-end + simulation | Seed and queen reaction are decided in D-374 and D-446–D-448 |
 | Guards and servants | Nobody in v1 | Whether D-195 is changed |
 
 ## Room layout
@@ -122,7 +122,8 @@ Rules and edge cases:
 The world seed, day number and saved cycle index determine the animation:
 `.handstand`, `.juggling` or `.playingWithFood` (D-374). One animation runs
 for 15 in-game minutes, followed by 30 in-game minutes idle (D-346). The
-tracker stays visible during idle; the jester is never placed on the map.
+popup shows the jester during idle; the jester is never placed on the map or
+in the bottom tracker (D-489).
 The engine tracks attendance and the good-mood effect (D-446–D-448).
 
 ## UI shape
@@ -132,7 +133,7 @@ The engine tracks attendance and the good-mood effect (D-446–D-448).
 | Map scene | `App/Sources/APerfectLittleWorld/MapScene.swift` | Hill, moat, crocodiles, drawbridge, road to village |
 | Castle interior | `App/Sources/APerfectLittleWorld/CastleInterior.swift` | Room presentation and navigation; appearance requirements are in [`building-customization.md`](building-customization.md) |
 | Queen activity | App/controller | Opens the destination or follows the queen as described above |
-| Jester tracker | App/controller | Bottom tracker and selectable popup row (D-367); no map body |
+| Jester popup | App/controller | Selectable main-building popup row (D-367/D-489); no map body or bottom tracker |
 
 `GameCore` supplies the castle snapshot data without importing SwiftUI or SQLite.
 
@@ -164,8 +165,8 @@ See `roles/shared/data-contract.md` and `WorldSnapshot.swift` for the current
 | T-C03 | Crocodiles | Swimming in the moat is the only danger; land, bank and bridge remain safe |
 | T-C04 | Popup navigation | Every one of the eight rooms is reachable from the throne room by doors/stairs only |
 | T-C05 | Overlay close | X, Escape and backdrop close the popup; door clicks do not start a map drag |
-| T-C06 | Jester placement | Bottom tracker and main-building popup row; selecting the popup row opens his room. No map body or worker-table row (D-367) |
-| T-C07 | Jester cadence | Animation lasts 15 in-game minutes, then idle for 30; the tracker stays visible |
+| T-C06 | Jester placement | Main-building popup row, but no bottom tracker row; selecting the popup row opens his room. No map body or worker-table row (D-367/D-489) |
+| T-C07 | Jester cadence | Animation lasts 15 in-game minutes, then idle for 30; the popup row remains visible |
 | T-C08 | Jester determinism | Same seed + cycle index always gives the same animation; no snapshot is mutated |
 | T-C09 | Bridge timer edges | Re-trigger while open resets to 60; trigger while opening keeps opening; trigger while closing reverses |
 | T-C10 | Queen activity click, outdoors | Popup closes and the camera centres on the queen; no movement starts |

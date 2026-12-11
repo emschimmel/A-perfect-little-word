@@ -20,7 +20,8 @@ everyone can collect, random timing, village-center placement). Decided (D-395).
   remain one group even when their family is larger (D-395/D-470).
 - A chick stays close to its own mother on the map. Hens, chicks and roosters
   have recognizably different appearances (D-55).
-- When a coop has 15 animals total, they may forage in groups at
+- Chickens may forage during the day even when a coop has fewer than 15
+  animals (D-501), in groups at
   random locations near the houses. Hens, chicks and the rooster all count;
   chicks remain near their mothers, including when groups separate (D-59).
 
@@ -28,6 +29,8 @@ everyone can collect, random timing, village-center placement). Decided (D-395).
 - Each hen has a **33% chance per in-game day** to lay an egg.
 - An egg can be laid at a seeded random time anywhere in the 24-hour day,
   including at night (D-475, overriding D-83's daytime restriction).
+- A manually added hen receives the same roll immediately and can lay that day
+  if her chosen laying time is still in the future (D-497).
 - Eggs do not expire (D-352).
 - Everyone can collect eggs (D-351). Collection timing may be random (D-351).
 - Eggs being brooded by a hen cannot be collected (D-353).
@@ -38,9 +41,16 @@ everyone can collect, random timing, village-center placement). Decided (D-395).
   standalone coops follow the egg rules here (D-75/D-337).
 - The coop table columns are name; counts of roosters, hens and chicks; eggs
   laid today and uncollected; status; rooster, hen and chick names; and an
-  unlabeled actions column (mockup editing controls do not decide game rules,
-  D-57). There is no separate coop detail block or manual egg-collection button.
-- Coop placement is in the village center (fixed anchor, D-351/D-381/D-395).
+  actions for free addition and removal of individual animals (D-495).
+  There is no manual egg-collection button.
+- Names can be edited in place; bird removal is available in the actions menu
+  rather than through an X beside each name. New hens and roosters receive
+  sex-appropriate generated names (D-505), without changing existing names.
+- The starter coop is in the village center at its fixed anchor
+  (D-351/D-381/D-395).
+- The player may add an extra coop immediately and for free from the coop tab.
+  It starts with one rooster and three hens and uses the existing seeded
+  placement rule for new buildings (D-499).
 
 ## Mockup interior (presentation only)
 - The HTML mockup lets the player click the coop door to open a one-room
@@ -52,8 +62,13 @@ everyone can collect, random timing, village-center placement). Decided (D-395).
   must be.
 - Brooding/incubation UI shown in older mockups is not an active v1 rule
   (D-351). Any incubating/broody display must not be read as gameplay.
-- Coop editing in the table remains mockup-only (D-57); the interior has no
-  collect-eggs or add-animal controls.
+- Players can add and remove animals for free (D-495). The player chooses a
+  present mother hen when adding a chick. Removing a hen leaves her chicks in
+  the coop and releases her brooded egg; existing hatched-family relationships
+  remain historical. Manual additions can fill places reserved for brooded eggs;
+  a due egg waits until a place is available. Removing a coop remains mockup-only.
+- Orphan chicks join the nearest hen even if her group then exceeds three; if
+  no hen exists, they form groups with each other, up to three (D-496).
 
 ## Closed questions (D-395)
 - Start: one coop at a fixed anchor in the village centre (D-381) with 1
@@ -75,14 +90,17 @@ everyone can collect, random timing, village-center placement). Decided (D-395).
 - Groups: animals normally forage in groups of up to three (rooster, hens and
   chicks all count); a group of two or one is also a group. A hen and all her
   chicks always form one group, including when their family exceeds three
-  animals (D-470). A chick has one mother, chosen at hatching; chickens
-  cannot die, need no feeding and do not age.
+  animals (D-470). A chick has   one mother, chosen at hatching or by the player (D-495); chickens
+  cannot die, need no feeding and do not age. A removed mother leaves orphans
+  governed by D-496.
 - Proximity (D-409): animals forage extremely close together, and groups may
   also be very close to other groups. When one member wants to go elsewhere,
   only its own group follows. Movement moments are random (D-410); each group
   has the same seeded chance of being selected, regardless of size (D-477).
   If a chosen direction is inaccessible, choose another accessible direction;
-  stay put only if none is accessible (D-479).
+  stay put only if none is accessible (D-479). If no foraging location near a
+  house is reachable, use a reachable location around the coop; if none is
+  reachable there either, the chickens stay inside (D-498).
 
 ## Data needed (requested, not yet in the contract)
 - Stable coop and animal IDs, names, animal kind, coop membership and chick

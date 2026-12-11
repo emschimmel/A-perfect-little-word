@@ -1,8 +1,22 @@
 import Foundation
 
 extension GameEngine {
-    private func validName(_ name: String) -> Bool {
+    func validName(_ name: String) -> Bool {
         !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && name.count <= Balance.nameMaximumLength
+    }
+
+    @discardableResult
+    public func renameVillage(name: String) -> Bool {
+        guard validName(name) else { return false }
+        world.villageName = name
+        return true
+    }
+
+    @discardableResult
+    public func renameQueen(name: String) -> Bool {
+        guard validName(name) else { return false }
+        world.queenName = name
+        return true
     }
 
     /// Returns false for an unknown ID or invalid name; rejected edits do not mutate the world.

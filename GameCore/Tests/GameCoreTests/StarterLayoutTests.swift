@@ -3,6 +3,21 @@ import Testing
 @testable import GameCore
 
 @Suite struct StarterLayoutTests {
+    @Test func starterMarketExistsAndHasNormalSnapshot() throws {
+        for seed in [UInt64(1), 12, 42, 1337] {
+            let world = World(seed: seed)
+            let market = try #require(world.buildings.first { $0.type == .market })
+            #expect(world.firstMarketBuilt)
+            #expect(world.buildings.filter { $0.type == .market }.count == 1)
+            #expect(world.roads.contains { adjacent(market.position, $0) })
+            #expect(!world.roads.contains(market.position))
+            #expect(!world.gatherables.contains { $0.position == market.position })
+            #expect(world.snapshot().markets.contains { $0.buildingID == market.id })
+            let restored = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(world))
+            #expect(restored.snapshot().markets.contains { $0.buildingID == market.id })
+        }
+    }
+
     @Test func starterAnchorsAndBuildingsAreDistinct() {
         let world = World(seed: 42)
         #expect(world.main.position == StarterLayout.main)

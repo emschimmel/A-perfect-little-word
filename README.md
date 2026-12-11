@@ -7,7 +7,7 @@ Version 1 is an autonomous simulation with a village map and tables.
 
 **Status: implementation in progress.** The SwiftPM packages `GameCore/`,
 `Persistence/` and `App/` contain the simulation engine, local SQLite3 persistence
-and a SwiftUI/SceneKit app. The engine↔UI contract is v16; risk levels follow
+and a SwiftUI/SceneKit app. The engine↔UI contract is v19; risk levels follow
 D-417–D-425 ([spec](roles/specs/risk-level.md)) and thematic building names follow
 D-426. Current verification and outstanding work are in the
 [build plan](roles/shared/v1-build-plan.md). The
@@ -25,14 +25,14 @@ the mockup is not evidence that every app requirement is implemented.
 
 ## Map controls
 
-Drag the map or scroll with two fingers to pan. Pinch to zoom and twist with two
-fingers to rotate; a mouse wheel zooms. Control-scroll also zooms. The map
-toolbar offers zoom buttons and a slider, rotation and pan buttons, a low-angle
-view, and reset; each control is keyboard-accessible and labelled in Dutch or
-English. Panning stops following a person; use the existing follow action to
-resume. The low-angle view works with following on the map only: it is an
-orthographic closer view, not a separate street-view screen or a popup feature.
-Camera controls do not change simulation positions or routes.
+Drag the overview or scroll with two fingers to pan. Click the map first to use
+the arrow keys for panning. Use the zoom slider, pinch, mouse wheel or
+Control-scroll to zoom. Enable **Street view** for a lower, fixed-angle view:
+drag horizontally or twist with two fingers to turn; Shift-drag, two-finger
+scroll or the arrow keys pan instead. Turning preserves follow; panning stops
+following a person. Reset restores the overview, position and zoom. Street view
+uses the map camera and works while following; it is not an interior or a
+separate screen. Camera controls do not change simulation positions or routes.
 
 ## Reusable AI agents
 
@@ -99,12 +99,12 @@ to the designer, not sub-agents; agents must implement only decided rules.
 
 3. Build the SwiftPM app with `scripts/build-app.sh`; it creates
    `A Perfect Little World.app`, which can be opened with `open`. Tests are in
-   all three packages:
+   GameCore and Persistence (the App tests were removed on 2026-12-10 because
+   they did not catch visual and interaction bugs):
 
    ```sh
    swift test --package-path GameCore
    swift test --package-path Persistence
-   swift test --package-path App
    ```
 
    With only the Command Line Tools, Swift Testing needs extra flags:

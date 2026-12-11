@@ -12,7 +12,7 @@ import Testing
     @Test func starterVillage() {
         let world = World(seed: 42)
         let snapshot = world.snapshot()
-        #expect(snapshot.schemaVersion == 16)
+        #expect(snapshot.schemaVersion == 19)
         #expect(snapshot.day == 1 && snapshot.dayProgress == 0)
         #expect(snapshot.workers.count == 4 && snapshot.houses.count == 2)
         #expect(snapshot.workers.filter { $0.sex == .male }.count == 2)
@@ -22,7 +22,7 @@ import Testing
             #expect(house.inventory.first?.amount == residents.count * Balance.adultFoodPerDay * Balance.startFoodDaysPerHouse) // D-429
             #expect(house.householdBudget == 200)
         }
-        #expect(Set(snapshot.buildings.map(\.type)) == Set([.school, .woodGathererOffice, .ironGathererOffice, .stoneGathererOffice, .huntingOffice, .chickenCoop]))
+        #expect(Set(snapshot.buildings.map(\.type)) == Set([.school, .woodGathererOffice, .ironGathererOffice, .stoneGathererOffice, .huntingOffice, .chickenCoop, .market]))
         #expect(snapshot.queen.food == 100)
         let allNames = [world.villageName, snapshot.queen.name, world.main.name]
             + snapshot.workers.map(\.name) + snapshot.houses.map(\.name) + snapshot.buildings.compactMap(\.name)

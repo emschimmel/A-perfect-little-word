@@ -263,6 +263,13 @@ extension GameEngine {
             project = World.ConstructionProject(building: building, isNew: true, targetLevel: Balance.starterLevel, payerHouseID: nil, wood: c.0, iron: c.1, masonry: c.2)
         }
         guard payProject(project) else { return nil }
+        if project.isNew && group == .farm {
+            let types = FarmType.allCases
+            let type = types[Int(world.rng.next() % UInt64(types.count))]
+            project.building.farmType = type
+            project.building.farmStock = 0
+            project.building.type = type.buildingType
+        }
         if project.isNew { world.nextID += 1 }
         world.constructionProject = project
         emit(.buildingWorkStarted, severity: .low, details: buildingFacts(project.building) + [EventFact(key: "targetLevel", text: nil, number: project.targetLevel, entityID: nil)])

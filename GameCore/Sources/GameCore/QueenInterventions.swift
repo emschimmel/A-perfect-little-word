@@ -3,18 +3,28 @@ extension GameEngine {
     func queenDecisionStrictness() -> QueenStrictness {
         let levels = QueenStrictness.allCases
         let index = levels.firstIndex(of: world.strictness)!
-        guard index > 0, let jester = world.jesterState, jester.goodMood else {
+        guard index > 0, world.queenGoodMood else {
             return world.strictness
         }
-        let cycleLength = Balance.jesterPerformanceMinutes + Balance.jesterRestMinutes
-        let nextStart = Balance.queenBreakfastMinute + (jester.cycle + 1) * cycleLength
-        let expired = jester.day == world.day
-            ? nextStart < Balance.queenBedtimeMinute && world.minute >= nextStart
-            : jester.day < world.day - 1 || world.minute >= Balance.queenBreakfastMinute
-        guard !expired, jester.day <= world.day else { return world.strictness }
         return world.rng.nextUnit() < 0.05 ? levels[index - 1] : world.strictness
     }
 
+}
+
+extension World {
+    // D-446–D-448: the mood remains active until the next performance.
+    var queenGoodMood: Bool {
+        guard let jester = jesterState, jester.goodMood else { return false }
+        let cycleLength = Balance.jesterPerformanceMinutes + Balance.jesterRestMinutes
+        let nextStart = Balance.queenBreakfastMinute + (jester.cycle + 1) * cycleLength
+        let expired = jester.day == day
+            ? nextStart < Balance.queenBedtimeMinute && minute >= nextStart
+            : jester.day < day - 1 || minute >= Balance.queenBreakfastMinute
+        return !expired && jester.day <= day
+    }
+}
+
+extension GameEngine {
     // D-419: chronological adult ages are unavailable; equal adult lifetimes
     // are a deterministic proxy, not invented persisted ages.
     func economicPotential(_ person: World.Person) -> Int {

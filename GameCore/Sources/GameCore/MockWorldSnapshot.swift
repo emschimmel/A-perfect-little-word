@@ -2,7 +2,7 @@
 //  MockWorldSnapshot.swift
 //  GameCore
 //
-//  Mock snapshot for contract schemaVersion 16; illustrative village data.
+//  Mock snapshot for contract schemaVersion 20; illustrative village data.
 //
 
 import Foundation
@@ -57,6 +57,9 @@ public enum MockWorldSnapshot {
                          assignedWorkerIDs: [2], workerCapacity: 1, upgradeProgress: nil, upgradeTargetLevel: nil,
                          position: StarterLayout.school, appearance: wall,
                          consecutiveIdleDays: 0, consecutiveActiveDays: 1, hasWorkedToday: true, producedToday: []),
+            BuildingView(id: 106, name: "Example Farm", type: .farmPlants, level: 1, status: .idle,
+                         assignedWorkerIDs: [], workerCapacity: 1, upgradeProgress: nil, upgradeTargetLevel: nil,
+                         position: GridPoint(x: 8, y: 1), appearance: wall, farmType: .grain, farmStock: 3),
             BuildingView(id: 301, name: nil, type: .chickenCoop, level: 1, status: .active,
                          assignedWorkerIDs: [], workerCapacity: 0, upgradeProgress: nil, upgradeTargetLevel: nil,
                          position: StarterLayout.coop, appearance: noRoof,
@@ -78,7 +81,7 @@ public enum MockWorldSnapshot {
             appearance: wall)
 
         return WorldSnapshot(
-            schemaVersion: 16, generalRiskLevel: 0, day: 1, dayProgress: 0.3, isPaused: false, speed: 1,
+            schemaVersion: 20, villageName: "Wobbleton", queenGoodMood: true, generalRiskLevel: 0, day: 1, dayProgress: 0.3, isPaused: false, speed: 1,
             season: SeasonView(season: .summer, dayInSeason: 1, weather: .sunny, temperatureCelsius: 20,
                                slipChance: 0, hasSnowCover: false, isPondFrozen: false, hasFallenLeaves: false,
                                hasBirdNests: false, hasPondSwimmers: true, babyAnimalBoost: false),
@@ -100,6 +103,13 @@ public enum MockWorldSnapshot {
                 AnimalView(id: 401, name: "Mimi", kind: .cat, position: GridPoint(x: 1, y: 1),
                            route: [GridPoint(x: 1, y: 1), GridPoint(x: 2, y: 1)], routeProgress: 0.5, routeStepMinutes: [1], homeID: 1),
                 AnimalView(id: 402, name: nil, kind: .mouse, position: GridPoint(x: 3, y: 3), route: [], routeProgress: 0, routeStepMinutes: []),
+            ],
+            gatherables: [
+                GatherableView(id: 501, kind: .tree, position: GridPoint(x: -8, y: -7)),
+                GatherableView(id: 502, kind: .iron, position: GridPoint(x: 8, y: -7)),
+                GatherableView(id: 503, kind: .stone, position: GridPoint(x: 9, y: -6)),
+                GatherableView(id: 504, kind: .wildAnimal, position: GridPoint(x: -9, y: 7)),
+                GatherableView(id: 505, kind: .plant, position: GridPoint(x: 8, y: 7)),
             ],
             resourceTotals: [ResourceAmount(resource: .wood, amount: 30), ResourceAmount(resource: .food, amount: 160)],
             newEvents: [

@@ -3,6 +3,31 @@ import GameCore
 
 @MainActor
 enum EventPresentation {
+    // Pictograms distinguish event types; severity is a separate user preference.
+    static func icon(_ kind: EventKind) -> String {
+        switch kind {
+        case .gameOver: "🏁"
+        case .villagerDeath: "🕯️"
+        case .queenIntervention: "👑"
+        case .starvationWarning, .starvationRecovery: "🍞"
+        case .childAtRisk: "🧒"
+        case .buildingCollapse, .constructionAbandoned: "🏚️"
+        case .homelessness, .move: "🏠"
+        case .birth: "👶"
+        case .adulthood: "🧑"
+        case .adoption: "🤝"
+        case .skillLevelUp, .jobOrStudyAssignment: "📚"
+        case .buildingCompleted, .buildingUpgradeCompleted: "🏗️"
+        case .marketOpened, .marketTrade: "🛒"
+        case .gatheringChest: "🪙"
+        case .mouseFoodLoss, .mouseAppearsOrDies: "🐭"
+        case .catCatchesMouse, .catAssignedOrRehomed: "🐈"
+        case .buildingWorkStarted: "🛠️"
+        case .coopLifecycle: "🐔"
+        case .slippedOnIce: "🧊"
+        }
+    }
+
     static func filtered(_ events: [GameEventView], kind: String, severity: String, preferences: Preferences) -> [GameEventView] {
         events.filter { (kind.isEmpty || $0.kind.rawValue == kind) &&
                         (severity.isEmpty || preferences.severity($0).rawValue == severity) }

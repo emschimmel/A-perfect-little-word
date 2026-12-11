@@ -9,7 +9,8 @@ struct SceneBuilder {
 
     func build() -> SCNScene {
         let root = scene.rootNode
-        let cells = snapshot.roads + snapshot.houses.map(\.position) + snapshot.buildings.map(\.position)
+        let cells = snapshot.roads + snapshot.houses.map(\.position) + snapshot.buildings.map(\.position) +
+            snapshot.gatherables.map(\.position) + [snapshot.castle.position]
         let xs = cells.map(\.x), zs = cells.map(\.y)
         let centerX = Float((xs.min() ?? 0) + (xs.max() ?? 10)) / 2
         let centerZ = Float((zs.min() ?? 0) + (zs.max() ?? 8)) / 2
@@ -46,48 +47,69 @@ struct SceneBuilder {
         if snapshot.castle.bridge == .closed || snapshot.castle.bridge == .closing {
             bridge.eulerAngles.x = -.pi / 2
         }
-        let pondX = Float(xs.min() ?? 0) - 4, pondZ = Float(zs.max() ?? 8) + 4
+        // Keep this decorative pond anchored to the fixed castle position.
+        // Gatherable replenishment and later village growth must not move it;
+        // it remains presentation-only geometry, with no gameplay obstacle.
+        let pondX = castleX - 12
+        let pondZ = castleZ + 12
         let pond = SCNNode(geometry: SCNCylinder(radius: 2.2, height: 0.08))
         pond.geometry?.firstMaterial?.diffuse.contents = Palette.color(snapshot.season.isPondFrozen ? "#d4eef4" : "#79c5df")
         pond.scale = SCNVector3(1.35, 1, 0.75); pond.position = SCNVector3(pondX, 0.04, pondZ)
         pond.name = "pond"; root.addChildNode(pond)
+        pondReeds(root, x: pondX, z: pondZ)
         if !snapshot.season.isPondFrozen {
-            for i in 0..<4 {
-                let fish = box(root, 0.3, 0.04, 0.13, pondX - 1.0 + Float(i) * 0.65, 0.095, pondZ + (i % 2 == 0 ? 0.4 : -0.3), Palette.color("#f5a66b"))
-                fish.eulerAngles.y = CGFloat(i) * 0.8
+            pondFish(root, x: pondX, z: pondZ)
+            if snapshot.season.hasPondSwimmers {
+                for (index, point) in [(-0.75 as Float, 0.45 as Float), (0.55, -0.35), (0.95, 0.7)].enumerated() {
+                    let ripple = SCNCylinder(radius: 0.22, height: 0.012)
+                    ripple.firstMaterial?.diffuse.contents = Palette.color("#c6e8e8")
+                    ripple.firstMaterial?.transparency = 0.72
+                    let ring = SCNNode(geometry: ripple)
+                    ring.name = "pondSwimmerRipple"
+                    ring.scale = SCNVector3(1.35, 1, 0.75)
+                    ring.position = SCNVector3(pondX + point.0, 0.09, pondZ + point.1)
+                    ring.eulerAngles.y = CGFloat(index) * 0.35
+                    root.addChildNode(ring)
+                }
             }
         } else {
             for i in 0..<3 {
                 let crack = box(root, 0.7, 0.02, 0.025, pondX - 1.0 + Float(i) * 0.7, 0.1, pondZ, Palette.color("#ffffff"))
                 crack.eulerAngles.y = CGFloat(i) * 0.4
             }
+            frozenPondSkatingMarks(root, x: pondX, z: pondZ)
         }
-        for (index, offset) in [(-12,-5),(-9,-7),(-6,-4),(-3,-8),(4,-7),(8,-5),(11,-3),(-13,4),(-10,8),(-5,9),(3,9),(8,9),(12,6)].enumerated() {
-            tree(root, x: centerX + Float(offset.0), z: centerZ + Float(offset.1), index: index)
+        if snapshot.season.hasSnowCover {
+            winterActivityVignette(root, x: castleX + 10, z: castleZ + 7)
         }
         for house in snapshot.houses {
             building(root, position: house.position, name: "house:\(house.id)", appearance: house.appearance, type: .house, light: sunlight)
         }
         for item in snapshot.buildings {
-            building(root, position: item.position, name: "building:\(item.id)", appearance: item.appearance, type: item.type, light: sunlight)
+            building(root, position: item.position, name: "building:\(item.id)", appearance: item.appearance,
+                     type: item.type, light: sunlight, buildingID: item.id)
         }
+        schoolPlayground(root)
+        gatherableObjects(root)
         for worker in snapshot.workers where !worker.isDead {
             if let position = worker.position { villager(root, worker: worker, position: position) }
         }
         if let position = snapshot.castle.queenPosition {
             let queen = SCNNode(); queen.name = "queen"
             queen.position = SCNVector3(Float(position.x), 0, Float(position.y)); root.addChildNode(queen)
-            let selectable = SCNNode(); selectable.name = "select:__queen__"; queen.addChildNode(selectable)
-            cylinder(selectable, 0.2, 0.55, 0, 0.28, 0, Palette.color("#9b4aaf"))
+            let selectable = SCNNode(); selectable.name = "villagerDirection"; queen.addChildNode(selectable)
+            selectable.scale = SCNVector3(0.42, 0.42, 0.42)
+            let hitTarget = SCNNode(); hitTarget.name = "select:__queen__"; selectable.addChildNode(hitTarget)
+            cylinder(hitTarget, 0.2, 0.55, 0, 0.28, 0, Palette.color("#9b4aaf"))
             let head = SCNNode(geometry: SCNSphere(radius: 0.19))
             head.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f2c9a2")
-            head.position = SCNVector3(0, 0.74, 0); selectable.addChildNode(head)
-            cylinder(selectable, 0.16, 0.09, 0, 0.94, 0, Palette.color("#e5b94c"))
+            head.position = SCNVector3(0, 0.74, 0); hitTarget.addChildNode(head)
+            cylinder(hitTarget, 0.16, 0.09, 0, 0.94, 0, Palette.color("#e5b94c"))
         }
         for animal in snapshot.animals {
             if let position = animal.position { animalFigure(root, animal: animal, position: position) }
         }
-        let camera = SCNCamera(); camera.usesOrthographicProjection = true; camera.orthographicScale = 9
+        let camera = SCNCamera(); camera.usesOrthographicProjection = true; camera.orthographicScale = MapSceneView.initialZoom
         camera.zFar = 5000
         let cameraNode = SCNNode(); cameraNode.name = "mapCamera"; cameraNode.camera = camera
         cameraNode.position = SCNVector3(centerX + 18, 24, centerZ + 25)
@@ -99,21 +121,10 @@ struct SceneBuilder {
         return scene
     }
 
-    private func label(_ type: BuildingType) -> String {
-        switch type {
-        case .school: return "School"
-        case .chickenCoop: return "Kippenhok"
-        case .woodGathererOffice: return "Houthakkerskantoor"
-        case .ironGathererOffice: return "IJzerkantoor"
-        case .stoneGathererOffice: return "Steenkantoor"
-        case .huntingOffice: return "Jachtkantoor"
-        default: return type.rawValue
-        }
-    }
-
     private func villageDecorations(_ root: SCNNode, sunlight: Double) {
         let occupied = Set(snapshot.roads + snapshot.houses.map(\.position) +
-                           snapshot.buildings.map(\.position) + [snapshot.castle.position])
+                           snapshot.buildings.map(\.position) +
+                           snapshot.gatherables.map(\.position) + [snapshot.castle.position])
         let roads = snapshot.roads.sorted { $0.y == $1.y ? $0.x < $1.x : $0.y < $1.y }
         var used = Set<GridPoint>()
         let directions = [(0, -1), (1, 0), (0, 1), (-1, 0)]
@@ -125,8 +136,8 @@ struct SceneBuilder {
                 guard !occupied.contains(point), !used.contains(point),
                       abs(point.x - snapshot.castle.position.x) + abs(point.y - snapshot.castle.position.y) > 1 else { continue }
                 used.insert(point)
-                let x = Float(road.x) + Float(dx) * 0.68
-                let z = Float(road.y) + Float(dy) * 0.68
+                let x = Float(point.x)
+                let z = Float(point.y)
                 if index.isMultiple(of: 4) {
                     streetLamp(root, x: x, z: z, lit: sunlight < 0.1)
                 } else {
@@ -184,12 +195,31 @@ struct SceneBuilder {
         let node = SCNNode(geometry: shape); node.geometry?.firstMaterial?.diffuse.contents = color
         node.position = SCNVector3(x, y, z); if segments == 4 { node.eulerAngles.y = .pi / 4 }; parent.addChildNode(node)
     }
-    private func building(_ root: SCNNode, position: GridPoint, name: String, appearance: BuildingAppearance, type: BuildingType, light: Double) {
+    private func building(_ root: SCNNode, position: GridPoint, name: String, appearance: BuildingAppearance,
+                          type: BuildingType, light: Double, buildingID: ID? = nil) {
         let group = SCNNode(); group.position = SCNVector3(Float(position.x), 0, Float(position.y))
-        group.name = "select:" + name; group.scale = SCNVector3(0.64, 0.64, 0.64); root.addChildNode(group)
+        group.name = "select:" + name
+        let mapScale: Float = type == .chickenCoop ? 0.52 : 0.64
+        group.scale = SCNVector3(mapScale, mapScale, mapScale)
+        root.addChildNode(group)
         let wall = Palette.color(appearance.wallColorHex)
         if type == .market {
             market(group, layout: appearance.layoutIndex, color: wall)
+            return
+        }
+        if type == .chickenCoop {
+            chickenCoop(group, buildingID: buildingID, wall: wall,
+                        roofColor: appearance.roofColorHex.map { Palette.color($0) }, light: light)
+            return
+        }
+        if type == .farmPlants {
+            let farmType = snapshot.buildings.first(where: { $0.id == buildingID })?.farmType
+            plantFarm(group, appearance: appearance, farmType: farmType)
+            return
+        }
+        if type == .farmAnimals {
+            let farmType = snapshot.buildings.first(where: { $0.id == buildingID })?.farmType
+            animalFarm(group, appearance: appearance, farmType: farmType)
             return
         }
         let width: CGFloat = type == .school ? 1.55 : 1.15
@@ -219,6 +249,217 @@ struct SceneBuilder {
         let themedIndex = type == .house ? (appearance.houseSkinIndex ?? appearance.layoutIndex) : appearance.layoutIndex
         themedDetails(group, type: type, index: themedIndex)
         professionSign(group, type: type)
+    }
+
+    private func plantFarm(_ group: SCNNode, appearance: BuildingAppearance, farmType: FarmType?) {
+        let soil = Palette.color(snapshot.season.hasSnowCover ? "#cbd2c8" : "#805b3c")
+        let furrow = Palette.color(snapshot.season.hasSnowCover ? "#a8b8a8" : "#a87b50")
+        let plants = Palette.color(snapshot.season.hasSnowCover ? "#8ba88a" : "#69a44f")
+        let border = Palette.color(appearance.wallColorHex)
+        box(group, 1.48, 0.12, 1.48, 0, 0.06, 0, border).name = "plantFarmBorder"
+        box(group, 1.34, 0.06, 1.34, 0, 0.14, 0, soil).name = "plantFarmSoil"
+
+        let rows = SCNNode()
+        rows.name = "plantFarmRows"
+        if !appearance.layoutIndex.isMultiple(of: 2) { rows.eulerAngles.y = .pi / 2 }
+        group.addChildNode(rows)
+        for z: Float in [-0.48, -0.16, 0.16, 0.48] {
+            box(rows, 1.2, 0.045, 0.18, 0, 0.19, z, furrow)
+            for x: Float in [-0.45, -0.15, 0.15, 0.45] {
+                let plant: SCNNode
+                if let farmType {
+                    plant = FarmVisuals.crop(farmType, scale: 0.28)
+                    plant.position = SCNVector3(x, 0.22, z)
+                } else {
+                    plant = SCNNode(geometry: SCNSphere(radius: 0.105))
+                    plant.geometry?.firstMaterial?.diffuse.contents = plants
+                    plant.scale = SCNVector3(1, 0.7, 1)
+                    plant.position = SCNVector3(x, 0.27, z)
+                }
+                plant.name = "plantFarmCrop"
+                rows.addChildNode(plant)
+            }
+        }
+        farmShed(group, appearance: appearance)
+    }
+
+    private func animalFarm(_ group: SCNNode, appearance: BuildingAppearance, farmType: FarmType?) {
+        box(group, 1.48, 0.12, 1.48, 0, 0.06, 0, Palette.color(appearance.wallColorHex))
+        box(group, 1.3, 0.06, 1.3, 0, 0.14, 0, Palette.color(snapshot.season.hasSnowCover ? "#d6e5dc" : "#91bd72"))
+        for x: Float in [-0.66, 0.66] {
+            box(group, 0.06, 0.25, 1.4, x, 0.27, 0, Palette.color("#98724c"))
+        }
+        for z: Float in [-0.66, 0.66] {
+            box(group, 1.4, 0.25, 0.06, 0, 0.27, z, Palette.color("#98724c"))
+        }
+        if let farmType {
+            for (x, z): (Float, Float) in [(-0.3, -0.25), (0.3, 0.2), (-0.25, 0.35)] {
+                let animal = FarmVisuals.animal(farmType, scale: 0.35)
+                animal.position = SCNVector3(x, 0.18, z)
+                group.addChildNode(animal)
+            }
+        }
+        farmShed(group, appearance: appearance)
+    }
+
+    private func farmShed(_ group: SCNNode, appearance: BuildingAppearance) {
+        let shed = SCNNode()
+        shed.name = "farmShed"
+        shed.position = SCNVector3(-0.49, 0.18, -0.48)
+        group.addChildNode(shed)
+        box(shed, 0.42, 0.38, 0.35, 0, 0.19, 0, Palette.color(appearance.wallColorHex))
+        roof(shed, radius: 0.34, height: 0.24, x: 0, y: 0.49, z: 0,
+             color: Palette.color(snapshot.season.hasSnowCover ? "#f0f7f7" : (appearance.roofColorHex ?? "#8b3a2f")))
+        box(shed, 0.14, 0.25, 0.025, 0, 0.125, 0.19, Palette.color("#714b33"))
+    }
+
+    private func schoolPlayground(_ root: SCNNode) {
+        guard let school = snapshot.school,
+              let building = snapshot.buildings.first(where: { $0.id == school.buildingID && $0.type == .school }) else { return }
+
+        let occupied = Set(snapshot.roads + snapshot.houses.map(\.position) +
+                           snapshot.buildings.map(\.position) +
+                           snapshot.gatherables.map(\.position) + [snapshot.castle.position])
+        let offsets = [(0, 1), (1, 0), (0, -1), (-1, 0),
+                       (1, 1), (1, -1), (-1, -1), (-1, 1)]
+        guard let offset = offsets.first(where: { offset in
+            let x = building.position.x + offset.0
+            let y = building.position.y + offset.1
+            return !occupied.contains(where: { $0.x == x && $0.y == y })
+        }) else { return }
+
+        let yard = SCNNode()
+        yard.name = "schoolPlayground"
+        yard.position = SCNVector3(Float(building.position.x + offset.0), 0, Float(building.position.y + offset.1))
+        root.addChildNode(yard)
+        box(yard, 0.82, 0.035, 0.82, 0, 0.02, 0, Palette.color(snapshot.season.hasSnowCover ? "#e5e9d8" : "#b9d994"))
+        let wood = Palette.color("#8a6546")
+        for side: Float in [-1, 1] {
+            for along: Float in [-0.36, 0, 0.36] {
+                box(yard, 0.055, 0.3, 0.055, side * 0.42, 0.17, along, wood)
+                box(yard, 0.055, 0.3, 0.055, along, 0.17, side * 0.42, wood)
+            }
+            box(yard, 0.05, 0.08, 0.78, side * 0.42, 0.24, 0, wood)
+            box(yard, 0.78, 0.08, 0.05, 0, 0.24, side * 0.42, wood)
+        }
+
+        // A swing and slide make this clearly a playground without adding
+        // simulated children or placing anything on a road cell.
+        let frame = Palette.color("#d66d73")
+        for side: Float in [-1, 1] {
+            let support = box(yard, 0.045, 0.62, 0.045, -0.22 + side * 0.12, 0.34, -0.12, frame)
+            support.eulerAngles.z = CGFloat(side) * 0.18
+        }
+        box(yard, 0.46, 0.055, 0.055, -0.22, 0.66, -0.12, frame)
+        for x: Float in [-0.29, -0.15] {
+            box(yard, 0.025, 0.36, 0.025, x, 0.45, -0.12, Palette.color("#d9bd77"))
+        }
+        box(yard, 0.2, 0.045, 0.14, -0.22, 0.27, -0.12, Palette.color("#e8a84a"))
+
+        box(yard, 0.055, 0.45, 0.055, 0.2, 0.25, 0.12, Palette.color("#4e9bb5"))
+        box(yard, 0.055, 0.45, 0.055, 0.38, 0.25, 0.12, Palette.color("#4e9bb5"))
+        let slide = box(yard, 0.26, 0.055, 0.48, 0.29, 0.2, 0.36, Palette.color("#e47d67"))
+        slide.eulerAngles.x = -0.34
+    }
+
+    private func chickenCoop(_ group: SCNNode, buildingID: ID?, wall: NSColor, roofColor: NSColor?, light: Double) {
+        let wood = Palette.color("#76543d")
+        let darkWood = Palette.color("#573e30")
+        let floor = Palette.color("#d9c18c")
+
+        // Low, broad walls and a steep two-plane roof distinguish the coop
+        // from the village's ordinary gable-roofed houses.
+        box(group, 1.18, 0.78, 1.06, 0, 0.4, 0, wall)
+        box(group, 1.08, 0.045, 0.96, 0, 0.045, 0, floor)
+        if let roofColor {
+            let leftRoof = box(group, 0.82, 0.11, 1.28, -0.3, 0.99, 0, roofColor)
+            leftRoof.eulerAngles.z = 0.62
+            let rightRoof = box(group, 0.82, 0.11, 1.28, 0.3, 0.99, 0, roofColor)
+            rightRoof.eulerAngles.z = -0.62
+        }
+
+        // Main entrance, small chicken pop-hole, and ramp.
+        box(group, 0.31, 0.48, 0.035, 0, 0.26, 0.55, wood)
+        box(group, 0.22, 0.19, 0.035, 0.39, 0.18, 0.55, darkWood)
+        let ramp = box(group, 0.25, 0.045, 0.3, 0.39, 0.08, 0.6, wood)
+        ramp.eulerAngles.x = -0.24
+        for rung: Float in [0.52, 0.61, 0.7] {
+            box(group, 0.27, 0.025, 0.035, 0.39, 0.12 - (rung - 0.52) * 0.22, rung, Palette.color("#c19a67"))
+        }
+
+        // A cross-barred window and visible nest boxes read as coop fixtures;
+        // no decorative animal or stockpile is fabricated.
+        let windowColor = Palette.color(light < 0.1 ? "#252d31" : "#a8d3dd")
+        box(group, 0.32, 0.26, 0.04, -0.4, 0.51, 0.55, windowColor)
+        for x: Float in [-0.5, -0.4, -0.3] {
+            box(group, 0.025, 0.28, 0.025, x, 0.51, 0.58, wood)
+        }
+        box(group, 0.34, 0.025, 0.025, -0.4, 0.51, 0.58, wood)
+        if let buildingID,
+           let coop = snapshot.coops.first(where: { $0.buildingID == buildingID }) {
+            // Foraging birds appear in animals; birds inside the coop do not.
+            // Use the coop's actual membership instead of looking for nil
+            // positions in an array that omits indoor chickens altogether.
+            let outdoorIDs = Set(snapshot.animals.map(\.id))
+            let indoorBirds = coop.animals.filter {
+                guard let id = $0.id else { return false }
+                return !outdoorIDs.contains(id)
+            }
+            for (index, animal) in indoorBirds.prefix(3).enumerated() {
+                let x = -0.48 + Float(index) * 0.08
+                let birdColor = Palette.color(animal.isChick ? "#f8d85c" :
+                                              animal.isRooster ? "#c87853" : "#efe1be")
+                let body = SCNNode(geometry: SCNSphere(radius: animal.isChick ? 0.055 : 0.07))
+                body.name = "coopAnimalDisplay"
+                body.geometry?.firstMaterial?.diffuse.contents = birdColor
+                body.scale = SCNVector3(1, 0.78, 0.55)
+                body.position = SCNVector3(x, 0.48, 0.61)
+                group.addChildNode(body)
+                let head = SCNNode(geometry: SCNSphere(radius: 0.045))
+                head.name = "coopAnimalDisplay"
+                head.geometry?.firstMaterial?.diffuse.contents = birdColor
+                head.position = SCNVector3(x + 0.025, 0.55, 0.62)
+                group.addChildNode(head)
+                if animal.isRooster {
+                    let comb = SCNNode(geometry: SCNSphere(radius: 0.025))
+                    comb.name = "coopAnimalDisplay"
+                    comb.geometry?.firstMaterial?.diffuse.contents = Palette.color("#d94949")
+                    comb.position = SCNVector3(x + 0.025, 0.59, 0.62)
+                    group.addChildNode(comb)
+                }
+            }
+        }
+        box(group, 0.28, 0.2, 0.22, -0.46, 0.2, -0.25, wood)
+        box(group, 0.2, 0.09, 0.12, -0.46, 0.35, -0.25, Palette.color("#cfad70"))
+        cylinder(group, 0.035, 0.62, 0.35, 0.45, -0.36, wood)
+
+        // A compact fenced run stays within the coop's grid cell.
+        let fence = Palette.color("#9b7049")
+        for side: Float in [-1, 1] {
+            box(group, 0.045, 0.3, 0.045, side * 0.57, 0.15, 0.34, fence)
+            box(group, 0.045, 0.3, 0.045, 0.3, 0.15, 0.57, fence)
+        }
+        box(group, 0.045, 0.06, 0.5, -0.57, 0.25, 0.34, fence)
+        box(group, 0.5, 0.06, 0.045, 0.3, 0.25, 0.57, fence)
+
+        // The raised sign is attached to the coop itself: no map cell or
+        // simulated building position is moved to make it visible.
+        let sign = SCNNode()
+        sign.name = "chickenCoopSign"
+        group.addChildNode(sign)
+        for side: Float in [-1, 1] {
+            box(sign, 0.045, 0.54, 0.045, side * 0.42, 1.31, 0.57, darkWood)
+        }
+        let plaque = box(sign, 1.22, 0.3, 0.07, 0, 1.63, 0.57, darkWood)
+        plaque.name = "chickenCoopNamePlaque"
+
+        let emblem = SCNNode(geometry: SCNSphere(radius: 0.105))
+        emblem.name = "chickenCoopEmblem"
+        emblem.position = SCNVector3(0, 1.64, 0.635)
+        emblem.geometry?.firstMaterial?.diffuse.contents = Palette.color("#fff2d6")
+        sign.addChildNode(emblem)
+        box(sign, 0.07, 0.075, 0.06, 0, 1.76, 0.635, Palette.color("#cb5550"))
+        box(sign, 0.07, 0.045, 0.06, 0.10, 1.63, 0.64, Palette.color("#e7ad4a"))
     }
 
     private func market(_ group: SCNNode, layout: Int, color: NSColor) {
@@ -289,16 +530,9 @@ struct SceneBuilder {
         let wood = Palette.color("#80583d"), metal = Palette.color("#87939a")
         switch type {
         case .chickenCoop:
-            // A chicken silhouette, nest and ladder identify the coop even when empty.
-            let bird = SCNNode(geometry: SCNSphere(radius: 0.16))
-            bird.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f4e3bf")
-            bird.position = SCNVector3(0.4, 0.96, 0.62); group.addChildNode(bird)
-            box(group, 0.08, 0.12, 0.06, 0.4, 1.13, 0.64, Palette.color("#d74b48"))
-            box(group, 0.09, 0.06, 0.08, 0.4, 0.96, 0.78, Palette.color("#e9a43c"))
-            cylinder(group, 0.18, 0.09, -0.43, 0.09, 0.78, Palette.color("#c6a567"))
-            for rung: Float in [0.12, 0.22, 0.32] {
-                box(group, 0.23, 0.04, 0.08, 0, rung, 0.72 + (0.32 - rung) * 0.5, wood)
-            }
+            // Coop details are built by chickenCoop() so the fixtures remain
+            // visible against its distinct low walls and steep roof.
+            break
         case .woodGathererOffice, .woodWorker:
             for y: Float in [0.13, 0.27, 0.41] {
                 let log = cylinder(group, 0.11, 0.48, 0.67, y, 0.22, wood)
@@ -338,10 +572,7 @@ struct SceneBuilder {
             }
             box(group, 0.2, 0.12, 0.08, 0, 0.89, 0.6, wood)
         case .farmPlants:
-            for x: Float in [-0.62, -0.48] {
-                box(group, 0.08, 0.25, 0.08, x, 0.16, 0.72, Palette.color("#8fad5c"))
-                box(group, 0.12, 0.1, 0.12, x, 0.32, 0.72, Palette.color("#e3c66e"))
-            }
+            break
         case .farmAnimals:
             for x: Float in [-0.7, -0.4] {
                 box(group, 0.06, 0.4, 0.06, x, 0.2, 0.78, wood)
@@ -573,7 +804,7 @@ struct SceneBuilder {
     }
     private func tree(_ root: SCNNode, x: Float, z: Float, index: Int) {
         cylinder(root, 0.16, 1.2, x, 0.6, z, Palette.color("#8c684c"))
-        if snapshot.season.hasSnowCover {
+        if snapshot.season.season == .winter {
             for side: Float in [-1, 1] {
                 let branch = box(root, 0.1, 0.8, 0.1, x + side * 0.2, 1.2, z, Palette.color("#8c684c"))
                 branch.eulerAngles.z = CGFloat(side) * 0.55
@@ -582,37 +813,301 @@ struct SceneBuilder {
             let crown = SCNNode(geometry: SCNSphere(radius: 0.7)); crown.geometry?.firstMaterial?.diffuse.contents = Palette.foliage(snapshot.season, index: index)
             crown.position = SCNVector3(x, 1.55, z); root.addChildNode(crown)
             if snapshot.season.hasBirdNests {
-                cylinder(root, 0.25, 0.12, x, 1.85, z + 0.35, Palette.color("#9c7245"))
+                springBirdNest(root, x: x, z: z)
             }
         }
         if snapshot.season.hasFallenLeaves {
-            for i in 0..<4 {
-                let a = Float(i) * 1.57
-                cylinder(root, 0.17, 0.025, x + cos(a) * 0.65, 0.02, z + sin(a) * 0.65, Palette.foliage(snapshot.season, index: index + i))
+            for i in 0..<7 {
+                let angle = Float(i) * 2.399 + Float(index) * 0.37
+                let distance = 0.48 + Float(i % 3) * 0.18
+                let leaf = SCNNode(geometry: SCNSphere(radius: 0.105))
+                leaf.name = "autumnLeaf"
+                leaf.geometry?.firstMaterial?.diffuse.contents = Palette.foliage(snapshot.season, index: index + i)
+                leaf.scale = SCNVector3(1.7, 0.18, 0.72)
+                leaf.position = SCNVector3(x + cos(angle) * distance, 0.045, z + sin(angle) * distance)
+                leaf.eulerAngles.y = CGFloat(angle)
+                root.addChildNode(leaf)
             }
         }
     }
+
+    private func springBirdNest(_ root: SCNNode, x: Float, z: Float) {
+        let twig = Palette.color("#8c684c")
+        let nestCenter = SCNVector3(x, 2.03, z + 0.22)
+        let bowl = SCNNode(geometry: SCNSphere(radius: 0.19))
+        bowl.name = "springBirdNest"
+        bowl.geometry?.firstMaterial?.diffuse.contents = Palette.color("#9c7245")
+        bowl.scale = SCNVector3(1.0, 0.32, 0.78)
+        bowl.position = nestCenter
+        root.addChildNode(bowl)
+
+        // Interwoven-looking twig rims make the engine-indicated nest legible.
+        for index in 0..<6 {
+            let twigNode = box(root, 0.28, 0.035, 0.035, Float(nestCenter.x), Float(nestCenter.y) + Float(index % 2) * 0.025,
+                               Float(nestCenter.z), twig)
+            twigNode.eulerAngles.y = CGFloat(index) * .pi / 6
+            twigNode.name = "springNestTwig"
+        }
+    }
+
+    private func pondReeds(_ root: SCNNode, x: Float, z: Float) {
+        let reeds = SCNNode()
+        reeds.name = "pondReeds"
+        reeds.position = SCNVector3(x, 0, z)
+        root.addChildNode(reeds)
+        for (index, offset): (Int, Float) in [-0.24 as Float, 0, 0.24].enumerated() {
+            let height = 0.48 + CGFloat(index % 2) * 0.13
+            cylinder(reeds, 0.025, height, 2.64 + offset, Float(height / 2), 0.42 + offset * 0.5,
+                     Palette.color("#719b62"))
+            let tip = SCNNode(geometry: SCNCapsule(capRadius: 0.055, height: 0.19))
+            tip.geometry?.firstMaterial?.diffuse.contents = Palette.color("#8b6749")
+            tip.position = SCNVector3(2.64 + offset, Float(height), 0.42 + offset * 0.5)
+            reeds.addChildNode(tip)
+        }
+    }
+
+    private func pondFish(_ root: SCNNode, x: Float, z: Float) {
+        let pondFish = SCNNode()
+        pondFish.name = "pondFish"
+        pondFish.position = SCNVector3(x, 0, z)
+        root.addChildNode(pondFish)
+        let colors = ["#f5a66b", "#86c9ed", "#a3d891"]
+        for index in 0..<3 {
+            let orbit = SCNNode()
+            orbit.name = "fishOrbit"
+            orbit.eulerAngles.y = CGFloat(index) * 2.1
+            pondFish.addChildNode(orbit)
+
+            let fish = SCNNode()
+            fish.name = "cosmeticPondFish"
+            fish.position = SCNVector3(0.65 + Float(index) * 0.32, 0.12, 0)
+            fish.eulerAngles.y = .pi
+            orbit.addChildNode(fish)
+            let color = Palette.color(colors[index])
+            let body = SCNNode(geometry: SCNSphere(radius: 0.14))
+            body.geometry?.firstMaterial?.diffuse.contents = color
+            body.scale = SCNVector3(0.65, 0.35, 1.3)
+            fish.addChildNode(body)
+            let tail = SCNNode(geometry: SCNCone(topRadius: 0, bottomRadius: 0.11, height: 0.19))
+            tail.geometry?.firstMaterial?.diffuse.contents = color
+            tail.position = SCNVector3(0, 0, -0.22)
+            tail.eulerAngles.x = -.pi / 2
+            fish.addChildNode(tail)
+            let eye = SCNNode(geometry: SCNSphere(radius: 0.018))
+            eye.geometry?.firstMaterial?.diffuse.contents = Palette.color("#493d43")
+            eye.position = SCNVector3(0.065, 0.03, 0.10)
+            fish.addChildNode(eye)
+
+            orbit.runAction(.repeatForever(.rotateBy(x: 0, y: .pi * 2, z: 0,
+                                                      duration: 8 + Double(index) * 2)))
+            if index == 2 {
+                fish.runAction(.repeatForever(.sequence([
+                    .wait(duration: 3),
+                    .moveBy(x: 0, y: 0.36, z: 0, duration: 0.4),
+                    .moveBy(x: 0, y: -0.36, z: 0, duration: 0.4)
+                ])))
+            }
+        }
+    }
+
+    private func frozenPondSkatingMarks(_ root: SCNNode, x: Float, z: Float) {
+        for (index, offset): (Int, Float) in [(-0.48 as Float), (0.48 as Float)].enumerated() {
+            let loop = SCNTorus(ringRadius: 0.76, pipeRadius: 0.018)
+            loop.firstMaterial?.diffuse.contents = Palette.color("#ffffff")
+            loop.firstMaterial?.transparency = 0.42
+            let track = SCNNode(geometry: loop)
+            track.name = "cosmeticSkatingTrack"
+            track.scale = SCNVector3(1.0, 0.72, 0.82)
+            track.eulerAngles.x = .pi / 2
+            track.eulerAngles.z = CGFloat(index) * 0.28
+            track.position = SCNVector3(x + offset, 0.105, z)
+            root.addChildNode(track)
+        }
+    }
+
+    private func winterActivityVignette(_ root: SCNNode, x: Float, z: Float) {
+        let snow = Palette.color("#edf5fa")
+        let wood = Palette.color("#9a6948")
+        let hill = SCNNode(geometry: SCNSphere(radius: 1))
+        hill.name = "cosmeticSleddingHill"
+        hill.geometry?.firstMaterial?.diffuse.contents = snow
+        hill.scale = SCNVector3(1.35, 0.32, 0.9)
+        hill.position = SCNVector3(x, 0.08, z)
+        root.addChildNode(hill)
+
+        // An empty wooden sled is the only moving prop; no rider/person is
+        // fabricated. SceneKit actions pause with `scene.isPaused` from the snapshot.
+        let sled = SCNNode()
+        sled.name = "cosmeticSled"
+        sled.position = SCNVector3(x - 0.42, 0.28, z - 0.12)
+        root.addChildNode(sled)
+        for side: Float in [-1, 1] {
+            let runner = box(sled, 0.065, 0.045, 0.58, side * 0.13, 0, 0, wood)
+            runner.eulerAngles.x = -0.035
+            box(sled, 0.045, 0.23, 0.045, side * 0.13, 0.12, 0.1, wood)
+        }
+        for crossbar: Float in [-0.12, 0.12] {
+            box(sled, 0.32, 0.04, 0.07, 0, 0.19, crossbar, Palette.color("#bd8b5b"))
+        }
+        let sledPath = SCNAction.sequence([
+            .moveBy(x: 0.68, y: -0.06, z: 0.38, duration: 3.2),
+            .moveBy(x: -0.68, y: 0.06, z: -0.38, duration: 0.01)
+        ])
+        sled.runAction(.repeatForever(sledPath))
+
+        // Snowballs and two low snow forts suggest play without creating
+        // participants or any gameplay entities.
+        for side: Float in [-1, 1] {
+            let fort = SCNNode(geometry: SCNSphere(radius: 0.28))
+            fort.name = "cosmeticSnowFort"
+            fort.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f8fbfc")
+            fort.scale = SCNVector3(1.25, 0.62, 0.85)
+            fort.position = SCNVector3(x + side * 1.0, 0.11, z + 0.9)
+            root.addChildNode(fort)
+        }
+        for index in 0..<5 {
+            let ball = SCNNode(geometry: SCNSphere(radius: 0.075))
+            ball.name = "cosmeticSnowball"
+            ball.geometry?.firstMaterial?.diffuse.contents = Palette.color("#ffffff")
+            ball.position = SCNVector3(x - 0.25 + Float(index) * 0.16, 0.08, z + 0.52 + Float(index % 2) * 0.12)
+            root.addChildNode(ball)
+        }
+    }
+
+    private func gatherableObjects(_ root: SCNNode) {
+        for (index, object) in snapshot.gatherables.enumerated() {
+            let x = Float(object.position.x)
+            let z = Float(object.position.y)
+            let marker = SCNNode()
+            marker.name = "gatherableID:\(object.id)"
+            marker.position = SCNVector3(x, 0, z)
+            root.addChildNode(marker)
+            let model = SCNNode()
+            model.name = "gatherableKind:\(object.kind.rawValue)"
+            marker.addChildNode(model)
+
+            switch object.kind {
+            case .tree:
+                // Map trees now come only from the engine's gatherable list;
+                // no second decorative tree scatter can mask or duplicate them.
+                tree(model, x: 0, z: 0, index: index)
+            case .stone:
+                let stone = Palette.color("#aaa9a1")
+                for (offset, size): ((Float, Float, Float), CGFloat) in [
+                    ((-0.1, 0, 0), 0.19), ((0.09, 0.02, 0.03), 0.15), ((0, 0.11, -0.02), 0.14)
+                ] {
+                    let rock = SCNPyramid(width: size * 1.4, height: size * 1.35, length: size * 1.3)
+                    rock.firstMaterial?.diffuse.contents = stone
+                    let node = SCNNode(geometry: rock)
+                    node.name = "gatherableStone"
+                    node.position = SCNVector3(offset.0, offset.1 + Float(size) * 0.5, offset.2)
+                    node.eulerAngles.y = CGFloat(index) * 0.43
+                    model.addChildNode(node)
+                }
+            case .iron:
+                let ore = Palette.color("#707b82")
+                let glint = Palette.color("#c5d3d5")
+                for (offset, radius): ((Float, Float, Float), CGFloat) in [
+                    ((-0.09, 0.07, 0), 0.13), ((0.08, 0.08, 0.04), 0.15), ((0, 0.19, -0.02), 0.12)
+                ] {
+                    let crystal = SCNCone(topRadius: 0, bottomRadius: radius, height: radius * 2.2)
+                    crystal.radialSegmentCount = 5
+                    crystal.firstMaterial?.diffuse.contents = ore
+                    let node = SCNNode(geometry: crystal)
+                    node.name = "gatherableIron"
+                    node.position = SCNVector3(offset.0, offset.1, offset.2)
+                    node.eulerAngles.z = -0.18
+                    model.addChildNode(node)
+                }
+                box(model, 0.035, 0.1, 0.035, 0.025, 0.19, 0.13, glint).name = "gatherableIronGlint"
+            case .plant:
+                let stem = Palette.color("#527b45")
+                let leaf = Palette.color("#79ad5d")
+                for side: Float in [-1, 1] {
+                    cylinder(model, 0.025, 0.34, side * 0.07, 0.17, 0, stem)
+                    let blade = box(model, 0.22, 0.055, 0.09, side * 0.11, 0.23, 0, leaf)
+                    blade.eulerAngles.z = CGFloat(side) * 0.42
+                }
+                let top = SCNSphere(radius: 0.075)
+                top.firstMaterial?.diffuse.contents = Palette.color("#e6c86f")
+                let flower = SCNNode(geometry: top)
+                flower.name = "gatherablePlantFlower"
+                flower.position = SCNVector3(0, 0.38, 0)
+                model.addChildNode(flower)
+            case .wildAnimal:
+                // The contract identifies a gatherable wild-animal object, not
+                // a species. Use a neutral animal silhouette without implying
+                // separate hunt values or creating a second animal entity.
+                let coat = Palette.color("#b98c61")
+                let body = SCNSphere(radius: 0.18)
+                body.firstMaterial?.diffuse.contents = coat
+                let torso = SCNNode(geometry: body)
+                torso.name = "gatherableWildAnimal"
+                torso.scale = SCNVector3(1.35, 0.72, 0.82)
+                torso.position = SCNVector3(0, 0.3, 0)
+                model.addChildNode(torso)
+                let head = SCNSphere(radius: 0.105)
+                head.firstMaterial?.diffuse.contents = coat
+                let headNode = SCNNode(geometry: head)
+                headNode.name = "gatherableWildAnimal"
+                headNode.position = SCNVector3(0, 0.38, 0.2)
+                model.addChildNode(headNode)
+                for side: Float in [-1, 1] {
+                    let ear = SCNSphere(radius: 0.055)
+                    ear.firstMaterial?.diffuse.contents = coat
+                    let earNode = SCNNode(geometry: ear)
+                    earNode.name = "gatherableWildAnimal"
+                    earNode.scale = SCNVector3(0.7, 1.25, 0.55)
+                    earNode.position = SCNVector3(side * 0.075, 0.49, 0.19)
+                    model.addChildNode(earNode)
+
+                    let leg = SCNCapsule(capRadius: 0.035, height: 0.2)
+                    leg.firstMaterial?.diffuse.contents = Palette.color("#775b45")
+                    let legNode = SCNNode(geometry: leg)
+                    legNode.name = "gatherableWildAnimal"
+                    legNode.position = SCNVector3(side * 0.14, 0.1, 0.02)
+                    model.addChildNode(legNode)
+                }
+            }
+        }
+    }
+
     private func weather(_ root: SCNNode, x: Float, z: Float) {
         guard snapshot.season.weather == .rain || snapshot.season.weather == .storm || snapshot.season.weather == .snow else { return }
         let snow = snapshot.season.weather == .snow
+        let storm = snapshot.season.weather == .storm
         let particles = SCNParticleSystem()
-        particles.birthRate = snow ? 300 : 500
-        particles.particleLifeSpan = snow ? 5 : 1.6
-        particles.particleSize = snow ? 0.12 : 0.04
-        particles.particleColor = snow ? .white : Palette.color("#aac9e0")
-        particles.emitterShape = SCNBox(width: 35, height: 0.1, length: 28, chamferRadius: 0)
+        particles.birthRate = snow ? 300 : (storm ? 850 : 500)
+        particles.particleLifeSpan = snow ? 7 : 2.5
+        particles.particleSize = snow ? 0.12 : (storm ? 0.055 : 0.04)
+        particles.particleColor = snow ? .white : Palette.color(storm ? "#91acc0" : "#aac9e0")
+        particles.emitterShape = SCNBox(width: 35, height: 0.1, length: 35, chamferRadius: 0)
         particles.birthLocation = .volume
         particles.birthDirection = .constant
         particles.emittingDirection = SCNVector3(0, -1, 0)
         particles.particleVelocity = snow ? 2 : 8
-        particles.spreadingAngle = snow ? 15 : 4
+        particles.spreadingAngle = snow ? 15 : (storm ? 13 : 4)
         let emitter = SCNNode(); emitter.name = "weather"; emitter.position = SCNVector3(x, 12, z)
+        if storm { emitter.eulerAngles.z = -0.12 }
         emitter.addParticleSystem(particles); root.addChildNode(emitter)
     }
     private func animalFigure(_ root: SCNNode, animal: AnimalView, position: GridPoint) {
         let carrier = SCNNode(); carrier.name = "animalID:\(animal.id)"
         carrier.position = SCNVector3(Float(position.x), 0, Float(position.y)); root.addChildNode(carrier)
         let model = SCNNode(); model.name = "animalDirection"; carrier.addChildNode(model)
+        if animal.kind == .rooster || animal.kind == .hen || animal.kind == .chick {
+            let flock = snapshot.animals.filter {
+                $0.position == position && ($0.kind == .rooster || $0.kind == .hen || $0.kind == .chick)
+            }.sorted { $0.id < $1.id }
+            if flock.count > 1, let index = flock.firstIndex(where: { $0.id == animal.id }) {
+                // Birds in a foraging group share a grid cell. Separate their
+                // models within that cell without changing the route carrier.
+                let angle = Double(index) * 2 * .pi / Double(flock.count)
+                model.position = SCNVector3(Float(0.16 * cos(angle)), 0, Float(0.16 * sin(angle)))
+            }
+        }
+        let animalScale: Float = animal.kind == .rooster || animal.kind == .hen || animal.kind == .chick ? 1.3 : 0.9
+        model.scale = SCNVector3(animalScale, animalScale, animalScale)
         let color: NSColor
         let size: CGFloat
         switch animal.kind {
@@ -698,34 +1193,76 @@ struct SceneBuilder {
     private func villager(_ root: SCNNode, worker: WorkerView, position: GridPoint) {
         let carrier = SCNNode(); carrier.name = "workerID:\(worker.id)"
         carrier.position = SCNVector3(Float(position.x), 0, Float(position.y)); root.addChildNode(carrier)
-        let group = SCNNode(); group.name = "select:worker:\(worker.id)"
-        carrier.addChildNode(group)
-        let scale: Float = worker.kind == .child ? 0.7 : 1
+        let direction = SCNNode(); direction.name = "villagerDirection"
+        carrier.addChildNode(direction)
+        // Map figures are visual only; table navigation handles follow (build plan).
+        let group = SCNNode(); group.name = "mapFigure:worker:\(worker.id)"
+        direction.addChildNode(group)
+        // A grid cell is one house-width; figures must fit beside a house or stall.
+        let isAtMarket = snapshot.buildings.contains {
+            $0.type == .market && $0.position.x == position.x && $0.position.y == position.y
+        }
+        let scale: Float = isAtMarket
+            ? (worker.kind == .child ? 0.24 : 0.32)
+            : (worker.kind == .child ? 0.30 : 0.42)
         group.scale = SCNVector3(scale, scale, scale)
         let body = cylinder(group, 0.2, 0.55, 0, 0.28, 0, Palette.color(worker.sex == .female ? "#cb7595" : "#5c88b8"))
-        if worker.destination != nil {
+        if worker.destination != nil && !snapshot.isPaused {
             let sway = SCNAction.sequence([.rotateBy(x: 0, y: 0, z: 0.12, duration: 0.3), .rotateBy(x: 0, y: 0, z: -0.24, duration: 0.6), .rotateBy(x: 0, y: 0, z: 0.12, duration: 0.3)])
             body.runAction(.repeatForever(sway))
         }
         for side: Float in [-1, 1] {
-            box(group, 0.12, 0.32, 0.12, side * 0.13, 0.16, 0, Palette.color("#65575b"))
+            let leg = SCNNode(geometry: SCNCapsule(capRadius: 0.055, height: 0.34))
+            leg.geometry?.firstMaterial?.diffuse.contents = Palette.color("#65575b")
+            leg.position = SCNVector3(side * 0.13, 0.16, 0)
+            group.addChildNode(leg)
+            box(group, 0.09, 0.06, 0.15, side * 0.13, 0.025, 0.045, Palette.color("#493d43"))
             let arm = SCNNode(geometry: SCNCapsule(capRadius: 0.065, height: 0.34))
-            arm.geometry?.firstMaterial?.diffuse.contents = Palette.color(worker.sex == .female ? "#cb7595" : "#5c88b8")
-            arm.position = SCNVector3(side * 0.23, 0.37, 0)
+            arm.geometry?.firstMaterial?.diffuse.contents = Palette.color(worker.isTanned ? "#c98e65" : "#f2c9a2")
+            arm.position = SCNVector3(side * 0.23, 0.37, 0.015)
             arm.eulerAngles.z = CGFloat(side) * 0.16
+            let isWorking = [.gatheringWood, .gatheringIron, .gatheringStone, .craftingWood,
+                             .craftingIron, .craftingStone, .building, .upgrading, .farming,
+                             .hunting, .trading, .buyingFood, .collectingEggs].contains(worker.activity)
+            if isWorking && worker.route.count <= 1 { arm.eulerAngles.x = -0.35 }
             group.addChildNode(arm)
+            let hand = SCNNode(geometry: SCNSphere(radius: 0.06))
+            hand.geometry?.firstMaterial?.diffuse.contents = Palette.color(worker.isTanned ? "#c98e65" : "#f2c9a2")
+            hand.position = SCNVector3(side * 0.24, 0.18, 0.015)
+            group.addChildNode(hand)
+            if worker.route.count > 1 && !worker.isRouteDelayed && !snapshot.isPaused {
+                let angle = CGFloat(side) * 0.45
+                arm.runAction(.repeatForever(.sequence([
+                    .rotateBy(x: angle, y: 0, z: 0, duration: 0.3),
+                    .rotateBy(x: -2 * angle, y: 0, z: 0, duration: 0.6),
+                    .rotateBy(x: angle, y: 0, z: 0, duration: 0.3)
+                ])))
+            }
         }
         let head = SCNNode(geometry: SCNSphere(radius: 0.19)); head.geometry?.firstMaterial?.diffuse.contents = Palette.color(worker.isTanned ? "#c98e65" : "#f2c9a2")
         head.position = SCNVector3(0, 0.74, 0); group.addChildNode(head)
+        let hairColor = Palette.color("#765343")
         let hair = SCNNode(geometry: SCNSphere(radius: 0.18))
-        hair.geometry?.firstMaterial?.diffuse.contents = Palette.color("#765343")
-        hair.scale = SCNVector3(1, 0.46, 1)
+        hair.geometry?.firstMaterial?.diffuse.contents = hairColor
+        hair.scale = SCNVector3(1, 0.34, 1)
         hair.position = SCNVector3(0, 0.88, -0.025); group.addChildNode(hair)
+        for side: Float in [-1, 1] {
+            let lock = SCNNode(geometry: SCNSphere(radius: 0.075))
+            lock.geometry?.firstMaterial?.diffuse.contents = hairColor
+            lock.position = SCNVector3(side * 0.115, 0.84, -0.06)
+            group.addChildNode(lock)
+        }
         for side: Float in [-1, 1] {
             let eye = SCNNode(geometry: SCNSphere(radius: 0.018))
             eye.name = "villagerEye"
             eye.geometry?.firstMaterial?.diffuse.contents = Palette.color("#3a3040")
             eye.position = SCNVector3(side * 0.065, 0.76, 0.175); group.addChildNode(eye)
+        }
+        for x: Float in [-0.045, 0, 0.045] {
+            let smile = SCNNode(geometry: SCNSphere(radius: 0.012))
+            smile.geometry?.firstMaterial?.diffuse.contents = Palette.color("#864f4a")
+            smile.position = SCNVector3(x, x == 0 ? 0.69 : 0.70, 0.18)
+            group.addChildNode(smile)
         }
         if worker.hasUmbrella {
             cylinder(group, 0.03, 0.65, 0.2, 0.85, 0, Palette.color("#735c54"))

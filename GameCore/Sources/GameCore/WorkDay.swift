@@ -845,18 +845,26 @@ extension GameEngine {
                world.minute >= (world.people[i].job?.returnMinute ?? job.returnMinute),
                let home = world.houses.first(where: { $0.id == world.people[i].homeID }), world.people[i].journey == nil {
                 if job.kind != .teacher && job.kind != .student {
-                    if job.kind != .market &&
+                    if job.kind != .farm && job.kind != .market &&
                         (job.kind != .builder || world.people[i].position == world.firstMarketProject?.building.position || world.people[i].position == world.constructionProject?.building.position) {
                         world.people[i].workedToday = true
                         if let tool = toolKind(for: job.kind) { useTool(i, kind: tool) }
-                        if [.farm, .craftWood, .craftIron, .craftStone].contains(job.kind) {
-                            recordDailyProduction(for: i, resource: job.kind == .farm ? .food : .luxury, amount: job.output)
+                        if [.craftWood, .craftIron, .craftStone].contains(job.kind) {
+                            recordDailyProduction(for: i, resource: .luxury, amount: job.output)
                         }
                     }
                 }
                 if job.kind != .teacher && job.kind != .student && job.kind != .builder && job.kind != .market {
                     world.people[i].carriedResource = job.kind == .farm ? .food : .luxury
-                    world.people[i].carriedAmount = job.output
+                    if job.kind == .farm {
+                        if (job.farmElapsedMinutes ?? Double(job.farmWorkMinutes ?? 0)) > 0,
+                           let b = world.buildings.firstIndex(where: { $0.id == job.buildingID && $0.position == world.people[i].position }) {
+                            world.people[i].carriedAmount = world.buildings[b].farmStock ?? 0
+                            world.buildings[b].farmStock = 0
+                        }
+                    } else {
+                        world.people[i].carriedAmount = job.output
+                    }
                     world.people[i].job?.reservedCraftInput = nil
                     world.people[i].job?.reservedNails = nil
                 }
@@ -1056,7 +1064,7 @@ extension GameEngine {
     func finishBuildingUseDay() {
         for index in world.buildings.indices where world.buildings[index].type != .chickenCoop {
             let building = world.buildings[index]
-            let used = world.people.contains { person in
+            let used = (building.type == .farmPlants || building.type == .farmAnimals) ? building.farmWorkedDay == world.day : world.people.contains { person in
                 guard !person.isDead, person.job?.buildingID == building.id else { return false }
                 if building.type == .market { return person.job?.kind == .market && person.workedToday }
                 return person.workedToday || (person.schoolAttendedToday ?? false)

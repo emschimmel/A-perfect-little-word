@@ -95,6 +95,30 @@ import Testing
         #expect(engine.world.coops[0].eggs.allSatisfy { $0.broodyHenID != hen.id })
     }
 
+    @Test func starterCoopForagesByDayAndReturnsAtSunset() throws {
+        let e = GameEngine(seed: 55)
+        let ids = Set(e.world.coops[0].animals.map(\.id))
+        e.world.minute = Balance.sunriseMinute
+        e.advanceCoops()
+        #expect(Set(e.snapshot.animals.filter { ids.contains($0.id) }.map(\.id)) == ids)
+        #expect(e.world.coops[0].foragingGroups?.allSatisfy { $0.animalIDs.count <= Balance.chickenGroupMaximum } == true)
+        let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(e.world)))
+        #expect(Set(restored.snapshot.animals.filter { ids.contains($0.id) }.map(\.id)) == ids)
+        e.world.minute = Balance.sunsetMinute
+        e.advanceCoops()
+        #expect(e.snapshot.animals.allSatisfy { !ids.contains($0.id) })
+        #expect(e.world.coops[0].foragingGroups?.isEmpty == true)
+    }
+
+    @Test func emptyCoopHasNoForagingSchedule() {
+        let e = GameEngine(seed: 55)
+        e.world.coops[0].animals.removeAll()
+        e.world.minute = Balance.sunriseMinute
+        e.advanceCoops()
+        #expect(e.world.coops[0].foragingGroups?.isEmpty == true)
+        #expect(e.world.coops[0].nextForagingMoveMinute == nil)
+    }
+
     @Test func fullCoopForagesInSmallGroupsWithChicksNearMother() throws {
         var w = World(seed: 55)
         let mother = w.coops[0].animals.first { $0.kind == .hen }!.id

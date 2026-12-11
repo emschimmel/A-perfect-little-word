@@ -4,7 +4,7 @@ import Testing
 
 @Suite struct ContractTests {
     @Test func mockSnapshotHasCurrentSchemaVersion() {
-        #expect(MockWorldSnapshot.make().schemaVersion == 16)
+        #expect(MockWorldSnapshot.make().schemaVersion == 20)
     }
 
     @Test func mockSnapshotRoundTripsThroughJSON() throws {
@@ -18,6 +18,159 @@ import Testing
         #expect(decoded.season == snapshot.season)
         #expect(decoded.roads == snapshot.roads)
         #expect(decoded.squareCells == snapshot.squareCells)
+        #expect(decoded.gatherables == snapshot.gatherables)
+        #expect(decoded.villageName == snapshot.villageName)
+        #expect(decoded.queenGoodMood == snapshot.queenGoodMood)
+        #expect(Set(decoded.gatherables.map(\.kind)) == Set(GatherableKind.allCases))
+        #expect(decoded.buildings == snapshot.buildings)
+    }
+
+    @Test func legacySnapshotMayOmitFarmFields() throws {
+        var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(MockWorldSnapshot.make())) as? [String: Any])
+        var buildings = try #require(json["buildings"] as? [[String: Any]])
+        for i in buildings.indices {
+            buildings[i].removeValue(forKey: "farmType")
+            buildings[i].removeValue(forKey: "farmStock")
+        }
+        json["buildings"] = buildings
+        json["schemaVersion"] = 19
+        let legacy = try JSONDecoder().decode(WorldSnapshot.self, from: JSONSerialization.data(withJSONObject: json))
+        #expect(legacy.buildings.allSatisfy { $0.farmType == nil && $0.farmStock == nil })
+    }
+
+    @Test func moodSnapshotTracksPerformanceAndDecodesLegacy() throws {
+        var world = World(seed: 42)
+        #expect(world.snapshot().queenGoodMood == false)
+        world.minute = 435
+        world.jesterState = .init(day: world.day, cycle: 0, room: .diningHall,
+                                  animation: .juggling, attended: true, goodMood: true)
+        let rng = world.rng
+        #expect(world.snapshot().queenGoodMood == true)
+        #expect(world.rng == rng)
+        let restored = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(world))
+        #expect(restored.snapshot().queenGoodMood == true)
+        world.minute = 465
+        #expect(world.snapshot().queenGoodMood == false)
+        world.day = 2
+        world.minute = 419
+        world.jesterState = .init(day: 1, cycle: 19, room: .diningHall,
+                                  animation: .juggling, attended: true, goodMood: true)
+        #expect(world.snapshot().queenGoodMood == true)
+        world.minute = 420
+        #expect(world.snapshot().queenGoodMood == false)
+
+        var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(MockWorldSnapshot.make())) as? [String: Any])
+        json.removeValue(forKey: "queenGoodMood")
+        json["schemaVersion"] = 18
+        let legacy = try JSONDecoder().decode(WorldSnapshot.self, from: JSONSerialization.data(withJSONObject: json))
+        #expect(legacy.queenGoodMood == nil)
+        json["schemaVersion"] = 19
+        #expect(throws: DecodingError.self) {
+            try JSONDecoder().decode(WorldSnapshot.self, from: JSONSerialization.data(withJSONObject: json))
+        }
+    }
+
+    @Test func villageNameIsEditableAndPresentInSnapshot() throws {
+        let engine = GameEngine(seed: 42)
+        let original = try #require(engine.snapshot.villageName)
+        #expect(!engine.renameVillage(name: "  "))
+        #expect(!engine.renameVillage(name: String(repeating: "x", count: 21)))
+        #expect(engine.snapshot.villageName == original)
+        #expect(engine.renameVillage(name: "Oepsdorp 2"))
+        #expect(engine.snapshot.villageName == "Oepsdorp 2")
+        let restored = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world))
+        #expect(restored.snapshot().villageName == "Oepsdorp 2")
+    }
+
+    @Test func legacySnapshotMayOmitVillageNameButCurrentCannot() throws {
+        var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(MockWorldSnapshot.make())) as? [String: Any])
+        json.removeValue(forKey: "villageName")
+        json["schemaVersion"] = 17
+        let legacy = try JSONDecoder().decode(WorldSnapshot.self, from: JSONSerialization.data(withJSONObject: json))
+        #expect(legacy.villageName == nil)
+        json["schemaVersion"] = 18
+        #expect(throws: DecodingError.self) {
+            try JSONDecoder().decode(WorldSnapshot.self, from: JSONSerialization.data(withJSONObject: json))
+        }
+    }
+
+    @Test func gatherablesProjectAllWorldObjectsInIDOrderWithoutChangingWorld() throws {
+        var world = World(seed: 42)
+        world.gatherables = [
+            .init(id: 90, kind: .plant, position: .init(x: -100, y: 200)),
+            .init(id: 5, kind: .wildAnimal, position: .init(x: 4, y: -3)),
+            .init(id: 30, kind: .stone, position: .init(x: 1, y: 2)),
+            .init(id: 20, kind: .iron, position: .init(x: 1, y: 2)),
+            .init(id: 10, kind: .tree, position: .init(x: 0, y: 0)),
+        ]
+        for i in world.people.indices { world.people[i].knownObjects = [] }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let before = try encoder.encode(world)
+        let engine = GameEngine(world: world)
+        let engineBefore = try encoder.encode(engine.world)
+        let views = engine.snapshot.gatherables
+        #expect(views.map(\.id) == [5, 10, 20, 30, 90])
+        #expect(views.map(\.kind) == [.wildAnimal, .tree, .iron, .stone, .plant])
+        #expect(views.map(\.position) == [
+            .init(x: 4, y: -3), .init(x: 0, y: 0), .init(x: 1, y: 2),
+            .init(x: 1, y: 2), .init(x: -100, y: 200),
+        ])
+        #expect(try encoder.encode(engine.world) == engineBefore)
+        let restoredWorld = try JSONDecoder().decode(World.self, from: before)
+        #expect(restoredWorld.snapshot().gatherables == views)
+        #expect(try encoder.encode(restoredWorld) == before)
+    }
+
+    @Test func gatherablesReflectCurrentStateAndEngineAdvancement() {
+        let engine = GameEngine(seed: 42)
+        let original = engine.snapshot.gatherables
+        #expect(original.count == engine.world.gatherables.count)
+        let removedID = engine.world.gatherables.removeFirst().id
+        engine.world.gatherables.append(.init(id: 999_999, kind: .iron, position: .init(x: -9, y: 7)))
+        #expect(!engine.snapshot.gatherables.contains { $0.id == removedID })
+        #expect(engine.snapshot.gatherables.contains { $0.id == 999_999 && $0.kind == .iron && $0.position == .init(x: -9, y: 7) })
+        engine.advance(minutes: Balance.minutesPerDay)
+        let current = engine.snapshot.gatherables
+        #expect(current.map(\.id) == engine.world.gatherables.map(\.id).sorted())
+        #expect(current.count == engine.world.gatherables.count)
+        engine.world.gatherables = []
+        #expect(engine.snapshot.gatherables.isEmpty)
+    }
+
+    @Test func legacySnapshotWithoutGatherablesDecodesAsEmpty() throws {
+        let snapshot = MockWorldSnapshot.make()
+        var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(snapshot)) as? [String: Any])
+        json["schemaVersion"] = 16
+        json.removeValue(forKey: "gatherables")
+        let decoded = try JSONDecoder().decode(WorldSnapshot.self, from: JSONSerialization.data(withJSONObject: json))
+        #expect(decoded.schemaVersion == 16)
+        #expect(decoded.gatherables.isEmpty)
+        #expect(decoded.workers == snapshot.workers)
+        #expect(decoded.castle == snapshot.castle)
+    }
+
+    @Test func currentAndFutureSnapshotsRequireNonNullGatherables() throws {
+        let snapshot = MockWorldSnapshot.make()
+        let original = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(snapshot)) as? [String: Any])
+        for version in [17, 18] {
+            var json = original
+            json["schemaVersion"] = version
+            json.removeValue(forKey: "gatherables")
+            let missing = try JSONSerialization.data(withJSONObject: json)
+            #expect(throws: DecodingError.self) {
+                try JSONDecoder().decode(WorldSnapshot.self, from: missing)
+            }
+            json["gatherables"] = NSNull()
+            let null = try JSONSerialization.data(withJSONObject: json)
+            #expect(throws: DecodingError.self) {
+                try JSONDecoder().decode(WorldSnapshot.self, from: null)
+            }
+            json["gatherables"] = []
+            let empty = try JSONSerialization.data(withJSONObject: json)
+            let decoded = try JSONDecoder().decode(WorldSnapshot.self, from: empty)
+            #expect(decoded.gatherables.isEmpty)
+        }
     }
 
     @Test func activeRouteMatchesRemainingJourneyAndRestores() throws {

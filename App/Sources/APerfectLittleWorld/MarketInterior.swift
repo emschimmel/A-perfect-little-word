@@ -3,7 +3,6 @@ import SceneKit
 import GameCore
 
 struct MarketInteriorPresentation {
-    static let priority: [ResourceKind] = [.food, .wood, .stone, .iron]
     static func marketID(for selection: String, in snapshot: WorldSnapshot) -> ID? {
         let parts = selection.split(separator: ":")
         guard parts.count == 2, parts[0] == "building", let id = ID(parts[1]),
@@ -18,7 +17,7 @@ struct MarketInteriorPresentation {
         return snapshot.workers.first {
             $0.id == sellerID && !$0.isDead &&
                 (($0.position == nil && $0.insideBuildingID == id) ||
-                 ($0.position == market.position && $0.workplaceID == id && $0.destination == nil && $0.route.isEmpty))
+                 ($0.position == market.position && $0.destination == nil && $0.route.isEmpty))
         }
     }
     static func sellerNames(for id: ID, in snapshot: WorldSnapshot) -> [String] {
@@ -46,33 +45,42 @@ struct MarketInteriorPopup: View {
             HStack {
                 Text(building?.name ?? preferences.text("market")).font(.title2.bold())
                 Spacer()
-                Button(preferences.text("Sluit")) { dismiss() }.keyboardShortcut(.cancelAction)
+                PopupCloseButton { dismiss() }
             }
             if let building {
                 EntityEditor(controller: controller, id: building.id, isWorker: false,
                              currentName: building.name ?? preferences.text("market"), appearance: building.appearance)
                 MarketInteriorScene(snapshot: snapshot, id: id, style: style)
                     .frame(minHeight: 340).clipShape(RoundedRectangle(cornerRadius: 12))
-                HStack {
-                    Text(text("Priority:", "Voorrang:"))
-                    ForEach(MarketInteriorPresentation.priority, id: \.self) { kind in
-                        Text(preferences.text(kind.rawValue)).font(.caption.bold()).padding(5)
-                            .background(.quaternary, in: RoundedRectangle(cornerRadius: 5))
-                    }
-                    Text(text("+ 6 free stalls", "+ 6 vrije kramen"))
-                    Spacer()
-                    if let market { Text(market.isOpen ? text("Open", "Open") : text("Closed", "Gesloten")) }
-                }.font(.caption)
                 if let market {
+                    HStack {
+                        Text(text("Priority:", "Voorrang:"))
+                        ForEach(market.stalls.sorted { $0.index < $1.index }, id: \.index) { stall in
+                            if let kind = stall.priorityKind {
+                                Text(preferences.text(kind.rawValue)).font(.caption.bold()).padding(5)
+                                    .background(.quaternary, in: RoundedRectangle(cornerRadius: 5))
+                            }
+                        }
+                        Text(text("Non-priority stalls:", "Kramen zonder voorrang:") + " \(market.stalls.filter { $0.priorityKind == nil }.count)")
+                        Spacer()
+                        Text(market.isOpen ? text("Open", "Open") : text("Closed", "Gesloten"))
+                    }.font(.caption)
                     Text(text("Stall assignments are for today; sellers appear only when present at the market.",
                               "Kraamindeling van vandaag; verkopers verschijnen alleen wanneer zij op de markt aanwezig zijn."))
+                        .font(.caption).foregroundStyle(.secondary)
+                    Text(text("Goods are symbolic; quantities and sales are not available here.",
+                              "De goederen zijn symbolisch; aantallen en verkopen zijn hier niet beschikbaar."))
                         .font(.caption).foregroundStyle(.secondary)
                     ScrollView {
                         VStack(alignment: .leading, spacing: 3) {
                             ForEach(market.stalls, id: \.index) { stall in
                                 let seller = stall.sellerID.map { id in snapshot.workers.first(where: { $0.id == id })?.name ?? "#\(id)" }
                                 let goods = stall.item.map { preferences.text($0) } ?? "—"
-                                Text("\(stall.index + 1). \(seller ?? text("Unused", "Ongebruikt")) · \(goods)\(stall.price.map { " · \($0)" } ?? "")")
+                                let presence = stall.sellerID.map {
+                                    MarketInteriorPresentation.presentSeller($0, at: id, in: snapshot) != nil
+                                        ? text("present", "aanwezig") : text("away", "afwezig")
+                                }
+                                Text("\(stall.index + 1). \(seller ?? text("Unused", "Ongebruikt"))\(presence.map { " (\($0))" } ?? "") · \(goods)\(stall.price.map { " · \($0)" } ?? "")")
                             }
                         }.font(.caption)
                     }.frame(maxHeight: 85)
@@ -86,11 +94,27 @@ struct MarketInteriorPopup: View {
     }
 }
 
-struct MarketInteriorScene: NSViewRepresentable {
+struct MarketInteriorScene: View {
     let snapshot: WorldSnapshot
     let id: ID
     let style: VisualStyle
-    final class Coordinator { var key = "" }
+    @EnvironmentObject private var preferences: Preferences
+    @State private var resetVersion = 0
+
+    var body: some View {
+        MarketInteriorSceneContainer(snapshot: snapshot, id: id, style: style, resetVersion: resetVersion)
+            .overlay(alignment: .bottomTrailing) {
+                InteriorViewControls(dutch: preferences.language == .nl) { resetVersion += 1 }
+            }
+    }
+}
+
+private struct MarketInteriorSceneContainer: NSViewRepresentable {
+    let snapshot: WorldSnapshot
+    let id: ID
+    let style: VisualStyle
+    let resetVersion: Int
+    final class Coordinator { var key = ""; var resetVersion = 0 }
     func makeCoordinator() -> Coordinator { Coordinator() }
     func makeNSView(context: Context) -> MapSceneView {
         let view = MapSceneView()
@@ -101,16 +125,26 @@ struct MarketInteriorScene: NSViewRepresentable {
     func updateNSView(_ view: MapSceneView, context: Context) {
         let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
         let key = "\(id):\(style.rawValue):" + ((try? encoder.encode(snapshot).base64EncodedString()) ?? "")
-        guard key != context.coordinator.key else { return }
-        context.coordinator.key = key
-        let previous = view.pointOfView
-        let scene = MarketInteriorBuilder(snapshot: snapshot, id: id, style: style).build()
-        let camera = scene.rootNode.childNode(withName: "mapCamera", recursively: false)
-        if let previous, let camera {
-            camera.position = previous.position
-            camera.camera?.orthographicScale = previous.camera?.orthographicScale ?? 9
+        if key != context.coordinator.key {
+            context.coordinator.key = key
+            let previous = view.pointOfView
+            let scene = MarketInteriorBuilder(snapshot: snapshot, id: id, style: style).build()
+            let camera = scene.rootNode.childNode(withName: "mapCamera", recursively: false)
+            if let previous, let camera {
+                camera.position = previous.position
+                camera.orientation = previous.orientation
+                camera.camera?.orthographicScale = previous.camera?.orthographicScale ?? 9
+            }
+            view.scene = scene; view.pointOfView = camera
         }
-        view.scene = scene; view.pointOfView = camera
+        if resetVersion != context.coordinator.resetVersion {
+            context.coordinator.resetVersion = resetVersion
+            if let camera = view.pointOfView {
+                camera.position = SCNVector3(10, 14, 18)
+                camera.look(at: SCNVector3(0, 0, 0))
+                camera.camera?.orthographicScale = 9
+            }
+        }
     }
 }
 
@@ -134,7 +168,7 @@ struct MarketInteriorBuilder {
                 group.position = SCNVector3(Float(column - 2) * 2.7, 0, row == 0 ? -2.6 : 2.6)
                 if row == 1 { group.eulerAngles.y = .pi }
                 root.addChildNode(group)
-                stall(group, index: index)
+                stall(group, index: index, data: stallData)
                 if let stallData, let person {
                     seller(group, person: person)
                     if let item = stallData.item { goods(group, item: item) }
@@ -145,11 +179,8 @@ struct MarketInteriorBuilder {
             let queen = SCNNode(); queen.name = "queen"
             queen.position = SCNVector3(0, 0, 0)
             root.addChildNode(queen)
-            box(queen, "queenBody", 0.4, 0.7, 0.3, 0, 0.35, 0, "#9772bf")
-            let head = SCNNode(geometry: SCNSphere(radius: 0.22))
-            head.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f0c9a6")
-            head.position = SCNVector3(0, 0.9, 0); queen.addChildNode(head)
-            box(queen, "queenCrown", 0.35, 0.13, 0.3, 0, 1.15, 0, "#efcb57")
+            figure(queen, prefix: "queen", clothing: "#9772bf", skin: "#f0c9a6")
+            box(queen, "queenCrown", 0.24, 0.1, 0.2, 0, 1.06, 0, "#efcb57")
         }
         let dark = snapshot.dayProgress < 7.0 / 24 || snapshot.dayProgress >= 19.0 / 24
         for x: Float in [-7, 7] {
@@ -169,15 +200,25 @@ struct MarketInteriorBuilder {
         Palette.apply(style: style, weather: snapshot.season.weather, to: scene)
         return scene
     }
-    private func stall(_ root: SCNNode, index: Int) {
-        let kind = index < MarketInteriorPresentation.priority.count ? MarketInteriorPresentation.priority[index] : nil
-        let colors = ["#d97d68", "#83a975", "#9aa4aa", "#738da7", "#d6b77f"]
+    private func stall(_ root: SCNNode, index: Int, data: MarketStallView?) {
+        let kind = data?.priorityKind
+        let colors = ["#e99b90", "#8db882", "#a9b5b4", "#86a2c3", "#e2bf80"]
         for x: Float in [-0.85, 0.85] {
             for z: Float in [-0.5, 0.5] { box(root, "stallPost", 0.12, 2.1, 0.12, x, 1.05, z, "#886544") }
         }
-        box(root, "counter", 1.9, 0.15, 1.1, 0, 0.85, 0, "#bd8e61")
-        box(root, "awning", 2.15, 0.18, 1.5, 0, 2.2, 0, colors[index % colors.count])
-        box(root, "sign:\(kind?.rawValue ?? "free")", 1.05, 0.48, 0.08, 0, 1.5, 0.58, "#f2dfb6")
+        box(root, "counter", 1.9, 0.15, 1.1, 0, 0.65, 0, "#bd8e61")
+        box(root, "counterFront", 1.72, 0.34, 0.08, 0, 0.39, 0.51, "#d9b98c")
+        // Two sloping panels give the stalls the peaked canvas roofs of the reference.
+        for side: Float in [-1, 1] {
+            let panel = box(root, "awning", 1.19, 0.09, 1.5, side * 0.54, 2.27, 0, colors[index % colors.count])
+            panel.eulerAngles.z = CGFloat(-side) * 0.43
+            for stripe in 0..<3 {
+                let band = box(root, "awningStripe", 1.18, 0.015, 0.2,
+                               side * 0.54, 2.33, Float(stripe - 1) * 0.5, "#ffeadc")
+                band.eulerAngles.z = CGFloat(-side) * 0.43
+            }
+        }
+        box(root, "sign:\(kind?.rawValue ?? (data == nil ? "unknown" : "free"))", 0.75, 0.3, 0.08, 0, 0.4, 0.58, "#f6d97a")
         if let kind {
             let color: String
             switch kind {
@@ -187,31 +228,100 @@ struct MarketInteriorBuilder {
             case .iron: color = "#526c83"
             default: color = "#ffffff"
             }
-            let marker = box(root, "prioritySymbol:\(kind.rawValue)", 0.35, 0.26, 0.12, 0, 1.5, 0.66, color)
-            if kind == .food { marker.geometry = SCNSphere(radius: 0.16); marker.geometry?.firstMaterial?.diffuse.contents = Palette.color(color) }
+            let marker = box(root, "prioritySymbol:\(kind.rawValue)", 0.24, 0.17, 0.08, 0, 0.4, 0.65, color)
+            if kind == .food { marker.geometry = SCNSphere(radius: 0.1); marker.geometry?.firstMaterial?.diffuse.contents = Palette.color(color) }
             if kind == .wood { marker.eulerAngles.z = .pi / 4 }
             if kind == .stone { marker.eulerAngles.z = .pi / 6 }
-        } else {
-            box(root, "freeSymbol", 0.35, 0.04, 0.12, 0, 1.5, 0.66, "#8e775f")
+        } else if data != nil {
+            box(root, "freeSymbol", 0.24, 0.04, 0.08, 0, 0.4, 0.65, "#8e775f")
         }
     }
     private func seller(_ root: SCNNode, person: WorkerView) {
         let group = SCNNode(); group.name = "seller:\(person.id)"; group.position = SCNVector3(0, 0, -0.75); root.addChildNode(group)
         if person.kind == .child { group.scale = SCNVector3(0.75, 0.75, 0.75) }
-        box(group, "sellerBody", 0.4, 0.7, 0.3, 0, 0.35, 0, "#5b8def")
-        let head = SCNNode(geometry: SCNSphere(radius: 0.22)); head.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f0c9a6")
-        head.position = SCNVector3(0, 0.9, 0); group.addChildNode(head)
+        figure(group, prefix: "seller", clothing: person.sex == .female ? "#cb7595" : "#5c88b8",
+               skin: person.isTanned ? "#c98e65" : "#f0c9a6")
+        box(group, "sellerApron", 0.24, 0.3, 0.035, 0, 0.49, 0.13, "#f1dfbf")
+    }
+    private func figure(_ root: SCNNode, prefix: String, clothing: String, skin: String) {
+        for side: Float in [-1, 1] {
+            box(root, "\(prefix)Leg", 0.1, 0.3, 0.13, side * 0.09, 0.15, 0, "#65575b")
+            let arm = SCNNode(geometry: SCNCapsule(capRadius: 0.05, height: 0.3))
+            arm.name = "\(prefix)Arm"; arm.geometry?.firstMaterial?.diffuse.contents = Palette.color(clothing)
+            arm.position = SCNVector3(side * 0.2, 0.48, 0)
+            arm.eulerAngles.z = CGFloat(side) * 0.18
+            root.addChildNode(arm)
+        }
+        box(root, "\(prefix)Body", 0.3, 0.42, 0.22, 0, 0.51, 0, clothing)
+        let head = SCNNode(geometry: SCNSphere(radius: 0.16))
+        head.name = "\(prefix)Head"; head.geometry?.firstMaterial?.diffuse.contents = Palette.color(skin)
+        head.position = SCNVector3(0, 0.86, 0); root.addChildNode(head)
+        let hair = SCNNode(geometry: SCNSphere(radius: 0.15))
+        hair.name = "\(prefix)Hair"; hair.geometry?.firstMaterial?.diffuse.contents = Palette.color("#765343")
+        hair.scale = SCNVector3(1, 0.42, 1)
+        hair.position = SCNVector3(0, 0.98, -0.02); root.addChildNode(hair)
+        for side: Float in [-1, 1] {
+            let eye = SCNNode(geometry: SCNSphere(radius: 0.014))
+            eye.name = "\(prefix)Eye"; eye.geometry?.firstMaterial?.diffuse.contents = Palette.color("#3a3040")
+            eye.position = SCNVector3(side * 0.055, 0.87, 0.15); root.addChildNode(eye)
+        }
+        for x: Float in [-0.035, 0, 0.035] {
+            let smile = SCNNode(geometry: SCNSphere(radius: 0.01))
+            smile.name = "\(prefix)Smile"; smile.geometry?.firstMaterial?.diffuse.contents = Palette.color("#864f4a")
+            smile.position = SCNVector3(x, x == 0 ? 0.81 : 0.82, 0.15); root.addChildNode(smile)
+        }
     }
     private func goods(_ root: SCNNode, item: String) {
-        let color: String
+        let goods = SCNNode(); goods.name = "goods:\(item)"; root.addChildNode(goods)
+        // These shapes identify the offered item, not the quantity on sale.
         switch item {
-        case "food": color = "#d85e46"
-        case "wood": color = "#95633d"
-        case "stone": color = "#858d90"
-        case "iron": color = "#526c83"
-        default: color = "#dfb65e"
+        case "food":
+            box(goods, "basket", 0.72, 0.13, 0.5, 0, 0.79, 0, "#bd8e61")
+            for x: Float in [-0.22, 0, 0.22] {
+                let fruit = SCNNode(geometry: SCNSphere(radius: 0.12))
+                fruit.name = "food"; fruit.position = SCNVector3(x, 0.93, 0)
+                fruit.geometry?.firstMaterial?.diffuse.contents = Palette.color(x == 0 ? "#e4bd53" : "#d85e46")
+                goods.addChildNode(fruit)
+            }
+        case "wood":
+            for x: Float in [-0.21, 0, 0.21] {
+                let log = SCNNode(geometry: SCNCylinder(radius: 0.1, height: 0.48))
+                log.name = "woodLog"; log.position = SCNVector3(x, 0.84, 0)
+                log.eulerAngles.x = .pi / 2
+                log.geometry?.firstMaterial?.diffuse.contents = Palette.color("#95633d")
+                goods.addChildNode(log)
+            }
+        case "stone":
+            for x: Float in [-0.22, 0, 0.22] {
+                let rock = SCNNode(geometry: SCNPyramid(width: 0.25, height: 0.23, length: 0.28))
+                rock.name = "stone"; rock.position = SCNVector3(x, 0.74, 0)
+                rock.geometry?.firstMaterial?.diffuse.contents = Palette.color("#929b9b")
+                goods.addChildNode(rock)
+            }
+        case "iron":
+            for x: Float in [-0.22, 0, 0.22] {
+                box(goods, "ironIngot", 0.18, 0.12, 0.38, x, 0.81, 0, "#71879a")
+            }
+        case "shovel", "pickaxe", "pencil", "gun":
+            let handle = box(goods, "toolHandle", 0.12, 0.07, 0.7, 0, 0.8, 0, "#986b42")
+            handle.eulerAngles.y = .pi / 5
+            let head = box(goods, "toolHead", item == "pickaxe" ? 0.5 : 0.22, 0.08, 0.18,
+                           0.18, 0.85, 0.26, "#71879a")
+            head.eulerAngles.y = .pi / 5
+        case "fence":
+            for x: Float in [-0.24, 0, 0.24] {
+                box(goods, "fencePicket", 0.09, 0.35, 0.08, x, 0.92, 0, "#b98757")
+            }
+            box(goods, "fenceRail", 0.6, 0.07, 0.08, 0, 0.9, 0.05, "#95633d")
+        case "grindingStone":
+            let stone = SCNNode(geometry: SCNCylinder(radius: 0.25, height: 0.12))
+            stone.name = "grindingStone"; stone.position = SCNVector3(0, 0.81, 0)
+            stone.geometry?.firstMaterial?.diffuse.contents = Palette.color("#929b9b")
+            goods.addChildNode(stone)
+        default:
+            // Unknown offer names remain visible in the list without inventing their appearance.
+            box(goods, "wrappedGoods", 0.55, 0.25, 0.42, 0, 0.85, 0, "#dfb65e")
         }
-        box(root, "goods:\(item)", 0.55, 0.35, 0.5, 0, 1.1, 0, color)
     }
     @discardableResult private func box(_ parent: SCNNode, _ name: String, _ w: CGFloat, _ h: CGFloat, _ d: CGFloat, _ x: Float, _ y: Float, _ z: Float, _ color: String) -> SCNNode {
         let node = SCNNode(geometry: SCNBox(width: w, height: h, length: d, chamferRadius: 0.03))

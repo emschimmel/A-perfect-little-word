@@ -14,6 +14,29 @@ games, exact mid-day save and restoration, or save management. These now belong
 to the app/controller and persistence interfaces; see the build plan for
 current verification status.
 
+## Contract v19 (queen mood)
+
+The main-building tab can show the queen's temporary good mood from the
+snapshot; legacy snapshots leave it unknown. The indicator does not infer a
+mood from the jester animation.
+
+## Contract v18 (village name)
+
+The header displays the snapshot's village name and can submit a validated
+rename through the engine. Saves and game selection use the same name; no saved
+world migration is needed. Window and save/reload inspection remain open.
+
+## Contract v17 (gatherable map objects)
+
+The map can render each actual gatherable from `WorldSnapshot.gatherables`,
+using its stable ID, kind and exact simulation grid position. This includes
+trees, iron, stone, wild animals and plants, independently of worker
+discovery. Gatherable wild animals are separate from the existing animal
+markers. Pre-v17 snapshot JSON without the field decodes to an empty array;
+v17 and later require a non-null array;
+saved worlds are unchanged. App rendering and real-window visual checks are
+not part of this contract change and remain unverified.
+
 ## Contract v16 (house skins)
 
 The house popup uses a separate skin picker alongside the existing layout and
@@ -201,6 +224,7 @@ performed as part of this contract revision.
 | Yesterday/today worker sale earnings | `WorkerView.earnedYesterday` / `earnedToday` | ⚠️ exact only for tracked days; legacy sales are not reconstructible |
 | House daily resource yield | `HouseView.collectedToday` | ⚠️ exact only for tracked days; not equivalent to current inventory |
 | Workplace production and use duration | `BuildingView.producedToday`, active/idle day counters, `hasWorkedToday` | ⚠️ exact after a complete tracked day; legacy counters start unknown |
+| Farm selection and stock | `BuildingView.farmType`, `farmStock`; `setFarmType(buildingID:type:)` | v20; presentation and editing require App integration |
 | House occupied/empty duration | `HouseView.occupiedDays` / `emptyDays` | ⚠️ uses persisted vacancy or tracked occupancy timestamps |
 | Coop egg laying/incubation | `CoopView.eggsLaidToday` / `eggsIncubating` | ✅ current-day event history and broody-egg state |
 

@@ -71,6 +71,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     var onManualPan: (() -> Void)?
     private var lastData: Data?
     private var lastStyle: VisualStyle?
+    private var lastWeather: Weather?
     private struct RouteMotion {
         let position: GridPoint
         let route: [GridPoint]
@@ -98,7 +99,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     private var initialTarget: SCNVector3?
     var minimumZoom: Double = 9 / 1.7
     var maximumZoom: Double = 900
-    static let initialZoom = 9.0
+    static let initialZoom = 7.5
     static let mapMinimumZoom = 1.5
     static let mapMaximumZoom = 900.0
 
@@ -114,8 +115,31 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
         let data = try? encoder.encode(snapshot)
         guard data != lastData || style != lastStyle || scene == nil else { return }
+        let sameStyle = style == lastStyle
         lastData = data; lastStyle = style
         let newScene = SceneBuilder(snapshot: snapshot, style: style).build()
+        // Snapshots arrive frequently. Keep existing precipitation alive instead of
+        // restarting the particle system before its particles reach the ground.
+        if lastWeather == snapshot.season.weather,
+           let previous = scene?.rootNode.childNode(withName: "weather", recursively: false),
+           let replacement = newScene.rootNode.childNode(withName: "weather", recursively: false) {
+            previous.removeFromParentNode()
+            replacement.removeFromParentNode()
+            newScene.rootNode.addChildNode(previous)
+        }
+        // Fish are cosmetic, but rebuilding them every snapshot would restart
+        // their swimming before it can be seen. Do not retain them across a
+        // frozen pond, a style/weather change, or a relocated pond.
+        if sameStyle, lastWeather == snapshot.season.weather,
+           let previous = scene?.rootNode.childNode(withName: "pondFish", recursively: false),
+           let replacement = newScene.rootNode.childNode(withName: "pondFish", recursively: false),
+           previous.position.x == replacement.position.x,
+           previous.position.z == replacement.position.z {
+            previous.removeFromParentNode()
+            replacement.removeFromParentNode()
+            newScene.rootNode.addChildNode(previous)
+        }
+        lastWeather = snapshot.season.weather
         let camera = newScene.rootNode.childNode(withName: "mapCamera", recursively: false)
         isMap = true
         minimumZoom = Self.mapMinimumZoom
@@ -147,6 +171,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         BridgePresentation.transfer(from: scene, to: newScene, snapshot: snapshot)
         scene = newScene
         pointOfView = camera
+        positionWeather()
         delegate = self
         motionLock.lock()
         motions = newMotions
@@ -206,8 +231,8 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             ) else { continue }
             let pose = sample.position
             node.position = SCNVector3(Float(pose.x), 0, Float(pose.y))
-            if name.hasPrefix("animalID:"), let direction = sample.direction,
-               let model = node.childNode(withName: "animalDirection", recursively: false) {
+            if let direction = sample.direction,
+               let model = node.childNode(withName: name.hasPrefix("animalID:") ? "animalDirection" : "villagerDirection", recursively: false) {
                 model.eulerAngles.y = CGFloat(atan2(direction.x, direction.y))
             }
         }
@@ -244,6 +269,14 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         guard let camera = pointOfView else { return }
         let offset = cameraOffset
         camera.position = SCNVector3(x + offset.x, offset.y, z + offset.z)
+        positionWeather()
+    }
+
+    private func positionWeather() {
+        guard let camera = pointOfView,
+              let emitter = scene?.rootNode.childNode(withName: "weather", recursively: false) else { return }
+        let offset = cameraOffset
+        emitter.position = SCNVector3(camera.position.x - offset.x, 12, camera.position.z - offset.z)
     }
 
     private var cameraOffset: SCNVector3 {
@@ -259,12 +292,16 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             target = initialTarget ?? target
             resetVersion = newResetVersion
         }
-        rotation = newRotation.isFinite ? newRotation : 0
+        // D-490: the overview stays fixed; street view permits yaw only.
+        // Both pitches are fixed so the camera cannot turn upside down.
         lowAngle = newLowAngle
+        rotation = lowAngle && newRotation.isFinite
+            ? newRotation.truncatingRemainder(dividingBy: 2 * .pi) : 0
         let offset = cameraOffset
         camera.position = SCNVector3(target.x + offset.x, offset.y, target.z + offset.z)
         camera.look(at: target)
         if zoom.isFinite { lens.orthographicScale = min(maximumZoom, max(minimumZoom, zoom)) }
+        positionWeather()
     }
 
     func applyPanCommand(_ command: MapPanCommand) {
@@ -286,12 +323,14 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         let rightX = offset.z / length, rightZ = -offset.x / length
         camera.position.x -= (dx * rightX + dy * offset.x / length) * factor
         camera.position.z -= (dx * rightZ + dy * offset.z / length) * factor
+        positionWeather()
         followID = nil
         isFollowingQueen = false
         if notify { onManualPan?() }
     }
 
     override func mouseDown(with event: NSEvent) {
+        if isMap { window?.makeFirstResponder(self) }
         mouseStart = convert(event.locationInWindow, from: nil)
         lastMouse = mouseStart
         dragged = false
@@ -302,7 +341,11 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         if let mouseStart, hypot(point.x - mouseStart.x, point.y - mouseStart.y) > 3 { dragged = true }
         if isMap {
             guard dragged else { return }
-            pan(dx: point.x - lastMouse.x, dy: lastMouse.y - point.y)
+            if lowAngle && !event.modifierFlags.contains(.shift) {
+                rotateStreetView(by: Double(point.x - lastMouse.x) * 0.008)
+            } else {
+                pan(dx: point.x - lastMouse.x, dy: lastMouse.y - point.y)
+            }
             self.lastMouse = point
             return
         }
@@ -324,6 +367,8 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         for hit in hitTest(point, options: nil) {
             var node: SCNNode? = hit.node
             while let current = node {
+                // A villager in front of a building must not open that building.
+                if current.name?.hasPrefix("mapFigure:") == true { return }
                 if let name = current.name, name.hasPrefix("select:") {
                     onSelect?(String(name.dropFirst(7))); return
                 }
@@ -343,11 +388,29 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         zoom(by: exp(-Double(event.magnification)))
     }
     override func rotate(with event: NSEvent) {
-        guard isMap else { return }
-        let newRotation = rotation + Double(event.rotation) * .pi / 180
+        guard isMap, lowAngle else { return }
+        rotateStreetView(by: Double(event.rotation) * .pi / 180)
+    }
+    private func rotateStreetView(by delta: Double) {
+        guard lowAngle, delta.isFinite, delta != 0 else { return }
+        let next = (rotation + delta).truncatingRemainder(dividingBy: 2 * .pi)
         applyCamera(zoom: pointOfView?.camera?.orthographicScale ?? Self.initialZoom,
-                    rotation: newRotation, lowAngle: lowAngle, resetVersion: resetVersion)
-        onRotation?(newRotation)
+                    rotation: next, lowAngle: true, resetVersion: resetVersion)
+        onRotation?(next)
+    }
+    override var acceptsFirstResponder: Bool { isMap || super.acceptsFirstResponder }
+    override func keyDown(with event: NSEvent) {
+        guard isMap, event.modifierFlags.intersection(.deviceIndependentFlagsMask).isDisjoint(with: [.command, .control, .option]) else {
+            super.keyDown(with: event)
+            return
+        }
+        switch event.keyCode {
+        case 123: pan(dx: 60, dy: 0)
+        case 124: pan(dx: -60, dy: 0)
+        case 125: pan(dx: 0, dy: 60)
+        case 126: pan(dx: 0, dy: -60)
+        default: super.keyDown(with: event)
+        }
     }
     private func zoom(by factor: Double) {
         guard let camera = pointOfView?.camera else { return }

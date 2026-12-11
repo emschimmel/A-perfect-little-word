@@ -2,7 +2,7 @@
 //  WorldSnapshot.swift
 //  GameCore
 //
-// Engine <-> UI data contract, schemaVersion 16 (roles/shared/data-contract.md).
+// Engine <-> UI data contract, schemaVersion 20 (roles/shared/data-contract.md).
 //
 
 import Foundation
@@ -55,6 +55,17 @@ public enum BuildingType: String, Codable, Sendable, CaseIterable {
     case farmPlants, farmAnimals, chickenCoop
     case woodGathererOffice, ironGathererOffice, stoneGathererOffice, huntingOffice
     case market
+}
+
+public enum FarmType: String, Codable, Hashable, Sendable, CaseIterable {
+    case cows, chickens, pigs, goats, sheep, grain, potatoes, corn
+
+    var buildingType: BuildingType {
+        switch self {
+        case .cows, .chickens, .pigs, .goats, .sheep: return .farmAnimals
+        case .grain, .potatoes, .corn: return .farmPlants
+        }
+    }
 }
 
 public enum BuildingStatus: String, Codable, Sendable {
@@ -178,6 +189,9 @@ public struct BuildingView: Codable, Identifiable, Hashable, Sendable {
     public var hasWorkedToday: Bool? = nil
     /// Resources actually collected or produced today; nil when this day is not tracked.
     public var producedToday: [ResourceAmount]? = nil
+    /// D-506/D-507: nil for non-farms.
+    public var farmType: FarmType? = nil
+    public var farmStock: Int? = nil
 }
 
 // MARK: - Queen, castle, jester (D-367...D-376, D-398)
@@ -311,6 +325,18 @@ public struct AnimalView: Codable, Identifiable, Hashable, Sendable {
     public var homeID: ID? = nil        // v14: cat's house
 }
 
+// MARK: - Gatherable map objects (D-62/D-392)
+
+public enum GatherableKind: String, Codable, Hashable, Sendable, CaseIterable {
+    case tree, iron, stone, wildAnimal, plant
+}
+
+public struct GatherableView: Codable, Identifiable, Hashable, Sendable {
+    public var id: ID
+    public var kind: GatherableKind
+    public var position: GridPoint
+}
+
 // MARK: - Events (D-204...D-209)
 
 public enum EventKind: String, Codable, Sendable, CaseIterable {
@@ -362,7 +388,9 @@ public struct EventPage: Codable, Sendable {
 // MARK: - Snapshot
 
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 16 for this contract
+    public var schemaVersion: Int       // == 20 for newly produced snapshots
+    public var villageName: String?
+    public var queenGoodMood: Bool?
     public var generalRiskLevel: Int
     public var day: Int
     public var dayProgress: Double
@@ -382,11 +410,52 @@ public struct WorldSnapshot: Codable, Sendable {
     public var school: SchoolView?
     public var coops: [CoopView]
     public var animals: [AnimalView]    // cats, mice and foraging chickens, sorted by kind then ID
+    public var gatherables: [GatherableView] // all existing objects, sorted by ID
     public var resourceTotals: [ResourceAmount]
     public var newEvents: [GameEventView]   // emitted since the previous snapshot
     public var latestEventID: ID
     public var isGameOver: Bool
     public var savedAt: Date?
+}
+
+extension WorldSnapshot {
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        schemaVersion = try container.decode(Int.self, forKey: .schemaVersion)
+        villageName = schemaVersion < 18
+            ? try container.decodeIfPresent(String.self, forKey: .villageName)
+            : try container.decode(String.self, forKey: .villageName)
+        queenGoodMood = schemaVersion < 19
+            ? try container.decodeIfPresent(Bool.self, forKey: .queenGoodMood)
+            : try container.decode(Bool.self, forKey: .queenGoodMood)
+        generalRiskLevel = try container.decode(Int.self, forKey: .generalRiskLevel)
+        day = try container.decode(Int.self, forKey: .day)
+        dayProgress = try container.decode(Double.self, forKey: .dayProgress)
+        isPaused = try container.decode(Bool.self, forKey: .isPaused)
+        speed = try container.decode(Double.self, forKey: .speed)
+        season = try container.decode(SeasonView.self, forKey: .season)
+        roads = try container.decode([GridPoint].self, forKey: .roads)
+        squareCells = try container.decode([GridPoint].self, forKey: .squareCells)
+        workers = try container.decode([WorkerView].self, forKey: .workers)
+        houses = try container.decode([HouseView].self, forKey: .houses)
+        buildings = try container.decode([BuildingView].self, forKey: .buildings)
+        castle = try container.decode(CastleView.self, forKey: .castle)
+        queen = try container.decode(QueenView.self, forKey: .queen)
+        markets = try container.decode([MarketView].self, forKey: .markets)
+        school = try container.decodeIfPresent(SchoolView.self, forKey: .school)
+        coops = try container.decode([CoopView].self, forKey: .coops)
+        animals = try container.decode([AnimalView].self, forKey: .animals)
+        if schemaVersion < 17 {
+            gatherables = try container.decodeIfPresent([GatherableView].self, forKey: .gatherables) ?? []
+        } else {
+            gatherables = try container.decode([GatherableView].self, forKey: .gatherables)
+        }
+        resourceTotals = try container.decode([ResourceAmount].self, forKey: .resourceTotals)
+        newEvents = try container.decode([GameEventView].self, forKey: .newEvents)
+        latestEventID = try container.decode(ID.self, forKey: .latestEventID)
+        isGameOver = try container.decode(Bool.self, forKey: .isGameOver)
+        savedAt = try container.decodeIfPresent(Date.self, forKey: .savedAt)
+    }
 }
 
 // MARK: - Controller

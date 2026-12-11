@@ -5,6 +5,8 @@ import Testing
 @Suite struct MarketTests {
     private func fixture() -> World {
         var w = World(seed: 123)
+        w.buildings.removeAll { $0.type == .market }
+        w.firstMarketBuilt = false
         w.buildings.append(.init(id: w.nextID, name: "Market", type: .market, position: GridPoint(x: 4, y: 4)))
         w.nextID += 1
         w.people[0].skills = [SkillLevel(skill: .trading, level: 10)]
@@ -361,6 +363,8 @@ import Testing
 
     @Test func highRiskStartsFirstMarketForHousing() {
         var w = World(seed: 9)
+        w.buildings.removeAll { $0.type == .market }
+        w.firstMarketBuilt = false
         w.day = 2
         let e = GameEngine(world: w)
         #expect(e.setGeneralRisk(6)); #expect(e.setHouseholdRisk(houseID: w.houses[0].id, 6))
@@ -1297,6 +1301,7 @@ import Testing
 
     @Test func collapsedMarketCanBeRebuiltWithStandardCosts() throws {
         var w = World(seed: 9)
+        w.buildings.removeAll { $0.type == .market }
         w.firstMarketBuilt = true
         w.queenWood = 10; w.queenIron = 5; w.queenStone = 5
         let e = GameEngine(world: w)
@@ -1312,6 +1317,8 @@ import Testing
 
     @Test func firstMarketStartsNextDayAndOpensFollowingDay() throws {
         var world = World(seed: 777)
+        world.buildings.removeAll { $0.type == .market }
+        world.firstMarketBuilt = false
         world.gatherables = []
         for i in world.people.indices { world.people[i].skills = [SkillLevel(skill: .buildingEfficiency, level: 5), SkillLevel(skill: .farming, level: 1)] }
         world.houses[0].food = 100
@@ -1359,6 +1366,7 @@ import Testing
 
     @Test func noMarketNoTrade() {
         var world = World(seed: 42)
+        world.buildings.removeAll { $0.type == .market }
         world.firstMarketEligibleDay = nil
         world.houses = []
         let engine = GameEngine(world: world)

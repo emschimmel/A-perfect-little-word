@@ -145,6 +145,7 @@ public enum Balance {
     static let firstMarketWorkUnits = 100 // D-311
     static let builderBaseWorkUnits = 100 // D-268
     static let marketUnusedDaysBeforeCollapse = 2 // D-31/D-283
+    static let farmUnusedDaysBeforeCollapse = 2 // D-341/D-283
     static let marketOfferSlots = 10 // D-432: sale places per market
     static let marketPriorityKinds: [ResourceKind] = [.food, .wood, .stone, .iron] // D-433: one priority place each
     static let marketFoodReserveDays = 2 // D-408
@@ -172,6 +173,7 @@ public enum Balance {
 
     // Coop (D-55/D-395).
     static let coopStarterHens = 4
+    static let extraCoopStarterHens = 3 // D-499
     static let chickenGroupMaximum = 3 // D-395
     /// D-474: extra cost for a step outside the animal's preferred house-adjacent zone.
     static let animalHouseSideWeight = 0.5

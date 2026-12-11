@@ -15,7 +15,7 @@ editing controls in the HTML mockup are for demonstration; they do not establish
 player-controlled simulation rules.
 
 **Current status: implementation in progress.** The repository has SwiftPM packages
-for `GameCore/` (simulation engine, contract v16), `Persistence/` (local SQLite3)
+for `GameCore/` (simulation engine, contract v17), `Persistence/` (local SQLite3)
 and `App/` (SwiftUI app with a SceneKit map), plus `scripts/build-app.sh`. The
 HTML mockup remains a browser reference/demo and does not persist edits. Risk
 levels follow D-417–D-425 (`roles/specs/risk-level.md`); thematic building names
@@ -192,14 +192,14 @@ GameEngine.advanceDay()
 
 ## Build and test
 
-The three SwiftPM packages have 167 GameCore, 8 Persistence and 33 App test
-declarations. Tests use Swift Testing; with only the Command Line Tools, `swift
+The GameCore and Persistence packages have tests; the App tests were removed on
+2026-12-10 (user decision: they missed visual/interaction bugs; add back only
+tests that demonstrably prevent real bugs). Tests use Swift Testing; with only the Command Line Tools, `swift
 test` needs extra framework/rpath flags (see README). Build and test commands:
 
 ```sh
 swift test --package-path GameCore
 swift test --package-path Persistence
-swift test --package-path App
 scripts/build-app.sh && open "build/A Perfect Little World.app"
 ```
 
@@ -235,6 +235,13 @@ the current machine, say so.
   checkboxes, no marketing language.
 
 ## Workflow for a task
+
+For every area of work, not only the front-end, maintain an exact, categorised
+task list in `roles/shared/v1-build-plan.md`. Put a status icon at the start of
+each task, following that plan's legend, and update the relevant item as soon
+as work is completed or its status changes. State separately what is
+implemented, verified, still open or blocked; do not imply visual acceptance
+or a successful check that has not happened.
 
 1. Identify which role owns the change; read that brief, the contract, and the
    relevant decisions.
@@ -330,7 +337,7 @@ the current machine, say so.
   extreme-strictness consequences; D-398 and D-389 settle triggers and birth-rule interactions.
 - D-204–D-209 specify a complete local event history, Dutch/English settings,
   per-type severity and subscriptions, filters, and dismissible two-second
-  side notifications. The current engine↔UI contract is v16; risk settings are
+  side notifications. The current engine↔UI contract is v17; risk settings are
   represented in the snapshot under D-417–D-425, and generated thematic building
   names follow D-426.
 - Seasons/weather are decided (20-day seasons starting in
