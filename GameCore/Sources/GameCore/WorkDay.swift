@@ -786,7 +786,9 @@ extension GameEngine {
         }
         world.people[i].position = nil
         world.people[i].job?.finished = true
-        if allowErrand { beginFoodErrand(i) }
+        let visitorReturn = world.people[i].visitorReturningHome == true
+        world.people[i].visitorReturningHome = nil
+        if allowErrand && !visitorReturn { beginFoodErrand(i) }
     }
 
     func collect(_ i: Int, id: ID) {

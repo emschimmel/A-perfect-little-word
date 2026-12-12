@@ -16,6 +16,9 @@ public struct World: Codable, Sendable {
         var job: Job? = nil
         var journey: Journey? = nil
         var position: GridPoint? = nil
+        // D-531: suppress the automatic shopping errand on arrival after an
+        // explicitly requested home journey. Optional for older saved worlds.
+        var visitorReturningHome: Bool? = nil
         var carriedResource: ResourceKind? = nil
         var carriedAmount = 0
         var carriedTools: [ToolKind] = []
