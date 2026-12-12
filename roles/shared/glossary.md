@@ -20,6 +20,7 @@ missing, add it here first, then use it everywhere.
 | **Adult** | A person allowed to work. A child becomes an adult at level 10 in any skill; only adults may work (D-77/D-343). |
 | **Child** | A person who studies rather than works and lives in a house. A child may learn multiple skills; their age is their highest skill level. At skill level 10 they become an adult (D-343). School-age children may play after school (D-87). Counts against house capacity. |
 | **Queen** | The unkillable, non-working resident of the main building. Spends money. |
+| **Visitor** | The separately controlled person in walk-around mode; not an existing resident (D-524). |
 | **Household** | All residents of one house, sharing the **household budget**. |
 | **Household budget** | Money pooled by a house. Children cannot buy at markets (D-87). |
 | **Tax** | One coin per assigned adult at 00:00 from the house budget to the queen; children owe none. Unpaid tax is house debt (D-226–D-238). |

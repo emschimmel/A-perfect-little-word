@@ -78,6 +78,22 @@ bugs that another role can fix without guessing.
 | Bridge transitions | Both map and castle exterior animate, including pause and reversal. The 60-minute timer starts when fully open, and nobody crosses before then (D-344). Check both directions, save/reload and arrival before dinner. | ⬜ Window check; engine transitions, queen crossings and presentation action covered by `QueenCourtTests`, `MarketTests` and `MapSceneTests` |
 | Treasury | Two chests at start, one additional chest per full 10,000 earned; spending does not remove chests. Show the real count even above 15 rendered chests, a coin heap and 20 loose coins; restore the same count after reload (D-368/D-468). | ⬜ Window check; snapshot and scene structure covered by `CastleContractTests` and `WorkplaceInteriorTests` |
 
+## Walk-around checks
+
+These are acceptance scenarios, not claims that the feature is implemented.
+Use a separate test game and retain the user's games and app bundles.
+
+| Scenario | Expected result | Status |
+|----------|-----------------|--------|
+| Visitor and movement | The separately configured visitor starts at the map centre; first-person arrows and on-screen controls move and turn, with buildings and water blocking movement. Walk mode forces 1× and replaces the normal map controls; returning restores map navigation. | ⬜ Not verified |
+| Settings | Edit name, sex and appearance; reject empty or overlong names. Restart and start a new game to check persistence and reset behavior under D-216. | ⬜ Not verified |
+| Conversation | Clicking an actual resident pauses time. Five exchanges or Bye close the conversation and resume time, even if it was paused before opening (D-532/D-533). | ⬜ Not verified |
+| Instructions | Orders take effect only when the conversation closes; check interrupted work, earned income, carried goods and money, and delayed dinner. Impossible orders interrupt and select an autonomous alternative, explaining both the reason and alternative (D-527–D-531). | ⬜ Not verified |
+| Interiors | Enter each building type in first person, navigate doors and stairs, and converse only with residents actually present. | ⬜ Not verified |
+| Market and backpack | Buy actual goods from a market stand with visitor funds, check seller and stock changes, and give selected items to an actual resident. The backpack appears only while nonempty; save and reload without duplicating goods. | ⬜ Not verified |
+| Animal and playground interactions | Each supported interaction pauses time and shows the appropriate roughly two-second animation; check the clock and the actual target before and after it. | ⬜ Not verified |
+| Local dialogue | Check a working local model and separately missing, incompatible and resource-constrained model cases. No runtime network is used; failures use example phrases. Assess responsiveness and Dutch quality on the 4 GB machine before claiming it fits. | ⬜ Not verified |
+
 ## Front-end regression checks
 
 - Let a new game run on the map: check for flashing and confirm the pond stays

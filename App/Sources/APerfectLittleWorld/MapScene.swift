@@ -29,6 +29,9 @@ struct MapScene: NSViewRepresentable {
     var onManualPan: () -> Void
     var followWorkerID: ID? = nil
     var followQueen = false
+    @ObservedObject var walk: WalkModeState
+    let walkFieldOfView: Double
+    var onWalkResident: (ID) -> Void
 
     func makeNSView(context: Context) -> MapSceneView {
         let view = MapSceneView()
@@ -39,7 +42,9 @@ struct MapScene: NSViewRepresentable {
         view.onZoom = { zoom = $0 }
         view.onRotation = { rotation = $0 }
         view.onManualPan = onManualPan
+        view.onWalkResident = onWalkResident
         view.update(snapshot: snapshot, style: style)
+        view.applyWalk(walk, snapshot: snapshot, fieldOfView: walkFieldOfView)
         view.applyCamera(zoom: zoom, rotation: rotation, lowAngle: lowAngle, resetVersion: resetVersion)
         view.ignorePreviousPanCommand(panCommand)
         view.follow(id: followWorkerID, snapshot: snapshot)
@@ -52,7 +57,9 @@ struct MapScene: NSViewRepresentable {
         view.onZoom = { zoom = $0 }
         view.onRotation = { rotation = $0 }
         view.onManualPan = onManualPan
+        view.onWalkResident = onWalkResident
         view.update(snapshot: snapshot, style: style)
+        view.applyWalk(walk, snapshot: snapshot, fieldOfView: walkFieldOfView)
         view.applyCamera(zoom: zoom, rotation: rotation, lowAngle: lowAngle, resetVersion: resetVersion)
         view.applyPanCommand(panCommand)
         view.follow(id: followWorkerID, snapshot: snapshot)
@@ -71,6 +78,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     var onZoom: ((Double) -> Void)?
     var onRotation: ((Double) -> Void)?
     var onManualPan: (() -> Void)?
+    var onWalkResident: ((ID) -> Void)?
     private var lastData: Data?
     private var lastStyle: VisualStyle?
     private var lastWeather: Weather?
@@ -122,6 +130,15 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     private var resetVersion = 0
     private var panVersion = 0
     private var initialTarget: SCNVector3?
+    private var walking = false
+    private var walkState: WalkModeState?
+    private var walkCommandVersion = 0
+    private var walkPosition = SCNVector3Zero
+    private var walkYaw: CGFloat = 0
+    private var savedMapTransform = SCNMatrix4Identity
+    private var savedOrthographic = true
+    private var savedFieldOfView: CGFloat = 60
+    private var walkCollision: WalkCollision?
     var minimumZoom: Double = 9 / 1.7
     var maximumZoom: Double = 900
     static let initialZoom = 7.5
@@ -248,7 +265,12 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             scene = newScene
             pointOfView = camera
         }
-        orientCameraUpright()
+        if walking {
+            walkCollision = WalkCollision(root: scene!.rootNode)
+            applyWalkCamera()
+        } else {
+            orientCameraUpright()
+        }
         positionWeather()
         delegate = self
         motionLock.lock()
@@ -438,6 +460,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     }
 
     func follow(id: ID?, snapshot: WorldSnapshot) {
+        guard !walking else { followID = nil; return }
         guard let id, let worker = snapshot.workers.first(where: { $0.id == id && !$0.isDead }) else {
             followID = nil
             return
@@ -450,6 +473,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     }
 
     func setQueenFollow(_ enabled: Bool, snapshot: WorldSnapshot) {
+        guard !walking else { isFollowingQueen = false; return }
         isFollowingQueen = enabled
         guard enabled else { return }
         if let queen = scene?.rootNode.childNode(withName: "queen", recursively: false) {
@@ -469,7 +493,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     private func positionWeather() {
         guard let camera = pointOfView,
               let emitter = scene?.rootNode.childNode(withName: "weather", recursively: false) else { return }
-        let offset = cameraOffset
+        let offset = walking ? SCNVector3Zero : cameraOffset
         emitter.position = SCNVector3(camera.position.x - offset.x, 12, camera.position.z - offset.z)
     }
 
@@ -486,6 +510,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     }
 
     func applyCamera(zoom: Double, rotation newRotation: Double, lowAngle newLowAngle: Bool, resetVersion newResetVersion: Int) {
+        guard !walking else { return }
         guard let camera = pointOfView, let lens = camera.camera else { return }
         let oldOffset = cameraOffset
         var target = SCNVector3(camera.position.x - oldOffset.x, 0, camera.position.z - oldOffset.z)
@@ -510,6 +535,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     func applyPanCommand(_ command: MapPanCommand) {
         guard command.version != panVersion else { return }
         panVersion = command.version
+        guard !walking else { return }
         pan(dx: command.dx, dy: command.dy, notify: false)
     }
 
@@ -539,6 +565,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         dragged = false
     }
     override func mouseDragged(with event: NSEvent) {
+        guard !walking else { return }
         guard let lastMouse, let camera = pointOfView, let lens = camera.camera else { return }
         let point = convert(event.locationInWindow, from: nil)
         if let mouseStart, hypot(point.x - mouseStart.x, point.y - mouseStart.y) > 3 { dragged = true }
@@ -569,6 +596,21 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         defer { mouseStart = nil; lastMouse = nil }
         guard !dragged else { return }
         let point = convert(event.locationInWindow, from: nil)
+        if walking {
+            // Only the foremost visible figure can be selected; buildings
+            // do not silently open the existing non-walk interior.
+            guard let hit = hitTest(point, options: nil).first else { return }
+            var node: SCNNode? = hit.node
+            while let current = node {
+                if let name = current.name, name.hasPrefix("mapFigure:worker:"),
+                   let id = ID(name.dropFirst("mapFigure:worker:".count)) {
+                    onWalkResident?(id)
+                    return
+                }
+                node = current.parent
+            }
+            return
+        }
         for hit in hitTest(point, options: nil) {
             var node: SCNNode? = hit.node
             while let current = node {
@@ -583,6 +625,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         onSelect?(nil)
     }
     override func scrollWheel(with event: NSEvent) {
+        guard !walking else { return }
         if isMap && event.hasPreciseScrollingDeltas && !event.modifierFlags.contains(.control) {
             pan(dx: event.scrollingDeltaX, dy: event.scrollingDeltaY)
         } else {
@@ -590,10 +633,11 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         }
     }
     override func magnify(with event: NSEvent) {
+        guard !walking else { return }
         zoom(by: exp(-Double(event.magnification)))
     }
     override func rotate(with event: NSEvent) {
-        guard isMap, lowAngle else { return }
+        guard !walking, isMap, lowAngle else { return }
         rotateStreetView(by: Double(event.rotation) * .pi / 180)
     }
     private func rotateStreetView(by delta: Double) {
@@ -609,6 +653,16 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             super.keyDown(with: event)
             return
         }
+        if walking {
+            switch event.keyCode {
+            case 123: stepWalk(.left)
+            case 124: stepWalk(.right)
+            case 125: stepWalk(.backward)
+            case 126: stepWalk(.forward)
+            default: super.keyDown(with: event)
+            }
+            return
+        }
         switch event.keyCode {
         case 123: pan(dx: 60, dy: 0)
         case 124: pan(dx: -60, dy: 0)
@@ -621,6 +675,86 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         guard let camera = pointOfView?.camera else { return }
         camera.orthographicScale = min(maximumZoom, max(minimumZoom, camera.orthographicScale * factor))
         onZoom?(camera.orthographicScale)
+    }
+
+    func applyWalk(_ state: WalkModeState, snapshot: WorldSnapshot, fieldOfView: Double) {
+        guard let camera = pointOfView, let lens = camera.camera, let root = scene?.rootNode else { return }
+        walkState = state
+        if state.isActive && !walking {
+            savedMapTransform = camera.transform
+            savedOrthographic = lens.usesOrthographicProjection
+            savedFieldOfView = lens.fieldOfView
+            walking = true
+            followID = nil
+            isFollowingQueen = false
+            walkCollision = WalkCollision(root: root)
+            let target = initialTarget ?? SCNVector3Zero
+            let candidates = snapshot.squareCells + snapshot.roads
+            let ordered = candidates.sorted {
+                hypot(CGFloat($0.x) - target.x, CGFloat($0.y) - target.z) <
+                hypot(CGFloat($1.x) - target.x, CGFloat($1.y) - target.z)
+            }
+            // Search nearby ground too when every road centre is occupied.
+            let origin = ordered.first
+            let points = ordered.map { (CGFloat($0.x), CGFloat($0.y)) } +
+                (-10...10).flatMap { x in (-10...10).map { z in
+                    (CGFloat((origin?.x ?? 0) + x), CGFloat((origin?.y ?? 0) + z))
+                }}
+            if let point = points.first(where: { walkCollision?.allows(x: $0.0, z: $0.1) == true }) {
+                walkPosition = SCNVector3(point.0, 0.32, point.1)
+            } else {
+                // No safe placement: remain on the map rather than spawning in an obstacle.
+                walking = false
+                DispatchQueue.main.async { state.isActive = false }
+                return
+            }
+            walkYaw = 0
+            walkCommandVersion = state.commandVersion
+            lens.usesOrthographicProjection = false
+            window?.makeFirstResponder(self)
+        } else if !state.isActive && walking {
+            walking = false
+            camera.transform = savedMapTransform
+            lens.usesOrthographicProjection = savedOrthographic
+            lens.fieldOfView = savedFieldOfView
+            walkCollision = nil
+            positionWeather()
+        }
+        guard walking else { return }
+        lens.fieldOfView = CGFloat(min(85, max(35, fieldOfView)))
+        if walkCommandVersion != state.commandVersion {
+            walkCommandVersion = state.commandVersion
+            stepWalk(state.command)
+            window?.makeFirstResponder(self)
+        }
+        applyWalkCamera()
+    }
+
+    private func stepWalk(_ direction: WalkModeState.Direction) {
+        guard walking else { return }
+        switch direction {
+        case .left: walkYaw += .pi / 24
+        case .right: walkYaw -= .pi / 24
+        case .forward, .backward:
+            let distance: CGFloat = direction == .forward ? 0.08 : -0.08
+            let x = walkPosition.x - sin(walkYaw) * distance
+            let z = walkPosition.z - cos(walkYaw) * distance
+            if walkCollision?.allows(x: x, z: z) == true {
+                walkPosition.x = x
+                walkPosition.z = z
+            }
+        }
+        applyWalkCamera()
+        positionWeather()
+    }
+
+    private func applyWalkCamera() {
+        guard let camera = pointOfView else { return }
+        SCNTransaction.begin()
+        SCNTransaction.disableActions = true
+        camera.position = walkPosition
+        camera.eulerAngles = SCNVector3(0, walkYaw, 0)
+        SCNTransaction.commit()
     }
 }
 

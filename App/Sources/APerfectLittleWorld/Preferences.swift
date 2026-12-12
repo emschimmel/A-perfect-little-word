@@ -5,8 +5,17 @@ import GameCore
 @MainActor
 final class Preferences: ObservableObject {
     enum Language: String, CaseIterable { case nl, en }
+    enum VisitorSex: String, CaseIterable { case female, male }
+    enum VisitorSkin: String, CaseIterable { case light, medium, dark }
+    enum VisitorHair: String, CaseIterable { case blond, brown, black, red, grey }
+    enum VisitorClothes: String, CaseIterable { case blue, green, red, purple, brown }
     private let defaults: UserDefaults
     @Published var language: Language { didSet { defaults.set(language.rawValue, forKey: "language") } }
+    @Published private(set) var visitorName: String
+    @Published var visitorSex: VisitorSex { didSet { defaults.set(visitorSex.rawValue, forKey: "visitorSex") } }
+    @Published var visitorSkin: VisitorSkin { didSet { defaults.set(visitorSkin.rawValue, forKey: "visitorSkin") } }
+    @Published var visitorHair: VisitorHair { didSet { defaults.set(visitorHair.rawValue, forKey: "visitorHair") } }
+    @Published var visitorClothes: VisitorClothes { didSet { defaults.set(visitorClothes.rawValue, forKey: "visitorClothes") } }
     var nameLanguage: NameLanguage { language == .nl ? .dutch : .english }
     @Published private(set) var disabled: Set<String>
     @Published private(set) var overrides: [String: String]
@@ -15,8 +24,21 @@ final class Preferences: ObservableObject {
         self.defaults = defaults
         let preferred = Locale.preferredLanguages.first?.lowercased() ?? "en"
         language = Language(rawValue: defaults.string(forKey: "language") ?? "") ?? (preferred.hasPrefix("nl") ? .nl : .en)
+        let savedVisitorName = defaults.string(forKey: "visitorName") ?? ""
+        visitorName = !savedVisitorName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && savedVisitorName.count <= 20
+            ? savedVisitorName : "Alex"
+        visitorSex = VisitorSex(rawValue: defaults.string(forKey: "visitorSex") ?? "") ?? .female
+        visitorSkin = VisitorSkin(rawValue: defaults.string(forKey: "visitorSkin") ?? "") ?? .medium
+        visitorHair = VisitorHair(rawValue: defaults.string(forKey: "visitorHair") ?? "") ?? .brown
+        visitorClothes = VisitorClothes(rawValue: defaults.string(forKey: "visitorClothes") ?? "") ?? .blue
         disabled = Set(defaults.stringArray(forKey: "eventDisabled") ?? [])
         overrides = defaults.dictionary(forKey: "eventSeverity") as? [String: String] ?? [:]
+    }
+    func setVisitorName(_ name: String) -> Bool {
+        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, name.count <= 20 else { return false }
+        visitorName = name
+        defaults.set(name, forKey: "visitorName")
+        return true
     }
     func subscribed(_ kind: EventKind) -> Bool { !disabled.contains(kind.rawValue) }
     func setSubscribed(_ value: Bool, for kind: EventKind) {
@@ -43,6 +65,14 @@ final class Preferences: ObservableObject {
     func resetGameSettings() {
         disabled = []; overrides = [:]
         defaults.removeObject(forKey: "eventDisabled"); defaults.removeObject(forKey: "eventSeverity")
+        visitorName = "Alex"
+        visitorSex = .female
+        visitorSkin = .medium
+        visitorHair = .brown
+        visitorClothes = .blue
+        for key in ["visitorName", "visitorSex", "visitorSkin", "visitorHair", "visitorClothes"] {
+            defaults.removeObject(forKey: key)
+        }
     }
     func text(_ key: String) -> String {
         let values = translations[key]

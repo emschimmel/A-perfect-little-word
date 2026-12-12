@@ -158,6 +158,9 @@ struct ContentView: View {
     @State private var mapLowAngle = false
     @State private var mapResetVersion = 0
     @State private var mapPan = MapPanCommand()
+    @StateObject private var walk = WalkModeState()
+    @State private var walkFieldOfView = 65.0
+    @State private var walkResidentID: ID?
     @State private var showSettings = false
     @State private var showGames = false
     @State private var confirmation: InWindowConfirmation?
@@ -169,7 +172,7 @@ struct ContentView: View {
     private var snapshot: WorldSnapshot { controller.snapshot }
     private var hasBasePopup: Bool {
         showDetails || showWorkerDestination || showCastle || showQueen ||
-            showQueenDestination || showGames || showSettings
+            showQueenDestination || showGames || showSettings || walkResidentID != nil
     }
     private var hasPopup: Bool { hasBasePopup || confirmation != nil }
 
@@ -199,6 +202,7 @@ struct ContentView: View {
                                 .background(section == item ? Color.accentColor.opacity(0.18) : Color.clear)
                         }
                         .buttonStyle(.plain)
+                        .disabled(walkResidentID != nil)
                         .accessibilityAddTraits(section == item ? .isSelected : [])
                     }
                 }
@@ -218,9 +222,20 @@ struct ContentView: View {
                     MapScene(snapshot: snapshot, style: visualStyle, selection: $selection,
                              zoom: $mapZoom, rotation: $mapRotation, lowAngle: mapLowAngle,
                              resetVersion: mapResetVersion, panCommand: mapPan,
-                             onManualPan: stopFollowing, followWorkerID: followWorkerID, followQueen: followQueen)
+                             onManualPan: stopFollowing, followWorkerID: followWorkerID, followQueen: followQueen,
+                             walk: walk, walkFieldOfView: walkFieldOfView,
+                             onWalkResident: { walkResidentID = $0 })
                         .clipShape(RoundedRectangle(cornerRadius: 16))
-                        .overlay(alignment: .bottomLeading) { mapControls.padding(10) }
+                        .overlay(alignment: .bottomLeading) {
+                            Group {
+                                if walk.isActive {
+                                    WalkControls(walk: walk, dutch: preferences.language == .nl,
+                                                 zoom: $walkFieldOfView, exit: exitWalk)
+                                } else {
+                                    mapControls
+                                }
+                            }.padding(10)
+                        }
                     if let id = followWorkerID {
                         HStack {
                             Text("\(preferences.text("Volgt")) \(snapshot.workers.first(where: { $0.id == id })?.name ?? "—")")
@@ -359,6 +374,8 @@ struct ContentView: View {
             }
         }
         .onChange(of: controller.gameGeneration) { _, _ in
+            walk.isActive = false
+            walkResidentID = nil
             editingVillage = false
             villageError = nil
             selection = nil
@@ -370,6 +387,12 @@ struct ContentView: View {
             pendingWorkerID = nil
             pendingQueenNavigation = false
             showGames = false
+        }
+        .onChange(of: section) { _, value in
+            if value != .map { walk.isActive = false }
+        }
+        .onChange(of: snapshot.speed) { _, speed in
+            if walk.isActive && speed != 1 { controller.setSpeed(1) }
         }
     }
 
@@ -484,6 +507,7 @@ struct ContentView: View {
                 HStack(spacing: 3) {
                     ForEach([1.0, 2.0, 5.0, 20.0, 60.0], id: \.self) { speed in
                         Button("\(Int(speed))×") { controller.setSpeed(speed) }
+                            .disabled(walk.isActive && speed != 1)
                             .controlSize(.small)
                             .tint(snapshot.speed == speed ? .accentColor : .secondary)
                             .background(snapshot.speed == speed ? Color.accentColor.opacity(0.18) : Color.clear,
@@ -491,6 +515,7 @@ struct ContentView: View {
                             .accessibilityLabel("\(preferences.text("Snelheid")) \(Int(speed))×")
                             .accessibilityAddTraits(snapshot.speed == speed ? .isSelected : [])
                     }
+                    .disabled(walkResidentID != nil)
                 }
                 .fixedSize(horizontal: true, vertical: false)
             }
@@ -502,12 +527,14 @@ struct ContentView: View {
                     } label: {
                         Image(systemName: snapshot.isPaused ? "play.fill" : "pause.fill")
                     }
+                    .disabled(walkResidentID != nil)
                     .accessibilityLabel(preferences.text(snapshot.isPaused ? "Verder" : "Pauze"))
                     .help(preferences.text(snapshot.isPaused ? "Verder" : "Pauze"))
                     Slider(value: Binding(
                         get: { snapshot.speed },
                         set: { controller.setSpeed($0) }
                     ), in: 1...60, step: 1)
+                    .disabled(walk.isActive)
                     .frame(maxWidth: .infinity)
                     .accessibilityLabel(preferences.text("Snelheid"))
                     Text("\(Int(snapshot.speed))×").monospacedDigit().frame(minWidth: 32, alignment: .trailing)
@@ -519,6 +546,7 @@ struct ContentView: View {
                 } else {
                     showSettings = true
                 }
+                .disabled(walkResidentID != nil)
             } label: {
                 Image(systemName: "gearshape")
                     .frame(width: 46, height: 46)
@@ -578,6 +606,13 @@ struct ContentView: View {
         if showSettings {
             SettingsSheet(controller: controller, style: $visualStyle,
                           gameSelectionAlreadyPresented: showGames)
+        } else if let id = walkResidentID {
+            WalkAroundConversationView(snapshot: snapshot, residentID: id,
+                                       visitorName: preferences.visitorName,
+                                       language: preferences.language,
+                                       backend: conversationBackend(generation: controller.gameGeneration),
+                                       dismiss: { walkResidentID = nil })
+                .id(id)
         } else if showDetails {
             if let selection {
                 EntityDetails(selection: selection, controller: controller, style: visualStyle, close: { showDetails = false }) { id in
@@ -634,6 +669,7 @@ struct ContentView: View {
 
     private func dismissPopup() {
         if confirmation != nil { cancelConfirmation() }
+        else if walkResidentID != nil { walkResidentID = nil }
         else if showSettings, showGames || controller.isMock || controller.activeGameID != nil { showSettings = false }
         else if showSettings { return }
         else if showDetails { showDetails = false }
@@ -749,11 +785,42 @@ struct ContentView: View {
                     .toggleStyle(.button)
                     .help(mapText("Kijk laag over de kaart; sleep horizontaal om te draaien.",
                                   "Look across the map; drag horizontally to turn."))
+                Button(mapText("Rondlopen", "Walk around")) {
+                    stopFollowing()
+                    controller.setSpeed(1)
+                    walk.isActive = true
+                }
                 mapButton("rotate.left", mapText("Draai linksom (10% van een ronde)", "Rotate counterclockwise (10% of a turn)")) {
                     mapRotation = (mapRotation - 2 * .pi / 10).truncatingRemainder(dividingBy: 2 * .pi)
                 }
+
                 mapButton("rotate.right", mapText("Draai rechtsom (10% van een ronde)", "Rotate clockwise (10% of a turn)")) {
                     mapRotation = (mapRotation + 2 * .pi / 10).truncatingRemainder(dividingBy: 2 * .pi)
+                }
+
+                private func exitWalk() {
+                    walk.isActive = false
+                }
+
+                private func conversationBackend(generation: Int) -> WalkAroundConversationBackend {
+                    WalkAroundConversationBackend(
+                        begin: { id in
+                            guard generation == controller.gameGeneration, walk.isActive,
+                                  !controller.snapshot.isGameOver, controller.failure == nil,
+                                  controller.persistenceError == nil,
+                                  controller.snapshot.workers.contains(where: {
+                                      $0.id == id && !$0.isDead && $0.position != nil
+                                  }) else { return false }
+                            if !controller.snapshot.isPaused { controller.togglePause() }
+                            return controller.snapshot.isPaused
+                        },
+                        finish: { _, _ in
+                            guard generation == controller.gameGeneration else {
+                                return .init(clockResumed: false, order: .unavailable)
+                            }
+                            if controller.snapshot.isPaused { controller.togglePause() }
+                            return .init(clockResumed: !controller.snapshot.isPaused, order: .notRequested)
+                        })
                 }
                 mapButton("arrow.counterclockwise", mapText("Herstel kaart", "Reset map")) {
                     stopFollowing()
@@ -970,6 +1037,7 @@ struct SettingsSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
             Text(preferences.text(Section.game.title)).font(.headline)
+            WalkVisitorSettings()
             QueenStrictnessSlider(controller: controller)
             Text(preferences.text("General risk"))
             RiskSlider(value: controller.snapshot.generalRiskLevel, label: preferences.text("General risk"), enabled: controller.canEditRisk) {
