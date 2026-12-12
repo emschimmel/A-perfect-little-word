@@ -147,41 +147,25 @@ extension GameEngine {
         return .success(item)
     }
 
-    /// Gifts are currently limited to residents already at home: the existing
-    /// household inventory is the only supported destination for this subset.
+    /// Residents at home deposit the gift immediately; others carry it until
+    /// arriving at their current home, or transfer it on death (D-364).
     @discardableResult
     public func visitorGive(itemID: ID, residentID: ID) -> Result<Void, VisitorCommerceError> {
         guard !world.gameOver else { return .failure(.gameOver) }
         guard world.failure == nil else { return .failure(.simulationFailed) }
         guard let inventory = world.visitorInventory else { return .failure(.inventoryUnavailable) }
         guard let item = inventory.firstIndex(where: { $0.id == itemID }) else { return .failure(.itemNotFound) }
-        guard let resident = world.people.first(where: { $0.id == residentID }) else { return .failure(.residentNotFound) }
+        guard let personIndex = world.people.firstIndex(where: { $0.id == residentID }) else { return .failure(.residentNotFound) }
+        let resident = world.people[personIndex]
         guard !resident.isDead else { return .failure(.residentDead) }
         guard let h = world.houses.firstIndex(where: { $0.id == resident.homeID }) else { return .failure(.householdNotFound) }
-        // TODO(design): clarify gift ownership and delivery when a recipient is
-        // away, changes household, or dies before returning home.
-        guard resident.position == nil, resident.journey == nil else { return .failure(.residentNotAtHome) }
-        let kind = inventory[item].kind
-        func canAdd(_ value: Int) -> Bool { value >= 0 && !value.addingReportingOverflow(1).overflow }
-        switch kind {
-        case .food: guard canAdd(world.houses[h].food) else { return .failure(.arithmeticOverflow) }; world.houses[h].food += 1
-        case .wood: guard canAdd(world.houses[h].wood) else { return .failure(.arithmeticOverflow) }; world.houses[h].wood += 1
-        case .iron: guard canAdd(world.houses[h].iron) else { return .failure(.arithmeticOverflow) }; world.houses[h].iron += 1
-        case .stone: guard canAdd(world.houses[h].stone) else { return .failure(.arithmeticOverflow) }; world.houses[h].stone += 1
-        case .bricks: guard canAdd(world.houses[h].bricks) else { return .failure(.arithmeticOverflow) }; world.houses[h].bricks += 1
-        case .nails: guard canAdd(world.houses[h].nails) else { return .failure(.arithmeticOverflow) }; world.houses[h].nails += 1
-        case .shovel, .pencil, .pickaxe, .gun:
-            guard let tool = World.ToolKind(rawValue: kind.rawValue) else { return .failure(.invalidOffer) }
-            world.houses[h].tools.append(tool)
-        case .fence, .grindingStone:
-            guard let farmItem = World.FarmItem(rawValue: kind.rawValue) else { return .failure(.invalidOffer) }
-            world.houses[h].farmItems = (world.houses[h].farmItems ?? []) + [farmItem]
-        case .furniture, .woodDecoration, .ironDecoration, .stoneDecoration:
-            guard let product = World.SoldProduct(rawValue: kind.rawValue),
-                  canAdd(world.houses[h].goods),
-                  canAdd(world.houses[h].identifiedGoods?.first(where: { $0.product == product })?.quantity ?? 0)
-            else { return .failure(.arithmeticOverflow) }
-            addNamedProductToHouse(h, product: product, amount: 1)
+        if resident.position == nil && resident.journey == nil {
+            guard let updated = houseByAddingVisitorGifts([inventory[item]], to: world.houses[h]) else {
+                return .failure(.arithmeticOverflow)
+            }
+            world.houses[h] = updated
+        } else {
+            world.people[personIndex].carriedVisitorGifts = (resident.carriedVisitorGifts ?? []) + [inventory[item]]
         }
         world.visitorInventory!.remove(at: item)
         return .success(())

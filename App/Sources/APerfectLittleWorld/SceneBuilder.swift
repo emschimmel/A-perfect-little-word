@@ -56,6 +56,10 @@ struct SceneBuilder {
         if snapshot.castle.bridge == .closed || snapshot.castle.bridge == .closing {
             bridge.eulerAngles.x = -.pi / 2
         }
+        if snapshot.castle.bridge == .closed {
+            bridgeLever(root, x: castleX + 0.19, y: 0.25, z: castleZ + 0.49, side: "castle")
+            bridgeLever(root, x: castleX + 0.19, y: 0, z: castleZ + 0.95, side: "bank")
+        }
         // A visible approach crosses the hilltop from the door and meets the
         // lowered deck; the drawbridge and its hinge remain unchanged.
         let approachColor = Palette.color(snapshot.season.hasSnowCover ? "#e5e9e7" : "#c5a77d")
@@ -205,6 +209,17 @@ struct SceneBuilder {
             }
         }
         return node
+    }
+
+    private func bridgeLever(_ root: SCNNode, x: Float, y: Float, z: Float, side: String) {
+        let lever = SCNNode()
+        lever.name = "bridgeLever:\(side)"
+        lever.position = SCNVector3(x, y, z)
+        root.addChildNode(lever)
+        box(lever, 0.09, 0.08, 0.09, 0, 0.04, 0, Palette.color("#635343"))
+        let handle = box(lever, 0.035, 0.16, 0.035, 0, 0.15, 0, Palette.color("#d9aa48"))
+        handle.eulerAngles.x = 0.35
+        box(lever, 0.065, 0.045, 0.065, 0, 0.23, -0.02, Palette.color("#a94033"))
     }
 
     private func castleMoat(_ root: SCNNode, x: Float, z: Float) {
@@ -460,7 +475,7 @@ struct SceneBuilder {
                 roof(group, radius: width * 0.82, height: 0.7, x: 0, y: 1.39, z: 0, color: Palette.color(roofHex))
             }
         }
-        box(group, 0.26, 0.5, 0.04, 0, 0.25, 0.57, Palette.color("#80583d"))
+        box(group, 0.26, 0.5, 0.04, 0, 0.25, 0.57, Palette.color("#80583d")).name = "walkEntrance"
         if type == .school {
             let bellShape = SCNCone(topRadius: 0.055, bottomRadius: 0.14, height: 0.19)
             bellShape.firstMaterial?.diffuse.contents = Palette.color("#e9c977")
@@ -607,14 +622,21 @@ struct SceneBuilder {
             support.eulerAngles.z = CGFloat(side) * 0.18
         }
         box(yard, 0.46, 0.055, 0.055, -0.22, 0.66, -0.12, frame)
-        for x: Float in [-0.29, -0.15] {
-            box(yard, 0.025, 0.36, 0.025, x, 0.45, -0.12, Palette.color("#d9bd77"))
+        let swing = SCNNode()
+        swing.name = "walkPlayground:swing:\(school.buildingID)"
+        swing.position = SCNVector3(-0.22, 0.66, -0.12)
+        yard.addChildNode(swing)
+        for x: Float in [-0.07, 0.07] {
+            box(swing, 0.025, 0.36, 0.025, x, -0.21, 0, Palette.color("#d9bd77"))
         }
-        box(yard, 0.2, 0.045, 0.14, -0.22, 0.27, -0.12, Palette.color("#e8a84a"))
+        box(swing, 0.2, 0.045, 0.14, 0, -0.39, 0, Palette.color("#e8a84a"))
 
-        box(yard, 0.055, 0.45, 0.055, 0.2, 0.25, 0.12, Palette.color("#4e9bb5"))
-        box(yard, 0.055, 0.45, 0.055, 0.38, 0.25, 0.12, Palette.color("#4e9bb5"))
-        let slide = box(yard, 0.26, 0.055, 0.48, 0.29, 0.2, 0.36, Palette.color("#e47d67"))
+        let slideGroup = SCNNode()
+        slideGroup.name = "walkPlayground:slide:\(school.buildingID)"
+        yard.addChildNode(slideGroup)
+        box(slideGroup, 0.055, 0.45, 0.055, 0.2, 0.25, 0.12, Palette.color("#4e9bb5"))
+        box(slideGroup, 0.055, 0.45, 0.055, 0.38, 0.25, 0.12, Palette.color("#4e9bb5"))
+        let slide = box(slideGroup, 0.26, 0.055, 0.48, 0.29, 0.2, 0.36, Palette.color("#e47d67"))
         slide.eulerAngles.x = -0.34
     }
 

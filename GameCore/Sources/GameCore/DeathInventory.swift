@@ -5,12 +5,18 @@ extension GameEngine {
         let hasCarriedItems = person.carriedAmount > 0 || !person.carriedTools.isEmpty ||
             person.carriedBricks > 0 || (person.carriedUpgradeWood ?? 0) > 0 ||
             (person.carriedUpgradeIron ?? 0) > 0 || (person.carriedCraftStone ?? 0) > 0 ||
-            !(person.carriedFarmItems ?? []).isEmpty || !(person.carriedProducts ?? []).isEmpty
+            !(person.carriedFarmItems ?? []).isEmpty || !(person.carriedProducts ?? []).isEmpty ||
+            !(person.carriedVisitorGifts ?? []).isEmpty
         guard hasCarriedItems else { return }
         guard let h = world.houses.firstIndex(where: { $0.id == person.homeID }) else {
             world.simulationError = "Cannot transfer carried goods for deceased resident \(person.id): household not found"
             return
         }
+        if person.carriedResource == nil && person.carriedAmount > 0 {
+            world.simulationError = "Cannot transfer unidentified carried goods for deceased resident \(person.id)"
+            return
+        }
+        guard deliverVisitorGifts(for: i, to: person.homeID) else { return }
         let amount = person.carriedAmount
         switch person.carriedResource {
         case .food: world.houses[h].food += amount

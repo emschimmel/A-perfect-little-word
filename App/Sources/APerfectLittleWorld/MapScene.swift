@@ -37,8 +37,13 @@ struct MapScene: NSViewRepresentable {
     @ObservedObject var walk: WalkModeState
     let walkFieldOfView: Double
     var onWalkResident: (ID) -> Void
+    var onWalkResidentTooFar: () -> Void
     var onWalkBuilding: (ID) -> Void
     var onWalkCastleEntryFailure: (WalkCastleEntryFailure) -> Void
+    var onWalkEntranceFailure: () -> Void
+    var onOpenBridge: () -> Void
+    var walkInteractionAllowed: Bool
+    var beginWalkInteraction: () -> (WorldSnapshot, () -> Void)?
 
     func makeNSView(context: Context) -> MapSceneView {
         let view = MapSceneView()
@@ -50,8 +55,12 @@ struct MapScene: NSViewRepresentable {
         view.onRotation = { rotation = $0 }
         view.onManualPan = onManualPan
         view.onWalkResident = onWalkResident
+        view.onWalkResidentTooFar = onWalkResidentTooFar
         view.onWalkBuilding = onWalkBuilding
         view.onWalkCastleEntryFailure = onWalkCastleEntryFailure
+        view.onWalkEntranceFailure = onWalkEntranceFailure
+        view.onOpenBridge = onOpenBridge
+        view.beginWalkInteraction = beginWalkInteraction
         view.update(snapshot: snapshot, style: style)
         view.applyWalk(walk, snapshot: snapshot, fieldOfView: walkFieldOfView)
         view.applyCamera(zoom: zoom, rotation: rotation, lowAngle: lowAngle, resetVersion: resetVersion)
@@ -67,14 +76,23 @@ struct MapScene: NSViewRepresentable {
         view.onRotation = { rotation = $0 }
         view.onManualPan = onManualPan
         view.onWalkResident = onWalkResident
+        view.onWalkResidentTooFar = onWalkResidentTooFar
         view.onWalkBuilding = onWalkBuilding
         view.onWalkCastleEntryFailure = onWalkCastleEntryFailure
+        view.onWalkEntranceFailure = onWalkEntranceFailure
+        view.onOpenBridge = onOpenBridge
+        view.beginWalkInteraction = beginWalkInteraction
+        if !walkInteractionAllowed { view.finishWalkInteraction() }
         view.update(snapshot: snapshot, style: style)
         view.applyWalk(walk, snapshot: snapshot, fieldOfView: walkFieldOfView)
         view.applyCamera(zoom: zoom, rotation: rotation, lowAngle: lowAngle, resetVersion: resetVersion)
         view.applyPanCommand(panCommand)
         view.follow(id: followWorkerID, snapshot: snapshot)
         view.setQueenFollow(followQueen, snapshot: snapshot)
+    }
+
+    static func dismantleNSView(_ view: MapSceneView, coordinator: ()) {
+        view.finishWalkInteraction()
     }
 }
 
@@ -90,8 +108,16 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     var onRotation: ((Double) -> Void)?
     var onManualPan: (() -> Void)?
     var onWalkResident: ((ID) -> Void)?
+    var onWalkResidentTooFar: (() -> Void)?
     var onWalkBuilding: ((ID) -> Void)?
     var onWalkCastleEntryFailure: ((WalkCastleEntryFailure) -> Void)?
+    var onWalkEntranceFailure: (() -> Void)?
+    var onOpenBridge: (() -> Void)?
+    var beginWalkInteraction: (() -> (WorldSnapshot, () -> Void)?)?
+    private var releaseInteraction: (() -> Void)?
+    private let walkInteraction = WalkInteraction()
+    private var interactionTimer: Timer?
+    private var interactionSnapshot: WorldSnapshot?
     private var castleBuildingID: ID?
     private var castleBridge: DrawbridgeState = .closed
     private var lastData: Data?
@@ -169,6 +195,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     }
 
     func update(snapshot: WorldSnapshot, style: VisualStyle) {
+        interactionSnapshot = snapshot
         let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
         let data = try? encoder.encode(snapshot)
         guard data != lastData || style != lastStyle || scene == nil else { return }
@@ -614,12 +641,47 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         guard !dragged else { return }
         let point = convert(event.locationInWindow, from: nil)
         if walking {
+            guard walkInteraction.target == nil else { return }
             // Click a resident first when a figure is in front of a building.
             guard let hit = hitTest(point, options: nil).first else { return }
+            if let snapshot = interactionSnapshot, let root = scene?.rootNode,
+               let target = WalkInteraction.target(for: hit, snapshot: snapshot, root: root,
+                                                   visitorPosition: walkPosition),
+               let (pausedSnapshot, release) = beginWalkInteraction?() {
+                if walkInteraction.begin(target, snapshot: pausedSnapshot, root: root,
+                                         now: ProcessInfo.processInfo.systemUptime) {
+                    releaseInteraction = release
+                    interactionSnapshot = pausedSnapshot
+                    interactionTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
+                        Task { @MainActor in self?.updateWalkInteraction() }
+                    }
+                } else {
+                    release()
+                }
+                return
+            }
             var node: SCNNode? = hit.node
             while let current = node {
+                if current.name == "bridgeLever:bank" {
+                    if let root = scene?.rootNode {
+                        let point = root.convertPosition(hit.worldCoordinates, from: nil)
+                        guard hypot(point.x - walkPosition.x, point.z - walkPosition.z) <= 1.2 else {
+                            onWalkEntranceFailure?()
+                            return
+                        }
+                    }
+                    onOpenBridge?()
+                    return
+                }
                 if let name = current.name, name.hasPrefix("mapFigure:worker:"),
                    let id = ID(name.dropFirst("mapFigure:worker:".count)) {
+                    if let root = scene?.rootNode {
+                        let point = root.convertPosition(hit.worldCoordinates, from: nil)
+                        guard hypot(point.x - walkPosition.x, point.z - walkPosition.z) <= 1.2 else {
+                            onWalkResidentTooFar?()
+                            return
+                        }
+                    }
                     onWalkResident?(id)
                     return
                 }
@@ -634,6 +696,21 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                             return
                         }
                     }
+                    if id != castleBuildingID, let root = scene?.rootNode {
+                        let point = root.convertPosition(hit.worldCoordinates, from: nil)
+                        guard hypot(point.x - walkPosition.x, point.z - walkPosition.z) <= 1.2 else {
+                            onWalkEntranceFailure?()
+                            return
+                        }
+                        let type = interactionSnapshot?.buildings.first(where: { $0.id == id })?.type
+                        let needsDoor = interactionSnapshot?.houses.contains(where: { $0.id == id }) == true ||
+                            (type != nil && type != .market && type != .farmPlants &&
+                             type != .farmAnimals && type != .chickenCoop)
+                        if needsDoor && hit.node.name != "walkEntrance" {
+                            onWalkEntranceFailure?()
+                            return
+                        }
+                    }
                     onWalkBuilding?(id)
                     return
                 }
@@ -642,7 +719,18 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             return
         }
 
-        for hit in hitTest(point, options: nil) {
+        let hits = hitTest(point, options: nil)
+        if let hit = hits.first {
+            var node: SCNNode? = hit.node
+            while let current = node {
+                if current.name?.hasPrefix("bridgeLever:") == true {
+                    onOpenBridge?()
+                    return
+                }
+                node = current.parent
+            }
+        }
+        for hit in hits {
             var node: SCNNode? = hit.node
             while let current = node {
                 // A villager in front of a building must not open that building.
@@ -718,13 +806,8 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             return
         }
         if walking {
-            switch event.keyCode {
-            case 123: stepWalk(.left)
-            case 124: stepWalk(.right)
-            case 125: stepWalk(.backward)
-            case 126: stepWalk(.forward)
-            default: super.keyDown(with: event)
-            }
+            if let direction = WalkModeState.Direction.key(event.keyCode) { stepWalk(direction) }
+            else { super.keyDown(with: event) }
             return
         }
         switch event.keyCode {
@@ -777,6 +860,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             lens.usesOrthographicProjection = false
             window?.makeFirstResponder(self)
         } else if !state.isActive && walking {
+            finishWalkInteraction()
             walking = false
             camera.transform = savedMapTransform
             lens.usesOrthographicProjection = savedOrthographic
@@ -787,7 +871,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         guard walking else { return }
         // The separate walk interior scene consumes movement commands while
         // indoors; keep the outdoor visitor camera parked for a seamless return.
-        if state.castleRoom != nil {
+        if state.castleRoom != nil || state.marketID != nil || state.buildingID != nil {
             walkCommandVersion = state.commandVersion
             return
         }
@@ -801,7 +885,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     }
 
     private func stepWalk(_ direction: WalkModeState.Direction) {
-        guard walking else { return }
+        guard walking, walkInteraction.target == nil else { return }
         switch direction {
         case .left: walkYaw += .pi / 24
         case .right: walkYaw -= .pi / 24
@@ -813,9 +897,32 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                 walkPosition.x = x
                 walkPosition.z = z
             }
+
         }
         applyWalkCamera()
         positionWeather()
+    }
+
+    private func updateWalkInteraction() {
+        guard let snapshot = interactionSnapshot, let root = scene?.rootNode, let camera = pointOfView else {
+            finishWalkInteraction()
+            return
+        }
+        switch walkInteraction.update(snapshot: snapshot, root: root, camera: camera,
+                                      now: ProcessInfo.processInfo.systemUptime) {
+        case .running: break
+        case .finished, .cancelled: finishWalkInteraction()
+        }
+    }
+
+    func finishWalkInteraction() {
+        guard interactionTimer != nil || walkInteraction.target != nil else { return }
+        interactionTimer?.invalidate()
+        interactionTimer = nil
+        walkInteraction.cancel()
+        let release = releaseInteraction
+        releaseInteraction = nil
+        release?()
     }
 
     private func applyWalkCamera() {

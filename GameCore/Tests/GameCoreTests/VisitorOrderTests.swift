@@ -138,16 +138,59 @@ import Testing
         #expect(try JSONEncoder.sorted.encode(engine.world) == before)
     }
 
-    @Test func existingDelayIsIncludedInDinnerDeadline() throws {
+    @Test func delayedArrivalAfterDinnerIsExcusedAndEatsOnce() throws {
         var world = try interruptedWorld(kind: .wood)
         world.minute = Balance.dinnerMinute - 1
-        world.people[0].slipDelayUntil = Balance.dinnerMinute
+        world.people[0].slipDelayUntil = (world.day - 1) * Balance.minutesPerDay + Balance.dinnerMinute + 5
+        let houseID = try #require(world.people[0].homeID)
         let engine = GameEngine(world: world)
+        let id = engine.world.people[0].id
         let before = try JSONEncoder.sorted.encode(engine.world)
-        if case .failure(let error) = engine.visitorSendResidentHome(residentID: world.people[0].id) {
-            #expect(error == .cannotReachHomeBeforeDinner)
-        } else { Issue.record("Expected a dinner deadline failure") }
+        let preview = try engine.visitorSendResidentHomePreview(residentID: id).get()
         #expect(try JSONEncoder.sorted.encode(engine.world) == before)
+        #expect(preview.arrivesAfterDinner)
+        #expect(preview.estimatedArrivalMinute > Balance.dinnerMinute)
+        let applied = try engine.visitorSendResidentHome(residentID: id).get()
+        #expect(applied == preview)
+        let foodBefore = try #require(engine.world.houses.first { $0.id == houseID }?.food)
+        let residents = engine.world.people.filter { $0.homeID == houseID && !$0.isDead }
+        let portion = engine.world.people[0].kind == .adult
+            ? Balance.adultFoodPerDay / Balance.mealsPerDay : Balance.childDinnerFood
+        engine.advance(minutes: 120)
+        let person = try #require(engine.world.people.first { $0.id == id })
+        #expect(person.position == nil)
+        #expect(person.missedMeals == 0)
+        #expect(person.visitorDeferredDinnerDay == nil)
+        #expect(!person.isDead)
+        let others = residents.filter { $0.id != id }.reduce(0) {
+            $0 + ($1.kind == .adult ? Balance.adultFoodPerDay / Balance.mealsPerDay : Balance.childDinnerFood)
+        }
+        // Exactly one dinner for the late resident plus the others' dinners.
+        let foodAfter = try #require(engine.world.houses.first { $0.id == houseID }?.food)
+        #expect(foodAfter == foodBefore - portion - others)
+    }
+
+    @Test func ordersOutsideTheWindowOrAfterGameOverAreRefused() throws {
+        var world = try interruptedWorld(kind: .wood)
+        world.minute = Balance.dinnerMinute
+        var engine = GameEngine(world: world)
+        let id = world.people[0].id
+        if case .failure(let error) = engine.visitorSendResidentHomePreview(residentID: id) {
+            #expect(error == .outsideSupportedTime)
+            #expect(error.reasonKey == "visitorOrder.outsideSupportedTime")
+        } else { Issue.record("Expected a time window failure") }
+        world.minute = 600
+        world.people[0].isDead = true
+        engine = GameEngine(world: world)
+        if case .failure(let error) = engine.visitorSendResidentHome(residentID: id) {
+            #expect(error == .residentDead)
+        } else { Issue.record("Expected a dead resident failure") }
+        world.people[0].isDead = false
+        world.gameOver = true
+        engine = GameEngine(world: world)
+        if case .failure(let error) = engine.visitorSendResidentHome(residentID: id) {
+            #expect(error == .gameOver)
+        } else { Issue.record("Expected a game over failure") }
     }
 }
 

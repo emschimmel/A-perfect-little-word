@@ -1,0 +1,57 @@
+extension GameEngine {
+    /// Stage the entire transfer on a copy: overflow must never partially
+    /// consume the visitor's inventory or duplicate a resident's gifts.
+    func houseByAddingVisitorGifts(_ gifts: [VisitorItem], to original: World.House) -> World.House? {
+        var house = original
+        func addOne(_ amount: inout Int) -> Bool {
+            guard amount >= 0 else { return false }
+            let (next, overflow) = amount.addingReportingOverflow(1)
+            guard !overflow else { return false }
+            amount = next
+            return true
+        }
+        for gift in gifts {
+            switch gift.kind {
+            case .food: guard addOne(&house.food) else { return nil }
+            case .wood: guard addOne(&house.wood) else { return nil }
+            case .iron: guard addOne(&house.iron) else { return nil }
+            case .stone: guard addOne(&house.stone) else { return nil }
+            case .bricks: guard addOne(&house.bricks) else { return nil }
+            case .nails: guard addOne(&house.nails) else { return nil }
+            case .shovel, .pencil, .pickaxe, .gun:
+                guard let tool = World.ToolKind(rawValue: gift.kind.rawValue) else { return nil }
+                house.tools.append(tool)
+            case .fence, .grindingStone:
+                guard let item = World.FarmItem(rawValue: gift.kind.rawValue) else { return nil }
+                house.farmItems = (house.farmItems ?? []) + [item]
+            case .furniture, .woodDecoration, .ironDecoration, .stoneDecoration:
+                guard let product = World.SoldProduct(rawValue: gift.kind.rawValue),
+                      addOne(&house.goods) else { return nil }
+                var amounts = house.identifiedGoods ?? []
+                if let index = amounts.firstIndex(where: { $0.product == product }) {
+                    guard addOne(&amounts[index].quantity) else { return nil }
+                } else {
+                    amounts.append(.init(product: product, quantity: 1))
+                }
+                house.identifiedGoods = amounts
+            }
+        }
+        return house
+    }
+
+    /// Called on existing carried-stock delivery or on death (D-364).
+    /// A failed transfer leaves both household and carried gifts unchanged.
+    @discardableResult
+    func deliverVisitorGifts(for personIndex: Int, to houseID: ID?) -> Bool {
+        let gifts = world.people[personIndex].carriedVisitorGifts ?? []
+        guard !gifts.isEmpty else { return true }
+        guard let h = world.houses.firstIndex(where: { $0.id == houseID }),
+              let updated = houseByAddingVisitorGifts(gifts, to: world.houses[h]) else {
+            world.simulationError = "Cannot deliver visitor gifts for resident \(world.people[personIndex].id): household missing or inventory overflow"
+            return false
+        }
+        world.houses[h] = updated
+        world.people[personIndex].carriedVisitorGifts = nil
+        return true
+    }
+}

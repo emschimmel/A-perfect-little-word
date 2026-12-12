@@ -128,15 +128,7 @@ final class WalkCastleInteriorSceneView: SCNView {
             super.keyDown(with: event)
             return
         }
-        let direction: WalkModeState.Direction?
-        switch event.keyCode {
-        case 123: direction = .left
-        case 124: direction = .right
-        case 125: direction = .backward
-        case 126: direction = .forward
-        default: direction = nil
-        }
-        guard let direction else {
+        guard let direction = WalkModeState.Direction.key(event.keyCode) else {
             super.keyDown(with: event)
             return
         }
@@ -175,7 +167,7 @@ final class WalkCastleInteriorSceneView: SCNView {
     }
 }
 
-private struct WalkInteriorBounds {
+struct WalkInteriorBounds {
     let minX: CGFloat
     let maxX: CGFloat
     let minZ: CGFloat

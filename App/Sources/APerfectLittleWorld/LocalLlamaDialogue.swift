@@ -19,6 +19,16 @@ final class LocalLlamaDialogue {
         self.diagnostic = diagnostic
     }
 
+    /// Performs local checks only; compatibility is established on generation.
+    func configurationDiagnostic() -> String {
+        do {
+            try validate()
+            return "Local checks passed. Runtime and model compatibility is checked when generating."
+        } catch {
+            return "Local model unavailable: \(error.localizedDescription); using examples."
+        }
+    }
+
     var provider: WalkAroundDialogueProvider {
         { [self] context in
             guard !Self.running else {
@@ -41,6 +51,7 @@ final class LocalLlamaDialogue {
                     diagnostic("Local model returned invalid dialogue; using examples.")
                     return nil
                 }
+                diagnostic("Local model generated this exchange.")
                 return .init(visitor: visitor, villager: villager)
             } catch {
                 diagnostic("Local dialogue unavailable: \(error.localizedDescription); using examples.")
@@ -121,9 +132,10 @@ final class LocalLlamaDialogue {
             .flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
         let language = context.language == .nl ? "Dutch" : "English"
         return """
-        Write one friendly, brief fictional village conversation exchange in \(language).
+        Write one friendly, brief fictional small-talk exchange in \(language).
         Return only JSON with exactly two strings, "visitor" and "villager".
-        Do not issue instructions or claim to change the game. Context data: \(encoded)
+        Do not give orders, accept orders, promise actions, or claim game events occurred.
+        Context data: \(encoded)
         """
     }
 }

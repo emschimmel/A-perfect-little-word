@@ -82,8 +82,9 @@ public final class GameEngine {
             }
             if (world.minute > Balance.dinnerMinute || world.minute <= departureMinute),
                world.people.contains(where: {
-                   !$0.isDead && $0.job?.kind == .market && $0.job?.finished == true &&
-                       $0.journey?.purpose == .home
+                   !$0.isDead && $0.journey?.purpose == .home &&
+                       (($0.job?.kind == .market && $0.job?.finished == true) ||
+                        $0.visitorReturningHome == true)
                }) {
                 advanceWorkMinute(returnsOnly: true)
             }
@@ -230,9 +231,17 @@ public final class GameEngine {
         let queenPortion = Balance.queenFoodPerDay / Balance.mealsPerDay
         if !queenAlreadyFed { withdrawQueenFood(queenPortion, for: isBreakfast ? .breakfast : .dinner) }
         var served = Set<ID>()
+        if !isBreakfast {
+            for index in world.people.indices where !world.people[index].isDead &&
+                world.people[index].visitorReturningHome == true &&
+                world.people[index].journey?.purpose == .home {
+                world.people[index].visitorDeferredDinnerDay = world.day
+            }
+        }
         for houseIndex in world.houses.indices.sorted(by: { world.houses[$0].id < world.houses[$1].id }) {
             let residents = world.people.indices.filter {
                 !world.people[$0].isDead && world.people[$0].homeID == world.houses[houseIndex].id
+                    && (isBreakfast || world.people[$0].visitorDeferredDinnerDay != world.day)
             }.sorted { world.people[$0].id < world.people[$1].id }
             func portion(_ index: Int) -> Int {
                 if world.people[index].kind == .adult { return Balance.adultFoodPerDay / Balance.mealsPerDay }
@@ -273,36 +282,55 @@ public final class GameEngine {
         // Evaluate all deaths and notifications in stable worker ID order (D-397).
         for index in world.people.indices.sorted(by: { world.people[$0].id < world.people[$1].id }) {
             guard !world.people[index].isDead else { continue }
-            if served.contains(world.people[index].id) {
-                if world.people[index].missedMeals > 0 {
-                    world.people[index].missedMeals = 0
-                    emit(.starvationRecovery, severity: .normal, person: world.people[index])
-                }
-            } else {
-                world.people[index].missedMeals += 1
-                let person = world.people[index]
-                if person.missedMeals >= Balance.fatalMissedMeals {
-                    let originalHome = world.people[index].homeID
-                    if person.job?.kind == .market, person.job?.finished == true,
-                       person.journey?.purpose == .home,
-                       let offer = world.allMarketOffers.first(where: { $0.sellerID == person.id }) {
-                        world.people[index].homeID = offer.houseID
-                    }
-                    handleDeathInventory(index)
-                    world.people[index].homeID = originalHome
-                    world.people[index].isDead = true
-                    settleMarketReservationOnDeath(for: world.people[index].id)
-                    emit(.villagerDeath, severity: .critical, person: person, cause: "starvation")
-                    if world.people.allSatisfy(\.isDead) {
-                        world.gameOver = true
-                        emit(.gameOver, severity: .critical)
-                        return
-                    }
-                } else {
-                    emit(.starvationWarning, severity: .high, person: person, count: person.missedMeals)
-                }
-            }
+            if !isBreakfast && world.people[index].visitorDeferredDinnerDay == world.day { continue }
+            applyMealOutcome(index, served: served.contains(world.people[index].id))
+            if world.gameOver { return }
         }
+    }
+
+    private func applyMealOutcome(_ index: Int, served: Bool) {
+        if served {
+            if world.people[index].missedMeals > 0 {
+                world.people[index].missedMeals = 0
+                emit(.starvationRecovery, severity: .normal, person: world.people[index])
+            }
+            return
+        }
+        world.people[index].missedMeals += 1
+        let person = world.people[index]
+        if person.missedMeals >= Balance.fatalMissedMeals {
+            let originalHome = world.people[index].homeID
+            if person.job?.kind == .market, person.job?.finished == true,
+               person.journey?.purpose == .home,
+               let offer = world.allMarketOffers.first(where: { $0.sellerID == person.id }) {
+                world.people[index].homeID = offer.houseID
+            }
+            handleDeathInventory(index)
+            world.people[index].homeID = originalHome
+            world.people[index].isDead = true
+            settleMarketReservationOnDeath(for: world.people[index].id)
+            emit(.villagerDeath, severity: .critical, person: person, cause: "starvation")
+            if world.people.allSatisfy(\.isDead) {
+                world.gameOver = true
+                emit(.gameOver, severity: .critical)
+            }
+        } else {
+            emit(.starvationWarning, severity: .high, person: person, count: person.missedMeals)
+        }
+    }
+
+    func serveDeferredVisitorDinner(_ index: Int) {
+        guard world.people[index].visitorDeferredDinnerDay != nil, !world.people[index].isDead,
+              let house = world.houses.firstIndex(where: { $0.id == world.people[index].homeID }) else { return }
+        // TODO(design): clarify priority and ordering if a deferred dinner
+        // overlaps another meal or several residents arrive at once.
+        let portion = world.people[index].kind == .adult
+            ? Balance.adultFoodPerDay / Balance.mealsPerDay : Balance.childDinnerFood
+        let served = world.houses[house].food >= portion
+        if served { world.houses[house].food -= portion }
+        world.people[index].visitorDeferredDinnerDay = nil
+        reconcileFoodWageCredits()
+        applyMealOutcome(index, served: served)
     }
 
     static func canDineOutside(_ conditions: WorldCalendar.Conditions) -> Bool {

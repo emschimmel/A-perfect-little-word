@@ -7,8 +7,7 @@ struct WalkAroundConversationBackend {
     enum Order {
         case goHome
         case work(skill: Skill)
-        // Reserved for a future visitor inventory contract; the UI cannot select an item yet.
-        case giveItem(itemID: String)
+        case giveItem(itemID: ID)
     }
 
     struct Capabilities {
@@ -21,6 +20,7 @@ struct WalkAroundConversationBackend {
         case applied
         case alternative(reason: String, alternative: String)
         case rejected(reason: String)
+        case notSaved(reason: String)
         case unavailable
     }
 
@@ -28,9 +28,23 @@ struct WalkAroundConversationBackend {
         /// True only when the host actually resumed the clock.
         var clockResumed: Bool
         var order: OrderResult
+
+        /// The host can keep this visible after the conversation dismisses.
+        func feedback(language: Preferences.Language) -> String? {
+            switch order {
+            case .notRequested: return nil
+            case .applied: return language == .nl ? "Instructie uitgevoerd." : "Instruction applied."
+            case let .alternative(reason, alternative): return "\(reason) · \(alternative)"
+            case .rejected(let reason), .notSaved(let reason): return reason
+            case .unavailable:
+                return language == .nl ? "Instructie niet beschikbaar." : "Instruction unavailable."
+            }
+        }
     }
 
     var capabilities = Capabilities()
+    /// Real, currently selectable items. Reading inventory does not transfer it.
+    var giftItems: @MainActor () -> [VisitorItem] = { [] }
     /// Return true only if the clock is actually paused. Called at most once.
     var begin: (_ residentID: ID) -> Bool
     /// Called once after a successful begin, including dismissal by the host.
@@ -73,6 +87,7 @@ private final class WalkAroundConversationSession: ObservableObject {
     @Published private(set) var loading = false
     @Published var order: WalkAroundConversationBackend.Order?
     @Published private(set) var result: WalkAroundConversationBackend.FinishResult?
+    private var generationTask: Task<Void, Never>?
 
     init(snapshot: WorldSnapshot, residentID: ID, visitorName: String,
          language: Preferences.Language, backend: WalkAroundConversationBackend,
@@ -97,9 +112,14 @@ private final class WalkAroundConversationSession: ObservableObject {
         phase = .active
     }
 
-    func next() async {
-        guard phase == .active, !loading, let resident, exchanges.count < 5 else { return }
+    func requestNext() {
+        guard phase == .active, !loading else { return }
         loading = true
+        generationTask = Task { await next() }
+    }
+
+    private func next() async {
+        guard phase == .active, let resident, exchanges.count < 5 else { loading = false; return }
         let context = WalkAroundDialogueContext(resident: resident, visitorName: visitorName,
                                                 language: language, previousExchanges: exchanges)
         let generated: WalkAroundDialogue.Exchange?
@@ -122,6 +142,8 @@ private final class WalkAroundConversationSession: ObservableObject {
         guard phase == .active, let resident else { return }
         // Change phase before invoking the host, which may dismiss the view.
         phase = .finished
+        generationTask?.cancel()
+        generationTask = nil
         let outcome = backend.finish(resident.id, order)
         result = outcome
         onFinished(outcome)
@@ -134,6 +156,7 @@ private final class WalkAroundConversationSession: ObservableObject {
 /// onFinished even on host-initiated dismissal.
 struct WalkAroundConversationView: View {
     @StateObject private var session: WalkAroundConversationSession
+    @EnvironmentObject private var preferences: Preferences
     private let dismiss: () -> Void
 
     init(snapshot: WorldSnapshot, residentID: ID, visitorName: String,
@@ -173,6 +196,11 @@ struct WalkAroundConversationView: View {
                 Button(text("Sluit", "Close"), action: dismiss)
             case .active, .finished:
                 transcript
+                Text(text("Gesprekstekst voert geen acties uit; alleen gekozen instructies tellen.",
+                          "Conversation text cannot perform actions; only selected instructions count."))
+                    .font(.caption).foregroundStyle(.secondary)
+                Text(preferences.localDialogueStatus)
+                    .font(.caption).foregroundStyle(.secondary)
                 if session.phase == .active {
                     instructionControls
                     HStack {
@@ -181,7 +209,7 @@ struct WalkAroundConversationView: View {
                         }
                         Spacer()
                         Button(text("Verder praten", "Continue talking")) {
-                            Task { await session.next() }
+                            session.requestNext()
                         }
                         .disabled(session.loading)
                     }
@@ -194,6 +222,9 @@ struct WalkAroundConversationView: View {
         .padding(20)
         .frame(minWidth: 420, idealWidth: 520, minHeight: 320)
         .onAppear { session.begin() }
+        .onChange(of: session.phase) { _, phase in
+            if phase == .finished { dismiss() }
+        }
         .onDisappear { session.finish() }
     }
 
@@ -213,7 +244,8 @@ struct WalkAroundConversationView: View {
     }
 
     private var instructionControls: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        let giftChoices = Dictionary(grouping: session.backend.giftItems(), by: \.kind)
+        return VStack(alignment: .leading, spacing: 8) {
             Text(text("Instructies", "Instructions")).font(.headline)
             Text(text("Een gekozen instructie wordt pas bij het sluiten doorgegeven.",
                       "A selected instruction is submitted only when the conversation ends."))
@@ -227,17 +259,26 @@ struct WalkAroundConversationView: View {
                     }
                 }
                 .disabled(!session.backend.capabilities.work)
-                Button(text("Geef een voorwerp", "Give an item")) {}
-                    .disabled(true)
+                Menu(text("Geef een voorwerp", "Give an item")) {
+                    ForEach(VisitorItemKind.allCases, id: \.self) { kind in
+                        if let items = giftChoices[kind], let item = items.first {
+                            Button("\(WalkCommerceText.item(kind, language: session.language)) × \(items.count)") {
+                                session.order = .giveItem(itemID: item.id)
+                            }
+                        }
+                    }
+                }
+                .disabled(giftChoices.isEmpty)
             }
             if !session.backend.capabilities.goHome || !session.backend.capabilities.work {
                 Text(text("Niet beschikbare instructies zijn nog niet aangesloten.",
                           "Unavailable instructions are not connected yet."))
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Text(text("Voorwerpen geven is nog niet beschikbaar: bezoekersinventaris ontbreekt.",
-                      "Giving items is unavailable: visitor inventory is not connected."))
-                .font(.caption).foregroundStyle(.secondary)
+            if giftChoices.isEmpty {
+                Text(text("Geen voorwerpen beschikbaar om te geven.", "No items available to give."))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             if let order = session.order {
                 HStack {
                     Text("\(text("Geselecteerd", "Selected")): \(orderLabel(order))")
@@ -265,6 +306,8 @@ struct WalkAroundConversationView: View {
                     Text("\(text("Alternatief", "Alternative")): \(alternative)")
                 case let .rejected(reason):
                     Text("\(text("Instructie geweigerd", "Instruction rejected")): \(reason)")
+                case let .notSaved(reason):
+                    Text(reason).foregroundStyle(.red)
                 case .unavailable:
                     Text(text("Instructie niet beschikbaar.", "Instruction unavailable."))
                 }
@@ -276,7 +319,10 @@ struct WalkAroundConversationView: View {
         switch order {
         case .goHome: return text("Ga naar huis", "Go home")
         case let .work(skill): return "\(text("Werk", "Work")): \(skillLabel(skill))"
-        case .giveItem: return text("Geef een voorwerp", "Give an item")
+        case .giveItem(let itemID):
+            let label = text("Geef een voorwerp", "Give an item")
+            guard let item = session.backend.giftItems().first(where: { $0.id == itemID }) else { return label }
+            return "\(label): \(WalkCommerceText.item(item.kind, language: session.language))"
         }
     }
 

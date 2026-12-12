@@ -34,6 +34,15 @@ following a person. Reset restores the overview, position and zoom. Street view
 uses the map camera and works while following; it is not an interior or a
 separate screen. Camera controls do not change simulation positions or routes.
 
+Walk around is still under development. In game settings, an optional local
+dialogue model can be enabled by selecting a trusted local `llama-completion`
+executable and a GGUF model. Neither is included or downloaded by the game.
+The adapter checks its resource limits and falls back to local example phrases
+when the model cannot be used; currently it requires at least 8 GiB of physical
+memory, so a 4 GB Mac uses the examples. Model output never performs game actions.
+The [build plan](roles/shared/v1-build-plan.md#walk-around-feature-detailed-delivery-checklist)
+tracks the remaining work and verification.
+
 ## Reusable AI agents
 
 The six agents in `.github/agents/` cover engine, front end, persistence, QA,

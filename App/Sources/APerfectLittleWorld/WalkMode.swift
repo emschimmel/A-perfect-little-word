@@ -6,17 +6,33 @@ import GameCore
 /// Transient visitor controls. This is not a resident or a saved simulation entity.
 @MainActor
 final class WalkModeState: ObservableObject {
-    enum Direction { case forward, backward, left, right }
+    enum Direction {
+        case forward, backward, left, right
+
+        static func key(_ code: UInt16) -> Self? {
+            switch code {
+            case 123, 0: .left
+            case 124, 2: .right
+            case 125, 1: .backward
+            case 126, 13: .forward
+            default: nil
+            }
+        }
+    }
     @Published var isActive = false {
         didSet {
             if !isActive {
                 castleRoom = nil
+                marketID = nil
+                buildingID = nil
                 notice = nil
             }
         }
     }
     @Published var commandVersion = 0
     @Published private(set) var castleRoom: CastleRoom?
+    @Published private(set) var marketID: ID?
+    @Published private(set) var buildingID: ID?
     @Published var notice: String?
     var command: Direction = .forward
 
@@ -42,6 +58,26 @@ final class WalkModeState: ObservableObject {
 
     func leaveCastle() {
         castleRoom = nil
+    }
+
+    func enterMarket(_ id: ID) {
+        guard isActive else { return }
+        notice = nil
+        marketID = id
+    }
+
+    func leaveMarket() {
+        marketID = nil
+    }
+
+    func enterBuilding(_ id: ID) {
+        guard isActive else { return }
+        notice = nil
+        buildingID = id
+    }
+
+    func leaveBuilding() {
+        buildingID = nil
     }
 
     func showNotice(_ text: String) {
@@ -137,7 +173,7 @@ struct WalkControls: View {
                 button("arrow.up", label("Vooruit", "Forward"), .forward)
                 button("arrow.down", label("Achteruit", "Backward"), .backward)
                 button("arrow.turn.up.right", label("Draai rechts", "Turn right"), .right)
-                if walk.castleRoom != nil {
+                if walk.castleRoom != nil || walk.marketID != nil || walk.buildingID != nil {
                     Button(label("Naar buiten", "Leave building"), action: leaveBuilding)
                 }
                 Button(label("Terug naar kaart", "Back to map"), action: exit)
@@ -148,7 +184,7 @@ struct WalkControls: View {
                     .frame(width: 120)
                     .accessibilityLabel(label("Gezichtsveld", "Field of view"))
             }
-            Text(label("Pijltjes: lopen en draaien", "Arrow keys: walk and turn"))
+            Text(label("Pijltjes of WASD: lopen en draaien", "Arrow keys or WASD: walk and turn"))
                 .font(.caption).foregroundStyle(.secondary)
             if let notice = walk.notice {
                 Text(notice).font(.caption).foregroundStyle(.secondary)

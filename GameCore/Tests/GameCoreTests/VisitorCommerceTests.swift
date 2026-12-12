@@ -76,7 +76,6 @@ private extension JSONEncoder {
         let market = try #require(world.marketDays?.first?.buildingID)
         let item = try engine.visitorBuy(marketID: market, stall: 0, sellerID: world.people[0].id, expectedItem: .wood, expectedPrice: 11).get()
         let before = try JSONEncoder.visitorSorted.encode(engine.world)
-        #expect(failure(engine.visitorGive(itemID: item.id, residentID: world.people[2].id)) == .residentNotAtHome)
         #expect(engine.visitorBuy(marketID: market, stall: 1, sellerID: world.people[0].id, expectedItem: .wood, expectedPrice: 11) == .failure(.offerUnavailable))
         #expect(engine.visitorBuy(marketID: market, stall: 0, sellerID: world.people[0].id, expectedItem: .wood, expectedPrice: 10) == .failure(.offerUnavailable))
         #expect(failure(engine.visitorGive(itemID: -1, residentID: world.people[2].id)) == .itemNotFound)

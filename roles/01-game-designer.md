@@ -439,6 +439,8 @@ topic when referring to either. Neither historical decision is renumbered.
 
 | ID | Date | Decision | Replaces |
 |----|------|----------|----------|
+| D-536 | 2026-12-12 | In walk mode, holding the mouse button and moving the mouse left or right turns the visitor's view. | User decision; complements keyboard and on-screen controls. |
+| D-535 | 2026-12-12 | When the castle drawbridge is closed, there is a clickable lever on each side to open it. | User decision; complements D-523. |
 | D-534 | 2026-12-12 | Walk-around conversation text may use a small local AI model when the machine can run it; otherwise use the local example phrases. The game remains offline. | User decision; extends D-525. The AI generates conversation text, not game actions. |
 | D-533 | 2026-12-12 | A walk-around conversation ends automatically after five exchanges, or earlier when the player chooses Bye. | User decision. |
 | D-532 | 2026-12-12 | Closing a walk-around conversation always resumes game time, even if the game was paused before the conversation. | User decision. |

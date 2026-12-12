@@ -161,6 +161,8 @@ struct ContentView: View {
     @StateObject private var walk = WalkModeState()
     @State private var walkFieldOfView = 65.0
     @State private var walkResidentID: ID?
+    @State private var walkConversationResidentID: ID?
+    @State private var walkInteractionID: UUID?
     @State private var showSettings = false
     @State private var showGames = false
     @State private var confirmation: InWindowConfirmation?
@@ -170,6 +172,7 @@ struct ContentView: View {
     @FocusState private var villageNameFocused: Bool
 
     private var snapshot: WorldSnapshot { controller.snapshot }
+    private var walkInteractionActive: Bool { walkInteractionID != nil }
     private var hasBasePopup: Bool {
         showDetails || showWorkerDestination || showCastle || showQueen ||
             showQueenDestination || showGames || showSettings || walkResidentID != nil
@@ -344,6 +347,8 @@ struct ContentView: View {
         .onChange(of: controller.gameGeneration) { _, _ in
             walk.isActive = false
             walkResidentID = nil
+            walkConversationResidentID = nil
+            walkInteractionID = nil
             editingVillage = false
             villageError = nil
             selection = nil
@@ -398,6 +403,10 @@ struct ContentView: View {
                          onManualPan: stopFollowing, followWorkerID: followWorkerID, followQueen: followQueen,
                          walk: walk, walkFieldOfView: walkFieldOfView,
                          onWalkResident: { walkResidentID = $0 },
+                         onWalkResidentTooFar: {
+                             walk.showNotice(mapText("Loop eerst dichter naar deze inwoner.",
+                                                     "Walk closer to this resident first."))
+                         },
                          onWalkBuilding: openWalkBuilding,
                          onWalkCastleEntryFailure: { failure in
                              switch failure {
@@ -408,6 +417,36 @@ struct ContentView: View {
                                  walk.showNotice(mapText("Ga naar het begin van de ophaalbrug.",
                                                          "Go to the near end of the drawbridge."))
                              }
+                         },
+                         onWalkEntranceFailure: {
+                             walk.showNotice(mapText("Loop dichterbij en klik op de ingang.",
+                                                     "Walk closer and click the entrance."))
+                         },
+                         onOpenBridge: openBridgeFromLever,
+                         walkInteractionAllowed: walk.isActive && walk.castleRoom == nil &&
+                             walk.marketID == nil && walk.buildingID == nil && !hasPopup,
+                         beginWalkInteraction: {
+                             guard walk.isActive, walk.castleRoom == nil, walk.marketID == nil,
+                                   walk.buildingID == nil, !hasPopup,
+                                   !walkInteractionActive, !controller.snapshot.isGameOver,
+                                   controller.failure == nil, controller.persistenceError == nil else { return nil }
+                             let generation = controller.gameGeneration
+                             let wasPaused = controller.snapshot.isPaused
+                             if !wasPaused { controller.togglePause() }
+                             guard controller.gameGeneration == generation, controller.snapshot.isPaused,
+                                   !controller.snapshot.isGameOver else { return nil }
+                             let interactionID = UUID()
+                             walkInteractionID = interactionID
+                             return (controller.snapshot, {
+                                 DispatchQueue.main.async {
+                                     guard walkInteractionID == interactionID else { return }
+                                     walkInteractionID = nil
+                                     guard generation == controller.gameGeneration, !wasPaused,
+                                           controller.snapshot.isPaused, !controller.snapshot.isGameOver,
+                                           controller.failure == nil, controller.persistenceError == nil else { return }
+                                     controller.togglePause()
+                                 }
+                             })
                          })
                     .clipShape(RoundedRectangle(cornerRadius: 16))
                     .overlay(alignment: .bottomLeading) {
@@ -437,6 +476,16 @@ struct ContentView: View {
                                             fieldOfView: walkFieldOfView, walk: walk,
                                             dutch: preferences.language == .nl,
                                             selectResident: { walkResidentID = $0 })
+                        .overlay(alignment: .topLeading) {
+                            if room == .throneRoom && snapshot.castle.bridge == .closed {
+                                Button(action: openBridgeFromLever) {
+                                    Label(mapText("Hendel: open ophaalbrug", "Lever: open drawbridge"),
+                                          systemImage: "switch.2")
+                                }
+                                .disabled(hasPopup || walkInteractionActive)
+                                .padding(10)
+                            }
+                        }
                         .overlay(alignment: .bottomLeading) {
                             WalkControls(walk: walk, dutch: preferences.language == .nl,
                                          zoom: $walkFieldOfView, exit: exitWalk,
@@ -444,6 +493,55 @@ struct ContentView: View {
                                 .padding(10)
                         }
                 }
+                if let marketID = walk.marketID {
+                    WalkMarketInterior(controller: controller, walk: walk, marketID: marketID,
+                                       style: visualStyle, fieldOfView: walkFieldOfView,
+                                       generation: controller.gameGeneration)
+                        .id("\(controller.gameGeneration)-\(marketID)")
+                        .overlay(alignment: .bottomLeading) {
+                            WalkControls(walk: walk, dutch: preferences.language == .nl,
+                                         zoom: $walkFieldOfView, exit: exitWalk,
+                                         leaveBuilding: walk.leaveMarket)
+                                .padding(10)
+                        }
+                }
+                if let buildingID = walk.buildingID {
+                    WalkBuildingInterior(snapshot: snapshot, buildingID: buildingID, style: visualStyle,
+                                         fieldOfView: walkFieldOfView, inputEnabled: !hasPopup,
+                                         dutch: preferences.language == .nl, walk: walk,
+                                         selectResident: { walkResidentID = $0 })
+                        .id("\(controller.gameGeneration)-\(buildingID)")
+                        .overlay(alignment: .bottomLeading) {
+                            WalkControls(walk: walk, dutch: preferences.language == .nl,
+                                         zoom: $walkFieldOfView, exit: exitWalk,
+                                         leaveBuilding: walk.leaveBuilding)
+                                .padding(10)
+                        }
+                }
+                if walk.isActive {
+                    WalkBackpackButton(controller: controller)
+                        .disabled(walkInteractionActive)
+                        .padding(10)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                }
+            }
+        }
+    }
+
+    private func openBridgeFromLever() {
+        guard !hasPopup, !walkInteractionActive else { return }
+        switch controller.openCastleBridge(expectedGeneration: controller.gameGeneration) {
+        case .success:
+            break
+        case .unavailable:
+            if walk.isActive {
+                walk.showNotice(mapText("De ophaalbrug kan nu niet worden geopend.",
+                                        "The drawbridge cannot be opened now."))
+            }
+        case .saveFailed:
+            if walk.isActive {
+                walk.showNotice(mapText("De brug opent, maar opslaan is mislukt.",
+                                        "The bridge is opening, but saving failed."))
             }
         }
     }
@@ -457,6 +555,11 @@ struct ContentView: View {
                 return
             }
             walk.enterCastle()
+        } else if snapshot.buildings.contains(where: { $0.id == id && $0.type == .market }) {
+            walk.enterMarket(id)
+        } else if snapshot.houses.contains(where: { $0.id == id }) ||
+                    snapshot.buildings.contains(where: { $0.id == id }) {
+            walk.enterBuilding(id)
         } else {
             walk.showNotice(preferences.language == .nl
                 ? "Voor dit gebouw ontbreken nog echte kamerlocaties voor navigatie."
@@ -560,7 +663,7 @@ struct ContentView: View {
                             .accessibilityLabel("\(preferences.text("Snelheid")) \(Int(speed))×")
                             .accessibilityAddTraits(snapshot.speed == speed ? .isSelected : [])
                     }
-                    .disabled(walkResidentID != nil)
+                    .disabled(walkResidentID != nil || walkInteractionActive)
                 }
                 .fixedSize(horizontal: true, vertical: false)
             }
@@ -572,7 +675,7 @@ struct ContentView: View {
                     } label: {
                         Image(systemName: snapshot.isPaused ? "play.fill" : "pause.fill")
                     }
-                    .disabled(walkResidentID != nil)
+                    .disabled(walkResidentID != nil || walkInteractionActive)
                     .accessibilityLabel(preferences.text(snapshot.isPaused ? "Verder" : "Pauze"))
                     .help(preferences.text(snapshot.isPaused ? "Verder" : "Pauze"))
                     Slider(value: Binding(
@@ -598,7 +701,7 @@ struct ContentView: View {
                     .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.secondary.opacity(0.5)))
             }
             .buttonStyle(.plain)
-            .disabled(walkResidentID != nil)
+            .disabled(walkResidentID != nil || walkInteractionActive)
             .accessibilityLabel(preferences.text("Instellingen"))
             .help(preferences.text("Instellingen"))
             .frame(height: 46, alignment: .top)
@@ -656,6 +759,12 @@ struct ContentView: View {
                                        visitorName: preferences.visitorName,
                                        language: preferences.language,
                                        backend: conversationBackend(generation: controller.gameGeneration),
+                                       dialogueProvider: preferences.localDialogueProvider(),
+                                       onFinished: { result in
+                                           if let message = result.feedback(language: preferences.language) {
+                                               walk.showNotice(message)
+                                           }
+                                       },
                                        dismiss: { walkResidentID = nil })
                 .id(id)
         } else if showDetails {
@@ -868,6 +977,11 @@ struct ContentView: View {
 
     private func conversationBackend(generation: Int) -> WalkAroundConversationBackend {
         WalkAroundConversationBackend(
+            giftItems: {
+                guard generation == controller.gameGeneration, walk.isActive,
+                      controller.visitorCommerceAvailable else { return [] }
+                return controller.visitorInventory ?? []
+            },
             begin: { id in
                 guard generation == controller.gameGeneration, walk.isActive,
                       !controller.snapshot.isGameOver, controller.failure == nil,
@@ -876,17 +990,38 @@ struct ContentView: View {
                           $0.id == id && !$0.isDead &&
                           ($0.position != nil ||
                            (walk.castleRoom != nil &&
-                            $0.insideBuildingID == controller.snapshot.castle.id))
+                            $0.insideBuildingID == controller.snapshot.castle.id) ||
+                           (walk.buildingID != nil && $0.insideBuildingID == walk.buildingID))
                       }) else { return false }
                 if !controller.snapshot.isPaused { controller.togglePause() }
-                return controller.snapshot.isPaused
+                guard controller.snapshot.isPaused, !controller.snapshot.isGameOver else { return false }
+                walkConversationResidentID = id
+                return true
             },
-            finish: { _, _ in
-                guard generation == controller.gameGeneration else {
+            finish: { id, order in
+                guard generation == controller.gameGeneration, walkConversationResidentID == id else {
+                    return .init(clockResumed: false, order: .unavailable)
+                }
+                defer { walkConversationResidentID = nil }
+                guard !controller.snapshot.isGameOver, controller.failure == nil,
+                      controller.persistenceError == nil else {
                     return .init(clockResumed: false, order: .unavailable)
                 }
                 if controller.snapshot.isPaused { controller.togglePause() }
-                return .init(clockResumed: !controller.snapshot.isPaused, order: .notRequested)
+                let resumed = !controller.snapshot.isPaused
+                guard resumed else { return .init(clockResumed: false, order: .unavailable) }
+                switch order {
+                case .none:
+                    return .init(clockResumed: true, order: .notRequested)
+                case .some(.giveItem(let itemID)):
+                    let result = controller.visitorGive(itemID: itemID, residentID: id,
+                                                        expectedGeneration: generation,
+                                                        currentResidentID: { walkConversationResidentID })
+                    return .init(clockResumed: true,
+                                 order: WalkCommerceText.orderResult(result, language: preferences.language))
+                case .some(.goHome), .some(.work):
+                    return .init(clockResumed: true, order: .unavailable)
+                }
             })
     }
 
@@ -1087,6 +1222,7 @@ struct SettingsSheet: View {
             VStack(alignment: .leading, spacing: 14) {
             Text(preferences.text(Section.game.title)).font(.headline)
             WalkVisitorSettings()
+            LocalDialogueSettingsView()
             QueenStrictnessSlider(controller: controller)
             Text(preferences.text("General risk"))
             RiskSlider(value: controller.snapshot.generalRiskLevel, label: preferences.text("General risk"), enabled: controller.canEditRisk) {

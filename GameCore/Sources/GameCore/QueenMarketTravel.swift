@@ -1,6 +1,14 @@
 import Foundation
 
 extension GameEngine {
+    /// D-535: a lever requests opening only while the bridge is closed.
+    @discardableResult
+    public func openCastleBridge() -> Bool {
+        guard !world.gameOver, world.failure == nil, world.castleBridge.state == .closed else { return false }
+        triggerCastleBridge()
+        return true
+    }
+
     func advanceJester() {
         guard world.minute >= Balance.queenBreakfastMinute, world.minute < Balance.queenBedtimeMinute else { return }
         let elapsed = world.minute - Balance.queenBreakfastMinute

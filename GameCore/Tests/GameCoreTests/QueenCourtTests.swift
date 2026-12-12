@@ -98,6 +98,41 @@ import Testing
         #expect(restored.snapshot.castle.bridge == .closed)
     }
 
+    @Test func manualBridgeOpeningUsesExistingTimerAndPersists() throws {
+        let engine = GameEngine(seed: 42)
+        engine.world.minute = 500
+        #expect(engine.openCastleBridge())
+        #expect(engine.snapshot.castle.bridge == .opening)
+        #expect(!engine.openCastleBridge())
+        let loaded = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world)))
+        #expect(loaded.snapshot.castle.bridge == .opening)
+        loaded.world.minute = 501
+        loaded.advanceCastleBridge()
+        #expect(loaded.snapshot.castle.bridge == .open)
+        #expect(loaded.snapshot.castle.bridgeMinutesLeft == 60)
+        #expect(!loaded.openCastleBridge())
+        #expect(loaded.snapshot.castle.bridgeMinutesLeft == 60)
+        loaded.world.minute = 561
+        loaded.advanceCastleBridge()
+        #expect(loaded.snapshot.castle.bridge == .closing)
+        #expect(!loaded.openCastleBridge())
+        loaded.world.minute = 562
+        loaded.advanceCastleBridge()
+        #expect(loaded.snapshot.castle.bridge == .closed)
+        #expect(loaded.openCastleBridge())
+    }
+
+    @Test func manualBridgeOpeningRejectsTerminalAndFailedGames() {
+        let engine = GameEngine(seed: 42)
+        engine.world.gameOver = true
+        #expect(!engine.openCastleBridge())
+        #expect(engine.snapshot.castle.bridge == .closed)
+        engine.world.gameOver = false
+        engine.world.simulationError = "test failure"
+        #expect(!engine.openCastleBridge())
+        #expect(engine.snapshot.castle.bridge == .closed)
+    }
+
     @Test func queenWaitsAtBridgeUntilOpen() throws {
         let engine = GameEngine(seed: 42)
         let home = engine.world.main.position

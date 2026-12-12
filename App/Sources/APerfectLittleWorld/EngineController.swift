@@ -3,6 +3,13 @@ import Combine
 import GameCore
 import Persistence
 
+enum WalkCommerceFailure: Error {
+    case contextChanged
+    case unavailable
+    case engine(VisitorCommerceError)
+    case saveFailed
+}
+
 @MainActor
 final class EngineController: ObservableObject {
     @Published private(set) var snapshot: WorldSnapshot
@@ -152,6 +159,104 @@ final class EngineController: ObservableObject {
 
     var canEditRisk: Bool { canEditGame }
     var canRenameVillage: Bool { canEditGame }
+
+    func openCastleBridge(expectedGeneration: Int) -> BridgeOpenResult {
+        guard expectedGeneration == gameGeneration, canEditGame, !clockSuspended, let engine else {
+            return .unavailable
+        }
+        tick()
+        guard expectedGeneration == gameGeneration, canEditGame, !clockSuspended,
+              engine.openCastleBridge() else { return .unavailable }
+        snapshot = engine.snapshot
+        publishState()
+        return saveGame() ? .success : .saveFailed
+    }
+
+    enum BridgeOpenResult {
+        case success, unavailable, saveFailed
+    }
+
+    // Visitor inventory is engine-owned and saved in World, not in preferences.
+    // Do not turn a nil legacy inventory into an empty one without explicit consent.
+    var visitorInventory: [VisitorItem]? { engine?.visitorInventory }
+    var visitorCommerceAvailable: Bool {
+        canEditGame && !clockSuspended && saveRoot != nil && store != nil && activeGameID != nil
+    }
+
+    func visitorMarketOffers(marketID: ID, expectedGeneration: Int,
+                             currentMarketID: () -> ID?) -> Result<[VisitorMarketOffer], WalkCommerceFailure> {
+        guard expectedGeneration == gameGeneration, currentMarketID() == marketID else {
+            return .failure(.contextChanged)
+        }
+        guard visitorCommerceAvailable, let engine else { return .failure(.unavailable) }
+        return engine.visitorMarketOffers(marketID: marketID).mapError { .engine($0) }
+    }
+
+    func initializeVisitorInventory(expectedGeneration: Int,
+                                    contextIsValid: () -> Bool) -> Result<Void, WalkCommerceFailure> {
+        guard expectedGeneration == gameGeneration, contextIsValid() else { return .failure(.contextChanged) }
+        guard visitorCommerceAvailable, let engine else { return .failure(.unavailable) }
+        tick()
+        guard expectedGeneration == gameGeneration, contextIsValid() else { return .failure(.contextChanged) }
+        guard visitorCommerceAvailable else { return .failure(.unavailable) }
+        switch engine.initializeLegacyVisitorInventory() {
+        case .failure(let error): return .failure(.engine(error))
+        case .success: return finishVisitorCommerceMutation()
+        }
+    }
+
+    func visitorBuy(_ offer: VisitorMarketOffer, marketID: ID, expectedGeneration: Int,
+                    currentMarketID: () -> ID?, expectedDay: Int? = nil) -> Result<Void, WalkCommerceFailure> {
+        guard offer.marketID == marketID, expectedGeneration == gameGeneration,
+              currentMarketID() == marketID else { return .failure(.contextChanged) }
+        guard visitorCommerceAvailable, let engine else { return .failure(.unavailable) }
+        let offerDay = expectedDay ?? snapshot.day
+        tick()
+        guard expectedGeneration == gameGeneration, currentMarketID() == marketID else {
+            return .failure(.contextChanged)
+        }
+        guard visitorCommerceAvailable else { return .failure(.unavailable) }
+        guard offerDay == snapshot.day else { return .failure(.engine(.offerUnavailable)) }
+        switch engine.visitorMarketOffers(marketID: marketID) {
+        case .failure(let error):
+            return .failure(.engine(error))
+        case .success(let offers):
+            guard offers.contains(offer) else { return .failure(.engine(.offerUnavailable)) }
+        }
+        switch engine.visitorBuy(marketID: marketID, stall: offer.stall, sellerID: offer.sellerID,
+                                 expectedItem: offer.item, expectedPrice: offer.price) {
+        case .failure(let error): return .failure(.engine(error))
+        case .success: return finishVisitorCommerceMutation()
+        }
+    }
+
+    /// Call only as the conversation's selected gift order takes effect on close.
+    func visitorGive(itemID: ID, residentID: ID, expectedGeneration: Int,
+                     currentResidentID: () -> ID?) -> Result<Void, WalkCommerceFailure> {
+        guard expectedGeneration == gameGeneration, currentResidentID() == residentID else {
+            return .failure(.contextChanged)
+        }
+        guard visitorCommerceAvailable, let engine else { return .failure(.unavailable) }
+        tick()
+        guard expectedGeneration == gameGeneration, currentResidentID() == residentID else {
+            return .failure(.contextChanged)
+        }
+        guard visitorCommerceAvailable else { return .failure(.unavailable) }
+        switch engine.visitorGive(itemID: itemID, residentID: residentID) {
+        case .failure(let error): return .failure(.engine(error))
+        case .success: return finishVisitorCommerceMutation()
+        }
+    }
+
+    private func finishVisitorCommerceMutation() -> Result<Void, WalkCommerceFailure> {
+        guard let engine else { return .failure(.unavailable) }
+        snapshot = engine.snapshot
+        ingest(snapshot.newEvents)
+        publishState()
+        // A failed save does not undo an already-applied engine mutation. The
+        // caller must display this distinctly and must not retry the action.
+        return saveGame() ? .success(()) : .failure(.saveFailed)
+    }
 
     func setFarmType(buildingID: ID, type: FarmType) -> EditResult {
         guard canEditGame, let engine else { return .unavailable }

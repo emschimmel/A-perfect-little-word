@@ -118,9 +118,9 @@ The map:
   stones and pulled themed house shrubs inside the house cell; the user reports
   the broader issue persists and it must be checked in the running app. Real
   gatherable positions are not altered.
-- ⬜ Walk around: the visitor replaces D-517's player-controlled resident
-  (D-524). Movement, interactions and task eligibility remain unimplemented;
-  see Walk mode below.
+- 🟡 Walk around: the visitor replaces D-517's player-controlled resident
+  (D-524). Movement, market access and some interactions are connected;
+  interiors, instructions and verification remain incomplete. See Walk mode.
 - 🟡 D-515: a household chooses indoor or garden dinner randomly in suitable
   weather. The v22 snapshot identifies residents who received a meal and are
   actually home; the house view and available map gardens place them at the
@@ -306,26 +306,241 @@ Walk mode:
   orders take effect when the conversation closes and game time resumes.
   D-532: conversations resume time when closed, even if it was paused before.
   D-533: conversations end after five exchanges or earlier via Bye.
+  D-535: a clickable lever on each side opens the closed castle drawbridge.
+  D-536: drag left or right with the mouse button held to look around in walk mode.
   🟡 In progress: an outdoor first-person camera, visitor settings, controls
   and a resident conversation screen with example phrases are connected.
   Collision, movement and the conversation clock still need window checks.
   An initial first-person castle interior and room navigation are being
   integrated; entry checks the open bridge and proximity, but physical bridge
-  crossing and running-window checks remain open. Other
-  interiors, instructions, purchases, inventory and animal/playground
-  interactions are not connected. Local model integration and resource checks
-  remain under development. Engine-only commerce groundwork can purchase actual
-  market stock into a saved visitor inventory and give items to residents at
-  home; giving elsewhere and UI integration remain open. This is not yet a
-  complete walk mode.
-  I need a new feature.
-  Next to the streetview button on the map I want an option called "Walk around".
-  When you click on it, the game speed will always be 1x, no higher options will be available. There will be a puppet on the center of the map that shows the map in first person view perspective.
-  The puppet needs to be controlled with the arrow keys to walk. So I also want to have control buttons on the bottom left side of the map so that the puppet can move and turn these buttons will be above the zoom slider.
-  When the button was clicked the button will change in "Back to the map". During the "walk around" mode, the current streetview and turn map and reset buttons are gone. the box with the controls will be a neat aligned box a lot smaller than the normal mode.
-  Since other puppets are also supposed to walk around doing there things, we need to be able to click on them. when we do there will be a random conversation, during this conversation the time will be on pauze until the conversation automatically ends roughly after 5 times back and forth or when pressing the "bye" button in the chat (maybe we can use a chatbot for it to give random interactions). The user can give the puppets instructions during this conversation, like go home, or work as a ... etc. When given these kind of instructions, the other puppet will drop what he is doing and do that action. he will loose the income of the day because that. If he must work somewhere else, that income will be his income instead. If he had sold something on the market, he will still have those items and money in his inventory till the next time he comes home. This behaviour may trigger that he misses dinner. He is excused for the day and will simply eat as soon as he comes home.
-  When the user clicks on a building, they will go inside the building also in first person view mode and also will be able to use stairs and doors to go to different rooms. Also in here, they can click on puppets and have a random conversation.
-  When they click on the market to interact with it, they can also interact with the stands by clicking on it. When they do they will be able to buy things with an unlimited amount of money. If they buy things, those will be in there inventory (for this they have a backpack icon on the right bottom corner of there view that only appears if they have items).
-  When they have items in there backpack they can deside to click on another puppet anywhere on the map, now instead of having a random conversation, they also get the option to give an item to them. If they use that option, a popup will appear so they can select the item they will give to them.
-  When the puppet clicks on an animal, the game will pauze and a little animation will be shown (2 seoncds). If it is a mouse or wildlife, they will run away. If it is a cat, the cat does a playfull interaction. If it is a chicken, the chicken will flap his wings, or any other fun interaction.
-  When the puppet decides to interact with a playground object, the game will pauze and a little animation will be shown (2 seoncds) of the puppet interacting with the object they clicked on.
+  crossing and running-window checks remain open. A first-person market scene
+  now connects reachable stalls to purchases, and the backpack and gifts are
+  connected. Outdoor animal and playground animations are connected with a
+  temporary clock pause. These integrations still need running-window checks.
+  House, school, workplace, farm and coop scenes are now connected in first
+  person, including house/school floors and the animal-farm barn; they still
+  need window checks and complete entrance/room navigation. Resident
+  instructions are not connected.
+  Settings now allow selecting a local model
+  and runtime for conversation text, with example fallback; real model and
+  window checks remain open. The commerce engine purchases actual market stock
+  into a saved visitor inventory and gives items to
+  residents at home or in transit. Gift delivery, moves, death and reload have
+  focused engine coverage; end-to-end commerce checks remain open. This is not
+  yet a complete walk mode.
+
+### Walk-around feature: detailed delivery checklist
+
+Status: ⬜ not started or not established; 🟡 partly built, being built, or
+built but still needing integration/verification; ✅ finished and verified;
+⚠️ blocked by a specific unresolved decision or dependency. This is a
+snapshot of progress, not an acceptance claim. Lines are in dependency order:
+tasks within a phase can run in parallel where they do not depend on one
+another. The user's original feature description follows the checklist.
+
+#### 1. Requirements and foundations
+
+- [x] ✅ Establish that the player is a separate visitor, not a resident (D-524).
+- [x] ✅ Record visitor customization, conversation timing, instruction timing,
+  fallback behavior and the offline model decision (D-525–D-534).
+- [ ] 🟡 Reconcile the remaining applicable D-517 rules with the separate
+  visitor, including movement, bridge access and pause behavior.
+- [ ] 🟡 Trace each requested interaction to the engine data and the scene
+  objects it needs; distinguish real resident locations from illustrative rooms.
+- [ ] 🟡 Define typed interfaces for visitor input, interactions, engine
+  actions, errors and clock control, without giving the model control of rules.
+- [ ] ⬜ Resolve any remaining rule conflicts that actually prevent safe
+  implementation; record decisions rather than silently inventing them.
+- [ ] 🟡 Keep the feature offline, compatible with macOS 14 and buildable with
+  Command Line Tools, without overwriting existing games or app bundles.
+
+#### 2. Visitor identity and settings
+
+- [ ] 🟡 Store a separate visitor name and validate nonempty names of at most
+  20 user-perceived characters.
+- [ ] 🟡 Provide visitor sex, skin, hair and clothing choices in settings.
+- [ ] ⬜ Show the chosen appearance wherever the visitor's body or reflection
+  is visible, including interaction animations.
+- [ ] 🟡 Restore settings after app restart and apply the existing new-game
+  reset rule; check switching games does not leak inappropriate state.
+- [ ] ⬜ Check labels, validation and layout in Dutch and English.
+
+#### 3. Outdoor first-person movement and map controls
+
+- [ ] 🟡 Add Walk around beside Street view and Back to the map while walking.
+- [ ] 🟡 Start the separate visitor at a safe position near the map centre.
+- [ ] 🟡 Set a first-person perspective and preserve the original map camera
+  when leaving walk mode.
+- [ ] 🟡 Move forward and backward and turn with arrow keys or WASD, including
+  held-key behavior and keyboard focus after closing an overlay.
+- [ ] 🟡 Drag left or right with the mouse button held to look around in outdoor
+  and indoor walk scenes; preserve clicks and block input behind overlays (D-536).
+- [ ] 🟡 Provide compact, aligned on-screen movement and turn buttons above
+  the zoom control, with accessible labels.
+- [ ] 🟡 Hide the normal Street view, map rotation and reset controls in walk
+  mode; restore them when returning to the map.
+- [ ] 🟡 Force 1× speed during walk mode and prevent choosing higher speeds.
+- [ ] ⬜ Match visitor walking speed to the decided movement behavior, including
+  key repeat and on-screen controls; check movement while paused.
+- [ ] 🟡 Prevent walking through buildings and scenery; check actual visible
+  geometry, narrow passages and collisions after the scene refreshes.
+- [ ] 🟡 Prevent walking through water without trapping the visitor on dry land.
+- [ ] ⬜ Allow physical crossing of the castle drawbridge only when fully open;
+  handle closing or opening while the visitor approaches or crosses.
+- [ ] 🟡 Provide a clickable opening lever on both sides of the closed
+  drawbridge (D-535); validate engine state and save behavior.
+- [ ] ⬜ Check entry, return to map, tab changes, game switching and game over
+  cannot leave the wrong camera, speed, focus or interaction state behind.
+
+#### 4. Building interiors and navigation
+
+- [ ] 🟡 Detect the actual clicked building and require an appropriate reachable
+  entrance rather than entering through a distant wall or another object.
+- [ ] 🟡 Enter the castle only when its bridge is fully open; complete physical
+  crossing instead of the current bank-side shortcut.
+- [ ] 🟡 Display castle rooms in first person with walls and furniture; keep
+  collision and camera position stable during snapshot updates.
+- [ ] 🟡 Navigate the castle's actual room links via visible doors and stairs;
+  do not click through walls or select an obscured door.
+- [ ] 🟡 Enter houses and navigate their available floors, doors and rooms;
+  first-person floors and garden are connected, pending window checks.
+- [ ] 🟡 Enter school and navigate classrooms, floors and exits; first-person
+  floors and the schoolyard are connected, pending window checks.
+- [ ] 🟡 Enter gathering offices and navigate their available rooms and exits;
+  connected to the existing interior scenes, pending window checks.
+- [ ] 🟡 Enter workshops and navigate their available rooms and exits;
+  connected to the existing interior scenes, pending window checks.
+- [ ] 🟡 Enter plant and animal farms and navigate their available areas;
+  pasture and barn transitions are connected, pending window checks.
+- [ ] 🟡 Enter chicken coops and navigate their available areas and exits;
+  connected to the existing coop interior, pending window checks.
+- [ ] 🟡 Enter markets and reach their actual stands; the first-person market
+  and reachable stand selection are connected, pending running-window checks.
+- [ ] 🟡 Return to the parked outdoor visitor position; floor and barn
+  transitions select a free interior position. Check entrances, collisions and
+  scene changes in the running app.
+- [ ] 🟡 Show and select only residents actually present in a building; where
+  exact rooms are unavailable, clearly distinguish illustrative placement.
+- [ ] ⬜ Make indoor movement, keyboard focus, doors, stairs and occupant
+  selection work consistently at different window sizes and camera angles.
+
+#### 5. Conversations and local dialogue
+
+- [ ] 🟡 Select an actual visible resident outdoors and a resident actually
+  present indoors, without selecting someone behind another object.
+- [ ] 🟡 Pause the simulation as the conversation opens, including when a
+  resident disappears, the game ends or the user changes games.
+- [ ] 🟡 Display the visitor and resident names and the conversation in the
+  selected language.
+- [ ] 🟡 Supply varied offline example exchanges when no usable model is present.
+- [ ] 🟡 Stop after five exchanges or Bye; close the conversation and resume
+  time even if it was paused before opening (D-532/D-533).
+- [ ] 🟡 Cancel pending text generation on dismissal; a late response must not
+  reopen the conversation or change game state.
+- [ ] 🟡 Allow deliberate configuration of a locally installed compatible
+  runtime and model; do not download either during gameplay.
+- [ ] 🟡 Connect local model output to conversation text only, not game actions.
+- [ ] 🟡 Bound runtime, memory use and generated output; stop on error, timeout
+  or memory pressure and fall back to examples with a useful diagnostic.
+- [ ] ⬜ Verify actual Dutch and English output, responsiveness and fallback;
+  do not claim the model fits the 4 GB laptop without measuring it there.
+- [ ] ⬜ Verify all conversation close paths, pause/resume and simultaneous
+  settings, game-switch and game-over events in the running app.
+
+#### 6. Resident instructions and their consequences
+
+- [ ] 🟡 Model an instruction separately from dialogue and defer applying it
+  until the conversation closes and time resumes.
+- [ ] 🟡 Implement sending a resident home for all applicable states; the
+  existing engine method covers only a restricted daytime subset.
+- [ ] ⬜ Offer and validate the requested work choices using existing skills,
+  workplace capacity, routes, inputs and other simulation eligibility rules.
+- [ ] 🟡 Interrupt an existing journey safely, including a resident partway
+  along an edge and delayed movement; the limited go-home engine action covers
+  some cases, but general work instructions are still missing.
+- [ ] ⬜ Interrupt each relevant activity safely: gathering, farming, hunting,
+  crafting, selling, construction, teaching, study and errands.
+- [ ] ⬜ Release market reservations and handle carried goods, ingredients,
+  tools, construction and other in-progress commitments without duplication.
+- [ ] ⬜ Remove the interrupted day's previous income as requested and apply
+  the new work's income only where actually earned.
+- [ ] ⬜ Keep sold goods, purchases and proceeds in transit until arrival home;
+  handle moving house, death, save and reload consistently.
+- [ ] 🟡 Allow an instruction to cause a late dinner without treating the
+  resident as absent without excuse; the limited go-home engine action supports
+  delayed arrival and has focused coverage, but other instructions remain.
+- [ ] ⬜ For an impossible order, interrupt the current activity and select an
+  alternative through existing autonomous choices (D-527–D-530).
+- [ ] ⬜ Tell the player why the requested task could not be done and which
+  actual alternative the resident selected.
+- [ ] ⬜ Connect instruction controls and engine results to the conversation;
+  never show success for an unsupported or failed order.
+- [ ] ⬜ Verify instructions around midnight, meals, game over, resident death,
+  missing workplaces, unreachable destinations and persistence failures.
+
+#### 7. Market, backpack and gifts
+
+- [ ] 🟡 Keep a separate visitor inventory in saved game state; safely handle
+  older games that predate the inventory.
+- [ ] 🟡 Represent the actual goods offered by each real market stall, seller,
+  quantity and price; do not create decorative goods to sell.
+- [ ] 🟡 Purchase an available item using the visitor's unlimited funds, update
+  stall stock and account for the actual seller's proceeds.
+- [ ] 🟡 Protect a purchase against a changed or sold-out offer and prevent
+  negative stock, overflow, duplicate items or lost money.
+- [ ] 🟡 Connect clicking a reachable stand to its purchase interface; show
+  unavailable and closed markets accurately. Connected; window checks remain.
+- [ ] 🟡 Show the backpack at bottom right only while it contains items;
+  connected, pending window verification.
+- [ ] 🟡 Show localized item names and quantities and let the visitor select
+  one item to give from a resident conversation; connected, pending end-to-end
+  verification.
+- [ ] 🟡 Transfer a selected item to the actual recipient; the engine supports
+  residents at home and elsewhere, and the conversation UI is connected.
+- [ ] 🟡 Preserve gifted items across arrival home, moves, death, saving and
+  loading; focused engine tests cover these cases, while app integration and
+  real-save checks remain open.
+- [ ] 🟡 Save completed transactions and present persistence or action errors
+  without silently pretending the purchase or gift succeeded; connected,
+  pending end-to-end error-path checks.
+- [ ] ⬜ Verify all item types, multiple markets, empty backpacks, repeat clicks,
+  seller departure and save/reload.
+
+#### 8. Animal and playground interactions
+
+- [ ] 🟡 Select actual nearby cats, mice, chickens and wildlife without hitting
+  an animal behind another object or inventing an animal; connected, pending
+  window checks.
+- [ ] 🟡 Pause the game and show a roughly two-second playful cat interaction.
+- [ ] 🟡 Pause the game and show a roughly two-second chicken wing-flap or
+  other playful interaction.
+- [ ] 🟡 Pause the game and show mice and wildlife running away visually without
+  silently changing simulation routes or positions.
+- [ ] 🟡 Select each reachable playground object and show the visitor interacting
+  with that specific object for roughly two seconds.
+- [ ] 🟡 Restore the correct clock and input state after completion,
+  cancellation, game switch or game over; prevent overlapping interactions.
+  Connected with generation-aware restoration; window checks remain.
+- [ ] ⬜ Check animation visibility, accessibility, speed and pause behavior
+  in the running app.
+
+#### 9. Integration, persistence and acceptance
+
+- [ ] 🟡 Update the engine/UI contract and schema, mock data and feasibility
+  notes if new snapshot data is required; maintain older-save compatibility.
+- [ ] ⬜ Integrate all separately built screens, controls and engine calls;
+  remove placeholders only when the corresponding action really works.
+- [ ] ⬜ Verify new games, existing games, quit/relaunch and game switching,
+  including visitor settings, orders and every backpack item.
+- [ ] ⬜ Run focused engine and persistence checks for all changed behaviors,
+  deterministic replay and transaction failures.
+- [ ] ⬜ Build the integrated app without overwriting the user's existing bundle
+  or games; resolve feature-caused build failures.
+- [ ] ⬜ Run a separate review game in the app and check every building type,
+  camera control, dialogue, instruction, trade, gift and animation.
+- [ ] ⬜ Check Dutch and English, small and large windows, pause/speed changes,
+  inaccessible targets and error messages.
+- [ ] ⬜ Update the QA scenarios and mark individual checklist lines ✅ only
+  after their actual behavior has been verified.
+- [ ] ⬜ Mark the feature complete only when all requested interactions and
+  the end-to-end checks above are complete; record any remaining blocker.

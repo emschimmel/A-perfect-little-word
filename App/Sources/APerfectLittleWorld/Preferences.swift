@@ -16,6 +16,16 @@ final class Preferences: ObservableObject {
     @Published var visitorSkin: VisitorSkin { didSet { defaults.set(visitorSkin.rawValue, forKey: "visitorSkin") } }
     @Published var visitorHair: VisitorHair { didSet { defaults.set(visitorHair.rawValue, forKey: "visitorHair") } }
     @Published var visitorClothes: VisitorClothes { didSet { defaults.set(visitorClothes.rawValue, forKey: "visitorClothes") } }
+    @Published var localDialogueEnabled: Bool {
+        didSet { defaults.set(localDialogueEnabled, forKey: "localDialogueEnabled") }
+    }
+    @Published var localDialogueRuntime: String {
+        didSet { defaults.set(localDialogueRuntime, forKey: "localDialogueRuntime") }
+    }
+    @Published var localDialogueModel: String {
+        didSet { defaults.set(localDialogueModel, forKey: "localDialogueModel") }
+    }
+    @Published var localDialogueDiagnostic = ""
     var nameLanguage: NameLanguage { language == .nl ? .dutch : .english }
     @Published private(set) var disabled: Set<String>
     @Published private(set) var overrides: [String: String]
@@ -31,8 +41,42 @@ final class Preferences: ObservableObject {
         visitorSkin = VisitorSkin(rawValue: defaults.string(forKey: "visitorSkin") ?? "") ?? .medium
         visitorHair = VisitorHair(rawValue: defaults.string(forKey: "visitorHair") ?? "") ?? .brown
         visitorClothes = VisitorClothes(rawValue: defaults.string(forKey: "visitorClothes") ?? "") ?? .blue
+        localDialogueEnabled = defaults.bool(forKey: "localDialogueEnabled")
+        localDialogueRuntime = defaults.string(forKey: "localDialogueRuntime") ?? ""
+        localDialogueModel = defaults.string(forKey: "localDialogueModel") ?? ""
         disabled = Set(defaults.stringArray(forKey: "eventDisabled") ?? [])
         overrides = defaults.dictionary(forKey: "eventSeverity") as? [String: String] ?? [:]
+    }
+    func localDialogueProvider() -> WalkAroundDialogueProvider? {
+        guard localDialogueEnabled else { return nil }
+        guard !localDialogueRuntime.isEmpty, !localDialogueModel.isEmpty else {
+            return nil
+        }
+        let adapter = LocalLlamaDialogue(
+            configuration: .init(executable: URL(fileURLWithPath: localDialogueRuntime),
+                                 model: URL(fileURLWithPath: localDialogueModel)),
+            diagnostic: { [weak self] message in self?.localDialogueDiagnostic = message })
+        return adapter.provider
+    }
+    var localDialogueStatus: String {
+        guard localDialogueEnabled else { return "Local model disabled; using examples." }
+        guard !localDialogueRuntime.isEmpty, !localDialogueModel.isEmpty else {
+            return "Select both a trusted runtime and a local GGUF; using examples."
+        }
+        return localDialogueDiagnostic.isEmpty
+            ? "Local model selected; compatibility is checked when generating."
+            : localDialogueDiagnostic
+    }
+    func checkLocalDialogueConfiguration() {
+        guard !localDialogueRuntime.isEmpty, !localDialogueModel.isEmpty else {
+            localDialogueDiagnostic = "Select both a trusted runtime and a local GGUF; using examples."
+            return
+        }
+        let adapter = LocalLlamaDialogue(
+            configuration: .init(executable: URL(fileURLWithPath: localDialogueRuntime),
+                                 model: URL(fileURLWithPath: localDialogueModel)),
+            diagnostic: { _ in })
+        localDialogueDiagnostic = adapter.configurationDiagnostic()
     }
     func setVisitorName(_ name: String) -> Bool {
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, name.count <= 20 else { return false }

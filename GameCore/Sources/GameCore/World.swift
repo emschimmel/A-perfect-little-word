@@ -19,6 +19,9 @@ public struct World: Codable, Sendable {
         // D-531: suppress the automatic shopping errand on arrival after an
         // explicitly requested home journey. Optional for older saved worlds.
         var visitorReturningHome: Bool? = nil
+        // D-531: an interrupted resident may need a deferred evening meal;
+        // nil in older saves.
+        var visitorDeferredDinnerDay: Int? = nil
         var carriedResource: ResourceKind? = nil
         var carriedAmount = 0
         var carriedTools: [ToolKind] = []
@@ -28,6 +31,9 @@ public struct World: Codable, Sendable {
         var carriedCraftStone: Int? = nil
         var carriedFarmItems: [FarmItem]? = nil
         var carriedProducts: [ProductSalesDay.Amount]? = nil
+        // D-364: visitor gifts remain separately typed and identified in transit.
+        // Missing in older worlds means there were no tracked carried gifts.
+        var carriedVisitorGifts: [VisitorItem]? = nil
         var collectedToday = 0
         var collectedKind: WorkRules.ObjectKind? = nil
         var workedToday = false
