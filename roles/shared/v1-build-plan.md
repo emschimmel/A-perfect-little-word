@@ -10,7 +10,26 @@ unverified and blocked items count as zero. Each checklist item has equal
 weight, regardless of its size, so these percentages are **not estimates of
 effort, playable features or the whole game's completion**.
 
-<!-- CHECKLIST PROGRESS -->
+| Checklist | Completed / total | Completed |
+|-----------|------------------:|----------:|
+| Royal carriage and stable | 1 / 9 | 11.1% |
+| Immigration | 1 / 8 | 12.5% |
+| Telephone booths | 1 / 6 | 16.7% |
+| Walk: requirements and foundations | 2 / 7 | 28.6% |
+| Walk: visitor identity and settings | 0 / 5 | 0.0% |
+| Walk: outdoor movement and map controls | 4 / 14 | 28.6% |
+| Walk: building interiors and navigation | 0 / 14 | 0.0% |
+| Walk: conversations and local dialogue | 0 / 11 | 0.0% |
+| Walk: resident instructions | 0 / 13 | 0.0% |
+| Walk: market, backpack and gifts | 0 / 11 | 0.0% |
+| Walk: animal and playground interactions | 2 / 7 | 28.6% |
+| Walk: integration, persistence and acceptance | 0 / 9 | 0.0% |
+| **Walk checklist subtotal** | **8 / 91** | **8.8%** |
+| **All four checklists** | **11 / 114** | **9.6%** |
+
+Several items at 0% have substantial partial implementation; see their 🟡
+statuses below. Recorded decisions count as completed checklist items, not as
+implemented gameplay. The subtotal is included in, not added to, the total.
 
 **Other v1 work:** prerequisites and build tooling exist; engine, persistence,
 front-end, integration and balance still have open work and do not have a
@@ -96,12 +115,18 @@ save roots. Never delete or overwrite the user's games to prepare a review.
 - [ ] ⬜ Verify placement, adult filtering, interrupted calls, game switching,
   death, pause/resume and both languages in the integrated app.
 
+**Spec follow-up:** D-546–D-549 are recorded in the designer log, but the
+immigration and telephone requirements have not yet been incorporated into
+the relevant element specs. D-550 is recorded in the castle and travel specs;
+its open route and keeper details remain open. Update the contract and
+feasibility documentation only when an actual interface is decided and added.
+
 - ⚠️ D-522 pregnancy implementation is incomplete: partial v25 snapshot and
   model changes do not yet implement pregnancy, reserved housing, birth or
   work restrictions. The UI now handles `BirthBlocker.allWomenPregnant` so
   the app can compile, but this does not implement pregnancy. Complete and
   test the engine, contract, mock and UI together before relying on or
-  shipping this state; use only isolated saves for visual inspection.
+  shipping this state; do not put existing saves at risk.
 - 🟡 The historical GameCore run included 100-day soaks, but those results do
   not validate food survival or balance because farm functionality was
   incomplete. Re-run the checks against the completed farm implementation.
@@ -390,8 +415,10 @@ Walk mode:
   focused engine coverage; end-to-end commerce checks remain open. Timed resource
   gathering is connected to the engine and backpack, with cancellation and
   contested-object handling; its live interaction and save recovery need checks.
-  This is not
-  yet a complete walk mode.
+  The school bell/teacher reaction, workbench crafting, third-person view,
+  jumping, swimming and recessed water remain unimplemented; exits, indoor
+  person selection, playground use and the requested building materials need
+  fixes or verification. This is not yet a complete walk mode.
 
 ### Walk-around feature: detailed delivery checklist
 
@@ -400,7 +427,7 @@ built but still needing integration/verification; ✅ finished and verified;
 ⚠️ blocked by a specific unresolved decision or dependency. This is a
 snapshot of progress, not an acceptance claim. Lines are in dependency order:
 tasks within a phase can run in parallel where they do not depend on one
-another. The user's original feature description follows the checklist.
+another.
 
 #### 1. Requirements and foundations
 
@@ -436,11 +463,12 @@ another. The user's original feature description follows the checklist.
 - [ ] 🟡 Start the separate visitor at a safe position near the map centre.
 - [x] ✅ Set a first-person perspective and preserve the original map camera
   when leaving walk mode.
-- [x] ✅ Move forward and backward and turn with arrow keys or WASD, including
-  held-key behavior and keyboard focus after closing an overlay.
-- [x] ✅ Drag left or right with the mouse button held to look around in outdoor
+- [ ] 🟡 Move forward and backward and turn with arrow keys or WASD, including
+  held-key behavior and keyboard focus after closing an overlay. Individual
+  keypresses were confirmed; the later held-key fix needs verification.
+- [ ] 🟡 Drag left or right with the mouse button held to look around in outdoor
   and indoor walk scenes; preserve clicks and block input behind overlays
-  (D-536). Connected; running-window interaction checks remain.
+  (D-536). Outdoor dragging was confirmed; indoor and overlay checks remain.
 - [ ] 🟡 Provide compact, aligned on-screen movement and turn buttons above
   the zoom control, with accessible labels.
 - [x] ✅ Hide the normal Street view, map rotation and reset controls in walk
@@ -448,20 +476,21 @@ another. The user's original feature description follows the checklist.
 - [x] ✅ Force 1× speed during walk mode and prevent choosing higher speeds.
 - [ ] ⬜ Match visitor walking speed to the decided movement behavior, including
   key repeat and on-screen controls; check movement while paused.
-- [x] ✅ Prevent walking through buildings and scenery; check actual visible
+- [ ] 🟡 Prevent walking through buildings and scenery; check actual visible
   geometry, narrow passages and collisions after the scene refreshes.
 - [ ] 🟡 Prevent walking through water without trapping the visitor on dry land.
 - [ ] ⬜ Allow physical crossing of the castle drawbridge only when fully open;
   handle closing or opening while the visitor approaches or crosses.
-- [x] ✅ Provide a clickable opening lever on both sides of the closed
+- [ ] 🟡 Provide a clickable opening lever on both sides of the closed
   drawbridge (D-535). Connected to the saved engine state; engine opening,
-  rejection and reload are covered. Check both rendered levers in a window.
+  rejection and reload are covered. One lever was confirmed; check both
+  rendered levers in a window.
 - [ ] ⬜ Check entry, return to map, tab changes, game switching and game over
   cannot leave the wrong camera, speed, focus or interaction state behind.
 
 #### 4. Building interiors and navigation
 
-- [x] ✅ Detect the actual clicked building and require an appropriate reachable
+- [ ] 🟡 Detect the actual clicked building and require an appropriate reachable
   entrance rather than entering through a distant wall or another object.
 - [ ] 🟡 Enter the castle only when its bridge is fully open; complete physical
   crossing instead of the current bank-side shortcut.
@@ -469,22 +498,22 @@ another. The user's original feature description follows the checklist.
   collision and camera position stable during snapshot updates.
 - [ ] 🟡 Navigate the castle's actual room links via visible doors and stairs;
   do not click through walls or select an obscured door.
-- [x] ✅ Enter houses and navigate their available floors, doors and rooms;
+- [ ] 🟡 Enter houses and navigate their available floors, doors and rooms;
   first-person floors and garden are connected, pending window checks.
-- [x] ✅ Enter school and navigate classrooms, floors and exits; first-person
+- [ ] 🟡 Enter school and navigate classrooms, floors and exits; first-person
   floors and the schoolyard are connected. The user reported flicker and
   nonworking stairs and doors; subsequent camera and door changes need a
   running-window check.
-- [x] ✅ Enter gathering offices and navigate their available rooms and exits;
+- [ ] 🟡 Enter gathering offices and navigate their available rooms and exits;
   connected to the existing interior scenes, pending window checks.
-- [x] ✅ Enter workshops and navigate their available rooms and exits;
+- [ ] 🟡 Enter workshops and navigate their available rooms and exits;
   connected to the existing interior scenes, pending window checks.
 - [ ] 🟡 Enter plant and animal farms and navigate their available areas;
   pasture and barn transitions are connected, pending window checks.
-- [x] ✅ Enter chicken coops and navigate their available areas and exits;
+- [ ] 🟡 Enter chicken coops and navigate their available areas and exits;
   the user entered a coop but reported flicker. Subsequent camera changes
   need a running-window check.
-- [x] ✅ Enter markets and reach their actual stands; the first-person market
+- [ ] 🟡 Enter markets and reach their actual stands; the first-person market
   and reachable stand selection are connected. The user reported flicker;
   subsequent camera changes and stand access need a running-window check.
 - [ ] 🟡 Return to the parked outdoor visitor position; floor and barn
@@ -599,18 +628,18 @@ another. The user's original feature description follows the checklist.
 
 #### 9. Integration, persistence and acceptance
 
-- [x] ✅ Update the engine/UI contract and schema, mock data and feasibility
-  notes if new snapshot data is required; maintain older-save compatibility.
+- [ ] 🟡 Update the engine/UI contract and schema, mock data and feasibility
+  notes as further snapshot data is required; maintain older-save compatibility.
 - [ ] ⬜ Integrate all separately built screens, controls and engine calls;
   remove placeholders only when the corresponding action really works.
 - [ ] ⬜ Verify new games, existing games, quit/relaunch and game switching,
   including visitor settings, orders and every backpack item.
 - [ ] ⬜ Run focused engine and persistence checks for all changed behaviors,
   deterministic replay and transaction failures.
-- [ ] ⬜ Build the integrated app without overwriting the user's existing bundle
-  or games; resolve feature-caused build failures.
-- [ ] ⬜ Run a separate review game in the app and check every building type,
-  camera control, dialogue, instruction, trade, gift and animation.
+- [ ] ⬜ Build the integrated app without losing the user's existing work or
+  games; resolve feature-caused build failures.
+- [ ] ⬜ Check every building type, camera control, dialogue, instruction,
+  trade, gift and animation in the integrated app without overwriting saves.
 - [ ] ⬜ Check Dutch and English, small and large windows, pause/speed changes,
   inaccessible targets and error messages.
 - [ ] ⬜ Update the QA scenarios and mark individual checklist lines ✅ only
