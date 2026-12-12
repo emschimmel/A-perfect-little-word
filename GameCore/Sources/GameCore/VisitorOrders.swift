@@ -48,6 +48,14 @@ extension GameEngine {
         guard [.wood, .iron, .stone, .hunting, .plant, .farm, .market, .errand].contains(job.kind) else {
             return .failure(.unsupportedActivity)
         }
+        if job.kind == .market {
+            let offers = world.allMarketOffers.filter { $0.sellerID == person.id }
+            // A moved seller's proceeds still belong to the old household;
+            // routing via that household needs a separate interruption path.
+            guard offers.count <= 1, offers.allSatisfy({ $0.houseID == home.id }) else {
+                return .failure(.unsupportedActivity)
+            }
+        }
         guard let path = route(position, home.position) else { return .failure(.homeUnreachable) }
 
         var reversePrefix: GridPoint?
@@ -60,7 +68,9 @@ extension GameEngine {
             reverseRemaining = duration - journey.remainingOnEdge
             if reverseRemaining > 0 { reversePrefix = journey.points[journey.next] }
         }
-        guard Double(world.minute) + reverseRemaining + path.minutes <= Double(Balance.dinnerMinute) else {
+        let now = (world.day - 1) * Balance.minutesPerDay + world.minute
+        let delay = max(0, (person.slipDelayUntil ?? now) - now)
+        guard Double(world.minute + delay) + reverseRemaining + path.minutes <= Double(Balance.dinnerMinute) else {
             return .failure(.cannotReachHomeBeforeDinner)
         }
 

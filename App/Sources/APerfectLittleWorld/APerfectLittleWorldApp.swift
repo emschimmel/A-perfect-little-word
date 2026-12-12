@@ -216,39 +216,7 @@ struct ContentView: View {
             GeometryReader { geometry in
             Group {
             if section == .map {
-              VStack(alignment: .leading, spacing: 8) {
-                villageStockStrip
-                ZStack(alignment: .topTrailing) {
-                    MapScene(snapshot: snapshot, style: visualStyle, selection: $selection,
-                             zoom: $mapZoom, rotation: $mapRotation, lowAngle: mapLowAngle,
-                             resetVersion: mapResetVersion, panCommand: mapPan,
-                             onManualPan: stopFollowing, followWorkerID: followWorkerID, followQueen: followQueen,
-                             walk: walk, walkFieldOfView: walkFieldOfView,
-                             onWalkResident: { walkResidentID = $0 })
-                        .clipShape(RoundedRectangle(cornerRadius: 16))
-                        .overlay(alignment: .bottomLeading) {
-                            Group {
-                                if walk.isActive {
-                                    WalkControls(walk: walk, dutch: preferences.language == .nl,
-                                                 zoom: $walkFieldOfView, exit: exitWalk)
-                                } else {
-                                    mapControls
-                                }
-                            }.padding(10)
-                        }
-                    if let id = followWorkerID {
-                        HStack {
-                            Text("\(preferences.text("Volgt")) \(snapshot.workers.first(where: { $0.id == id })?.name ?? "—")")
-                            Button(preferences.text("Stop")) { followWorkerID = nil }
-                        }.padding(8).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8)).padding(10)
-                    } else if followQueen {
-                        HStack {
-                            Text("\(preferences.text("Volgt")) \(snapshot.queen.name)")
-                            Button(preferences.text("Stop")) { followQueen = false }
-                        }.padding(8).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8)).padding(10)
-                    }
-                }
-              }
+                mapContent
             } else {
                 VillageTables(section: section, snapshot: snapshot, controller: controller, events: controller.events,
                               hasMoreEvents: controller.hasMoreEvents, loadMoreEvents: controller.loadMoreEvents,
@@ -402,6 +370,7 @@ struct ContentView: View {
             if !request.message.isEmpty {
                 Text(request.message).fixedSize(horizontal: false, vertical: true)
             }
+
             HStack {
                 Spacer()
                 Button(preferences.text("Annuleer"), action: cancelConfirmation)
@@ -417,6 +386,42 @@ struct ContentView: View {
         .environment(\.colorScheme, .light)
         .shadow(radius: 18)
         .onExitCommand(perform: cancelConfirmation)
+    }
+
+    private var mapContent: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            villageStockStrip
+            ZStack(alignment: .topTrailing) {
+                MapScene(snapshot: snapshot, style: visualStyle, selection: $selection,
+                         zoom: $mapZoom, rotation: $mapRotation, lowAngle: mapLowAngle,
+                         resetVersion: mapResetVersion, panCommand: mapPan,
+                         onManualPan: stopFollowing, followWorkerID: followWorkerID, followQueen: followQueen,
+                         walk: walk, walkFieldOfView: walkFieldOfView,
+                         onWalkResident: { walkResidentID = $0 })
+                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                    .overlay(alignment: .bottomLeading) {
+                        Group {
+                            if walk.isActive {
+                                WalkControls(walk: walk, dutch: preferences.language == .nl,
+                                             zoom: $walkFieldOfView, exit: exitWalk)
+                            } else {
+                                mapControls
+                            }
+                        }.padding(10)
+                    }
+                if let id = followWorkerID {
+                    HStack {
+                        Text("\(preferences.text("Volgt")) \(snapshot.workers.first(where: { $0.id == id })?.name ?? "—")")
+                        Button(preferences.text("Stop")) { followWorkerID = nil }
+                    }.padding(8).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8)).padding(10)
+                } else if followQueen {
+                    HStack {
+                        Text("\(preferences.text("Volgt")) \(snapshot.queen.name)")
+                        Button(preferences.text("Stop")) { followQueen = false }
+                    }.padding(8).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8)).padding(10)
+                }
+            }
+        }
     }
 
     private func cancelConfirmation() {
@@ -546,7 +551,6 @@ struct ContentView: View {
                 } else {
                     showSettings = true
                 }
-                .disabled(walkResidentID != nil)
             } label: {
                 Image(systemName: "gearshape")
                     .frame(width: 46, height: 46)
@@ -554,6 +558,7 @@ struct ContentView: View {
                     .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.secondary.opacity(0.5)))
             }
             .buttonStyle(.plain)
+            .disabled(walkResidentID != nil)
             .accessibilityLabel(preferences.text("Instellingen"))
             .help(preferences.text("Instellingen"))
             .frame(height: 46, alignment: .top)
@@ -798,30 +803,6 @@ struct ContentView: View {
                     mapRotation = (mapRotation + 2 * .pi / 10).truncatingRemainder(dividingBy: 2 * .pi)
                 }
 
-                private func exitWalk() {
-                    walk.isActive = false
-                }
-
-                private func conversationBackend(generation: Int) -> WalkAroundConversationBackend {
-                    WalkAroundConversationBackend(
-                        begin: { id in
-                            guard generation == controller.gameGeneration, walk.isActive,
-                                  !controller.snapshot.isGameOver, controller.failure == nil,
-                                  controller.persistenceError == nil,
-                                  controller.snapshot.workers.contains(where: {
-                                      $0.id == id && !$0.isDead && $0.position != nil
-                                  }) else { return false }
-                            if !controller.snapshot.isPaused { controller.togglePause() }
-                            return controller.snapshot.isPaused
-                        },
-                        finish: { _, _ in
-                            guard generation == controller.gameGeneration else {
-                                return .init(clockResumed: false, order: .unavailable)
-                            }
-                            if controller.snapshot.isPaused { controller.togglePause() }
-                            return .init(clockResumed: !controller.snapshot.isPaused, order: .notRequested)
-                        })
-                }
                 mapButton("arrow.counterclockwise", mapText("Herstel kaart", "Reset map")) {
                     stopFollowing()
                     mapZoom = MapSceneView.initialZoom
@@ -839,6 +820,31 @@ struct ContentView: View {
         }
         .padding(8)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    private func exitWalk() {
+        walk.isActive = false
+    }
+
+    private func conversationBackend(generation: Int) -> WalkAroundConversationBackend {
+        WalkAroundConversationBackend(
+            begin: { id in
+                guard generation == controller.gameGeneration, walk.isActive,
+                      !controller.snapshot.isGameOver, controller.failure == nil,
+                      controller.persistenceError == nil,
+                      controller.snapshot.workers.contains(where: {
+                          $0.id == id && !$0.isDead && $0.position != nil
+                      }) else { return false }
+                if !controller.snapshot.isPaused { controller.togglePause() }
+                return controller.snapshot.isPaused
+            },
+            finish: { _, _ in
+                guard generation == controller.gameGeneration else {
+                    return .init(clockResumed: false, order: .unavailable)
+                }
+                if controller.snapshot.isPaused { controller.togglePause() }
+                return .init(clockResumed: !controller.snapshot.isPaused, order: .notRequested)
+            })
     }
 
     private func mapButton(_ icon: String, _ label: String, action: @escaping () -> Void) -> some View {

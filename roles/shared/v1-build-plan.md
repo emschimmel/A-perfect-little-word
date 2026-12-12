@@ -303,11 +303,12 @@ Walk mode:
   orders take effect when the conversation closes and game time resumes.
   D-532: conversations resume time when closed, even if it was paused before.
   D-533: conversations end after five exchanges or earlier via Bye.
-  🟡 Preparation: localized offline conversation examples are implemented but
-  not connected to a conversation screen or the game clock. First-person
-  movement, entry, interactions, instructions, purchases and inventory are not
-  yet implemented. Local model integration and its resource checks remain
-  under development. Do not present this preparation as a working walk mode.
+  🟡 In progress: an outdoor first-person camera, visitor settings, controls
+  and a resident conversation screen with example phrases are connected.
+  Collision, movement and the conversation clock still need window checks.
+  Instructions, indoor navigation, purchases, inventory and animal/playground
+  interactions are not connected. Local model integration and resource checks
+  remain under development. This is not yet a complete walk mode.
   I need a new feature.
   Next to the streetview button on the map I want an option called "Walk around".
   When you click on it, the game speed will always be 1x, no higher options will be available. There will be a puppet on the center of the map that shows the map in first person view perspective.
