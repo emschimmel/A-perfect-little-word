@@ -13,12 +13,13 @@ public enum MockWorldSnapshot {
         let noRoof = BuildingAppearance(wallColorHex: "#c9a27a", roofColorHex: nil, layoutIndex: 0)
 
         func worker(_ id: ID, _ name: String, _ sex: Sex, _ kind: WorkerKind, _ activity: WorkerActivity,
-                    _ text: String, home: ID, homeName: String, skills: [SkillLevel]) -> WorkerView {
+                    _ text: String, home: ID, homeName: String, skills: [SkillLevel],
+                    atSchool: Bool = false, study: Skill? = nil) -> WorkerView {
             WorkerView(id: id, name: name, sex: sex, kind: kind, age: kind == .child ? skills.map(\.level).max() : nil,
                        isDead: false, activity: activity, activityText: text, skills: skills,
-                       homeID: home, homeName: homeName, workplaceID: nil, workplaceName: nil,
-                       studyingSkill: nil, earnedYesterday: nil, position: nil, destination: nil, route: [],
-                       insideBuildingID: home, knownObjectCount: 0, hasUmbrella: false, isTanned: false,
+                       homeID: home, homeName: homeName, workplaceID: atSchool ? 105 : nil, workplaceName: nil,
+                       studyingSkill: study, earnedYesterday: nil, position: nil, destination: nil, route: [],
+                       insideBuildingID: atSchool ? 105 : home, knownObjectCount: 0, hasUmbrella: false, isTanned: false,
                        routeProgress: 0, routeStepMinutes: [], isRouteDelayed: false)
         }
 
@@ -26,11 +27,11 @@ public enum MockWorldSnapshot {
             worker(1, "Tom", .male, .adult, .gatheringWood, "Gathering wood", home: 1, homeName: "Huis Eik",
                    skills: [SkillLevel(skill: .woodGathering, level: 10)]),
             worker(2, "Sara", .female, .adult, .teaching, "Teaching", home: 1, homeName: "Huis Eik",
-                   skills: [SkillLevel(skill: .ironGathering, level: 10), SkillLevel(skill: .trading, level: 3)]),
+                   skills: [SkillLevel(skill: .ironGathering, level: 10), SkillLevel(skill: .trading, level: 3)], atSchool: true),
             worker(3, "Mo", .male, .adult, .hunting, "Hunting", home: 2, homeName: "Huis Berk",
                    skills: [SkillLevel(skill: .hunting, level: 10)]),
             worker(4, "Lina", .female, .child, .studying, "Studying wood gathering", home: 2, homeName: "Huis Berk",
-                   skills: [SkillLevel(skill: .woodGathering, level: 2)]),
+                   skills: [SkillLevel(skill: .woodGathering, level: 2)], atSchool: true, study: .woodGathering),
         ]
 
         let houses = [
@@ -85,7 +86,7 @@ public enum MockWorldSnapshot {
             appearance: wall)
 
         return WorldSnapshot(
-            schemaVersion: 24, villageName: "Wobbleton", queenGoodMood: true, generalRiskLevel: 0, day: 1, dayProgress: Double(Balance.dinnerMinute) / Double(Balance.minutesPerDay), isPaused: false, speed: 1,
+            schemaVersion: 24, villageName: "Wobbleton", queenGoodMood: true, generalRiskLevel: 0, day: 1, dayProgress: 10.0 / 24, isPaused: false, speed: 1,
             season: SeasonView(season: .summer, dayInSeason: 1, weather: .sunny, temperatureCelsius: 20,
                                slipChance: 0, hasSnowCover: false, isPondFrozen: false, hasFallenLeaves: false,
                                hasBirdNests: false, hasPondSwimmers: true, babyAnimalBoost: false),
@@ -105,7 +106,7 @@ public enum MockWorldSnapshot {
             ], eggsUncollected: 0, broodyDaysLeft: 0, eggsLaidToday: 0, eggsIncubating: 0)],
             animals: [
                 AnimalView(id: 401, name: "Mimi", kind: .cat, position: GridPoint(x: 1, y: 1),
-                           route: [GridPoint(x: 1, y: 1), GridPoint(x: 2, y: 1)], routeProgress: 0.5, routeStepMinutes: [1], homeID: 1),
+                           route: [], routeProgress: 0, routeStepMinutes: [], homeID: 1),
                 AnimalView(id: 402, name: nil, kind: .mouse, position: GridPoint(x: 3, y: 3), route: [], routeProgress: 0, routeStepMinutes: []),
                 AnimalView(id: 302, name: "Karel", kind: .rooster, position: GridPoint(x: 4, y: 3), route: [], routeProgress: 0, routeStepMinutes: [], chickenGroupLeaderID: 302),
                 AnimalView(id: 303, name: "Tok", kind: .hen, position: GridPoint(x: 4, y: 3), route: [], routeProgress: 0, routeStepMinutes: [], chickenGroupLeaderID: 302),

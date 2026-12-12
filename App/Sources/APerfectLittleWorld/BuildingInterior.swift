@@ -211,19 +211,13 @@ struct BuildingInteriorPopup: View {
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }
-                if isSchool && floor >= 0 {
-                    HStack {
-                        ForEach(0..<3, id: \.self) { index in
-                            let skill = BuildingInteriorBuilder.schoolSkills[min(floor, 3)][index]
-                            Text(skill.map { preferences.text($0.rawValue) } ?? preferences.text("Leeshoek"))
-                                .frame(maxWidth: .infinity).font(.caption.bold()).foregroundStyle(.secondary)
-                        }
-                    }
-                }
                 BuildingInteriorScene(snapshot: snapshot, id: id, isSchool: isSchool, floor: max(-1, min(floor, floors - 1)), style: style) { target in
                     if (-1..<floors).contains(target) { floor = target }
                 }.frame(minHeight: 300).clipShape(RoundedRectangle(cornerRadius: 12))
                 ScrollView {
+                  if isSchool {
+                    SchoolPeopleCards(builder: interior) { _, target in floor = target }
+                  } else {
                     VStack(alignment: .leading, spacing: 4) {
                         if people.isEmpty { Text(preferences.text("Niemand binnen")) }
                         ForEach(people) { person in
@@ -249,11 +243,97 @@ struct BuildingInteriorPopup: View {
                             }.buttonStyle(.plain)
                         }
                     }.font(.caption)
-                }.frame(maxHeight: 100)
+                  }
+                }.frame(maxHeight: isSchool ? 180 : 100)
             } else {
                 Text(preferences.text("Dit object is niet meer beschikbaar."))
             }
         }.padding(18).frame(minWidth: 760, minHeight: 550)
+    }
+}
+
+/// Cards show only people whose presence is supplied by the snapshot. Classroom
+/// placement is illustrative; the snapshot does not contain room assignments.
+struct SchoolPeopleCards: View {
+    let builder: BuildingInteriorBuilder
+    let select: (WorkerView, Int) -> Void
+    @EnvironmentObject private var preferences: Preferences
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(preferences.language == .nl ? "Aanwezig op school" : "People at school")
+                .font(.headline)
+            if builder.listedPeople.isEmpty {
+                Text(preferences.language == .nl ? "Niemand aanwezig" : "Nobody present")
+                    .foregroundStyle(.secondary)
+            } else {
+                LazyVStack(alignment: .leading, spacing: 6) {
+                    ForEach(builder.listedPeople.sorted {
+                        if isTeacher($0) != isTeacher($1) { return isTeacher($0) }
+                        return $0.id < $1.id
+                    }) { person in
+                        let target = builder.displayFloor(for: person)
+                        Button {
+                            if let target { select(person, target) }
+                        } label: {
+                            HStack(alignment: .top, spacing: 9) {
+                                Circle().fill(roleColor(person)).frame(width: 11, height: 11).padding(.top, 4)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(person.name).font(.caption.bold())
+                                    Text(detail(person, target: target))
+                                        .font(.caption).foregroundStyle(.secondary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }.frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .topLeading)
+                            .padding(.horizontal, 10).padding(.vertical, 8)
+                            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 9))
+                            .overlay(RoundedRectangle(cornerRadius: 9).stroke(Color.secondary.opacity(0.25)))
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(target == nil)
+                    }
+                }
+            }
+        }
+    }
+
+    private func isTeacher(_ person: WorkerView) -> Bool {
+        if let school = builder.snapshot.school, school.buildingID == builder.id,
+           school.teacherIDs.contains(person.id) { return true }
+        return person.workplaceID == builder.id && person.activity == .teaching
+    }
+
+    private func isPupil(_ person: WorkerView) -> Bool {
+        if let school = builder.snapshot.school, school.buildingID == builder.id,
+           school.pupilIDs.contains(person.id) || school.playgroundIDs.contains(person.id) { return true }
+        return person.workplaceID == builder.id && person.activity == .studying
+    }
+
+    private func roleColor(_ person: WorkerView) -> Color {
+        isTeacher(person) ? .purple : (isPupil(person) ? .blue : .gray)
+    }
+
+    private func detail(_ person: WorkerView, target: Int?) -> String {
+        var parts = [preferences.text(person.activity.rawValue)]
+        if person.activity == .studying, let skill = person.studyingSkill {
+            parts.append(skillText(skill, person: person))
+        }
+        if let target { parts.append(location(target)) }
+        return parts.joined(separator: " · ")
+    }
+
+    private func skillText(_ skill: Skill, person: WorkerView) -> String {
+        let name = preferences.text(skill.rawValue)
+        guard let level = person.skills.first(where: { $0.skill == skill })?.level else { return name }
+        return "\(name) · \(preferences.language == .nl ? "niveau" : "level") \(level)"
+    }
+
+    private func location(_ target: Int) -> String {
+        guard target >= 0 else { return preferences.text("Speeltuin") }
+        let floor = target == 0 ? preferences.text("Begane grond") : "\(preferences.text("Verdieping")) \(target)"
+        return "\(floor) (\(preferences.language == .nl ? "illustratief" : "illustrative"))"
     }
 }
 
@@ -384,7 +464,7 @@ struct BuildingInteriorBuilder {
                 for (index, person) in diners.enumerated() { figure(root, person: person, index: index) }
             }
             camera(root)
-            scene.isPaused = snapshot.isPaused
+            scene.isPaused = snapshot.isPaused || (isSchool && snapshot.isGameOver)
             Palette.apply(style: style, weather: snapshot.season.weather, to: scene)
             return scene
         }
@@ -962,10 +1042,19 @@ struct BuildingInteriorBuilder {
         }
         box(group, "body", 0.4, 0.7, 0.3, 0, 0.35, 0, person.activity == .teaching ? "#8b7cf0" : "#5b8def")
         for x: Float in [-0.28, 0.28] {
-            box(group, "arm", 0.13, 0.54, 0.14, x, 0.42, 0, person.activity == .teaching ? "#8b7cf0" : "#5b8def")
+            let arm = box(group, "arm", 0.13, 0.54, 0.14, x, 0.42, 0, person.activity == .teaching ? "#8b7cf0" : "#5b8def")
+            if isSchool && floor == -1 && person.activity == .playing {
+                let angle: CGFloat = x < 0 ? 0.45 : -0.45
+                let wave = SCNAction.sequence([
+                    .rotateTo(x: 0, y: 0, z: angle, duration: 0.4),
+                    .rotateTo(x: 0, y: 0, z: -angle, duration: 0.8),
+                    .rotateTo(x: 0, y: 0, z: 0, duration: 0.4)
+                ])
+                arm.runAction(.repeatForever(wave), forKey: "playArm")
+            }
             let hand = SCNNode(geometry: SCNSphere(radius: 0.08))
-            hand.name = "hand"; hand.position = SCNVector3(x, 0.12, 0)
-            hand.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f0c9a6"); group.addChildNode(hand)
+            hand.name = "hand"; hand.position = SCNVector3(0, -0.3, 0)
+            hand.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f0c9a6"); arm.addChildNode(hand)
         }
         for x: Float in [-0.11, 0.11] {
             box(group, "leg", 0.14, 0.25, 0.17, x, 0.12, 0, "#665d70")
@@ -984,6 +1073,16 @@ struct BuildingInteriorBuilder {
         }
         box(group, "smile", 0.1, 0.025, 0.025, 0, 0.84, 0.216, "#ad7065")
         if showsSleeping(person) { group.eulerAngles.z = .pi / 2 }
+        if isSchool && floor == -1 && person.activity == .playing {
+            // Cosmetic movement in place: the snapshot says the child is
+            // playing here, but does not say which equipment they are using.
+            let hop = SCNAction.sequence([
+                .moveBy(x: 0, y: 0.18, z: 0, duration: 0.3),
+                .moveBy(x: 0, y: -0.18, z: 0, duration: 0.3),
+                .wait(duration: 0.25 + Double(index % 3) * 0.12)
+            ])
+            group.runAction(.repeatForever(hop), forKey: "playHop")
+        }
         if isSchool && person.activity == .studying {
             box(group, "activityBook", 0.35, 0.08, 0.25, 0.3, 0.5, 0.2, "#e8c35e")
         } else if person.activity == .teaching {

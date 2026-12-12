@@ -34,10 +34,10 @@ new review app for human inspection without overwriting existing bundles.
 
 - ⚠️ D-522 pregnancy implementation is incomplete: partial v25 snapshot and
   model changes do not yet implement pregnancy, reserved housing, birth or
-  work restrictions. The App release build last failed because the UI does
-  not handle `BirthBlocker.allWomenPregnant`. Complete and test the engine,
-  contract, mock and UI together before relying on or shipping this state;
-  the last successfully built inspection app predates these changes.
+  work restrictions. The UI now handles `BirthBlocker.allWomenPregnant` so
+  the app can compile, but this does not implement pregnancy. Complete and
+  test the engine, contract, mock and UI together before relying on or
+  shipping this state; use only isolated saves for visual inspection.
 - 🟡 The historical GameCore run included 100-day soaks, but those results do
   not validate food survival or balance because farm functionality was
   incomplete. Re-run the checks against the completed farm implementation.
@@ -88,9 +88,11 @@ Huidige inspectie-app: `build/bewoners-review.SAhsAjsd/A Perfect Little World.ap
 met een eigen `saves`-map. De wijzigingen moeten nog punt voor punt in het
 spel worden bekeken.
 
-De kantoorinspectie is geopend uit de oudere events-review build in
-`build/kantoren-inspectie.rbzfyuCx/`, met een aparte opslagmap. Die versie
-bevat de hieronder gevraagde extra kantoordecoraties nog niet.
+De nieuwere decoratie-inspectie staat in `build/decoratie-review.syNNJfDE/`
+met een aparte opslagmap en bevat de hieronder beschreven toevoegingen.
+De inspectie voor de school, boerderijhekken, kasteelkaart en dierkleuren staat
+in `build/school-kasteel-review.5uv0DRnT/`, met een nieuw apart spel; een
+startdorp heeft nog geen boerderij.
 
 - ⬜ Verify current UI changes in a running window and check save/reload through
   the app; do not overwrite existing app bundles or saves.
@@ -104,37 +106,20 @@ The map:
   cover; inspect winter appearance and removal when snow cover ends.
 - 🟡 Winter trees and plants have more detail without changing gatherable
   positions; visual inspection remains.
-- 🟡 Iron and stone offices still look alike to the user.
-- 🟡 Reported: the map flashes continuously and the pond jumps. The view now
-  retains its SceneKit scene and camera across snapshots, and retains the
-  castle-anchored pond while its appearance is unchanged. Check in a running
-  game, including pause, weather changes, camera controls and following.
+- 🟡 Cat coats now use stable non-grey colours and mice are grey. Existing cats
+  may look different after this palette change; check variety and save/reload.
 - 🟡 the puppets look like crap, make them more realistic arms, legs, a face with a smile, hair that is not a block. I want to see them interacting with the environment, so they need arms. (Map figures have arms, legs, faces and hair; environmental interaction remains open.)
 - 🟡 Map presentation: bird offsets now remain in world space while birds
   turn, and v21 identifies real groups; coop windows show birds actually inside; decorative fish swim/jump
   and pause with the game; gardens and playgrounds avoid resource cells.
   Running-window verification remains.
-- 🟡 Street view should rotate horizontally without turning the map upside down.
-  Camera yaw uses fixed pitch and zero roll without implicit transitions; both
-  views have 36-degree rotation buttons (D-512). Recheck gestures, follow and reset.
 - ⬜ plants or rocks still appear on roads. Removed raised decorative road
   stones and pulled themed house shrubs inside the house cell; the user reports
   the broader issue persists and it must be checked in the running app. Real
   gatherable positions are not altered.
-- 🟡 Exterior work decorations: added a saw, pointed pickaxe and forge furnace
-  rather than repeating hammer-like shapes; compare all trades in the app.
-- ⬜ D-517: player-controlled villager remains unimplemented; task eligibility
-  and interior/collision details require decisions before implementation.
-- 🟡 Main building: the flat stacked discs have been replaced by a sloped hill
-  and lower moat with decorative crocodiles. The user reports the island is
-  too small for the castle; moat and crocodile appearance are accepted. Their count and movement are not
-  simulated. The longer bridge and separate approach were rejected; the
-  previous moving bridge is restored with a short connection to the entrance,
-  and road geometry is clipped outside the moat. The user requests a control
-  to open or close it only when nobody is on the bridge, using the existing
-  D-344 open timer; autonomous travel can reopen it after manual closure.
-  Verify the animation and
-  both connections in the running app.
+- ⬜ Walk around: the visitor replaces D-517's player-controlled resident
+  (D-524). Movement, interactions and task eligibility remain unimplemented;
+  see Walk mode below.
 - 🟡 D-515: a household chooses indoor or garden dinner randomly in suitable
   weather. The v22 snapshot identifies residents who received a meal and are
   actually home; the house view and available map gardens place them at the
@@ -150,20 +135,21 @@ popups:
   unknown. Verify the event log and navigation in the running app.
 
 Main building:
+- ⚠️ Manual drawbridge open/close control is still missing. The requested
+  safety condition is blocked by the current model: no bridge crossing or
+  occupancy is identified, including for older saves. Resolve occupancy and
+  unknown-state handling before implementing it.
 - 🟡 The castle popup no longer has separate inside/outside or top reset
   controls. Its camera instructions and reset appear at the bottom right of
   the scene, like house, school, market and workplace interiors; check them
   and room navigation in the running app.
-- 🟡 Dungeon: the user verified the enclosed, locked cells and existing
-  walls and decorations. Add non-graphic decorative restraint devices without
-  changing gameplay.
 - 🟡 Balcony: the user wants the downstairs stairs at the side of the balcony
   and the village view looks displaced instead of forming one whole with the
   balcony. Facade, towers, railings, windows, banners and a simplified
   snapshot-based vista exist; moving villagers remain open.
-- ⬜ Kitchen: the user finds the furnishings too minimal for three chefs and
-  misses chef working animation. The three illustrative cooks now move their
-  arms with utensils based on game time; inspect in the running app.
+- 🟡 Kitchen: added cooking pots and hanging utensils alongside the existing
+  furnishings. The three illustrative cooks move their arms with utensils based
+  on game time; check whether the kitchen is furnished enough in the app.
 - 🟡 Illustrative guards now carry swords and are distributed between the
   queen's room and other posts; servants walk in illustrative room placements.
   The existing staff counts remain unchanged. Inspect activity, pause and
@@ -171,12 +157,13 @@ Main building:
 - 🟡 The user finds the figures insufficiently detailed. Castle and workplace
   figures gained hair, faces, hands or footwear where missing; review these and
   the other figure styles in the running app.
-- ⬜ Bedroom: add more plants, as requested by the user.
-- ⬜ Staff room: the user expects each staff member to have a small private
-  room with a bed and pillow, and a wardrobe or chest for personal belongings.
-- ⬜ Throne room: the user wants a default audience, more plants and a more
-  glamorous, luxurious appearance. The audience consists of decorative
-  figures, clearly separate from actual simulated villagers.
+- ⬜ Staff room: the user finds the current layout messy and requests twelve
+  rooms with walls and doors; a central hallway is acceptable.
+- 🟡 Throne room: added a decorative audience, plants, banners and a carpet.
+  The audience is explicitly labelled as decorative, not simulated villagers;
+  check whether the result is sufficiently glamorous in the app. ⬜ The
+  queen must sit on the throne when her activity says so; the audience should
+  only appear during that activity.
 - 🟡 Additional kitchen, bedroom, staff-room and throne-room furnishings and
   figure details were added. Compare all rooms with the mock in the window.
 
@@ -198,9 +185,15 @@ Houses:
   verification remain open. No simulation sleep rule is introduced.
 
 School:
-- 🟡 The school popup lists people actually inside or on the playground;
-  choosing a person selects their illustrative floor and marks their figure.
-  Check teaching, studying, playground and empty states in the running app.
+- 🟡 The duplicate classroom-name bar above the school scene was removed.
+  Mockup-style cards show people actually inside or on the playground and
+  their snapshot activities; choosing a person selects their illustrative
+  floor and marks their figure. Cards are stacked full-width like the HTML
+  mockup. Playing children hop and wave. Check teaching, studying, playground
+  animation, pause and empty states in the running app. A separate mock-data
+  inspection is open at `build/school-aanwezig-review.t0Ti5RPG/`. The prior
+  Wobbleton mock incorrectly placed its teacher and pupil at home even though
+  they were listed at school; it now places them at school during lessons.
 - 🟡 Worker navigation now applies the follow target when the map is first
   created, including when navigating from another tab. Check workers at home,
   at school, in a workplace and travelling in the running app.
@@ -208,23 +201,6 @@ School:
   gathered object, and the engine sends them home after two objects. Confirm
   whether this is the reported behaviour in the player's game before changing
   that decision.
-
-gathering offices:
-- ⬜ Wood-gathering office: the user confirms its exterior is recognisable;
-  more interior decorations are still requested and have not been added.
-  The specific additions remain to be determined.
-- ⬜ Iron-gathering office: the exterior wall tool still resembles the stone
-  office's. The user suggests a glowing furnace, more mining equipment and hard
-  helmets inside, with a few helmets outside as well.
-- ⬜ Stone-gathering office: the user reports it looks identical to the iron
-  office, and suggests a large exterior hammer, indoor mine carts for stones,
-  and more recognisable, detailed decorations.
-- ⬜ Hunting office: the user requests more weapons, a mounted deer head,
-  cage traps and other decorations, plus a decorative hanging animal outside.
-  A tree currently blocks the user's view of the office.
-- 🟡 The stone masonry and woodworker popups have distinct workbenches, tools
-  and materials; visual comparison remains.
-- 🟡 decorations are too vague, use more accessory and less vague decoration ideas are documented in the mock. (Office accessories were added; comparison remains.)
 
 chicken coop:
 - ⬜ Investigate the report that eggs accumulate in all coops except the
@@ -272,6 +248,9 @@ chicken coop:
 - 🟡 where are the chickens during the day? they are supposed to roam around in groups. there are enough requirements for it defined (The map uses the engine's foraging animal positions; visibility and grouping need real-window verification.)
 
 Farms:
+- 🟡 Animal-farm pasture fencing now surrounds the field and the shed stalls
+  have closed fronts. Illustrative livestock are kept inside the map fence;
+  check all animal types, day/night, and barn navigation in the running app.
 - 🟡 Farm popup animals and the farmer figure have more distinctive detail;
   actual workers use snapshot presence and illustrative animals are labelled.
   Visual inspection remains.
@@ -309,3 +288,34 @@ Farms:
   routes in a copy of the saved game. On day 68 Ada sold 16 wood, bought
   nine food and had 605 coins and 20 food at 18:06; this does not explain
   the earlier report.
+
+Walk mode:
+  D-524: the player controls a separate visitor whose details are changed in
+  settings; this replaces D-517's choice of an existing villager. Other
+  D-517 interactions must be reconciled with the decisions below before use.
+  D-525/D-534: conversations use a local AI model when feasible and fall
+  back to local example phrases otherwise; no runtime network.
+  D-526: visitor settings include name, appearance and sex.
+  D-527/D-528: if a requested task is impossible, the resident finds an
+  alternative and the player is told why and what the alternative is.
+  D-529: select that alternative using the existing autonomous task choice.
+  D-530/D-531: an impossible order still interrupts the current activity;
+  orders take effect when the conversation closes and game time resumes.
+  D-532: conversations resume time when closed, even if it was paused before.
+  D-533: conversations end after five exchanges or earlier via Bye.
+  🟡 Preparation: localized offline conversation examples are implemented but
+  not connected to a conversation screen or the game clock. First-person
+  movement, entry, interactions, instructions, purchases and inventory are not
+  yet implemented. Local model integration and its resource checks remain
+  under development. Do not present this preparation as a working walk mode.
+  I need a new feature.
+  Next to the streetview button on the map I want an option called "Walk around".
+  When you click on it, the game speed will always be 1x, no higher options will be available. There will be a puppet on the center of the map that shows the map in first person view perspective.
+  The puppet needs to be controlled with the arrow keys to walk. So I also want to have control buttons on the bottom left side of the map so that the puppet can move and turn these buttons will be above the zoom slider.
+  When the button was clicked the button will change in "Back to the map". During the "walk around" mode, the current streetview and turn map and reset buttons are gone. the box with the controls will be a neat aligned box a lot smaller than the normal mode.
+  Since other puppets are also supposed to walk around doing there things, we need to be able to click on them. when we do there will be a random conversation, during this conversation the time will be on pauze until the conversation automatically ends roughly after 5 times back and forth or when pressing the "bye" button in the chat (maybe we can use a chatbot for it to give random interactions). The user can give the puppets instructions during this conversation, like go home, or work as a ... etc. When given these kind of instructions, the other puppet will drop what he is doing and do that action. he will loose the income of the day because that. If he must work somewhere else, that income will be his income instead. If he had sold something on the market, he will still have those items and money in his inventory till the next time he comes home. This behaviour may trigger that he misses dinner. He is excused for the day and will simply eat as soon as he comes home.
+  When the user clicks on a building, they will go inside the building also in first person view mode and also will be able to use stairs and doors to go to different rooms. Also in here, they can click on puppets and have a random conversation.
+  When they click on the market to interact with it, they can also interact with the stands by clicking on it. When they do they will be able to buy things with an unlimited amount of money. If they buy things, those will be in there inventory (for this they have a backpack icon on the right bottom corner of there view that only appears if they have items).
+  When they have items in there backpack they can deside to click on another puppet anywhere on the map, now instead of having a random conversation, they also get the option to give an item to them. If they use that option, a popup will appear so they can select the item they will give to them.
+  When the puppet clicks on an animal, the game will pauze and a little animation will be shown (2 seoncds). If it is a mouse or wildlife, they will run away. If it is a cat, the cat does a playfull interaction. If it is a chicken, the chicken will flap his wings, or any other fun interaction.
+  When the puppet decides to interact with a playground object, the game will pauze and a little animation will be shown (2 seoncds) of the puppet interacting with the object they clicked on.

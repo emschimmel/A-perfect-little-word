@@ -374,52 +374,14 @@ struct EntityDetails: View {
             Text(preferences.language == .nl ? "Kamerindeling en slaapweergave zijn illustratief." : "Room assignments and sleeping poses are illustrative.")
                 .font(.caption).foregroundStyle(.secondary)
         }
-        if isSchool && floor >= 0 {
-            HStack {
-                ForEach(0..<3, id: \.self) { index in
-                    let skill = BuildingInteriorBuilder.schoolSkills[min(floor, 3)][index]
-                    Text(skill.map { preferences.text($0.rawValue) } ?? preferences.text("Leeshoek"))
-                        .frame(maxWidth: .infinity).font(.caption.bold()).foregroundStyle(.secondary)
-                }
-            }
-        }
         BuildingInteriorScene(snapshot: snapshot, id: id, isSchool: isSchool, floor: max(-1, min(floor, floors - 1)), style: style, focusedPersonID: focusedPersonID) { target in
             if (-1..<floors).contains(target) { floor = target }
         }.frame(height: 320).clipShape(RoundedRectangle(cornerRadius: 12))
         if isSchool {
             let builder = BuildingInteriorBuilder(snapshot: snapshot, id: id, isSchool: true, floor: floor, style: style)
-            let people = builder.listedPeople
-            DetailTablePanel(preferences.language == .nl ? "Aanwezig op school" : "People at school") {
-                if people.isEmpty {
-                    Text(preferences.language == .nl ? "Niemand aanwezig" : "Nobody present")
-                        .foregroundStyle(.secondary)
-                } else {
-                    VStack(alignment: .leading, spacing: 6) {
-                        ForEach(people) { person in
-                            Button {
-                                guard let target = builder.displayFloor(for: person) else { return }
-                                focusedPersonID = person.id
-                                floor = target
-                            } label: {
-                                HStack {
-                                    Text(person.name).bold()
-                                    Text(preferences.text(person.activity.rawValue))
-                                    if person.activity == .studying, let skill = person.studyingSkill {
-                                        Text("· \(preferences.text(skill.rawValue))")
-                                    }
-                                    Spacer()
-                                    if let target = builder.displayFloor(for: person) {
-                                        Text(target == -1 ? preferences.text("Speeltuin") :
-                                             "\(preferences.text("Verdieping")) \(target) · \(preferences.language == .nl ? "illustratief" : "illustrative")")
-                                            .foregroundStyle(.secondary)
-                                    }
-                                }.contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(builder.displayFloor(for: person) == nil)
-                        }
-                    }
-                }
+            SchoolPeopleCards(builder: builder) { person, target in
+                focusedPersonID = person.id
+                floor = target
             }
         }
     }

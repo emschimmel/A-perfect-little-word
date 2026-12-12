@@ -83,7 +83,7 @@ reference for those areas, not a source of new simulation rules.
   chicks, individual removal, and add controls. A broody status replaces idle.
 - **Main building and Events:** retain their reviewed presentation, including
   event filtering and navigation. Do not move the jester into the general
-  overview.
+  overview. The castle popup shows a role icon before each person or staff group.
 - Preserve existing name editing, accessible navigation and localized Dutch and
   English text. Keep layouts usable at narrow and wide sizes.
 
@@ -326,7 +326,14 @@ their contents to scroll, while keeping the drawing proportional.
   Keep decorations illustrative and do not move or hide real gatherable
   objects merely to change the view. The user has accepted the gathering and
   hunting neon signs and found the daily collected amounts clear; preserve
-  those. These additions still require implementation and visual review.
+  those. The user approved the updated offices and reported no obstructing
+  tree in the inspected hunting-office view.
+- **Castle furnishings:** the queen's bedroom needs more plants. The kitchen
+  should look furnished for three cooks. The staff quarters need small private
+  rooms with a bed, pillow and wardrobe or chest; without room assignments in
+  the snapshot, their layout is illustrative. The throne room needs plants, a
+  luxurious appearance and a default audience explicitly identified as
+  decorative rather than actual simulated villagers. Inspect these in the app.
 - **Crafting huts:** one daytime workplace per material. Wood shows a bench and
   a chair in progress, stone a kiln and bricks, iron an anvil and tools; all have
   a material pile, finished items, windows and a lamp. The top shows today's
@@ -365,6 +372,10 @@ their contents to scroll, while keeping the drawing proportional.
     badge for the skill practiced that day. Real learning uses D-259 and
     precedes the pencil roll under D-290; other simultaneous events remain
     open. The badge is presentation only and must not become the engine's rule.
+- In the app school popup, do not add a duplicate classroom-name bar above the
+    scene. Show mockup-style cards for each teacher and pupil actually present
+    with their snapshot activity; room placement remains illustrative. Children
+    actually playing should move rather than stand still.
 - **Farm:** clicking a farm on the map (or its name in the farm table) opens a
   popup instead of the old name/type editor. The header has a name field and a
   type selector side by side on the left, with building level, produced today
@@ -380,6 +391,8 @@ their contents to scroll, while keeping the drawing proportional.
   status and days without care. Mockup values are examples; the real type
   selector is a player control under D-506. Actual farm work resets
   the care counter; two unused days lead to failure and collapse (D-341).
+  Animal-farm pasture fencing and shed stalls must look enclosed, with
+  illustrative livestock visibly inside rather than protruding through rails.
 - **Main building:** clicking the main-building door opens the throne room. The
   name field at the top left renames the building in the mockup and updates the
   map label and tab title. The top right shows level, the queen's total earned,

@@ -294,6 +294,7 @@ struct WorkplaceInteriorBuilder {
             box(root, "axeHead", 0.65, 0.35, 0.15, 4.18, 1.4, -3.1, "#aab7bf")
             box(root, "sawBlade", 1.3, 0.18, 0.08, 3.8, 1.9, -3.75, "#aab7bf")
             box(root, "sawHandle", 0.25, 0.3, 0.12, 3.2, 1.9, -3.7, "#80583d")
+            woodcuttingProps(root)
         case .ironGathererOffice:
             for i in 0..<4 {
                 let ore = SCNNode(geometry: SCNSphere(radius: 0.34))
@@ -303,15 +304,14 @@ struct WorkplaceInteriorBuilder {
                 root.addChildNode(ore)
             }
             officePickaxe(root, x: 4, color: "#8799a6")
+            miningHelmets(root)
+            miningToolRack(root)
+            ironFurnace(root)
         case .stoneGathererOffice:
-            for i in 0..<4 {
-                let stone = SCNNode(geometry: SCNSphere(radius: 0.36))
-                stone.name = "stonePile"; stone.scale = SCNVector3(1.15, 0.65, 0.85)
-                stone.position = SCNVector3(2 + Float(i % 2) * 0.65, 0.25 + Float(i / 2) * 0.3, 1.5)
-                stone.geometry?.firstMaterial?.diffuse.contents = Palette.color(i.isMultiple(of: 2) ? "#aaa9a1" : "#d1c9ba")
-                root.addChildNode(stone)
-            }
+            stoneMineCart(root, x: 2.05, z: 1.35)
+            stoneMineCart(root, x: 4.25, z: 1.85)
             officePickaxe(root, x: 4, color: "#84929b")
+            stoneworkingTools(root)
         case .huntingOffice:
             for i in 0..<5 {
                 let segment = box(root, "bow", 0.12, 0.32, 0.12, 3.5 + abs(Float(i) - 2) * 0.12, 0.8 + Float(i) * 0.29, -3.7, "#745037")
@@ -327,9 +327,224 @@ struct WorkplaceInteriorBuilder {
             target.eulerAngles.x = .pi / 2
             let bullseye = cylinder(root, "bullseye", 0.2, 0.1, 4.7, 2.1, -3.67, "#cb7466")
             bullseye.eulerAngles.x = .pi / 2
+            mountedDeerHead(root)
+            huntingCageTrap(root, x: 3.7, z: 1.5)
+            huntingCageTrap(root, x: 5.1, z: 1.9)
+            huntingWeapons(root)
         default: break
         }
     }
+    private func woodcuttingProps(_ root: SCNNode) {
+        // A compact sawhorse and a partly cut log make this read as a wood
+        // gatherer's store, rather than a second general-purpose workbench.
+        for x: Float in [0.65, 1.75] {
+            let frontLeg = box(root, "sawhorseLeg", 0.12, 0.9, 0.12, x, 0.48, 1.8, "#80583d")
+            frontLeg.eulerAngles.z = x < 1 ? -0.32 : 0.32
+            let backLeg = box(root, "sawhorseLeg", 0.12, 0.9, 0.12, x, 0.48, 2.35, "#80583d")
+            backLeg.eulerAngles.z = x < 1 ? 0.32 : -0.32
+        }
+        box(root, "sawhorseCrossbar", 1.45, 0.16, 0.16, 1.2, 0.82, 2.08, "#a57950")
+        let cutLog = cylinder(root, "partlyCutTimber", 0.25, 1.5, 1.2, 1.05, 2.08, "#b48250")
+        cutLog.eulerAngles.z = .pi / 2
+        for x: Float in [0.46, 1.96] {
+            cylinder(root, "timberEndGrain", 0.19, 0.025, x, 1.05, 2.08, "#dfbd86")
+        }
+        let choppingBlock = cylinder(root, "choppingBlock", 0.46, 0.62, -4.25, 0.31, 1.35, "#9a6b45")
+        choppingBlock.geometry?.firstMaterial?.diffuse.contents = Palette.color("#9a6b45")
+        cylinder(root, "blockEndGrain", 0.4, 0.025, -4.25, 0.63, 1.35, "#d0a578")
+        let wedge = box(root, "woodSplittingWedge", 0.14, 0.48, 0.18, -4.25, 0.92, 1.35, "#9aa7ad")
+        wedge.eulerAngles.z = 0.25
+        for i in 0..<3 {
+            let billet = cylinder(root, "splitFirewood", 0.13, 0.72, -3.05 + Float(i) * 0.3, 0.14, 2.35, "#bb8b59")
+            billet.eulerAngles.z = .pi / 2
+        }
+        box(root, "measuringStick", 0.1, 1.25, 0.08, -5.72, 1.75, 0.8, "#c8a572")
+        for i in 0..<5 {
+            box(root, "measuringMark", 0.22, 0.035, 0.025, -5.65, 1.28 + Float(i) * 0.2, 0.86, "#70513a")
+        }
+    }
+
+    private func miningHelmets(_ root: SCNNode) {
+        miningHelmet(root, x: 4.45, y: 0.84, z: 0.02)
+        miningHelmet(root, x: 3.35, y: 0.02, z: 0.65)
+        miningHelmet(root, x: 4.45, y: 0.02, z: 1.05)
+    }
+
+    private func miningHelmet(_ root: SCNNode, x: Float, y: Float, z: Float) {
+        box(root, "hardHatBrim", 0.76, 0.09, 0.58, x, y, z, "#d9a83e")
+        let shell = SCNNode(geometry: SCNSphere(radius: 0.31))
+        shell.name = "hardHatShell"
+        shell.scale = SCNVector3(1.15, 0.72, 0.94)
+        shell.position = SCNVector3(x, y + 0.15, z)
+        shell.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f0c64c")
+        root.addChildNode(shell)
+        box(root, "helmetLamp", 0.2, 0.14, 0.09, x, y + 0.2, z + 0.28, "#e5e9e9")
+        let glow = box(root, "helmetLampLens", 0.11, 0.09, 0.035, x, y + 0.2, z + 0.34, "#fff0a0")
+        glow.geometry?.firstMaterial?.emission.contents = Palette.color("#8a7135")
+    }
+
+    private func miningToolRack(_ root: SCNNode) {
+        box(root, "miningRack", 0.12, 1.4, 2.1, -5.82, 1.8, -1.65, "#8c6748")
+        for z: Float in [-2.25, -1.65, -1.05] {
+            let handle = box(root, "miningToolHandle", 0.1, 0.95, 0.1, -5.68, 1.55, z, "#9a6b42")
+            handle.eulerAngles.z = -0.18
+            box(root, "miningToolHead", 0.1, 0.18, 0.52, -5.62, 2.08, z, "#8b969d")
+        }
+        box(root, "oreSampleShelf", 1.35, 0.12, 0.5, 4.6, 1.2, -1.45, "#98704c")
+        for i in 0..<3 {
+            let sample = SCNNode(geometry: SCNSphere(radius: 0.17))
+            sample.name = "oreSample"
+            sample.scale = SCNVector3(1.1, 0.75, 0.85)
+            sample.position = SCNVector3(4.15 + Float(i) * 0.42, 1.38, -1.42)
+            sample.geometry?.firstMaterial?.diffuse.contents = Palette.color(i.isMultiple(of: 2) ? "#77828e" : "#9faabd")
+            root.addChildNode(sample)
+        }
+    }
+
+    private func ironFurnace(_ root: SCNNode) {
+        box(root, "oreFurnaceBody", 1.55, 1.55, 1.2, 4.55, 0.78, -2.35, "#645c57")
+        box(root, "oreFurnaceFoot", 1.8, 0.18, 1.35, 4.55, 0.09, -2.35, "#4e4946")
+        box(root, "oreFurnaceMouth", 0.88, 0.78, 0.08, 4.55, 0.55, -1.72, "#302d2d")
+        box(root, "furnaceLintel", 1.02, 0.13, 0.16, 4.55, 1.0, -1.67, "#84766d")
+        for x: Float in [4.1, 5.0] {
+            box(root, "furnaceSideStone", 0.18, 0.9, 0.22, x, 0.52, -1.68, "#8c8178")
+        }
+        for x: Float in [4.3, 4.55, 4.8] {
+            let ember = box(root, "furnaceGlow", 0.19, 0.26, 0.07, x, 0.34, -1.62, "#ff8a37")
+            ember.geometry?.firstMaterial?.emission.contents = Palette.color("#c64c16")
+        }
+        box(root, "furnaceChimney", 0.72, 1.25, 0.72, 4.55, 2.12, -2.55, "#514b48")
+        box(root, "furnaceChimneyCap", 0.98, 0.16, 0.96, 4.55, 2.82, -2.55, "#403b38")
+        let light = SCNLight()
+        light.type = .omni
+        light.color = Palette.color("#ff9a4f")
+        light.intensity = 260
+        let glowNode = SCNNode()
+        glowNode.name = "furnaceGlowLight"
+        glowNode.light = light
+        glowNode.position = SCNVector3(4.55, 0.75, -1.2)
+        root.addChildNode(glowNode)
+    }
+
+    private func stoneMineCart(_ root: SCNNode, x: Float, z: Float) {
+        box(root, "mineCartBase", 1.35, 0.16, 0.92, x, 0.55, z, "#80583d")
+        box(root, "mineCartFront", 1.35, 0.5, 0.12, x, 0.83, z + 0.4, "#a57950")
+        box(root, "mineCartBack", 1.35, 0.5, 0.12, x, 0.83, z - 0.4, "#8e6748")
+        for sideX: Float in [x - 0.62, x + 0.62] {
+            box(root, "mineCartSide", 0.12, 0.5, 0.82, sideX, 0.83, z, "#98704c")
+            for slatY: Float in [0.7, 0.9, 1.1] {
+                box(root, "mineCartSlat", 0.04, 0.045, 0.74, sideX + (sideX < x ? -0.07 : 0.07), slatY, z, "#c39a6b")
+            }
+        }
+        for wheelX: Float in [x - 0.58, x + 0.58] {
+            for wheelZ: Float in [z - 0.34, z + 0.34] {
+                let wheel = cylinder(root, "mineCartWheel", 0.24, 0.13, wheelX, 0.28, wheelZ, "#51473e")
+                wheel.eulerAngles.z = .pi / 2
+                let hub = cylinder(root, "mineCartHub", 0.08, 0.15, wheelX + (wheelX < x ? -0.01 : 0.01), 0.28, wheelZ, "#b39a79")
+                hub.eulerAngles.z = .pi / 2
+            }
+        }
+        for i in 0..<6 {
+            let stone = SCNNode(geometry: SCNSphere(radius: 0.27))
+            stone.name = "cartStone"
+            stone.scale = SCNVector3(1.15, 0.75, 0.95)
+            stone.position = SCNVector3(x - 0.42 + Float(i % 3) * 0.38, 0.98 + Float(i / 3) * 0.2, z - 0.22 + Float((i % 2)) * 0.3)
+            stone.geometry?.firstMaterial?.diffuse.contents = Palette.color(i.isMultiple(of: 2) ? "#b7b3aa" : "#d1c9ba")
+            root.addChildNode(stone)
+        }
+        for railX: Float in [x - 0.76, x + 0.76] {
+            let handle = box(root, "mineCartHandle", 0.09, 0.12, 1.15, railX, 0.54, z + 0.9, "#80583d")
+            handle.eulerAngles.x = 0.12
+        }
+    }
+
+    private func stoneworkingTools(_ root: SCNNode) {
+        box(root, "stoneToolBoard", 1.75, 1.2, 0.1, -0.25, 2.0, -3.76, "#a57b55")
+        for i in 0..<3 {
+            let chisel = box(root, "masonryChisel", 0.1, 0.95, 0.12, -0.8 + Float(i) * 0.5, 1.95, -3.62, "#89949a")
+            chisel.eulerAngles.z = (CGFloat(i) - 1) * 0.12
+            box(root, "chiselGrip", 0.14, 0.25, 0.16, -0.8 + Float(i) * 0.5, 2.3, -3.6, "#a8794e")
+        }
+        let malletHandle = box(root, "stoneMalletHandle", 0.12, 0.85, 0.12, 0.9, 1.9, -3.62, "#8a6040")
+        malletHandle.eulerAngles.z = -0.12
+        box(root, "stoneMalletHead", 0.62, 0.24, 0.28, 0.95, 2.28, -3.62, "#8e8176")
+        box(root, "stoneSampleBlock", 0.78, 0.5, 0.62, -0.15, 0.28, 1.35, "#bcb7aa")
+        box(root, "stoneSampleCut", 0.38, 0.07, 0.66, -0.15, 0.55, 1.35, "#d1c9ba")
+    }
+
+    private func mountedDeerHead(_ root: SCNNode) {
+        box(root, "trophyMount", 1.75, 0.12, 0.16, 0.05, 2.0, -3.78, "#79563d")
+        let head = SCNNode(geometry: SCNSphere(radius: 0.42))
+        head.name = "mountedDeerHead"
+        head.scale = SCNVector3(0.9, 1.15, 0.72)
+        head.position = SCNVector3(0.05, 2.52, -3.56)
+        head.geometry?.firstMaterial?.diffuse.contents = Palette.color("#a87950")
+        root.addChildNode(head)
+        let muzzle = SCNNode(geometry: SCNSphere(radius: 0.2))
+        muzzle.name = "deerMuzzle"
+        muzzle.scale = SCNVector3(0.9, 0.7, 0.72)
+        muzzle.position = SCNVector3(0.05, 2.28, -3.27)
+        muzzle.geometry?.firstMaterial?.diffuse.contents = Palette.color("#d3b38d")
+        root.addChildNode(muzzle)
+        for side: Float in [-1, 1] {
+            let ear = box(root, "deerEar", 0.22, 0.42, 0.13, 0.05 + side * 0.38, 2.75, -3.56, "#b98c65")
+            ear.eulerAngles.z = CGFloat(side) * 0.48
+            let antlerStem = box(root, "deerAntler", 0.1, 0.85, 0.1, 0.05 + side * 0.34, 3.13, -3.6, "#e1c99f")
+            antlerStem.eulerAngles.z = CGFloat(side) * -0.2
+            for tine: Int in 0..<3 {
+                let branch = box(root, "deerAntlerTine", 0.08, 0.36, 0.08,
+                                 0.05 + side * (0.25 + Float(tine) * 0.11), 3.0 + Float(tine) * 0.25, -3.6, "#e1c99f")
+                branch.eulerAngles.z = CGFloat(side) * (0.55 - CGFloat(tine) * 0.13)
+            }
+        }
+        let nose = box(root, "deerNose", 0.13, 0.1, 0.08, 0.05, 2.22, -3.18, "#5f4438")
+        nose.eulerAngles.z = .pi / 2
+    }
+
+    private func huntingCageTrap(_ root: SCNNode, x: Float, z: Float) {
+        let metal = "#69757b"
+        box(root, "cageTrapBase", 1.15, 0.1, 0.82, x, 0.14, z, "#8b6948")
+        box(root, "cageTrapTop", 1.15, 0.08, 0.82, x, 0.94, z, metal)
+        for sideX: Float in [x - 0.56, x + 0.56] {
+            for sideZ: Float in [z - 0.39, z + 0.39] {
+                box(root, "cageTrapCorner", 0.07, 0.78, 0.07, sideX, 0.54, sideZ, metal)
+            }
+        }
+        for i in 0..<5 {
+            let barX = x - 0.42 + Float(i) * 0.21
+            box(root, "cageTrapBar", 0.04, 0.72, 0.04, barX, 0.54, z + 0.39, "#89959a")
+            box(root, "cageTrapBar", 0.04, 0.72, 0.04, barX, 0.54, z - 0.39, "#89959a")
+        }
+        for i in 0..<3 {
+            let barZ = z - 0.24 + Float(i) * 0.24
+            box(root, "cageTrapSideBar", 0.04, 0.72, 0.04, x - 0.56, 0.54, barZ, "#89959a")
+            box(root, "cageTrapSideBar", 0.04, 0.72, 0.04, x + 0.56, 0.54, barZ, "#89959a")
+        }
+        box(root, "cageTrapTriggerPlate", 0.32, 0.06, 0.28, x, 0.25, z, "#c7a773")
+        box(root, "cageTrapDoor", 0.09, 0.7, 0.12, x - 0.5, 0.55, z + 0.02, "#6b777d")
+        let latch = cylinder(root, "cageTrapLatch", 0.06, 0.48, x - 0.37, 1.03, z, "#c1c5c4")
+        latch.eulerAngles.z = .pi / 2
+    }
+
+    private func huntingWeapons(_ root: SCNNode) {
+        for index in 0..<2 {
+            let x = 2.9 + Float(index) * 0.42
+            let shaft = box(root, "huntingSpearShaft", 0.09, 1.65, 0.09, x, 0.95, -2.85, "#8f6239")
+            shaft.eulerAngles.z = index == 0 ? -0.16 : 0.16
+            let point = SCNNode(geometry: SCNCone(topRadius: 0, bottomRadius: 0.16, height: 0.42))
+            point.name = "huntingSpearPoint"
+            point.position = SCNVector3(x, 1.98, -2.85)
+            point.geometry?.firstMaterial?.diffuse.contents = Palette.color("#aeb8bd")
+            root.addChildNode(point)
+        }
+        box(root, "huntingKnifeRack", 0.9, 0.12, 0.12, 4.65, 1.42, -3.72, "#79563d")
+        for x: Float in [4.38, 4.82] {
+            let blade = box(root, "huntingKnifeBlade", 0.12, 0.62, 0.08, x, 1.78, -3.65, "#bdc5c7")
+            blade.eulerAngles.z = 0.12
+            box(root, "huntingKnifeGrip", 0.14, 0.22, 0.12, x, 1.35, -3.65, "#77513a")
+        }
+    }
+
     private func officePickaxe(_ root: SCNNode, x: Float, color: String) {
         let handle = box(root, "pickaxeHandle", 0.12, 1.5, 0.12, x, 0.8, -3.2, "#a7794d")
         handle.eulerAngles.z = -0.22
@@ -498,10 +713,34 @@ struct WorkplaceInteriorBuilder {
         DoorSign.add(to: door, destination: .exit, height: 0.77, z: 0.08)
     }
     private func pasture(_ root: SCNNode) {
-        for x: Float in [-5.5, 5.5] { box(root, "fence", 0.14, 1, 7, x, 0.5, 0, "#c3a478") }
-        box(root, "pastureFence", 10.8, 0.12, 0.12, 0, 0.65, -3.3, "#b38c5d")
-        for x: Float in [-5, -3, -1, 1, 3, 5] {
-            box(root, "fencePost", 0.16, 1, 0.16, x, 0.5, -3.3, "#9d784f")
+        // The barn facade closes the rear edge between x=2 and x=5.
+        // Keep its door unobstructed rather than drawing a rail through it.
+        for z: Float in [-3.3, 3.3] {
+            let spans: [(Float, CGFloat)] = z < 0 ? [(-1.75, 7.5), (5.25, 0.5)] : [(0, 11)]
+            for (center, width) in spans {
+                for y: Float in [0.42, 0.86] {
+                    box(root, "pastureFenceRail", width, 0.12, 0.12, center, y, z, "#b38c5d")
+                }
+            }
+        }
+        for x: Float in [-5.5, 5.5] {
+            for y: Float in [0.42, 0.86] {
+                box(root, "pastureFenceRail", 0.12, 0.12, 6.6, x, y, 0, "#b38c5d")
+            }
+            for z: Float in [-3.3, -1.65, 0, 1.65, 3.3] {
+                box(root, "pastureFencePost", 0.16, 1.15, 0.16, x, 0.575, z, "#9d784f")
+            }
+        }
+        for x: Float in [-3.5, -1.5, 0.5, 2, 5] {
+            box(root, "pastureFencePost", 0.16, 1.15, 0.16, x, 0.575, -3.3, "#9d784f")
+        }
+        for x: Float in [2, 5] {
+            for y: Float in [0.42, 0.86] {
+                box(root, "pastureFenceRail", 0.12, 0.12, 0.3, x, y, -3.15, "#b38c5d")
+            }
+        }
+        for x: Float in [-3.5, -1.5, 0.5, 2.5, 4.5] {
+            box(root, "pastureFencePost", 0.16, 1.15, 0.16, x, 0.575, 3.3, "#9d784f")
         }
         box(root, "barnExterior", 3, 2.3, 1, 3.5, 1.15, -3.5, "#b86f5c")
         box(root, "barnRoof", 3.3, 0.25, 1.4, 3.5, 2.42, -3.5, "#814e3e")
@@ -512,9 +751,23 @@ struct WorkplaceInteriorBuilder {
         trough(root, name: "pastureWaterTrough", x: 3.6, z: 2.7, contents: "#87bfd1")
     }
     private func stable(_ root: SCNNode, farmType: FarmType?) {
+        // Three individual stalls: the back wall and closed front gates join
+        // the dividers, leaving the central aisle outside the pens.
         for x: Float in [-4.5, -1.5, 1.5, 4.5] {
-            box(root, "stableDivider", 0.15, 1.2, 2.4, x, 0.6, -2.5, "#b6946e")
-            box(root, "stableRail", 0.1, 0.12, 2.4, x, 0.95, -2.5, "#80583d")
+            for z: Float in [-3.9, -1.3] {
+                box(root, "stablePost", 0.17, 1.35, 0.17, x, 0.675, z, "#80583d")
+            }
+            for y: Float in [0.4, 0.9] {
+                box(root, "stableDividerRail", 0.12, 0.12, 2.6, x, y, -2.6, "#b6946e")
+            }
+        }
+        for x: Float in [-3, 0, 3] {
+            for y: Float in [0.4, 0.9] {
+                box(root, "stableGateRail", 2.85, 0.12, 0.12, x, y, -1.3, "#b6946e")
+            }
+            for offset: Float in [-0.95, -0.48, 0, 0.48, 0.95] {
+                box(root, "stableGatePicket", 0.08, 0.7, 0.1, x + offset, 0.65, -1.3, "#c5a17a")
+            }
         }
         for x: Float in [3.8, 5.0] {
             box(root, "hayBale", 1, 0.7, 0.9, x, 0.35, 0, "#e2c47c")

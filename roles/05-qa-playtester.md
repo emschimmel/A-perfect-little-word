@@ -99,12 +99,23 @@ bugs that another role can fix without guessing.
   trade-specific props, hunting-office visibility, existing neon signs and
   daily collected amounts. Confirm decorative objects do not alter real
   gatherables; ask for visual acceptance rather than assuming it.
-- Compare several cats' coat colours and patterns, then save and reload and
-  confirm each cat keeps the same appearance (D-514).
+- Inspect the castle bedroom plants, kitchen pots and utensils, staff bedroom
+  partitions, pillows and chests, and throne-room plants, banners, carpet and
+  audience. Check the labels make illustrative rooms and audience clear.
+- Check the castle popup shows an appropriate icon before the queen, jester,
+  visiting workers and each staff group, without obscuring their labels.
+- Compare several cats' non-grey coat colours and patterns and grey mice, then
+  save and reload and confirm each cat keeps the same appearance (D-514).
+- In the school popup, compare people cards to the mockup, check actual
+  presence and activities, classroom navigation, and playground movement and
+  pause. Confirm the extra classroom-title bar is gone.
+- Inspect each animal-farm type by day and night, both map and popup. Check
+  pasture fences, enclosed stalls, livestock positions and barn-door navigation.
 - In market and castle views, drag in all four directions at different zoom
   levels and confirm the scene follows the pointer; reset restores the camera.
 - Rotate around ordinary buildings and the castle, checking recessed windows on
-  every side. Check the sloped castle hill, recessed moat, crocodiles and bridge.
+  every side. Check the castle fits entirely on the hilltop and the path joins
+  the lowered bridge to the door; check the moat, crocodiles and bridge animation.
 - Check that house gardens connect visibly to their houses and that fences have
   an opening at the path. Compare night lighting at several locations.
 - At 18:00–18:30 inspect both indoor and garden dinner choices in suitable

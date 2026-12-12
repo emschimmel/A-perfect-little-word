@@ -173,6 +173,18 @@ import Testing
         #expect(engine.snapshot.gatherables.isEmpty)
     }
 
+    @Test func mockSchoolParticipantsAreActuallyPresent() throws {
+        let snapshot = MockWorldSnapshot.make()
+        let school = try #require(snapshot.school)
+        let teacher = try #require(snapshot.workers.first { school.teacherIDs.contains($0.id) })
+        let pupil = try #require(snapshot.workers.first { school.pupilIDs.contains($0.id) })
+        #expect(teacher.insideBuildingID == school.buildingID)
+        #expect(pupil.insideBuildingID == school.buildingID)
+        #expect(teacher.activity == .teaching)
+        #expect(pupil.activity == .studying)
+        #expect(pupil.studyingSkill == .woodGathering)
+    }
+
     @Test func legacySnapshotWithoutGatherablesDecodesAsEmpty() throws {
         let snapshot = MockWorldSnapshot.make()
         var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(snapshot)) as? [String: Any])

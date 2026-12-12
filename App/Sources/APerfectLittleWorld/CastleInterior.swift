@@ -266,7 +266,7 @@ struct CastlePopup: View {
     private var peopleTable: some View {
         Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 8) {
             GridRow {
-                Text(preferences.text("queen"))
+                Label(preferences.text("queen"), systemImage: "crown.fill")
                 Button {
                     guard let destination = QueenNavigationDestination.resolve(in: snapshot) else { return }
                     if case let .castle(targetRoom) = destination {
@@ -282,7 +282,7 @@ struct CastlePopup: View {
             }
             if let jester = snapshot.castle.jester {
                 GridRow {
-                    Text(preferences.text("Hofnar"))
+                    Label(preferences.text("Hofnar"), systemImage: "theatermasks")
                     Button(preferences.text(CastleRooms.title(jester.room))) {
                         room = jester.room
                     }
@@ -290,7 +290,7 @@ struct CastlePopup: View {
             }
             ForEach(snapshot.workers.filter { !$0.isDead && $0.insideBuildingID == snapshot.castle.id }) { worker in
                 GridRow {
-                    Text(worker.name)
+                    Label(worker.name, systemImage: "person.fill")
                     Text(preferences.language == .nl ? "In het kasteel · kamer onbekend" : "In the castle · room unknown")
                         .foregroundStyle(.secondary)
                 }
@@ -301,7 +301,7 @@ struct CastlePopup: View {
                     let count = staff.filter { $0.role == role }.count
                     if count > 0 {
                         GridRow {
-                            Text("\(count) × \(staffTitle(role))")
+                            Label("\(count) × \(staffTitle(role))", systemImage: staffIcon(role))
                             Button(preferences.text(CastleRooms.title(roomData.room))) {
                                 room = roomData.room
                             }
@@ -318,6 +318,15 @@ struct CastlePopup: View {
         case .guardDuty: return preferences.language == .nl ? "bewakers" : "guards"
         case .servant: return preferences.language == .nl ? "bedienden" : "servants"
         case .prisoner: return preferences.language == .nl ? "gevangenen" : "prisoners"
+        }
+    }
+
+    private func staffIcon(_ role: StaffRole) -> String {
+        switch role {
+        case .chef: return "fork.knife"
+        case .guardDuty: return "shield.fill"
+        case .servant: return "person.fill"
+        case .prisoner: return "lock.fill"
         }
     }
 }
@@ -366,6 +375,16 @@ struct CastleInteriorBuilder {
         snapshot.dayProgress < 7.0 / 24 || snapshot.dayProgress >= 22.0 / 24
     }
 
+    private var queenIsSittingOnThrone: Bool {
+        // Snapshot activity values are canonical English keys; Preferences.text
+        // translates them for display. Unknown values must not imply a pose.
+        snapshot.castle.queenActivityText == "Sitting on the throne" &&
+            snapshot.castle.queenRoom == .throneRoom &&
+            snapshot.castle.queenPosition == nil &&
+            (snapshot.castle.queenTargetBuildingID == nil ||
+             snapshot.castle.queenTargetBuildingID == snapshot.castle.id)
+    }
+
     func build() -> SCNScene {
         let scene = SCNScene(); let root = scene.rootNode
         _ = Palette.configureLighting(scene: scene, snapshot: snapshot, style: style)
@@ -405,7 +424,9 @@ struct CastleInteriorBuilder {
         if queenIsHere {
             let queen = figure(root, x: -0.6, z: -1.0, clothes: "#9772bf", crown: true)
             queen.name = "queen"
-            if room == .bedroom && isSleepTime {
+            if room == .throneRoom && queenIsSittingOnThrone {
+                seatOnThrone(queen)
+            } else if room == .bedroom && isSleepTime {
                 queen.position = SCNVector3(0, 0.93, -1.5)
                 queen.eulerAngles.x = -.pi / 2
             }
@@ -444,7 +465,7 @@ struct CastleInteriorBuilder {
                 ])))
             case nil:
                 if room == .staffQuarters && isSleepTime {
-                    jester.position = SCNVector3(4.55, 0.68, -1.8)
+                    jester.position = SCNVector3(4.5, 0.68, -2.2)
                     jester.eulerAngles.x = -.pi / 2
                 }
             }
@@ -505,6 +526,22 @@ struct CastleInteriorBuilder {
             person.eulerAngles.y = cos(snapshot.dayProgress * 1440 * 0.08 + Double(index) * 2.1) >= 0 ? .pi / 2 : -.pi / 2
         case .prisoner:
             break
+        }
+    }
+    private func seatOnThrone(_ queen: SCNNode) {
+        // The throne seat is centred at z -2.55 with its top at y 0.70.
+        queen.position = SCNVector3(0, 0.5, -2.6)
+        for side: Float in [-1, 1] {
+            if let leg = queen.childNode(withName: side < 0 ? "leg:-1" : "leg:1", recursively: false) {
+                leg.position = SCNVector3(side * 0.11, 0.14, 0.3)
+                leg.eulerAngles.x = .pi / 2
+            }
+            if let shoe = queen.childNode(withName: side < 0 ? "shoe:-1" : "shoe:1", recursively: false) {
+                shoe.position = SCNVector3(side * 0.11, 0.12, 0.52)
+            }
+            if let arm = queen.childNode(withName: side < 0 ? "arm:-1" : "arm:1", recursively: false) {
+                arm.eulerAngles.z = CGFloat(side) * -0.4
+            }
         }
     }
     @discardableResult private func box(_ parent: SCNNode, _ w: CGFloat, _ h: CGFloat, _ d: CGFloat, _ x: Float, _ y: Float, _ z: Float, _ hex: String) -> SCNNode {
@@ -612,10 +649,12 @@ struct CastleInteriorBuilder {
                 box(root, 0.75, 1.65, 0.08, x, 2.7, -3.82, "#923c59").name = "throneBanner"
                 box(root, 0.9, 0.1, 0.12, x, 3.57, -3.76, "#e5bf61")
             }
-            for (index, x): (Int, Float) in [-3.0, -2.1, 2.1, 3.0].enumerated() {
-                let guest = figure(root, x: x, z: 0.1, clothes: ["#6b729f", "#9d647c", "#668678", "#aa8459"][index], crown: false)
-                guest.name = "decorativeAudience"
-                guest.eulerAngles.y = .pi
+            if queenIsSittingOnThrone {
+                for (index, x): (Int, Float) in [-3.0, -2.1, 2.1, 3.0].enumerated() {
+                    let guest = figure(root, x: x, z: 0.1, clothes: ["#6b729f", "#9d647c", "#668678", "#aa8459"][index], crown: false)
+                    guest.name = "decorativeAudience"
+                    guest.eulerAngles.y = .pi
+                }
             }
         case .kitchen:
             box(root, 3.4, 0.8, 1.0, 0, 0.4, -2.8, "#95745b")
@@ -851,16 +890,19 @@ struct CastleInteriorBuilder {
                 castlePlant(root, x: x, z: z)
             }
         case .staffQuarters:
-            for index in 0..<8 {
-                let x = Float(index) * 1.3 - 4.55
-                box(root, 1.1, 0.35, 1.5, x, 0.2, -2.3, "#8f725a").name = "staffBed:\(index)"
-                box(root, 0.9, 0.15, 1.25, x, 0.45, -2.3, "#d0c6ae")
-                box(root, 0.72, 0.12, 0.32, x, 0.58, -2.78, "#f5f0e2").name = "staffPillow"
-                box(root, 0.65, 0.5, 0.42, x, 0.25, -1.17, "#956a49").name = "staffChest"
-                box(root, 0.1, 0.12, 0.04, x, 0.28, -0.94, "#d8b15e")
-                box(root, 0.09, 1.65, 2.4, x - 0.62, 0.83, -2.6, "#cbbba3").name = "staffRoomPartition"
+            for index in 0..<11 {
+                let backRow = index < 6
+                let x = backRow ? Float(index) * 1.8 - 4.5 : Float(index - 6) * 1.8 - 3.6
+                let z: Float = backRow ? -2.7 : 0.15
+                box(root, 1.1, 0.35, 1.5, x, 0.2, z, "#8f725a").name = "staffBed:\(index)"
+                box(root, 0.9, 0.15, 1.25, x, 0.45, z, "#d0c6ae")
+                box(root, 0.72, 0.12, 0.32, x, 0.58, z - 0.48, "#f5f0e2").name = "staffPillow"
+                box(root, 0.65, 0.5, 0.42, x, 0.25, z + 1.05, "#956a49").name = "staffChest"
+                box(root, 0.1, 0.12, 0.04, x, 0.28, z + 1.28, "#d8b15e")
+                for side: Float in [-1, 1] {
+                    box(root, 0.07, 1.5, 2.1, x + side * 0.78, 0.75, z - 0.1, "#cbbba3").name = "staffRoomPartition"
+                }
             }
-            box(root, 0.09, 1.65, 2.4, 5.17, 0.83, -2.6, "#cbbba3").name = "staffRoomPartition"
             // Guard equipment is decorative; staff assignments remain engine-owned.
             box(root, 2.4, 0.15, 0.18, -3.7, 2.45, -3.8, "#8d6948")
             for x: Float in [-4.5, -3.7, -2.9] {

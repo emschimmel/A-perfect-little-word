@@ -2,7 +2,9 @@
 
 Cat coat colours and patterns vary and remain stable for the individual cat
 (D-514). The map derives the cosmetic appearance from the stable cat ID;
-it does not consume simulation randomness.
+it does not consume simulation randomness. The user requests non-grey cat
+coats and grey mice on the map; changing the presentation palette can change
+the appearance of cats shown before this revision.
 
 **D-494/D-500:** The player may add a cat to a house for free, up to the
 existing limit of five per house, rename a cat and remove an individual cat.

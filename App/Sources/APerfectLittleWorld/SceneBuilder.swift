@@ -56,8 +56,13 @@ struct SceneBuilder {
         if snapshot.castle.bridge == .closed || snapshot.castle.bridge == .closing {
             bridge.eulerAngles.x = -.pi / 2
         }
-        let threshold = box(root, 0.25, 0.06, 0.13, castleX, 0.20, castleZ + 0.288, Palette.color("#a77a4e"))
-        threshold.eulerAngles.x = 0.93
+        // A visible approach crosses the hilltop from the door and meets the
+        // lowered deck; the drawbridge and its hinge remain unchanged.
+        let approachColor = Palette.color(snapshot.season.hasSnowCover ? "#e5e9e7" : "#c5a77d")
+        box(root, 0.21, 0.008, 0.285, castleX, 0.254, castleZ + 0.3875, approachColor).name = "castleHillPath"
+        let approachSlope = box(root, 0.21, 0.008, 0.112, castleX, 0.219, castleZ + 0.57, approachColor)
+        approachSlope.name = "castleHillPathSlope"
+        approachSlope.eulerAngles.x = 0.773
         // Keep this decorative pond anchored to the fixed castle position.
         // Gatherable replenishment and later village growth must not move it;
         // it remains presentation-only geometry, with no gameplay obstacle.
@@ -205,7 +210,8 @@ struct SceneBuilder {
     private func castleMoat(_ root: SCNNode, x: Float, z: Float) {
         let water = cylinder(root, 0.85, 0.025, x, -0.035, z, Palette.color("#528fa0"))
         water.name = "castleMoatWater"
-        let hill = SCNCone(topRadius: 0.39, bottomRadius: 0.61, height: 0.27)
+        // The circular top also supports the outer edges of both tower bases.
+        let hill = SCNCone(topRadius: 0.55, bottomRadius: 0.62, height: 0.27)
         hill.firstMaterial?.diffuse.contents = Palette.color(snapshot.season.hasSnowCover ? "#dce9df" : "#85ae68")
         let hillNode = SCNNode(geometry: hill)
         hillNode.name = "castleHill"
@@ -522,15 +528,24 @@ struct SceneBuilder {
     private func animalFarm(_ group: SCNNode, appearance: BuildingAppearance, farmType: FarmType?, light: Double) {
         box(group, 1.48, 0.12, 1.48, 0, 0.06, 0, Palette.color(appearance.wallColorHex))
         box(group, 1.3, 0.06, 1.3, 0, 0.14, 0, Palette.color(snapshot.season.hasSnowCover ? "#d6e5dc" : "#91bd72"))
-        for x: Float in [-0.66, 0.66] {
-            box(group, 0.06, 0.25, 1.4, x, 0.27, 0, Palette.color("#98724c"))
+        for side: Float in [-0.66, 0.66] {
+            for y: Float in [0.27, 0.43] {
+                box(group, 0.055, 0.055, 1.32, side, y, 0, Palette.color("#b38c5d")).name = "farmFenceRail"
+                box(group, 1.32, 0.055, 0.055, 0, y, side, Palette.color("#b38c5d")).name = "farmFenceRail"
+            }
+            for along: Float in [-0.66, 0, 0.66] {
+                box(group, 0.075, 0.38, 0.075, side, 0.34, along, Palette.color("#98724c")).name = "farmFencePost"
+                if along == 0 {
+                    box(group, 0.075, 0.38, 0.075, along, 0.34, side, Palette.color("#98724c")).name = "farmFencePost"
+                }
+            }
         }
-        for z: Float in [-0.66, 0.66] {
-            box(group, 1.4, 0.25, 0.06, 0, 0.27, z, Palette.color("#98724c"))
-        }
-        if let farmType {
-            for (x, z): (Float, Float) in [(-0.3, -0.25), (0.3, 0.2), (-0.25, 0.35)] {
-                let animal = FarmVisuals.animal(farmType, scale: 0.35)
+        let dark = snapshot.dayProgress < 7.0 / 24 || snapshot.dayProgress >= 19.0 / 24
+        if let farmType, !dark {
+            // Illustrative livestock fit entirely inside the rails and clear
+            // the shed; actual snapshot animals retain their own map routes.
+            for (x, z): (Float, Float) in [(-0.34, 0), (0.32, -0.04), (0, 0.36)] {
+                let animal = FarmVisuals.animal(farmType, scale: 0.22)
                 animal.position = SCNVector3(x, 0.18, z)
                 group.addChildNode(animal)
             }
@@ -1668,10 +1683,10 @@ struct SceneBuilder {
         let color: NSColor
         let size: CGFloat
         let catHash = UInt64(bitPattern: animal.id) &* 0x9E3779B97F4A7C15
-        let catCoats = ["#d4864a", "#777c80", "#e7e1d5", "#343235", "#b88662", "#9d8b7b"]
+        let catCoats = ["#d4864a", "#a14b29", "#f4dca8", "#21140f", "#b88662", "#714021"]
         switch animal.kind {
         case .cat: color = Palette.color(catCoats[Int((catHash >> 32) % UInt64(catCoats.count))]); size = 0.18
-        case .mouse: color = Palette.color("#aaa2a4"); size = 0.10
+        case .mouse: color = Palette.color("#858585"); size = 0.10
         case .rooster: color = Palette.color("#c87853"); size = 0.15
         case .hen: color = Palette.color("#efe1be"); size = 0.14
         case .chick: color = Palette.color("#f8d85c"); size = 0.11
@@ -1693,7 +1708,7 @@ struct SceneBuilder {
              SCNVector3(1, 1, 1), color)
         if animal.kind == .cat {
             let pattern = Int((catHash >> 40) % 4)
-            let marking = Palette.color(pattern == 1 ? "#f1e8d9" : "#554b45")
+            let marking = Palette.color(pattern == 1 ? "#f7e5c4" : "#55301d")
             if pattern == 1 || pattern == 2 {
                 for side: CGFloat in [-1, 1] {
                     oval("catCoatPatch", size * 0.43, side * size * 0.97, size * 1.17, -size * 0.08,

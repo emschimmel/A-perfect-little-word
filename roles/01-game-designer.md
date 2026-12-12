@@ -421,9 +421,9 @@ to the decisions is checked:
  The implementation currently retains only future visits;
   confirm this edge case.
 - The full-coop brooding conflict is resolved by D-521.
-- ❓ D-517: define remaining task eligibility and resolve interior coordinates
-  and collision/door handling against actual simulation state before
-  implementing direct control.
+- ❓ Walk around (D-524–D-533): reconcile D-517's remaining direct-control
+  details with the separate visitor, and resolve task eligibility and
+  interior coordinates/collision/door handling before implementation.
 - Daytime foraging below the 15-animal capacity is decided in D-501.
 - Adult chronological age is not specified; the contract deliberately
   exposes no adult age. Decided-but-incomplete implementation is tracked
@@ -439,6 +439,18 @@ topic when referring to either. Neither historical decision is renumbered.
 
 | ID | Date | Decision | Replaces |
 |----|------|----------|----------|
+| D-534 | 2026-12-12 | Walk-around conversation text may use a small local AI model when the machine can run it; otherwise use the local example phrases. The game remains offline. | User decision; extends D-525. The AI generates conversation text, not game actions. |
+| D-533 | 2026-12-12 | A walk-around conversation ends automatically after five exchanges, or earlier when the player chooses Bye. | User decision. |
+| D-532 | 2026-12-12 | Closing a walk-around conversation always resumes game time, even if the game was paused before the conversation. | User decision. |
+| D-531 | 2026-12-12 | A visitor's order takes effect when the conversation closes and game time resumes, not while the conversation is open. | User decision. |
+| D-530 | 2026-12-12 | An impossible visitor-requested task interrupts the resident's current activity when the order takes effect; the resident then chooses an alternative. | User decision; D-527–D-529 and D-531 define the alternative, feedback and timing. |
+| D-529 | 2026-12-12 | When a visitor's requested task is impossible, the resident chooses the alternative using the existing autonomous task-choice rules. | User decision. |
+| D-528 | 2026-12-12 | When a visitor's requested task cannot be performed, tell the player why and what alternative the resident will do. | User decision; presentation remains to be specified. |
+| D-527 | 2026-12-12 | If a resident cannot perform a visitor's requested task, the resident finds an alternative. | User decision; alternative selection and interrupted-task timing require further specification. |
+| D-526 | 2026-12-12 | Walk-around visitor settings allow changing the visitor's name, appearance and sex. | User decision; specific appearance controls and persistence need further detail. |
+| D-525 | 2026-12-12 | Walk-around conversations use varied local example phrases without an internet connection. | User decision; no online chatbot. |
+| D-524 | 2026-12-12 | Walk around controls a separate visitor, not an existing villager. The visitor's details can be changed through settings. | User decision; supersedes D-517's choice of an existing resident; remaining walk-mode behaviour requires decisions. |
+| D-523 | 2026-12-12 | Provide a player button to open and close the castle drawbridge. Manual closing is permitted only when nobody is on the bridge. Existing timer behaviour remains, and the bridge can still open automatically for someone entering or leaving the castle. | User decision; supersedes D-344's prohibition on player control. Crossing representation and unknown-occupancy handling remain to be designed. |
 | D-522 | 2026-12-11 | The existing daily 00:00 birth-eligibility check starts a pregnancy; the baby is born at 00:00 one in-game day later. A woman can start another pregnancy immediately at the same check after giving birth, if eligible. During pregnancy a resident slot is reserved for the baby, so another person cannot take it. She can move only if her destination has room for her and the baby; the reservation moves with her. Food eligibility is checked at the start of pregnancy, not again at birth; a living mother gives birth even if food runs out meanwhile. Changes in queen strictness do not cancel a pregnancy. If she dies during pregnancy, it ends and the reservation is released. Pregnancy is shown beside her name in the houses tab. D-34 says the mother cannot work while pregnant. | User request; pregnancy duration, slot reservation, moves and food timing; clarifies D-329 |
 | D-521 | 2026-12-11 | The 15-animal limit applies only to animals added manually by the player. Natural brooding and hatching can increase a coop beyond 15; no place reservation or capacity check prevents them. At 15 or more animals the player can remove birds but cannot add any until the count falls below 15. The existing one-rooster limit and other brooding rules remain. | Supersedes the capacity restrictions on brooding and hatching in D-395/D-495 |
 | D-520 | 2026-12-11 | Builder-led upgrades of existing houses to level 2 or 3 require wood only, with the existing wood quantity and skill discount; they require no iron or bricks. Coins, construction duration, new buildings, other building types and house upgrades from level 4 remain unchanged. Existing committed project requirements and restart payments remain fixed. | Supersedes D-310 for early house upgrades |
