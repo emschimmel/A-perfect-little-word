@@ -438,7 +438,7 @@ struct SceneBuilder {
                 group.eulerAngles.y = CGFloat(atan2(Double(road.x - position.x), Double(road.y - position.y)))
             }
             chickenCoop(group, buildingID: buildingID, wall: wall,
-                        roofColor: appearance.roofColorHex.map { Palette.color($0) }, light: light)
+                        roofColor: Palette.color(appearance.roofColorHex ?? "#8b3a2f"), light: light)
             return
         }
         if type == .farmPlants {

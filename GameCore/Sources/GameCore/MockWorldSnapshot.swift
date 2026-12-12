@@ -10,7 +10,6 @@ import Foundation
 public enum MockWorldSnapshot {
     public static func make() -> WorldSnapshot {
         let wall = BuildingAppearance(wallColorHex: "#c9a27a", roofColorHex: "#8b3a2f", layoutIndex: 0)
-        let noRoof = BuildingAppearance(wallColorHex: "#c9a27a", roofColorHex: nil, layoutIndex: 0)
 
         func worker(_ id: ID, _ name: String, _ sex: Sex, _ kind: WorkerKind, _ activity: WorkerActivity,
                     _ text: String, home: ID, homeName: String, skills: [SkillLevel],
@@ -67,7 +66,7 @@ public enum MockWorldSnapshot {
                          position: GridPoint(x: 8, y: 1), appearance: wall, farmType: .grain, farmStock: 3),
             BuildingView(id: 301, name: nil, type: .chickenCoop, level: 1, status: .active,
                          assignedWorkerIDs: [], workerCapacity: 0, upgradeProgress: nil, upgradeTargetLevel: nil,
-                         position: StarterLayout.coop, appearance: noRoof,
+                         position: StarterLayout.coop, appearance: wall,
                          consecutiveIdleDays: nil, consecutiveActiveDays: nil, hasWorkedToday: nil, producedToday: nil),
         ]
 

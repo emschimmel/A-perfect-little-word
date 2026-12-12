@@ -196,6 +196,7 @@ private enum LlamaProcess {
         try? pipe.fileHandleForWriting.close()
         defer { try? pipe.fileHandleForReading.close() }
         let deadline = DispatchTime.now().uptimeNanoseconds + 30_000_000_000
+        var nextPressureCheck: UInt64 = 0
         var output = Data()
         var failure: Error?
         var buffer = [UInt8](repeating: 0, count: 4096)
@@ -208,10 +209,27 @@ private enum LlamaProcess {
                 failure = Failure.message("could not read model output")
             }
             if cancellation.isCancelled { failure = CancellationError() }
-            if !LocalLlamaDialogue.memoryPressureIsNormal() {
-                failure = Failure.message("memory pressure became elevated or unavailable")
+            let now = DispatchTime.now().uptimeNanoseconds
+            if now >= nextPressureCheck {
+                if !LocalLlamaDialogue.memoryPressureIsNormal() {
+                    failure = Failure.message("memory pressure became elevated or unavailable")
+                }
+                nextPressureCheck = now + 1_000_000_000
             }
-            if DispatchTime.now().uptimeNanoseconds >= deadline {
+            if process.isRunning {
+                var info = proc_taskinfo()
+                let infoSize = Int32(MemoryLayout<proc_taskinfo>.size)
+                let readSize = proc_pidinfo(process.processIdentifier, PROC_PIDTASKINFO, 0,
+                                            &info, infoSize)
+                if readSize == infoSize {
+                    if info.pti_resident_size > 1_610_612_736 {
+                        failure = Failure.message("runtime exceeded 1.5 GiB resident memory")
+                    }
+                } else if process.isRunning {
+                    failure = Failure.message("runtime memory usage cannot be checked")
+                }
+            }
+            if now >= deadline {
                 failure = Failure.message("model timed out after 30 seconds")
             }
             if failure != nil {

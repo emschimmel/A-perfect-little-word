@@ -102,8 +102,9 @@ General overview:
   distinct from the completed tab and top-bar mismatch review.
 
 The map:
-- 🟡 The coop roof now has snow on both slopes when the snapshot has snow
-  cover; inspect winter appearance and removal when snow cover ends.
+- 🟡 The coop roof is restored, including for appearances without a roof
+  colour. Both slopes have snow when snow cover is present; visual inspection
+  remains.
 - 🟡 Winter trees and plants have more detail without changing gatherable
   positions; visual inspection remains.
 - 🟡 Cat coats now use stable non-grey colours and mice are grey. Existing cats
