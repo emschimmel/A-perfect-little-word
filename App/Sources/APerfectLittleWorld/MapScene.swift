@@ -17,6 +17,11 @@ enum BridgePresentation {
     }
 }
 
+enum WalkCastleEntryFailure {
+    case bridgeNotOpen
+    case notAtApproach
+}
+
 struct MapScene: NSViewRepresentable {
     let snapshot: WorldSnapshot
     let style: VisualStyle
@@ -32,6 +37,8 @@ struct MapScene: NSViewRepresentable {
     @ObservedObject var walk: WalkModeState
     let walkFieldOfView: Double
     var onWalkResident: (ID) -> Void
+    var onWalkBuilding: (ID) -> Void
+    var onWalkCastleEntryFailure: (WalkCastleEntryFailure) -> Void
 
     func makeNSView(context: Context) -> MapSceneView {
         let view = MapSceneView()
@@ -43,6 +50,8 @@ struct MapScene: NSViewRepresentable {
         view.onRotation = { rotation = $0 }
         view.onManualPan = onManualPan
         view.onWalkResident = onWalkResident
+        view.onWalkBuilding = onWalkBuilding
+        view.onWalkCastleEntryFailure = onWalkCastleEntryFailure
         view.update(snapshot: snapshot, style: style)
         view.applyWalk(walk, snapshot: snapshot, fieldOfView: walkFieldOfView)
         view.applyCamera(zoom: zoom, rotation: rotation, lowAngle: lowAngle, resetVersion: resetVersion)
@@ -58,6 +67,8 @@ struct MapScene: NSViewRepresentable {
         view.onRotation = { rotation = $0 }
         view.onManualPan = onManualPan
         view.onWalkResident = onWalkResident
+        view.onWalkBuilding = onWalkBuilding
+        view.onWalkCastleEntryFailure = onWalkCastleEntryFailure
         view.update(snapshot: snapshot, style: style)
         view.applyWalk(walk, snapshot: snapshot, fieldOfView: walkFieldOfView)
         view.applyCamera(zoom: zoom, rotation: rotation, lowAngle: lowAngle, resetVersion: resetVersion)
@@ -79,6 +90,10 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     var onRotation: ((Double) -> Void)?
     var onManualPan: (() -> Void)?
     var onWalkResident: ((ID) -> Void)?
+    var onWalkBuilding: ((ID) -> Void)?
+    var onWalkCastleEntryFailure: ((WalkCastleEntryFailure) -> Void)?
+    private var castleBuildingID: ID?
+    private var castleBridge: DrawbridgeState = .closed
     private var lastData: Data?
     private var lastStyle: VisualStyle?
     private var lastWeather: Weather?
@@ -157,6 +172,8 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
         let data = try? encoder.encode(snapshot)
         guard data != lastData || style != lastStyle || scene == nil else { return }
+        castleBuildingID = snapshot.castle.id
+        castleBridge = snapshot.castle.bridge
         let sameStyle = style == lastStyle
         lastData = data; lastStyle = style
         let newScene = SceneBuilder(snapshot: snapshot, style: style).build()
@@ -597,8 +614,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         guard !dragged else { return }
         let point = convert(event.locationInWindow, from: nil)
         if walking {
-            // Only the foremost visible figure can be selected; buildings
-            // do not silently open the existing non-walk interior.
+            // Click a resident first when a figure is in front of a building.
             guard let hit = hitTest(point, options: nil).first else { return }
             var node: SCNNode? = hit.node
             while let current = node {
@@ -607,10 +623,25 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                     onWalkResident?(id)
                     return
                 }
+                if let name = current.name, let id = walkBuildingID(from: name) {
+                    if id == castleBuildingID {
+                        guard castleBridge == .open else {
+                            onWalkCastleEntryFailure?(.bridgeNotOpen)
+                            return
+                        }
+                        guard isAtCastleApproach() else {
+                            onWalkCastleEntryFailure?(.notAtApproach)
+                            return
+                        }
+                    }
+                    onWalkBuilding?(id)
+                    return
+                }
                 node = current.parent
             }
             return
         }
+
         for hit in hitTest(point, options: nil) {
             var node: SCNNode? = hit.node
             while let current = node {
@@ -624,6 +655,39 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         }
         onSelect?(nil)
     }
+
+    private func walkBuildingID(from nodeName: String) -> ID? {
+        guard nodeName.hasPrefix("select:") else { return nil }
+        let selection = String(nodeName.dropFirst("select:".count))
+        if selection == "__castle__" { return castleBuildingID }
+        for prefix in ["house:", "building:"] where selection.hasPrefix(prefix) {
+            return ID(selection.dropFirst(prefix.count))
+        }
+        return nil
+    }
+
+    /// The visitor cannot yet traverse the moat. Require a click from the
+    /// near-bank end of the actual rendered deck, not from behind or afar.
+    private func isAtCastleApproach() -> Bool {
+        guard let root = scene?.rootNode,
+              let bridge = root.childNode(withName: "drawbridge", recursively: false),
+              let deck = bridge.childNodes.first(where: { $0.geometry != nil }),
+              let bounds = deck.geometry?.boundingBox else { return false }
+        let corners = [bounds.min.x, bounds.max.x].flatMap { x in
+            [bounds.min.y, bounds.max.y].flatMap { y in
+                [bounds.min.z, bounds.max.z].map { z in
+                    deck.convertPosition(SCNVector3(x, y, z), to: root)
+                }
+            }
+        }
+        guard let minX = corners.map(\.x).min(), let maxX = corners.map(\.x).max(),
+              let endZ = corners.map(\.z).max() else { return false }
+        // Presentation tolerances cover the visitor collision radius and one
+        // small step on the bank, without widening the deck into the moat.
+        return walkPosition.x >= minX - 0.09 && walkPosition.x <= maxX + 0.09 &&
+            walkPosition.z >= endZ - 0.09 && walkPosition.z <= endZ + 0.25
+    }
+
     override func scrollWheel(with event: NSEvent) {
         guard !walking else { return }
         if isMap && event.hasPreciseScrollingDeltas && !event.modifierFlags.contains(.control) {
@@ -721,6 +785,12 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             positionWeather()
         }
         guard walking else { return }
+        // The separate walk interior scene consumes movement commands while
+        // indoors; keep the outdoor visitor camera parked for a seamless return.
+        if state.castleRoom != nil {
+            walkCommandVersion = state.commandVersion
+            return
+        }
         lens.fieldOfView = CGFloat(min(85, max(35, fieldOfView)))
         if walkCommandVersion != state.commandVersion {
             walkCommandVersion = state.commandVersion

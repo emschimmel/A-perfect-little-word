@@ -62,6 +62,10 @@ struct WorkplaceInteriorPopup: View {
                     Text(text("Animals are illustrative; individual livestock is not tracked in the snapshot.",
                               "De dieren zijn illustratief; individuele boerderijdieren staan niet in de snapshot."))
                         .font(.caption).foregroundStyle(.secondary)
+                } else if building.type == .chickenCoop {
+                    Text(text("Trough contents and bird movements are illustrative, not tracked stock or activities.",
+                              "De inhoud van de troggen en de bewegingen van de kippen zijn illustratief, geen bijgehouden voorraad of activiteiten."))
+                        .font(.caption).foregroundStyle(.secondary)
                 } else if [.woodWorker, .stoneMasonry, .forge].contains(building.type) {
                     Text(text("Workshop objects are decorative, not a stock display.",
                               "Werkplaatsvoorwerpen zijn decoratief en tonen geen voorraad."))
@@ -74,7 +78,7 @@ struct WorkplaceInteriorPopup: View {
                             ForEach(Array(coop.animals.enumerated()), id: \.offset) { _, animal in
                                 let kind = animal.isChick ? text("Chick", "Kuiken") : (animal.isRooster ? text("Rooster", "Haan") : text("Hen", "Hen"))
                                 let outside = animal.id.flatMap { birdID in snapshot.animals.first { $0.id == birdID && $0.position != nil } } != nil
-                                let location = animal.id == nil || animal.id == 0 ? text("Location unknown", "Locatie onbekend") : (outside ? text("Outside", "Buiten") : text("Inside", "Binnen"))
+                                let location = snapshot.schemaVersion < 11 || animal.id == nil || animal.id == 0 ? text("Location unknown", "Locatie onbekend") : (outside ? text("Outside", "Buiten") : text("Inside", "Binnen"))
                                 Text("\(kind) \(animal.name) · \(location)" + (animal.isBroody ? " · " + text("Broody", "Broedt") : ""))
                             }
                         } else {
@@ -190,7 +194,8 @@ struct WorkplaceInteriorBuilder {
         if (!outside || building.type == .farmPlants) && QueenNavigationDestination.isInside(id, in: snapshot) {
             BuildingInteriorBuilder.addVisitingQueen(to: root)
         }
-        if building.type == .chickenCoop, let coop = snapshot.coops.first(where: { $0.buildingID == id }) {
+        if building.type == .chickenCoop, snapshot.schemaVersion >= 11,
+           let coop = snapshot.coops.first(where: { $0.buildingID == id }) {
             // The map list omits birds that are inside; the coop roster retains them.
             let outsideIDs = Set(snapshot.animals.compactMap { $0.position == nil ? nil : $0.id })
             let birds = coop.animals.filter {
@@ -203,6 +208,7 @@ struct WorkplaceInteriorBuilder {
             for bird in birds {
                 let position: SCNVector3
                 let sitting: Bool
+                var atTrough = false
                 if bird.isBroody && !bird.isChick && !bird.isRooster {
                     position = SCNVector3(-4.25 + Float(nestIndex % 4) * 1.65, 0.43 + Float(nestIndex / 4) * 0.32, -3.0)
                     nestIndex += 1
@@ -228,11 +234,20 @@ struct WorkplaceInteriorBuilder {
                     perchIndex += 1
                     sitting = false
                 } else {
-                    position = SCNVector3(-3.5 + Float(floorIndex % 7) * 1.1, 0, 0.4 + Float(floorIndex / 7) * 0.8)
+                    // This is only a cosmetic pose for birds already inside.
+                    // D-510's feeding intervals and transitions are not decided.
+                    if floorIndex % 3 != 2 && floorIndex / 3 < 3 {
+                        let troughX: Float = floorIndex.isMultiple(of: 2) ? -2 : 2
+                        let slot = (floorIndex / 3) % 3
+                        position = SCNVector3(troughX + Float(slot - 1) * 0.45, 0, 2.15)
+                        atTrough = true
+                    } else {
+                        position = SCNVector3(-3.5 + Float((floorIndex / 3) % 7) * 1.1, 0, 0.35 + Float(floorIndex / 21) * 0.65)
+                    }
                     floorIndex += 1
                     sitting = false
                 }
-                birdFigure(root, bird: bird, position: position, sitting: sitting)
+                birdFigure(root, bird: bird, position: position, sitting: sitting, atTrough: atTrough)
             }
         }
         let camera = SCNCamera(); camera.usesOrthographicProjection = true; camera.orthographicScale = 7; camera.zFar = 100
@@ -852,16 +867,24 @@ struct WorkplaceInteriorBuilder {
         }
         box(group, "smile", 0.1, 0.025, 0.025, 0, 0.84, 0.216, "#ad7065")
     }
-    private func birdFigure(_ root: SCNNode, bird: CoopAnimalView, position: SCNVector3, sitting: Bool) {
+    private func birdFigure(_ root: SCNNode, bird: CoopAnimalView, position: SCNVector3, sitting: Bool, atTrough: Bool) {
         guard let id = bird.id else { return }
         let group = SCNNode(); group.name = "bird:\(id)"
         group.position = position
         let minute = Double(snapshot.day) * 1440 + snapshot.dayProgress * 1440
         let phase = minute * 0.3 + Double(id % 31)
-        if !sitting && position.y == 0 {
+        let onFloor = !sitting && position.y == 0
+        // Snapshot time, not wall time: pause freezes the pose and speed changes
+        // take effect through the engine clock. These motions never alter state.
+        let jumpPhase = (minute + Double(id % 29) * 3).truncatingRemainder(dividingBy: 64)
+        let jump = onFloor && !atTrough && jumpPhase < 14 ? sin(.pi * jumpPhase / 14) : 0
+        if atTrough {
+            group.eulerAngles.y = .pi // face the trough behind the bird
+        } else if onFloor {
             group.position.x += CGFloat(0.18 * sin(phase * 0.7))
             group.position.z += CGFloat(0.18 * sin(phase))
             group.eulerAngles.y = CGFloat(atan2(0.7 * cos(phase * 0.7), cos(phase)))
+            group.position.y += CGFloat(jump * 0.38)
         }
         if bird.isChick { group.scale = SCNVector3(0.65, 0.65, 0.65) }
         root.addChildNode(group)
@@ -874,7 +897,7 @@ struct WorkplaceInteriorBuilder {
         head.name = "birdHead"
         head.geometry?.firstMaterial?.diffuse.contents = Palette.color(color)
         let headY: Float = sitting ? 0.49 : 0.69
-        let headMovement: Float = !sitting && position.y == 0 ? Float(max(0, sin(phase * 1.8)) * 0.12) : 0
+        let headMovement: Float = onFloor ? Float(max(0, sin(phase * 1.8)) * (atTrough ? 0.3 : 0.12)) : 0
         head.position = SCNVector3(0, headY - headMovement, 0.32); group.addChildNode(head)
         box(group, "beak", 0.14, 0.1, 0.16, 0, headY - 0.04 - headMovement, 0.53, "#e9a43e")
         for x: Float in [-0.15, 0.15] {
@@ -884,7 +907,10 @@ struct WorkplaceInteriorBuilder {
             let wing = SCNNode(geometry: SCNSphere(radius: 0.19)); wing.name = "wing"
             wing.geometry?.firstMaterial?.diffuse.contents = Palette.color(bird.isChick ? "#f4cc58" : "#e4d3bc")
             wing.scale = SCNVector3(0.35, 0.8, 1.25)
-            wing.position = SCNVector3(x * 1.9, sitting ? 0.27 : 0.43, -0.05); group.addChildNode(wing)
+            let flap = jump * (0.45 + 0.55 * abs(sin(phase * 3)))
+            wing.position = SCNVector3(x * 1.9, (sitting ? 0.27 : 0.43) + Float(flap * 0.17), -0.05)
+            wing.eulerAngles.z = CGFloat((x < 0 ? 1 : -1) * flap * 1.1)
+            group.addChildNode(wing)
             if !sitting { box(group, "leg", 0.06, 0.23, 0.06, x * 0.7, 0.12, 0, "#dfa34b") }
         }
         if !bird.isChick {

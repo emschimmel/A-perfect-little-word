@@ -304,6 +304,8 @@ public struct World: Codable, Sendable {
     // day selected by `activeMarketDay` (default: the first) for single-market logic.
     var marketDays: [MarketDay]? = nil
     var activeMarketDay: Int? = nil
+    // Missing in legacy worlds: do not silently infer or overwrite an inventory.
+    var visitorInventory: [VisitorItem]? = nil
     var marketDay: MarketDay? {
         get { marketDays.flatMap { $0.indices.contains(activeMarketDay ?? 0) ? $0[activeMarketDay ?? 0] : nil } }
         set {
@@ -420,6 +422,7 @@ public struct World: Codable, Sendable {
         self.buildings = buildings
         self.gatherables = gatherables
         self.people = people
+        self.visitorInventory = []
         self.productSalesToday = ProductSalesDay(day: 1, amounts: [])
         // D-395: one centrally located starter coop. Use a vacant anchor.
         let coopPosition = StarterLayout.coop

@@ -158,13 +158,14 @@ Main building:
 - 🟡 The user finds the figures insufficiently detailed. Castle and workplace
   figures gained hair, faces, hands or footwear where missing; review these and
   the other figure styles in the running app.
-- ⬜ Staff room: the user finds the current layout messy and requests twelve
-  rooms with walls and doors; a central hallway is acceptable.
+- 🟡 Staff room: twelve illustrative bedrooms now have walls and doors around
+  a central hallway; inspect the layout in the running app.
 - 🟡 Throne room: added a decorative audience, plants, banners and a carpet.
   The audience is explicitly labelled as decorative, not simulated villagers;
-  check whether the result is sufficiently glamorous in the app. ⬜ The
-  queen must sit on the throne when her activity says so; the audience should
-  only appear during that activity.
+  check whether the result is sufficiently glamorous in the app. The queen
+  sits and the audience appears only when the snapshot says she is sitting on
+  the throne; the live engine does not yet report that activity. Inspect both
+  states in the running app.
 - 🟡 Additional kitchen, bedroom, staff-room and throne-room furnishings and
   figure details were added. Compare all rooms with the mock in the window.
 
@@ -227,8 +228,9 @@ chicken coop:
   flickering in the running app; a trail is available only after movement,
   and separation in dense groups is not guaranteed. Laying-hen priority
   depends on the still-unimplemented D-509 visit.
-- 🟡 Flapping and occasional successful or unsuccessful jump attempts remain open.
-  Show them
+- 🟡 Chickens actually inside can now peck at illustrative troughs or make
+  small hops with wing flaps; inspect movement, pause and speed in the app.
+  Successful jumps onto objects remain open. Show them
   eating inside before sleep and eating and drinking together after waking,
   before going outside, for half an in-game hour each. Feeding and drinking are
   presentation-only (D-510); the intervals and transitions remain open.
@@ -307,9 +309,15 @@ Walk mode:
   🟡 In progress: an outdoor first-person camera, visitor settings, controls
   and a resident conversation screen with example phrases are connected.
   Collision, movement and the conversation clock still need window checks.
-  Instructions, indoor navigation, purchases, inventory and animal/playground
+  An initial first-person castle interior and room navigation are being
+  integrated; entry checks the open bridge and proximity, but physical bridge
+  crossing and running-window checks remain open. Other
+  interiors, instructions, purchases, inventory and animal/playground
   interactions are not connected. Local model integration and resource checks
-  remain under development. This is not yet a complete walk mode.
+  remain under development. Engine-only commerce groundwork can purchase actual
+  market stock into a saved visitor inventory and give items to residents at
+  home; giving elsewhere and UI integration remain open. This is not yet a
+  complete walk mode.
   I need a new feature.
   Next to the streetview button on the map I want an option called "Walk around".
   When you click on it, the game speed will always be 1x, no higher options will be available. There will be a puppet on the center of the map that shows the map in first person view perspective.

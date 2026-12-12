@@ -397,13 +397,25 @@ struct ContentView: View {
                          resetVersion: mapResetVersion, panCommand: mapPan,
                          onManualPan: stopFollowing, followWorkerID: followWorkerID, followQueen: followQueen,
                          walk: walk, walkFieldOfView: walkFieldOfView,
-                         onWalkResident: { walkResidentID = $0 })
+                         onWalkResident: { walkResidentID = $0 },
+                         onWalkBuilding: openWalkBuilding,
+                         onWalkCastleEntryFailure: { failure in
+                             switch failure {
+                             case .bridgeNotOpen:
+                                 walk.showNotice(mapText("De ophaalbrug is niet helemaal open.",
+                                                         "The drawbridge is not fully open."))
+                             case .notAtApproach:
+                                 walk.showNotice(mapText("Ga naar het begin van de ophaalbrug.",
+                                                         "Go to the near end of the drawbridge."))
+                             }
+                         })
                     .clipShape(RoundedRectangle(cornerRadius: 16))
                     .overlay(alignment: .bottomLeading) {
                         Group {
                             if walk.isActive {
                                 WalkControls(walk: walk, dutch: preferences.language == .nl,
-                                             zoom: $walkFieldOfView, exit: exitWalk)
+                                             zoom: $walkFieldOfView, exit: exitWalk,
+                                             leaveBuilding: walk.leaveCastle)
                             } else {
                                 mapControls
                             }
@@ -420,7 +432,35 @@ struct ContentView: View {
                         Button(preferences.text("Stop")) { followQueen = false }
                     }.padding(8).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8)).padding(10)
                 }
+                if let room = walk.castleRoom {
+                    WalkCastleInteriorLayer(snapshot: snapshot, style: visualStyle, room: room,
+                                            fieldOfView: walkFieldOfView, walk: walk,
+                                            dutch: preferences.language == .nl,
+                                            selectResident: { walkResidentID = $0 })
+                        .overlay(alignment: .bottomLeading) {
+                            WalkControls(walk: walk, dutch: preferences.language == .nl,
+                                         zoom: $walkFieldOfView, exit: exitWalk,
+                                         leaveBuilding: walk.leaveCastle)
+                                .padding(10)
+                        }
+                }
             }
+        }
+    }
+
+    private func openWalkBuilding(_ id: ID) {
+        guard walk.isActive else { return }
+        if id == snapshot.castle.id {
+            guard snapshot.castle.bridge == .open else {
+                walk.showNotice(mapText("De ophaalbrug is niet helemaal open.",
+                                        "The drawbridge is not fully open."))
+                return
+            }
+            walk.enterCastle()
+        } else {
+            walk.showNotice(preferences.language == .nl
+                ? "Voor dit gebouw ontbreken nog echte kamerlocaties voor navigatie."
+                : "Snapshot-backed room locations are not available for this building yet.")
         }
     }
 
@@ -833,7 +873,10 @@ struct ContentView: View {
                       !controller.snapshot.isGameOver, controller.failure == nil,
                       controller.persistenceError == nil,
                       controller.snapshot.workers.contains(where: {
-                          $0.id == id && !$0.isDead && $0.position != nil
+                          $0.id == id && !$0.isDead &&
+                          ($0.position != nil ||
+                           (walk.castleRoom != nil &&
+                            $0.insideBuildingID == controller.snapshot.castle.id))
                       }) else { return false }
                 if !controller.snapshot.isPaused { controller.togglePause() }
                 return controller.snapshot.isPaused

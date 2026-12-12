@@ -75,13 +75,15 @@ extension GameEngine {
         world.productSalesToday = sales
     }
 
-    func emitTrade(_ offer: World.MarketOffer, quantity: Int, buyer: World.Person?, market: World.Building) {
+    func emitTrade(_ offer: World.MarketOffer, quantity: Int, buyer: World.Person?, market: World.Building,
+                   visitorBuyer: Bool = false) {
         recordProductSale(offer, quantity: quantity)
         let seller = world.people.first { $0.id == offer.sellerID }
-        let item = offer.tool?.rawValue ?? offer.farmItem?.rawValue ?? offer.product?.rawValue ?? offer.resource.rawValue
+        let item = offer.tool?.rawValue ?? offer.farmItem?.rawValue ?? offer.product?.rawValue
+            ?? (visitorBuyer && offer.resource == .luxury ? "bricks" : offer.resource.rawValue)
         var facts = buildingFacts(market)
         facts.append(EventFact(key: "seller", text: seller?.name, number: nil, entityID: offer.sellerID))
-        facts.append(EventFact(key: "buyer", text: buyer?.name ?? "queen", number: nil, entityID: buyer?.id))
+        facts.append(EventFact(key: "buyer", text: visitorBuyer ? "visitor" : (buyer?.name ?? "queen"), number: nil, entityID: buyer?.id))
         facts.append(EventFact(key: "item", text: item, number: nil, entityID: nil))
         facts.append(EventFact(key: "quantity", text: nil, number: quantity, entityID: nil))
         facts.append(EventFact(key: "price", text: nil, number: quantity * offer.price, entityID: nil))

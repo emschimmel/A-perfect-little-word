@@ -370,6 +370,7 @@ struct CastleInteriorBuilder {
     let style: VisualStyle
     let room: CastleRoom
     var roomTitle: String? = nil
+    var showsIllustrativeStaff = true
 
     private var isSleepTime: Bool {
         snapshot.dayProgress < 7.0 / 24 || snapshot.dayProgress >= 22.0 / 24
@@ -434,7 +435,7 @@ struct CastleInteriorBuilder {
         if snapshot.castle.jester?.room == room {
             let jester = figure(root, x: 0.7, z: -1.0, clothes: "#cf6584", crown: false)
             jester.name = "jester"
-            if snapshot.castle.jester?.animation != nil && !queenIsHere,
+            if showsIllustrativeStaff && snapshot.castle.jester?.animation != nil && !queenIsHere,
                let staff = CastleStaffPresentation.staff(in: room, snapshot: snapshot).first {
                 let position = staffPosition(index: staff.index, role: staff.role)
                 jester.position = staff.role == .prisoner && room == .dungeon
@@ -465,12 +466,13 @@ struct CastleInteriorBuilder {
                 ])))
             case nil:
                 if room == .staffQuarters && isSleepTime {
-                    jester.position = SCNVector3(4.5, 0.68, -2.2)
+                    // Illustrative placement on one of the back-row beds.
+                    jester.position = SCNVector3(4.5, 0.58, -2.15)
                     jester.eulerAngles.x = -.pi / 2
                 }
             }
         }
-        for staff in CastleStaffPresentation.staff(in: room, snapshot: snapshot) {
+        for staff in showsIllustrativeStaff ? CastleStaffPresentation.staff(in: room, snapshot: snapshot) : [] {
             let position = staffPosition(index: staff.index, role: staff.role)
             let person = figure(root, x: Float(position.x), z: Float(position.z),
                                 clothes: staff.role == .guardDuty ? "#66819e" : (staff.role == .chef ? "#eee9dc" : "#d0b595"),
@@ -533,11 +535,12 @@ struct CastleInteriorBuilder {
         queen.position = SCNVector3(0, 0.5, -2.6)
         for side: Float in [-1, 1] {
             if let leg = queen.childNode(withName: side < 0 ? "leg:-1" : "leg:1", recursively: false) {
-                leg.position = SCNVector3(side * 0.11, 0.14, 0.3)
+                leg.position = SCNVector3(side * 0.11, 0.14, 0.26)
                 leg.eulerAngles.x = .pi / 2
             }
+            box(queen, 0.14, 0.34, 0.16, side * 0.11, -0.06, 0.39, "#64564e").name = "seatedShin"
             if let shoe = queen.childNode(withName: side < 0 ? "shoe:-1" : "shoe:1", recursively: false) {
-                shoe.position = SCNVector3(side * 0.11, 0.12, 0.52)
+                shoe.position = SCNVector3(side * 0.11, -0.24, 0.43)
             }
             if let arm = queen.childNode(withName: side < 0 ? "arm:-1" : "arm:1", recursively: false) {
                 arm.eulerAngles.z = CGFloat(side) * -0.4
@@ -570,7 +573,8 @@ struct CastleInteriorBuilder {
         sign.addChildNode(label)
     }
     private func navigation(_ root: SCNNode, x: Float, link: CastleLink) {
-        let group = SCNNode(); group.name = "select:" + link.target.rawValue; group.position = SCNVector3(x, 0, 3.0); root.addChildNode(group)
+        let group = SCNNode(); group.name = "select:" + link.target.rawValue
+        group.position = SCNVector3(x, 0, room == .staffQuarters ? 0 : 3.0); root.addChildNode(group)
         if link.stair {
             for i in 0..<4 {
                 box(group, 1.3, 0.15, 0.4, 0, Float(i) * 0.15 + 0.075, Float(i) * -0.25, "#d2ad71")
@@ -596,7 +600,7 @@ struct CastleInteriorBuilder {
             let hand = SCNNode(geometry: SCNSphere(radius: 0.075))
             hand.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f0c9a6")
             hand.position = SCNVector3(side * 0.27, 0.24, 0); group.addChildNode(hand)
-            box(group, 0.16, 0.09, 0.25, side * 0.11, 0.05, 0.05, "#4a3e3a")
+            box(group, 0.16, 0.09, 0.25, side * 0.11, 0.05, 0.05, "#4a3e3a").name = side < 0 ? "shoe:-1" : "shoe:1"
         }
         let head = SCNNode(geometry: SCNSphere(radius: 0.22)); head.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f0c9a6")
         head.position = SCNVector3(0, 0.9, 0); group.addChildNode(head)
@@ -890,17 +894,49 @@ struct CastleInteriorBuilder {
                 castlePlant(root, x: x, z: z)
             }
         case .staffQuarters:
-            for index in 0..<11 {
+            // Twelve illustrative rooms, six on either side of a shared hall.
+            // The low, partly transparent hallway walls keep the beds visible.
+            for index in 0..<12 {
                 let backRow = index < 6
-                let x = backRow ? Float(index) * 1.8 - 4.5 : Float(index - 6) * 1.8 - 3.6
-                let z: Float = backRow ? -2.7 : 0.15
-                box(root, 1.1, 0.35, 1.5, x, 0.2, z, "#8f725a").name = "staffBed:\(index)"
-                box(root, 0.9, 0.15, 1.25, x, 0.45, z, "#d0c6ae")
-                box(root, 0.72, 0.12, 0.32, x, 0.58, z - 0.48, "#f5f0e2").name = "staffPillow"
-                box(root, 0.65, 0.5, 0.42, x, 0.25, z + 1.05, "#956a49").name = "staffChest"
-                box(root, 0.1, 0.12, 0.04, x, 0.28, z + 1.28, "#d8b15e")
+                let column = index % 6
+                let x = Float(column) * 1.9 - 4.75
+                let z: Float = backRow ? -2.55 : 2.25
+                let hallWall: Float = backRow ? -1.15 : 0.85
+                let bedroom = SCNNode(); bedroom.name = "staffRoom:\(index)"
+                root.addChildNode(bedroom)
+                box(bedroom, 0.72, 0.3, 1.35, x - 0.25, 0.16, z, "#8f725a").name = "staffBed:\(index)"
+                box(bedroom, 0.62, 0.12, 1.18, x - 0.25, 0.37, z, "#d0c6ae")
+                box(bedroom, 0.53, 0.1, 0.27, x - 0.25, 0.48, z - 0.43, "#f5f0e2").name = "staffPillow"
+                box(bedroom, 0.55, 0.5, 0.44, x + 0.52, 0.25, z - 0.45, "#956a49").name = "staffChest"
+                box(bedroom, 0.1, 0.1, 0.04, x + 0.52, 0.3, z - 0.21, "#d8b15e")
+
+                // Each hallway-facing wall has a real opening and a glazed door.
                 for side: Float in [-1, 1] {
-                    box(root, 0.07, 1.5, 2.1, x + side * 0.78, 0.75, z - 0.1, "#cbbba3").name = "staffRoomPartition"
+                    let wall = box(bedroom, 0.62, 1.45, 0.09, x + side * 0.64, 0.725, hallWall, "#cbbba3")
+                    wall.name = "staffRoomHallWall"
+                    wall.geometry?.firstMaterial?.transparency = 0.5
+                }
+                let lintel = box(bedroom, 0.65, 0.25, 0.09, x, 1.325, hallWall, "#cbbba3")
+                lintel.name = "staffRoomHallWall"
+                lintel.geometry?.firstMaterial?.transparency = 0.5
+                let door = box(bedroom, 0.58, 1.16, 0.06, x, 0.58, hallWall, "#dff4ff")
+                door.name = "staffRoomDoor:\(index)"
+                door.geometry?.firstMaterial?.transparency = 0.35
+                door.geometry?.firstMaterial?.isDoubleSided = true
+                box(bedroom, 0.07, 0.07, 0.1, x + 0.2, 0.65, hallWall, "#d8b15e")
+                if column < 5 {
+                    let partition = box(bedroom, 0.08, 1.45, 2.7, x + 0.95, 0.725, z, "#cbbba3")
+                    partition.name = "staffRoomPartition"
+                }
+                if column == 0 || column == 5 {
+                    let sideWall = box(bedroom, 0.08, 1.45, 2.7,
+                                       x + (column == 0 ? -0.95 : 0.95), 0.725, z, "#cbbba3")
+                    sideWall.name = "staffRoomPartition"
+                }
+                if !backRow {
+                    let outerWall = box(bedroom, 1.9, 1.45, 0.08, x, 0.725, 3.6, "#cbbba3")
+                    outerWall.name = "staffRoomOuterWall"
+                    outerWall.geometry?.firstMaterial?.transparency = 0.5
                 }
             }
             // Guard equipment is decorative; staff assignments remain engine-owned.

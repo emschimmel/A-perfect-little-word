@@ -1,25 +1,57 @@
 import AppKit
 import SceneKit
 import SwiftUI
+import GameCore
 
 /// Transient visitor controls. This is not a resident or a saved simulation entity.
 @MainActor
 final class WalkModeState: ObservableObject {
     enum Direction { case forward, backward, left, right }
-    @Published var isActive = false
+    @Published var isActive = false {
+        didSet {
+            if !isActive {
+                castleRoom = nil
+                notice = nil
+            }
+        }
+    }
     @Published var commandVersion = 0
+    @Published private(set) var castleRoom: CastleRoom?
+    @Published var notice: String?
     var command: Direction = .forward
 
     func move(_ direction: Direction) {
         guard isActive else { return }
+        notice = nil
         command = direction
         commandVersion += 1
+    }
+
+    func enterCastle() {
+        guard isActive else { return }
+        notice = nil
+        castleRoom = .throneRoom
+    }
+
+    func navigateCastle(to room: CastleRoom) {
+        guard isActive, let current = castleRoom,
+              CastleRooms.links(current).contains(where: { $0.target == room }) else { return }
+        notice = nil
+        castleRoom = room
+    }
+
+    func leaveCastle() {
+        castleRoom = nil
+    }
+
+    func showNotice(_ text: String) {
+        notice = text
     }
 }
 
 /// Conservative presentation-only collision bounds from the actual rendered meshes.
-/// Water uses its rendered bounds; this deliberately blocks the moat bridge until
-/// crossing/occupancy and visitor interior transitions have been specified.
+/// Water uses its rendered bounds; the moat bridge remains blocked until its
+/// visitor crossing and occupancy semantics are specified.
 struct WalkCollision {
     struct Rect {
         var minX: CGFloat
@@ -86,6 +118,7 @@ struct WalkControls: View {
     let dutch: Bool
     @Binding var zoom: Double
     let exit: () -> Void
+    let leaveBuilding: () -> Void
 
     private func label(_ nl: String, _ en: String) -> String { dutch ? nl : en }
 
@@ -104,6 +137,9 @@ struct WalkControls: View {
                 button("arrow.up", label("Vooruit", "Forward"), .forward)
                 button("arrow.down", label("Achteruit", "Backward"), .backward)
                 button("arrow.turn.up.right", label("Draai rechts", "Turn right"), .right)
+                if walk.castleRoom != nil {
+                    Button(label("Naar buiten", "Leave building"), action: leaveBuilding)
+                }
                 Button(label("Terug naar kaart", "Back to map"), action: exit)
             }
             HStack {
@@ -114,6 +150,10 @@ struct WalkControls: View {
             }
             Text(label("Pijltjes: lopen en draaien", "Arrow keys: walk and turn"))
                 .font(.caption).foregroundStyle(.secondary)
+            if let notice = walk.notice {
+                Text(notice).font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(8)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
