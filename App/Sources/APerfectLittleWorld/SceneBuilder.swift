@@ -29,12 +29,17 @@ struct SceneBuilder {
         }
         box(root, CGFloat(radius * 2), 0.1, CGFloat(radius * 2), castleX, -0.10, castleZ, ground).name = "moatGround"
         let square = Set(snapshot.squareCells)
+        let roadCells = Set(snapshot.roads)
         for cell in snapshot.roads {
             let isSquare = square.contains(cell)
-            let color = snapshot.season.hasSnowCover ? (isSquare ? "#d8e1e2" : "#e5e9e7") : (isSquare ? "#b7b0a4" : "#c5a77d")
+            let color = snapshot.season.hasSnowCover ? (isSquare ? "#d8e1e2" : "#cbd2d3") : (isSquare ? "#b7b0a4" : "#45494d")
             let dx = abs(Float(cell.x) - castleX)
             let dz = abs(Float(cell.y) - castleZ)
             let nearMoat = hypot(max(0, dx - 0.5), max(0, dz - 0.5)) < 0.85
+            if !isSquare && !nearMoat {
+                roadSurface(root, cell: cell, roads: roadCells, color: color)
+                continue
+            }
             let tile = nearMoat
                 ? roadAroundMoat(root, cell: cell, castleX: castleX, castleZ: castleZ, color: Palette.color(color))
                 : box(root, 1, 0.035, 1, Float(cell.x), 0.01, Float(cell.y), Palette.color(color))
@@ -56,10 +61,8 @@ struct SceneBuilder {
         if snapshot.castle.bridge == .closed || snapshot.castle.bridge == .closing {
             bridge.eulerAngles.x = -.pi / 2
         }
-        if snapshot.castle.bridge == .closed {
-            bridgeLever(root, x: castleX + 0.19, y: 0.25, z: castleZ + 0.49, side: "castle")
-            bridgeLever(root, x: castleX + 0.19, y: 0, z: castleZ + 0.95, side: "bank")
-        }
+        bridgeLever(root, x: castleX + 0.19, y: 0.25, z: castleZ + 0.49, side: "castle")
+        bridgeLever(root, x: castleX + 0.19, y: 0, z: castleZ + 0.95, side: "bank")
         // A visible approach crosses the hilltop from the door and meets the
         // lowered deck; the drawbridge and its hinge remain unchanged.
         let approachColor = Palette.color(snapshot.season.hasSnowCover ? "#e5e9e7" : "#c5a77d")
@@ -129,6 +132,7 @@ struct SceneBuilder {
                                      snapshot.gatherables.map(\.position) + [snapshot.castle.position])
         houseGardens(root, occupied: &decorationOccupied)
         schoolPlayground(root, occupied: &decorationOccupied)
+        parks(root, occupied: &decorationOccupied)
         villageDecorations(root, sunlight: sunlight, occupied: &decorationOccupied)
         gatherableObjects(root)
         for worker in snapshot.workers where !worker.isDead {
@@ -159,6 +163,96 @@ struct SceneBuilder {
         scene.isPaused = snapshot.isPaused
         Palette.apply(style: style, weather: snapshot.season.weather, to: scene)
         return scene
+    }
+
+    private func parks(_ root: SCNNode, occupied: inout Set<GridPoint>) {
+        let roads = snapshot.roads.sorted { $0.y == $1.y ? $0.x < $1.x : $0.y < $1.y }
+        var count = 0
+        for road in roads where count < 3 {
+            for (dx, dz) in [(0, -2), (2, 0), (0, 2), (-2, 0)] {
+                var center = road
+                center.x += dx
+                center.y += dz
+                var cells: [GridPoint] = []
+                for x in -1...1 {
+                    for z in -1...1 {
+                        var cell = center
+                        cell.x += x
+                        cell.y += z
+                        cells.append(cell)
+                    }
+                }
+                guard cells.allSatisfy({ !occupied.contains($0) }),
+                      abs(center.x - snapshot.castle.position.x) > 2 ||
+                        abs(center.y - snapshot.castle.position.y) > 2 else { continue }
+                occupied.formUnion(cells)
+                let park = SCNNode()
+                park.name = "walkPark:\(center.x):\(center.y)"
+                park.position = SCNVector3(Float(center.x), 0, Float(center.y))
+                root.addChildNode(park)
+                let path = box(park, 1.8, 0.006, 0.34, 0, -0.016, 0, Palette.color("#d0c3a9"))
+                path.name = "parkPath"
+                for (index, z): (Int, Float) in [(0, -0.65), (1, 0.65)] {
+                    let bench = SCNNode()
+                    bench.name = "walkParkBench:\(center.x):\(center.y):\(index)"
+                    bench.position = SCNVector3(0, 0, z)
+                    if index == 1 { bench.eulerAngles.y = .pi }
+                    park.addChildNode(bench)
+                    box(bench, 0.55, 0.045, 0.19, 0, 0.13, 0, Palette.color("#b48152"))
+                    box(bench, 0.55, 0.21, 0.045, 0, 0.25, -0.075, Palette.color("#a37045"))
+                    for x: Float in [-0.2, 0.2] {
+                        box(bench, 0.05, 0.12, 0.05, x, 0.06, 0, Palette.color("#73543c"))
+                    }
+                }
+                for x: Float in [-1, 1] {
+                    for z: Float in [-1, 1] {
+                        let shrub = SCNNode(geometry: SCNSphere(radius: 0.16))
+                        shrub.name = "parkShrub"
+                        shrub.position = SCNVector3(x, 0.16, z)
+                        shrub.geometry?.firstMaterial?.diffuse.contents = Palette.foliage(snapshot.season, index: count)
+                        park.addChildNode(shrub)
+                        let flower = SCNNode(geometry: SCNSphere(radius: 0.045))
+                        flower.position = SCNVector3(x + 0.18, 0.08, z)
+                        flower.geometry?.firstMaterial?.diffuse.contents = Palette.color("#e68ca6")
+                        park.addChildNode(flower)
+                    }
+                }
+                count += 1
+                break
+            }
+        }
+    }
+
+    private func roadSurface(_ root: SCNNode, cell: GridPoint, roads: Set<GridPoint>, color: String) {
+        func plane(name: String, width: CGFloat, length: CGFloat, x: CGFloat, z: CGFloat, y: CGFloat, color: String) {
+            let geometry = SCNPlane(width: width, height: length)
+            geometry.firstMaterial?.diffuse.contents = Palette.color(color)
+            geometry.firstMaterial?.isDoubleSided = true
+            let node = SCNNode(geometry: geometry)
+            node.name = name
+            node.position = SCNVector3(CGFloat(cell.x) + x, y, CGFloat(cell.y) + z)
+            node.eulerAngles.x = -.pi / 2
+            root.addChildNode(node)
+        }
+        plane(name: "road", width: 1.001, length: 1.001, x: 0, z: 0, y: -0.018, color: color)
+        let sidewalk = snapshot.season.hasSnowCover ? "#e1e7e5" : "#aaa9a4"
+        let joint = snapshot.season.hasSnowCover ? "#c8d1d0" : "#777b78"
+        for (dx, dz) in [(0, -1), (0, 1), (-1, 0), (1, 0)] {
+            var adjacent = cell
+            adjacent.x += dx
+            adjacent.y += dz
+            guard !roads.contains(adjacent) else { continue }
+            let horizontal = dz != 0
+            let x = CGFloat(dx) * 0.435, z = CGFloat(dz) * 0.435
+            plane(name: "sidewalk", width: horizontal ? 1 : 0.13, length: horizontal ? 0.13 : 1,
+                  x: x, z: z, y: -0.016, color: sidewalk)
+            for offset in [-0.375, -0.125, 0.125, 0.375] {
+                plane(name: "sidewalkJoint", width: horizontal ? 0.009 : 0.13,
+                      length: horizontal ? 0.13 : 0.009,
+                      x: x + (horizontal ? offset : 0), z: z + (horizontal ? 0 : offset),
+                      y: -0.015, color: joint)
+            }
+        }
     }
 
     private func villageDecorations(_ root: SCNNode, sunlight: Double, occupied: inout Set<GridPoint>) {
@@ -756,6 +850,11 @@ struct SceneBuilder {
             leftRoof.eulerAngles.z = 0.62
             let rightRoof = box(group, 0.82, 0.11, 1.28, 0.3, 0.99, 0, roofColor)
             rightRoof.eulerAngles.z = -0.62
+            // The chamfered slopes leave a slit at their meeting edge.
+            let ridge = SCNNode(geometry: SCNBox(width: 0.16, height: 0.08, length: 1.28, chamferRadius: 0))
+            ridge.geometry?.firstMaterial?.diffuse.contents = roofColor
+            ridge.position = SCNVector3(0, 1.25, 0)
+            group.addChildNode(ridge)
             if snapshot.season.hasSnowCover {
                 let snow = Palette.color("#f0f7f7")
                 let leftSnow = box(group, 0.82, 0.035, 1.28, -0.34, 1.05, 0, snow)
@@ -764,6 +863,11 @@ struct SceneBuilder {
                 let rightSnow = box(group, 0.82, 0.035, 1.28, 0.34, 1.05, 0, snow)
                 rightSnow.name = "coopRoofSnow"
                 rightSnow.eulerAngles.z = -0.62
+                let snowRidge = SCNNode(geometry: SCNBox(width: 0.16, height: 0.06, length: 1.28, chamferRadius: 0))
+                snowRidge.name = "coopRoofSnow"
+                snowRidge.geometry?.firstMaterial?.diffuse.contents = snow
+                snowRidge.position = SCNVector3(0, 1.30, 0)
+                group.addChildNode(snowRidge)
             }
         }
 
@@ -1084,7 +1188,9 @@ struct SceneBuilder {
         sign.position = SCNVector3(0, isOffice ? 1.78 : 1.07, 0.64); group.addChildNode(sign)
         if isOffice {
             for side: Float in [-1, 1] {
-                box(sign, 0.035, 0.26, 0.035, side * 0.25, -0.24, -0.03, Palette.color("#584e45"))
+                let hunting = type == .huntingOffice
+                box(sign, 0.035, hunting ? 0.64 : 0.26, 0.035,
+                    side * 0.25, hunting ? -0.43 : -0.24, -0.03, Palette.color("#584e45"))
             }
         }
         box(sign, 0.65, 0.3, 0.07, 0, 0, 0, Palette.color("#384348"))

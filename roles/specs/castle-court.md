@@ -1,13 +1,28 @@
 # Castle and court
 
 Status: `Decided` 2026-12-07 by D-343, D-344, D-346, D-347 and D-367–D-375;
-all Q-C questions are closed. Contract fields were added in v5 (D-399).
+all original Q-C questions are closed. Contract fields were added in v5 (D-399).
+The later carriage and stable request is recorded in D-550; its implementation
+and route-access, active-save and keeper-schedule details remain open.
 Confirmation owner:
 [`../01-game-designer.md`](../01-game-designer.md).
 
 Terminology: the castle **is** the main building (Hoofdgebouw); they are one
 building with two names, not two buildings. Use "main building" in code and
 UI text.
+
+## Royal carriage and stable (D-550)
+
+- The queen uses a golden carriage with two horses abreast and a guard driver;
+  he remains seated when parked. At home the carriage is in the castle
+  courtyard; otherwise it is on the street outside the building she visits.
+- Only road-reachable destinations are eligible. Total travel time remains as
+  before even where a road route is longer. Building/bridge access and existing
+  trips on load must be resolved without silently moving the queen.
+- A new castle stable contains three stalls, water, hay, saddles and decorative
+  tools. The third horse stays there while the other two pull the carriage.
+  A horse-keeper NPC works with them during the day and has a staff bedroom.
+  Exact working hours and the snapshot representation still need a decision.
 
 ## Requirement map
 
@@ -163,7 +178,7 @@ See `roles/shared/data-contract.md` and `WorldSnapshot.swift` for the current
 | T-C01 | Fresh load | Castle hill, moat, bridge and road are visible before any interaction |
 | T-C02 | Crossing in either direction | Bridge opens automatically, stays open 60 in-game minutes, and shows no player control |
 | T-C03 | Crocodiles | Swimming in the moat is the only danger; land, bank and bridge remain safe |
-| T-C04 | Popup navigation | Every one of the eight rooms is reachable from the throne room by doors/stairs only |
+| T-C04 | Popup navigation | Every original room and the new stable are reachable from the throne room by doors/stairs only; the stable link remains to be designed |
 | T-C05 | Overlay close | X, Escape and backdrop close the popup; door clicks do not start a map drag |
 | T-C06 | Jester placement | Main-building popup row, but no bottom tracker row; selecting the popup row opens his room. No map body or worker-table row (D-367/D-489) |
 | T-C07 | Jester cadence | Animation lasts 15 in-game minutes, then idle for 30; the popup row remains visible |

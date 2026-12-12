@@ -10,13 +10,14 @@ struct WalkMarketInterior: View {
     let style: VisualStyle
     let fieldOfView: Double
     let generation: Int
+    var inputEnabled = true
     @State private var selectedStall: Int?
 
     var body: some View {
         ZStack {
             WalkMarketScene(snapshot: controller.snapshot, marketID: marketID, style: style,
-                            fieldOfView: fieldOfView, walk: walk, inputEnabled: selectedStall == nil,
-                            selectStall: { selectedStall = $0 })
+                            fieldOfView: fieldOfView, walk: walk, inputEnabled: inputEnabled && selectedStall == nil,
+                            selectStall: { selectedStall = $0 }, leaveMarket: { walk.leaveMarket() })
             if let stall = selectedStall {
                 Color.black.opacity(0.25)
                     .contentShape(Rectangle())
@@ -48,6 +49,7 @@ private struct WalkMarketScene: NSViewRepresentable {
     @ObservedObject var walk: WalkModeState
     let inputEnabled: Bool
     let selectStall: (Int) -> Void
+    let leaveMarket: () -> Void
 
     func makeNSView(context: Context) -> WalkMarketSceneView {
         let view = WalkMarketSceneView()
@@ -59,6 +61,7 @@ private struct WalkMarketScene: NSViewRepresentable {
 
     func updateNSView(_ view: WalkMarketSceneView, context: Context) {
         view.selectStall = selectStall
+        view.leaveMarket = leaveMarket
         view.apply(snapshot: snapshot, marketID: marketID, style: style,
                    fieldOfView: fieldOfView, commandVersion: walk.commandVersion,
                    command: walk.command, inputEnabled: inputEnabled)
@@ -67,44 +70,96 @@ private struct WalkMarketScene: NSViewRepresentable {
 
 private final class WalkMarketSceneView: SCNView {
     var selectStall: ((Int) -> Void)?
+    var leaveMarket: (() -> Void)?
     private var sceneKey = ""
     private var position = SCNVector3(0, 1.58, 0)
     private var yaw: CGFloat = 0
+    private var pitch: CGFloat = 0
     private var obstacles: [WalkInteriorBounds] = []
     private var lastCommandVersion = -1
     private var inputEnabled = true
-    private var mouseStart: NSPoint?
-    private var dragged = false
+    private let heldKeys = WalkHeldKeys()
+    private var lookDrag = WalkInteriorLookDrag()
 
     func apply(snapshot: WorldSnapshot, marketID: ID, style: VisualStyle, fieldOfView: Double,
                commandVersion: Int, command: WalkModeState.Direction, inputEnabled: Bool) {
         let enableFocus = inputEnabled && !self.inputEnabled
         self.inputEnabled = inputEnabled
+        if !inputEnabled { heldKeys.stop(); lookDrag.cancel() }
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         let key = "\(marketID):\(style.rawValue):" + ((try? encoder.encode(snapshot).base64EncodedString()) ?? "")
         if key != sceneKey {
             let firstScene = sceneKey.isEmpty
             let newScene = MarketInteriorBuilder(snapshot: snapshot, id: marketID, style: style).build()
+            addBoundary(to: newScene.rootNode)
             guard let camera = newScene.rootNode.childNode(withName: "mapCamera", recursively: false) else { return }
             obstacles = WalkInteriorBounds.obstacles(in: newScene.rootNode)
+            // The queen can occupy the market's initial visitor position, and
+            // snapshot updates can add an obstacle at the current position.
+            if obstacles.contains(where: { $0.contains(x: position.x, z: position.z, radius: 0.14) }),
+               let open = nearestOpenPosition(to: position) {
+                position = open
+            }
             camera.camera?.usesOrthographicProjection = false
             camera.camera?.zNear = 0.03
             camera.camera?.zFar = 100
+            camera.position = position
+            camera.eulerAngles = SCNVector3(pitch, yaw, 0)
+            camera.camera?.fieldOfView = CGFloat(min(85, max(35, fieldOfView)))
             scene = newScene
             pointOfView = camera
             sceneKey = key
-            applyCamera()
             if firstScene {
                 lastCommandVersion = commandVersion
-                window?.makeFirstResponder(self)
+                if inputEnabled { window?.makeFirstResponder(self) }
             }
         }
         if enableFocus { window?.makeFirstResponder(self) }
         pointOfView?.camera?.fieldOfView = CGFloat(min(85, max(35, fieldOfView)))
         guard commandVersion != lastCommandVersion else { return }
         lastCommandVersion = commandVersion
-        if inputEnabled { step(command) }
+        if inputEnabled {
+            step(command)
+            window?.makeFirstResponder(self)
+        }
+    }
+
+    private func addBoundary(to root: SCNNode) {
+        func shrub(x: CGFloat, z: CGFloat) {
+            let node = SCNNode(geometry: SCNSphere(radius: 0.48))
+            node.name = "marketHedge"
+            node.position = SCNVector3(x, 0.65, z)
+            node.scale = SCNVector3(1, 1.4, 1)
+            node.geometry?.firstMaterial?.diffuse.contents = Palette.color("#527b45")
+            root.addChildNode(node)
+        }
+        for i in -15...15 {
+            let x = CGFloat(i) * 0.48
+            shrub(x: x, z: -4.85)
+            if abs(x) > 0.8 { shrub(x: x, z: 4.85) }
+        }
+        for i in -9...9 {
+            let z = CGFloat(i) * 0.5
+            shrub(x: -7.3, z: z)
+            shrub(x: 7.3, z: z)
+        }
+        let gate = SCNNode()
+        gate.name = "walkMarketExit"
+        gate.position = SCNVector3(0, 0, 4.75)
+        root.addChildNode(gate)
+        func rail(width: CGFloat, height: CGFloat, x: CGFloat, y: CGFloat) {
+            let node = SCNNode(geometry: SCNBox(width: width, height: height, length: 0.1, chamferRadius: 0.02))
+            node.position = SCNVector3(x, y, 0)
+            node.geometry?.firstMaterial?.diffuse.contents = Palette.color("#9b7049")
+            gate.addChildNode(node)
+        }
+        for x: CGFloat in [-0.62, -0.31, 0, 0.31, 0.62] {
+            rail(width: 0.09, height: 1.2, x: x, y: 0.6)
+        }
+        for y: CGFloat in [0.3, 0.9] {
+            rail(width: 1.4, height: 0.09, x: 0, y: y)
+        }
     }
 
     private func step(_ direction: WalkModeState.Direction) {
@@ -127,7 +182,24 @@ private final class WalkMarketSceneView: SCNView {
 
     private func applyCamera() {
         pointOfView?.position = position
-        pointOfView?.eulerAngles = SCNVector3(0, yaw, 0)
+        pointOfView?.eulerAngles = SCNVector3(pitch, yaw, 0)
+    }
+
+    private func nearestOpenPosition(to desired: SCNVector3) -> SCNVector3? {
+        var best: SCNVector3?
+        var bestDistance = CGFloat.infinity
+        for x in -35...35 {
+            for z in -23...23 {
+                let point = SCNVector3(CGFloat(x) * 0.2, 1.58, CGFloat(z) * 0.2)
+                let distance = hypot(point.x - desired.x, point.z - desired.z)
+                if distance < bestDistance &&
+                    !obstacles.contains(where: { $0.contains(x: point.x, z: point.z, radius: 0.14) }) {
+                    best = point
+                    bestDistance = distance
+                }
+            }
+        }
+        return best
     }
 
     override var acceptsFirstResponder: Bool { true }
@@ -138,31 +210,53 @@ private final class WalkMarketSceneView: SCNView {
             super.keyDown(with: event)
             return
         }
-        if let direction = WalkModeState.Direction.key(event.keyCode) { step(direction) }
+        if WalkModeState.Direction.key(event.keyCode) != nil {
+            heldKeys.down(event.keyCode) { [weak self] in self?.step($0) }
+        }
         else { super.keyDown(with: event) }
     }
 
+    override func keyUp(with event: NSEvent) {
+        if WalkModeState.Direction.key(event.keyCode) != nil { heldKeys.up(event.keyCode) }
+        else { super.keyUp(with: event) }
+    }
+
+    override func resignFirstResponder() -> Bool {
+        heldKeys.stop()
+        return super.resignFirstResponder()
+    }
+
     override func mouseDown(with event: NSEvent) {
-        mouseStart = convert(event.locationInWindow, from: nil)
-        dragged = false
+        guard inputEnabled else { return }
+        lookDrag.begin(at: convert(event.locationInWindow, from: nil))
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard let mouseStart else { return }
-        let point = convert(event.locationInWindow, from: nil)
-        if hypot(point.x - mouseStart.x, point.y - mouseStart.y) > 3 { dragged = true }
+        guard inputEnabled else { return }
+        let rotation = lookDrag.move(to: convert(event.locationInWindow, from: nil))
+        yaw -= rotation.yaw
+        pitch = min(1.45, max(-1.45, pitch + rotation.pitch))
+        applyCamera()
     }
 
     override func mouseUp(with event: NSEvent) {
-        defer { mouseStart = nil }
-        guard inputEnabled, !dragged, let root = scene?.rootNode else { return }
         let point = convert(event.locationInWindow, from: nil)
+        guard inputEnabled else { lookDrag.cancel(); return }
+        let result = lookDrag.end(at: point)
+        yaw -= result.rotation.yaw
+        pitch = min(1.45, max(-1.45, pitch + result.rotation.pitch))
+        if result.rotation.yaw != 0 || result.rotation.pitch != 0 { applyCamera() }
+        guard result.isClick, let root = scene?.rootNode else { return }
         guard let hit = hitTest(point, options: [.searchMode: SCNHitTestSearchMode.closest.rawValue]).first else { return }
         let hitPosition = root.convertPosition(hit.worldCoordinates, from: nil)
         guard hypot(hitPosition.x - position.x, hitPosition.z - position.z) <= 1.6 else { return }
         var node: SCNNode? = hit.node
         while let current = node, current !== root {
             if let name = current.name {
+                if name == "walkMarketExit" {
+                    leaveMarket?()
+                    return
+                }
                 let parts = name.split(separator: ":")
                 if parts.count == 3, parts[0] == "stall", let stall = Int(parts[1]), (0..<10).contains(stall) {
                     selectStall?(stall)

@@ -1,7 +1,39 @@
+import Foundation
 import Testing
 @testable import GameCore
 
 @Suite struct ResidentMovesTests {
+    @Test func immigrantSiblingsCannotMoveIntoSameOtherHouse() throws {
+        var world = World(seed: 9)
+        let familyHome = world.houses[0].id
+        let otherHome = world.houses[1].id
+        let first = world.people[0].id, second = world.people[2].id
+        world.people[0].immigrantSibling = .init(siblingID: second, familyHomeID: familyHome)
+        world.people[2].immigrantSibling = .init(siblingID: first, familyHomeID: familyHome)
+        world.people[0].wantsOwnHome = true
+        world.houses[1].level = 3
+        let engine = GameEngine(world: world)
+        #expect(!engine.adultMayMove(engine.world.people[0], to: otherHome))
+        #expect(engine.adultMayMove(engine.world.people[0], to: familyHome))
+        #expect(engine.setGeneralRisk(6))
+        #expect(engine.setHouseholdRisk(houseID: familyHome, 6))
+        engine.resolveAdultMoves()
+        #expect(engine.world.people[0].homeID == familyHome)
+        #expect(engine.world.people[0].wantsOwnHome == true)
+
+        let decoded = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world))
+        let restored = GameEngine(world: decoded)
+        #expect(!restored.adultMayMove(restored.world.people[0], to: otherHome))
+        restored.world.people[2].isDead = true
+        #expect(restored.adultMayMove(restored.world.people[0], to: otherHome))
+    }
+
+    @Test func immigrantSiblingRestrictionDoesNotAffectOtherFamilies() {
+        let world = World(seed: 9)
+        let engine = GameEngine(world: world)
+        #expect(engine.adultMayMove(engine.world.people[0], to: world.houses[1].id))
+    }
+
     private func fixture() -> World {
         var w = World(seed: 9)
         w.people[0].wantsOwnHome = true

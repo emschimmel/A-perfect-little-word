@@ -10,6 +10,13 @@ enum WalkCommerceFailure: Error {
     case saveFailed
 }
 
+enum WalkGatheringFailure: Error {
+    case contextChanged
+    case unavailable
+    case engine(VisitorGatheringError)
+    case saveFailed
+}
+
 @MainActor
 final class EngineController: ObservableObject {
     @Published private(set) var snapshot: WorldSnapshot
@@ -181,6 +188,24 @@ final class EngineController: ObservableObject {
     var visitorInventory: [VisitorItem]? { engine?.visitorInventory }
     var visitorCommerceAvailable: Bool {
         canEditGame && !clockSuspended && saveRoot != nil && store != nil && activeGameID != nil
+    }
+
+    func visitorGather(objectID: ID, kind: GatherableKind, expectedGeneration: Int,
+                       contextIsValid: () -> Bool) -> Result<Void, WalkGatheringFailure> {
+        guard expectedGeneration == gameGeneration, contextIsValid() else { return .failure(.contextChanged) }
+        guard visitorCommerceAvailable, let engine else { return .failure(.unavailable) }
+        tick()
+        guard expectedGeneration == gameGeneration, contextIsValid() else { return .failure(.contextChanged) }
+        guard visitorCommerceAvailable else { return .failure(.unavailable) }
+        switch engine.visitorGather(objectID: objectID, expectedKind: kind) {
+        case .failure(let error):
+            return .failure(.engine(error))
+        case .success:
+            snapshot = engine.snapshot
+            ingest(snapshot.newEvents)
+            publishState()
+            return saveGame() ? .success(()) : .failure(.saveFailed)
+        }
     }
 
     func visitorMarketOffers(marketID: ID, expectedGeneration: Int,

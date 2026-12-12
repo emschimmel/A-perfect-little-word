@@ -3,6 +3,11 @@ import Foundation
 /// Codable simulation state. Construct a new village with a seed or restore it
 /// using Codable; no UI snapshots are persisted as the source of truth.
 public struct World: Codable, Sendable {
+    struct ImmigrantSiblingLink: Codable, Sendable {
+        var siblingID: ID
+        var familyHomeID: ID
+    }
+
     struct Person: Codable, Sendable {
         var id: ID
         var name: String
@@ -51,6 +56,7 @@ public struct World: Codable, Sendable {
         var queenTransferred: Bool? = nil
         var familyTransferFromHomeID: ID? = nil // D-418: prevent immediate transfer loops.
         var pregnancyDueDay: Int? = nil // D-522; absent in older saves.
+        var immigrantSibling: ImmigrantSiblingLink? = nil
         var tools: [Tool] = []
     }
 
@@ -231,6 +237,7 @@ public struct World: Codable, Sendable {
     var mice: [Mouse] = []
     var resourceOrdinal = Balance.initialObjectsPerKind * WorkRules.ObjectKind.allCases.count
     var collectedKinds: [WorkRules.ObjectKind] = []
+    var immigrationNextArrivalDay: Int? = nil
     struct PendingChildMove: Codable, Sendable {
         var childID: ID
         var destinationID: ID
@@ -411,10 +418,16 @@ public struct World: Codable, Sendable {
         }
         var ordinal = 0
         var gatherables: [Gatherable] = []
+        var objectOccupied = StarterLayout.roadCells.union(StarterLayout.waterCells)
+            .union([main.position, StarterLayout.coop] + houses.map(\.position) + buildings.map(\.position))
         for kind in [WorkRules.ObjectKind.tree, .wildAnimal, .stone, .iron, .plant] {
             for _ in 0..<Balance.initialObjectsPerKind {
-                let position = StarterLayout.resourcePosition(ordinal: ordinal, rng: &random)
-                ordinal += 1
+                var position: GridPoint
+                repeat {
+                    position = StarterLayout.resourcePosition(ordinal: ordinal, rng: &random)
+                    ordinal += 1
+                } while objectOccupied.contains(position)
+                objectOccupied.insert(position)
                 gatherables.append(Gatherable(id: allocateID(), kind: kind, position: position))
             }
         }
@@ -427,6 +440,7 @@ public struct World: Codable, Sendable {
         self.houses = houses
         self.buildings = buildings
         self.gatherables = gatherables
+        self.resourceOrdinal = ordinal
         self.people = people
         self.visitorInventory = []
         self.productSalesToday = ProductSalesDay(day: 1, amounts: [])
@@ -436,8 +450,9 @@ public struct World: Codable, Sendable {
         self.buildings.append(coop)
         let occupied = StarterLayout.waterCells.union([main.position] + houses.map(\.position) +
             self.buildings.map(\.position) + gatherables.map(\.position))
+        self.roads = StarterLayout.sorted(StarterLayout.extendedRoads(avoiding: occupied))
         guard let marketPosition = StarterLayout.buildingPosition(
-            seed: seed, roads: StarterLayout.roadCells, occupied: occupied
+            seed: seed, roads: Set(self.roads), occupied: occupied
         ) else {
             preconditionFailure("Starter village has no available market position")
         }

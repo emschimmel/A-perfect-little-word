@@ -11,10 +11,16 @@ struct LocalDialogueSettingsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Toggle(text("Lokaal taalmodel gebruiken", "Use local language model"),
+            Text(text("Gesprekken", "Conversations")).font(.headline)
+            Text(text("Standaard gebruiken gesprekken voorbeeldzinnen. Dat werkt direct en zonder internet.",
+                      "Conversations use example phrases by default. They work immediately and offline."))
+                .font(.caption).foregroundStyle(.secondary)
+            Toggle(text("Optioneel: gebruik een AI-model op deze Mac",
+                        "Optional: use an AI model on this Mac"),
                    isOn: $preferences.localDialogueEnabled)
-            Text(text("Kies zelf een vertrouwd llama-completion-programma en een klein GGUF-model. Er wordt niets meegeleverd of gedownload.",
-                      "Choose a trusted llama-completion executable and a small GGUF model. Neither is supplied or downloaded."))
+            if preferences.localDialogueEnabled {
+            Text(text("Hiervoor heb je twee zelf geïnstalleerde bestanden nodig: een vertrouwd llama-completion-programma en een GGUF-model. Het spel downloadt niets en gebruikt geen online AI.",
+                      "This needs two files you install yourself: a trusted llama-completion program and a GGUF model. The game downloads nothing and does not use online AI."))
                 .font(.caption).foregroundStyle(.secondary)
             HStack {
                 Button(text("Kies programma…", "Choose runtime…")) {
@@ -47,6 +53,7 @@ struct LocalDialogueSettingsView: View {
                 Text(preferences.localDialogueDiagnostic)
                     .font(.caption).foregroundStyle(.secondary)
                     .textSelection(.enabled)
+            }
             }
         }
     }

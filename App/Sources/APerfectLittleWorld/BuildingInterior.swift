@@ -554,7 +554,7 @@ struct BuildingInteriorBuilder {
             schoolBell(root, x: 4.8, z: -3.7)
             swing(root, x: -4)
             box(root, "seesawBase", 0.4, 0.6, 0.6, 0, 0.3, 0, "#9b7955")
-            let plank = box(root, "seesaw", 2.4, 0.15, 0.5, 0, 0.7, 0, "#e4ad55")
+            let plank = box(root, "walkYard:seesaw:\(id)", 2.4, 0.15, 0.5, 0, 0.7, 0, "#e4ad55")
             plank.eulerAngles.z = 0.15
             slide(root, x: 3.5)
         } else {
@@ -624,14 +624,16 @@ struct BuildingInteriorBuilder {
         DoorSign.add(to: group, destination: target == -1 ? .outdoorArea : .inside, height: 2.26)
     }
     private func swing(_ root: SCNNode, x: Float) {
-        let group = SCNNode(); group.name = "swing"; group.position = SCNVector3(x, 0, 0); root.addChildNode(group)
+        let group = SCNNode(); group.name = "walkYard:swing:\(id)"; group.position = SCNVector3(x, 0, 0); root.addChildNode(group)
         for dx: Float in [-1, 1] { box(group, "swingPost", 0.15, 2.2, 0.15, dx, 1.1, 0, "#997b5e") }
         box(group, "swingBeam", 2.2, 0.15, 0.15, 0, 2.2, 0, "#997b5e")
-        for dx: Float in [-0.35, 0.35] { box(group, "swingRope", 0.05, 1.3, 0.05, dx, 1.45, 0, "#eae0ca") }
-        box(group, "swingSeat", 0.9, 0.12, 0.5, 0, 0.8, 0, "#d88b78")
+        let moving = SCNNode(); moving.name = "yardSwingMoving"
+        moving.position = SCNVector3(0, 2.2, 0); group.addChildNode(moving)
+        for dx: Float in [-0.35, 0.35] { box(moving, "swingRope", 0.05, 1.3, 0.05, dx, -0.75, 0, "#eae0ca") }
+        box(moving, "swingSeat", 0.9, 0.12, 0.5, 0, -1.4, 0, "#d88b78")
     }
     private func slide(_ root: SCNNode, x: Float) {
-        let group = SCNNode(); group.name = "slide"; group.position = SCNVector3(x, 0, 0); root.addChildNode(group)
+        let group = SCNNode(); group.name = "walkYard:slide:\(id)"; group.position = SCNVector3(x, 0, 0); root.addChildNode(group)
         box(group, "slidePlatform", 1, 0.15, 0.8, 0, 1.6, -0.5, "#d9aa67")
         let slope = box(group, "slideSlope", 1, 0.12, 2.6, 0, 0.8, 0.6, "#e48b71")
         slope.eulerAngles.x = -0.55
@@ -748,6 +750,13 @@ struct BuildingInteriorBuilder {
                     } else if isOlderChild {
                         box(root, "childDesk", 0.75, 0.12, 0.5, x + 1.35, 0.7, -2.8, "#d7b68f")
                         box(root, "childDeskLeg", 0.1, 0.65, 0.1, x + 1.35, 0.34, -2.8, "#ad8868")
+                        box(root, "childDeskChair", 0.42, 0.1, 0.4, x + 1.35, 0.4, -2.05, "#c8a47a")
+                        box(root, "childDeskChairBack", 0.42, 0.55, 0.08, x + 1.35, 0.68, -1.87, "#ac835f")
+                        for dx: Float in [-0.15, 0.15] {
+                            for dz: Float in [-0.13, 0.13] {
+                                box(root, "childDeskChairLeg", 0.06, 0.38, 0.06, x + 1.35 + dx, 0.19, -2.05 + dz, "#92704f")
+                            }
+                        }
                         box(root, "toyBlock", 0.28, 0.28, 0.28, x - 1.15, 0.16, -0.5, "#efb85e")
                         box(root, "toyBlock", 0.28, 0.28, 0.28, x - 0.82, 0.16, -0.5, accent)
                     }

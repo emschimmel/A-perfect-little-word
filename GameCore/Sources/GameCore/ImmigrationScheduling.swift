@@ -1,0 +1,14 @@
+extension GameEngine {
+    /// Scheduling is not exposed until family arrival can be completed atomically.
+    @discardableResult
+    func setImmigrationSchedulingEnabled(_ enabled: Bool) -> Bool {
+        guard enabled else {
+            world.immigrationNextArrivalDay = nil
+            return true
+        }
+        guard world.immigrationNextArrivalDay == nil else { return true }
+        guard world.day > 0, world.day <= Int.max - 45 else { return false }
+        world.immigrationNextArrivalDay = world.day + Int.random(in: 30...45, using: &world.rng)
+        return true
+    }
+}

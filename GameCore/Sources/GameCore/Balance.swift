@@ -43,6 +43,7 @@ public enum Balance {
     static let gathererDailyYield = 20
     static let huntedAnimalFood = 20
     static let gatheredPlantFood = 10
+    static let visitorGatheringYield = 10 // D-538/D-540, per completed object
     static let adulthoodSkillLevel = 10 // D-343
     static let minimumWorkSkill = 1
     static let maximumWorkSkill = 40 // D-73

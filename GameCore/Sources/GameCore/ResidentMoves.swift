@@ -56,6 +56,7 @@ extension GameEngine {
             guard !remaining.contains(where: { $0.kind == .child }) || remaining.contains(where: { $0.kind == .adult }) else { continue }
             let destinations = world.houses.indices.filter { h in
                 guard world.houses[h].id != sourceID else { return false }
+                guard adultMayMove(world.people[i], to: world.houses[h].id) else { return false }
                 return world.people.filter { !$0.isDead && $0.homeID == world.houses[h].id }.count < Balance.houseCapacity(level: world.houses[h].level)
             }.sorted { a, b in
                 func atRisk(_ h: Int) -> Bool {
@@ -92,5 +93,13 @@ extension GameEngine {
             world.people[i].wantsOwnHome = false
             emit(.move, severity: .normal, person: world.people[i], details: [EventFact(key: "from", text: world.houses[source].name, number: nil, entityID: sourceID), EventFact(key: "to", text: world.houses[destination].name, number: nil, entityID: world.houses[destination].id)])
         }
+    }
+
+    func adultMayMove(_ person: World.Person, to destinationID: ID) -> Bool {
+        guard person.kind == .adult, let link = person.immigrantSibling,
+              destinationID != link.familyHomeID,
+              let sibling = world.people.first(where: { $0.id == link.siblingID }),
+              !sibling.isDead, sibling.kind == .adult else { return true }
+        return sibling.homeID != destinationID
     }
 }

@@ -12,6 +12,8 @@ struct WalkCastleInteriorScene: NSViewRepresentable {
     let roomTitle: String
     let fieldOfView: Double
     @ObservedObject var walk: WalkModeState
+    var inputEnabled = true
+    var openBridge: () -> Void = {}
 
     func makeNSView(context: Context) -> WalkCastleInteriorSceneView {
         let view = WalkCastleInteriorSceneView()
@@ -19,40 +21,50 @@ struct WalkCastleInteriorScene: NSViewRepresentable {
         view.isPlaying = true
         view.antialiasingMode = .multisampling4X
         view.onNavigate = { walk.navigateCastle(to: $0) }
+        view.onOpenBridge = openBridge
         view.apply(snapshot: snapshot, style: style, room: room, roomTitle: roomTitle,
                    commandVersion: walk.commandVersion,
-                   command: walk.command, fieldOfView: fieldOfView)
+                   command: walk.command, fieldOfView: fieldOfView, inputEnabled: inputEnabled)
         return view
     }
 
     func updateNSView(_ view: WalkCastleInteriorSceneView, context: Context) {
         view.onNavigate = { walk.navigateCastle(to: $0) }
+        view.onOpenBridge = openBridge
         view.apply(snapshot: snapshot, style: style, room: room, roomTitle: roomTitle,
                    commandVersion: walk.commandVersion,
-                   command: walk.command, fieldOfView: fieldOfView)
+                   command: walk.command, fieldOfView: fieldOfView, inputEnabled: inputEnabled)
     }
 }
 
 final class WalkCastleInteriorSceneView: SCNView {
     var onNavigate: ((CastleRoom) -> Void)?
+    var onOpenBridge: (() -> Void)?
 
     private var sceneKey = ""
     private var currentRoom: CastleRoom?
     private var lastCommandVersion = -1
     private var position = SCNVector3(0, 1.58, 2.45)
     private var yaw: CGFloat = 0
+    private var pitch: CGFloat = 0
     private var obstacles: [WalkInteriorBounds] = []
-    private var mouseStart: NSPoint?
-    private var dragged = false
+    private var inputEnabled = true
+    private let heldKeys = WalkHeldKeys()
+    private var lookDrag = WalkInteriorLookDrag()
 
     func apply(snapshot: WorldSnapshot, style: VisualStyle, room: CastleRoom, roomTitle: String,
-               commandVersion: Int, command: WalkModeState.Direction, fieldOfView: Double) {
+               commandVersion: Int, command: WalkModeState.Direction, fieldOfView: Double,
+               inputEnabled: Bool) {
+        let restoreFocus = inputEnabled && !self.inputEnabled
+        self.inputEnabled = inputEnabled
+        if !inputEnabled { heldKeys.stop(); lookDrag.cancel() }
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         let key = room.rawValue + roomTitle + style.rawValue +
             ((try? encoder.encode(snapshot).base64EncodedString()) ?? "")
 
         if key != sceneKey {
+            let firstScene = sceneKey.isEmpty
             let sameRoom = currentRoom == room
             let previousPosition = pointOfView?.position
             let previousYaw = yaw
@@ -61,10 +73,13 @@ final class WalkCastleInteriorSceneView: SCNView {
                 roomTitle: roomTitle
             ).build()
             obstacles = WalkInteriorBounds.obstacles(in: newScene.rootNode)
+            if room == .throneRoom {
+                addBridgeLever(to: newScene.rootNode)
+            }
             let camera = newScene.rootNode.childNode(withName: "mapCamera", recursively: false)
             guard let camera else { return }
             camera.camera?.usesOrthographicProjection = false
-            camera.camera?.fieldOfView = 68
+            camera.camera?.fieldOfView = CGFloat(min(85, max(35, fieldOfView)))
             camera.camera?.zNear = 0.03
             camera.camera?.zFar = 100
 
@@ -75,25 +90,32 @@ final class WalkCastleInteriorSceneView: SCNView {
                 // This is the transient visitor camera, not a resident position.
                 position = SCNVector3(0, 1.58, 2.45)
                 yaw = 0
+                pitch = 0
             }
             camera.position = position
-            camera.eulerAngles = SCNVector3(0, yaw, 0)
+            camera.eulerAngles = SCNVector3(pitch, yaw, 0)
             scene = newScene
             pointOfView = camera
             sceneKey = key
             currentRoom = room
-            lastCommandVersion = commandVersion
-            window?.makeFirstResponder(self)
+            if firstScene {
+                lastCommandVersion = commandVersion
+                if inputEnabled { window?.makeFirstResponder(self) }
+            }
         }
 
+        if restoreFocus { window?.makeFirstResponder(self) }
         pointOfView?.camera?.fieldOfView = CGFloat(min(85, max(35, fieldOfView)))
         guard commandVersion != lastCommandVersion else { return }
         lastCommandVersion = commandVersion
-        step(command)
-        window?.makeFirstResponder(self)
+        if inputEnabled {
+            step(command)
+            window?.makeFirstResponder(self)
+        }
     }
 
     private func step(_ direction: WalkModeState.Direction) {
+        guard inputEnabled else { return }
         switch direction {
         case .left:
             yaw += .pi / 24
@@ -117,44 +139,64 @@ final class WalkCastleInteriorSceneView: SCNView {
     private func applyCamera() {
         guard let camera = pointOfView else { return }
         camera.position = position
-        camera.eulerAngles = SCNVector3(0, yaw, 0)
+        camera.eulerAngles = SCNVector3(pitch, yaw, 0)
     }
 
     override var acceptsFirstResponder: Bool { true }
 
     override func keyDown(with event: NSEvent) {
-        guard event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        guard inputEnabled, event.modifierFlags.intersection(.deviceIndependentFlagsMask)
             .isDisjoint(with: [.command, .control, .option]) else {
             super.keyDown(with: event)
             return
         }
-        guard let direction = WalkModeState.Direction.key(event.keyCode) else {
+        guard WalkModeState.Direction.key(event.keyCode) != nil else {
             super.keyDown(with: event)
             return
         }
-        step(direction)
+        heldKeys.down(event.keyCode) { [weak self] in self?.step($0) }
+    }
+
+    override func keyUp(with event: NSEvent) {
+        if WalkModeState.Direction.key(event.keyCode) != nil { heldKeys.up(event.keyCode) }
+        else { super.keyUp(with: event) }
+    }
+
+    override func resignFirstResponder() -> Bool {
+        heldKeys.stop()
+        return super.resignFirstResponder()
     }
 
     override func mouseDown(with event: NSEvent) {
-        mouseStart = convert(event.locationInWindow, from: nil)
-        dragged = false
+        guard inputEnabled else { return }
+        lookDrag.begin(at: convert(event.locationInWindow, from: nil))
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard let mouseStart else { return }
-        let point = convert(event.locationInWindow, from: nil)
-        if hypot(point.x - mouseStart.x, point.y - mouseStart.y) > 3 { dragged = true }
+        guard inputEnabled else { return }
+        let rotation = lookDrag.move(to: convert(event.locationInWindow, from: nil))
+        yaw -= rotation.yaw
+        pitch = min(1.45, max(-1.45, pitch + rotation.pitch))
+        applyCamera()
     }
 
     override func mouseUp(with event: NSEvent) {
-        defer { mouseStart = nil }
-        guard !dragged else { return }
         let point = convert(event.locationInWindow, from: nil)
+        guard inputEnabled else { lookDrag.cancel(); return }
+        let result = lookDrag.end(at: point)
+        yaw -= result.rotation.yaw
+        pitch = min(1.45, max(-1.45, pitch + result.rotation.pitch))
+        if result.rotation.yaw != 0 || result.rotation.pitch != 0 { applyCamera() }
+        guard result.isClick else { return }
         // Only the foremost surface may activate a portal. A wall, furniture,
         // or other foreground geometry must not select a door behind it.
         guard let hit = hitTest(point, options: [.searchMode: SCNHitTestSearchMode.closest.rawValue]).first else { return }
         var node: SCNNode? = hit.node
         while let current = node {
+            if current.name == "bridgeLever:interior", currentRoom == .throneRoom {
+                onOpenBridge?()
+                return
+            }
             if let name = current.name, name.hasPrefix("select:"),
                let target = CastleRoom(rawValue: String(name.dropFirst("select:".count))),
                let room = currentRoom,
@@ -164,6 +206,65 @@ final class WalkCastleInteriorSceneView: SCNView {
             }
             node = current.parent
         }
+    }
+
+    private func addBridgeLever(to root: SCNNode) {
+        let lever = SCNNode()
+        lever.name = "bridgeLever:interior"
+        lever.position = SCNVector3(2, 1.45, -3.65)
+        root.addChildNode(lever)
+
+        let plate = SCNNode(geometry: SCNBox(width: 0.48, height: 0.65, length: 0.08, chamferRadius: 0.04))
+        plate.geometry?.firstMaterial?.diffuse.contents = Palette.color("#b68942")
+        lever.addChildNode(plate)
+        let handle = SCNNode(geometry: SCNCylinder(radius: 0.055, height: 0.55))
+        handle.geometry?.firstMaterial?.diffuse.contents = Palette.color("#4f5056")
+        handle.position = SCNVector3(0, 0.12, 0.1)
+        handle.eulerAngles.z = -0.35
+        lever.addChildNode(handle)
+        let knob = SCNNode(geometry: SCNSphere(radius: 0.11))
+        knob.geometry?.firstMaterial?.diffuse.contents = Palette.color("#e8bf5a")
+        knob.position = SCNVector3(0.095, 0.38, 0.1)
+        lever.addChildNode(knob)
+    }
+}
+
+/// Shared click threshold and look sensitivity for every walk interior.
+struct WalkInteriorLookDrag {
+    private var start: NSPoint?
+    private var last: NSPoint?
+    private var dragged = false
+
+    mutating func begin(at point: NSPoint) {
+        start = point
+        last = point
+        dragged = false
+    }
+
+    mutating func move(to point: NSPoint) -> (yaw: CGFloat, pitch: CGFloat) {
+        guard let start, let last else { return (0, 0) }
+        if !dragged && hypot(point.x - start.x, point.y - start.y) > 3 {
+            dragged = true
+            self.last = point
+            return ((point.x - start.x) * 0.008, (point.y - start.y) * 0.008)
+        }
+        guard dragged else { return (0, 0) }
+        self.last = point
+        return ((point.x - last.x) * 0.008, (point.y - last.y) * 0.008)
+    }
+
+    mutating func end(at point: NSPoint) -> (rotation: (yaw: CGFloat, pitch: CGFloat), isClick: Bool) {
+        guard start != nil else { return ((0, 0), false) }
+        let rotation = move(to: point)
+        let isClick = !dragged
+        cancel()
+        return (rotation, isClick)
+    }
+
+    mutating func cancel() {
+        start = nil
+        last = nil
+        dragged = false
     }
 }
 
@@ -320,13 +421,16 @@ struct WalkCastleInteriorLayer: View {
     @ObservedObject var walk: WalkModeState
     let dutch: Bool
     let selectResident: (ID) -> Void
+    var inputEnabled = true
+    var openBridge: () -> Void = {}
     @EnvironmentObject private var preferences: Preferences
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             WalkCastleInteriorScene(snapshot: snapshot, style: style, room: room,
                                     roomTitle: preferences.text(CastleRooms.title(room)),
-                                    fieldOfView: fieldOfView, walk: walk)
+                                    fieldOfView: fieldOfView, walk: walk,
+                                    inputEnabled: inputEnabled, openBridge: openBridge)
                 .clipShape(RoundedRectangle(cornerRadius: 16))
             HStack(alignment: .top) {
                 WalkCastleOccupants(snapshot: snapshot, room: room, dutch: dutch,

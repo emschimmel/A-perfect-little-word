@@ -633,25 +633,47 @@ struct VillageTables: View {
     }
 
     @ViewBuilder private func birthConsideration(_ consideration: BirthConsideration?) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(local("Kinderwens — huidige situatie", "Having children — current situation"))
-                .font(.caption.bold())
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text("👶").accessibilityHidden(true)
+                Text(local("Een kind krijgen", "Having a child"))
+                    .font(.caption.bold())
+            }
             if let consideration {
-                Text(local("Vrije plekken: \(consideration.freeSlots) · Voedsel: \(consideration.foodAvailable) / \(consideration.foodRequired) nodig",
-                           "Free places: \(consideration.freeSlots) · Food: \(consideration.foodAvailable) / \(consideration.foodRequired) required"))
-                ForEach(Array(consideration.scenarios.enumerated()), id: \.offset) { _, scenario in
-                    let result = scenario.blockers.isEmpty
-                        ? local("Mogelijk, kans per vrouw: \(scenario.chance.map { $0.formatted(.percent.precision(.fractionLength(1))) } ?? "—")",
-                                "Possible, chance per woman: \(scenario.chance.map { $0.formatted(.percent.precision(.fractionLength(1))) } ?? "—")")
-                        : scenario.blockers.map(birthBlockerText).joined(separator: ", ")
-                    Text(consideration.scenarios.count > 1
-                         ? "\(preferences.text(scenario.strictness.rawValue)): \(result)"
-                         : result)
-                        .fixedSize(horizontal: false, vertical: true)
+                Text(consideration.freeSlots == 0
+                     ? local("Woonruimte: geen vrije plek", "Space: no free place")
+                     : local("Woonruimte: \(consideration.freeSlots) vrije plekken",
+                            "Space: \(consideration.freeSlots) free places"))
+                Text(local("Voedsel: \(consideration.foodAvailable) beschikbaar, \(consideration.foodRequired) nodig",
+                          "Food: \(consideration.foodAvailable) available, \(consideration.foodRequired) required"))
+                if consideration.scenarios.isEmpty {
+                    Text(local("Beoordeling: niet beschikbaar", "Assessment: unavailable"))
                 }
-                Text(local("Momentopname, geen voorspelling; geen aparte geldeis.",
-                           "Current conditions, not a prediction; no separate money requirement."))
+                ForEach(Array(consideration.scenarios.enumerated()), id: \.offset) { _, scenario in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(local("Beoordeling bij strengheid: \(preferences.text(scenario.strictness.rawValue))",
+                                  "Assessment at strictness: \(preferences.text(scenario.strictness.rawValue))"))
+                           .fontWeight(.semibold)
+                        if scenario.blockers.isEmpty {
+                           if let chance = scenario.chance {
+                               Text(local("Mogelijk; kans per overwogen vrouw: \(chance.formatted(.percent.precision(.fractionLength(1))))",
+                                          "Possible; chance per woman considered: \(chance.formatted(.percent.precision(.fractionLength(1))))"))
+                           } else {
+                               Text(local("Kans niet beschikbaar.", "Chance unavailable."))
+                           }
+                        } else {
+                           Text(local("Nu niet mogelijk:", "Not currently possible:"))
+                           ForEach(scenario.blockers, id: \.self) { blocker in
+                               Text("• \(birthBlockerText(blocker))")
+                           }
+                        }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+                Text(local("Dit toont de huidige situatie, niet de uiteindelijke beslissing. Er is geen aparte geldeis.",
+                          "This shows current conditions, not the final decision. There is no separate money requirement."))
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             } else {
                 Text(local("Niet beschikbaar voor deze snapshot.", "Not available for this snapshot."))
                     .foregroundStyle(.secondary)

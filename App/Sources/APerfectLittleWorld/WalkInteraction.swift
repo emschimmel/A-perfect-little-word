@@ -2,6 +2,104 @@ import AppKit
 import GameCore
 import SceneKit
 
+struct WalkInteractionAppearance {
+    let skin: NSColor
+    let clothes: NSColor
+}
+
+/// The engine-facing owner must report success only after an atomic collection.
+enum WalkGatheringResult {
+    case success
+    case unavailable
+    case cancelled
+}
+
+struct WalkGatheringSession {
+    let snapshot: () -> WorldSnapshot?
+    let complete: (GatherableView) -> WalkGatheringResult
+    let release: () -> Void
+}
+
+/// Outdoor gathering is presentation only; the engine owns removal and reward.
+@MainActor
+final class WalkGathering {
+    private(set) var object: GatherableView?
+    private var startedAt: TimeInterval = 0
+    private var tool: SCNNode?
+    static let duration: TimeInterval = 15
+
+    static func object(for hit: SCNHitTestResult, snapshot: WorldSnapshot, root: SCNNode) -> GatherableView? {
+        var node: SCNNode? = hit.node
+        var id: ID?
+        while let current = node, current !== root {
+            if let name = current.name, name.hasPrefix("gatherableID:") {
+                id = ID(name.dropFirst("gatherableID:".count))
+            }
+            node = current.parent
+        }
+        guard node === root, let id else { return nil }
+        return snapshot.gatherables.first { $0.id == id && $0.kind != .wildAnimal }
+    }
+
+    static func inReach(_ hit: SCNHitTestResult, root: SCNNode, visitor: SCNVector3) -> Bool {
+        let point = root.convertPosition(hit.worldCoordinates, from: nil)
+        return hypot(point.x - visitor.x, point.z - visitor.z) <= 1.2
+    }
+
+    func begin(_ object: GatherableView, now: TimeInterval) {
+        self.object = object
+        startedAt = now
+    }
+
+    func animate(camera: SCNNode, appearance: WalkInteractionAppearance, now: TimeInterval) -> Bool {
+        guard let object else { return false }
+        let elapsed = max(0, now - startedAt)
+        guard elapsed < Self.duration else { return true }
+        if tool?.parent !== camera {
+            tool?.removeFromParentNode()
+            let group = SCNNode()
+            group.name = "visitorGatheringTool"
+            let sleeve = SCNNode(geometry: SCNBox(width: 0.075, height: 0.075, length: 0.25, chamferRadius: 0.02))
+            sleeve.position = SCNVector3(0.13, -0.16, -0.25)
+            sleeve.geometry?.firstMaterial?.diffuse.contents = appearance.clothes
+            group.addChildNode(sleeve)
+            let hand = SCNNode(geometry: SCNSphere(radius: 0.045))
+            hand.position = SCNVector3(0.13, -0.12, -0.39)
+            hand.geometry?.firstMaterial?.diffuse.contents = appearance.skin
+            group.addChildNode(hand)
+            if object.kind != .plant {
+                let handle = SCNNode(geometry: SCNBox(width: 0.035, height: 0.32, length: 0.035, chamferRadius: 0.01))
+                handle.position = SCNVector3(0.13, 0.01, -0.39)
+                handle.geometry?.firstMaterial?.diffuse.contents = Palette.color("#805b39")
+                group.addChildNode(handle)
+                let head = SCNNode(geometry: SCNBox(width: object.kind == .tree ? 0.16 : 0.22,
+                                                    height: object.kind == .tree ? 0.10 : 0.045,
+                                                    length: 0.06, chamferRadius: 0.01))
+                head.position = SCNVector3(0.13, 0.17, -0.39)
+                head.geometry?.firstMaterial?.diffuse.contents = Palette.color(
+                    object.kind == .iron ? "#a4b9c3" : "#858b8a")
+                group.addChildNode(head)
+            }
+            camera.addChildNode(group)
+            tool = group
+        }
+        let phase = sin(elapsed * (object.kind == .plant ? 5 : 6))
+        SCNTransaction.begin()
+        SCNTransaction.disableActions = true
+        tool?.eulerAngles.z = CGFloat(phase * (object.kind == .plant ? 0.12 : 0.45))
+        tool?.position = SCNVector3(0, CGFloat(phase * 0.045),
+                                   CGFloat(object.kind == .plant ? -0.05 * (1 + phase) : 0))
+        SCNTransaction.commit()
+        return false
+    }
+
+    func cancel() {
+        tool?.removeFromParentNode()
+        tool = nil
+        object = nil
+    }
+}
+
 /// Presentation only. The caller owns the game-clock pause and its restoration;
 /// neither the snapshot nor an engine entity is changed here.
 @MainActor
@@ -11,6 +109,9 @@ final class WalkInteraction {
         case wildlife(ID)
         case swing(ID)
         case slide(ID)
+        case yardSwing(ID)
+        case yardSlide(ID)
+        case yardSeesaw(ID)
     }
 
     enum Update {
@@ -35,11 +136,12 @@ final class WalkInteraction {
     /// unrelated foreground object must occlude an animal or playground.
     static func target(
         for hit: SCNHitTestResult, snapshot: WorldSnapshot, root: SCNNode,
-        visitorPosition: SCNVector3
+        visitorPosition: SCNVector3, yardBuildingID: ID? = nil
     ) -> Target? {
         guard !snapshot.isGameOver else { return nil }
         let point = root.convertPosition(hit.worldCoordinates, from: nil)
-        guard hypot(point.x - visitorPosition.x, point.z - visitorPosition.z) <= 1.2 else { return nil }
+        let reach: CGFloat = yardBuildingID == nil ? 1.2 : 1.6
+        guard hypot(point.x - visitorPosition.x, point.z - visitorPosition.z) <= reach else { return nil }
         var node: SCNNode? = hit.node
         var candidate: Target?
         while let current = node, current !== root {
@@ -59,6 +161,12 @@ final class WalkInteraction {
                        snapshot.buildings.contains(where: { $0.id == id && $0.type == .school }) {
                         if parts[1] == "swing" { candidate = .swing(id) }
                         if parts[1] == "slide" { candidate = .slide(id) }
+                    }
+                    if parts.count == 3, parts[0] == "walkYard",
+                       let id = ID(parts[2]), yardBuildingID == id {
+                        if parts[1] == "swing" { candidate = .yardSwing(id) }
+                        if parts[1] == "slide" { candidate = .yardSlide(id) }
+                        if parts[1] == "seesaw" { candidate = .yardSeesaw(id) }
                     }
                 }
             }
@@ -81,7 +189,8 @@ final class WalkInteraction {
     /// Call on the main thread from a real-time timer even while SceneKit and
     /// the game clock are paused. Re-resolves after every snapshot/scene rebuild.
     /// On either terminal result the host must release its own pause/input token.
-    func update(snapshot: WorldSnapshot, root: SCNNode, camera: SCNNode, now: TimeInterval) -> Update {
+    func update(snapshot: WorldSnapshot, root: SCNNode, camera: SCNNode,
+                appearance: WalkInteractionAppearance, now: TimeInterval) -> Update {
         guard let target else { return .cancelled }
         restorePose()
         guard snapshot.isPaused, !snapshot.isGameOver,
@@ -120,12 +229,16 @@ final class WalkInteraction {
             if let model = node.childNodes.first(where: { $0.name == "gatherableKind:wildAnimal" }) {
                 flee(model, root: root, camera: camera, progress: progress)
             }
-        case .swing:
+        case .swing, .yardSwing:
             remember(node)
             node.eulerAngles.x += CGFloat(sin(progress * .pi * 4) * 0.36 * sin(progress * .pi))
-            showHands(camera: camera, progress: progress, swing: true)
-        case .slide:
-            showHands(camera: camera, progress: progress, swing: false)
+            showHands(camera: camera, appearance: appearance, progress: progress, swing: true)
+        case .slide, .yardSlide:
+            showHands(camera: camera, appearance: appearance, progress: progress, swing: false)
+        case .yardSeesaw:
+            remember(node)
+            node.eulerAngles.z += CGFloat(sin(progress * .pi * 4) * 0.3 * sin(progress * .pi))
+            showHands(camera: camera, appearance: appearance, progress: progress, swing: true)
         }
         SCNTransaction.commit()
         return .running
@@ -155,6 +268,17 @@ final class WalkInteraction {
             let kind: String
             if case .swing = target { kind = "swing" } else { kind = "slide" }
             return yard.childNode(withName: "walkPlayground:\(kind):\(id)", recursively: false)
+        case let .yardSwing(id), let .yardSlide(id), let .yardSeesaw(id):
+            guard snapshot.houses.contains(where: { $0.id == id }) ||
+                    snapshot.buildings.contains(where: { $0.id == id && $0.type == .school }) else { return nil }
+            let kind: String
+            switch target {
+            case .yardSwing: kind = "swing"
+            case .yardSlide: kind = "slide"
+            default: kind = "seesaw"
+            }
+            guard let node = root.childNode(withName: "walkYard:\(kind):\(id)", recursively: false) else { return nil }
+            return kind == "swing" ? node.childNode(withName: "yardSwingMoving", recursively: false) : node
         }
     }
 
@@ -188,19 +312,32 @@ final class WalkInteraction {
         model.position.y += CGFloat(abs(sin(progress * .pi * 8)) * 0.025)
     }
 
-    private func showHands(camera: SCNNode, progress: Double, swing: Bool) {
+    private func showHands(camera: SCNNode, appearance: WalkInteractionAppearance,
+                           progress: Double, swing: Bool) {
         if hands?.parent !== camera {
             hands?.removeFromParentNode()
             let group = SCNNode()
             group.name = "walkInteractionHands"
             for side: CGFloat in [-1, 1] {
                 let hand = SCNNode(geometry: SCNSphere(radius: 0.035))
-                hand.geometry?.firstMaterial?.diffuse.contents = NSColor(calibratedRed: 0.86, green: 0.66, blue: 0.52, alpha: 1)
+                hand.name = "visitorHand"
                 hand.position = SCNVector3(side * 0.12, -0.10, -0.35)
                 group.addChildNode(hand)
+                let sleeve = SCNNode(geometry: SCNBox(width: 0.055, height: 0.055,
+                                                      length: 0.23, chamferRadius: 0.02))
+                sleeve.name = "visitorSleeve"
+                sleeve.position = SCNVector3(side * 0.12, -0.12, -0.235)
+                group.addChildNode(sleeve)
             }
             camera.addChildNode(group)
             hands = group
+        }
+        for node in hands?.childNodes ?? [] {
+            if node.name == "visitorHand" {
+                node.geometry?.firstMaterial?.diffuse.contents = appearance.skin
+            } else if node.name == "visitorSleeve" {
+                node.geometry?.firstMaterial?.diffuse.contents = appearance.clothes
+            }
         }
         let phase = swing ? sin(progress * .pi * 4) * 0.04 : -sin(progress * .pi) * 0.07
         hands?.position = SCNVector3(0, CGFloat(phase), 0)

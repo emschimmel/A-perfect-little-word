@@ -1,5 +1,25 @@
 import SwiftUI
 
+extension Preferences {
+    var walkInteractionAppearance: WalkInteractionAppearance {
+        let skin: String
+        switch visitorSkin {
+        case .light: skin = "#f2c9a2"
+        case .medium: skin = "#c98e65"
+        case .dark: skin = "#704535"
+        }
+        let clothes: String
+        switch visitorClothes {
+        case .blue: clothes = "#66819e"
+        case .green: clothes = "#668678"
+        case .red: clothes = "#b84f56"
+        case .purple: clothes = "#9772bf"
+        case .brown: clothes = "#9d7657"
+        }
+        return WalkInteractionAppearance(skin: Palette.color(skin), clothes: Palette.color(clothes))
+    }
+}
+
 struct WalkVisitorSettings: View {
     @EnvironmentObject private var preferences: Preferences
     @State private var draftName = ""

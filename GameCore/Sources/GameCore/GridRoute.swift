@@ -13,6 +13,38 @@ enum GridRoute {
         let distance: Double
     }
 
+    /// Connects explicit road cells without cutting across the corners of grass cells.
+    static func roadCells(from start: GridPoint, to end: GridPoint,
+                          roads: Set<GridPoint>) -> [GridPoint]? {
+        guard roads.contains(start), roads.contains(end) else { return nil }
+        var pending = [start]
+        var index = 0
+        var visited: Set<GridPoint> = [start]
+        var previous: [GridPoint: GridPoint] = [:]
+        let directions = [(0, -1), (-1, 0), (1, 0), (0, 1)]
+        while index < pending.count {
+            let current = pending[index]
+            index += 1
+            if current == end { break }
+            for (dx, dy) in directions {
+                let (x, xOverflow) = current.x.addingReportingOverflow(dx)
+                let (y, yOverflow) = current.y.addingReportingOverflow(dy)
+                guard !xOverflow, !yOverflow else { continue }
+                let next = GridPoint(x: x, y: y)
+                guard roads.contains(next), visited.insert(next).inserted else { continue }
+                previous[next] = current
+                pending.append(next)
+            }
+        }
+        guard visited.contains(end) else { return nil }
+        var path = [end]
+        while let last = path.last, last != start {
+            guard let prior = previous[last] else { return nil }
+            path.append(prior)
+        }
+        return path.reversed()
+    }
+
     static func find(from start: GridPoint, to end: GridPoint,
                      blocked: Set<GridPoint>, roads: Set<GridPoint>,
                      cellFactor: ((GridPoint) -> Double)? = nil) -> Route? {

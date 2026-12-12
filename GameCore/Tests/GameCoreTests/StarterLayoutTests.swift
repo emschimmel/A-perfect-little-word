@@ -55,6 +55,53 @@ import Testing
         #expect(world.squareCells == StarterLayout.sorted(square))
     }
 
+    @Test func expandedRoadsAvoidInitialObjectsAndRemainConnected() throws {
+        for seed in 0..<100 {
+            let world = World(seed: UInt64(seed))
+            let roads = Set(world.roads)
+            let occupied = Set(world.gatherables.map(\.position) + world.houses.map(\.position) +
+                               world.buildings.map(\.position) + [world.main.position])
+            #expect(StarterLayout.roadCells.isSubset(of: roads))
+            #expect(roads.count > StarterLayout.roadCells.count)
+            #expect(roads.isDisjoint(with: occupied))
+            #expect(roads.isDisjoint(with: StarterLayout.waterCells))
+            var connected = StarterLayout.roadCells
+            while true {
+                let next = roads.filter { point in connected.contains { adjacent(point, $0) } }
+                let count = connected.count
+                connected.formUnion(next)
+                if connected.count == count { break }
+            }
+            #expect(connected == roads)
+            let restored = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(world))
+            #expect(restored.roads == world.roads)
+        }
+    }
+
+    @Test func savedOldRoadLayoutIsPreserved() throws {
+        var world = World(seed: 42)
+        world.roads = StarterLayout.sorted(StarterLayout.roadCells)
+        let restored = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(world))
+        #expect(restored.roads == world.roads)
+    }
+
+    @Test func replenishmentAvoidsRoadsAndOccupiedCells() {
+        for seed in 0..<20 {
+            let engine = GameEngine(seed: UInt64(seed))
+            for _ in 0..<5 {
+                engine.world.collectedKinds = WorkRules.ObjectKind.allCases
+                engine.replenishObjects()
+            }
+            let objects = engine.world.gatherables.map(\.position)
+            let forbidden = Set(engine.world.roads)
+                .union(StarterLayout.waterCells)
+                .union([engine.world.main.position] + engine.world.houses.map(\.position) +
+                       engine.world.buildings.map(\.position))
+            #expect(Set(objects).count == objects.count)
+            #expect(forbidden.isDisjoint(with: objects))
+        }
+    }
+
     @Test func newSitesAreFreeAndDirectlyOnExistingRoad() throws {
         var world = World(seed: 3)
         let position = try #require(world.newBuildingPosition())

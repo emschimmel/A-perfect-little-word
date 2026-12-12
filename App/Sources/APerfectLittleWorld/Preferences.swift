@@ -114,7 +114,12 @@ final class Preferences: ObservableObject {
         visitorSkin = .medium
         visitorHair = .brown
         visitorClothes = .blue
-        for key in ["visitorName", "visitorSex", "visitorSkin", "visitorHair", "visitorClothes"] {
+        localDialogueEnabled = false
+        localDialogueRuntime = ""
+        localDialogueModel = ""
+        localDialogueDiagnostic = ""
+        for key in ["visitorName", "visitorSex", "visitorSkin", "visitorHair", "visitorClothes",
+                    "localDialogueEnabled", "localDialogueRuntime", "localDialogueModel"] {
             defaults.removeObject(forKey: key)
         }
     }
@@ -134,7 +139,7 @@ private let translations: [String: (String, String)] = [
     "Plek": ("Plek", "Capacity"), "Voorraad": ("Voorraad", "Stock"), "Budget": ("Budget", "Budget"), "Bewoners": ("Bewoners", "Residents"), "Katten": ("Katten", "Cats"), "Type": ("Type", "Type"), "Level": ("Level", "Level"), "Duur": ("Duur", "Duration"), "Status": ("Status", "Status"), "Grondstof": ("Grondstof", "Resource"), "Totale voorraad": ("Totale voorraad", "Total stock"), "Kasteel": ("Kasteel", "Castle"), "Uitgegeven": ("Uitgegeven", "Spent"), "Verdiend": ("Verdiend", "Earned"), "Eten koningin": ("Eten koningin", "Queen's food"), "munten": ("munten", "coins"),
     "Opbrengst vandaag": ("Opbrengst vandaag", "Today's yield"), "Productie vandaag": ("Productie vandaag", "Produced today"),
     "Instellingen": ("Instellingen", "Settings"), "Beeldstijl": ("Beeldstijl", "Visual style"), "Taal": ("Taal", "Language"), "Strengheid": ("Strengheid", "Strictness"), "Gereed": ("Gereed", "Done"), "Verder": ("Verder", "Resume"), "Pauze": ("Pauze", "Pause"), "Snelheid": ("Snelheid", "Speed"), "Weergave": ("Weergave", "View"), "Stop": ("Stop", "Stop"), "Volgt": ("Volgt", "Following"), "voorbeelddata": ("voorbeelddata", "mock data"), "simulatie": ("simulatie", "simulation"), "Spel afgelopen": ("Spel afgelopen", "Game over"),
-    "Algemene instellingen": ("Algemene instellingen", "General settings"), "Spelinstellingen": ("Spelinstellingen", "Game settings"), "Meldingsinstellingen": ("Meldingsinstellingen", "Notification settings"),
+    "Algemene instellingen": ("Algemene instellingen", "General settings"), "Spelinstellingen": ("Spelinstellingen", "Game settings"), "Speler": ("Speler", "Player"), "Meldingsinstellingen": ("Meldingsinstellingen", "Notification settings"),
     "Nieuw spel": ("Nieuw spel", "New game"), "Nieuw spel…": ("Nieuw spel…", "New game…"), "Nieuw spel beginnen?": ("Nieuw spel beginnen?", "Start a new game?"), "Annuleer": ("Annuleer", "Cancel"), "Het huidige spel wordt bewaard als een apart spel.": ("Het huidige spel wordt bewaard als een apart spel.", "The current game will be saved separately."),
     "Sluit": ("Sluit", "Close"), "Naam (maximaal 20 tekens)": ("Naam (maximaal 20 tekens)", "Name (maximum 20 characters)"), "Bewaar naam": ("Bewaar naam", "Save name"), "Muurkleur": ("Muurkleur", "Wall colour"), "Dakkleur": ("Dakkleur", "Roof colour"), "Thuis": ("Thuis", "Home"), "Werkplek": ("Werkplek", "Workplace"), "Volg op kaart": ("Volg op kaart", "Follow on map"),
     "Dit object is niet meer beschikbaar.": ("Dit object is niet meer beschikbaar.", "This object is no longer available."), "Aanpassen is niet beschikbaar voor voorbeelddata.": ("Aanpassen is niet beschikbaar voor voorbeelddata.", "Editing is unavailable for mock data."), "— = niet beschikbaar in de huidige snapshot.": ("— = niet beschikbaar in de huidige snapshot.", "— = unavailable in the current snapshot."),

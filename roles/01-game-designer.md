@@ -424,6 +424,19 @@ to the decisions is checked:
 - ❓ Walk around (D-524–D-533): reconcile D-517's remaining direct-control
   details with the separate visitor, and resolve task eligibility and
   interior coordinates/collision/door handling before implementation.
+- ❓ Visitor gathering and crafting (D-538/D-539/D-540): decide handling of
+  cancellation, paused games, day boundaries, persistence and workday timing
+  when the visitor begins partway through a day.
+- ❓ School bell (D-537/D-540/D-544): define the real teacher's route, return,
+  pause behavior and handling of game changes or disappearance.
+- ❓ Immigration (D-546/D-548): specify how to extend a road safely when no
+  house site exists and how the household commissions and pays for a missing
+  workplace under the existing construction rules. Verify family restrictions
+  for all relocation paths.
+- ❓ Royal carriage (D-550): determine road-only access from a road to each
+  building and the castle, safe handling of an active trip from an older save,
+  and how to retain the former total trip time when routes or destinations
+  change mid-trip. The stable keeper's exact day/night schedule remains open.
 - Daytime foraging below the 15-animal capacity is decided in D-501.
 - Adult chronological age is not specified; the contract deliberately
   exposes no adult age. Decided-but-incomplete implementation is tracked
@@ -439,6 +452,20 @@ topic when referring to either. Neither historical decision is renumbered.
 
 | ID | Date | Decision | Replaces |
 |----|------|----------|----------|
+| D-550 | 2026-12-12 | The queen travels in a luxurious golden carriage pulled by two horses side by side, driven by a guard who remains on the driver's seat while parked. The carriage is parked in the castle courtyard when she is home, and on the street outside the building she visits. She visits only destinations reachable by road and the total travel time stays the same as before, even for a longer road route. The castle has a stable with three stalls, water, hay, saddles and decorative equipment. A third horse remains in the stable when the two carriage horses travel. A new NPC horse keeper has their own staff-quarters room and works with the horses during the day. | User request and clarifications; route access, active-trip migration and exact keeper schedule remain open. |
+| D-549 | 2026-12-12 | Telephone calls reuse the in-person conversation behavior, including its pause and close lifecycle. The selectable recipients are living adult residents; children and dead residents cannot be called. | D-547's same-conversation and adult-only requirements, using D-532. |
+| D-548 | 2026-12-12 | Re-enabling immigration starts a new random 30–45-day interval. Adult immigrants' skill may be any existing skill. If no valid house site exists, extend a road or add a side road to create one. Immigrants must arrange and pay for missing workplaces themselves, using their resources; the government does not provide free workplaces. | User clarifications for D-546; road-extension and workplace-construction details remain open. |
+| D-547 | 2026-12-12 | Villages have 3–5 telephone booths on sidewalks depending on size. In walk mode the visitor may use one to converse with an adult as in an in-person conversation; the adult displays a mobile-phone animation. Children have no phones and cannot be called. | User request; availability and clock handling remain open. |
+| D-546 | 2026-12-12 | Immigration is an optional setting, off by default. After enabling it, a family arrives after a random 30–45 in-game days; further families arrive at random 30–45-day intervals while enabled. Each consists of an adult man and woman, each with a random level-10 skill, and a boy and girl without skills. A new house of the minimum required level is supplied with 1,000 food, 1,000 coins and 50 each of wood, stone and iron. After both children become adults they may remain together in their parents' house, but may not move into the same other house. | User request and clarifications; remaining scheduling and placement cases are open. |
+| D-545 | 2026-12-12 | New games start with longer roads and side streets. Existing saved villages keep their existing road layout. | User request and clarification; D-406 road and placement rules remain in force. |
+| D-544 | 2026-12-12 | After reacting to the school bell and returning inside, the teacher resumes the interrupted lesson or other task. | User clarification for D-537/D-540. |
+| D-543 | 2026-12-12 | Visitor crafting product eligibility follows the existing skill thresholds; at skill 1 the visitor can make only the relevant material's decoration. | User clarification for D-539/D-540. |
+| D-542 | 2026-12-12 | Visitors do not find gathering chests; the existing gathering chest chance remains for residents. | User clarification for D-538. |
+| D-541 | 2026-12-12 | To begin crafting, the visitor must have 10 units of the relevant input in the backpack. While the clock is paused, work animation and production wait until it resumes. Leaving the building or walk mode stops work and processes the elapsed work. | User clarification for D-539/D-540. |
+| D-540 | 2026-12-12 | Visitor gathering yields 10 wood, iron or stone per matching object and 10 food per plant. The clock continues during the 15-second interaction; if a resident collects the object first, stop and explain that it is unavailable. An interaction cancelled before completion gives nothing and leaves the object unless another gatherer collected it. At the workbench, the visitor chooses a product and uses the existing crafting formula at skill 1 with the building and castle levels. At Stop, both inputs and outputs are proportional to work time, rounded down to whole units. A teacher reacting to the school bell actually leaves the school and goes back inside, rather than merely appearing to do so. | User clarifications for D-537–D-539; remaining lifecycle details are open above. |
+| D-539 | 2026-12-12 | In walk mode, clicking the workbench in an iron, wood or stone crafting building starts a working animation until workday end or Stop. The visitor receives output proportional to time worked in the backpack; without enough required resources, show an instruction to gather them first. | User request; exact visitor production and input rules remain open. |
+| D-538 | 2026-12-12 | In walk mode, clicking an iron, stone, tree or plant map resource starts a 15-second corresponding gathering animation; when complete, remove that resource and put its yield in the visitor's backpack. | User request; visitor yields and interruption/contested-object handling remain open. |
+| D-537 | 2026-12-12 | In walk mode, clicking the school bell plays a short animation; afterwards, if a teacher is inside at that moment, the teacher shows an angry animation for two seconds and returns inside. | User request; the simulation/presentation boundary remains open. |
 | D-536 | 2026-12-12 | In walk mode, holding the mouse button and moving the mouse left or right turns the visitor's view. | User decision; complements keyboard and on-screen controls. |
 | D-535 | 2026-12-12 | When the castle drawbridge is closed, there is a clickable lever on each side to open it. | User decision; complements D-523. |
 | D-534 | 2026-12-12 | Walk-around conversation text may use a small local AI model when the machine can run it; otherwise use the local example phrases. The game remains offline. | User decision; extends D-525. The AI generates conversation text, not game actions. |

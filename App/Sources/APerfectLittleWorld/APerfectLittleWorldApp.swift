@@ -163,12 +163,14 @@ struct ContentView: View {
     @State private var walkResidentID: ID?
     @State private var walkConversationResidentID: ID?
     @State private var walkInteractionID: UUID?
+    @State private var walkGatheringID: UUID?
     @State private var showSettings = false
     @State private var showGames = false
     @State private var confirmation: InWindowConfirmation?
     @State private var editingVillage = false
     @State private var villageDraft = ""
     @State private var villageError: String?
+    @State private var bridgeNotice: String?
     @FocusState private var villageNameFocused: Bool
 
     private var snapshot: WorldSnapshot { controller.snapshot }
@@ -251,6 +253,12 @@ struct ContentView: View {
                     .foregroundStyle(.red)
             } else if snapshot.isGameOver {
                 Text(preferences.text("Spel afgelopen")).foregroundStyle(.red)
+            }
+            if let bridgeNotice {
+                HStack {
+                    Text(bridgeNotice).foregroundStyle(.red)
+                    Button(preferences.text("Sluiten")) { self.bridgeNotice = nil }
+                }
             }
             }
             .overlay {
@@ -349,6 +357,7 @@ struct ContentView: View {
             walkResidentID = nil
             walkConversationResidentID = nil
             walkInteractionID = nil
+            walkGatheringID = nil
             editingVillage = false
             villageError = nil
             selection = nil
@@ -402,6 +411,7 @@ struct ContentView: View {
                          resetVersion: mapResetVersion, panCommand: mapPan,
                          onManualPan: stopFollowing, followWorkerID: followWorkerID, followQueen: followQueen,
                          walk: walk, walkFieldOfView: walkFieldOfView,
+                         walkAppearance: preferences.walkInteractionAppearance,
                          onWalkResident: { walkResidentID = $0 },
                          onWalkResidentTooFar: {
                              walk.showNotice(mapText("Loop eerst dichter naar deze inwoner.",
@@ -425,29 +435,23 @@ struct ContentView: View {
                          onOpenBridge: openBridgeFromLever,
                          walkInteractionAllowed: walk.isActive && walk.castleRoom == nil &&
                              walk.marketID == nil && walk.buildingID == nil && !hasPopup,
-                         beginWalkInteraction: {
-                             guard walk.isActive, walk.castleRoom == nil, walk.marketID == nil,
-                                   walk.buildingID == nil, !hasPopup,
-                                   !walkInteractionActive, !controller.snapshot.isGameOver,
-                                   controller.failure == nil, controller.persistenceError == nil else { return nil }
+                         beginWalkInteraction: { beginWalkInteraction(buildingID: nil) },
+                         beginWalkGathering: beginWalkGathering,
+                         onGatheringTooFar: {
+                             walk.showNotice(mapText("Loop eerst dichter naar deze grondstof.",
+                                                     "Walk closer to this resource first."))
+                         },
+                         onGatheringUnavailable: {
                              let generation = controller.gameGeneration
-                             let wasPaused = controller.snapshot.isPaused
-                             if !wasPaused { controller.togglePause() }
-                             guard controller.gameGeneration == generation, controller.snapshot.isPaused,
-                                   !controller.snapshot.isGameOver else { return nil }
-                             let interactionID = UUID()
-                             walkInteractionID = interactionID
-                             return (controller.snapshot, {
-                                 DispatchQueue.main.async {
-                                     guard walkInteractionID == interactionID else { return }
-                                     walkInteractionID = nil
-                                     guard generation == controller.gameGeneration, !wasPaused,
-                                           controller.snapshot.isPaused, !controller.snapshot.isGameOver,
-                                           controller.failure == nil, controller.persistenceError == nil else { return }
-                                     controller.togglePause()
-                                 }
-                             })
-                         })
+                             DispatchQueue.main.async {
+                                 guard generation == controller.gameGeneration, walk.isActive,
+                                       walk.castleRoom == nil, walk.marketID == nil,
+                                       walk.buildingID == nil, !hasPopup else { return }
+                                 walk.showNotice(mapText("Deze grondstof is niet meer beschikbaar.",
+                                                         "This resource is no longer available."))
+                             }
+                         },
+                         interiorVisible: walk.castleRoom != nil || walk.marketID != nil || walk.buildingID != nil)
                     .clipShape(RoundedRectangle(cornerRadius: 16))
                     .overlay(alignment: .bottomLeading) {
                         Group {
@@ -459,6 +463,13 @@ struct ContentView: View {
                                 mapControls
                             }
                         }.padding(10)
+                    }
+                    .overlay(alignment: .topLeading) {
+                        if walkGatheringID != nil {
+                            Button(mapText("Stop verzamelen", "Stop gathering")) { walkGatheringID = nil }
+                                .help(mapText("Stop zonder opbrengst (Escape)", "Stop without a reward (Escape)"))
+                                .padding(10)
+                        }
                     }
                 if let id = followWorkerID {
                     HStack {
@@ -475,17 +486,9 @@ struct ContentView: View {
                     WalkCastleInteriorLayer(snapshot: snapshot, style: visualStyle, room: room,
                                             fieldOfView: walkFieldOfView, walk: walk,
                                             dutch: preferences.language == .nl,
-                                            selectResident: { walkResidentID = $0 })
-                        .overlay(alignment: .topLeading) {
-                            if room == .throneRoom && snapshot.castle.bridge == .closed {
-                                Button(action: openBridgeFromLever) {
-                                    Label(mapText("Hendel: open ophaalbrug", "Lever: open drawbridge"),
-                                          systemImage: "switch.2")
-                                }
-                                .disabled(hasPopup || walkInteractionActive)
-                                .padding(10)
-                            }
-                        }
+                                            selectResident: { walkResidentID = $0 },
+                                            inputEnabled: !hasPopup && !walkInteractionActive,
+                                            openBridge: openBridgeFromLever)
                         .overlay(alignment: .bottomLeading) {
                             WalkControls(walk: walk, dutch: preferences.language == .nl,
                                          zoom: $walkFieldOfView, exit: exitWalk,
@@ -496,7 +499,8 @@ struct ContentView: View {
                 if let marketID = walk.marketID {
                     WalkMarketInterior(controller: controller, walk: walk, marketID: marketID,
                                        style: visualStyle, fieldOfView: walkFieldOfView,
-                                       generation: controller.gameGeneration)
+                                       generation: controller.gameGeneration,
+                                       inputEnabled: !hasPopup && !walkInteractionActive)
                         .id("\(controller.gameGeneration)-\(marketID)")
                         .overlay(alignment: .bottomLeading) {
                             WalkControls(walk: walk, dutch: preferences.language == .nl,
@@ -509,7 +513,8 @@ struct ContentView: View {
                     WalkBuildingInterior(snapshot: snapshot, buildingID: buildingID, style: visualStyle,
                                          fieldOfView: walkFieldOfView, inputEnabled: !hasPopup,
                                          dutch: preferences.language == .nl, walk: walk,
-                                         selectResident: { walkResidentID = $0 })
+                                         selectResident: { walkResidentID = $0 },
+                                         beginInteraction: { beginWalkInteraction(buildingID: buildingID) })
                         .id("\(controller.gameGeneration)-\(buildingID)")
                         .overlay(alignment: .bottomLeading) {
                             WalkControls(walk: walk, dutch: preferences.language == .nl,
@@ -528,8 +533,107 @@ struct ContentView: View {
         }
     }
 
+    private func beginWalkGathering(_ object: GatherableView) -> WalkGatheringSession? {
+        guard walk.isActive, walk.castleRoom == nil, walk.marketID == nil,
+              walk.buildingID == nil, !hasPopup, !confirmNewGame,
+              !walkInteractionActive, walkGatheringID == nil,
+              !snapshot.isGameOver, controller.failure == nil, controller.persistenceError == nil else { return nil }
+        guard !snapshot.isPaused else {
+            walk.showNotice(mapText("Hervat het spel om te verzamelen.", "Resume the game to gather."))
+            return nil
+        }
+        guard controller.visitorCommerceAvailable else {
+            walk.showNotice(mapText("Verzamelen is nu niet beschikbaar.", "Gathering is unavailable right now."))
+            return nil
+        }
+        guard controller.visitorInventory != nil else {
+            walk.showNotice(mapText("Deze opslag heeft nog geen bezoekersrugzak. Maak die eerst aan bij een marktkraam.",
+                                    "This save has no visitor backpack yet. Create one at a market stall first."))
+            return nil
+        }
+        let generation = controller.gameGeneration
+        let interactionID = UUID()
+        walkGatheringID = interactionID
+        let currentSnapshot: () -> WorldSnapshot? = {
+            guard walkGatheringID == interactionID, controller.gameGeneration == generation,
+                  walk.isActive, walk.castleRoom == nil, walk.marketID == nil,
+                  walk.buildingID == nil, section == .map, !hasPopup, !confirmNewGame,
+                  !walkInteractionActive, controller.failure == nil, controller.persistenceError == nil,
+                  !controller.snapshot.isPaused, !controller.snapshot.isGameOver else { return nil }
+            return controller.snapshot
+        }
+        return WalkGatheringSession(
+            snapshot: currentSnapshot,
+            complete: { selected in
+                guard let current = currentSnapshot() else { return .cancelled }
+                guard selected == object, current.gatherables.contains(object) else { return .unavailable }
+                switch controller.visitorGather(objectID: object.id, kind: object.kind,
+                                                expectedGeneration: generation,
+                                                contextIsValid: { currentSnapshot() != nil }) {
+                case .success:
+                    return .success
+                case .failure(.engine(.objectUnavailable)):
+                    return .unavailable
+                case .failure(let failure):
+                    let message: String
+                    switch failure {
+                    case .saveFailed:
+                        message = mapText("Verzameld, maar opslaan is mislukt. Herhaal deze actie niet.",
+                                          "Gathered, but saving failed. Do not repeat this action.")
+                    case .engine(.inventoryUnavailable):
+                        message = mapText("De bezoekersrugzak is niet beschikbaar.", "The visitor backpack is unavailable.")
+                    case .contextChanged:
+                        message = mapText("De situatie is veranderd; er is niets verzameld.",
+                                          "The situation changed; nothing was gathered.")
+                    case .unavailable:
+                        message = mapText("Verzamelen is nu niet beschikbaar.", "Gathering is unavailable right now.")
+                    case .engine(let error):
+                        message = mapText("Verzamelen is mislukt: \(error).", "Gathering failed: \(error).")
+                    }
+                    walk.showNotice(message)
+                    return .cancelled
+                }
+            },
+            release: {
+                DispatchQueue.main.async {
+                    if walkGatheringID == interactionID { walkGatheringID = nil }
+                }
+            })
+    }
+
+    private func beginWalkInteraction(buildingID: ID?) -> (WorldSnapshot, () -> Void)? {
+        guard walk.isActive, walk.castleRoom == nil, walk.marketID == nil,
+              walk.buildingID == buildingID, !hasPopup, !walkInteractionActive, walkGatheringID == nil,
+              !controller.snapshot.isGameOver, controller.failure == nil,
+              controller.persistenceError == nil else { return nil }
+        let generation = controller.gameGeneration
+        let wasPaused = controller.snapshot.isPaused
+        if !wasPaused { controller.togglePause() }
+        guard controller.gameGeneration == generation, controller.snapshot.isPaused,
+              !controller.snapshot.isGameOver else { return nil }
+        let interactionID = UUID()
+        walkInteractionID = interactionID
+        return (controller.snapshot, {
+            DispatchQueue.main.async {
+                guard walkInteractionID == interactionID else { return }
+                walkInteractionID = nil
+                guard generation == controller.gameGeneration, !wasPaused,
+                      controller.snapshot.isPaused, !controller.snapshot.isGameOver,
+                      controller.failure == nil, controller.persistenceError == nil else { return }
+                controller.togglePause()
+            }
+        })
+    }
+
     private func openBridgeFromLever() {
         guard !hasPopup, !walkInteractionActive else { return }
+        bridgeNotice = nil
+        if snapshot.castle.bridge == .open {
+            let message = mapText("Handmatig sluiten is nog niet beschikbaar: brugbezetting kan nog niet worden gecontroleerd.",
+                                  "Manual closing is not available yet: bridge occupancy cannot yet be checked.")
+            if walk.isActive { walk.showNotice(message) } else { bridgeNotice = message }
+            return
+        }
         switch controller.openCastleBridge(expectedGeneration: controller.gameGeneration) {
         case .success:
             break
@@ -537,11 +641,17 @@ struct ContentView: View {
             if walk.isActive {
                 walk.showNotice(mapText("De ophaalbrug kan nu niet worden geopend.",
                                         "The drawbridge cannot be opened now."))
+            } else {
+                bridgeNotice = mapText("De ophaalbrug kan nu niet worden geopend.",
+                                       "The drawbridge cannot be opened now.")
             }
         case .saveFailed:
             if walk.isActive {
                 walk.showNotice(mapText("De brug opent, maar opslaan is mislukt.",
                                         "The bridge is opening, but saving failed."))
+            } else {
+                bridgeNotice = mapText("De brug opent, maar opslaan is mislukt.",
+                                       "The bridge is opening, but saving failed.")
             }
         }
     }
@@ -1112,12 +1222,13 @@ private struct QueenStrictnessSlider: View {
 
 struct SettingsSheet: View {
     private enum Section: CaseIterable {
-        case savedGames, general, game, notifications
+        case savedGames, general, game, player, notifications
 
         var title: String {
             switch self {
             case .general: return "Algemene instellingen"
             case .game: return "Spelinstellingen"
+            case .player: return "Speler"
             case .savedGames: return "Saved games"
             case .notifications: return "Meldingsinstellingen"
             }
@@ -1164,6 +1275,7 @@ struct SettingsSheet: View {
                     switch section {
                     case .general: generalSettings
                     case .game: gameSettings
+                    case .player: playerSettings
                     case .savedGames:
                         GameSelection(controller: controller, embedded: true, onFinished: close)
                     case .notifications: notificationSettings
@@ -1221,8 +1333,6 @@ struct SettingsSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
             Text(preferences.text(Section.game.title)).font(.headline)
-            WalkVisitorSettings()
-            LocalDialogueSettingsView()
             QueenStrictnessSlider(controller: controller)
             Text(preferences.text("General risk"))
             RiskSlider(value: controller.snapshot.generalRiskLevel, label: preferences.text("General risk"), enabled: controller.canEditRisk) {
@@ -1237,6 +1347,17 @@ struct SettingsSheet: View {
                 riskExplanation(value: house.riskLevel, household: true)
             }
             }
+        }
+    }
+
+    private var playerSettings: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text(preferences.text(Section.player.title)).font(.headline)
+                WalkVisitorSettings()
+                LocalDialogueSettingsView()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 

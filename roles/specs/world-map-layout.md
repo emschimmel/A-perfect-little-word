@@ -17,6 +17,8 @@ Define what the map represents and which map behaviors are visual vs gameplay.
   themselves remain unobstructed. Square cells are road surface.
 - The 3D map and simulation use this layout. The HTML mockup stays unchanged.
   Road-to-road travel takes 0.75 times normal travel time (D-370/D-392).
+- D-545: new games have longer roads and side streets; existing saved villages
+  retain their saved road layout. Road additions must not cover occupied cells.
 - Map supports zoom slider and click-drag pan.
 - When more buildings are added/built, map auto-zooms out to keep village visible (manual zoom/pan still possible).
 - Gatherable trees, wild animals, stones, iron and plants are visible and

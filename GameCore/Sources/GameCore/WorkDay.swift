@@ -800,13 +800,20 @@ extension GameEngine {
         if allowErrand && !visitorReturn { beginFoodErrand(i) }
     }
 
+    /// Remove an already validated object, including shared D-393 knowledge and
+    /// D-62 replenishment bookkeeping. Resident-specific rewards remain separate.
+    func removeGatherable(at objectIndex: Int) {
+        let object = world.gatherables[objectIndex]
+        world.gatherables.remove(at: objectIndex)
+        for j in world.people.indices { world.people[j].knownObjects.removeAll { $0 == object.id } }
+        if !world.collectedKinds.contains(object.kind) { world.collectedKinds.append(object.kind) }
+    }
+
     func collect(_ i: Int, id: ID) {
         guard let objectIndex = world.gatherables.firstIndex(where: { $0.id == id }),
               let job = world.people[i].job, let kind = job.kind.objectKind,
               world.gatherables[objectIndex].kind == kind else { return }
-        world.gatherables.remove(at: objectIndex)
-        for j in world.people.indices { world.people[j].knownObjects.removeAll { $0 == id } }
-        if !world.collectedKinds.contains(kind) { world.collectedKinds.append(kind) }
+        removeGatherable(at: objectIndex)
         world.people[i].collectedToday += 1
         world.people[i].collectedKind = kind
         world.people[i].workedToday = true
@@ -1091,12 +1098,19 @@ extension GameEngine {
     }
 
     func replenishObjects() {
+        var occupied = blockedCells.union(world.roads).union(world.gatherables.map(\.position))
+        if let project = world.constructionProject, project.isNew { occupied.insert(project.building.position) }
+        if let project = world.deferredConstructionProject, project.isNew { occupied.insert(project.building.position) }
         for kind in WorkRules.ObjectKind.allCases {
             let count = world.gatherables.filter { $0.kind == kind }.count
             let additions = WorkRules.replenishment(existing: count, collected: world.collectedKinds.contains(kind), rng: &world.rng) ?? 0
             for _ in 0..<additions {
-                let position = StarterLayout.resourcePosition(ordinal: world.resourceOrdinal, rng: &world.rng)
-                world.resourceOrdinal += 1
+                var position: GridPoint
+                repeat {
+                    position = StarterLayout.resourcePosition(ordinal: world.resourceOrdinal, rng: &world.rng)
+                    world.resourceOrdinal += 1
+                } while occupied.contains(position)
+                occupied.insert(position)
                 world.gatherables.append(World.Gatherable(id: world.nextID, kind: kind, position: position))
                 world.nextID += 1
             }

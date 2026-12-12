@@ -62,9 +62,11 @@ specifications; this document does not resolve their open questions (see D-392 f
 - **School:** children walk within the 06:30-07:00 rule; if school is
   unreachable or too far the child stays home that day without learning and
   an event is logged.
-- **Market:** the seller travels there and back, buyers and the queen use the
-  same speed, travel counts in the D-355 closing time, and a party that
-  cannot arrive in time skips that day.
+- **Market:** the seller travels there and back, buyers and the queen
+  previously used the same speed, travel counts in the D-355 closing time, and
+  a party that cannot arrive in time skips that day. D-550 supersedes the
+  queen's route: she uses a road-reachable carriage route while retaining the
+  former total trip time. This change is not yet integrated.
 - **Night and work minutes:** night changes only visuals; work runs from
   07:00 to the 18:00 deadline; the market opens at 07:00 and closes per D-355
   (the mockup's 19:00 is demo only).

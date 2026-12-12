@@ -28,6 +28,29 @@ enum StarterLayout {
         .union((6...9).map { GridPoint(x: $0, y: 3) })
         .union((5...8).map { GridPoint(x: 4, y: $0) })
 
+    static func extendedRoads(avoiding occupied: Set<GridPoint>) -> Set<GridPoint> {
+        let candidates = Set((-3 ... -1).map { GridPoint(x: $0, y: 3) })
+            .union((10...12).map { GridPoint(x: $0, y: 3) })
+            .union((9...11).map { GridPoint(x: 4, y: $0) })
+            .union((4...6).map { GridPoint(x: -2, y: $0) })
+            .union((1...5).map { GridPoint(x: 11, y: $0) })
+        let available = candidates.subtracting(occupied).subtracting(waterCells)
+        var roads = roadCells
+        var remaining = available
+        while !remaining.isEmpty {
+            let connected = remaining.filter { point in
+                roads.contains(GridPoint(x: point.x - 1, y: point.y)) ||
+                    roads.contains(GridPoint(x: point.x + 1, y: point.y)) ||
+                    roads.contains(GridPoint(x: point.x, y: point.y - 1)) ||
+                    roads.contains(GridPoint(x: point.x, y: point.y + 1))
+            }
+            if connected.isEmpty { break }
+            roads.formUnion(connected)
+            remaining.subtract(connected)
+        }
+        return roads
+    }
+
     static func sorted(_ cells: Set<GridPoint>) -> [GridPoint] {
         cells.sorted { $0.y == $1.y ? $0.x < $1.x : $0.y < $1.y }
     }

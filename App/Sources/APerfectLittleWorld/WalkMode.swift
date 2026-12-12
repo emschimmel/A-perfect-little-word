@@ -85,6 +85,40 @@ final class WalkModeState: ObservableObject {
     }
 }
 
+@MainActor
+final class WalkHeldKeys {
+    private var keys: Set<UInt16> = []
+    private var timer: Timer?
+
+    func down(_ code: UInt16, step: @escaping (WalkModeState.Direction) -> Void) {
+        guard let direction = WalkModeState.Direction.key(code), keys.insert(code).inserted else { return }
+        step(direction)
+        guard timer == nil else { return }
+        let timer = Timer(timeInterval: 0.06, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                guard let self else { return }
+                guard NSApp.isActive else { self.stop(); return }
+                for code in self.keys.sorted() {
+                    if let direction = WalkModeState.Direction.key(code) { step(direction) }
+                }
+            }
+        }
+        self.timer = timer
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
+    func up(_ code: UInt16) {
+        keys.remove(code)
+        if keys.isEmpty { stop() }
+    }
+
+    func stop() {
+        keys.removeAll()
+        timer?.invalidate()
+        timer = nil
+    }
+}
+
 /// Conservative presentation-only collision bounds from the actual rendered meshes.
 /// Water uses its rendered bounds; the moat bridge remains blocked until its
 /// visitor crossing and occupancy semantics are specified.
@@ -138,7 +172,8 @@ struct WalkCollision {
                 addBounds(node, water: true)
             } else if name.hasPrefix("select:") || name.hasPrefix("gatherableID:") ||
                         name.hasPrefix("houseGarden:") || name == "schoolPlayground" ||
-                        name == "streetLamp" || name == "villageGarden" {
+                        name == "streetLamp" || name == "villageGarden" ||
+                        name.hasPrefix("walkPark:") {
                 visit(node)
             }
         }
@@ -185,6 +220,9 @@ struct WalkControls: View {
                     .accessibilityLabel(label("Gezichtsveld", "Field of view"))
             }
             Text(label("Pijltjes of WASD: lopen en draaien", "Arrow keys or WASD: walk and turn"))
+                .font(.caption).foregroundStyle(.secondary)
+            Text(label("Houd de muisknop ingedrukt en sleep om rond te kijken.",
+                       "Hold and drag the mouse to look around."))
                 .font(.caption).foregroundStyle(.secondary)
             if let notice = walk.notice {
                 Text(notice).font(.caption).foregroundStyle(.secondary)
