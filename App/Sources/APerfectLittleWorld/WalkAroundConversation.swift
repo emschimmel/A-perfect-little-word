@@ -158,9 +158,12 @@ struct WalkAroundConversationView: View {
     @StateObject private var session: WalkAroundConversationSession
     @EnvironmentObject private var preferences: Preferences
     private let dismiss: () -> Void
+    private let snapshot: WorldSnapshot
+    private let isTelephone: Bool
 
     init(snapshot: WorldSnapshot, residentID: ID, visitorName: String,
          language: Preferences.Language,
+         isTelephone: Bool = false,
          backend: WalkAroundConversationBackend = .unavailable,
          dialogueProvider: WalkAroundDialogueProvider? = nil,
          onFinished: @escaping (WalkAroundConversationBackend.FinishResult) -> Void = { _ in },
@@ -170,6 +173,8 @@ struct WalkAroundConversationView: View {
             language: language, backend: backend, provider: dialogueProvider,
             onFinished: onFinished))
         self.dismiss = dismiss
+        self.snapshot = snapshot
+        self.isTelephone = isTelephone
     }
 
     private func text(_ dutch: String, _ english: String) -> String {
@@ -185,6 +190,21 @@ struct WalkAroundConversationView: View {
                     .font(.headline)
                 Text("\(text("Activiteit", "Activity")): \(resident.activityText)")
                     .foregroundStyle(.secondary)
+            }
+
+            if isTelephone, session.phase == .active,
+               let resident = session.resident,
+               let current = snapshot.workers.first(where: { $0.id == resident.id }),
+               !current.isDead, current.kind == .adult,
+               current.position == nil, current.insideBuildingID != nil,
+               current.dinnerLocation != .garden {
+                HStack {
+                    TelephoneIndoorPortrait(worker: current)
+                        .frame(width: 92, height: 110)
+                    Text(text("Inwoner aan de telefoon (illustratie; kamer onbekend).",
+                              "Resident on the phone (illustration; room unknown)."))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
 
             switch session.phase {

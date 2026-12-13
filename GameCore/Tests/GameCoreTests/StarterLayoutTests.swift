@@ -78,6 +78,37 @@ import Testing
         }
     }
 
+    @Test func additionalCarriageAccessStreetsAreConnectedAndRespectObstacles() {
+        let westAccess = GridPoint(x: 3, y: 1)
+        let westBeyond = GridPoint(x: 2, y: 1)
+        let eastAccess = GridPoint(x: 5, y: 1)
+        let eastBeyond = GridPoint(x: 6, y: 1)
+        let unobstructed = StarterLayout.extendedRoads(avoiding: [])
+        #expect(unobstructed.isSuperset(of: [westAccess, westBeyond, eastAccess, eastBeyond]))
+
+        let blocked = StarterLayout.extendedRoads(avoiding: [westAccess, eastAccess])
+        #expect(blocked.isDisjoint(with: [westAccess, westBeyond, eastAccess, eastBeyond]))
+        #expect(StarterLayout.roadCells.isSubset(of: blocked))
+    }
+
+    @Test func newRoadsAppearInSnapshotsAndSurviveSaveRoundTrip() throws {
+        for seed in [UInt64(1), 12, 42, 1337] {
+            let world = World(seed: seed)
+            let westAccess = GridPoint(x: 3, y: 1)
+            let eastAccess = GridPoint(x: 5, y: 1)
+            let occupied = Set(world.gatherables.map(\.position) + world.houses.map(\.position) +
+                               world.buildings.map(\.position) + [world.main.position])
+            for point in [westAccess, eastAccess] where !occupied.contains(point) {
+                #expect(world.roads.contains(point))
+            }
+            #expect(world.snapshot().roads == world.roads)
+            let restored = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(world))
+            #expect(restored.snapshot().roads == world.roads)
+            #expect(restored.gatherables.map(\.position) == world.gatherables.map(\.position))
+            #expect(restored.rng == world.rng)
+        }
+    }
+
     @Test func savedOldRoadLayoutIsPreserved() throws {
         var world = World(seed: 42)
         world.roads = StarterLayout.sorted(StarterLayout.roadCells)

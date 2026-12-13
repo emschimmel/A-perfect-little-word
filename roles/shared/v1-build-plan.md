@@ -39,6 +39,34 @@ calibration conclusions are invalid because farm functionality was incomplete.
 
 ## Task tracking
 
+**Current delivery order (user priority):** road appearance first; royal
+carriage and stable next; telephone booths and immigration after that; then
+walk mode, followed by the remaining bugs. Independent implementation may
+proceed in parallel. Verification accompanies delivery rather than displacing
+it, and an item is not marked complete on an unverified claim.
+
+**Status per priority (honest, nothing visually accepted; the app was not
+launched in this round):**
+
+| # | Priority | Status |
+|---|----------|--------|
+| 1 | Road appearance | Implemented (dark road, tiled sidewalks, joins); 33 automated App tests passed; no visual check |
+| 2 | Carriage | Visual model and isolated road pathfinder only; engine integration agent was cancelled, so no World/queen/snapshot wiring |
+| 2 | Stable | Presentation-only (3 stalls, hay, water, saddles, pitchfork); keeper, staff bedroom and horses open |
+| 3 | Telephone booths | Booths, selection, call lifecycle, outdoor phone pose done; indoor pose and stable placement open |
+| 3 | Immigration | Internal groundwork only; no setting, arrival or UI; timing, blocked sites, road extension and funding need decisions |
+| 4 | Walk mode | Mostly open: third person, jump, swimming, pond recess, school bell, crafting, indoor exits |
+| 5 | Other bugs | Open |
+
+Open test blockers: `RoadVisualTests` used non-public `GridPoint(x:y:)`;
+`RoyalCarriageVisualTests` never ran; GameCore full suite showed 34 failures
+(not re-triaged). The checklist counts above are unchanged because no new item
+is fully verified.
+
+## Save games (update)
+Per the designer, all earlier saved games and backups were deleted from normal
+storage; migrating older saves is out of scope.
+
 For every area of work, maintain specific tasks under the relevant category and
 put a status icon at the start of each item. Update the item when its status
 changes, including immediately after completing work. For checkbox tasks,
@@ -59,19 +87,23 @@ save roots. Never delete or overwrite the user's games to prepare a review.
 
 - [x] ✅ Record the carriage, road-only eligibility, unchanged total trip time,
   three horses, stable and keeper requirements.
-- [ ] ⚠️ Resolve road-to-building and castle access, in-progress legacy trips,
-  retargeting and precise keeper schedule before changing simulation rules.
+- [ ] 🟡 D-551 requests more obstacle-free roads and makes the open drawbridge
+  part of the road. Resolve in-progress legacy trips, retargeting and the
+  keeper's precise schedule before changing those simulation rules.
 - [ ] 🟡 Added an isolated deterministic road-cell pathfinder with no
   corner-cutting; it is not connected to queen journeys. Model building
   access, visits and markets, unchanged trip times, bridge handling and saves.
 - [ ] ⬜ Extend the engine/UI contract and mock for the stable, horses, keeper
   and authoritative parked/travelling state; update feasibility and consumers.
-- [ ] ⬜ Render the gold carriage, two horses and seated guard following the
-  actual queen route; retain selection, follow, pause and speed behavior.
+- [ ] 🟡 A gold carriage model with two harnessed horses and a seated guard
+  exists as isolated presentation groundwork; it is not shown in the game yet.
+  Connect it to the actual queen route and retain selection, follow, pause
+  and speed behavior once authoritative carriage state is available.
 - [ ] ⬜ Park it in the castle courtyard or at the actual visited building
   without duplicating it or inventing the queen's location.
-- [ ] ⬜ Add a navigable stable with three stalls, equipment, correct horses
-  and the keeper; add the keeper's own room to staff quarters.
+- [ ] 🟡 A presentation-only stable connects to the kitchen in popup and walk
+  views, with three furnished stalls; it does not fabricate horse or keeper
+  locations. Add the correct horses, keeper and keeper's own staff bedroom.
 - [ ] ⬜ Cover road reachability, timings, bridge, old and new saves, trip
   transitions, keeper schedule and all castle navigation.
 - [ ] ⬜ Build the integrated app and visually verify carriage, parking,
@@ -116,9 +148,10 @@ save roots. Never delete or overwrite the user's games to prepare a review.
 - [ ] 🟡 Reuse the existing conversation lifecycle and cancellation/error
   handling. Connected with remote gifts disabled; live close and pause paths
   remain to be checked.
-- [ ] ⬜ Animate the selected adult using a mobile phone while the call is
-  active, wherever the real snapshot displays that person; never give a
-  phone to a child or invent a resident's location.
+- [ ] 🟡 A successfully connected living adult now holds and moves a mobile
+  phone on their existing outdoor or garden map figure during the call; no
+  child or unlocated resident is fabricated. Indoor figures and running-window
+  appearance and call-lifecycle verification remain.
 - [ ] ⬜ Verify placement, adult filtering, interrupted calls, game switching,
   death, pause/resume and both languages in the integrated app.
 
@@ -127,23 +160,32 @@ recorded in the castle and travel specs. Road-extension, workplace-payment,
 carriage-route and keeper details remain open. Update the contract and
 feasibility documentation when an actual interface is decided and added.
 
-- ⚠️ D-522 pregnancy implementation is incomplete: partial v25 snapshot and
-  model changes do not yet implement pregnancy, reserved housing, birth or
-  work restrictions. The UI now handles `BirthBlocker.allWomenPregnant` so
-  the app can compile, but this does not implement pregnancy. Complete and
-  test the engine, contract, mock and UI together before relying on or
-  shipping this state; do not put existing saves at risk. The engine emits
-  v25 although birth-consideration reservation fields required by its decoder
-  are not populated; the mock still emits v24. Two focused snapshot
-  round-trip tests fail on the missing v25 fields. The morning mock's
-  incompatible dinner expectations were corrected separately.
+- ⚠️ D-522 pregnancy implementation is incomplete: partial model and draft v25
+  fields do not yet implement pregnancy, reserved housing, birth or work
+  restrictions. The UI handles `BirthBlocker.allWomenPregnant`, but this
+  does not implement pregnancy. The engine and mock now emit v24, leaving
+  the incomplete v25 pregnancy fields unknown; complete v25-shaped snapshots
+  still decode, while incomplete ones remain invalid. Focused contract
+  round-trip checks pass. Complete and test the engine, contract, mock and UI
+  together before shipping pregnancy; do not put existing saves at risk.
 - 🟡 The historical GameCore run included 100-day soaks, but those results do
   not validate food survival or balance because farm functionality was
-  incomplete. Re-run the checks against the completed farm implementation.
+  incomplete. A later headless run reached day 101 for seeds 1, 12, 42 and
+  1337 with the tested invariants intact, but included starvation deaths and
+  concurrent changes; this is not food-survival or risk calibration acceptance.
+- ⚠️ A full GameCore regression run during this iteration reported 34 issues
+  across 515 tests, including workplace capacity, taxes/wages, starter state,
+  tool priorities, risk snapshots and risk-soak bounds. Concurrent changes were
+  present during the run, so repeat it after integration and investigate the
+  failures individually; do not treat the suite or balance as passing.
 - ⬜ Verify cat and coop actions through the running app and save/reload.
-- 🟡 Queen work-choice regression checks currently fail: the expected
-  gathering/crafting choice is replaced by a teacher assignment in their
-  fixtures. Investigate separately; the cause has not been established.
+- 🟡 Queen work-choice fixtures now isolate the intended pre-market scoring;
+  their prior failure was triggered by D-502's starter market enabling an adult
+  farming learner and a teacher assignment. Focused counterfactual tests cover
+  both cases; two strict-queen tool-choice fixtures were likewise corrected to
+  isolate their pre-market scenarios. Separately check whether assigning a
+  teacher or seller before ordinary scored work choices conforms to D-387/D-394;
+  fixture corrections do not establish that the default-game priority is correct.
 
 ## Front-end Bugs and progress
 
@@ -321,8 +363,10 @@ chicken coop:
   flickering in the running app; a trail is available only after movement,
   and separation in dense groups is not guaranteed. Laying-hen priority
   depends on the still-unimplemented D-509 visit.
-- 🟡 Chickens actually inside can now peck at illustrative troughs or make
-  small hops with wing flaps; inspect movement, pause and speed in the app.
+- 🟡 Chickens actually inside can peck at an illustrative feed trough, dip
+  and lift their heads at the water trough, or make small hops with wing flaps;
+  inspect movement, pause and speed in the app. Focused scene tests cover
+  indoor presence, broody families and the two trough poses.
   Successful jumps onto objects remain open. Show them
   eating inside before sleep and eating and drinking together after waking,
   before going outside, for half an in-game hour each. Feeding and drinking are
@@ -422,7 +466,11 @@ Walk mode:
   are implemented but need running-window checks; the schoolyard return door has
   a tentative positioning fix and a central hit-test check, but has not been
   clicked through. The animal pasture has an exit gate and the seesaw support
-  is selectable; live interaction checks remain. Resident
+  is selectable; live interaction checks remain. Indoor resident hit testing
+  now resolves the foremost visible figure against the current snapshot and
+  checks reach, with focused house, school, workplace and occlusion tests.
+  Conversation start rechecks its source and current game before and after
+  pausing; live interaction remains to be verified. Resident
   instructions are not connected.
   Walk settings are grouped under Player/Speler. Settings allow selecting a local model
   and runtime for conversation text, with example fallback; real model and
@@ -436,11 +484,11 @@ Walk mode:
   water remain unimplemented. Third-person view and jumping have disabled
   groundwork: camera occlusion, terrain and collision are not ready, so the
   controls cannot yet be used. Exits, indoor person selection, playground use
-  and the requested building materials need
-  fixes or verification. Shared workplace and coop interiors, including the
-  added walk-mode walls, now use wood, brick or iron-plate wall detailing as
-  appropriate while retaining wall colours; exterior materials and visual
-  verification remain.
+  and the requested building materials need fixes or verification. Shared
+  workplace and coop interiors, including the added walk-mode walls, and the
+  four exterior facades now use wood, brick or iron-plate detailing as
+  appropriate while retaining wall colours and window openings. Automated
+  facade checks cover each requested building type; visual verification remains.
   This is not yet a complete walk mode.
 
 ### Walk-around feature: detailed delivery checklist

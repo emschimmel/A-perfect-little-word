@@ -51,4 +51,52 @@ import Testing
         #expect(restored.immigrationNextArrivalDay == nil)
         #expect(restored.people.allSatisfy { $0.immigrantSibling == nil })
     }
+
+    @Test func disabledScheduleSurvivesReloadAndReenableDrawsFreshInterval() throws {
+        let engine = GameEngine(seed: 1337)
+        #expect(engine.setImmigrationSchedulingEnabled(true))
+        #expect(engine.setImmigrationSchedulingEnabled(false))
+        let randomAfterDisable = engine.world.rng
+        #expect(engine.setImmigrationSchedulingEnabled(false))
+        #expect(engine.world.rng == randomAfterDisable)
+
+        engine.world.day = 100
+        engine.world.minute = 1
+        let saved = try JSONEncoder().encode(engine.world)
+        let resumed = GameEngine(world: try JSONDecoder().decode(World.self, from: saved))
+        #expect(resumed.world.immigrationNextArrivalDay == nil)
+        var expectedRandom = resumed.world.rng
+        let expectedDay = resumed.world.day + Int.random(in: Balance.immigrationIntervalDays, using: &expectedRandom)
+        #expect(resumed.setImmigrationSchedulingEnabled(true))
+        #expect(resumed.world.immigrationNextArrivalDay == expectedDay)
+        #expect(resumed.world.rng == expectedRandom)
+        #expect(engine.setImmigrationSchedulingEnabled(true))
+        #expect(engine.world.immigrationNextArrivalDay == expectedDay)
+        #expect(engine.world.rng == expectedRandom)
+    }
+
+    @Test func independentlySavedWorldsKeepTheirOwnSchedulesAndRandomness() throws {
+        let first = GameEngine(seed: 1)
+        let second = GameEngine(seed: 12)
+        #expect(first.setImmigrationSchedulingEnabled(true))
+        let firstDay = try #require(first.world.immigrationNextArrivalDay)
+        let firstRNG = first.world.rng
+        let firstSave = try JSONEncoder().encode(first.world)
+        let secondSave = try JSONEncoder().encode(second.world)
+
+        let switchedSecond = GameEngine(world: try JSONDecoder().decode(World.self, from: secondSave))
+        #expect(switchedSecond.world.immigrationNextArrivalDay == nil)
+        #expect(switchedSecond.setImmigrationSchedulingEnabled(true))
+        let secondDay = try #require(switchedSecond.world.immigrationNextArrivalDay)
+        let secondRNG = switchedSecond.world.rng
+        let updatedSecondSave = try JSONEncoder().encode(switchedSecond.world)
+
+        let switchedFirst = GameEngine(world: try JSONDecoder().decode(World.self, from: firstSave))
+        #expect(switchedFirst.world.immigrationNextArrivalDay == firstDay)
+        #expect(switchedFirst.world.rng == firstRNG)
+        #expect(switchedFirst.setImmigrationSchedulingEnabled(false))
+        let restoredSecond = GameEngine(world: try JSONDecoder().decode(World.self, from: updatedSecondSave))
+        #expect(restoredSecond.world.immigrationNextArrivalDay == secondDay)
+        #expect(restoredSecond.world.rng == secondRNG)
+    }
 }

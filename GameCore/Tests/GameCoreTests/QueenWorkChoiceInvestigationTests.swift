@@ -1,0 +1,56 @@
+import Testing
+@testable import GameCore
+
+@Suite struct QueenWorkChoiceInvestigationTests {
+    private func fixture() -> World {
+        var world = World(seed: 77)
+        world.firstMarketEligibleDay = nil
+        world.houses[0].food = 100
+        world.houses[0].wood = 30
+        world.queenWood = 10
+        world.queenIron = 5
+        world.queenStone = 5
+        world.buildings.append(.init(id: world.nextID, name: "Farm", type: .farmPlants, position: GridPoint(x: 4, y: 1), level: 12))
+        world.nextID += 1
+        world.buildings.append(.init(id: world.nextID, name: "Workshop", type: .woodWorker, position: GridPoint(x: 5, y: 1)))
+        world.nextID += 1
+        world.people[0].skills = [.init(skill: .woodWorking, level: 12), .init(skill: .stoneGathering, level: 20)]
+        return world
+    }
+
+    @Test func starterMarketCreatesAdultLearningAndTeacher() {
+        let world = fixture()
+        let engine = GameEngine(world: world)
+        engine.assignJobs()
+        #expect(world.buildings.filter { $0.type == .market }.count == 1)
+        #expect(world.people.allSatisfy { $0.kind == .adult })
+        #expect(engine.world.people[0].job?.kind == .teacher)
+        #expect(engine.world.people[0].job?.pupils == [world.people[2].id])
+        #expect(engine.world.people[2].job?.kind == .student)
+        #expect(engine.world.people[2].job?.studySkill == .farming)
+    }
+
+    @Test func foodSkillInSecondHouseRemovesAdultLearningTrigger() {
+        var world = fixture()
+        world.people[2].skills.append(.init(skill: .farming, level: 1))
+        let engine = GameEngine(world: world)
+        engine.assignJobs()
+        #expect(world.buildings.contains { $0.type == .market })
+        #expect(!engine.world.people.contains { $0.job?.kind == .student })
+        #expect(!engine.world.people.contains { $0.job?.kind == .teacher })
+    }
+
+    @Test func removingStarterMarketIsolatesOriginalChoice() {
+        var world = fixture()
+        world.buildings.removeAll { $0.type == .market }
+        world.firstMarketBuilt = false
+        let friendly = GameEngine(world: world)
+        friendly.assignJobs()
+        world.strictness = .lessEasy
+        let strict = GameEngine(world: world)
+        strict.assignJobs()
+        #expect(friendly.world.people[0].job?.kind == .stone)
+        #expect(strict.world.people[0].job?.kind == .craftWood)
+        #expect(strict.world.people[0].job?.productFarmItem == .fence)
+    }
+}

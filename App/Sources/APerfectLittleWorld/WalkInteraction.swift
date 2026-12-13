@@ -2,6 +2,70 @@ import AppKit
 import GameCore
 import SceneKit
 
+/// Identifies the presentation that produced a selection, not a simulated room.
+enum WalkConversationSource {
+    case outdoor(position: GridPoint)
+    case garden(houseID: ID)
+    case building(WalkInteriorSceneContext)
+    case castle(id: ID, visitorRoom: CastleRoom)
+    case telephone(TelephoneCallContext)
+
+    static func outdoorSelection(id: ID, snapshot: WorldSnapshot) -> Self? {
+        guard let person = snapshot.workers.first(where: { $0.id == id && !$0.isDead }) else { return nil }
+        if let position = person.position { return .outdoor(position: position) }
+        if person.dinnerLocation == .garden, let home = person.homeID,
+           person.insideBuildingID == home, snapshot.houses.contains(where: { $0.id == home }) {
+            return .garden(houseID: home)
+        }
+        return nil
+    }
+
+    func permits(_ id: ID, snapshot: WorldSnapshot, generation: Int,
+                 walking: Bool, buildingID: ID?, marketID: ID?, castleRoom: CastleRoom?) -> Bool {
+        guard walking, !snapshot.isGameOver else { return false }
+        switch self {
+        case .telephone(let call):
+            return buildingID == nil && marketID == nil && castleRoom == nil &&
+                call.canCall(id, in: snapshot, generation: generation)
+        case .outdoor(let position):
+            return buildingID == nil && marketID == nil && castleRoom == nil &&
+                snapshot.workers.contains { $0.id == id && !$0.isDead && $0.position == position }
+        case .garden(let houseID):
+            return buildingID == nil && marketID == nil && castleRoom == nil &&
+                snapshot.houses.contains { $0.id == houseID } &&
+                snapshot.workers.contains {
+                    $0.id == id && !$0.isDead && $0.position == nil &&
+                        $0.homeID == houseID && $0.insideBuildingID == houseID && $0.dinnerLocation == .garden
+                }
+        case .building(let context):
+            return buildingID == context.buildingID && marketID == nil && castleRoom == nil &&
+                context.contains(id, in: snapshot)
+        case .castle(let castleID, let visitorRoom):
+            // The visitor's room is only a context check; the worker's room is unknown.
+            return buildingID == nil && marketID == nil && castleRoom == visitorRoom &&
+                snapshot.castle.id == castleID && snapshot.workers.contains {
+                    $0.id == id && !$0.isDead && $0.position == nil && $0.insideBuildingID == castleID
+                }
+        }
+    }
+}
+
+/// `pause` may advance the engine. Validate again against its resulting snapshot.
+@MainActor
+enum WalkConversationStart {
+    static func begin(valid: () -> Bool, isPaused: () -> Bool,
+                      pause: () -> Void, canRestore: () -> Bool) -> Bool {
+        guard valid() else { return false }
+        let wasPaused = isPaused()
+        if !wasPaused { pause() }
+        guard isPaused(), valid() else {
+            if !wasPaused && canRestore() { pause() }
+            return false
+        }
+        return true
+    }
+}
+
 struct WalkInteractionAppearance {
     let skin: NSColor
     let clothes: NSColor

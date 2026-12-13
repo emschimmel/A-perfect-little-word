@@ -2,7 +2,7 @@
 //  WorldSnapshot.swift
 //  GameCore
 //
-// Engine <-> UI data contract, schemaVersion 25 (roles/shared/data-contract.md).
+// Engine <-> UI data contract, schemaVersion 26 (roles/shared/data-contract.md).
 //
 
 import Foundation
@@ -150,7 +150,7 @@ public struct WorkerView: Codable, Identifiable, Hashable, Sendable {
     public var productionToday: [ResourceAmount]? = nil
     /// Non-nil only for a fed resident currently at home during dinner.
     public var dinnerLocation: DinnerLocation? = nil
-    /// Nil for pre-v25 snapshots; v25 always supplies a boolean.
+    /// Legacy v25 field; current snapshots leave it unknown pending complete D-522 support.
     public var isPregnant: Bool? = nil
 }
 
@@ -165,7 +165,9 @@ public struct BirthConsideration: Codable, Hashable, Sendable {
     public var riskEffect: Double
     /// Possible strictness outcomes if the existing checks reach a queen decision.
     public var scenarios: [BirthConsiderationScenario]
+    /// Legacy v25 field; meaning/enforcement remains undecided/incomplete.
     public var reservedSlots: Int? = nil
+    /// Legacy v25 field; meaning remains undecided.
     public var eligibleWomen: Int? = nil
 }
 
@@ -268,6 +270,32 @@ public struct JesterView: Codable, Hashable, Sendable {
     public var minutesIntoCycle: Int
 }
 
+public enum CastleHorseLocation: String, Codable, Sendable { case stable, carriage }
+
+public struct CastleHorseView: Codable, Hashable, Sendable, Identifiable {
+    public var id: ID
+    public var homeStall: Int
+    public var location: CastleHorseLocation
+}
+
+public enum CastleKeeperLocation: String, Codable, Sendable { case stable, staffBedroom }
+public enum CastleKeeperRole: String, Codable, Sendable { case horseGroom }
+
+public struct CastleKeeperView: Codable, Hashable, Sendable, Identifiable {
+    public var id: ID
+    public var name: String
+    public var role: CastleKeeperRole
+    public var location: CastleKeeperLocation
+    public var bedroomRoom: CastleRoom
+}
+
+public struct CastleStableView: Codable, Hashable, Sendable {
+    public var id: ID                    // Stable is part of the castle; shares its stable entity ID.
+    public var name: String
+    public var horses: [CastleHorseView] // ordered by home stall
+    public var keeper: CastleKeeperView
+}
+
 public struct CastleView: Codable, Hashable, Sendable {
     public var id: ID                    // main-building entity ID (renaming/appearance edits, D-218/D-376)
     public var name: String             // main-building name (D-426)
@@ -280,6 +308,7 @@ public struct CastleView: Codable, Hashable, Sendable {
     public var queenTargetBuildingID: ID?   // click navigation target (D-347/D-375)
     public var rooms: [CastleRoomView]
     public var jester: JesterView?
+    public var stable: CastleStableView? = nil // nil only for snapshots before v26 (D-550)
     public var appearance: BuildingAppearance
     public var queenPosition: GridPoint? = nil
     public var queenRoute: [GridPoint]? = nil
@@ -426,7 +455,7 @@ public struct EventPage: Codable, Sendable {
 // MARK: - Snapshot
 
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 25 for newly produced snapshots
+    public var schemaVersion: Int       // == 26; the incomplete v25 pregnancy fields remain unknown
     public var villageName: String?
     public var queenGoodMood: Bool?
     public var generalRiskLevel: Int
@@ -475,7 +504,7 @@ extension WorldSnapshot {
         roads = try container.decode([GridPoint].self, forKey: .roads)
         squareCells = try container.decode([GridPoint].self, forKey: .squareCells)
         workers = try container.decode([WorkerView].self, forKey: .workers)
-        if schemaVersion >= 25 && workers.contains(where: { $0.isPregnant == nil }) {
+        if schemaVersion == 25 && workers.contains(where: { $0.isPregnant == nil }) {
             throw DecodingError.dataCorruptedError(forKey: .workers, in: container,
                 debugDescription: "v25 workers require isPregnant")
         }
@@ -484,7 +513,7 @@ extension WorldSnapshot {
             throw DecodingError.dataCorruptedError(forKey: .houses, in: container,
                 debugDescription: "v24 houses require birthConsideration")
         }
-        if schemaVersion >= 25 && houses.contains(where: {
+        if schemaVersion == 25 && houses.contains(where: {
             $0.birthConsideration?.reservedSlots == nil || $0.birthConsideration?.eligibleWomen == nil
         }) {
             throw DecodingError.dataCorruptedError(forKey: .houses, in: container,
@@ -492,6 +521,10 @@ extension WorldSnapshot {
         }
         buildings = try container.decode([BuildingView].self, forKey: .buildings)
         castle = try container.decode(CastleView.self, forKey: .castle)
+        if schemaVersion >= 26 && castle.stable == nil {
+            throw DecodingError.dataCorruptedError(forKey: .castle, in: container,
+                debugDescription: "v26 castles require stable data")
+        }
         queen = try container.decode(QueenView.self, forKey: .queen)
         markets = try container.decode([MarketView].self, forKey: .markets)
         school = try container.decodeIfPresent(SchoolView.self, forKey: .school)

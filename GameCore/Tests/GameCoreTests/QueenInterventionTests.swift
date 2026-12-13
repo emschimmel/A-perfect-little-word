@@ -124,6 +124,9 @@ import Testing
     @Test func queenPrioritizesCraftingNeededFarmItemOverHigherSkill() {
         var w = World(seed: 77)
         w.firstMarketEligibleDay = nil
+        // Model a pre-market legacy world to isolate work-choice scoring.
+        w.buildings.removeAll { $0.type == .market }
+        w.firstMarketBuilt = false
         w.houses[0].food = 100; w.houses[0].wood = 30
         w.queenWood = 10; w.queenIron = 5; w.queenStone = 5
         w.buildings.append(.init(id: w.nextID, name: "Farm", type: .farmPlants, position: GridPoint(x: 4, y: 1), level: 12))

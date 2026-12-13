@@ -27,6 +27,11 @@ import Testing
         #expect(decoded.buildings == snapshot.buildings)
         #expect(decoded.houses == snapshot.houses)
         #expect(decoded.animals == snapshot.animals)
+        #expect(decoded.workers.allSatisfy { $0.isPregnant == nil })
+        #expect(decoded.houses.allSatisfy {
+            $0.birthConsideration?.reservedSlots == nil &&
+                $0.birthConsideration?.eligibleWomen == nil
+        })
     }
 
     @Test func dinnerLocationsRoundTripWithoutPuttingDinnerInTheMorningMock() throws {
@@ -55,14 +60,61 @@ import Testing
         _ = oldWorld.snapshot()
         #expect(try encoder.encode(oldWorld) == before)
 
-        // A stored value is retained, not completed or interpreted as proof
-        // that pregnancy, delivery, reservation, or work rules are implemented.
+        // Preserve the saved value, but do not claim pregnancy snapshot semantics
+        // while lifecycle and reservation behavior remain incomplete.
         world.people[index].pregnancyDueDay = world.day + Balance.pregnancyDays
         let saved = try encoder.encode(world)
-        let restored = try JSONDecoder().decode(World.self, from: saved)
+        var restored = try JSONDecoder().decode(World.self, from: saved)
         #expect(restored.people[index].pregnancyDueDay == world.people[index].pregnancyDueDay)
-        _ = restored.snapshot()
+        let snapshot = restored.snapshot()
+        #expect(snapshot.schemaVersion == 24)
+        let pregnantHouse = try #require(snapshot.houses.first { $0.id == restored.people[index].homeID })
+        #expect(pregnantHouse.birthConsideration?.reservedSlots == nil)
+        #expect(pregnantHouse.birthConsideration?.eligibleWomen == nil)
+        #expect(snapshot.workers.first { $0.id == restored.people[index].id }?.isPregnant == nil)
+        let snapshotData = try encoder.encode(snapshot)
+        let snapshotJSON = try #require(JSONSerialization.jsonObject(with: snapshotData) as? [String: Any])
+        let encodedWorkers = try #require(snapshotJSON["workers"] as? [[String: Any]])
+        #expect(encodedWorkers.allSatisfy { $0["isPregnant"] == nil })
+        let encodedHouses = try #require(snapshotJSON["houses"] as? [[String: Any]])
+        #expect(encodedHouses.allSatisfy { house in
+            guard let consideration = house["birthConsideration"] as? [String: Any] else { return false }
+            return consideration["reservedSlots"] == nil && consideration["eligibleWomen"] == nil
+        })
+        let decodedSnapshot = try JSONDecoder().decode(WorldSnapshot.self, from: snapshotData)
+        #expect(decodedSnapshot.houses == snapshot.houses)
+        #expect(decodedSnapshot.workers == snapshot.workers)
         #expect(try encoder.encode(restored) == saved)
+
+        restored.people[index].isDead = true
+        let afterDeath = try #require(restored.snapshot().houses.first { $0.id == restored.people[index].homeID })
+        #expect(afterDeath.birthConsideration?.reservedSlots == nil)
+        #expect(afterDeath.birthConsideration?.eligibleWomen == nil)
+    }
+
+    @Test func previouslyAcceptedV25SnapshotShapeStillDecodes() throws {
+        var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(MockWorldSnapshot.make())) as? [String: Any])
+        json["schemaVersion"] = 25
+        var workers = try #require(json["workers"] as? [[String: Any]])
+        for i in workers.indices {
+            // Structural compatibility fixture only; these values are not emitted by v24.
+            workers[i]["isPregnant"] = false
+        }
+        json["workers"] = workers
+        var houses = try #require(json["houses"] as? [[String: Any]])
+        for i in houses.indices {
+            var consideration = try #require(houses[i]["birthConsideration"] as? [String: Any])
+            // Structural compatibility fixture only; v25 values are not inferred by v24.
+            consideration["reservedSlots"] = 0
+            consideration["eligibleWomen"] = 0
+            houses[i]["birthConsideration"] = consideration
+        }
+        json["houses"] = houses
+        let decoded = try JSONDecoder().decode(WorldSnapshot.self, from: JSONSerialization.data(withJSONObject: json))
+        #expect(decoded.schemaVersion == 25)
+        #expect(decoded.workers.allSatisfy { $0.isPregnant == false })
+        #expect(decoded.houses.allSatisfy { $0.birthConsideration?.reservedSlots == 0 })
+        #expect(decoded.houses.allSatisfy { $0.birthConsideration?.eligibleWomen == 0 })
     }
 
     @Test func birthConsiderationIsRequiredFromV24AndUnknownForLegacy() throws {

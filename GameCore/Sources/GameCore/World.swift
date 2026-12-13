@@ -313,6 +313,11 @@ public struct World: Codable, Sendable {
         var goodMood: Bool
     }
     var jesterState: JesterState? = nil
+    struct CastleStableState: Codable, Sendable {
+        var horseIDs: [ID]
+        var keeperID: ID
+    }
+    var castleStable: CastleStableState
     // D-434: every market trades; one MarketDay per market. `marketDay` is the
     // day selected by `activeMarketDay` (default: the first) for single-market logic.
     var marketDays: [MarketDay]? = nil
@@ -467,6 +472,9 @@ public struct World: Codable, Sendable {
         self.cats = houses.map { house in
             Cat(id: allocateID(), name: name(), homeID: house.id, position: house.position)
         }
+        self.castleStable = CastleStableState(
+            horseIDs: (0..<Balance.stableHorseCount).map { _ in allocateID() },
+            keeperID: allocateID())
         self.rng = random
         self.nextID = id
     }
@@ -663,7 +671,7 @@ public struct World: Codable, Sendable {
             routeProgress: routeTiming.progress, routeStepMinutes: routeTiming.steps,
             isRouteDelayed: isDelayed, highestSkillLevel: highestSkillLevel,
             earnedToday: earnedToday, productionToday: productionToday,
-            dinnerLocation: dinnerLocation, isPregnant: !person.isDead && person.pregnancyDueDay != nil)
+            dinnerLocation: dinnerLocation)
     }
 
     /// Arrays are stable: workers and houses by name then ID; buildings by ID.
@@ -767,6 +775,7 @@ public struct World: Codable, Sendable {
             queenRouteTiming.steps = Array(queenRouteTiming.steps.prefix(max(0, points.count - 2)))
         }
         let queenOutdoors = visitOutdoors || trip?.phase == .outbound || trip?.phase == .returning
+        let queenAwayFromCastle = queenOutdoors || visiting || queenMarket != nil
         let queenRoom: CastleRoom = {
             if minute < Balance.queenBreakfastMinute || minute >= Balance.queenBedtimeMinute { return .bedroom }
             if minute < Balance.queenEarliestDepartureMinute ||
@@ -793,6 +802,17 @@ public struct World: Codable, Sendable {
                               animation: phase < Balance.jesterPerformanceMinutes ? state.animation : nil,
                               cycleIndex: state.cycle, minutesIntoCycle: phase)
         }()
+        let stable = CastleStableView(
+            id: main.id, name: "Castle Stable",
+            horses: castleStable.horseIDs.enumerated().map { index, horseID in
+                CastleHorseView(id: horseID, homeStall: index + 1,
+                    location: queenAwayFromCastle && index < Balance.carriageHorseCount ? .carriage : .stable)
+            },
+            keeper: CastleKeeperView(
+                id: castleStable.keeperID, name: "Paardenverzorger", role: .horseGroom,
+                location: minute >= Balance.castleHorseKeeperWorkHours.startMinute &&
+                    minute < Balance.castleHorseKeeperWorkHours.endMinute ? .stable : .staffBedroom,
+                bedroomRoom: .staffQuarters))
         let castle = CastleView(id: main.id, name: main.name, level: mainLevel, position: main.position, bridge: castleBridge.state, bridgeMinutesLeft: bridgeLeft, queenRoom: queenRoom,
             queenActivityText: activity, queenTargetBuildingID: visiting ? visit?.buildingID : queenMarket?.id,
             rooms: CastleRoom.allCases.map { room in
@@ -806,12 +826,12 @@ public struct World: Codable, Sendable {
                 let chestCount = room == .treasury ? 2 + max(0, queenEarned) / 10_000 : 0
                 return CastleRoomView(room: room, staff: staff, chestCount: chestCount)
             },
-            jester: jester, appearance: main.appearance ?? appearance,
+            jester: jester, stable: stable, appearance: main.appearance ?? appearance,
             queenPosition: queenOutdoors ? queenPosition : nil,
             queenRoute: queenOutdoors ? queenRoutePoints : nil,
             queenRouteProgress: queenOutdoors ? queenRouteTiming.progress : nil,
             queenRouteStepMinutes: queenOutdoors ? queenRouteTiming.steps : nil)
-        return WorldSnapshot(schemaVersion: 25, villageName: villageName, queenGoodMood: queenGoodMood, generalRiskLevel: generalRiskLevel ?? 0, day: day,
+        return WorldSnapshot(schemaVersion: 26, villageName: villageName, queenGoodMood: queenGoodMood, generalRiskLevel: generalRiskLevel ?? 0, day: day,
             dayProgress: Double(minute) / Double(Balance.minutesPerDay), isPaused: false, speed: 1,
             season: seasonView, roads: StarterLayout.sorted(Set(roads)), squareCells: StarterLayout.sorted(Set(squareCells)), workers: workerViews, houses: houseViewsWithDailyData, buildings: buildingViews,
             castle: castle, queen: QueenView(name: queenName, mainBuildingLevel: mainLevel,

@@ -14,6 +14,13 @@ games, exact mid-day save and restoration, or save management. These now belong
 to the app/controller and persistence interfaces; see the build plan for
 current verification status.
 
+## Contract v24 (birth considerations)
+
+The house view can display the engine's current-state birth considerations;
+these are not a prediction or a pregnancy implementation. The incomplete v25
+pregnancy draft is not emitted by the engine or mock. See the contract for its
+compatibility warning and the build plan for remaining verification.
+
 ## Contract v23 (building events)
 
 The event log can translate the recorded building type and open an existing

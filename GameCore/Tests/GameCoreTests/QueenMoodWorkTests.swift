@@ -12,6 +12,9 @@ import Testing
     private func jobWorld() -> World {
         var world = World(seed: 77)
         world.firstMarketEligibleDay = nil
+        // Model a pre-market legacy world to isolate work-choice scoring.
+        world.buildings.removeAll { $0.type == .market }
+        world.firstMarketBuilt = false
         world.houses[0].food = 100
         world.houses[0].wood = 30
         world.queenWood = 10

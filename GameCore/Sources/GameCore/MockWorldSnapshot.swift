@@ -2,7 +2,7 @@
 //  MockWorldSnapshot.swift
 //  GameCore
 //
-//  Mock snapshot for contract schemaVersion 24; illustrative village data.
+//  Mock snapshot for contract schemaVersion 26; illustrative village data.
 //
 
 import Foundation
@@ -82,10 +82,16 @@ public enum MockWorldSnapshot {
                 ], chestCount: 0),
             ],
             jester: JesterView(room: .throneRoom, animation: .juggling, cycleIndex: 0, minutesIntoCycle: 5),
+            stable: CastleStableView(id: 100, name: "Castle Stable", horses: [
+                CastleHorseView(id: 510, homeStall: 1, location: .stable),
+                CastleHorseView(id: 511, homeStall: 2, location: .stable),
+                CastleHorseView(id: 512, homeStall: 3, location: .stable),
+            ], keeper: CastleKeeperView(id: 513, name: "Paardenverzorger", role: .horseGroom,
+                location: .stable, bedroomRoom: .staffQuarters)),
             appearance: wall)
 
         return WorldSnapshot(
-            schemaVersion: 24, villageName: "Wobbleton", queenGoodMood: true, generalRiskLevel: 0, day: 1, dayProgress: 10.0 / 24, isPaused: false, speed: 1,
+            schemaVersion: 26, villageName: "Wobbleton", queenGoodMood: true, generalRiskLevel: 0, day: 1, dayProgress: 10.0 / 24, isPaused: false, speed: 1,
             season: SeasonView(season: .summer, dayInSeason: 1, weather: .sunny, temperatureCelsius: 20,
                                slipChance: 0, hasSnowCover: false, isPondFrozen: false, hasFallenLeaves: false,
                                hasBirdNests: false, hasPondSwimmers: true, babyAnimalBoost: false),

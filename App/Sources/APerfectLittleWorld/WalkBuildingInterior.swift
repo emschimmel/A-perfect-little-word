@@ -11,10 +11,11 @@ struct WalkBuildingInterior: View {
     let inputEnabled: Bool
     let dutch: Bool
     @ObservedObject var walk: WalkModeState
-    let selectResident: (ID) -> Void
+    let selectResident: (ID, WalkInteriorSceneContext, @escaping () -> Bool) -> Void
     let beginInteraction: () -> (WorldSnapshot, () -> Void)?
     @State private var floor = 0
     @State private var barn = false
+    @State private var sceneLifetime = WalkInteriorSceneLifetime()
     @EnvironmentObject private var preferences: Preferences
 
     private var isHouse: Bool { snapshot.houses.contains { $0.id == buildingID } }
@@ -46,6 +47,8 @@ struct WalkBuildingInterior: View {
             .onChange(of: isHouse || building != nil) { _, exists in
                 if !exists { walk.leaveBuilding() }
             }
+            .onAppear { sceneLifetime = WalkInteriorSceneLifetime() }
+            .onDisappear { sceneLifetime.isCurrent = false }
     }
 
     private func select(_ value: String) {
@@ -65,16 +68,16 @@ struct WalkBuildingInterior: View {
         } else if value.hasPrefix("occupant:") {
             let parts = value.split(separator: ":")
             guard parts.count >= 2, let id = ID(parts[1]),
-                  snapshot.workers.contains(where: {
-                      !$0.isDead && $0.id == id &&
-                          ($0.insideBuildingID == buildingID ||
-                           (isSchool && floor == -1 &&
-                            snapshot.school?.playgroundIDs.contains(id) == true) ||
-                           (building?.type == .farmPlants || building?.type == .farmAnimals) &&
-                           $0.workplaceID == buildingID && $0.position == building?.position &&
-                           $0.activity == .farming && $0.route.isEmpty)
-                  }) else { return }
-            selectResident(id)
+                  WalkInteriorResident.isPresent(id, snapshot: snapshot, buildingID: buildingID,
+                                                 isHouse: isHouse, isSchool: isSchool,
+                                                 floor: floor, barn: barn) else { return }
+            let context = WalkInteriorSceneContext(buildingID: buildingID, isHouse: isHouse,
+                                                   isSchool: isSchool, floor: floor, barn: barn)
+            let lifetime = sceneLifetime
+            selectResident(id, context) {
+                lifetime.isCurrent && walk.isActive && walk.buildingID == context.buildingID &&
+                    floor == context.floor && barn == context.barn
+            }
         }
     }
 }
@@ -142,6 +145,7 @@ final class WalkBuildingSceneView: SCNView {
     private var interactionTimer: Timer?
     private var releaseInteraction: (() -> Void)?
     private var interactionSnapshot: WorldSnapshot?
+    private var residentContext: (buildingID: ID, isHouse: Bool, isSchool: Bool, floor: Int, barn: Bool)?
     private var yardBuildingID: ID?
     private var openRoomDoors: Set<Int> = []
     private var seat: (name: String, x: CGFloat, z: CGFloat, yaw: CGFloat, pitch: CGFloat)?
@@ -157,6 +161,7 @@ final class WalkBuildingSceneView: SCNView {
             finishInteraction()
         }
         interactionSnapshot = snapshot
+        residentContext = (buildingID, isHouse, isSchool, floor, barn)
         yardBuildingID = floor == -1 && (isHouse || isSchool) ? buildingID : nil
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
@@ -365,6 +370,7 @@ final class WalkBuildingSceneView: SCNView {
             return
         }
         guard let hit = hitTest(point, options: [.searchMode: SCNHitTestSearchMode.closest.rawValue]).first else { return }
+        if selectResident(for: hit, root: root) { return }
         if let yardBuildingID, let snapshot = interactionSnapshot,
            let target = Self.yardTarget(for: hit, snapshot: snapshot, root: root,
                                         visitorPosition: position, buildingID: yardBuildingID),
@@ -421,14 +427,21 @@ final class WalkBuildingSceneView: SCNView {
                     select?(String(name.dropFirst("select:".count)))
                     return
                 }
-                if name.hasPrefix("occupant:") {
-                    guard distance <= 1.6 else { return }
-                    select?(name)
-                    return
-                }
             }
             node = current.parent
         }
+    }
+
+    /// Called with the foremost surface only, so furniture and walls still occlude residents.
+    @discardableResult
+    func selectResident(for hit: SCNHitTestResult, root: SCNNode) -> Bool {
+        guard root === scene?.rootNode, let snapshot = interactionSnapshot, let context = residentContext,
+              let id = WalkInteriorResident.target(for: hit, snapshot: snapshot, root: root,
+                  visitorPosition: position, buildingID: context.buildingID, isHouse: context.isHouse,
+                  isSchool: context.isSchool, floor: context.floor, barn: context.barn) else { return false }
+        heldKeys.stop()
+        select?("occupant:\(id)")
+        return true
     }
 
     static func yardTarget(for hit: SCNHitTestResult, snapshot: WorldSnapshot, root: SCNNode,
@@ -628,6 +641,69 @@ final class WalkBuildingSceneView: SCNView {
         let release = releaseInteraction
         releaseInteraction = nil
         release?()
+    }
+}
+
+private final class WalkInteriorSceneLifetime {
+    var isCurrent = true
+}
+
+/// Scene coordinates describe the displayed illustration, not a simulated room.
+struct WalkInteriorSceneContext {
+    let buildingID: ID
+    let isHouse: Bool
+    let isSchool: Bool
+    let floor: Int
+    let barn: Bool
+
+    func contains(_ id: ID, in snapshot: WorldSnapshot) -> Bool {
+        WalkInteriorResident.isPresent(id, snapshot: snapshot, buildingID: buildingID,
+                                       isHouse: isHouse, isSchool: isSchool, floor: floor, barn: barn)
+    }
+}
+
+/// Resolves only an actual visible mesh, and checks its location against the latest snapshot.
+enum WalkInteriorResident {
+    static func isPresent(_ id: ID, snapshot: WorldSnapshot, buildingID: ID,
+                          isHouse: Bool, isSchool: Bool, floor: Int, barn: Bool) -> Bool {
+        guard !snapshot.isGameOver,
+              let person = snapshot.workers.first(where: { $0.id == id && !$0.isDead }) else { return false }
+        if isHouse || isSchool {
+            guard isHouse ? snapshot.houses.contains(where: { $0.id == buildingID }) :
+                snapshot.buildings.contains(where: { $0.id == buildingID && $0.type == .school }) else { return false }
+            let builder = BuildingInteriorBuilder(snapshot: snapshot, id: buildingID,
+                                                  isSchool: isSchool, floor: floor, style: .lowPoly)
+            return builder.displayFloor(for: person) == floor
+        }
+        guard let building = snapshot.buildings.first(where: { $0.id == buildingID }) else { return false }
+        let outside = building.type == .farmPlants || (building.type == .farmAnimals && !barn)
+        if outside {
+            return person.workplaceID == buildingID && person.activity == .farming &&
+                person.position == building.position && person.route.isEmpty
+        }
+        return person.position == nil && person.insideBuildingID == buildingID
+    }
+
+    static func target(for hit: SCNHitTestResult, snapshot: WorldSnapshot, root: SCNNode,
+                       visitorPosition: SCNVector3, buildingID: ID, isHouse: Bool,
+                       isSchool: Bool, floor: Int, barn: Bool) -> ID? {
+        let point = root.convertPosition(hit.worldCoordinates, from: nil)
+        guard hypot(point.x - visitorPosition.x, point.z - visitorPosition.z) <= 1.6 else { return nil }
+        var node: SCNNode? = hit.node
+        var id: ID?
+        while let current = node, current !== root {
+            if let name = current.name {
+                let parts = name.split(separator: ":")
+                if parts.count >= 2, parts[0] == "occupant", let candidate = ID(parts[1]) {
+                    id = candidate
+                }
+            }
+            node = current.parent
+        }
+        guard node === root, let id,
+              isPresent(id, snapshot: snapshot, buildingID: buildingID, isHouse: isHouse,
+                        isSchool: isSchool, floor: floor, barn: barn) else { return nil }
+        return id
     }
 }
 

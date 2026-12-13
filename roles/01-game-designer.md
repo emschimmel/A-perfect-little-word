@@ -433,10 +433,10 @@ to the decisions is checked:
   house site exists and how the household commissions and pays for a missing
   workplace under the existing construction rules. Verify family restrictions
   for all relocation paths.
-- ❓ Royal carriage (D-550): determine road-only access from a road to each
-  building and the castle, safe handling of an active trip from an older save,
-  and how to retain the former total trip time when routes or destinations
-  change mid-trip. The stable keeper's exact day/night schedule remains open.
+- ❓ Royal carriage (D-550/D-551): determine safe handling of an active trip
+  from an older save and how to retain the former total trip time when routes
+  or destinations change mid-trip. The stable keeper's exact day/night schedule
+  remains open.
 - ❓ Pregnancy (D-522): decide when the baby's sex is drawn; whether reserved
   slots count when planning housing construction and upgrades; whether a
   pregnant resident can run errands; and whether pregnancy start requires an
@@ -456,7 +456,8 @@ topic when referring to either. Neither historical decision is renumbered.
 
 | ID | Date | Decision | Replaces |
 |----|------|----------|----------|
-| D-550 | 2026-12-12 | The queen travels in a luxurious golden carriage pulled by two horses side by side, driven by a guard who remains on the driver's seat while parked. The carriage is parked in the castle courtyard when she is home, and on the street outside the building she visits. She visits only destinations reachable by road and the total travel time stays the same as before, even for a longer road route. The castle has a stable with three stalls, water, hay, saddles and decorative equipment. A third horse remains in the stable when the two carriage horses travel. A new NPC horse keeper has their own staff-quarters room and works with the horses during the day. | User request and clarifications; route access, active-trip migration and exact keeper schedule remain open. |
+| D-551 | 2026-12-13 | Add more roads for carriage access and make sure they have no obstacles. When the castle drawbridge is open, it forms part of the road. | User clarification of D-550 road access; safe implementation and existing-save compatibility remain required. |
+| D-550 | 2026-12-12 | The queen travels in a luxurious golden carriage pulled by two horses side by side, driven by a guard who remains on the driver's seat while parked. The carriage is parked in the castle courtyard when she is home, and on the street outside the building she visits. She visits only destinations reachable by road and the total travel time stays the same as before, even for a longer road route. The castle has a stable with three stalls, water, hay, saddles and decorative equipment. A third horse remains in the stable when the two carriage horses travel. A new NPC horse keeper has their own staff-quarters room and works with the horses during the day. | User request and clarifications; D-551 clarifies access. Active-trip migration and exact keeper schedule remain open. |
 | D-549 | 2026-12-12 | Telephone calls reuse the in-person conversation behavior, including its pause and close lifecycle. The selectable recipients are living adult residents; children and dead residents cannot be called. | D-547's same-conversation and adult-only requirements, using D-532. |
 | D-548 | 2026-12-12 | Re-enabling immigration starts a new random 30–45-day interval. Adult immigrants' skill may be any existing skill. If no valid house site exists, extend a road or add a side road to create one. Immigrants must arrange and pay for missing workplaces themselves, using their resources; the government does not provide free workplaces. | User clarifications for D-546; road-extension and workplace-construction details remain open. |
 | D-547 | 2026-12-12 | Villages have 3–5 telephone booths on sidewalks depending on size. In walk mode the visitor may use one to converse with an adult as in an in-person conversation; the adult displays a mobile-phone animation. Children have no phones and cannot be called. | User request; availability and clock handling remain open. |

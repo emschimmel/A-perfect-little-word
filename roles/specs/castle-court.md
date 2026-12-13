@@ -2,8 +2,8 @@
 
 Status: `Decided` 2026-12-07 by D-343, D-344, D-346, D-347 and D-367–D-375;
 all original Q-C questions are closed. Contract fields were added in v5 (D-399).
-The later carriage and stable request is recorded in D-550; its implementation
-and route-access, active-save and keeper-schedule details remain open.
+The later carriage and stable request is recorded in D-550/D-551; its
+implementation, active-save handling and keeper-schedule details remain open.
 Confirmation owner:
 [`../01-game-designer.md`](../01-game-designer.md).
 
@@ -16,6 +16,8 @@ UI text.
 - The queen uses a golden carriage with two horses abreast and a guard driver;
   he remains seated when parked. At home the carriage is in the castle
   courtyard; otherwise it is on the street outside the building she visits.
+- Add more roads for carriage access and ensure they have no obstacles; when
+  the drawbridge is open it is part of the road (D-551).
 - Only road-reachable destinations are eligible. Total travel time remains as
   before even where a road route is longer. Building/bridge access and existing
   trips on load must be resolved without silently moving the queen.
@@ -23,6 +25,9 @@ UI text.
   tools. The third horse stays there while the other two pull the carriage.
   A horse-keeper NPC works with them during the day and has a staff bedroom.
   Exact working hours and the snapshot representation still need a decision.
+- The current presentation-only stable is reached from the kitchen in the
+  popup and walk views. It has fixtures but no invented horse or keeper
+  locations; the engine's room schedule is not changed by this visual link.
 
 ## Requirement map
 

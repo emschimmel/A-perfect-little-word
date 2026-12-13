@@ -161,6 +161,8 @@ struct ContentView: View {
     @StateObject private var walk = WalkModeState()
     @State private var walkFieldOfView = 65.0
     @State private var walkResidentID: ID?
+    @State private var walkResidentSource: WalkConversationSource?
+    @State private var walkResidentSceneIsCurrent: (() -> Bool)?
     @State private var walkConversationResidentID: ID?
     @State private var telephoneCall: TelephoneCallContext?
     @State private var choosingTelephoneResident = false
@@ -357,6 +359,8 @@ struct ContentView: View {
         .onChange(of: controller.gameGeneration) { _, _ in
             walk.isActive = false
             walkResidentID = nil
+            walkResidentSource = nil
+            walkResidentSceneIsCurrent = nil
             walkConversationResidentID = nil
             telephoneCall = nil
             choosingTelephoneResident = false
@@ -416,7 +420,12 @@ struct ContentView: View {
                          onManualPan: stopFollowing, followWorkerID: followWorkerID, followQueen: followQueen,
                          walk: walk, walkFieldOfView: walkFieldOfView,
                          walkAppearance: preferences.walkInteractionAppearance,
-                         onWalkResident: { walkResidentID = $0 },
+                         onWalkResident: { id in
+                             guard let source = WalkConversationSource.outdoorSelection(id: id, snapshot: controller.snapshot) else { return }
+                             walkResidentSource = source
+                             walkResidentSceneIsCurrent = nil
+                             walkResidentID = id
+                         },
                          onWalkResidentTooFar: {
                              walk.showNotice(mapText("Loop eerst dichter naar deze inwoner.",
                                                      "Walk closer to this resident first."))
@@ -460,7 +469,10 @@ struct ContentView: View {
                                                          "This resource is no longer available."))
                              }
                          },
-                         interiorVisible: walk.castleRoom != nil || walk.marketID != nil || walk.buildingID != nil)
+                         interiorVisible: walk.castleRoom != nil || walk.marketID != nil || walk.buildingID != nil,
+                         telephoneResidentID: telephoneCall?.activeResidentID(
+                             selectedID: walkResidentID, begunID: walkConversationResidentID,
+                             in: snapshot, generation: controller.gameGeneration, walking: walk.isActive))
                     .clipShape(RoundedRectangle(cornerRadius: 16))
                     .overlay(alignment: .bottomLeading) {
                         Group {
@@ -495,7 +507,11 @@ struct ContentView: View {
                     WalkCastleInteriorLayer(snapshot: snapshot, style: visualStyle, room: room,
                                             fieldOfView: walkFieldOfView, walk: walk,
                                             dutch: preferences.language == .nl,
-                                            selectResident: { walkResidentID = $0 },
+                                            selectResident: { id in
+                                                walkResidentSource = .castle(id: snapshot.castle.id, visitorRoom: room)
+                                                walkResidentSceneIsCurrent = nil
+                                                walkResidentID = id
+                                            },
                                             inputEnabled: !hasPopup && !walkInteractionActive,
                                             openBridge: openBridgeFromLever)
                         .overlay(alignment: .bottomLeading) {
@@ -522,7 +538,11 @@ struct ContentView: View {
                     WalkBuildingInterior(snapshot: snapshot, buildingID: buildingID, style: visualStyle,
                                          fieldOfView: walkFieldOfView, inputEnabled: !hasPopup,
                                          dutch: preferences.language == .nl, walk: walk,
-                                         selectResident: { walkResidentID = $0 },
+                                         selectResident: { id, context, sceneIsCurrent in
+                                             walkResidentSource = .building(context)
+                                             walkResidentSceneIsCurrent = sceneIsCurrent
+                                             walkResidentID = id
+                                         },
                                          beginInteraction: { beginWalkInteraction(buildingID: buildingID) })
                         .id("\(controller.gameGeneration)-\(buildingID)")
                         .overlay(alignment: .bottomLeading) {
@@ -879,6 +899,7 @@ struct ContentView: View {
             WalkAroundConversationView(snapshot: snapshot, residentID: id,
                                        visitorName: preferences.visitorName,
                                        language: preferences.language,
+                                       isTelephone: telephoneCall != nil,
                                        backend: conversationBackend(generation: controller.gameGeneration,
                                                                     telephone: telephoneCall),
                                        dialogueProvider: preferences.localDialogueProvider(),
@@ -887,7 +908,7 @@ struct ContentView: View {
                                                walk.showNotice(message)
                                            }
                                        },
-                                       dismiss: { walkResidentID = nil; telephoneCall = nil })
+                                       dismiss: { clearWalkResidentSelection() })
                 .id(id)
         } else if showDetails {
             if let selection {
@@ -945,7 +966,7 @@ struct ContentView: View {
 
     private func dismissPopup() {
         if confirmation != nil { cancelConfirmation() }
-        else if walkResidentID != nil { walkResidentID = nil; telephoneCall = nil }
+        else if walkResidentID != nil { clearWalkResidentSelection() }
         else if choosingTelephoneResident { choosingTelephoneResident = false; telephoneCall = nil }
         else if showSettings, showGames || controller.isMock || controller.activeGameID != nil { showSettings = false }
         else if showSettings { return }
@@ -1122,7 +1143,10 @@ struct ContentView: View {
                                                     "The telephone booth or resident is no longer available."))
                             return
                         }
+                        guard let call = telephoneCall else { return }
                         choosingTelephoneResident = false
+                        walkResidentSource = .telephone(call)
+                        walkResidentSceneIsCurrent = nil
                         walkResidentID = worker.id
                     }
                 }
@@ -1135,33 +1159,37 @@ struct ContentView: View {
         .padding(20)
     }
 
+    private func clearWalkResidentSelection() {
+        walkResidentID = nil
+        walkResidentSource = nil
+        walkResidentSceneIsCurrent = nil
+        telephoneCall = nil
+    }
+
     private func conversationBackend(generation: Int, telephone: TelephoneCallContext? = nil) -> WalkAroundConversationBackend {
-        WalkAroundConversationBackend(
+        let source = walkResidentSource
+        let sceneIsCurrent = walkResidentSceneIsCurrent
+        return WalkAroundConversationBackend(
             giftItems: {
                 guard telephone == nil, generation == controller.gameGeneration, walk.isActive,
                       controller.visitorCommerceAvailable else { return [] }
                 return controller.visitorInventory ?? []
             },
             begin: { id in
-                guard generation == controller.gameGeneration, walk.isActive,
-                      !controller.snapshot.isGameOver, controller.failure == nil,
-                      controller.persistenceError == nil,
-                      (telephone.map {
-                          $0.canCall(id, in: controller.snapshot, generation: controller.gameGeneration)
-                      } ?? controller.snapshot.workers.contains(where: {
-                          $0.id == id && !$0.isDead &&
-                          ($0.position != nil ||
-                           (walk.castleRoom != nil &&
-                            $0.insideBuildingID == controller.snapshot.castle.id) ||
-                           (walk.buildingID != nil && $0.insideBuildingID == walk.buildingID))
-                      })) else { return false }
-                let wasPaused = controller.snapshot.isPaused
-                if !wasPaused { controller.togglePause() }
-                guard controller.snapshot.isPaused, !controller.snapshot.isGameOver else { return false }
-                if let telephone, !telephone.canCall(id, in: controller.snapshot, generation: controller.gameGeneration) {
-                    if !wasPaused { controller.togglePause() }
-                    return false
+                let valid = {
+                    generation == controller.gameGeneration && walkResidentID == id &&
+                        controller.failure == nil && controller.persistenceError == nil &&
+                        (sceneIsCurrent?() ?? true) &&
+                        (source?.permits(id, snapshot: controller.snapshot, generation: controller.gameGeneration,
+                                         walking: walk.isActive, buildingID: walk.buildingID,
+                                         marketID: walk.marketID, castleRoom: walk.castleRoom) ?? false)
                 }
+                guard WalkConversationStart.begin(valid: valid, isPaused: { controller.snapshot.isPaused },
+                    pause: { controller.togglePause() }, canRestore: {
+                        generation == controller.gameGeneration && controller.snapshot.isPaused &&
+                            !controller.snapshot.isGameOver && controller.failure == nil &&
+                            controller.persistenceError == nil
+                    }) else { return false }
                 walkConversationResidentID = id
                 return true
             },

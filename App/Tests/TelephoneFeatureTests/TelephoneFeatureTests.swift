@@ -125,4 +125,114 @@ struct TelephoneFeatureTests {
         session.finish()
         #expect(finishes == 0)
     }
+
+    @Test
+    func testPhoneRequiresCurrentSuccessfullyBegunCall() throws {
+        var snapshot = GameEngine(seed: 12).snapshot
+        let booth = try #require(TelephoneBoothLayout.positions(in: snapshot).first)
+        let index = try #require(snapshot.workers.firstIndex { $0.kind == .adult && !$0.isDead })
+        let id = snapshot.workers[index].id
+        let call = TelephoneCallContext(booth: booth, gameGeneration: 7)
+        func active(_ selected: ID?, _ begun: ID?, _ generation: Int = 7, _ walking: Bool = true) -> ID? {
+            call.activeResidentID(selectedID: selected, begunID: begun, in: snapshot,
+                                  generation: generation, walking: walking)
+        }
+        #expect(active(id, nil) == nil)
+        #expect(active(id, id + 1) == nil)
+        #expect(active(nil, id) == nil)
+        #expect(active(id, id, 8) == nil)
+        #expect(active(id, id, 7, false) == nil)
+        #expect(active(id, id) == id)
+        snapshot.workers[index].kind = .child
+        #expect(active(id, id) == nil)
+        snapshot.workers[index].kind = .adult
+        snapshot.workers[index].isDead = true
+        #expect(active(id, id) == nil)
+        snapshot.workers[index].isDead = false
+        snapshot.isGameOver = true
+        #expect(active(id, id) == nil)
+    }
+
+    @Test @MainActor
+    func testPhoneFollowsOnlyTheExistingEligibleMapFigure() throws {
+        var snapshot = GameEngine(seed: 12).snapshot
+        let index = try #require(snapshot.workers.firstIndex { $0.kind == .adult && !$0.isDead })
+        let otherIndex = try #require(snapshot.workers.indices.first { $0 != index && !snapshot.workers[$0].isDead })
+        let road = try #require(snapshot.roads.first)
+        snapshot.workers[index].position = road
+        snapshot.workers[index].insideBuildingID = nil
+        snapshot.workers[index].dinnerLocation = nil
+        snapshot.workers[otherIndex].position = road
+        snapshot.workers[otherIndex].insideBuildingID = nil
+        snapshot.workers[otherIndex].dinnerLocation = nil
+        let id = snapshot.workers[index].id
+        let otherID = snapshot.workers[otherIndex].id
+        let root = SceneBuilder(snapshot: snapshot, style: .lowPoly).build().rootNode
+        let carrier = try #require(root.childNode(withName: "workerID:\(id)", recursively: false))
+        let originalPosition = carrier.position
+        let pose = try #require(TelephonePhonePresentation.install(in: root, snapshot: snapshot, residentID: id))
+        #expect(pose.childNode(withName: "mobilePhone", recursively: false) != nil)
+        let figure = try #require(carrier.childNode(withName: "mapFigure:worker:\(id)", recursively: true))
+        #expect(figure.childNodes.filter { $0.isHidden }.count == 2)
+        #expect(carrier.position.x == originalPosition.x && carrier.position.z == originalPosition.z)
+        #expect(root.childNode(withName: "workerID:\(otherID)", recursively: false)?
+            .childNode(withName: TelephonePhonePresentation.poseName, recursively: true) == nil)
+        TelephonePhonePresentation.animate(pose, at: 0)
+        let first = pose.eulerAngles.z
+        TelephonePhonePresentation.animate(pose, at: 0.5)
+        #expect(first != pose.eulerAngles.z)
+
+        let cleanRoot = SceneBuilder(snapshot: snapshot, style: .lowPoly).build().rootNode
+        #expect(TelephonePhonePresentation.install(in: cleanRoot, snapshot: snapshot, residentID: nil) == nil)
+        snapshot.workers[index].kind = .child
+        #expect(TelephonePhonePresentation.install(in: cleanRoot, snapshot: snapshot, residentID: id) == nil)
+        snapshot.workers[index].kind = .adult
+        snapshot.workers[index].isDead = true
+        #expect(TelephonePhonePresentation.install(in: cleanRoot, snapshot: snapshot, residentID: id) == nil)
+    }
+
+    @Test @MainActor
+    func testGardenAndUnknownIndoorLocationsDoNotMoveResidents() throws {
+        var snapshot = GameEngine(seed: 12).snapshot
+        let index = try #require(snapshot.workers.firstIndex { $0.kind == .adult && !$0.isDead && $0.homeID != nil })
+        let id = snapshot.workers[index].id
+        snapshot.workers[index].position = nil
+        snapshot.workers[index].insideBuildingID = snapshot.workers[index].homeID
+        snapshot.workers[index].dinnerLocation = .garden
+        let root = SceneBuilder(snapshot: snapshot, style: .lowPoly).build().rootNode
+        let carrier = try #require(root.childNode(withName: "workerID:\(id)", recursively: false))
+        let originalPosition = carrier.position
+        #expect(TelephonePhonePresentation.install(in: root, snapshot: snapshot, residentID: id) != nil)
+        #expect(carrier.position.x == originalPosition.x && carrier.position.z == originalPosition.z)
+
+        snapshot.workers[index].dinnerLocation = nil
+        let indoorRoot = SceneBuilder(snapshot: snapshot, style: .lowPoly).build().rootNode
+        #expect(TelephonePhonePresentation.install(in: indoorRoot, snapshot: snapshot, residentID: id) == nil)
+        #expect(indoorRoot.childNode(withName: "workerID:\(id)", recursively: false) == nil)
+        snapshot.workers[index].insideBuildingID = nil
+        #expect(TelephonePhonePresentation.install(in: indoorRoot, snapshot: snapshot, residentID: id) == nil)
+    }
+
+    @Test @MainActor
+    func testMapRebuildRemovesPhoneWhenCallEndsAndOnSnapshotChange() throws {
+        var snapshot = GameEngine(seed: 12).snapshot
+        let index = try #require(snapshot.workers.firstIndex { $0.kind == .adult && !$0.isDead })
+        let road = try #require(snapshot.roads.first)
+        snapshot.workers[index].position = road
+        snapshot.workers[index].insideBuildingID = nil
+        snapshot.workers[index].dinnerLocation = nil
+        let id = snapshot.workers[index].id
+        let view = MapSceneView(frame: .zero)
+        defer { view.stopTelephonePresentation() }
+        view.update(snapshot: snapshot, style: .lowPoly, telephoneResidentID: id)
+        #expect(view.scene?.rootNode.childNode(withName: "mobilePhone", recursively: true) != nil)
+        view.update(snapshot: snapshot, style: .cartoon, telephoneResidentID: id)
+        #expect(view.scene?.rootNode.childNode(withName: "mobilePhone", recursively: true) != nil)
+        view.update(snapshot: snapshot, style: .cartoon, telephoneResidentID: nil)
+        #expect(view.scene?.rootNode.childNode(withName: "mobilePhone", recursively: true) == nil)
+        view.update(snapshot: snapshot, style: .cartoon, telephoneResidentID: id)
+        snapshot.workers[index].isDead = true
+        view.update(snapshot: snapshot, style: .cartoon, telephoneResidentID: id)
+        #expect(view.scene?.rootNode.childNode(withName: "mobilePhone", recursively: true) == nil)
+    }
 }

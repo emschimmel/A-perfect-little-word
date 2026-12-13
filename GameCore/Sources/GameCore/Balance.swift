@@ -71,6 +71,9 @@ public enum Balance {
     static let queenRoomMaximumMinutes = 120 // D-441
     static let bridgeOpenMinutes = 60 // D-344
     static let bridgeTransitionMinutes = 1 // Presentation duration at minute resolution, D-344.
+    public static let stableHorseCount = 3 // D-550
+    public static let carriageHorseCount = 2 // D-550
+    public static let castleHorseKeeperWorkHours = (startMinute: 7 * 60, endMinute: 19 * 60) // TODO(design): Confirm exact hours and whether the end minute is inclusive.
     static let jesterPerformanceMinutes = 15 // D-346
     static let jesterRestMinutes = 30 // D-346
     static let schoolEndMinute = 14 * 60 + 15 // D-87

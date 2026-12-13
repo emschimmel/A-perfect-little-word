@@ -14,9 +14,12 @@ enum GridRoute {
     }
 
     /// Connects explicit road cells without cutting across the corners of grass cells.
+    /// TODO(design): confirm whether the D-392 eight-direction rule allows a
+    /// carriage to cross diagonally touching road cells before using this for D-550.
     static func roadCells(from start: GridPoint, to end: GridPoint,
-                          roads: Set<GridPoint>) -> [GridPoint]? {
-        guard roads.contains(start), roads.contains(end) else { return nil }
+                          roads: Set<GridPoint>, blocked: Set<GridPoint> = []) -> [GridPoint]? {
+        guard roads.contains(start), roads.contains(end),
+              !blocked.contains(start), !blocked.contains(end) else { return nil }
         var pending = [start]
         var index = 0
         var visited: Set<GridPoint> = [start]
@@ -31,7 +34,8 @@ enum GridRoute {
                 let (y, yOverflow) = current.y.addingReportingOverflow(dy)
                 guard !xOverflow, !yOverflow else { continue }
                 let next = GridPoint(x: x, y: y)
-                guard roads.contains(next), visited.insert(next).inserted else { continue }
+                guard roads.contains(next), !blocked.contains(next),
+                      visited.insert(next).inserted else { continue }
                 previous[next] = current
                 pending.append(next)
             }
@@ -43,6 +47,58 @@ enum GridRoute {
             path.append(prior)
         }
         return path.reversed()
+    }
+
+    /// A road-to-road plan only. The caller must supply independently resolved
+    /// road access points and the former complete trip time (D-550).
+    ///
+    /// This value is not yet attached to a saved World or used for queen trips.
+    /// TODO(design): resolve building/castle access, legacy active trips and
+    /// retargeting before making it authoritative or distributing time over edges.
+    struct CarriageRoadPlan: Codable, Equatable, Sendable {
+        let points: [GridPoint]
+        let totalMinutes: Double
+
+        private init?(points: [GridPoint], totalMinutes: Double) {
+            guard !points.isEmpty, totalMinutes.isFinite, totalMinutes >= 0,
+                  (points.count == 1) == (totalMinutes == 0) else { return nil }
+            for (a, b) in zip(points, points.dropFirst()) {
+                let adjacent = [(0, -1), (-1, 0), (1, 0), (0, 1)].contains { dx, dy in
+                    let (x, xOverflow) = a.x.addingReportingOverflow(dx)
+                    let (y, yOverflow) = a.y.addingReportingOverflow(dy)
+                    return !xOverflow && !yOverflow && x == b.x && y == b.y
+                }
+                guard adjacent else { return nil }
+            }
+            self.points = points
+            self.totalMinutes = totalMinutes
+        }
+
+        private enum CodingKeys: String, CodingKey { case points, totalMinutes }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            let points = try container.decode([GridPoint].self, forKey: .points)
+            let minutes = try container.decode(Double.self, forKey: .totalMinutes)
+            guard let plan = Self(points: points, totalMinutes: minutes) else {
+                throw DecodingError.dataCorruptedError(
+                    forKey: .points, in: container, debugDescription: "Invalid carriage road plan."
+                )
+            }
+            self = plan
+        }
+
+        static func make(from start: GridPoint, to end: GridPoint,
+                         roads: Set<GridPoint>, blocked: Set<GridPoint>,
+                         formerTravelMinutes: Double) -> Self? {
+            guard let points = GridRoute.roadCells(from: start, to: end, roads: roads, blocked: blocked) else {
+                return nil
+            }
+            // TODO(design): distinct building locations could share a road
+            // access point while having a nonzero former travel time. Do not
+            // invent a stationary journey or a different access point.
+            return Self(points: points, totalMinutes: formerTravelMinutes)
+        }
     }
 
     static func find(from start: GridPoint, to end: GridPoint,

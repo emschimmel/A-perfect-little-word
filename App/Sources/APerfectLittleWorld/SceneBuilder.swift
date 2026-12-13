@@ -30,14 +30,20 @@ struct SceneBuilder {
         box(root, CGFloat(radius * 2), 0.1, CGFloat(radius * 2), castleX, -0.10, castleZ, ground).name = "moatGround"
         let square = Set(snapshot.squareCells)
         let roadCells = Set(snapshot.roads)
+        func isNearMoat(_ cell: GridPoint) -> Bool {
+            let dx = abs(Float(cell.x) - castleX)
+            let dz = abs(Float(cell.y) - castleZ)
+            return hypot(max(0, dx - 0.5), max(0, dz - 0.5)) < 0.85
+        }
+        let ordinaryRoads = Set(roadCells.filter { !square.contains($0) && !isNearMoat($0) })
+        roadPavement(root, cells: ordinaryRoads,
+                     color: snapshot.season.hasSnowCover ? "#cbd2d3" : "#45494d")
         for cell in snapshot.roads {
             let isSquare = square.contains(cell)
             let color = snapshot.season.hasSnowCover ? (isSquare ? "#d8e1e2" : "#cbd2d3") : (isSquare ? "#b7b0a4" : "#45494d")
-            let dx = abs(Float(cell.x) - castleX)
-            let dz = abs(Float(cell.y) - castleZ)
-            let nearMoat = hypot(max(0, dx - 0.5), max(0, dz - 0.5)) < 0.85
+            let nearMoat = isNearMoat(cell)
             if !isSquare && !nearMoat {
-                roadSurface(root, cell: cell, roads: roadCells, color: color)
+                roadSidewalks(root, cell: cell, roads: roadCells)
                 continue
             }
             let tile = nearMoat
@@ -313,7 +319,53 @@ struct SceneBuilder {
         }
     }
 
-    private func roadSurface(_ root: SCNNode, cell: GridPoint, roads: Set<GridPoint>, color: String) {
+    // Merge adjacent cells into non-overlapping rectangles. Unlike overlapping
+    // per-cell planes, their shared edges cannot z-fight at a junction.
+    private func roadPavement(_ root: SCNNode, cells: Set<GridPoint>, color: String) {
+        var remaining = cells
+        for start in cells.sorted(by: { $0.y == $1.y ? $0.x < $1.x : $0.y < $1.y }) {
+            guard remaining.contains(start) else { continue }
+            var endX = start.x
+            var next = start
+            next.x += 1
+            while remaining.contains(next) {
+                endX = next.x
+                next.x += 1
+            }
+            var endY = start.y
+            while true {
+                let row = endY + 1
+                let complete = (start.x...endX).allSatisfy { x in
+                    var point = start
+                    point.x = x
+                    point.y = row
+                    return remaining.contains(point)
+                }
+                guard complete else { break }
+                endY = row
+            }
+            for y in start.y...endY {
+                for x in start.x...endX {
+                    var point = start
+                    point.x = x
+                    point.y = y
+                    remaining.remove(point)
+                }
+            }
+            let geometry = SCNPlane(width: CGFloat(endX - start.x + 1),
+                                    height: CGFloat(endY - start.y + 1))
+            geometry.firstMaterial?.diffuse.contents = Palette.color(color)
+            geometry.firstMaterial?.isDoubleSided = true
+            let node = SCNNode(geometry: geometry)
+            node.name = "road"
+            node.position = SCNVector3(CGFloat(start.x + endX) / 2, 0.0275,
+                                       CGFloat(start.y + endY) / 2)
+            node.eulerAngles.x = -.pi / 2
+            root.addChildNode(node)
+        }
+    }
+
+    private func roadSidewalks(_ root: SCNNode, cell: GridPoint, roads: Set<GridPoint>) {
         func plane(name: String, width: CGFloat, length: CGFloat, x: CGFloat, z: CGFloat, y: CGFloat, color: String) {
             let geometry = SCNPlane(width: width, height: length)
             geometry.firstMaterial?.diffuse.contents = Palette.color(color)
@@ -324,23 +376,35 @@ struct SceneBuilder {
             node.eulerAngles.x = -.pi / 2
             root.addChildNode(node)
         }
-        plane(name: "road", width: 1.001, length: 1.001, x: 0, z: 0, y: -0.018, color: color)
         let sidewalk = snapshot.season.hasSnowCover ? "#e1e7e5" : "#aaa9a4"
         let joint = snapshot.season.hasSnowCover ? "#c8d1d0" : "#777b78"
+        let curb = snapshot.season.hasSnowCover ? "#d3dedd" : "#8e918d"
+        func hasRoad(_ dx: Int, _ dz: Int) -> Bool {
+            var point = cell
+            point.x += dx
+            point.y += dz
+            return roads.contains(point)
+        }
         for (dx, dz) in [(0, -1), (0, 1), (-1, 0), (1, 0)] {
-            var adjacent = cell
-            adjacent.x += dx
-            adjacent.y += dz
-            guard !roads.contains(adjacent) else { continue }
+            guard !hasRoad(dx, dz) else { continue }
             let horizontal = dz != 0
-            let x = CGFloat(dx) * 0.435, z = CGFloat(dz) * 0.435
-            plane(name: "sidewalk", width: horizontal ? 1 : 0.13, length: horizontal ? 0.13 : 1,
-                  x: x, z: z, y: -0.016, color: sidewalk)
+            // Vertical strips own the corners; the horizontal strips stop
+            // against them rather than overlapping on the same depth plane.
+            let left: CGFloat = horizontal && !hasRoad(-1, 0) ? 0.13 : 0
+            let right: CGFloat = horizontal && !hasRoad(1, 0) ? 0.13 : 0
+            let span = 1 - left - right
+            let x = CGFloat(dx) * 0.435 + (left - right) / 2, z = CGFloat(dz) * 0.435
+            plane(name: "sidewalk", width: horizontal ? span : 0.13, length: horizontal ? 0.13 : 1,
+                  x: x, z: z, y: 0.030, color: sidewalk)
+            plane(name: "sidewalkCurb", width: horizontal ? span : 0.012, length: horizontal ? 0.012 : 1,
+                  x: x - (horizontal ? 0 : CGFloat(dx) * 0.059),
+                  z: z - (horizontal ? CGFloat(dz) * 0.059 : 0), y: 0.032, color: curb)
             for offset in [-0.375, -0.125, 0.125, 0.375] {
+                if horizontal && (offset < -0.5 + left || offset > 0.5 - right) { continue }
                 plane(name: "sidewalkJoint", width: horizontal ? 0.009 : 0.13,
                       length: horizontal ? 0.13 : 0.009,
-                      x: x + (horizontal ? offset : 0), z: z + (horizontal ? 0 : offset),
-                      y: -0.015, color: joint)
+                      x: horizontal ? offset : x, z: z + (horizontal ? 0 : offset),
+                      y: 0.031, color: joint)
             }
         }
     }
@@ -578,14 +642,19 @@ struct SceneBuilder {
                                        thickness: CGFloat = 0.16, windowWidth: CGFloat = 0.23,
                                        windowHeight: CGFloat = 0.25,
                                        centersBySide: [[CGFloat]]? = nil,
-                                       windowColor: NSColor? = nil) {
+                                       windowColor: NSColor? = nil,
+                                       finish: Palette.WallFinish? = nil) {
         func part(_ node: SCNNode, _ w: CGFloat, _ h: CGFloat, _ d: CGFloat,
-                  _ x: CGFloat, _ y: CGFloat, _ z: CGFloat) {
+                  _ x: CGFloat, _ y: CGFloat, _ z: CGFloat, facade: Bool = false) {
             let geometry = SCNBox(width: w, height: h, length: d, chamferRadius: 0)
             geometry.firstMaterial?.diffuse.contents = wall
             let piece = SCNNode(geometry: geometry)
             piece.position = SCNVector3(x, y, z)
             node.addChildNode(piece)
+            if facade, let finish {
+                exteriorWallFinish(piece, width: w, height: h, depth: d,
+                                   centerX: x, centerY: y, finish: finish, color: wall)
+            }
         }
         part(parent, width - thickness * 2, height, depth - thickness * 2, 0, height / 2, 0)
         for side in 0..<4 {
@@ -598,13 +667,14 @@ struct SceneBuilder {
                                          0, cos(CGFloat(side) * .pi / 2) * (outward - thickness / 2))
             parent.addChildNode(facade)
             let centers = centersBySide?[side] ?? (side.isMultiple(of: 2) ? [-0.37, 0.37] : [-0.22, 0.22])
-            part(facade, span, bottom, thickness, 0, bottom / 2, 0)
+            part(facade, span, bottom, thickness, 0, bottom / 2, 0, facade: true)
             part(facade, span, height - bottom - windowHeight, thickness, 0,
-                 (height + bottom + windowHeight) / 2, 0)
+                 (height + bottom + windowHeight) / 2, 0, facade: true)
             var edge = -span / 2
             for center in centers {
                 let next = center - windowWidth / 2
-                part(facade, next - edge, windowHeight, thickness, (edge + next) / 2, bottom + windowHeight / 2, 0)
+                part(facade, next - edge, windowHeight, thickness, (edge + next) / 2,
+                     bottom + windowHeight / 2, 0, facade: true)
                 edge = center + windowWidth / 2
                 insetWindow(facade, x: center, y: bottom + windowHeight / 2, z: -thickness * 0.22,
                             width: windowWidth, height: windowHeight,
@@ -612,7 +682,49 @@ struct SceneBuilder {
                             barColor: Palette.color("#76543d"), lit: windowColor == nil && light < 0.1)
             }
             part(facade, span / 2 - edge, windowHeight, thickness, (edge + span / 2) / 2,
-                 bottom + windowHeight / 2, 0)
+                 bottom + windowHeight / 2, 0, facade: true)
+        }
+    }
+
+    private func exteriorWallFinish(_ wall: SCNNode, width: CGFloat, height: CGFloat, depth: CGFloat,
+                                    centerX: CGFloat, centerY: CGFloat,
+                                    finish: Palette.WallFinish, color: NSColor) {
+        let seamColor = color.blended(withFraction: finish == .iron ? 0.42 : 0.28,
+                                      of: Palette.color("#302820")) ?? color
+        let spacing: CGFloat = finish == .iron ? 0.25 : 0.12
+        let left = centerX - width / 2, right = centerX + width / 2
+        let low = centerY - height / 2, high = centerY + height / 2
+        let name = finish == .wood ? "exteriorWoodSeam" : (finish == .brick ? "exteriorBrickMortar" : "exteriorIronSeam")
+
+        func seam(x: CGFloat, y: CGFloat, width: CGFloat, height: CGFloat) {
+            let geometry = SCNBox(width: width, height: height, length: 0.004, chamferRadius: 0)
+            geometry.firstMaterial?.diffuse.contents = seamColor
+            let node = SCNNode(geometry: geometry)
+            node.name = name
+            node.position = SCNVector3(x - centerX, y - centerY, depth / 2 + 0.002)
+            wall.addChildNode(node)
+        }
+
+        let firstRow = Int(floor(low / spacing))
+        let lastRow = Int(ceil(high / spacing))
+        for row in firstRow...lastRow {
+            let y = CGFloat(row) * spacing
+            if y > low + 0.004 && y < high - 0.004 {
+                seam(x: centerX, y: y, width: width, height: 0.006)
+            }
+            guard finish != .wood else { continue }
+            let rowBottom = max(low, y), rowTop = min(high, y + spacing)
+            guard rowTop - rowBottom > 0.01 else { continue }
+            let jointSpacing: CGFloat = finish == .brick ? 0.24 : 0.35
+            let offset = finish == .brick && !row.isMultiple(of: 2) ? jointSpacing / 2 : 0
+            let firstJoint = Int(floor((left - offset) / jointSpacing))
+            let lastJoint = Int(ceil((right - offset) / jointSpacing))
+            for joint in firstJoint...lastJoint {
+                let x = CGFloat(joint) * jointSpacing + offset
+                if x > left + 0.004 && x < right - 0.004 {
+                    seam(x: x, y: (rowBottom + rowTop) / 2, width: 0.006, height: rowTop - rowBottom)
+                }
+            }
         }
     }
 
@@ -651,7 +763,8 @@ struct SceneBuilder {
             return
         }
         let width: CGFloat = type == .school ? 1.55 : 1.15
-        fourSidedBuildingBody(group, width: width, depth: 1.1, wall: wall, light: light)
+        fourSidedBuildingBody(group, width: width, depth: 1.1, wall: wall, light: light,
+                              finish: Palette.wallFinish(for: type))
         if let roofHex = appearance.roofColorHex {
             if type == .school {
                 box(group, width + 0.1, 0.12, 1.2, 0, 1.11, 0, Palette.color(roofHex)).name = "schoolFlatRoof"
@@ -933,7 +1046,7 @@ struct SceneBuilder {
         fourSidedBuildingBody(group, width: 1.18, depth: 1.06, wall: wall, light: light,
                               height: 0.79, bottom: 0.38, windowWidth: 0.32,
                               windowHeight: 0.26, centersBySide: [[-0.4], [0], [-0.3, 0.3], [0]],
-                              windowColor: windowColor)
+                              windowColor: windowColor, finish: .wood)
         box(group, 1.08, 0.045, 0.96, 0, 0.045, 0, floor)
         if let roofColor {
             let leftRoof = box(group, 0.82, 0.11, 1.28, -0.3, 0.99, 0, roofColor)

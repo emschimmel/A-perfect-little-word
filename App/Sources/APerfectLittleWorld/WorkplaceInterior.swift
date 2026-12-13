@@ -136,6 +136,10 @@ struct WorkplaceInteriorBuilder {
     let barn: Bool
     let style: VisualStyle
 
+    private enum CoopTrough {
+        case feed, water
+    }
+
     func build() -> SCNScene {
         let scene = SCNScene(), root = scene.rootNode
         _ = Palette.configureLighting(scene: scene, snapshot: snapshot, style: style)
@@ -217,7 +221,7 @@ struct WorkplaceInteriorBuilder {
             for bird in birds {
                 let position: SCNVector3
                 let sitting: Bool
-                var atTrough = false
+                var trough: CoopTrough?
                 if bird.isBroody && !bird.isChick && !bird.isRooster {
                     position = SCNVector3(-4.25 + Float(nestIndex % 4) * 1.65, 0.43 + Float(nestIndex / 4) * 0.32, -3.0)
                     nestIndex += 1
@@ -249,14 +253,14 @@ struct WorkplaceInteriorBuilder {
                         let troughX: Float = floorIndex.isMultiple(of: 2) ? -2 : 2
                         let slot = (floorIndex / 3) % 3
                         position = SCNVector3(troughX + Float(slot - 1) * 0.45, 0, 2.15)
-                        atTrough = true
+                        trough = floorIndex.isMultiple(of: 2) ? .feed : .water
                     } else {
                         position = SCNVector3(-3.5 + Float((floorIndex / 3) % 7) * 1.1, 0, 0.35 + Float(floorIndex / 21) * 0.65)
                     }
                     floorIndex += 1
                     sitting = false
                 }
-                birdFigure(root, bird: bird, position: position, sitting: sitting, atTrough: atTrough)
+                birdFigure(root, bird: bird, position: position, sitting: sitting, trough: trough)
             }
         }
         let camera = SCNCamera(); camera.usesOrthographicProjection = true; camera.orthographicScale = 7; camera.zFar = 100
@@ -267,15 +271,10 @@ struct WorkplaceInteriorBuilder {
         return scene
     }
 
-    enum WallFinish { case wood, brick, iron }
+    typealias WallFinish = Palette.WallFinish
 
     static func wallFinish(for type: BuildingType) -> WallFinish? {
-        switch type {
-        case .woodGathererOffice, .woodWorker, .chickenCoop: return .wood
-        case .stoneGathererOffice, .stoneMasonry: return .brick
-        case .ironGathererOffice, .forge: return .iron
-        default: return nil
-        }
+        Palette.wallFinish(for: type)
     }
 
     /// Add the finish to each existing solid wall segment, not over window openings.
@@ -936,7 +935,7 @@ struct WorkplaceInteriorBuilder {
         }
         box(group, "smile", 0.1, 0.025, 0.025, 0, 0.84, 0.216, "#ad7065")
     }
-    private func birdFigure(_ root: SCNNode, bird: CoopAnimalView, position: SCNVector3, sitting: Bool, atTrough: Bool) {
+    private func birdFigure(_ root: SCNNode, bird: CoopAnimalView, position: SCNVector3, sitting: Bool, trough: CoopTrough?) {
         guard let id = bird.id else { return }
         let group = SCNNode(); group.name = "bird:\(id)"
         group.position = position
@@ -946,8 +945,8 @@ struct WorkplaceInteriorBuilder {
         // Snapshot time, not wall time: pause freezes the pose and speed changes
         // take effect through the engine clock. These motions never alter state.
         let jumpPhase = (minute + Double(id % 29) * 3).truncatingRemainder(dividingBy: 64)
-        let jump = onFloor && !atTrough && jumpPhase < 14 ? sin(.pi * jumpPhase / 14) : 0
-        if atTrough {
+        let jump = onFloor && trough == nil && jumpPhase < 14 ? sin(.pi * jumpPhase / 14) : 0
+        if trough != nil {
             group.eulerAngles.y = .pi // face the trough behind the bird
         } else if onFloor {
             group.position.x += CGFloat(0.18 * sin(phase * 0.7))
@@ -966,7 +965,18 @@ struct WorkplaceInteriorBuilder {
         head.name = "birdHead"
         head.geometry?.firstMaterial?.diffuse.contents = Palette.color(color)
         let headY: Float = sitting ? 0.49 : 0.69
-        let headMovement: Float = onFloor ? Float(max(0, sin(phase * 1.8)) * (atTrough ? 0.3 : 0.12)) : 0
+        // Water birds dip and lift their heads, rather than pecking like
+        // the birds at the feed trough. This is illustrative, not an activity
+        // reported by the simulation; both poses follow snapshot time.
+        let headMovement: Float
+        if !onFloor {
+            headMovement = 0
+        } else if trough == .water {
+            let wave = sin(phase * 1.8)
+            headMovement = Float(0.2 * wave + 0.1 * max(0, wave))
+        } else {
+            headMovement = Float(max(0, sin(phase * 1.8)) * (trough == .feed ? 0.3 : 0.12))
+        }
         head.position = SCNVector3(0, headY - headMovement, 0.32); group.addChildNode(head)
         box(group, "beak", 0.14, 0.1, 0.16, 0, headY - 0.04 - headMovement, 0.53, "#e9a43e")
         for x: Float in [-0.15, 0.15] {

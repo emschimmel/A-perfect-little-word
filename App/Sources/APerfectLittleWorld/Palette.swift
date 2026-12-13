@@ -15,6 +15,17 @@ enum VisualStyle: String, CaseIterable {
 }
 
 enum Palette {
+    enum WallFinish { case wood, brick, iron }
+
+    static func wallFinish(for type: BuildingType) -> WallFinish? {
+        switch type {
+        case .woodGathererOffice, .woodWorker, .chickenCoop: return .wood
+        case .stoneGathererOffice, .stoneMasonry: return .brick
+        case .ironGathererOffice, .forge: return .iron
+        default: return nil
+        }
+    }
+
     static func configureLighting(scene: SCNScene, snapshot: WorldSnapshot, style: VisualStyle) -> Double {
         let progress = min(1, max(0, snapshot.dayProgress))
         let hour = progress * 24

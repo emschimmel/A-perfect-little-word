@@ -34,6 +34,12 @@ enum StarterLayout {
             .union((9...11).map { GridPoint(x: 4, y: $0) })
             .union((4...6).map { GridPoint(x: -2, y: $0) })
             .union((1...5).map { GridPoint(x: 11, y: $0) })
+            // D-551: additional side streets for new villages. Build only
+            // connected vacant cells; never remove a building or gatherable.
+            .union((0...3).map { GridPoint(x: $0, y: 1) })
+            .union((5...9).map { GridPoint(x: $0, y: 1) })
+            .union((4...7).map { GridPoint(x: 8, y: $0) })
+            .union((5...8).map { GridPoint(x: 7, y: $0) })
         let available = candidates.subtracting(occupied).subtracting(waterCells)
         var roads = roadCells
         var remaining = available

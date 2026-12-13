@@ -50,6 +50,7 @@ struct MapScene: NSViewRepresentable {
     var onGatheringTooFar: () -> Void
     var onGatheringUnavailable: () -> Void
     var interiorVisible: Bool
+    var telephoneResidentID: ID? = nil
 
     func makeNSView(context: Context) -> MapSceneView {
         let view = MapSceneView()
@@ -74,7 +75,7 @@ struct MapScene: NSViewRepresentable {
         view.isHidden = interiorVisible
         view.walkAppearance = walkAppearance
         view.setWalkInputEnabled(walkInteractionAllowed)
-        view.update(snapshot: snapshot, style: style)
+        view.update(snapshot: snapshot, style: style, telephoneResidentID: telephoneResidentID)
         view.applyWalk(walk, snapshot: snapshot, fieldOfView: walkFieldOfView)
         view.applyCamera(zoom: zoom, rotation: rotation, lowAngle: lowAngle, resetVersion: resetVersion)
         view.ignorePreviousPanCommand(panCommand)
@@ -106,7 +107,7 @@ struct MapScene: NSViewRepresentable {
             view.finishWalkInteraction()
             view.finishWalkGathering()
         }
-        view.update(snapshot: snapshot, style: style)
+        view.update(snapshot: snapshot, style: style, telephoneResidentID: telephoneResidentID)
         view.validateWalkGathering()
         view.applyWalk(walk, snapshot: snapshot, fieldOfView: walkFieldOfView)
         view.applyCamera(zoom: zoom, rotation: rotation, lowAngle: lowAngle, resetVersion: resetVersion)
@@ -119,6 +120,7 @@ struct MapScene: NSViewRepresentable {
         view.finishWalkInteraction()
         view.finishWalkGathering()
         view.stopWalkPresentation()
+        view.stopTelephonePresentation()
     }
 }
 
@@ -157,6 +159,9 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     private var castleBridge: DrawbridgeState = .closed
     private var lastData: Data?
     private var lastStyle: VisualStyle?
+    private var lastTelephoneResidentID: ID?
+    private var telephoneTimer: Timer?
+    private weak var telephonePose: SCNNode?
     private var lastWeather: Weather?
     private var lastPondFrozen: Bool?
     private var lastPondSwimmers: Bool?
@@ -239,16 +244,19 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         mapMinimumZoom * pow(mapMaximumZoom / mapMinimumZoom, 1 - min(1, max(0, slider)))
     }
 
-    func update(snapshot: WorldSnapshot, style: VisualStyle) {
+    func update(snapshot: WorldSnapshot, style: VisualStyle, telephoneResidentID: ID? = nil) {
         interactionSnapshot = snapshot
         let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
         let data = try? encoder.encode(snapshot)
-        guard data != lastData || style != lastStyle || scene == nil else { return }
+        guard data != lastData || style != lastStyle ||
+                telephoneResidentID != lastTelephoneResidentID || scene == nil else { return }
         castleBuildingID = snapshot.castle.id
         castleBridge = snapshot.castle.bridge
         let sameStyle = style == lastStyle
-        lastData = data; lastStyle = style
+        lastData = data; lastStyle = style; lastTelephoneResidentID = telephoneResidentID
         let newScene = SceneBuilder(snapshot: snapshot, style: style).build()
+        let phonePose = TelephonePhonePresentation.install(in: newScene.rootNode, snapshot: snapshot,
+                                                          residentID: telephoneResidentID)
         let currentScene = scene
         let previousCamera = pointOfView
         SCNTransaction.begin()
@@ -377,6 +385,30 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         motionLock.unlock()
         updatePositions(newMotions, at: 0)
         SCNTransaction.commit()
+        setTelephonePose(phonePose)
+    }
+
+    private func setTelephonePose(_ pose: SCNNode?) {
+        stopTelephonePresentation()
+        guard let pose else { return }
+        telephonePose = pose
+        TelephonePhonePresentation.animate(pose, at: ProcessInfo.processInfo.systemUptime)
+        let timer = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] timer in
+            guard let pose = self?.telephonePose else { timer.invalidate(); return }
+            SCNTransaction.begin()
+            SCNTransaction.disableActions = true
+            TelephonePhonePresentation.animate(pose, at: ProcessInfo.processInfo.systemUptime)
+            SCNTransaction.commit()
+            self?.needsDisplay = true
+        }
+        telephoneTimer = timer
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
+    func stopTelephonePresentation() {
+        telephoneTimer?.invalidate()
+        telephoneTimer = nil
+        telephonePose = nil
     }
 
     func renderer(_ renderer: SCNSceneRenderer, updateAtTime time: TimeInterval) {

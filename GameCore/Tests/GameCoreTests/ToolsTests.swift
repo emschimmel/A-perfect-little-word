@@ -306,6 +306,9 @@ import Testing
     @Test func strictQueenDoesNotOverrideForToolDemand() {
         var w = World(seed: 11)
         w.firstMarketEligibleDay = nil
+        // Model the pre-market legacy fixture so selling cannot preempt work scoring.
+        w.buildings.removeAll { $0.type == .market }
+        w.firstMarketBuilt = false
         w.houses[0].food = 100; w.houses[0].iron = 10
         w.queenWood = 10; w.queenIron = 5; w.queenStone = 5
         w.buildings.append(.init(id: w.nextID, name: "Forge", type: .forge, position: GridPoint(x: 4, y: 1)))
@@ -313,6 +316,8 @@ import Testing
         w.people[0].skills = [.init(skill: .woodGathering, level: 20), .init(skill: .ironWorking, level: Balance.shovelPencilMinimumSkill), .init(skill: .farming, level: 1)]
         for i in 1..<w.people.count { w.people[i].isDead = true }
         let friendly = GameEngine(world: w)
+        #expect(friendly.preferredToolDemand(for: w.people[0], craftSkill: Balance.shovelPencilMinimumSkill) == .shovel)
+        #expect(friendly.scarceProduct(for: .craftIron, skill: Balance.shovelPencilMinimumSkill) == nil)
         friendly.assignJobs()
         w.strictness = .lessEasy
         let strict = GameEngine(world: w)
@@ -320,10 +325,22 @@ import Testing
         #expect(friendly.world.people[0].job?.kind == .wood)
         #expect(strict.world.people[0].job?.kind == .wood)
         #expect(!strict.world.events.contains { $0.kind == .queenIntervention })
+
+        // Without the higher-skilled alternative, the same input and demand
+        // must permit crafting a shovel; otherwise the comparison is vacuous.
+        w.people[0].skills.removeAll { $0.skill == .woodGathering }
+        let crafting = GameEngine(world: w)
+        crafting.assignJobs()
+        #expect(crafting.world.people[0].job?.kind == .craftIron)
+        #expect(crafting.world.people[0].job?.productTool == .shovel)
+        #expect(crafting.world.people[0].job?.reservedCraftInput == Balance.craftingInputPerWorker)
     }
     @Test func strictQueenOverridesOrdinarySkillPreference() {
         var w = World(seed: 11)
         w.firstMarketEligibleDay = nil
+        // Model the pre-market legacy fixture so schooling cannot preempt work scoring.
+        w.buildings.removeAll { $0.type == .market }
+        w.firstMarketBuilt = false
         w.houses[0].food = 100; w.houses[1].food = 100
         w.people[0].skills = [.init(skill: .woodGathering, level: 10), .init(skill: .ironGathering, level: 1)]
         w.queenWood = 10; w.queenIron = 0; w.queenStone = 5

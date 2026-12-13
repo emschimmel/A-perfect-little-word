@@ -6,8 +6,8 @@
   integrated app. Once calling is implemented, select living adults only,
   check the adult's phone animation, and exercise conversation close,
   pause/resume, death and game-switch paths; children must not be callable.
-  The picker and existing conversation lifecycle are connected and have
-  focused checks; the phone animation and visual acceptance remain open.
+  The picker, existing conversation lifecycle and outdoor/garden phone pose
+  have focused checks; indoor phone poses and visual acceptance remain open.
 - Open settings and confirm saved games is selected first; switch away and back,
   then close settings and confirm the clock resumes as before. Check aligned
   general-setting rows and the seven strictness explanations in both languages.
@@ -89,7 +89,8 @@ bugs that another role can fix without guessing.
 ## Walk-around checks
 
 These are acceptance scenarios, not claims that the feature is implemented.
-Use a separate test game and retain the user's games and app bundles.
+Use the integrated app and normal storage; retain the user's games and app
+bundles and do not create an isolated demo or save root.
 
 | Scenario | Expected result | Status |
 |----------|-----------------|--------|
@@ -143,6 +144,10 @@ Use a separate test game and retain the user's games and app bundles.
 - Rotate around ordinary buildings and the castle, checking recessed windows on
   every side. Check the castle fits entirely on the hilltop and the path joins
   the lowered bridge to the door; check the moat, crocodiles and bridge animation.
+- Check all four exterior sides and the interiors of wood offices and coops,
+  stone offices and masonry, and iron offices and the forge. Their wood planks,
+  brickwork or iron plates should remain recognizable with custom wall colours
+  and in each visual style, without covering windows or entrances.
 - Check that house gardens connect visibly to their houses and that fences have
   an opening at the path. Compare night lighting at several locations.
 - At 18:00–18:30 inspect both indoor and garden dinner choices in suitable
