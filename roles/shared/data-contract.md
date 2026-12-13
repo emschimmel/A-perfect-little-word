@@ -1,19 +1,31 @@
 # Engine ↔ UI Data Contract
 
-**Version 24 — active.** Owner: simulation developer. Consumers: front-end
+**Version 26 — active.** Owner: simulation developer. Consumers: front-end
 and persistence. Changes are announced, never made silently; update this file
 and bump the version first.
 
-**v25 draft warning:** An incomplete producer previously emitted v25 without
-the required `BirthConsideration.reservedSlots` and `eligibleWomen` fields,
-so its snapshots did not round-trip. The engine now emits v24, matching the
-mock, and leaves those fields and `WorkerView.isPregnant` unknown. The decoder
-still accepts complete v25-shaped snapshots and rejects incomplete ones;
+**v26 change (D-550):** `CastleView.stable` exposes the castle stable, its three
+identified horses and the horse groom. Each horse reports its home stall and
+current location (`stable` or `carriage`); the first two are with the carriage
+while the queen is away, and the third always stays in the stable. The keeper
+has a stable/bedroom location and the staff-quarters room for the bedroom.
+Stable data is required in v26 snapshots; earlier snapshots may omit it. The
+stable shares the castle ID because it is part of the castle, while horse and
+keeper IDs are allocated and saved in `World`. The snapshot projection is
+deterministic and does not use randomness.
+
+The keeper works at the stable from 07:00 inclusive until 19:00 exclusive as
+an explicit `TODO(design)` placeholder in `Balance.swift`; the designer has not
+confirmed these hours. At other times his location is his staff bedroom.
+
+**v25 pregnancy draft warning:** An incomplete producer previously emitted v25
+without the required `BirthConsideration.reservedSlots` and `eligibleWomen`
+fields, so its snapshots did not round-trip. The active v26 producer leaves
+those fields and `WorkerView.isPregnant` unknown. The decoder retains support
+for complete v25-shaped snapshots and rejects incomplete v25 pregnancy payloads;
 saved-world pregnancy data is preserved. Pregnancy, reservation, birth timing
-and work restrictions are not implemented end to end. Complete and verify
-the v25 engine, decoder, mock and UI together before releasing that contract.
-`BirthBlocker.allWomenPregnant` is also present in the enum but does not imply
-a functioning pregnancy rule.
+and work restrictions are not implemented end to end. `BirthBlocker.allWomenPregnant`
+is present in the enum but does not imply a functioning pregnancy rule.
 
 **v24 change (birth consideration, user request):** Each `HouseView` has
 `birthConsideration: BirthConsideration?`, non-nil on every newly generated
@@ -301,7 +313,7 @@ v4 baseline; where they differ, the v5/v6/v7/v8 sections and that file win.
 | Time/weather | `WorldSnapshot.season: SeasonView` (season, day in season, weather incl. snow/heatwave, temperature °C, slip chance, visual flags) | D-345, D-390 |
 | Positions | `GridPoint` on workers, houses, buildings; `destination`, `insideBuildingID`; no routes | D-392, D-393 |
 | Appearance | `BuildingAppearance` (wall colour, roof colour or nil, layout index) on houses, buildings, castle | D-376 |
-| Castle | `castle: CastleView` (drawbridge, queen room/activity/target, rooms with staff and chest count, jester) | D-367–D-375 |
+| Castle | `castle: CastleView` (drawbridge, queen room/activity/target, rooms with staff and chest count, jester; v26 stable, horses and keeper) | D-367–D-375, D-550 |
 | Queen | `QueenView.strictness: QueenStrictness` (7 named levels); `dailyBudget` removed; `GameController.setQueenStrictness` | D-398 |
 | Market | `MarketView.prices: [ItemPrice]` (ResourceAmount shortcut removed), `isOpen`, `unusedDays` | D-31, D-388 |
 | School | `school: SchoolView` (teachers, pupils, in session, playground) | D-394 |
@@ -539,7 +551,7 @@ public struct GameEventView: Codable, Identifiable, Hashable, Sendable {
 
 ```swift
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 24 for newly produced snapshots
+    public var schemaVersion: Int       // == 26 for newly produced snapshots
     public var queenGoodMood: Bool?     // nil only for legacy snapshots
     public var roads: [GridPoint]        // includes square; sorted y then x
     public var squareCells: [GridPoint] // subset of roads; sorted y then x
