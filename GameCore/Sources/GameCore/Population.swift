@@ -197,7 +197,7 @@ extension GameEngine {
                            (world.day - 1) * Balance.minutesPerDay + world.minute, Int(truncatingIfNeeded: id))
     }
 
-    private func usedNames() -> Set<String> {
+    func usedNames() -> Set<String> {
         let projectNames = [world.firstMarketProject?.building.name, world.constructionProject?.building.name,
                             world.deferredConstructionProject?.building.name].compactMap { $0 }
         return Set(([world.villageName, world.queenName, world.main.name] + world.people.map(\.name) +

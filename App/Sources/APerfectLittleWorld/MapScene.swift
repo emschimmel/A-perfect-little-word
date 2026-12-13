@@ -39,6 +39,7 @@ struct MapScene: NSViewRepresentable {
     let walkAppearance: WalkInteractionAppearance
     var onWalkResident: (ID) -> Void
     var onWalkResidentTooFar: () -> Void
+    var onWalkTelephone: (TelephoneBoothPosition) -> Void
     var onWalkBuilding: (ID) -> Void
     var onWalkCastleEntryFailure: (WalkCastleEntryFailure) -> Void
     var onWalkEntranceFailure: () -> Void
@@ -61,6 +62,7 @@ struct MapScene: NSViewRepresentable {
         view.onManualPan = onManualPan
         view.onWalkResident = onWalkResident
         view.onWalkResidentTooFar = onWalkResidentTooFar
+        view.onWalkTelephone = onWalkTelephone
         view.onWalkBuilding = onWalkBuilding
         view.onWalkCastleEntryFailure = onWalkCastleEntryFailure
         view.onWalkEntranceFailure = onWalkEntranceFailure
@@ -88,6 +90,7 @@ struct MapScene: NSViewRepresentable {
         view.onManualPan = onManualPan
         view.onWalkResident = onWalkResident
         view.onWalkResidentTooFar = onWalkResidentTooFar
+        view.onWalkTelephone = onWalkTelephone
         view.onWalkBuilding = onWalkBuilding
         view.onWalkCastleEntryFailure = onWalkCastleEntryFailure
         view.onWalkEntranceFailure = onWalkEntranceFailure
@@ -115,6 +118,7 @@ struct MapScene: NSViewRepresentable {
     static func dismantleNSView(_ view: MapSceneView, coordinator: ()) {
         view.finishWalkInteraction()
         view.finishWalkGathering()
+        view.stopWalkPresentation()
     }
 }
 
@@ -131,6 +135,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     var onManualPan: (() -> Void)?
     var onWalkResident: ((ID) -> Void)?
     var onWalkResidentTooFar: (() -> Void)?
+    var onWalkTelephone: ((TelephoneBoothPosition) -> Void)?
     var onWalkBuilding: ((ID) -> Void)?
     var onWalkCastleEntryFailure: ((WalkCastleEntryFailure) -> Void)?
     var onWalkEntranceFailure: (() -> Void)?
@@ -215,6 +220,11 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     private var savedNear: CGFloat = 1
     private let heldKeys = WalkHeldKeys()
     private var walkCollision: WalkCollision?
+    private var walkJumpVersion = 0
+    private var walkJumpStart: TimeInterval?
+    private var walkJumpTimer: Timer?
+    private var walkAvatar: SCNNode?
+    private var walkAvatarKey = ""
     var minimumZoom: Double = 9 / 1.7
     var maximumZoom: Double = 900
     static let initialZoom = 7.5
@@ -346,6 +356,9 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         }
         if walking {
             walkCollision = WalkCollision(root: scene!.rootNode)
+            if walkJumpStart != nil && walkCollision?.allowsJump(x: walkPosition.x, z: walkPosition.z) != true {
+                cancelWalkJump()
+            }
             if let seat = parkSeat,
                scene?.rootNode.childNode(withName: seat.name, recursively: true) == nil {
                 parkSeat = nil
@@ -705,7 +718,11 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                 return
             }
             // Click a resident first when a figure is in front of a building.
-            guard let hit = hitTest(point, options: nil).first else { return }
+            // The visible figure must never intercept clicks aimed at the world behind it.
+            walkAvatar?.isHidden = true
+            let firstHit = hitTest(point, options: nil).first
+            applyWalkCamera()
+            guard let hit = firstHit else { return }
             if let root = scene?.rootNode {
                 var target: SCNNode? = hit.node
                 while let node = target, node !== root {
@@ -713,6 +730,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                         let hitPosition = root.convertPosition(hit.worldCoordinates, from: nil)
                         guard hypot(hitPosition.x - walkPosition.x, hitPosition.z - walkPosition.z) <= 0.65 else { return }
                         heldKeys.stop()
+                        cancelWalkJump()
                         parkSeat = (name, walkYaw, walkPitch)
                         walkYaw = node.eulerAngles.y + .pi
                         walkPitch = 0
@@ -735,6 +753,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                     return
                 }
                 heldKeys.stop()
+                cancelWalkJump()
                 gatheringSession = session
                 walkGathering.begin(object, now: ProcessInfo.processInfo.systemUptime)
                 let timer = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
@@ -743,6 +762,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                 gatheringTimer = timer
                 RunLoop.main.add(timer, forMode: .common)
                 updateWalkGathering()
+                applyWalkCamera()
                 return
             }
             if let snapshot = interactionSnapshot, let root = scene?.rootNode,
@@ -751,11 +771,13 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                let (pausedSnapshot, release) = beginWalkInteraction?() {
                 if walkInteraction.begin(target, snapshot: pausedSnapshot, root: root,
                                          now: ProcessInfo.processInfo.systemUptime) {
+                    cancelWalkJump()
                     releaseInteraction = release
                     interactionSnapshot = pausedSnapshot
                     interactionTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
                         Task { @MainActor in self?.updateWalkInteraction() }
                     }
+                    applyWalkCamera()
                 } else {
                     release()
                 }
@@ -763,6 +785,19 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             }
             var node: SCNNode? = hit.node
             while let current = node {
+                if let name = current.name, name.hasPrefix("telephoneBooth:"),
+                   let snapshot = interactionSnapshot,
+                   let booth = TelephoneBoothLayout.position(named: name, in: snapshot),
+                   let root = scene?.rootNode {
+                    let point = root.convertPosition(hit.worldCoordinates, from: nil)
+                    guard hypot(point.x - walkPosition.x, point.z - walkPosition.z) <= 1.2 else {
+                        onWalkEntranceFailure?()
+                        return
+                    }
+                    heldKeys.stop()
+                    onWalkTelephone?(booth)
+                    return
+                }
                 if current.name == "bridgeLever:bank" {
                     if let root = scene?.rootNode {
                         let point = root.convertPosition(hit.worldCoordinates, from: nil)
@@ -912,6 +947,26 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                 finishWalkGathering()
                 return
             }
+            if event.keyCode == 49 {
+                if !event.isARepeat {
+                    if WalkFeatureAvailability.jump {
+                        startWalkJump()
+                    } else {
+                        walkState?.showNotice("Springen geblokkeerd: ondergrond en botsingen nog niet gereed. / Jumping blocked: terrain and collision are not ready.")
+                    }
+                }
+                return
+            }
+            if event.keyCode == 9 {
+                if !event.isARepeat {
+                    if WalkFeatureAvailability.thirdPerson {
+                        walkState?.togglePerspective()
+                    } else {
+                        walkState?.showNotice("Derde persoon geblokkeerd: camera en botsingen nog niet gereed. / Third person blocked: camera and collision are not ready.")
+                    }
+                }
+                return
+            }
             if WalkModeState.Direction.key(event.keyCode) != nil {
                 heldKeys.down(event.keyCode) { [weak self] in self?.stepWalk($0) }
             }
@@ -982,6 +1037,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             walkYaw = 0
             walkPitch = 0
             walkCommandVersion = state.commandVersion
+            walkJumpVersion = state.jumpVersion
             lens.usesOrthographicProjection = false
             lens.zNear = 0.01
             window?.makeFirstResponder(self)
@@ -989,6 +1045,10 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             finishWalkInteraction()
             finishWalkGathering()
             heldKeys.stop()
+            cancelWalkJump()
+            walkAvatar?.removeFromParentNode()
+            walkAvatar = nil
+            walkAvatarKey = ""
             parkSeat = nil
             walking = false
             camera.transform = savedMapTransform
@@ -1003,7 +1063,15 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         // indoors; keep the outdoor visitor camera parked for a seamless return.
         if state.castleRoom != nil || state.marketID != nil || state.buildingID != nil {
             walkCommandVersion = state.commandVersion
+            walkJumpVersion = state.jumpVersion
+            cancelWalkJump()
+            walkAvatar?.isHidden = true
             return
+        }
+        if walkJumpVersion != state.jumpVersion {
+            walkJumpVersion = state.jumpVersion
+            startWalkJump()
+            if walkInputEnabled { window?.makeFirstResponder(self) }
         }
         lens.fieldOfView = CGFloat(min(85, max(35, fieldOfView)))
         if walkCommandVersion != state.commandVersion {
@@ -1023,7 +1091,10 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             let distance: CGFloat = direction == .forward ? 0.08 : -0.08
             let x = walkPosition.x - sin(walkYaw) * distance
             let z = walkPosition.z - cos(walkYaw) * distance
-            if walkCollision?.allows(x: x, z: z) == true {
+            let clear = walkJumpStart == nil
+                ? walkCollision?.allows(x: x, z: z)
+                : walkCollision?.allowsJump(x: x, z: z)
+            if clear == true {
                 walkPosition.x = x
                 walkPosition.z = z
             }
@@ -1037,6 +1108,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         walkInputEnabled = enabled
         if !enabled {
             heldKeys.stop()
+            cancelWalkJump()
             mouseStart = nil
             lastMouse = nil
         } else if restoreFocus {
@@ -1064,6 +1136,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         let release = releaseInteraction
         releaseInteraction = nil
         release?()
+        if walking { applyWalkCamera() }
     }
 
     /// Validate against the live controller, not the last rendered snapshot.
@@ -1114,22 +1187,120 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         let session = gatheringSession
         gatheringSession = nil
         session?.release()
+        if walking { applyWalkCamera() }
+    }
+
+    private var walkBlocksBody: Bool {
+        parkSeat != nil || walkInteraction.target != nil || walkGathering.object != nil
+    }
+
+    private var walkIndoors: Bool {
+        guard let state = walkState else { return false }
+        return state.castleRoom != nil || state.marketID != nil || state.buildingID != nil
+    }
+
+    private func startWalkJump() {
+        guard WalkFeatureAvailability.jump, walking, walkInputEnabled,
+              walkJumpStart == nil, !walkIndoors else { return }
+        if walkBlocksBody {
+            showJumpNotice("Springen kan niet tijdens zitten of interactie. / Jumping is unavailable while seated or interacting.")
+            return
+        }
+        guard walkCollision?.allowsJump(x: walkPosition.x, z: walkPosition.z) == true else {
+            showJumpNotice("Springen geblokkeerd: onvoldoende ruimte boven de bezoeker. / Jump blocked: not enough clearance above the visitor.")
+            return
+        }
+        walkJumpStart = ProcessInfo.processInfo.systemUptime
+        let timer = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.tickWalkJump() }
+        }
+        walkJumpTimer = timer
+        RunLoop.main.add(timer, forMode: .common)
+        applyWalkCamera()
+    }
+
+    private func showJumpNotice(_ message: String) {
+        // A button command can reach here during updateNSView; publish afterward.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.walking, self.walkInputEnabled, !self.walkIndoors else { return }
+            self.walkState?.showNotice(message)
+        }
+    }
+
+    private func tickWalkJump() {
+        guard let start = walkJumpStart else { cancelWalkJump(); return }
+        let elapsed = ProcessInfo.processInfo.systemUptime - start
+        guard walking, walkInputEnabled, !walkBlocksBody, !walkIndoors, elapsed < WalkJump.duration else {
+            cancelWalkJump()
+            if walking { applyWalkCamera() }
+            return
+        }
+        applyWalkCamera()
+    }
+
+    private func cancelWalkJump() {
+        walkJumpTimer?.invalidate()
+        walkJumpTimer = nil
+        walkJumpStart = nil
+    }
+
+    func stopWalkPresentation() {
+        heldKeys.stop()
+        cancelWalkJump()
+        walkAvatar?.removeFromParentNode()
+        walkAvatar = nil
+    }
+
+    private var walkJumpOffset: CGFloat {
+        guard let start = walkJumpStart else { return 0 }
+        return WalkJump.offset(elapsed: ProcessInfo.processInfo.systemUptime - start)
+    }
+
+    private func updateWalkAvatar(feetY: CGFloat, visible: Bool) {
+        guard let root = scene?.rootNode, let state = walkState else { walkAvatar?.isHidden = true; return }
+        let look = state.avatarLook
+        let key = "\(walkAppearance.skin.hashValue)\(walkAppearance.clothes.hashValue)\(look.hair.hashValue)\(look.longHair)"
+        if walkAvatar == nil || walkAvatarKey != key {
+            walkAvatar?.removeFromParentNode()
+            walkAvatar = WalkAvatar.build(appearance: walkAppearance, look: look)
+            walkAvatarKey = key
+        }
+        guard let avatar = walkAvatar else { return }
+        // A scene rebuild removes every child, so the figure is re-attached here.
+        if avatar.parent !== root { root.addChildNode(avatar) }
+        avatar.position = SCNVector3(walkPosition.x, feetY, walkPosition.z)
+        avatar.eulerAngles = SCNVector3(0, walkYaw, 0)
+        avatar.isHidden = !visible
     }
 
     private func applyWalkCamera() {
         guard let camera = pointOfView else { return }
         SCNTransaction.begin()
         SCNTransaction.disableActions = true
+        defer { SCNTransaction.commit() }
         if let seat = parkSeat,
            let bench = scene?.rootNode.childNode(withName: seat.name, recursively: true),
            let root = scene?.rootNode {
             let point = bench.convertPosition(SCNVector3(0, 0.27, 0), to: root)
             camera.position = point
+            camera.eulerAngles = SCNVector3(walkPitch, walkYaw, 0)
+            walkAvatar?.isHidden = true
+            return
+        }
+        let jump = walkBlocksBody || walkIndoors ? 0 : walkJumpOffset
+        let eye = SCNVector3(walkPosition.x, walkPosition.y + jump, walkPosition.z)
+        // Hands, tools and conversation animations are first-person, as are bench seats,
+        // so those states force the first-person camera and hide the figure.
+        if walkState?.effectivePerspective == .thirdPerson, !walkBlocksBody, !walkIndoors {
+            let placed = WalkChaseCamera.place(eye: eye, yaw: walkYaw, pitch: walkPitch, collision: walkCollision)
+            let tooClose = placed.distance < WalkChaseCamera.minimumVisibleDistance
+            camera.position = tooClose ? eye : placed.position
+            updateWalkAvatar(feetY: eye.y - WalkAvatar.eyeHeight, visible: !tooClose)
         } else {
-            camera.position = walkPosition
+            camera.position = eye
+            walkAvatar?.isHidden = true
         }
         camera.eulerAngles = SCNVector3(walkPitch, walkYaw, 0)
-        SCNTransaction.commit()
     }
 }
 

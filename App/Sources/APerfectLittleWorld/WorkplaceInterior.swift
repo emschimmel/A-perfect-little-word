@@ -142,15 +142,24 @@ struct WorkplaceInteriorBuilder {
         guard let building = snapshot.buildings.first(where: { $0.id == id }) else { return scene }
         let outside = building.type == .farmPlants || (building.type == .farmAnimals && !barn)
         let dark = snapshot.dayProgress < 7.0 / 24 || snapshot.dayProgress >= 19.0 / 24
+        let wallFinish = Self.wallFinish(for: building.type)
+        let backColor = wallFinish == nil ? "#ecdcc4" : building.appearance.wallColorHex
+        let sideColor = wallFinish == nil ? "#decbb1" : building.appearance.wallColorHex
         box(root, "floor", 12, 0.3, 8, 0, -0.15, 0, outside ? "#9fc886" : (building.type == .chickenCoop ? "#dfc384" : "#c69b75"))
         if !outside {
             for (x, width): (Float, CGFloat) in [(-5.3, 1.4), (-2, 2.8), (2, 2.8), (5.3, 1.4)] {
-                box(root, "backWall", width, 4, 0.2, x, 2, -4, "#ecdcc4")
+                let wall = box(root, "backWall", width, 4, 0.2, x, 2, -4, backColor)
+                if let wallFinish { Self.finishWall(wall, width: width, height: 4, along: x, bottom: 0, side: false, finish: wallFinish, color: backColor) }
             }
-            box(root, "sideWall", 0.2, 4, 8, -6, 2, 0, "#decbb1")
+            let wall = box(root, "sideWall", 0.2, 4, 8, -6, 2, 0, sideColor)
+            if let wallFinish { Self.finishWall(wall, width: 8, height: 4, along: 0, bottom: 0, side: true, finish: wallFinish, color: sideColor) }
             for x: Float in [-4, 0, 4] {
-                box(root, "backWall", 1.2, 2.3, 0.2, x, 1.15, -4, "#ecdcc4")
-                box(root, "backWall", 1.2, 0.7, 0.2, x, 3.65, -4, "#ecdcc4")
+                let lower = box(root, "backWall", 1.2, 2.3, 0.2, x, 1.15, -4, backColor)
+                let upper = box(root, "backWall", 1.2, 0.7, 0.2, x, 3.65, -4, backColor)
+                if let wallFinish {
+                    Self.finishWall(lower, width: 1.2, height: 2.3, along: x, bottom: 0, side: false, finish: wallFinish, color: backColor)
+                    Self.finishWall(upper, width: 1.2, height: 0.7, along: x, bottom: 3.3, side: false, finish: wallFinish, color: backColor)
+                }
                 box(root, "window", 1.2, 1, 0.08, x, 2.8, -4, dark ? "#273957" : "#b9e3f5")
                 let lamp = box(root, "lamp", 0.45, 0.16, 0.45, x, 3.65, -1.5, dark ? "#ffdc86" : "#eee1c5")
                 if dark {
@@ -257,6 +266,69 @@ struct WorkplaceInteriorBuilder {
         Palette.apply(style: style, weather: outside ? snapshot.season.weather : .sunny, to: scene)
         return scene
     }
+
+    enum WallFinish { case wood, brick, iron }
+
+    static func wallFinish(for type: BuildingType) -> WallFinish? {
+        switch type {
+        case .woodGathererOffice, .woodWorker, .chickenCoop: return .wood
+        case .stoneGathererOffice, .stoneMasonry: return .brick
+        case .ironGathererOffice, .forge: return .iron
+        default: return nil
+        }
+    }
+
+    /// Add the finish to each existing solid wall segment, not over window openings.
+    /// The seams are tinted from the chosen wall colour and share the wall's transform.
+    static func finishWall(_ wall: SCNNode, width: CGFloat, height: CGFloat,
+                           along: Float, bottom: Float, side: Bool,
+                           finish: WallFinish, color: String, inward: CGFloat = 1) {
+        let base = Palette.color(color)
+        let seamColor = base.blended(withFraction: finish == .iron ? 0.42 : 0.28,
+                                     of: Palette.color("#302820")) ?? base
+        let spacing: CGFloat = finish == .wood ? 0.4 : (finish == .brick ? 0.4 : 1.0)
+        let left = CGFloat(along) - width / 2
+        let right = CGFloat(along) + width / 2
+        let low = CGFloat(bottom)
+        let high = low + height
+
+        func seam(_ horizontal: CGFloat, _ vertical: CGFloat, _ w: CGFloat, _ h: CGFloat) {
+            let geometry = SCNBox(width: side ? 0.018 : w, height: h,
+                                  length: side ? w : 0.018, chamferRadius: 0)
+            geometry.firstMaterial?.diffuse.contents = seamColor
+            let node = SCNNode(geometry: geometry)
+            node.name = finish == .wood ? "woodPlankSeam" : (finish == .brick ? "brickMortar" : "ironPlateSeam")
+            let offset = horizontal - CGFloat(along)
+            node.position = side
+                ? SCNVector3(0.11 * inward, vertical - low - height / 2, offset)
+                : SCNVector3(offset, vertical - low - height / 2, 0.11 * inward)
+            wall.addChildNode(node)
+        }
+
+        let firstRow = Int(floor(low / spacing))
+        let lastRow = Int(ceil(high / spacing))
+        for row in firstRow...lastRow {
+            let y = CGFloat(row) * spacing
+            if y > low + 0.025 && y < high - 0.025 {
+                seam(CGFloat(along), y, width, finish == .brick ? 0.035 : 0.025)
+            }
+            guard finish != .wood else { continue }
+            let rowBottom = max(low, y)
+            let rowTop = min(high, y + spacing)
+            guard rowTop - rowBottom > 0.08 else { continue }
+            let jointSpacing: CGFloat = finish == .brick ? 0.8 : 1.5
+            let offset: CGFloat = finish == .brick && !row.isMultiple(of: 2) ? jointSpacing / 2 : 0
+            let firstJoint = Int(floor((left - offset) / jointSpacing))
+            let lastJoint = Int(ceil((right - offset) / jointSpacing))
+            for joint in firstJoint...lastJoint {
+                let x = CGFloat(joint) * jointSpacing + offset
+                if x > left + 0.025 && x < right - 0.025 {
+                    seam(x, (rowBottom + rowTop) / 2, 0.025, rowTop - rowBottom)
+                }
+            }
+        }
+    }
+
     private func exitDoor(_ root: SCNNode) {
         let door = SCNNode(); door.name = "select:exit"
         door.position = SCNVector3(0, 0, 3.5); root.addChildNode(door)
@@ -653,9 +725,6 @@ struct WorkplaceInteriorBuilder {
         }
     }
     private func chickenCoop(_ root: SCNNode) {
-        for i in 0..<15 {
-            box(root, "coopWallPlankSeam", 0.035, 3.8, 0.025, -5.6 + Float(i) * 0.8, 2, -3.87, "#cfb895")
-        }
         for i in 0..<100 {
             let x = Float((i * 37) % 114) / 10 - 5.7
             let z = Float((i * 53) % 76) / 10 - 3.8

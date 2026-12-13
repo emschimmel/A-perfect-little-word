@@ -85,12 +85,15 @@ save roots. Never delete or overwrite the user's games to prepare a review.
   and a missing house site requires a road extension (D-548). Work out safe
   extension and household-funded workplace construction without inventing rules.
 - [ ] 🟡 Added optional saved scheduling and sibling-link groundwork, including
-  disabled legacy saves and deterministic first/re-enabled intervals. The
-  scheduler is not exposed or connected to arrivals yet.
+  disabled legacy saves and deterministic first/re-enabled intervals.
+  Internal due-day creation reschedules only after success, but neither
+  scheduling nor arrivals are connected to the day loop or a setting.
 - [ ] ⬜ Add a localized settings switch and save changes without changing
   other games.
-- [ ] ⬜ Create each family and the minimum-capacity house atomically at a valid
-  site with the specified skills and starting supplies; preserve seeded replay.
+- [ ] 🟡 An internal operation creates the family and minimum-capacity house
+  atomically on existing road frontage with specified skills and supplies;
+  focused tests cover seeded replay and failure without state changes.
+  Arrival timing, day-loop integration and road extension remain open.
 - [ ] 🟡 Adult autonomous moves reject an adult immigrant sibling's occupied
   non-family home; save/reload and the original-home exception have focused
   checks. Creating/linking the family and checking other move paths remain.
@@ -104,29 +107,36 @@ save roots. Never delete or overwrite the user's games to prepare a review.
 - [x] ✅ Record the adult-only booth and existing-conversation lifecycle
   (D-547/D-549).
 - [ ] 🟡 Added deterministic sidewalk-position selection, size-scaled target
-  count and living-adult filtering with focused checks. Booth models and
-  integration are not yet present; sparse layouts may have fewer candidates.
-- [ ] ⬜ Select a nearby booth in walk mode, list only living adults, and
-  validate the selected adult and current game before connecting.
-- [ ] ⬜ Reuse the existing conversation lifecycle and cancellation/error handling.
+  count, living-adult filtering and initial booth models with walk collision.
+  Sparse layouts may have fewer candidates; placement can change when snapshot
+  occupancy changes. Stable placement and visual verification remain.
+- [ ] 🟡 Select a nearby booth in walk mode, list only living adults, and
+  validate the selected adult, booth and current game before connecting.
+  Selection is connected and has focused checks; live interaction remains.
+- [ ] 🟡 Reuse the existing conversation lifecycle and cancellation/error
+  handling. Connected with remote gifts disabled; live close and pause paths
+  remain to be checked.
 - [ ] ⬜ Animate the selected adult using a mobile phone while the call is
   active, wherever the real snapshot displays that person; never give a
   phone to a child or invent a resident's location.
 - [ ] ⬜ Verify placement, adult filtering, interrupted calls, game switching,
   death, pause/resume and both languages in the integrated app.
 
-**Spec follow-up:** D-546–D-549 are recorded in the designer log, but the
-immigration and telephone requirements have not yet been incorporated into
-the relevant element specs. D-550 is recorded in the castle and travel specs;
-its open route and keeper details remain open. Update the contract and
-feasibility documentation only when an actual interface is decided and added.
+**Specs:** D-546–D-549 are recorded in the population and map specs; D-550 is
+recorded in the castle and travel specs. Road-extension, workplace-payment,
+carriage-route and keeper details remain open. Update the contract and
+feasibility documentation when an actual interface is decided and added.
 
 - ⚠️ D-522 pregnancy implementation is incomplete: partial v25 snapshot and
   model changes do not yet implement pregnancy, reserved housing, birth or
   work restrictions. The UI now handles `BirthBlocker.allWomenPregnant` so
   the app can compile, but this does not implement pregnancy. Complete and
   test the engine, contract, mock and UI together before relying on or
-  shipping this state; do not put existing saves at risk.
+  shipping this state; do not put existing saves at risk. The engine emits
+  v25 although birth-consideration reservation fields required by its decoder
+  are not populated; the mock still emits v24. Two focused snapshot
+  round-trip tests fail on the missing v25 fields. The morning mock's
+  incompatible dinner expectations were corrected separately.
 - 🟡 The historical GameCore run included 100-day soaks, but those results do
   not validate food survival or balance because farm functionality was
   incomplete. Re-run the checks against the completed farm implementation.
@@ -198,8 +208,11 @@ The map:
   the broader issue persists, so check the current app and existing saves.
 - 🟡 New games have longer connected roads, dark surfaces and tiled sidewalks.
   Existing saved layouts remain unchanged (D-545). Decorative parks and initial
-  sitting interactions exist, but ponds with ducks are missing and road, park
-  and seating appearance and interaction need integrated-app verification.
+  sitting interactions exist. Some parks now have small ponds and decorative
+  ducks that pause with the scene and stop on frozen water. These pond surfaces
+  still sit above the terrain rather than recessed, so the water-height request
+  remains open. Road, park, duck and seating appearance and interaction need
+  integrated-app verification.
 - 🟡 Walk around: the visitor replaces D-517's player-controlled resident
   (D-524). Movement, market access and some interactions are connected;
   interiors, instructions and verification remain incomplete. See Walk mode.
@@ -393,7 +406,9 @@ Walk mode:
   crossing and running-window checks remain open. Closed-bridge levers and
   mouse-drag looking in both directions are connected outdoors and in first-person
   interiors; their visual and interaction checks remain open. A first-person market scene
-  now connects reachable stalls to purchases and has a walk-only hedge and exit gate; the backpack and gifts are
+  now connects reachable stalls to purchases and has a walk-only hedge and exit
+  gate. The gap was widened to clear the gate and its upper board made easier
+  to click at eye height; both still need window verification. The backpack and gifts are
   connected. Outdoor animal and playground animations are connected with a
   temporary clock pause. These integrations still need running-window checks.
   House, school, workplace, farm and coop scenes are now connected in first
@@ -405,7 +420,9 @@ Walk mode:
   reachability and visibility in the running app remain to be checked. Walk-only
   house partitions, tiled kitchen and bathroom, room-door labels and door closing
   are implemented but need running-window checks; the schoolyard return door has
-  a tentative positioning fix. Resident
+  a tentative positioning fix and a central hit-test check, but has not been
+  clicked through. The animal pasture has an exit gate and the seesaw support
+  is selectable; live interaction checks remain. Resident
   instructions are not connected.
   Walk settings are grouped under Player/Speler. Settings allow selecting a local model
   and runtime for conversation text, with example fallback; real model and
@@ -415,10 +432,16 @@ Walk mode:
   focused engine coverage; end-to-end commerce checks remain open. Timed resource
   gathering is connected to the engine and backpack, with cancellation and
   contested-object handling; its live interaction and save recovery need checks.
-  The school bell/teacher reaction, workbench crafting, third-person view,
-  jumping, swimming and recessed water remain unimplemented; exits, indoor
-  person selection, playground use and the requested building materials need
-  fixes or verification. This is not yet a complete walk mode.
+  The school bell/teacher reaction, workbench crafting, swimming and recessed
+  water remain unimplemented. Third-person view and jumping have disabled
+  groundwork: camera occlusion, terrain and collision are not ready, so the
+  controls cannot yet be used. Exits, indoor person selection, playground use
+  and the requested building materials need
+  fixes or verification. Shared workplace and coop interiors, including the
+  added walk-mode walls, now use wood, brick or iron-plate wall detailing as
+  appropriate while retaining wall colours; exterior materials and visual
+  verification remain.
+  This is not yet a complete walk mode.
 
 ### Walk-around feature: detailed delivery checklist
 

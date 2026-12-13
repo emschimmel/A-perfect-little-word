@@ -12,8 +12,8 @@ import Testing
         let data = try JSONEncoder().encode(snapshot)
         let decoded = try JSONDecoder().decode(WorldSnapshot.self, from: data)
         #expect(decoded.workers == snapshot.workers)
-        #expect(decoded.workers.contains { $0.dinnerLocation == .garden })
-        #expect(decoded.workers.contains { $0.dinnerLocation == .diningRoom })
+        // The mock is at 10:00 during school, outside the dinner window.
+        #expect(decoded.workers.allSatisfy { $0.dinnerLocation == nil })
         #expect(decoded.castle == snapshot.castle)
         #expect(decoded.castle.position == StarterLayout.main)
         #expect(decoded.workers.allSatisfy { $0.route.isEmpty })
@@ -27,6 +27,42 @@ import Testing
         #expect(decoded.buildings == snapshot.buildings)
         #expect(decoded.houses == snapshot.houses)
         #expect(decoded.animals == snapshot.animals)
+    }
+
+    @Test func dinnerLocationsRoundTripWithoutPuttingDinnerInTheMorningMock() throws {
+        let mock = MockWorldSnapshot.make()
+        var worker = try #require(mock.workers.first { $0.homeID != nil && $0.insideBuildingID == $0.homeID })
+        for location in [DinnerLocation.garden, .diningRoom] {
+            worker.dinnerLocation = location
+            let decoded = try JSONDecoder().decode(WorkerView.self, from: JSONEncoder().encode(worker))
+            #expect(decoded.dinnerLocation == location)
+        }
+        #expect(mock.workers.allSatisfy { $0.dinnerLocation == nil })
+    }
+
+    @Test func legacyAndPartialPregnancyWorldStateIsPreserved() throws {
+        var world = World(seed: 42)
+        let index = try #require(world.people.firstIndex { $0.kind == .adult && $0.sex == .female })
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        var oldJSON = try #require(JSONSerialization.jsonObject(with: encoder.encode(world)) as? [String: Any])
+        var people = try #require(oldJSON["people"] as? [[String: Any]])
+        for i in people.indices { people[i].removeValue(forKey: "pregnancyDueDay") }
+        oldJSON["people"] = people
+        let oldWorld = try JSONDecoder().decode(World.self, from: JSONSerialization.data(withJSONObject: oldJSON))
+        #expect(oldWorld.people.allSatisfy { $0.pregnancyDueDay == nil })
+        let before = try encoder.encode(oldWorld)
+        _ = oldWorld.snapshot()
+        #expect(try encoder.encode(oldWorld) == before)
+
+        // A stored value is retained, not completed or interpreted as proof
+        // that pregnancy, delivery, reservation, or work rules are implemented.
+        world.people[index].pregnancyDueDay = world.day + Balance.pregnancyDays
+        let saved = try encoder.encode(world)
+        let restored = try JSONDecoder().decode(World.self, from: saved)
+        #expect(restored.people[index].pregnancyDueDay == world.people[index].pregnancyDueDay)
+        _ = restored.snapshot()
+        #expect(try encoder.encode(restored) == saved)
     }
 
     @Test func birthConsiderationIsRequiredFromV24AndUnknownForLegacy() throws {

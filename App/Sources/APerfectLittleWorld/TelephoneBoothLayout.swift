@@ -8,6 +8,12 @@ struct TelephoneBoothPosition: Equatable {
 }
 
 enum TelephoneBoothLayout {
+    static func position(named name: String, in snapshot: WorldSnapshot) -> TelephoneBoothPosition? {
+        positions(in: snapshot).first {
+            name == "telephoneBooth:\($0.road.x):\($0.road.y)"
+        }
+    }
+
     static func positions(in snapshot: WorldSnapshot) -> [TelephoneBoothPosition] {
         let roads = Set(snapshot.roads)
         let squares = Set(snapshot.squareCells)
@@ -37,5 +43,21 @@ enum TelephoneBoothLayout {
 
     static func callableAdults(in snapshot: WorldSnapshot) -> [WorkerView] {
         snapshot.workers.filter { !$0.isDead && $0.kind == .adult }.sorted { $0.id < $1.id }
+    }
+}
+
+/// A selection is bound to the rendered booth and to the game that produced it.
+struct TelephoneCallContext {
+    let booth: TelephoneBoothPosition
+    let gameGeneration: Int
+
+    func isAvailable(in snapshot: WorldSnapshot, generation: Int) -> Bool {
+        gameGeneration == generation && !snapshot.isGameOver &&
+            TelephoneBoothLayout.positions(in: snapshot).contains(booth)
+    }
+
+    func canCall(_ id: ID, in snapshot: WorldSnapshot, generation: Int) -> Bool {
+        isAvailable(in: snapshot, generation: generation) &&
+            TelephoneBoothLayout.callableAdults(in: snapshot).contains { $0.id == id }
     }
 }

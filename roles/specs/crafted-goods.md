@@ -61,6 +61,19 @@ day and choose another activity (D-298/D-260). The main-building bonus applies
 before per-worker rounding, and nails are counted against the final output
 (D-342); input allocation remains separate.
 
+## Walk-mode visitor crafting (D-539–D-541/D-543)
+
+At a wood, stone or iron crafting workbench the visitor chooses an eligible
+product and works until the workday ends, Stop is pressed or the visitor leaves
+the building or walk mode. The visitor uses the existing production formula at
+skill 1, including workplace and main-building levels; current skill
+thresholds permit only the matching decoration. Starting requires 10 units of
+the relevant input in the backpack; otherwise explain what must be gathered.
+On stopping, input consumption and backpack output are proportional to work
+time and rounded down to whole units. A paused game pauses both the animation
+and production. Day-boundary, cancellation and persistence details remain
+open in the designer brief; this feature is not yet implemented.
+
 Farm upgrades targeting level 13 or higher require fences; those targeting
 level 15 or higher also require a grinding stone, which is not a daily
 operating requirement (D-300). Each builder-led upgrade consumes one fence

@@ -1,8 +1,19 @@
 # Engine ↔ UI Data Contract
 
-**Version 24 — draft.** Owner: simulation developer. Consumers: front-end and
-persistence. Changes are announced, never made silently; update this file and bump
-the version first.
+**Version 25 — incomplete draft.** Owner: simulation developer. Consumers:
+front-end and persistence. Changes are announced, never made silently; update
+this file and bump the version first.
+
+**v25 warning:** The current engine emits v25, with `WorkerView.isPregnant`
+and optional `BirthConsideration.reservedSlots` and `eligibleWomen` fields.
+The v25 decoder requires those values, but the current birth-consideration
+producer does not fill the latter two; the mock still emits v24. Pregnancy,
+reservation, birth timing and work restrictions are not implemented end to
+end. This is an inconsistent in-progress interface, not evidence that D-522
+is working or that v25 snapshots round-trip. Complete and verify the engine,
+decoder, mock and UI together before relying on it; older snapshots may omit
+these fields. `BirthBlocker.allWomenPregnant` is also present in the enum but
+does not imply a functioning pregnancy rule.
 
 **v24 change (birth consideration, user request):** Each `HouseView` has
 `birthConsideration: BirthConsideration?`, non-nil on every newly generated

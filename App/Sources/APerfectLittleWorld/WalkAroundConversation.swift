@@ -71,7 +71,7 @@ typealias WalkAroundDialogueProvider =
     @MainActor (WalkAroundDialogueContext) async throws -> WalkAroundDialogue.Exchange?
 
 @MainActor
-private final class WalkAroundConversationSession: ObservableObject {
+final class WalkAroundConversationSession: ObservableObject {
     enum Phase { case ready, active, finished, unavailable }
 
     let resident: WorkerView?

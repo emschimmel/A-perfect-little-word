@@ -11,6 +11,18 @@ Define birth, aging, adulthood, death, and adoption.
 - There is no fixed population maximum; warn if performance deteriorates
   without blocking growth. Detection and presentation remain implementation
   decisions (D-335).
+- Immigration is optional and disabled by default (D-546/D-548). Enabling or
+  re-enabling schedules a new random interval of 30–45 in-game days; further
+  families arrive at random 30–45-day intervals while enabled. Each family
+  consists of an adult man and woman, each with a random existing skill at
+  level 10, and a boy and girl without skills. A new house of the minimum
+  required level has 1,000 food, 1,000 coins and 50 each wood, stone and iron.
+- When both immigrant children are adults, they may remain together in their
+  original family home but may not move into the same other house (D-546).
+  If no suitable house site exists, extend a road or add a side road; immigrants
+  arrange and pay for missing workplaces themselves, without a free government
+  workplace (D-548). Safe road extension and construction/payment details
+  remain open in the designer brief; the feature is not yet fully implemented.
 - Starter placement: 2 houses (D-28), each with one male and one female adult
   (D-141). Distribute the starters and their professions randomly while
   respecting that constraint (D-145).

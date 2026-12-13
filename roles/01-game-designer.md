@@ -437,6 +437,10 @@ to the decisions is checked:
   building and the castle, safe handling of an active trip from an older save,
   and how to retain the former total trip time when routes or destinations
   change mid-trip. The stable keeper's exact day/night schedule remains open.
+- ❓ Pregnancy (D-522): decide when the baby's sex is drawn; whether reserved
+  slots count when planning housing construction and upgrades; whether a
+  pregnant resident can run errands; and whether pregnancy start requires an
+  event or notification. The incomplete implementation was not enabled.
 - Daytime foraging below the 15-animal capacity is decided in D-501.
 - Adult chronological age is not specified; the contract deliberately
   exposes no adult age. Decided-but-incomplete implementation is tracked

@@ -184,14 +184,22 @@ final class WalkBuildingSceneView: SCNView {
             } else {
                 newScene = WorkplaceInteriorBuilder(snapshot: snapshot, id: buildingID,
                                                     barn: barn, style: style).build()
+                if snapshot.buildings.contains(where: { $0.id == buildingID && $0.type == .farmAnimals }),
+                   !barn {
+                    WalkPastureExit.add(to: newScene, style: style, weather: snapshot.season.weather)
+                }
             }
-            let type = snapshot.buildings.first(where: { $0.id == buildingID })?.type
+            let building = snapshot.buildings.first { $0.id == buildingID }
+            let type = building?.type
             let indoors = (isHouse || isSchool) ? floor >= 0 :
                 (type != .farmPlants && (type != .farmAnimals || barn))
             if indoors {
+                let finish = type.flatMap { WorkplaceInteriorBuilder.wallFinish(for: $0) }
                 WalkInteriorShell.add(to: newScene, style: style,
-                                      wallColor: isSchool ? "#f4effb" : "#ecdcc4",
-                                      dark: snapshot.dayProgress < 7.0 / 24 || snapshot.dayProgress >= 19.0 / 24)
+                                      wallColor: finish == nil ? (isSchool ? "#f4effb" : "#ecdcc4") :
+                                        (building?.appearance.wallColorHex ?? "#ecdcc4"),
+                                      dark: snapshot.dayProgress < 7.0 / 24 || snapshot.dayProgress >= 19.0 / 24,
+                                      finish: finish)
             }
             guard let camera = newScene.rootNode.childNode(withName: "mapCamera", recursively: false) else { return }
             obstacles = WalkInteriorBounds.obstacles(in: newScene.rootNode)
@@ -358,8 +366,8 @@ final class WalkBuildingSceneView: SCNView {
         }
         guard let hit = hitTest(point, options: [.searchMode: SCNHitTestSearchMode.closest.rawValue]).first else { return }
         if let yardBuildingID, let snapshot = interactionSnapshot,
-           let target = WalkInteraction.target(for: hit, snapshot: snapshot, root: root,
-                                               visitorPosition: position, yardBuildingID: yardBuildingID),
+           let target = Self.yardTarget(for: hit, snapshot: snapshot, root: root,
+                                        visitorPosition: position, buildingID: yardBuildingID),
            let (pausedSnapshot, release) = beginInteraction?() {
             heldKeys.stop()
             if interaction.begin(target, snapshot: pausedSnapshot, root: root,
@@ -421,6 +429,28 @@ final class WalkBuildingSceneView: SCNView {
             }
             node = current.parent
         }
+    }
+
+    static func yardTarget(for hit: SCNHitTestResult, snapshot: WorldSnapshot, root: SCNNode,
+                           visitorPosition: SCNVector3, buildingID: ID) -> WalkInteraction.Target? {
+        if let target = WalkInteraction.target(for: hit, snapshot: snapshot, root: root,
+                                               visitorPosition: visitorPosition, yardBuildingID: buildingID) {
+            return target
+        }
+        // The seesaw's support is a separate mesh, not a child of its animated
+        // plank. Clicking that visible part should operate the same seesaw.
+        guard !snapshot.isGameOver, snapshot.school?.buildingID == buildingID,
+              snapshot.buildings.contains(where: { $0.id == buildingID && $0.type == .school }),
+              root.childNode(withName: "walkYard:seesaw:\(buildingID)", recursively: false) != nil else { return nil }
+        let point = root.convertPosition(hit.worldCoordinates, from: nil)
+        guard hypot(point.x - visitorPosition.x, point.z - visitorPosition.z) <= 1.6 else { return nil }
+        var node: SCNNode? = hit.node
+        var support: SCNNode?
+        while let current = node, current !== root {
+            if current.name == "seesawBase" { support = current }
+            node = current.parent
+        }
+        return node === root && support?.parent === root ? .yardSeesaw(buildingID) : nil
     }
 
     private func standUp() {
@@ -601,9 +631,53 @@ final class WalkBuildingSceneView: SCNView {
     }
 }
 
+/// The pasture builder has a barn entrance but no exit back to the map.
+/// Add a walk-only gate in its front fence without changing the popup scene.
+enum WalkPastureExit {
+    static func add(to scene: SCNScene, style: VisualStyle, weather: Weather) {
+        let root = scene.rootNode
+        for rail in root.childNodes where rail.name == "pastureFenceRail" &&
+            abs(rail.position.z - 3.3) < 0.01 {
+            guard let box = rail.geometry as? SCNBox, box.width > 10 else { continue }
+            for x: CGFloat in [-3.1, 3.1] {
+                let segment = rail.clone()
+                segment.geometry = box.copy() as? SCNGeometry
+                (segment.geometry as? SCNBox)?.width = 4.8
+                segment.position.x = x
+                // Cartoon outlines were created for the original full-width rail.
+                for child in segment.childNodes where child.renderingOrder == -1 {
+                    (child.geometry as? SCNBox)?.width = 4.8
+                }
+                root.addChildNode(segment)
+            }
+            rail.removeFromParentNode()
+        }
+
+        let gateScene = SCNScene()
+        let gate = SCNNode()
+        gate.name = "select:exit"
+        gate.position = SCNVector3(0, 0, 3.3)
+        gateScene.rootNode.addChildNode(gate)
+        func box(_ width: CGFloat, _ height: CGFloat, _ length: CGFloat,
+                 _ x: Float, _ y: Float, color: String) {
+            let node = SCNNode(geometry: SCNBox(width: width, height: height, length: length, chamferRadius: 0.02))
+            node.position = SCNVector3(x, y, 0)
+            node.geometry?.firstMaterial?.diffuse.contents = Palette.color(color)
+            gate.addChildNode(node)
+        }
+        for x: Float in [-0.6, 0.6] { box(0.13, 1.5, 0.13, x, 0.75, color: "#80583d") }
+        for y: Float in [0.42, 0.86] { box(1.2, 0.12, 0.12, 0, y, color: "#b38c5d") }
+        for x: Float in [-0.4, -0.2, 0, 0.2, 0.4] { box(0.08, 0.8, 0.1, x, 0.64, color: "#c5a17a") }
+        DoorSign.add(to: gate, destination: .exit, height: 1.65, z: -0.16)
+        Palette.apply(style: style, weather: weather, to: gateScene)
+        root.addChildNode(gate)
+    }
+}
+
 /// Complete the cutaway only in the first-person scene; popup builders remain unchanged.
 enum WalkInteriorShell {
-    static func add(to scene: SCNScene, style: VisualStyle, wallColor: String, dark: Bool) {
+    static func add(to scene: SCNScene, style: VisualStyle, wallColor: String, dark: Bool,
+                    finish: WorkplaceInteriorBuilder.WallFinish? = nil) {
         let shell = SCNScene()
         func box(_ name: String, _ width: CGFloat, _ height: CGFloat, _ length: CGFloat,
                  _ x: Float, _ y: Float, _ z: Float, color: String? = nil) {
@@ -611,6 +685,12 @@ enum WalkInteriorShell {
             node.name = name
             node.position = SCNVector3(x, y, z)
             node.geometry?.firstMaterial?.diffuse.contents = Palette.color(color ?? wallColor)
+            if let finish, name == "walkRightWall" || name == "walkFrontWall" {
+                let side = name == "walkRightWall"
+                WorkplaceInteriorBuilder.finishWall(node, width: side ? length : width, height: height,
+                    along: side ? z : x, bottom: y - Float(height / 2), side: side,
+                    finish: finish, color: wallColor, inward: -1)
+            }
             shell.rootNode.addChildNode(node)
         }
         box("walkCeiling", 12, 0.2, 8, 0, 4.1, 0)

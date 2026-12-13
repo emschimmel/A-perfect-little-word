@@ -54,7 +54,19 @@ This is a gameplay specification, not an implemented simulation.
 - For each object actually gathered, roll once with saved seeded randomness:
   a 0.5% chance of a chest containing 1,000 coins. Credit a find to the
   finder's current household at collection, repaying housing-tax debt first
-  (D-84/D-296). A finder without a house: D-391.
+  (D-84/D-296). A finder without a house: D-391. This roll applies to
+  residents, not to the visitor (D-542).
+
+## Walk-mode visitor gathering (D-538/D-540/D-542)
+
+The visitor can select an actual tree, stone, iron deposit or plant and
+perform its corresponding 15-real-second gathering animation while game time
+continues. On completion the object is removed and the visitor's backpack
+receives 10 wood, stone, iron or food respectively. A cancelled interaction
+awards nothing; if a resident collects the object first, stop and explain it
+is unavailable. Visitors do not find chests. Pause and remaining
+save/recovery edge cases are open in the designer brief; consult the build plan
+for implementation and integrated-app verification.
 
 ## Resource-to-skill mapping (D-71)
 

@@ -10,8 +10,9 @@ Status: `Decided` (D-87, D-394).
 - Teacher slots follow D-312: one at levels 1–5, two at 6–10, three at
   11–15, four at 16–19 and five at 20 or higher. Each working teacher can
   teach at most ten assigned students simultaneously. Assignment: D-394.
-- Teachers also stay for the full 07:00–14:15 school day; teaching is their
-  main activity for that day (D-275). Teacher selection: D-387/D-394; no activity changes after the morning choice.
+- Teachers normally stay for the full 07:00–14:15 school day; teaching is their
+  main activity for that day (D-275). Teacher selection: D-387/D-394. The
+  visitor-triggered bell exception is described below (D-537/D-544).
 - A teacher without students to teach that day chooses another activity; they
   receive no teacher food wage or teaching-work skill roll for the day
   (D-277).
@@ -40,6 +41,15 @@ Status: `Decided` (D-87, D-394).
   rate for a full school day is specified in D-259.
 - The teacher is free after 14:15 and may walk around the village or go to the market.
 - Playground is near the school on the map.
+
+## Visitor and school bell (D-537/D-540/D-544)
+
+In walk mode clicking the school bell plays a short animation. When it ends,
+if a teacher is inside at that moment, the actual teacher leaves, shows an
+angry animation for two seconds, returns inside and resumes the interrupted
+lesson or other task. The teacher's route and interruption, pause, disappearance
+and game-switch handling remain open in the designer brief. This interaction
+is not yet implemented; do not simulate an extra or fictitious teacher.
 
 ## Mockup interior (presentation only)
 - The HTML mockup opens the school from its map door. It uses four floors with
@@ -72,9 +82,10 @@ Status: `Decided` (D-87, D-394).
 - An extra school is built automatically (D-386) when there are more students
   than teacher places across all schools and the queen can pay; placed per
   D-381.
-- After the morning choice there are no activity changes during the school
-  day; deaths and moves happen before it (D-389), so a missing teacher
-  simply has no students that day.
+- Normally after the morning choice there are no activity changes during the
+  school day; deaths and moves happen before it (D-389), so a missing teacher
+  simply has no students that day. D-537/D-544 add the visitor's bell
+  interruption and require resumption, subject to the open details above.
 - First-teacher selection: D-387.
 
 ## Needed data-contract fields

@@ -137,7 +137,7 @@ private final class WalkMarketSceneView: SCNView {
         for i in -15...15 {
             let x = CGFloat(i) * 0.48
             shrub(x: x, z: -4.85)
-            if abs(x) > 0.8 { shrub(x: x, z: 4.85) }
+            if abs(x) > 1.2 { shrub(x: x, z: 4.85) }
         }
         for i in -9...9 {
             let z = CGFloat(i) * 0.5
@@ -155,11 +155,12 @@ private final class WalkMarketSceneView: SCNView {
             gate.addChildNode(node)
         }
         for x: CGFloat in [-0.62, -0.31, 0, 0.31, 0.62] {
-            rail(width: 0.09, height: 1.2, x: x, y: 0.6)
+            rail(width: 0.09, height: 1.7, x: x, y: 0.85)
         }
         for y: CGFloat in [0.3, 0.9] {
             rail(width: 1.4, height: 0.09, x: 0, y: y)
         }
+        rail(width: 1.4, height: 0.28, x: 0, y: 1.53)
     }
 
     private func step(_ direction: WalkModeState.Direction) {

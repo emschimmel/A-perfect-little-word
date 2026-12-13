@@ -20,6 +20,18 @@ extension Preferences {
     }
 }
 
+extension Preferences.VisitorHair {
+    var hex: String {
+        switch self {
+        case .blond: "#e0c070"
+        case .brown: "#6b4426"
+        case .black: "#222020"
+        case .red: "#b4502c"
+        case .grey: "#a8a8a8"
+        }
+    }
+}
+
 struct WalkVisitorSettings: View {
     @EnvironmentObject private var preferences: Preferences
     @State private var draftName = ""
@@ -43,6 +55,25 @@ struct WalkVisitorSettings: View {
                 Text(local("De naam mag niet leeg zijn en mag maximaal 20 tekens bevatten.",
                            "The name cannot be empty or exceed 20 characters."))
                     .foregroundStyle(.red)
+            }
+            HStack {
+                Text(local("Perspectief", "Perspective"))
+                if WalkFeatureAvailability.thirdPerson {
+                    Picker(local("Perspectief", "Perspective"), selection: $preferences.walkPerspective) {
+                        Text(local("Eerste persoon", "First person")).tag(WalkPerspective.firstPerson)
+                        Text(local("Derde persoon (figuur zichtbaar)", "Third person (figure visible)"))
+                            .tag(WalkPerspective.thirdPerson)
+                    }
+                    .labelsHidden()
+                    .frame(maxWidth: 260)
+                } else {
+                    Text(local("Eerste persoon", "First person"))
+                }
+            }
+            if !WalkFeatureAvailability.thirdPerson {
+                Text(local("Derde persoon is geblokkeerd totdat camera en botsingen zijn gecontroleerd. De wandeling blijft eerste persoon.",
+                           "Third person is blocked until camera and collision are checked. Walking remains first person."))
+                    .font(.caption).foregroundStyle(.secondary)
             }
             Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 8) {
                 GridRow {

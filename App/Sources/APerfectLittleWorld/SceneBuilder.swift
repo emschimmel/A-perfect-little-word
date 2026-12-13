@@ -127,9 +127,17 @@ struct SceneBuilder {
             building(root, position: item.position, name: "building:\(item.id)", appearance: item.appearance,
                      type: item.type, light: sunlight, buildingID: item.id)
         }
+        let boothPositions = TelephoneBoothLayout.positions(in: snapshot)
+        telephoneBooths(root, positions: boothPositions)
         var decorationOccupied = Set(snapshot.roads + snapshot.houses.map(\.position) +
                                      snapshot.buildings.map(\.position) +
                                      snapshot.gatherables.map(\.position) + [snapshot.castle.position])
+        for booth in boothPositions {
+            var adjacent = booth.road
+            adjacent.x += booth.offsetX
+            adjacent.y += booth.offsetY
+            decorationOccupied.insert(adjacent)
+        }
         houseGardens(root, occupied: &decorationOccupied)
         schoolPlayground(root, occupied: &decorationOccupied)
         parks(root, occupied: &decorationOccupied)
@@ -163,6 +171,33 @@ struct SceneBuilder {
         scene.isPaused = snapshot.isPaused
         Palette.apply(style: style, weather: snapshot.season.weather, to: scene)
         return scene
+    }
+
+    private func telephoneBooths(_ root: SCNNode, positions: [TelephoneBoothPosition]) {
+        let frame = Palette.color("#9b3432")
+        let glass = Palette.color("#c5e1e3")
+        for position in positions {
+            let booth = SCNNode()
+            booth.name = "telephoneBooth:\(position.road.x):\(position.road.y)"
+            booth.position = SCNVector3(Float(position.road.x) + Float(position.offsetX) * 0.435,
+                                        0, Float(position.road.y) + Float(position.offsetY) * 0.435)
+            root.addChildNode(booth)
+            box(booth, 0.115, 0.015, 0.115, 0, 0, 0, frame)
+            box(booth, 0.13, 0.025, 0.13, 0, 0.25, 0, frame)
+            for x: Float in [-0.05, 0.05] {
+                for z: Float in [-0.05, 0.05] {
+                    box(booth, 0.015, 0.24, 0.015, x, 0.125, z, frame)
+                }
+            }
+            let back = box(booth, 0.095, 0.16, 0.008, 0, 0.14, -0.05, glass)
+            back.geometry?.firstMaterial?.transparency = 0.7
+            for x: Float in [-0.05, 0.05] {
+                let side = box(booth, 0.008, 0.16, 0.095, x, 0.14, 0, glass)
+                side.geometry?.firstMaterial?.transparency = 0.7
+            }
+            box(booth, 0.095, 0.02, 0.012, 0, 0.225, 0.051, Palette.color("#f4e4cc"))
+            booth.eulerAngles.y = atan2(CGFloat(-position.offsetX), CGFloat(-position.offsetY))
+        }
     }
 
     private func parks(_ root: SCNNode, occupied: inout Set<GridPoint>) {
@@ -204,6 +239,11 @@ struct SceneBuilder {
                         box(bench, 0.05, 0.12, 0.05, x, 0.06, 0, Palette.color("#73543c"))
                     }
                 }
+                // Add water to alternate existing parks, without changing their
+                // reserved cells, bench names, positions or seating interaction.
+                if count.isMultiple(of: 2) {
+                    parkPond(park)
+                }
                 for x: Float in [-1, 1] {
                     for z: Float in [-1, 1] {
                         let shrub = SCNNode(geometry: SCNSphere(radius: 0.16))
@@ -219,6 +259,56 @@ struct SceneBuilder {
                 }
                 count += 1
                 break
+            }
+        }
+    }
+
+    private func parkPond(_ park: SCNNode) {
+        let pond = SCNNode()
+        pond.name = "parkPond"
+        pond.position = SCNVector3(0.82, 0, 0)
+        park.addChildNode(pond)
+
+        // WalkCollision visits park meshes above 0.13: the visible raised bank
+        // deliberately encloses the water and both ducks, without a new
+        // collision API or a simulation obstacle.
+        let bank = cylinder(pond, 0.34, 0.15, 0, 0.065, 0, Palette.color("#819b84"))
+        bank.name = "parkPondBank"
+        bank.scale = SCNVector3(1, 1, 0.85)
+        let water = cylinder(pond, 0.30, 0.012, 0, 0.145, 0,
+                             Palette.color(snapshot.season.isPondFrozen ? "#d4eef4" : "#79c5df"))
+        water.name = "parkPondWater"
+        water.scale = SCNVector3(1, 1, 0.85)
+
+        for index in 0..<2 {
+            let orbit = SCNNode()
+            orbit.name = "parkDuckOrbit"
+            orbit.eulerAngles.y = CGFloat(index) * .pi
+            pond.addChildNode(orbit)
+
+            let duck = SCNNode()
+            duck.name = "decorativeParkDuck"
+            duck.position = SCNVector3(0.12, 0.18, 0)
+            orbit.addChildNode(duck)
+            let body = SCNNode(geometry: SCNSphere(radius: 0.075))
+            body.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f6f0dc")
+            body.scale = SCNVector3(1.1, 0.65, 1.35)
+            duck.addChildNode(body)
+            let head = SCNNode(geometry: SCNSphere(radius: 0.043))
+            head.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f6f0dc")
+            head.position = SCNVector3(0, 0.075, 0.065)
+            duck.addChildNode(head)
+            box(duck, 0.045, 0.018, 0.05, 0, 0.065, 0.115, Palette.color("#e7a44d"))
+            for x: Float in [-0.035, 0.035] {
+                let eye = SCNNode(geometry: SCNSphere(radius: 0.008))
+                eye.geometry?.firstMaterial?.diffuse.contents = Palette.color("#373331")
+                eye.position = SCNVector3(x, 0.085, 0.083)
+                duck.addChildNode(eye)
+            }
+            if !snapshot.season.isPondFrozen {
+                orbit.runAction(.repeatForever(.rotateBy(x: 0, y: .pi * 2, z: 0,
+                                                        duration: 12 + Double(index) * 3)),
+                                forKey: "parkDuckSwim")
             }
         }
     }

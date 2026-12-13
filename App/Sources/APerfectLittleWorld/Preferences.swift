@@ -16,6 +16,14 @@ final class Preferences: ObservableObject {
     @Published var visitorSkin: VisitorSkin { didSet { defaults.set(visitorSkin.rawValue, forKey: "visitorSkin") } }
     @Published var visitorHair: VisitorHair { didSet { defaults.set(visitorHair.rawValue, forKey: "visitorHair") } }
     @Published var visitorClothes: VisitorClothes { didSet { defaults.set(visitorClothes.rawValue, forKey: "visitorClothes") } }
+    @Published var walkPerspective: WalkPerspective {
+        didSet {
+            guard oldValue != walkPerspective else { return }
+            defaults.set(walkPerspective.rawValue, forKey: WalkPerspectiveStore.key)
+            NotificationCenter.default.post(name: .walkPerspectiveChanged, object: defaults)
+        }
+    }
+    private var perspectiveObserver: NSObjectProtocol?
     @Published var localDialogueEnabled: Bool {
         didSet { defaults.set(localDialogueEnabled, forKey: "localDialogueEnabled") }
     }
@@ -41,12 +49,26 @@ final class Preferences: ObservableObject {
         visitorSkin = VisitorSkin(rawValue: defaults.string(forKey: "visitorSkin") ?? "") ?? .medium
         visitorHair = VisitorHair(rawValue: defaults.string(forKey: "visitorHair") ?? "") ?? .brown
         visitorClothes = VisitorClothes(rawValue: defaults.string(forKey: "visitorClothes") ?? "") ?? .blue
+        walkPerspective = WalkPerspectiveStore.load(defaults)
         localDialogueEnabled = defaults.bool(forKey: "localDialogueEnabled")
         localDialogueRuntime = defaults.string(forKey: "localDialogueRuntime") ?? ""
         localDialogueModel = defaults.string(forKey: "localDialogueModel") ?? ""
         disabled = Set(defaults.stringArray(forKey: "eventDisabled") ?? [])
         overrides = defaults.dictionary(forKey: "eventSeverity") as? [String: String] ?? [:]
+        // Keeps the settings picker in step when the walk controls or V key switch perspective.
+        perspectiveObserver = NotificationCenter.default.addObserver(
+            forName: .walkPerspectiveChanged, object: defaults, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                let stored = WalkPerspectiveStore.load(self.defaults)
+                if stored != self.walkPerspective { self.walkPerspective = stored }
+            }
+        }
     }
+    deinit {
+        if let perspectiveObserver { NotificationCenter.default.removeObserver(perspectiveObserver) }
+    }
+
     func localDialogueProvider() -> WalkAroundDialogueProvider? {
         guard localDialogueEnabled else { return nil }
         guard !localDialogueRuntime.isEmpty, !localDialogueModel.isEmpty else {
@@ -114,11 +136,12 @@ final class Preferences: ObservableObject {
         visitorSkin = .medium
         visitorHair = .brown
         visitorClothes = .blue
+        walkPerspective = .firstPerson
         localDialogueEnabled = false
         localDialogueRuntime = ""
         localDialogueModel = ""
         localDialogueDiagnostic = ""
-        for key in ["visitorName", "visitorSex", "visitorSkin", "visitorHair", "visitorClothes",
+        for key in ["visitorName", "visitorSex", "visitorSkin", "visitorHair", "visitorClothes", WalkPerspectiveStore.key,
                     "localDialogueEnabled", "localDialogueRuntime", "localDialogueModel"] {
             defaults.removeObject(forKey: key)
         }

@@ -221,6 +221,63 @@ struct WalkInteractionChecks {
         interaction.cancel()
         snapshot.isPaused = false
         precondition(!interaction.begin(.swing(105), snapshot: snapshot, root: root, now: 40))
+
+        // Exercise the actual interior meshes and first hit, not just animation
+        // resolution on synthetic, unrendered nodes.
+        func render(_ scene: SCNScene) {
+            let renderer = SCNRenderer(device: nil, options: nil)
+            renderer.scene = scene
+            renderer.pointOfView = scene.rootNode.childNode(withName: "mapCamera", recursively: false)
+            _ = renderer.snapshot(atTime: 0, with: CGSize(width: 64, height: 64), antialiasingMode: .none)
+        }
+        func selectedAncestor(_ node: SCNNode) -> String? {
+            var current: SCNNode? = node
+            while let next = current {
+                if let name = next.name, name.hasPrefix("select:") { return name }
+                current = next.parent
+            }
+            return nil
+        }
+        for style in [VisualStyle.lowPoly, .realistic, .cartoon] {
+            var farmSnapshot = MockWorldSnapshot.make()
+            let farmIndex = farmSnapshot.buildings.firstIndex { $0.id == 106 }!
+            farmSnapshot.buildings[farmIndex].type = .farmAnimals
+            let pasture = WorkplaceInteriorBuilder(snapshot: farmSnapshot, id: 106, barn: false, style: style).build()
+            precondition(pasture.rootNode.childNode(withName: "select:exit", recursively: false) == nil)
+            WalkPastureExit.add(to: pasture, style: style, weather: farmSnapshot.season.weather)
+            render(pasture)
+            let gateHits = pasture.rootNode.hitTestWithSegment(from: SCNVector3(0, 0.65, 2),
+                                                               to: SCNVector3(0, 0.65, 3.6), options: nil)
+            precondition(gateHits.first.flatMap { selectedAncestor($0.node) } == "select:exit",
+                         "the first visible pasture gate hit must select the exit")
+            precondition(!WalkInteriorBounds.obstacles(in: pasture.rootNode).contains {
+                $0.contains(x: 0, z: 2, radius: 0.14)
+            }, "the gate must be approachable")
+
+            var schoolSnapshot = MockWorldSnapshot.make()
+            schoolSnapshot.school?.playgroundIDs = []
+            let yardView = WalkBuildingSceneView()
+            yardView.apply(snapshot: schoolSnapshot, buildingID: 105, isHouse: false, isSchool: true,
+                           floor: -1, barn: false, style: style, fieldOfView: 60, inputEnabled: true,
+                           dutch: true, classroomTitle: { $0 }, commandVersion: 0, command: .forward)
+            guard let schoolYard = yardView.scene else { preconditionFailure("schoolyard scene missing") }
+            render(schoolYard)
+            let doorHits = schoolYard.rootNode.hitTestWithSegment(from: SCNVector3(0, 1.2, -2.5),
+                                                                   to: SCNVector3(0, 1.2, -4), options: nil)
+            precondition(doorHits.first.flatMap { selectedAncestor($0.node) } == "select:floor:0",
+                         "schoolyard return door should be the first hit")
+
+            let from = SCNVector3(0, 0.3, 1)
+            let supportHits = schoolYard.rootNode.hitTestWithSegment(from: from, to: SCNVector3(0, 0.3, 0), options: nil)
+            guard let supportHit = supportHits.first else { preconditionFailure("seesaw support should be visible") }
+            precondition(WalkBuildingSceneView.yardTarget(for: supportHit, snapshot: schoolSnapshot,
+                root: schoolYard.rootNode, visitorPosition: from, buildingID: 105) == .yardSeesaw(105))
+            precondition(WalkBuildingSceneView.yardTarget(for: supportHit, snapshot: schoolSnapshot,
+                root: schoolYard.rootNode, visitorPosition: SCNVector3(0, 0.3, 3), buildingID: 105) == nil)
+            schoolSnapshot.isGameOver = true
+            precondition(WalkBuildingSceneView.yardTarget(for: supportHit, snapshot: schoolSnapshot,
+                root: schoolYard.rootNode, visitorPosition: from, buildingID: 105) == nil)
+        }
         print("Walk interaction checks passed")
     }
 }

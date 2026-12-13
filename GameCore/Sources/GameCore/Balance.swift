@@ -160,6 +160,12 @@ public enum Balance {
     // Population (D-326, D-327, D-329, D-90/D-389)
     static let birthChance = 0.10
     static let pregnancyDays = 1 // D-522
+    // Immigration (D-546/D-548).
+    static let immigrationIntervalDays = 30...45
+    static let immigrantAdultSkillLevel = 10
+    static let immigrantHouseFood = 1_000
+    static let immigrantHouseCoins = 1_000
+    static let immigrantHouseMaterial = 50
     static let strictChildLimit = 2
     static let adoptionFee = 100 // D-45
     static let extremeChildPenalty = 1000 // D-92/D-237

@@ -19,6 +19,11 @@ Define what the map represents and which map behaviors are visual vs gameplay.
   Road-to-road travel takes 0.75 times normal travel time (D-370/D-392).
 - D-545: new games have longer roads and side streets; existing saved villages
   retain their saved road layout. Road additions must not cover occupied cells.
+- D-547/D-549: place 3–5 telephone booths along sidewalks according to village
+  size. In walk mode a booth permits a conversation with a living adult resident
+  using the existing in-person conversation pause and close lifecycle; the
+  resident shows a mobile-phone animation. Children and dead residents cannot
+  be called. Placement and presentation are not yet a complete calling feature.
 - Map supports zoom slider and click-drag pan.
 - When more buildings are added/built, map auto-zooms out to keep village visible (manual zoom/pan still possible).
 - Gatherable trees, wild animals, stones, iron and plants are visible and

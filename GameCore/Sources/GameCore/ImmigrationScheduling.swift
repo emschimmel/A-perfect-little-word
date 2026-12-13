@@ -7,8 +7,8 @@ extension GameEngine {
             return true
         }
         guard world.immigrationNextArrivalDay == nil else { return true }
-        guard world.day > 0, world.day <= Int.max - 45 else { return false }
-        world.immigrationNextArrivalDay = world.day + Int.random(in: 30...45, using: &world.rng)
+        guard world.day > 0, world.day <= Int.max - Balance.immigrationIntervalDays.upperBound else { return false }
+        world.immigrationNextArrivalDay = world.day + Int.random(in: Balance.immigrationIntervalDays, using: &world.rng)
         return true
     }
 }
