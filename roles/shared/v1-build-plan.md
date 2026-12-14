@@ -408,9 +408,11 @@ another.
 - [ ] 🟡 Display castle rooms in first person with walls and furniture; keep
   collision and camera position stable during snapshot updates. Interior scene
   fingerprints now avoid rebuilds for clock, pause and route-progress changes;
-  App regression tests pass, but running-window flicker checks remain.
+  non-stair portals now have cutaway wall sections around their doors. Check
+  their appearance, collision and running-window flicker.
 - [ ] 🟡 Navigate the castle's actual room links via visible doors and stairs;
-  do not click through walls or select an obscured door.
+  do not click through walls or select an obscured door. Portal frames now sit
+  in the added wall openings; live traversal remains unverified.
 - [ ] 🟡 Enter houses and navigate their available floors, doors and rooms;
   first-person floors and garden are connected. Ground-floor doors now align
   with openings in the cutaway wall; the app builds, but window verification

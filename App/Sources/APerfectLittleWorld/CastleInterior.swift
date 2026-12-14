@@ -578,6 +578,10 @@ struct CastleInteriorBuilder {
         let links = CastleRooms.links(place)
         for link in links {
             guard let anchor = CastleRooms.portalAnchor(from: place, to: link.target) else { continue }
+            if !link.stair {
+                portalWall(root, x: anchor.x, z: anchor.z,
+                           color: portalWallColor)
+            }
             navigation(root, x: anchor.x, z: anchor.z, link: link)
         }
         let queenIsHere = !showingStable && !showingCourtyard &&
@@ -726,6 +730,21 @@ struct CastleInteriorBuilder {
         let node = SCNNode(geometry: SCNBox(width: w, height: h, length: d, chamferRadius: 0.04))
         node.geometry?.firstMaterial?.diffuse.contents = Palette.color(hex)
         node.position = SCNVector3(x, y, z); parent.addChildNode(node); return node
+    }
+
+    private var portalWallColor: String {
+        if room == .dungeon { return "#77757b" }
+        if showingCourtyard { return "#b9a784" }
+        if showingStable { return "#9d784f" }
+        return "#e6d5b8"
+    }
+
+    private func portalWall(_ root: SCNNode, x: Float, z: Float, color: String) {
+        let wallZ = z - 0.1
+        for side: Float in [-1, 1] {
+            _ = box(root, 1.0, 1.9, 0.2, x + side * 1.15, 0.95, wallZ, color)
+        }
+        _ = box(root, 1.3, 2.05, 0.2, x, 2.975, wallZ, color)
     }
     private func roomSign(_ root: SCNNode, title: String) {
         let sign = box(root, 3.65, 0.64, 0.1, 0, 3.64, -3.84, "#fff3d4")
