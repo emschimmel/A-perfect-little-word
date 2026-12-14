@@ -58,6 +58,33 @@ extension GameEngine {
         world.minute > Balance.dinnerMinute
     }
 
+    func canInterruptUnstartedResidentWork(_ person: World.Person, job: World.Job) -> Bool {
+        guard !person.workedToday, person.collectedToday == 0,
+              person.schoolAttendedToday != true, person.carriedAmount == 0,
+              person.carriedResource == nil, person.carriedTools.isEmpty,
+              person.carriedBricks == 0, (person.carriedUpgradeWood ?? 0) == 0,
+              (person.carriedUpgradeIron ?? 0) == 0, (person.carriedCraftStone ?? 0) == 0,
+              (person.carriedFarmItems ?? []).isEmpty, (person.carriedProducts ?? []).isEmpty,
+              (person.carriedVisitorGifts ?? []).isEmpty,
+              person.visitorReturningHome != true, person.visitorDeferredDinnerDay == nil,
+              !world.allMarketOffers.contains(where: { $0.sellerID == person.id }) else {
+            return false
+        }
+        switch job.kind {
+        case .teacher:
+            return job.pupils.isEmpty
+        case .student:
+            return false
+        case .farm:
+            return (job.farmElapsedMinutes ?? Double(job.farmWorkMinutes ?? 0)) == 0 &&
+                (job.farmCreditedOutput ?? 0) == 0
+        case .errand:
+            return person.journey == nil
+        default:
+            return true
+        }
+    }
+
     private struct ResidentGatheringPlan {
         let publicPlan: ResidentGatheringInstructionPlan
         let personIndex: Int
@@ -276,7 +303,8 @@ extension GameEngine {
         }
         let isCraft = old.map { [.craftWood, .craftIron, .craftStone].contains($0.kind) } ?? false
         let isGathering = old?.kind.objectKind != nil
-        if let old, !old.finished, !isCraft && !isGathering {
+        if let old, !old.finished, !isCraft && !isGathering,
+           !canInterruptUnstartedResidentWork(person, job: old) {
             return .failure(.unsupportedInterruption)
         }
         if let journey = person.journey {

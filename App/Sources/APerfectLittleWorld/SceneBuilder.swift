@@ -388,8 +388,9 @@ struct SceneBuilder {
                     remaining.remove(point)
                 }
             }
-            let geometry = SCNPlane(width: CGFloat(endX - start.x + 1),
-                                    height: CGFloat(endY - start.y + 1))
+            let edgeExtension = CGFloat(PedestrianRouteProjection.roadSurfaceWidth - 1)
+            let geometry = SCNPlane(width: CGFloat(endX - start.x + 1) + edgeExtension,
+                                    height: CGFloat(endY - start.y + 1) + edgeExtension)
             geometry.firstMaterial?.diffuse.contents = Palette.color(color)
             geometry.firstMaterial?.isDoubleSided = true
             let node = SCNNode(geometry: geometry)
@@ -427,18 +428,23 @@ struct SceneBuilder {
             // Vertical strips own the corners; the horizontal strips stop
             // against them rather than overlapping on the same depth plane.
             let width = CGFloat(PedestrianRouteProjection.sidewalkWidth)
-            let left: CGFloat = horizontal && !hasRoad(-1, 0) ? width : 0
-            let right: CGFloat = horizontal && !hasRoad(1, 0) ? width : 0
-            let span = 1 - left - right
-            let x = CGFloat(dx) * (0.5 - width / 2) + (left - right) / 2
-            let z = CGFloat(dz) * (0.5 - width / 2)
+            let offset = CGFloat(PedestrianRouteProjection.sidewalkOffset)
+            let capInset = 0.5 - offset + width / 2
+            let before = horizontal ? !hasRoad(-1, 0) : !hasRoad(0, -1)
+            let after = horizontal ? !hasRoad(1, 0) : !hasRoad(0, 1)
+            let startInset = before ? capInset : 0
+            let endInset = after ? capInset : 0
+            let span = 1 - startInset - endInset
+            let alongOffset = (startInset - endInset) / 2
+            let x = horizontal ? alongOffset : CGFloat(dx) * offset
+            let z = horizontal ? CGFloat(dz) * offset : alongOffset
             plane(name: "sidewalk", width: horizontal ? span : width, length: horizontal ? width : 1,
                   x: x, z: z, y: 0.030, color: sidewalk)
             plane(name: "sidewalkCurb", width: horizontal ? span : 0.012, length: horizontal ? 0.012 : 1,
                   x: x - (horizontal ? 0 : CGFloat(dx) * (width / 2 - 0.006)),
                   z: z - (horizontal ? CGFloat(dz) * (width / 2 - 0.006) : 0), y: 0.032, color: curb)
             for offset in [-0.375, -0.125, 0.125, 0.375] {
-                if horizontal && (offset < -0.5 + left || offset > 0.5 - right) { continue }
+                if abs(offset) > span / 2 - 0.005 { continue }
                 plane(name: "sidewalkJoint", width: horizontal ? 0.009 : width,
                       length: horizontal ? width : 0.009,
                       x: horizontal ? offset : x, z: z + (horizontal ? 0 : offset),

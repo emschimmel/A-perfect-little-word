@@ -1,6 +1,6 @@
 # Walk-around
 
-Status: rules confirmed in D-524–D-580; implementation and acceptance are
+Status: rules confirmed in D-524–D-588; implementation and acceptance are
 tracked in `../shared/v1-build-plan.md`.
 
 ## Visitor and settings
@@ -59,37 +59,34 @@ tracked in `../shared/v1-build-plan.md`.
 - Local dialogue text cannot issue game actions. Only a selected instruction
   is sent to the engine, after the conversation closes and time resumes
   (D-531/D-534).
-- The conversation may offer every existing resident work-task type. The
-  engine validates task eligibility, workplace capacity, inputs and routes.
-  If a request cannot be performed, it interrupts the current activity, uses
-  autonomous task choice for the alternative, and reports the reason and
-  actual alternative (D-527–D-530/D-570).
-- A crafting or construction order made before 18:00 is impossible for the
-  current day if normal eligibility and route constraints leave too little
-  time for one complete task at its normal duration plus required travel time
-  (D-582/D-583). For construction, the resident does not need the entire
-  07:00–18:00 work period to remain (D-582). Interrupt as required, use
-  autonomous task choice
-  for the alternative, and report both the reason and alternative. Do not
-  produce partial craft output or construction progress, and do not carry the
-  order into tomorrow (D-580). If resident crafting is interrupted before a
-  full workday's output, return all reserved input and nails; produce no
-  partial output (D-579).
-- One complete resident craft task takes 60 in-game work minutes, excluding
-  required travel time. The task must finish before 18:00; interruption before
-  completion returns reserved input and nails without partial output (D-579,
-  D-580, D-584). This duration applies to resident orders, not visitor craft
-  batches.
-- A resident work instruction applies for the current day only; normal
-  autonomous task selection resumes the next day (D-572).
-- A resident order received after 18:00 is deferred until 07:00 the next day
-  and the player is told it will happen tomorrow. Direct visitor actions in
-  Walk mode have no such deadline (D-571).
-- Preserve income and output already actually earned before an interruption.
-  Apply existing interruption, reservation, transit and settlement rules only
-  to unfinished work (D-569). If an order interrupts resident crafting before
-  a full workday's output is produced, return all reserved raw input and nails
-  to the household and produce no partial output (D-579).
+- The conversation offers a work type only when a matching work location has a
+  free worker slot. Each option shows the resident's current skill level.
+  Unstarted autonomous daily assignments do not occupy slots; slots are
+  available when residents are home or have not begun work. A divine order
+  occupies its chosen slot, and other residents choose another task if needed
+  (D-587). The resident travels to the selected work location; travel time
+  counts, and production starts on arrival (D-586).
+- A divine order interrupts the current activity immediately. Age, skill,
+  pregnancy, time of day and ordinary task eligibility do not prevent the
+  requested work from starting. The only reason not to begin or continue a
+  required-input task is insufficient material (D-586).
+- The order ends at 18:00 on the day it was issued if received before 18:00,
+  or at 18:00 the following day if received at or after 18:00. A work unit
+  started before that cutoff is completed even if it finishes later; no
+  additional unit starts after that completion. Continue the ordered work and
+  consume its normal inputs while available (D-586).
+- If travel delays arrival until after the cutoff, the resident still starts
+  and completes one work unit before returning home (D-587).
+- Work types whose ordinary output is settled per day produce output in
+  proportion to the actual minutes worked, using their existing full-day rate
+  (D-588).
+- If required material is unavailable when ordered, or runs out before the
+  cutoff, the resident returns home, sleeps and resumes autonomous work
+  selection after breakfast. A resident may miss meals while following the
+  order. Preserve output already earned before interruption (D-586).
+- D-527–D-530 and D-569–D-585 remain relevant to other visitor/resident
+  behavior where not superseded; they do not add eligibility, deferral,
+  fallback or refund rules to a D-586 divine work order.
 
 ## School bell
 

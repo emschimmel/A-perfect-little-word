@@ -330,7 +330,7 @@ struct WorkplaceInteriorBuilder {
 
     private func exitDoor(_ root: SCNNode) {
         let door = SCNNode(); door.name = "select:exit"
-        door.position = SCNVector3(0, 0, 3.5); root.addChildNode(door)
+        door.position = SCNVector3(0, 0, 4); root.addChildNode(door)
         box(door, "doorPanel", 1.15, 1.9, 0.16, 0, 0.95, 0, "#a8754d")
         for x: Float in [-0.62, 0.62] {
             box(door, "doorFrame", 0.12, 2.05, 0.22, x, 1.02, 0, "#80583d")
@@ -879,7 +879,7 @@ struct WorkplaceInteriorBuilder {
         for x: Float in [-5.22, -5.08, -4.94] {
             box(root, "pitchforkTine", 0.04, 0.3, 0.05, x, 1.62, -3.6, "#8a9295")
         }
-        let door = box(root, "select:barn:outside", 1.2, 2, 0.2, 3.5, 1, 3, "#80583d")
+        let door = box(root, "select:barn:outside", 1.2, 2, 0.2, 3.5, 1, 4, "#80583d")
         box(door, "doorHandle", 0.1, 0.1, 0.1, 0.4, 0, 0.15, "#f4d79a")
         DoorSign.add(to: door, destination: .outdoorArea, height: 1.27)
         exitDoor(root)

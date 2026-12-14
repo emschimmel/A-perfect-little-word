@@ -549,7 +549,7 @@ struct BuildingInteriorBuilder {
             let window = box(root, "exteriorWindow", 1.25, 1, 0.1, x, 2.8, -3.8, dark ? "#ffd889" : "#b9e3f5")
             if dark { window.geometry?.firstMaterial?.emission.contents = Palette.color("#9c6722") }
         }
-        exteriorDoor(root, target: 0, x: 0, z: -3.7)
+        exteriorDoor(root, target: 0, x: 0, z: -3.8)
         if isSchool {
             schoolBell(root, x: 4.8, z: -3.7)
             swing(root, x: -4)
@@ -614,7 +614,7 @@ struct BuildingInteriorBuilder {
             }
         }
     }
-    private func exteriorDoor(_ root: SCNNode, target: Int, x: Float, z: Float = 3) {
+    private func exteriorDoor(_ root: SCNNode, target: Int, x: Float, z: Float = 4) {
         let group = SCNNode(); group.name = "select:floor:\(target)"; group.position = SCNVector3(x, 0, z); root.addChildNode(group)
         for dx: Float in [-0.55, 0.55] { box(group, "exteriorDoorFrame", 0.12, 2, 0.2, dx, 1, 0, "#b07d4f") }
         box(group, "exteriorDoorFrame", 1.2, 0.12, 0.2, 0, 1.95, 0, "#b07d4f")
@@ -968,7 +968,7 @@ struct BuildingInteriorBuilder {
         sign.addChildNode(label)
     }
     private func door(_ root: SCNNode, x: Float) {
-        let group = SCNNode(); group.name = "select:exit"; group.position = SCNVector3(x, 0, 3); root.addChildNode(group)
+        let group = SCNNode(); group.name = "select:exit"; group.position = SCNVector3(x, 0, 4); root.addChildNode(group)
         for dx: Float in [-0.6, 0.6] { box(group, "doorFrame", 0.12, 2, 0.22, dx, 1, 0, "#b07d4f") }
         box(group, "doorFrame", 1.3, 0.12, 0.22, 0, 1.95, 0, "#b07d4f")
         let pane = box(group, "doorPane", 1.05, 1.85, 0.08, 0, 1, 0, "#dff4ff")

@@ -9,9 +9,7 @@ enum WalkPerspective: String, CaseIterable {
 }
 
 enum WalkFeatureAvailability {
-    // The chase camera can currently lose the avatar or intersect geometry.
-    // Do not expose it until collision, framing and visual checks are complete.
-    static let thirdPerson = false
+    static let thirdPerson = true
     static let jump = true
 }
 
@@ -107,8 +105,7 @@ final class WalkModeState: ObservableObject {
     }
 
     func jump() {
-        guard WalkFeatureAvailability.jump, isActive,
-              castleRoom == nil, marketID == nil, buildingID == nil else { return }
+        guard WalkFeatureAvailability.jump, isActive else { return }
         jumpVersion += 1
     }
     @Published private(set) var castleRoom: CastleRoom?
@@ -475,6 +472,51 @@ enum WalkJump {
     }
 }
 
+@MainActor
+final class WalkJumpAnimator {
+    private var lastVersion: Int?
+    private var startedAt: TimeInterval?
+    private var timer: Timer?
+
+    var offset: CGFloat {
+        guard let startedAt else { return 0 }
+        return WalkJump.offset(elapsed: ProcessInfo.processInfo.systemUptime - startedAt)
+    }
+
+    func update(version: Int, inputEnabled: Bool, canJump: Bool, onFrame: @escaping () -> Void) {
+        let requested = lastVersion != nil && lastVersion != version
+        lastVersion = version
+        guard inputEnabled, canJump else {
+            stop()
+            onFrame()
+            return
+        }
+        if requested { start(onFrame: onFrame) }
+        onFrame()
+    }
+
+    private func start(onFrame: @escaping () -> Void) {
+        stop()
+        startedAt = ProcessInfo.processInfo.systemUptime
+        timer = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, let start = self.startedAt else { return }
+                if ProcessInfo.processInfo.systemUptime - start >= WalkJump.duration {
+                    self.stop()
+                }
+                onFrame()
+            }
+        }
+        if let timer { RunLoop.main.add(timer, forMode: .common) }
+    }
+
+    private func stop() {
+        timer?.invalidate()
+        timer = nil
+        startedAt = nil
+    }
+}
+
 /// Third-person chase camera behind the visitor, shortened when something blocks the view.
 enum WalkChaseCamera {
     static let distance: CGFloat = 0.7
@@ -502,24 +544,48 @@ struct WalkControls: View {
     let exit: () -> Void
     let leaveBuilding: () -> Void
 
+    @State private var waveAngle = 0.0
+
     private func label(_ nl: String, _ en: String) -> String { dutch ? nl : en }
     private var indoors: Bool {
         walk.castleRoom != nil || walk.marketID != nil || walk.buildingID != nil
     }
 
+    private let buttonWidth: CGFloat = 30
+    private let buttonHeight: CGFloat = 26
+    private let spacing: CGFloat = 4
+    private var movementPadWidth: CGFloat { buttonWidth * 3 + spacing * 2 }
+
     private func button(_ icon: String, _ text: String, _ direction: WalkModeState.Direction) -> some View {
         Button { walk.move(direction) } label: {
-            Image(systemName: icon).frame(width: 30, height: 26)
+            Image(systemName: icon).frame(width: buttonWidth, height: buttonHeight)
         }
         .accessibilityLabel(text)
         .help(text)
     }
 
+    private func iconButton(_ icon: String, _ text: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon).frame(width: buttonWidth, height: buttonHeight)
+        }
+        .accessibilityLabel(text)
+        .help(text)
+    }
+
+    private func waveHand() {
+        withAnimation(.easeInOut(duration: 0.12).repeatCount(6, autoreverses: true)) {
+            waveAngle = 22
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            waveAngle = 0
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            VStack(spacing: 2) {
+            VStack(spacing: spacing) {
                 ForEach(WalkModeState.movementPadRows.indices, id: \.self) { row in
-                    HStack(spacing: 4) {
+                    HStack(spacing: spacing) {
                         ForEach(WalkModeState.movementPadRows[row].indices, id: \.self) { column in
                             if let direction = WalkModeState.movementPadRows[row][column] {
                                 switch direction {
@@ -532,59 +598,38 @@ struct WalkControls: View {
                                 case .right:
                                     button("arrow.turn.up.right", label("Draai rechts", "Turn right"), direction)
                                 }
+                            } else if row == 1 && column == 0 {
+                                iconButton("figure.jumprope", label("Spring", "Jump")) { walk.jump() }
+                                    .disabled(!WalkFeatureAvailability.jump)
+                            } else if row == 1 && column == 2 {
+                                iconButton("hand.wave.fill", label("Zwaai", "Wave")) { waveHand() }
+                                    .rotationEffect(.degrees(waveAngle))
                             } else {
-                                Color.clear.frame(width: 30, height: 26).accessibilityHidden(true)
+                                Color.clear.frame(width: buttonWidth, height: buttonHeight).accessibilityHidden(true)
                             }
                         }
                     }
                 }
             }
-            HStack(spacing: 5) {
-                if walk.castleRoom != nil || walk.marketID != nil || walk.buildingID != nil {
-                    Button(label("Naar buiten", "Leave building"), action: leaveBuilding)
+            HStack(spacing: spacing) {
+                iconButton("map.fill", label("Terug naar kaart", "Back to map"), action: exit)
+                iconButton("leaf.fill", label("Naar buiten", "Go outside"), action: leaveBuilding)
+                    .disabled(!indoors)
+                iconButton(walk.effectivePerspective == .thirdPerson ? "video.fill" : "video",
+                           walk.effectivePerspective == .thirdPerson
+                               ? label("Eerste persoon", "First person")
+                               : label("Derde persoon", "Third person")) {
+                    walk.togglePerspective()
                 }
-                Button(label("Terug naar kaart", "Back to map"), action: exit)
+                .disabled(!WalkFeatureAvailability.thirdPerson)
             }
-            HStack(spacing: 5) {
-                Button { walk.jump() } label: {
-                    Image(systemName: "figure.jumprope").frame(width: 26, height: 22)
-                }
-                .disabled(!WalkFeatureAvailability.jump || indoors)
-                .accessibilityLabel(label("Spring", "Jump"))
-                .help(label("Spring met de spatiebalk.", "Jump with the spacebar."))
-                Button { walk.togglePerspective() } label: {
-                    Text(label("Derde persoon", "Third person"))
-                }
-                .disabled(!WalkFeatureAvailability.thirdPerson || indoors)
-                .help(label("Nog niet beschikbaar: camerabotsing en beeldkader.",
-                            "Not yet available: camera collision and framing."))
-            }
-            if !WalkFeatureAvailability.thirdPerson {
-                Text(label("Derde persoon geblokkeerd: camera en botsingen nog niet gereed.",
-                           "Third person blocked: camera and collision are not ready."))
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            if !WalkFeatureAvailability.jump {
-                Text(label("Springen geblokkeerd: ondergrond en botsingen nog niet gereed.",
-                           "Jumping blocked: terrain and collision are not ready."))
-                    .font(.caption).foregroundStyle(.secondary)
-            } else if indoors {
-                Text(label("Springen is alleen buiten beschikbaar.",
-                           "Jumping is only available outdoors."))
-                    .font(.caption).foregroundStyle(.secondary)
-            }
+            .frame(width: movementPadWidth)
             HStack {
                 Text(label("Zoom", "Zoom")).font(.caption)
                 Slider(value: $zoom, in: 35...85)
                     .frame(width: 120)
                     .accessibilityLabel(label("Gezichtsveld", "Field of view"))
             }
-            Text(label("Pijltjes of WASD: lopen en draaien.",
-                       "Arrow keys or WASD: walk and turn."))
-                .font(.caption).foregroundStyle(.secondary)
-            Text(label("Houd de muisknop ingedrukt en sleep om rond te kijken.",
-                       "Hold and drag the mouse to look around."))
-                .font(.caption).foregroundStyle(.secondary)
             if let notice = walk.notice {
                 Text(notice).font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

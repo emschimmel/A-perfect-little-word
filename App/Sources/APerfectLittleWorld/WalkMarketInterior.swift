@@ -64,6 +64,7 @@ private struct WalkMarketScene: NSViewRepresentable {
         view.leaveMarket = leaveMarket
         view.apply(snapshot: snapshot, marketID: marketID, style: style,
                    fieldOfView: fieldOfView, commandVersion: walk.commandVersion,
+                   jumpVersion: walk.jumpVersion,
                    command: walk.command, inputEnabled: inputEnabled)
     }
 }
@@ -77,12 +78,14 @@ private final class WalkMarketSceneView: SCNView {
     private var pitch: CGFloat = 0
     private var obstacles: [WalkInteriorBounds] = []
     private var lastCommandVersion = -1
+    private let jumpAnimator = WalkJumpAnimator()
     private var inputEnabled = true
     private let heldKeys = WalkHeldKeys()
     private var lookDrag = WalkInteriorLookDrag()
 
     func apply(snapshot: WorldSnapshot, marketID: ID, style: VisualStyle, fieldOfView: Double,
-               commandVersion: Int, command: WalkModeState.Direction, inputEnabled: Bool) {
+               commandVersion: Int, jumpVersion: Int, command: WalkModeState.Direction,
+               inputEnabled: Bool) {
         let enableFocus = inputEnabled && !self.inputEnabled
         self.inputEnabled = inputEnabled
         if !inputEnabled { heldKeys.stop(); lookDrag.cancel() }
@@ -114,6 +117,12 @@ private final class WalkMarketSceneView: SCNView {
             }
         }
         scene?.isPaused = snapshot.isPaused
+        jumpAnimator.update(
+            version: jumpVersion,
+            inputEnabled: inputEnabled,
+            canJump: inputEnabled,
+            onFrame: { [weak self] in self?.applyCamera() }
+        )
         if enableFocus { window?.makeFirstResponder(self) }
         pointOfView?.camera?.fieldOfView = CGFloat(min(85, max(35, fieldOfView)))
         guard commandVersion != lastCommandVersion else { return }
@@ -141,25 +150,25 @@ private final class WalkMarketSceneView: SCNView {
         for i in -9...9 {
             let z = CGFloat(i) * 0.5
             shrub(x: -7.3, z: z)
-            shrub(x: 7.3, z: z)
+            if abs(z) > 1.0 { shrub(x: 7.3, z: z) }
         }
         let gate = SCNNode()
         gate.name = "walkMarketExit"
-        gate.position = SCNVector3(0, 0, 4.75)
+        gate.position = SCNVector3(7.3, 0, 0)
+        gate.eulerAngles.y = .pi / 2
         root.addChildNode(gate)
-        func rail(width: CGFloat, height: CGFloat, x: CGFloat, y: CGFloat) {
-            let node = SCNNode(geometry: SCNBox(width: width, height: height, length: 0.1, chamferRadius: 0.02))
-            node.position = SCNVector3(x, y, 0)
+        func rail(width: CGFloat, height: CGFloat, length: CGFloat,
+                  x: CGFloat, y: CGFloat, z: CGFloat) {
+            let node = SCNNode(geometry: SCNBox(width: width, height: height, length: length, chamferRadius: 0.02))
+            node.position = SCNVector3(x, y, z)
             node.geometry?.firstMaterial?.diffuse.contents = Palette.color("#9b7049")
             gate.addChildNode(node)
         }
-        for x: CGFloat in [-0.62, -0.31, 0, 0.31, 0.62] {
-            rail(width: 0.09, height: 1.7, x: x, y: 0.85)
+        for x: CGFloat in [-0.72, 0.72] {
+            rail(width: 0.12, height: 2, length: 0.12, x: x, y: 1, z: 0)
         }
-        for y: CGFloat in [0.3, 0.9] {
-            rail(width: 1.4, height: 0.09, x: 0, y: y)
-        }
-        rail(width: 1.4, height: 0.28, x: 0, y: 1.53)
+        rail(width: 1.56, height: 0.12, length: 0.12, x: 0, y: 2, z: 0)
+        rail(width: 0.1, height: 1.1, length: 1.35, x: -0.66, y: 0.58, z: -0.65)
     }
 
     private func step(_ direction: WalkModeState.Direction, elapsedSeconds: TimeInterval) {
@@ -183,7 +192,7 @@ private final class WalkMarketSceneView: SCNView {
     }
 
     private func applyCamera() {
-        pointOfView?.position = position
+        pointOfView?.position = SCNVector3(position.x, position.y + jumpAnimator.offset, position.z)
         pointOfView?.eulerAngles = SCNVector3(pitch, yaw, 0)
     }
 

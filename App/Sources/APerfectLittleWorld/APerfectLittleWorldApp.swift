@@ -1378,7 +1378,7 @@ struct ContentView: View {
                     return controller.visitorGatheringWorkSkills(residentID: id, expectedGeneration: generation)
                 }),
             giftItems: {
-                guard telephone == nil, generation == controller.gameGeneration, walk.isActive,
+                guard generation == controller.gameGeneration, walk.isActive,
                       controller.visitorCommerceAvailable else { return [] }
                 return controller.visitorInventory ?? []
             },
@@ -1416,9 +1416,6 @@ struct ContentView: View {
                 case .none:
                     return .init(clockResumed: true, order: .notRequested)
                 case .some(.giveItem(let itemID)):
-                    guard telephone == nil else {
-                        return .init(clockResumed: true, order: .unavailable)
-                    }
                     let result = controller.visitorGive(itemID: itemID, residentID: id,
                                                         expectedGeneration: generation,
                                                         currentResidentID: { walkConversationResidentID })

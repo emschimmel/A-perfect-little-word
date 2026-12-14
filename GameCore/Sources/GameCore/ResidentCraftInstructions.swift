@@ -162,7 +162,8 @@ extension GameEngine {
         }
         let old = person.job
         if let old, !old.finished,
-           ![.craftWood, .craftIron, .craftStone].contains(old.kind), old.kind.objectKind == nil {
+           ![.craftWood, .craftIron, .craftStone].contains(old.kind), old.kind.objectKind == nil,
+           !canInterruptUnstartedResidentWork(person, job: old) {
             return .failure(.unsupportedInterruption)
         }
         let start = person.position ?? world.houses[h].position

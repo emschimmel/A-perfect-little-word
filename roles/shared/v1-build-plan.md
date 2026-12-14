@@ -157,8 +157,9 @@ save roots. Never delete or overwrite the user's games to prepare a review.
   validate the selected adult, booth and current game before connecting.
   Selection is connected and has focused checks; live interaction remains.
 - [ ] 🟡 Reuse the existing conversation lifecycle and cancellation/error
-  handling. Connected with remote gifts disabled; live close and pause paths
-  remain to be checked.
+  handling. Phone conversations now expose the visitor inventory and submit
+  selected gifts through the same engine path as in-person conversations; live
+  close and pause paths remain to be checked.
 - [ ] 🟡 A successfully connected living adult now holds and moves a mobile
   phone on their existing outdoor or garden map figure during the call; no
   child or unlocated resident is fabricated. Indoor calls use a separate
@@ -517,9 +518,11 @@ Walk mode:
   The school bell now has two-second ring/reaction timing, a fresh actual-teacher
   presence boundary, generation/context guards, transform cleanup and continuity
   across scene refreshes covered by focused App tests; running-window acceptance remains open. Swimming and
-  recessed water remain unimplemented. Third-person view and jumping have disabled
-  groundwork: camera occlusion, terrain and collision are not ready, so the
-  controls cannot yet be used. Exits, indoor person selection, playground use
+  recessed water remain unimplemented. Third-person view and jumping are
+  available but still need camera, terrain, collision and running-window
+  verification. Indoor jump animation is connected to the building, castle and
+  market scenes; the app builds, but the animation still needs window
+  verification. Exits, indoor person selection, playground use
   and the requested building materials need fixes or verification. Shared
   workplace and coop interiors, including the added walk-mode walls, and the
   four exterior facades now use wood, brick or iron-plate detailing as
@@ -632,23 +635,30 @@ another.
 - [ ] 🟡 Navigate the castle's actual room links via visible doors and stairs;
   do not click through walls or select an obscured door.
 - [ ] 🟡 Enter houses and navigate their available floors, doors and rooms;
-  first-person floors and garden are connected, pending window checks.
+  first-person floors and garden are connected. Ground-floor doors now align
+  with openings in the cutaway wall; the app builds, but window verification
+  remains.
 - [ ] 🟡 Enter school and navigate classrooms, floors and exits; first-person
-  floors and the schoolyard are connected. The user reported flicker and
-  nonworking stairs and doors; subsequent camera and door changes need a
-  running-window check.
+  floors and the schoolyard are connected. Ground-floor doors now align with
+  openings in the cutaway wall; the app builds, but the user reported flicker
+  and nonworking stairs and doors, so camera, door placement and navigation
+  still need a running-window check.
 - [ ] 🟡 Enter gathering offices and navigate their available rooms and exits;
-  connected to the existing interior scenes, pending window checks.
+  connected to the existing interior scenes. The exit now aligns with the wall
+  opening; the app builds, but window checks remain.
 - [ ] 🟡 Enter workshops and navigate their available rooms and exits;
-  connected to the existing interior scenes, pending window checks.
+  connected to the existing interior scenes. The exit now aligns with the wall
+  opening; the app builds, but window checks remain.
 - [ ] 🟡 Enter plant and animal farms and navigate their available areas;
-  pasture and barn transitions are connected, pending window checks.
+  pasture and barn transitions are connected. The barn exit now aligns with
+  the wall opening; the app builds, but window checks remain.
 - [ ] 🟡 Enter chicken coops and navigate their available areas and exits;
   the user entered a coop but reported flicker. Subsequent camera changes
   need a running-window check.
 - [ ] 🟡 Enter markets and reach their actual stands; the first-person market
-  and reachable stand selection are connected. The user reported flicker;
-  subsequent camera changes and stand access need a running-window check.
+  and reachable stand selection are connected. The exit is now on an adjacent
+  side with an open, clickable gate; the user reported flicker, so gate access,
+  camera changes and stand access need a running-window check. The app builds.
 - [ ] 🟡 Return to the parked outdoor visitor position; floor and barn
   transitions select a free interior position. Check entrances, collisions and
   scene changes in the running app.
@@ -668,6 +678,9 @@ another.
 - [ ] 🟡 Supply varied offline example exchanges when no usable model is present.
 - [ ] 🟡 Stop after five exchanges or Bye; close the conversation and resume
   time even if it was paused before opening (D-532/D-533).
+- [ ] 🟡 Make selected resident work instructions reliably take effect. The
+  engine can now replace supported unstarted work without discarding completed
+  output. Other interruptions and the required autonomous fallback remain open.
 - [ ] 🟡 Cancel pending text generation on dismissal; a late response must not
   reopen the conversation or change game state.
 - [ ] 🟡 Allow deliberate configuration of a locally installed compatible
@@ -686,18 +699,12 @@ another.
   until the conversation closes and time resumes.
 - [ ] 🟡 Implement sending a resident home for all applicable states; the
   existing engine method covers only a restricted daytime subset.
-- [ ] 🟡 Offer and validate a limited set of gathering work choices using
-  existing skills, workplace capacity, known objects and routes; late orders
-  now persist, defer until 07:00 after next-day autonomous assignment, and
-  retain autonomous assignment when the requested gathering task is no longer
-  viable. The order can replace a morning workplace journey without resetting
-  the resident's position; any newly reserved autonomous craft input and nails
-  are returned. Other work types and impossible-order alternatives are not
-  implemented.
-  A same-resource gathering interruption can now preserve output already
-  earned earlier that day; focused engine coverage passes, including save/load
-  across the overnight rollover. Other interruptions and autonomous
-  alternatives remain incomplete.
+- [ ] 🟡 Offer all available work types only where a matching workplace has
+  a free worker slot, show the resident's skill level, and treat unstarted
+  daily assignments as non-occupying; other residents choose remaining tasks
+  when a divine order takes a slot (D-586/D-587). Existing options still cover
+  only gathering and crafting; they apply skill, material, time and route
+  checks that D-586 removes.
 - [ ] 🟡 Interrupt an existing journey safely, including a resident partway
   along an edge and delayed movement; the limited go-home engine action covers
   some cases, but general work instructions are still missing.
@@ -715,23 +722,25 @@ another.
 - [ ] 🟡 Allow an instruction to cause a late dinner without treating the
   resident as absent without excuse; the limited go-home engine action supports
   delayed arrival and has focused coverage, but other instructions remain.
-- [ ] ⬜ For an impossible order, interrupt the current activity and select an
-  alternative through existing autonomous choices (D-527–D-530/D-580).
-- [ ] ⬜ Tell the player why the requested task could not be done and which
-  actual alternative the resident selected.
-- [ ] 🟡 Connect go-home and currently eligible gathering/craft controls to the
-  conversation, with engine results, snapshot publication, persistence and
-  truthful failure feedback; late gathering/craft instructions now report
-  their deferral to the player and are applied at 07:00. Craft-order feedback
-  and reservation failures are localized. Unsupported and impossible-order
-  alternatives remain open.
+- [ ] 🟡 Apply a divine work order immediately, travel to its available
+  workplace, continue through the correct 18:00 cutoff, finish a unit already
+  started (or start and finish one if travel arrives after cutoff), and return
+  home to sleep when required material runs out; prorate daily output to actual
+  work minutes (D-586–D-588). The current
+  partial gathering/craft APIs do not implement this order lifecycle or all
+  work types.
+- [ ] ⬜ Tell the player when material shortage prevents the order and confirm
+  that the resident returns home to sleep; autonomous choice resumes after
+  breakfast (D-586).
+- [ ] 🟡 Connect go-home and work-order controls to the conversation, with
+  engine results, snapshot publication, persistence and truthful feedback.
+  Current gathering/craft controls still defer late instructions and reject
+  unsupported work types, contrary to D-586.
 - [ ] ⬜ For interrupted resident crafting, return all reserved raw input and
-  nails without partial output; for impossible same-day craft/construction,
-  require one complete task at its normal duration plus required travel time
-  (D-582/D-584; resident crafting takes 60 in-game work minutes), then use the
-  autonomous alternative (D-579/D-580). Craft refunds and order execution are
-  wired; safe autonomous alternatives for impossible orders and construction
-  orders remain incomplete.
+  nails without partial output (D-579); resident craft units take 60 in-game
+  work minutes (D-584). Divine orders no longer defer for an impossible
+  same-day completion; material shortage sends the resident home (D-586).
+  Existing craft refunds remain, but the order execution path is incomplete.
 - [ ] ⬜ Verify instructions around midnight, meals, game over, resident death,
   missing workplaces, unreachable destinations and persistence failures.
 

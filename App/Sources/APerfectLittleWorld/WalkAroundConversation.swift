@@ -269,6 +269,8 @@ struct WalkAroundConversationView: View {
 
     private var instructionControls: some View {
         let giftChoices = Dictionary(grouping: session.backend.giftItems(), by: \.kind)
+        let residentID = session.resident?.id ?? 0
+        let availableWorkSkills = session.backend.capabilities.availableWorkSkills(residentID)
         return VStack(alignment: .leading, spacing: 8) {
             Text(text("Instructies", "Instructions")).font(.headline)
             Text(text("Een gekozen instructie wordt pas bij het sluiten doorgegeven.",
@@ -278,13 +280,13 @@ struct WalkAroundConversationView: View {
                 Button(text("Ga naar huis", "Go home")) { session.order = .goHome }
                     .disabled(!session.backend.capabilities.canGoHome(session.resident?.id ?? 0))
                 Menu(text("Ga werken als…", "Work as…")) {
-                    ForEach(Skill.allCases, id: \.self) { skill in
-                        Button(skillLabel(skill)) { session.order = .work(skill: skill) }
-                            .disabled(!session.backend.capabilities.availableWorkSkills(
-                                session.resident?.id ?? 0).contains(skill))
+                    ForEach(Skill.allCases.filter { availableWorkSkills.contains($0) }, id: \.self) { skill in
+                        Button("\(skillLabel(skill)) · \(skillLevelLabel(skill))") {
+                            session.order = .work(skill: skill)
+                        }
                     }
                 }
-                .disabled(session.resident == nil)
+                .disabled(session.resident == nil || availableWorkSkills.isEmpty)
                 Menu(text("Geef een voorwerp", "Give an item")) {
                     ForEach(VisitorItemKind.allCases, id: \.self) { kind in
                         if let items = giftChoices[kind], let item = items.first {
@@ -347,7 +349,8 @@ struct WalkAroundConversationView: View {
     private func orderLabel(_ order: WalkAroundConversationBackend.Order) -> String {
         switch order {
         case .goHome: return text("Ga naar huis", "Go home")
-        case let .work(skill): return "\(text("Werk", "Work")): \(skillLabel(skill))"
+        case let .work(skill):
+            return "\(text("Werk", "Work")): \(skillLabel(skill)) · \(skillLevelLabel(skill))"
         case .giveItem(let itemID):
             let label = text("Geef een voorwerp", "Give an item")
             guard let item = session.backend.giftItems().first(where: { $0.id == itemID }) else { return label }
@@ -382,5 +385,10 @@ struct WalkAroundConversationView: View {
         case (.trading, .en): return "Trading"
         case (.teaching, .en): return "Teaching"
         }
+    }
+
+    private func skillLevelLabel(_ skill: Skill) -> String {
+        let level = session.resident?.skills.first(where: { $0.skill == skill })?.level ?? 0
+        return text("Niveau \(level)", "Level \(level)")
     }
 }

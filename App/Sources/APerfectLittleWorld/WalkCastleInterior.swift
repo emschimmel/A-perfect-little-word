@@ -28,7 +28,8 @@ struct WalkCastleInteriorScene: NSViewRepresentable {
         view.apply(snapshot: snapshot, style: style, room: room, showingStable: showingStable,
                    showingCourtyard: showingCourtyard, roomTitle: roomTitle,
                    commandVersion: walk.commandVersion,
-                   command: walk.command, fieldOfView: fieldOfView, inputEnabled: inputEnabled)
+                   command: walk.command, jumpVersion: walk.jumpVersion,
+                   fieldOfView: fieldOfView, inputEnabled: inputEnabled)
         return view
     }
 
@@ -38,7 +39,8 @@ struct WalkCastleInteriorScene: NSViewRepresentable {
         view.apply(snapshot: snapshot, style: style, room: room, showingStable: showingStable,
                    showingCourtyard: showingCourtyard, roomTitle: roomTitle,
                    commandVersion: walk.commandVersion,
-                   command: walk.command, fieldOfView: fieldOfView, inputEnabled: inputEnabled)
+                   command: walk.command, jumpVersion: walk.jumpVersion,
+                   fieldOfView: fieldOfView, inputEnabled: inputEnabled)
     }
 }
 
@@ -49,6 +51,7 @@ final class WalkCastleInteriorSceneView: SCNView {
     private var sceneFingerprint: WalkSceneFingerprint?
     private var currentPlace: CastlePlace?
     private var lastCommandVersion = -1
+    private let jumpAnimator = WalkJumpAnimator()
     private var position = SCNVector3(0, 1.58, 2.45)
     private var yaw: CGFloat = 0
     private var pitch: CGFloat = 0
@@ -59,7 +62,7 @@ final class WalkCastleInteriorSceneView: SCNView {
 
     func apply(snapshot: WorldSnapshot, style: VisualStyle, room: CastleRoom, showingStable: Bool = false,
                showingCourtyard: Bool = false, roomTitle: String,
-               commandVersion: Int, command: WalkModeState.Direction, fieldOfView: Double,
+               commandVersion: Int, command: WalkModeState.Direction, jumpVersion: Int, fieldOfView: Double,
                inputEnabled: Bool) {
         let restoreFocus = inputEnabled && !self.inputEnabled
         self.inputEnabled = inputEnabled
@@ -90,6 +93,7 @@ final class WalkCastleInteriorSceneView: SCNView {
 
             if sameRoom, let previousPosition {
                 position = previousPosition
+                position.y -= jumpAnimator.offset
                 yaw = previousYaw
             } else {
                 // This is the transient visitor camera, not a resident position.
@@ -110,6 +114,12 @@ final class WalkCastleInteriorSceneView: SCNView {
         }
 
         scene?.isPaused = snapshot.isPaused
+        jumpAnimator.update(
+            version: jumpVersion,
+            inputEnabled: inputEnabled,
+            canJump: inputEnabled,
+            onFrame: { [weak self] in self?.applyCamera() }
+        )
         if restoreFocus { window?.makeFirstResponder(self) }
         pointOfView?.camera?.fieldOfView = CGFloat(min(85, max(35, fieldOfView)))
         guard commandVersion != lastCommandVersion else { return }
@@ -146,7 +156,7 @@ final class WalkCastleInteriorSceneView: SCNView {
 
     private func applyCamera() {
         guard let camera = pointOfView else { return }
-        camera.position = position
+        camera.position = SCNVector3(position.x, position.y + jumpAnimator.offset, position.z)
         camera.eulerAngles = SCNVector3(pitch, yaw, 0)
     }
 
