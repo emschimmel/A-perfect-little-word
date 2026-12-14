@@ -2,26 +2,33 @@
 
 ## Progress
 
-Completed checklist items are removed from the active tasks below; counts retain
-the original checklist totals. Partly implemented or unverified items do not
-count as complete.
+Percentages count checklist items completed before finished items were removed;
+they measure task count, not effort. Partly implemented or unverified items do
+not count as complete. Walk mode has 78 remaining items: 59 partly built or
+awaiting verification, and 19 not started.
 
 | Area | Complete | Progress |
 |---|---:|---:|
-| Royal carriage and stable | 2/9 | 22% |
+| Royal carriage and stable | 2/8 | 25% |
 | Immigration | 5/9 | 56% |
 | Telephone booths | 1/6 | 17% |
 | Walk mode — requirements | 5/7 | 71% |
 | Walk mode — visitor settings | 2/5 | 40% |
 | Walk mode — outdoor movement | 5/14 | 36% |
 | Walk mode — interiors | 0/14 | 0% |
-| Walk mode — resident conversations | 0/11 | 0% |
-| Walk mode — instructions | 0/13 | 0% |
+| Walk mode — resident conversations | 0/12 | 0% |
+| Walk mode — instructions | 0/14 | 0% |
 | Walk mode — market and inventory | 0/11 | 0% |
-| Walk mode — animal/playground interactions | 2/7 | 29% |
-| Walk mode — integration and acceptance | 1/9 | 11% |
-| **Walk mode total** | **15/91** | **16%** |
-| **Overall** | **23/115** | **20%** |
+| Walk mode — animal/playground interactions | 2/8 | 25% |
+| Walk mode — integration and acceptance | 2/9 | 22% |
+| **Walk mode total** | **16/94** | **17%** |
+| **Overall** | **24/117** | **21%** |
+
+Largest remaining work: finish resident work orders and safe interruptions;
+make indoor navigation reliable (doors, stairs, collision and flicker); complete
+conversation/model fallback behavior; then verify the integrated feature,
+save/reload and game-switch paths. Market, inventory and several interactions
+are already connected, but still need end-to-end checks.
 
 ## Current focus
 
@@ -545,6 +552,10 @@ another.
 
 #### 8. Animal and playground interactions
 
+- [ ] 🟡 Play brief, low-volume cat, chicken and mouse cues on animal clicks in
+  map and walk interactions; the general sound setting mutes these and school
+  bells immediately and persists across relaunch/new games. Build and
+  preference tests pass; verify loudness, audibility and mute behavior in app.
 - [ ] 🟡 Select actual nearby cats, mice, chickens and wildlife without hitting
   an animal behind another object or inventing an animal; connected, pending
   window checks.

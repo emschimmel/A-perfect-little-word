@@ -48,6 +48,7 @@ struct WalkBuildingInterior: View {
         WalkBuildingScene(snapshot: snapshot, buildingID: buildingID, isHouse: isHouse,
                           isSchool: isSchool, floor: floor, barn: barn, style: style,
                           fieldOfView: fieldOfView, inputEnabled: inputEnabled, language: language,
+                          audio: preferences.audio,
                           appearance: preferences.walkInteractionAppearance,
                           craftingPresentationAvailable: craftingAvailable,
                           classroomTitle: { preferences.text($0) }, walk: walk,
@@ -249,6 +250,7 @@ private struct WalkBuildingScene: NSViewRepresentable {
     let fieldOfView: Double
     let inputEnabled: Bool
     let language: Preferences.Language
+    let audio: GameAudio
     let appearance: WalkInteractionAppearance
     let craftingPresentationAvailable: Bool
     let classroomTitle: (String) -> String
@@ -271,6 +273,7 @@ private struct WalkBuildingScene: NSViewRepresentable {
         view.unavailable = unavailable
         view.beginInteraction = beginInteraction
         view.beginSchoolBell = beginSchoolBell
+        view.audio = audio
         view.visitorAppearance = appearance
         view.apply(snapshot: snapshot, buildingID: buildingID, isHouse: isHouse,
                    isSchool: isSchool, floor: floor, barn: barn, style: style,
@@ -293,6 +296,7 @@ final class WalkBuildingSceneView: SCNView {
     var unavailable: (() -> Void)?
     var beginInteraction: (() -> (WorldSnapshot, () -> Void)?)?
     var beginSchoolBell: ((ID, WalkSchoolBell.Context) -> WalkSchoolBell.Session?)?
+    var audio: GameAudio?
     var visitorAppearance = WalkInteractionAppearance(skin: Palette.color("#c98e65"), clothes: Palette.color("#66819e"))
     private var sceneFingerprint: WalkSceneFingerprint?
     private var previousFloor: Int?
@@ -312,7 +316,7 @@ final class WalkBuildingSceneView: SCNView {
     private var interactionTimer: Timer?
     private var schoolBellRun: WalkSchoolBellRun?
     private var schoolBellTimer: Timer?
-    private let schoolBellAudio = SchoolBellAudio()
+    private var schoolBellPlaybackID: UUID?
     private var releaseInteraction: (() -> Void)?
     private var interactionSnapshot: WorldSnapshot?
     private var residentContext: (buildingID: ID, isHouse: Bool, isSchool: Bool, floor: Int, barn: Bool)?
@@ -630,6 +634,7 @@ final class WalkBuildingSceneView: SCNView {
             heldKeys.stop()
             if interaction.begin(target, snapshot: pausedSnapshot, root: root,
                                  now: ProcessInfo.processInfo.systemUptime) {
+                if case .animal(_, let kind) = target { audio?.playAnimalClick(kind) }
                 interactionSnapshot = pausedSnapshot
                 releaseInteraction = release
                 interactionTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
@@ -901,7 +906,7 @@ final class WalkBuildingSceneView: SCNView {
             return
         }
         schoolBellRun = run
-        schoolBellAudio.play()
+        schoolBellPlaybackID = audio?.play(.schoolBell)
         heldKeys.stop()
         lookDrag.cancel()
         let timer = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
@@ -919,7 +924,8 @@ final class WalkBuildingSceneView: SCNView {
     func finishSchoolBell(cancel: Bool = true) {
         schoolBellTimer?.invalidate()
         schoolBellTimer = nil
-        schoolBellAudio.stop()
+        if cancel { audio?.stop(schoolBellPlaybackID) }
+        schoolBellPlaybackID = nil
         let run = schoolBellRun
         schoolBellRun = nil
         if cancel { run?.cancel() }

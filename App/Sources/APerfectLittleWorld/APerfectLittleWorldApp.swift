@@ -422,7 +422,7 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 8) {
             villageStockStrip
             ZStack(alignment: .topTrailing) {
-                MapScene(snapshot: snapshot, style: visualStyle, selection: $selection,
+                MapScene(snapshot: snapshot, style: visualStyle, preferences: preferences, selection: $selection,
                          zoom: $mapZoom, rotation: $mapRotation, lowAngle: mapLowAngle,
                          resetVersion: mapResetVersion, panCommand: mapPan,
                          onManualPan: stopFollowing,
@@ -1756,6 +1756,12 @@ struct SettingsSheet: View {
                             Text(language.displayName).tag(language)
                         }
                     }.labelsHidden().frame(width: 200, alignment: .leading)
+                }
+                GridRow {
+                    Text(preferences.text("Geluidseffecten"))
+                    Toggle(preferences.text("Geluidseffecten"), isOn: $preferences.soundsEnabled)
+                        .labelsHidden()
+                        .help(preferences.text("Speel korte geluidseffecten af bij de schoolbel en dierinteracties."))
                 }
             }
         }

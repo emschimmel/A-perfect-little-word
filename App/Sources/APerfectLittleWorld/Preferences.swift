@@ -29,6 +29,13 @@ final class Preferences: ObservableObject {
     enum VisitorClothes: String, CaseIterable { case blue, green, red, purple, brown }
     private let defaults: UserDefaults
     @Published var language: Language { didSet { defaults.set(language.rawValue, forKey: "language") } }
+    let audio = GameAudio()
+    @Published var soundsEnabled: Bool {
+        didSet {
+            defaults.set(soundsEnabled, forKey: "soundsEnabled")
+            audio.setEnabled(soundsEnabled)
+        }
+    }
     @Published private(set) var visitorName: String
     @Published var visitorSex: VisitorSex { didSet { persistVisitorProfileChange() } }
     @Published var visitorSkin: VisitorSkin { didSet { persistVisitorProfileChange() } }
@@ -77,6 +84,7 @@ final class Preferences: ObservableObject {
             ?? availableLanguages.first { $0.rawValue == "en" }
             ?? availableLanguages.first
             ?? .en
+        soundsEnabled = defaults.object(forKey: "soundsEnabled") as? Bool ?? true
         let savedVisitorName = defaults.string(forKey: "visitorName") ?? ""
         visitorName = !savedVisitorName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && savedVisitorName.count <= 20
             ? savedVisitorName : "Alex"
@@ -90,6 +98,7 @@ final class Preferences: ObservableObject {
         localDialogueModel = defaults.string(forKey: "localDialogueModel") ?? ""
         disabled = Set(defaults.stringArray(forKey: "eventDisabled") ?? [])
         overrides = defaults.dictionary(forKey: "eventSeverity") as? [String: String] ?? [:]
+        audio.setEnabled(soundsEnabled)
         // Keeps the settings picker in step when the walk controls or V key switch perspective.
         perspectiveObserver = NotificationCenter.default.addObserver(
             forName: .walkPerspectiveChanged, object: defaults, queue: .main) { [weak self] _ in

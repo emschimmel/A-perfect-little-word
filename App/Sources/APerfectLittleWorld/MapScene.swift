@@ -25,6 +25,7 @@ enum WalkCastleEntryFailure {
 struct MapScene: NSViewRepresentable {
     let snapshot: WorldSnapshot
     let style: VisualStyle
+    @ObservedObject var preferences: Preferences
     @Binding var selection: String?
     @Binding var zoom: Double
     @Binding var rotation: Double
@@ -61,6 +62,7 @@ struct MapScene: NSViewRepresentable {
         view.allowsCameraControl = false
         view.isPlaying = true
         view.antialiasingMode = .multisampling4X
+        view.audio = preferences.audio
         view.onSelect = { selection = $0 }
         view.onZoom = { zoom = $0 }
         view.onRotation = { rotation = $0 }
@@ -95,6 +97,7 @@ struct MapScene: NSViewRepresentable {
 
     func updateNSView(_ view: MapSceneView, context: Context) {
         view.onSelect = { selection = $0 }
+        view.audio = preferences.audio
         view.onZoom = { zoom = $0 }
         view.onRotation = { rotation = $0 }
         view.onManualPan = onManualPan
@@ -147,6 +150,7 @@ struct MapPanCommand {
 
 final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     var onSelect: ((String?) -> Void)?
+    var audio: GameAudio?
     var onZoom: ((Double) -> Void)?
     var onRotation: ((Double) -> Void)?
     var onManualPan: (() -> Void)?
@@ -176,7 +180,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     private var interactionSnapshot: WorldSnapshot?
     private var schoolBellRun: WalkSchoolBellRun?
     private var schoolBellTimer: Timer?
-    private let schoolBellAudio = SchoolBellAudio()
+    private var schoolBellPlaybackID: UUID?
     private var interactionTelephoneBooths: [TelephoneBoothPosition] = []
     private var castleBuildingID: ID?
     private var castleBridge: DrawbridgeState = .closed
@@ -876,6 +880,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                let (pausedSnapshot, release) = beginWalkInteraction?() {
                 if walkInteraction.begin(target, snapshot: pausedSnapshot, root: root,
                                          now: ProcessInfo.processInfo.systemUptime) {
+                    if case .animal(_, let kind) = target { audio?.playAnimalClick(kind) }
                     cancelWalkJump()
                     releaseInteraction = release
                     interactionSnapshot = pausedSnapshot
@@ -974,6 +979,12 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         for hit in hits {
             var node: SCNNode? = hit.node
             while let current = node {
+                if let name = current.name, name.hasPrefix("animalID:"),
+                   let id = ID(name.dropFirst("animalID:".count)),
+                   let animal = interactionSnapshot?.animals.first(where: { $0.id == id }) {
+                    audio?.playAnimalClick(animal.kind)
+                    return
+                }
                 // A villager in front of a building must not open that building.
                 if current.name?.hasPrefix("mapFigure:") == true { return }
                 if let name = current.name, name.hasPrefix("select:") {
@@ -1426,7 +1437,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             return
         }
         schoolBellRun = run
-        schoolBellAudio.play()
+        schoolBellPlaybackID = audio?.play(.schoolBell)
         heldKeys.stop()
         cancelWalkJump()
         let timer = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
@@ -1444,7 +1455,8 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     func finishWalkSchoolBell(cancel: Bool = true) {
         schoolBellTimer?.invalidate()
         schoolBellTimer = nil
-        schoolBellAudio.stop()
+        if cancel { audio?.stop(schoolBellPlaybackID) }
+        schoolBellPlaybackID = nil
         let run = schoolBellRun
         schoolBellRun = nil
         if cancel { run?.cancel() }

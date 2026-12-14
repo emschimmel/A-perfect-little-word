@@ -139,6 +139,8 @@
 "Event type" = "イベントの種類";
 "Ga naar huis" = "帰宅";
 "Ga werken als…" = "次の仕事をする…";
+"Geluidseffecten" = "効果音";
+"Speel korte geluidseffecten af bij de schoolbel en dierinteracties." = "学校の鐘や動物とのふれあいで短い効果音を再生します。";
 "Gastenkamer" = "客室";
 "Gebeurtenis" = "イベント";
 "Gebeurtenissen" = "イベント";

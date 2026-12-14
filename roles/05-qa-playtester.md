@@ -13,6 +13,8 @@
 - Open settings and confirm saved games is selected first; switch away and back,
   then close settings and confirm the clock resumes as before. Check aligned
   general-setting rows and the seven strictness explanations in both languages.
+  Disable sound effects, confirm the preference survives relaunch and new-game
+  setup, and verify school-bell and animal-click audio both stop immediately.
 - Change general and household risk levels and check the explanatory percentage
   represents the setting, not a probability.
 - Edit the village name: clicking outside or pressing Escape discards the draft,
@@ -108,6 +110,7 @@ bundles and do not create an isolated demo or save root.
 | Interiors | Approach and enter each building type in first person; check walls, room openings, stairs, house garden, schoolyard and the animal-farm barn in both directions. Check camera placement and return to the same outdoor position, including after scene refresh; ordinary clock, pause and route-progress updates must not rebuild or flash the interior. Converse only with residents actually present; illustrative room placement must be clear. | ⬜ Window check |
 | Market and backpack | Approach a market, enter, reach a stall and buy actual goods with visitor funds; check seller and stock changes, closed or changed offers, and give a selected item to an actual resident, including closing by clicking outside. The backpack appears only while nonempty; save and reload without duplicating goods. Check game switches and save errors. | 🟡 Focused App integration tests cover purchases, stock exhaustion, stale offers, gift deposit, save/reload, legacy inventory initialization, context changes and game switching. Window interaction and save-error checks remain. |
 | Animal and playground interactions | Each supported interaction pauses time and shows the appropriate roughly two-second animation; check the clock and the actual target before and after it. Repeat when already paused, with an occluding object, and while exiting, changing tabs or switching games. The previous game's pause state must not affect a different game. | ⬜ Window check |
+| Sound effects | Click cats, chickens and mice on the map and in supported walk interactions; each gets one quiet, brief, type-appropriate cue without rapid repeats. The general sound toggle persists across relaunch/new game and silences animal cues and all school-bell cues, including automatic school start/end. | ⬜ Window/audio check |
 | Local dialogue | Check a working local model and separately missing, incompatible and resource-constrained model cases. No runtime network is used; failures use example phrases. Assess responsiveness and Dutch quality on the 4 GB machine before claiming it fits. | ⬜ Not verified |
 
 ## Front-end regression checks
