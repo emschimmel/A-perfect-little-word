@@ -50,12 +50,12 @@ launched in this round):**
 
 | # | Priority | Status |
 |---|----------|--------|
-| 1 | Road appearance | Wider sidewalks, streetlights, pedestrian route projection, booths and park-count changes pass the 45-test App suite and release build; integrated-window visual check remains |
+| 1 | Road appearance | Wider sidewalks, streetlights including all four central-square corners, pedestrian route projection, booths and park-count changes have focused App coverage; integrated-window and night-illumination checks remain |
 | 2 | Carriage | Queen visits, legacy-trip compatibility, market trips and road routing pass focused GameCore/App tests; running-window checks remain |
 | 2 | Stable | v27 supplies carriage and stable state; snapshot-driven stable and courtyard navigation have focused tests. Keeper hours are decided by D-552; running-window visual check remains. |
 | 3 | Telephone booths | Booths, selection, call lifecycle, outdoor phone pose done; indoor pose and stable placement open |
 | 3 | Immigration | Per-game switch, day-boundary arrivals, family/workplace placement and v28 contract implemented; focused tests and app build pass; full-suite and running-window checks remain |
-| 4 | Walk mode | Open implementation and acceptance work: resident instructions, physical navigation, school bell and running-window checks |
+| 4 | Walk mode | Open implementation and acceptance work: resident instructions and physical navigation; school-bell running-window acceptance remains open after focused App checks |
 | 5 | Other bugs | Open |
 
 Open test blocker: the last full GameCore run, before the focused visitor-action
@@ -493,8 +493,10 @@ Walk mode:
   live interaction and save recovery need checks. Engine-side crafting batches,
   level snapshots and a workbench panel are integrated in progress; tests and
   live interaction/persistence checks remain.
-  The school bell/teacher reaction, swimming and recessed
-  water remain unimplemented. Third-person view and jumping have disabled
+  The school bell now has two-second ring/reaction timing, a fresh actual-teacher
+  presence boundary, generation/context guards, transform cleanup and continuity
+  across scene refreshes covered by focused App tests; running-window acceptance remains open. Swimming and
+  recessed water remain unimplemented. Third-person view and jumping have disabled
   groundwork: camera occlusion, terrain and collision are not ready, so the
   controls cannot yet be used. Exits, indoor person selection, playground use
   and the requested building materials need fixes or verification. Shared

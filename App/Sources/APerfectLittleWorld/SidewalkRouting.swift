@@ -14,10 +14,9 @@ enum StreetLampLayout {
 
     static func positions(in snapshot: WorldSnapshot) -> [SidewalkLocation] {
         let requested = (snapshot.houses.count + snapshot.buildings.count + 2) / 3
-        guard requested > 0 else { return [] }
-
         let roads = Set(snapshot.roads)
         let squares = Set(snapshot.squareCells)
+        let squareLamps = squareCornerLamps(in: squares.intersection(roads))
         let candidates = snapshot.roads
             .sorted { $0.y == $1.y ? $0.x < $1.x : $0.y < $1.y }
             .filter { !squares.contains($0) }
@@ -30,8 +29,9 @@ enum StreetLampLayout {
                 }
             }
 
-        var selected: [SidewalkLocation] = []
-        while selected.count < requested {
+        var selected = squareLamps
+        let targetCount = max(requested, squareLamps.count)
+        while selected.count < targetCount {
             let remaining = candidates.filter { !selected.contains($0) }
             guard let next = remaining.max(by: { lhs, rhs in
                 func spacing(_ candidate: SidewalkLocation) -> Double {
@@ -51,6 +51,25 @@ enum StreetLampLayout {
             selected.append(next)
         }
         return selected
+    }
+
+    private static func squareCornerLamps(in cells: Set<GridPoint>) -> [SidewalkLocation] {
+        guard let minX = cells.map(\.x).min(), let maxX = cells.map(\.x).max(),
+              let minY = cells.map(\.y).min(), let maxY = cells.map(\.y).max(),
+              minX < maxX, minY < maxY else { return [] }
+
+        let corners = [
+            (minX, minY, -1, -1),
+            (maxX, minY, 1, -1),
+            (minX, maxY, -1, 1),
+            (maxX, maxY, 1, 1)
+        ]
+        let lamps: [SidewalkLocation] = corners.compactMap { corner in
+            let (x, y, offsetX, offsetY) = corner
+            guard let road = cells.first(where: { $0.x == x && $0.y == y }) else { return nil }
+            return SidewalkLocation(road: road, offsetX: offsetX, offsetY: offsetY)
+        }
+        return lamps.count == 4 ? lamps : []
     }
 }
 

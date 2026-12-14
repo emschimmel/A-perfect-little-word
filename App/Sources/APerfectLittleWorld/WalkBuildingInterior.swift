@@ -13,6 +13,7 @@ struct WalkBuildingInterior: View {
     @ObservedObject var walk: WalkModeState
     let selectResident: (ID, WalkInteriorSceneContext, @escaping () -> Bool) -> Void
     let beginInteraction: () -> (WorldSnapshot, () -> Void)?
+    let beginSchoolBell: (ID, WalkSchoolBell.Context) -> WalkSchoolBell.Session?
     let visitorInventory: [VisitorItem]?
     let craftingAvailable: Bool
     let startCrafting: (ID, VisitorCraftingProduct) -> Result<Void, WalkCraftingFailure>
@@ -48,7 +49,8 @@ struct WalkBuildingInterior: View {
                               walk.showNotice(dutch ? "Geen vrije plek in dit gebouw."
                                                     : "No free position in this building.")
                           },
-                          select: select, beginInteraction: beginInteraction)
+                          select: select, beginInteraction: beginInteraction,
+                          beginSchoolBell: beginSchoolBell)
             .overlay(alignment: .topLeading) {
                 if isHouse || isSchool {
                     Text(dutch ? "Kamerindeling en plaatsen zijn illustratief."
@@ -231,6 +233,7 @@ private struct WalkBuildingScene: NSViewRepresentable {
     let unavailable: () -> Void
     let select: (String) -> Void
     let beginInteraction: () -> (WorldSnapshot, () -> Void)?
+    let beginSchoolBell: (ID, WalkSchoolBell.Context) -> WalkSchoolBell.Session?
 
     func makeNSView(context: Context) -> WalkBuildingSceneView {
         let view = WalkBuildingSceneView()
@@ -244,6 +247,7 @@ private struct WalkBuildingScene: NSViewRepresentable {
         view.select = select
         view.unavailable = unavailable
         view.beginInteraction = beginInteraction
+        view.beginSchoolBell = beginSchoolBell
         view.visitorAppearance = appearance
         view.apply(snapshot: snapshot, buildingID: buildingID, isHouse: isHouse,
                    isSchool: isSchool, floor: floor, barn: barn, style: style,
@@ -254,6 +258,7 @@ private struct WalkBuildingScene: NSViewRepresentable {
 
     static func dismantleNSView(_ view: WalkBuildingSceneView, coordinator: ()) {
         view.finishInteraction()
+        view.finishSchoolBell()
     }
 }
 
@@ -261,6 +266,7 @@ final class WalkBuildingSceneView: SCNView {
     var select: ((String) -> Void)?
     var unavailable: (() -> Void)?
     var beginInteraction: (() -> (WorldSnapshot, () -> Void)?)?
+    var beginSchoolBell: ((ID, WalkSchoolBell.Context) -> WalkSchoolBell.Session?)?
     var visitorAppearance = WalkInteractionAppearance(skin: Palette.color("#c98e65"), clothes: Palette.color("#66819e"))
     private var sceneFingerprint: WalkSceneFingerprint?
     private var previousFloor: Int?
@@ -275,6 +281,8 @@ final class WalkBuildingSceneView: SCNView {
     private var lookDrag = WalkInteriorLookDrag()
     private let interaction = WalkInteraction()
     private var interactionTimer: Timer?
+    private var schoolBellRun: WalkSchoolBellRun?
+    private var schoolBellTimer: Timer?
     private var releaseInteraction: (() -> Void)?
     private var interactionSnapshot: WorldSnapshot?
     private var residentContext: (buildingID: ID, isHouse: Bool, isSchool: Bool, floor: Int, barn: Bool)?
@@ -288,7 +296,7 @@ final class WalkBuildingSceneView: SCNView {
                commandVersion: Int, command: WalkModeState.Direction) {
         let restoreFocus = inputEnabled && !self.inputEnabled
         self.inputEnabled = inputEnabled
-        if !inputEnabled { heldKeys.stop(); lookDrag.cancel(); finishInteraction() }
+        if !inputEnabled { heldKeys.stop(); lookDrag.cancel(); finishInteraction(); finishSchoolBell() }
         if interaction.target != nil && (floor != -1 || !snapshot.isPaused || snapshot.isGameOver) {
             finishInteraction()
         }
@@ -381,6 +389,16 @@ final class WalkBuildingSceneView: SCNView {
             }
             camera.eulerAngles = SCNVector3(pitch, yaw, 0)
             camera.camera?.fieldOfView = CGFloat(min(85, max(35, fieldOfView)))
+            if let schoolBellRun {
+                let bell = newScene.rootNode.childNode(withName: "schoolBell", recursively: true)
+                if let bell,
+                   schoolBellRun.rebind(schoolID: buildingID,
+                                        context: .interior(buildingID: buildingID, floor: floor),
+                                        root: newScene.rootNode, bell: bell) {
+                } else {
+                    finishSchoolBell()
+                }
+            }
             scene = newScene
             pointOfView = camera
             sceneFingerprint = fingerprint
@@ -401,7 +419,7 @@ final class WalkBuildingSceneView: SCNView {
     }
 
     private func step(_ direction: WalkModeState.Direction) {
-        guard inputEnabled, interaction.target == nil, seat == nil else { return }
+        guard inputEnabled, interaction.target == nil, schoolBellRun == nil, seat == nil else { return }
         switch direction {
         case .left: yaw += .pi / 24
         case .right: yaw -= .pi / 24
@@ -455,7 +473,8 @@ final class WalkBuildingSceneView: SCNView {
     override var acceptsFirstResponder: Bool { true }
 
     override func keyDown(with event: NSEvent) {
-        guard inputEnabled, interaction.target == nil, seat == nil, event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        guard inputEnabled, interaction.target == nil, schoolBellRun == nil, seat == nil,
+              event.modifierFlags.intersection(.deviceIndependentFlagsMask)
             .isDisjoint(with: [.command, .control, .option]) else {
             super.keyDown(with: event)
             return
@@ -477,18 +496,18 @@ final class WalkBuildingSceneView: SCNView {
     }
 
     override func mouseDown(with event: NSEvent) {
-        guard inputEnabled, interaction.target == nil else { return }
+        guard inputEnabled, interaction.target == nil, schoolBellRun == nil else { return }
         lookDrag.begin(at: convert(event.locationInWindow, from: nil))
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard inputEnabled, interaction.target == nil, seat == nil else { return }
+        guard inputEnabled, interaction.target == nil, schoolBellRun == nil, seat == nil else { return }
         look(lookDrag.move(to: convert(event.locationInWindow, from: nil)))
     }
 
     override func mouseUp(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
-        guard inputEnabled, interaction.target == nil else { lookDrag.cancel(); return }
+        guard inputEnabled, interaction.target == nil, schoolBellRun == nil else { lookDrag.cancel(); return }
         let result = lookDrag.end(at: point)
         look(result.rotation)
         guard result.isClick, let root = scene?.rootNode else { return }
@@ -503,6 +522,25 @@ final class WalkBuildingSceneView: SCNView {
         }
         guard let hit = hitTest(point, options: [.searchMode: SCNHitTestSearchMode.closest.rawValue]).first else { return }
         if selectResident(for: hit, root: root) { return }
+        if let snapshot = interactionSnapshot,
+           let context = residentContext,
+           let schoolID = WalkSchoolBell.target(for: hit, root: root,
+                visitorPosition: position, snapshot: snapshot, walking: true,
+                inputEnabled: inputEnabled,
+                context: .interior(buildingID: context.buildingID, floor: context.floor)),
+           let makeSession = beginSchoolBell,
+           let session = makeSession(schoolID, .interior(buildingID: context.buildingID, floor: context.floor)) {
+            guard let bell = root.childNode(withName: "schoolBell", recursively: true),
+                  let run = WalkSchoolBellRun.start(schoolID: schoolID,
+                        context: .interior(buildingID: context.buildingID, floor: context.floor),
+                        root: root, bell: bell, session: session,
+                        now: ProcessInfo.processInfo.systemUptime) else {
+                session.release()
+                return
+            }
+            startSchoolBell(run)
+            return
+        }
         if let yardBuildingID, let snapshot = interactionSnapshot,
            let target = Self.yardTarget(for: hit, snapshot: snapshot, root: root,
                                         visitorPosition: position, buildingID: yardBuildingID),
@@ -773,6 +811,34 @@ final class WalkBuildingSceneView: SCNView {
         let release = releaseInteraction
         releaseInteraction = nil
         release?()
+    }
+
+    private func startSchoolBell(_ run: WalkSchoolBellRun) {
+        guard schoolBellRun == nil, schoolBellTimer == nil else {
+            run.cancel()
+            return
+        }
+        schoolBellRun = run
+        heldKeys.stop()
+        lookDrag.cancel()
+        let timer = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, let run = self.schoolBellRun else { return }
+                if run.update(now: ProcessInfo.processInfo.systemUptime) {
+                    self.finishSchoolBell(cancel: false)
+                }
+            }
+        }
+        schoolBellTimer = timer
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
+    func finishSchoolBell(cancel: Bool = true) {
+        schoolBellTimer?.invalidate()
+        schoolBellTimer = nil
+        let run = schoolBellRun
+        schoolBellRun = nil
+        if cancel { run?.cancel() }
     }
 }
 

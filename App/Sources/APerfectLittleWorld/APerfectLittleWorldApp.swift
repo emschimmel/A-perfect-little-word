@@ -169,6 +169,7 @@ struct ContentView: View {
     @State private var telephoneBoothLayout = TelephoneBoothLayout.Cache()
     @State private var walkInteractionID: UUID?
     @State private var walkGatheringID: UUID?
+    @State private var walkSchoolBellID: UUID?
     @State private var showSettings = false
     @State private var showGames = false
     @State private var confirmation: InWindowConfirmation?
@@ -183,6 +184,7 @@ struct ContentView: View {
         telephoneBoothLayout.positions(in: snapshot, generation: controller.gameGeneration)
     }
     private var walkInteractionActive: Bool { walkInteractionID != nil }
+    private var walkSchoolBellActive: Bool { walkSchoolBellID != nil }
     private var hasBasePopup: Bool {
         showDetails || showWorkerDestination || showCastle || showQueen ||
             showQueenDestination || showGames || showSettings || walkResidentID != nil || choosingTelephoneResident
@@ -370,6 +372,7 @@ struct ContentView: View {
             choosingTelephoneResident = false
             walkInteractionID = nil
             walkGatheringID = nil
+            walkSchoolBellID = nil
             editingVillage = false
             villageError = nil
             selection = nil
@@ -466,6 +469,7 @@ struct ContentView: View {
                          walkInteractionAllowed: walk.isActive && walk.castleRoom == nil &&
                              walk.marketID == nil && walk.buildingID == nil && !hasPopup,
                          beginWalkInteraction: { beginWalkInteraction(buildingID: nil) },
+                         beginWalkSchoolBell: beginWalkSchoolBell,
                          beginWalkGathering: beginWalkGathering,
                          onGatheringTooFar: {
                              walk.showNotice(mapText("Loop eerst dichter naar deze grondstof.",
@@ -557,7 +561,8 @@ struct ContentView: View {
                     let walkGeneration = controller.gameGeneration
                     WalkBuildingInterior(snapshot: snapshot, buildingID: buildingID,
                                          style: visualStyle,
-                                         fieldOfView: walkFieldOfView, inputEnabled: !hasPopup,
+                                         fieldOfView: walkFieldOfView,
+                                         inputEnabled: !hasPopup && !walkInteractionActive,
                                          dutch: preferences.language == .nl, walk: walk,
                                          selectResident: { id, context, sceneIsCurrent in
                                              walkResidentSource = .building(context)
@@ -565,6 +570,7 @@ struct ContentView: View {
                                              walkResidentID = id
                                          },
                                          beginInteraction: { beginWalkInteraction(buildingID: buildingID) },
+                                         beginSchoolBell: beginWalkSchoolBell,
                                          visitorInventory: controller.visitorInventory,
                                          craftingAvailable: controller.visitorCraftingAvailable,
                                          startCrafting: { id, product in
@@ -594,7 +600,7 @@ struct ContentView: View {
                 }
                 if walk.isActive {
                     WalkBackpackButton(controller: controller)
-                        .disabled(walkInteractionActive)
+                        .disabled(walkInteractionActive || walkSchoolBellActive)
                         .padding(10)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                 }
@@ -605,7 +611,7 @@ struct ContentView: View {
     private func beginWalkGathering(_ object: GatherableView) -> WalkGatheringSession? {
         guard walk.isActive, walk.castleRoom == nil, walk.marketID == nil,
               walk.buildingID == nil, !hasPopup, !confirmNewGame,
-              !walkInteractionActive, walkGatheringID == nil,
+              !walkInteractionActive, !walkSchoolBellActive, walkGatheringID == nil,
               !snapshot.isGameOver, controller.failure == nil, controller.persistenceError == nil else { return nil }
         guard controller.visitorCommerceAvailable else {
             walk.showNotice(mapText("Verzamelen is nu niet beschikbaar.", "Gathering is unavailable right now."))
@@ -717,9 +723,59 @@ struct ContentView: View {
         }
     }
 
+    private func beginWalkSchoolBell(schoolID: ID,
+                                     context: WalkSchoolBell.Context) -> WalkSchoolBell.Session? {
+        guard walk.isActive, !hasPopup, !confirmNewGame,
+              !walkInteractionActive, walkGatheringID == nil, !walkSchoolBellActive,
+              !snapshot.isPaused, !snapshot.isGameOver,
+              controller.failure == nil, controller.persistenceError == nil,
+              snapshot.buildings.contains(where: { $0.id == schoolID && $0.type == .school }) else {
+            return nil
+        }
+        switch context {
+        case .exterior:
+            guard section == .map, walk.castleRoom == nil, walk.marketID == nil,
+                  walk.buildingID == nil else { return nil }
+        case let .interior(buildingID, floor):
+            guard floor == 0, buildingID == schoolID, walk.buildingID == buildingID,
+                  walk.castleRoom == nil, walk.marketID == nil else { return nil }
+        }
+
+        let generation = controller.gameGeneration
+        let sessionID = UUID()
+        walkSchoolBellID = sessionID
+        let isCurrent: () -> Bool = {
+            guard walkSchoolBellID == sessionID, generation == controller.gameGeneration,
+                  walk.isActive, !hasPopup, !confirmNewGame, !walkInteractionActive,
+                  walkGatheringID == nil, !snapshot.isPaused, !snapshot.isGameOver,
+                  controller.failure == nil, controller.persistenceError == nil else { return false }
+            switch context {
+            case .exterior:
+                return section == .map && walk.castleRoom == nil && walk.marketID == nil &&
+                    walk.buildingID == nil
+            case let .interior(buildingID, floor):
+                return floor == 0 && buildingID == schoolID && walk.buildingID == buildingID &&
+                    walk.castleRoom == nil && walk.marketID == nil
+            }
+        }
+        let freshSnapshot: () -> WorldSnapshot? = {
+            guard isCurrent() else { return nil }
+            controller.tick()
+            guard isCurrent() else { return nil }
+            return controller.snapshot
+        }
+        return WalkSchoolBell.Session(generation: generation, snapshot: freshSnapshot,
+                                      isCurrent: isCurrent, release: {
+            DispatchQueue.main.async {
+                if walkSchoolBellID == sessionID { walkSchoolBellID = nil }
+            }
+        })
+    }
+
     private func beginWalkInteraction(buildingID: ID?) -> (WorldSnapshot, () -> Void)? {
         guard walk.isActive, walk.castleRoom == nil, walk.marketID == nil,
               walk.buildingID == buildingID, !hasPopup, !walkInteractionActive, walkGatheringID == nil,
+              !walkSchoolBellActive,
               !controller.snapshot.isGameOver, controller.failure == nil,
               controller.persistenceError == nil else { return nil }
         let generation = controller.gameGeneration
@@ -889,7 +945,8 @@ struct ContentView: View {
                             .accessibilityLabel("\(preferences.text("Snelheid")) \(Int(speed))×")
                             .accessibilityAddTraits(snapshot.speed == speed ? .isSelected : [])
                     }
-                    .disabled(walkResidentID != nil || choosingTelephoneResident || walkInteractionActive)
+                    .disabled(walkResidentID != nil || choosingTelephoneResident ||
+                              walkInteractionActive || walkSchoolBellActive)
                 }
                 .fixedSize(horizontal: true, vertical: false)
             }
@@ -901,7 +958,8 @@ struct ContentView: View {
                     } label: {
                         Image(systemName: snapshot.isPaused ? "play.fill" : "pause.fill")
                     }
-                    .disabled(walkResidentID != nil || choosingTelephoneResident || walkInteractionActive)
+                    .disabled(walkResidentID != nil || choosingTelephoneResident ||
+                              walkInteractionActive || walkSchoolBellActive)
                     .accessibilityLabel(preferences.text(snapshot.isPaused ? "Verder" : "Pauze"))
                     .help(preferences.text(snapshot.isPaused ? "Verder" : "Pauze"))
                     Slider(value: Binding(
@@ -927,7 +985,8 @@ struct ContentView: View {
                     .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.secondary.opacity(0.5)))
             }
             .buttonStyle(.plain)
-            .disabled(walkResidentID != nil || choosingTelephoneResident || walkInteractionActive)
+            .disabled(walkResidentID != nil || choosingTelephoneResident ||
+                      walkInteractionActive || walkSchoolBellActive)
             .accessibilityLabel(preferences.text("Instellingen"))
             .help(preferences.text("Instellingen"))
             .frame(height: 46, alignment: .top)

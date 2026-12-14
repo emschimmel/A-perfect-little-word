@@ -206,6 +206,43 @@ struct RoadVisualTests {
         #expect(previousLampSites.isSubset(of: Set(next)))
     }
 
+    @Test @MainActor
+    func centralSquareHasAStreetLampAtEachCorner() throws {
+        let snapshot = MockWorldSnapshot.make()
+        let squares = Set(snapshot.squareCells)
+        let minX = try #require(squares.map(\.x).min())
+        let maxX = try #require(squares.map(\.x).max())
+        let minY = try #require(squares.map(\.y).min())
+        let maxY = try #require(squares.map(\.y).max())
+        let topLeft = try #require(snapshot.squareCells.first { $0.x == minX && $0.y == minY })
+        let topRight = try #require(snapshot.squareCells.first { $0.x == maxX && $0.y == minY })
+        let bottomLeft = try #require(snapshot.squareCells.first { $0.x == minX && $0.y == maxY })
+        let bottomRight = try #require(snapshot.squareCells.first { $0.x == maxX && $0.y == maxY })
+        let expected = [
+            SidewalkLocation(road: topLeft, offsetX: -1, offsetY: -1),
+            SidewalkLocation(road: topRight, offsetX: 1, offsetY: -1),
+            SidewalkLocation(road: bottomLeft, offsetX: -1, offsetY: 1),
+            SidewalkLocation(road: bottomRight, offsetX: 1, offsetY: 1)
+        ]
+        let lamps = StreetLampLayout.positions(in: snapshot)
+        #expect(Set(expected).isSubset(of: Set(lamps)))
+        #expect(Set(lamps).count == lamps.count)
+
+        let sceneLamps = SceneBuilder(snapshot: snapshot, style: .lowPoly)
+            .build().rootNode.childNodes.filter { $0.name == "streetLamp" }
+        for location in expected {
+            let offset = Float(PedestrianRouteProjection.sidewalkOffset)
+            let x = Float(location.road.x) + Float(location.offsetX) * offset
+            let z = Float(location.road.y) + Float(location.offsetY) * offset
+            let containsCorner = sceneLamps.contains { lamp in
+                let matchesX = abs(lamp.position.x - CGFloat(x)) < 0.001
+                let matchesZ = abs(lamp.position.z - CGFloat(z)) < 0.001
+                return matchesX && matchesZ
+            }
+            #expect(containsCorner)
+        }
+    }
+
     @Test
     func pedestriansPreferClearSidewalksWithoutChangingRouteTiming() {
         let route = [point(0, 0), point(1, 0), point(2, 0)]

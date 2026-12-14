@@ -23,7 +23,8 @@ Define what the map represents and which map behaviors are visual vs gameplay.
   available map place with a park; park placement is presentation-only.
 - D-558: retain streetlights for illumination, with one lamp per three
   buildings along a street, on either side. Building placement must not remove
-  a lamp to make room.
+  a lamp to make room. The central square also has one streetlight at each of
+  its four corners.
 - D-559: sidewalks are three times their previous width. Streetlights and
   telephone booths stand on sidewalks. Pedestrians prefer sidewalks and go
   around those fixtures rather than through them; animals do not use pedestrian

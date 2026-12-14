@@ -47,6 +47,7 @@ struct MapScene: NSViewRepresentable {
     var onWalkModeChange: (Bool) -> Void
     var walkInteractionAllowed: Bool
     var beginWalkInteraction: () -> (WorldSnapshot, () -> Void)?
+    var beginWalkSchoolBell: (ID, WalkSchoolBell.Context) -> WalkSchoolBell.Session?
     var beginWalkGathering: (GatherableView) -> WalkGatheringSession?
     var onGatheringTooFar: () -> Void
     var onGatheringUnavailable: () -> Void
@@ -73,6 +74,7 @@ struct MapScene: NSViewRepresentable {
         view.onOpenBridge = onOpenBridge
         view.onWalkModeChange = onWalkModeChange
         view.beginWalkInteraction = beginWalkInteraction
+        view.beginWalkSchoolBell = beginWalkSchoolBell
         view.beginWalkGathering = beginWalkGathering
         view.onGatheringTooFar = onGatheringTooFar
         view.onGatheringUnavailable = onGatheringUnavailable
@@ -105,6 +107,7 @@ struct MapScene: NSViewRepresentable {
         view.onOpenBridge = onOpenBridge
         view.onWalkModeChange = onWalkModeChange
         view.beginWalkInteraction = beginWalkInteraction
+        view.beginWalkSchoolBell = beginWalkSchoolBell
         view.beginWalkGathering = beginWalkGathering
         view.onGatheringTooFar = onGatheringTooFar
         view.onGatheringUnavailable = onGatheringUnavailable
@@ -130,6 +133,7 @@ struct MapScene: NSViewRepresentable {
     static func dismantleNSView(_ view: MapSceneView, coordinator: ()) {
         view.finishWalkInteraction()
         view.finishWalkGathering()
+        view.finishWalkSchoolBell()
         view.stopWalkPresentation()
         view.stopTelephonePresentation()
     }
@@ -155,6 +159,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     var onOpenBridge: (() -> Void)?
     var onWalkModeChange: ((Bool) -> Void)?
     var beginWalkInteraction: (() -> (WorldSnapshot, () -> Void)?)?
+    var beginWalkSchoolBell: ((ID, WalkSchoolBell.Context) -> WalkSchoolBell.Session?)?
     var beginWalkGathering: ((GatherableView) -> WalkGatheringSession?)?
     var onGatheringTooFar: (() -> Void)?
     var onGatheringUnavailable: (() -> Void)?
@@ -169,6 +174,8 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     private var lastPersistedGatheringSecond: Int?
     private var interactionTimer: Timer?
     private var interactionSnapshot: WorldSnapshot?
+    private var schoolBellRun: WalkSchoolBellRun?
+    private var schoolBellTimer: Timer?
     private var interactionTelephoneBooths: [TelephoneBoothPosition] = []
     private var castleBuildingID: ID?
     private var castleBridge: DrawbridgeState = .closed
@@ -286,6 +293,18 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                                                           residentID: telephoneResidentID)
         let currentScene = scene
         let previousCamera = pointOfView
+        if let schoolBellRun {
+            let root = currentScene?.rootNode ?? newScene.rootNode
+            let school = newScene.rootNode.childNode(
+                withName: "select:building:\(schoolBellRun.schoolID)", recursively: false)
+            let bell = school?.childNode(withName: "schoolExteriorBell", recursively: true)
+            if let bell,
+               schoolBellRun.rebind(schoolID: schoolBellRun.schoolID,
+                                    context: .exterior, root: root, bell: bell) {
+            } else {
+                finishWalkSchoolBell()
+            }
+        }
         SCNTransaction.begin()
         SCNTransaction.disableActions = true
         // Snapshots arrive frequently. Keep existing precipitation alive instead of
@@ -741,7 +760,8 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     }
 
     override func mouseDown(with event: NSEvent) {
-        guard !walking || (walkInputEnabled && walkInteraction.target == nil && walkGathering.object == nil) else { return }
+        guard !walking || (walkInputEnabled && walkInteraction.target == nil &&
+                           walkGathering.object == nil && schoolBellRun == nil) else { return }
         if isMap { window?.makeFirstResponder(self) }
         mouseStart = convert(event.locationInWindow, from: nil)
         lastMouse = mouseStart
@@ -750,6 +770,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     override func mouseDragged(with event: NSEvent) {
         if walking {
             guard walkInputEnabled, walkInteraction.target == nil, walkGathering.object == nil,
+                  schoolBellRun == nil,
                   parkSeat == nil,
                   let lastMouse, let mouseStart else { return }
             let point = convert(event.locationInWindow, from: nil)
@@ -793,7 +814,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         let point = convert(event.locationInWindow, from: nil)
         if walking {
             guard walkInputEnabled, mouseStart != nil, walkInteraction.target == nil,
-                  walkGathering.object == nil else { return }
+                  walkGathering.object == nil, schoolBellRun == nil else { return }
             if let seat = parkSeat {
                 parkSeat = nil
                 walkYaw = seat.yaw
@@ -804,7 +825,9 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             // Click a resident first when a figure is in front of a building.
             // The visible figure must never intercept clicks aimed at the world behind it.
             walkAvatar?.isHidden = true
-            let firstHit = hitTest(point, options: nil).first
+            let firstHit = hitTest(point, options: [
+                .searchMode: SCNHitTestSearchMode.closest.rawValue
+            ]).first
             applyWalkCamera()
             guard let hit = firstHit else { return }
             if let root = scene?.rootNode {
@@ -837,6 +860,13 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                     return
                 }
                 startWalkGathering(object, session: session)
+                return
+            }
+            if let snapshot = interactionSnapshot, let root = scene?.rootNode,
+               let schoolID = WalkSchoolBell.target(for: hit, root: root,
+                    visitorPosition: walkPosition, snapshot: snapshot, walking: walking,
+                    inputEnabled: walkInputEnabled, context: .exterior) {
+                startWalkSchoolBell(schoolID: schoolID, context: .exterior, root: root)
                 return
             }
             if let snapshot = interactionSnapshot, let root = scene?.rootNode,
@@ -1196,7 +1226,8 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     }
 
     private func stepWalk(_ direction: WalkModeState.Direction) {
-        guard walking, walkInputEnabled, parkSeat == nil, walkInteraction.target == nil, walkGathering.object == nil else { return }
+        guard walking, walkInputEnabled, parkSeat == nil, walkInteraction.target == nil,
+              walkGathering.object == nil, schoolBellRun == nil else { return }
         switch direction {
         case .left: walkYaw += .pi / 24
         case .right: walkYaw -= .pi / 24
@@ -1222,6 +1253,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         if !enabled {
             heldKeys.stop()
             cancelWalkJump()
+            finishWalkSchoolBell()
             mouseStart = nil
             lastMouse = nil
         } else if restoreFocus {
@@ -1324,7 +1356,8 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     }
 
     private var walkBlocksBody: Bool {
-        parkSeat != nil || walkInteraction.target != nil || walkGathering.object != nil
+        parkSeat != nil || walkInteraction.target != nil || walkGathering.object != nil ||
+            schoolBellRun != nil
     }
 
     private var walkIndoors: Bool {
@@ -1380,8 +1413,44 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     func stopWalkPresentation() {
         heldKeys.stop()
         cancelWalkJump()
+        finishWalkSchoolBell()
         walkAvatar?.removeFromParentNode()
         walkAvatar = nil
+    }
+
+    private func startWalkSchoolBell(schoolID: ID, context: WalkSchoolBell.Context, root: SCNNode) {
+        guard schoolBellRun == nil, schoolBellTimer == nil,
+              let makeSession = beginWalkSchoolBell else { return }
+        guard let session = makeSession(schoolID, context) else { return }
+        guard let school = root.childNode(withName: "select:building:\(schoolID)", recursively: false),
+              let bell = school.childNode(withName: "schoolExteriorBell", recursively: true),
+              let run = WalkSchoolBellRun.start(schoolID: schoolID, context: context,
+                                                root: root, bell: bell, session: session,
+                                                now: ProcessInfo.processInfo.systemUptime) else {
+            session.release()
+            return
+        }
+        schoolBellRun = run
+        heldKeys.stop()
+        cancelWalkJump()
+        let timer = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, let run = self.schoolBellRun else { return }
+                if run.update(now: ProcessInfo.processInfo.systemUptime) {
+                    self.finishWalkSchoolBell(cancel: false)
+                }
+            }
+        }
+        schoolBellTimer = timer
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
+    func finishWalkSchoolBell(cancel: Bool = true) {
+        schoolBellTimer?.invalidate()
+        schoolBellTimer = nil
+        let run = schoolBellRun
+        schoolBellRun = nil
+        if cancel { run?.cancel() }
     }
 
     private var walkJumpOffset: CGFloat {
