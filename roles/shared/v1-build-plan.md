@@ -487,7 +487,10 @@ Walk mode:
   window checks remain open. The commerce engine purchases actual market stock
   into a saved visitor inventory and gives items to
   residents at home or in transit. Gift delivery, moves, death and reload have
-  focused engine coverage; end-to-end commerce checks remain open. Timed resource
+  focused engine coverage. Focused App integration checks now cover purchases,
+  sold-out and stale offers, gifts deposited at home, saved inventory, legacy
+  inventory initialization, context changes and game switching; window and
+  save-failure checks remain open. Timed resource
   gathering is connected to the engine and backpack, with saved remaining-time
   progress, pause behavior, cancellation and contested-object handling; its
   live interaction and save recovery need checks. Engine-side crafting batches,
@@ -713,8 +716,10 @@ another.
   loading; focused engine tests cover these cases, while app integration and
   real-save checks remain open.
 - [ ] 🟡 Save completed transactions and present persistence or action errors
-  without silently pretending the purchase or gift succeeded; connected,
-  pending end-to-end error-path checks.
+  without silently pretending the purchase or gift succeeded; focused App
+  integration checks cover saved purchases and gifts, stale offers, changed
+  contexts, game switching and explicit legacy inventory initialization.
+  Save-failure and running-window checks remain open.
 - [ ] ⬜ Verify all item types, multiple markets, empty backpacks, repeat clicks,
   seller departure and save/reload.
 
