@@ -17,15 +17,15 @@ effort, playable features or the whole game's completion**.
 | Telephone booths | 1 / 6 | 16.7% |
 | Walk: requirements and foundations | 5 / 7 | 71.4% |
 | Walk: visitor identity and settings | 1 / 5 | 20.0% |
-| Walk: outdoor movement and map controls | 4 / 14 | 28.6% |
+| Walk: outdoor movement and map controls | 5 / 14 | 35.7% |
 | Walk: building interiors and navigation | 0 / 14 | 0.0% |
 | Walk: conversations and local dialogue | 0 / 11 | 0.0% |
 | Walk: resident instructions | 0 / 13 | 0.0% |
 | Walk: market, backpack and gifts | 0 / 11 | 0.0% |
 | Walk: animal and playground interactions | 2 / 7 | 28.6% |
 | Walk: integration, persistence and acceptance | 1 / 9 | 11.1% |
-| **Walk checklist subtotal** | **13 / 91** | **14.3%** |
-| **All four checklists** | **18 / 114** | **15.8%** |
+| **Walk checklist subtotal** | **14 / 91** | **15.4%** |
+| **All four checklists** | **19 / 114** | **16.7%** |
 
 Several items at 0% have substantial partial implementation; see their 🟡
 statuses below. Recorded decisions count as completed checklist items, not as
@@ -55,16 +55,17 @@ launched in this round):**
 | 2 | Stable | v27 supplies carriage and stable state; snapshot-driven stable and courtyard navigation have focused tests. Keeper hours are decided by D-552; running-window visual check remains. |
 | 3 | Telephone booths | Booths, selection, call lifecycle, outdoor phone pose done; indoor pose and stable placement open |
 | 3 | Immigration | Per-game switch, day-boundary arrivals, family/workplace placement and v28 contract implemented; focused tests and app build pass; full-suite and running-window checks remain |
-| 4 | Walk mode | Open implementation and acceptance work: resident instructions and physical navigation; school-bell running-window acceptance remains open after focused App checks |
+| 4 | Walk mode | Open implementation and acceptance work: supported gathering orders now defer after 18:00 and apply at 07:00 after autonomous assignment; impossible orders, broader resident instructions and physical navigation remain open; school-bell running-window acceptance remains open after focused App checks |
 | 5 | Other bugs | Open |
 
-Open test blocker: the last full GameCore run, before the focused visitor-action
-tests were added, had 528 tests and 3 failing assertions. The known failures are
+Open test blocker: the current full GameCore run has 554 tests and 3 failing
+assertions. The known failures are
 `newVillageBuildsFarmWithoutWastingMaterialsOnUnusableHouses` (seed 42 does not
 build its first farm within the test window) and `riskSoaks` (births 50 vs
-expected 8–28, starvation 43 vs expected 0–24). The focused visitor gathering
-and crafting suites pass 11 tests; all 51 App tests pass and the SwiftPM release
-build succeeds. No visual acceptance is claimed.
+expected 8–28, starvation 43 vs expected 0–24). The focused resident work-instruction suite passes 19 tests; the previously
+verified App (93 tests) and Persistence (24 tests) suites passed before this
+round's engine-only timing adjustment. No visual acceptance is claimed; the app
+was not launched in this round.
 
 ## Save games (update)
 Per the designer, all earlier saved games and backups were deleted from normal
@@ -584,8 +585,9 @@ another.
 - [ ] 🟡 Drag left or right with the mouse button held to look around in outdoor
   and indoor walk scenes; preserve clicks and block input behind overlays
   (D-536). Outdoor dragging was confirmed; indoor and overlay checks remain.
-- [ ] 🟡 Provide compact, aligned on-screen movement and turn buttons above
-  the zoom control, with accessible labels.
+- [x] ✅ Provide compact, aligned on-screen movement and turn buttons above
+  the zoom control, with Dutch/English accessibility labels; focused layout and
+  command-dispatch coverage passes. Running-window spacing remains to verify.
 - [x] ✅ Hide the normal Street view, map rotation and reset controls in walk
   mode; restore them when returning to the map.
 - [x] ✅ Force 1× speed during walk mode and prevent choosing higher speeds.
@@ -678,11 +680,17 @@ another.
 - [ ] 🟡 Implement sending a resident home for all applicable states; the
   existing engine method covers only a restricted daytime subset.
 - [ ] 🟡 Offer and validate a limited set of gathering work choices using
-  existing skills, workplace capacity, known objects and routes; other work
-  types, impossible-order alternatives and late deferral are not implemented.
+  existing skills, workplace capacity, known objects and routes; late orders
+  now persist, defer until 07:00 after next-day autonomous assignment, and
+  retain autonomous assignment when the requested gathering task is no longer
+  viable. The order can replace a morning workplace journey without resetting
+  the resident's position; any newly reserved autonomous craft input and nails
+  are returned. Other work types and impossible-order alternatives are not
+  implemented.
   A same-resource gathering interruption can now preserve output already
-  earned earlier that day; focused engine coverage passes. Other interruptions
-  and autonomous alternatives remain incomplete.
+  earned earlier that day; focused engine coverage passes, including save/load
+  across the overnight rollover. Other interruptions and autonomous
+  alternatives remain incomplete.
 - [ ] 🟡 Interrupt an existing journey safely, including a resident partway
   along an edge and delayed movement; the limited go-home engine action covers
   some cases, but general work instructions are still missing.
@@ -706,8 +714,10 @@ another.
   actual alternative the resident selected.
 - [ ] 🟡 Connect go-home and currently eligible gathering controls to the
   conversation, with engine results, snapshot publication, persistence and
-  truthful failure feedback; the new invalid craft-reservation error is
-  localized. Unsupported and impossible-order alternatives remain open.
+  truthful failure feedback; late gathering instructions now report their
+  deferral to the player and are applied at 07:00. The new invalid
+  craft-reservation error is localized. Unsupported and impossible-order
+  alternatives remain open.
 - [ ] ⬜ For interrupted resident crafting, return all reserved raw input and
   nails without partial output; for impossible same-day craft/construction,
   require one complete task at its normal duration plus required travel time

@@ -13,6 +13,63 @@ struct WalkVisitorProfileTests {
     }
 
     @MainActor @Test
+    func appearanceChoicesHaveDutchAndEnglishLabels() {
+        #expect(Preferences.VisitorSex.allCases.map(\.rawValue) == ["female", "male"])
+        #expect(Preferences.VisitorSkin.allCases.map(\.rawValue) == ["light", "medium", "dark"])
+        #expect(Preferences.VisitorHair.allCases.map(\.rawValue) == ["blond", "brown", "black", "red", "grey"])
+        #expect(Preferences.VisitorClothes.allCases.map(\.rawValue) == ["blue", "green", "red", "purple", "brown"])
+
+        #expect(Preferences.VisitorSex.allCases.map { $0.label(.nl) } == ["Vrouw", "Man"])
+        #expect(Preferences.VisitorSex.allCases.map { $0.label(.en) } == ["Female", "Male"])
+        #expect(Preferences.VisitorSkin.allCases.map { $0.label(.nl) } == ["Licht", "Midden", "Donker"])
+        #expect(Preferences.VisitorSkin.allCases.map { $0.label(.en) } == ["Light", "Medium", "Dark"])
+        #expect(Preferences.VisitorHair.allCases.map { $0.label(.nl) } == ["Blond", "Bruin", "Zwart", "Rood", "Grijs"])
+        #expect(Preferences.VisitorHair.allCases.map { $0.label(.en) } == ["Blond", "Brown", "Black", "Red", "Grey"])
+        #expect(Preferences.VisitorClothes.allCases.map { $0.label(.nl) } == ["Blauw", "Groen", "Rood", "Paars", "Bruin"])
+        #expect(Preferences.VisitorClothes.allCases.map { $0.label(.en) } == ["Blue", "Green", "Red", "Purple", "Brown"])
+    }
+
+    @MainActor @Test
+    func everyAppearanceChoicePersistsInTheSelectedGame() throws {
+        let token = UUID().uuidString
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("visitor-choices-\(token)")
+        let suite = "WalkVisitorProfileTests.\(token)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: root)
+        }
+
+        let controller = EngineController(seed: 2468, saveRoot: root, preferences: Preferences(defaults: defaults))
+        let gameID = try #require(controller.activeGameID)
+        let folder = root.appendingPathComponent(gameID)
+        let restored = Preferences(defaults: defaults)
+        func checkSavedChoice() throws {
+            let saved = try GameStore(folder: folder).visitorProfile()
+            #expect(saved == controller.preferences.visitorProfile)
+            restored.applyVisitorProfile(saved, gameID: gameID)
+            #expect(restored.visitorProfile == controller.preferences.visitorProfile)
+        }
+
+        for choice in Preferences.VisitorSex.allCases {
+            controller.preferences.visitorSex = choice
+            try checkSavedChoice()
+        }
+        for choice in Preferences.VisitorSkin.allCases {
+            controller.preferences.visitorSkin = choice
+            try checkSavedChoice()
+        }
+        for choice in Preferences.VisitorHair.allCases {
+            controller.preferences.visitorHair = choice
+            try checkSavedChoice()
+        }
+        for choice in Preferences.VisitorClothes.allCases {
+            controller.preferences.visitorClothes = choice
+            try checkSavedChoice()
+        }
+    }
+
+    @MainActor @Test
     func profilesStayWithEachGameAndNewGamesResetToDefaults() throws {
         let (preferences, suite) = try isolatedPreferences()
         defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite) }

@@ -20,7 +20,36 @@ extension Preferences {
     }
 }
 
+extension Preferences.VisitorSex {
+    func label(_ language: Preferences.Language) -> String {
+        switch self {
+        case .female: language == .nl ? "Vrouw" : "Female"
+        case .male: language == .nl ? "Man" : "Male"
+        }
+    }
+}
+
+extension Preferences.VisitorSkin {
+    func label(_ language: Preferences.Language) -> String {
+        switch self {
+        case .light: language == .nl ? "Licht" : "Light"
+        case .medium: language == .nl ? "Midden" : "Medium"
+        case .dark: language == .nl ? "Donker" : "Dark"
+        }
+    }
+}
+
 extension Preferences.VisitorHair {
+    func label(_ language: Preferences.Language) -> String {
+        switch self {
+        case .blond: "Blond"
+        case .brown: language == .nl ? "Bruin" : "Brown"
+        case .black: language == .nl ? "Zwart" : "Black"
+        case .red: language == .nl ? "Rood" : "Red"
+        case .grey: language == .nl ? "Grijs" : "Grey"
+        }
+    }
+
     var hex: String {
         switch self {
         case .blond: "#e0c070"
@@ -28,6 +57,18 @@ extension Preferences.VisitorHair {
         case .black: "#222020"
         case .red: "#b4502c"
         case .grey: "#a8a8a8"
+        }
+    }
+}
+
+extension Preferences.VisitorClothes {
+    func label(_ language: Preferences.Language) -> String {
+        switch self {
+        case .blue: language == .nl ? "Blauw" : "Blue"
+        case .green: language == .nl ? "Groen" : "Green"
+        case .red: language == .nl ? "Rood" : "Red"
+        case .purple: language == .nl ? "Paars" : "Purple"
+        case .brown: language == .nl ? "Bruin" : "Brown"
         }
     }
 }
@@ -93,36 +134,33 @@ struct WalkVisitorSettings: View {
                 GridRow {
                     Text(local("Geslacht", "Sex"))
                     Picker(local("Geslacht", "Sex"), selection: $preferences.visitorSex) {
-                        Text(local("Vrouw", "Female")).tag(Preferences.VisitorSex.female)
-                        Text(local("Man", "Male")).tag(Preferences.VisitorSex.male)
+                        ForEach(Preferences.VisitorSex.allCases, id: \.self) { choice in
+                            Text(choice.label(preferences.language)).tag(choice)
+                        }
                     }.labelsHidden()
                 }
                 GridRow {
                     Text(local("Huidskleur", "Skin tone"))
                     Picker(local("Huidskleur", "Skin tone"), selection: $preferences.visitorSkin) {
-                        Text(local("Licht", "Light")).tag(Preferences.VisitorSkin.light)
-                        Text(local("Midden", "Medium")).tag(Preferences.VisitorSkin.medium)
-                        Text(local("Donker", "Dark")).tag(Preferences.VisitorSkin.dark)
+                        ForEach(Preferences.VisitorSkin.allCases, id: \.self) { choice in
+                            Text(choice.label(preferences.language)).tag(choice)
+                        }
                     }.labelsHidden()
                 }
                 GridRow {
                     Text(local("Haarkleur", "Hair colour"))
                     Picker(local("Haarkleur", "Hair colour"), selection: $preferences.visitorHair) {
-                        Text(local("Blond", "Blond")).tag(Preferences.VisitorHair.blond)
-                        Text(local("Bruin", "Brown")).tag(Preferences.VisitorHair.brown)
-                        Text(local("Zwart", "Black")).tag(Preferences.VisitorHair.black)
-                        Text(local("Rood", "Red")).tag(Preferences.VisitorHair.red)
-                        Text(local("Grijs", "Grey")).tag(Preferences.VisitorHair.grey)
+                        ForEach(Preferences.VisitorHair.allCases, id: \.self) { choice in
+                            Text(choice.label(preferences.language)).tag(choice)
+                        }
                     }.labelsHidden()
                 }
                 GridRow {
                     Text(local("Kledingkleur", "Clothing colour"))
                     Picker(local("Kledingkleur", "Clothing colour"), selection: $preferences.visitorClothes) {
-                        Text(local("Blauw", "Blue")).tag(Preferences.VisitorClothes.blue)
-                        Text(local("Groen", "Green")).tag(Preferences.VisitorClothes.green)
-                        Text(local("Rood", "Red")).tag(Preferences.VisitorClothes.red)
-                        Text(local("Paars", "Purple")).tag(Preferences.VisitorClothes.purple)
-                        Text(local("Bruin", "Brown")).tag(Preferences.VisitorClothes.brown)
+                        ForEach(Preferences.VisitorClothes.allCases, id: \.self) { choice in
+                            Text(choice.label(preferences.language)).tag(choice)
+                        }
                     }.labelsHidden()
                 }
             }
@@ -132,14 +170,8 @@ struct WalkVisitorSettings: View {
     }
 
     private var visitorAppearanceSummary: String {
-        let sex = preferences.visitorSex == .female
-            ? local("vrouw", "female") : local("man", "male")
-        let dutchHairNames = ["blond": "blond", "brown": "bruin", "black": "zwart",
-                              "red": "rood", "grey": "grijs"]
-        let englishHairNames = ["blond": "blond", "brown": "brown", "black": "black",
-                                "red": "red", "grey": "grey"]
-        let hair = local(dutchHairNames[preferences.visitorHair.rawValue] ?? "bruin",
-                         englishHairNames[preferences.visitorHair.rawValue] ?? "brown")
+        let sex = preferences.visitorSex.label(preferences.language).lowercased()
+        let hair = preferences.visitorHair.label(preferences.language).lowercased()
         return "\(sex), \(hair)"
     }
 

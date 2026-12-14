@@ -41,6 +41,74 @@ import Testing
         #expect(try encoded(engine.world) == encoded(replay.world))
     }
 
+    @Test func lateGatheringOrderIsSavedAndAppliedAfterNextMorningAutonomy() throws {
+        var late = fixture()
+        late.minute = Balance.dinnerMinute + 1
+        let residentID = late.people[0].id
+        let originalJob = late.people[0].job
+        let engine = GameEngine(world: late)
+        let before = try encoded(engine.world)
+        let preview = try engine.visitorGatheringWorkPreview(residentID: residentID, task: .wood).get()
+        #expect(preview.deferredUntilTomorrow)
+        #expect(try encoded(engine.world) == before)
+
+        let queued = try engine.visitorGatheringWork(residentID: residentID, task: .wood).get()
+        #expect(queued.deferredUntilTomorrow)
+        #expect(engine.world.people[0].visitorDeferredWork == .wood)
+        #expect(engine.world.people[0].job?.kind == originalJob?.kind)
+
+        let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: encoded(engine.world)))
+        let minutesUntilNextWorkStart = Balance.minutesPerDay - restored.world.minute + Balance.workStartMinute
+        restored.advance(minutes: minutesUntilNextWorkStart)
+
+        #expect(restored.world.minute == Balance.workStartMinute)
+        #expect(restored.world.people[0].visitorDeferredWork == nil)
+        #expect(restored.world.people[0].job?.kind == .wood)
+        #expect(restored.world.people[0].journey != nil)
+    }
+
+    @Test func deferredOrderReturnsAutonomousCraftReservation() throws {
+        var world = fixture()
+        world.minute = Balance.workStartMinute
+        let residentID = world.people[0].id
+        let homeIndex = try #require(world.houses.firstIndex { $0.id == world.people[0].homeID })
+        world.houses[homeIndex].wood = 0
+        world.houses[homeIndex].nails = 0
+        world.people[0].job = .init(kind: .craftWood, buildingID: nil, skill: 10,
+                                    reservedCraftInput: 10, reservedNails: 4)
+        world.people[0].visitorDeferredWork = .wood
+        let engine = GameEngine(world: world)
+
+        engine.applyDeferredResidentWorkOrders()
+
+        #expect(engine.world.people.first { $0.id == residentID }?.job?.kind == .wood)
+        #expect(engine.world.houses[homeIndex].wood == 10)
+        #expect(engine.world.houses[homeIndex].nails == 4)
+    }
+
+    @Test func deferredOrderFallsBackToTheMorningAutonomousChoiceWhenNoRouteExists() throws {
+        var world = fixture()
+        world.minute = Balance.dinnerMinute + 1
+        let residentID = world.people[0].id
+        world.people[0].visitorDeferredWork = .wood
+        world.roads = []
+        world.gatherables = world.gatherables.map { item in
+            var item = item
+            item.position = GridPoint(x: 100 + Int(item.id), y: 100)
+            return item
+        }
+        world.people[0].knownObjects = world.gatherables.filter { $0.kind == .tree }.map(\.id)
+        var nextMorning = world
+        nextMorning.minute = Balance.workStartMinute
+        let engine = GameEngine(world: nextMorning)
+        engine.assignJobs()
+        let autonomousKind = engine.world.people[0].job?.kind
+        engine.applyDeferredResidentWorkOrders()
+
+        #expect(engine.world.people.first { $0.id == residentID }?.visitorDeferredWork == nil)
+        #expect(engine.world.people.first { $0.id == residentID }?.job?.kind == autonomousKind)
+    }
+
     @Test func interruptedCraftReturnsInputsAndNailsWithoutOutput() throws {
         var world = fixture()
         let h = try #require(world.houses.firstIndex { $0.id == world.people[0].homeID })

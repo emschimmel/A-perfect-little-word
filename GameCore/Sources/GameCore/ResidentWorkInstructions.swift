@@ -17,9 +17,21 @@ public struct ResidentGatheringInstructionPlan: Equatable, Sendable {
     public let workplaceID: ID?
     public let returnedRawInput: Int
     public let returnedNails: Int
+    public let deferredUntilTomorrow: Bool
 }
 
 extension ResidentGatheringInstruction {
+    fileprivate init?(kind: World.WorkKind) {
+        switch kind {
+        case .wood: self = .wood
+        case .iron: self = .iron
+        case .stone: self = .stone
+        case .hunting: self = .hunting
+        case .plant: self = .plants
+        default: return nil
+        }
+    }
+
     fileprivate var kind: World.WorkKind {
         switch self {
         case .wood: return .wood
@@ -42,6 +54,10 @@ extension ResidentGatheringInstruction {
 }
 
 extension GameEngine {
+    private var isDeferredOrderWindow: Bool {
+        world.minute > Balance.dinnerMinute
+    }
+
     private struct ResidentGatheringPlan {
         let publicPlan: ResidentGatheringInstructionPlan
         let personIndex: Int
@@ -56,7 +72,10 @@ extension GameEngine {
     public func visitorGatheringWorkPreview(
         residentID: ID, task: ResidentGatheringInstruction
     ) -> Result<ResidentGatheringInstructionPlan, ResidentGatheringInstructionError> {
-        residentGatheringPlan(residentID: residentID, task: task).map(\.publicPlan)
+        if isDeferredOrderWindow {
+            return deferredGatheringPlan(residentID: residentID, task: task)
+        }
+        return residentGatheringPlan(residentID: residentID, task: task).map(\.publicPlan)
     }
 
     /// Apply after the conversation closes (D-531). Supported orders replace
@@ -69,6 +88,17 @@ extension GameEngine {
     public func visitorGatheringWork(
         residentID: ID, task: ResidentGatheringInstruction
     ) -> Result<ResidentGatheringInstructionPlan, ResidentGatheringInstructionError> {
+        if isDeferredOrderWindow {
+            switch deferredGatheringPlan(residentID: residentID, task: task) {
+            case .failure(let error): return .failure(error)
+            case .success(let plan):
+                guard let index = world.people.firstIndex(where: { $0.id == residentID }) else {
+                    return .failure(.residentNotFound)
+                }
+                world.people[index].visitorDeferredWork = task.kind
+                return .success(plan)
+            }
+        }
         switch residentGatheringPlan(residentID: residentID, task: task) {
         case .failure(let error): return .failure(error)
         case .success(let plan):
@@ -89,8 +119,109 @@ extension GameEngine {
         }
     }
 
-    private func residentGatheringPlan(
+    /// Store a late order without interrupting the current day's work. It will
+    /// be validated against routes and capacity after the next morning's
+    /// ordinary autonomous assignment has run.
+    private func deferredGatheringPlan(
         residentID: ID, task: ResidentGatheringInstruction
+    ) -> Result<ResidentGatheringInstructionPlan, ResidentGatheringInstructionError> {
+        guard !world.gameOver else { return .failure(.gameOver) }
+        guard world.failure == nil else { return .failure(.simulationFailed) }
+        guard let person = world.people.first(where: { $0.id == residentID }) else {
+            return .failure(.residentNotFound)
+        }
+        guard !person.isDead else { return .failure(.residentDead) }
+        guard person.kind == .adult else { return .failure(.notAdult) }
+        guard person.pregnancyDueDay == nil else { return .failure(.ineligible) }
+        guard world.houses.contains(where: { $0.id == person.homeID }) else {
+            return .failure(.householdNotFound)
+        }
+        guard skill(person, task.kind.skill) >= Balance.minimumWorkSkill else {
+            return .failure(.insufficientSkill)
+        }
+        return .success(.init(residentID: residentID, task: task, workplaceID: nil,
+                              returnedRawInput: 0, returnedNails: 0,
+                              deferredUntilTomorrow: true))
+    }
+
+    /// Called after normal job selection at breakfast. If the requested task
+    /// is no longer viable, keep the already-selected autonomous job instead.
+    func applyDeferredResidentWorkOrders() {
+        let residentOrders = world.people.compactMap { person -> (ID, ResidentGatheringInstruction)? in
+            guard let kind = person.visitorDeferredWork,
+                  let task = ResidentGatheringInstruction(kind: kind) else { return nil }
+            return (person.id, task)
+        }
+        for (residentID, task) in residentOrders {
+            guard let index = world.people.firstIndex(where: { $0.id == residentID }) else { continue }
+            world.people[index].visitorDeferredWork = nil
+            let autonomousJob = world.people[index].job
+            switch residentGatheringPlan(
+                residentID: residentID, task: task, replacingAutonomousAssignment: true
+            ) {
+            case .success(let plan):
+                if let autonomousJob = autonomousJob, !autonomousJob.finished,
+                   !returnAutonomousCraftReservation(autonomousJob, houseIndex: plan.houseIndex) {
+                    continue
+                }
+                applyGatheringPlan(plan)
+            case .failure:
+                continue
+            }
+        }
+
+    }
+
+    private func returnAutonomousCraftReservation(_ job: World.Job, houseIndex: Int) -> Bool {
+        guard houseIndex < world.houses.count else { return false }
+        let current: Int
+        switch job.kind {
+        case .craftWood: current = world.houses[houseIndex].wood
+        case .craftIron: current = world.houses[houseIndex].iron
+        case .craftStone: current = world.houses[houseIndex].stone
+        default: return true
+        }
+        guard let raw = job.reservedCraftInput, raw > 0 else { return false }
+        let nails: Int
+        if job.kind == .craftWood && job.skill > Balance.woodworkingNailThreshold {
+            guard let reservedNails = job.reservedNails else { return false }
+            nails = reservedNails
+        } else {
+            nails = job.reservedNails ?? 0
+        }
+        guard nails >= 0 else { return false }
+        let (updated, overflow) = current.addingReportingOverflow(raw)
+        let (updatedNails, nailsOverflow) = world.houses[houseIndex].nails.addingReportingOverflow(nails)
+        guard !overflow, !nailsOverflow else { return false }
+        switch job.kind {
+        case .craftWood: world.houses[houseIndex].wood = updated
+        case .craftIron: world.houses[houseIndex].iron = updated
+        case .craftStone: world.houses[houseIndex].stone = updated
+        default: break
+        }
+        world.houses[houseIndex].nails = updatedNails
+        return true
+    }
+
+    private func applyGatheringPlan(_ plan: ResidentGatheringPlan) {
+        let i = plan.personIndex, h = plan.houseIndex
+        if let old = world.people[i].job, !old.finished {
+            switch old.kind {
+            case .craftWood: world.houses[h].wood += plan.publicPlan.returnedRawInput
+            case .craftIron: world.houses[h].iron += plan.publicPlan.returnedRawInput
+            case .craftStone: world.houses[h].stone += plan.publicPlan.returnedRawInput
+            default: break
+            }
+            world.houses[h].nails += plan.publicPlan.returnedNails
+        }
+        world.people[i].job = plan.job
+        world.people[i].position = plan.start
+        world.people[i].journey = plan.journey
+    }
+
+    private func residentGatheringPlan(
+        residentID: ID, task: ResidentGatheringInstruction,
+        replacingAutonomousAssignment: Bool = false
     ) -> Result<ResidentGatheringPlan, ResidentGatheringInstructionError> {
         guard !world.gameOver else { return .failure(.gameOver) }
         guard world.failure == nil else { return .failure(.simulationFailed) }
@@ -100,13 +231,13 @@ extension GameEngine {
         guard person.kind == .adult else { return .failure(.notAdult) }
         guard person.pregnancyDueDay == nil else { return .failure(.ineligible) }
         guard let h = world.houses.firstIndex(where: { $0.id == person.homeID }) else { return .failure(.householdNotFound) }
-        guard world.minute >= Balance.workStartMinute, world.minute < Balance.dinnerMinute else {
-            // TODO(implementation): save and execute D-571 late orders at 07:00.
+        guard world.minute >= Balance.workStartMinute,
+              world.minute < Balance.dinnerMinute else {
             return .failure(.outsideSupportedTime)
         }
         let house = world.houses[h]
         let kind = task.kind
-        let old = person.job
+        let old = replacingAutonomousAssignment ? nil : person.job
         let compatibleGatheringOutput: Bool = {
             guard person.workedToday, person.collectedToday > 0,
                   person.collectedToday < Balance.objectsPerWorkday,
@@ -137,9 +268,10 @@ extension GameEngine {
             return .failure(.unsupportedInterruption)
         }
         if let journey = person.journey {
-            guard let old, !old.finished,
-                  journey.purpose == .workplace ||
-                    (isGathering && (journey.purpose == .target || journey.purpose == .exploration)) else {
+            let autonomousWorkJourney = replacingAutonomousAssignment && journey.purpose == .workplace
+            guard journey.purpose == .workplace || (isGathering &&
+                    (journey.purpose == .target || journey.purpose == .exploration)),
+                  autonomousWorkJourney || (old != nil && old?.finished == false) else {
                 return .failure(.unsupportedInterruption)
             }
         }
@@ -234,7 +366,8 @@ extension GameEngine {
             guard enoughTime else { continue }
             let plan = ResidentGatheringInstructionPlan(residentID: residentID, task: task,
                                                         workplaceID: building?.id, returnedRawInput: raw,
-                                                        returnedNails: nails)
+                                                        returnedNails: nails,
+                                                        deferredUntilTomorrow: false)
             var journey = outward.points.count > 1 ? World.Journey(purpose: .workplace, points: outward.points) : nil
             if let reversePrefix {
                 var reverse = World.Journey(purpose: .workplace, points: [reversePrefix] + outward.points)

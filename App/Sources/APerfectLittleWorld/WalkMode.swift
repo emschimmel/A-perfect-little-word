@@ -30,7 +30,7 @@ enum WalkPerspectiveStore {
 /// Transient visitor controls. This is not a resident or a saved simulation entity.
 @MainActor
 final class WalkModeState: ObservableObject {
-    enum Direction {
+    enum Direction: Equatable {
         case forward, backward, left, right
 
         static func key(_ code: UInt16) -> Self? {
@@ -43,6 +43,13 @@ final class WalkModeState: ObservableObject {
             }
         }
     }
+
+    /// Two-row layout for the on-screen pad: turns flank forward, with backward
+    /// aligned beneath it. The buttons dispatch the same directions as keys.
+    static let movementPadRows: [[Direction?]] = [
+        [.left, .forward, .right],
+        [nil, .backward, nil]
+    ]
     @Published var isActive = false {
         didSet {
             if !isActive {
@@ -468,7 +475,7 @@ struct WalkControls: View {
 
     private func button(_ icon: String, _ text: String, _ direction: WalkModeState.Direction) -> some View {
         Button { walk.move(direction) } label: {
-            Image(systemName: icon).frame(width: 26, height: 22)
+            Image(systemName: icon).frame(width: 30, height: 26)
         }
         .accessibilityLabel(text)
         .help(text)
@@ -476,11 +483,29 @@ struct WalkControls: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
+            VStack(spacing: 2) {
+                ForEach(WalkModeState.movementPadRows.indices, id: \.self) { row in
+                    HStack(spacing: 4) {
+                        ForEach(WalkModeState.movementPadRows[row].indices, id: \.self) { column in
+                            if let direction = WalkModeState.movementPadRows[row][column] {
+                                switch direction {
+                                case .left:
+                                    button("arrow.turn.up.left", label("Draai links", "Turn left"), direction)
+                                case .forward:
+                                    button("arrow.up", label("Vooruit", "Forward"), direction)
+                                case .backward:
+                                    button("arrow.down", label("Achteruit", "Backward"), direction)
+                                case .right:
+                                    button("arrow.turn.up.right", label("Draai rechts", "Turn right"), direction)
+                                }
+                            } else {
+                                Color.clear.frame(width: 30, height: 26).accessibilityHidden(true)
+                            }
+                        }
+                    }
+                }
+            }
             HStack(spacing: 5) {
-                button("arrow.turn.up.left", label("Draai links", "Turn left"), .left)
-                button("arrow.up", label("Vooruit", "Forward"), .forward)
-                button("arrow.down", label("Achteruit", "Backward"), .backward)
-                button("arrow.turn.up.right", label("Draai rechts", "Turn right"), .right)
                 if walk.castleRoom != nil || walk.marketID != nil || walk.buildingID != nil {
                     Button(label("Naar buiten", "Leave building"), action: leaveBuilding)
                 }

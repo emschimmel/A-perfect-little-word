@@ -18,6 +18,7 @@ struct WalkAroundConversationBackend {
     enum OrderResult {
         case notRequested
         case applied
+        case deferredUntilTomorrow
         case alternative(reason: String, alternative: String)
         case rejected(reason: String)
         case notSaved(reason: String)
@@ -34,6 +35,9 @@ struct WalkAroundConversationBackend {
             switch order {
             case .notRequested: return nil
             case .applied: return language == .nl ? "Instructie uitgevoerd." : "Instruction applied."
+            case .deferredUntilTomorrow:
+                return language == .nl ? "De werkopdracht is uitgesteld tot morgen om 07:00."
+                    : "The work instruction is deferred until tomorrow at 07:00."
             case let .alternative(reason, alternative): return "\(reason) · \(alternative)"
             case .rejected(let reason), .notSaved(let reason): return reason
             case .unavailable:
@@ -323,6 +327,9 @@ struct WalkAroundConversationView: View {
                     EmptyView()
                 case .applied:
                     Text(text("Instructie uitgevoerd.", "Instruction applied."))
+                case .deferredUntilTomorrow:
+                    Text(text("De werkopdracht is uitgesteld tot morgen om 07:00.",
+                              "The work instruction is deferred until tomorrow at 07:00."))
                 case let .alternative(reason, alternative):
                     Text("\(text("Reden", "Reason")): \(reason)")
                     Text("\(text("Alternatief", "Alternative")): \(alternative)")

@@ -184,6 +184,9 @@ public final class GameEngine {
                 reconcileFoodWageCredits()
                 releaseDepartingMarketSellers()
             } else if world.minute > departureMinute && world.minute <= Balance.dinnerMinute {
+                if world.minute == Balance.workStartMinute {
+                    applyDeferredResidentWorkOrders()
+                }
                 releaseDepartingMarketSellers()
                 let farmArrivals = prepareFarmArrivals()
                 if !farmArrivals.isEmpty { allocateWorkplaceTools() }

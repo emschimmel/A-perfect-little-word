@@ -1433,7 +1433,7 @@ struct ContentView: View {
                     let result = controller.visitorGatheringWork(residentID: id, skill: skill,
                                                                  expectedGeneration: generation)
                     return .init(clockResumed: true,
-                                 order: residentInstructionResult(result, language: preferences.language))
+                                 order: residentGatheringInstructionResult(result, language: preferences.language))
                 }
             })
     }
@@ -1442,25 +1442,47 @@ struct ContentView: View {
         _ result: Result<T, WalkResidentInstructionFailure>,
         language: Preferences.Language
     ) -> WalkAroundConversationBackend.OrderResult {
-        func text(_ nl: String, _ en: String) -> String { language == .nl ? nl : en }
         switch result {
         case .success:
             return .applied
-        case .failure(.contextChanged):
+        case .failure(let failure):
+            return residentInstructionFailureResult(failure, language: language)
+        }
+    }
+
+    private func residentGatheringInstructionResult(
+        _ result: Result<ResidentGatheringInstructionPlan, WalkResidentInstructionFailure>,
+        language: Preferences.Language
+    ) -> WalkAroundConversationBackend.OrderResult {
+        switch result {
+        case .success(let plan):
+            return plan.deferredUntilTomorrow ? .deferredUntilTomorrow : .applied
+        case .failure(let failure):
+            return residentInstructionFailureResult(failure, language: language)
+        }
+    }
+
+    private func residentInstructionFailureResult(
+        _ failure: WalkResidentInstructionFailure,
+        language: Preferences.Language
+    ) -> WalkAroundConversationBackend.OrderResult {
+        func text(_ nl: String, _ en: String) -> String { language == .nl ? nl : en }
+        switch failure {
+        case .contextChanged:
             return .rejected(reason: text("Het gesprek of spel is veranderd.",
                                           "The conversation or game changed."))
-        case .failure(.unavailable):
+        case .unavailable:
             return .rejected(reason: text("De opdracht kan nu niet worden opgeslagen.",
                                           "The instruction cannot be saved right now."))
-        case .failure(.unsupportedSkill):
+        case .unsupportedSkill:
             return .rejected(reason: text("Dit type werk is nog niet aangesloten.",
                                           "This type of work is not connected yet."))
-        case .failure(.saveFailed):
+        case .saveFailed:
             return .notSaved(reason: text("De opdracht is uitgevoerd, maar opslaan is mislukt. Probeer deze niet opnieuw.",
                                           "The instruction was applied, but saving failed. Do not retry it."))
-        case .failure(.home(let error)):
+        case .home(let error):
             return .rejected(reason: residentHomeFailureText(error, language: language))
-        case .failure(.gathering(let error)):
+        case .gathering(let error):
             return .rejected(reason: residentGatheringFailureText(error, language: language))
         }
     }

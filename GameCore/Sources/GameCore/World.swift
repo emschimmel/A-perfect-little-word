@@ -27,6 +27,8 @@ public struct World: Codable, Sendable {
         // D-531: an interrupted resident may need a deferred evening meal;
         // nil in older saves.
         var visitorDeferredDinnerDay: Int? = nil
+        // D-571: a late visitor work instruction waits for the next morning.
+        var visitorDeferredWork: WorkKind? = nil
         var carriedResource: ResourceKind? = nil
         var carriedAmount = 0
         var carriedTools: [ToolKind] = []
