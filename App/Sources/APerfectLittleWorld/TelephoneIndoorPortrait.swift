@@ -8,12 +8,12 @@ struct TelephoneIndoorPortrait: View {
 
     var body: some View {
         InteriorSceneContainer(key: "telephonePortrait:\(worker.id):\(worker.sex.rawValue):\(worker.isTanned)",
-                               resetVersion: 0, build: makeScene, onSelect: { _ in })
+                               resetVersion: 0, build: { Self.makeScene(for: worker) }, onSelect: { _ in })
             .clipShape(RoundedRectangle(cornerRadius: 8))
             .accessibilityLabel(worker.name)
     }
 
-    private func makeScene() -> SCNScene {
+    static func makeScene(for worker: WorkerView) -> SCNScene {
         let scene = SCNScene()
         scene.background.contents = Palette.color("#e9e1d3")
         let figure = SCNNode()

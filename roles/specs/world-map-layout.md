@@ -28,11 +28,13 @@ Define what the map represents and which map behaviors are visual vs gameplay.
   telephone booths stand on sidewalks. Pedestrians prefer sidewalks and go
   around those fixtures rather than through them; animals do not use pedestrian
   routing.
-- D-547/D-549: place 3–5 telephone booths along sidewalks according to village
-  size. In walk mode a booth permits a conversation with a living adult resident
-  using the existing in-person conversation pause and close lifecycle; the
-  resident shows a mobile-phone animation. Children and dead residents cannot
-  be called. Placement and presentation are not yet a complete calling feature.
+- D-547/D-549/D-561: place 3–5 telephone booths along sidewalks according to
+  village size. Retain each booth's position while it remains valid; if a site
+  becomes occupied or otherwise invalid, replace only that booth. Add booths as
+  the village grows without moving existing valid booths. In walk mode a booth
+  permits a conversation with a living adult resident using the existing
+  in-person conversation pause and close lifecycle; the resident shows a
+  mobile-phone animation. Children and dead residents cannot be called.
 - Map supports zoom slider and click-drag pan.
 - When more buildings are added/built, map auto-zooms out to keep village visible (manual zoom/pan still possible).
 - Gatherable trees, wild animals, stones, iron and plants are visible and

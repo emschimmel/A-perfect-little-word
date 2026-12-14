@@ -214,6 +214,27 @@ struct TelephoneFeatureTests {
     }
 
     @Test @MainActor
+    func testIndoorTelephonePortraitShowsPhoneOnlyForLivingAdults() throws {
+        var snapshot = GameEngine(seed: 12).snapshot
+        let index = try #require(snapshot.workers.firstIndex { $0.kind == .adult && !$0.isDead })
+        snapshot.workers[index].position = nil
+        snapshot.workers[index].insideBuildingID = snapshot.workers[index].homeID
+        let adult = snapshot.workers[index]
+        let adultScene = TelephoneIndoorPortrait.makeScene(for: adult)
+        #expect(adultScene.rootNode.childNode(withName: "mobilePhone", recursively: true) != nil)
+
+        var child = adult
+        child.kind = .child
+        let childScene = TelephoneIndoorPortrait.makeScene(for: child)
+        #expect(childScene.rootNode.childNode(withName: "mobilePhone", recursively: true) == nil)
+
+        var dead = adult
+        dead.isDead = true
+        let deadScene = TelephoneIndoorPortrait.makeScene(for: dead)
+        #expect(deadScene.rootNode.childNode(withName: "mobilePhone", recursively: true) == nil)
+    }
+
+    @Test @MainActor
     func testMapRebuildRemovesPhoneWhenCallEndsAndOnSnapshotChange() throws {
         var snapshot = GameEngine(seed: 12).snapshot
         let index = try #require(snapshot.workers.firstIndex { $0.kind == .adult && !$0.isDead })
@@ -234,5 +255,33 @@ struct TelephoneFeatureTests {
         snapshot.workers[index].isDead = true
         view.update(snapshot: snapshot, style: .cartoon, telephoneResidentID: id)
         #expect(view.scene?.rootNode.childNode(withName: "mobilePhone", recursively: true) == nil)
+    }
+
+    @Test @MainActor
+    func testMapUsesCachedBoothPositionsWhenOneSiteBecomesBlocked() throws {
+        _ = NSApplication.shared
+        var snapshot = GameEngine(seed: 12).snapshot
+        let cache = TelephoneBoothLayout.Cache()
+        let original = cache.positions(in: snapshot, generation: 1)
+        let view = MapSceneView(frame: .zero)
+        defer { view.stopTelephonePresentation() }
+        view.update(snapshot: snapshot, style: .lowPoly, telephoneBoothPositions: original)
+        #expect(view.scene?.rootNode.childNodes.filter {
+            $0.name?.hasPrefix("telephoneBooth:") == true
+        }.count == original.count)
+
+        var resource = try #require(snapshot.gatherables.first)
+        resource.position = original[0].road
+        resource.position.x += original[0].offsetX
+        resource.position.y += original[0].offsetY
+        snapshot.gatherables[0] = resource
+        let replaced = cache.positions(in: snapshot, generation: 1)
+        view.update(snapshot: snapshot, style: .lowPoly, telephoneBoothPositions: replaced)
+        let rendered = Set(view.scene?.rootNode.childNodes.compactMap(\.name).filter {
+            $0.hasPrefix("telephoneBooth:")
+        } ?? [])
+        let expected = Set(replaced.map { "telephoneBooth:\($0.road.x):\($0.road.y)" })
+        #expect(rendered == expected)
+        #expect(!replaced.contains(original[0]))
     }
 }

@@ -166,6 +166,7 @@ struct ContentView: View {
     @State private var walkConversationResidentID: ID?
     @State private var telephoneCall: TelephoneCallContext?
     @State private var choosingTelephoneResident = false
+    @State private var telephoneBoothLayout = TelephoneBoothLayout.Cache()
     @State private var walkInteractionID: UUID?
     @State private var walkGatheringID: UUID?
     @State private var showSettings = false
@@ -178,6 +179,9 @@ struct ContentView: View {
     @FocusState private var villageNameFocused: Bool
 
     private var snapshot: WorldSnapshot { controller.snapshot }
+    private var telephoneBoothPositions: [TelephoneBoothPosition] {
+        telephoneBoothLayout.positions(in: snapshot, generation: controller.gameGeneration)
+    }
     private var walkInteractionActive: Bool { walkInteractionID != nil }
     private var hasBasePopup: Bool {
         showDetails || showWorkerDestination || showCastle || showQueen ||
@@ -417,7 +421,8 @@ struct ContentView: View {
                 MapScene(snapshot: snapshot, style: visualStyle, selection: $selection,
                          zoom: $mapZoom, rotation: $mapRotation, lowAngle: mapLowAngle,
                          resetVersion: mapResetVersion, panCommand: mapPan,
-                         onManualPan: stopFollowing, followWorkerID: followWorkerID, followQueen: followQueen,
+                         onManualPan: stopFollowing,
+                         followWorkerID: followWorkerID, followQueen: followQueen,
                          walk: walk, walkFieldOfView: walkFieldOfView,
                          walkAppearance: preferences.walkInteractionAppearance,
                          onWalkResident: { id in
@@ -432,7 +437,9 @@ struct ContentView: View {
                          },
                          onWalkTelephone: { booth in
                              guard walk.isActive, !hasPopup else { return }
-                             telephoneCall = TelephoneCallContext(booth: booth, gameGeneration: controller.gameGeneration)
+                             telephoneCall = TelephoneCallContext(
+                                booth: booth, gameGeneration: controller.gameGeneration,
+                                layoutCache: telephoneBoothLayout)
                              choosingTelephoneResident = true
                          },
                          onWalkBuilding: openWalkBuilding,
@@ -470,6 +477,7 @@ struct ContentView: View {
                              }
                          },
                          interiorVisible: walk.castleRoom != nil || walk.marketID != nil || walk.buildingID != nil,
+                         telephoneBoothPositions: telephoneBoothPositions,
                          telephoneResidentID: telephoneCall?.activeResidentID(
                              selectedID: walkResidentID, begunID: walkConversationResidentID,
                              in: snapshot, generation: controller.gameGeneration, walking: walk.isActive))

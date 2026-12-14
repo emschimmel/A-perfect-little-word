@@ -151,8 +151,9 @@ save roots. Never delete or overwrite the user's games to prepare a review.
   (D-547/D-549).
 - [ ] 🟡 Added deterministic sidewalk-position selection, size-scaled target
   count, living-adult filtering and initial booth models with walk collision.
-  Sparse layouts may have fewer candidates; placement can change when snapshot
-  occupancy changes. Stable placement and visual verification remain.
+  A per-game layout cache now keeps valid existing positions and replaces only
+  blocked sites; focused tests cover that behavior. Sparse layouts may have
+  fewer candidates; integrated visual verification remains.
 - [ ] 🟡 Select a nearby booth in walk mode, list only living adults, and
   validate the selected adult, booth and current game before connecting.
   Selection is connected and has focused checks; live interaction remains.
@@ -161,7 +162,8 @@ save roots. Never delete or overwrite the user's games to prepare a review.
   remain to be checked.
 - [ ] 🟡 A successfully connected living adult now holds and moves a mobile
   phone on their existing outdoor or garden map figure during the call; no
-  child or unlocated resident is fabricated. Indoor figures and running-window
+  child or unlocated resident is fabricated. Indoor calls use a separate
+  portrait with a focused adult-only phone-pose check. Running-window
   appearance and call-lifecycle verification remain.
 - [ ] ⬜ Verify placement, adult filtering, interrupted calls, game switching,
   death, pause/resume and both languages in the integrated app.

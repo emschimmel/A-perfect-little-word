@@ -5,6 +5,7 @@ import GameCore
 struct SceneBuilder {
     let snapshot: WorldSnapshot
     let style: VisualStyle
+    var telephoneBoothPositions: [TelephoneBoothPosition]? = nil
     private let scene = SCNScene()
 
     func build() -> SCNScene {
@@ -133,7 +134,7 @@ struct SceneBuilder {
             building(root, position: item.position, name: "building:\(item.id)", appearance: item.appearance,
                      type: item.type, light: sunlight, buildingID: item.id)
         }
-        let boothPositions = TelephoneBoothLayout.positions(in: snapshot)
+        let boothPositions = telephoneBoothPositions ?? TelephoneBoothLayout.positions(in: snapshot)
         telephoneBooths(root, positions: boothPositions)
         let lampPositions = StreetLampLayout.positions(in: snapshot)
         streetLamps(root, positions: lampPositions, lit: sunlight < 0.1)

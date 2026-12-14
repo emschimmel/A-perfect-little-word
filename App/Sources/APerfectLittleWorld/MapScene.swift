@@ -50,6 +50,7 @@ struct MapScene: NSViewRepresentable {
     var onGatheringTooFar: () -> Void
     var onGatheringUnavailable: () -> Void
     var interiorVisible: Bool
+    var telephoneBoothPositions: [TelephoneBoothPosition]? = nil
     var telephoneResidentID: ID? = nil
 
     func makeNSView(context: Context) -> MapSceneView {
@@ -75,7 +76,9 @@ struct MapScene: NSViewRepresentable {
         view.isHidden = interiorVisible
         view.walkAppearance = walkAppearance
         view.setWalkInputEnabled(walkInteractionAllowed)
-        view.update(snapshot: snapshot, style: style, telephoneResidentID: telephoneResidentID)
+        view.update(snapshot: snapshot, style: style,
+                    telephoneBoothPositions: telephoneBoothPositions,
+                    telephoneResidentID: telephoneResidentID)
         view.applyWalk(walk, snapshot: snapshot, fieldOfView: walkFieldOfView)
         view.applyCamera(zoom: zoom, rotation: rotation, lowAngle: lowAngle, resetVersion: resetVersion)
         view.ignorePreviousPanCommand(panCommand)
@@ -107,7 +110,9 @@ struct MapScene: NSViewRepresentable {
             view.finishWalkInteraction()
             view.finishWalkGathering()
         }
-        view.update(snapshot: snapshot, style: style, telephoneResidentID: telephoneResidentID)
+        view.update(snapshot: snapshot, style: style,
+                    telephoneBoothPositions: telephoneBoothPositions,
+                    telephoneResidentID: telephoneResidentID)
         view.validateWalkGathering()
         view.applyWalk(walk, snapshot: snapshot, fieldOfView: walkFieldOfView)
         view.applyCamera(zoom: zoom, rotation: rotation, lowAngle: lowAngle, resetVersion: resetVersion)
@@ -155,10 +160,12 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     private var gatheringTimer: Timer?
     private var interactionTimer: Timer?
     private var interactionSnapshot: WorldSnapshot?
+    private var interactionTelephoneBooths: [TelephoneBoothPosition] = []
     private var castleBuildingID: ID?
     private var castleBridge: DrawbridgeState = .closed
     private var lastData: Data?
     private var lastStyle: VisualStyle?
+    private var lastTelephoneBoothPositions: [TelephoneBoothPosition]?
     private var lastTelephoneResidentID: ID?
     private var telephoneTimer: Timer?
     private weak var telephonePose: SCNNode?
@@ -247,17 +254,25 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         mapMinimumZoom * pow(mapMaximumZoom / mapMinimumZoom, 1 - min(1, max(0, slider)))
     }
 
-    func update(snapshot: WorldSnapshot, style: VisualStyle, telephoneResidentID: ID? = nil) {
+    func update(snapshot: WorldSnapshot, style: VisualStyle,
+                telephoneBoothPositions: [TelephoneBoothPosition]? = nil,
+                telephoneResidentID: ID? = nil) {
         interactionSnapshot = snapshot
+        let boothPositions = telephoneBoothPositions ?? TelephoneBoothLayout.positions(in: snapshot)
+        interactionTelephoneBooths = boothPositions
         let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
         let data = try? encoder.encode(snapshot)
         guard data != lastData || style != lastStyle ||
+                boothPositions != lastTelephoneBoothPositions ||
                 telephoneResidentID != lastTelephoneResidentID || scene == nil else { return }
         castleBuildingID = snapshot.castle.id
         castleBridge = snapshot.castle.bridge
         let sameStyle = style == lastStyle
-        lastData = data; lastStyle = style; lastTelephoneResidentID = telephoneResidentID
-        let newScene = SceneBuilder(snapshot: snapshot, style: style).build()
+        lastData = data; lastStyle = style
+        lastTelephoneBoothPositions = boothPositions
+        lastTelephoneResidentID = telephoneResidentID
+        let newScene = SceneBuilder(snapshot: snapshot, style: style,
+                                    telephoneBoothPositions: boothPositions).build()
         let phonePose = TelephonePhonePresentation.install(in: newScene.rootNode, snapshot: snapshot,
                                                           residentID: telephoneResidentID)
         let currentScene = scene
@@ -293,7 +308,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             camera.camera?.orthographicScale = oldCamera.camera?.orthographicScale ?? 9
         }
         let sidewalkRoads = Set(snapshot.roads)
-        let booths = Set(TelephoneBoothLayout.positions(in: snapshot))
+        let booths = Set(interactionTelephoneBooths)
         let sidewalkFixtures = booths.union(StreetLampLayout.positions(in: snapshot))
         let queenMotion: [(String, RouteMotion)] = snapshot.castle.queenPosition.map { position in
             [("queen", RouteMotion(position: position, route: snapshot.castle.queenRoute ?? [],
@@ -846,8 +861,8 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             var node: SCNNode? = hit.node
             while let current = node {
                 if let name = current.name, name.hasPrefix("telephoneBooth:"),
-                   let snapshot = interactionSnapshot,
-                   let booth = TelephoneBoothLayout.position(named: name, in: snapshot),
+                   interactionSnapshot != nil,
+                   let booth = TelephoneBoothLayout.position(named: name, among: interactionTelephoneBooths),
                    let root = scene?.rootNode {
                     let point = root.convertPosition(hit.worldCoordinates, from: nil)
                     guard hypot(point.x - walkPosition.x, point.z - walkPosition.z) <= 1.2 else {

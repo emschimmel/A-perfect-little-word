@@ -43,6 +43,37 @@ struct TelephonePlacementTests {
     }
 
     @Test
+    func cachedLayoutKeepsExistingBoothsAndReplacesOnlyBlockedSites() throws {
+        let cache = TelephoneBoothLayout.Cache()
+        let snapshot = fixture()
+        let original = cache.positions(in: snapshot, generation: 1)
+        #expect(original.count == 3)
+
+        var irrelevant = snapshot
+        var resource = try #require(GameEngine(seed: 12).snapshot.gatherables.first)
+        resource.position = point(100, 100, relativeTo: snapshot.castle.position)
+        irrelevant.gatherables = [resource]
+        #expect(cache.positions(in: irrelevant, generation: 1) == original)
+
+        var blocked = snapshot
+        resource.position = original[0].road
+        resource.position.x += original[0].offsetX
+        resource.position.y += original[0].offsetY
+        blocked.gatherables = [resource]
+        let replaced = cache.positions(in: blocked, generation: 1)
+        #expect(replaced.count == original.count)
+        #expect(!replaced.contains(original[0]))
+        #expect(Array(replaced.prefix(2)) == Array(original.dropFirst()))
+
+        #expect(cache.positions(in: snapshot, generation: 1) == replaced)
+        #expect(cache.positions(in: snapshot, generation: 2) == original)
+
+        let context = TelephoneCallContext(booth: original[0], gameGeneration: 2, layoutCache: cache)
+        #expect(context.isAvailable(in: snapshot, generation: 2))
+        #expect(!context.isAvailable(in: blocked, generation: 2))
+    }
+
+    @Test
     func fillsSparseSitesWithoutOverlappingOccupiedOrOtherRoadCells() throws {
         var snapshot = fixture()
         let castle = snapshot.castle.position

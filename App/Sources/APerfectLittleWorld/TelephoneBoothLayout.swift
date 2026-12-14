@@ -2,6 +2,20 @@ import GameCore
 import Foundation
 
 enum TelephoneBoothLayout {
+    final class Cache {
+        private var generation: Int?
+        private var lastPositions: [TelephoneBoothPosition] = []
+
+        func positions(in snapshot: WorldSnapshot, generation: Int) -> [TelephoneBoothPosition] {
+            if self.generation != generation {
+                self.generation = generation
+                lastPositions = []
+            }
+            lastPositions = TelephoneBoothLayout.positions(in: snapshot, keeping: lastPositions)
+            return lastPositions
+        }
+    }
+
     // Stable across processes (unlike Swift's randomized Hasher). This ranks
     // road cells independently of their position in the snapshot arrays.
     private static func priority(_ point: GridPoint) -> UInt64 {
@@ -30,12 +44,21 @@ enum TelephoneBoothLayout {
     }
 
     static func position(named name: String, in snapshot: WorldSnapshot) -> TelephoneBoothPosition? {
-        positions(in: snapshot).first {
+        position(named: name, among: positions(in: snapshot))
+    }
+
+    static func position(named name: String, among positions: [TelephoneBoothPosition]) -> TelephoneBoothPosition? {
+        positions.first {
             name == "telephoneBooth:\($0.road.x):\($0.road.y)"
         }
     }
 
     static func positions(in snapshot: WorldSnapshot) -> [TelephoneBoothPosition] {
+        positions(in: snapshot, keeping: [])
+    }
+
+    private static func positions(in snapshot: WorldSnapshot,
+                                  keeping previous: [TelephoneBoothPosition]) -> [TelephoneBoothPosition] {
         let roads = Set(snapshot.roads)
         let squares = Set(snapshot.squareCells)
         let occupied = Set(snapshot.houses.map(\.position) + snapshot.buildings.map(\.position) +
@@ -65,12 +88,14 @@ enum TelephoneBoothLayout {
             return nil
         }
         let desired = min(5, 3 + (snapshot.houses.count + snapshot.buildings.count) / 10)
-        // Farthest-first selection spreads sites across the road network.
-        // Priority breaks ties and a larger count extends the same prefix.
-        guard let first = candidates.first else { return [] }
-        var result = [first]
+        var result = Array(previous.filter { candidates.contains($0) }.prefix(desired))
         while result.count < desired {
             let remaining = candidates.filter { !result.contains($0) }
+            guard !remaining.isEmpty else { break }
+            guard !result.isEmpty else {
+                result.append(remaining[0])
+                continue
+            }
             guard let next = remaining.max(by: { a, b in
                 func distance(_ candidate: TelephoneBoothPosition) -> Double {
                     result.map {
@@ -96,10 +121,20 @@ enum TelephoneBoothLayout {
 struct TelephoneCallContext {
     let booth: TelephoneBoothPosition
     let gameGeneration: Int
+    private let layoutCache: TelephoneBoothLayout.Cache?
+
+    init(booth: TelephoneBoothPosition, gameGeneration: Int,
+         layoutCache: TelephoneBoothLayout.Cache? = nil) {
+        self.booth = booth
+        self.gameGeneration = gameGeneration
+        self.layoutCache = layoutCache
+    }
 
     func isAvailable(in snapshot: WorldSnapshot, generation: Int) -> Bool {
-        gameGeneration == generation && !snapshot.isGameOver &&
-            TelephoneBoothLayout.positions(in: snapshot).contains(booth)
+        guard gameGeneration == generation, !snapshot.isGameOver else { return false }
+        let positions = layoutCache?.positions(in: snapshot, generation: generation) ??
+            TelephoneBoothLayout.positions(in: snapshot)
+        return positions.contains(booth)
     }
 
     func canCall(_ id: ID, in snapshot: WorldSnapshot, generation: Int) -> Bool {

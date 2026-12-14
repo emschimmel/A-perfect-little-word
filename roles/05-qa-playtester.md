@@ -2,12 +2,14 @@
 
 ## Settings and navigation inspection
 
-- For D-547/D-549, inspect the telephone booths along sidewalks in the
-  integrated app. Once calling is implemented, select living adults only,
-  check the adult's phone animation, and exercise conversation close,
+- For D-547/D-549/D-561, inspect telephone booths along sidewalks in the
+  integrated app. Existing valid positions must stay fixed when unrelated map
+  occupancy changes; only a newly blocked booth may move. Select living adults
+  only, check the adult's phone animation, and exercise conversation close,
   pause/resume, death and game-switch paths; children must not be callable.
-  The picker, existing conversation lifecycle and outdoor/garden phone pose
-  have focused checks; indoor phone poses and visual acceptance remain open.
+  The picker, placement cache, conversation lifecycle, outdoor/garden phone
+  pose and indoor call portrait have focused checks. Integrated-window
+  appearance and call-lifecycle verification remain open.
 - Open settings and confirm saved games is selected first; switch away and back,
   then close settings and confirm the clock resumes as before. Check aligned
   general-setting rows and the seven strictness explanations in both languages.

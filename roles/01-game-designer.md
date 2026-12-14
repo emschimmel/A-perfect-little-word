@@ -452,6 +452,7 @@ topic when referring to either. Neither historical decision is renumbered.
 
 | ID | Date | Decision | Replaces |
 |----|------|----------|----------|
+| D-561 | 2026-12-14 | Keep telephone booths at their existing sidewalk positions while those sites remain valid. If a site becomes occupied or otherwise invalid, replace only that booth; do not reshuffle the others. Add new booths without moving existing valid booths as the village grows. | User clarification of D-547 placement stability. |
 | D-560 | 2026-12-13 | Carriage road routes use D-392's eight-direction grid: diagonally adjacent road cells connect, and a diagonal step cannot pass through a blocked building or water cell at either orthogonal flank. | User clarification of carriage road connectivity. |
 | D-559 | 2026-12-13 | Sidewalks are three times their previous width. Pedestrians prefer the sidewalk and go around streetlights and telephone booths instead of through them. Streetlights and telephone booths are placed on sidewalks. Animals are not pedestrians and do not use this preference. | User clarification of the map and walking behavior. |
 | D-558 | 2026-12-13 | Keep streetlights for illumination, with one lamp per three buildings along a street, on either side. Do not remove streetlights to create building space. | User clarification of streetlight placement and building expansion. |
