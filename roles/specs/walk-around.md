@@ -66,7 +66,9 @@ tracked in `../shared/v1-build-plan.md`.
   actual alternative (D-527–D-530/D-570).
 - A crafting or construction order made before 18:00 is impossible for the
   current day if normal eligibility and route constraints leave too little
-  time for a full workday. Interrupt as required, use autonomous task choice
+  time for one complete task at its normal duration plus required travel time;
+  the resident does not need the entire 07:00–18:00 work period to remain
+  (D-582). Interrupt as required, use autonomous task choice
   for the alternative, and report both the reason and alternative. Do not
   produce partial craft output or construction progress, and do not carry the
   order into tomorrow (D-580). If resident crafting is interrupted before a

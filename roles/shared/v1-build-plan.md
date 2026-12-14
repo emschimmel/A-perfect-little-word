@@ -562,10 +562,14 @@ another.
   focused App regression coverage.
 - [ ] 🟡 Provide visitor sex, skin, hair and clothing choices in settings.
 - [ ] 🟡 Show the chosen appearance wherever the visitor's body or reflection
-  is visible, including interaction animations. Playground hands and sleeves
-  use the selected skin and clothing colours; visual verification remains.
+  is visible, including interaction animations. Settings now include an
+  appearance preview; playground hands and sleeves use the selected skin and
+  clothing colours. Live-window verification remains.
 - [ ] 🟡 Restore settings after app restart and apply the existing new-game
   reset rule; check switching games does not leak inappropriate state.
+  Per-game profiles now load and save through SQLite, import existing per-game
+  UserDefaults values without deleting them, reset for new games and survive
+  game switching; focused App tests pass. Live restart/recovery checks remain.
 - [ ] ⬜ Check labels, validation and layout in Dutch and English.
 
 #### 3. Outdoor first-person movement and map controls
@@ -590,12 +594,14 @@ another.
 - [ ] 🟡 Prevent walking through buildings and scenery; check actual visible
   geometry, narrow passages and collisions after the scene refreshes.
 - [ ] 🟡 Prevent walking through water without trapping the visitor on dry land.
-- [ ] ⬜ Allow physical crossing of the castle drawbridge only when fully open;
+- [ ] 🟡 Allow physical crossing of the castle drawbridge only when fully open;
   handle closing or opening while the visitor approaches or crosses.
+  Collision now permits only the lowered bridge path and lets an occupant
+  retreat if it closes; focused App checks pass, but running-window acceptance
+  remains.
 - [ ] 🟡 Provide a clickable opening lever on both sides of the closed
-  drawbridge (D-535). Connected to the saved engine state; engine opening,
-  rejection and reload are covered. One lever was confirmed; check both
-  rendered levers in a window.
+  drawbridge (D-535). Both sides are connected to the saved engine state;
+  focused App checks pass. Confirm both rendered levers in a window.
 - [ ] ⬜ Check entry, return to map, tab changes, game switching and game over
   cannot leave the wrong camera, speed, focus or interaction state behind.
 
@@ -603,8 +609,13 @@ another.
 
 - [ ] 🟡 Detect the actual clicked building and require an appropriate reachable
   entrance rather than entering through a distant wall or another object.
+  Castle entry now requires reaching the castle side of the open bridge;
+  portals require proximity and use the rendered visitor position. Focused
+  App checks pass; running-window acceptance remains.
 - [ ] 🟡 Enter the castle only when its bridge is fully open; complete physical
-  crossing instead of the current bank-side shortcut.
+  crossing instead of the current bank-side shortcut. The bridge route and
+  castle-side approach are now collision-gated; live traversal remains to be
+  checked.
 - [ ] 🟡 Display castle rooms in first person with walls and furniture; keep
   collision and camera position stable during snapshot updates. Interior scene
   fingerprints now avoid rebuilds for clock, pause and route-progress changes;
@@ -669,6 +680,9 @@ another.
 - [ ] 🟡 Offer and validate a limited set of gathering work choices using
   existing skills, workplace capacity, known objects and routes; other work
   types, impossible-order alternatives and late deferral are not implemented.
+  A same-resource gathering interruption can now preserve output already
+  earned earlier that day; focused engine coverage passes. Other interruptions
+  and autonomous alternatives remain incomplete.
 - [ ] 🟡 Interrupt an existing journey safely, including a resident partway
   along an edge and delayed movement; the limited go-home engine action covers
   some cases, but general work instructions are still missing.
@@ -696,7 +710,10 @@ another.
   localized. Unsupported and impossible-order alternatives remain open.
 - [ ] ⬜ For interrupted resident crafting, return all reserved raw input and
   nails without partial output; for impossible same-day craft/construction,
-  require a full workday and use the autonomous alternative (D-579/D-580).
+  require one complete task at its normal duration plus required travel time
+  (D-582), then use the autonomous alternative (D-579/D-580). Craft refunds
+  are implemented and covered by focused engine tests; direct craft/build
+  orders and autonomous alternatives remain incomplete.
 - [ ] ⬜ Verify instructions around midnight, meals, game over, resident death,
   missing workplaces, unreachable destinations and persistence failures.
 
@@ -764,14 +781,15 @@ another.
   First-person crafting presentation follows the current action and pause state
   with focused checks. Crafting stop/suspend/resume clock boundaries and
   automatic exhaustion settlement have focused App coverage; running-window
-  verification remains open.
+  verification remains open. Visitor profiles are integrated with per-game
+  SQLite saves, including legacy UserDefaults import and recovery. Focused App
+  tests (93), Persistence tests (24) and resident-instruction tests (15) pass.
 - [ ] ⬜ Verify new games, existing games, quit/relaunch and game switching,
   including visitor settings, orders and every backpack item.
 - [ ] 🟡 Run focused engine and persistence checks for all changed behaviors,
   deterministic replay and transaction failures; resident-instruction tests
-  (14), App tests (56) and Persistence tests (22) pass. The v32 order and
-  contract checks (34) also pass. The full
-  GameCore suite ran 548 tests with two known baseline failures: farm
+  (15), App tests (93) and Persistence tests (24) pass. The full
+  GameCore suite ran 552 tests with two known failures: farm
   construction and risk-soak bounds (three failing expectations total).
 - [x] ✅ The SwiftPM release build completes; do not run the bundle script:
   it removes an existing app in `build/`; package safely after approval or an
