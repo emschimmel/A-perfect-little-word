@@ -356,6 +356,11 @@ School:
   animation, pause and empty states in the running app. The prior
   Wobbleton mock incorrectly placed its teacher and pupil at home even though
   they were listed at school; it now places them at school during lessons.
+- 🟡 The walk-around school bell now plays a bundled two-second synthesized
+  chime from both the exterior and school interior, and at school start (07:00)
+  and end (14:15) from the game clock, outside walk mode. Cancellation stops
+  interactive playback; focused schedule tests cover boundary and day changes.
+  Verify audibility and cancellation in the running app.
 - 🟡 Worker navigation now applies the follow target when the map is first
   created, including when navigating from another tab. Check workers at home,
   at school, in a workplace and travelling in the running app.
@@ -527,9 +532,11 @@ Walk mode:
   Focused App checks cover clock boundaries, pause, saved-action reload and
   settlement persistence as well as targeting and presentation; live
   interaction, visual animation and broader persistence checks remain.
-  The school bell now has two-second ring/reaction timing, a fresh actual-teacher
-  presence boundary, generation/context guards, transform cleanup and continuity
-  across scene refreshes covered by focused App tests; running-window acceptance remains open. Swimming and
+  The school bell now has a bundled two-second chime for clicks and automatic
+  school start/end, plus two-second ring/reaction timing, a fresh actual-teacher
+  presence boundary, generation/context guards, transform cleanup and
+  continuity across scene refreshes covered by focused App tests; running-window
+  audio and acceptance remain open. Swimming and
   recessed water remain unimplemented. Third-person view and jumping are
   available but still need camera, terrain, collision and running-window
   verification. Indoor jump animation is connected to the building, castle and

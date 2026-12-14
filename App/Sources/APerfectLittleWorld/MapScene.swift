@@ -176,6 +176,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     private var interactionSnapshot: WorldSnapshot?
     private var schoolBellRun: WalkSchoolBellRun?
     private var schoolBellTimer: Timer?
+    private let schoolBellAudio = SchoolBellAudio()
     private var interactionTelephoneBooths: [TelephoneBoothPosition] = []
     private var castleBuildingID: ID?
     private var castleBridge: DrawbridgeState = .closed
@@ -1425,6 +1426,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             return
         }
         schoolBellRun = run
+        schoolBellAudio.play()
         heldKeys.stop()
         cancelWalkJump()
         let timer = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
@@ -1442,6 +1444,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     func finishWalkSchoolBell(cancel: Bool = true) {
         schoolBellTimer?.invalidate()
         schoolBellTimer = nil
+        schoolBellAudio.stop()
         let run = schoolBellRun
         schoolBellRun = nil
         if cancel { run?.cancel() }

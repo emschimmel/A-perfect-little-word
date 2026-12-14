@@ -65,6 +65,7 @@ final class EngineController: ObservableObject {
     @Published private(set) var hasMoreEvents = false
     @Published private(set) var recoveryAvailable = false
     private var eventCursor: Persistence.EventCursor?
+    private let schoolBellAudio = SchoolBellAudio()
     private var validHistoryIDs: Set<ID> = []
     private var validHistory: [ID: GameEventView] = [:]
     @Published private var selectionIssue: ControllerIssue?
@@ -815,7 +816,11 @@ final class EngineController: ObservableObject {
                 let currentMinute = min(1439, Int((snapshot.dayProgress * 1440).rounded()))
                 let chunk = min(remaining, 1440 - currentMinute)
                 let oldDay = snapshot.day
+                let previousSnapshot = snapshot
                 snapshot = engine.advance(minutes: chunk)
+                for _ in SchoolBellSchedule.crossings(from: previousSnapshot, to: snapshot) {
+                    schoolBellAudio.play()
+                }
                 failure = engine.world.failure
                 ingest(snapshot.newEvents)
                 remaining -= chunk

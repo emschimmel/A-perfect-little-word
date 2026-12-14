@@ -312,6 +312,7 @@ final class WalkBuildingSceneView: SCNView {
     private var interactionTimer: Timer?
     private var schoolBellRun: WalkSchoolBellRun?
     private var schoolBellTimer: Timer?
+    private let schoolBellAudio = SchoolBellAudio()
     private var releaseInteraction: (() -> Void)?
     private var interactionSnapshot: WorldSnapshot?
     private var residentContext: (buildingID: ID, isHouse: Bool, isSchool: Bool, floor: Int, barn: Bool)?
@@ -900,6 +901,7 @@ final class WalkBuildingSceneView: SCNView {
             return
         }
         schoolBellRun = run
+        schoolBellAudio.play()
         heldKeys.stop()
         lookDrag.cancel()
         let timer = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
@@ -917,6 +919,7 @@ final class WalkBuildingSceneView: SCNView {
     func finishSchoolBell(cancel: Bool = true) {
         schoolBellTimer?.invalidate()
         schoolBellTimer = nil
+        schoolBellAudio.stop()
         let run = schoolBellRun
         schoolBellRun = nil
         if cancel { run?.cancel() }
