@@ -676,6 +676,16 @@ struct ContentView: View {
         return WalkGatheringSession(
             snapshot: currentSnapshot,
             initialRemainingMilliseconds: remainingMilliseconds,
+            registerClock: { remaining in
+                let registered = controller.registerGatheringClock(
+                    token: interactionID, generation: generation, object: object, remaining: remaining)
+                if !registered {
+                    walk.showNotice(mapText("De verzameltijd kon niet worden bijgehouden.",
+                                            "The gathering timer could not be tracked."))
+                }
+                return registered
+            },
+            unregisterClock: { controller.unregisterGatheringClock(token: interactionID) },
             updateRemaining: { remaining in
                 let saved = controller.updateVisitorGathering(
                     remainingMilliseconds: remaining, expectedGeneration: generation,

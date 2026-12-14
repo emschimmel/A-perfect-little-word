@@ -47,6 +47,14 @@ final class EngineController: ObservableObject {
     let isMock: Bool
     private var engine: GameEngine?
     private let clockNow: () -> UInt64
+    private struct GatheringClock {
+        let token: UUID
+        let generation: Int
+        let objectID: ID
+        let kind: GatherableKind
+        let remaining: () -> Int
+    }
+    private var gatheringClock: GatheringClock?
     private let saveRoot: URL?
     private var store: GameStore?
     private var terminalBackupSaved = false
@@ -68,6 +76,7 @@ final class EngineController: ObservableObject {
     var persistenceError: String? { (persistenceIssue ?? creationIssue)?.text(language: preferences.language) }
 
     private enum CreationError: Error { case noDifferentVillageName }
+    private enum GatheringClockError: Error { case invalidProgress }
 
     private struct WorldMetadata: Decodable {
         struct RNG: Decodable { let state: UInt64 }
@@ -244,11 +253,25 @@ final class EngineController: ObservableObject {
     func updateVisitorGathering(remainingMilliseconds: Int, expectedGeneration: Int,
                                 contextIsValid: () -> Bool) -> Bool {
         guard expectedGeneration == gameGeneration, contextIsValid(),
-              visitorCommerceAvailable, let engine,
+              canEditGame, saveRoot != nil, store != nil, let engine,
               engine.updateVisitorGathering(remainingMilliseconds: remainingMilliseconds) else { return false }
         snapshot = engine.snapshot
         publishState()
         return saveGame()
+    }
+
+    func registerGatheringClock(token: UUID, generation: Int, object: GatherableView,
+                                remaining: @escaping () -> Int) -> Bool {
+        guard generation == gameGeneration, visitorCommerceAvailable,
+              case .gathering(let action) = snapshot.visitorAction,
+              action.objectID == object.id, action.kind == object.kind else { return false }
+        gatheringClock = GatheringClock(token: token, generation: generation, objectID: object.id,
+                                         kind: object.kind, remaining: remaining)
+        return true
+    }
+
+    func unregisterGatheringClock(token: UUID) {
+        if gatheringClock?.token == token { gatheringClock = nil }
     }
 
     func cancelVisitorGathering(expectedGeneration: Int) -> Bool {
@@ -825,6 +848,13 @@ final class EngineController: ObservableObject {
         guard let engine, let store else { return activeGameID == nil && persistenceIssue == nil }
         completedDayBackupPending = completedDayBackupPending || completedDay
         do {
+            if let clock = gatheringClock, clock.generation == gameGeneration,
+               case .gathering(let action) = engine.snapshot.visitorAction,
+               action.objectID == clock.objectID, action.kind == clock.kind {
+                guard engine.updateVisitorGathering(remainingMilliseconds: clock.remaining()) else {
+                    throw GatheringClockError.invalidProgress
+                }
+            }
             let data = try JSONEncoder().encode(engine.world)
             let metadata = try JSONDecoder().decode(WorldMetadata.self, from: data)
             for event in metadata.events where !storedEventIDs.contains(event.id) {

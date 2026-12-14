@@ -495,9 +495,12 @@ Walk mode:
   progress, pause behavior, cancellation and contested-object handling. A saved
   action waits until its actual reachable object is selected again, or can be
   cancelled while waiting; missing targets are cancelled. A failed progress
-  update stops the interaction before completion. Focused App tests cover the
-  resume boundary, timer, save/reload and failed updates; live interaction and
-  crash recovery need checks. Engine-side crafting batches,
+  update stops the interaction before completion. Normal saves sample the
+  live real-time timer, including quit and game switching; scene teardown can
+  save progress while game selection suspends simulation time. Focused App tests
+  cover the resume boundary, timer, quit/switch saves, paused selection and
+  failed updates; live interaction, actual storage failures and crash recovery
+  need checks. Engine-side crafting batches,
   level snapshots and a workbench panel are integrated. The panel opens from a
   reachable selected workbench and gives missing-material guidance; active work
   retains its stop control. First-person work hands and tool appear near the

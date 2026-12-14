@@ -6,6 +6,11 @@ import Testing
 
 @MainActor
 struct WalkGatheringResumeTests {
+    private final class Remaining {
+        var value: Int
+        init(_ value: Int) { self.value = value }
+    }
+
     @Test
     func savedActionDoesNotStartRemotelyAndMissingTargetIsCancelled() throws {
         var snapshot = MockWorldSnapshot.make()
@@ -64,8 +69,15 @@ struct WalkGatheringResumeTests {
         var updates = 0
         var completions = 0
         var releases = 0
+        var registrations = 0
+        var unregistrations = 0
         let session = WalkGatheringSession(
             snapshot: { snapshot }, initialRemainingMilliseconds: 0,
+            registerClock: { clock in
+                registrations += 1
+                #expect(clock() == 0)
+                return true
+            }, unregisterClock: { unregistrations += 1 },
             updateRemaining: { _ in updates += 1; return false },
             complete: { _ in completions += 1; return .success },
             cancel: {}, release: { releases += 1 })
@@ -73,6 +85,8 @@ struct WalkGatheringResumeTests {
         #expect(updates == 1)
         #expect(completions == 0)
         #expect(releases == 1)
+        #expect(registrations == 1)
+        #expect(unregistrations == 1)
         state.isActive = false
         view.applyWalk(state, snapshot: snapshot, fieldOfView: 60)
         view.stopWalkPresentation()
@@ -128,5 +142,122 @@ struct WalkGatheringResumeTests {
             Issue.record("Gathering was completed more than once")
             return
         }
+    }
+
+    @Test
+    func quitAndGameSwitchSaveCurrentRealTimeProgress() throws {
+        let token = UUID().uuidString
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("walk-gather-save-\(token)")
+        let suite = "walk-gather-save-\(token)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let controller = EngineController(seed: 2468, saveRoot: root,
+                                          preferences: Preferences(defaults: defaults),
+                                          clockNow: { 1_000_000_000 })
+        let gameID = try #require(controller.activeGameID)
+        let object = try #require(controller.snapshot.gatherables.first { $0.kind == .tree })
+        let generation = controller.gameGeneration
+        try controller.beginVisitorGathering(objectID: object.id, kind: object.kind,
+                                             expectedGeneration: generation, contextIsValid: { true }).get()
+        let clock = Remaining(6_275)
+        let clockToken = UUID()
+        #expect(controller.registerGatheringClock(token: clockToken, generation: generation,
+                                                object: object, remaining: { clock.value }))
+        #expect(controller.saveForQuit())
+        #expect(controller.openGame(id: gameID, saveCurrent: false))
+        guard case .gathering(let saved) = controller.snapshot.visitorAction else {
+            Issue.record("Quit did not save the gathering action")
+            return
+        }
+        #expect(saved.remainingMilliseconds == 6_275)
+
+        let resumedGeneration = controller.gameGeneration
+        let resumedToken = UUID()
+        clock.value = 4_321
+        #expect(controller.registerGatheringClock(token: resumedToken, generation: resumedGeneration,
+                                                object: object, remaining: { clock.value }))
+        controller.unregisterGatheringClock(token: clockToken)
+        #expect(controller.createGame(seed: 2469))
+        clock.value = 1
+        #expect(controller.openGame(id: gameID))
+        guard case .gathering(let restored) = controller.snapshot.visitorAction else {
+            Issue.record("Switching games lost the gathering action")
+            return
+        }
+        #expect(restored.remainingMilliseconds == 4_321)
+        #expect(controller.saveForQuit())
+        #expect(controller.openGame(id: gameID, saveCurrent: false))
+        guard case .gathering(let final) = controller.snapshot.visitorAction else {
+            Issue.record("The reloaded gathering action is missing")
+            return
+        }
+        #expect(final.remainingMilliseconds == 4_321)
+        controller.unregisterGatheringClock(token: resumedToken)
+    }
+
+    @Test
+    func progressCanBeSavedWhenGameSelectionSuspendsTheClock() throws {
+        let token = UUID().uuidString
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("walk-gather-select-\(token)")
+        let suite = "walk-gather-select-\(token)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let controller = EngineController(seed: 2468, saveRoot: root,
+                                          preferences: Preferences(defaults: defaults),
+                                          clockNow: { 1_000_000_000 })
+        let gameID = try #require(controller.activeGameID)
+        let object = try #require(controller.snapshot.gatherables.first { $0.kind == .tree })
+        let generation = controller.gameGeneration
+        try controller.beginVisitorGathering(objectID: object.id, kind: object.kind,
+                                             expectedGeneration: generation, contextIsValid: { true }).get()
+        controller.beginGameSelection()
+        #expect(controller.updateVisitorGathering(remainingMilliseconds: 7_345,
+                                                 expectedGeneration: generation,
+                                                 contextIsValid: { true }))
+        controller.endGameSelection()
+        #expect(controller.openGame(id: gameID, saveCurrent: false))
+        guard case .gathering(let saved) = controller.snapshot.visitorAction else {
+            Issue.record("Gathering was not saved while selection was open")
+            return
+        }
+        #expect(saved.remainingMilliseconds == 7_345)
+    }
+
+    @Test
+    func invalidClockProgressPreventsSaving() throws {
+        let token = UUID().uuidString
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("walk-gather-invalid-\(token)")
+        let suite = "walk-gather-invalid-\(token)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let controller = EngineController(seed: 2468, saveRoot: root,
+                                          preferences: Preferences(defaults: defaults),
+                                          clockNow: { 1_000_000_000 })
+        let gameID = try #require(controller.activeGameID)
+        let object = try #require(controller.snapshot.gatherables.first { $0.kind == .tree })
+        let generation = controller.gameGeneration
+        try controller.beginVisitorGathering(objectID: object.id, kind: object.kind,
+                                             expectedGeneration: generation, contextIsValid: { true }).get()
+        let clockToken = UUID()
+        #expect(controller.registerGatheringClock(token: clockToken, generation: generation,
+                                                object: object, remaining: { -1 }))
+        #expect(!controller.saveForQuit())
+        #expect(controller.persistenceError != nil)
+        controller.unregisterGatheringClock(token: clockToken)
+        #expect(controller.openGame(id: gameID, saveCurrent: false))
+        guard case .gathering(let saved) = controller.snapshot.visitorAction else {
+            Issue.record("Previous valid save was not preserved")
+            return
+        }
+        #expect(saved.remainingMilliseconds == Balance.visitorGatheringDurationMilliseconds)
     }
 }

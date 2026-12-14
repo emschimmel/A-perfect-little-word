@@ -1201,6 +1201,13 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         lastPersistedGatheringSecond = nil
         walkGathering.begin(object, remainingMilliseconds: session.initialRemainingMilliseconds,
                             now: ProcessInfo.processInfo.systemUptime)
+        let gathering = walkGathering
+        guard session.registerClock({
+            gathering.remainingMilliseconds(now: ProcessInfo.processInfo.systemUptime)
+        }) else {
+            finishWalkGathering(persist: false)
+            return
+        }
         let timer = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.updateWalkGathering() }
         }
@@ -1341,6 +1348,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         gatheringTimer = nil
         let session = gatheringSession
         gatheringSession = nil
+        session?.unregisterClock()
         if persist, let session, session.snapshot() != nil {
             _ = session.updateRemaining(remaining)
         }

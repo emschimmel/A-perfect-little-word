@@ -81,6 +81,8 @@ enum WalkGatheringResult {
 struct WalkGatheringSession {
     let snapshot: () -> WorldSnapshot?
     let initialRemainingMilliseconds: Int
+    let registerClock: (@escaping () -> Int) -> Bool
+    let unregisterClock: () -> Void
     let updateRemaining: (Int) -> Bool
     let complete: (GatherableView) -> WalkGatheringResult
     let cancel: () -> Void
