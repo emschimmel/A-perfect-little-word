@@ -445,6 +445,7 @@ topic when referring to either. Neither historical decision is renumbered.
 
 | ID | Date | Decision | Replaces |
 |----|------|----------|----------|
+| D-581 | 2026-12-14 | The visitor's school-bell ringing animation lasts two seconds. Check for an actually present teacher when that animation finishes. | Clarifies D-537. |
 | D-580 | 2026-12-14 | Before 18:00, a crafting or construction work order that cannot complete a full workday under normal eligibility and route constraints is impossible for that day. Interrupt the current activity as required, use autonomous task choice for the alternative, and report the reason and alternative. Do not produce partial craft output or construction progress, and do not carry the order into the next day (D-572). Orders after 18:00 still defer to 07:00 the next day (D-571). | Clarifies D-527–D-530/D-569/D-571/D-572 for mid-day work orders under D-386/D-396. |
 | D-579 | 2026-12-14 | If a walk-mode resident work order interrupts crafting before a full workday's output is produced, return all raw input and nails reserved for that craft to the household; produce no partial output. | Clarifies D-569 for resident crafting under D-396. |
 | D-578 | 2026-12-14 | Visitor crafting consumes 10 matching backpack input units per 660 in-game work minutes. If fewer than 10 remain when a batch ends, crafting stops and settles any partial work already accrued; a player-stopped partial batch rounds input and output down to whole units. | Clarifies D-539–D-541 for crafting without a fixed end time. |

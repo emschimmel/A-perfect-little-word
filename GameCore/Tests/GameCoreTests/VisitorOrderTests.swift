@@ -109,17 +109,85 @@ import Testing
     }
 
     @Test func unsupportedAndInvalidOrdersAreAtomic() throws {
-        var world = try interruptedWorld(kind: .craftWood)
-        world.people[0].job?.reservedCraftInput = 10
+        let world = try interruptedWorld(kind: .craftWood)
         let engine = GameEngine(world: world)
         let before = try JSONEncoder.sorted.encode(engine.world)
         if case .failure(let error) = engine.visitorSendResidentHome(residentID: -1) {
             #expect(error == .residentNotFound)
         } else { Issue.record("Expected an unknown resident error") }
         if case .failure(let error) = engine.visitorSendResidentHome(residentID: world.people[0].id) {
-            #expect(error == .unsupportedActivity)
-        } else { Issue.record("Expected an unsupported activity error") }
+            #expect(error == .invalidCraftReservation)
+        } else { Issue.record("Expected an invalid craft reservation error") }
         #expect(try JSONEncoder.sorted.encode(engine.world) == before)
+    }
+
+    @Test(arguments: [World.WorkKind.craftWood, .craftIron, .craftStone])
+    func unfinishedCraftRefundsBeforeHomeJourneyAndSurvivesRestore(kind: World.WorkKind) throws {
+        var world = try interruptedWorld(kind: kind)
+        let houseIndex = try #require(world.houses.firstIndex { $0.id == world.people[0].homeID })
+        let beforeHouse = world.houses[houseIndex]
+        world.people[0].job?.reservedCraftInput = Balance.craftingInputPerWorker
+        world.people[0].job?.reservedNails = kind == .craftWood ? 3 : 0
+        let engine = GameEngine(world: world)
+        let id = world.people[0].id
+        let before = try JSONEncoder.sorted.encode(engine.world)
+        let preview = try engine.visitorSendResidentHomePreview(residentID: id).get()
+        #expect(try JSONEncoder.sorted.encode(engine.world) == before)
+        #expect(preview.returnedRawInput == Balance.craftingInputPerWorker)
+        #expect(preview.returnedNails == (kind == .craftWood ? 3 : 0))
+        #expect(try engine.visitorSendResidentHome(residentID: id).get() == preview)
+        let house = engine.world.houses[houseIndex]
+        #expect(house.wood == beforeHouse.wood + (kind == .craftWood ? Balance.craftingInputPerWorker : 0))
+        #expect(house.iron == beforeHouse.iron + (kind == .craftIron ? Balance.craftingInputPerWorker : 0))
+        #expect(house.stone == beforeHouse.stone + (kind == .craftStone ? Balance.craftingInputPerWorker : 0))
+        #expect(house.nails == beforeHouse.nails + preview.returnedNails)
+        #expect(engine.world.people[0].productionToday?.isEmpty == true)
+        #expect(engine.visitorSendResidentHome(residentID: id) == .failure(.alreadyReturningHome))
+        #expect(engine.world.houses[houseIndex].nails == beforeHouse.nails + preview.returnedNails)
+        let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder.sorted.encode(engine.world)))
+        engine.advance(minutes: 30)
+        restored.advance(minutes: 30)
+        #expect(try JSONEncoder.sorted.encode(engine.world) == JSONEncoder.sorted.encode(restored.world))
+    }
+
+    @Test func missingNailsOrOverflowRejectsCraftInterruptionAtomically() throws {
+        var world = try interruptedWorld(kind: .craftWood)
+        world.people[0].job?.skill = Balance.woodworkingNailThreshold + 1
+        world.people[0].job?.reservedCraftInput = Balance.craftingInputPerWorker
+        let engine = GameEngine(world: world)
+        let id = world.people[0].id
+        let before = try JSONEncoder.sorted.encode(engine.world)
+        #expect(engine.visitorSendResidentHomePreview(residentID: id) == .failure(.invalidCraftReservation))
+        #expect(engine.visitorSendResidentHome(residentID: id) == .failure(.invalidCraftReservation))
+        #expect(try JSONEncoder.sorted.encode(engine.world) == before)
+
+        world.people[0].job?.reservedNails = 0
+        let h = try #require(world.houses.firstIndex { $0.id == world.people[0].homeID })
+        world.houses[h].wood = Int.max
+        let overflow = GameEngine(world: world)
+        let overflowBefore = try JSONEncoder.sorted.encode(overflow.world)
+        #expect(overflow.visitorSendResidentHome(residentID: id) == .failure(.invalidCraftReservation))
+        #expect(try JSONEncoder.sorted.encode(overflow.world) == overflowBefore)
+    }
+
+    @Test func completedCraftKeepsEarnedOutputAndDoesNotRefundInputs() throws {
+        var world = try interruptedWorld(kind: .craftIron)
+        let h = try #require(world.houses.firstIndex { $0.id == world.people[0].homeID })
+        let initialIron = world.houses[h].iron
+        let initialGoods = world.houses[h].goods
+        world.people[0].job?.finished = true
+        world.people[0].job?.reservedCraftInput = Balance.craftingInputPerWorker
+        world.people[0].job?.product = .ironDecoration
+        world.people[0].workedToday = true
+        world.people[0].carriedResource = .luxury
+        world.people[0].carriedAmount = 10
+        let engine = GameEngine(world: world)
+        let plan = try engine.visitorSendResidentHome(residentID: world.people[0].id).get()
+        #expect(plan.returnedRawInput == 0)
+        #expect(engine.world.houses[h].iron == initialIron)
+        engine.advance(minutes: 30)
+        #expect(engine.world.houses[h].goods == initialGoods + 10)
+        #expect(engine.world.houses[h].iron == initialIron)
     }
 
     @Test func unrepresentableMarketReleaseRollsBackAtomically() throws {

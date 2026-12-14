@@ -14,10 +14,11 @@ public enum VisitorOrderError: Error, Equatable, Sendable {
     case homeUnreachable
     case cannotReachHomeBeforeMidnight
     case interruptionFailed
+    case invalidCraftReservation
 
     /// Stable, non-localised reason for the player feedback required by D-528.
     /// The UI maps it to Dutch/English text and must never show success for a
-    /// failure. TODO(design): D-529/D-530 alternatives are not implemented
+    /// failure. TODO(implementation): D-529/D-530 alternatives are not implemented
     /// (see report); a failed order leaves the resident's activity unchanged.
     public var reasonKey: String { "visitorOrder.\(self)" }
 }
@@ -34,6 +35,9 @@ public struct VisitorOrderPlan: Equatable, Sendable {
     public let arrivesAfterDinner: Bool
     /// Number of this resident's market offers whose unsold goods are released.
     public let releasedMarketOffers: Int
+    /// Unfinished craft reservations returned to the resident's household.
+    public let returnedRawInput: Int
+    public let returnedNails: Int
 }
 
 extension GameEngine {
@@ -61,7 +65,8 @@ extension GameEngine {
     /// The caller owns conversation/pause state; this method does not advance time.
     ///
     /// Supported: an adult or child already travelling or working in gathering,
-    /// farming, selling or an errand, in the ordinary work-travel window. The
+    /// farming, selling, crafting or an errand, in the ordinary work-travel
+    /// window. An unfinished craft returns its reservation (D-579). The
     /// resident may arrive after dinner: they are excused and eat on arrival.
     /// Market reservations are released; proceeds and carried goods settle on
     /// physical arrival. Returns a typed error without mutation otherwise.
@@ -81,6 +86,15 @@ extension GameEngine {
                     return .failure(.interruptionFailed)
                 }
             }
+            if let h = planned.refundHouseIndex, let kind = world.people[i].job?.kind {
+                switch kind {
+                case .craftWood: world.houses[h].wood += planned.plan.returnedRawInput
+                case .craftIron: world.houses[h].iron += planned.plan.returnedRawInput
+                case .craftStone: world.houses[h].stone += planned.plan.returnedRawInput
+                default: break
+                }
+                world.houses[h].nails += planned.plan.returnedNails
+            }
             world.people[i].job?.finished = true
             world.people[i].visitorReturningHome = true
             var journey = World.Journey(purpose: .home, points: planned.path.points)
@@ -99,6 +113,7 @@ extension GameEngine {
         let reversePrefix: GridPoint?
         let reverseRemaining: Double
         let releasesMarket: Bool
+        let refundHouseIndex: Int?
         let plan: VisitorOrderPlan
     }
 
@@ -119,10 +134,37 @@ extension GameEngine {
         if person.journey?.purpose == .home { return .failure(.alreadyReturningHome) }
         guard let position = person.position else { return .failure(.alreadyHome) }
         guard let job = person.job else { return .failure(.unsupportedActivity) }
-        // TODO(design): clarify interrupted craft inputs, teachers/students and
-        // builders (wages), and exceptional task alternatives (D-524–D-531).
-        guard [.wood, .iron, .stone, .hunting, .plant, .farm, .market, .errand].contains(job.kind) else {
+        // Teacher/student and builder interruptions still need a separate
+        // settlement path; their daily accounting is tied to the current job.
+        guard [.wood, .iron, .stone, .hunting, .plant, .farm, .market, .errand,
+               .craftWood, .craftIron, .craftStone].contains(job.kind) else {
             return .failure(.unsupportedActivity)
+        }
+        var refundHouseIndex: Int?
+        var raw = 0, nails = 0
+        if [.craftWood, .craftIron, .craftStone].contains(job.kind), !job.finished {
+            // A legacy or inconsistent reservation must never be guessed.
+            guard !person.workedToday,
+                  let h = world.houses.firstIndex(where: { $0.id == home.id }),
+                  let reserved = job.reservedCraftInput, reserved > 0,
+                  job.reservedNails != nil || job.kind != .craftWood ||
+                    job.skill <= Balance.woodworkingNailThreshold else {
+                return .failure(.invalidCraftReservation)
+            }
+            raw = reserved
+            nails = job.reservedNails ?? 0
+            let stock: Int
+            switch job.kind {
+            case .craftWood: stock = world.houses[h].wood
+            case .craftIron: stock = world.houses[h].iron
+            case .craftStone: stock = world.houses[h].stone
+            default: return .failure(.invalidCraftReservation)
+            }
+            guard nails >= 0, !stock.addingReportingOverflow(raw).overflow,
+                  !world.houses[h].nails.addingReportingOverflow(nails).overflow else {
+                return .failure(.invalidCraftReservation)
+            }
+            refundHouseIndex = h
         }
         var offerCount = 0
         if job.kind == .market {
@@ -156,9 +198,11 @@ extension GameEngine {
         }
         let plan = VisitorOrderPlan(residentID: person.id, estimatedArrivalMinute: Int(arrival.rounded(.up)),
                                     arrivesAfterDinner: arrival > Double(Balance.dinnerMinute),
-                                    releasedMarketOffers: offerCount)
+                                    releasedMarketOffers: offerCount,
+                                    returnedRawInput: raw, returnedNails: nails)
         return .success(VisitorHomePlan(index: i, path: path, reversePrefix: reversePrefix,
                                         reverseRemaining: reverseRemaining,
-                                        releasesMarket: job.kind == .market, plan: plan))
+                                        releasesMarket: job.kind == .market,
+                                        refundHouseIndex: refundHouseIndex, plan: plan))
     }
 }

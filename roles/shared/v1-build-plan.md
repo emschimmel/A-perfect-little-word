@@ -528,7 +528,9 @@ another.
   distinguish actual resident locations from illustrative rooms in
   `roles/specs/walk-around.md`.
 - [ ] 🟡 Define typed interfaces for visitor input, interactions, engine
-  actions, errors and clock control, without giving the model control of rules.
+  actions, errors and clock control, without giving the model control of rules;
+  go-home execution now returns a typed plan and typed failure for interrupted
+  unfinished crafting.
 - [x] ✅ Resolve the remaining walk-mode rule conflicts and record the decisions
   before implementation (D-567–D-580).
 - [ ] 🟡 Keep the feature offline, compatible with macOS 14 and buildable with
@@ -585,7 +587,9 @@ another.
 - [ ] 🟡 Enter the castle only when its bridge is fully open; complete physical
   crossing instead of the current bank-side shortcut.
 - [ ] 🟡 Display castle rooms in first person with walls and furniture; keep
-  collision and camera position stable during snapshot updates.
+  collision and camera position stable during snapshot updates. Interior scene
+  fingerprints now avoid rebuilds for clock, pause and route-progress changes;
+  App regression tests pass, but running-window flicker checks remain.
 - [ ] 🟡 Navigate the castle's actual room links via visible doors and stairs;
   do not click through walls or select an obscured door.
 - [ ] 🟡 Enter houses and navigate their available floors, doors and rooms;
@@ -656,7 +660,8 @@ another.
 - [ ] ⬜ Preserve income and output already earned before interruption, then
   apply existing settlement rules to unfinished work (D-569); interrupted
   resident crafting returns all reserved input and nails without partial output
-  (D-579).
+  (D-579), implemented and covered by focused engine tests; settlement for
+  other interrupted activities remains open.
 - [ ] ⬜ Keep sold goods, purchases and proceeds in transit until arrival home;
   handle moving house, death, save and reload consistently.
 - [ ] 🟡 Allow an instruction to cause a late dinner without treating the
@@ -668,8 +673,8 @@ another.
   actual alternative the resident selected.
 - [ ] 🟡 Connect go-home and currently eligible gathering controls to the
   conversation, with engine results, snapshot publication, persistence and
-  truthful failure feedback; unsupported and impossible-order alternatives
-  remain open.
+  truthful failure feedback; the new invalid craft-reservation error is
+  localized. Unsupported and impossible-order alternatives remain open.
 - [ ] ⬜ For interrupted resident crafting, return all reserved raw input and
   nails without partial output; for impossible same-day craft/construction,
   require a full workday and use the autonomous alternative (D-579/D-580).
@@ -726,17 +731,20 @@ another.
 
 #### 9. Integration, persistence and acceptance
 
-- [x] ✅ Update the engine/UI contract through v31, mock data and feasibility
-  notes for saved visitor actions and partial resident gathering instructions;
-  older snapshots decode without an active visitor action.
+- [x] ✅ Update the engine/UI contract through v32, mock data and feasibility
+  notes. The schema version changed without adding snapshot fields; go-home
+  execution now safely refunds unfinished craft input and nails, and older
+  snapshots decode with the existing defaults.
 - [ ] 🟡 Integrate visitor gathering, saved-action resume, workbench controls
   and partial go-home/gathering instructions; other resident orders, bell
-  behavior and other interactions remain open.
+  behavior and other interactions remain open. The App maps the new typed
+  interruption error to localized failure feedback.
 - [ ] ⬜ Verify new games, existing games, quit/relaunch and game switching,
   including visitor settings, orders and every backpack item.
 - [ ] 🟡 Run focused engine and persistence checks for all changed behaviors,
   deterministic replay and transaction failures; resident-instruction tests
-  (14), App tests (51) and Persistence tests (22) pass. The full
+  (14), App tests (56) and Persistence tests (22) pass. The v32 order and
+  contract checks (34) also pass. The full
   GameCore suite ran 548 tests with two known baseline failures: farm
   construction and risk-soak bounds (three failing expectations total).
 - [x] ✅ The SwiftPM release build completes; do not run the bundle script:

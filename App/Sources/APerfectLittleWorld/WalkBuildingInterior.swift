@@ -262,7 +262,7 @@ final class WalkBuildingSceneView: SCNView {
     var unavailable: (() -> Void)?
     var beginInteraction: (() -> (WorldSnapshot, () -> Void)?)?
     var visitorAppearance = WalkInteractionAppearance(skin: Palette.color("#c98e65"), clothes: Palette.color("#66819e"))
-    private var sceneKey = ""
+    private var sceneFingerprint: WalkSceneFingerprint?
     private var previousFloor: Int?
     private var previousBarn = false
     private var position = SCNVector3(0, 1.58, 2)
@@ -295,12 +295,11 @@ final class WalkBuildingSceneView: SCNView {
         interactionSnapshot = snapshot
         residentContext = (buildingID, isHouse, isSchool, floor, barn)
         yardBuildingID = floor == -1 && (isHouse || isSchool) ? buildingID : nil
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = .sortedKeys
-        let key = "\(buildingID):\(floor):\(barn):\(style.rawValue):\(dutch):" +
-            ((try? encoder.encode(snapshot).base64EncodedString()) ?? "")
-        if key != sceneKey {
-            let firstScene = sceneKey.isEmpty
+        let fingerprint = WalkSceneFingerprint.building(
+            snapshot: snapshot, id: buildingID, isHouse: isHouse, isSchool: isSchool,
+            floor: floor, barn: barn, style: style, language: dutch ? "nl" : "en")
+        if fingerprint != sceneFingerprint {
+            let firstScene = sceneFingerprint == nil
             if previousFloor != floor || previousBarn != barn {
                 standUp()
             }
@@ -384,12 +383,13 @@ final class WalkBuildingSceneView: SCNView {
             camera.camera?.fieldOfView = CGFloat(min(85, max(35, fieldOfView)))
             scene = newScene
             pointOfView = camera
-            sceneKey = key
+            sceneFingerprint = fingerprint
             if firstScene {
                 lastCommandVersion = commandVersion
                 if inputEnabled { window?.makeFirstResponder(self) }
             }
         }
+        scene?.isPaused = snapshot.isPaused || (isSchool && snapshot.isGameOver)
         if restoreFocus { window?.makeFirstResponder(self) }
         pointOfView?.camera?.fieldOfView = CGFloat(min(85, max(35, fieldOfView)))
         guard commandVersion != lastCommandVersion else { return }

@@ -46,7 +46,7 @@ final class WalkCastleInteriorSceneView: SCNView {
     var onNavigate: ((CastlePlace) -> Void)?
     var onOpenBridge: (() -> Void)?
 
-    private var sceneKey = ""
+    private var sceneFingerprint: WalkSceneFingerprint?
     private var currentPlace: CastlePlace?
     private var lastCommandVersion = -1
     private var position = SCNVector3(0, 1.58, 2.45)
@@ -64,14 +64,12 @@ final class WalkCastleInteriorSceneView: SCNView {
         let restoreFocus = inputEnabled && !self.inputEnabled
         self.inputEnabled = inputEnabled
         if !inputEnabled { heldKeys.stop(); lookDrag.cancel() }
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = .sortedKeys
         let place: CastlePlace = showingStable ? .stable : (showingCourtyard ? .courtyard : .room(room))
-        let key = place.key + roomTitle + style.rawValue +
-            ((try? encoder.encode(snapshot).base64EncodedString()) ?? "")
+        let fingerprint = WalkSceneFingerprint.castle(
+            snapshot: snapshot, place: place.key, title: roomTitle, style: style)
 
-        if key != sceneKey {
-            let firstScene = sceneKey.isEmpty
+        if fingerprint != sceneFingerprint {
+            let firstScene = sceneFingerprint == nil
             let sameRoom = currentPlace == place
             let previousPosition = pointOfView?.position
             let previousYaw = yaw
@@ -103,7 +101,7 @@ final class WalkCastleInteriorSceneView: SCNView {
             camera.eulerAngles = SCNVector3(pitch, yaw, 0)
             scene = newScene
             pointOfView = camera
-            sceneKey = key
+            sceneFingerprint = fingerprint
             currentPlace = place
             if firstScene {
                 lastCommandVersion = commandVersion
@@ -111,6 +109,7 @@ final class WalkCastleInteriorSceneView: SCNView {
             }
         }
 
+        scene?.isPaused = snapshot.isPaused
         if restoreFocus { window?.makeFirstResponder(self) }
         pointOfView?.camera?.fieldOfView = CGFloat(min(85, max(35, fieldOfView)))
         guard commandVersion != lastCommandVersion else { return }

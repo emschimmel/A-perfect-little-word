@@ -71,7 +71,7 @@ private struct WalkMarketScene: NSViewRepresentable {
 private final class WalkMarketSceneView: SCNView {
     var selectStall: ((Int) -> Void)?
     var leaveMarket: (() -> Void)?
-    private var sceneKey = ""
+    private var sceneFingerprint: WalkSceneFingerprint?
     private var position = SCNVector3(0, 1.58, 0)
     private var yaw: CGFloat = 0
     private var pitch: CGFloat = 0
@@ -86,11 +86,9 @@ private final class WalkMarketSceneView: SCNView {
         let enableFocus = inputEnabled && !self.inputEnabled
         self.inputEnabled = inputEnabled
         if !inputEnabled { heldKeys.stop(); lookDrag.cancel() }
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = .sortedKeys
-        let key = "\(marketID):\(style.rawValue):" + ((try? encoder.encode(snapshot).base64EncodedString()) ?? "")
-        if key != sceneKey {
-            let firstScene = sceneKey.isEmpty
+        let fingerprint = WalkSceneFingerprint.market(snapshot: snapshot, id: marketID, style: style)
+        if fingerprint != sceneFingerprint {
+            let firstScene = sceneFingerprint == nil
             let newScene = MarketInteriorBuilder(snapshot: snapshot, id: marketID, style: style).build()
             addBoundary(to: newScene.rootNode)
             guard let camera = newScene.rootNode.childNode(withName: "mapCamera", recursively: false) else { return }
@@ -109,12 +107,13 @@ private final class WalkMarketSceneView: SCNView {
             camera.camera?.fieldOfView = CGFloat(min(85, max(35, fieldOfView)))
             scene = newScene
             pointOfView = camera
-            sceneKey = key
+            sceneFingerprint = fingerprint
             if firstScene {
                 lastCommandVersion = commandVersion
                 if inputEnabled { window?.makeFirstResponder(self) }
             }
         }
+        scene?.isPaused = snapshot.isPaused
         if enableFocus { window?.makeFirstResponder(self) }
         pointOfView?.camera?.fieldOfView = CGFloat(min(85, max(35, fieldOfView)))
         guard commandVersion != lastCommandVersion else { return }

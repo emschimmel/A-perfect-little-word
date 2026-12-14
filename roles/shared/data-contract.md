@@ -1,8 +1,18 @@
 # Engine ↔ UI Data Contract
 
-**Version 31 — active.** Owner: simulation developer. Consumers: front-end
+**Version 32 — active.** Owner: simulation developer. Consumers: front-end
 and persistence. Changes are announced, never made silently; update this file
 and bump the version first.
+
+**v32 change (partial home-order craft interruption):** A supported
+`visitorSendResidentHome` may interrupt an unfinished craft. The preview and
+execution return `VisitorOrderPlan.returnedRawInput` and `returnedNails`;
+reservations are returned to the household, with no partial output. A missing,
+inconsistent or overflowing reservation returns
+`VisitorOrderError.invalidCraftReservation` without mutation. Finished craft
+output in transit is preserved and delivered normally. No snapshot fields were
+added. This does not complete the general resident work-order API: alternatives,
+deferred orders and unsupported interruptions remain unimplemented.
 
 **v31 change (partial resident work instructions):** The v30 gathering-order
 API also supports interrupting a resident's gathering before any output was
@@ -590,7 +600,7 @@ public struct GameEventView: Codable, Identifiable, Hashable, Sendable {
 
 ```swift
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 31 for newly produced snapshots
+    public var schemaVersion: Int       // == 32 for newly produced snapshots
     public var queenGoodMood: Bool?     // nil only for legacy snapshots
     public var roads: [GridPoint]        // includes square; sorted y then x
     public var squareCells: [GridPoint] // subset of roads; sorted y then x

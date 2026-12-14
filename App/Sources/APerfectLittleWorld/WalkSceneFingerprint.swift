@@ -1,0 +1,223 @@
+import GameCore
+
+struct WalkSceneFingerprint: Hashable {
+    private struct Building: Hashable {
+        let id: ID
+        let type: String
+        let level: Int
+        let position: GridPoint
+        let appearance: BuildingAppearance
+        let farmType: String?
+
+        init(_ value: BuildingView) {
+            id = value.id
+            type = value.type.rawValue
+            level = value.level
+            position = value.position
+            appearance = value.appearance
+            farmType = value.farmType?.rawValue
+        }
+    }
+
+    private struct House: Hashable {
+        let id: ID
+        let capacity: Int
+        let residentIDs: [ID]
+        let appearance: BuildingAppearance
+
+        init(_ value: HouseView) {
+            id = value.id
+            capacity = value.capacity
+            residentIDs = value.residentIDs
+            appearance = value.appearance
+        }
+    }
+
+    private struct Person: Hashable {
+        let id: ID
+        let name: String
+        let sex: String
+        let kind: String
+        let age: Int?
+        let isDead: Bool
+        let activity: String
+        let skills: [String]
+        let homeID: ID?
+        let workplaceID: ID?
+        let studyingSkill: String?
+        let position: GridPoint?
+        let destination: GridPoint?
+        let routeIsEmpty: Bool
+        let insideBuildingID: ID?
+        let isTanned: Bool
+        let dinnerLocation: String?
+
+        init(_ value: WorkerView) {
+            id = value.id
+            name = value.name
+            sex = value.sex.rawValue
+            kind = value.kind.rawValue
+            age = value.age
+            isDead = value.isDead
+            activity = value.activity.rawValue
+            skills = value.skills.map { "\($0.skill.rawValue):\($0.level)" }
+            homeID = value.homeID
+            workplaceID = value.workplaceID
+            studyingSkill = value.studyingSkill?.rawValue
+            position = value.position
+            destination = value.destination
+            routeIsEmpty = value.route.isEmpty
+            insideBuildingID = value.insideBuildingID
+            isTanned = value.isTanned
+            dinnerLocation = value.dinnerLocation?.rawValue
+        }
+    }
+
+    private struct Animal: Hashable {
+        let id: ID
+        let name: String?
+        let kind: String
+        let position: GridPoint?
+        let homeID: ID?
+
+        init(_ value: AnimalView) {
+            id = value.id
+            name = value.name
+            kind = value.kind.rawValue
+            position = value.position
+            homeID = value.homeID
+        }
+    }
+
+    private struct School: Hashable {
+        let buildingID: ID
+        let teacherIDs: [ID]
+        let pupilIDs: [ID]
+        let playgroundIDs: [ID]
+
+        init(_ value: SchoolView?) {
+            buildingID = value?.buildingID ?? 0
+            teacherIDs = value?.teacherIDs ?? []
+            pupilIDs = value?.pupilIDs ?? []
+            playgroundIDs = value?.playgroundIDs ?? []
+        }
+    }
+
+    private struct Castle: Hashable {
+        let id: ID
+        let name: String
+        let level: Int
+        let position: GridPoint
+        let bridge: String
+        let queenRoom: String
+        let queenTargetBuildingID: ID?
+        let queenPosition: GridPoint?
+        let carriagePosition: GridPoint?
+        let appearance: BuildingAppearance
+        let rooms: [String]
+        let jesterRoom: String?
+        let jesterAnimation: String?
+        let stable: String?
+
+        init(_ value: CastleView) {
+            id = value.id
+            name = value.name
+            level = value.level
+            position = value.position
+            bridge = value.bridge.rawValue
+            queenRoom = value.queenRoom.rawValue
+            queenTargetBuildingID = value.queenTargetBuildingID
+            queenPosition = value.queenPosition
+            carriagePosition = value.carriagePosition
+            appearance = value.appearance
+            rooms = value.rooms.map {
+                "\($0.room.rawValue):\($0.staff.map { "\($0.role.rawValue)=\($0.count)" }.joined(separator: ",")):\($0.chestCount)"
+            }
+            jesterRoom = value.jester?.room.rawValue
+            jesterAnimation = value.jester?.animation?.rawValue
+            stable = value.stable.map { stable in
+                "\(stable.name):\(stable.horses.map { "\($0.id)=\($0.homeStall):\($0.location.rawValue)" }.joined(separator: ",")):\(stable.keeper.id):\(stable.keeper.name):\(stable.keeper.location.rawValue)"
+            }
+        }
+    }
+
+    private enum Context: Hashable {
+        case building(id: ID, isHouse: Bool, isSchool: Bool, floor: Int, barn: Bool)
+        case castle(place: String, title: String)
+        case market(id: ID)
+    }
+
+    private let context: Context
+    private let style: String
+    private let language: String?
+    private let isNight: Bool
+    private let season: SeasonView
+    private let isGameOver: Bool
+    private let building: Building?
+    private let house: House?
+    private let school: School
+    private let coopBirds: [String]
+    private let market: MarketView?
+    private let castle: Castle?
+    private let queenIsInside: Bool
+    private let workers: [Person]
+    private let animals: [Animal]
+
+    static func building(snapshot: WorldSnapshot, id: ID, isHouse: Bool, isSchool: Bool,
+                         floor: Int, barn: Bool, style: VisualStyle, language: String) -> Self {
+        let building = snapshot.buildings.first { $0.id == id }
+        let house = snapshot.houses.first { $0.id == id }
+        let school = snapshot.school.flatMap { $0.buildingID == id ? $0 : nil }
+        let listedIDs = Set((house?.residentIDs ?? []) +
+                            (school?.teacherIDs ?? []) + (school?.pupilIDs ?? []) +
+                            (school?.playgroundIDs ?? []))
+        let workers = snapshot.workers.filter {
+            $0.insideBuildingID == id || listedIDs.contains($0.id) ||
+                ($0.workplaceID == id && $0.activity == .farming && $0.position == building?.position)
+        }
+        let coop = snapshot.coops.first { $0.buildingID == id }
+        let birds = coop?.animals.map {
+            "\($0.id ?? 0):\($0.name):\($0.isRooster):\($0.isChick):\($0.motherName ?? ""):\($0.isBroody)"
+        } ?? []
+        let animals = snapshot.animals.filter { $0.homeID == id || (building?.type == .chickenCoop && $0.position == nil) }
+        return Self(
+            context: .building(id: id, isHouse: isHouse, isSchool: isSchool, floor: floor, barn: barn),
+            style: style.rawValue, language: language, isNight: isNight(snapshot.dayProgress),
+            season: snapshot.season, isGameOver: snapshot.isGameOver,
+            building: building.map(Building.init), house: house.map(House.init),
+            school: School(school), coopBirds: birds, market: nil, castle: nil,
+            queenIsInside: QueenNavigationDestination.isInside(id, in: snapshot),
+            workers: workers.map(Person.init), animals: animals.map(Animal.init)
+        )
+    }
+
+    static func castle(snapshot: WorldSnapshot, place: String, title: String, style: VisualStyle) -> Self {
+        let workers = snapshot.workers.filter { $0.insideBuildingID == snapshot.castle.id }
+        return Self(
+            context: .castle(place: place, title: title), style: style.rawValue, language: nil,
+            isNight: isNight(snapshot.dayProgress), season: snapshot.season, isGameOver: snapshot.isGameOver,
+            building: nil, house: nil, school: School(nil), coopBirds: [], market: nil,
+            castle: Castle(snapshot.castle), queenIsInside: false,
+            workers: workers.map(Person.init), animals: []
+        )
+    }
+
+    static func market(snapshot: WorldSnapshot, id: ID, style: VisualStyle) -> Self {
+        let market = snapshot.markets.first { $0.buildingID == id }
+        let sellerIDs = Set(market?.workerIDs ?? [])
+        let workers = snapshot.workers.filter { sellerIDs.contains($0.id) }
+        let building = snapshot.buildings.first { $0.id == id }
+        return Self(
+            context: .market(id: id), style: style.rawValue, language: nil,
+            isNight: isNight(snapshot.dayProgress), season: snapshot.season, isGameOver: snapshot.isGameOver,
+            building: building.map(Building.init), house: nil, school: School(nil), coopBirds: [],
+            market: market, castle: nil,
+            queenIsInside: QueenNavigationDestination.isInside(id, in: snapshot),
+            workers: workers.map(Person.init), animals: []
+        )
+    }
+
+    private static func isNight(_ progress: Double) -> Bool {
+        progress < 7.0 / 24 || progress >= 19.0 / 24
+    }
+}

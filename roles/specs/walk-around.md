@@ -85,10 +85,11 @@ tracked in `../shared/v1-build-plan.md`.
 
 ## School bell
 
-- The visitor can ring the school bell. If a teacher is inside when the bell
-  finishes, the actual teacher leaves, reacts angrily for two seconds, returns
-  inside and resumes the interrupted lesson or other task. Game time continues
-  during the sequence (D-537/D-540/D-544/D-575).
+- The visitor can ring the school bell. The ringing animation lasts two seconds.
+  If a teacher is inside when it finishes, the actual teacher leaves, reacts
+  angrily for two seconds, returns inside and resumes the interrupted lesson
+  or other task. Game time continues during the sequence
+  (D-537/D-540/D-544/D-575/D-581).
 - If no teacher is inside, do not invent a teacher or change resident state.
 
 ## Verification

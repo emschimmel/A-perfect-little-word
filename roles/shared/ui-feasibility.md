@@ -14,6 +14,13 @@ games, exact mid-day save and restoration, or save management. These now belong
 to the app/controller and persistence interfaces; see the build plan for
 current verification status.
 
+## Contract v32 (partial craft interruption)
+
+The go-home preview reports returned craft input and nails; execution refunds
+unfinished reservations before the trip home. The UI can display the typed
+reservation error when the engine cannot safely settle the interruption.
+This does not complete resident work orders or their alternative/deferred paths.
+
 ## Contract v31 (partial gathering interruptions)
 
 The existing gathering-order API can also redirect gathering before any output

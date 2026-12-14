@@ -1395,6 +1395,8 @@ struct ContentView: View {
                                                   "The resident cannot get home before midnight.")
         case .interruptionFailed: text("De huidige opdracht kon niet veilig worden onderbroken.",
                                        "The current task could not be interrupted safely.")
+        case .invalidCraftReservation: text("De gereserveerde grondstoffen voor het ambacht kloppen niet.",
+                                            "The reserved crafting materials are inconsistent.")
         }
     }
 
