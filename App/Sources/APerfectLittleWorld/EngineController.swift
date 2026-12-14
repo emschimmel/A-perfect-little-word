@@ -46,6 +46,7 @@ final class EngineController: ObservableObject {
     private var queuedNotifications: [GameEventView] = []
     let isMock: Bool
     private var engine: GameEngine?
+    private let clockNow: () -> UInt64
     private let saveRoot: URL?
     private var store: GameStore?
     private var terminalBackupSaved = false
@@ -84,8 +85,11 @@ final class EngineController: ObservableObject {
     private var gameConfirmationIsPresented = false
     private var clockSuspended: Bool { gameSelectionIsPresented || gameConfirmationIsPresented }
 
-    init(useMock: Bool = false, seed: UInt64? = nil, saveRoot: URL? = nil, preferences: Preferences? = nil) {
+    init(useMock: Bool = false, seed: UInt64? = nil, saveRoot: URL? = nil,
+         preferences: Preferences? = nil,
+         clockNow: @escaping () -> UInt64 = { DispatchTime.now().uptimeNanoseconds }) {
         self.preferences = preferences ?? Preferences()
+        self.clockNow = clockNow
         isMock = useMock
         self.saveRoot = useMock ? nil : saveRoot
         if useMock {
@@ -298,6 +302,24 @@ final class EngineController: ObservableObject {
         -> Result<[VisitorItem], WalkCraftingFailure> {
         guard expectedGeneration == gameGeneration else { return .failure(.contextChanged) }
         guard visitorCraftingAvailable, let engine else { return .failure(.unavailable) }
+        guard case .crafting(let action) = snapshot.visitorAction else {
+            return .failure(.engine(.invalidAction))
+        }
+        let previousIDs = Set((engine.visitorInventory ?? []).map(\.id))
+        tick()
+        guard expectedGeneration == gameGeneration else { return .failure(.contextChanged) }
+        guard visitorCraftingAvailable else { return .failure(.unavailable) }
+        if snapshot.visitorAction == nil {
+            let output = (engine.visitorInventory ?? []).filter {
+                !previousIDs.contains($0.id) && $0.kind == action.product.itemKind
+            }
+            return saveGame() ? .success(output) : .failure(.saveFailed)
+        }
+        guard case .crafting(let current) = snapshot.visitorAction,
+              current.buildingID == action.buildingID, current.product == action.product,
+              current.buildingLevel == action.buildingLevel, current.castleLevel == action.castleLevel else {
+            return .failure(.contextChanged)
+        }
         switch engine.stopVisitorCrafting() {
         case .failure(let error): return .failure(.engine(error))
         case .success(let output):
@@ -308,11 +330,21 @@ final class EngineController: ObservableObject {
         }
     }
 
-    func resumeVisitorAction() {
+    func resumeVisitorAction(expectedGeneration: Int, currentBuildingID: () -> ID?) {
+        guard expectedGeneration == gameGeneration, visitorCraftingAvailable,
+              case .crafting(let action) = snapshot.visitorAction,
+              currentBuildingID() == action.buildingID else { return }
+        tick()
+        guard expectedGeneration == gameGeneration, visitorCraftingAvailable,
+              case .crafting(let current) = snapshot.visitorAction,
+              current.buildingID == action.buildingID, current.product == action.product,
+              current.buildingLevel == action.buildingLevel, current.castleLevel == action.castleLevel,
+              currentBuildingID() == action.buildingID else { return }
         engine?.resumeVisitorAction()
     }
 
     func suspendVisitorAction() {
+        tick()
         engine?.suspendVisitorAction()
     }
 
@@ -667,7 +699,7 @@ final class EngineController: ObservableObject {
         return true
     }
 
-    func startClock() { lastTick = DispatchTime.now().uptimeNanoseconds }
+    func startClock() { lastTick = clockNow() }
     func beginGameSelection() {
         guard !isMock, !gameSelectionIsPresented else { return }
         tick()
@@ -689,7 +721,7 @@ final class EngineController: ObservableObject {
         startClock()
     }
     func tick() {
-        let now = DispatchTime.now().uptimeNanoseconds
+        let now = clockNow()
         defer { lastTick = now }
         guard !clockSuspended, let lastTick, now >= lastTick else { return }
         advanceElapsed(Double(now - lastTick) / 1_000_000_000)

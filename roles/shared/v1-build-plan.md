@@ -495,8 +495,11 @@ Walk mode:
   reachable selected workbench and gives missing-material guidance; active work
   retains its stop control. First-person work hands and tool appear near the
   bench, follow pause/resume and are removed when work ends or the scene changes.
-  Focused targeting and presentation checks cover all three workshops; live
-  interaction, visual animation and persistence checks remain.
+  The controller synchronizes simulation time before stopping, suspending or
+  resuming visitor work, including automatic settlement at input exhaustion.
+  Focused App checks cover clock boundaries, pause, saved-action reload and
+  settlement persistence as well as targeting and presentation; live
+  interaction, visual animation and broader persistence checks remain.
   The school bell now has two-second ring/reaction timing, a fresh actual-teacher
   presence boundary, generation/context guards, transform cleanup and continuity
   across scene refreshes covered by focused App tests; running-window acceptance remains open. Swimming and
@@ -747,7 +750,9 @@ another.
   interruption error to localized failure feedback. Workbench selection uses
   the foremost reachable bench mesh; movement closes the inactive panel.
   First-person crafting presentation follows the current action and pause state
-  with focused checks; running-window verification remains open.
+  with focused checks. Crafting stop/suspend/resume clock boundaries and
+  automatic exhaustion settlement have focused App coverage; running-window
+  verification remains open.
 - [ ] ⬜ Verify new games, existing games, quit/relaunch and game switching,
   including visitor settings, orders and every backpack item.
 - [ ] 🟡 Run focused engine and persistence checks for all changed behaviors,

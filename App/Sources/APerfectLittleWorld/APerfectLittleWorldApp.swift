@@ -586,8 +586,12 @@ struct ContentView: View {
                                              controller.stopVisitorCrafting(expectedGeneration: walkGeneration)
                                          },
                                          resumeCrafting: {
-                                             guard controller.gameGeneration == walkGeneration else { return }
-                                             controller.resumeVisitorAction()
+                                             controller.resumeVisitorAction(
+                                                 expectedGeneration: walkGeneration,
+                                                 currentBuildingID: {
+                                                     controller.gameGeneration == walkGeneration &&
+                                                         walk.isActive && walk.buildingID == buildingID ? buildingID : nil
+                                                 })
                                          },
                                          leaveBuilding: { leaveWalkBuilding(expectedGeneration: walkGeneration) })
                         .id("\(controller.gameGeneration)-\(buildingID)")
