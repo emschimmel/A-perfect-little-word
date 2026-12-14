@@ -154,6 +154,7 @@ extension GameEngine {
             return
         }
 
+        recordFarmSettlementWork(i, job: job, qualifies: false)
         order.currentTargetID = object.id
         order.unitStarted = true
         world.people[i].job?.divineGathering = order
@@ -181,6 +182,7 @@ extension GameEngine {
         order: inout World.DivineGathering
     ) {
         guard let kind = job.kind.objectKind else { return }
+        recordFarmSettlementWork(i, job: job, qualifies: false)
         let (minutes, overflow) = order.workedMinutes.addingReportingOverflow(1)
         guard !overflow else {
             world.simulationError = "Divine gathering work-minute counter overflow for resident \(world.people[i].id)."
@@ -218,6 +220,7 @@ extension GameEngine {
         world.people[i].collectedToday += 1
         world.people[i].collectedKind = kind
         world.people[i].workedToday = true
+        recordFarmSettlementWork(i, job: job, qualifies: true)
         if let tool = toolKind(for: job.kind) { useTool(i, kind: tool) }
         if world.rng.nextUnit() < Balance.chestChance {
             var recipient = EventFact(key: "recipient", text: world.main.name, number: nil, entityID: world.main.id)
@@ -236,6 +239,22 @@ extension GameEngine {
     func finishDivineGathering(_ i: Int, shortage: Bool) {
         guard world.people.indices.contains(i) else { return }
         let person = world.people[i]
+        // An immediate shortage can occur while an interrupted farmer is
+        // still reversing the edge from the abandoned journey.
+        if stagingFarmInterruption, shortage, let journey = person.journey,
+           journey.remainingOnEdge > 0, journey.next == 1, journey.points.count > 1,
+           journey.points[1] == person.position,
+           let home = world.houses.first(where: { $0.id == person.homeID }),
+           let start = person.position, let path = route(start, home.position) {
+            var homeward = World.Journey(purpose: .home, points: [journey.points[0]] + path.points)
+            homeward.remainingOnEdge = journey.remainingOnEdge
+            world.people[i].job?.divineGathering = nil
+            world.people[i].job?.finished = true
+            world.people[i].divineSleeping = true
+            world.people[i].visitorReturningHome = true
+            world.people[i].journey = homeward
+            return
+        }
         world.people[i].job?.divineGathering = nil
         world.people[i].job?.finished = true
         world.people[i].divineSleeping = shortage ? true : nil
@@ -246,6 +265,10 @@ extension GameEngine {
         }
         let start = person.position ?? home.position
         guard start != home.position else {
+            if world.people[i].residentFarmSettlement != nil {
+                arriveHome(i, allowErrand: false)
+                return
+            }
             world.people[i].position = nil
             world.people[i].journey = nil
             world.people[i].visitorReturningHome = nil

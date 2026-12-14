@@ -20,6 +20,15 @@ extension GameEngine {
         residentID: ID,
         workplaceID: ID
     ) -> Result<DivineFarmOrderPlan, ResidentWorkInstructionError> {
+        if world.people.first(where: { $0.id == residentID })?.job?.divineFarm != nil {
+            let staged = GameEngine(world: world)
+            staged.world = world
+            guard staged.stageFarmInterruption(residentID: residentID) else {
+                return .failure(.unsupportedInterruption)
+            }
+            staged.stagingFarmInterruption = true
+            return staged.divineFarmOrderPlan(residentID: residentID, workplaceID: workplaceID)
+        }
         guard !world.gameOver else { return .failure(.gameOver) }
         guard world.failure == nil else { return .failure(.simulationFailed) }
         guard let i = world.people.firstIndex(where: { $0.id == residentID }) else {
@@ -119,12 +128,28 @@ extension GameEngine {
             cutoff: cutoff,
             lateArrivalUnitAvailable: true
         )
-        if outward.points.count == 1 {
+        var reversePrefix: GridPoint?
+        var reverseMinutes = 0.0
+        if stagingFarmInterruption, let prior = person.journey, prior.remainingOnEdge > 0 {
+            guard let duration = world.routeTimes(prior).steps.first,
+                  prior.next >= 1, prior.next < prior.points.count,
+                  prior.remainingOnEdge <= duration else {
+                return .failure(.unsupportedInterruption)
+            }
+            reverseMinutes = duration - prior.remainingOnEdge
+            if reverseMinutes > 0 { reversePrefix = prior.points[prior.next] }
+        }
+        if outward.points.count == 1 && reversePrefix == nil {
             job.divineFarm?.workStarted = true
         }
-        let journey = outward.points.count > 1
+        var journey = outward.points.count > 1
             ? World.Journey(purpose: .workplace, points: outward.points)
             : nil
+        if let reversePrefix {
+            var reverse = World.Journey(purpose: .workplace, points: [reversePrefix] + outward.points)
+            reverse.remainingOnEdge = reverseMinutes
+            journey = reverse
+        }
         return .success(.init(
             personIndex: i,
             houseIndex: h,
@@ -143,6 +168,19 @@ extension GameEngine {
         residentID: ID,
         workplaceID: ID
     ) -> Result<ResidentWorkInstructionResult, ResidentWorkInstructionError> {
+        if world.people.first(where: { $0.id == residentID })?.job?.divineFarm != nil {
+            let staged = GameEngine(world: world)
+            staged.world = world
+            guard staged.stageFarmInterruption(residentID: residentID) else {
+                return .failure(.unsupportedInterruption)
+            }
+            staged.stagingFarmInterruption = true
+            let result = staged.executeDivineFarmOrder(residentID: residentID, workplaceID: workplaceID)
+            guard case .success = result else { return result }
+            guard staged.world.failure == nil else { return .failure(.simulationFailed) }
+            world = staged.world
+            return result
+        }
         switch divineFarmOrderPlan(residentID: residentID, workplaceID: workplaceID) {
         case .failure(let error):
             return .failure(error)
@@ -244,6 +282,8 @@ extension GameEngine {
                 recordDailyProduction(for: i, resource: .food, amount: delta)
             }
             world.people[i].workedToday = true
+            order.lastWorkDay = world.day
+            recordFarmSettlementWork(i, job: job, qualifies: true)
             world.buildings[buildingIndex].farmWorkedDay = world.day
             world.people[i].job?.divineFarm = order
 
@@ -285,26 +325,41 @@ extension GameEngine {
         }
         let buildingIndex = world.buildings.firstIndex(where: { $0.id == job.buildingID })
         let amount = buildingIndex.map { world.buildings[$0].farmStock ?? 0 } ?? 0
-        if let buildingIndex { world.buildings[buildingIndex].farmStock = 0 }
-        world.people[i].carriedResource = amount > 0 ? .food : nil
-        world.people[i].carriedAmount = amount
-        world.people[i].job?.finished = true
-        world.people[i].visitorReturningHome = true
         let start = world.people[i].position ?? home.position
-        guard let path = route(start, home.position) else {
+        guard amount >= 0, let path = route(start, home.position) else {
             world.simulationError = "Divine farm resident \(world.people[i].id) cannot return home."
             return
         }
+        let carried = world.people[i].carriedAmount
+        guard carried >= 0,
+              (carried == 0 && world.people[i].carriedResource == nil) ||
+                world.people[i].carriedResource == .food,
+              !carried.addingReportingOverflow(amount).overflow else {
+            world.simulationError = "Divine farm resident \(world.people[i].id) cannot carry farm food."
+            return
+        }
+        if path.points.count == 1, let h = world.houses.firstIndex(where: { $0.id == home.id }) {
+            let gifts = world.people[i].carriedVisitorGifts ?? []
+            guard let house = houseByAddingVisitorGifts(gifts, to: world.houses[h]),
+                  house.food >= 0, (world.people[i].residentFarmSettlement?.carriedFood ?? 0) >= 0 else {
+                world.simulationError = "Divine farm resident \(world.people[i].id) cannot deliver farm food."
+                return
+            }
+            let (total, overflow) = house.food.addingReportingOverflow(world.people[i].residentFarmSettlement?.carriedFood ?? 0)
+            guard !overflow, !total.addingReportingOverflow(carried + amount).overflow else {
+                world.simulationError = "Divine farm resident \(world.people[i].id) cannot deliver farm food."
+                return
+            }
+        }
+        if let buildingIndex { world.buildings[buildingIndex].farmStock = 0 }
+        world.people[i].carriedResource = carried + amount > 0 ? .food : nil
+        world.people[i].carriedAmount = carried + amount
+        world.people[i].job?.finished = true
+        world.people[i].visitorReturningHome = true
         if path.points.count == 1 {
             world.people[i].position = home.position
             world.people[i].journey = nil
-            if let h = world.houses.firstIndex(where: { $0.id == home.id }) {
-                world.houses[h].food += amount
-            }
-            world.people[i].carriedAmount = 0
-            world.people[i].carriedResource = nil
-            world.people[i].visitorReturningHome = nil
-            world.people[i].job?.divineFarm = nil
+            arriveHome(i, allowErrand: false)
         } else {
             world.people[i].journey = World.Journey(purpose: .home, points: path.points)
         }

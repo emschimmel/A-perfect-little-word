@@ -42,7 +42,7 @@ extension Preferences.VisitorSkin {
 extension Preferences.VisitorHair {
     func label(_ language: Preferences.Language) -> String {
         switch self {
-        case .blond: "Blond"
+        case .blond: AppLocalization.string("Blond", language: language)
         case .brown: AppLocalization.string("Bruin", language: language)
         case .black: AppLocalization.string("Zwart", language: language)
         case .red: AppLocalization.string("Rood", language: language)
@@ -93,8 +93,8 @@ struct WalkVisitorSettings: View {
                 }
             }
             if invalidName {
-                Text(local("De naam mag niet leeg zijn en mag maximaal 20 tekens bevatten.",
-                           "The name cannot be empty or exceed 20 characters."))
+                Text(local("Voer een naam met niet-lege tekst in (maximaal 20 tekens).",
+                           "Enter a name containing non-whitespace text (maximum 20 characters)."))
                     .foregroundStyle(.red)
             }
             HStack(spacing: 12) {
@@ -110,7 +110,9 @@ struct WalkVisitorSettings: View {
             .background(Color(nsColor: Palette.color("#f1f0eb")).opacity(0.65),
                         in: RoundedRectangle(cornerRadius: 10))
             .accessibilityElement(children: .combine)
-            .accessibilityLabel("\(local("Voorbeeldweergave bezoeker", "Visitor preview")): \(visitorAppearanceSummary)")
+            .accessibilityLabel(
+                "\(local("Voorbeeldweergave van je bezoeker", "Visitor preview")): \(preferences.visitorName), \(visitorAppearanceSummary)"
+            )
             HStack {
                 Text(local("Perspectief", "Perspective"))
                 if WalkFeatureAvailability.thirdPerson {

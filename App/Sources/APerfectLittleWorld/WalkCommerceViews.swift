@@ -93,14 +93,49 @@ struct WalkMarketView: View {
 
     @EnvironmentObject private var preferences: Preferences
     @State private var feedback: String?
+    @State private var feedbackState: DisplayedState?
     @State private var actionFailed = false
+
+    /// What the stall showed when the feedback was reported. Feedback is only
+    /// shown while the stall still shows the same thing, so a sell-out, closed
+    /// market, departed seller or new day never keeps an old success or error.
+    private struct DisplayedState: Equatable {
+        let day: Int
+        let offer: VisitorMarketOffer?
+        let marketOpen: Bool?
+        let failure: String?
+        let hasInventory: Bool
+    }
 
     private func text(_ key: String) -> String { preferences.text(key) }
 
+    private func displayedState(
+        _ offers: Result<[VisitorMarketOffer], WalkCommerceFailure>
+    ) -> DisplayedState {
+        let offer: VisitorMarketOffer?
+        let failure: String?
+        switch offers {
+        case .success(let list):
+            offer = list.first { $0.stall == stall }
+            failure = nil
+        case .failure(let error):
+            offer = nil
+            failure = WalkCommerceText.message(error, language: preferences.language)
+        }
+        return DisplayedState(day: controller.snapshot.day, offer: offer,
+                              marketOpen: controller.snapshot.markets.first { $0.buildingID == marketID }?.isOpen,
+                              failure: failure, hasInventory: controller.visitorInventory != nil)
+    }
+
+    private func currentOffers() -> Result<[VisitorMarketOffer], WalkCommerceFailure> {
+        controller.visitorMarketOffers(marketID: marketID, expectedGeneration: expectedGeneration,
+                                       currentMarketID: currentMarketID)
+    }
+
     var body: some View {
         let displayedDay = controller.snapshot.day
-        let offers = controller.visitorMarketOffers(marketID: marketID, expectedGeneration: expectedGeneration,
-                                                   currentMarketID: currentMarketID)
+        let offers = currentOffers()
+        let visibleFeedback = feedbackState == displayedState(offers) ? feedback : nil
         VStack(alignment: .leading, spacing: 12) {
             Text(text("Marktkraam")).font(.title2.bold())
             Text("\(text("Kraam")) \(stall + 1)").font(.headline)
@@ -115,17 +150,17 @@ struct WalkMarketView: View {
                     Text(text("Deze kraam heeft op dit moment geen beschikbaar aanbod."))
                         .foregroundStyle(.secondary)
                 }
-                if controller.visitorInventory == nil {
-                    legacyInventoryControls
-                }
             case .failure(let error):
                 let message = WalkCommerceText.message(error, language: preferences.language)
-                if feedback != message {
+                if visibleFeedback != message {
                     Text(message)
                         .foregroundStyle(.secondary)
                 }
             }
-            if let feedback {
+            if controller.visitorInventory == nil {
+                legacyInventoryControls
+            }
+            if let feedback = visibleFeedback {
                 Text(feedback)
                     .foregroundStyle(actionFailed ? Color.red : Color.secondary)
                     .textSelection(.enabled)
@@ -169,6 +204,9 @@ struct WalkMarketView: View {
     }
 
     private func report(_ result: Result<Void, WalkCommerceFailure>, success: String) {
+        // Capture the state after the engine call (including its tick), so the
+        // message stays with exactly the stall state it describes.
+        feedbackState = displayedState(currentOffers())
         switch result {
         case .success:
             actionFailed = false
@@ -185,6 +223,7 @@ struct WalkMarketView: View {
 struct WalkBackpackButton: View {
     @ObservedObject var controller: EngineController
     @EnvironmentObject private var preferences: Preferences
+    let restoreInputFocus: () -> Void
     @State private var isOpen = false
 
     var body: some View {
@@ -215,6 +254,9 @@ struct WalkBackpackButton: View {
                 .frame(width: 220)
             }
             .onDisappear { isOpen = false }
+            .onChange(of: isOpen) { wasOpen, isOpen in
+                if wasOpen && !isOpen { restoreInputFocus() }
+            }
             .onChange(of: controller.gameGeneration) { _, _ in isOpen = false }
         }
     }

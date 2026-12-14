@@ -12,6 +12,7 @@ public enum AddCatError: Error, Equatable, Sendable {
 public final class GameEngine {
     public internal(set) var world: World
     var visitorActionRunning = false
+    var stagingFarmInterruption = false
     private struct ImmigrationLanguageOptions {
         let available: [String]
         let selected: String
@@ -184,6 +185,11 @@ public final class GameEngine {
                     world.people[i].earnedToday = 0
                     world.people[i].productionToday = []
                     world.people[i].schoolAttendedToday = false
+                    if world.people[i].residentFarmSettlement != nil {
+                        world.people[i].workedToday = false
+                        world.people[i].collectedToday = 0
+                        world.people[i].collectedKind = nil
+                    }
                 }
                 expireTools()
                 replenishObjects()

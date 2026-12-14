@@ -89,7 +89,20 @@ private final class WalkMarketSceneView: SCNView {
         let enableFocus = inputEnabled && !self.inputEnabled
         self.inputEnabled = inputEnabled
         if !inputEnabled { heldKeys.stop(); lookDrag.cancel() }
-        let fingerprint = WalkSceneFingerprint.market(snapshot: snapshot, id: marketID, style: style)
+        // Seller routes change as they travel, but the interior only depends on
+        // whether each seller is present. Keep the original snapshot for building.
+        var fingerprintSnapshot = snapshot
+        let sellerIDs = Set(snapshot.markets.first { $0.buildingID == marketID }?.workerIDs ?? [])
+        for index in fingerprintSnapshot.workers.indices where sellerIDs.contains(snapshot.workers[index].id) {
+            let present = MarketInteriorPresentation.presentSeller(
+                snapshot.workers[index].id, at: marketID, in: snapshot
+            ) != nil
+            fingerprintSnapshot.workers[index].position = nil
+            fingerprintSnapshot.workers[index].destination = nil
+            fingerprintSnapshot.workers[index].route = []
+            fingerprintSnapshot.workers[index].insideBuildingID = present ? marketID : nil
+        }
+        let fingerprint = WalkSceneFingerprint.market(snapshot: fingerprintSnapshot, id: marketID, style: style)
         if fingerprint != sceneFingerprint {
             let firstScene = sceneFingerprint == nil
             let newScene = MarketInteriorBuilder(snapshot: snapshot, id: marketID, style: style).build()

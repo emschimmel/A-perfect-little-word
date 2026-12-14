@@ -41,6 +41,7 @@
 "Binnen" = "Inside";
 "Binnenhof" = "Courtyard";
 "Blauw" = "Blue";
+"Blond" = "Blonde";
 "Boerderijen" = "Farms";
 "Boeren en hun activiteit" = "Farmers and their activity";
 "Broody" = "Broody";
@@ -91,6 +92,8 @@
 "De simulatie is gestopt door een fout." = "The simulation failed.";
 "De simulatie is vastgelopen." = "The simulation has failed.";
 "De situatie is veranderd; probeer opnieuw." = "The situation changed; try again.";
+"Derde persoon (figuur zichtbaar)" = "Third person (figure visible)";
+"Derde persoon is geblokkeerd totdat camera en botsingen zijn gecontroleerd. De wandeling blijft eerste persoon." = "Third person is blocked until the camera and collisions have been checked. Walking remains in first person.";
 "De werkopdracht is uitgesteld tot morgen om 07:00." = "The work instruction is deferred until tomorrow at 07:00.";
 "De werkopdracht kan vandaag niet worden afgerond." = "The work instruction cannot be completed today.";
 "De werkplek of woning is niet bereikbaar." = "The workplace or home is unreachable.";
@@ -120,6 +123,7 @@
 "Donker" = "Dark";
 "Dorpsnaam wijzigen" = "Rename village";
 "Duur" = "Duration";
+"Eerste persoon" = "First person";
 "Eating" = "Eating";
 "Een gekozen instructie wordt pas bij het sluiten doorgegeven." = "A selected instruction is submitted only when the conversation ends.";
 "Eetkamer" = "Dining room";
@@ -169,6 +173,7 @@
 "Groen" = "Green";
 "Grondstof" = "Resource";
 "Grondstoffen" = "Resources";
+"Haarkleur" = "Hair colour";
 "Hen" = "Hen";
 "Herstel weergave" = "Reset view";
 "Het aanbod is veranderd of niet meer beschikbaar." = "The offer has changed or is no longer available.";
@@ -178,6 +183,7 @@
 "Het huishouden van de inwoner ontbreekt." = "The resident’s household is missing.";
 "Het publiek is decoratief en bestaat niet uit gesimuleerde bewoners." = "The audience is decorative and does not represent simulated residents.";
 "Het spel is afgelopen." = "The game has ended.";
+"Huidskleur" = "Skin tone";
 "Hiervoor heb je twee zelf geïnstalleerde bestanden nodig: een vertrouwd llama-completion-programma en een GGUF-model. Het spel downloadt niets en gebruikt geen online AI." = "This needs two files you install yourself: a trusted llama-completion program and a GGUF model. The game downloads nothing and does not use online AI.";
 "Hofnar" = "Jester";
 "Hofnar · in deze kamer" = "Court jester · in this room";
@@ -218,6 +224,7 @@
 "Kippenhokken" = "Chicken coops";
 "Klik op een deur of trap, of kies hieronder:" = "Click a door or stairs, or choose below:";
 "Koeien" = "Cows";
+"Kledingkleur" = "Clothing colour";
 "Koop één" = "Buy one";
 "Kraam" = "Stall";
 "Laid today" = "Laid today";
@@ -268,6 +275,7 @@
 "Paars" = "Purple";
 "Pasture" = "Pasture";
 "Pauze" = "Pause";
+"Perspectief" = "Perspective";
 "Personeelsruimte" = "Staff quarters";
 "Personen" = "People";
 "Personen binnen worden op de begane grond getoond." = "People inside are shown on the ground floor.";
@@ -621,4 +629,8 @@
 "workplace" = "Workplace";
 "x" = "X";
 "y" = "Y";
+"Voer een naam met niet-lege tekst in (maximaal 20 tekens)." = "Enter a name containing non-whitespace text (maximum 20 characters).";
+"Voorbeeld van je bezoeker" = "Visitor appearance preview";
+"Voorbeeldweergave van je bezoeker" = "Visitor preview";
+"Wandelbezoeker" = "Walk-around visitor";
 "— = niet beschikbaar in de huidige snapshot." = "— = unavailable in the current snapshot.";

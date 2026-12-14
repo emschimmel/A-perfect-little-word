@@ -625,7 +625,9 @@ struct ContentView: View {
                         }
                 }
                 if walk.isActive {
-                    WalkBackpackButton(controller: controller)
+                    WalkBackpackButton(controller: controller, restoreInputFocus: {
+                        walk.requestInputFocus()
+                    })
                         .disabled(walkInteractionActive || walkSchoolBellActive)
                         .padding(10)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
@@ -1095,6 +1097,12 @@ struct ContentView: View {
                                        onFinished: { result in
                                            if let message = result.feedback(language: preferences.language) {
                                                walk.showNotice(message)
+                                           }
+                                       },
+                                       onSessionAppear: { controller.walkConversation = $0 },
+                                       onSessionDisappear: { session in
+                                           if controller.walkConversation === session {
+                                               controller.walkConversation = nil
                                            }
                                        },
                                        dismiss: { clearWalkResidentSelection() })

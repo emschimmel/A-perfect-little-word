@@ -70,8 +70,10 @@ tracked in `../shared/v1-build-plan.md`.
   available when residents are home or have not begun work. A divine order
   occupies its chosen slot. Replan other residents only if they are still at
   home and have not started work or a journey; use the existing autonomous
-  policy at the current time and choose only tasks that remain feasible.
-  Do not redirect residents already travelling (D-587/D-592). The resident
+  policy at the current time and choose only tasks that can be completed in
+  full, including required travel, before the 18:00 cutoff. Do not start a
+  partial-day task or prorate its ordinary output. Do not redirect residents
+  already travelling (D-587/D-592/D-593). The resident
   travels to the selected work location; travel time
   counts, and production starts on arrival (D-586).
 - A divine order interrupts the current activity immediately. Age, skill,

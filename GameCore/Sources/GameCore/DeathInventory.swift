@@ -3,7 +3,7 @@ extension GameEngine {
     func handleDeathInventory(_ i: Int) {
         settleDivineCraftOnDeath(i)
         let person = world.people[i]
-        let hasCarriedItems = person.carriedAmount > 0 || !person.carriedTools.isEmpty ||
+        let hasCarriedItems = person.carriedAmount > 0 || (person.residentFarmSettlement?.carriedFood ?? 0) != 0 || !person.carriedTools.isEmpty ||
             person.carriedBricks > 0 || (person.carriedUpgradeWood ?? 0) > 0 ||
             (person.carriedUpgradeIron ?? 0) > 0 || (person.carriedCraftStone ?? 0) > 0 ||
             !(person.carriedFarmItems ?? []).isEmpty || !(person.carriedProducts ?? []).isEmpty ||
@@ -17,7 +17,12 @@ extension GameEngine {
             world.simulationError = "Cannot transfer unidentified carried goods for deceased resident \(person.id)"
             return
         }
+        guard canDeliverFarmSettlement(i, houseIndex: h) else {
+            world.simulationError = "Cannot deliver interrupted farm food for deceased resident \(person.id)."
+            return
+        }
         guard deliverVisitorGifts(for: i, to: person.homeID) else { return }
+        deliverFarmSettlement(i, houseIndex: h)
         let amount = person.carriedAmount
         switch person.carriedResource {
         case .food: world.houses[h].food += amount

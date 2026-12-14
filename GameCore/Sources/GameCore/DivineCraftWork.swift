@@ -65,6 +65,7 @@ extension GameEngine {
                 recordDailyProduction(for: i, resource: .luxury, amount: newOutput)
             }
             world.people[i].workedToday = true
+            recordFarmSettlementWork(i, job: job, qualifies: true)
             if order.minutesRemaining > 0 {
                 world.people[i].job?.divineCraft = order
                 continue

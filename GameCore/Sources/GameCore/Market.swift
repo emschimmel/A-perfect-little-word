@@ -420,6 +420,9 @@ extension GameEngine {
                 for index in assignments.keys {
                     if let person = world.people.firstIndex(where: { $0.id == days[d].offers[index].sellerID }) {
                         world.people[person].workedToday = true
+                        if let job = world.people[person].job {
+                            recordFarmSettlementWork(person, job: job, qualifies: true)
+                        }
                     }
                 }
             }
@@ -439,6 +442,9 @@ extension GameEngine {
                   let home = world.houses.first(where: { $0.id == offer.houseID }),
                   route(market.position, home.position) != nil else { continue }
             world.people[i].workedToday = true
+            if let job = world.people[i].job {
+                recordFarmSettlementWork(i, job: job, qualifies: true)
+            }
             world.people[i].job?.finished = true
             day.offers[index].stall = nil
             send(i, to: home.position, purpose: .home)
@@ -840,7 +846,10 @@ extension GameEngine {
             world.houses[h].budget -= left
         }
         func incomingHouseholdFood() -> Int {
-            world.people.filter { !$0.isDead && $0.homeID == world.houses[h].id && $0.carriedResource == .food }.reduce(0) { $0 + $1.carriedAmount }
+            world.people.filter { !$0.isDead && $0.homeID == world.houses[h].id }.reduce(0) {
+                $0 + ($1.residentFarmSettlement?.carriedFood ?? 0) +
+                    ($1.carriedResource == .food ? $1.carriedAmount : 0)
+            }
         }
         func departIfSoldOut(_ index: Int) {
             guard day.offers[index].remaining == 0 else { return }

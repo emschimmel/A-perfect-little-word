@@ -34,6 +34,8 @@ public struct World: Codable, Sendable {
         var visitorDeferredWork: WorkKind? = nil
         var carriedResource: ResourceKind? = nil
         var carriedAmount = 0
+        // Optional for saves made before divine farm interruption accounting.
+        var residentFarmSettlement: ResidentFarmSettlement? = nil
         var carriedTools: [ToolKind] = []
         var carriedBricks = 0
         var carriedUpgradeWood: Int? = nil
@@ -222,6 +224,7 @@ public struct World: Codable, Sendable {
         var creditedOutput = 0
         var workStarted = false
         var lateArrivalUnitAvailable = false
+        var lastWorkDay: Int? = nil
     }
 
     struct Job: Codable, Sendable {
@@ -1020,6 +1023,7 @@ public struct World: Codable, Sendable {
         }
         for person in people {
             if person.carriedResource == kind { total += person.carriedAmount }
+            if kind == .food { total += person.residentFarmSettlement?.carriedFood ?? 0 }
             switch kind {
             case .wood: total += person.carriedUpgradeWood ?? 0
             case .iron: total += person.carriedUpgradeIron ?? 0

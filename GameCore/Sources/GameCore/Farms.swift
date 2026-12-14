@@ -102,6 +102,7 @@ extension GameEngine {
             world.people[i].job?.farmElapsedMinutes = elapsed
             world.people[i].job?.farmCreditedOutput = max(job.farmCreditedOutput ?? 0, produced)
             world.people[i].workedToday = true
+            recordFarmSettlementWork(i, job: job, qualifies: true)
             world.buildings[b].farmWorkedDay = world.day
             world.buildings[b].farmStock = (world.buildings[b].farmStock ?? 0) + delta
             if world.buildings[b].farmProductionDay != world.day {

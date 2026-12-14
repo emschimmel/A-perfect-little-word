@@ -116,6 +116,12 @@ final class WalkCastleInteriorSceneView: SCNView {
                 yaw = 0
                 pitch = 0
             }
+            // A room change or snapshot refresh can put furniture or a person
+            // at the retained position. Move only if the new scene blocks it.
+            if obstacles.contains(where: { $0.contains(x: position.x, z: position.z, radius: 0.14) }),
+               let open = nearestOpenPosition(to: position) {
+                position = open
+            }
             camera.position = position
             camera.eulerAngles = SCNVector3(pitch, yaw, 0)
             scene = newScene
@@ -143,6 +149,23 @@ final class WalkCastleInteriorSceneView: SCNView {
             step(command, elapsedSeconds: WalkMovement.commandDuration)
             window?.makeFirstResponder(self)
         }
+    }
+
+    private func nearestOpenPosition(to desired: SCNVector3) -> SCNVector3? {
+        var best: SCNVector3?
+        var bestDistance = CGFloat.infinity
+        for x in -26...26 {
+            for z in -16...16 {
+                let point = SCNVector3(CGFloat(x) * 0.2, desired.y, CGFloat(z) * 0.2)
+                let distance = hypot(point.x - desired.x, point.z - desired.z)
+                if distance < bestDistance &&
+                    !obstacles.contains(where: { $0.contains(x: point.x, z: point.z, radius: 0.14) }) {
+                    best = point
+                    bestDistance = distance
+                }
+            }
+        }
+        return best
     }
 
     private func step(_ direction: WalkModeState.Direction, elapsedSeconds: TimeInterval) {

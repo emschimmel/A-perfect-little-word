@@ -245,6 +245,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     private var walking = false
     private var walkInputEnabled = false
     private var walkState: WalkModeState?
+    private var lastWalkInputFocusVersion: Int?
     private var walkCommandVersion = 0
     private var walkPosition = SCNVector3Zero
     private var walkYaw: CGFloat = 0
@@ -1118,6 +1119,8 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     func applyWalk(_ state: WalkModeState, snapshot: WorldSnapshot, fieldOfView: Double) {
         guard let camera = pointOfView, let lens = camera.camera, let root = scene?.rootNode else { return }
         walkState = state
+        let restoreRequested = lastWalkInputFocusVersion.map { $0 != state.inputFocusVersion } ?? false
+        lastWalkInputFocusVersion = state.inputFocusVersion
         if state.isActive && !walking {
             savedMapTransform = camera.transform
             savedOrthographic = lens.usesOrthographicProjection
@@ -1174,6 +1177,10 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             onWalkModeChange?(false)
         }
         guard walking else { return }
+        if restoreRequested && walkInputEnabled,
+           state.castleRoom == nil, state.marketID == nil, state.buildingID == nil {
+            window?.makeFirstResponder(self)
+        }
         // The separate walk interior scene consumes movement commands while
         // indoors; keep the outdoor visitor camera parked for a seamless return.
         if state.castleRoom != nil || state.marketID != nil || state.buildingID != nil {
@@ -1462,7 +1469,8 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     func finishWalkSchoolBell(cancel: Bool = true) {
         schoolBellTimer?.invalidate()
         schoolBellTimer = nil
-        if cancel { audio?.stop(schoolBellPlaybackID) }
+        // A finished update can also mean the session was invalidated.
+        audio?.stop(schoolBellPlaybackID)
         schoolBellPlaybackID = nil
         let run = schoolBellRun
         schoolBellRun = nil

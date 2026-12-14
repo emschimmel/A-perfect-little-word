@@ -42,6 +42,9 @@ final class EngineController: ObservableObject {
     @Published private(set) var events: [GameEventView] = []
     @Published private(set) var notifications: [GameEventView] = []
     @Published private(set) var gameGeneration = 0
+    // Close before suspending or saving for a game transition, while the
+    // session's generation still identifies the old game.
+    weak var walkConversation: WalkAroundConversationSession?
     var notification: GameEventView? { notifications.first }
     let preferences: Preferences
     private var knownEventIDs: Set<ID> = []
@@ -802,6 +805,7 @@ final class EngineController: ObservableObject {
     func startClock() { lastTick = clockNow() }
     func beginGameSelection() {
         guard !isMock, !gameSelectionIsPresented else { return }
+        walkConversation?.finish()
         tick()
         gameSelectionIsPresented = true
     }
@@ -812,6 +816,7 @@ final class EngineController: ObservableObject {
     }
     func beginGameConfirmation() {
         guard !isMock, !gameConfirmationIsPresented else { return }
+        walkConversation?.finish()
         tick()
         gameConfirmationIsPresented = true
     }
@@ -1022,6 +1027,7 @@ final class EngineController: ObservableObject {
 
     @discardableResult
     func saveForQuit() -> Bool {
+        walkConversation?.finish()
         tick()
         return saveGame()
     }
@@ -1105,6 +1111,7 @@ final class EngineController: ObservableObject {
     func openGame(id: String, saveCurrent: Bool = true) -> Bool {
         guard let root = saveRoot, let entry = games.first(where: { $0.id == id }),
               !entry.id.contains("/"), !entry.id.contains("\\"), entry.id != ".", entry.id != ".." else { return false }
+        walkConversation?.finish()
         if saveCurrent && activeGameID != nil { tick(); guard saveGame() else { return false } }
         let folder = root.appendingPathComponent(entry.id, isDirectory: true)
         do {
@@ -1114,11 +1121,19 @@ final class EngineController: ObservableObject {
             if preferences.visitorProfileMigrationComplete(forGameID: id) {
                 visitorProfile = try nextStore.visitorProfile()
             } else {
-                if let legacyProfile = preferences.legacyVisitorProfile(forGameID: id) {
+                // The per-Mac import marker can be missing for a game that already
+                // owns a SQLite profile (folder copied from another Mac, restored
+                // saves, reset UserDefaults). Only the migration-seeded default may
+                // be replaced by a UserDefaults profile; an explicitly saved
+                // SQLite profile is authoritative and must not be overwritten by
+                // another game's or the machine-global legacy profile.
+                let storedProfile = try nextStore.visitorProfile()
+                if storedProfile == Persistence.VisitorProfile.defaults,
+                   let legacyProfile = preferences.legacyVisitorProfile(forGameID: id) {
                     try nextStore.saveVisitorProfile(legacyProfile)
                     visitorProfile = legacyProfile
                 } else {
-                    visitorProfile = try nextStore.visitorProfile()
+                    visitorProfile = storedProfile
                 }
                 // Keep legacy defaults intact. The marker is written only after
                 // SQLite has accepted the profile (or confirmed the DB default).
@@ -1174,6 +1189,7 @@ final class EngineController: ObservableObject {
     @discardableResult
     func createGame(seed: UInt64? = nil, saveCurrent: Bool = true) -> Bool {
         guard let root = saveRoot else { return false }
+        walkConversation?.finish()
         if creationIssue != nil { selectionIssue = nil; creationIssue = nil }
         if saveCurrent && activeGameID != nil { tick(); guard saveGame() else { return false } }
         var created: GameSummary?

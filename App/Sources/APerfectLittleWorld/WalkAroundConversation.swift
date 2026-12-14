@@ -238,6 +238,8 @@ struct WalkAroundConversationView: View {
     private let dismiss: () -> Void
     private let snapshot: WorldSnapshot
     private let isTelephone: Bool
+    private let onSessionAppear: (WalkAroundConversationSession) -> Void
+    private let onSessionDisappear: (WalkAroundConversationSession) -> Void
 
     init(snapshot: WorldSnapshot, residentID: ID, visitorName: String,
          language: Preferences.Language,
@@ -245,6 +247,8 @@ struct WalkAroundConversationView: View {
          backend: WalkAroundConversationBackend = .unavailable,
          dialogueProvider: WalkAroundDialogueProvider? = nil,
          onFinished: @escaping (WalkAroundConversationBackend.FinishResult) -> Void = { _ in },
+         onSessionAppear: @escaping (WalkAroundConversationSession) -> Void = { _ in },
+         onSessionDisappear: @escaping (WalkAroundConversationSession) -> Void = { _ in },
          dismiss: @escaping () -> Void) {
         _session = StateObject(wrappedValue: WalkAroundConversationSession(
             snapshot: snapshot, residentID: residentID, visitorName: visitorName,
@@ -253,10 +257,17 @@ struct WalkAroundConversationView: View {
         self.dismiss = dismiss
         self.snapshot = snapshot
         self.isTelephone = isTelephone
+        self.onSessionAppear = onSessionAppear
+        self.onSessionDisappear = onSessionDisappear
     }
 
     private func text(_ key: String) -> String {
         AppLocalization.string(key, language: session.language)
+    }
+
+    private var residentIsAvailable: Bool {
+        guard let id = session.resident?.id else { return false }
+        return snapshot.workers.contains { $0.id == id && !$0.isDead }
     }
 
     var body: some View {
@@ -316,8 +327,17 @@ struct WalkAroundConversationView: View {
         }
         .padding(20)
         .frame(minWidth: 420, idealWidth: 520, minHeight: 320)
-        .onAppear { session.begin() }
-        .onDisappear { session.finish(dismissView: false) }
+        .onAppear {
+            onSessionAppear(session)
+            session.begin()
+        }
+        .onChange(of: residentIsAvailable) { _, available in
+            if !available { session.finish() }
+        }
+        .onDisappear {
+            session.finish(dismissView: false)
+            onSessionDisappear(session)
+        }
     }
 
     private var dialogueStatus: String {

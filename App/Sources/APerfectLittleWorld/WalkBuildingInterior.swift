@@ -371,7 +371,6 @@ final class WalkBuildingSceneView: SCNView {
                     prepareRooms(in: newScene.rootNode, isHouse: isHouse, floor: floor, style: style)
                     configureRoomDoors(in: newScene.rootNode)
                     orientStairsForWalking(in: newScene.rootNode)
-                    if isSchool { WalkSchoolStairTargets.add(to: newScene.rootNode) }
                 }
             } else {
                 newScene = WorkplaceInteriorBuilder(snapshot: snapshot, id: buildingID,
@@ -1063,7 +1062,8 @@ final class WalkBuildingSceneView: SCNView {
     func finishSchoolBell(cancel: Bool = true) {
         schoolBellTimer?.invalidate()
         schoolBellTimer = nil
-        if cancel { audio?.stop(schoolBellPlaybackID) }
+        // A finished update can also mean the session was invalidated.
+        audio?.stop(schoolBellPlaybackID)
         schoolBellPlaybackID = nil
         let run = schoolBellRun
         schoolBellRun = nil
@@ -1210,23 +1210,6 @@ enum WalkPastureExit {
         DoorSign.add(to: gate, destination: .exit, height: 1.65, z: -0.16)
         Palette.apply(style: style, weather: weather, to: gateScene)
         root.addChildNode(gate)
-    }
-}
-
-/// Give the low stair meshes an eye-height click surface in first-person view.
-/// The target remains non-colliding and belongs to the existing floor portal.
-enum WalkSchoolStairTargets {
-    static func add(to root: SCNNode) {
-        for stair in root.childNodes where stair.name?.hasPrefix("select:floor:") == true {
-            guard stair.childNodes.contains(where: { $0.name == "stairWell" }),
-                  let name = stair.name else { continue }
-            let geometry = SCNBox(width: 1.35, height: 1.1, length: 0.04, chamferRadius: 0)
-            geometry.firstMaterial?.transparency = 0.001
-            let target = SCNNode(geometry: geometry)
-            target.name = name // Excluded from walk collision bounds.
-            target.position = SCNVector3(0, 1.35, -1.1)
-            stair.addChildNode(target)
-        }
     }
 }
 

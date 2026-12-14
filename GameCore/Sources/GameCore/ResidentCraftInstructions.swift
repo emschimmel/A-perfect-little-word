@@ -73,6 +73,17 @@ extension GameEngine {
     func residentCraftWorkPreview(
         residentID: ID, kind: World.WorkKind
     ) -> Result<ResidentCraftInstructionPlan, ResidentGatheringInstructionError> {
+        if world.people.first(where: { $0.id == residentID })?.job?.divineFarm != nil {
+            let staged = GameEngine(world: world)
+            staged.world = world
+            guard staged.stageFarmInterruption(residentID: residentID) else {
+                return .failure(.unsupportedInterruption)
+            }
+            staged.stagingFarmInterruption = true
+            let result = staged.executeCraftOrder(residentID: residentID, kind: kind)
+            guard staged.world.failure == nil else { return .failure(.simulationFailed) }
+            return result
+        }
         return craftOrder(residentID: residentID, kind: kind).map(\.plan)
     }
 
@@ -87,6 +98,19 @@ extension GameEngine {
     func executeCraftOrder(
         residentID: ID, kind: World.WorkKind, forcedWorkplaceID: ID? = nil
     ) -> Result<ResidentCraftInstructionPlan, ResidentGatheringInstructionError> {
+        if world.people.first(where: { $0.id == residentID })?.job?.divineFarm != nil {
+            let staged = GameEngine(world: world)
+            staged.world = world
+            guard staged.stageFarmInterruption(residentID: residentID) else {
+                return .failure(.unsupportedInterruption)
+            }
+            staged.stagingFarmInterruption = true
+            let result = staged.executeCraftOrder(residentID: residentID, kind: kind, forcedWorkplaceID: forcedWorkplaceID)
+            guard case .success = result else { return result }
+            guard staged.world.failure == nil else { return .failure(.simulationFailed) }
+            world = staged.world
+            return result
+        }
         switch craftOrder(residentID: residentID, kind: kind, forcedWorkplaceID: forcedWorkplaceID) {
         case .failure(let error): return .failure(error)
         case .success(let order):
@@ -99,6 +123,11 @@ extension GameEngine {
             world.people[order.personIndex].visitorReturningHome =
                 order.inputUnavailable && order.journey != nil ? true : nil
             world.people[order.personIndex].visitorDeferredDinnerDay = nil
+            if order.inputUnavailable && order.journey == nil &&
+                world.people[order.personIndex].residentFarmSettlement != nil {
+                world.people[order.personIndex].visitorReturningHome = true
+                arriveHome(order.personIndex, allowErrand: false)
+            }
             return .success(order.plan)
         }
     }

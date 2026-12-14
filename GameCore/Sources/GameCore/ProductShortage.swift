@@ -64,6 +64,7 @@ extension GameEngine {
             identified(house.identifiedGoods)
         }
         for person in world.people {
+            add(.food, person.residentFarmSettlement?.carriedFood ?? 0)
             tools(person.tools.map(\.kind)); tools(person.carriedTools)
             farmItems(person.carriedFarmItems ?? [])
             identified(person.carriedProducts)

@@ -16,7 +16,13 @@ Status: `Decided` (core v1 skill rules; D-396 closes tools and ordering).
   (D-270). There is at most one work-based roll per worker and skill per day,
   even if both plant gathering and farm work qualify for farming; these rolls
   do not count toward the D-72 building-upgrade counter. The separate
-  14:15 pencil roll and the level-40 cap still apply. Role-work eligibility: the role must actually have been worked that day (D-396).
+  14:15 pencil roll and the level-40 cap still apply. Role-work eligibility:
+  the role must actually have been worked that day (D-396). If interrupted
+  work qualifies the same skill at multiple workplaces, a successful gain is
+  attributed to the last workplace where that skill was worked. When multiple
+  different skills qualify, consume that worker's seeded rolls in the order
+  each skill was first worked that day; process workers in stable ID order
+  (D-594).
 - A seller who works at a market with goods offered qualifies for the trading
   skill roll even without any sale; merely buying does not qualify (D-280).
 - With no students to teach, a teacher chooses another activity and receives

@@ -30,8 +30,8 @@ public struct VisitorOrderPlan: Equatable, Sendable {
     /// Estimated arrival in minutes from the start of the current day (at most
     /// `Balance.minutesPerDay`). Slips on the way may delay it.
     public let estimatedArrivalMinute: Int
-    /// True when the resident is expected after dinner. They are excused and
-    /// eat on arrival (user request for D-527–D-533); not a missed meal.
+    /// True when the resident is expected after today's dinner time. Only a
+    /// dinner actually deferred by the engine is served on arrival.
     public let arrivesAfterDinner: Bool
     /// Number of this resident's market offers whose unsold goods are released.
     public let releasedMarketOffers: Int
@@ -45,65 +45,64 @@ extension GameEngine {
     /// state change). Lets the conversation UI disable the control and explain
     /// why (`VisitorOrderError.reasonKey`, D-528).
     public func visitorSendResidentHomePreview(residentID: ID) -> Result<VisitorOrderPlan, VisitorOrderError> {
-        switch visitorHomePlan(residentID: residentID) {
-        case .failure(let error):
-            return .failure(error)
-        case .success(let planned):
-            if planned.releasesMarket {
-                // Use the actual release logic on a separate engine, including
-                // its carry and reservation checks, without changing this
-                // world or consuming its saved RNG.
-                let preview = GameEngine(world: world)
-                preview.releaseMarketReservation(for: planned.index)
-                guard preview.world.failure == nil else { return .failure(.interruptionFailed) }
-            }
-            return .success(planned.plan)
-        }
+        stagedVisitorHome(residentID: residentID).map { $0.plan }
     }
 
     /// Apply only after the conversation closes and time resumes (D-531).
     /// The caller owns conversation/pause state; this method does not advance time.
     ///
     /// Supported: an adult or child already travelling or working in gathering,
-    /// farming, selling, crafting or an errand, in the ordinary work-travel
-    /// window. An unfinished craft returns its reservation (D-579). The
-    /// resident may arrive after dinner: they are excused and eat on arrival.
+    /// farming, selling, crafting or an errand, including supported divine
+    /// gathering and unstarted divine crafting. An unfinished craft returns
+    /// its reservation (D-579).
     /// Market reservations are released; proceeds and carried goods settle on
     /// physical arrival. Returns a typed error without mutation otherwise.
     @discardableResult
     public func visitorSendResidentHome(residentID: ID) -> Result<VisitorOrderPlan, VisitorOrderError> {
-        switch visitorHomePlan(residentID: residentID) {
+        switch stagedVisitorHome(residentID: residentID) {
+        case .failure(let error): return .failure(error)
+        case .success(let staged):
+            world = staged.world
+            return .success(staged.plan)
+        }
+    }
+
+    /// Run exactly the same interruption on an isolated copy for preview and
+    /// execution. Initializer migrations must not become part of this action.
+    private func stagedVisitorHome(residentID: ID) -> Result<(plan: VisitorOrderPlan, world: World), VisitorOrderError> {
+        let staged = GameEngine(world: world)
+        staged.world = world
+        switch staged.visitorHomePlan(residentID: residentID) {
         case .failure(let error): return .failure(error)
         case .success(let planned):
             let i = planned.index
-            // Release is transactional: a corrupt reservation must not leave a
-            // half-interrupted world or discard money or stock.
-            let previous = world
             if planned.releasesMarket {
-                releaseMarketReservation(for: i)
-                if world.failure != nil {
-                    world = previous
-                    return .failure(.interruptionFailed)
-                }
+                staged.releaseMarketReservation(for: i)
+                guard staged.world.failure == nil else { return .failure(.interruptionFailed) }
             }
-            if let h = planned.refundHouseIndex, let kind = world.people[i].job?.kind {
+            if let h = planned.refundHouseIndex, let kind = staged.world.people[i].job?.kind {
                 switch kind {
-                case .craftWood: world.houses[h].wood += planned.plan.returnedRawInput
-                case .craftIron: world.houses[h].iron += planned.plan.returnedRawInput
-                case .craftStone: world.houses[h].stone += planned.plan.returnedRawInput
+                case .craftWood: staged.world.houses[h].wood += planned.plan.returnedRawInput
+                case .craftIron: staged.world.houses[h].iron += planned.plan.returnedRawInput
+                case .craftStone: staged.world.houses[h].stone += planned.plan.returnedRawInput
                 default: break
                 }
-                world.houses[h].nails += planned.plan.returnedNails
+                staged.world.houses[h].nails += planned.plan.returnedNails
+                staged.world.people[i].job?.reservedCraftInput = nil
+                staged.world.people[i].job?.reservedNails = nil
             }
-            world.people[i].job?.finished = true
-            world.people[i].visitorReturningHome = true
+            staged.world.people[i].job?.divineCraft = nil
+            staged.world.people[i].job?.divineGathering = nil
+            staged.world.people[i].job?.finished = true
+            staged.world.people[i].visitorReturningHome = true
+            staged.world.people[i].visitorDeferredWork = nil
             var journey = World.Journey(purpose: .home, points: planned.path.points)
             if let prefix = planned.reversePrefix {
                 journey.points.insert(prefix, at: 0)
                 journey.remainingOnEdge = planned.reverseRemaining
             }
-            world.people[i].journey = journey
-            return .success(planned.plan)
+            staged.world.people[i].journey = journey
+            return .success((planned.plan, staged.world))
         }
     }
 
@@ -128,15 +127,26 @@ extension GameEngine {
         guard let home = world.houses.first(where: { $0.id == person.homeID }) else {
             return .failure(.householdNotFound)
         }
-        guard world.minute >= departureMinute && world.minute < Balance.dinnerMinute else {
-            return .failure(.outsideSupportedTime)
-        }
         if person.journey?.purpose == .home { return .failure(.alreadyReturningHome) }
         guard let position = person.position else { return .failure(.alreadyHome) }
         guard let job = person.job else { return .failure(.unsupportedActivity) }
-        // The ordinary refund path does not settle completed fractional divine
-        // craft work. Do not lose or refund already consumed input.
-        guard job.divineCraft == nil else { return .failure(.unsupportedActivity) }
+        // TODO(design): how do D-579's unfinished-unit refund and D-588's
+        // already credited fractional divine-craft output interact?
+        if let craft = job.divineCraft {
+            guard [.craftWood, .craftIron, .craftStone].contains(job.kind),
+                  !job.finished, craft.completedUnits == 0,
+                  (craft.workedMinutes ?? 0) == 0, (craft.creditedOutput ?? 0) == 0,
+                  craft.minutesRemaining == 0 || craft.minutesRemaining == Balance.residentCraftTaskMinutes
+            else { return .failure(.unsupportedActivity) }
+        }
+        if job.divineGathering != nil {
+            guard !job.finished, job.kind.objectKind != nil, job.divineCraft == nil else {
+                return .failure(.unsupportedActivity)
+            }
+        }
+        // Divine farm output has separate settlement state; do not interrupt it
+        // through the ordinary D-507 farm-stock path.
+        guard job.divineFarm == nil else { return .failure(.unsupportedActivity) }
         // Teacher/student and builder interruptions still need a separate
         // settlement path; their daily accounting is tied to the current job.
         guard [.wood, .iron, .stone, .hunting, .plant, .farm, .market, .errand,
@@ -145,6 +155,10 @@ extension GameEngine {
         }
         var refundHouseIndex: Int?
         var raw = 0, nails = 0
+        if [.craftWood, .craftIron, .craftStone].contains(job.kind), job.finished,
+           job.reservedCraftInput != nil || job.reservedNails != nil {
+            return .failure(.invalidCraftReservation)
+        }
         if [.craftWood, .craftIron, .craftStone].contains(job.kind), !job.finished {
             // A legacy or inconsistent reservation must never be guessed.
             guard !person.workedToday,
@@ -169,27 +183,36 @@ extension GameEngine {
             }
             refundHouseIndex = h
         }
+        let offers = world.allMarketOffers.filter { $0.sellerID == person.id }
         var offerCount = 0
         if job.kind == .market {
-            let offers = world.allMarketOffers.filter { $0.sellerID == person.id }
             // A moved seller's proceeds still belong to the old household;
             // routing via that household needs a separate interruption path.
-            guard offers.count <= 1, offers.allSatisfy({ $0.houseID == home.id }) else {
+            guard offers.count <= 1, offers.allSatisfy({ $0.houseID == home.id && $0.remaining >= 0 && $0.proceeds >= 0 }),
+                  offers.allSatisfy({ canReleaseVisitorMarketOffer($0, person: person, home: home) }) else {
                 return .failure(.unsupportedActivity)
             }
             offerCount = offers.count
+        } else if !offers.isEmpty {
+            // Arrival settles offers based on seller ID, not only job kind.
+            return .failure(.unsupportedActivity)
         }
         guard let path = route(position, home.position) else { return .failure(.homeUnreachable) }
 
         var reversePrefix: GridPoint?
         var reverseRemaining = 0.0
-        if let journey = person.journey, journey.remainingOnEdge > 0 {
+        if let journey = person.journey {
             guard journey.next >= 1, journey.next < journey.points.count,
                   journey.points[journey.next - 1] == position,
+                  journey.stepMinutes == nil,
+                  journey.remainingOnEdge.isFinite, journey.remainingOnEdge >= 0,
                   let duration = world.routeTimes(journey).steps.first,
+                  duration.isFinite, duration > 0,
                   journey.remainingOnEdge <= duration else { return .failure(.locationUnavailable) }
-            reverseRemaining = duration - journey.remainingOnEdge
-            if reverseRemaining > 0 { reversePrefix = journey.points[journey.next] }
+            if journey.remainingOnEdge > 0 {
+                reverseRemaining = duration - journey.remainingOnEdge
+                if reverseRemaining > 0 { reversePrefix = journey.points[journey.next] }
+            }
         }
         let now = (world.day - 1) * Balance.minutesPerDay + world.minute
         let delay = max(0, (person.slipDelayUntil ?? now) - now)
@@ -199,6 +222,11 @@ extension GameEngine {
         guard arrival <= Double(Balance.minutesPerDay) else {
             return .failure(.cannotReachHomeBeforeMidnight)
         }
+        // Breakfast currently credits ordinary residents regardless of their
+        // physical location, so do not introduce a new journey across it.
+        if world.minute < Balance.breakfastMinute && arrival > Double(Balance.breakfastMinute) {
+            return .failure(.outsideSupportedTime)
+        }
         let plan = VisitorOrderPlan(residentID: person.id, estimatedArrivalMinute: Int(arrival.rounded(.up)),
                                     arrivesAfterDinner: arrival > Double(Balance.dinnerMinute),
                                     releasedMarketOffers: offerCount,
@@ -207,5 +235,46 @@ extension GameEngine {
                                         reverseRemaining: reverseRemaining,
                                         releasesMarket: job.kind == .market,
                                         refundHouseIndex: refundHouseIndex, plan: plan))
+    }
+
+    /// releaseMarketReservation uses checked-by-caller integer additions.
+    /// Validate them before invoking it, including on the preview copy.
+    private func canReleaseVisitorMarketOffer(_ offer: World.MarketOffer, person: World.Person, home: World.House) -> Bool {
+        let amount = offer.remaining
+        guard amount > 0 else { return true }
+        func fits(_ current: Int) -> Bool {
+            current >= 0 && !current.addingReportingOverflow(amount).overflow
+        }
+        let atHome = (person.position == nil || person.position == home.position) &&
+            (person.journey == nil ||
+             (person.journey?.next == 1 && world.routeTimes(person.journey).progress == 0))
+        if atHome {
+            switch offer.resource {
+            case .food: return fits(home.food)
+            case .wood: return fits(home.wood)
+            case .iron: return fits(home.iron)
+            case .stone: return fits(home.stone)
+            case .luxury:
+                if offer.tool != nil || offer.farmItem != nil { return true }
+                if let product = offer.product {
+                    if product == .nails { return fits(home.nails) }
+                    return fits(home.goods) && fits(home.identifiedGoods?.first(where: { $0.product == product })?.quantity ?? 0)
+                }
+                return fits(home.bricks)
+            }
+        }
+        switch offer.resource {
+        case .food:
+            return (person.carriedAmount == 0 || person.carriedResource == .food) && fits(person.carriedAmount)
+        case .wood: return fits(person.carriedUpgradeWood ?? 0)
+        case .iron: return fits(person.carriedUpgradeIron ?? 0)
+        case .stone: return fits(person.carriedCraftStone ?? 0)
+        case .luxury:
+            if offer.tool != nil || offer.farmItem != nil { return true }
+            if let product = offer.product {
+                return fits(person.carriedProducts?.first(where: { $0.product == product })?.quantity ?? 0)
+            }
+            return fits(person.carriedBricks)
+        }
     }
 }

@@ -4,8 +4,8 @@
 
 Percentages count checklist items completed before finished items were removed;
 they measure task count, not effort. Partly implemented or unverified items do
-not count as complete. Walk mode has 78 remaining items: 59 partly built or
-awaiting verification, and 19 not started.
+not count as complete. Walk mode has 78 remaining items: 68 partly built or
+awaiting verification, and 10 not started.
 
 | Area | Complete | Progress |
 |---|---:|---:|
@@ -27,9 +27,13 @@ awaiting verification, and 19 not started.
 Largest remaining work: finish supported resident work orders and safe
 interruptions; make indoor navigation reliable (doors, stairs, collision and
 flicker); then verify the integrated feature, save/reload and game-switch paths.
-Same-day replanning under D-592 remains blocked on extracting a safe
-per-resident selector from the breakfast-wide planner. Market, inventory and
-several interactions are connected, but still need end-to-end checks.
+Same-day replanning under D-592 remains unimplemented: the breakfast-wide
+planner resets village-wide jobs and journeys and has coupled market, school,
+construction and reservation side effects. It needs a safe per-resident
+selection refactor before same-day use. D-593 defines feasibility as completing
+the full ordinary task and required travel before 18:00; partial-day autonomous
+output is not allowed. Market, inventory and several interactions are
+connected, but still need end-to-end checks.
 
 ## Current focus
 
@@ -98,8 +102,9 @@ state changes. Never delete or overwrite saves or app bundles for a review.
   Selection is connected and has focused checks; live interaction remains.
 - [ ] 🟡 Reuse the existing conversation lifecycle and cancellation/error
   handling. Phone conversations now expose the visitor inventory and submit
-  selected gifts through the same engine path as in-person conversations; live
-  close and pause paths remain to be checked.
+  selected gifts through the same engine path as in-person conversations;
+  normal quit now finishes the session before saving, while live close and pause
+  paths remain to be checked.
 - [ ] 🟡 A successfully connected living adult now holds and moves a mobile
   phone on their existing outdoor or garden map figure during the call; no
   child or unlocated resident is fabricated. Indoor calls use a separate
@@ -361,8 +366,13 @@ another.
   reset rule; check switching games does not leak inappropriate state.
   Per-game profiles now load and save through SQLite, import existing per-game
   UserDefaults values without deleting them, reset for new games and survive
-  game switching; focused App tests pass. Live restart/recovery checks remain.
-- [ ] ⬜ Check labels, validation and layout in Dutch and English.
+  game switching; opening an existing saved profile no longer replaces it with
+  a stale per-Mac legacy profile. Focused App tests pass. Live restart/recovery
+  checks remain; migration backups from before the profile table still restore
+  defaults.
+- [ ] 🟡 Walk settings labels, name validation feedback and appearance preview
+  now have Dutch and English localization and accessibility text; inspect
+  layout and validation in the running app.
 
 #### 3. Outdoor first-person movement and map controls
 
@@ -391,8 +401,9 @@ another.
 - [ ] 🟡 Provide a clickable opening lever on both sides of the closed
   drawbridge (D-535). Both sides are connected to the saved engine state;
   focused App checks pass. Confirm both rendered levers in a window.
-- [ ] ⬜ Check entry, return to map, tab changes, game switching and game over
-  cannot leave the wrong camera, speed, focus or interaction state behind.
+- [ ] 🟡 Backpack dismissal now requests outdoor Walk keyboard focus; still
+  verify entry, return to map, tab changes, game switching and game over do not
+  leave the wrong camera, speed, focus or interaction state behind.
 
 #### 4. Building interiors and navigation
 
@@ -408,8 +419,10 @@ another.
 - [ ] 🟡 Display castle rooms in first person with walls and furniture; keep
   collision and camera position stable during snapshot updates. Interior scene
   fingerprints now avoid rebuilds for clock, pause and route-progress changes;
-  non-stair portals now have cutaway wall sections around their doors. Check
-  their appearance, collision and running-window flicker.
+  non-stair portals now have cutaway wall sections around their doors. After
+  rebuilds, a retained visitor position is moved only if new collision bounds
+  obstruct it. Check portal appearance, collision, camera and running-window
+  flicker.
 - [ ] 🟡 Navigate the castle's actual room links via visible doors and stairs;
   do not click through walls or select an obscured door. Portal frames now sit
   in the added wall openings; live traversal remains unverified.
@@ -419,10 +432,10 @@ another.
   remains.
 - [ ] 🟡 Enter school and navigate classrooms, floors and exits; first-person
   floors and the schoolyard are connected. Ground-floor doors now align with
-  openings in the cutaway wall; an eye-height stair target now passes focused
-  tests on every floor and visual style. The user reported flicker and
-  nonworking stairs and doors; camera, doors and full navigation still need a
-  running-window check.
+  openings in the cutaway wall; nearly invisible stair hit targets that could
+  intercept clicks on occupants or doors were removed. The user reported
+  flicker and nonworking stairs and doors; camera, doors and full navigation
+  still need a running-window check.
 - [ ] 🟡 Enter gathering offices and navigate their available rooms and exits;
   connected to the existing interior scenes. The exit now aligns with the wall
   opening; the app builds, but window checks remain.
@@ -440,7 +453,9 @@ another.
 - [ ] 🟡 Enter markets and reach their actual stands; the first-person market
   and reachable stand selection are connected. The exit is now on an adjacent
   side with an open, clickable gate; the user reported flicker, so gate access,
-  camera changes and stand access need a running-window check. The app builds.
+  camera changes and stand access need a running-window check. Market scenes
+  now ignore sellers' route-position changes in their rebuild fingerprint;
+  arrival/departure still updates contents. The app builds.
 - [ ] 🟡 Keep interior input and state stable through view teardown, game over,
   building changes and floor/barn transitions. Focus requests, local input
   cleanup and entrance reset are implemented; window interaction and tab/game
@@ -450,8 +465,10 @@ another.
   scene changes in the running app.
 - [ ] 🟡 Show and select only residents actually present in a building; where
   exact rooms are unavailable, clearly distinguish illustrative placement.
-- [ ] ⬜ Make indoor movement, keyboard focus, doors, stairs and occupant
-  selection work consistently at different window sizes and camera angles.
+- [ ] 🟡 Removed school stair hit targets that could intercept occupant/door
+  clicks; backpack dismissal restores outdoor Walk focus. Consistent indoor
+  movement, other overlays, doors, stairs and occupant selection at different
+  window sizes and camera angles still need work and live verification.
 
 #### 5. Conversations and local dialogue
 
@@ -469,7 +486,8 @@ another.
   and crafting orders. Other interruptions and the required autonomous
   fallback remain open.
 - [ ] 🟡 Cancel pending text generation on dismissal; a late response must not
-  reopen the conversation or change game state.
+  reopen the conversation or change game state. Resident death/disappearance
+  now closes through the idempotent finish path.
 - [ ] 🟡 Allow deliberate configuration of a locally installed compatible
   runtime and model; do not download either during gameplay.
 - [ ] 🟡 Connect local model output to conversation text only, not game actions.
@@ -477,7 +495,9 @@ another.
   or memory pressure and fall back to examples with a useful diagnostic.
 - [ ] ⬜ Verify actual Dutch and English output, responsiveness and fallback;
   do not claim the model fits the 4 GB laptop without measuring it there.
-- [ ] ⬜ Verify all conversation close paths, pause/resume and simultaneous
+- [ ] 🟡 Conversation closes when its resident disappears or dies, and the
+  close path now runs before the old game is paused/saved during switching or
+  new-game creation. Verify all close paths, pause/resume and concurrent
   settings, game-switch and game-over events in the running app.
 
 #### 6. Resident instructions and their consequences
@@ -485,31 +505,42 @@ another.
 - [ ] 🟡 Model an instruction separately from dialogue and defer applying it
   until the conversation closes and time resumes.
 - [ ] 🟡 Implement sending a resident home for all applicable states; the
-  existing engine method covers only a restricted daytime subset.
+  engine now supports divine gathering and unstarted divine crafting, including
+  eligible work journeys outside the daytime window. Active farm orders now
+  preserve earned farm food, transit food and D-594 skill attribution when
+  interrupted by a supported work order; active craft after accrued work,
+  builder, teacher/student and some rollover journeys remain unsupported.
 - [ ] 🟡 Offer all available work types only where a matching workplace has
   a free worker slot, show the resident's skill level, and treat unstarted
   daily assignments as non-occupying; other residents choose remaining tasks
   when a divine order takes a slot (D-586/D-587). Same-day replanning is limited
   to residents still at home with no work or journey started, using existing
-  policy and only feasible tasks (D-592). Gathering, crafting and farm
-  order options are connected to the typed engine API. Other work types, safe
-  interruption of active orders, and same-day replanning remain open; the
+  policy and only tasks that can complete in full before 18:00 (D-592/D-593).
+  Gathering, crafting and farm order options are connected to the typed engine
+  API. Farm-order interruption now stages supported replacements and settles
+  earned output without removing food still in farm stock. Other work types,
+  some mid-edge re-interruptions and same-day replanning remain open; the
   existing breakfast-wide planner cannot safely reassign a single resident.
-  Level-zero farm output uses the level-1 formula minimum (D-591).
+  Level-zero farm output uses the level-1 formula minimum (D-591). Interrupted
+  skill attribution and seeded-roll order follow D-594. Build succeeds;
+  interactive and save/reload verification remain open.
 - [ ] 🟡 Interrupt an existing journey safely, including a resident partway
   along an edge and delayed movement; the limited go-home engine action covers
   some cases, but general work instructions are still missing.
-- [ ] ⬜ Interrupt each relevant activity safely: gathering, farming, hunting,
-  crafting, selling, construction, teaching, study and errands.
-- [ ] ⬜ Release market reservations and handle carried goods, ingredients,
-  tools, construction and other in-progress commitments without duplication.
-- [ ] ⬜ Preserve income and output already earned before interruption, then
+- [ ] 🟡 Go-home and work-order paths support selected gathering and unstarted
+  crafting interruptions. Interrupt each relevant activity safely: gathering,
+  farming, hunting, crafting, selling, construction, teaching, study and errands.
+- [ ] 🟡 Go-home preserves supported carried goods and input refunds. Release
+  market reservations and handle ingredients, tools, construction and all other
+  in-progress commitments without duplication.
+- [ ] 🟡 Preserve income and output already earned before interruption, then
   apply existing settlement rules to unfinished work (D-569); interrupted
   resident crafting returns all reserved input and nails without partial output
-  (D-579), implemented and covered by focused engine tests; settlement for
-  other interrupted activities remains open.
-- [ ] ⬜ Keep sold goods, purchases and proceeds in transit until arrival home;
-  handle moving house, death, save and reload consistently.
+  (D-579), implemented and covered by focused engine tests; active farm-order
+  interruption now preserves earned output and carries it to household
+  settlement, with engine build complete but runtime/save verification open.
+- [ ] 🟡 Supported go-home interruptions keep carried goods and earned proceeds
+  in transit; verify other order types, moving house, death, save and reload.
 - [ ] 🟡 Allow an instruction to cause a late dinner without treating the
   resident as absent without excuse; the limited go-home engine action supports
   delayed arrival and has focused coverage, but other instructions remain.
@@ -517,9 +548,10 @@ another.
   workplace, continue through the correct 18:00 cutoff, finish a unit already
   started (or start and finish one if travel arrives after cutoff), and return
   home to sleep when required material runs out; prorate daily output to actual
-  work minutes (D-586–D-588). Gathering now has an immediate order path with
-  cutoff and shortage handling; craft support is partial, and other work types
-  and safe active-order interruption remain open.
+  work minutes (D-586–D-588). Gathering and crafting have immediate order paths
+  with cutoff and shortage handling; farm work now supports active-order
+  interruption and saved settlement. Other work types and some active-order
+  interruptions remain open.
 - [ ] 🟡 Tell the player when material shortage prevents the order and confirm
   that the resident returns home to sleep; autonomous choice resumes after
   breakfast (D-586). The conversation reports shortage and the engine-reported
@@ -529,22 +561,27 @@ another.
   Gathering and crafting options now use the typed API and apply after the
   conversation closes; other D-586 work types and unsupported interruptions
   remain open.
-- [ ] ⬜ For interrupted resident crafting, return all reserved raw input and
+- [ ] 🟡 For interrupted resident crafting, return all reserved raw input and
   nails without partial output (D-579); resident craft units take 60 in-game
   work minutes (D-584). Divine orders no longer defer for an impossible
   same-day completion; material shortage sends the resident home (D-586).
-  Existing craft refunds remain, but the order execution path is incomplete.
+  Existing craft refunds and some go-home interruptions are implemented; the
+  full order execution path and earned-output settlement remain incomplete.
 - [ ] ⬜ Verify instructions around midnight, meals, game over, resident death,
   missing workplaces, unreachable destinations and persistence failures.
 
 #### 7. Market, backpack and gifts
 
 - [ ] 🟡 Keep a separate visitor inventory in saved game state; safely handle
-  older games that predate the inventory.
+  older games that predate the inventory. Reachable stalls now show explicit
+  legacy initialization even if offer lookup fails because the market is
+  closed or has no current offer.
 - [ ] 🟡 Represent the actual goods offered by each real market stall, seller,
   quantity and price; do not create decorative goods to sell.
 - [ ] 🟡 Purchase an available item using the visitor's unlimited funds, update
-  stall stock and account for the actual seller's proceeds.
+  stall stock and account for the actual seller's proceeds. Feedback is now
+  tied to the exact post-action offer state and disappears when that state
+  changes.
 - [ ] 🟡 Protect a purchase against a changed or sold-out offer and prevent
   negative stock, overflow, duplicate items or lost money.
 - [ ] 🟡 Connect clicking a reachable stand to its purchase interface; show
@@ -558,12 +595,16 @@ another.
   residents at home and elsewhere, and the conversation UI is connected.
 - [ ] 🟡 Preserve gifted items across arrival home, moves, death, saving and
   loading; focused engine tests cover these cases, while app integration and
-  real-save checks remain open.
+  real-save checks remain open. A source audit found that a moved seller with a
+  stale offer may deliver a carried gift to the former household; this needs a
+  targeted correction.
 - [ ] 🟡 Save completed transactions and present persistence or action errors
   without silently pretending the purchase or gift succeeded; focused App
   integration checks cover saved purchases and gifts, stale offers, changed
   contexts, game switching and explicit legacy inventory initialization.
-  Save-failure and running-window checks remain open.
+  Save-failure and running-window checks remain open. Purchase events and world
+  saves use separate SQLite transactions, so crash-time event consistency
+  remains unresolved.
 - [ ] ⬜ Verify all item types, multiple markets, empty backpacks, repeat clicks,
   seller departure and save/reload.
 
@@ -573,8 +614,9 @@ another.
   two soft hoofbeats when the carriage arrives; the general sound setting mutes
   these and school bells immediately and persists across relaunch/new games.
   Animal cues have shared cooldown/overlap suppression, and map clicks cue only
-  the foremost visible animal. Verify loudness, arrival and mute behavior in
-  the running app.
+  the foremost visible animal. Bell playback now stops when an animation run
+  ends or is invalidated. Verify loudness, arrival and mute behavior in the
+  running app.
 - [ ] 🟡 Select actual nearby cats, mice, chickens and wildlife without hitting
   an animal behind another object or inventing an animal; connected, pending
   window checks.
@@ -601,7 +643,8 @@ another.
   with focused checks. Crafting stop/suspend/resume clock boundaries and
   automatic exhaustion settlement have focused App coverage; running-window
   verification remains open. Visitor profiles are integrated with per-game
-  SQLite saves, including legacy UserDefaults import and recovery. Focused App
+  SQLite saves, including legacy UserDefaults import and recovery; an existing
+  saved profile is no longer overwritten by stale per-Mac settings. Focused App
   tests (93), Persistence tests (24) and resident-instruction tests (15) pass.
 - [ ] ⬜ Verify new games, existing games, quit/relaunch and game switching,
   including visitor settings, orders and every backpack item.

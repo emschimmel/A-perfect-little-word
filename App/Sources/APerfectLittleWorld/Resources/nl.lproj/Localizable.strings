@@ -41,6 +41,7 @@
 "Binnen" = "Binnen";
 "Binnenhof" = "Binnenhof";
 "Blauw" = "Blauw";
+"Blond" = "Blond";
 "Boerderijen" = "Boerderijen";
 "Boeren en hun activiteit" = "Boeren en hun activiteit";
 "Broody" = "Broedt";
@@ -91,6 +92,8 @@
 "De simulatie is gestopt door een fout." = "De simulatie is gestopt door een fout.";
 "De simulatie is vastgelopen." = "De simulatie is vastgelopen.";
 "De situatie is veranderd; probeer opnieuw." = "De situatie is veranderd; probeer opnieuw.";
+"Derde persoon (figuur zichtbaar)" = "Derde persoon (figuur zichtbaar)";
+"Derde persoon is geblokkeerd totdat camera en botsingen zijn gecontroleerd. De wandeling blijft eerste persoon." = "Derde persoon is geblokkeerd totdat camera en botsingen zijn gecontroleerd. De wandeling blijft eerste persoon.";
 "De werkopdracht is uitgesteld tot morgen om 07:00." = "De werkopdracht is uitgesteld tot morgen om 07:00.";
 "De werkopdracht kan vandaag niet worden afgerond." = "De werkopdracht kan vandaag niet worden afgerond.";
 "De werkplek of woning is niet bereikbaar." = "De werkplek of woning is niet bereikbaar.";
@@ -120,6 +123,7 @@
 "Donker" = "Donker";
 "Dorpsnaam wijzigen" = "Dorpsnaam wijzigen";
 "Duur" = "Duur";
+"Eerste persoon" = "Eerste persoon";
 "Eating" = "Eet";
 "Een gekozen instructie wordt pas bij het sluiten doorgegeven." = "Een gekozen instructie wordt pas bij het sluiten doorgegeven.";
 "Eetkamer" = "Eetkamer";
@@ -169,6 +173,7 @@
 "Groen" = "Groen";
 "Grondstof" = "Grondstof";
 "Grondstoffen" = "Grondstoffen";
+"Haarkleur" = "Haarkleur";
 "Hen" = "Hen";
 "Herstel weergave" = "Herstel weergave";
 "Het aanbod is veranderd of niet meer beschikbaar." = "Het aanbod is veranderd of niet meer beschikbaar.";
@@ -178,6 +183,7 @@
 "Het huishouden van de inwoner ontbreekt." = "Het huishouden van de inwoner ontbreekt.";
 "Het publiek is decoratief en bestaat niet uit gesimuleerde bewoners." = "Het publiek is decoratief en bestaat niet uit gesimuleerde bewoners.";
 "Het spel is afgelopen." = "Het spel is afgelopen.";
+"Huidskleur" = "Huidskleur";
 "Hiervoor heb je twee zelf geïnstalleerde bestanden nodig: een vertrouwd llama-completion-programma en een GGUF-model. Het spel downloadt niets en gebruikt geen online AI." = "Hiervoor heb je twee zelf geïnstalleerde bestanden nodig: een vertrouwd llama-completion-programma en een GGUF-model. Het spel downloadt niets en gebruikt geen online AI.";
 "Hofnar" = "Hofnar";
 "Hofnar · in deze kamer" = "Hofnar · in deze kamer";
@@ -218,6 +224,7 @@
 "Kippenhokken" = "Kippenhokken";
 "Klik op een deur of trap, of kies hieronder:" = "Klik op een deur of trap, of kies hieronder:";
 "Koeien" = "Koeien";
+"Kledingkleur" = "Kledingkleur";
 "Koop één" = "Koop één";
 "Kraam" = "Kraam";
 "Laid today" = "Vandaag gelegd";
@@ -268,6 +275,7 @@
 "Paars" = "Paars";
 "Pasture" = "Weide";
 "Pauze" = "Pauze";
+"Perspectief" = "Perspectief";
 "Personeelsruimte" = "Personeelsruimte";
 "Personen" = "Personen";
 "Personen binnen worden op de begane grond getoond." = "Personen binnen worden op de begane grond getoond.";
@@ -621,4 +629,8 @@
 "workplace" = "Werkplek";
 "x" = "X";
 "y" = "Y";
+"Voer een naam met niet-lege tekst in (maximaal 20 tekens)." = "Voer een naam met niet-lege tekst in (maximaal 20 tekens).";
+"Voorbeeld van je bezoeker" = "Voorbeeld van je bezoeker";
+"Voorbeeldweergave van je bezoeker" = "Voorbeeldweergave van je bezoeker";
+"Wandelbezoeker" = "Wandelbezoeker";
 "— = niet beschikbaar in de huidige snapshot." = "— = niet beschikbaar in de huidige snapshot.";

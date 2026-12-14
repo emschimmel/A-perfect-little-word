@@ -172,6 +172,31 @@ extension GameEngine {
         residentID: ID,
         option: ResidentWorkInstructionOption
     ) -> Result<ResidentWorkInstructionResult, ResidentWorkInstructionError> {
+        guard world.people.first(where: { $0.id == residentID })?.job?.divineFarm != nil else {
+            return issueResidentWorkInstructionDirect(residentID: residentID, option: option)
+        }
+        switch residentWorkInstructionOptions(residentID: residentID) {
+        case .failure(let error): return .failure(error)
+        case .success(let options):
+            guard options.contains(option) else { return .failure(.staleOption) }
+        }
+        let staged = GameEngine(world: world)
+        staged.world = world
+        guard staged.stageFarmInterruption(residentID: residentID) else {
+            return .failure(.unsupportedInterruption)
+        }
+        staged.stagingFarmInterruption = true
+        let result = staged.issueResidentWorkInstructionDirect(residentID: residentID, option: option)
+        guard case .success = result else { return result }
+        guard staged.world.failure == nil else { return .failure(.simulationFailed) }
+        world = staged.world
+        return result
+    }
+
+    private func issueResidentWorkInstructionDirect(
+        residentID: ID,
+        option: ResidentWorkInstructionOption
+    ) -> Result<ResidentWorkInstructionResult, ResidentWorkInstructionError> {
         guard let person = world.people.first(where: { $0.id == residentID }) else {
             return .failure(.residentNotFound)
         }
