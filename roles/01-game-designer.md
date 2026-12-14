@@ -16,7 +16,7 @@ De uitgewerkte regels zijn per element losgetrokken naar `roles/specs/`:
 | Element | Spec | Belangrijkste D-xx / open punten |
 |---|---|---|
 | Gedeelde eigenschappen | `specs/shared-entities.md` | D-58/D-64/D-218–D-225 namen/IDs |
-| Walk-around | `specs/walk-around.md` | ✅ Besloten (D-524–D-588); implementatie en acceptatie volgen het bouwplan |
+| Walk-around | `specs/walk-around.md` | ✅ Besloten (D-524–D-592); implementatie en acceptatie volgen het bouwplan |
 | Dag/nacht/schema | `specs/day-night-schedule.md` | D-48 |
 | Opslaan/tijd/controls | `specs/save-time-controls.md` | D-21, D-23, D-48, D-555 |
 | Wereld/kaart | `specs/world-map-layout.md` | ✅ Besloten (D-62, D-381, D-553, D-558, D-559); ontdekking D-393 |
@@ -424,7 +424,7 @@ to the decisions is checked:
  The implementation currently retains only future visits;
   confirm this edge case.
 - The full-coop brooding conflict is resolved by D-521.
-- Walk-around rules are resolved in D-567–D-590 and
+- Walk-around rules are resolved in D-567–D-592 and
   `specs/walk-around.md`; implementation and verification are tracked in
   `roles/shared/v1-build-plan.md`.
 - D-591 resolves the D-76 output basis for level-zero divine farm orders.
@@ -447,6 +447,7 @@ topic when referring to either. Neither historical decision is renumbered.
 
 | ID | Date | Decision | Replaces |
 |----|------|----------|----------|
+| D-592 | 2026-12-14 | When a divine work order occupies a workplace slot, same-day replanning applies only to other residents who are still at home and have not started their assigned work or journey. Re-evaluate those residents using the existing autonomous task-selection policy at the current time, and select only tasks that remain feasible. Do not redirect residents already travelling. | User choice; clarifies D-587's same-day alternative-task requirement. |
 | D-591 | 2026-12-14 | A divine farm order remains allowed at farming skill level 0 (D-586); calculate its output using farming skill level 1 as the minimum formula input, consistent with divine craft orders. | User choice; resolves the level-zero output basis for divine farm orders. |
 | D-590 | 2026-12-14 | Walk-mode visitors may buy only during the same window as resident buyers: through the existing cutoff 10 in-game minutes before that market closes. After that cutoff, the market may remain open for the queen's final shopping window, but visitor purchases are unavailable. | User choice; closes the visitor-purchase timing question in `VisitorCommerce.swift`. |
 | D-589 | 2026-12-14 | At each immigrant family's arrival, assign one seeded-random language from the app's bundled localization list, excluding the language currently selected by the user. Save that language on the household and its four arriving residents. During the arrival day and following 179 days, those original residents reply in that language in both phone and in-person Walk conversations, and the house shows its language flag. Residents born or adopted into the household after arrival do not inherit the language assignment. Starting on day 180 after arrival, the original residents use the normal conversation language and the flag is removed. | User request; add-only Codable world state needs no SQLite schema migration. |

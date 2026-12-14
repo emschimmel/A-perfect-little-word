@@ -68,8 +68,11 @@ tracked in `../shared/v1-build-plan.md`.
   free worker slot. Each option shows the resident's current skill level.
   Unstarted autonomous daily assignments do not occupy slots; slots are
   available when residents are home or have not begun work. A divine order
-  occupies its chosen slot, and other residents choose another task if needed
-  (D-587). The resident travels to the selected work location; travel time
+  occupies its chosen slot. Replan other residents only if they are still at
+  home and have not started work or a journey; use the existing autonomous
+  policy at the current time and choose only tasks that remain feasible.
+  Do not redirect residents already travelling (D-587/D-592). The resident
+  travels to the selected work location; travel time
   counts, and production starts on arrival (D-586).
 - A divine order interrupts the current activity immediately. Age, skill,
   pregnancy, time of day and ordinary task eligibility do not prevent the

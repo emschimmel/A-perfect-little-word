@@ -69,8 +69,8 @@ struct WalkAroundConversationBackend {
     /// Return true only if the clock is actually paused. Called at most once.
     var begin: (_ residentID: ID) -> Bool
     /// Called once after a successful begin, including dismissal by the host.
-    /// Apply the optional order only now, then resume time even if it was paused
-    /// before begin (D-531/D-532). The engine, not the UI, chooses alternatives.
+    /// Resume time even if it was paused before begin, then apply the optional
+    /// order (D-531/D-532). The engine, not the UI, chooses alternatives.
     var finish: (_ residentID: ID, _ order: Order?) -> FinishResult
 
     static var unavailable: Self {
@@ -103,6 +103,7 @@ final class WalkAroundConversationSession: ObservableObject {
     let backend: WalkAroundConversationBackend
     let provider: WalkAroundDialogueProvider?
     let onFinished: (WalkAroundConversationBackend.FinishResult) -> Void
+    private let close: () -> Void
     private let examples: [WalkAroundDialogue.Exchange]
     private static var previousExampleIndex: Int?
 
@@ -113,11 +114,17 @@ final class WalkAroundConversationSession: ObservableObject {
     @Published private(set) var result: WalkAroundConversationBackend.FinishResult?
     private var generationTask: Task<Void, Never>?
     private var exampleStart: Int?
+    private var isClosed = false
+    private var isBeginning = false
+    private var didBegin = false
+    private var didFinish = false
+    private var closingOrder: WalkAroundConversationBackend.Order?
 
     init(snapshot: WorldSnapshot, residentID: ID, visitorName: String,
          language: Preferences.Language, backend: WalkAroundConversationBackend,
          provider: WalkAroundDialogueProvider?,
-         onFinished: @escaping (WalkAroundConversationBackend.FinishResult) -> Void) {
+         onFinished: @escaping (WalkAroundConversationBackend.FinishResult) -> Void,
+         close: @escaping () -> Void = {}) {
         resident = snapshot.workers.first { $0.id == residentID }
         self.visitorName = visitorName
         self.language = language
@@ -125,6 +132,7 @@ final class WalkAroundConversationSession: ObservableObject {
         self.backend = backend
         self.provider = provider
         self.onFinished = onFinished
+        self.close = close
         let choices = (0..<WalkAroundDialogue.exampleCount).filter {
             WalkAroundDialogue.exampleCount == 1 || $0 != Self.previousExampleIndex
         }
@@ -135,9 +143,22 @@ final class WalkAroundConversationSession: ObservableObject {
     }
 
     func begin() {
-        guard phase == .ready else { return }
-        guard let resident, backend.begin(resident.id) else {
+        guard phase == .ready, !isClosed, !isBeginning else { return }
+        guard let resident else {
             phase = .unavailable
+            return
+        }
+        isBeginning = true
+        let started = backend.begin(resident.id)
+        isBeginning = false
+        guard started else {
+            if !isClosed { phase = .unavailable }
+            return
+        }
+        didBegin = true
+        // The host can remove the view synchronously while begin is in flight.
+        if isClosed {
+            finishStartedConversation()
             return
         }
         phase = .active
@@ -150,7 +171,8 @@ final class WalkAroundConversationSession: ObservableObject {
     }
 
     private func next() async {
-        guard phase == .active, let resident, exchanges.count < 5 else { loading = false; return }
+        guard phase == .active, !Task.isCancelled,
+              let resident, exchanges.count < 5 else { return }
         let context = WalkAroundDialogueContext(resident: resident, visitorName: visitorName,
                                                 language: language, replyLanguage: replyLanguage,
                                                 previousExchanges: exchanges)
@@ -164,7 +186,7 @@ final class WalkAroundConversationSession: ObservableObject {
             generated = nil
         }
         // A delayed local model must not add messages after Bye or dismissal.
-        guard phase == .active, !Task.isCancelled else { loading = false; return }
+        guard phase == .active, !Task.isCancelled else { return }
         let exchange: WalkAroundDialogue.Exchange?
         if let generated {
             exchange = generated
@@ -179,16 +201,28 @@ final class WalkAroundConversationSession: ObservableObject {
             exchanges.append(exchange)
         }
         loading = false
+        generationTask = nil
         if exchanges.count == 5 { finish() }
     }
 
-    func finish() {
-        guard phase == .active, let resident else { return }
-        // Change phase before invoking the host, which may dismiss the view.
+    func finish(dismissView: Bool = true) {
+        guard !isClosed else { return }
+        isClosed = true
+        closingOrder = order
         phase = .finished
         generationTask?.cancel()
         generationTask = nil
-        let outcome = backend.finish(resident.id, order)
+        loading = false
+        // Close before handing the frozen, typed selection to the host. A
+        // reentrant onDisappear must not finish the conversation a second time.
+        if dismissView { close() }
+        finishStartedConversation()
+    }
+
+    private func finishStartedConversation() {
+        guard didBegin, !didFinish, let resident else { return }
+        didFinish = true
+        let outcome = backend.finish(resident.id, closingOrder)
         result = outcome
         onFinished(outcome)
     }
@@ -215,7 +249,7 @@ struct WalkAroundConversationView: View {
         _session = StateObject(wrappedValue: WalkAroundConversationSession(
             snapshot: snapshot, residentID: residentID, visitorName: visitorName,
             language: language, backend: backend, provider: dialogueProvider,
-            onFinished: onFinished))
+            onFinished: onFinished, close: dismiss))
         self.dismiss = dismiss
         self.snapshot = snapshot
         self.isTelephone = isTelephone
@@ -283,10 +317,7 @@ struct WalkAroundConversationView: View {
         .padding(20)
         .frame(minWidth: 420, idealWidth: 520, minHeight: 320)
         .onAppear { session.begin() }
-        .onChange(of: session.phase) { _, phase in
-            if phase == .finished { dismiss() }
-        }
-        .onDisappear { session.finish() }
+        .onDisappear { session.finish(dismissView: false) }
     }
 
     private var dialogueStatus: String {

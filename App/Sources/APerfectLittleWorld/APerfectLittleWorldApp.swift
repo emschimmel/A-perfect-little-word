@@ -159,6 +159,7 @@ struct ContentView: View {
     @State private var mapResetVersion = 0
     @State private var mapPan = MapPanCommand()
     @StateObject private var walk = WalkModeState()
+    @State private var walkGeneration: Int?
     @State private var walkFieldOfView = 65.0
     @State private var walkResidentID: ID?
     @State private var walkResidentSource: WalkConversationSource?
@@ -364,17 +365,19 @@ struct ContentView: View {
             }
         }
         .onChange(of: controller.gameGeneration) { _, _ in
-            walk.isActive = false
-            walkResidentID = nil
-            walkResidentSource = nil
-            walkResidentSceneIsCurrent = nil
+            exitWalk()
+            walkGeneration = nil
             walkConversationResidentID = nil
-            telephoneCall = nil
-            choosingTelephoneResident = false
             walkInteractionID = nil
             walkGatheringID = nil
             walkSchoolBellID = nil
+            stopFollowing()
+            mapZoom = MapSceneView.initialZoom
+            mapRotation = 0
+            mapLowAngle = false
+            mapResetVersion += 1
             editingVillage = false
+            villageNameFocused = false
             villageError = nil
             selection = nil
             showDetails = false
@@ -387,10 +390,17 @@ struct ContentView: View {
             showGames = false
         }
         .onChange(of: section) { _, value in
-            if value != .map { walk.isActive = false }
+            if value != .map { exitWalk() }
+        }
+        .onChange(of: walk.isActive) { _, active in
+            if !active { finishWalkMode() }
+        }
+        .onChange(of: snapshot.isGameOver) { _, isGameOver in
+            if isGameOver { exitWalk() }
         }
         .onChange(of: snapshot.speed) { _, speed in
-            if walk.isActive && speed != 1 { controller.setSpeed(1) }
+            if walk.isActive && walkGeneration == controller.gameGeneration &&
+                !snapshot.isGameOver && speed != 1 { controller.setSpeed(1) }
         }
     }
 
@@ -419,7 +429,8 @@ struct ContentView: View {
     }
 
     private var mapContent: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        let mapGeneration = controller.gameGeneration
+        return VStack(alignment: .leading, spacing: 8) {
             villageStockStrip
             ZStack(alignment: .topTrailing) {
                 MapScene(snapshot: snapshot, style: visualStyle, preferences: preferences, selection: $selection,
@@ -463,9 +474,7 @@ struct ContentView: View {
                          },
                          onOpenBridge: openBridgeFromLever,
                          onWalkModeChange: { active in
-                             guard !active else { return }
-                             stopVisitorCraftingIfNeeded()
-                             controller.suspendVisitorAction()
+                             if !active { finishWalkMode(expectedGeneration: mapGeneration) }
                          },
                          walkInteractionAllowed: walk.isActive && walk.castleRoom == nil &&
                              walk.marketID == nil && walk.buildingID == nil && !hasPopup,
@@ -487,7 +496,8 @@ struct ContentView: View {
                              }
                          },
                          cancelStaleGathering: {
-                             if !controller.cancelVisitorGathering(expectedGeneration: controller.gameGeneration) {
+                             guard mapGeneration == controller.gameGeneration else { return }
+                             if !controller.cancelVisitorGathering(expectedGeneration: mapGeneration) {
                                  walk.showNotice(mapText("De verouderde verzamelactie kon niet worden opgeslagen.",
                                                          "The stale gathering action could not be saved."))
                              }
@@ -497,6 +507,7 @@ struct ContentView: View {
                          telephoneResidentID: telephoneCall?.activeResidentID(
                              selectedID: walkResidentID, begunID: walkConversationResidentID,
                              in: snapshot, generation: controller.gameGeneration, walking: walk.isActive))
+                    .id(mapGeneration)
                     .clipShape(RoundedRectangle(cornerRadius: 16))
                     .overlay(alignment: .bottomLeading) {
                         Group {
@@ -738,7 +749,8 @@ struct ContentView: View {
             },
             release: {
                 DispatchQueue.main.async {
-                    guard walkGatheringID == interactionID else { return }
+                    guard walkGatheringID == interactionID,
+                          controller.gameGeneration == generation else { return }
                     controller.suspendVisitorAction()
                     walkGatheringID = nil
                 }
@@ -1263,8 +1275,10 @@ struct ContentView: View {
                 Button(mapText("Rondlopen", "Walk around")) {
                     stopFollowing()
                     controller.setSpeed(1)
+                    walkGeneration = controller.gameGeneration
                     walk.isActive = true
                 }
+                .disabled(snapshot.isGameOver)
                 mapButton("rotate.left", mapText("Draai linksom (10% van een ronde)", "Rotate counterclockwise (10% of a turn)")) {
                     mapRotation = (mapRotation - 2 * .pi / 10).truncatingRemainder(dividingBy: 2 * .pi)
                 }
@@ -1293,7 +1307,19 @@ struct ContentView: View {
     }
 
     private func exitWalk() {
+        finishWalkMode()
         walk.isActive = false
+    }
+
+    private func finishWalkMode(expectedGeneration: Int? = nil) {
+        guard let generation = walkGeneration,
+              expectedGeneration == nil || expectedGeneration == generation else { return }
+        walkGeneration = nil
+        clearWalkResidentSelection()
+        choosingTelephoneResident = false
+        guard generation == controller.gameGeneration else { return }
+        stopVisitorCraftingIfNeeded(expectedGeneration: generation)
+        controller.suspendVisitorAction()
     }
 
     private func leaveWalkBuilding(expectedGeneration: Int? = nil) {

@@ -390,7 +390,7 @@ final class WalkBuildingSceneView: SCNView {
                 if isHouse || isSchool {
                     doorwayCenters = floor == 0 ? [0, 2.5] : []
                 } else if type == .farmAnimals {
-                    doorwayCenters = [3.5]
+                    doorwayCenters = [0, 3.5]
                 } else {
                     doorwayCenters = [0]
                 }

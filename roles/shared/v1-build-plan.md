@@ -24,11 +24,12 @@ awaiting verification, and 19 not started.
 | **Walk mode total** | **16/94** | **17%** |
 | **Overall** | **24/117** | **21%** |
 
-Largest remaining work: finish resident work orders and safe interruptions;
-make indoor navigation reliable (doors, stairs, collision and flicker); complete
-conversation/model fallback behavior; then verify the integrated feature,
-save/reload and game-switch paths. Market, inventory and several interactions
-are already connected, but still need end-to-end checks.
+Largest remaining work: finish supported resident work orders and safe
+interruptions; make indoor navigation reliable (doors, stairs, collision and
+flicker); then verify the integrated feature, save/reload and game-switch paths.
+Same-day replanning under D-592 remains blocked on extracting a safe
+per-resident selector from the breakfast-wide planner. Market, inventory and
+several interactions are connected, but still need end-to-end checks.
 
 ## Current focus
 
@@ -428,7 +429,9 @@ another.
   opening; the app builds, but window checks remain.
 - [ ] 🟡 Enter plant and animal farms and navigate their available areas;
   pasture and barn transitions are connected. The barn exit now aligns with
-  the wall opening; the app builds, but window checks remain.
+  its wall opening, and the barn interior now keeps openings for both the
+  pasture door and the return-to-map door. The app builds, but window checks
+  remain.
 - [ ] 🟡 Enter chicken coops and navigate their available areas and exits;
   the user entered a coop but reported flicker. Subsequent camera changes
   need a running-window check.
@@ -484,9 +487,12 @@ another.
 - [ ] 🟡 Offer all available work types only where a matching workplace has
   a free worker slot, show the resident's skill level, and treat unstarted
   daily assignments as non-occupying; other residents choose remaining tasks
-  when a divine order takes a slot (D-586/D-587). Gathering, crafting and farm
+  when a divine order takes a slot (D-586/D-587). Same-day replanning is limited
+  to residents still at home with no work or journey started, using existing
+  policy and only feasible tasks (D-592). Gathering, crafting and farm
   order options are connected to the typed engine API. Other work types, safe
-  interruption of active orders, and replanning other residents remain open.
+  interruption of active orders, and same-day replanning remain open; the
+  existing breakfast-wide planner cannot safely reassign a single resident.
   Level-zero farm output uses the level-1 formula minimum (D-591).
 - [ ] 🟡 Interrupt an existing journey safely, including a resident partway
   along an edge and delayed movement; the limited go-home engine action covers
