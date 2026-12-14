@@ -120,6 +120,7 @@ final class Preferences: ObservableObject {
         case .queenIntervention, .starvationWarning, .childAtRisk, .buildingCollapse, .homelessness: return .high
         case .birth, .adulthood, .adoption, .move, .starvationRecovery, .skillLevelUp,
              .buildingCompleted, .buildingUpgradeCompleted, .constructionAbandoned, .marketOpened,
+             .immigrationArrival,
              .gatheringChest, .mouseFoodLoss, .slippedOnIce: return .normal
         default: return .low
         }
@@ -161,7 +162,11 @@ private let translations: [String: (String, String)] = [
     "Dag": ("Dag", "Day"), "Tijd": ("Tijd", "Time"), "Ernst": ("Ernst", "Severity"), "Gebeurtenis": ("Gebeurtenis", "Event"), "Details": ("Details", "Details"), "Alle": ("Alle", "All"), "Naam": ("Naam", "Name"), "Geslacht": ("Geslacht", "Sex"), "Leeftijd": ("Leeftijd", "Age"), "Soort": ("Soort", "Kind"), "Activiteit": ("Activiteit", "Activity"), "Vaardigheden": ("Vaardigheden", "Skills"), "Woont in": ("Woont in", "Lives in"), "Werkt in": ("Werkt in", "Works in"),
     "Plek": ("Plek", "Capacity"), "Voorraad": ("Voorraad", "Stock"), "Budget": ("Budget", "Budget"), "Bewoners": ("Bewoners", "Residents"), "Katten": ("Katten", "Cats"), "Type": ("Type", "Type"), "Level": ("Level", "Level"), "Duur": ("Duur", "Duration"), "Status": ("Status", "Status"), "Grondstof": ("Grondstof", "Resource"), "Totale voorraad": ("Totale voorraad", "Total stock"), "Kasteel": ("Kasteel", "Castle"), "Uitgegeven": ("Uitgegeven", "Spent"), "Verdiend": ("Verdiend", "Earned"), "Eten koningin": ("Eten koningin", "Queen's food"), "munten": ("munten", "coins"),
     "Opbrengst vandaag": ("Opbrengst vandaag", "Today's yield"), "Productie vandaag": ("Productie vandaag", "Produced today"),
-    "Instellingen": ("Instellingen", "Settings"), "Beeldstijl": ("Beeldstijl", "Visual style"), "Taal": ("Taal", "Language"), "Strengheid": ("Strengheid", "Strictness"), "Gereed": ("Gereed", "Done"), "Verder": ("Verder", "Resume"), "Pauze": ("Pauze", "Pause"), "Snelheid": ("Snelheid", "Speed"), "Weergave": ("Weergave", "View"), "Stop": ("Stop", "Stop"), "Volgt": ("Volgt", "Following"), "voorbeelddata": ("voorbeelddata", "mock data"), "simulatie": ("simulatie", "simulation"), "Spel afgelopen": ("Spel afgelopen", "Game over"),
+    "Instellingen": ("Instellingen", "Settings"), "Beeldstijl": ("Beeldstijl", "Visual style"), "Taal": ("Taal", "Language"), "Strengheid": ("Strengheid van de koningin", "Queen strictness"), "Gereed": ("Gereed", "Done"), "Verder": ("Verder", "Resume"), "Pauze": ("Pauze", "Pause"), "Snelheid": ("Snelheid", "Speed"), "Weergave": ("Weergave", "View"), "Stop": ("Stop", "Stop"), "Volgt": ("Volgt", "Following"), "voorbeelddata": ("voorbeelddata", "mock data"), "simulatie": ("simulatie", "simulation"), "Spel afgelopen": ("Spel afgelopen", "Game over"),
+    "Immigration": ("Immigratie", "Immigration"),
+    "Immigration brings a family every 30–45 in-game days.": ("Immigratie brengt elke 30–45 speldagen een gezin.", "Immigration brings a family every 30–45 in-game days."),
+    "immigrationArrival": ("Immigranten aangekomen", "Immigrant family arrived"),
+    "residents": ("Bewoners", "Residents"),
     "Algemene instellingen": ("Algemene instellingen", "General settings"), "Spelinstellingen": ("Spelinstellingen", "Game settings"), "Speler": ("Speler", "Player"), "Meldingsinstellingen": ("Meldingsinstellingen", "Notification settings"),
     "Nieuw spel": ("Nieuw spel", "New game"), "Nieuw spel…": ("Nieuw spel…", "New game…"), "Nieuw spel beginnen?": ("Nieuw spel beginnen?", "Start a new game?"), "Annuleer": ("Annuleer", "Cancel"), "Het huidige spel wordt bewaard als een apart spel.": ("Het huidige spel wordt bewaard als een apart spel.", "The current game will be saved separately."),
     "Sluit": ("Sluit", "Close"), "Naam (maximaal 20 tekens)": ("Naam (maximaal 20 tekens)", "Name (maximum 20 characters)"), "Bewaar naam": ("Bewaar naam", "Save name"), "Muurkleur": ("Muurkleur", "Wall colour"), "Dakkleur": ("Dakkleur", "Roof colour"), "Thuis": ("Thuis", "Home"), "Werkplek": ("Werkplek", "Workplace"), "Volg op kaart": ("Volg op kaart", "Follow on map"),

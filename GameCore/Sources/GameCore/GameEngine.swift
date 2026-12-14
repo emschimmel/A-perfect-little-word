@@ -57,6 +57,12 @@ public final class GameEngine {
         evaluateChildInterventions()
     }
 
+    @discardableResult
+    public func setImmigrationEnabled(_ enabled: Bool) -> Bool {
+        guard !world.gameOver, world.failure == nil else { return false }
+        return setImmigrationSchedulingEnabled(enabled)
+    }
+
     /// Set a D-417 risk step. Invalid values and unknown houses are rejected.
     @discardableResult
     public func setGeneralRisk(_ level: Int) -> Bool {
@@ -150,8 +156,19 @@ public final class GameEngine {
                 evaluateChildInterventions()
                 resolveChildMoves()
                 updateChildSafety(resolveAdoption: true)
-                if !world.gameOver { checkBirths(); evaluateChildInterventions() }
-                if !world.gameOver { assessHousingTaxIfNeeded(forecast: unpaidWageForecast) }
+                if !world.gameOver, world.failure == nil,
+                   world.immigrationNextArrivalDay == world.day {
+                    switch completeScheduledImmigrationArrival() {
+                    case .success:
+                        break
+                    case .failure(.noBuildingSite) where world.day < Int.max:
+                        world.immigrationNextArrivalDay = world.day + 1
+                    case .failure(let error):
+                        world.simulationError = "Immigration could not be completed: \(error)"
+                    }
+                }
+                if !world.gameOver, world.failure == nil { checkBirths(); evaluateChildInterventions() }
+                if !world.gameOver, world.failure == nil { assessHousingTaxIfNeeded(forecast: unpaidWageForecast) }
                 scheduleFirstMarketIfNeeded()
             } else if world.minute == Balance.breakfastMinute {
                 meal(isBreakfast: true, queenAlreadyFed: true)

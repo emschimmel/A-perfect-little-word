@@ -13,7 +13,7 @@ effort, playable features or the whole game's completion**.
 | Checklist | Completed / total | Completed |
 |-----------|------------------:|----------:|
 | Royal carriage and stable | 2 / 9 | 22.2% |
-| Immigration | 1 / 8 | 12.5% |
+| Immigration | 5 / 8 | 62.5% |
 | Telephone booths | 1 / 6 | 16.7% |
 | Walk: requirements and foundations | 2 / 7 | 28.6% |
 | Walk: visitor identity and settings | 0 / 5 | 0.0% |
@@ -25,7 +25,7 @@ effort, playable features or the whole game's completion**.
 | Walk: animal and playground interactions | 2 / 7 | 28.6% |
 | Walk: integration, persistence and acceptance | 0 / 9 | 0.0% |
 | **Walk checklist subtotal** | **8 / 91** | **8.8%** |
-| **All four checklists** | **12 / 114** | **10.5%** |
+| **All four checklists** | **13 / 114** | **11.4%** |
 
 Several items at 0% have substantial partial implementation; see their 🟡
 statuses below. Recorded decisions count as completed checklist items, not as
@@ -54,22 +54,18 @@ launched in this round):**
 | 2 | Carriage | Queen visits, legacy-trip compatibility, market trips and road routing pass focused GameCore/App tests; running-window checks remain |
 | 2 | Stable | v27 supplies carriage and stable state; snapshot-driven stable and courtyard navigation have focused tests. Keeper hours are decided by D-552; running-window visual check remains. |
 | 3 | Telephone booths | Booths, selection, call lifecycle, outdoor phone pose done; indoor pose and stable placement open |
-| 3 | Immigration | Internal groundwork only; no setting, arrival or UI; timing, blocked sites, road extension and funding need decisions |
+| 3 | Immigration | Per-game switch, day-boundary arrivals, family/workplace placement and v28 contract implemented; focused tests and app build pass; full-suite and running-window checks remain |
 | 4 | Walk mode | Mostly open: third person, jump, swimming, pond recess, school bell, crafting, indoor exits |
 | 5 | Other bugs | Open |
 
-Open test blocker: a full GameCore run failed with 32 issues across 523 tests.
-All were reproduced on the unmodified HEAD (none come from the carriage work).
-Fixed as stale tests: schema-version expectations (now 27), tests that assumed
-no starter market (the starter village has had one since D-430), the farm
-type draw (D-340) and the farm-stock output. Still red, needing a design
-decision (not changed): `newVillageBuildsFarmWithoutWastingMaterialsOnUnusable
-Houses` (seed 42 builds its first farm on day 45 with 4 deaths) and
-`riskSoaks` (births 50 vs expected 8–28, starvation 43 vs expected 0–24).
-After D-560, the focused
-carriage, market and coop run passed 92 tests; the App suite passed 45 tests
-and Persistence passed 22 tests. The App release build succeeded. No visual
-acceptance is claimed.
+Open test blocker: the latest full GameCore run, before the D-566 retry test,
+failed 3 assertions in 527 tests. The two failing tests are the known open
+design/balance discrepancies:
+`newVillageBuildsFarmWithoutWastingMaterialsOnUnusableHouses` (seed 42 builds
+its first farm on day 45 with 4 deaths) and `riskSoaks` (births 50 vs expected
+8–28, starvation 43 vs expected 0–24). No immigration tests failed. The
+focused immigration suites now pass 15 tests; Persistence passed 22 tests and
+the App release build succeeded. No visual acceptance is claimed.
 
 ## Save games (update)
 Per the designer, all earlier saved games and backups were deleted from normal
@@ -123,27 +119,27 @@ save roots. Never delete or overwrite the user's games to prepare a review.
 ### Immigration (D-546)
 
 - [x] ✅ Record household composition, starting resources, intervals, default
-  setting and adult siblings' exception (D-546/D-548).
-- [ ] 🟡 Re-enabling starts a fresh interval, skills may be any existing skill,
-  and a missing house site requires a road extension (D-548). Work out safe
-  extension and household-funded workplace construction without inventing rules.
-- [ ] 🟡 Added optional saved scheduling and sibling-link groundwork, including
-  disabled legacy saves and deterministic first/re-enabled intervals.
-  Internal due-day creation reschedules only after success, but neither
-  scheduling nor arrivals are connected to the day loop or a setting.
-- [ ] ⬜ Add a localized settings switch and save changes without changing
-  other games.
-- [ ] 🟡 An internal operation creates the family and minimum-capacity house
-  atomically on existing road frontage with specified skills and supplies;
-  focused tests cover seeded replay and failure without state changes.
-  Arrival timing, day-loop integration and road extension remain open.
-- [ ] 🟡 Adult autonomous moves reject an adult immigrant sibling's occupied
-  non-family home; save/reload and the original-home exception have focused
-  checks. Creating/linking the family and checking other move paths remain.
-- [ ] ⬜ Cover disabled/enabled timing, intervals, moves, unavailable sites,
-  reload, game switching, death, save failures and seeded determinism.
-- [ ] ⬜ Update the snapshot contract, mock, feasibility and QA when needed;
-  build and verify in the integrated app.
+  setting and adult siblings' exception (D-546/D-548/D-562–D-565).
+- [ ] 🟡 Extend the road deterministically to a nearest valid home site without
+  crossing water, buildings or roads; focused tests cover safe failure and a
+  next-midnight retry, not a successful side-road route (D-562/D-566).
+- [x] ✅ Save per-game enabled state as the next due day; re-enabling draws a
+  fresh interval, successful arrivals reschedule, and legacy saves remain off.
+  Focused tests cover deterministic scheduling and midnight arrival order.
+- [x] ✅ Add a localized settings switch through the controller and persist the
+  active game's setting; the release app build succeeds. Other games keep
+  separate world schedules.
+- [x] ✅ Create the family and minimum-capacity home atomically. Queen stock and
+  unsold market offers fund home materials; available workplaces are created
+  immediately and paid by the household; farming uses a grain farm. Focused
+  tests cover household costs, market transactions, replay and failure paths.
+- [x] ✅ Preserve immigrant sibling links through save/reload and reject moves
+  into the same non-family home while both siblings are adults.
+- [ ] 🟡 Focused tests cover disabled/enabled schedules, intervals, family
+  arrival, reload, game-specific schedules, siblings and deterministic replay.
+  Death, save-failure and running-window acceptance remain.
+- [ ] 🟡 Update the v28 contract, mock, feasibility and QA; focused tests and
+  the release build pass. Visual and full-suite verification remain open.
 
 ### Telephone booths (D-547)
 
@@ -168,10 +164,10 @@ save roots. Never delete or overwrite the user's games to prepare a review.
 - [ ] ⬜ Verify placement, adult filtering, interrupted calls, game switching,
   death, pause/resume and both languages in the integrated app.
 
-**Specs:** D-546–D-549 are recorded in the population and map specs; D-550 is
-recorded in the castle and travel specs. Road-extension, workplace-payment,
-carriage-route and keeper details remain open. Update the contract and
-feasibility documentation when an actual interface is decided and added.
+**Specs:** D-546–D-566 are recorded in the population spec and designer log;
+D-550 is recorded in the castle and travel specs. The remaining immigration
+acceptance gaps are listed above; carriage-route and keeper details remain
+open.
 
 - ⚠️ D-522 pregnancy implementation is incomplete: partial model and draft v25
   fields do not yet implement pregnancy, reserved housing, birth or work

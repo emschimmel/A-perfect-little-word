@@ -2,7 +2,7 @@
 //  WorldSnapshot.swift
 //  GameCore
 //
-// Engine <-> UI data contract, schemaVersion 27 (roles/shared/data-contract.md).
+// Engine <-> UI data contract, schemaVersion 28 (roles/shared/data-contract.md).
 //
 
 import Foundation
@@ -417,7 +417,7 @@ public enum EventKind: String, Codable, Sendable, CaseIterable {
     case constructionAbandoned, marketOpened, gatheringChest, mouseFoodLoss
     case catCatchesMouse, mouseAppearsOrDies, buildingWorkStarted, marketTrade
     case jobOrStudyAssignment, catAssignedOrRehomed, coopLifecycle
-    case slippedOnIce
+    case slippedOnIce, immigrationArrival
 }
 
 public enum EventSeverity: String, Codable, Sendable, CaseIterable, Comparable {
@@ -459,9 +459,10 @@ public struct EventPage: Codable, Sendable {
 // MARK: - Snapshot
 
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 27; the incomplete v25 pregnancy fields remain unknown
+    public var schemaVersion: Int       // == 28; the incomplete v25 pregnancy fields remain unknown
     public var villageName: String?
     public var queenGoodMood: Bool?
+    public var immigrationEnabled: Bool
     public var generalRiskLevel: Int
     public var day: Int
     public var dayProgress: Double
@@ -499,6 +500,9 @@ extension WorldSnapshot {
         queenGoodMood = schemaVersion < 19
             ? try container.decodeIfPresent(Bool.self, forKey: .queenGoodMood)
             : try container.decode(Bool.self, forKey: .queenGoodMood)
+        immigrationEnabled = schemaVersion >= 28
+            ? try container.decode(Bool.self, forKey: .immigrationEnabled)
+            : false
         generalRiskLevel = try container.decode(Int.self, forKey: .generalRiskLevel)
         day = try container.decode(Int.self, forKey: .day)
         dayProgress = try container.decode(Double.self, forKey: .dayProgress)

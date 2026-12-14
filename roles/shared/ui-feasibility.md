@@ -14,6 +14,14 @@ games, exact mid-day save and restoration, or save management. These now belong
 to the app/controller and persistence interfaces; see the build plan for
 current verification status.
 
+## Contract v28 (immigration)
+
+The game-settings panel reads the per-game `immigrationEnabled` snapshot field
+and sends edits through the controller, which saves the updated `World`.
+Existing pre-v28 snapshots decode as disabled. Arrival events use the existing
+structured event list and localized event preferences; no additional screen or
+map interaction is needed.
+
 ## Contract v27 (royal carriage)
 
 The castle snapshot supplies the stable ID/name, three horses with stable or

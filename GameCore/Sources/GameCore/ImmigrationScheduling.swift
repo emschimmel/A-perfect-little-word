@@ -1,11 +1,5 @@
 extension GameEngine {
-    /// Internal groundwork only: a due day is not an implemented arrival.
-    /// Do not expose this as a player setting or connect it to the day loop yet.
-    ///
-    /// TODO(design): decide the arrival's time and ordering, including whether
-    /// a mid-day enable counts from that exact time or a calendar-day boundary.
-    /// Also decide blocked-site handling, safe road extension, and household
-    /// workplace commissioning/payment before an arrival can be guaranteed.
+    /// Enabling starts a fresh, saved interval; disabling cancels the next arrival.
     @discardableResult
     func setImmigrationSchedulingEnabled(_ enabled: Bool) -> Bool {
         guard enabled else {

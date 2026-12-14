@@ -4,7 +4,17 @@ import Testing
 
 @Suite struct ContractTests {
     @Test func mockSnapshotHasCurrentSchemaVersion() {
-        #expect(MockWorldSnapshot.make().schemaVersion == 27)
+        #expect(MockWorldSnapshot.make().schemaVersion == 28)
+    }
+
+    @Test func v27SnapshotDefaultsImmigrationToDisabled() throws {
+        var object = try #require(
+            JSONSerialization.jsonObject(with: JSONEncoder().encode(MockWorldSnapshot.make())) as? [String: Any])
+        object["schemaVersion"] = 27
+        object.removeValue(forKey: "immigrationEnabled")
+        let legacy = try JSONSerialization.data(withJSONObject: object)
+        let decoded = try JSONDecoder().decode(WorldSnapshot.self, from: legacy)
+        #expect(!decoded.immigrationEnabled)
     }
 
     @Test func mockSnapshotRoundTripsThroughJSON() throws {
@@ -67,7 +77,7 @@ import Testing
         var restored = try JSONDecoder().decode(World.self, from: saved)
         #expect(restored.people[index].pregnancyDueDay == world.people[index].pregnancyDueDay)
         let snapshot = restored.snapshot()
-        #expect(snapshot.schemaVersion == 27)
+        #expect(snapshot.schemaVersion == 28)
         let pregnantHouse = try #require(snapshot.houses.first { $0.id == restored.people[index].homeID })
         #expect(pregnantHouse.birthConsideration?.reservedSlots == nil)
         #expect(pregnantHouse.birthConsideration?.eligibleWomen == nil)

@@ -166,6 +166,18 @@ final class EngineController: ObservableObject {
 
     var canEditRisk: Bool { canEditGame }
     var canRenameVillage: Bool { canEditGame }
+    var canEditImmigration: Bool { canEditGame }
+
+    @discardableResult
+    func setImmigrationEnabled(_ enabled: Bool) -> Bool {
+        guard canEditGame, let engine else { return false }
+        if snapshot.immigrationEnabled == enabled { return true }
+        tick()
+        guard canEditGame, engine.setImmigrationEnabled(enabled) else { return false }
+        snapshot = engine.snapshot
+        publishState()
+        return saveGame()
+    }
 
     func openCastleBridge(expectedGeneration: Int) -> BridgeOpenResult {
         guard expectedGeneration == gameGeneration, canEditGame, !clockSuspended, let engine else {
@@ -606,6 +618,11 @@ final class EngineController: ObservableObject {
         guard let failure else { return nil }
         if failure == "No unique generated name available" {
             return preferences.language == .nl ? "Geen unieke gegenereerde naam beschikbaar." : "No unique generated name available."
+        }
+        if failure.hasPrefix("Immigration could not be completed:") {
+            return preferences.language == .nl
+                ? "Immigratie kon niet worden voltooid; de simulatie is gepauzeerd."
+                : "Immigration could not be completed; the simulation has paused."
         }
         return preferences.language == .nl ? "Onbekende simulatiefout." : "Unknown simulation error."
     }

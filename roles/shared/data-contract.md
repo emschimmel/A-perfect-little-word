@@ -1,8 +1,14 @@
 # Engine ↔ UI Data Contract
 
-**Version 27 — active.** Owner: simulation developer. Consumers: front-end
+**Version 28 — active.** Owner: simulation developer. Consumers: front-end
 and persistence. Changes are announced, never made silently; update this file
 and bump the version first.
+
+**v28 change (D-546/D-562–D-565):** `WorldSnapshot.immigrationEnabled` reports
+whether this game's saved immigration schedule is active. It defaults to
+`false` when decoding snapshots before v28. `EventKind.immigrationArrival`
+records a family's arrival with its home and resident count. The save state is
+stored in the Codable `World`; no SQLite schema migration is required.
 
 **v27 change (D-550–D-552):** `CastleView` adds the carriage's current map
 position, remaining route, route progress and per-edge travel times. The
@@ -25,7 +31,7 @@ deterministic and does not use randomness.
 
 **v25 pregnancy draft warning:** An incomplete producer previously emitted v25
 without the required `BirthConsideration.reservedSlots` and `eligibleWomen`
-fields, so its snapshots did not round-trip. The active v27 producer leaves
+fields, so its snapshots did not round-trip. The active producer leaves
 those fields and `WorkerView.isPregnant` unknown. The decoder retains support
 for complete v25-shaped snapshots and rejects incomplete v25 pregnancy payloads;
 saved-world pregnancy data is preserved. Pregnancy, reservation, birth timing

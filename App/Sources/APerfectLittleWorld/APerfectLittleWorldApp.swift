@@ -1430,6 +1430,13 @@ struct SettingsSheet: View {
             VStack(alignment: .leading, spacing: 14) {
             Text(preferences.text(Section.game.title)).font(.headline)
             QueenStrictnessSlider(controller: controller)
+            Toggle(preferences.text("Immigration"), isOn: Binding(
+                get: { controller.snapshot.immigrationEnabled },
+                set: { _ = controller.setImmigrationEnabled($0) }
+            ))
+            .disabled(!controller.canEditImmigration)
+            Text(preferences.text("Immigration brings a family every 30–45 in-game days."))
+                .font(.caption).foregroundStyle(.secondary)
             Text(preferences.text("General risk"))
             RiskSlider(value: controller.snapshot.generalRiskLevel, label: preferences.text("General risk"), enabled: controller.canEditRisk) {
                 _ = controller.setGeneralRisk($0)

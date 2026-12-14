@@ -17,12 +17,20 @@ Define birth, aging, adulthood, death, and adoption.
   consists of an adult man and woman, each with a random existing skill at
   level 10, and a boy and girl without skills. A new house of the minimum
   required level has 1,000 food, 1,000 coins and 50 each wood, stone and iron.
+  The house is placed instantly; the queen pays the normal minimum-level
+  construction materials from stock, then buys available missing quantities
+  from unsold market offers at their listed prices. Any remaining material
+  shortage is forgiven (D-563). A due family arrives at 00:00 after deaths,
+  moves and adoptions, before births and work (D-565). If no safe house site
+  exists, the family remains pending and is retried at the next midnight;
+  it is neither skipped nor a reason to stop the simulation (D-566).
 - When both immigrant children are adults, they may remain together in their
   original family home but may not move into the same other house (D-546).
-  If no suitable house site exists, extend a road or add a side road; immigrants
-  arrange and pay for missing workplaces themselves, without a free government
-  workplace (D-548). Safe road extension and construction/payment details
-  remain open in the designer brief; the feature is not yet fully implemented.
+  If no suitable house site exists, extend a deterministic shortest side road
+  to the nearest valid site without crossing water, buildings or existing roads
+  (D-562). Missing adult workplaces are placed instantly and their regular
+  level-1 costs are charged to the immigrant household. A missing farming
+  workplace is a grain plant farm (D-564).
 - Starter placement: 2 houses (D-28), each with one male and one female adult
   (D-141). Distribute the starters and their professions randomly while
   respecting that constraint (D-145).

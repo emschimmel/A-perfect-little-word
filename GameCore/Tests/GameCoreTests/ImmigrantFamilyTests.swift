@@ -15,8 +15,11 @@ import Testing
         let homeID = try engine.createImmigrantFamily().get()
         let home = try #require(engine.world.houses.first { $0.id == homeID })
         let family = engine.world.people.filter { $0.homeID == homeID }
+        let newWorkplaces = engine.world.buildings.filter { building in
+            !old.buildings.contains { $0.id == building.id }
+        }
         #expect(homeID == old.nextID)
-        #expect(engine.world.nextID == old.nextID + 5)
+        #expect(engine.world.nextID == old.nextID + 6 + ID(newWorkplaces.count * 2))
         #expect(family.map(\.id) == (1...4).map { homeID + ID($0) })
         #expect(family.map(\.kind) == [.adult, .adult, .child, .child])
         #expect(family.map(\.sex) == [.male, .female, .male, .female])
@@ -26,13 +29,17 @@ import Testing
         #expect(family.suffix(2).allSatisfy { $0.skills.isEmpty })
         #expect(home.level == 5 && Balance.houseCapacity(level: home.level) == 4)
         #expect(Balance.houseCapacity(level: home.level - 1) < family.count)
-        #expect(home.food == 1_000 && home.budget == 1_000)
-        #expect(home.wood == 50 && home.iron == 50 && home.stone == 50)
+        #expect(home.food == 1_000 && home.budget == 1_000 - 10 * newWorkplaces.count)
+        #expect(home.wood == 50 - 10 * newWorkplaces.count)
+        #expect(home.iron == 50 - 5 * newWorkplaces.count)
+        #expect(home.stone == 50 - 5 * newWorkplaces.count)
         #expect(home.position == old.newBuildingPosition())
         #expect(old.roads.contains { abs($0.x - home.position.x) + abs($0.y - home.position.y) == 1 })
         #expect(home.occupiedSince == 0)
-        #expect(engine.world.buildings.count == old.buildings.count)
+        #expect(engine.world.buildings.count == old.buildings.count + newWorkplaces.count)
         #expect(engine.world.queenWood == old.queenWood && engine.world.queenSpent == old.queenSpent)
+        #expect(engine.world.newEvents.filter { $0.kind == .buildingCompleted }.count == newWorkplaces.count)
+        #expect(engine.world.newEvents.last?.kind == .immigrationArrival)
         let allNames = [old.villageName, old.queenName, old.main.name] + engine.world.people.map(\.name)
             + engine.world.houses.map(\.name) + engine.world.buildings.map(\.name)
             + engine.world.coops.flatMap { $0.animals.map(\.name) } + engine.world.cats.map(\.name)
@@ -40,8 +47,49 @@ import Testing
 
         let view = try #require(engine.snapshot.houses.first { $0.id == homeID })
         #expect(view.residentIDs == family.map(\.id))
-        #expect(view.level == home.level && view.householdBudget == 1_000)
+        #expect(view.level == home.level && view.householdBudget == home.budget)
         #expect(engine.snapshot.workers.filter { family.map(\.id).contains($0.id) }.count == 4)
+    }
+
+    @Test func missingFarmIsBuiltInstantlyAndPaidByImmigrantHousehold() throws {
+        let selected = try #require(engineWithImmigrantSkill(.farming))
+        let queenEarnedBefore = selected.world.queenEarned
+        let homeID = try selected.createImmigrantFamily().get()
+        let farm = try #require(selected.world.buildings.first { $0.type == .farmPlants })
+        let home = try #require(selected.world.houses.first { $0.id == homeID })
+        #expect(farm.farmType == .grain)
+        #expect(farm.farmStock == 0)
+        #expect(home.budget == 990)
+        #expect(home.wood == 40 && home.iron == 45 && home.stone == 45)
+        #expect(selected.world.queenEarned == queenEarnedBefore + 10)
+        #expect(selected.world.newEvents.contains { $0.kind == .buildingCompleted })
+    }
+
+    @Test func queenUsesStockThenUnspentMarketOffersForImmigrantHouseMaterials() throws {
+        let engine = GameEngine(seed: 9)
+        let market = try #require(engine.world.buildings.first { $0.type == .market })
+        let seller = engine.world.people[0]
+        let sellerHouse = try #require(seller.homeID)
+        engine.world.queenWood = 20
+        engine.world.queenIron = 5
+        engine.world.queenStone = 0
+        engine.world.marketDays = [
+            .init(buildingID: market.id, closeMinute: 0, offers: [
+                .init(sellerID: seller.id, houseID: sellerHouse, resource: .wood, remaining: 40, price: 2),
+                .init(sellerID: seller.id, houseID: sellerHouse, resource: .iron, remaining: 30, price: 3),
+                .init(sellerID: seller.id, houseID: sellerHouse, resource: .stone, remaining: 30, price: 4),
+            ], queenArrival: nil, queenReturn: nil),
+        ]
+
+        _ = try engine.createImmigrantFamily().get()
+
+        #expect(engine.world.queenWood == 0)
+        #expect(engine.world.queenIron == 0)
+        #expect(engine.world.queenStone == 0)
+        #expect(engine.world.queenSpent == 220)
+        #expect(engine.world.queenSpentToday == 220)
+        #expect(engine.world.marketDays?.first?.offers.map(\.remaining) == [10, 10, 5])
+        #expect(engine.world.newEvents.filter { $0.kind == .marketTrade }.count == 3)
     }
 
     @Test func siblingLinksSurviveSaveAndEnforceMovesAfterAdulthood() throws {
@@ -90,7 +138,7 @@ import Testing
         let engine = GameEngine(seed: 1)
         engine.world.roads = []
         var before = try bytes(engine.world)
-        #expect(engine.createImmigrantFamily() == .failure(.noHouseSite))
+        #expect(engine.createImmigrantFamily() == .failure(.noBuildingSite))
         #expect(try bytes(engine.world) == before)
 
         engine.world.roads = StarterLayout.sorted(StarterLayout.roadCells)
@@ -124,7 +172,7 @@ import Testing
         let roads = engine.world.roads
         engine.world.roads = []
         before = try bytes(engine.world)
-        #expect(engine.completeScheduledImmigrationArrival() == .failure(.noHouseSite))
+        #expect(engine.completeScheduledImmigrationArrival() == .failure(.noBuildingSite))
         #expect(try bytes(engine.world) == before)
         engine.world.roads = roads
         engine.world.minute = 1
@@ -141,5 +189,60 @@ import Testing
             engine.world.day = next
             resumed.world.day = next
         }
+    }
+
+    @Test func dueArrivalIsSavedAndShownAtMidnightBeforeDailyBirthCheck() throws {
+        let engine = GameEngine(seed: 77)
+        #expect(engine.setImmigrationEnabled(true))
+        let dueDay = try #require(engine.world.immigrationNextArrivalDay)
+        engine.world.day = dueDay - 1
+        engine.world.minute = Balance.minutesPerDay - 1
+
+        let snapshot = engine.advance(minutes: 1)
+
+        #expect(snapshot.day == dueDay)
+        #expect(snapshot.immigrationEnabled)
+        #expect(engine.world.people.filter { !$0.isDead && $0.homeID == engine.world.houses.last?.id }.count >= 4)
+        let arrival = try #require(engine.world.newEvents.first { $0.kind == .immigrationArrival })
+        #expect(arrival.day == dueDay && arrival.minuteOfDay == 0)
+        #expect(engine.world.immigrationNextArrivalDay.map { (dueDay + 30...dueDay + 45).contains($0) } == true)
+    }
+
+    @Test func dueArrivalRetriesNextMidnightWhenNoSafeSiteExists() throws {
+        let engine = GameEngine(seed: 78)
+        #expect(engine.setImmigrationEnabled(true))
+        let dueDay = try #require(engine.world.immigrationNextArrivalDay)
+        engine.world.day = dueDay - 1
+        engine.world.minute = Balance.minutesPerDay - 1
+        engine.world.roads = []
+
+        let missedAttempt = engine.advance(minutes: 1)
+
+        #expect(missedAttempt.day == dueDay)
+        #expect(engine.world.simulationError == nil)
+        #expect(engine.world.immigrationNextArrivalDay == dueDay + 1)
+        #expect(!engine.world.newEvents.contains { $0.kind == .immigrationArrival })
+
+        engine.world.roads = StarterLayout.sorted(StarterLayout.roadCells)
+        engine.world.minute = Balance.minutesPerDay - 1
+        let arrival = engine.advance(minutes: 1)
+
+        #expect(arrival.day == dueDay + 1)
+        #expect(engine.world.newEvents.contains {
+            $0.kind == .immigrationArrival && $0.day == dueDay + 1 && $0.minuteOfDay == 0
+        })
+    }
+
+    private func engineWithImmigrantSkill(_ skill: Skill) -> GameEngine? {
+        for seed in 0..<100 {
+            let engine = GameEngine(seed: UInt64(seed))
+            guard let id = try? engine.createImmigrantFamily().get() else { continue }
+            if engine.world.people.contains(where: {
+                $0.homeID == id && $0.skills.contains { $0.skill == skill }
+            }) {
+                return GameEngine(seed: UInt64(seed))
+            }
+        }
+        return nil
     }
 }

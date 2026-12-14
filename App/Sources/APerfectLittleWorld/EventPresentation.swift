@@ -25,6 +25,7 @@ enum EventPresentation {
         case .buildingWorkStarted: "🛠️"
         case .coopLifecycle: "🐔"
         case .slippedOnIce: "🧊"
+        case .immigrationArrival: "🧳"
         }
     }
 
