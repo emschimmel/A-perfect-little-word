@@ -39,7 +39,8 @@ connected, but still need end-to-end checks.
 
 - [ ] 🟡 Verify the integrated app in a running window, including school-bell
   audio, school stair/door navigation, resident work orders and all seven
-  languages; do not overwrite existing games. No new tests until the user
+  languages; do not overwrite existing games. The app builds successfully;
+  running-window verification is still open. No new tests until the user
   validates the feature.
 
 Status: ✅ complete and verified; 🟡 implemented or awaiting verification;
