@@ -38,7 +38,7 @@ struct MarketInteriorPopup: View {
     private var snapshot: WorldSnapshot { controller.snapshot }
     private var building: BuildingView? { snapshot.buildings.first { $0.id == id && $0.type == .market } }
     private var market: MarketView? { MarketInteriorPresentation.market(for: id, in: snapshot) }
-    private func text(_ english: String, _ dutch: String) -> String { preferences.language == .nl ? dutch : english }
+    private func text(_ key: String) -> String { preferences.text(key) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -59,22 +59,20 @@ struct MarketInteriorPopup: View {
                     .frame(minHeight: 340).clipShape(RoundedRectangle(cornerRadius: 12))
                 if let market {
                     HStack {
-                        Text(text("Priority:", "Voorrang:"))
+                        Text(text("Priority:"))
                         ForEach(market.stalls.sorted { $0.index < $1.index }, id: \.index) { stall in
                             if let kind = stall.priorityKind {
                                 Text(preferences.text(kind.rawValue)).font(.caption.bold()).padding(5)
                                     .background(.quaternary, in: RoundedRectangle(cornerRadius: 5))
                             }
                         }
-                        Text(text("Non-priority stalls:", "Kramen zonder voorrang:") + " \(market.stalls.filter { $0.priorityKind == nil }.count)")
+                        Text(text("Non-priority stalls:") + " \(market.stalls.filter { $0.priorityKind == nil }.count)")
                         Spacer()
-                        Text(market.isOpen ? text("Open", "Open") : text("Closed", "Gesloten"))
+                        Text(market.isOpen ? text("Open") : text("Closed"))
                     }.font(.caption)
-                    Text(text("Stall assignments are for today; sellers appear only when present at the market.",
-                              "Kraamindeling van vandaag; verkopers verschijnen alleen wanneer zij op de markt aanwezig zijn."))
+                    Text(text("Stall assignments are for today; sellers appear only when present at the market."))
                         .font(.caption).foregroundStyle(.secondary)
-                    Text(text("Goods are symbolic; quantities and sales are not available here.",
-                              "De goederen zijn symbolisch; aantallen en verkopen zijn hier niet beschikbaar."))
+                    Text(text("Goods are symbolic; quantities and sales are not available here."))
                         .font(.caption).foregroundStyle(.secondary)
                     ScrollView {
                         VStack(alignment: .leading, spacing: 3) {
@@ -83,14 +81,14 @@ struct MarketInteriorPopup: View {
                                 let goods = stall.item.map { preferences.text($0) } ?? "—"
                                 let presence = stall.sellerID.map {
                                     MarketInteriorPresentation.presentSeller($0, at: id, in: snapshot) != nil
-                                        ? text("present", "aanwezig") : text("away", "afwezig")
+                                        ? text("present") : text("away")
                                 }
-                                Text("\(stall.index + 1). \(seller ?? text("Unused", "Ongebruikt"))\(presence.map { " (\($0))" } ?? "") · \(goods)\(stall.price.map { " · \($0)" } ?? "")")
+                                Text("\(stall.index + 1). \(seller ?? text("Unused"))\(presence.map { " (\($0))" } ?? "") · \(goods)\(stall.price.map { " · \($0)" } ?? "")")
                             }
                         }.font(.caption)
                     }.frame(maxHeight: 85)
                 } else {
-                    Text(text("Stall assignments unavailable for this market.", "Kraamindeling voor deze markt is niet beschikbaar.")).font(.caption).foregroundStyle(.secondary)
+                    Text(text("Stall assignments unavailable for this market.")).font(.caption).foregroundStyle(.secondary)
                 }
             } else {
                 Text(preferences.text("Dit object is niet meer beschikbaar."))
@@ -109,7 +107,7 @@ struct MarketInteriorScene: View {
     var body: some View {
         MarketInteriorSceneContainer(snapshot: snapshot, id: id, style: style, resetVersion: resetVersion)
             .overlay(alignment: .bottomTrailing) {
-                InteriorViewControls(dutch: preferences.language == .nl) { resetVersion += 1 }
+                InteriorViewControls(language: preferences.language) { resetVersion += 1 }
             }
     }
 }

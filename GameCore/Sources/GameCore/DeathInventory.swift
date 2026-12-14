@@ -1,6 +1,7 @@
 extension GameEngine {
     /// D-364: possessions in transit transfer to the carrier's household on death.
     func handleDeathInventory(_ i: Int) {
+        settleDivineCraftOnDeath(i)
         let person = world.people[i]
         let hasCarriedItems = person.carriedAmount > 0 || !person.carriedTools.isEmpty ||
             person.carriedBricks > 0 || (person.carriedUpgradeWood ?? 0) > 0 ||

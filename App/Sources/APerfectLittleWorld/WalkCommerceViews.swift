@@ -3,67 +3,65 @@ import GameCore
 
 enum WalkCommerceText {
     static func item(_ kind: VisitorItemKind, language: Preferences.Language) -> String {
-        let labels: (String, String)
+        let key: String
         switch kind {
-        case .food: labels = ("Voedsel", "Food")
-        case .wood: labels = ("Hout", "Wood")
-        case .iron: labels = ("IJzer", "Iron")
-        case .stone: labels = ("Steen", "Stone")
-        case .bricks: labels = ("Bakstenen", "Bricks")
-        case .nails: labels = ("Spijkers", "Nails")
-        case .shovel: labels = ("Schep", "Shovel")
-        case .pencil: labels = ("Potlood", "Pencil")
-        case .pickaxe: labels = ("Houweel", "Pickaxe")
-        case .gun: labels = ("Geweer", "Gun")
-        case .fence: labels = ("Hek", "Fence")
-        case .grindingStone: labels = ("Maalsteen", "Grinding stone")
-        case .furniture: labels = ("Meubels", "Furniture")
-        case .woodDecoration: labels = ("Houten decoratie", "Wood decoration")
-        case .ironDecoration: labels = ("IJzeren decoratie", "Iron decoration")
-        case .stoneDecoration: labels = ("Stenen decoratie", "Stone decoration")
+        case .food: key = "walk.item.food"
+        case .wood: key = "walk.item.wood"
+        case .iron: key = "walk.item.iron"
+        case .stone: key = "walk.item.stone"
+        case .bricks: key = "walk.item.bricks"
+        case .nails: key = "walk.item.nails"
+        case .shovel: key = "walk.item.shovel"
+        case .pencil: key = "walk.item.pencil"
+        case .pickaxe: key = "walk.item.pickaxe"
+        case .gun: key = "walk.item.gun"
+        case .fence: key = "walk.item.fence"
+        case .grindingStone: key = "walk.item.grindingStone"
+        case .furniture: key = "walk.item.furniture"
+        case .woodDecoration: key = "walk.item.woodDecoration"
+        case .ironDecoration: key = "walk.item.ironDecoration"
+        case .stoneDecoration: key = "walk.item.stoneDecoration"
         }
-        return language == .nl ? labels.0 : labels.1
+        return AppLocalization.string(key, language: language)
     }
 
     static func message(_ failure: WalkCommerceFailure, language: Preferences.Language) -> String {
-        func text(_ nl: String, _ en: String) -> String { language == .nl ? nl : en }
+        func text(_ key: String) -> String { AppLocalization.string(key, language: language) }
         switch failure {
         case .contextChanged:
-            return text("De interactie is niet meer geldig.", "This interaction is no longer valid.")
+            return text("De interactie is niet meer geldig.")
         case .unavailable:
-            return text("Bezoekershandel is niet beschikbaar.", "Visitor commerce is unavailable.")
+            return text("Bezoekershandel is niet beschikbaar.")
         case .saveFailed:
-            return text("De wijziging is toegepast, maar opslaan is mislukt. Probeer de actie niet opnieuw.",
-                        "The change was applied, but saving failed. Do not repeat the action.")
+            return text("De wijziging is toegepast, maar opslaan is mislukt. Probeer de actie niet opnieuw.")
         case .engine(let error):
             switch error {
             case .gameOver:
-                return text("Het spel is afgelopen.", "The game has ended.")
+                return text("Het spel is afgelopen.")
             case .simulationFailed:
-                return text("De simulatie is gestopt door een fout.", "The simulation stopped due to an error.")
+                return text("ui.8f194eba4f8d")
             case .inventoryUnavailable:
-                return text("Deze opslag heeft nog geen bezoekersrugzak.", "This save does not yet have a visitor backpack.")
+                return text("Deze opslag heeft nog geen bezoekersrugzak.")
             case .inventoryAlreadyInitialized:
-                return text("De bezoekersrugzak bestaat al.", "The visitor backpack already exists.")
+                return text("De bezoekersrugzak bestaat al.")
             case .marketNotFound:
-                return text("Deze markt bestaat niet meer.", "This market no longer exists.")
+                return text("Deze markt bestaat niet meer.")
             case .marketClosed:
-                return text("De markt is gesloten.", "The market is closed.")
+                return text("De markt is gesloten.")
             case .offerUnavailable:
-                return text("Het aanbod is veranderd of niet meer beschikbaar.",
-                            "The offer has changed or is no longer available.")
+                return text("Het aanbod is veranderd of niet meer beschikbaar.")
             case .invalidOffer:
-                return text("Dit aanbod kan niet worden verwerkt.", "This offer could not be processed.")
+                return text("Dit aanbod kan niet worden verwerkt.")
             case .residentNotFound, .residentDead:
-                return text("De inwoner is niet beschikbaar.", "The resident is unavailable.")
+                return text("De inwoner is niet beschikbaar.")
             case .householdNotFound:
-                return text("Het huishouden van de inwoner ontbreekt.", "The resident’s household is missing.")
+                return text("Het huishouden van de inwoner ontbreekt.")
             case .residentNotAtHome:
-                return text("De inwoner is niet thuis.", "The resident is not at home.")
+                return text("De inwoner is niet thuis.")
             case .itemNotFound:
-                return text("Dit voorwerp zit niet meer in de rugzak.", "This item is no longer in the backpack.")
+                return text("Dit voorwerp zit niet meer in de rugzak.")
             case .arithmeticOverflow:
-                return text("De wijziging zou een getallenlimiet overschrijden.", "The change would exceed a numeric limit.")
+                return text("De wijziging zou een getallenlimiet overschrijden.")
             }
         }
     }
@@ -95,15 +93,15 @@ struct WalkMarketView: View {
     @State private var feedback: String?
     @State private var actionFailed = false
 
-    private func text(_ nl: String, _ en: String) -> String { preferences.language == .nl ? nl : en }
+    private func text(_ key: String) -> String { preferences.text(key) }
 
     var body: some View {
         let displayedDay = controller.snapshot.day
         let offers = controller.visitorMarketOffers(marketID: marketID, expectedGeneration: expectedGeneration,
                                                    currentMarketID: currentMarketID)
         VStack(alignment: .leading, spacing: 12) {
-            Text(text("Marktkraam", "Market stall")).font(.title2.bold())
-            Text("\(text("Kraam", "Stall")) \(stall + 1)").font(.headline)
+            Text(text("Marktkraam")).font(.title2.bold())
+            Text("\(text("Kraam")) \(stall + 1)").font(.headline)
             switch offers {
             case .success(let offers):
                 if let offer = offers.first(where: { $0.stall == stall }) {
@@ -112,8 +110,7 @@ struct WalkMarketView: View {
                     Text(WalkCommerceText.message(.engine(.marketClosed), language: preferences.language))
                         .foregroundStyle(.secondary)
                 } else {
-                    Text(text("Deze kraam heeft op dit moment geen beschikbaar aanbod.",
-                              "This stall has no available offer right now."))
+                    Text(text("Deze kraam heeft op dit moment geen beschikbaar aanbod."))
                         .foregroundStyle(.secondary)
                 }
                 if controller.visitorInventory == nil {
@@ -131,7 +128,7 @@ struct WalkMarketView: View {
                     .foregroundStyle(actionFailed ? Color.red : Color.secondary)
                     .textSelection(.enabled)
             }
-            Button(text("Sluit", "Close"), action: dismiss)
+            Button(text("Sluit"), action: dismiss)
                 .keyboardShortcut(.cancelAction)
         }
         .padding(20)
@@ -142,14 +139,15 @@ struct WalkMarketView: View {
         let sellerName = controller.snapshot.workers.first { $0.id == offer.sellerID }?.name ?? "#\(offer.sellerID)"
         let item = WalkCommerceText.item(offer.item, language: preferences.language)
         return VStack(alignment: .leading, spacing: 6) {
-            Text("\(text("Verkoper", "Seller")): \(sellerName)")
-            Text("\(text("Voorwerp", "Item")): \(item)")
-            Text("\(text("Op voorraad", "In stock")): \(offer.remaining)")
-            Text("\(text("Prijs per stuk", "Price per item")): \(offer.price) \(preferences.text("munten"))")
-            Button(text("Koop één", "Buy one")) {
+            Text("\(text("Verkoper")): \(sellerName)")
+            Text("\(text("Voorwerp")): \(item)")
+            Text("\(text("Op voorraad")): \(offer.remaining)")
+            Text("\(text("Prijs per stuk")): \(offer.price) \(preferences.text("munten"))")
+            Button(text("Koop één")) {
                 report(controller.visitorBuy(offer, marketID: marketID, expectedGeneration: expectedGeneration,
                                              currentMarketID: currentMarketID, expectedDay: displayedDay),
-                       success: text("Gekocht en opgeslagen: \(item).", "Purchased and saved: \(item)."))
+                       success: AppLocalization.format(
+                        "walk.purchaseSaved", language: preferences.language, item))
             }
             .buttonStyle(.borderedProminent)
             .disabled(controller.visitorInventory == nil)
@@ -158,13 +156,12 @@ struct WalkMarketView: View {
 
     private var legacyInventoryControls: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(text("Deze oudere opslag heeft geen bezoekersrugzak. Maak expliciet een lege rugzak aan voordat je iets koopt.",
-                      "This older save has no visitor backpack. Create an empty backpack before buying anything."))
+            Text(text("Deze oudere opslag heeft geen bezoekersrugzak. Maak expliciet een lege rugzak aan voordat je iets koopt."))
                 .font(.caption)
-            Button(text("Maak een lege rugzak aan", "Create an empty backpack")) {
+            Button(text("Maak een lege rugzak aan")) {
                 report(controller.initializeVisitorInventory(expectedGeneration: expectedGeneration,
                                                              contextIsValid: { currentMarketID() == marketID }),
-                       success: text("De lege rugzak is opgeslagen.", "The empty backpack was saved."))
+                       success: text("De lege rugzak is opgeslagen."))
             }
         }
     }
@@ -190,7 +187,7 @@ struct WalkBackpackButton: View {
 
     var body: some View {
         if let inventory = controller.visitorInventory, !inventory.isEmpty {
-            let title = preferences.language == .nl ? "Rugzak" : "Backpack"
+            let title = AppLocalization.string("Rugzak", language: preferences.language)
             Button {
                 isOpen.toggle()
             } label: {

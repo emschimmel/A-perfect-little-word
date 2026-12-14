@@ -796,6 +796,15 @@ final class EngineController: ObservableObject {
         guard seconds.isFinite, seconds > 0, !clockSuspended, !paused,
               (saveRoot == nil || activeGameID != nil),
               !snapshot.isGameOver, failure == nil, persistenceIssue == nil else { return }
+        if let engine,
+           !engine.setImmigrationLanguageOptions(
+                available: Preferences.Language.allCases.map(\.rawValue),
+                selected: preferences.language.rawValue
+           ) {
+            failure = "Immigration could not be completed: language options unavailable."
+            publishState()
+            return
+        }
         pendingMinutes += seconds * speed * 1440 / 300
         let minutes = Int(pendingMinutes)
         guard minutes > 0 else { return }
@@ -841,24 +850,44 @@ final class EngineController: ObservableObject {
         let error: Error?
 
         func text(language: Preferences.Language) -> String {
-            let nl = language == .nl
-            let prefix = nl ? dutch : english
+            let prefix = AppLocalization.pair(dutch, englishFallback: english, language: language)
             guard let error else { return prefix }
             let detail: String
             if let store = error as? StoreError {
                 switch store {
-                case .corrupt: detail = nl ? "Het opgeslagen spel of de back-up is ongeldig." : "The saved game or backup is invalid."
-                case .newerSchema(let version): detail = nl ? "Niet-ondersteunde opslagversie \(version)." : "Unsupported save version \(version)."
-                case .noSave: detail = nl ? "Geen opgeslagen spel gevonden." : "No saved game was found."
-                case .invalidGameID(let id): detail = nl ? "Ongeldige spel-ID: \(id)." : "Invalid game ID: \(id)."
-                case .gameNotFound(let id): detail = nl ? "Spel niet gevonden: \(id)." : "Game not found: \(id)."
+                case .corrupt:
+                    detail = AppLocalization.pair("Het opgeslagen spel of de back-up is ongeldig.",
+                                                  englishFallback: "The saved game or backup is invalid.",
+                                                  language: language)
+                case .newerSchema(let version):
+                    detail = AppLocalization.format("storage.newerSchema",
+                                                    language: language, version)
+                case .noSave:
+                    detail = AppLocalization.pair("Geen opgeslagen spel gevonden.",
+                                                  englishFallback: "No saved game was found.",
+                                                  language: language)
+                case .invalidGameID(let id):
+                    detail = AppLocalization.format("storage.invalidGameID",
+                                                    language: language, id)
+                case .gameNotFound(let id):
+                    detail = AppLocalization.format("storage.gameNotFound",
+                                                    language: language, id)
                 }
             } else if error is CreationError {
-                detail = nl ? "Er kon geen andere dorpsnaam worden gekozen. Probeer opnieuw." : "A different village name could not be chosen. Please try again."
+                detail = AppLocalization.pair(
+                    "Er kon geen andere dorpsnaam worden gekozen. Probeer opnieuw.",
+                    englishFallback: "A different village name could not be chosen. Please try again.",
+                    language: language)
             } else if error is DecodingError {
-                detail = nl ? "De opgeslagen gegevens kunnen niet worden gelezen." : "The saved data could not be read."
+                detail = AppLocalization.pair(
+                    "De opgeslagen gegevens kunnen niet worden gelezen.",
+                    englishFallback: "The saved data could not be read.",
+                    language: language)
             } else {
-                detail = nl ? "Controleer de opslaglocatie en toegangsrechten." : "Check the save location and permissions."
+                detail = AppLocalization.pair(
+                    "Controleer de opslaglocatie en toegangsrechten.",
+                    englishFallback: "Check the save location and permissions.",
+                    language: language)
             }
             return "\(prefix): \(detail)"
         }
@@ -886,14 +915,12 @@ final class EngineController: ObservableObject {
     var localizedFailure: String? {
         guard let failure else { return nil }
         if failure == "No unique generated name available" {
-            return preferences.language == .nl ? "Geen unieke gegenereerde naam beschikbaar." : "No unique generated name available."
+            return AppLocalization.string("Geen unieke gegenereerde naam beschikbaar.", language: preferences.language)
         }
         if failure.hasPrefix("Immigration could not be completed:") {
-            return preferences.language == .nl
-                ? "Immigratie kon niet worden voltooid; de simulatie is gepauzeerd."
-                : "Immigration could not be completed; the simulation has paused."
+            return AppLocalization.string("Immigratie kon niet worden voltooid; de simulatie is gepauzeerd.", language: preferences.language)
         }
-        return preferences.language == .nl ? "Onbekende simulatiefout." : "Unknown simulation error."
+        return AppLocalization.string("Onbekende simulatiefout.", language: preferences.language)
     }
 
     private func summary(for snapshot: WorldSnapshot, name: String) -> GameSummaryData {

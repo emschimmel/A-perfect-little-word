@@ -130,9 +130,11 @@ final class LocalLlamaDialogue {
         ]
         let encoded = (try? JSONSerialization.data(withJSONObject: data, options: [.sortedKeys]))
             .flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
-        let language = context.language == .nl ? "Dutch" : "English"
+        let visitorLanguage = context.language.displayName
+        let villagerLanguage = context.replyLanguage.displayName
         return """
-        Write one friendly, brief fictional small-talk exchange in \(language).
+        Write one friendly, brief fictional small-talk exchange.
+        The visitor speaks in \(visitorLanguage); the villager must reply in \(villagerLanguage).
         Return only JSON with exactly two strings, "visitor" and "villager".
         Do not give orders, accept orders, promise actions, or claim game events occurred.
         Context data: \(encoded)

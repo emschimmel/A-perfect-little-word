@@ -12,7 +12,7 @@ struct WorkplaceInteriorPopup: View {
     private var snapshot: WorldSnapshot { controller.snapshot }
     private var building: BuildingView? { snapshot.buildings.first { $0.id == id } }
     private var coop: CoopView? { snapshot.coops.first { $0.buildingID == id } }
-    private func text(_ en: String, _ nl: String) -> String { preferences.language == .nl ? nl : en }
+    private func text(_ key: String) -> String { preferences.text(key) }
 
     init(controller: EngineController, id: ID, style: VisualStyle, initialBarn: Bool = false) {
         self.controller = controller
@@ -44,47 +44,44 @@ struct WorkplaceInteriorPopup: View {
                             amounts.map { "\(preferences.text($0.resource.rawValue)) \($0.amount)" }.joined(separator: " · ")
                         }
                         let label = [.woodWorker, .stoneMasonry, .forge].contains(building.type)
-                            ? text("Produced today", "Vandaag geproduceerd")
-                            : text("Collected today", "Vandaag verzameld")
+                            ? text("Produced today")
+                            : text("Collected today")
                         Text("· \(label): \(output.flatMap { $0.isEmpty ? nil : $0 } ?? "—")")
                     }
                     Spacer()
                     if building.type == .farmAnimals {
-                        Picker(text("View", "Weergave"), selection: $barn) {
-                            Text(text("Pasture", "Weide")).tag(false)
-                            Text(text("Barn", "Stal")).tag(true)
+                        Picker(text("View"), selection: $barn) {
+                            Text(text("Pasture")).tag(false)
+                            Text(text("Barn")).tag(true)
                         }.pickerStyle(.segmented).frame(width: 220)
                     }
                 }.font(.caption)
                 WorkplaceInteriorScene(snapshot: snapshot, id: id, barn: barn, style: style) { barn = $0 }
                     .frame(minHeight: 320).clipShape(RoundedRectangle(cornerRadius: 12))
                 if building.type == .farmAnimals {
-                    Text(text("Animals are illustrative; individual livestock is not tracked in the snapshot.",
-                              "De dieren zijn illustratief; individuele boerderijdieren staan niet in de snapshot."))
+                    Text(text("Animals are illustrative; individual livestock is not tracked in the snapshot."))
                         .font(.caption).foregroundStyle(.secondary)
                 } else if building.type == .chickenCoop {
-                    Text(text("Trough contents and bird movements are illustrative, not tracked stock or activities.",
-                              "De inhoud van de troggen en de bewegingen van de kippen zijn illustratief, geen bijgehouden voorraad of activiteiten."))
+                    Text(text("Trough contents and bird movements are illustrative, not tracked stock or activities."))
                         .font(.caption).foregroundStyle(.secondary)
                 } else if [.woodWorker, .stoneMasonry, .forge].contains(building.type) {
-                    Text(text("Workshop objects are decorative, not a stock display.",
-                              "Werkplaatsvoorwerpen zijn decoratief en tonen geen voorraad."))
+                    Text(text("Workshop objects are decorative, not a stock display."))
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 ScrollView {
                     VStack(alignment: .leading, spacing: 4) {
                         if let coop {
-                            Text("\(text("Laid today", "Vandaag gelegd")): \(coop.eggsLaidToday.map(String.init) ?? "—") · \(text("Uncollected", "Niet verzameld")): \(coop.eggsUncollected) · \(text("Incubating", "Worden uitgebroed")): \(coop.eggsIncubating.map(String.init) ?? "—")")
+                            Text("\(text("Laid today")): \(coop.eggsLaidToday.map(String.init) ?? "—") · \(text("Uncollected")): \(coop.eggsUncollected) · \(text("Incubating")): \(coop.eggsIncubating.map(String.init) ?? "—")")
                             ForEach(Array(coop.animals.enumerated()), id: \.offset) { _, animal in
-                                let kind = animal.isChick ? text("Chick", "Kuiken") : (animal.isRooster ? text("Rooster", "Haan") : text("Hen", "Hen"))
+                                let kind = animal.isChick ? text("Chick") : (animal.isRooster ? text("Rooster") : text("Hen"))
                                 let outside = animal.id.flatMap { birdID in snapshot.animals.first { $0.id == birdID && $0.position != nil } } != nil
-                                let location = snapshot.schemaVersion < 11 || animal.id == nil || animal.id == 0 ? text("Location unknown", "Locatie onbekend") : (outside ? text("Outside", "Buiten") : text("Inside", "Binnen"))
-                                Text("\(kind) \(animal.name) · \(location)" + (animal.isBroody ? " · " + text("Broody", "Broedt") : ""))
+                                let location = snapshot.schemaVersion < 11 || animal.id == nil || animal.id == 0 ? text("Location unknown") : (outside ? text("Outside") : text("Inside"))
+                                Text("\(kind) \(animal.name) · \(location)" + (animal.isBroody ? " · " + text("Broody") : ""))
                             }
                         } else {
                             let assigned = Set(building.assignedWorkerIDs)
                             let workers = snapshot.workers.filter { assigned.contains($0.id) }
-                            if workers.isEmpty { Text(text("No assigned workers", "Geen toegewezen werkers")) }
+                            if workers.isEmpty { Text(text("No assigned workers")) }
                             ForEach(workers) { worker in
                                 Text("\(worker.name) · \(preferences.text(worker.activity.rawValue))")
                             }
@@ -125,7 +122,7 @@ struct WorkplaceInteriorScene: View {
             if value == "barn:outside" { onBarn(false) }
         }
         .overlay(alignment: .bottomTrailing) {
-            InteriorViewControls(dutch: preferences.language == .nl) { resetVersion += 1 }
+            InteriorViewControls(language: preferences.language) { resetVersion += 1 }
         }
     }
 }

@@ -56,8 +56,15 @@ to the designer, not sub-agents; agents must implement only decided rules.
   supports macOS 14 or newer (D-27). The second Mac is not part of this process.
 - **No Xcode** (decision 2026-12-07). Only the **Command Line Tools**
   (`xcode-select --install`) are needed: they build the Swift packages, run the
-  tests and build the app with SwiftPM. The app is called **A Perfect Little
-  World**, is for private use only, and never goes to the App Store.
+  tests and build the app with SwiftPM. UI language resources are bundled by
+  SwiftPM from `App/Sources/APerfectLittleWorld/Resources`; Xcode is not needed
+  to edit or build them. Add a language by creating
+  `Resources/<locale>.lproj/Localizable.strings` and setting its
+  `"language.name"` value to the language's native name. The app discovers the
+  locale for Settings automatically; missing entries use English until
+  translated. No Swift code change is needed to add a locale. The app is called
+  **A Perfect Little World**, is for private use only, and never goes to the
+  App Store.
 - A **private** git remote for sharing source (decision D-26). Never make it
   public. Before the first push, confirm the remote's visibility is private; if
   it shows Public, stop and ask.

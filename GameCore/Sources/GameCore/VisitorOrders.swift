@@ -134,6 +134,9 @@ extension GameEngine {
         if person.journey?.purpose == .home { return .failure(.alreadyReturningHome) }
         guard let position = person.position else { return .failure(.alreadyHome) }
         guard let job = person.job else { return .failure(.unsupportedActivity) }
+        // The ordinary refund path does not settle completed fractional divine
+        // craft work. Do not lose or refund already consumed input.
+        guard job.divineCraft == nil else { return .failure(.unsupportedActivity) }
         // Teacher/student and builder interruptions still need a separate
         // settlement path; their daily accounting is tied to the current job.
         guard [.wood, .iron, .stone, .hunting, .plant, .farm, .market, .errand,

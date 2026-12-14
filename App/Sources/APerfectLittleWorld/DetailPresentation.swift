@@ -50,7 +50,7 @@ func detailText(_ key: String, _ preferences: Preferences) -> String {
         "Fewer skills": ("Minder vaardigheden", "Fewer skills")
     ]
     guard let value = strings[key] else { return preferences.text(key) }
-    return preferences.language == .nl ? value.0 : value.1
+    return AppLocalization.pair(value.0, englishFallback: value.1, language: preferences.language)
 }
 
 enum DetailPresentation {

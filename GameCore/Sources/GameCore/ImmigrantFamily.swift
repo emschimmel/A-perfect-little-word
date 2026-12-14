@@ -1,7 +1,7 @@
 /// Reasons a D-546 family could not be added without changing the saved world.
 enum ImmigrantFamilyCreationError: Error, Equatable {
     case gameOver, simulationFailed, noBuildingSite, idExhausted, invalidClock
-    case nameUnavailable, invalidConstructionCost, notScheduledForToday
+    case nameUnavailable, invalidConstructionCost, notScheduledForToday, languageUnavailable
 }
 
 private struct ImmigrantSite {
@@ -108,6 +108,9 @@ extension GameEngine {
         }
 
         var rng = world.rng
+        guard let immigrationLanguage = randomImmigrantLanguage(using: &rng) else {
+            return .failure(.languageUnavailable)
+        }
         var used = usedNames()
         guard let houseName = BuildingNames.pick(type: .house, language: world.language ?? .english,
                                                  used: used, rng: &rng) else {
@@ -132,9 +135,12 @@ extension GameEngine {
             } else {
                 personSkills = []
             }
-            people.append(World.Person(id: houseID + ID(index + 1), name: name,
-                                       sex: member.sex, kind: member.kind,
-                                       homeID: houseID, skills: personSkills))
+            var person = World.Person(id: houseID + ID(index + 1), name: name,
+                                      sex: member.sex, kind: member.kind,
+                                      homeID: houseID, skills: personSkills)
+            person.immigrantLanguage = immigrationLanguage
+            person.immigrationDay = world.day
+            people.append(person)
         }
         let childIndices = people.indices.filter { people[$0].kind == .child }
         let first = childIndices[0], second = childIndices[1]
@@ -153,6 +159,8 @@ extension GameEngine {
 
         var house = World.House(id: houseID, name: houseName, position: .init(x: 0, y: 0),
                                 food: Balance.immigrantHouseFood, budget: Balance.immigrantHouseCoins)
+        house.immigrantLanguage = immigrationLanguage
+        house.immigrationDay = world.day
         house.level = level
         house.wood = Balance.immigrantHouseMaterial
         house.stone = Balance.immigrantHouseMaterial

@@ -5,44 +5,39 @@ import AppKit
 struct LocalDialogueSettingsView: View {
     @EnvironmentObject private var preferences: Preferences
 
-    private func text(_ nl: String, _ en: String) -> String {
-        preferences.language == .nl ? nl : en
-    }
+    private func text(_ key: String) -> String { preferences.text(key) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(text("Gesprekken", "Conversations")).font(.headline)
-            Text(text("Standaard gebruiken gesprekken voorbeeldzinnen. Dat werkt direct en zonder internet.",
-                      "Conversations use example phrases by default. They work immediately and offline."))
+            Text(text("Gesprekken")).font(.headline)
+            Text(text("Standaard gebruiken gesprekken voorbeeldzinnen. Dat werkt direct en zonder internet."))
                 .font(.caption).foregroundStyle(.secondary)
-            Toggle(text("Optioneel: gebruik een AI-model op deze Mac",
-                        "Optional: use an AI model on this Mac"),
+            Toggle(text("Optioneel: gebruik een AI-model op deze Mac"),
                    isOn: $preferences.localDialogueEnabled)
             if preferences.localDialogueEnabled {
-            Text(text("Hiervoor heb je twee zelf geïnstalleerde bestanden nodig: een vertrouwd llama-completion-programma en een GGUF-model. Het spel downloadt niets en gebruikt geen online AI.",
-                      "This needs two files you install yourself: a trusted llama-completion program and a GGUF model. The game downloads nothing and does not use online AI."))
+            Text(text("Hiervoor heb je twee zelf geïnstalleerde bestanden nodig: een vertrouwd llama-completion-programma en een GGUF-model. Het spel downloadt niets en gebruikt geen online AI."))
                 .font(.caption).foregroundStyle(.secondary)
             HStack {
-                Button(text("Kies programma…", "Choose runtime…")) {
+                Button(text("Kies programma…")) {
                     choose { preferences.localDialogueRuntime = $0 }
                 }
                 Text(preferences.localDialogueRuntime.isEmpty
-                     ? text("Niet gekozen", "Not selected") : preferences.localDialogueRuntime)
+                     ? text("Niet gekozen") : preferences.localDialogueRuntime)
                     .lineLimit(1).truncationMode(.middle)
             }
             HStack {
-                Button(text("Kies model…", "Choose model…")) {
+                Button(text("Kies model…")) {
                     choose { preferences.localDialogueModel = $0 }
                 }
                 Text(preferences.localDialogueModel.isEmpty
-                     ? text("Niet gekozen", "Not selected") : preferences.localDialogueModel)
+                     ? text("Niet gekozen") : preferences.localDialogueModel)
                     .lineLimit(1).truncationMode(.middle)
             }
             HStack {
-                Button(text("Controleer lokaal", "Check locally")) {
+                Button(text("Controleer lokaal")) {
                     preferences.checkLocalDialogueConfiguration()
                 }
-                Button(text("Wis selectie", "Clear selection")) {
+                Button(text("Wis selectie")) {
                     preferences.localDialogueEnabled = false
                     preferences.localDialogueRuntime = ""
                     preferences.localDialogueModel = ""

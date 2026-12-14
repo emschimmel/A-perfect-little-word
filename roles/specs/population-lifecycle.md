@@ -31,6 +31,14 @@ Define birth, aging, adulthood, death, and adoption.
   (D-562). Missing adult workplaces are placed instantly and their regular
   level-1 costs are charged to the immigrant household. A missing farming
   workplace is a grain plant farm (D-564).
+  - At arrival, assign the household one seeded-random language from the
+  app's bundled localization list, excluding the user's selected language.
+  Save the assignment on the household and its four original residents.
+  Those residents reply in that language during phone and in-person Walk
+  conversations on the arrival day and following 179 days. Residents born or
+  adopted later do not inherit it. The house displays the matching flag for
+  the same 180-day period; from day 180 onward, normal conversation language
+  applies and the flag is hidden (D-589).
 - Starter placement: 2 houses (D-28), each with one male and one female adult
   (D-141). Distribute the starters and their professions randomly while
   respecting that constraint (D-145).

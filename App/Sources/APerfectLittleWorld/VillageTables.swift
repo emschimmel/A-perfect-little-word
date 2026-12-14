@@ -316,7 +316,7 @@ struct VillageTables: View {
 
     private var sortedWorkers: [WorkerView] {
         guard let workerSort else { return snapshot.workers }
-        let locale = Locale(identifier: preferences.language == .nl ? "nl_NL" : "en_US")
+        let locale = Locale(identifier: preferences.language.rawValue)
         let houses = Dictionary(snapshot.houses.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
         let buildings = Dictionary(snapshot.buildings.map { ($0.id, $0.type) }, uniquingKeysWith: { first, _ in first })
 
@@ -793,7 +793,7 @@ struct VillageTables: View {
     }
 
     private func local(_ nl: String, _ en: String) -> String {
-        preferences.language == .nl ? nl : en
+        AppLocalization.pair(nl, englishFallback: en, language: preferences.language)
     }
 
     private func addCoopMessage(_ result: EngineController.AddCoopResult) -> String? {
@@ -1003,7 +1003,7 @@ struct EditableTableName: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(!enabled)
-                .help(preferences.language == .nl ? "Naam wijzigen" : "Rename")
+                .help(AppLocalization.string("Naam wijzigen", language: preferences.language))
             }
             if let error { Text(preferences.text(error)).font(.caption).foregroundStyle(.red) }
         }
@@ -1062,7 +1062,7 @@ private struct HouseholdCats: View {
                                 Text("• \(name)")
                             }
                         } else if let count = DetailPresentation.catCount(in: house, snapshot: snapshot), count == 0 {
-                            Text(preferences.language == .nl ? "Geen katten" : "No cats").foregroundStyle(.secondary)
+                            Text(AppLocalization.string("Geen katten", language: preferences.language)).foregroundStyle(.secondary)
                         } else {
                             Text(detailText("Not available", preferences)).foregroundStyle(.secondary)
                         }
@@ -1082,15 +1082,20 @@ private struct HouseholdCats: View {
                                 Button {
                                     let name = cat.name ?? "—"
                                     presentConfirmation?(InWindowConfirmation(
-                                        title: preferences.language == .nl ? "\(name) verwijderen?" : "Remove \(name)?",
-                                        message: preferences.language == .nl ? "De kat wordt uit het spel verwijderd." : "The cat will be removed from the game.",
-                                        actionTitle: preferences.language == .nl ? "Verwijder" : "Remove",
+                                        title: AppLocalization.format(
+                                            "cat.confirmRemove.title", language: preferences.language, name),
+                                        message: AppLocalization.string("De kat wordt uit het spel verwijderd.", language: preferences.language),
+                                        actionTitle: AppLocalization.string("Verwijder", language: preferences.language),
                                         destructive: true,
                                         action: { showResult(controller.removeCat(id: cat.id)) }))
                                 } label: { Image(systemName: "trash") }
                                     .buttonStyle(.plain)
-                                    .help(preferences.language == .nl ? "Verwijder \(cat.name ?? "kat")" : "Remove \(cat.name ?? "cat")")
-                                    .accessibilityLabel(preferences.language == .nl ? "Verwijder \(cat.name ?? "kat")" : "Remove \(cat.name ?? "cat")")
+                                    .help(AppLocalization.format(
+                                        "cat.remove.help", language: preferences.language,
+                                        cat.name ?? AppLocalization.string("cat", language: preferences.language)))
+                                    .accessibilityLabel(AppLocalization.format(
+                                        "cat.remove.help", language: preferences.language,
+                                        cat.name ?? AppLocalization.string("cat", language: preferences.language)))
                                     .disabled(presentConfirmation == nil || !controller.canRemoveCat(id: cat.id))
                             }
                         }
@@ -1111,14 +1116,14 @@ private struct HouseholdCats: View {
         case .success: return nil
         case .unavailable: return preferences.text("Aanpassen is niet beschikbaar.")
         case .saveFailed:
-            return preferences.language == .nl ? "De kat is aangepast, maar opslaan is mislukt." : "The cat was changed, but saving failed."
+            return AppLocalization.string("De kat is aangepast, maar opslaan is mislukt.", language: preferences.language)
         case .rejected(let reason):
             switch reason {
-            case .gameOver: return preferences.language == .nl ? "Het spel is afgelopen." : "The game is over."
-            case .simulationFailed: return preferences.language == .nl ? "De simulatie heeft een fout." : "The simulation has failed."
-            case .catNotFound: return preferences.language == .nl ? "De kat bestaat niet meer." : "The cat no longer exists."
+            case .gameOver: return AppLocalization.string("ui.c27750e62d0b", language: preferences.language)
+            case .simulationFailed: return AppLocalization.string("De simulatie heeft een fout.", language: preferences.language)
+            case .catNotFound: return AppLocalization.string("De kat bestaat niet meer.", language: preferences.language)
             case .invalidName: return preferences.text("De wijziging is niet geaccepteerd.")
-            case .idExhausted: return preferences.language == .nl ? "Er zijn geen nieuwe ID's beschikbaar." : "No new IDs are available."
+            case .idExhausted: return AppLocalization.string("Er zijn geen nieuwe ID's beschikbaar.", language: preferences.language)
             }
         case .unexpected(let detail): return detail
         }
@@ -1152,7 +1157,7 @@ struct AddCatButton: View {
     }
 
     private func local(_ nl: String, _ en: String) -> String {
-        preferences.language == .nl ? nl : en
+        AppLocalization.pair(nl, englishFallback: en, language: preferences.language)
     }
 
     private func catMessage(_ result: EngineController.AddCatResult) -> String? {
@@ -1217,7 +1222,7 @@ private struct CoopAddControls: View {
     }
 
     private func local(_ nl: String, _ en: String) -> String {
-        preferences.language == .nl ? nl : en
+        AppLocalization.pair(nl, englishFallback: en, language: preferences.language)
     }
 }
 
@@ -1272,7 +1277,7 @@ private struct CoopAnimalName: View {
     }
 
     private func local(_ nl: String, _ en: String) -> String {
-        preferences.language == .nl ? nl : en
+        AppLocalization.pair(nl, englishFallback: en, language: preferences.language)
     }
 }
 
@@ -1323,7 +1328,9 @@ private struct HenIcon: View {
 }
 
 @MainActor private func coopEditMessage(_ result: EngineController.CoopEditResult, preferences: Preferences) -> String? {
-    func local(_ nl: String, _ en: String) -> String { preferences.language == .nl ? nl : en }
+    func local(_ nl: String, _ en: String) -> String {
+        AppLocalization.pair(nl, englishFallback: en, language: preferences.language)
+    }
     switch result {
     case .success: return nil
     case .unavailable: return local("Kippen aanpassen is nu niet beschikbaar.", "Editing chickens is currently unavailable.")

@@ -60,11 +60,11 @@ enum CastleRooms {
         }
     }
 
-    static func title(_ place: CastlePlace, dutch: Bool) -> String {
+    static func title(_ place: CastlePlace, language: Preferences.Language) -> String {
         switch place {
         case .room(let room): return title(room)
-        case .courtyard: return dutch ? "Binnenhof" : "Courtyard"
-        case .stable: return dutch ? "Stal" : "Stable"
+        case .courtyard: return AppLocalization.string("Binnenhof", language: language)
+        case .stable: return AppLocalization.string("Stal", language: language)
         }
     }
 
@@ -247,7 +247,7 @@ struct CastlePopup: View {
     }
 
     private func placeTitle(_ place: CastlePlace) -> String {
-        preferences.text(CastleRooms.title(place, dutch: preferences.language == .nl))
+        preferences.text(CastleRooms.title(place, language: preferences.language))
     }
 
     private func navigate(_ target: CastlePlace) {
@@ -267,7 +267,7 @@ struct CastlePopup: View {
             CastleRoomScene(snapshot: snapshot, style: style, place: place, onNavigate: navigate)
             .id("inside-\(place.key)-\(cameraReset)")
             .overlay(alignment: .bottomTrailing) {
-                InteriorViewControls(dutch: preferences.language == .nl) { cameraReset += 1 }
+                InteriorViewControls(language: preferences.language) { cameraReset += 1 }
             }
             .frame(height: 360).clipShape(RoundedRectangle(cornerRadius: 12))
             if place == .room(.treasury), let treasury = snapshot.castle.rooms.first(where: { $0.room == .treasury }) {
@@ -275,21 +275,19 @@ struct CastlePopup: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             if place == .room(.throneRoom) {
-                Text(preferences.language == .nl ? "Het publiek is decoratief en bestaat niet uit gesimuleerde bewoners."
-                     : "The audience is decorative and does not represent simulated residents.")
+                Text(AppLocalization.string("Het publiek is decoratief en bestaat niet uit gesimuleerde bewoners.", language: preferences.language))
                     .font(.caption).foregroundStyle(.secondary)
             }
             if place == .stable, let stable = snapshot.castle.stable {
                 let keeperLocation = stable.keeper.location == .stable
-                    ? (preferences.language == .nl ? "stal" : "stable")
+                    ? (AppLocalization.string("stal", language: preferences.language))
                     : preferences.text(CastleRooms.title(stable.keeper.bedroomRoom))
-                Text(preferences.language == .nl
-                     ? "\(stable.horses.count) paarden · Paardenverzorger: \(keeperLocation)"
-                     : "\(stable.horses.count) horses · Horse groom: \(keeperLocation)")
+                Text(AppLocalization.format("castle.stable.summary",
+                                            language: preferences.language,
+                                            stable.horses.count, keeperLocation))
                     .font(.caption).foregroundStyle(.secondary)
             } else if place == .stable {
-                Text(preferences.language == .nl ? "Stalgegevens ontbreken in deze oudere opslag."
-                     : "Stable data is unavailable in this older save.")
+                Text(AppLocalization.string("Stalgegevens ontbreken in deze oudere opslag.", language: preferences.language))
                     .font(.caption).foregroundStyle(.secondary)
             }
             Text(preferences.text("Klik op een deur of trap, of kies hieronder:")).font(.caption).foregroundStyle(.secondary)
@@ -306,18 +304,16 @@ struct CastlePopup: View {
     private var overview: some View {
         VStack(alignment: .leading, spacing: 8) {
             BuildingDetailTables {
-                DetailTablePanel(preferences.language == .nl ? "Personen" : "People") {
+                DetailTablePanel(AppLocalization.string("Personen", language: preferences.language)) {
                     peopleTable
                 }
             } trailing: {
-                DetailTablePanel(preferences.language == .nl ? "Inkomsten, uitgaven en voorraad" : "Income, spending and stock") {
+                DetailTablePanel(AppLocalization.string("Inkomsten, uitgaven en voorraad", language: preferences.language)) {
                     financesTable
                 }
             }
             strictnessControl
-            Text(preferences.language == .nl
-                 ? "Alleen de voedselvoorraad van de koningin is beschikbaar; personeel is illustratief."
-                 : "Only the queen's food stock is available; staff are illustrative.")
+            Text(AppLocalization.string("Alleen de voedselvoorraad van de koningin is beschikbaar; personeel is illustratief.", language: preferences.language))
                 .font(.caption).foregroundStyle(.secondary)
         }
     }
@@ -350,11 +346,11 @@ struct CastlePopup: View {
                 Text("\(snapshot.queen.moneyEarnedTotal) \(preferences.text("munten"))")
             }
             GridRow {
-                Text(preferences.language == .nl ? "Totale uitgaven" : "Total spending")
+                Text(AppLocalization.string("Totale uitgaven", language: preferences.language))
                 Text("\(snapshot.queen.moneySpentTotal) \(preferences.text("munten"))")
             }
             GridRow {
-                Text(preferences.language == .nl ? "Uitgaven vandaag" : "Spent today")
+                Text(AppLocalization.string("Uitgaven vandaag", language: preferences.language))
                 Text("\(snapshot.queen.spentToday) \(preferences.text("munten"))")
             }
             GridRow {
@@ -394,7 +390,7 @@ struct CastlePopup: View {
                 }
             }
             GridRow {
-                Label(preferences.language == .nl ? "Paardenverzorger" : "Horse groom", systemImage: "figure.equestrian.sports")
+                Label(AppLocalization.string("Paardenverzorger", language: preferences.language), systemImage: "figure.equestrian.sports")
                 Button(placeTitle(CastleStaffPresentation.groomPlace(snapshot: snapshot))) {
                     switch CastleStaffPresentation.groomPlace(snapshot: snapshot) {
                     case .stable: showingStable = true; showingCourtyard = false
@@ -409,7 +405,7 @@ struct CastlePopup: View {
             ForEach(snapshot.workers.filter { !$0.isDead && $0.insideBuildingID == snapshot.castle.id }) { worker in
                 GridRow {
                     Label(worker.name, systemImage: "person.fill")
-                    Text(preferences.language == .nl ? "In het kasteel · kamer onbekend" : "In the castle · room unknown")
+                    Text(AppLocalization.string("In het kasteel · kamer onbekend", language: preferences.language))
                         .foregroundStyle(.secondary)
                 }
             }
@@ -433,10 +429,10 @@ struct CastlePopup: View {
 
     private func staffTitle(_ role: StaffRole) -> String {
         switch role {
-        case .chef: return preferences.language == .nl ? "koks" : "chefs"
-        case .guardDuty: return preferences.language == .nl ? "bewakers" : "guards"
-        case .servant: return preferences.language == .nl ? "bedienden" : "servants"
-        case .prisoner: return preferences.language == .nl ? "gevangenen" : "prisoners"
+        case .chef: return AppLocalization.string("koks", language: preferences.language)
+        case .guardDuty: return AppLocalization.string("bewakers", language: preferences.language)
+        case .servant: return AppLocalization.string("bedienden", language: preferences.language)
+        case .prisoner: return AppLocalization.string("gevangenen", language: preferences.language)
         }
     }
 
@@ -477,7 +473,7 @@ struct CastleRoomScene: NSViewRepresentable {
         let previous = view.pointOfView
         let room: CastleRoom = { if case .room(let room) = place { return room }; return .kitchen }()
         let newScene = CastleInteriorBuilder(snapshot: snapshot, style: style, room: room,
-            roomTitle: preferences.text(CastleRooms.title(place, dutch: preferences.language == .nl)),
+            roomTitle: preferences.text(CastleRooms.title(place, language: preferences.language)),
             showingStable: place == .stable, showingCourtyard: place == .courtyard).build()
         let camera = newScene.rootNode.childNode(withName: "mapCamera", recursively: false)
         if let previous, let camera {
@@ -552,7 +548,7 @@ struct CastleInteriorBuilder {
         } else {
             decorate(root, dark: dark)
         }
-        roomSign(root, title: roomTitle ?? CastleRooms.title(place, dutch: true))
+        roomSign(root, title: roomTitle ?? CastleRooms.title(place, language: .en))
         let links = CastleRooms.links(place)
         for (index, link) in links.enumerated() {
             let x = Float(index) * 1.8 - Float(links.count - 1) * 0.9

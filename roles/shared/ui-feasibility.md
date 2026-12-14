@@ -14,6 +14,13 @@ games, exact mid-day save and restoration, or save management. These now belong
 to the app/controller and persistence interfaces; see the build plan for
 current verification status.
 
+## Contract v33 (immigrant language)
+
+The house and resident snapshots expose an immigrant language only during the
+first 180 days after arrival. This lets the map render a temporary language flag
+and lets both phone and in-person conversations select the resident's reply
+language without moving game rules into the UI.
+
 ## Contract v32 (partial craft interruption)
 
 The go-home preview reports returned craft input and nails; execution refunds

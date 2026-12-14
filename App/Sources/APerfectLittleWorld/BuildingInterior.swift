@@ -140,14 +140,14 @@ struct InteriorSceneContainer: NSViewRepresentable {
 
 /// Small overlay with the reset button for the interior's pan and zoom.
 struct InteriorViewControls: View {
-    let dutch: Bool
+    let language: Preferences.Language
     let reset: () -> Void
     var body: some View {
         HStack(spacing: 8) {
-            Text(dutch ? "Slepen = schuiven · scrollen = zoomen" : "Drag to move · scroll to zoom")
+            Text(AppLocalization.string("Slepen = schuiven · scrollen = zoomen", language: language))
                 .font(.caption2).foregroundStyle(.secondary)
             Button(action: reset) {
-                Label(dutch ? "Herstel weergave" : "Reset view", systemImage: "arrow.counterclockwise")
+                Label(AppLocalization.string("Herstel weergave", language: language), systemImage: "arrow.counterclockwise")
             }.controlSize(.small)
         }
         .padding(.horizontal, 8).padding(.vertical, 5)
@@ -196,9 +196,9 @@ struct BuildingInteriorPopup: View {
                     }
                 }.pickerStyle(.segmented)
                 HStack {
-                    Button(preferences.language == .nl ? "Vorige verdieping" : "Previous floor") { floor -= 1 }
+                    Button(AppLocalization.string("Vorige verdieping", language: preferences.language)) { floor -= 1 }
                         .keyboardShortcut(.downArrow, modifiers: []).disabled(floor <= -1)
-                    Button(preferences.language == .nl ? "Volgende verdieping" : "Next floor") { floor += 1 }
+                    Button(AppLocalization.string("Volgende verdieping", language: preferences.language)) { floor += 1 }
                         .keyboardShortcut(.upArrow, modifiers: []).disabled(floor >= floors - 1)
                 }.font(.caption)
                 if let house {
@@ -207,7 +207,7 @@ struct BuildingInteriorPopup: View {
                         AddCatButton(controller: controller, houseID: house.id)
                     }
                     if floor > 0 {
-                        Text(preferences.language == .nl ? "Kamerindeling en slaapweergave zijn illustratief." : "Room assignments and sleeping poses are illustrative.")
+                        Text(AppLocalization.string("Kamerindeling en slaapweergave zijn illustratief.", language: preferences.language))
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }
@@ -234,9 +234,9 @@ struct BuildingInteriorPopup: View {
                                     Text(interior.displayFloor(for: person).map {
                                         if $0 == -1 { return preferences.text(isSchool ? "Speeltuin" : "Tuin") }
                                         if person.dinnerLocation == .diningRoom {
-                                            return preferences.language == .nl ? "Eetkamer" : "Dining room"
+                                            return AppLocalization.string("Eetkamer", language: preferences.language)
                                         }
-                                        return "\(preferences.text("Verdieping")) \($0) · \(preferences.language == .nl ? "illustratief" : "illustrative")"
+                                        return "\(preferences.text("Verdieping")) \($0) · \(AppLocalization.string("illustratief", language: preferences.language))"
                                     } ?? preferences.text(person.insideBuildingID == id ? "Kamer onbekend" : "Niet binnen"))
                                         .foregroundStyle(.secondary)
                                 }.contentShape(Rectangle())
@@ -261,10 +261,10 @@ struct SchoolPeopleCards: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(preferences.language == .nl ? "Aanwezig op school" : "People at school")
+            Text(AppLocalization.string("Aanwezig op school", language: preferences.language))
                 .font(.headline)
             if builder.listedPeople.isEmpty {
-                Text(preferences.language == .nl ? "Niemand aanwezig" : "Nobody present")
+                Text(AppLocalization.string("Niemand aanwezig", language: preferences.language))
                     .foregroundStyle(.secondary)
             } else {
                 LazyVStack(alignment: .leading, spacing: 6) {
@@ -327,13 +327,13 @@ struct SchoolPeopleCards: View {
     private func skillText(_ skill: Skill, person: WorkerView) -> String {
         let name = preferences.text(skill.rawValue)
         guard let level = person.skills.first(where: { $0.skill == skill })?.level else { return name }
-        return "\(name) · \(preferences.language == .nl ? "niveau" : "level") \(level)"
+        return "\(name) · \(AppLocalization.string("niveau", language: preferences.language)) \(level)"
     }
 
     private func location(_ target: Int) -> String {
         guard target >= 0 else { return preferences.text("Speeltuin") }
         let floor = target == 0 ? preferences.text("Begane grond") : "\(preferences.text("Verdieping")) \(target)"
-        return "\(floor) (\(preferences.language == .nl ? "illustratief" : "illustrative"))"
+        return "\(floor) (\(AppLocalization.string("illustratief", language: preferences.language)))"
     }
 }
 
@@ -364,7 +364,7 @@ struct BuildingInteriorScene: View {
         let builder = BuildingInteriorBuilder(snapshot: snapshot, id: id, isSchool: isSchool, floor: floor, style: style, focusedPersonID: focusedPersonID)
         let title = preferences.text
         InteriorSceneContainer(key: key, resetVersion: resetVersion, build: {
-            builder.build(classroomTitle: title, isDutch: preferences.language == .nl)
+            builder.build(classroomTitle: title, language: preferences.language)
         }) { value in
             if value == "exit" {
                 if let popupDismiss { popupDismiss() } else { dismiss() }
@@ -374,7 +374,7 @@ struct BuildingInteriorScene: View {
             onFloor(target)
         }
         .overlay(alignment: .bottomTrailing) {
-            InteriorViewControls(dutch: preferences.language == .nl) { resetVersion += 1 }
+            InteriorViewControls(language: preferences.language) { resetVersion += 1 }
         }
     }
 }
@@ -452,7 +452,7 @@ struct BuildingInteriorBuilder {
         [.trading, .teaching, nil]
     ]
 
-    func build(classroomTitle: (String) -> String = { $0 }, isDutch: Bool = true) -> SCNScene {
+    func build(classroomTitle: (String) -> String = { $0 }, language: Preferences.Language = .en) -> SCNScene {
         let scene = SCNScene(), root = scene.rootNode
         _ = Palette.configureLighting(scene: scene, snapshot: snapshot, style: style)
         if floor == -1 {
@@ -483,7 +483,7 @@ struct BuildingInteriorBuilder {
                 let node = SCNNode(); node.name = "nightLight"; node.light = light; node.position = SCNVector3(x, 3.4, -1.5); root.addChildNode(node)
             }
         }
-        if isSchool { school(root, classroomTitle: classroomTitle) } else { house(root, isDutch: isDutch) }
+        if isSchool { school(root, classroomTitle: classroomTitle) } else { house(root, language: language) }
         if floor == 0 {
             door(root, x: 0)
             exteriorDoor(root, target: -1, x: 2.5)
@@ -639,8 +639,10 @@ struct BuildingInteriorBuilder {
         slope.eulerAngles.x = -0.55
         for dx: Float in [-0.4, 0.4] { box(group, "slidePost", 0.12, 1.6, 0.12, dx, 0.8, -0.5, "#997b5e") }
     }
-    private func house(_ root: SCNNode, isDutch: Bool) {
-        func text(_ nl: String, _ en: String) -> String { isDutch ? nl : en }
+    private func house(_ root: SCNNode, language: Preferences.Language) {
+        func text(_ key: String) -> String {
+            AppLocalization.string(key, language: language)
+        }
         for x: Float in [-2, 2] {
             let wall = box(root, "glassPartition", 0.12, 2.4, 5.6, x, 1.2, -1.2, "#e4d7c8")
             wall.geometry?.firstMaterial?.transparency = 0.30
@@ -648,9 +650,9 @@ struct BuildingInteriorBuilder {
         }
         roomFrontWalls(root, color: "#e4d7c8", trim: "#b08d72")
         if floor == 0 {
-            classroomSign(root, index: 0, x: -4, title: text("Keuken", "Kitchen"))
-            classroomSign(root, index: 1, x: 0, title: text("Eetkamer", "Dining room"))
-            classroomSign(root, index: 2, x: 4, title: text("Woonkamer", "Living room"))
+            classroomSign(root, index: 0, x: -4, title: text("Keuken"))
+            classroomSign(root, index: 1, x: 0, title: text("Eetkamer"))
+            classroomSign(root, index: 2, x: 4, title: text("Woonkamer"))
             for (x, width): (Float, CGFloat) in [(-4.925, 0.35), (-3.375, 1.75)] {
                 box(root, "kitchen", width, 0.16, 0.8, x, 0.86, -2.7, "#d8b49a")
             }
@@ -714,7 +716,7 @@ struct BuildingInteriorBuilder {
                 let double = slot == 0
                 let width: CGFloat = double ? 2.0 : 1.1
                 let label = example.isEmpty
-                    ? text("Gastenkamer", "Guest room")
+                    ? text("Gastenkamer")
                     : example.map(\.name).joined(separator: ", ")
                 classroomSign(root, index: index, x: x, title: label)
                 if isBaby {
@@ -765,7 +767,7 @@ struct BuildingInteriorBuilder {
                 }
             }
             if floor == 1 {
-                classroomSign(root, index: 2, x: 4, title: text("Badkamer", "Bathroom"))
+                classroomSign(root, index: 2, x: 4, title: text("Badkamer"))
                 box(root, "bathBase", 2.2, 0.15, 1.1, 4, 0.125, -2.1, "#e9f4f4")
                 for z: Float in [-2.6, -1.6] { box(root, "bathSide", 2.2, 0.45, 0.1, 4, 0.4, z, "#e9f4f4") }
                 for x: Float in [2.95, 5.05] { box(root, "bathEnd", 0.1, 0.45, 1.1, x, 0.4, -2.1, "#e9f4f4") }
@@ -773,7 +775,7 @@ struct BuildingInteriorBuilder {
                 box(root, "bathroomSink", 0.55, 0.22, 0.45, 5.2, 0.7, -3.1, "#f5ffff")
             } else if count < 3 {
                 for index in count..<3 {
-                    classroomSign(root, index: index, x: Float(index * 4 - 4), title: text("Zolder", "Attic"))
+                    classroomSign(root, index: index, x: Float(index * 4 - 4), title: text("Zolder"))
                 }
             }
         }

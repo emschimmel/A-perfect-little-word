@@ -539,14 +539,16 @@ enum WalkChaseCamera {
 
 struct WalkControls: View {
     @ObservedObject var walk: WalkModeState
-    let dutch: Bool
+    let language: Preferences.Language
     @Binding var zoom: Double
     let exit: () -> Void
     let leaveBuilding: () -> Void
 
     @State private var waveAngle = 0.0
 
-    private func label(_ nl: String, _ en: String) -> String { dutch ? nl : en }
+    private func label(_ nl: String, _ en: String) -> String {
+        AppLocalization.pair(nl, englishFallback: en, language: language)
+    }
     private var indoors: Bool {
         walk.castleRoom != nil || walk.marketID != nil || walk.buildingID != nil
     }

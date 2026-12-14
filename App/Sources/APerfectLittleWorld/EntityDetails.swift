@@ -122,10 +122,10 @@ struct EntityEditor: View {
 
     private func appearanceMenus(_ appearance: BuildingAppearance) -> some View {
         HStack(spacing: 12) {
-            appearanceMenu(preferences.language == .nl ? "Indeling" : "Layout",
+            appearanceMenu(AppLocalization.string("Indeling", language: preferences.language),
                            selection: layoutBinding(appearance), name: layoutName)
             if isHouse {
-                appearanceMenu(preferences.language == .nl ? "Huisstijl" : "House style",
+                appearanceMenu(AppLocalization.string("Huisstijl", language: preferences.language),
                                selection: skinBinding(appearance), name: skinName)
             }
         }
@@ -151,33 +151,39 @@ struct EntityEditor: View {
     }
 
     private func layoutName(_ index: Int) -> String {
-        let isDutch = preferences.language == .nl
         let type = controller.snapshot.buildings.first { $0.id == id }?.type
-        let names: [String]
+        let names: [(String, String)]
         if id == controller.snapshot.castle.id {
-            names = isDutch ? ["Standaard", "Poortvlaggen", "Zijtoren", "Daktoren", "Hoektorens", "Balkon"]
-                            : ["Standard", "Gate flags", "Side tower", "Roof tower", "Corner towers", "Balcony"]
+            names = [("Standaard", "Standard"), ("Poortvlaggen", "Gate flags"),
+                     ("Zijtoren", "Side tower"), ("Daktoren", "Roof tower"),
+                     ("Hoektorens", "Corner towers"), ("Balkon", "Balcony")]
         } else if type == .farmPlants {
-            names = isDutch ? ["Standaard", "Graansilo", "Windmolen", "Hooiberg", "Boerenerf", "Oogstschuur"]
-                            : ["Standard", "Grain silo", "Windmill", "Haystack", "Farmyard", "Harvest barn"]
+            names = [("Standaard", "Standard"), ("Graansilo", "Grain silo"),
+                     ("Windmolen", "Windmill"), ("Hooiberg", "Haystack"),
+                     ("Boerenerf", "Farmyard"), ("Oogstschuur", "Harvest barn")]
         } else if type == .farmAnimals {
-            names = isDutch ? ["Standaard", "Voersilo", "Voermolen", "Hooiberg", "Vee-erf", "Veestal"]
-                            : ["Standard", "Feed silo", "Feed mill", "Haystack", "Livestock yard", "Livestock barn"]
+            names = [("Standaard", "Standard"), ("Voersilo", "Feed silo"),
+                     ("Voermolen", "Feed mill"), ("Hooiberg", "Haystack"),
+                     ("Vee-erf", "Livestock yard"), ("Veestal", "Livestock barn")]
         } else if type == .market {
-            names = isDutch ? ["Standaard", "Verspringend", "Dwars", "Markthoek", "Marktplein", "Marktdriehoek"]
-                            : ["Standard", "Staggered", "Crosswise", "Market corner", "Market square", "Market triangle"]
+            names = [("Standaard", "Standard"), ("Verspringend", "Staggered"),
+                     ("Dwars", "Crosswise"), ("Markthoek", "Market corner"),
+                     ("Marktplein", "Market square"), ("Marktdriehoek", "Market triangle")]
         } else {
-            names = isDutch ? ["Standaard", "Entree", "Bijgebouw", "Verhoogd", "Uitbouw", "Galerij"]
-                            : ["Standard", "Entrance", "Annex", "Raised", "Extension", "Gallery"]
+            names = [("Standaard", "Standard"), ("Entree", "Entrance"),
+                     ("Bijgebouw", "Annex"), ("Verhoogd", "Raised"),
+                     ("Uitbouw", "Extension"), ("Galerij", "Gallery")]
         }
-        return names[index]
+        let value = names[index]
+        return AppLocalization.pair(value.0, englishFallback: value.1, language: preferences.language)
     }
 
     private func skinName(_ index: Int) -> String {
-        let names = preferences.language == .nl
-            ? ["Standaard", "Vakwerk", "Stenen cottage", "Boshuis", "Bloemenhuis", "Landhuis"]
-            : ["Standard", "Half-timbered", "Stone cottage", "Woodland house", "Flower house", "Country house"]
-        return names[index]
+        let names = [("Standaard", "Standard"), ("Vakwerk", "Half-timbered"),
+                     ("Stenen cottage", "Stone cottage"), ("Boshuis", "Woodland house"),
+                     ("Bloemenhuis", "Flower house"), ("Landhuis", "Country house")]
+        let value = names[index]
+        return AppLocalization.pair(value.0, englishFallback: value.1, language: preferences.language)
     }
 
     private func layoutBinding(_ appearance: BuildingAppearance) -> Binding<Int> {
@@ -295,9 +301,9 @@ struct EntityDetails: View {
                                 .frame(height: 320).clipShape(RoundedRectangle(cornerRadius: 12))
                         } else {
                             if building.type == .farmAnimals {
-                                Picker(preferences.language == .nl ? "Weergave" : "View", selection: $barn) {
-                                    Text(preferences.language == .nl ? "Weide" : "Pasture").tag(false)
-                                    Text(preferences.language == .nl ? "Stal" : "Barn").tag(true)
+                                Picker(AppLocalization.string("Weergave", language: preferences.language), selection: $barn) {
+                                    Text(AppLocalization.string("Weide", language: preferences.language)).tag(false)
+                                    Text(AppLocalization.string("ui.d6bc17168198", language: preferences.language)).tag(true)
                                 }.pickerStyle(.segmented)
                             }
                             WorkplaceInteriorScene(snapshot: snapshot, id: building.id, barn: barn, style: style) { barn = $0 }
@@ -332,7 +338,7 @@ struct EntityDetails: View {
             farmHeaderItem(preferences.text("Level"), "\(building.level)")
             farmHeaderItem(detailText("Produced today", preferences),
                            DetailPresentation.productionText(building.producedToday, preferences: preferences))
-            farmHeaderItem(preferences.language == .nl ? "Voorraad" : "Stock",
+            farmHeaderItem(AppLocalization.string("Voorraad", language: preferences.language),
                            FarmPresentation.stock(building.farmStock, preferences: preferences))
         }
     }
@@ -346,17 +352,17 @@ struct EntityDetails: View {
 
     private func farmDetails(_ building: BuildingView) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            DetailTablePanel(preferences.language == .nl ? "Verzorging en status" : "Care and status") {
+            DetailTablePanel(AppLocalization.string("Verzorging en status", language: preferences.language)) {
                 Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 7) {
-                    infoRow(preferences.language == .nl ? "Gebouwstatus" : "Building status", preferences.text(building.status.rawValue))
-                    infoRow(preferences.language == .nl ? "Werk vandaag" : "Work today",
+                    infoRow(AppLocalization.string("Gebouwstatus", language: preferences.language), preferences.text(building.status.rawValue))
+                    infoRow(AppLocalization.string("Werk vandaag", language: preferences.language),
                             building.hasWorkedToday.map(yesNo) ?? detailText("Not available", preferences))
-                    infoRow(preferences.language == .nl ? "Volledige dagen zonder werk" : "Completed days without work",
+                    infoRow(AppLocalization.string("Volledige dagen zonder werk", language: preferences.language),
                             DetailPresentation.value(building.consecutiveIdleDays, preferences: preferences))
                     infoRow(preferences.text("Werkers"), "\(building.assignedWorkerIDs.count) / \(building.workerCapacity)")
                 }
             }
-            DetailTablePanel(preferences.language == .nl ? "Boeren en hun activiteit" : "Farmers and their activity") {
+            DetailTablePanel(AppLocalization.string("Boeren en hun activiteit", language: preferences.language)) {
                 farmWorkers(building)
             }
         }
@@ -371,7 +377,7 @@ struct EntityDetails: View {
             }
         }.pickerStyle(.segmented)
         if !isSchool && floor > 0 {
-            Text(preferences.language == .nl ? "Kamerindeling en slaapweergave zijn illustratief." : "Room assignments and sleeping poses are illustrative.")
+            Text(AppLocalization.string("Kamerindeling en slaapweergave zijn illustratief.", language: preferences.language))
                 .font(.caption).foregroundStyle(.secondary)
         }
         BuildingInteriorScene(snapshot: snapshot, id: id, isSchool: isSchool, floor: max(-1, min(floor, floors - 1)), style: style, focusedPersonID: focusedPersonID) { target in
@@ -406,7 +412,7 @@ struct EntityDetails: View {
 
     private func houseDetails(_ house: HouseView) -> some View {
         BuildingDetailTables {
-            DetailTablePanel(preferences.language == .nl ? "Huishouden" : "Household") {
+            DetailTablePanel(AppLocalization.string("Huishouden", language: preferences.language)) {
                 householdTable(house)
             }
         } trailing: {
@@ -424,7 +430,7 @@ struct EntityDetails: View {
                 GridRow {
                     Text(preferences.text("Naam"))
                     Text(preferences.text("Activiteit"))
-                    Text(preferences.language == .nl ? "Locatie" : "Location")
+                    Text(AppLocalization.string("Locatie", language: preferences.language))
                 }.font(.caption.bold()).foregroundStyle(.secondary)
                 Divider()
                 residentRows(house)
@@ -478,22 +484,22 @@ struct EntityDetails: View {
     private func buildingDetails(_ building: BuildingView) -> some View {
         let market = snapshot.markets.first { $0.buildingID == building.id }
         let coop = snapshot.coops.first { $0.buildingID == building.id }
-        let stallsTitle = preferences.language == .nl ? "Marktkramen" : "Market stalls"
+        let stallsTitle = AppLocalization.string("Marktkramen", language: preferences.language)
         let workTitle = coop == nil
-            ? (preferences.language == .nl ? "Werk en activiteit" : "Work and activity")
+            ? (AppLocalization.string("Werk en activiteit", language: preferences.language))
             : detailText("Animals", preferences)
         return BuildingDetailTables {
             if let coop {
                 VStack(alignment: .leading, spacing: 12) {
-                    DetailTablePanel(preferences.language == .nl ? "Gebouw" : "Building") {
+                    DetailTablePanel(AppLocalization.string("Gebouw", language: preferences.language)) {
                         coopBuildingSummary(building)
                     }
-                    DetailTablePanel(preferences.language == .nl ? "Eieren" : "Eggs") {
+                    DetailTablePanel(AppLocalization.string("Eieren", language: preferences.language)) {
                         coopSummary(coop)
                     }
                 }
             } else {
-                DetailTablePanel(preferences.language == .nl ? "Gebouw" : "Building") {
+                DetailTablePanel(AppLocalization.string("Gebouw", language: preferences.language)) {
                     buildingSummary(building, market: market)
                 }
             }
@@ -548,9 +554,9 @@ struct EntityDetails: View {
                     guard let id = animal.id, id != 0, snapshot.schemaVersion >= 14 else {
                         return detailText("Not available", preferences)
                     }
-                    return preferences.language == .nl
-                        ? (position == nil ? "Binnen" : "Buiten")
-                        : (position == nil ? "Inside" : "Outside")
+                    let value = position == nil ? ("Binnen", "Inside") : ("Buiten", "Outside")
+                    return AppLocalization.pair(value.0, englishFallback: value.1,
+                                                language: preferences.language)
                 }()
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(detailText(DetailPresentation.animalType(animal), preferences)) \(animal.name) · \(location)")
@@ -615,7 +621,7 @@ struct EntityDetails: View {
                 GridRow {
                     Text(preferences.text("Naam"))
                     Text(preferences.text("Activiteit"))
-                    Text(preferences.language == .nl ? "Locatie" : "Location")
+                    Text(AppLocalization.string("Locatie", language: preferences.language))
                 }.font(.caption.bold()).foregroundStyle(.secondary)
                 Divider()
                 ForEach(workers) { person in
@@ -633,7 +639,7 @@ struct EntityDetails: View {
 
     private func farmLocation(_ person: WorkerView, building: BuildingView) -> String {
         if person.position == building.position && person.route.isEmpty {
-            return preferences.language == .nl ? "Bij de boerderij" : "At the farm"
+            return AppLocalization.string("Bij de boerderij", language: preferences.language)
         }
         return location(person)
     }
@@ -642,9 +648,9 @@ struct EntityDetails: View {
         Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 6) {
             GridRow {
                 Text("#")
-                Text(preferences.language == .nl ? "Verkoper" : "Seller")
-                Text(preferences.language == .nl ? "Product" : "Item")
-                Text(preferences.language == .nl ? "Prijs" : "Price")
+                Text(AppLocalization.string("Verkoper", language: preferences.language))
+                Text(AppLocalization.string("Product", language: preferences.language))
+                Text(AppLocalization.string("Prijs", language: preferences.language))
             }.font(.caption.bold()).foregroundStyle(.secondary)
             Divider()
             ForEach(market.stalls, id: \.index) { stall in
@@ -676,7 +682,7 @@ struct EntityDetails: View {
     }
     private func location(_ person: WorkerView) -> String {
         if let position = person.position {
-            return "\(preferences.language == .nl ? "Buiten" : "Outside") (\(position.x), \(position.y))"
+            return "\(AppLocalization.string("Buiten", language: preferences.language)) (\(position.x), \(position.y))"
         }
         if let id = person.insideBuildingID {
             if id == snapshot.castle.id { return snapshot.castle.name }

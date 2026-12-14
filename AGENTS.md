@@ -15,7 +15,7 @@ editing controls in the HTML mockup are for demonstration; they do not establish
 player-controlled simulation rules.
 
 **Current status: implementation in progress.** The repository has SwiftPM packages
-for `GameCore/` (simulation engine, contract v28), `Persistence/` (local SQLite3)
+for `GameCore/` (simulation engine, contract v33), `Persistence/` (local SQLite3)
 and `App/` (SwiftUI app with a SceneKit map), plus `scripts/build-app.sh`. The
 HTML mockup remains a browser reference/demo and does not persist edits. Risk
 levels follow D-417–D-425 (`roles/specs/risk-level.md`); thematic building names

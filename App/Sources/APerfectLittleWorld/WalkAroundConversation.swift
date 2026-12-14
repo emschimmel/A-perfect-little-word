@@ -34,14 +34,13 @@ struct WalkAroundConversationBackend {
         func feedback(language: Preferences.Language) -> String? {
             switch order {
             case .notRequested: return nil
-            case .applied: return language == .nl ? "Instructie uitgevoerd." : "Instruction applied."
+            case .applied: return AppLocalization.string("walk.order.applied", language: language)
             case .deferredUntilTomorrow:
-                return language == .nl ? "De werkopdracht is uitgesteld tot morgen om 07:00."
-                    : "The work instruction is deferred until tomorrow at 07:00."
+                return AppLocalization.string("walk.order.deferred", language: language)
             case let .alternative(reason, alternative): return "\(reason) · \(alternative)"
             case .rejected(let reason), .notSaved(let reason): return reason
             case .unavailable:
-                return language == .nl ? "Instructie niet beschikbaar." : "Instruction unavailable."
+                return AppLocalization.string("walk.order.unavailable", language: language)
             }
         }
     }
@@ -68,6 +67,7 @@ struct WalkAroundDialogueContext {
     let resident: WorkerView
     let visitorName: String
     let language: Preferences.Language
+    let replyLanguage: Preferences.Language
     let previousExchanges: [WalkAroundDialogue.Exchange]
 }
 
@@ -81,6 +81,7 @@ final class WalkAroundConversationSession: ObservableObject {
     let resident: WorkerView?
     let visitorName: String
     let language: Preferences.Language
+    let replyLanguage: Preferences.Language
     let backend: WalkAroundConversationBackend
     let provider: WalkAroundDialogueProvider?
     let onFinished: (WalkAroundConversationBackend.FinishResult) -> Void
@@ -100,11 +101,13 @@ final class WalkAroundConversationSession: ObservableObject {
         resident = snapshot.workers.first { $0.id == residentID }
         self.visitorName = visitorName
         self.language = language
+        replyLanguage = resident?.conversationLanguage.map(Preferences.Language.init) ?? language
         self.backend = backend
         self.provider = provider
         self.onFinished = onFinished
         let index = Int.random(in: 0..<WalkAroundDialogue.exampleCount)
-        examples = WalkAroundDialogue.exchanges(at: index, language: language) ?? []
+        examples = WalkAroundDialogue.exchanges(at: index, visitorLanguage: language,
+                                                 villagerLanguage: replyLanguage) ?? []
     }
 
     func begin() {
@@ -125,7 +128,8 @@ final class WalkAroundConversationSession: ObservableObject {
     private func next() async {
         guard phase == .active, let resident, exchanges.count < 5 else { loading = false; return }
         let context = WalkAroundDialogueContext(resident: resident, visitorName: visitorName,
-                                                language: language, previousExchanges: exchanges)
+                                                language: language, replyLanguage: replyLanguage,
+                                                previousExchanges: exchanges)
         let generated: WalkAroundDialogue.Exchange?
         if let provider {
             generated = try? await provider(context)
@@ -135,7 +139,14 @@ final class WalkAroundConversationSession: ObservableObject {
         // A delayed local model must not add messages after Bye or dismissal.
         guard phase == .active else { loading = false; return }
         let index = exchanges.count
-        if let exchange = generated ?? (examples.indices.contains(index) ? examples[index] : nil) {
+        let example = examples.indices.contains(index) ? examples[index] : nil
+        let exchange: WalkAroundDialogue.Exchange?
+        if resident.conversationLanguage != nil, let generated, let example {
+            exchange = .init(visitor: generated.visitor, villager: example.villager)
+        } else {
+            exchange = generated ?? example
+        }
+        if let exchange {
             exchanges.append(exchange)
         }
         loading = false
@@ -181,18 +192,18 @@ struct WalkAroundConversationView: View {
         self.isTelephone = isTelephone
     }
 
-    private func text(_ dutch: String, _ english: String) -> String {
-        session.language == .nl ? dutch : english
+    private func text(_ key: String) -> String {
+        AppLocalization.string(key, language: session.language)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(text("Gesprek", "Conversation"))
+            Text(text("Gesprek"))
                 .font(.title2.bold())
             if let resident = session.resident {
                 Text("\(session.visitorName) · \(resident.name)")
                     .font(.headline)
-                Text("\(text("Activiteit", "Activity")): \(resident.activityText)")
+                Text("\(text("Activiteit")): \(resident.activityText)")
                     .foregroundStyle(.secondary)
             }
 
@@ -205,8 +216,7 @@ struct WalkAroundConversationView: View {
                 HStack {
                     TelephoneIndoorPortrait(worker: current)
                         .frame(width: 92, height: 110)
-                    Text(text("Inwoner aan de telefoon (illustratie; kamer onbekend).",
-                              "Resident on the phone (illustration; room unknown)."))
+                    Text(text("Inwoner aan de telefoon (illustratie; kamer onbekend)."))
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -215,13 +225,11 @@ struct WalkAroundConversationView: View {
             case .ready:
                 ProgressView()
             case .unavailable:
-                Text(text("Gesprek niet beschikbaar: de inwoner ontbreekt of de tijd kon niet worden gepauzeerd.",
-                          "Conversation unavailable: the resident is missing or time could not be paused."))
-                Button(text("Sluit", "Close"), action: dismiss)
+                Text(text("Gesprek niet beschikbaar: de inwoner ontbreekt of de tijd kon niet worden gepauzeerd."))
+                Button(text("Sluit"), action: dismiss)
             case .active, .finished:
                 transcript
-                Text(text("Gesprekstekst voert geen acties uit; alleen gekozen instructies tellen.",
-                          "Conversation text cannot perform actions; only selected instructions count."))
+                Text(text("Gesprekstekst voert geen acties uit; alleen gekozen instructies tellen."))
                     .font(.caption).foregroundStyle(.secondary)
                 Text(preferences.localDialogueStatus)
                     .font(.caption).foregroundStyle(.secondary)
@@ -232,14 +240,14 @@ struct WalkAroundConversationView: View {
                             session.finish()
                         }
                         Spacer()
-                        Button(text("Verder praten", "Continue talking")) {
+                        Button(text("Verder praten")) {
                             session.requestNext()
                         }
                         .disabled(session.loading)
                     }
                 } else {
                     finishSummary
-                    Button(text("Sluit", "Close"), action: dismiss)
+                    Button(text("Sluit"), action: dismiss)
                 }
             }
         }
@@ -264,7 +272,7 @@ struct WalkAroundConversationView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(minHeight: 100, maxHeight: 260)
-        .accessibilityLabel(text("Gesprek", "Conversation"))
+        .accessibilityLabel(text("Gesprek"))
     }
 
     private var instructionControls: some View {
@@ -272,14 +280,13 @@ struct WalkAroundConversationView: View {
         let residentID = session.resident?.id ?? 0
         let availableWorkSkills = session.backend.capabilities.availableWorkSkills(residentID)
         return VStack(alignment: .leading, spacing: 8) {
-            Text(text("Instructies", "Instructions")).font(.headline)
-            Text(text("Een gekozen instructie wordt pas bij het sluiten doorgegeven.",
-                      "A selected instruction is submitted only when the conversation ends."))
+            Text(text("Instructies")).font(.headline)
+            Text(text("Een gekozen instructie wordt pas bij het sluiten doorgegeven."))
                 .font(.caption).foregroundStyle(.secondary)
             HStack {
-                Button(text("Ga naar huis", "Go home")) { session.order = .goHome }
+                Button(text("Ga naar huis")) { session.order = .goHome }
                     .disabled(!session.backend.capabilities.canGoHome(session.resident?.id ?? 0))
-                Menu(text("Ga werken als…", "Work as…")) {
+                Menu(text("Ga werken als…")) {
                     ForEach(Skill.allCases.filter { availableWorkSkills.contains($0) }, id: \.self) { skill in
                         Button("\(skillLabel(skill)) · \(skillLevelLabel(skill))") {
                             session.order = .work(skill: skill)
@@ -287,7 +294,7 @@ struct WalkAroundConversationView: View {
                     }
                 }
                 .disabled(session.resident == nil || availableWorkSkills.isEmpty)
-                Menu(text("Geef een voorwerp", "Give an item")) {
+                Menu(text("Geef een voorwerp")) {
                     ForEach(VisitorItemKind.allCases, id: \.self) { kind in
                         if let items = giftChoices[kind], let item = items.first {
                             Button("\(WalkCommerceText.item(kind, language: session.language)) × \(items.count)") {
@@ -299,18 +306,17 @@ struct WalkAroundConversationView: View {
                 .disabled(giftChoices.isEmpty)
             }
             if session.resident.map({ !session.backend.capabilities.canGoHome($0.id) }) ?? true {
-                Text(text("Alleen instructies die nu uitvoerbaar zijn, kunnen worden gekozen.",
-                          "Only instructions that can currently be performed can be selected."))
+                Text(text("Alleen instructies die nu uitvoerbaar zijn, kunnen worden gekozen."))
                     .font(.caption).foregroundStyle(.secondary)
             }
             if giftChoices.isEmpty {
-                Text(text("Geen voorwerpen beschikbaar om te geven.", "No items available to give."))
+                Text(text("Geen voorwerpen beschikbaar om te geven."))
                     .font(.caption).foregroundStyle(.secondary)
             }
             if let order = session.order {
                 HStack {
-                    Text("\(text("Geselecteerd", "Selected")): \(orderLabel(order))")
-                    Button(text("Wis", "Clear")) { session.order = nil }
+                    Text("\(text("Geselecteerd")): \(orderLabel(order))")
+                    Button(text("Wis")) { session.order = nil }
                 }
                 .font(.caption)
             }
@@ -321,26 +327,24 @@ struct WalkAroundConversationView: View {
         VStack(alignment: .leading, spacing: 6) {
             if let result = session.result {
                 Text(result.clockResumed
-                     ? text("Gesprek beëindigd; de tijd loopt weer.", "Conversation ended; time has resumed.")
-                     : text("Gesprek beëindigd; hervatten van de tijd is niet bevestigd.",
-                            "Conversation ended; resuming time was not confirmed."))
+                     ? text("Gesprek beëindigd; de tijd loopt weer.")
+                     : text("Gesprek beëindigd; hervatten van de tijd is niet bevestigd."))
                 switch result.order {
                 case .notRequested:
                     EmptyView()
                 case .applied:
-                    Text(text("Instructie uitgevoerd.", "Instruction applied."))
+                    Text(text("Instructie uitgevoerd."))
                 case .deferredUntilTomorrow:
-                    Text(text("De werkopdracht is uitgesteld tot morgen om 07:00.",
-                              "The work instruction is deferred until tomorrow at 07:00."))
+                    Text(text("De werkopdracht is uitgesteld tot morgen om 07:00."))
                 case let .alternative(reason, alternative):
-                    Text("\(text("Reden", "Reason")): \(reason)")
-                    Text("\(text("Alternatief", "Alternative")): \(alternative)")
+                    Text("\(text("Reden")): \(reason)")
+                    Text("\(text("Alternatief")): \(alternative)")
                 case let .rejected(reason):
-                    Text("\(text("Instructie geweigerd", "Instruction rejected")): \(reason)")
+                    Text("\(text("Instructie geweigerd")): \(reason)")
                 case let .notSaved(reason):
                     Text(reason).foregroundStyle(.red)
                 case .unavailable:
-                    Text(text("Instructie niet beschikbaar.", "Instruction unavailable."))
+                    Text(text("Instructie niet beschikbaar."))
                 }
             }
         }
@@ -348,47 +352,22 @@ struct WalkAroundConversationView: View {
 
     private func orderLabel(_ order: WalkAroundConversationBackend.Order) -> String {
         switch order {
-        case .goHome: return text("Ga naar huis", "Go home")
+        case .goHome: return text("Ga naar huis")
         case let .work(skill):
-            return "\(text("Werk", "Work")): \(skillLabel(skill)) · \(skillLevelLabel(skill))"
+            return "\(text("Werk")): \(skillLabel(skill)) · \(skillLevelLabel(skill))"
         case .giveItem(let itemID):
-            let label = text("Geef een voorwerp", "Give an item")
+            let label = text("Geef een voorwerp")
             guard let item = session.backend.giftItems().first(where: { $0.id == itemID }) else { return label }
             return "\(label): \(WalkCommerceText.item(item.kind, language: session.language))"
         }
     }
 
     private func skillLabel(_ skill: Skill) -> String {
-        // Reuse the app's local translations without constructing Preferences,
-        // which would read and write the user's defaults.
-        switch (skill, session.language) {
-        case (.woodWorking, .nl): return "Houtbewerking"
-        case (.ironWorking, .nl): return "IJzerbewerking"
-        case (.stoneWorking, .nl): return "Steenbewerking"
-        case (.buildingEfficiency, .nl): return "Bouwen"
-        case (.woodGathering, .nl): return "Hout verzamelen"
-        case (.ironGathering, .nl): return "IJzer verzamelen"
-        case (.stoneGathering, .nl): return "Steen verzamelen"
-        case (.hunting, .nl): return "Jagen"
-        case (.farming, .nl): return "Boeren"
-        case (.trading, .nl): return "Handelen"
-        case (.teaching, .nl): return "Lesgeven"
-        case (.woodWorking, .en): return "Woodworking"
-        case (.ironWorking, .en): return "Ironworking"
-        case (.stoneWorking, .en): return "Stoneworking"
-        case (.buildingEfficiency, .en): return "Building"
-        case (.woodGathering, .en): return "Wood gathering"
-        case (.ironGathering, .en): return "Iron gathering"
-        case (.stoneGathering, .en): return "Stone gathering"
-        case (.hunting, .en): return "Hunting"
-        case (.farming, .en): return "Farming"
-        case (.trading, .en): return "Trading"
-        case (.teaching, .en): return "Teaching"
-        }
+        AppLocalization.string(skill.rawValue, language: session.language)
     }
 
     private func skillLevelLabel(_ skill: Skill) -> String {
         let level = session.resident?.skills.first(where: { $0.skill == skill })?.level ?? 0
-        return text("Niveau \(level)", "Level \(level)")
+        return AppLocalization.format("walk.skillLevel", language: session.language, level)
     }
 }

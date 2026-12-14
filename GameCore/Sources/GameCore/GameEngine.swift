@@ -12,6 +12,11 @@ public enum AddCatError: Error, Equatable, Sendable {
 public final class GameEngine {
     public internal(set) var world: World
     var visitorActionRunning = false
+    private struct ImmigrationLanguageOptions {
+        let available: [String]
+        let selected: String
+    }
+    private var immigrationLanguageOptions: ImmigrationLanguageOptions?
 
     public init(world: World) {
         self.world = world
@@ -64,6 +69,34 @@ public final class GameEngine {
         return setImmigrationSchedulingEnabled(enabled)
     }
 
+    @discardableResult
+    public func setImmigrationLanguageOptions(available: [String], selected: String) -> Bool {
+        let normalized = Array(Set(available.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty })).sorted()
+        guard normalized.count > 1,
+              normalized.contains(where: { Self.baseLanguageCode($0) == Self.baseLanguageCode(selected) }) else {
+            return false
+        }
+        immigrationLanguageOptions = ImmigrationLanguageOptions(available: normalized, selected: selected)
+        return true
+    }
+
+    func randomImmigrantLanguage(using rng: inout SplitMix64) -> String? {
+        guard let options = immigrationLanguageOptions else { return nil }
+        let selectedBase = Self.baseLanguageCode(options.selected)
+        let candidates = options.available.filter { Self.baseLanguageCode($0) != selectedBase }
+        guard !candidates.isEmpty else { return nil }
+        return candidates[Int.random(in: candidates.indices, using: &rng)]
+    }
+
+    private static func baseLanguageCode(_ identifier: String) -> String {
+        identifier.replacingOccurrences(of: "_", with: "-")
+            .split(separator: "-", maxSplits: 1)
+            .first
+            .map(String.init)?
+            .lowercased() ?? identifier.lowercased()
+    }
+
     /// Set a D-417 risk step. Invalid values and unknown houses are rejected.
     @discardableResult
     public func setGeneralRisk(_ level: Int) -> Bool {
@@ -94,6 +127,7 @@ public final class GameEngine {
             remaining -= 1
             advanceVisitorCraftingMinute()
             advanceCastleBridge()
+            advanceDivineCraftMinute()
             if world.minute >= Balance.firstWeatherChangeMinute &&
                (world.minute - Balance.firstWeatherChangeMinute) % Balance.weatherChangeMinutes == 0 {
                 applyWinterSlips()
@@ -175,6 +209,10 @@ public final class GameEngine {
             } else if world.minute == Balance.breakfastMinute {
                 meal(isBreakfast: true, queenAlreadyFed: true)
                 if !world.gameOver {
+                    for i in world.people.indices where world.people[i].divineSleeping == true &&
+                        world.people[i].position == nil && world.people[i].journey == nil {
+                        world.people[i].divineSleeping = nil
+                    }
                     prepareFirstMarket()
                     assignJobs()
                     planMorningFoodWages()
@@ -270,6 +308,7 @@ public final class GameEngine {
         if !isBreakfast {
             for index in world.people.indices where !world.people[index].isDead &&
                 world.people[index].visitorReturningHome == true &&
+                world.people[index].divineSleeping != true &&
                 world.people[index].journey?.purpose == .home {
                 world.people[index].visitorDeferredDinnerDay = world.day
             }
@@ -277,6 +316,9 @@ public final class GameEngine {
         for houseIndex in world.houses.indices.sorted(by: { world.houses[$0].id < world.houses[$1].id }) {
             let residents = world.people.indices.filter {
                 !world.people[$0].isDead && world.people[$0].homeID == world.houses[houseIndex].id
+                    && world.people[$0].job?.divineCraft == nil
+                    && !(world.people[$0].divineSleeping == true &&
+                         (world.people[$0].position != nil || world.people[$0].journey != nil))
                     && (isBreakfast || world.people[$0].visitorDeferredDinnerDay != world.day)
             }.sorted { world.people[$0].id < world.people[$1].id }
             func portion(_ index: Int) -> Int {

@@ -259,7 +259,8 @@ struct ContentView: View {
             if let error = controller.persistenceError {
                 Text(error).foregroundStyle(.red).textSelection(.enabled)
             } else if let failure = controller.localizedFailure {
-                Text(preferences.language == .nl ? "Simulatie gestopt: \(failure)" : "Simulation stopped: \(failure)")
+                Text(AppLocalization.format(
+                    "simulation.stopped", language: preferences.language, failure))
                     .foregroundStyle(.red)
             } else if snapshot.isGameOver {
                 Text(preferences.text("Spel afgelopen")).foregroundStyle(.red)
@@ -500,7 +501,7 @@ struct ContentView: View {
                     .overlay(alignment: .bottomLeading) {
                         Group {
                             if walk.isActive {
-                                WalkControls(walk: walk, dutch: preferences.language == .nl,
+                                WalkControls(walk: walk, language: preferences.language,
                                              zoom: $walkFieldOfView, exit: exitWalk,
                                              leaveBuilding: walk.leaveCastle)
                             } else {
@@ -539,7 +540,7 @@ struct ContentView: View {
                 if let room = walk.castleRoom {
                     WalkCastleInteriorLayer(snapshot: snapshot, style: visualStyle, room: room,
                                             fieldOfView: walkFieldOfView, walk: walk,
-                                            dutch: preferences.language == .nl,
+                                            language: preferences.language,
                                             selectResident: { id in
                                                 walkResidentSource = .castle(id: snapshot.castle.id, visitorRoom: room)
                                                 walkResidentSceneIsCurrent = nil
@@ -548,7 +549,7 @@ struct ContentView: View {
                                             inputEnabled: !hasPopup && !walkInteractionActive,
                                             openBridge: openBridgeFromLever)
                         .overlay(alignment: .bottomLeading) {
-                            WalkControls(walk: walk, dutch: preferences.language == .nl,
+                            WalkControls(walk: walk, language: preferences.language,
                                          zoom: $walkFieldOfView, exit: exitWalk,
                                          leaveBuilding: walk.leaveCastle)
                                 .padding(10)
@@ -561,7 +562,7 @@ struct ContentView: View {
                                        inputEnabled: !hasPopup && !walkInteractionActive)
                         .id("\(controller.gameGeneration)-\(marketID)")
                         .overlay(alignment: .bottomLeading) {
-                            WalkControls(walk: walk, dutch: preferences.language == .nl,
+                            WalkControls(walk: walk, language: preferences.language,
                                          zoom: $walkFieldOfView, exit: exitWalk,
                                          leaveBuilding: walk.leaveMarket)
                                 .padding(10)
@@ -573,7 +574,7 @@ struct ContentView: View {
                                          style: visualStyle,
                                          fieldOfView: walkFieldOfView,
                                          inputEnabled: !hasPopup && !walkInteractionActive,
-                                         dutch: preferences.language == .nl, walk: walk,
+                                         language: preferences.language, walk: walk,
                                          selectResident: { id, context, sceneIsCurrent in
                                              walkResidentSource = .building(context)
                                              walkResidentSceneIsCurrent = sceneIsCurrent
@@ -606,7 +607,7 @@ struct ContentView: View {
                                          leaveBuilding: { leaveWalkBuilding(expectedGeneration: walkGeneration) })
                         .id("\(controller.gameGeneration)-\(buildingID)")
                         .overlay(alignment: .bottomLeading) {
-                            WalkControls(walk: walk, dutch: preferences.language == .nl,
+                            WalkControls(walk: walk, language: preferences.language,
                                          zoom: $walkFieldOfView, exit: exitWalk,
                                          leaveBuilding: { leaveWalkBuilding(expectedGeneration: walkGeneration) })
                                 .padding(10)
@@ -875,9 +876,7 @@ struct ContentView: View {
                     snapshot.buildings.contains(where: { $0.id == id }) {
             walk.enterBuilding(id)
         } else {
-            walk.showNotice(preferences.language == .nl
-                ? "Voor dit gebouw ontbreken nog echte kamerlocaties voor navigatie."
-                : "Snapshot-backed room locations are not available for this building yet.")
+            walk.showNotice(AppLocalization.string("Voor dit gebouw ontbreken nog echte kamerlocaties voor navigatie.", language: preferences.language))
         }
     }
 
@@ -916,7 +915,7 @@ struct ContentView: View {
                         }
                         .buttonStyle(.plain)
                         .disabled(!controller.canRenameVillage || snapshot.villageName == nil)
-                        .help(preferences.language == .nl ? "Dorpsnaam wijzigen" : "Rename village")
+                        .help(AppLocalization.string("Dorpsnaam wijzigen", language: preferences.language))
                     }
                 }
             if editingVillage, let villageError {
@@ -1177,7 +1176,7 @@ struct ContentView: View {
     }
 
     private func mapText(_ dutch: String, _ english: String) -> String {
-        preferences.language == .nl ? dutch : english
+        AppLocalization.pair(dutch, englishFallback: english, language: preferences.language)
     }
 
     private var villageStockStrip: some View {
@@ -1483,20 +1482,16 @@ struct ContentView: View {
         _ failure: WalkResidentInstructionFailure,
         language: Preferences.Language
     ) -> WalkAroundConversationBackend.OrderResult {
-        func text(_ nl: String, _ en: String) -> String { language == .nl ? nl : en }
+        func text(_ key: String) -> String { AppLocalization.string(key, language: language) }
         switch failure {
         case .contextChanged:
-            return .rejected(reason: text("Het gesprek of spel is veranderd.",
-                                          "The conversation or game changed."))
+            return .rejected(reason: text("Het gesprek of spel is veranderd."))
         case .unavailable:
-            return .rejected(reason: text("De opdracht kan nu niet worden opgeslagen.",
-                                          "The instruction cannot be saved right now."))
+            return .rejected(reason: text("De opdracht kan nu niet worden opgeslagen."))
         case .unsupportedSkill:
-            return .rejected(reason: text("Dit type werk is nog niet aangesloten.",
-                                          "This type of work is not connected yet."))
+            return .rejected(reason: text("Dit type werk is nog niet aangesloten."))
         case .saveFailed:
-            return .notSaved(reason: text("De opdracht is uitgevoerd, maar opslaan is mislukt. Probeer deze niet opnieuw.",
-                                          "The instruction was applied, but saving failed. Do not retry it."))
+            return .notSaved(reason: text("De opdracht is uitgevoerd, maar opslaan is mislukt. Probeer deze niet opnieuw."))
         case .home(let error):
             return .rejected(reason: residentHomeFailureText(error, language: language))
         case .gathering(let error):
@@ -1508,87 +1503,65 @@ struct ContentView: View {
 
     private func residentHomeFailureText(_ error: VisitorOrderError,
                                          language: Preferences.Language) -> String {
-        func text(_ nl: String, _ en: String) -> String { language == .nl ? nl : en }
+        func text(_ key: String) -> String { AppLocalization.string(key, language: language) }
         return switch error {
-        case .gameOver: text("Het spel is afgelopen.", "The game has ended.")
-        case .simulationFailed: text("De simulatie is gestopt door een fout.", "The simulation failed.")
-        case .residentNotFound, .residentDead: text("De inwoner is niet beschikbaar.", "The resident is unavailable.")
-        case .householdNotFound: text("Het huishouden ontbreekt.", "The household is missing.")
-        case .alreadyHome: text("De inwoner is al thuis.", "The resident is already home.")
-        case .alreadyReturningHome: text("De inwoner is al onderweg naar huis.", "The resident is already returning home.")
-        case .outsideSupportedTime: text("Deze opdracht kan op dit tijdstip niet worden uitgevoerd.",
-                                         "This instruction is unavailable at this time.")
-        case .unsupportedActivity: text("De huidige activiteit kan niet worden onderbroken.",
-                                        "The current activity cannot be interrupted.")
-        case .locationUnavailable: text("De huidige locatie is niet beschikbaar.",
-                                        "The current location is unavailable.")
-        case .homeUnreachable: text("De woning is niet bereikbaar.", "The home is unreachable.")
-        case .cannotReachHomeBeforeMidnight: text("De inwoner kan voor middernacht niet thuiskomen.",
-                                                  "The resident cannot get home before midnight.")
-        case .interruptionFailed: text("De huidige opdracht kon niet veilig worden onderbroken.",
-                                       "The current task could not be interrupted safely.")
-        case .invalidCraftReservation: text("De gereserveerde grondstoffen voor het ambacht kloppen niet.",
-                                            "The reserved crafting materials are inconsistent.")
+        case .gameOver: text("Het spel is afgelopen.")
+        case .simulationFailed: text("De simulatie is gestopt door een fout.")
+        case .residentNotFound, .residentDead: text("De inwoner is niet beschikbaar.")
+        case .householdNotFound: text("Het huishouden ontbreekt.")
+        case .alreadyHome: text("De inwoner is al thuis.")
+        case .alreadyReturningHome: text("De inwoner is al onderweg naar huis.")
+        case .outsideSupportedTime: text("Deze opdracht kan op dit tijdstip niet worden uitgevoerd.")
+        case .unsupportedActivity: text("De huidige activiteit kan niet worden onderbroken.")
+        case .locationUnavailable: text("De huidige locatie is niet beschikbaar.")
+        case .homeUnreachable: text("De woning is niet bereikbaar.")
+        case .cannotReachHomeBeforeMidnight: text("De inwoner kan voor middernacht niet thuiskomen.")
+        case .interruptionFailed: text("De huidige opdracht kon niet veilig worden onderbroken.")
+        case .invalidCraftReservation: text("De gereserveerde grondstoffen voor het ambacht kloppen niet.")
         }
     }
 
     private func residentGatheringFailureText(_ error: ResidentGatheringInstructionError,
                                                language: Preferences.Language) -> String {
-        func text(_ nl: String, _ en: String) -> String { language == .nl ? nl : en }
+        func text(_ key: String) -> String { AppLocalization.string(key, language: language) }
         return switch error {
-        case .gameOver: text("Het spel is afgelopen.", "The game has ended.")
-        case .simulationFailed: text("De simulatie is gestopt door een fout.", "The simulation failed.")
-        case .residentNotFound, .residentDead: text("De inwoner is niet beschikbaar.", "The resident is unavailable.")
-        case .notAdult: text("Alleen volwassenen kunnen werken.", "Only adults can work.")
-        case .householdNotFound: text("Het huishouden ontbreekt.", "The household is missing.")
-        case .outsideSupportedTime: text("Deze werkopdracht is op dit tijdstip niet beschikbaar.",
-                                         "This work instruction is unavailable at this time.")
-        case .insufficientSkill: text("De inwoner heeft niet genoeg vaardigheid voor dit werk.",
-                                      "The resident does not have enough skill for this work.")
-        case .ineligible: text("De inwoner komt niet in aanmerking voor deze opdracht.",
-                               "The resident is not eligible for this instruction.")
-        case .noWorkplace: text("Er is geen passende werkplek.", "There is no matching workplace.")
-        case .workplaceFull: text("Alle passende werkplekken zijn vol.", "All matching workplaces are full.")
-        case .insufficientObjects: text("Er zijn niet genoeg bekende hulpbronnen.",
-                                        "There are not enough known resources.")
-        case .routeUnavailable: text("De hulpbron is niet op tijd bereikbaar.",
-                                     "The resource cannot be reached in time.")
-        case .unsupportedInterruption: text("De huidige activiteit kan nog niet worden onderbroken.",
-                                            "The current activity cannot be interrupted yet.")
-        case .invalidReservation: text("De gereserveerde materialen zijn ongeldig.",
-                                       "The reserved materials are invalid.")
-        case .alternativeNotImplemented: text("Dit werktype is nog niet aangesloten.",
-                                              "This type of work is not connected yet.")
+        case .gameOver: text("Het spel is afgelopen.")
+        case .simulationFailed: text("De simulatie is gestopt door een fout.")
+        case .residentNotFound, .residentDead: text("De inwoner is niet beschikbaar.")
+        case .notAdult: text("Alleen volwassenen kunnen werken.")
+        case .householdNotFound: text("Het huishouden ontbreekt.")
+        case .outsideSupportedTime: text("Deze werkopdracht is op dit tijdstip niet beschikbaar.")
+        case .insufficientSkill: text("De inwoner heeft niet genoeg vaardigheid voor dit werk.")
+        case .ineligible: text("De inwoner komt niet in aanmerking voor deze opdracht.")
+        case .noWorkplace: text("Er is geen passende werkplek.")
+        case .workplaceFull: text("Alle passende werkplekken zijn vol.")
+        case .insufficientObjects: text("Er zijn niet genoeg bekende hulpbronnen.")
+        case .routeUnavailable: text("De hulpbron is niet op tijd bereikbaar.")
+        case .unsupportedInterruption: text("De huidige activiteit kan nog niet worden onderbroken.")
+        case .invalidReservation: text("De gereserveerde materialen zijn ongeldig.")
+        case .alternativeNotImplemented: text("Dit werktype is nog niet aangesloten.")
         }
     }
 
     private func residentCraftingFailureText(_ error: ResidentGatheringInstructionError,
                                               language: Preferences.Language) -> String {
-        func text(_ nl: String, _ en: String) -> String { language == .nl ? nl : en }
+        func text(_ key: String) -> String { AppLocalization.string(key, language: language) }
         return switch error {
-        case .gameOver: text("Het spel is afgelopen.", "The game has ended.")
-        case .simulationFailed: text("De simulatie is gestopt door een fout.", "The simulation failed.")
-        case .residentNotFound, .residentDead: text("De inwoner is niet beschikbaar.", "The resident is unavailable.")
-        case .notAdult: text("Alleen volwassenen kunnen werken.", "Only adults can work.")
-        case .householdNotFound: text("Het huishouden ontbreekt.", "The household is missing.")
-        case .outsideSupportedTime: text("Deze werkopdracht is op dit tijdstip niet beschikbaar.",
-                                         "This work instruction is unavailable at this time.")
-        case .insufficientSkill: text("De inwoner heeft niet genoeg vaardigheid voor dit ambacht.",
-                                      "The resident does not have enough skill for this craft.")
-        case .ineligible: text("Er zijn niet genoeg materialen voor dit ambacht.",
-                               "There are not enough materials for this craft.")
-        case .noWorkplace: text("Er is geen passende werkplek.", "There is no matching workplace.")
-        case .workplaceFull: text("Alle passende werkplekken zijn vol.", "All matching workplaces are full.")
-        case .insufficientObjects: text("Er zijn niet genoeg hulpbronnen.",
-                                        "There are not enough resources.")
-        case .routeUnavailable: text("De werkplek of woning is niet bereikbaar.",
-                                     "The workplace or home is unreachable.")
-        case .unsupportedInterruption: text("De huidige activiteit kan nog niet worden onderbroken.",
-                                            "The current activity cannot be interrupted yet.")
-        case .invalidReservation: text("De gereserveerde materialen zijn ongeldig.",
-                                       "The reserved materials are inconsistent.")
-        case .alternativeNotImplemented: text("De werkopdracht kan vandaag niet worden afgerond.",
-                                              "The work instruction cannot be completed today.")
+        case .gameOver: text("Het spel is afgelopen.")
+        case .simulationFailed: text("De simulatie is gestopt door een fout.")
+        case .residentNotFound, .residentDead: text("De inwoner is niet beschikbaar.")
+        case .notAdult: text("Alleen volwassenen kunnen werken.")
+        case .householdNotFound: text("Het huishouden ontbreekt.")
+        case .outsideSupportedTime: text("Deze werkopdracht is op dit tijdstip niet beschikbaar.")
+        case .insufficientSkill: text("De inwoner heeft niet genoeg vaardigheid voor dit ambacht.")
+        case .ineligible: text("Er zijn niet genoeg materialen voor dit ambacht.")
+        case .noWorkplace: text("Er is geen passende werkplek.")
+        case .workplaceFull: text("Alle passende werkplekken zijn vol.")
+        case .insufficientObjects: text("Er zijn niet genoeg hulpbronnen.")
+        case .routeUnavailable: text("De werkplek of woning is niet bereikbaar.")
+        case .unsupportedInterruption: text("De huidige activiteit kan nog niet worden onderbroken.")
+        case .invalidReservation: text("ui.715fcaadd79a")
+        case .alternativeNotImplemented: text("De werkopdracht kan vandaag niet worden afgerond.")
         }
     }
 
@@ -1672,8 +1645,9 @@ private struct QueenStrictnessSlider: View {
             nl = "Zij kan geboortes afdwingen en bij gebrek aan geschikte plaats een kind laten doden."
             en = "She can force births and have a child killed when no suitable placement is available."
         }
-        let cumulative = preferences.language == .nl ? " Lagere niveaus blijven gelden." : " Lower levels still apply."
-        return (preferences.language == .nl ? nl : en) + (level == .friendly ? "" : cumulative)
+        let cumulative = AppLocalization.string(" Lagere niveaus blijven gelden.", language: preferences.language)
+        return AppLocalization.pair(nl, englishFallback: en, language: preferences.language)
+            + (level == .friendly ? "" : cumulative)
     }
 }
 
@@ -1778,8 +1752,9 @@ struct SettingsSheet: View {
                 GridRow {
                     Text(preferences.text("Taal"))
                     Picker(preferences.text("Taal"), selection: $preferences.language) {
-                        Text("Nederlands").tag(Preferences.Language.nl)
-                        Text("English").tag(Preferences.Language.en)
+                        ForEach(Preferences.Language.allCases) { language in
+                            Text(language.displayName).tag(language)
+                        }
                     }.labelsHidden().frame(width: 200, alignment: .leading)
                 }
             }
@@ -1828,11 +1803,10 @@ struct SettingsSheet: View {
     private func riskExplanation(value: Int, household: Bool) -> some View {
         let percent = Int((Double(value) / 6 * 100).rounded())
         let scope = household
-            ? (preferences.language == .nl ? "dit huishouden" : "this household")
-            : (preferences.language == .nl ? "het hele dorp" : "the whole village")
-        return Text(preferences.language == .nl
-                    ? "\(percent)% van het instelbare risiconiveau voor \(scope), geen kans op een gebeurtenis. Hoger risico stimuleert geboortes, maar vergroot de kans op voedseltekort. De strengheid bepaalt de weging."
-                    : "\(percent)% of the adjustable risk level for \(scope), not the probability of an event. Higher risk encourages births but increases the chance of food shortages. Strictness determines the weighting.")
+            ? (AppLocalization.string("dit huishouden", language: preferences.language))
+            : (AppLocalization.string("het hele dorp", language: preferences.language))
+        return Text(AppLocalization.format("risk.explanation",
+                                           language: preferences.language, percent, scope))
             .font(.caption).foregroundStyle(.secondary)
     }
 

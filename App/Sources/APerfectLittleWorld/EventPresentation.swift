@@ -58,10 +58,10 @@ enum EventPresentation {
                 return snapshot.buildings.first(where: { $0.id == id })?.type
             }
             if let currentType {
-                let label = preferences.language == .nl ? "Huidig gebouwtype" : "Current building type"
+                let label = AppLocalization.string("Huidig gebouwtype", language: preferences.language)
                 parts.append("\(label): \(preferences.text(currentType.rawValue))")
             } else {
-                let unknown = preferences.language == .nl ? "Gebouwtype onbekend" : "Building type unknown"
+                let unknown = AppLocalization.string("Gebouwtype onbekend", language: preferences.language)
                 parts.append(unknown)
             }
         }
@@ -69,6 +69,6 @@ enum EventPresentation {
     }
 
     static func locale(_ preferences: Preferences) -> Locale {
-        Locale(identifier: preferences.language == .nl ? "nl_NL" : "en_US")
+        Locale(identifier: preferences.language.rawValue)
     }
 }

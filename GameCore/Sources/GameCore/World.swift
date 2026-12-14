@@ -24,6 +24,9 @@ public struct World: Codable, Sendable {
         // D-531: suppress the automatic shopping errand on arrival after an
         // explicitly requested home journey. Optional for older saved worlds.
         var visitorReturningHome: Bool? = nil
+        // D-586: after an input shortage remain home until breakfast.
+        // Optional for worlds saved before divine work orders.
+        var divineSleeping: Bool? = nil
         // D-531: an interrupted resident may need a deferred evening meal;
         // nil in older saves.
         var visitorDeferredDinnerDay: Int? = nil
@@ -59,6 +62,8 @@ public struct World: Codable, Sendable {
         var familyTransferFromHomeID: ID? = nil // D-418: prevent immediate transfer loops.
         var pregnancyDueDay: Int? = nil // D-522; absent in older saves.
         var immigrantSibling: ImmigrantSiblingLink? = nil
+        var immigrantLanguage: String? = nil
+        var immigrationDay: Int? = nil
         var tools: [Tool] = []
     }
 
@@ -111,6 +116,8 @@ public struct World: Codable, Sendable {
         var appearance: BuildingAppearance? = nil
         var riskLevel: Int? = nil // D-417; nil in older saves means zero.
         var dinner: HouseholdDinner? = nil // Missing in older saves: do not reconstruct.
+        var immigrantLanguage: String? = nil
+        var immigrationDay: Int? = nil
     }
 
     struct Building: Codable, Sendable {
@@ -179,6 +186,14 @@ public struct World: Codable, Sendable {
         }
     }
 
+    // D-586/D-588: a craft order can span days and several 60-minute units.
+    // Optional on Job so older saved worlds remain decodable.
+    struct DivineCraft: Codable, Sendable {
+        var cutoff: Int
+        var completedUnits = 0
+        var minutesRemaining = 0
+    }
+
     struct Job: Codable, Sendable {
         var kind: WorkKind
         var buildingID: ID?
@@ -194,6 +209,9 @@ public struct World: Codable, Sendable {
         // D-584: distinguish a visitor-ordered craft from a full-day job.
         // Optional for saved worlds from before resident craft orders.
         var visitorCraftOrder: Bool? = nil
+        // Optional for saves from before level-zero divine gathering orders.
+        var visitorGatheringOrder: Bool? = nil
+        var divineCraft: DivineCraft? = nil
         var finished = false
         var returnMinute = Balance.dinnerMinute
         var farmWorkMinutes: Int? = nil
@@ -631,6 +649,8 @@ public struct World: Codable, Sendable {
         let activity: WorkerActivity
         if person.isDead {
             activity = .dead
+        } else if person.divineSleeping == true && person.position == nil && person.journey == nil {
+            activity = .sleeping
         } else if person.journey?.purpose == .shopping || (person.shoppedToday && person.journey?.purpose == .home) {
             activity = .buyingFood
         } else if let school = buildings.first(where: { $0.id == person.job?.buildingID && $0.type == .school }),
@@ -692,7 +712,15 @@ public struct World: Codable, Sendable {
             routeProgress: routeTiming.progress, routeStepMinutes: routeTiming.steps,
             isRouteDelayed: isDelayed, highestSkillLevel: highestSkillLevel,
             earnedToday: earnedToday, productionToday: productionToday,
-            dinnerLocation: dinnerLocation)
+            dinnerLocation: dinnerLocation,
+            conversationLanguage: activeImmigrantLanguage(person.immigrantLanguage,
+                                                           arrivalDay: person.immigrationDay))
+    }
+
+    func activeImmigrantLanguage(_ language: String?, arrivalDay: Int?) -> String? {
+        guard let language, let arrivalDay, day >= arrivalDay,
+              day - arrivalDay < Balance.immigrantLanguageDays else { return nil }
+        return language
     }
 
     /// Arrays are stable: workers and houses by name then ID; buildings by ID.
@@ -718,12 +746,15 @@ public struct World: Codable, Sendable {
                              ResourceAmount(resource: .iron, amount: house.iron),
                              ResourceAmount(resource: .stone, amount: house.stone),
                              ResourceAmount(resource: .luxury, amount: house.goods + house.nails + house.bricks + house.tools.count + (house.farmItems?.count ?? 0))]
-            return HouseView(id: house.id, name: house.name, level: house.level,
+            var view = HouseView(id: house.id, name: house.name, level: house.level,
                 capacity: Balance.houseCapacity(level: house.level), residentIDs: residentIDs,
                 residentNames: residentNames, householdBudget: house.budget,
                 inventory: inventory, taxPerDay: adultCount * Balance.starterHousingTaxPerAdult,
                 isStarving: starving, riskLevel: house.riskLevel ?? 0, effectiveRisk: effectiveRisk(for: house), position: house.position, appearance: house.appearance ?? appearance,
                 birthConsideration: birthConsideration(for: house))
+            view.immigrantLanguage = activeImmigrantLanguage(house.immigrantLanguage,
+                                                              arrivalDay: house.immigrationDay)
+            return view
         }.sorted { $0.name == $1.name ? $0.id < $1.id : $0.name < $1.name }
         var workerViews: [WorkerView] = []
         for person in people {
@@ -877,7 +908,7 @@ public struct World: Codable, Sendable {
             carriageRoute: carriageJourney.map { Array($0.points[max(0, $0.next - 1)...]) },
             carriageRouteProgress: carriageJourney == nil ? nil : carriageRouteTiming.progress,
             carriageRouteStepMinutes: carriageJourney == nil ? nil : carriageRouteTiming.steps)
-        return WorldSnapshot(schemaVersion: 32, villageName: villageName, queenGoodMood: queenGoodMood,
+        return WorldSnapshot(schemaVersion: 33, villageName: villageName, queenGoodMood: queenGoodMood,
             immigrationEnabled: immigrationNextArrivalDay != nil, generalRiskLevel: generalRiskLevel ?? 0, day: day,
             dayProgress: Double(minute) / Double(Balance.minutesPerDay), isPaused: false, speed: 1,
             season: seasonView, roads: StarterLayout.sorted(Set(roads)), squareCells: StarterLayout.sorted(Set(squareCells)), workers: workerViews, houses: houseViewsWithDailyData, buildings: buildingViews,

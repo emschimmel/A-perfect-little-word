@@ -54,10 +54,6 @@ extension ResidentGatheringInstruction {
 }
 
 extension GameEngine {
-    private var isDeferredOrderWindow: Bool {
-        world.minute > Balance.dinnerMinute
-    }
-
     func canInterruptUnstartedResidentWork(_ person: World.Person, job: World.Job) -> Bool {
         guard !person.workedToday, person.collectedToday == 0,
               person.schoolAttendedToday != true, person.carriedAmount == 0,
@@ -99,9 +95,6 @@ extension GameEngine {
     public func visitorGatheringWorkPreview(
         residentID: ID, task: ResidentGatheringInstruction
     ) -> Result<ResidentGatheringInstructionPlan, ResidentGatheringInstructionError> {
-        if isDeferredOrderWindow {
-            return deferredGatheringPlan(residentID: residentID, task: task)
-        }
         return residentGatheringPlan(residentID: residentID, task: task).map(\.publicPlan)
     }
 
@@ -115,17 +108,6 @@ extension GameEngine {
     public func visitorGatheringWork(
         residentID: ID, task: ResidentGatheringInstruction
     ) -> Result<ResidentGatheringInstructionPlan, ResidentGatheringInstructionError> {
-        if isDeferredOrderWindow {
-            switch deferredGatheringPlan(residentID: residentID, task: task) {
-            case .failure(let error): return .failure(error)
-            case .success(let plan):
-                guard let index = world.people.firstIndex(where: { $0.id == residentID }) else {
-                    return .failure(.residentNotFound)
-                }
-                world.people[index].visitorDeferredWork = task.kind
-                return .success(plan)
-            }
-        }
         switch residentGatheringPlan(residentID: residentID, task: task) {
         case .failure(let error): return .failure(error)
         case .success(let plan):
@@ -146,32 +128,8 @@ extension GameEngine {
         }
     }
 
-    /// Store a late order without interrupting the current day's work. It is
-    /// validated at 07:00 after ordinary job selection.
-    private func deferredGatheringPlan(
-        residentID: ID, task: ResidentGatheringInstruction
-    ) -> Result<ResidentGatheringInstructionPlan, ResidentGatheringInstructionError> {
-        guard !world.gameOver else { return .failure(.gameOver) }
-        guard world.failure == nil else { return .failure(.simulationFailed) }
-        guard let person = world.people.first(where: { $0.id == residentID }) else {
-            return .failure(.residentNotFound)
-        }
-        guard !person.isDead else { return .failure(.residentDead) }
-        guard person.kind == .adult else { return .failure(.notAdult) }
-        guard person.pregnancyDueDay == nil else { return .failure(.ineligible) }
-        guard world.houses.contains(where: { $0.id == person.homeID }) else {
-            return .failure(.householdNotFound)
-        }
-        guard skill(person, task.kind.skill) >= Balance.minimumWorkSkill else {
-            return .failure(.insufficientSkill)
-        }
-        return .success(.init(residentID: residentID, task: task, workplaceID: nil,
-                              returnedRawInput: 0, returnedNails: 0,
-                              deferredUntilTomorrow: true))
-    }
-
-    /// Called at 07:00 after normal job selection and travel have begun. If
-    /// the request is no longer viable, keep the autonomous assignment.
+    /// Apply orders already present in older saved worlds. New orders must not
+    /// defer: D-586 requires them to interrupt immediately.
     func applyDeferredResidentWorkOrders() {
         let craftOrders = world.people.compactMap { person -> (ID, World.WorkKind)? in
             guard let kind = person.visitorDeferredWork,
@@ -267,9 +225,9 @@ extension GameEngine {
         guard let i = world.people.firstIndex(where: { $0.id == residentID }) else { return .failure(.residentNotFound) }
         let person = world.people[i]
         guard !person.isDead else { return .failure(.residentDead) }
-        guard person.kind == .adult else { return .failure(.notAdult) }
-        guard person.pregnancyDueDay == nil else { return .failure(.ineligible) }
         guard let h = world.houses.firstIndex(where: { $0.id == person.homeID }) else { return .failure(.householdNotFound) }
+        // TODO(implementation): D-586 orders must also run outside the ordinary
+        // work window, including through midnight; do not silently defer them.
         guard world.minute >= Balance.workStartMinute,
               world.minute < Balance.dinnerMinute else {
             return .failure(.outsideSupportedTime)
@@ -277,6 +235,9 @@ extension GameEngine {
         let house = world.houses[h]
         let kind = task.kind
         let old = replacingAutonomousAssignment ? nil : person.job
+        // The legacy refund path cannot settle a partially completed divine
+        // craft order. Reject rather than discard its earned output.
+        if old?.divineCraft != nil { return .failure(.unsupportedInterruption) }
         let compatibleGatheringOutput: Bool = {
             guard person.workedToday, person.collectedToday > 0,
                   person.collectedToday < Balance.objectsPerWorkday,
@@ -338,7 +299,7 @@ extension GameEngine {
                   !house.nails.addingReportingOverflow(nails).overflow else { return .failure(.invalidReservation) }
         }
         let level = skill(person, kind.skill)
-        guard level >= Balance.minimumWorkSkill else { return .failure(.insufficientSkill) }
+        guard level >= 0 else { return .failure(.insufficientSkill) }
         guard let objectKind = kind.objectKind else { return .failure(.alternativeNotImplemented) }
         let objects = world.gatherables.filter { $0.kind == objectKind && person.knownObjects.contains($0.id) }
             .sorted { $0.id < $1.id }
@@ -422,9 +383,10 @@ extension GameEngine {
                isGathering || person.tools.contains(where: { $0.kind == tool }) || house.tools.contains(tool) {
                 return .failure(.unsupportedInterruption)
             }
+            var job = World.Job(kind: kind, buildingID: building?.id, skill: level)
+            job.visitorGatheringOrder = true
             return .success(ResidentGatheringPlan(publicPlan: plan, personIndex: i, houseIndex: h,
-                                                   job: World.Job(kind: kind, buildingID: building?.id, skill: level),
-                                                   journey: journey, start: start))
+                                                   job: job, journey: journey, start: start))
         }
         return .failure(.routeUnavailable)
     }

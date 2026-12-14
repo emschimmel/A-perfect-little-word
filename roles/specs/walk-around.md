@@ -56,6 +56,11 @@ tracked in `../shared/v1-build-plan.md`.
 - Conversations pause the simulation and end after five exchanges or Bye.
   Closing always resumes time, even if it was paused before the conversation
   (D-532/D-533).
+- For an original member of an immigrant household, the resident's replies use
+  the household's assigned language during its first 180 days; the visitor
+  continues using the selected UI language. This applies identically to
+  telephone and in-person conversations (D-589). Later-born or adopted
+  residents are not assigned that language.
 - Local dialogue text cannot issue game actions. Only a selected instruction
   is sent to the engine, after the conversation closes and time resumes
   (D-531/D-534).

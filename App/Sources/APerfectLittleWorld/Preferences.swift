@@ -5,7 +5,24 @@ import Persistence
 
 @MainActor
 final class Preferences: ObservableObject {
-    enum Language: String, CaseIterable { case nl, en }
+    struct Language: Hashable, Identifiable {
+        let rawValue: String
+        var id: String { rawValue }
+        var isDutch: Bool { rawValue.split(separator: "-").first == "nl" }
+
+        static let nl = Language("nl")
+        static let en = Language("en")
+        static var allCases: [Language] { AppLocalization.availableLanguages }
+
+        init(_ rawValue: String) {
+            self.rawValue = rawValue
+        }
+
+        var displayName: String {
+            let value = AppLocalization.string("language.name", language: self)
+            return value == "language.name" ? rawValue : value
+        }
+    }
     enum VisitorSex: String, CaseIterable { case female, male }
     enum VisitorSkin: String, CaseIterable { case light, medium, dark }
     enum VisitorHair: String, CaseIterable { case blond, brown, black, red, grey }
@@ -39,7 +56,7 @@ final class Preferences: ObservableObject {
         didSet { defaults.set(localDialogueModel, forKey: "localDialogueModel") }
     }
     @Published var localDialogueDiagnostic = ""
-    var nameLanguage: NameLanguage { language == .nl ? .dutch : .english }
+    var nameLanguage: NameLanguage { language.isDutch ? .dutch : .english }
     var visitorProfile: Persistence.VisitorProfile {
         Persistence.VisitorProfile(name: visitorName, sex: visitorSex.rawValue,
                                    skin: visitorSkin.rawValue, hair: visitorHair.rawValue,
@@ -51,7 +68,15 @@ final class Preferences: ObservableObject {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         let preferred = Locale.preferredLanguages.first?.lowercased() ?? "en"
-        language = Language(rawValue: defaults.string(forKey: "language") ?? "") ?? (preferred.hasPrefix("nl") ? .nl : .en)
+        let availableLanguages = Language.allCases
+        let savedLanguage = defaults.string(forKey: "language")
+            .flatMap { saved in availableLanguages.first { $0.rawValue == saved } }
+        let preferredLanguage = preferred.split(separator: "-").first.map(String.init)
+            .flatMap { code in availableLanguages.first { $0.rawValue == code } }
+        language = savedLanguage ?? preferredLanguage
+            ?? availableLanguages.first { $0.rawValue == "en" }
+            ?? availableLanguages.first
+            ?? .en
         let savedVisitorName = defaults.string(forKey: "visitorName") ?? ""
         visitorName = !savedVisitorName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && savedVisitorName.count <= 20
             ? savedVisitorName : "Alex"
@@ -202,7 +227,7 @@ final class Preferences: ObservableObject {
         if let onVisitorProfileChange {
             let saved = onVisitorProfileChange(visitorProfile)
             visitorProfileSaveError = saved ? nil :
-                (language == .nl ? "Bezoekersprofiel opslaan mislukt." : "Saving the visitor profile failed.")
+                (AppLocalization.string("Bezoekersprofiel opslaan mislukt.", language: language))
             return
         }
         writeLegacyVisitorProfile()
@@ -271,77 +296,11 @@ final class Preferences: ObservableObject {
         if resetVisitorProfile { persistVisitorProfileChange() }
     }
     func text(_ key: String) -> String {
-        let values = translations[key]
-        return language == .nl ? (values?.0 ?? key) : (values?.1 ?? humanize(key))
+        let localized = AppLocalization.string(key, language: language)
+        return localized == key ? humanize(key) : localized
     }
 }
 
 private func humanize(_ value: String) -> String {
     value.replacingOccurrences(of: "([a-z])([A-Z])", with: "$1 $2", options: .regularExpression).capitalized
 }
-
-private let translations: [String: (String, String)] = [
-    "Kaart": ("Kaart", "Map"), "Werkers": ("Werkers", "Workers"), "Huizen": ("Huizen", "Houses"), "Gebouwen": ("Gebouwen", "Buildings"), "Boerderijen": ("Boerderijen", "Farms"), "Kippenhokken": ("Kippenhokken", "Chicken coops"), "Grondstoffen": ("Grondstoffen", "Resources"), "Gebeurtenissen": ("Gebeurtenissen", "Events"),
-    "Dag": ("Dag", "Day"), "Tijd": ("Tijd", "Time"), "Ernst": ("Ernst", "Severity"), "Gebeurtenis": ("Gebeurtenis", "Event"), "Details": ("Details", "Details"), "Alle": ("Alle", "All"), "Naam": ("Naam", "Name"), "Geslacht": ("Geslacht", "Sex"), "Leeftijd": ("Leeftijd", "Age"), "Soort": ("Soort", "Kind"), "Activiteit": ("Activiteit", "Activity"), "Vaardigheden": ("Vaardigheden", "Skills"), "Woont in": ("Woont in", "Lives in"), "Werkt in": ("Werkt in", "Works in"),
-    "Plek": ("Plek", "Capacity"), "Voorraad": ("Voorraad", "Stock"), "Budget": ("Budget", "Budget"), "Bewoners": ("Bewoners", "Residents"), "Katten": ("Katten", "Cats"), "Type": ("Type", "Type"), "Level": ("Level", "Level"), "Duur": ("Duur", "Duration"), "Status": ("Status", "Status"), "Grondstof": ("Grondstof", "Resource"), "Totale voorraad": ("Totale voorraad", "Total stock"), "Kasteel": ("Kasteel", "Castle"), "Uitgegeven": ("Uitgegeven", "Spent"), "Verdiend": ("Verdiend", "Earned"), "Eten koningin": ("Eten koningin", "Queen's food"), "munten": ("munten", "coins"),
-    "Opbrengst vandaag": ("Opbrengst vandaag", "Today's yield"), "Productie vandaag": ("Productie vandaag", "Produced today"),
-    "Instellingen": ("Instellingen", "Settings"), "Beeldstijl": ("Beeldstijl", "Visual style"), "Taal": ("Taal", "Language"), "Strengheid": ("Strengheid van de koningin", "Queen strictness"), "Gereed": ("Gereed", "Done"), "Verder": ("Verder", "Resume"), "Pauze": ("Pauze", "Pause"), "Snelheid": ("Snelheid", "Speed"), "Weergave": ("Weergave", "View"), "Stop": ("Stop", "Stop"), "Volgt": ("Volgt", "Following"), "voorbeelddata": ("voorbeelddata", "mock data"), "simulatie": ("simulatie", "simulation"), "Spel afgelopen": ("Spel afgelopen", "Game over"),
-    "Immigration": ("Immigratie", "Immigration"),
-    "Immigration brings a family every 30–45 in-game days.": ("Immigratie brengt elke 30–45 speldagen een gezin.", "Immigration brings a family every 30–45 in-game days."),
-    "immigrationArrival": ("Immigranten aangekomen", "Immigrant family arrived"),
-    "residents": ("Bewoners", "Residents"),
-    "Algemene instellingen": ("Algemene instellingen", "General settings"), "Spelinstellingen": ("Spelinstellingen", "Game settings"), "Speler": ("Speler", "Player"), "Meldingsinstellingen": ("Meldingsinstellingen", "Notification settings"),
-    "Nieuw spel": ("Nieuw spel", "New game"), "Nieuw spel…": ("Nieuw spel…", "New game…"), "Nieuw spel beginnen?": ("Nieuw spel beginnen?", "Start a new game?"), "Annuleer": ("Annuleer", "Cancel"), "Het huidige spel wordt bewaard als een apart spel.": ("Het huidige spel wordt bewaard als een apart spel.", "The current game will be saved separately."),
-    "Sluit": ("Sluit", "Close"), "Naam (maximaal 20 tekens)": ("Naam (maximaal 20 tekens)", "Name (maximum 20 characters)"), "Bewaar naam": ("Bewaar naam", "Save name"), "Muurkleur": ("Muurkleur", "Wall colour"), "Dakkleur": ("Dakkleur", "Roof colour"), "Thuis": ("Thuis", "Home"), "Werkplek": ("Werkplek", "Workplace"), "Volg op kaart": ("Volg op kaart", "Follow on map"),
-    "Dit object is niet meer beschikbaar.": ("Dit object is niet meer beschikbaar.", "This object is no longer available."), "Aanpassen is niet beschikbaar voor voorbeelddata.": ("Aanpassen is niet beschikbaar voor voorbeelddata.", "Editing is unavailable for mock data."), "— = niet beschikbaar in de huidige snapshot.": ("— = niet beschikbaar in de huidige snapshot.", "— = unavailable in the current snapshot."),
-    "Minimum ernst": ("Minimum ernst", "Minimum severity"), "Event type": ("Gebeurtenistype", "Event type"), "Notifications": ("Meldingen", "Notifications"), "Default": ("Standaard", "Default"), "No events": ("Geen gebeurtenissen", "No events"),
-    "low": ("Laag", "Low"), "normal": ("Normaal", "Normal"), "high": ("Hoog", "High"), "critical": ("Kritiek", "Critical"), "friendly": ("Vriendelijk", "Friendly"), "lessEasy": ("Minder makkelijk", "Less easy"), "medium": ("Gemiddeld", "Medium"), "moreStrict": ("Strenger", "More strict"), "strict": ("Streng", "Strict"), "veryStrict": ("Heel streng", "Very strict"), "extremelyStrict": ("Extreem streng", "Extremely strict"),
-    "summer": ("Zomer", "Summer"), "autumn": ("Herfst", "Autumn"), "winter": ("Winter", "Winter"), "spring": ("Lente", "Spring"),
-    "sunny": ("Zonnig", "Sunny"), "rain": ("Regen", "Rain"), "storm": ("Storm", "Storm"), "snow": ("Sneeuw", "Snow"), "heatwave": ("Hittegolf", "Heatwave"),
-    "male": ("Man", "Male"), "female": ("Vrouw", "Female"), "adult": ("Volwassene", "Adult"), "child": ("Kind", "Child"),
-    "gameOver": ("Spel afgelopen", "Game over"), "villagerDeath": ("Overlijden", "Villager death"), "queenIntervention": ("Ingrijpen koningin", "Queen intervention"), "starvationWarning": ("Hongerwaarschuwing", "Starvation warning"), "childAtRisk": ("Kind in gevaar", "Child at risk"), "buildingCollapse": ("Instorting gebouw", "Building collapse"), "homelessness": ("Dakloosheid", "Homelessness"), "birth": ("Geboorte", "Birth"), "adulthood": ("Volwassen geworden", "Adulthood"), "adoption": ("Adoptie", "Adoption"), "move": ("Verhuizing", "Move"), "starvationRecovery": ("Herstel van honger", "Starvation recovery"), "skillLevelUp": ("Vaardigheid verbeterd", "Skill level up"), "buildingCompleted": ("Gebouw voltooid", "Building completed"), "buildingUpgradeCompleted": ("Verbetering voltooid", "Upgrade completed"), "constructionAbandoned": ("Bouw afgebroken", "Construction abandoned"), "marketOpened": ("Markt geopend", "Market opened"), "gatheringChest": ("Schat gevonden", "Chest found"), "mouseFoodLoss": ("Muis eet voedsel", "Mouse food loss"), "catCatchesMouse": ("Kat vangt muis", "Cat catches mouse"), "mouseAppearsOrDies": ("Muis verschenen of gestorven", "Mouse appeared or died"), "buildingWorkStarted": ("Bouw begonnen", "Building work started"), "marketTrade": ("Markthandel", "Market trade"), "jobOrStudyAssignment": ("Werk of studie toegewezen", "Work or study assigned"), "catAssignedOrRehomed": ("Kat toegewezen of verhuisd", "Cat assigned or rehomed"), "coopLifecycle": ("Kippenhok", "Coop lifecycle"), "slippedOnIce": ("Uitgegleden", "Slipped on ice"),
-    "De naam mag niet leeg zijn.": ("De naam mag niet leeg zijn.", "The name cannot be empty."), "De naam mag maximaal 20 tekens bevatten.": ("De naam mag maximaal 20 tekens bevatten.", "The name cannot exceed 20 characters."), "Aanpassen is niet beschikbaar.": ("Aanpassen is niet beschikbaar.", "Editing is unavailable."), "De wijziging is niet geaccepteerd.": ("De wijziging is niet geaccepteerd.", "The change was rejected."),
-    "Troonzaal": ("Troonzaal", "Throne room"), "Keuken": ("Keuken", "Kitchen"), "Eetzaal": ("Eetzaal", "Dining hall"), "Balkon": ("Balkon", "Balcony"), "Kerker": ("Kerker", "Dungeon"), "Schatkamer": ("Schatkamer", "Treasury"), "Slaapkamer": ("Slaapkamer", "Bedroom"), "Personeelsruimte": ("Personeelsruimte", "Staff quarters"), "Trap": ("Trap", "Stairs"), "Deur": ("Deur", "Door"), "Klik op een deur of trap, of kies hieronder:": ("Klik op een deur of trap, of kies hieronder:", "Click a door or stairs, or choose below:"),
-    "Schatkisten": ("Schatkisten", "Treasure chests"), "Totale inkomsten": ("Totale inkomsten", "Total earnings"),
-    "Realistisch": ("Realistisch", "Realistic"), "Deze kleur kan niet worden gebruikt.": ("Deze kleur kan niet worden gebruikt.", "This colour cannot be used."), "Dit gebouw is niet meer beschikbaar.": ("Dit gebouw is niet meer beschikbaar.", "This building is no longer available."),
-    "gatheringWood": ("Hout verzamelen", "Gathering wood"), "gatheringIron": ("IJzer verzamelen", "Gathering iron"), "gatheringStone": ("Steen verzamelen", "Gathering stone"), "craftingWood": ("Hout bewerken", "Crafting wood"), "craftingIron": ("IJzer bewerken", "Crafting iron"), "craftingStone": ("Steen bewerken", "Crafting stone"), "building": ("Bouwen", "Building"), "upgrading": ("Verbeteren", "Upgrading"), "studying": ("Studeren", "Studying"), "teaching": ("Lesgeven", "Teaching"), "playing": ("Spelen", "Playing"), "trading": ("Handelen", "Trading"), "hunting": ("Jagen", "Hunting"), "farming": ("Boeren", "Farming"), "collectingEggs": ("Eieren verzamelen", "Collecting eggs"), "buyingFood": ("Voedsel kopen", "Buying food"), "sleeping": ("Slapen", "Sleeping"), "idle": ("Rust", "Idle"), "dead": ("Overleden", "Dead"), "active": ("Actief", "Active"), "underConstruction": ("In aanbouw", "Under construction"),
-    "wood": ("Hout", "Wood"), "iron": ("IJzer", "Iron"), "stone": ("Steen", "Stone"), "food": ("Voedsel", "Food"), "luxury": ("Luxe", "Luxury"), "woodWorking": ("Houtbewerking", "Woodworking"), "ironWorking": ("IJzerbewerking", "Ironworking"), "stoneWorking": ("Steenbewerking", "Stoneworking"), "buildingEfficiency": ("Bouwen", "Building"), "woodGathering": ("Hout verzamelen", "Wood gathering"), "ironGathering": ("IJzer verzamelen", "Iron gathering"), "stoneGathering": ("Steen verzamelen", "Stone gathering"),
-    "main": ("Kasteel", "Castle"), "school": ("School", "School"), "forge": ("Smidse", "Forge"), "stoneMasonry": ("Steenhouwerij", "Stone masonry"), "woodWorker": ("Houtbewerker", "Woodworker"), "farmPlants": ("Akker", "Plant farm"), "farmAnimals": ("Veeboerderij", "Animal farm"), "chickenCoop": ("Kippenhok", "Chicken coop"), "woodGathererOffice": ("Houtkantoor", "Wood gathering office"), "ironGathererOffice": ("IJzerkantoor", "Iron gathering office"), "stoneGathererOffice": ("Steenkantoor", "Stone gathering office"), "huntingOffice": ("Jachtkantoor", "Hunting office"), "market": ("Markt", "Market"), "starvation": ("Honger", "Starvation"), "parentless": ("Ouderloos", "Parentless"), "queen intervention": ("Ingrijpen koningin", "Queen intervention"),
-    "Hofnar": ("Hofnar", "Jester"), "At home": ("Thuis", "At home"), "At market": ("Op de markt", "At market"), "Visiting": ("Op bezoek", "Visiting"), "Travelling": ("Onderweg", "Travelling"), "Sleeping": ("Slaapt", "Sleeping"), "Eating": ("Eet", "Eating"), "Sitting on the throne": ("Zit op de troon", "Sitting on the throne"), "seller": ("Verkoper", "Seller"), "buyer": ("Koper", "Buyer"), "item": ("Product", "Item"), "quantity": ("Aantal", "Quantity"), "price": ("Prijs", "Price"), "workplace": ("Werkplek", "Workplace"), "activity": ("Activiteit", "Activity"), "queen": ("Koningin", "Queen"),
-    "Population": ("Inwoners", "Population"),
-    "Continue": ("Verder spelen", "Continue"), "View village": ("Bekijk dorp", "View village"),
-    "No saved games": ("Geen opgeslagen spellen", "No saved games"),
-    "Active game": ("Actief spel", "Active game"), "In progress": ("Bezig", "In progress"),
-    "Severity filter": ("Ernstfilter", "Severity filter"),
-    "More events may match": ("Laad meer gebeurtenissen om verder te zoeken.", "Load more events to search further."),
-    "house": ("Huis", "House"), "animal": ("Dier", "Animal"), "cat": ("Kat", "Cat"), "mouse": ("Muis", "Mouse"),
-    "egg": ("Ei", "Egg"), "mother": ("Moeder", "Mother"), "recipient": ("Ontvanger", "Recipient"),
-    "action": ("Actie", "Action"), "from": ("Van", "From"), "to": ("Naar", "To"), "fee": ("Kosten", "Fee"),
-    "buildingType": ("Gebouwtype", "Building type"),
-    "targetLevel": ("Doelniveau", "Target level"), "temperature": ("Temperatuur", "Temperature"),
-    "delayMinutes": ("Vertraging in minuten", "Delay in minutes"), "locationX": ("Locatie X", "Location X"),
-    "locationY": ("Locatie Y", "Location Y"), "x": ("X", "X"), "y": ("Y", "Y"),
-    "no adult": ("Geen volwassene", "No adult"),
-    "appeared": ("Verschenen", "Appeared"), "starved": ("Van honger gestorven", "Starved"),
-    "hatched": ("Uitgekomen", "Hatched"), "incubated": ("Uitgebroed", "Incubated"),
-    "added": ("Toegevoegd", "Added"), "removed": ("Verwijderd", "Removed"),
-    "laid": ("Gelegd", "Laid"), "collected": ("Opgehaald", "Collected"),
-    "forcedBirth": ("Geboorte afgedwongen", "Forced birth"), "protectFamilyTransfer": ("Gezin overgeplaatst", "Family transferred"),
-    "relocation": ("Verhuizing", "Relocation"), "death": ("Overlijden", "Death"), "study": ("Studie", "Study"),
-    "shovel": ("Schep", "Shovel"), "pencil": ("Potlood", "Pencil"), "pickaxe": ("Pikhouweel", "Pickaxe"), "gun": ("Geweer", "Gun"),
-    "fence": ("Hek", "Fence"), "grindingStone": ("Maalsteen", "Grinding stone"),
-    "plant": ("Planten verzamelen", "Gathering plants"), "farm": ("Boeren", "Farming"),
-    "craftWood": ("Hout bewerken", "Crafting wood"), "craftIron": ("IJzer bewerken", "Crafting iron"),
-    "craftStone": ("Steen bewerken", "Crafting stone"), "teacher": ("Leraar", "Teacher"),
-    "student": ("Leerling", "Student"), "builder": ("Bouwer", "Builder"), "errand": ("Boodschap", "Errand"),
-    "Saved games": ("Opgeslagen spellen", "Saved games"), "Load more": ("Meer laden", "Load more"), "Open": ("Open", "Open"), "Delete": ("Verwijder", "Delete"), "Recover": ("Herstel kopie", "Recover copy"), "Delete game?": ("Spel verwijderen?", "Delete game?"), "Recover game?": ("Spel herstellen?", "Recover game?"), "Recovery makes a new game from the latest valid backup; the original is preserved.": ("Herstel maakt een nieuw spel uit de nieuwste geldige backup; het origineel blijft behouden.", "Recovery makes a new game from the latest valid backup; the original is preserved."), "Created": ("Gemaakt", "Created"), "Last played": ("Laatst gespeeld", "Last played"),
-    "General risk": ("Algemeen risiconiveau", "General risk level"), "Household risk": ("Risico huishouden", "Household risk"), "Effective risk": ("Effectief risico", "Effective risk"), "Risk weights depend on queen strictness.": ("De weging hangt af van de strengheid van de koningin.", "The weights depend on the queen's strictness."),
-    "Speeltuin": ("Speeltuin", "Playground"), "Tuin": ("Tuin", "Garden"), "Kamer onbekend": ("Kamer onbekend", "Room unknown"), "Niet binnen": ("Niet binnen", "Away"),
-    "Leeshoek": ("Stille leeshoek", "Quiet reading corner"),
-    "Personen binnen worden op de begane grond getoond.": ("Personen binnen worden op de begane grond getoond.", "People inside are shown on the ground floor."),
-    "Bekijk interieur": ("Bekijk interieur", "View interior"),
-    "Begane grond": ("Begane grond", "Ground floor"), "Verdieping": ("Verdieping", "Floor"),
-    "Binnen": ("Binnen", "Inside"), "Niemand binnen": ("Niemand binnen", "No one inside"),
-    "Kamers en posities zijn illustratief; exacte kamerindeling is niet beschikbaar.": ("Kamers en posities zijn illustratief; exacte kamerindeling is niet beschikbaar.", "Rooms and positions are illustrative; exact room locations are unavailable."),
-    "subject": ("Persoon", "Person"), "cause": ("Oorzaak", "Cause"), "skill": ("Vaardigheid", "Skill"), "level": ("Niveau", "Level"), "amount": ("Aantal", "Amount"), "missedMeals": ("Gemiste maaltijden", "Missed meals")
-]

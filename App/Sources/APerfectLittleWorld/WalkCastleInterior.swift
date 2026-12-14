@@ -337,7 +337,7 @@ struct WalkInteriorBounds {
 struct WalkCastleOccupants: View {
     let snapshot: WorldSnapshot
     let room: CastleRoom
-    let dutch: Bool
+    let language: Preferences.Language
     let selectResident: (ID) -> Void
 
     private var workersInsideCastle: [WorkerView] {
@@ -357,35 +357,36 @@ struct WalkCastleOccupants: View {
         snapshot.castle.jester?.room == room
     }
 
-    private func text(_ nl: String, _ en: String) -> String { dutch ? nl : en }
+    private func text(_ key: String) -> String {
+        AppLocalization.string(key, language: language)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(text("Inwoners binnen", "Residents inside"))
+            Text(text("Inwoners binnen"))
                 .font(.headline)
             if workersInsideCastle.isEmpty && !queenIsHere && !jesterIsHere {
-                Text(text("Niemand aanwezig volgens de huidige momentopname.",
-                          "No occupants in the current snapshot."))
+                Text(text("Niemand aanwezig volgens de huidige momentopname."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
             if queenIsHere {
-                Label(snapshot.queen.name + " · " + text("in deze kamer", "in this room"),
+                Label(snapshot.queen.name + " · " + text("in deze kamer"),
                       systemImage: "crown.fill")
                     .font(.caption)
             }
             if jesterIsHere {
-                Label(text("Hofnar · in deze kamer", "Court jester · in this room"),
+                Label(text("Hofnar · in deze kamer"),
                       systemImage: "theatermasks.fill")
                     .font(.caption)
             }
             if CastleStaffPresentation.groomPlace(snapshot: snapshot) == .room(room) {
-                Label(text("Paardenverzorger · illustratief", "Horse groom · illustrative"),
+                Label(text("Paardenverzorger · illustratief"),
                       systemImage: "figure.equestrian.sports")
                     .font(.caption)
             }
             if !workersInsideCastle.isEmpty {
-                Text(text("Kamer onbekend in snapshot", "Room not provided by snapshot"))
+                Text(text("Kamer onbekend in snapshot"))
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                 ForEach(workersInsideCastle) { worker in
@@ -413,24 +414,25 @@ struct WalkCastleRoomNavigation: View {
     let room: CastleRoom
     let showingStable: Bool
     let showingCourtyard: Bool
-    let dutch: Bool
+    let language: Preferences.Language
     @EnvironmentObject private var preferences: Preferences
 
-    private func text(_ nl: String, _ en: String) -> String { dutch ? nl : en }
+    private func text(_ key: String) -> String {
+        AppLocalization.string(key, language: language)
+    }
     private var place: CastlePlace {
         if showingStable { return .stable }
         if showingCourtyard { return .courtyard }
         return .room(room)
     }
     private func title(_ place: CastlePlace) -> String {
-        preferences.text(CastleRooms.title(place, dutch: dutch))
+        preferences.text(CastleRooms.title(place, language: language))
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title(place)).font(.headline)
-            Text(text("Loop naar een zichtbare deur of trap om verder te gaan.",
-                      "Walk to a visible door or stairs to continue."))
+            Text(text("Loop naar een zichtbare deur of trap om verder te gaan."))
                 .font(.caption).foregroundStyle(.secondary)
         }
         .padding(10)
@@ -445,7 +447,7 @@ struct WalkCastleInteriorLayer: View {
     let room: CastleRoom
     let fieldOfView: Double
     @ObservedObject var walk: WalkModeState
-    let dutch: Bool
+    let language: Preferences.Language
     let selectResident: (ID) -> Void
     var inputEnabled = true
     var openBridge: () -> Void = {}
@@ -475,32 +477,34 @@ struct WalkCastleInteriorLayer: View {
         ZStack(alignment: .topLeading) {
             WalkCastleInteriorScene(snapshot: snapshot, style: style, room: room, showingStable: showingStable,
                                     showingCourtyard: showingCourtyard,
-                                    roomTitle: preferences.text(CastleRooms.title(place, dutch: dutch)),
+                                    roomTitle: preferences.text(CastleRooms.title(place, language: language)),
                                     fieldOfView: fieldOfView, walk: walk,
                                     inputEnabled: inputEnabled, openBridge: openBridge, navigatePlace: navigate)
                 .clipShape(RoundedRectangle(cornerRadius: 16))
             HStack(alignment: .top) {
                 if showingStable, let stable = snapshot.castle.stable {
-                    Text(dutch
-                         ? "\(stable.horses.count) paarden · Paardenverzorger: \(stable.keeper.location == .stable ? "stal" : "personeelsruimte")"
-                         : "\(stable.horses.count) horses · Horse groom: \(stable.keeper.location == .stable ? "stable" : "staff quarters")")
+                    let locationKey = stable.keeper.location == .stable
+                        ? "castle.stableKeeper.stable" : "castle.stableKeeper.staffQuarters"
+                    let location = AppLocalization.string(locationKey, language: preferences.language)
+                    Text(AppLocalization.format(
+                        "castle.stable.summary", language: preferences.language,
+                        stable.horses.count, location))
                         .font(.caption).padding(10)
                         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
                 } else if showingStable {
-                    Text(dutch ? "Stalgegevens ontbreken in deze oudere opslag."
-                         : "Stable data is unavailable in this older save.")
+                    Text(AppLocalization.string("Stalgegevens ontbreken in deze oudere opslag.", language: language))
                         .font(.caption).padding(10)
                         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
                 } else if showingCourtyard {
-                    Text(dutch ? "Binnenhof" : "Courtyard").font(.headline)
+                    Text(AppLocalization.string("Binnenhof", language: language)).font(.headline)
                         .padding(10).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
                 } else {
-                    WalkCastleOccupants(snapshot: snapshot, room: room, dutch: dutch,
+                    WalkCastleOccupants(snapshot: snapshot, room: room, language: language,
                                         selectResident: selectResident)
                 }
                 Spacer(minLength: 12)
                 WalkCastleRoomNavigation(room: room, showingStable: showingStable, showingCourtyard: showingCourtyard,
-                                         dutch: dutch)
+                                         language: language)
             }
             .onChange(of: room) { _, _ in showingStable = false; showingCourtyard = false }
             .padding(12)

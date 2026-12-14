@@ -13,7 +13,7 @@ effort, playable features or the whole game's completion**.
 | Checklist | Completed / total | Completed |
 |-----------|------------------:|----------:|
 | Royal carriage and stable | 2 / 9 | 22.2% |
-| Immigration | 5 / 8 | 62.5% |
+| Immigration | 5 / 9 | 55.6% |
 | Telephone booths | 1 / 6 | 16.7% |
 | Walk: requirements and foundations | 5 / 7 | 71.4% |
 | Walk: visitor identity and settings | 2 / 5 | 40.0% |
@@ -25,7 +25,7 @@ effort, playable features or the whole game's completion**.
 | Walk: animal and playground interactions | 2 / 7 | 28.6% |
 | Walk: integration, persistence and acceptance | 1 / 9 | 11.1% |
 | **Walk checklist subtotal** | **15 / 91** | **16.5%** |
-| **All four checklists** | **20 / 114** | **17.5%** |
+| **All four checklists** | **20 / 115** | **17.4%** |
 
 Several items at 0% have substantial partial implementation; see their 🟡
 statuses below. Recorded decisions count as completed checklist items, not as
@@ -54,7 +54,7 @@ launched in this round):**
 | 2 | Carriage | Queen visits, legacy-trip compatibility, market trips and road routing pass focused GameCore/App tests; running-window checks remain |
 | 2 | Stable | v27 supplies carriage and stable state; snapshot-driven stable and courtyard navigation have focused tests. Keeper hours are decided by D-552; running-window visual check remains. |
 | 3 | Telephone booths | Booths, selection, call lifecycle, outdoor phone pose done; indoor pose and stable placement open |
-| 3 | Immigration | Per-game switch, day-boundary arrivals, family/workplace placement and v28 contract implemented; focused tests and app build pass; full-suite and running-window checks remain |
+| 3 | Immigration | Per-game switch, day-boundary arrivals, family/workplace placement and v33 contract implemented. Immigrant language assignment, conversation responses and house flag are implemented; SwiftPM App build passes, running-window check remains |
 | 4 | Walk mode | Implemented: saved late gathering orders apply at 07:00; visitor movement uses resident pace across outdoor and supported interiors; gathering and 60-minute resident craft orders are wired through the conversation. Open: safe autonomous alternatives for impossible orders, other resident task types, several navigation items and live-app acceptance. |
 | 5 | Other bugs | Market task selection now permits starter adults with no trading skill; the seed-42 first-farm regression still fails because the queen receives no iron. Further progress needs the market-reserve decision below. |
 
@@ -141,8 +141,12 @@ save roots. Never delete or overwrite the user's games to prepare a review.
 - [ ] 🟡 Focused tests cover disabled/enabled schedules, intervals, family
   arrival, reload, game-specific schedules, siblings and deterministic replay.
   Death, save-failure and running-window acceptance remain.
-- [ ] 🟡 Update the v28 contract, mock, feasibility and QA; focused tests and
+- [ ] 🟡 Update the v33 contract, mock, feasibility and QA; focused tests and
   the release build pass. Visual and full-suite verification remain open.
+- [ ] 🟡 Assign and save an alternate bundled language at arrival; apply it to
+  original residents' phone and in-person replies for 180 days, excluding
+  later-born/adopted residents, and show the matching house flag. SwiftPM App
+  build passes; running-window verification remains.
 
 ### Telephone booths (D-547)
 
@@ -239,6 +243,14 @@ nog in het spel worden bekeken zonder bestaande spellen te overschrijven.
 
 - ⬜ Verify current UI changes in a running window and check save/reload through
   the app; do not overwrite existing app bundles or saves.
+
+### Centralized localization
+
+- 🟡 Centralize UI language lookup in SwiftPM resources and discover `.lproj`
+  folders automatically. Dutch, English, German, Spanish, Italian, French and
+  Japanese now each contain the full 597-key catalog; key sets and format
+  placeholders match, and the App package builds. Running-window checks for all
+  language choices remain.
 
 General overview:
 - 🟡 Functional checks of editing, actions, navigation and save/reload remain

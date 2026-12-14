@@ -64,14 +64,12 @@ extension GameEngine {
         let job: World.Job
         let start: GridPoint
         let journey: World.Journey?
+        let inputUnavailable: Bool
     }
 
     func residentCraftWorkPreview(
         residentID: ID, kind: World.WorkKind
     ) -> Result<ResidentCraftInstructionPlan, ResidentGatheringInstructionError> {
-        if world.minute > Balance.dinnerMinute {
-            return deferredCraftPlan(residentID: residentID, kind: kind)
-        }
         return craftOrder(residentID: residentID, kind: kind).map(\.plan)
     }
 
@@ -79,36 +77,7 @@ extension GameEngine {
     func residentCraftWork(
         residentID: ID, kind: World.WorkKind
     ) -> Result<ResidentCraftInstructionPlan, ResidentGatheringInstructionError> {
-        if world.minute > Balance.dinnerMinute {
-            switch deferredCraftPlan(residentID: residentID, kind: kind) {
-            case .failure(let error): return .failure(error)
-            case .success(let plan):
-                guard let i = world.people.firstIndex(where: { $0.id == residentID }) else {
-                    return .failure(.residentNotFound)
-                }
-                world.people[i].visitorDeferredWork = kind
-                return .success(plan)
-            }
-        }
         return executeCraftOrder(residentID: residentID, kind: kind)
-    }
-
-    private func deferredCraftPlan(
-        residentID: ID, kind: World.WorkKind
-    ) -> Result<ResidentCraftInstructionPlan, ResidentGatheringInstructionError> {
-        guard let task = ResidentCraftInstruction(kind: kind) else { return .failure(.ineligible) }
-        guard !world.gameOver else { return .failure(.gameOver) }
-        guard world.failure == nil else { return .failure(.simulationFailed) }
-        guard let person = world.people.first(where: { $0.id == residentID }) else {
-            return .failure(.residentNotFound)
-        }
-        guard !person.isDead else { return .failure(.residentDead) }
-        guard person.kind == .adult else { return .failure(.notAdult) }
-        guard person.pregnancyDueDay == nil else { return .failure(.ineligible) }
-        guard world.houses.contains(where: { $0.id == person.homeID }) else { return .failure(.householdNotFound) }
-        guard skill(person, kind.skill) >= Balance.minimumWorkSkill else { return .failure(.insufficientSkill) }
-        return .success(.init(residentID: residentID, task: task, workplaceID: nil,
-                              returnedRawInput: 0, returnedNails: 0, deferredUntilTomorrow: true))
     }
 
     @discardableResult
@@ -120,8 +89,13 @@ extension GameEngine {
         case .success(let order):
             world.houses[order.houseIndex] = order.house
             world.people[order.personIndex].job = order.job
-            world.people[order.personIndex].position = order.start
+            world.people[order.personIndex].position =
+                order.inputUnavailable && order.journey == nil ? nil : order.start
             world.people[order.personIndex].journey = order.journey
+            world.people[order.personIndex].divineSleeping = order.inputUnavailable ? true : nil
+            world.people[order.personIndex].visitorReturningHome =
+                order.inputUnavailable && order.journey != nil ? true : nil
+            world.people[order.personIndex].visitorDeferredDinnerDay = nil
             return .success(order.plan)
         }
     }
@@ -142,14 +116,9 @@ extension GameEngine {
         guard let i = world.people.firstIndex(where: { $0.id == residentID }) else { return .failure(.residentNotFound) }
         let person = world.people[i]
         guard !person.isDead else { return .failure(.residentDead) }
-        guard person.kind == .adult else { return .failure(.notAdult) }
-        guard person.pregnancyDueDay == nil else { return .failure(.ineligible) }
         guard let h = world.houses.firstIndex(where: { $0.id == person.homeID }) else { return .failure(.householdNotFound) }
-        guard world.minute >= Balance.workStartMinute, world.minute < Balance.dinnerMinute else {
-            return .failure(.outsideSupportedTime)
-        }
         let level = skill(person, kind.skill)
-        guard level >= Balance.minimumWorkSkill else { return .failure(.insufficientSkill) }
+        guard level >= 0 else { return .failure(.insufficientSkill) }
         guard !person.workedToday, person.collectedToday == 0,
               person.schoolAttendedToday != true, person.carriedAmount == 0, person.carriedResource == nil,
               person.carriedTools.isEmpty, person.carriedBricks == 0,
@@ -161,6 +130,9 @@ extension GameEngine {
             return .failure(.unsupportedInterruption)
         }
         let old = person.job
+        // A running divine craft has accumulated fractional production, which
+        // the older interruption/refund path cannot settle.
+        if old?.divineCraft != nil { return .failure(.unsupportedInterruption) }
         if let old, !old.finished,
            ![.craftWood, .craftIron, .craftStone].contains(old.kind), old.kind.objectKind == nil,
            !canInterruptUnstartedResidentWork(person, job: old) {
@@ -218,38 +190,50 @@ extension GameEngine {
             }.count < Balance.workerCapacity(level: building.level)
         }
         guard !available.isEmpty else { return .failure(.workplaceFull) }
-        var failure: ResidentGatheringInstructionError = .routeUnavailable
         for building in available {
-            guard let outward = route(start, building.position), let back = route(building.position, house.position)
+            guard let outward = route(start, building.position),
+                  let homeward = route(start, house.position),
+                  route(building.position, house.position) != nil
             else { continue }
-            let outwardTicks = Int(ceil(reverseMinutes + outward.minutes))
-            let backTicks = Int(ceil(back.minutes))
             let now = (world.day - 1) * Balance.minutesPerDay + world.minute
-            let delay = outwardTicks > 0 ? max(0, (person.slipDelayUntil ?? now) - now) : 0
-            guard world.minute + delay + outwardTicks + Balance.residentCraftTaskMinutes + backTicks <= Balance.dinnerMinute
-            else { failure = .alternativeNotImplemented; continue }
-            guard let output = WorkRules.output(.craft, effectiveSkill: level, buildingLevel: building.level,
+            // A level-zero divine crafter uses the level-one production rate;
+            // product eligibility and the resident's actual skill remain unchanged.
+            guard let output = WorkRules.output(.craft, effectiveSkill: max(level, Balance.minimumWorkSkill), buildingLevel: building.level,
                                                 mainBuildingLevel: world.mainLevel) else { continue }
-            let requiredNails = kind == .craftWood && level > Balance.woodworkingNailThreshold ? output : 0
+            let unitMinutes = Balance.residentCraftTaskMinutes
+            let fullDay = Balance.visitorCraftingBatchMinutes
+            let rawNeeded = (Balance.craftingInputPerWorker * unitMinutes + fullDay - 1) / fullDay
+            let requiredNails = kind == .craftWood && level > Balance.woodworkingNailThreshold
+                ? output * unitMinutes / fullDay : 0
+            let stock: Int
             switch kind {
-            case .craftWood:
-                guard house.wood - (upgradeRequirements(house)?.wood ?? 0) >= Balance.craftingInputPerWorker,
-                      house.nails >= requiredNails else { failure = .ineligible; continue }
-                house.wood -= Balance.craftingInputPerWorker
-                house.nails -= requiredNails
-            case .craftIron:
-                guard house.iron >= Balance.craftingInputPerWorker else { failure = .ineligible; continue }
-                house.iron -= Balance.craftingInputPerWorker
-            default:
-                guard house.stone >= Balance.craftingInputPerWorker else { failure = .ineligible; continue }
-                house.stone -= Balance.craftingInputPerWorker
+            case .craftWood: stock = house.wood
+            case .craftIron: stock = house.iron
+            default: stock = house.stone
+            }
+            let inputUnavailable = stock < rawNeeded || house.nails < requiredNails
+            if !inputUnavailable {
+                switch kind {
+                case .craftWood:
+                    house.wood -= rawNeeded
+                    house.nails -= requiredNails
+                case .craftIron:
+                    house.iron -= rawNeeded
+                default:
+                    house.stone -= rawNeeded
+                }
             }
             var job = World.Job(kind: kind, buildingID: building.id, skill: level)
             job.output = output
-            job.returnMinute = world.minute + delay + outwardTicks + Balance.residentCraftTaskMinutes
-            job.reservedCraftInput = Balance.craftingInputPerWorker
+            job.reservedCraftInput = inputUnavailable ? nil : rawNeeded
             job.visitorCraftOrder = true
-            if kind == .craftWood { job.reservedNails = requiredNails }
+            if inputUnavailable {
+                job.finished = true
+            } else {
+                job.divineCraft = .init(cutoff: now - world.minute + Balance.dinnerMinute +
+                    (world.minute >= Balance.dinnerMinute ? Balance.minutesPerDay : 0))
+                if kind == .craftWood { job.reservedNails = requiredNails }
+            }
             let needsBricks = (upgradeShortfall(world.houses[h])?.bricks ?? 0) > 0 &&
                 skill(person, .stoneWorking) >= Balance.brickCraftMinimumSkill
             // Product demand must not count the job being replaced as a
@@ -264,9 +248,11 @@ extension GameEngine {
                 guard let selected = planner.world.people[i].job else { return .failure(.ineligible) }
                 job = selected
             }
-            var journey = outward.points.count > 1 ? World.Journey(purpose: .workplace, points: outward.points) : nil
+            let path = inputUnavailable ? homeward : outward
+            let purpose: World.Journey.Purpose = inputUnavailable ? .home : .workplace
+            var journey = path.points.count > 1 ? World.Journey(purpose: purpose, points: path.points) : nil
             if let reversePrefix {
-                var reverse = World.Journey(purpose: .workplace, points: [reversePrefix] + outward.points)
+                var reverse = World.Journey(purpose: purpose, points: [reversePrefix] + path.points)
                 reverse.remainingOnEdge = reverseMinutes
                 journey = reverse
             }
@@ -274,8 +260,8 @@ extension GameEngine {
                                                      returnedRawInput: raw, returnedNails: nails,
                                                      deferredUntilTomorrow: false)
             return .success(.init(plan: plan, personIndex: i, houseIndex: h, house: house,
-                                  job: job, start: start, journey: journey))
+                                  job: job, start: start, journey: journey, inputUnavailable: inputUnavailable))
         }
-        return .failure(failure)
+        return .failure(.routeUnavailable)
     }
 }

@@ -128,7 +128,8 @@ struct SceneBuilder {
             winterActivityVignette(root, x: castleX + 10, z: castleZ + 7)
         }
         for house in snapshot.houses {
-            building(root, position: house.position, name: "house:\(house.id)", appearance: house.appearance, type: .house, light: sunlight)
+            building(root, position: house.position, name: "house:\(house.id)", appearance: house.appearance,
+                     type: .house, light: sunlight, buildingID: house.id)
         }
         for item in snapshot.buildings {
             building(root, position: item.position, name: "building:\(item.id)", appearance: item.appearance,
@@ -844,6 +845,63 @@ struct SceneBuilder {
         let themedIndex = type == .house ? (appearance.houseSkinIndex ?? appearance.layoutIndex) : appearance.layoutIndex
         themedDetails(group, type: type, index: themedIndex)
         professionSign(group, type: type)
+        if type == .house, let buildingID,
+           let language = snapshot.houses.first(where: { $0.id == buildingID })?.immigrantLanguage {
+            immigrantLanguageFlag(group, language: language)
+        }
+    }
+
+    private func immigrantLanguageFlag(_ group: SCNNode, language: String) {
+        let code = language.replacingOccurrences(of: "_", with: "-")
+            .split(separator: "-", maxSplits: 1).first.map(String.init)?.lowercased() ?? language.lowercased()
+        let x: Float = 0.49
+        let z: Float = 0.67
+        cylinder(group, 0.018, 0.5, x, 1.58, z, Palette.color("#79583e"))
+
+        func flag(_ color: String, xOffset: Float = 0, yOffset: Float = 0,
+                  width: CGFloat = 0.32, height: CGFloat = 0.22) {
+            box(group, width, height, 0.018, x + xOffset, 1.72 + yOffset, z,
+                Palette.color(color)).name = "immigrantLanguageFlag"
+        }
+        func horizontal(_ colors: [String]) {
+            for (index, color) in colors.enumerated() {
+                let stripeHeight: CGFloat = 0.22 / CGFloat(colors.count)
+                flag(color, yOffset: Float(0.11 - stripeHeight * (CGFloat(index) + 0.5)),
+                     height: stripeHeight)
+            }
+        }
+        func vertical(_ colors: [String]) {
+            for (index, color) in colors.enumerated() {
+                let stripeWidth: CGFloat = 0.32 / CGFloat(colors.count)
+                flag(color, xOffset: Float(-0.16 + stripeWidth * (CGFloat(index) + 0.5)),
+                     width: stripeWidth)
+            }
+        }
+
+        switch code {
+        case "nl": horizontal(["#ae1c28", "#ffffff", "#21468b"])
+        case "de": horizontal(["#111111", "#dd0000", "#ffce00"])
+        case "es": horizontal(["#aa151b", "#f1bf00", "#aa151b"])
+        case "fr": vertical(["#0055a4", "#ffffff", "#ef4135"])
+        case "it": vertical(["#009246", "#ffffff", "#ce2b37"])
+        case "ja":
+            flag("#ffffff")
+            let sun = SCNSphere(radius: 0.07)
+            sun.firstMaterial?.diffuse.contents = Palette.color("#bc002d")
+            let disk = SCNNode(geometry: sun)
+            disk.scale = SCNVector3(1, 1, 0.12)
+            disk.position = SCNVector3(x, 1.72, z + 0.025)
+            group.addChildNode(disk)
+        default:
+            vertical(["#4f74a3", "#ffffff", "#d5a843"])
+            let label = SCNText(string: String(code.prefix(2)).uppercased(), extrusionDepth: 0.002)
+            label.font = NSFont.systemFont(ofSize: 0.18, weight: .bold)
+            label.firstMaterial?.diffuse.contents = Palette.color("#222222")
+            let letters = SCNNode(geometry: label)
+            letters.scale = SCNVector3(0.55, 0.55, 0.55)
+            letters.position = SCNVector3(x - 0.07, 1.68, z + 0.025)
+            group.addChildNode(letters)
+        }
     }
 
     private func plantFarm(_ group: SCNNode, appearance: BuildingAppearance, farmType: FarmType?, light: Double) {

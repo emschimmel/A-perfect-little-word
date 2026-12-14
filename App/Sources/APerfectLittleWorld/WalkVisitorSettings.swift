@@ -23,8 +23,8 @@ extension Preferences {
 extension Preferences.VisitorSex {
     func label(_ language: Preferences.Language) -> String {
         switch self {
-        case .female: language == .nl ? "Vrouw" : "Female"
-        case .male: language == .nl ? "Man" : "Male"
+        case .female: AppLocalization.string("Vrouw", language: language)
+        case .male: AppLocalization.string("Man", language: language)
         }
     }
 }
@@ -32,9 +32,9 @@ extension Preferences.VisitorSex {
 extension Preferences.VisitorSkin {
     func label(_ language: Preferences.Language) -> String {
         switch self {
-        case .light: language == .nl ? "Licht" : "Light"
-        case .medium: language == .nl ? "Midden" : "Medium"
-        case .dark: language == .nl ? "Donker" : "Dark"
+        case .light: AppLocalization.string("Licht", language: language)
+        case .medium: AppLocalization.string("Midden", language: language)
+        case .dark: AppLocalization.string("Donker", language: language)
         }
     }
 }
@@ -43,10 +43,10 @@ extension Preferences.VisitorHair {
     func label(_ language: Preferences.Language) -> String {
         switch self {
         case .blond: "Blond"
-        case .brown: language == .nl ? "Bruin" : "Brown"
-        case .black: language == .nl ? "Zwart" : "Black"
-        case .red: language == .nl ? "Rood" : "Red"
-        case .grey: language == .nl ? "Grijs" : "Grey"
+        case .brown: AppLocalization.string("Bruin", language: language)
+        case .black: AppLocalization.string("Zwart", language: language)
+        case .red: AppLocalization.string("Rood", language: language)
+        case .grey: AppLocalization.string("Grijs", language: language)
         }
     }
 
@@ -64,11 +64,11 @@ extension Preferences.VisitorHair {
 extension Preferences.VisitorClothes {
     func label(_ language: Preferences.Language) -> String {
         switch self {
-        case .blue: language == .nl ? "Blauw" : "Blue"
-        case .green: language == .nl ? "Groen" : "Green"
-        case .red: language == .nl ? "Rood" : "Red"
-        case .purple: language == .nl ? "Paars" : "Purple"
-        case .brown: language == .nl ? "Bruin" : "Brown"
+        case .blue: AppLocalization.string("Blauw", language: language)
+        case .green: AppLocalization.string("Groen", language: language)
+        case .red: AppLocalization.string("Rood", language: language)
+        case .purple: AppLocalization.string("Paars", language: language)
+        case .brown: AppLocalization.string("Bruin", language: language)
         }
     }
 }
@@ -79,7 +79,7 @@ struct WalkVisitorSettings: View {
     @State private var invalidName = false
 
     private func local(_ nl: String, _ en: String) -> String {
-        preferences.language == .nl ? nl : en
+        AppLocalization.pair(nl, englishFallback: en, language: preferences.language)
     }
 
     var body: some View {

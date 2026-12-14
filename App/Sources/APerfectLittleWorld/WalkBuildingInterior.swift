@@ -9,7 +9,7 @@ struct WalkBuildingInterior: View {
     let style: VisualStyle
     let fieldOfView: Double
     let inputEnabled: Bool
-    let dutch: Bool
+    let language: Preferences.Language
     @ObservedObject var walk: WalkModeState
     let selectResident: (ID, WalkInteriorSceneContext, @escaping () -> Bool) -> Void
     let beginInteraction: () -> (WorldSnapshot, () -> Void)?
@@ -47,21 +47,19 @@ struct WalkBuildingInterior: View {
     var body: some View {
         WalkBuildingScene(snapshot: snapshot, buildingID: buildingID, isHouse: isHouse,
                           isSchool: isSchool, floor: floor, barn: barn, style: style,
-                          fieldOfView: fieldOfView, inputEnabled: inputEnabled, dutch: dutch,
+                          fieldOfView: fieldOfView, inputEnabled: inputEnabled, language: language,
                           appearance: preferences.walkInteractionAppearance,
                           craftingPresentationAvailable: craftingAvailable,
                           classroomTitle: { preferences.text($0) }, walk: walk,
                           unavailable: {
                               leaveBuilding()
-                              walk.showNotice(dutch ? "Geen vrije plek in dit gebouw."
-                                                    : "No free position in this building.")
+                              walk.showNotice(AppLocalization.string("Geen vrije plek in dit gebouw.", language: language))
                           },
                           select: select, beginInteraction: beginInteraction,
                           beginSchoolBell: beginSchoolBell)
             .overlay(alignment: .topLeading) {
                 if isHouse || isSchool {
-                    Text(dutch ? "Kamerindeling en plaatsen zijn illustratief."
-                               : "Room layout and occupant positions are illustrative.")
+                    Text(AppLocalization.string("Kamerindeling en plaatsen zijn illustratief.", language: language))
                         .font(.caption)
                         .padding(8)
                         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
@@ -98,22 +96,22 @@ struct WalkBuildingInterior: View {
     private func craftingPanel(for product: VisitorCraftingProduct) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(dutch ? "Werkbank" : "Workbench").font(.headline)
+                Text(AppLocalization.string("Werkbank", language: language)).font(.headline)
                 Spacer()
                 if currentCraft == nil {
-                    Button(dutch ? "Sluiten" : "Close") {
+                    Button(AppLocalization.string("Sluiten", language: language)) {
                         workbenchSelected = false
                         craftingMessage = nil
                     }
                 }
             }
             if let currentCraft {
-                Text(dutch
-                    ? "Bezig: \(currentCraft.elapsedWorkMinutes) / \(Balance.visitorCraftingBatchMinutes) minuten"
-                    : "Working: \(currentCraft.elapsedWorkMinutes) / \(Balance.visitorCraftingBatchMinutes) minutes")
+                Text(AppLocalization.format(
+                    "walk.crafting.progress", language: language,
+                    currentCraft.elapsedWorkMinutes, Balance.visitorCraftingBatchMinutes))
                     .font(.caption)
                     .monospacedDigit()
-                Button(dutch ? "Stop en ontvang deelopbrengst" : "Stop and collect partial output") {
+                Button(AppLocalization.string("Stop en ontvang deelopbrengst", language: language)) {
                     switch stopCrafting() {
                     case .success:
                         craftingMessage = nil
@@ -124,15 +122,17 @@ struct WalkBuildingInterior: View {
             } else {
                 let inputKind = product.inputKind
                 let inputCount = visitorInventory?.filter { $0.kind == inputKind }.count ?? 0
-                Text(dutch
-                    ? "Maak \(craftProductName(product, dutch: true)); nodig: 10 \(craftInputName(product, dutch: true))."
-                    : "Make \(craftProductName(product, dutch: false)); needs 10 \(craftInputName(product, dutch: false)).")
+                Text(AppLocalization.format(
+                    "walk.crafting.unavailable", language: language,
+                    craftProductName(product, language: language),
+                    craftInputName(product, language: language)))
                     .font(.caption)
                 if visitorInventory != nil && inputCount < 10 {
-                    Text(dutch ? "Verzamel eerst voldoende materiaal." : "Gather enough material first.")
+                    Text(AppLocalization.string("Verzamel eerst voldoende materiaal.", language: language))
                         .font(.caption)
                 }
-                Button(dutch ? "Start maken (\(inputCount) beschikbaar)" : "Start crafting (\(inputCount) available)") {
+                Button(AppLocalization.format(
+                    "walk.crafting.start", language: language, inputCount)) {
                     switch startCrafting(buildingID, product) {
                     case .success:
                         craftingMessage = nil
@@ -151,19 +151,19 @@ struct WalkBuildingInterior: View {
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
     }
 
-    private func craftProductName(_ product: VisitorCraftingProduct, dutch: Bool) -> String {
+    private func craftProductName(_ product: VisitorCraftingProduct, language: Preferences.Language) -> String {
         switch product {
-        case .woodDecoration: dutch ? "houten decoraties" : "wood decorations"
-        case .ironDecoration: dutch ? "ijzeren decoraties" : "iron decorations"
-        case .stoneDecoration: dutch ? "stenen decoraties" : "stone decorations"
+        case .woodDecoration: AppLocalization.string("houten decoraties", language: language)
+        case .ironDecoration: AppLocalization.string("ijzeren decoraties", language: language)
+        case .stoneDecoration: AppLocalization.string("stenen decoraties", language: language)
         }
     }
 
-    private func craftInputName(_ product: VisitorCraftingProduct, dutch: Bool) -> String {
+    private func craftInputName(_ product: VisitorCraftingProduct, language: Preferences.Language) -> String {
         switch product.inputKind {
-        case .wood: dutch ? "hout" : "wood"
-        case .iron: dutch ? "ijzer" : "iron"
-        case .stone: dutch ? "steen" : "stone"
+        case .wood: AppLocalization.string("hout", language: language)
+        case .iron: AppLocalization.string("ijzer", language: language)
+        case .stone: AppLocalization.string("steen", language: language)
         default: ""
         }
     }
@@ -171,33 +171,33 @@ struct WalkBuildingInterior: View {
     private func craftFailureText(_ failure: WalkCraftingFailure) -> String {
         switch failure {
         case .contextChanged:
-            return dutch ? "De situatie is veranderd; probeer opnieuw." : "The situation changed; try again."
+            return AppLocalization.string("De situatie is veranderd; probeer opnieuw.", language: language)
         case .unavailable:
-            return dutch ? "Ambachtelijk werk is nu niet beschikbaar." : "Crafting is unavailable right now."
+            return AppLocalization.string("Ambachtelijk werk is nu niet beschikbaar.", language: language)
         case .saveFailed:
-            return dutch ? "De actie is uitgevoerd, maar opslaan is mislukt." : "The action completed, but saving failed."
+            return AppLocalization.string("De actie is uitgevoerd, maar opslaan is mislukt.", language: language)
         case .engine(.gameOver):
-            return dutch ? "Het spel is afgelopen." : "The game has ended."
+            return AppLocalization.string("Het spel is afgelopen.", language: language)
         case .engine(.simulationFailed):
-            return dutch ? "De simulatie is vastgelopen." : "The simulation has failed."
+            return AppLocalization.string("De simulatie is vastgelopen.", language: language)
         case .engine(.inventoryUnavailable):
-            return dutch ? "De bezoekersrugzak is niet beschikbaar." : "The visitor backpack is unavailable."
+            return AppLocalization.string("De bezoekersrugzak is niet beschikbaar.", language: language)
         case .engine(.actionAlreadyActive):
-            return dutch ? "Er is al een bezoekersactie bezig." : "Another visitor action is already active."
+            return AppLocalization.string("Er is al een bezoekersactie bezig.", language: language)
         case .engine(.workbenchUnavailable):
-            return dutch ? "Deze werkbank is niet beschikbaar." : "This workbench is unavailable."
+            return AppLocalization.string("Deze werkbank is niet beschikbaar.", language: language)
         case .engine(.insufficientInput):
-            return dutch ? "Niet genoeg materiaal; er zijn 10 stuks nodig." : "Not enough material; 10 units are required."
+            return AppLocalization.string("Niet genoeg materiaal; er zijn 10 stuks nodig.", language: language)
         case .engine(.invalidInventory):
-            return dutch ? "De inhoud van de rugzak is ongeldig." : "The backpack contents are invalid."
+            return AppLocalization.string("De inhoud van de rugzak is ongeldig.", language: language)
         case .engine(.invalidAction):
-            return dutch ? "De opgeslagen maakactie is ongeldig." : "The saved crafting action is invalid."
+            return AppLocalization.string("De opgeslagen maakactie is ongeldig.", language: language)
         case .engine(.invalidProductionRate):
-            return dutch ? "De productie kan niet worden berekend." : "The production rate cannot be calculated."
+            return AppLocalization.string("De productie kan niet worden berekend.", language: language)
         case .engine(.arithmeticOverflow):
-            return dutch ? "De productie overschrijdt de toegestane hoeveelheid." : "The production exceeds the supported quantity."
+            return AppLocalization.string("De productie overschrijdt de toegestane hoeveelheid.", language: language)
         case .engine(.idExhausted):
-            return dutch ? "Er kunnen geen nieuwe voorwerpen meer worden geregistreerd." : "No more items can be registered."
+            return AppLocalization.string("Er kunnen geen nieuwe voorwerpen meer worden geregistreerd.", language: language)
         }
     }
 
@@ -248,7 +248,7 @@ private struct WalkBuildingScene: NSViewRepresentable {
     let style: VisualStyle
     let fieldOfView: Double
     let inputEnabled: Bool
-    let dutch: Bool
+    let language: Preferences.Language
     let appearance: WalkInteractionAppearance
     let craftingPresentationAvailable: Bool
     let classroomTitle: (String) -> String
@@ -274,7 +274,7 @@ private struct WalkBuildingScene: NSViewRepresentable {
         view.visitorAppearance = appearance
         view.apply(snapshot: snapshot, buildingID: buildingID, isHouse: isHouse,
                    isSchool: isSchool, floor: floor, barn: barn, style: style,
-                   fieldOfView: fieldOfView, inputEnabled: inputEnabled, dutch: dutch,
+                   fieldOfView: fieldOfView, inputEnabled: inputEnabled, language: language,
                    craftingPresentationAvailable: craftingPresentationAvailable,
                    classroomTitle: classroomTitle,
                    commandVersion: walk.commandVersion, command: walk.command,
@@ -321,7 +321,7 @@ final class WalkBuildingSceneView: SCNView {
 
     func apply(snapshot: WorldSnapshot, buildingID: ID, isHouse: Bool, isSchool: Bool,
                floor: Int, barn: Bool, style: VisualStyle, fieldOfView: Double,
-               inputEnabled: Bool, dutch: Bool, craftingPresentationAvailable: Bool = true,
+               inputEnabled: Bool, language: Preferences.Language, craftingPresentationAvailable: Bool = true,
                classroomTitle: (String) -> String,
                commandVersion: Int, command: WalkModeState.Direction, jumpVersion: Int) {
         let restoreFocus = inputEnabled && !self.inputEnabled
@@ -336,7 +336,7 @@ final class WalkBuildingSceneView: SCNView {
         yardBuildingID = floor == -1 && (isHouse || isSchool) ? buildingID : nil
         let fingerprint = WalkSceneFingerprint.building(
             snapshot: snapshot, id: buildingID, isHouse: isHouse, isSchool: isSchool,
-            floor: floor, barn: barn, style: style, language: dutch ? "nl" : "en")
+            floor: floor, barn: barn, style: style, language: language.rawValue)
         if fingerprint != sceneFingerprint {
             let firstScene = sceneFingerprint == nil
             if previousFloor != floor || previousBarn != barn {
@@ -346,7 +346,7 @@ final class WalkBuildingSceneView: SCNView {
             if isHouse || isSchool {
                 newScene = BuildingInteriorBuilder(snapshot: snapshot, id: buildingID,
                                                   isSchool: isSchool, floor: floor, style: style)
-                    .build(classroomTitle: classroomTitle, isDutch: dutch)
+                    .build(classroomTitle: classroomTitle, language: language)
                 if previousFloor != floor { openRoomDoors.removeAll() }
                 if floor >= 0 {
                     prepareRooms(in: newScene.rootNode, isHouse: isHouse, floor: floor, style: style)

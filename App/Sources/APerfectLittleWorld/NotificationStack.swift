@@ -31,9 +31,12 @@ struct NotificationStack: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(preferences.language == .nl
-                            ? "\(preferences.text(first.kind.rawValue)), \(events.count) meldingen, \(expanded ? "inklappen" : "uitklappen")"
-                            : "\(preferences.text(first.kind.rawValue)), \(events.count) notifications, \(expanded ? "collapse" : "expand")")
+                        .accessibilityLabel(AppLocalization.format(
+                            "notifications.stack.accessibility", language: preferences.language,
+                            preferences.text(first.kind.rawValue), events.count,
+                            AppLocalization.pair(expanded ? "inklappen" : "uitklappen",
+                                                 englishFallback: expanded ? "collapse" : "expand",
+                                                 language: preferences.language)))
                     } else {
                         Text(preferences.text(first.kind.rawValue))
                             .font(.caption.bold())
@@ -41,7 +44,7 @@ struct NotificationStack: View {
                     }
                     Button("×", action: dismissStack)
                         .buttonStyle(.plain)
-                        .accessibilityLabel(preferences.language == .nl ? "Sluit alle meldingen van dit type" : "Dismiss all notifications of this type")
+                        .accessibilityLabel(AppLocalization.string("Sluit alle meldingen van dit type", language: preferences.language))
                 }
                 if expanded {
                     ForEach(events) { event in
@@ -51,7 +54,7 @@ struct NotificationStack: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             Button("×") { dismissEvent(event.id) }
                                 .buttonStyle(.plain)
-                                .accessibilityLabel(preferences.language == .nl ? "Sluit melding" : "Dismiss notification")
+                                .accessibilityLabel(AppLocalization.string("Sluit melding", language: preferences.language))
                         }
                     }
                 } else {

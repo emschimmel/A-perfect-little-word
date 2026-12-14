@@ -2,7 +2,7 @@
 //  WorldSnapshot.swift
 //  GameCore
 //
-// Engine <-> UI data contract, schemaVersion 32 (roles/shared/data-contract.md).
+// Engine <-> UI data contract, schemaVersion 33 (roles/shared/data-contract.md).
 //
 
 import Foundation
@@ -152,6 +152,8 @@ public struct WorkerView: Codable, Identifiable, Hashable, Sendable {
     public var dinnerLocation: DinnerLocation? = nil
     /// Legacy v25 field; current snapshots leave it unknown pending complete D-522 support.
     public var isPregnant: Bool? = nil
+    /// Language for this immigrant's first 180 days; nil for other residents or after expiry.
+    public var conversationLanguage: String? = nil
 }
 
 /// A current-state projection, not the last birth decision or a prediction.
@@ -207,6 +209,8 @@ public struct HouseView: Codable, Identifiable, Hashable, Sendable {
     public var collectedToday: [ResourceAmount]? = nil
     /// Nil for snapshots predating v24. Newly produced snapshots always have it.
     public var birthConsideration: BirthConsideration? = nil
+    /// Active immigrant household language; nil outside its first 180 days.
+    public var immigrantLanguage: String? = nil
 }
 
 public struct BuildingView: Codable, Identifiable, Hashable, Sendable {
@@ -459,7 +463,7 @@ public struct EventPage: Codable, Sendable {
 // MARK: - Snapshot
 
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 32; the incomplete v25 pregnancy fields remain unknown
+    public var schemaVersion: Int       // == 33; the incomplete v25 pregnancy fields remain unknown
     public var villageName: String?
     public var queenGoodMood: Bool?
     public var immigrationEnabled: Bool

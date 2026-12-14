@@ -36,16 +36,16 @@ enum FarmPresentation {
         return "\(amount) \(preferences.text("food"))"
     }
 
-    static func name(_ type: FarmType, dutch: Bool) -> String {
+    static func name(_ type: FarmType, language: Preferences.Language) -> String {
         switch type {
-        case .cows: return dutch ? "Koeien" : "Cows"
-        case .chickens: return dutch ? "Kippen" : "Chickens"
-        case .pigs: return dutch ? "Varkens" : "Pigs"
-        case .goats: return dutch ? "Geiten" : "Goats"
-        case .sheep: return dutch ? "Schapen" : "Sheep"
-        case .grain: return dutch ? "Graan" : "Grain"
-        case .potatoes: return dutch ? "Aardappelen" : "Potatoes"
-        case .corn: return dutch ? "Maïs" : "Corn"
+        case .cows: return AppLocalization.string("Koeien", language: language)
+        case .chickens: return AppLocalization.string("Kippen", language: language)
+        case .pigs: return AppLocalization.string("Varkens", language: language)
+        case .goats: return AppLocalization.string("Geiten", language: language)
+        case .sheep: return AppLocalization.string("Schapen", language: language)
+        case .grain: return AppLocalization.string("Graan", language: language)
+        case .potatoes: return AppLocalization.string("Aardappelen", language: language)
+        case .corn: return AppLocalization.string("Maïs", language: language)
         }
     }
 }
@@ -60,7 +60,7 @@ struct FarmTypePicker: View {
         VStack(alignment: .leading, spacing: 3) {
             FarmTypeControl(
                 selected: building.farmType,
-                dutch: preferences.language == .nl,
+                language: preferences.language,
                 enabled: controller.canRenameVillage && building.farmType != nil,
                 unavailable: detailText("Not available", preferences),
                 accessibilityLabel: preferences.text("Type")
@@ -78,7 +78,7 @@ struct FarmTypePicker: View {
 
 private struct FarmTypeControl: NSViewRepresentable {
     let selected: FarmType?
-    let dutch: Bool
+    let language: Preferences.Language
     let enabled: Bool
     let unavailable: String
     let accessibilityLabel: String
@@ -99,7 +99,7 @@ private struct FarmTypeControl: NSViewRepresentable {
         context.coordinator.types = types
         context.coordinator.selected = selected
         context.coordinator.onChange = onChange
-        let titles = types.map { FarmPresentation.name($0, dutch: dutch) }
+        let titles = types.map { FarmPresentation.name($0, language: language) }
         let items = selected == nil ? [unavailable] + titles : titles
         if button.itemTitles != items {
             button.removeAllItems()

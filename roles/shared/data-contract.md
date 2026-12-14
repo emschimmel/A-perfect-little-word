@@ -1,8 +1,16 @@
 # Engine ↔ UI Data Contract
 
-**Version 32 — active.** Owner: simulation developer. Consumers: front-end
+**Version 33 — active.** Owner: simulation developer. Consumers: front-end
 and persistence. Changes are announced, never made silently; update this file
 and bump the version first.
+
+**v33 change (D-589):** `HouseView.immigrantLanguage` is the household's
+assigned language during its first 180 days after immigration and is nil
+afterward. `WorkerView.conversationLanguage` is populated for the four original
+immigrant residents during that same period; later-born and adopted residents
+do not inherit it. The engine saves the language and arrival day in optional
+Codable world fields; earlier saves decode with no immigrant language. No
+SQLite schema migration is required.
 
 **v32 change (partial home-order craft interruption):** A supported
 `visitorSendResidentHome` may interrupt an unfinished craft. The preview and
@@ -600,7 +608,7 @@ public struct GameEventView: Codable, Identifiable, Hashable, Sendable {
 
 ```swift
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 32 for newly produced snapshots
+    public var schemaVersion: Int       // == 33 for newly produced snapshots
     public var queenGoodMood: Bool?     // nil only for legacy snapshots
     public var roads: [GridPoint]        // includes square; sorted y then x
     public var squareCells: [GridPoint] // subset of roads; sorted y then x
