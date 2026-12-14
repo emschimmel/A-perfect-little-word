@@ -115,12 +115,12 @@ final class WalkCastleInteriorSceneView: SCNView {
         guard commandVersion != lastCommandVersion else { return }
         lastCommandVersion = commandVersion
         if inputEnabled {
-            step(command)
+            step(command, elapsedSeconds: WalkMovement.commandDuration)
             window?.makeFirstResponder(self)
         }
     }
 
-    private func step(_ direction: WalkModeState.Direction) {
+    private func step(_ direction: WalkModeState.Direction, elapsedSeconds: TimeInterval) {
         guard inputEnabled else { return }
         switch direction {
         case .left:
@@ -130,13 +130,15 @@ final class WalkCastleInteriorSceneView: SCNView {
         case .forward, .backward:
             // The camera is transient and deliberately constrained to the
             // rendered room shell. Actual resident locations are never moved.
-            let distance: CGFloat = direction == .forward ? 0.18 : -0.18
-            let x = position.x - sin(yaw) * distance
-            let z = position.z - cos(yaw) * distance
-            if x >= -5.35 && x <= 5.35 && z >= -3.35 && z <= 3.35 &&
-                !obstacles.contains(where: { $0.contains(x: x, z: z, radius: 0.14) }) {
-                position.x = x
-                position.z = z
+            for point in WalkMovement.positions(fromX: position.x, fromZ: position.z, yaw: yaw,
+                                                direction: direction, elapsedSeconds: elapsedSeconds) {
+                guard point.x >= -5.35 && point.x <= 5.35 &&
+                      point.z >= -3.35 && point.z <= 3.35 &&
+                      !obstacles.contains(where: { $0.contains(x: point.x, z: point.z, radius: 0.14) }) else {
+                    break
+                }
+                position.x = point.x
+                position.z = point.z
             }
         }
         applyCamera()
@@ -160,7 +162,9 @@ final class WalkCastleInteriorSceneView: SCNView {
             super.keyDown(with: event)
             return
         }
-        heldKeys.down(event.keyCode) { [weak self] in self?.step($0) }
+        heldKeys.down(event.keyCode) { [weak self] direction, elapsed in
+            self?.step(direction, elapsedSeconds: elapsed)
+        }
     }
 
     override func keyUp(with event: NSEvent) {

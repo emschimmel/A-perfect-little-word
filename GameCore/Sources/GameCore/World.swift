@@ -191,6 +191,9 @@ public struct World: Codable, Sendable {
         var product: SoldProduct? = nil
         var reservedCraftInput: Int? = nil
         var reservedNails: Int? = nil
+        // D-584: distinguish a visitor-ordered craft from a full-day job.
+        // Optional for saved worlds from before resident craft orders.
+        var visitorCraftOrder: Bool? = nil
         var finished = false
         var returnMinute = Balance.dinnerMinute
         var farmWorkMinutes: Int? = nil

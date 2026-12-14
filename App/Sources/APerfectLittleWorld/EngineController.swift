@@ -30,6 +30,7 @@ enum WalkResidentInstructionFailure: Error {
     case unsupportedSkill
     case home(VisitorOrderError)
     case gathering(ResidentGatheringInstructionError)
+    case crafting(ResidentGatheringInstructionError)
     case saveFailed
 }
 
@@ -458,12 +459,22 @@ final class EngineController: ObservableObject {
             (.woodGathering, .wood), (.ironGathering, .iron), (.stoneGathering, .stone),
             (.hunting, .hunting), (.farming, .plants)
         ]
-        return Set(options.compactMap { skill, task in
+        let gatheringSkills = options.compactMap { skill, task in
             if case .success = engine.visitorGatheringWorkPreview(residentID: residentID, task: task) {
                 return skill
             }
             return nil
-        })
+        }
+        let craftOptions: [(Skill, ResidentCraftInstruction)] = [
+            (.woodWorking, .wood), (.ironWorking, .iron), (.stoneWorking, .stone)
+        ]
+        let craftSkills = craftOptions.compactMap { skill, task in
+            if case .success = engine.visitorCraftInstructionPreview(residentID: residentID, task: task) {
+                return skill
+            }
+            return nil
+        }
+        return Set(gatheringSkills + craftSkills)
     }
 
     func visitorSendResidentHome(residentID: ID, expectedGeneration: Int)
@@ -497,6 +508,28 @@ final class EngineController: ObservableObject {
         switch engine.visitorGatheringWork(residentID: residentID, task: task) {
         case .failure(let error):
             return .failure(.gathering(error))
+        case .success(let plan):
+            snapshot = engine.snapshot
+            ingest(snapshot.newEvents)
+            publishState()
+            return saveGame() ? .success(plan) : .failure(.saveFailed)
+        }
+    }
+
+    func visitorCraftingWork(residentID: ID, skill: Skill, expectedGeneration: Int)
+        -> Result<ResidentCraftInstructionPlan, WalkResidentInstructionFailure> {
+        guard expectedGeneration == gameGeneration else { return .failure(.contextChanged) }
+        guard visitorCommerceAvailable, let engine else { return .failure(.unavailable) }
+        let task: ResidentCraftInstruction
+        switch skill {
+        case .woodWorking: task = .wood
+        case .ironWorking: task = .iron
+        case .stoneWorking: task = .stone
+        default: return .failure(.unsupportedSkill)
+        }
+        switch engine.visitorCraftInstruction(residentID: residentID, task: task) {
+        case .failure(let error):
+            return .failure(.crafting(error))
         case .success(let plan):
             snapshot = engine.snapshot
             ingest(snapshot.newEvents)

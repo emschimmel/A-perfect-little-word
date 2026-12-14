@@ -1430,10 +1430,18 @@ struct ContentView: View {
                     return .init(clockResumed: true,
                                  order: residentInstructionResult(result, language: preferences.language))
                 case .some(.work(let skill)):
-                    let result = controller.visitorGatheringWork(residentID: id, skill: skill,
-                                                                 expectedGeneration: generation)
-                    return .init(clockResumed: true,
-                                 order: residentGatheringInstructionResult(result, language: preferences.language))
+                    switch skill {
+                    case .woodWorking, .ironWorking, .stoneWorking:
+                        let result = controller.visitorCraftingWork(residentID: id, skill: skill,
+                                                                    expectedGeneration: generation)
+                        return .init(clockResumed: true,
+                                     order: residentCraftingInstructionResult(result, language: preferences.language))
+                    default:
+                        let result = controller.visitorGatheringWork(residentID: id, skill: skill,
+                                                                     expectedGeneration: generation)
+                        return .init(clockResumed: true,
+                                     order: residentGatheringInstructionResult(result, language: preferences.language))
+                    }
                 }
             })
     }
@@ -1452,6 +1460,18 @@ struct ContentView: View {
 
     private func residentGatheringInstructionResult(
         _ result: Result<ResidentGatheringInstructionPlan, WalkResidentInstructionFailure>,
+        language: Preferences.Language
+    ) -> WalkAroundConversationBackend.OrderResult {
+        switch result {
+        case .success(let plan):
+            return plan.deferredUntilTomorrow ? .deferredUntilTomorrow : .applied
+        case .failure(let failure):
+            return residentInstructionFailureResult(failure, language: language)
+        }
+    }
+
+    private func residentCraftingInstructionResult(
+        _ result: Result<ResidentCraftInstructionPlan, WalkResidentInstructionFailure>,
         language: Preferences.Language
     ) -> WalkAroundConversationBackend.OrderResult {
         switch result {
@@ -1484,6 +1504,8 @@ struct ContentView: View {
             return .rejected(reason: residentHomeFailureText(error, language: language))
         case .gathering(let error):
             return .rejected(reason: residentGatheringFailureText(error, language: language))
+        case .crafting(let error):
+            return .rejected(reason: residentCraftingFailureText(error, language: language))
         }
     }
 
@@ -1540,6 +1562,36 @@ struct ContentView: View {
                                        "The reserved materials are invalid.")
         case .alternativeNotImplemented: text("Dit werktype is nog niet aangesloten.",
                                               "This type of work is not connected yet.")
+        }
+    }
+
+    private func residentCraftingFailureText(_ error: ResidentGatheringInstructionError,
+                                              language: Preferences.Language) -> String {
+        func text(_ nl: String, _ en: String) -> String { language == .nl ? nl : en }
+        return switch error {
+        case .gameOver: text("Het spel is afgelopen.", "The game has ended.")
+        case .simulationFailed: text("De simulatie is gestopt door een fout.", "The simulation failed.")
+        case .residentNotFound, .residentDead: text("De inwoner is niet beschikbaar.", "The resident is unavailable.")
+        case .notAdult: text("Alleen volwassenen kunnen werken.", "Only adults can work.")
+        case .householdNotFound: text("Het huishouden ontbreekt.", "The household is missing.")
+        case .outsideSupportedTime: text("Deze werkopdracht is op dit tijdstip niet beschikbaar.",
+                                         "This work instruction is unavailable at this time.")
+        case .insufficientSkill: text("De inwoner heeft niet genoeg vaardigheid voor dit ambacht.",
+                                      "The resident does not have enough skill for this craft.")
+        case .ineligible: text("Er zijn niet genoeg materialen voor dit ambacht.",
+                               "There are not enough materials for this craft.")
+        case .noWorkplace: text("Er is geen passende werkplek.", "There is no matching workplace.")
+        case .workplaceFull: text("Alle passende werkplekken zijn vol.", "All matching workplaces are full.")
+        case .insufficientObjects: text("Er zijn niet genoeg hulpbronnen.",
+                                        "There are not enough resources.")
+        case .routeUnavailable: text("De werkplek of woning is niet bereikbaar.",
+                                     "The workplace or home is unreachable.")
+        case .unsupportedInterruption: text("De huidige activiteit kan nog niet worden onderbroken.",
+                                            "The current activity cannot be interrupted yet.")
+        case .invalidReservation: text("De gereserveerde materialen zijn ongeldig.",
+                                       "The reserved materials are inconsistent.")
+        case .alternativeNotImplemented: text("De werkopdracht kan vandaag niet worden afgerond.",
+                                              "The work instruction cannot be completed today.")
         }
     }
 

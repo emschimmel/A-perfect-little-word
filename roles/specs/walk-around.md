@@ -66,14 +66,20 @@ tracked in `../shared/v1-build-plan.md`.
   actual alternative (D-527–D-530/D-570).
 - A crafting or construction order made before 18:00 is impossible for the
   current day if normal eligibility and route constraints leave too little
-  time for one complete task at its normal duration plus required travel time;
-  the resident does not need the entire 07:00–18:00 work period to remain
-  (D-582). Interrupt as required, use autonomous task choice
+  time for one complete task at its normal duration plus required travel time
+  (D-582/D-583). For construction, the resident does not need the entire
+  07:00–18:00 work period to remain (D-582). Interrupt as required, use
+  autonomous task choice
   for the alternative, and report both the reason and alternative. Do not
   produce partial craft output or construction progress, and do not carry the
   order into tomorrow (D-580). If resident crafting is interrupted before a
   full workday's output, return all reserved input and nails; produce no
   partial output (D-579).
+- One complete resident craft task takes 60 in-game work minutes, excluding
+  required travel time. The task must finish before 18:00; interruption before
+  completion returns reserved input and nails without partial output (D-579,
+  D-580, D-584). This duration applies to resident orders, not visitor craft
+  batches.
 - A resident work instruction applies for the current day only; normal
   autonomous task selection resumes the next day (D-572).
 - A resident order received after 18:00 is deferred until 07:00 the next day

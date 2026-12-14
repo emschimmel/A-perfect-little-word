@@ -1060,7 +1060,9 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                 return
             }
             if WalkModeState.Direction.key(event.keyCode) != nil {
-                heldKeys.down(event.keyCode) { [weak self] in self?.stepWalk($0) }
+                heldKeys.down(event.keyCode) { [weak self] direction, elapsed in
+                    self?.stepWalk(direction, elapsedSeconds: elapsed)
+                }
             }
             else { super.keyDown(with: event) }
             return
@@ -1170,7 +1172,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         lens.fieldOfView = CGFloat(min(85, max(35, fieldOfView)))
         if walkCommandVersion != state.commandVersion {
             walkCommandVersion = state.commandVersion
-            stepWalk(state.command)
+            stepWalk(state.command, elapsedSeconds: WalkMovement.commandDuration)
             if walkInputEnabled { window?.makeFirstResponder(self) }
         }
         applyWalkCamera()
@@ -1213,22 +1215,23 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         }
     }
 
-    private func stepWalk(_ direction: WalkModeState.Direction) {
+    private func stepWalk(_ direction: WalkModeState.Direction, elapsedSeconds: TimeInterval) {
         guard walking, walkInputEnabled, parkSeat == nil, walkInteraction.target == nil,
               walkGathering.object == nil, schoolBellRun == nil else { return }
         switch direction {
         case .left: walkYaw += .pi / 24
         case .right: walkYaw -= .pi / 24
         case .forward, .backward:
-            let distance: CGFloat = direction == .forward ? 0.08 : -0.08
-            let x = walkPosition.x - sin(walkYaw) * distance
-            let z = walkPosition.z - cos(walkYaw) * distance
-            let clear = walkJumpStart == nil
-                ? walkCollision?.allows(x: x, z: z, fromX: walkPosition.x, fromZ: walkPosition.z)
-                : walkCollision?.allowsJump(x: x, z: z)
-            if clear == true {
-                walkPosition.x = x
-                walkPosition.z = z
+            for point in WalkMovement.positions(fromX: walkPosition.x, fromZ: walkPosition.z,
+                                                yaw: walkYaw, direction: direction,
+                                                elapsedSeconds: elapsedSeconds) {
+                let clear = walkJumpStart == nil
+                    ? walkCollision?.allows(x: point.x, z: point.z,
+                                            fromX: walkPosition.x, fromZ: walkPosition.z)
+                    : walkCollision?.allowsJump(x: point.x, z: point.z)
+                guard clear == true else { break }
+                walkPosition.x = point.x
+                walkPosition.z = point.z
             }
         }
         applyWalkCamera()

@@ -16,16 +16,16 @@ effort, playable features or the whole game's completion**.
 | Immigration | 5 / 8 | 62.5% |
 | Telephone booths | 1 / 6 | 16.7% |
 | Walk: requirements and foundations | 5 / 7 | 71.4% |
-| Walk: visitor identity and settings | 1 / 5 | 20.0% |
-| Walk: outdoor movement and map controls | 5 / 14 | 35.7% |
+| Walk: visitor identity and settings | 2 / 5 | 40.0% |
+| Walk: outdoor movement and map controls | 6 / 14 | 42.9% |
 | Walk: building interiors and navigation | 0 / 14 | 0.0% |
 | Walk: conversations and local dialogue | 0 / 11 | 0.0% |
 | Walk: resident instructions | 0 / 13 | 0.0% |
 | Walk: market, backpack and gifts | 0 / 11 | 0.0% |
 | Walk: animal and playground interactions | 2 / 7 | 28.6% |
 | Walk: integration, persistence and acceptance | 1 / 9 | 11.1% |
-| **Walk checklist subtotal** | **14 / 91** | **15.4%** |
-| **All four checklists** | **19 / 114** | **16.7%** |
+| **Walk checklist subtotal** | **15 / 91** | **16.5%** |
+| **All four checklists** | **20 / 114** | **17.5%** |
 
 Several items at 0% have substantial partial implementation; see their 🟡
 statuses below. Recorded decisions count as completed checklist items, not as
@@ -55,17 +55,20 @@ launched in this round):**
 | 2 | Stable | v27 supplies carriage and stable state; snapshot-driven stable and courtyard navigation have focused tests. Keeper hours are decided by D-552; running-window visual check remains. |
 | 3 | Telephone booths | Booths, selection, call lifecycle, outdoor phone pose done; indoor pose and stable placement open |
 | 3 | Immigration | Per-game switch, day-boundary arrivals, family/workplace placement and v28 contract implemented; focused tests and app build pass; full-suite and running-window checks remain |
-| 4 | Walk mode | Open implementation and acceptance work: supported gathering orders now defer after 18:00 and apply at 07:00 after autonomous assignment; impossible orders, broader resident instructions and physical navigation remain open; school-bell running-window acceptance remains open after focused App checks |
-| 5 | Other bugs | Open |
+| 4 | Walk mode | Implemented: saved late gathering orders apply at 07:00; visitor movement uses resident pace across outdoor and supported interiors; gathering and 60-minute resident craft orders are wired through the conversation. Open: safe autonomous alternatives for impossible orders, other resident task types, several navigation items and live-app acceptance. |
+| 5 | Other bugs | Market task selection now permits starter adults with no trading skill; the seed-42 first-farm regression still fails because the queen receives no iron. Further progress needs the market-reserve decision below. |
 
-Open test blocker: the current full GameCore run has 554 tests and 3 failing
-assertions. The known failures are
-`newVillageBuildsFarmWithoutWastingMaterialsOnUnusableHouses` (seed 42 does not
-build its first farm within the test window) and `riskSoaks` (births 50 vs
-expected 8–28, starvation 43 vs expected 0–24). The focused resident work-instruction suite passes 19 tests; the previously
-verified App (93 tests) and Persistence (24 tests) suites passed before this
-round's engine-only timing adjustment. No visual acceptance is claimed; the app
-was not launched in this round.
+Open test blocker: the latest targeted farm run passes
+`fullStarterHousesDoNotCauseUnusableNewHouse` but still fails
+`newVillageBuildsFarmWithoutWastingMaterialsOnUnusableHouses`: seed 42 keeps
+both starter houses but does not build a farm within 30 days. The trace shows
+the queen has no iron while households retain iron for their own upgrades; the
+designer's existing open market-reserve decisions block choosing a new selling
+priority. The previous full GameCore run had 554 tests and 3 failing
+assertions, including this scenario and `riskSoaks` (births 50 vs expected
+8–28, starvation 43 vs expected 0–24); the full suite has not been rerun after
+the current changes. The App builds; no visual acceptance is claimed because
+the app was not launched. No tests were added.
 
 ## Save games (update)
 Per the designer, all earlier saved games and backups were deleted from normal
@@ -561,7 +564,8 @@ another.
 - [x] ✅ Store a separate visitor name and validate nonempty names of at most
   20 user-perceived characters; per-game storage and grapheme limits have
   focused App regression coverage.
-- [ ] 🟡 Provide visitor sex, skin, hair and clothing choices in settings.
+- [x] ✅ Provide visitor sex, skin, hair and clothing choices in settings using
+  the existing profile options and bindings.
 - [ ] 🟡 Show the chosen appearance wherever the visitor's body or reflection
   is visible, including interaction animations. Settings now include an
   appearance preview; playground hands and sleeves use the selected skin and
@@ -580,8 +584,9 @@ another.
 - [x] ✅ Set a first-person perspective and preserve the original map camera
   when leaving walk mode.
 - [ ] 🟡 Move forward and backward and turn with arrow keys or WASD, including
-  held-key behavior and keyboard focus after closing an overlay. Individual
-  keypresses were confirmed; the later held-key fix needs verification.
+  held-key behavior and keyboard focus after closing an overlay. Held movement
+  now advances at the resident pace; keyboard focus after overlay dismissal
+  and window verification remain.
 - [ ] 🟡 Drag left or right with the mouse button held to look around in outdoor
   and indoor walk scenes; preserve clicks and block input behind overlays
   (D-536). Outdoor dragging was confirmed; indoor and overlay checks remain.
@@ -591,8 +596,10 @@ another.
 - [x] ✅ Hide the normal Street view, map rotation and reset controls in walk
   mode; restore them when returning to the map.
 - [x] ✅ Force 1× speed during walk mode and prevent choosing higher speeds.
-- [ ] ⬜ Match visitor walking speed to the decided movement behavior, including
-  key repeat and on-screen controls; check movement while paused.
+- [ ] 🟡 Match visitor walking speed to the decided movement behavior, including
+  held-key and on-screen controls, now paced with the D-392 walking rate across
+  outdoor and supported interiors; paused movement still needs a live-window
+  check.
 - [ ] 🟡 Prevent walking through buildings and scenery; check actual visible
   geometry, narrow passages and collisions after the scene refreshes.
 - [ ] 🟡 Prevent walking through water without trapping the visitor on dry land.
@@ -712,18 +719,19 @@ another.
   alternative through existing autonomous choices (D-527–D-530/D-580).
 - [ ] ⬜ Tell the player why the requested task could not be done and which
   actual alternative the resident selected.
-- [ ] 🟡 Connect go-home and currently eligible gathering controls to the
+- [ ] 🟡 Connect go-home and currently eligible gathering/craft controls to the
   conversation, with engine results, snapshot publication, persistence and
-  truthful failure feedback; late gathering instructions now report their
-  deferral to the player and are applied at 07:00. The new invalid
-  craft-reservation error is localized. Unsupported and impossible-order
+  truthful failure feedback; late gathering/craft instructions now report
+  their deferral to the player and are applied at 07:00. Craft-order feedback
+  and reservation failures are localized. Unsupported and impossible-order
   alternatives remain open.
 - [ ] ⬜ For interrupted resident crafting, return all reserved raw input and
   nails without partial output; for impossible same-day craft/construction,
   require one complete task at its normal duration plus required travel time
-  (D-582), then use the autonomous alternative (D-579/D-580). Craft refunds
-  are implemented and covered by focused engine tests; direct craft/build
-  orders and autonomous alternatives remain incomplete.
+  (D-582/D-584; resident crafting takes 60 in-game work minutes), then use the
+  autonomous alternative (D-579/D-580). Craft refunds and order execution are
+  wired; safe autonomous alternatives for impossible orders and construction
+  orders remain incomplete.
 - [ ] ⬜ Verify instructions around midnight, meals, game over, resident death,
   missing workplaces, unreachable destinations and persistence failures.
 

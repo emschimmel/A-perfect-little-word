@@ -443,26 +443,30 @@ final class WalkBuildingSceneView: SCNView {
         guard commandVersion != lastCommandVersion else { return }
         lastCommandVersion = commandVersion
         if inputEnabled {
-            step(command)
+            step(command, elapsedSeconds: WalkMovement.commandDuration)
             window?.makeFirstResponder(self)
         }
     }
 
-    private func step(_ direction: WalkModeState.Direction) {
+    private func step(_ direction: WalkModeState.Direction, elapsedSeconds: TimeInterval) {
         guard inputEnabled, interaction.target == nil, schoolBellRun == nil, seat == nil else { return }
         switch direction {
         case .left: yaw += .pi / 24
         case .right: yaw -= .pi / 24
         case .forward, .backward:
-            let distance: CGFloat = direction == .forward ? 0.18 : -0.18
-            let x = position.x - sin(yaw) * distance
-            let z = position.z - cos(yaw) * distance
-            if x >= -5.7 && x <= 5.7 && z >= -3.7 && z <= 3.7 &&
-                !obstacles.contains(where: { $0.contains(x: x, z: z, radius: 0.14) }) {
-                position.x = x
-                position.z = z
-                select?("workbench:leave")
+            var moved = false
+            for point in WalkMovement.positions(fromX: position.x, fromZ: position.z, yaw: yaw,
+                                                direction: direction, elapsedSeconds: elapsedSeconds) {
+                guard point.x >= -5.7 && point.x <= 5.7 &&
+                      point.z >= -3.7 && point.z <= 3.7 &&
+                      !obstacles.contains(where: { $0.contains(x: point.x, z: point.z, radius: 0.14) }) else {
+                    break
+                }
+                position.x = point.x
+                position.z = point.z
+                moved = true
             }
+            if moved { select?("workbench:leave") }
         }
         applyCamera()
     }
@@ -527,7 +531,9 @@ final class WalkBuildingSceneView: SCNView {
             return
         }
         if WalkModeState.Direction.key(event.keyCode) != nil {
-            heldKeys.down(event.keyCode) { [weak self] in self?.step($0) }
+            heldKeys.down(event.keyCode) { [weak self] direction, elapsed in
+                self?.step(direction, elapsedSeconds: elapsed)
+            }
         }
         else { super.keyDown(with: event) }
     }

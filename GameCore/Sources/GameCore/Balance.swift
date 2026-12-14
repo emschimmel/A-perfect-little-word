@@ -59,6 +59,7 @@ public enum Balance {
     static let craftingProductionMultiplier = 5.0
     static let mainBuildingBonusDivisor = 100.0
     static let craftingInputPerWorker = 10
+    static let residentCraftTaskMinutes = 60 // D-584: resident work orders, excluding travel.
     public static let visitorCraftingBatchMinutes = 660 // D-578: 07:00–18:00
     static let woodworkingNailThreshold = 20
 

@@ -407,7 +407,9 @@ to the decisions is checked:
 
 - ❓ Market and work choices: material and tool reserves, buying order and
   reserve price; brick and food learning, seller selection and the handling
-  of food surplus that may not actually reach a market.
+  of food surplus that may not actually reach a market. The seed-42 first-farm
+  regression also needs a decision on whether sellers should offer iron needed
+  by the queen's next building project ahead of household upgrade reserves.
 - ❓ Movement and activities: adult move selection beyond D-427 Q11 and
   study-skill tie selection. Chicken timing and group movement are decided in
   D-474–D-479.
@@ -445,6 +447,8 @@ topic when referring to either. Neither historical decision is renumbered.
 
 | ID | Date | Decision | Replaces |
 |----|------|----------|----------|
+| D-584 | 2026-12-14 | One complete resident crafting task takes 60 in-game work minutes, excluding the resident's required travel time. The complete task must still finish before 18:00; interruption before completion returns reserved inputs and nails without partial output (D-579/D-580). | Supersedes D-583's 660-minute duration for resident crafting orders. |
+| D-583 | 2026-12-14 | For resident crafting work orders, one normal craft task takes 660 in-game work minutes (one full workday under D-396). Add the resident's required travel time; if the full task cannot finish before 18:00, treat the order as impossible for that day under D-580. This duration is for resident work orders, not visitor crafting, whose batch rules remain D-578. | Supersedes D-582's duration clarification for resident crafting. |
 | D-582 | 2026-12-14 | For D-580, a complete craft or construction task means one complete task at its normal duration, plus the resident's required travel time. It does not require the entire 07:00–18:00 work period to remain. | Clarifies D-580's "full workday" feasibility for mid-day work orders. |
 | D-581 | 2026-12-14 | The visitor's school-bell ringing animation lasts two seconds. Check for an actually present teacher when that animation finishes. | Clarifies D-537. |
 | D-580 | 2026-12-14 | Before 18:00, a crafting or construction work order that cannot complete a full workday under normal eligibility and route constraints is impossible for that day. Interrupt the current activity as required, use autonomous task choice for the alternative, and report the reason and alternative. Do not produce partial craft output or construction progress, and do not carry the order into the next day (D-572). Orders after 18:00 still defer to 07:00 the next day (D-571). | Clarifies D-527–D-530/D-569/D-571/D-572 for mid-day work orders under D-386/D-396. |

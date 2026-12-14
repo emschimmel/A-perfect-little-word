@@ -168,19 +168,25 @@ final class WalkModeState: ObservableObject {
 
 @MainActor
 final class WalkHeldKeys {
+    private(set) var repeatInterval: TimeInterval = 0.06
     private var keys: Set<UInt16> = []
     private var timer: Timer?
+    private var lastTickTime: TimeInterval?
 
-    func down(_ code: UInt16, step: @escaping (WalkModeState.Direction) -> Void) {
+    func down(_ code: UInt16, step: @escaping (WalkModeState.Direction, TimeInterval) -> Void) {
         guard let direction = WalkModeState.Direction.key(code), keys.insert(code).inserted else { return }
-        step(direction)
+        step(direction, WalkMovement.commandDuration)
         guard timer == nil else { return }
-        let timer = Timer(timeInterval: 0.06, repeats: true) { [weak self] _ in
+        lastTickTime = ProcessInfo.processInfo.systemUptime
+        let timer = Timer(timeInterval: repeatInterval, repeats: true) { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
                 guard NSApp.isActive else { self.stop(); return }
+                let now = ProcessInfo.processInfo.systemUptime
+                let elapsed = max(0, now - (self.lastTickTime ?? now))
+                self.lastTickTime = now
                 for code in self.keys.sorted() {
-                    if let direction = WalkModeState.Direction.key(code) { step(direction) }
+                    if let direction = WalkModeState.Direction.key(code) { step(direction, elapsed) }
                 }
             }
         }
@@ -197,6 +203,34 @@ final class WalkHeldKeys {
         keys.removeAll()
         timer?.invalidate()
         timer = nil
+        lastTickTime = nil
+    }
+}
+
+/// Visitor translation uses D-392's adult pace (one standard house-width per
+/// in-game minute), converted using the existing game clock scale. The fixed
+/// input quantum is the same duration as the held-key repeat interval.
+enum WalkMovement {
+    static let commandDuration: TimeInterval = 0.06
+    private static let collisionSampleDistance: CGFloat = 0.08
+
+    static func positions(fromX: CGFloat, fromZ: CGFloat, yaw: CGFloat,
+                          direction: WalkModeState.Direction,
+                          elapsedSeconds: TimeInterval) -> [SCNVector3] {
+        guard direction == .forward || direction == .backward,
+              elapsedSeconds.isFinite, elapsedSeconds > 0 else { return [] }
+
+        let realSecondsPerGameMinute = Balance.realSecondsPerDay / Double(Balance.minutesPerDay)
+        let distance = CGFloat(elapsedSeconds / realSecondsPerGameMinute)
+        guard distance.isFinite, distance > 0 else { return [] }
+        let signedDistance = direction == .forward ? distance : -distance
+        let sampleCount = max(1, Int(ceil(distance / collisionSampleDistance)))
+        return (1...sampleCount).map { sample in
+            let fraction = signedDistance * CGFloat(sample) / CGFloat(sampleCount)
+            return SCNVector3(fromX - sin(yaw) * fraction,
+                              0,
+                              fromZ - cos(yaw) * fraction)
+        }
     }
 }
 

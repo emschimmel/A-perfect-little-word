@@ -119,9 +119,8 @@ extension GameEngine {
         }
     }
 
-    /// Store a late order without interrupting the current day's work. It will
-    /// be validated against routes and capacity after the next morning's
-    /// ordinary autonomous assignment has run.
+    /// Store a late order without interrupting the current day's work. It is
+    /// validated at 07:00 after ordinary job selection.
     private func deferredGatheringPlan(
         residentID: ID, task: ResidentGatheringInstruction
     ) -> Result<ResidentGatheringInstructionPlan, ResidentGatheringInstructionError> {
@@ -144,9 +143,20 @@ extension GameEngine {
                               deferredUntilTomorrow: true))
     }
 
-    /// Called after normal job selection at breakfast. If the requested task
-    /// is no longer viable, keep the already-selected autonomous job instead.
+    /// Called at 07:00 after normal job selection and travel have begun. If
+    /// the request is no longer viable, keep the autonomous assignment.
     func applyDeferredResidentWorkOrders() {
+        let craftOrders = world.people.compactMap { person -> (ID, World.WorkKind)? in
+            guard let kind = person.visitorDeferredWork,
+                  [.craftWood, .craftIron, .craftStone].contains(kind) else { return nil }
+            return (person.id, kind)
+        }
+        for (residentID, kind) in craftOrders.sorted(by: { $0.0 < $1.0 }) {
+            guard let index = world.people.firstIndex(where: { $0.id == residentID }) else { continue }
+            world.people[index].visitorDeferredWork = nil
+            // A failed request retains the already-selected autonomous job.
+            _ = executeCraftOrder(residentID: residentID, kind: kind)
+        }
         let residentOrders = world.people.compactMap { person -> (ID, ResidentGatheringInstruction)? in
             guard let kind = person.visitorDeferredWork,
                   let task = ResidentGatheringInstruction(kind: kind) else { return nil }
@@ -162,6 +172,8 @@ extension GameEngine {
             case .success(let plan):
                 if let autonomousJob = autonomousJob, !autonomousJob.finished,
                    !returnAutonomousCraftReservation(autonomousJob, houseIndex: plan.houseIndex) {
+                    world.simulationError =
+                        "Cannot safely return craft materials for resident \(residentID)'s deferred work order."
                     continue
                 }
                 applyGatheringPlan(plan)
