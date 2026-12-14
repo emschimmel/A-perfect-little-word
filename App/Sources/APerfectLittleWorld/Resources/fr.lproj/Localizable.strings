@@ -595,6 +595,7 @@
 "walk.workTask.craftWood" = "Fabriquer des objets en bois";
 "walk.workTask.craftIron" = "Fabriquer des objets en fer";
 "walk.workTask.craftStone" = "Fabriquer des objets en pierre";
+"walk.workTask.farm" = "Travailler dans une ferme";
 "walk.work.noWorkplace" = "Aucun lieu de travail";
 "walk.work.workplaceUnavailable" = "Lieu de travail indisponible";
 "walk.work.optionFormat" = "%@ · %@ · %@";
@@ -610,6 +611,7 @@
 "walk.work.routeUnavailable" = "L’itinéraire est indisponible.";
 "walk.work.instructionUnavailable" = "Cette instruction de travail est indisponible.";
 "walk.work.staleOption" = "Cette option de travail n’est plus disponible. Choisissez une option actuelle.";
+"walk.market.visitorWindowClosed" = "La période d’achat des visiteurs est terminée pour aujourd’hui.";
 "winter" = "Hiver";
 "wood" = "Bois";
 "woodGathererOffice" = "Bureau de collecte du bois";

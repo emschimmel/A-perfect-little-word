@@ -380,6 +380,8 @@ another.
 - [ ] 🟡 Prevent walking through buildings and scenery; check actual visible
   geometry, narrow passages and collisions after the scene refreshes.
 - [ ] 🟡 Prevent walking through water without trapping the visitor on dry land.
+  Rounded water collision handling now includes cylinders, spheres and
+  capsules; visual collision and escape still need window verification.
 - [ ] 🟡 Allow physical crossing of the castle drawbridge only when fully open;
   handle closing or opening while the visitor approaches or crosses.
   Collision now permits only the lowered bridge path and lets an occupant
@@ -434,6 +436,10 @@ another.
   and reachable stand selection are connected. The exit is now on an adjacent
   side with an open, clickable gate; the user reported flicker, so gate access,
   camera changes and stand access need a running-window check. The app builds.
+- [ ] 🟡 Keep interior input and state stable through view teardown, game over,
+  building changes and floor/barn transitions. Focus requests, local input
+  cleanup and entrance reset are implemented; window interaction and tab/game
+  switching remain unverified.
 - [ ] 🟡 Return to the parked outdoor visitor position; floor and barn
   transitions select a free interior position. Check entrances, collisions and
   scene changes in the running app.
@@ -478,10 +484,10 @@ another.
 - [ ] 🟡 Offer all available work types only where a matching workplace has
   a free worker slot, show the resident's skill level, and treat unstarted
   daily assignments as non-occupying; other residents choose remaining tasks
-  when a divine order takes a slot (D-586/D-587). The conversation currently
-  shows only engine-supported gathering and crafting options; other work types
-  safe interruption of active orders, and replanning other residents remain
-  open.
+  when a divine order takes a slot (D-586/D-587). Gathering, crafting and farm
+  order options are connected to the typed engine API. Other work types, safe
+  interruption of active orders, and replanning other residents remain open.
+  Level-zero farm output uses the level-1 formula minimum (D-591).
 - [ ] 🟡 Interrupt an existing journey safely, including a resident partway
   along an edge and delayed movement; the limited go-home engine action covers
   some cases, but general work instructions are still missing.
@@ -558,8 +564,9 @@ another.
 - [ ] 🟡 Play brief, low-volume cat, chicken and mouse cues on animal clicks and
   two soft hoofbeats when the carriage arrives; the general sound setting mutes
   these and school bells immediately and persists across relaunch/new games.
-  The App builds and carriage-arrival tests pass. Verify loudness, arrival and
-  mute behavior in the running app.
+  Animal cues have shared cooldown/overlap suppression, and map clicks cue only
+  the foremost visible animal. Verify loudness, arrival and mute behavior in
+  the running app.
 - [ ] 🟡 Select actual nearby cats, mice, chickens and wildlife without hitting
   an animal behind another object or inventing an animal; connected, pending
   window checks.

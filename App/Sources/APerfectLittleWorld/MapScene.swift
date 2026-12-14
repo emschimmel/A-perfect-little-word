@@ -973,6 +973,14 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                     onOpenBridge?()
                     return
                 }
+                if let name = current.name, name.hasPrefix("animalID:"),
+                   let id = ID(name.dropFirst("animalID:".count)),
+                   let animal = interactionSnapshot?.animals.first(where: {
+                       $0.id == id && $0.position != nil
+                   }) {
+                    audio?.playAnimalClick(animal.kind)
+                    break
+                }
                 node = current.parent
             }
         }
@@ -981,8 +989,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             while let current = node {
                 if let name = current.name, name.hasPrefix("animalID:"),
                    let id = ID(name.dropFirst("animalID:".count)),
-                   let animal = interactionSnapshot?.animals.first(where: { $0.id == id }) {
-                    audio?.playAnimalClick(animal.kind)
+                   interactionSnapshot?.animals.contains(where: { $0.id == id }) == true {
                     return
                 }
                 // A villager in front of a building must not open that building.

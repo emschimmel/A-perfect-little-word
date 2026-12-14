@@ -48,6 +48,8 @@ enum WalkCommerceText {
                 return text("Deze markt bestaat niet meer.")
             case .marketClosed:
                 return text("De markt is gesloten.")
+            case .visitorPurchaseWindowClosed:
+                return text("walk.market.visitorWindowClosed")
             case .offerUnavailable:
                 return text("Het aanbod is veranderd of niet meer beschikbaar.")
             case .invalidOffer:

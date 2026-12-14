@@ -79,10 +79,17 @@ struct WalkBuildingInterior: View {
             }
             .onAppear {
                 sceneLifetime = WalkInteriorSceneLifetime()
+                guard !snapshot.isGameOver else {
+                    walk.isActive = false
+                    return
+                }
                 if case .crafting(let action) = snapshot.visitorAction,
                    action.buildingID == buildingID {
                     resumeCrafting()
                 }
+            }
+            .onChange(of: snapshot.isGameOver) { _, isGameOver in
+                if isGameOver { walk.isActive = false }
             }
             .onDisappear {
                 sceneLifetime.isCurrent = false
@@ -281,13 +288,11 @@ private struct WalkBuildingScene: NSViewRepresentable {
                    craftingPresentationAvailable: craftingPresentationAvailable,
                    classroomTitle: classroomTitle,
                    commandVersion: walk.commandVersion, command: walk.command,
-                   jumpVersion: walk.jumpVersion)
+                   jumpVersion: walk.jumpVersion, inputFocusVersion: walk.inputFocusVersion)
     }
 
     static func dismantleNSView(_ view: WalkBuildingSceneView, coordinator: ()) {
-        view.finishInteraction()
-        view.finishSchoolBell()
-        view.finishCraftingPresentation()
+        view.cleanupTransientInput()
     }
 }
 
@@ -301,11 +306,13 @@ final class WalkBuildingSceneView: SCNView {
     private var sceneFingerprint: WalkSceneFingerprint?
     private var previousFloor: Int?
     private var previousBarn = false
+    private var previousBuildingID: ID?
     private var position = SCNVector3(0, 1.58, 2)
     private var yaw: CGFloat = 0
     private var pitch: CGFloat = 0
     private var obstacles: [WalkInteriorBounds] = []
     private var lastCommandVersion = -1
+    private var lastInputFocusVersion: Int?
     private let jumpAnimator = WalkJumpAnimator()
     private var inputEnabled = true
     private let heldKeys = WalkHeldKeys()
@@ -329,10 +336,14 @@ final class WalkBuildingSceneView: SCNView {
                floor: Int, barn: Bool, style: VisualStyle, fieldOfView: Double,
                inputEnabled: Bool, language: Preferences.Language, craftingPresentationAvailable: Bool = true,
                classroomTitle: (String) -> String,
-               commandVersion: Int, command: WalkModeState.Direction, jumpVersion: Int) {
-        let restoreFocus = inputEnabled && !self.inputEnabled
-        self.inputEnabled = inputEnabled
-        if !inputEnabled { heldKeys.stop(); lookDrag.cancel(); finishInteraction(); finishSchoolBell() }
+               commandVersion: Int, command: WalkModeState.Direction, jumpVersion: Int,
+               inputFocusVersion: Int) {
+        let canWalk = inputEnabled && !snapshot.isGameOver
+        let restoreFocus = canWalk && !self.inputEnabled
+        let focusRequested = lastInputFocusVersion.map { $0 != inputFocusVersion } ?? false
+        lastInputFocusVersion = inputFocusVersion
+        self.inputEnabled = canWalk
+        if !canWalk { heldKeys.stop(); lookDrag.cancel(); finishInteraction(); finishSchoolBell() }
         if interaction.target != nil && (floor != -1 || !snapshot.isPaused || snapshot.isGameOver) {
             finishInteraction()
         }
@@ -345,7 +356,9 @@ final class WalkBuildingSceneView: SCNView {
             floor: floor, barn: barn, style: style, language: language.rawValue)
         if fingerprint != sceneFingerprint {
             let firstScene = sceneFingerprint == nil
-            if previousFloor != floor || previousBarn != barn {
+            let enteredDifferentBuilding = previousBuildingID != nil && previousBuildingID != buildingID
+            if previousFloor != floor || previousBarn != barn ||
+                (previousBuildingID != nil && previousBuildingID != buildingID) {
                 standUp()
             }
             let newScene: SCNScene
@@ -353,7 +366,7 @@ final class WalkBuildingSceneView: SCNView {
                 newScene = BuildingInteriorBuilder(snapshot: snapshot, id: buildingID,
                                                   isSchool: isSchool, floor: floor, style: style)
                     .build(classroomTitle: classroomTitle, language: language)
-                if previousFloor != floor { openRoomDoors.removeAll() }
+                if previousFloor != floor || previousBuildingID != buildingID { openRoomDoors.removeAll() }
                 if floor >= 0 {
                     prepareRooms(in: newScene.rootNode, isHouse: isHouse, floor: floor, style: style)
                     configureRoomDoors(in: newScene.rootNode)
@@ -396,23 +409,24 @@ final class WalkBuildingSceneView: SCNView {
             camera.camera?.usesOrthographicProjection = false
             camera.camera?.zNear = 0.03
             camera.camera?.zFar = 100
-            if let previousFloor, previousFloor != floor {
+            if enteredDifferentBuilding {
+                // A reused SceneKit view belongs to a different physical
+                // entrance now; do not carry the previous building's room
+                // coordinates into this one.
+                position = SCNVector3(0, 1.58, 2)
+            } else if let previousFloor, previousFloor != floor {
                 if floor == -1 {
                     position = SCNVector3(0, 1.58, -2.5)
-                    yaw = .pi
                 } else if previousFloor == -1 {
                     position = SCNVector3(2.5, 1.58, 2)
-                    yaw = 0
                 } else {
-                    // The opposite flight starts in the hallway. Face away from
-                    // it, rather than immediately re-entering the transition.
+                    // The opposite flight starts in the hallway. Preserve the
+                    // visitor's view direction across the landing.
                     position = SCNVector3(previousFloor < floor ? -4.8 : 4.8, 1.58, 2.35)
-                    yaw = 0
                 }
 
             } else if !firstScene && previousBarn != barn {
                 position = SCNVector3(3.5, 1.58, barn ? 2 : -1.8)
-                yaw = barn ? 0 : .pi
             }
             // A snapshot refresh can put a newly displayed occupant or object on
             // the visitor. Do not leave them trapped inside its collision bounds.
@@ -426,6 +440,7 @@ final class WalkBuildingSceneView: SCNView {
             }
             previousFloor = floor
             previousBarn = barn
+            previousBuildingID = buildingID
             transitionPending = false
             if let seat, let node = seatNode(in: newScene.rootNode, matching: seat),
                let bounds = node.geometry?.boundingBox {
@@ -461,7 +476,7 @@ final class WalkBuildingSceneView: SCNView {
             onFrame: { [weak self] in self?.applyJumpFrame() }
         )
         updateCraftingPresentation()
-        if restoreFocus { window?.makeFirstResponder(self) }
+        if restoreFocus || (focusRequested && canWalk) { window?.makeFirstResponder(self) }
         pointOfView?.camera?.fieldOfView = CGFloat(min(85, max(35, fieldOfView)))
         guard commandVersion != lastCommandVersion else { return }
         lastCommandVersion = commandVersion
@@ -797,7 +812,8 @@ final class WalkBuildingSceneView: SCNView {
                     return
                 }
                 if name.hasPrefix("select:") {
-                    guard distance <= 2.5 else { return }
+                    let hitPosition = root.convertPosition(hit.worldCoordinates, from: nil)
+                    guard WalkInteriorPortalAccess.permits(visitor: position, hit: hitPosition) else { return }
                     let target = String(name.dropFirst("select:".count))
                     if let context = residentContext {
                         if context.isHouse || context.isSchool { return }
@@ -1052,6 +1068,16 @@ final class WalkBuildingSceneView: SCNView {
         let run = schoolBellRun
         schoolBellRun = nil
         if cancel { run?.cancel() }
+    }
+
+    func cleanupTransientInput() {
+        inputEnabled = false
+        heldKeys.stop()
+        lookDrag.cancel()
+        jumpAnimator.update(version: 0, inputEnabled: false, canJump: false) {}
+        finishInteraction()
+        finishSchoolBell()
+        finishCraftingPresentation()
     }
 }
 

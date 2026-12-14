@@ -428,6 +428,7 @@ struct WalkAroundConversationView: View {
         case .craftWood: taskKey = "walk.workTask.craftWood"
         case .craftIron: taskKey = "walk.workTask.craftIron"
         case .craftStone: taskKey = "walk.workTask.craftStone"
+        case .farm: taskKey = "walk.workTask.farm"
         }
         let workplace: String
         if let workplaceID = option.workplaceID,

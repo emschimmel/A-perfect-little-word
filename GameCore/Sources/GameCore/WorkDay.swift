@@ -388,6 +388,7 @@ extension GameEngine {
         for i in world.people.indices {
             if returningMarketSeller(world.people[i]) || returningVisitorOrder(world.people[i]) ||
                 world.people[i].job?.divineCraft != nil || world.people[i].job?.divineGathering != nil ||
+                world.people[i].job?.divineFarm != nil ||
                 world.people[i].divineSleeping == true {
                 world.people[i].workedToday = false
                 world.people[i].shoppedToday = false
@@ -828,6 +829,7 @@ extension GameEngine {
         }
         world.people[i].position = nil
         world.people[i].job?.finished = true
+        world.people[i].job?.divineFarm = nil
         let visitorReturn = world.people[i].visitorReturningHome == true
         world.people[i].visitorReturningHome = nil
         if visitorReturn && world.people[i].divineSleeping != true { serveDeferredVisitorDinner(i) }
@@ -873,7 +875,10 @@ extension GameEngine {
         var eggCollectors: [(index: Int, coop: ID, elapsed: Double)] = []
         if world.minute == Balance.schoolEndMinute { completeSchool() }
         for i in world.people.indices.sorted(by: { world.people[$0].id < world.people[$1].id }) {
-            if world.people[i].job?.divineCraft != nil || world.people[i].job?.divineGathering != nil { continue }
+            if world.people[i].job?.divineCraft != nil || world.people[i].job?.divineGathering != nil ||
+                (world.people[i].job?.divineFarm != nil && world.people[i].job?.finished != true) {
+                continue
+            }
             if returnsOnly && !returningMarketSeller(world.people[i]) && !returningVisitorOrder(world.people[i]) { continue }
             guard !world.people[i].isDead, let job = world.people[i].job, !job.finished || world.people[i].journey != nil else { continue }
             if world.people[i].journey != nil && delayedBySlip(world.people[i]) { continue }

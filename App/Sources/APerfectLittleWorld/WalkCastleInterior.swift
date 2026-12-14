@@ -29,7 +29,8 @@ struct WalkCastleInteriorScene: NSViewRepresentable {
                    showingCourtyard: showingCourtyard, roomTitle: roomTitle,
                    commandVersion: walk.commandVersion,
                    command: walk.command, jumpVersion: walk.jumpVersion,
-                   fieldOfView: fieldOfView, inputEnabled: inputEnabled)
+                   fieldOfView: fieldOfView, inputEnabled: inputEnabled,
+                   inputFocusVersion: walk.inputFocusVersion)
         return view
     }
 
@@ -40,7 +41,12 @@ struct WalkCastleInteriorScene: NSViewRepresentable {
                    showingCourtyard: showingCourtyard, roomTitle: roomTitle,
                    commandVersion: walk.commandVersion,
                    command: walk.command, jumpVersion: walk.jumpVersion,
-                   fieldOfView: fieldOfView, inputEnabled: inputEnabled)
+                   fieldOfView: fieldOfView, inputEnabled: inputEnabled,
+                   inputFocusVersion: walk.inputFocusVersion)
+    }
+
+    static func dismantleNSView(_ view: WalkCastleInteriorSceneView, coordinator: ()) {
+        view.cleanupTransientInput()
     }
 }
 
@@ -51,6 +57,7 @@ final class WalkCastleInteriorSceneView: SCNView {
     private var sceneFingerprint: WalkSceneFingerprint?
     private var currentPlace: CastlePlace?
     private var lastCommandVersion = -1
+    private var lastInputFocusVersion: Int?
     private let jumpAnimator = WalkJumpAnimator()
     private var position = SCNVector3(0, 1.58, 0.65)
     private var yaw: CGFloat = 0
@@ -63,10 +70,13 @@ final class WalkCastleInteriorSceneView: SCNView {
     func apply(snapshot: WorldSnapshot, style: VisualStyle, room: CastleRoom, showingStable: Bool = false,
                showingCourtyard: Bool = false, roomTitle: String,
                commandVersion: Int, command: WalkModeState.Direction, jumpVersion: Int, fieldOfView: Double,
-               inputEnabled: Bool) {
-        let restoreFocus = inputEnabled && !self.inputEnabled
-        self.inputEnabled = inputEnabled
-        if !inputEnabled { heldKeys.stop(); lookDrag.cancel() }
+               inputEnabled: Bool, inputFocusVersion: Int) {
+        let canWalk = inputEnabled && !snapshot.isGameOver
+        let restoreFocus = canWalk && !self.inputEnabled
+        let focusRequested = lastInputFocusVersion.map { $0 != inputFocusVersion } ?? false
+        lastInputFocusVersion = inputFocusVersion
+        self.inputEnabled = canWalk
+        if !canWalk { heldKeys.stop(); lookDrag.cancel() }
         let place: CastlePlace = showingStable ? .stable : (showingCourtyard ? .courtyard : .room(room))
         let fingerprint = WalkSceneFingerprint.castle(
             snapshot: snapshot, place: place.key, title: roomTitle, style: style)
@@ -114,22 +124,22 @@ final class WalkCastleInteriorSceneView: SCNView {
             currentPlace = place
             if firstScene {
                 lastCommandVersion = commandVersion
-                if inputEnabled { window?.makeFirstResponder(self) }
+                if canWalk { window?.makeFirstResponder(self) }
             }
         }
 
-        scene?.isPaused = snapshot.isPaused
+        scene?.isPaused = snapshot.isPaused || snapshot.isGameOver
         jumpAnimator.update(
             version: jumpVersion,
-            inputEnabled: inputEnabled,
-            canJump: inputEnabled,
+            inputEnabled: canWalk,
+            canJump: canWalk,
             onFrame: { [weak self] in self?.applyCamera() }
         )
-        if restoreFocus { window?.makeFirstResponder(self) }
+        if restoreFocus || (focusRequested && canWalk) { window?.makeFirstResponder(self) }
         pointOfView?.camera?.fieldOfView = CGFloat(min(85, max(35, fieldOfView)))
         guard commandVersion != lastCommandVersion else { return }
         lastCommandVersion = commandVersion
-        if inputEnabled {
+        if canWalk {
             step(command, elapsedSeconds: WalkMovement.commandDuration)
             window?.makeFirstResponder(self)
         }
@@ -227,7 +237,7 @@ final class WalkCastleInteriorSceneView: SCNView {
                let place = currentPlace,
                CastleRooms.links(place).contains(where: { $0.target == target }),
                let root = scene?.rootNode,
-               WalkCastleDoorwayAccess.permits(
+               WalkInteriorPortalAccess.permits(
                     visitor: position,
                     hit: root.convertPosition(hit.worldCoordinates, from: nil)) {
                 onNavigate?(target)
@@ -256,16 +266,12 @@ final class WalkCastleInteriorSceneView: SCNView {
         knob.position = SCNVector3(0.095, 0.38, 0.1)
         lever.addChildNode(knob)
     }
-}
 
-/// Castle links are usable only at close range. The hit still comes from the
-/// foremost visible portal geometry, while movement and furniture collision
-/// determine whether the visitor can physically reach it.
-private enum WalkCastleDoorwayAccess {
-    static let reach: CGFloat = 0.9
-
-    static func permits(visitor: SCNVector3, hit: SCNVector3) -> Bool {
-        hypot(hit.x - visitor.x, hit.z - visitor.z) <= reach
+    func cleanupTransientInput() {
+        inputEnabled = false
+        heldKeys.stop()
+        lookDrag.cancel()
+        jumpAnimator.update(version: 0, inputEnabled: false, canJump: false) {}
     }
 }
 
@@ -513,6 +519,12 @@ struct WalkCastleInteriorLayer: View {
                                          language: language)
             }
             .padding(12)
+        }
+        .onAppear {
+            if snapshot.isGameOver { walk.isActive = false }
+        }
+        .onChange(of: snapshot.isGameOver) { _, isGameOver in
+            if isGameOver { walk.isActive = false }
         }
     }
 }

@@ -4,7 +4,7 @@ import Foundation
 /// These cases are intentionally limited to work types with an existing
 /// resident-order execution path.
 public enum ResidentWorkInstructionTask: String, Codable, CaseIterable, Sendable {
-    case wood, iron, stone, hunting, plants
+    case wood, iron, stone, hunting, plants, farm
     case craftWood, craftIron, craftStone
 
     fileprivate var gatheringTask: ResidentGatheringInstruction? {
@@ -14,7 +14,7 @@ public enum ResidentWorkInstructionTask: String, Codable, CaseIterable, Sendable
         case .stone: .stone
         case .hunting: .hunting
         case .plants: .plants
-        case .craftWood, .craftIron, .craftStone: nil
+        case .farm, .craftWood, .craftIron, .craftStone: nil
         }
     }
 
@@ -23,19 +23,20 @@ public enum ResidentWorkInstructionTask: String, Codable, CaseIterable, Sendable
         case .craftWood: .wood
         case .craftIron: .iron
         case .craftStone: .stone
-        case .wood, .iron, .stone, .hunting, .plants: nil
+        case .wood, .iron, .stone, .hunting, .plants, .farm: nil
         }
     }
 
-    fileprivate var buildingType: BuildingType? {
+    fileprivate var workplaceTypes: [BuildingType]? {
         switch self {
-        case .wood: .woodGathererOffice
-        case .iron: .ironGathererOffice
-        case .stone: .stoneGathererOffice
-        case .hunting: .huntingOffice
-        case .craftWood: .woodWorker
-        case .craftIron: .forge
-        case .craftStone: .stoneMasonry
+        case .wood: [.woodGathererOffice]
+        case .iron: [.ironGathererOffice]
+        case .stone: [.stoneGathererOffice]
+        case .hunting: [.huntingOffice]
+        case .farm: [.farmPlants, .farmAnimals]
+        case .craftWood: [.woodWorker]
+        case .craftIron: [.forge]
+        case .craftStone: [.stoneMasonry]
         case .plants: nil
         }
     }
@@ -47,6 +48,7 @@ public enum ResidentWorkInstructionTask: String, Codable, CaseIterable, Sendable
         case .stone: .stoneGathering
         case .hunting: .hunting
         case .plants: .farming
+        case .farm: .farming
         case .craftWood: .woodWorking
         case .craftIron: .ironWorking
         case .craftStone: .stoneWorking
@@ -148,11 +150,11 @@ extension GameEngine {
         var options: [ResidentWorkInstructionOption] = []
         for task in ResidentWorkInstructionTask.allCases {
             let level = skill(person, task.skill)
-            guard let buildingType = task.buildingType else {
+            guard let buildingTypes = task.workplaceTypes else {
                 options.append(.init(task: task, skillLevel: level, workplaceID: nil))
                 continue
             }
-            let buildings = world.buildings.filter { $0.type == buildingType }.sorted { $0.id < $1.id }
+            let buildings = world.buildings.filter { buildingTypes.contains($0.type) }.sorted { $0.id < $1.id }
             for building in buildings where
                 residentInstructionWorkplaceOccupancy(building.id, excluding: residentID) <
                     Balance.workerCapacity(level: building.level) {
@@ -185,6 +187,11 @@ extension GameEngine {
         case .success(let options): currentOptions = options
         }
         guard currentOptions.contains(option) else { return .failure(.staleOption) }
+
+        if option.task == .farm {
+            guard let workplaceID = option.workplaceID else { return .failure(.invalidOption) }
+            return executeDivineFarmOrder(residentID: residentID, workplaceID: workplaceID)
+        }
 
         let returnedRawInput: Int
         let returnedNails: Int

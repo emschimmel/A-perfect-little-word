@@ -36,10 +36,18 @@ final class GameAudio {
             case .cat, .chicken, .mouse: 1.0
             }
         }
+
+        var isAnimalCue: Bool {
+            switch self {
+            case .cat, .chicken, .mouse: true
+            case .schoolBell, .carriageArrival: false
+            }
+        }
     }
 
     private var sounds: [UUID: (effect: Effect, sound: NSSound)] = [:]
     private var lastPlayed: [Effect: TimeInterval] = [:]
+    private var lastAnimalPlayed: TimeInterval = -.infinity
     private(set) var isEnabled = true
 
     func setEnabled(_ enabled: Bool) {
@@ -51,10 +59,14 @@ final class GameAudio {
     func play(_ effect: Effect) -> UUID? {
         guard isEnabled else { return nil }
         let now = ProcessInfo.processInfo.systemUptime
-        guard now - (lastPlayed[effect] ?? -.infinity) >= effect.cooldown else { return nil }
+        let lastPlayedAt = effect.isAnimalCue
+            ? lastAnimalPlayed
+            : (lastPlayed[effect] ?? -.infinity)
+        guard now - lastPlayedAt >= effect.cooldown else { return nil }
 
         sounds = sounds.filter { $0.value.sound.isPlaying }
         guard !sounds.values.contains(where: { $0.effect == effect }) else { return nil }
+        guard !effect.isAnimalCue || !sounds.values.contains(where: { $0.effect.isAnimalCue }) else { return nil }
         guard let url = Bundle.module.url(forResource: effect.rawValue, withExtension: "wav") else {
             NSLog("Audio resource %@ is missing.", effect.rawValue)
             return nil
@@ -69,6 +81,7 @@ final class GameAudio {
             return nil
         }
         lastPlayed[effect] = now
+        if effect.isAnimalCue { lastAnimalPlayed = now }
         let playbackID = UUID()
         sounds[playbackID] = (effect, sound)
         return playbackID

@@ -129,6 +129,7 @@ public final class GameEngine {
             advanceCastleBridge()
             advanceDivineCraftMinute()
             advanceDivineGatheringMinute()
+            advanceDivineFarmMinute()
             if world.minute >= Balance.firstWeatherChangeMinute &&
                (world.minute - Balance.firstWeatherChangeMinute) % Balance.weatherChangeMinutes == 0 {
                 applyWinterSlips()

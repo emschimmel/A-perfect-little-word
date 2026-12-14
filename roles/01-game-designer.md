@@ -424,10 +424,10 @@ to the decisions is checked:
  The implementation currently retains only future visits;
   confirm this edge case.
 - The full-coop brooding conflict is resolved by D-521.
-- Walk-around resident work-order interruptions are resolved in D-579–D-580;
-  other walk-around rules are resolved in D-567–D-578 and
-  `specs/walk-around.md`; remaining work and verification are tracked in
+- Walk-around rules are resolved in D-567–D-590 and
+  `specs/walk-around.md`; implementation and verification are tracked in
   `roles/shared/v1-build-plan.md`.
+- D-591 resolves the D-76 output basis for level-zero divine farm orders.
 - ❓ Pregnancy (D-522): decide when the baby's sex is drawn; whether reserved
   slots count when planning housing construction and upgrades; whether a
   pregnant resident can run errands; and whether pregnancy start requires an
@@ -447,6 +447,8 @@ topic when referring to either. Neither historical decision is renumbered.
 
 | ID | Date | Decision | Replaces |
 |----|------|----------|----------|
+| D-591 | 2026-12-14 | A divine farm order remains allowed at farming skill level 0 (D-586); calculate its output using farming skill level 1 as the minimum formula input, consistent with divine craft orders. | User choice; resolves the level-zero output basis for divine farm orders. |
+| D-590 | 2026-12-14 | Walk-mode visitors may buy only during the same window as resident buyers: through the existing cutoff 10 in-game minutes before that market closes. After that cutoff, the market may remain open for the queen's final shopping window, but visitor purchases are unavailable. | User choice; closes the visitor-purchase timing question in `VisitorCommerce.swift`. |
 | D-589 | 2026-12-14 | At each immigrant family's arrival, assign one seeded-random language from the app's bundled localization list, excluding the language currently selected by the user. Save that language on the household and its four arriving residents. During the arrival day and following 179 days, those original residents reply in that language in both phone and in-person Walk conversations, and the house shows its language flag. Residents born or adopted into the household after arrival do not inherit the language assignment. Starting on day 180 after arrival, the original residents use the normal conversation language and the flag is removed. | User request; add-only Codable world state needs no SQLite schema migration. |
 | D-588 | 2026-12-14 | For divine resident orders, work types whose ordinary output is settled per day produce output proportionally to the actual minutes worked, using their existing full-day output rate. | Clarifies D-586's repeated work and output accounting. |
 | D-587 | 2026-12-14 | Each suggested resident work option shows that resident's current skill level for the work. Available workplace slots are based on actual work occupancy, not unstarted autonomous daily assignments: slots are available when residents are home or have not begun work. A divine order occupies its selected slot; other residents who would otherwise have used it choose another task that day. If travel makes the resident arrive after the 18:00 cutoff, they still start and complete at least one work unit before returning home. | Clarifies D-586. |

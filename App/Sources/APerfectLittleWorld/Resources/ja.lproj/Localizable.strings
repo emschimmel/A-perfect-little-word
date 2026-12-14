@@ -595,6 +595,7 @@
 "walk.workTask.craftWood" = "木製品を作る";
 "walk.workTask.craftIron" = "鉄製品を作る";
 "walk.workTask.craftStone" = "石製品を作る";
+"walk.workTask.farm" = "農場で働く";
 "walk.work.noWorkplace" = "職場なし";
 "walk.work.workplaceUnavailable" = "職場を利用できません";
 "walk.work.optionFormat" = "%@ · %@ · %@";
@@ -610,6 +611,7 @@
 "walk.work.routeUnavailable" = "経路を利用できません。";
 "walk.work.instructionUnavailable" = "この作業指示は利用できません。";
 "walk.work.staleOption" = "この作業項目は利用できなくなりました。最新の選択肢を選んでください。";
+"walk.market.visitorWindowClosed" = "本日の来訪者の購入時間は終了しました。";
 "winter" = "冬";
 "wood" = "木材";
 "woodGathererOffice" = "木材採集所";

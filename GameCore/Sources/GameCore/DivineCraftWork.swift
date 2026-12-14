@@ -45,9 +45,17 @@ extension GameEngine {
                 order.minutesRemaining = Balance.residentCraftTaskMinutes
             }
             order.minutesRemaining -= 1
-            let workedMinutes = (order.workedMinutes ?? (order.completedUnits * Balance.residentCraftTaskMinutes)) + 1
+            let previousWorkedMinutes = resolvedDivineCraftWorkedMinutes(order)
+            let workedMinutes = previousWorkedMinutes + 1
             let outputEarned = job.output * workedMinutes / Balance.visitorCraftingBatchMinutes
-            let alreadyCredited = order.creditedOutput ?? 0
+            // Older active orders may not have these optional settlement
+            // fields. Reconstruct the prior credit from saved work progress so
+            // loading one cannot award its already-earned output again.
+            let inferredPreviousCredit =
+                job.output * previousWorkedMinutes / Balance.visitorCraftingBatchMinutes
+            let alreadyCredited = order.workedMinutes == nil
+                ? inferredPreviousCredit
+                : (order.creditedOutput ?? inferredPreviousCredit)
             let newOutput = max(0, outputEarned - alreadyCredited)
             order.workedMinutes = workedMinutes
             order.creditedOutput = max(alreadyCredited, outputEarned)
@@ -116,7 +124,7 @@ extension GameEngine {
     func settleDivineCraftOnDeath(_ i: Int) {
         guard let job = world.people[i].job, let order = job.divineCraft,
               let h = world.houses.firstIndex(where: { $0.id == world.people[i].homeID }) else { return }
-        let minutes = order.workedMinutes ?? (order.completedUnits * Balance.residentCraftTaskMinutes)
+        let minutes = resolvedDivineCraftWorkedMinutes(order)
         let day = Balance.visitorCraftingBatchMinutes
         let usedRaw = (Balance.craftingInputPerWorker * minutes + day - 1) / day
         let output = job.output * minutes / day
@@ -130,15 +138,34 @@ extension GameEngine {
         default: break
         }
         world.houses[h].nails += nailRefund
-        // Output is credited minute-by-minute while the divine order runs.
-        // Keep any already-earned goods in transit for the normal death
-        // inventory settlement; do not credit it a second time here.
-        if output > 0, world.people[i].carriedResource == nil {
+        // Make death settlement idempotent across saves and repeated lifecycle
+        // callbacks. Minute-by-minute credits are already in carriedAmount;
+        // only restore earned output missing from that durable inventory.
+        let carriedOutput = world.people[i].carriedResource == .luxury
+            ? world.people[i].carriedAmount : 0
+        let missingOutput = max(0, output - carriedOutput)
+        if missingOutput > 0, world.people[i].carriedResource == nil {
             world.people[i].carriedResource = .luxury
-            world.people[i].carriedAmount = output
+        }
+        if missingOutput > 0, world.people[i].carriedResource == .luxury {
+            world.people[i].carriedAmount += missingOutput
         }
         world.people[i].job?.reservedCraftInput = nil
         world.people[i].job?.reservedNails = nil
         world.people[i].job?.divineCraft = nil
+    }
+
+    /// Resolve progress written by both current and older Codable states.
+    /// `minutesRemaining` retains an in-flight unit's progress even when the
+    /// optional cumulative counter has not yet been stored.
+    private func resolvedDivineCraftWorkedMinutes(_ order: World.DivineCraft) -> Int {
+        if let workedMinutes = order.workedMinutes {
+            return max(0, workedMinutes)
+        }
+        let completed = max(0, order.completedUnits) * Balance.residentCraftTaskMinutes
+        let partial = order.minutesRemaining > 0
+            ? max(0, Balance.residentCraftTaskMinutes - order.minutesRemaining)
+            : 0
+        return completed + partial
     }
 }

@@ -52,7 +52,8 @@ extension GameEngine {
         var arrivals: [ID: Double] = [:]
         for i in world.people.indices.sorted(by: { world.people[$0].id < world.people[$1].id }) {
             let person = world.people[i]
-            guard !person.isDead, let job = person.job, job.kind == .farm, !job.finished,
+            guard !person.isDead, let job = person.job, job.kind == .farm,
+                  job.divineFarm == nil, !job.finished,
                   let journey = person.journey, journey.purpose == .workplace,
                   !delayedBySlip(person), journey.next > 0, journey.next <= journey.points.count,
                   let building = world.buildings.first(where: { $0.id == job.buildingID }),
@@ -79,7 +80,8 @@ extension GameEngine {
     func advanceFarmWorkMinute(arrivals: [ID: Double] = [:]) {
         for i in world.people.indices.sorted(by: { world.people[$0].id < world.people[$1].id }) {
             let person = world.people[i]
-            guard !person.isDead, let job = person.job, job.kind == .farm, !job.finished,
+            guard !person.isDead, let job = person.job, job.kind == .farm,
+                  job.divineFarm == nil, !job.finished,
                   world.minute > Balance.workStartMinute, world.minute <= job.returnMinute,
                   person.journey == nil, let id = job.buildingID,
                   let b = world.buildings.firstIndex(where: { $0.id == id && $0.position == person.position &&

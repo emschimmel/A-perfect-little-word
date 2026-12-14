@@ -101,7 +101,8 @@ extension GameEngine {
                   let job = person.job, job.buildingID == buildingID,
                   job.kind != .student else { return false }
             return person.workedToday || job.visitorGatheringOrder == true ||
-                job.visitorCraftOrder == true || job.divineCraft != nil
+                job.visitorCraftOrder == true || job.divineCraft != nil ||
+                (job.divineFarm != nil && !job.finished)
         }.count
     }
 

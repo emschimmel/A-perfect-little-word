@@ -20,7 +20,7 @@ public struct VisitorMarketOffer: Equatable, Sendable {
 
 public enum VisitorCommerceError: Error, Equatable, Sendable {
     case gameOver, simulationFailed, inventoryUnavailable, inventoryAlreadyInitialized
-    case marketNotFound, marketClosed, offerUnavailable, invalidOffer
+    case marketNotFound, marketClosed, visitorPurchaseWindowClosed, offerUnavailable, invalidOffer
     case residentNotFound, residentDead, householdNotFound, residentNotAtHome
     case itemNotFound, arithmeticOverflow
 }
@@ -56,8 +56,6 @@ extension GameEngine {
     }
 
     /// Only actual assigned stalls with a present, working seller are shown.
-    // TODO(design): confirm whether visitors may buy during the queen's final
-    // ten-minute shopping window and how their priority interacts with residents.
     public func visitorMarketOffers(marketID: ID) -> Result<[VisitorMarketOffer], VisitorCommerceError> {
         guard !world.gameOver else { return .failure(.gameOver) }
         guard world.failure == nil else { return .failure(.simulationFailed) }
@@ -67,6 +65,9 @@ extension GameEngine {
         guard let day = (world.marketDays ?? []).first(where: { $0.buildingID == marketID }),
               world.minute >= Balance.workStartMinute, world.minute < day.closeMinute else {
             return .failure(.marketClosed)
+        }
+        guard world.minute <= day.closeMinute - Balance.queenShoppingBeforeClose else {
+            return .failure(.visitorPurchaseWindowClosed)
         }
         var offers: [VisitorMarketOffer] = []
         for offer in day.offers {
@@ -101,6 +102,9 @@ extension GameEngine {
         guard let d = world.marketDays?.firstIndex(where: { $0.buildingID == marketID }),
               let day = world.marketDays?[d], world.minute >= Balance.workStartMinute,
               world.minute < day.closeMinute else { return .failure(.marketClosed) }
+        guard world.minute <= day.closeMinute - Balance.queenShoppingBeforeClose else {
+            return .failure(.visitorPurchaseWindowClosed)
+        }
         let matching = day.offers.indices.filter { day.offers[$0].stall == stall && day.offers[$0].sellerID == sellerID }
         guard matching.count == 1, let o = matching.first,
               day.offers.filter({ $0.stall == stall }).count == 1 else { return .failure(.offerUnavailable) }

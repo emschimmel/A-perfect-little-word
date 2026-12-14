@@ -1,6 +1,6 @@
 # Walk-around
 
-Status: rules confirmed in D-524–D-588; implementation and acceptance are
+Status: rules confirmed in D-524–D-590; implementation and acceptance are
 tracked in `../shared/v1-build-plan.md`.
 
 ## Visitor and settings
@@ -92,6 +92,15 @@ tracked in `../shared/v1-build-plan.md`.
 - D-527–D-530 and D-569–D-585 remain relevant to other visitor/resident
   behavior where not superseded; they do not add eligibility, deferral,
   fallback or refund rules to a D-586 divine work order.
+
+## Market
+
+- A visitor may buy actual market offers only through the same cutoff as
+  resident buyers: up to 10 in-game minutes before that market closes. After
+  this cutoff, the market may remain open for the queen's final shopping
+  window, but visitor purchases are unavailable (D-354/D-590).
+- Divine farm orders are allowed at farming skill level 0; calculate output
+  using skill level 1 as the minimum formula input (D-586/D-591).
 
 ## School bell
 

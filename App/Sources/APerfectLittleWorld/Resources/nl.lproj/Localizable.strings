@@ -595,6 +595,7 @@
 "walk.workTask.craftWood" = "Houtproducten maken";
 "walk.workTask.craftIron" = "IJzerproducten maken";
 "walk.workTask.craftStone" = "Steenproducten maken";
+"walk.workTask.farm" = "Werken op een boerderij";
 "walk.work.noWorkplace" = "Geen werkplek";
 "walk.work.workplaceUnavailable" = "Werkplek niet beschikbaar";
 "walk.work.optionFormat" = "%@ · %@ · %@";
@@ -610,6 +611,7 @@
 "walk.work.routeUnavailable" = "De route is niet beschikbaar.";
 "walk.work.instructionUnavailable" = "Deze werkopdracht is niet beschikbaar.";
 "walk.work.staleOption" = "Deze werkoptie is niet meer beschikbaar. Kies een actuele optie.";
+"walk.market.visitorWindowClosed" = "Het bezoekersvenster voor aankopen is vandaag gesloten.";
 "winter" = "Winter";
 "wood" = "Hout";
 "woodGathererOffice" = "Houtkantoor";

@@ -1,0 +1,312 @@
+import Foundation
+
+extension GameEngine {
+    struct DivineFarmOrderPlan {
+        let personIndex: Int
+        let houseIndex: Int
+        let building: World.Building
+        let start: GridPoint
+        let journey: World.Journey?
+        let returnedRawInput: Int
+        let returnedNails: Int
+        let returnedCraftKind: World.WorkKind?
+        let job: World.Job
+    }
+
+    /// Validates and prepares an order without changing the world. In
+    /// particular, any existing craft reservation is checked for safe return
+    /// before the order can be applied.
+    func divineFarmOrderPlan(
+        residentID: ID,
+        workplaceID: ID
+    ) -> Result<DivineFarmOrderPlan, ResidentWorkInstructionError> {
+        guard !world.gameOver else { return .failure(.gameOver) }
+        guard world.failure == nil else { return .failure(.simulationFailed) }
+        guard let i = world.people.firstIndex(where: { $0.id == residentID }) else {
+            return .failure(.residentNotFound)
+        }
+        let person = world.people[i]
+        guard !person.isDead else { return .failure(.residentDead) }
+        guard let h = world.houses.firstIndex(where: { $0.id == person.homeID }) else {
+            return .failure(.householdNotFound)
+        }
+        guard let building = world.buildings.first(where: {
+            $0.id == workplaceID && ($0.type == .farmPlants || $0.type == .farmAnimals)
+        }) else { return .failure(.noWorkplace) }
+        guard residentInstructionWorkplaceOccupancy(workplaceID, excluding: residentID) <
+                Balance.workerCapacity(level: building.level) else {
+            return .failure(.workplaceFull)
+        }
+
+        guard !person.workedToday, person.collectedToday == 0,
+              person.schoolAttendedToday != true, person.carriedAmount == 0,
+              person.carriedResource == nil, person.carriedTools.isEmpty,
+              person.carriedBricks == 0, (person.carriedUpgradeWood ?? 0) == 0,
+              (person.carriedUpgradeIron ?? 0) == 0, (person.carriedCraftStone ?? 0) == 0,
+              (person.carriedFarmItems ?? []).isEmpty, (person.carriedProducts ?? []).isEmpty,
+              (person.carriedVisitorGifts ?? []).isEmpty,
+              person.visitorReturningHome != true, person.visitorDeferredDinnerDay == nil,
+              !world.allMarketOffers.contains(where: { $0.sellerID == person.id }) else {
+            return .failure(.unsupportedInterruption)
+        }
+        if let old = person.job, !old.finished,
+           !canInterruptUnstartedResidentWork(person, job: old) {
+            return .failure(.unsupportedInterruption)
+        }
+        if person.journey != nil && person.position == nil {
+            return .failure(.unsupportedInterruption)
+        }
+
+        var house = world.houses[h]
+        var returnedRawInput = 0
+        var returnedNails = 0
+        var returnedCraftKind: World.WorkKind?
+        if let old = person.job, !old.finished,
+           [.craftWood, .craftIron, .craftStone].contains(old.kind) {
+            guard let reserved = old.reservedCraftInput, reserved >= 0,
+                  old.kind != .craftWood || old.skill <= Balance.woodworkingNailThreshold ||
+                    old.reservedNails != nil else {
+                return .failure(.invalidReservation)
+            }
+            let nails = old.reservedNails ?? 0
+            guard nails >= 0 else { return .failure(.invalidReservation) }
+            switch old.kind {
+            case .craftWood:
+                guard !house.wood.addingReportingOverflow(reserved).overflow else {
+                    return .failure(.invalidReservation)
+                }
+                house.wood += reserved
+            case .craftIron:
+                guard !house.iron.addingReportingOverflow(reserved).overflow else {
+                    return .failure(.invalidReservation)
+                }
+                house.iron += reserved
+            case .craftStone:
+                guard !house.stone.addingReportingOverflow(reserved).overflow else {
+                    return .failure(.invalidReservation)
+                }
+                house.stone += reserved
+            default:
+                return .failure(.unsupportedInterruption)
+            }
+            guard !house.nails.addingReportingOverflow(nails).overflow else {
+                return .failure(.invalidReservation)
+            }
+            house.nails += nails
+            returnedRawInput = reserved
+            returnedNails = nails
+            returnedCraftKind = old.kind
+        }
+
+        let start = person.position ?? house.position
+        guard let outward = route(start, building.position) else {
+            return .failure(.routeUnavailable)
+        }
+        let cutoff = (world.day - 1) * Balance.minutesPerDay + Balance.dinnerMinute +
+            (world.minute >= Balance.dinnerMinute ? Balance.minutesPerDay : 0)
+        let level = skill(person, .farming)
+        // D-591 sets level 1 as the formula minimum for level-zero orders.
+        guard let output = WorkRules.output(
+            .farm,
+            effectiveSkill: max(level, Balance.minimumWorkSkill),
+            buildingLevel: building.level,
+            mainBuildingLevel: world.mainLevel
+        ) else { return .failure(.unsupportedTask) }
+
+        var job = World.Job(kind: .farm, buildingID: building.id, skill: level)
+        job.output = output
+        job.divineFarm = .init(
+            cutoff: cutoff,
+            lateArrivalUnitAvailable: true
+        )
+        if outward.points.count == 1 {
+            job.divineFarm?.workStarted = true
+        }
+        let journey = outward.points.count > 1
+            ? World.Journey(purpose: .workplace, points: outward.points)
+            : nil
+        return .success(.init(
+            personIndex: i,
+            houseIndex: h,
+            building: building,
+            start: start,
+            journey: journey,
+            returnedRawInput: returnedRawInput,
+            returnedNails: returnedNails,
+            returnedCraftKind: returnedCraftKind,
+            job: job
+        ))
+    }
+
+    @discardableResult
+    func executeDivineFarmOrder(
+        residentID: ID,
+        workplaceID: ID
+    ) -> Result<ResidentWorkInstructionResult, ResidentWorkInstructionError> {
+        switch divineFarmOrderPlan(residentID: residentID, workplaceID: workplaceID) {
+        case .failure(let error):
+            return .failure(error)
+        case .success(let plan):
+            // Commit only after every validation, route and reservation check
+            // has succeeded.
+            switch plan.returnedCraftKind {
+            case .craftWood: world.houses[plan.houseIndex].wood += plan.returnedRawInput
+            case .craftIron: world.houses[plan.houseIndex].iron += plan.returnedRawInput
+            case .craftStone: world.houses[plan.houseIndex].stone += plan.returnedRawInput
+            default: break
+            }
+            world.houses[plan.houseIndex].nails += plan.returnedNails
+            world.people[plan.personIndex].job = plan.job
+            world.people[plan.personIndex].position = plan.start
+            world.people[plan.personIndex].journey = plan.journey
+            world.people[plan.personIndex].divineSleeping = nil
+            world.people[plan.personIndex].visitorReturningHome = nil
+            world.people[plan.personIndex].visitorDeferredDinnerDay = nil
+            return .success(.init(
+                residentID: residentID,
+                task: .farm,
+                workplaceID: plan.building.id,
+                outcome: .ordered,
+                homeState: .notReturning,
+                returnedRawInput: plan.returnedRawInput,
+                returnedNails: plan.returnedNails
+            ))
+        }
+    }
+
+    /// Advances a farm order independently of the ordinary 07:00–18:00 loop.
+    /// A farm work unit is the existing full farm workday (07:00–18:00), and
+    /// the ordinary D-76 per-worker output is credited proportionally.
+    func advanceDivineFarmMinute() {
+        let now = (world.day - 1) * Balance.minutesPerDay + world.minute
+        for i in world.people.indices.sorted(by: { world.people[$0].id < world.people[$1].id }) {
+            guard !world.people[i].isDead,
+                  let job = world.people[i].job,
+                  var order = job.divineFarm else { continue }
+
+            if let journey = world.people[i].journey {
+                guard journey.purpose == .workplace else { continue }
+                guard !delayedBySlip(world.people[i]) else { continue }
+                var moving = journey
+                advanceFarmOrderJourney(i, journey: &moving)
+                guard moving.next >= moving.points.count else {
+                    world.people[i].journey = moving
+                    continue
+                }
+                world.people[i].journey = nil
+                guard now < order.cutoff || order.lateArrivalUnitAvailable else {
+                    finishDivineFarmOrder(i)
+                    continue
+                }
+                if now >= order.cutoff { order.lateArrivalUnitAvailable = false }
+                order.workStarted = true
+                world.people[i].job?.divineFarm = order
+                continue
+            }
+
+            guard order.workStarted,
+                  let buildingIndex = world.buildings.firstIndex(where: {
+                      $0.id == job.buildingID &&
+                        ($0.type == .farmPlants || $0.type == .farmAnimals) &&
+                        $0.position == world.people[i].position
+                  }) else {
+                if !order.workStarted {
+                    finishDivineFarmOrder(i)
+                }
+                continue
+            }
+
+            let (minutes, overflow) = order.workedMinutes.addingReportingOverflow(1)
+            guard !overflow else {
+                world.simulationError = "Divine farm work-minute counter overflow for resident \(world.people[i].id)."
+                continue
+            }
+            order.workedMinutes = minutes
+            let duration = Balance.residentWorkdayMinutes
+            let earned = job.output * (minutes % duration) / duration +
+                (minutes / duration) * job.output
+            let delta = max(0, earned - order.creditedOutput)
+            if delta > 0 {
+                let stock = world.buildings[buildingIndex].farmStock ?? 0
+                let (newStock, stockOverflow) = stock.addingReportingOverflow(delta)
+                guard !stockOverflow else {
+                    world.simulationError = "Divine farm stock overflow at building \(job.buildingID ?? 0)."
+                    continue
+                }
+                world.buildings[buildingIndex].farmStock = newStock
+                if world.buildings[buildingIndex].farmProductionDay != world.day {
+                    world.buildings[buildingIndex].farmProductionDay = world.day
+                    world.buildings[buildingIndex].farmProductionAmount = 0
+                }
+                world.buildings[buildingIndex].farmProductionAmount =
+                    (world.buildings[buildingIndex].farmProductionAmount ?? 0) + delta
+                order.creditedOutput = earned
+                recordDailyProduction(for: i, resource: .food, amount: delta)
+            }
+            world.people[i].workedToday = true
+            world.buildings[buildingIndex].farmWorkedDay = world.day
+            world.people[i].job?.divineFarm = order
+
+            let unitComplete = minutes % duration == 0
+            if unitComplete && now >= order.cutoff {
+                finishDivineFarmOrder(i)
+            }
+        }
+    }
+
+    private func advanceFarmOrderJourney(_ i: Int, journey: inout World.Journey) {
+        var time = 1.0
+        while journey.next < journey.points.count && time > 0 {
+            let from = journey.points[journey.next - 1]
+            let to = journey.points[journey.next]
+            if journey.remainingOnEdge == 0 {
+                let diagonal = from.x != to.x && from.y != to.y
+                let length = diagonal ? sqrt(2.0) : 1.0
+                let factor = world.roads.contains(from) && world.roads.contains(to)
+                    ? Balance.roadTravelMultiplier : 1.0
+                journey.remainingOnEdge = length * Balance.walkingMinutesPerHouseWidth * factor
+            }
+            let step = min(time, journey.remainingOnEdge)
+            time -= step
+            journey.remainingOnEdge -= step
+            if journey.remainingOnEdge < 1e-10 {
+                journey.remainingOnEdge = 0
+                world.people[i].position = to
+                journey.next += 1
+            }
+        }
+    }
+
+    private func finishDivineFarmOrder(_ i: Int) {
+        guard world.people.indices.contains(i),
+              let job = world.people[i].job,
+              let home = world.houses.first(where: { $0.id == world.people[i].homeID }) else {
+            return
+        }
+        let buildingIndex = world.buildings.firstIndex(where: { $0.id == job.buildingID })
+        let amount = buildingIndex.map { world.buildings[$0].farmStock ?? 0 } ?? 0
+        if let buildingIndex { world.buildings[buildingIndex].farmStock = 0 }
+        world.people[i].carriedResource = amount > 0 ? .food : nil
+        world.people[i].carriedAmount = amount
+        world.people[i].job?.finished = true
+        world.people[i].visitorReturningHome = true
+        let start = world.people[i].position ?? home.position
+        guard let path = route(start, home.position) else {
+            world.simulationError = "Divine farm resident \(world.people[i].id) cannot return home."
+            return
+        }
+        if path.points.count == 1 {
+            world.people[i].position = home.position
+            world.people[i].journey = nil
+            if let h = world.houses.firstIndex(where: { $0.id == home.id }) {
+                world.houses[h].food += amount
+            }
+            world.people[i].carriedAmount = 0
+            world.people[i].carriedResource = nil
+            world.people[i].visitorReturningHome = nil
+            world.people[i].job?.divineFarm = nil
+        } else {
+            world.people[i].journey = World.Journey(purpose: .home, points: path.points)
+        }
+    }
+}

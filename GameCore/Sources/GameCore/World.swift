@@ -213,6 +213,17 @@ public struct World: Codable, Sendable {
         var lateArrivalUnitAvailable = false
     }
 
+    // D-586/D-588: a divine farm order uses the ordinary full-workday farm
+    // duration, prorating the existing per-worker daily output as work accrues.
+    // Optional on Job so older saved worlds remain decodable.
+    struct DivineFarm: Codable, Sendable {
+        var cutoff: Int
+        var workedMinutes = 0
+        var creditedOutput = 0
+        var workStarted = false
+        var lateArrivalUnitAvailable = false
+    }
+
     struct Job: Codable, Sendable {
         var kind: WorkKind
         var buildingID: ID?
@@ -232,6 +243,7 @@ public struct World: Codable, Sendable {
         var visitorGatheringOrder: Bool? = nil
         var divineGathering: DivineGathering? = nil
         var divineCraft: DivineCraft? = nil
+        var divineFarm: DivineFarm? = nil
         var finished = false
         var returnMinute = Balance.dinnerMinute
         var farmWorkMinutes: Int? = nil

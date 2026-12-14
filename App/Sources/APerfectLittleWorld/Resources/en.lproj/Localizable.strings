@@ -595,6 +595,7 @@
 "walk.workTask.craftWood" = "Craft wood goods";
 "walk.workTask.craftIron" = "Craft iron goods";
 "walk.workTask.craftStone" = "Craft stone goods";
+"walk.workTask.farm" = "Work on a farm";
 "walk.work.noWorkplace" = "No workplace";
 "walk.work.workplaceUnavailable" = "Workplace unavailable";
 "walk.work.optionFormat" = "%@ · %@ · %@";
@@ -610,6 +611,7 @@
 "walk.work.routeUnavailable" = "The route is unavailable.";
 "walk.work.instructionUnavailable" = "This work instruction is unavailable.";
 "walk.work.staleOption" = "This work option is no longer available. Select a current option.";
+"walk.market.visitorWindowClosed" = "Visitor purchases have ended for today.";
 "winter" = "Winter";
 "wood" = "Wood";
 "woodGathererOffice" = "Wood gathering office";

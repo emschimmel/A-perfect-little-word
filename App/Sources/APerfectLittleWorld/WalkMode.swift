@@ -61,6 +61,7 @@ final class WalkModeState: ObservableObject {
     }
     @Published var commandVersion = 0
     @Published var jumpVersion = 0
+    @Published private(set) var inputFocusVersion = 0
     @Published private(set) var perspective: WalkPerspective
     private let defaults: UserDefaults
     private var perspectiveObserver: NSObjectProtocol?
@@ -121,6 +122,13 @@ final class WalkModeState: ObservableObject {
         notice = nil
         command = direction
         commandVersion += 1
+    }
+
+    /// Ask the active SceneKit view to reclaim keyboard input after an
+    /// on-screen control has taken focus.
+    func requestInputFocus() {
+        guard isActive else { return }
+        inputFocusVersion += 1
     }
 
     func enterCastle() {
@@ -255,7 +263,21 @@ struct WalkCollision {
 
     private var obstacles: [Rect] = []
     private var overhead: [Rect] = []
-    private var water: [Rect] = []
+    private struct WaterBounds {
+        let rect: Rect
+        let elliptical: Bool
+
+        func contains(x: CGFloat, z: CGFloat, margin: CGFloat) -> Bool {
+            guard elliptical else { return rect.contains(x: x, z: z, margin: margin) }
+            let radiusX = (rect.maxX - rect.minX) / 2 + margin
+            let radiusZ = (rect.maxZ - rect.minZ) / 2 + margin
+            guard radiusX > 0, radiusZ > 0 else { return false }
+            let dx = (x - (rect.minX + rect.maxX) / 2) / radiusX
+            let dz = (z - (rect.minZ + rect.maxZ) / 2) / radiusZ
+            return dx * dx + dz * dz <= 1
+        }
+    }
+    private var water: [WaterBounds] = []
     private var bridgePassage: Rect?
     private var castleObstacles: [Rect] = []
     private var castleDoorPassage: Rect?
@@ -266,7 +288,7 @@ struct WalkCollision {
         self.bridgeOpen = bridgeOpen
         var collectedObstacles: [Rect] = []
         var collectedOverhead: [Rect] = []
-        var collectedWater: [Rect] = []
+        var collectedWater: [WaterBounds] = []
         var collectedBridgePassage: Rect?
         var collectedCastleObstacles: [Rect] = []
         var collectedCastleDoorPassage: Rect?
@@ -301,7 +323,9 @@ struct WalkCollision {
                 collectedOverhead.append(rect)
             }
             if isWater {
-                collectedWater.append(rect)
+                let roundedWater = node.geometry is SCNCylinder ||
+                    node.geometry is SCNSphere || node.geometry is SCNCapsule
+                collectedWater.append(WaterBounds(rect: rect, elliptical: roundedWater))
             } else if maxY > 0.13 && minY < 0.45 {
                 if castleModel { collectedCastleObstacles.append(rect) }
                 else { collectedObstacles.append(rect) }
@@ -413,6 +437,16 @@ enum WalkBridgePassage {
 
 enum WalkCastlePortalAccess {
     static let reach: CGFloat = 1.6
+
+    static func permits(visitor: SCNVector3, hit: SCNVector3) -> Bool {
+        hypot(hit.x - visitor.x, hit.z - visitor.z) <= reach
+    }
+}
+
+/// Portals in first-person interiors must be physically close and foremost
+/// in the hit-test result before they can change rooms.
+enum WalkInteriorPortalAccess {
+    static let reach: CGFloat = 0.9
 
     static func permits(visitor: SCNVector3, hit: SCNVector3) -> Bool {
         hypot(hit.x - visitor.x, hit.z - visitor.z) <= reach
@@ -566,7 +600,10 @@ struct WalkControls: View {
     private var movementPadWidth: CGFloat { buttonWidth * 3 + spacing * 2 }
 
     private func button(_ icon: String, _ text: String, _ direction: WalkModeState.Direction) -> some View {
-        Button { walk.move(direction) } label: {
+        Button {
+            walk.move(direction)
+            walk.requestInputFocus()
+        } label: {
             Image(systemName: icon).frame(width: buttonWidth, height: buttonHeight)
         }
         .accessibilityLabel(text)
@@ -574,7 +611,10 @@ struct WalkControls: View {
     }
 
     private func iconButton(_ icon: String, _ text: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        Button {
+            action()
+            walk.requestInputFocus()
+        } label: {
             Image(systemName: icon).frame(width: buttonWidth, height: buttonHeight)
         }
         .accessibilityLabel(text)
