@@ -45,12 +45,23 @@ extension GameEngine {
                 order.minutesRemaining = Balance.residentCraftTaskMinutes
             }
             order.minutesRemaining -= 1
+            let workedMinutes = (order.workedMinutes ?? (order.completedUnits * Balance.residentCraftTaskMinutes)) + 1
+            let outputEarned = job.output * workedMinutes / Balance.visitorCraftingBatchMinutes
+            let alreadyCredited = order.creditedOutput ?? 0
+            let newOutput = max(0, outputEarned - alreadyCredited)
+            order.workedMinutes = workedMinutes
+            order.creditedOutput = max(alreadyCredited, outputEarned)
+            if newOutput > 0 {
+                world.people[i].carriedResource = .luxury
+                world.people[i].carriedAmount += newOutput
+                recordDailyProduction(for: i, resource: .luxury, amount: newOutput)
+            }
+            world.people[i].workedToday = true
             if order.minutesRemaining > 0 {
                 world.people[i].job?.divineCraft = order
                 continue
             }
             order.completedUnits += 1
-            world.people[i].workedToday = true
             if now < order.cutoff {
                 if reserveNextDivineCraftUnit(i, job: job, completedUnits: order.completedUnits) {
                     order.minutesRemaining = Balance.residentCraftTaskMinutes
@@ -59,11 +70,6 @@ extension GameEngine {
                 }
                 world.people[i].divineSleeping = true
             }
-            let minutes = order.completedUnits * Balance.residentCraftTaskMinutes
-            let output = job.output * minutes / Balance.visitorCraftingBatchMinutes
-            world.people[i].carriedResource = output > 0 ? .luxury : nil
-            world.people[i].carriedAmount = output
-            recordDailyProduction(for: i, resource: .luxury, amount: output)
             world.people[i].job?.reservedCraftInput = nil
             world.people[i].job?.reservedNails = nil
             world.people[i].job?.divineCraft = nil
@@ -110,7 +116,7 @@ extension GameEngine {
     func settleDivineCraftOnDeath(_ i: Int) {
         guard let job = world.people[i].job, let order = job.divineCraft,
               let h = world.houses.firstIndex(where: { $0.id == world.people[i].homeID }) else { return }
-        let minutes = order.completedUnits * Balance.residentCraftTaskMinutes
+        let minutes = order.workedMinutes ?? (order.completedUnits * Balance.residentCraftTaskMinutes)
         let day = Balance.visitorCraftingBatchMinutes
         let usedRaw = (Balance.craftingInputPerWorker * minutes + day - 1) / day
         let output = job.output * minutes / day
@@ -124,9 +130,13 @@ extension GameEngine {
         default: break
         }
         world.houses[h].nails += nailRefund
-        world.people[i].carriedResource = output > 0 ? .luxury : nil
-        world.people[i].carriedAmount = output
-        recordDailyProduction(for: i, resource: .luxury, amount: output)
+        // Output is credited minute-by-minute while the divine order runs.
+        // Keep any already-earned goods in transit for the normal death
+        // inventory settlement; do not credit it a second time here.
+        if output > 0, world.people[i].carriedResource == nil {
+            world.people[i].carriedResource = .luxury
+            world.people[i].carriedAmount = output
+        }
         world.people[i].job?.reservedCraftInput = nil
         world.people[i].job?.reservedNails = nil
         world.people[i].job?.divineCraft = nil

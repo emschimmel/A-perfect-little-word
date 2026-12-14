@@ -128,6 +128,7 @@ public final class GameEngine {
             advanceVisitorCraftingMinute()
             advanceCastleBridge()
             advanceDivineCraftMinute()
+            advanceDivineGatheringMinute()
             if world.minute >= Balance.firstWeatherChangeMinute &&
                (world.minute - Balance.firstWeatherChangeMinute) % Balance.weatherChangeMinutes == 0 {
                 applyWinterSlips()
@@ -317,6 +318,7 @@ public final class GameEngine {
             let residents = world.people.indices.filter {
                 !world.people[$0].isDead && world.people[$0].homeID == world.houses[houseIndex].id
                     && world.people[$0].job?.divineCraft == nil
+                    && world.people[$0].job?.divineGathering == nil
                     && !(world.people[$0].divineSleeping == true &&
                          (world.people[$0].position != nil || world.people[$0].journey != nil))
                     && (isBreakfast || world.people[$0].visitorDeferredDinnerDay != world.day)

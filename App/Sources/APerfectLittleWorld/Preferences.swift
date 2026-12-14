@@ -118,10 +118,16 @@ final class Preferences: ObservableObject {
         guard !localDialogueRuntime.isEmpty, !localDialogueModel.isEmpty else {
             return nil
         }
+        let runtime = localDialogueRuntime
+        let model = localDialogueModel
         let adapter = LocalLlamaDialogue(
-            configuration: .init(executable: URL(fileURLWithPath: localDialogueRuntime),
-                                 model: URL(fileURLWithPath: localDialogueModel)),
-            diagnostic: { [weak self] message in self?.localDialogueDiagnostic = message })
+            configuration: .init(executable: URL(fileURLWithPath: runtime),
+                                 model: URL(fileURLWithPath: model)),
+            diagnostic: { [weak self] message in
+                guard let self, self.localDialogueEnabled,
+                      self.localDialogueRuntime == runtime, self.localDialogueModel == model else { return }
+                self.localDialogueDiagnostic = message
+            })
         return adapter.provider
     }
     var localDialogueStatus: String {

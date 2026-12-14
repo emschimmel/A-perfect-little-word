@@ -31,6 +31,7 @@ enum WalkResidentInstructionFailure: Error {
     case home(VisitorOrderError)
     case gathering(ResidentGatheringInstructionError)
     case crafting(ResidentGatheringInstructionError)
+    case workInstruction(ResidentWorkInstructionError)
     case saveFailed
 }
 
@@ -453,6 +454,39 @@ final class EngineController: ObservableObject {
         return false
     }
 
+    func residentWorkInstructionOptions(
+        residentID: ID,
+        expectedGeneration: Int
+    ) -> Result<[ResidentWorkInstructionOption], WalkResidentInstructionFailure> {
+        guard expectedGeneration == gameGeneration else { return .failure(.contextChanged) }
+        guard visitorCommerceAvailable, let engine else { return .failure(.unavailable) }
+        return engine.residentWorkInstructionOptions(residentID: residentID)
+            .mapError { .workInstruction($0) }
+    }
+
+    /// Issues the exact engine-returned option selected in the conversation.
+    /// Called only after the conversation has closed and the clock has resumed.
+    func issueResidentWorkInstruction(
+        residentID: ID,
+        option: ResidentWorkInstructionOption,
+        expectedGeneration: Int,
+        currentResidentID: () -> ID?
+    ) -> Result<ResidentWorkInstructionResult, WalkResidentInstructionFailure> {
+        guard expectedGeneration == gameGeneration, currentResidentID() == residentID else {
+            return .failure(.contextChanged)
+        }
+        guard visitorCommerceAvailable, let engine else { return .failure(.unavailable) }
+        switch engine.issueResidentWorkInstruction(residentID: residentID, option: option) {
+        case .failure(let error):
+            return .failure(.workInstruction(error))
+        case .success(let result):
+            snapshot = engine.snapshot
+            ingest(snapshot.newEvents)
+            publishState()
+            return saveGame() ? .success(result) : .failure(.saveFailed)
+        }
+    }
+
     func visitorGatheringWorkSkills(residentID: ID, expectedGeneration: Int) -> Set<Skill> {
         guard expectedGeneration == gameGeneration, visitorCommerceAvailable, let engine else { return [] }
         let options: [(Skill, ResidentGatheringInstruction)] = [
@@ -819,6 +853,9 @@ final class EngineController: ObservableObject {
                 snapshot = engine.advance(minutes: chunk)
                 for _ in SchoolBellSchedule.crossings(from: previousSnapshot, to: snapshot) {
                     preferences.audio.play(.schoolBell)
+                }
+                if CarriageArrivalCue.occurred(from: previousSnapshot.castle, to: snapshot.castle) {
+                    preferences.audio.play(.carriageArrival)
                 }
                 failure = engine.world.failure
                 ingest(snapshot.newEvents)

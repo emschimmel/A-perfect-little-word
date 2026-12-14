@@ -52,6 +52,7 @@ final class WalkModeState: ObservableObject {
         didSet {
             if !isActive {
                 castleRoom = nil
+                castlePlace = nil
                 marketID = nil
                 buildingID = nil
                 notice = nil
@@ -109,6 +110,7 @@ final class WalkModeState: ObservableObject {
         jumpVersion += 1
     }
     @Published private(set) var castleRoom: CastleRoom?
+    @Published private(set) var castlePlace: CastlePlace?
     @Published private(set) var marketID: ID?
     @Published private(set) var buildingID: ID?
     @Published var notice: String?
@@ -125,17 +127,22 @@ final class WalkModeState: ObservableObject {
         guard isActive else { return }
         notice = nil
         castleRoom = .throneRoom
+        castlePlace = .room(.throneRoom)
     }
 
-    func navigateCastle(to room: CastleRoom) {
-        guard isActive, let current = castleRoom,
-              CastleRooms.links(current).contains(where: { $0.target == room }) else { return }
+    func navigateCastle(to place: CastlePlace) {
+        guard isActive, let current = castlePlace,
+              CastleRooms.links(current).contains(where: { $0.target == place }) else { return }
         notice = nil
-        castleRoom = room
+        castlePlace = place
+        if case .room(let room) = place {
+            castleRoom = room
+        }
     }
 
     func leaveCastle() {
         castleRoom = nil
+        castlePlace = nil
     }
 
     func enterMarket(_ id: ID) {

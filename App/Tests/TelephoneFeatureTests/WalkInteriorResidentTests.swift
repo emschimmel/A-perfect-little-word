@@ -25,8 +25,8 @@ struct WalkInteriorResidentTests {
                 let view = WalkBuildingSceneView()
                 view.apply(snapshot: snapshot, buildingID: buildingID, isHouse: house, isSchool: school,
                            floor: floor, barn: false, style: style, fieldOfView: 60,
-                           inputEnabled: true, dutch: false, classroomTitle: { $0 },
-                           commandVersion: 0, command: .forward)
+                           inputEnabled: true, language: .en, classroomTitle: { $0 },
+                           commandVersion: 0, command: .forward, jumpVersion: 0)
                 let root = try #require(view.scene?.rootNode)
                 let person = try #require(root.childNodes.first {
                     $0.name?.hasPrefix("occupant:\(residentID)") == true
@@ -50,8 +50,8 @@ struct WalkInteriorResidentTests {
         let view = WalkBuildingSceneView()
         view.apply(snapshot: snapshot, buildingID: 1, isHouse: true, isSchool: false,
                    floor: 0, barn: false, style: .lowPoly, fieldOfView: 60,
-                   inputEnabled: true, dutch: false, classroomTitle: { $0 },
-                   commandVersion: 0, command: .forward)
+                   inputEnabled: true, language: .en, classroomTitle: { $0 },
+                   commandVersion: 0, command: .forward, jumpVersion: 0)
         let root = try #require(view.scene?.rootNode)
         let camera = try #require(view.pointOfView)
         let from = camera.position
@@ -95,8 +95,8 @@ struct WalkInteriorResidentTests {
         snapshot.workers[0].isDead = true
         view.apply(snapshot: snapshot, buildingID: 1, isHouse: true, isSchool: false,
                    floor: 0, barn: false, style: .lowPoly, fieldOfView: 60,
-                   inputEnabled: true, dutch: false, classroomTitle: { $0 },
-                   commandVersion: 0, command: .forward)
+                   inputEnabled: true, language: .en, classroomTitle: { $0 },
+                   commandVersion: 0, command: .forward, jumpVersion: 0)
         #expect(!view.selectResident(for: result, root: root))
         #expect(selected == ["occupant:1"])
     }

@@ -1,6 +1,15 @@
 import AppKit
 import GameCore
 
+enum CarriageArrivalCue {
+    static func occurred(from previous: CastleView, to current: CastleView) -> Bool {
+        previous.carriageRoute != nil &&
+            current.carriageRoute == nil &&
+            previous.carriagePosition != previous.position &&
+            current.carriagePosition == current.position
+    }
+}
+
 @MainActor
 final class GameAudio {
     enum Effect: String, Hashable {
@@ -8,6 +17,7 @@ final class GameAudio {
         case cat = "cat-meow"
         case chicken = "chicken-cluck"
         case mouse = "mouse-squeak"
+        case carriageArrival = "carriage-hoofbeats"
 
         var volume: Float {
             switch self {
@@ -15,11 +25,16 @@ final class GameAudio {
             case .cat: 0.2
             case .chicken: 0.18
             case .mouse: 0.14
+            case .carriageArrival: 0.2
             }
         }
 
         var cooldown: TimeInterval {
-            self == .schoolBell ? 0.2 : 1.0
+            switch self {
+            case .schoolBell: 0.2
+            case .carriageArrival: 0.5
+            case .cat, .chicken, .mouse: 1.0
+            }
         }
     }
 

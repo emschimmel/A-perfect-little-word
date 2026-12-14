@@ -54,7 +54,11 @@ final class LocalLlamaDialogue {
                 diagnostic("Local model generated this exchange.")
                 return .init(visitor: visitor, villager: villager)
             } catch {
-                diagnostic("Local dialogue unavailable: \(error.localizedDescription); using examples.")
+                // A dismissed or replaced conversation must not publish a
+                // late diagnostic into the next game or settings selection.
+                if !Task.isCancelled {
+                    diagnostic("Local dialogue unavailable: \(error.localizedDescription); using examples.")
+                }
                 return nil
             }
         }

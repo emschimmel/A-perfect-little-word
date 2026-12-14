@@ -70,7 +70,9 @@ extension GameEngine {
         }
         return world.people.indices.filter {
             !returningMarketSeller(world.people[$0]) && !returningVisitorOrder(world.people[$0]) &&
-                world.people[$0].job?.divineCraft == nil && world.people[$0].divineSleeping != true
+                world.people[$0].job?.divineCraft == nil &&
+                world.people[$0].job?.divineGathering == nil &&
+                world.people[$0].divineSleeping != true
         }.sorted { lhs, rhs in
             let a = world.people[lhs], b = world.people[rhs]
             let ar = riskyBuilderRank(a), br = riskyBuilderRank(b)
@@ -217,7 +219,8 @@ extension GameEngine {
             }
         }
         let children = world.people.filter { person in
-            guard !person.isDead, person.job?.divineCraft == nil, person.divineSleeping != true, person.kind == .child, let school,
+            guard !person.isDead, person.job?.divineCraft == nil,
+                  person.job?.divineGathering == nil, person.divineSleeping != true, person.kind == .child, let school,
                   let house = world.houses.first(where: { $0.id == person.homeID }),
                   householdHasLearningFood(house),
                   let trip = route(house.position, school.position) else { return false }
@@ -227,7 +230,8 @@ extension GameEngine {
         // saved random generator and a stable candidate order.
         let foodShortage = villageFoodShortage()
         let brickCandidates = world.people.filter { person in
-            guard person.job?.divineCraft == nil, person.divineSleeping != true, !returningMarketSeller(person), person.id != priorityBuilderID,
+            guard person.job?.divineCraft == nil, person.job?.divineGathering == nil,
+                  person.divineSleeping != true, !returningMarketSeller(person), person.id != priorityBuilderID,
                   !(foodShortage && (skill(person, .hunting) >= Balance.minimumWorkSkill || skill(person, .farming) >= Balance.minimumWorkSkill)),
                   world.buildings.contains(where: { $0.type == .market && $0.unusedDays == 0 }),
                   !person.isDead, person.kind == .adult,
@@ -261,7 +265,8 @@ extension GameEngine {
         // TODO(design): one adult from a household without food skills studies
         // farming before brickmaking; lowest ID breaks the tie.
         let foodCandidates = world.people.filter { person in
-            guard person.job?.divineCraft == nil, person.divineSleeping != true, !returningMarketSeller(person), person.id != priorityBuilderID, !person.isDead, person.kind == .adult,
+            guard person.job?.divineCraft == nil, person.job?.divineGathering == nil,
+                  person.divineSleeping != true, !returningMarketSeller(person), person.id != priorityBuilderID, !person.isDead, person.kind == .adult,
                   world.buildings.contains(where: { $0.type == .market && $0.unusedDays == 0 }),
                   let house = world.houses.first(where: { $0.id == person.homeID }),
                   householdHasLearningFood(house),
@@ -277,7 +282,8 @@ extension GameEngine {
         var learners = (foodLearners + brickLearners).sorted()
         func chooseTeacher(_ learners: [ID]) -> ID? {
             children.isEmpty && learners.isEmpty ? nil : world.people.filter { person in
-            guard person.job?.divineCraft == nil, person.divineSleeping != true, !returningMarketSeller(person), person.id != priorityBuilderID, !person.isDead, person.kind == .adult, !learners.contains(person.id),
+            guard person.job?.divineCraft == nil, person.job?.divineGathering == nil,
+                  person.divineSleeping != true, !returningMarketSeller(person), person.id != priorityBuilderID, !person.isDead, person.kind == .adult, !learners.contains(person.id),
                   !isFoodWageProfessionProhibited(prohibitions, personID: person.id, kind: .teacher), let school,
                   let house = world.houses.first(where: { $0.id == person.homeID }),
                   let trip = route(house.position, school.position),
@@ -297,7 +303,8 @@ extension GameEngine {
         // seller to D-412 schooling. Other study choices are unchanged.
         if !learners.isEmpty, world.buildings.contains(where: { $0.type == .market }) {
             let sellerAvailable = world.people.contains { person in
-                guard person.job?.divineCraft == nil, person.divineSleeping != true, !returningMarketSeller(person), !person.isDead, person.kind == .adult, person.id != priorityBuilderID, person.id != teacherID,
+                guard person.job?.divineCraft == nil, person.job?.divineGathering == nil,
+                      person.divineSleeping != true, !returningMarketSeller(person), !person.isDead, person.kind == .adult, person.id != priorityBuilderID, person.id != teacherID,
                       !learners.contains(person.id), let h = world.houses.firstIndex(where: { $0.id == person.homeID }),
                       marketOfferResource(h) != nil, let market = closestMarket(to: world.houses[h].position),
                       let out = route(world.houses[h].position, market.position),
@@ -320,7 +327,8 @@ extension GameEngine {
                 // D-434: a seller goes to the market closest to their home.
                 guard marketOfferResource(h) != nil, let market = closestMarket(to: world.houses[h].position) else { continue }
                 let eligible = world.people.filter { person in
-                    guard person.job?.divineCraft == nil, person.divineSleeping != true, !returningMarketSeller(person), person.id != priorityBuilderID, !person.isDead, person.kind == .adult, person.homeID == world.houses[h].id,
+                    guard person.job?.divineCraft == nil, person.job?.divineGathering == nil,
+                          person.divineSleeping != true, !returningMarketSeller(person), person.id != priorityBuilderID, !person.isDead, person.kind == .adult, person.homeID == world.houses[h].id,
                           !(skill(person, .stoneWorking) >= Balance.brickCraftMinimumSkill &&
                             (upgradeShortfall(world.houses[h])?.bricks ?? 0) > 0 &&
                             world.houses[h].stone >= Balance.craftingInputPerWorker &&
@@ -379,7 +387,8 @@ extension GameEngine {
                                        .craftWood, .craftIron, .craftStone, .market]
         for i in world.people.indices {
             if returningMarketSeller(world.people[i]) || returningVisitorOrder(world.people[i]) ||
-                world.people[i].job?.divineCraft != nil || world.people[i].divineSleeping == true {
+                world.people[i].job?.divineCraft != nil || world.people[i].job?.divineGathering != nil ||
+                world.people[i].divineSleeping == true {
                 world.people[i].workedToday = false
                 world.people[i].shoppedToday = false
                 continue
@@ -710,7 +719,8 @@ extension GameEngine {
         }
         for i in world.people.indices where world.people[i].job != nil && !world.people[i].isDead &&
             !(world.people[i].job?.kind == .market && world.people[i].job?.finished == true) &&
-            !returningVisitorOrder(world.people[i]) && world.people[i].job?.divineCraft == nil {
+            !returningVisitorOrder(world.people[i]) && world.people[i].job?.divineCraft == nil &&
+            world.people[i].job?.divineGathering == nil {
             guard let home = world.houses.first(where: { $0.id == world.people[i].homeID }) else { continue }
             world.people[i].position = home.position
             if let id = world.people[i].job?.buildingID,
@@ -863,7 +873,7 @@ extension GameEngine {
         var eggCollectors: [(index: Int, coop: ID, elapsed: Double)] = []
         if world.minute == Balance.schoolEndMinute { completeSchool() }
         for i in world.people.indices.sorted(by: { world.people[$0].id < world.people[$1].id }) {
-            if world.people[i].job?.divineCraft != nil { continue }
+            if world.people[i].job?.divineCraft != nil || world.people[i].job?.divineGathering != nil { continue }
             if returnsOnly && !returningMarketSeller(world.people[i]) && !returningVisitorOrder(world.people[i]) { continue }
             guard !world.people[i].isDead, let job = world.people[i].job, !job.finished || world.people[i].journey != nil else { continue }
             if world.people[i].journey != nil && delayedBySlip(world.people[i]) { continue }

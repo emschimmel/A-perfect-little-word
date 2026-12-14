@@ -194,8 +194,12 @@ GameEngine.advanceDay()
 
 The GameCore and Persistence packages have tests; the App tests were removed on
 2026-12-10 (user decision: they missed visual/interaction bugs; add back only
-tests that demonstrably prevent real bugs). Tests use Swift Testing; with only the Command Line Tools, `swift
-test` needs extra framework/rpath flags (see README). Build and test commands:
+tests that demonstrably prevent real bugs). Do not create or expand tests for a
+feature until the user has validated that feature in the running app. First
+finish the feature end to end and support its interactive verification; add
+tests only afterward, based on the validated behavior. Tests use Swift Testing;
+with only the Command Line Tools, `swift test` needs extra framework/rpath
+flags (see README). Build and test commands:
 
 ```sh
 swift test --package-path GameCore
@@ -250,7 +254,9 @@ or a successful check that has not happened.
 3. Make the smallest change that satisfies the brief.
 4. If the data contract changes, bump `schemaVersion`, update the mock data and
    the feasibility report, and tell the user.
-5. Add or update tests for logic. Update the QA scenarios
+5. Finish behavior end to end and have the user validate it in the running app
+   before adding or expanding tests. After validation, add tests for the agreed
+   behavior. Update QA scenarios
    ([`05-qa-playtester.md`](roles/05-qa-playtester.md)) when behaviour changes.
 6. Verify: run the build/tests you can actually run; state what you could not
    verify and why.

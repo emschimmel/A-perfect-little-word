@@ -21,7 +21,7 @@ struct WalkSchoolBellTests {
 
         let inside = BuildingInteriorBuilder(snapshot: snapshot, id: 105, isSchool: true,
                                              floor: 0, style: .lowPoly)
-            .build(classroomTitle: { $0 }, isDutch: false).rootNode
+            .build(classroomTitle: { $0 }, language: .en).rootNode
         let cup = try #require(inside.childNode(withName: "schoolBellCup", recursively: true))
         let insidePoint = cup.convertPosition(SCNVector3Zero, to: inside)
         #expect(WalkSchoolBell.target(node: cup, point: insidePoint, root: inside,

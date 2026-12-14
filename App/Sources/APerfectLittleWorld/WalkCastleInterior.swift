@@ -52,7 +52,7 @@ final class WalkCastleInteriorSceneView: SCNView {
     private var currentPlace: CastlePlace?
     private var lastCommandVersion = -1
     private let jumpAnimator = WalkJumpAnimator()
-    private var position = SCNVector3(0, 1.58, 2.45)
+    private var position = SCNVector3(0, 1.58, 0.65)
     private var yaw: CGFloat = 0
     private var pitch: CGFloat = 0
     private var obstacles: [WalkInteriorBounds] = []
@@ -73,7 +73,6 @@ final class WalkCastleInteriorSceneView: SCNView {
 
         if fingerprint != sceneFingerprint {
             let firstScene = sceneFingerprint == nil
-            let sameRoom = currentPlace == place
             let previousPosition = pointOfView?.position
             let previousYaw = yaw
             let newScene = CastleInteriorBuilder(
@@ -91,13 +90,19 @@ final class WalkCastleInteriorSceneView: SCNView {
             camera.camera?.zNear = 0.03
             camera.camera?.zFar = 100
 
-            if sameRoom, let previousPosition {
+            if let previousPosition {
+                // Room changes replace the rendered scene, not the visitor's
+                // position. Keep the camera at the doorway they just reached;
+                // resetting to the room spawn would turn a door click into a
+                // teleport.
                 position = previousPosition
                 position.y -= jumpAnimator.offset
                 yaw = previousYaw
             } else {
-                // This is the transient visitor camera, not a resident position.
-                position = SCNVector3(0, 1.58, 2.45)
+                // Begin inside the throne room, away from every portal. This
+                // keeps the first visible door from being immediately usable
+                // without walking up to it.
+                position = SCNVector3(0, 1.58, 0.65)
                 yaw = 0
                 pitch = 0
             }
@@ -222,7 +227,7 @@ final class WalkCastleInteriorSceneView: SCNView {
                let place = currentPlace,
                CastleRooms.links(place).contains(where: { $0.target == target }),
                let root = scene?.rootNode,
-               WalkCastlePortalAccess.permits(
+               WalkCastleDoorwayAccess.permits(
                     visitor: position,
                     hit: root.convertPosition(hit.worldCoordinates, from: nil)) {
                 onNavigate?(target)
@@ -250,6 +255,17 @@ final class WalkCastleInteriorSceneView: SCNView {
         knob.geometry?.firstMaterial?.diffuse.contents = Palette.color("#e8bf5a")
         knob.position = SCNVector3(0.095, 0.38, 0.1)
         lever.addChildNode(knob)
+    }
+}
+
+/// Castle links are usable only at close range. The hit still comes from the
+/// foremost visible portal geometry, while movement and furniture collision
+/// determine whether the visitor can physically reach it.
+private enum WalkCastleDoorwayAccess {
+    static let reach: CGFloat = 0.9
+
+    static func permits(visitor: SCNVector3, hit: SCNVector3) -> Bool {
+        hypot(hit.x - visitor.x, hit.z - visitor.z) <= reach
     }
 }
 
@@ -452,37 +468,26 @@ struct WalkCastleInteriorLayer: View {
     var inputEnabled = true
     var openBridge: () -> Void = {}
     @EnvironmentObject private var preferences: Preferences
-    @State private var showingStable = false
-    @State private var showingCourtyard = false
 
     private var place: CastlePlace {
-        if showingStable { return .stable }
-        if showingCourtyard { return .courtyard }
-        return .room(room)
+        walk.castlePlace ?? .room(room)
     }
 
     private func navigate(_ target: CastlePlace) {
-        guard CastleRooms.links(place).contains(where: { $0.target == target }) else { return }
-        switch target {
-        case .stable: showingStable = true; showingCourtyard = false
-        case .courtyard: showingStable = false; showingCourtyard = true
-        case .room(let targetRoom):
-            showingStable = false
-            showingCourtyard = false
-            walk.navigateCastle(to: targetRoom)
-        }
+        walk.navigateCastle(to: target)
     }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            WalkCastleInteriorScene(snapshot: snapshot, style: style, room: room, showingStable: showingStable,
-                                    showingCourtyard: showingCourtyard,
+            WalkCastleInteriorScene(snapshot: snapshot, style: style, room: room,
+                                    showingStable: place == .stable,
+                                    showingCourtyard: place == .courtyard,
                                     roomTitle: preferences.text(CastleRooms.title(place, language: language)),
                                     fieldOfView: fieldOfView, walk: walk,
                                     inputEnabled: inputEnabled, openBridge: openBridge, navigatePlace: navigate)
                 .clipShape(RoundedRectangle(cornerRadius: 16))
             HStack(alignment: .top) {
-                if showingStable, let stable = snapshot.castle.stable {
+                if place == .stable, let stable = snapshot.castle.stable {
                     let locationKey = stable.keeper.location == .stable
                         ? "castle.stableKeeper.stable" : "castle.stableKeeper.staffQuarters"
                     let location = AppLocalization.string(locationKey, language: preferences.language)
@@ -491,11 +496,11 @@ struct WalkCastleInteriorLayer: View {
                         stable.horses.count, location))
                         .font(.caption).padding(10)
                         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
-                } else if showingStable {
+                } else if place == .stable {
                     Text(AppLocalization.string("Stalgegevens ontbreken in deze oudere opslag.", language: language))
                         .font(.caption).padding(10)
                         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
-                } else if showingCourtyard {
+                } else if place == .courtyard {
                     Text(AppLocalization.string("Binnenhof", language: language)).font(.headline)
                         .padding(10).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
                 } else {
@@ -503,10 +508,10 @@ struct WalkCastleInteriorLayer: View {
                                         selectResident: selectResident)
                 }
                 Spacer(minLength: 12)
-                WalkCastleRoomNavigation(room: room, showingStable: showingStable, showingCourtyard: showingCourtyard,
+                WalkCastleRoomNavigation(room: room, showingStable: place == .stable,
+                                         showingCourtyard: place == .courtyard,
                                          language: language)
             }
-            .onChange(of: room) { _, _ in showingStable = false; showingCourtyard = false }
             .padding(12)
         }
     }

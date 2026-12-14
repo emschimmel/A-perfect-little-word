@@ -1372,9 +1372,14 @@ struct ContentView: View {
                     generation == controller.gameGeneration &&
                         controller.visitorCanSendResidentHome(residentID: id, expectedGeneration: generation)
                 },
-                availableWorkSkills: { id in
-                    guard generation == controller.gameGeneration else { return [] }
-                    return controller.visitorGatheringWorkSkills(residentID: id, expectedGeneration: generation)
+                availableWorkOptions: { id in
+                    guard generation == controller.gameGeneration, walkResidentID == id else {
+                        return .failure(.contextChanged)
+                    }
+                    return controller.residentWorkInstructionOptions(
+                        residentID: id,
+                        expectedGeneration: generation
+                    )
                 }),
             giftItems: {
                 guard generation == controller.gameGeneration, walk.isActive,
@@ -1425,21 +1430,32 @@ struct ContentView: View {
                                                                     expectedGeneration: generation)
                     return .init(clockResumed: true,
                                  order: residentInstructionResult(result, language: preferences.language))
-                case .some(.work(let skill)):
-                    switch skill {
-                    case .woodWorking, .ironWorking, .stoneWorking:
-                        let result = controller.visitorCraftingWork(residentID: id, skill: skill,
-                                                                    expectedGeneration: generation)
-                        return .init(clockResumed: true,
-                                     order: residentCraftingInstructionResult(result, language: preferences.language))
-                    default:
-                        let result = controller.visitorGatheringWork(residentID: id, skill: skill,
-                                                                     expectedGeneration: generation)
-                        return .init(clockResumed: true,
-                                     order: residentGatheringInstructionResult(result, language: preferences.language))
-                    }
+                case .some(.work(let option)):
+                    let result = controller.issueResidentWorkInstruction(
+                        residentID: id,
+                        option: option,
+                        expectedGeneration: generation,
+                        currentResidentID: { walkConversationResidentID }
+                    )
+                    return .init(clockResumed: true,
+                                 order: residentWorkInstructionResult(result, language: preferences.language))
                 }
             })
+    }
+
+    private func residentWorkInstructionResult(
+        _ result: Result<ResidentWorkInstructionResult, WalkResidentInstructionFailure>,
+        language: Preferences.Language
+    ) -> WalkAroundConversationBackend.OrderResult {
+        switch result {
+        case .success(let outcome):
+            if outcome.materialShortage {
+                return .materialShortage(outcome.homeState)
+            }
+            return .workOrdered
+        case .failure(let failure):
+            return residentInstructionFailureResult(failure, language: language)
+        }
     }
 
     private func residentInstructionResult<T>(
@@ -1498,6 +1514,28 @@ struct ContentView: View {
             return .rejected(reason: residentGatheringFailureText(error, language: language))
         case .crafting(let error):
             return .rejected(reason: residentCraftingFailureText(error, language: language))
+        case .workInstruction(let error):
+            return .rejected(reason: residentWorkInstructionFailureText(error, language: language))
+        }
+    }
+
+    private func residentWorkInstructionFailureText(
+        _ error: ResidentWorkInstructionError,
+        language: Preferences.Language
+    ) -> String {
+        func text(_ key: String) -> String { AppLocalization.string(key, language: language) }
+        return switch error {
+        case .gameOver: text("Het spel is afgelopen.")
+        case .simulationFailed: text("De simulatie is gestopt door een fout.")
+        case .residentNotFound, .residentDead: text("De inwoner is niet beschikbaar.")
+        case .householdNotFound: text("Het huishouden ontbreekt.")
+        case .noWorkplace: text("walk.work.noMatchingWorkplace")
+        case .workplaceFull: text("walk.work.workplaceFull")
+        case .routeUnavailable: text("walk.work.routeUnavailable")
+        case .unsupportedTask, .unsupportedInterruption, .invalidReservation:
+            text("walk.work.instructionUnavailable")
+        case .staleOption: text("walk.work.staleOption")
+        case .invalidOption: text("walk.work.instructionUnavailable")
         }
     }
 

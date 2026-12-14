@@ -34,7 +34,33 @@ struct CastlePlaceLink {
     let stair: Bool
 }
 
+struct CastlePortalAnchor {
+    let x: Float
+    let z: Float
+}
+
 enum CastleRooms {
+    /// Each undirected graph edge uses the same visible doorway position at
+    /// both ends. Coordinates are presentation layout only; CastleRooms.links
+    /// remains the source of which destinations are actually reachable.
+    private static let portalAnchors: [String: CastlePortalAnchor] = [
+        "balcony|throneRoom": CastlePortalAnchor(x: -1.8, z: 3.0),
+        "courtyard|dungeon": CastlePortalAnchor(x: -4.5, z: 3.0),
+        "courtyard|kitchen": CastlePortalAnchor(x: -1.8, z: 3.0),
+        "courtyard|staffQuarters": CastlePortalAnchor(x: 2.25, z: 0.0),
+        "courtyard|stable": CastlePortalAnchor(x: 0.0, z: 3.0),
+        "courtyard|throneRoom": CastlePortalAnchor(x: 3.6, z: 3.0),
+        "diningHall|kitchen": CastlePortalAnchor(x: 0.0, z: 3.0),
+        "diningHall|throneRoom": CastlePortalAnchor(x: -3.6, z: 3.0),
+        "bedroom|throneRoom": CastlePortalAnchor(x: 1.8, z: 3.0),
+        "throneRoom|treasury": CastlePortalAnchor(x: 0.0, z: 3.0)
+    ]
+
+    static func portalAnchor(from source: CastlePlace, to target: CastlePlace) -> CastlePortalAnchor? {
+        let edge = [source.key, target.key].sorted().joined(separator: "|")
+        return portalAnchors[edge]
+    }
+
     static func title(_ room: CastleRoom) -> String {
         switch room {
         case .throneRoom: return "Troonzaal"
@@ -550,9 +576,9 @@ struct CastleInteriorBuilder {
         }
         roomSign(root, title: roomTitle ?? CastleRooms.title(place, language: .en))
         let links = CastleRooms.links(place)
-        for (index, link) in links.enumerated() {
-            let x = Float(index) * 1.8 - Float(links.count - 1) * 0.9
-            navigation(root, x: x, link: link)
+        for link in links {
+            guard let anchor = CastleRooms.portalAnchor(from: place, to: link.target) else { continue }
+            navigation(root, x: anchor.x, z: anchor.z, link: link)
         }
         let queenIsHere = !showingStable && !showingCourtyard &&
             snapshot.castle.queenPosition == nil && snapshot.castle.queenRoom == room &&
@@ -721,9 +747,9 @@ struct CastleInteriorBuilder {
                                     -(minPoint.y + maxPoint.y) * scale / 2, 0.06)
         sign.addChildNode(label)
     }
-    private func navigation(_ root: SCNNode, x: Float, link: CastlePlaceLink) {
+    private func navigation(_ root: SCNNode, x: Float, z: Float, link: CastlePlaceLink) {
         let group = SCNNode(); group.name = "select:" + link.target.key
-        group.position = SCNVector3(x, 0, room == .staffQuarters ? 0 : 3.0); root.addChildNode(group)
+        group.position = SCNVector3(x, 0, z); root.addChildNode(group)
         if link.stair {
             for i in 0..<4 {
                 box(group, 1.3, 0.15, 0.4, 0, Float(i) * 0.15 + 0.075, Float(i) * -0.25, "#d2ad71")
@@ -828,8 +854,18 @@ struct CastleInteriorBuilder {
             for side: Float in [-1, 1] {
                 box(stall, 0.12, 1.45, 5.25, side * 1.5, 0.725, 0, "#8d5f3d").name = "stableStallWall"
             }
-            box(stall, 3.0, 0.12, 0.12, 0, 1.35, 2.55, "#a77346")
-            box(stall, 3.0, 0.12, 0.12, 0, 0.55, 2.55, "#a77346")
+            if index == 1 {
+                // Keep a clear visitor aisle through the central stall gate.
+                // The other two stalls retain their closed illustrative rails.
+                for side: Float in [-1, 1] {
+                    for y: Float in [1.35, 0.55] {
+                        box(stall, 0.6, 0.12, 0.12, side * 1.2, y, 2.55, "#a77346")
+                    }
+                }
+            } else {
+                box(stall, 3.0, 0.12, 0.12, 0, 1.35, 2.55, "#a77346")
+                box(stall, 3.0, 0.12, 0.12, 0, 0.55, 2.55, "#a77346")
+            }
             for offset: Float in [-1.4, 1.4] {
                 box(stall, 0.16, 1.55, 0.16, offset, 0.775, 2.55, "#704c35")
             }

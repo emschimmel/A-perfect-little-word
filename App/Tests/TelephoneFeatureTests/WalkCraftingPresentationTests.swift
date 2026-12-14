@@ -69,8 +69,8 @@ struct WalkCraftingPresentationTests {
         func apply(style: VisualStyle = .lowPoly) {
             view.apply(snapshot: snapshot, buildingID: 101, isHouse: false, isSchool: false,
                        floor: 0, barn: false, style: style, fieldOfView: 60,
-                       inputEnabled: true, dutch: false, classroomTitle: { $0 },
-                       commandVersion: 0, command: .forward)
+                       inputEnabled: true, language: .en, classroomTitle: { $0 },
+                       commandVersion: 0, command: .forward, jumpVersion: 0)
         }
         apply()
         let firstCamera = try #require(view.pointOfView)

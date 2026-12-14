@@ -192,6 +192,25 @@ public struct World: Codable, Sendable {
         var cutoff: Int
         var completedUnits = 0
         var minutesRemaining = 0
+        // Optional for active orders written before minute-based settlement.
+        // Such saves can reconstruct progress from their completed units.
+        var workedMinutes: Int? = nil
+        var creditedOutput: Int? = nil
+    }
+
+    // D-586/D-588: a gathering order can span the normal dinner cutoff while
+    // completing its current object and retaining minute-prorated output.
+    // Optional on Job so older saved worlds remain decodable.
+    struct DivineGathering: Codable, Sendable {
+        var cutoff: Int
+        var workedMinutes = 0
+        var creditedOutput = 0
+        var currentTargetID: ID? = nil
+        var unitStarted = false
+        // Set only after arrival at the selected workplace. Optional so old
+        // saves decode as not yet working.
+        var workStarted: Bool? = nil
+        var lateArrivalUnitAvailable = false
     }
 
     struct Job: Codable, Sendable {
@@ -211,6 +230,7 @@ public struct World: Codable, Sendable {
         var visitorCraftOrder: Bool? = nil
         // Optional for saves from before level-zero divine gathering orders.
         var visitorGatheringOrder: Bool? = nil
+        var divineGathering: DivineGathering? = nil
         var divineCraft: DivineCraft? = nil
         var finished = false
         var returnMinute = Balance.dinnerMinute

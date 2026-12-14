@@ -1,4 +1,4 @@
-/// Local example conversations for a future walk-around UI (D-525).
+/// Local example conversations for walk mode (D-525).
 /// This catalogue does not control conversation length, timing or game state.
 enum WalkAroundDialogue {
     struct Exchange {
@@ -11,7 +11,9 @@ enum WalkAroundDialogue {
         let english: String
 
         func text(language: Preferences.Language) -> String {
-            AppLocalization.pair(dutch, englishFallback: english, language: language)
+            // These phrases are embedded here, rather than in Localizable.strings.
+            if language.isDutch { return dutch }
+            return AppLocalization.pair(dutch, englishFallback: english, language: language)
         }
     }
 
@@ -78,21 +80,61 @@ enum WalkAroundDialogue {
         ]
     ]
 
+    // Visitor lines corresponding to the two example conversations above.
+    // The resident lines already have translations in the bundled catalogue.
+    private static let visitorTranslations: [String: [[String]]] = [
+        "de": [
+            ["Hallo! Darf ich kurz mit dir reden?", "Wie entspannst du dich am liebsten?",
+             "Wovon träumst du denn?", "Das klingt nach einem guten Plan.", "Danke für das Gespräch."],
+            ["Hallo! Schön, dich kennenzulernen.", "Hast du eine Lieblingsfarbe?",
+             "Warum gerade Grün?", "Was für ein schöner Gedanke.", "Darüber werde ich nachdenken. Auf Wiedersehen!"]
+        ],
+        "es": [
+            ["¡Hola! ¿Puedo charlar un momento?", "¿Cuál es tu forma favorita de relajarte?",
+             "¿Con qué sueñas despierto?", "Suena como un buen plan.", "Gracias por la charla."],
+            ["¡Hola! Me alegra conocerte.", "¿Tienes un color favorito?",
+             "¿Por qué el verde?", "Qué bonita idea.", "Lo pensaré. ¡Hasta luego!"]
+        ],
+        "fr": [
+            ["Bonjour ! Je peux discuter un moment ?", "Comment préfères-tu te détendre ?",
+             "À quoi rêves-tu ?", "Ça me semble être une bonne idée.", "Merci pour cette discussion."],
+            ["Salut ! Enchanté de te rencontrer.", "As-tu une couleur préférée ?",
+             "Pourquoi le vert ?", "Quelle jolie idée.", "Je vais y réfléchir. À bientôt !"]
+        ],
+        "it": [
+            ["Ciao! Posso fare due chiacchiere?", "Come preferisci rilassarti?",
+             "Che cosa sogni a occhi aperti?", "Sembra un buon piano.", "Grazie per la chiacchierata."],
+            ["Ciao! Piacere di conoscerti.", "Hai un colore preferito?",
+             "Perché proprio il verde?", "Che bel pensiero.", "Ci penserò. A presto!"]
+        ],
+        "ja": [
+            ["こんにちは！少しお話ししてもいいですか？", "どんなふうにリラックスするのが好きですか？",
+             "どんなことを空想するのですか？", "それはいいですね。", "お話ししてくれてありがとう。"],
+            ["こんにちは！お会いできてうれしいです。", "好きな色はありますか？",
+             "どうして緑なのですか？", "すてきな考えですね。", "私も考えてみます。またね！"]
+        ]
+    ]
+
     /// The caller chooses an index; invalid indices return nil rather than wrapping.
     static var exampleCount: Int { examples.count }
 
     static func exchanges(at index: Int, visitorLanguage: Preferences.Language,
                           villagerLanguage: Preferences.Language) -> [Exchange]? {
         guard examples.indices.contains(index) else { return nil }
-        return examples[index].map {
-            Exchange(visitor: $0.visitor.text(language: visitorLanguage),
-                     villager: visitorLanguage == villagerLanguage
-                        ? $0.villager.text(language: villagerLanguage)
-                        : AppLocalization.string($0.immigrantVillagerKey, language: villagerLanguage))
+        return examples[index].enumerated().map { position, example in
+            let translated = visitorTranslations[visitorLanguage.rawValue]
+            let visitor = translated.flatMap { conversations in
+                conversations.indices.contains(index) && conversations[index].indices.contains(position)
+                    ? conversations[index][position] : nil
+            } ?? example.visitor.text(language: visitorLanguage)
+            return Exchange(visitor: visitor,
+                            villager: AppLocalization.string(example.immigrantVillagerKey,
+                                                             language: villagerLanguage))
         }
     }
 
     static func byeLabel(language: Preferences.Language) -> String {
-        AppLocalization.pair("Dag", englishFallback: "Bye", language: language)
+        if language.isDutch { return "Dag" }
+        return AppLocalization.pair("Dag", englishFallback: "Bye", language: language)
     }
 }

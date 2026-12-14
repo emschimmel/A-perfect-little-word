@@ -68,18 +68,18 @@ struct CastleStableTests {
         let view = WalkCastleInteriorSceneView()
         view.apply(snapshot: snapshot, style: .lowPoly, room: .kitchen, showingStable: true,
                    roomTitle: "Stable", commandVersion: 0, command: .forward,
-                   fieldOfView: 60, inputEnabled: true)
+                   jumpVersion: 0, fieldOfView: 60, inputEnabled: true)
         #expect(view.scene?.rootNode.childNode(withName: "stableStall:0", recursively: false) != nil)
         let camera = try #require(view.pointOfView)
         #expect(abs(camera.position.z - 2.45) < 0.001)
         view.apply(snapshot: snapshot, style: .lowPoly, room: .kitchen, showingStable: false,
                    roomTitle: "Kitchen", commandVersion: 0, command: .forward,
-                   fieldOfView: 60, inputEnabled: true)
+                   jumpVersion: 0, fieldOfView: 60, inputEnabled: true)
         #expect(view.scene?.rootNode.childNode(withName: "select:courtyard", recursively: false) != nil)
         #expect(view.scene?.rootNode.childNode(withName: "stableStall:0", recursively: false) == nil)
         view.apply(snapshot: snapshot, style: .lowPoly, room: .throneRoom, showingCourtyard: true,
                    roomTitle: "Courtyard", commandVersion: 0, command: .forward,
-                   fieldOfView: 60, inputEnabled: true)
+                   jumpVersion: 0, fieldOfView: 60, inputEnabled: true)
         #expect(view.scene?.rootNode.childNode(withName: "select:stable", recursively: false) != nil)
     }
 

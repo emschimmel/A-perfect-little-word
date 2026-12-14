@@ -3,7 +3,7 @@ import Foundation
 public enum ResidentCraftInstruction: String, CaseIterable, Sendable {
     case wood, iron, stone
 
-    fileprivate var kind: World.WorkKind {
+    var kind: World.WorkKind {
         switch self {
         case .wood: .craftWood
         case .iron: .craftIron
@@ -28,17 +28,20 @@ public struct ResidentCraftInstructionPlan: Sendable {
     public let returnedRawInput: Int
     public let returnedNails: Int
     public let deferredUntilTomorrow: Bool
+    public let sentHomeForMaterialShortage: Bool
 
     var kind: World.WorkKind { task.kind }
 
     init(residentID: ID, task: ResidentCraftInstruction, workplaceID: ID?,
-         returnedRawInput: Int, returnedNails: Int, deferredUntilTomorrow: Bool) {
+         returnedRawInput: Int, returnedNails: Int, deferredUntilTomorrow: Bool,
+         sentHomeForMaterialShortage: Bool = false) {
         self.residentID = residentID
         self.task = task
         self.workplaceID = workplaceID
         self.returnedRawInput = returnedRawInput
         self.returnedNails = returnedNails
         self.deferredUntilTomorrow = deferredUntilTomorrow
+        self.sentHomeForMaterialShortage = sentHomeForMaterialShortage
     }
 }
 
@@ -82,9 +85,9 @@ extension GameEngine {
 
     @discardableResult
     func executeCraftOrder(
-        residentID: ID, kind: World.WorkKind
+        residentID: ID, kind: World.WorkKind, forcedWorkplaceID: ID? = nil
     ) -> Result<ResidentCraftInstructionPlan, ResidentGatheringInstructionError> {
-        switch craftOrder(residentID: residentID, kind: kind) {
+        switch craftOrder(residentID: residentID, kind: kind, forcedWorkplaceID: forcedWorkplaceID) {
         case .failure(let error): return .failure(error)
         case .success(let order):
             world.houses[order.houseIndex] = order.house
@@ -101,7 +104,7 @@ extension GameEngine {
     }
 
     private func craftOrder(
-        residentID: ID, kind: World.WorkKind
+        residentID: ID, kind: World.WorkKind, forcedWorkplaceID: ID? = nil
     ) -> Result<CraftOrder, ResidentGatheringInstructionError> {
         let buildingType: BuildingType
         switch kind {
@@ -130,6 +133,7 @@ extension GameEngine {
             return .failure(.unsupportedInterruption)
         }
         let old = person.job
+        if old?.divineGathering != nil { return .failure(.unsupportedInterruption) }
         // A running divine craft has accumulated fractional production, which
         // the older interruption/refund path cannot settle.
         if old?.divineCraft != nil { return .failure(.unsupportedInterruption) }
@@ -181,13 +185,13 @@ extension GameEngine {
             }
             house.nails = newNails
         }
-        let buildings = world.buildings.filter { $0.type == buildingType }.sorted { $0.id < $1.id }
+        let buildings = world.buildings.filter {
+            $0.type == buildingType && (forcedWorkplaceID == nil || $0.id == forcedWorkplaceID)
+        }.sorted { $0.id < $1.id }
         guard !buildings.isEmpty else { return .failure(.noWorkplace) }
         let available = buildings.filter { building in
-            world.people.filter {
-                $0.id != person.id && !$0.isDead && $0.job?.finished == false &&
-                    $0.job?.buildingID == building.id && $0.job?.kind != .student
-            }.count < Balance.workerCapacity(level: building.level)
+            residentInstructionWorkplaceOccupancy(building.id, excluding: person.id) <
+                Balance.workerCapacity(level: building.level)
         }
         guard !available.isEmpty else { return .failure(.workplaceFull) }
         for building in available {
@@ -258,7 +262,8 @@ extension GameEngine {
             }
             let plan = ResidentCraftInstructionPlan(residentID: residentID, task: task, workplaceID: building.id,
                                                      returnedRawInput: raw, returnedNails: nails,
-                                                     deferredUntilTomorrow: false)
+                                                     deferredUntilTomorrow: false,
+                                                     sentHomeForMaterialShortage: inputUnavailable)
             return .success(.init(plan: plan, personIndex: i, houseIndex: h, house: house,
                                   job: job, start: start, journey: journey, inputUnavailable: inputUnavailable))
         }

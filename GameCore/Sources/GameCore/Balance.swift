@@ -61,6 +61,7 @@ public enum Balance {
     static let craftingInputPerWorker = 10
     static let residentCraftTaskMinutes = 60 // D-584: resident work orders, excluding travel.
     public static let visitorCraftingBatchMinutes = 660 // D-578: 07:00–18:00
+    static var residentWorkdayMinutes: Int { dinnerMinute - workStartMinute } // D-87
     static let woodworkingNailThreshold = 20
 
     // Work and food wages (D-139/D-140/D-293/D-296/D-68/D-270)

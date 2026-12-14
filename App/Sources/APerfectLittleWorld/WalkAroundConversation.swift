@@ -6,18 +6,23 @@ import GameCore
 struct WalkAroundConversationBackend {
     enum Order {
         case goHome
-        case work(skill: Skill)
+        case work(option: ResidentWorkInstructionOption)
         case giveItem(itemID: ID)
     }
 
     struct Capabilities {
         var canGoHome: @MainActor (ID) -> Bool = { _ in false }
-        var availableWorkSkills: @MainActor (ID) -> Set<Skill> = { _ in [] }
+        var availableWorkOptions: @MainActor
+            (ID) -> Result<[ResidentWorkInstructionOption], WalkResidentInstructionFailure> = {
+                _ in .failure(.unavailable)
+            }
     }
 
     enum OrderResult {
         case notRequested
         case applied
+        case workOrdered
+        case materialShortage(ResidentWorkInstructionHomeState)
         case deferredUntilTomorrow
         case alternative(reason: String, alternative: String)
         case rejected(reason: String)
@@ -35,6 +40,19 @@ struct WalkAroundConversationBackend {
             switch order {
             case .notRequested: return nil
             case .applied: return AppLocalization.string("walk.order.applied", language: language)
+            case .workOrdered: return AppLocalization.string("walk.work.issued", language: language)
+            case .materialShortage(let homeState):
+                let stateKey: String
+                switch homeState {
+                case .notReturning: stateKey = "walk.work.homeState.unknown"
+                case .travellingHome: stateKey = "walk.work.homeState.travelling"
+                case .sleepingAtHome: stateKey = "walk.work.homeState.sleeping"
+                }
+                return AppLocalization.format(
+                    "walk.work.materialShortage",
+                    language: language,
+                    AppLocalization.string(stateKey, language: language)
+                )
             case .deferredUntilTomorrow:
                 return AppLocalization.string("walk.order.deferred", language: language)
             case let .alternative(reason, alternative): return "\(reason) · \(alternative)"
@@ -86,6 +104,7 @@ final class WalkAroundConversationSession: ObservableObject {
     let provider: WalkAroundDialogueProvider?
     let onFinished: (WalkAroundConversationBackend.FinishResult) -> Void
     private let examples: [WalkAroundDialogue.Exchange]
+    private static var previousExampleIndex: Int?
 
     @Published private(set) var phase: Phase = .ready
     @Published private(set) var exchanges: [WalkAroundDialogue.Exchange] = []
@@ -93,6 +112,7 @@ final class WalkAroundConversationSession: ObservableObject {
     @Published var order: WalkAroundConversationBackend.Order?
     @Published private(set) var result: WalkAroundConversationBackend.FinishResult?
     private var generationTask: Task<Void, Never>?
+    private var exampleStart: Int?
 
     init(snapshot: WorldSnapshot, residentID: ID, visitorName: String,
          language: Preferences.Language, backend: WalkAroundConversationBackend,
@@ -105,7 +125,11 @@ final class WalkAroundConversationSession: ObservableObject {
         self.backend = backend
         self.provider = provider
         self.onFinished = onFinished
-        let index = Int.random(in: 0..<WalkAroundDialogue.exampleCount)
+        let choices = (0..<WalkAroundDialogue.exampleCount).filter {
+            WalkAroundDialogue.exampleCount == 1 || $0 != Self.previousExampleIndex
+        }
+        let index = choices.randomElement() ?? 0
+        Self.previousExampleIndex = index
         examples = WalkAroundDialogue.exchanges(at: index, visitorLanguage: language,
                                                  villagerLanguage: replyLanguage) ?? []
     }
@@ -131,20 +155,25 @@ final class WalkAroundConversationSession: ObservableObject {
                                                 language: language, replyLanguage: replyLanguage,
                                                 previousExchanges: exchanges)
         let generated: WalkAroundDialogue.Exchange?
-        if let provider {
+        // The curated bilingual exchanges guarantee D-589's reply language.
+        // Mixing a generated question with an unrelated translated answer is
+        // incoherent, and a model's language cannot be verified from its text.
+        if exampleStart == nil, resident.conversationLanguage == nil, let provider {
             generated = try? await provider(context)
         } else {
             generated = nil
         }
         // A delayed local model must not add messages after Bye or dismissal.
-        guard phase == .active else { loading = false; return }
-        let index = exchanges.count
-        let example = examples.indices.contains(index) ? examples[index] : nil
+        guard phase == .active, !Task.isCancelled else { loading = false; return }
         let exchange: WalkAroundDialogue.Exchange?
-        if resident.conversationLanguage != nil, let generated, let example {
-            exchange = .init(visitor: generated.visitor, villager: example.villager)
+        if let generated {
+            exchange = generated
         } else {
-            exchange = generated ?? example
+            // Once generation fails, do not repeat a potentially 30-second
+            // failure on every click. Start a coherent example conversation.
+            if exampleStart == nil { exampleStart = exchanges.count }
+            let index = exchanges.count - (exampleStart ?? 0)
+            exchange = examples.indices.contains(index) ? examples[index] : nil
         }
         if let exchange {
             exchanges.append(exchange)
@@ -231,7 +260,7 @@ struct WalkAroundConversationView: View {
                 transcript
                 Text(text("Gesprekstekst voert geen acties uit; alleen gekozen instructies tellen."))
                     .font(.caption).foregroundStyle(.secondary)
-                Text(preferences.localDialogueStatus)
+                Text(dialogueStatus)
                     .font(.caption).foregroundStyle(.secondary)
                 if session.phase == .active {
                     instructionControls
@@ -260,6 +289,15 @@ struct WalkAroundConversationView: View {
         .onDisappear { session.finish() }
     }
 
+    private var dialogueStatus: String {
+        if session.resident?.conversationLanguage != nil {
+            return session.language.isDutch
+                ? "Voorbeeldgesprek: het antwoord gebruikt de taal van de inwoner."
+                : "Example conversation: the reply uses the resident's language."
+        }
+        return preferences.localDialogueStatus
+    }
+
     private var transcript: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
@@ -278,7 +316,17 @@ struct WalkAroundConversationView: View {
     private var instructionControls: some View {
         let giftChoices = Dictionary(grouping: session.backend.giftItems(), by: \.kind)
         let residentID = session.resident?.id ?? 0
-        let availableWorkSkills = session.backend.capabilities.availableWorkSkills(residentID)
+        let workOptionsResult = session.backend.capabilities.availableWorkOptions(residentID)
+        let availableWorkOptions: [ResidentWorkInstructionOption]
+        let workOptionsFailure: WalkResidentInstructionFailure?
+        switch workOptionsResult {
+        case .success(let options):
+            availableWorkOptions = options
+            workOptionsFailure = nil
+        case .failure(let failure):
+            availableWorkOptions = []
+            workOptionsFailure = failure
+        }
         return VStack(alignment: .leading, spacing: 8) {
             Text(text("Instructies")).font(.headline)
             Text(text("Een gekozen instructie wordt pas bij het sluiten doorgegeven."))
@@ -287,13 +335,13 @@ struct WalkAroundConversationView: View {
                 Button(text("Ga naar huis")) { session.order = .goHome }
                     .disabled(!session.backend.capabilities.canGoHome(session.resident?.id ?? 0))
                 Menu(text("Ga werken als…")) {
-                    ForEach(Skill.allCases.filter { availableWorkSkills.contains($0) }, id: \.self) { skill in
-                        Button("\(skillLabel(skill)) · \(skillLevelLabel(skill))") {
-                            session.order = .work(skill: skill)
+                    ForEach(Array(availableWorkOptions.enumerated()), id: \.offset) { _, option in
+                        Button(workOptionLabel(option)) {
+                            session.order = .work(option: option)
                         }
                     }
                 }
-                .disabled(session.resident == nil || availableWorkSkills.isEmpty)
+                .disabled(session.resident == nil || availableWorkOptions.isEmpty)
                 Menu(text("Geef een voorwerp")) {
                     ForEach(VisitorItemKind.allCases, id: \.self) { kind in
                         if let items = giftChoices[kind], let item = items.first {
@@ -305,8 +353,11 @@ struct WalkAroundConversationView: View {
                 }
                 .disabled(giftChoices.isEmpty)
             }
-            if session.resident.map({ !session.backend.capabilities.canGoHome($0.id) }) ?? true {
-                Text(text("Alleen instructies die nu uitvoerbaar zijn, kunnen worden gekozen."))
+            if let workOptionsFailure {
+                Text(workInstructionFailureText(workOptionsFailure))
+                    .font(.caption).foregroundStyle(.secondary)
+            } else if availableWorkOptions.isEmpty {
+                Text(text("walk.work.noOptionsAvailable"))
                     .font(.caption).foregroundStyle(.secondary)
             }
             if giftChoices.isEmpty {
@@ -334,6 +385,10 @@ struct WalkAroundConversationView: View {
                     EmptyView()
                 case .applied:
                     Text(text("Instructie uitgevoerd."))
+                case .workOrdered:
+                    Text(text("walk.work.issued"))
+                case .materialShortage(let homeState):
+                    Text(materialShortageText(homeState))
                 case .deferredUntilTomorrow:
                     Text(text("De werkopdracht is uitgesteld tot morgen om 07:00."))
                 case let .alternative(reason, alternative):
@@ -353,8 +408,8 @@ struct WalkAroundConversationView: View {
     private func orderLabel(_ order: WalkAroundConversationBackend.Order) -> String {
         switch order {
         case .goHome: return text("Ga naar huis")
-        case let .work(skill):
-            return "\(text("Werk")): \(skillLabel(skill)) · \(skillLevelLabel(skill))"
+        case let .work(option):
+            return "\(text("Werk")): \(workOptionLabel(option))"
         case .giveItem(let itemID):
             let label = text("Geef een voorwerp")
             guard let item = session.backend.giftItems().first(where: { $0.id == itemID }) else { return label }
@@ -362,12 +417,72 @@ struct WalkAroundConversationView: View {
         }
     }
 
-    private func skillLabel(_ skill: Skill) -> String {
-        AppLocalization.string(skill.rawValue, language: session.language)
+    private func workOptionLabel(_ option: ResidentWorkInstructionOption) -> String {
+        let taskKey: String
+        switch option.task {
+        case .wood: taskKey = "walk.workTask.wood"
+        case .iron: taskKey = "walk.workTask.iron"
+        case .stone: taskKey = "walk.workTask.stone"
+        case .hunting: taskKey = "walk.workTask.hunting"
+        case .plants: taskKey = "walk.workTask.plants"
+        case .craftWood: taskKey = "walk.workTask.craftWood"
+        case .craftIron: taskKey = "walk.workTask.craftIron"
+        case .craftStone: taskKey = "walk.workTask.craftStone"
+        }
+        let workplace: String
+        if let workplaceID = option.workplaceID,
+           let building = snapshot.buildings.first(where: { $0.id == workplaceID }) {
+            workplace = building.name ?? AppLocalization.string(building.type.rawValue, language: session.language)
+        } else if option.workplaceID == nil {
+            workplace = text("walk.work.noWorkplace")
+        } else {
+            workplace = text("walk.work.workplaceUnavailable")
+        }
+        return AppLocalization.format(
+            "walk.work.optionFormat",
+            language: session.language,
+            AppLocalization.string(taskKey, language: session.language),
+            AppLocalization.format("walk.skillLevel", language: session.language, option.skillLevel),
+            workplace
+        )
     }
 
-    private func skillLevelLabel(_ skill: Skill) -> String {
-        let level = session.resident?.skills.first(where: { $0.skill == skill })?.level ?? 0
-        return AppLocalization.format("walk.skillLevel", language: session.language, level)
+    private func workInstructionFailureText(_ failure: WalkResidentInstructionFailure) -> String {
+        switch failure {
+        case .contextChanged:
+            return text("Het gesprek of spel is veranderd.")
+        case .unavailable, .unsupportedSkill, .saveFailed:
+            return text("walk.work.optionsUnavailable")
+        case .home, .gathering, .crafting:
+            return text("walk.work.optionsUnavailable")
+        case .workInstruction(let error):
+            let key: String
+            switch error {
+            case .gameOver: key = "Het spel is afgelopen."
+            case .simulationFailed: key = "De simulatie is gestopt door een fout."
+            case .residentNotFound, .residentDead: key = "De inwoner is niet beschikbaar."
+            case .householdNotFound: key = "Het huishouden ontbreekt."
+            case .noWorkplace, .workplaceFull: key = "walk.work.noMatchingWorkplace"
+            case .routeUnavailable: key = "walk.work.routeUnavailable"
+            case .unsupportedTask, .unsupportedInterruption, .invalidReservation, .invalidOption:
+                key = "walk.work.instructionUnavailable"
+            case .staleOption: key = "walk.work.staleOption"
+            }
+            return text(key)
+        }
+    }
+
+    private func materialShortageText(_ homeState: ResidentWorkInstructionHomeState) -> String {
+        let stateKey: String
+        switch homeState {
+        case .notReturning: stateKey = "walk.work.homeState.unknown"
+        case .travellingHome: stateKey = "walk.work.homeState.travelling"
+        case .sleepingAtHome: stateKey = "walk.work.homeState.sleeping"
+        }
+        return AppLocalization.format(
+            "walk.work.materialShortage",
+            language: session.language,
+            AppLocalization.string(stateKey, language: session.language)
+        )
     }
 }

@@ -322,6 +322,7 @@ final class WalkBuildingSceneView: SCNView {
     private var residentContext: (buildingID: ID, isHouse: Bool, isSchool: Bool, floor: Int, barn: Bool)?
     private var yardBuildingID: ID?
     private var openRoomDoors: Set<Int> = []
+    private var transitionPending = false
     private var seat: (name: String, x: CGFloat, z: CGFloat, yaw: CGFloat, pitch: CGFloat)?
 
     func apply(snapshot: WorldSnapshot, buildingID: ID, isHouse: Bool, isSchool: Bool,
@@ -356,6 +357,8 @@ final class WalkBuildingSceneView: SCNView {
                 if floor >= 0 {
                     prepareRooms(in: newScene.rootNode, isHouse: isHouse, floor: floor, style: style)
                     configureRoomDoors(in: newScene.rootNode)
+                    orientStairsForWalking(in: newScene.rootNode)
+                    if isSchool { WalkSchoolStairTargets.add(to: newScene.rootNode) }
                 }
             } else {
                 newScene = WorkplaceInteriorBuilder(snapshot: snapshot, id: buildingID,
@@ -386,7 +389,7 @@ final class WalkBuildingSceneView: SCNView {
                                       finish: finish, doorwayCenters: doorwayCenters)
             }
             guard let camera = newScene.rootNode.childNode(withName: "mapCamera", recursively: false) else { return }
-            obstacles = WalkInteriorBounds.obstacles(in: newScene.rootNode)
+            obstacles = movementObstacles(in: newScene.rootNode)
             if let seat, seatNode(in: newScene.rootNode, matching: seat) == nil {
                 standUp()
             }
@@ -401,7 +404,9 @@ final class WalkBuildingSceneView: SCNView {
                     position = SCNVector3(2.5, 1.58, 2)
                     yaw = 0
                 } else {
-                    position = SCNVector3(previousFloor < floor ? -4.8 : 4.8, 1.58, 2.1)
+                    // The opposite flight starts in the hallway. Face away from
+                    // it, rather than immediately re-entering the transition.
+                    position = SCNVector3(previousFloor < floor ? -4.8 : 4.8, 1.58, 2.35)
                     yaw = 0
                 }
 
@@ -421,6 +426,7 @@ final class WalkBuildingSceneView: SCNView {
             }
             previousFloor = floor
             previousBarn = barn
+            transitionPending = false
             if let seat, let node = seatNode(in: newScene.rootNode, matching: seat),
                let bounds = node.geometry?.boundingBox {
                 camera.position = node.convertPosition(SCNVector3(0, bounds.max.y + 0.9, 0), to: newScene.rootNode)
@@ -466,7 +472,7 @@ final class WalkBuildingSceneView: SCNView {
     }
 
     private func step(_ direction: WalkModeState.Direction, elapsedSeconds: TimeInterval) {
-        guard inputEnabled, interaction.target == nil, schoolBellRun == nil, seat == nil else { return }
+        guard inputEnabled, !transitionPending, interaction.target == nil, schoolBellRun == nil, seat == nil else { return }
         switch direction {
         case .left: yaw += .pi / 24
         case .right: yaw -= .pi / 24
@@ -474,9 +480,18 @@ final class WalkBuildingSceneView: SCNView {
             var moved = false
             for point in WalkMovement.positions(fromX: position.x, fromZ: position.z, yaw: yaw,
                                                 direction: direction, elapsedSeconds: elapsedSeconds) {
+                if let root = scene?.rootNode {
+                    openDoorOnApproach(from: position, to: point, root: root)
+                }
                 guard point.x >= -5.7 && point.x <= 5.7 &&
                       point.z >= -3.7 && point.z <= 3.7 &&
                       !obstacles.contains(where: { $0.contains(x: point.x, z: point.z, radius: 0.14) }) else {
+                    break
+                }
+                if let target = thresholdCrossed(from: position, to: point) {
+                    heldKeys.stop()
+                    transitionPending = true
+                    select?(target)
                     break
                 }
                 position.x = point.x
@@ -493,7 +508,7 @@ final class WalkBuildingSceneView: SCNView {
            let node = seatNode(in: root, matching: seat), let bounds = node.geometry?.boundingBox {
             pointOfView?.position = node.convertPosition(SCNVector3(0, bounds.max.y + 0.9, 0), to: root)
         } else {
-            pointOfView?.position = SCNVector3(position.x, position.y + jumpAnimator.offset, position.z)
+            pointOfView?.position = SCNVector3(position.x, position.y + stairHeight(at: position) + jumpAnimator.offset, position.z)
         }
         pointOfView?.eulerAngles = SCNVector3(pitch, yaw, 0)
         updateCraftingPresentation()
@@ -501,7 +516,109 @@ final class WalkBuildingSceneView: SCNView {
 
     private func applyJumpFrame() {
         guard seat == nil else { return }
-        pointOfView?.position = SCNVector3(position.x, position.y + jumpAnimator.offset, position.z)
+        pointOfView?.position = SCNVector3(position.x, position.y + stairHeight(at: position) + jumpAnimator.offset, position.z)
+    }
+
+    /// Thresholds are crossed in the direction of travel, never selected at a distance.
+    private func thresholdCrossed(from: SCNVector3, to: SCNVector3) -> String? {
+        guard let context = residentContext else { return nil }
+        if context.isHouse || context.isSchool {
+            if context.floor == -1 {
+                if abs(to.x) < 0.42, from.z > -3.5, to.z <= -3.5 { return "floor:0" }
+                return nil
+            }
+            if context.floor == 0, from.z < 3.5, to.z >= 3.5 {
+                if abs(to.x) < 0.42 { return "exit" }
+                if abs(to.x - 2.5) < 0.42 { return "floor:-1" }
+            }
+            guard from.z < 3.45, to.z >= 3.45,
+                  let snapshot = interactionSnapshot else { return nil }
+            let floors = BuildingInteriorBuilder(snapshot: snapshot, id: context.buildingID,
+                                                 isSchool: context.isSchool, floor: context.floor,
+                                                 style: .lowPoly).floorCount
+            if abs(to.x - 4.8) < 0.46, context.floor + 1 < floors {
+                return "floor:\(context.floor + 1)"
+            }
+            if abs(to.x + 4.8) < 0.46, context.floor > 0 {
+                return "floor:\(context.floor - 1)"
+            }
+        } else if let building = interactionSnapshot?.buildings.first(where: { $0.id == context.buildingID }),
+                  building.type != .farmAnimals, building.type != .farmPlants,
+                  abs(to.x) < 0.42, from.z < 3.5, to.z >= 3.5 {
+            return "exit"
+        }
+        return nil
+    }
+
+    /// Move the door before collision is evaluated, leaving its frame and the
+    /// open leaf solid. Doors remain open until explicitly closed or floor change.
+    private func openDoorOnApproach(from: SCNVector3, to: SCNVector3, root: SCNNode) {
+        guard let context = residentContext, (context.isHouse || context.isSchool),
+              context.floor >= 0, abs(to.z - 1.6) < abs(from.z - 1.6) else { return }
+        for index in 0...2 where !openRoomDoors.contains(index) {
+            let center = CGFloat(index * 4 - 4) + 0.9
+            if abs(to.x - center) < 0.38, abs(to.z - 1.6) < 0.65 {
+                openRoomDoors.insert(index)
+                configureRoomDoors(in: root)
+                let updated = movementObstacles(in: root)
+                if updated.contains(where: { $0.contains(x: from.x, z: from.z, radius: 0.14) }) {
+                    openRoomDoors.remove(index)
+                    configureRoomDoors(in: root)
+                } else {
+                    obstacles = updated
+                }
+                return
+            }
+        }
+    }
+
+    private func stairHeight(at point: SCNVector3) -> CGFloat {
+        guard let context = residentContext, (context.isHouse || context.isSchool),
+              context.floor >= 0, let snapshot = interactionSnapshot else { return 0 }
+        let floors = BuildingInteriorBuilder(snapshot: snapshot, id: context.buildingID,
+                                             isSchool: context.isSchool, floor: context.floor,
+                                             style: .lowPoly).floorCount
+        let progress = min(1, max(0, (point.z - 2.55) / 0.9))
+        if abs(point.x - 4.8) < 0.55, context.floor + 1 < floors { return 0.6 * progress }
+        if abs(point.x + 4.8) < 0.55, context.floor > 0 { return -0.4 * progress }
+        return 0
+    }
+
+    private func orientStairsForWalking(in root: SCNNode) {
+        for group in root.childNodes where group.name?.hasPrefix("select:floor:") == true {
+            guard group.childNodes.contains(where: { $0.name == "stairWell" }) else { continue }
+            // In the cutaway the approach is reversed. Put the low end of an
+            // upward flight at the hallway, without changing the popup scene.
+            for step in group.childNodes where step.name == "stair" { step.position.z = -step.position.z }
+        }
+    }
+
+    private func movementObstacles(in root: SCNNode) -> [WalkInteriorBounds] {
+        var result: [WalkInteriorBounds] = []
+        func visit(_ node: SCNNode) {
+            // The treads are a walkable flight; its posts and rails stay solid.
+            if node.name == "stair" || node.name == "stairWell" || node.renderingOrder == -1 { return }
+            if let geometry = node.geometry, !(geometry is SCNText),
+               node.name?.hasPrefix("select:") != true, node.name != "mapCamera" {
+                let bounds = geometry.boundingBox
+                let corners = [bounds.min.x, bounds.max.x].flatMap { x in
+                    [bounds.min.y, bounds.max.y].flatMap { y in
+                        [bounds.min.z, bounds.max.z].map { z in
+                            node.convertPosition(SCNVector3(x, y, z), to: root)
+                        }
+                    }
+                }
+                if let minX = corners.map(\.x).min(), let maxX = corners.map(\.x).max(),
+                   let minY = corners.map(\.y).min(), let maxY = corners.map(\.y).max(),
+                   let minZ = corners.map(\.z).min(), let maxZ = corners.map(\.z).max(),
+                   maxY > 0.4, minY < 1.75, !(maxX - minX > 8 && maxZ - minZ > 6) {
+                    result.append(WalkInteriorBounds(minX: minX, maxX: maxX, minZ: minZ, maxZ: maxZ))
+                }
+            }
+            for child in node.childNodes { visit(child) }
+        }
+        visit(root)
+        return result
     }
 
     private func updateCraftingPresentation() {
@@ -669,19 +786,25 @@ final class WalkBuildingSceneView: SCNView {
                     if openRoomDoors.contains(index) { openRoomDoors.remove(index) }
                     else { openRoomDoors.insert(index) }
                     configureRoomDoors(in: root)
-                    let updated = WalkInteriorBounds.obstacles(in: root)
+                    let updated = movementObstacles(in: root)
                     // Never close a door through the visitor.
                     if updated.contains(where: { $0.contains(x: position.x, z: position.z, radius: 0.14) }) {
                         if openRoomDoors.contains(index) { openRoomDoors.remove(index) }
                         else { openRoomDoors.insert(index) }
                         configureRoomDoors(in: root)
                     }
-                    obstacles = WalkInteriorBounds.obstacles(in: root)
+                    obstacles = movementObstacles(in: root)
                     return
                 }
                 if name.hasPrefix("select:") {
                     guard distance <= 2.5 else { return }
-                    select?(String(name.dropFirst("select:".count)))
+                    let target = String(name.dropFirst("select:".count))
+                    if let context = residentContext {
+                        if context.isHouse || context.isSchool { return }
+                        if let type = interactionSnapshot?.buildings.first(where: { $0.id == context.buildingID })?.type,
+                           type != .farmAnimals && type != .farmPlants { return }
+                    }
+                    select?(target)
                     return
                 }
             }
@@ -1061,6 +1184,23 @@ enum WalkPastureExit {
         DoorSign.add(to: gate, destination: .exit, height: 1.65, z: -0.16)
         Palette.apply(style: style, weather: weather, to: gateScene)
         root.addChildNode(gate)
+    }
+}
+
+/// Give the low stair meshes an eye-height click surface in first-person view.
+/// The target remains non-colliding and belongs to the existing floor portal.
+enum WalkSchoolStairTargets {
+    static func add(to root: SCNNode) {
+        for stair in root.childNodes where stair.name?.hasPrefix("select:floor:") == true {
+            guard stair.childNodes.contains(where: { $0.name == "stairWell" }),
+                  let name = stair.name else { continue }
+            let geometry = SCNBox(width: 1.35, height: 1.1, length: 0.04, chamferRadius: 0)
+            geometry.firstMaterial?.transparency = 0.001
+            let target = SCNNode(geometry: geometry)
+            target.name = name // Excluded from walk collision bounds.
+            target.position = SCNVector3(0, 1.35, -1.1)
+            stair.addChildNode(target)
+        }
     }
 }
 

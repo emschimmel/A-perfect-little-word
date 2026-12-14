@@ -33,11 +33,9 @@ are already connected, but still need end-to-end checks.
 ## Current focus
 
 - [ ] 🟡 Verify the integrated app in a running window, including school-bell
-  audio and all seven languages; do not overwrite existing games.
-- [ ] ⚠️ Fix the App test target's stale call signatures, then run its focused
-  tests. The App builds; tests currently fail to compile before running.
-- [ ] 🟡 Rerun GameCore tests after integration and resolve the recorded farm
-  construction and risk-soak failures before relying on balance results.
+  audio, school stair/door navigation, resident work orders and all seven
+  languages; do not overwrite existing games. No new tests until the user
+  validates the feature.
 
 Status: ✅ complete and verified; 🟡 implemented or awaiting verification;
 ⬜ open; ⚠️ blocked. Keep only unfinished work here. A build or focused test
@@ -56,8 +54,8 @@ state changes. Never delete or overwrite saves or app bundles for a review.
   behavior are integrated and focused GameCore tests pass, including the
   eight-direction road rule (D-560).
 - [ ] 🟡 The v27 snapshot and mock expose stable, horse, keeper and carriage
-  state; App map and courtyard consumers are wired. The App builds; its test
-  target currently fails to compile on stale call signatures.
+  state; App map and courtyard consumers are wired. The App builds; carriage
+  and castle behavior still need a running-window check.
 - [ ] 🟡 The gold carriage, two harnessed horses and seated guard are shown on
   the map and in the courtyard when home; selection/follow code is connected.
   Running-window checks for movement, pause, speed and duplicate-free parking
@@ -416,9 +414,10 @@ another.
   remains.
 - [ ] 🟡 Enter school and navigate classrooms, floors and exits; first-person
   floors and the schoolyard are connected. Ground-floor doors now align with
-  openings in the cutaway wall; the app builds, but the user reported flicker
-  and nonworking stairs and doors, so camera, door placement and navigation
-  still need a running-window check.
+  openings in the cutaway wall; an eye-height stair target now passes focused
+  tests on every floor and visual style. The user reported flicker and
+  nonworking stairs and doors; camera, doors and full navigation still need a
+  running-window check.
 - [ ] 🟡 Enter gathering offices and navigate their available rooms and exits;
   connected to the existing interior scenes. The exit now aligns with the wall
   opening; the app builds, but window checks remain.
@@ -455,8 +454,9 @@ another.
 - [ ] 🟡 Stop after five exchanges or Bye; close the conversation and resume
   time even if it was paused before opening (D-532/D-533).
 - [ ] 🟡 Make selected resident work instructions reliably take effect. The
-  engine can now replace supported unstarted work without discarding completed
-  output. Other interruptions and the required autonomous fallback remain open.
+  conversation now connects to the typed engine API for supported gathering
+  and crafting orders. Other interruptions and the required autonomous
+  fallback remain open.
 - [ ] 🟡 Cancel pending text generation on dismissal; a late response must not
   reopen the conversation or change game state.
 - [ ] 🟡 Allow deliberate configuration of a locally installed compatible
@@ -478,9 +478,10 @@ another.
 - [ ] 🟡 Offer all available work types only where a matching workplace has
   a free worker slot, show the resident's skill level, and treat unstarted
   daily assignments as non-occupying; other residents choose remaining tasks
-  when a divine order takes a slot (D-586/D-587). Existing options still cover
-  only gathering and crafting; they apply skill, material, time and route
-  checks that D-586 removes.
+  when a divine order takes a slot (D-586/D-587). The conversation currently
+  shows only engine-supported gathering and crafting options; other work types
+  safe interruption of active orders, and replanning other residents remain
+  open.
 - [ ] 🟡 Interrupt an existing journey safely, including a resident partway
   along an edge and delayed movement; the limited go-home engine action covers
   some cases, but general work instructions are still missing.
@@ -502,16 +503,18 @@ another.
   workplace, continue through the correct 18:00 cutoff, finish a unit already
   started (or start and finish one if travel arrives after cutoff), and return
   home to sleep when required material runs out; prorate daily output to actual
-  work minutes (D-586–D-588). The current
-  partial gathering/craft APIs do not implement this order lifecycle or all
-  work types.
-- [ ] ⬜ Tell the player when material shortage prevents the order and confirm
+  work minutes (D-586–D-588). Gathering now has an immediate order path with
+  cutoff and shortage handling; craft support is partial, and other work types
+  and safe active-order interruption remain open.
+- [ ] 🟡 Tell the player when material shortage prevents the order and confirm
   that the resident returns home to sleep; autonomous choice resumes after
-  breakfast (D-586).
+  breakfast (D-586). The conversation reports shortage and the engine-reported
+  home state; verify it in the running app.
 - [ ] 🟡 Connect go-home and work-order controls to the conversation, with
   engine results, snapshot publication, persistence and truthful feedback.
-  Current gathering/craft controls still defer late instructions and reject
-  unsupported work types, contrary to D-586.
+  Gathering and crafting options now use the typed API and apply after the
+  conversation closes; other D-586 work types and unsupported interruptions
+  remain open.
 - [ ] ⬜ For interrupted resident crafting, return all reserved raw input and
   nails without partial output (D-579); resident craft units take 60 in-game
   work minutes (D-584). Divine orders no longer defer for an impossible
@@ -552,10 +555,11 @@ another.
 
 #### 8. Animal and playground interactions
 
-- [ ] 🟡 Play brief, low-volume cat, chicken and mouse cues on animal clicks in
-  map and walk interactions; the general sound setting mutes these and school
-  bells immediately and persists across relaunch/new games. Build and
-  preference tests pass; verify loudness, audibility and mute behavior in app.
+- [ ] 🟡 Play brief, low-volume cat, chicken and mouse cues on animal clicks and
+  two soft hoofbeats when the carriage arrives; the general sound setting mutes
+  these and school bells immediately and persists across relaunch/new games.
+  The App builds and carriage-arrival tests pass. Verify loudness, arrival and
+  mute behavior in the running app.
 - [ ] 🟡 Select actual nearby cats, mice, chickens and wildlife without hitting
   an animal behind another object or inventing an animal; connected, pending
   window checks.

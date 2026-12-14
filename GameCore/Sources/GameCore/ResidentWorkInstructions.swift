@@ -54,6 +54,57 @@ extension ResidentGatheringInstruction {
 }
 
 extension GameEngine {
+    func executeDivineGatheringOrder(
+        residentID: ID,
+        task: ResidentGatheringInstruction,
+        workplaceID: ID?
+    ) -> Result<ResidentGatheringInstructionPlan, ResidentGatheringInstructionError> {
+        switch residentGatheringPlan(
+            residentID: residentID,
+            task: task,
+            divineOrder: true,
+            forcedWorkplaceID: workplaceID
+        ) {
+        case .failure(let error):
+            return .failure(error)
+        case .success(let plan):
+            applyGatheringPlan(plan)
+            let i = plan.personIndex
+            let now = (world.day - 1) * Balance.minutesPerDay + world.minute
+            let cutoff = (world.day - 1) * Balance.minutesPerDay + Balance.dinnerMinute +
+                (world.minute >= Balance.dinnerMinute ? Balance.minutesPerDay : 0)
+            world.people[i].job?.divineGathering = .init(
+                cutoff: cutoff,
+                lateArrivalUnitAvailable: true
+            )
+            if world.gatherables.filter({ $0.kind == task.kind.objectKind }).isEmpty {
+                finishDivineGathering(i, shortage: true)
+            } else if world.people[i].journey == nil {
+                // Work starts immediately only when there is no workplace or
+                // the resident already occupies the selected workplace.
+                let atWorkplace = plan.publicPlan.workplaceID.flatMap { id in
+                    world.buildings.first { $0.id == id }?.position
+                }.map { world.people[i].position == $0 } ?? (plan.publicPlan.workplaceID == nil)
+                if atWorkplace { world.people[i].job?.divineGathering?.workStarted = true }
+                startDivineGatheringUnit(i, now: now)
+            }
+            return .success(plan.publicPlan)
+        }
+    }
+
+    /// D-587: an autonomous assignment does not reserve a place until work has
+    /// actually begun. A divine order reserves its selected place immediately,
+    /// including while its resident is travelling there.
+    func residentInstructionWorkplaceOccupancy(_ buildingID: ID, excluding residentID: ID) -> Int {
+        world.people.filter { person in
+            guard person.id != residentID, !person.isDead,
+                  let job = person.job, job.buildingID == buildingID,
+                  job.kind != .student else { return false }
+            return person.workedToday || job.visitorGatheringOrder == true ||
+                job.visitorCraftOrder == true || job.divineCraft != nil
+        }.count
+    }
+
     func canInterruptUnstartedResidentWork(_ person: World.Person, job: World.Job) -> Bool {
         guard !person.workedToday, person.collectedToday == 0,
               person.schoolAttendedToday != true, person.carriedAmount == 0,
@@ -218,7 +269,9 @@ extension GameEngine {
 
     private func residentGatheringPlan(
         residentID: ID, task: ResidentGatheringInstruction,
-        replacingAutonomousAssignment: Bool = false
+        replacingAutonomousAssignment: Bool = false,
+        divineOrder: Bool = false,
+        forcedWorkplaceID: ID? = nil
     ) -> Result<ResidentGatheringPlan, ResidentGatheringInstructionError> {
         guard !world.gameOver else { return .failure(.gameOver) }
         guard world.failure == nil else { return .failure(.simulationFailed) }
@@ -226,15 +279,14 @@ extension GameEngine {
         let person = world.people[i]
         guard !person.isDead else { return .failure(.residentDead) }
         guard let h = world.houses.firstIndex(where: { $0.id == person.homeID }) else { return .failure(.householdNotFound) }
-        // TODO(implementation): D-586 orders must also run outside the ordinary
-        // work window, including through midnight; do not silently defer them.
-        guard world.minute >= Balance.workStartMinute,
-              world.minute < Balance.dinnerMinute else {
+        guard divineOrder || (world.minute >= Balance.workStartMinute &&
+                              world.minute < Balance.dinnerMinute) else {
             return .failure(.outsideSupportedTime)
         }
         let house = world.houses[h]
         let kind = task.kind
         let old = replacingAutonomousAssignment ? nil : person.job
+        if old?.divineGathering != nil { return .failure(.unsupportedInterruption) }
         // The legacy refund path cannot settle a partially completed divine
         // craft order. Reject rather than discard its earned output.
         if old?.divineCraft != nil { return .failure(.unsupportedInterruption) }
@@ -301,10 +353,16 @@ extension GameEngine {
         let level = skill(person, kind.skill)
         guard level >= 0 else { return .failure(.insufficientSkill) }
         guard let objectKind = kind.objectKind else { return .failure(.alternativeNotImplemented) }
-        let objects = world.gatherables.filter { $0.kind == objectKind && person.knownObjects.contains($0.id) }
+        let objects = world.gatherables.filter {
+            $0.kind == objectKind && (divineOrder || person.knownObjects.contains($0.id))
+        }
             .sorted { $0.id < $1.id }
         let remainingObjects = Balance.objectsPerWorkday - person.collectedToday
-        guard remainingObjects > 0, objects.count >= remainingObjects else { return .failure(.insufficientObjects) }
+        if !divineOrder {
+            guard remainingObjects > 0, objects.count >= remainingObjects else {
+                return .failure(.insufficientObjects)
+            }
+        }
         let start = person.position ?? house.position
         var reversePrefix: GridPoint?
         var reverseMinutes = 0.0
@@ -322,13 +380,13 @@ extension GameEngine {
         }
         let buildings: [World.Building?]
         if let type = task.workplaceType {
-            let choices = world.buildings.filter { $0.type == type }.sorted { $0.id < $1.id }
+            let choices = world.buildings.filter {
+                $0.type == type && (forcedWorkplaceID == nil || $0.id == forcedWorkplaceID)
+            }.sorted { $0.id < $1.id }
             guard !choices.isEmpty else { return .failure(.noWorkplace) }
             let available = choices.filter { building in
-                world.people.filter {
-                    $0.id != person.id && !$0.isDead && $0.job?.finished == false &&
-                        $0.job?.buildingID == building.id && $0.job?.kind != .student
-                }.count < Balance.workerCapacity(level: building.level)
+                residentInstructionWorkplaceOccupancy(building.id, excluding: person.id) <
+                    Balance.workerCapacity(level: building.level)
             }
             guard !available.isEmpty else { return .failure(.workplaceFull) }
             buildings = available.map { Optional($0) }
@@ -347,7 +405,7 @@ extension GameEngine {
             }
             let workplaceTicks = outward.points.count > 1 || reversePrefix != nil
                 ? ticks(reverseMinutes + outward.minutes) : 0
-            let enoughTime = objects.contains { first in
+            let enoughTime = divineOrder || objects.contains { first in
                 guard let firstRoute = route(target, first.position) else { return false }
                 if remainingObjects == 1 {
                     guard let home = route(first.position, house.position) else { return false }
@@ -378,7 +436,7 @@ extension GameEngine {
             // The daily tool allocator runs once per person and normally at
             // workplace arrival. It cannot safely reallocate after a prior job,
             // or before immediate gathering at the destination.
-            if let tool = toolKind(for: kind),
+            if !divineOrder, let tool = toolKind(for: kind),
                person.toolAllocationDay == world.day || journey == nil,
                isGathering || person.tools.contains(where: { $0.kind == tool }) || house.tools.contains(tool) {
                 return .failure(.unsupportedInterruption)
