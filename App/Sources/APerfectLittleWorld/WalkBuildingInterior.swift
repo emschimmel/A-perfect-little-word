@@ -49,6 +49,7 @@ struct WalkBuildingInterior: View {
                           isSchool: isSchool, floor: floor, barn: barn, style: style,
                           fieldOfView: fieldOfView, inputEnabled: inputEnabled, dutch: dutch,
                           appearance: preferences.walkInteractionAppearance,
+                          craftingPresentationAvailable: craftingAvailable,
                           classroomTitle: { preferences.text($0) }, walk: walk,
                           unavailable: {
                               leaveBuilding()
@@ -249,6 +250,7 @@ private struct WalkBuildingScene: NSViewRepresentable {
     let inputEnabled: Bool
     let dutch: Bool
     let appearance: WalkInteractionAppearance
+    let craftingPresentationAvailable: Bool
     let classroomTitle: (String) -> String
     @ObservedObject var walk: WalkModeState
     let unavailable: () -> Void
@@ -273,6 +275,7 @@ private struct WalkBuildingScene: NSViewRepresentable {
         view.apply(snapshot: snapshot, buildingID: buildingID, isHouse: isHouse,
                    isSchool: isSchool, floor: floor, barn: barn, style: style,
                    fieldOfView: fieldOfView, inputEnabled: inputEnabled, dutch: dutch,
+                   craftingPresentationAvailable: craftingPresentationAvailable,
                    classroomTitle: classroomTitle,
                    commandVersion: walk.commandVersion, command: walk.command)
     }
@@ -280,6 +283,7 @@ private struct WalkBuildingScene: NSViewRepresentable {
     static func dismantleNSView(_ view: WalkBuildingSceneView, coordinator: ()) {
         view.finishInteraction()
         view.finishSchoolBell()
+        view.finishCraftingPresentation()
     }
 }
 
@@ -301,6 +305,8 @@ final class WalkBuildingSceneView: SCNView {
     private let heldKeys = WalkHeldKeys()
     private var lookDrag = WalkInteriorLookDrag()
     private let interaction = WalkInteraction()
+    private let craftingPresentation = WalkCraftingPresentation()
+    private var craftingPresentationAvailable = true
     private var interactionTimer: Timer?
     private var schoolBellRun: WalkSchoolBellRun?
     private var schoolBellTimer: Timer?
@@ -313,7 +319,8 @@ final class WalkBuildingSceneView: SCNView {
 
     func apply(snapshot: WorldSnapshot, buildingID: ID, isHouse: Bool, isSchool: Bool,
                floor: Int, barn: Bool, style: VisualStyle, fieldOfView: Double,
-               inputEnabled: Bool, dutch: Bool, classroomTitle: (String) -> String,
+               inputEnabled: Bool, dutch: Bool, craftingPresentationAvailable: Bool = true,
+               classroomTitle: (String) -> String,
                commandVersion: Int, command: WalkModeState.Direction) {
         let restoreFocus = inputEnabled && !self.inputEnabled
         self.inputEnabled = inputEnabled
@@ -322,6 +329,7 @@ final class WalkBuildingSceneView: SCNView {
             finishInteraction()
         }
         interactionSnapshot = snapshot
+        self.craftingPresentationAvailable = craftingPresentationAvailable
         residentContext = (buildingID, isHouse, isSchool, floor, barn)
         yardBuildingID = floor == -1 && (isHouse || isSchool) ? buildingID : nil
         let fingerprint = WalkSceneFingerprint.building(
@@ -429,6 +437,7 @@ final class WalkBuildingSceneView: SCNView {
             }
         }
         scene?.isPaused = snapshot.isPaused || (isSchool && snapshot.isGameOver)
+        updateCraftingPresentation()
         if restoreFocus { window?.makeFirstResponder(self) }
         pointOfView?.camera?.fieldOfView = CGFloat(min(85, max(35, fieldOfView)))
         guard commandVersion != lastCommandVersion else { return }
@@ -466,6 +475,22 @@ final class WalkBuildingSceneView: SCNView {
             pointOfView?.position = position
         }
         pointOfView?.eulerAngles = SCNVector3(pitch, yaw, 0)
+        updateCraftingPresentation()
+    }
+
+    private func updateCraftingPresentation() {
+        guard let snapshot = interactionSnapshot, let context = residentContext,
+              let camera = pointOfView, let root = scene?.rootNode else {
+            craftingPresentation.remove()
+            return
+        }
+        craftingPresentation.update(snapshot: snapshot, buildingID: context.buildingID,
+                                    available: craftingPresentationAvailable,
+                                    camera: camera, root: root, appearance: visitorAppearance)
+    }
+
+    func finishCraftingPresentation() {
+        craftingPresentation.remove()
     }
 
     private func look(_ rotation: (yaw: CGFloat, pitch: CGFloat)) {
@@ -542,7 +567,10 @@ final class WalkBuildingSceneView: SCNView {
             applyCamera()
             return
         }
-        guard let hit = hitTest(point, options: [.searchMode: SCNHitTestSearchMode.closest.rawValue]).first else { return }
+        craftingPresentation.setHidden(true)
+        let hit = hitTest(point, options: [.searchMode: SCNHitTestSearchMode.closest.rawValue]).first
+        craftingPresentation.setHidden(false)
+        guard let hit else { return }
         if selectResident(for: hit, root: root) { return }
         if let snapshot = interactionSnapshot, let context = residentContext,
            WalkWorkbench.target(for: hit, root: root, visitorPosition: position,
