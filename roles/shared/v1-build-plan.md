@@ -2,109 +2,55 @@
 
 ## Progress
 
-The previous weighted project percentages were estimates without a current,
-complete task inventory; they are retired rather than presented as measured
-progress. The counts below cover only the explicit feature checklists in this
-plan, not all v1 work. A checked item counts as complete; partially built,
-unverified and blocked items count as zero. Each checklist item has equal
-weight, regardless of its size, so these percentages are **not estimates of
-effort, playable features or the whole game's completion**.
+Completed checklist items are removed from the active tasks below; counts retain
+the original checklist totals. Partly implemented or unverified items do not
+count as complete.
 
-| Checklist | Completed / total | Completed |
-|-----------|------------------:|----------:|
-| Royal carriage and stable | 2 / 9 | 22.2% |
-| Immigration | 5 / 9 | 55.6% |
-| Telephone booths | 1 / 6 | 16.7% |
-| Walk: requirements and foundations | 5 / 7 | 71.4% |
-| Walk: visitor identity and settings | 2 / 5 | 40.0% |
-| Walk: outdoor movement and map controls | 6 / 14 | 42.9% |
-| Walk: building interiors and navigation | 0 / 14 | 0.0% |
-| Walk: conversations and local dialogue | 0 / 11 | 0.0% |
-| Walk: resident instructions | 0 / 13 | 0.0% |
-| Walk: market, backpack and gifts | 0 / 11 | 0.0% |
-| Walk: animal and playground interactions | 2 / 7 | 28.6% |
-| Walk: integration, persistence and acceptance | 1 / 9 | 11.1% |
-| **Walk checklist subtotal** | **15 / 91** | **16.5%** |
-| **All four checklists** | **20 / 115** | **17.4%** |
+| Area | Complete | Progress |
+|---|---:|---:|
+| Royal carriage and stable | 2/9 | 22% |
+| Immigration | 5/9 | 56% |
+| Telephone booths | 1/6 | 17% |
+| Walk mode — requirements | 5/7 | 71% |
+| Walk mode — visitor settings | 2/5 | 40% |
+| Walk mode — outdoor movement | 5/14 | 36% |
+| Walk mode — interiors | 0/14 | 0% |
+| Walk mode — resident conversations | 0/11 | 0% |
+| Walk mode — instructions | 0/13 | 0% |
+| Walk mode — market and inventory | 0/11 | 0% |
+| Walk mode — animal/playground interactions | 2/7 | 29% |
+| Walk mode — integration and acceptance | 1/9 | 11% |
+| **Walk mode total** | **15/91** | **16%** |
+| **Overall** | **23/115** | **20%** |
 
-Several items at 0% have substantial partial implementation; see their 🟡
-statuses below. Recorded decisions count as completed checklist items, not as
-implemented gameplay. The subtotal is included in, not added to, the total.
+## Current focus
 
-**Other v1 work:** prerequisites and build tooling exist; engine, persistence,
-front-end, integration and balance still have open work and do not have a
-complete countable inventory here. In particular, pregnancy is incomplete;
-real-window and recovery verification remain; previous food-survival and risk
-calibration conclusions are invalid because farm functionality was incomplete.
+- [ ] 🟡 Verify the integrated app in a running window, including school-bell
+  audio and all seven languages; do not overwrite existing games.
+- [ ] ⚠️ Fix the App test target's stale call signatures, then run its focused
+  tests. The App builds; tests currently fail to compile before running.
+- [ ] 🟡 Rerun GameCore tests after integration and resolve the recorded farm
+  construction and risk-soak failures before relying on balance results.
 
-## Task tracking
+Status: ✅ complete and verified; 🟡 implemented or awaiting verification;
+⬜ open; ⚠️ blocked. Keep only unfinished work here. A build or focused test
+does not count as running-window acceptance.
 
-**Current delivery order (user priority):** road appearance first; royal
-carriage and stable next; telephone booths and immigration after that; then
-walk mode, followed by the remaining bugs. Independent implementation may
-proceed in parallel. Verification accompanies delivery rather than displacing
-it, and an item is not marked complete on an unverified claim.
+## Save safety
 
-**Status per priority (honest, nothing visually accepted; the app was not
-launched in this round):**
-
-| # | Priority | Status |
-|---|----------|--------|
-| 1 | Road appearance | Wider sidewalks, streetlights including all four central-square corners, pedestrian route projection, booths and park-count changes have focused App coverage; integrated-window and night-illumination checks remain |
-| 2 | Carriage | Queen visits, legacy-trip compatibility, market trips and road routing pass focused GameCore/App tests; running-window checks remain |
-| 2 | Stable | v27 supplies carriage and stable state; snapshot-driven stable and courtyard navigation have focused tests. Keeper hours are decided by D-552; running-window visual check remains. |
-| 3 | Telephone booths | Booths, selection, call lifecycle, outdoor phone pose done; indoor pose and stable placement open |
-| 3 | Immigration | Per-game switch, day-boundary arrivals, family/workplace placement and v33 contract implemented. Immigrant language assignment, conversation responses and house flag are implemented; SwiftPM App build passes, running-window check remains |
-| 4 | Walk mode | Implemented: saved late gathering orders apply at 07:00; visitor movement uses resident pace across outdoor and supported interiors; gathering and 60-minute resident craft orders are wired through the conversation. Open: safe autonomous alternatives for impossible orders, other resident task types, several navigation items and live-app acceptance. |
-| 5 | Other bugs | Market task selection now permits starter adults with no trading skill; the seed-42 first-farm regression still fails because the queen receives no iron. Further progress needs the market-reserve decision below. |
-
-Open test blocker: the latest targeted farm run passes
-`fullStarterHousesDoNotCauseUnusableNewHouse` but still fails
-`newVillageBuildsFarmWithoutWastingMaterialsOnUnusableHouses`: seed 42 keeps
-both starter houses but does not build a farm within 30 days. The trace shows
-the queen has no iron while households retain iron for their own upgrades; the
-designer's existing open market-reserve decisions block choosing a new selling
-priority. The previous full GameCore run had 554 tests and 3 failing
-assertions, including this scenario and `riskSoaks` (births 50 vs expected
-8–28, starvation 43 vs expected 0–24); the full suite has not been rerun after
-the current changes. The App builds; no visual acceptance is claimed because
-the app was not launched. No tests were added.
-
-## Save games (update)
-Per the designer, all earlier saved games and backups were deleted from normal
-storage; migrating older saves is out of scope.
-
-For every area of work, maintain specific tasks under the relevant category and
-put a status icon at the start of each item. Update the item when its status
-changes, including immediately after completing work. For checkbox tasks,
-✅ means the whole stated task is verified; 🟡 means partly implemented or
-verification outstanding; ⬜ means open; ⚠️ means blocked (state why). For
-the older non-checkbox bug list, ✅ denotes implemented, not necessarily
-visually accepted. Never count implementation alone as visual acceptance.
-
-## Save games
-Preserve existing saved games and backups; older saves still need compatible
-loading when saved state changes. For future demonstrations use the integrated
-app and normal storage, as requested; do not create separate demo bundles or
-save roots. Never delete or overwrite the user's games to prepare a review.
+Preserve existing games and backups. Keep older-save compatibility when saved
+state changes. Never delete or overwrite saves or app bundles for a review.
 
 ## Engine and contract tasks
 
-### Royal carriage and stable (D-550)
+### Royal carriage and stable
 
-- [x] ✅ Record the carriage, road-only eligibility, unchanged total trip time,
-  three horses, stable and keeper requirements.
-- [x] ✅ D-551–D-552 settle additional clear roads, the open bridge, legacy
-  active trips, route locking and keeper hours. D-557 settles the courtyard
-  room graph; D-556 settles stall length and stable detail; D-560 settles
-  diagonal carriage-road connectivity.
 - [ ] 🟡 Road-only routing, bridge visits, carriage timing and saved legacy-trip
   behavior are integrated and focused GameCore tests pass, including the
   eight-direction road rule (D-560).
 - [ ] 🟡 The v27 snapshot and mock expose stable, horse, keeper and carriage
-  state; App map and courtyard consumers are wired. The App suite, Persistence
-  suite and release build pass; the full GameCore suite remains red with 32
-  issues not yet attributed.
+  state; App map and courtyard consumers are wired. The App builds; its test
+  target currently fails to compile on stale call signatures.
 - [ ] 🟡 The gold carriage, two harnessed horses and seated guard are shown on
   the map and in the courtyard when home; selection/follow code is connected.
   Running-window checks for movement, pause, speed and duplicate-free parking
@@ -121,23 +67,9 @@ save roots. Never delete or overwrite the user's games to prepare a review.
 
 ### Immigration (D-546)
 
-- [x] ✅ Record household composition, starting resources, intervals, default
-  setting and adult siblings' exception (D-546/D-548/D-562–D-565).
 - [ ] 🟡 Extend the road deterministically to a nearest valid home site without
   crossing water, buildings or roads; focused tests cover safe failure and a
   next-midnight retry, not a successful side-road route (D-562/D-566).
-- [x] ✅ Save per-game enabled state as the next due day; re-enabling draws a
-  fresh interval, successful arrivals reschedule, and legacy saves remain off.
-  Focused tests cover deterministic scheduling and midnight arrival order.
-- [x] ✅ Add a localized settings switch through the controller and persist the
-  active game's setting; the release app build succeeds. Other games keep
-  separate world schedules.
-- [x] ✅ Create the family and minimum-capacity home atomically. Queen stock and
-  unsold market offers fund home materials; available workplaces are created
-  immediately and paid by the household; farming uses a grain farm. Focused
-  tests cover household costs, market transactions, replay and failure paths.
-- [x] ✅ Preserve immigrant sibling links through save/reload and reject moves
-  into the same non-family home while both siblings are adults.
 - [ ] 🟡 Focused tests cover disabled/enabled schedules, intervals, family
   arrival, reload, game-specific schedules, siblings and deterministic replay.
   Death, save-failure and running-window acceptance remain.
@@ -150,8 +82,6 @@ save roots. Never delete or overwrite the user's games to prepare a review.
 
 ### Telephone booths (D-547)
 
-- [x] ✅ Record the adult-only booth and existing-conversation lifecycle
-  (D-547/D-549).
 - [ ] 🟡 Added deterministic sidewalk-position selection, size-scaled target
   count, living-adult filtering and initial booth models with walk collision.
   A per-game layout cache now keeps valid existing positions and replaces only
@@ -172,11 +102,6 @@ save roots. Never delete or overwrite the user's games to prepare a review.
 - [ ] ⬜ Verify placement, adult filtering, interrupted calls, game switching,
   death, pause/resume and both languages in the integrated app.
 
-**Specs:** D-546–D-566 are recorded in the population spec and designer log;
-D-550 is recorded in the castle and travel specs. The remaining immigration
-acceptance gaps are listed above; carriage-route and keeper details remain
-open.
-
 - ⚠️ D-522 pregnancy implementation is incomplete: partial model and draft v25
   fields do not yet implement pregnancy, reserved housing, birth or work
   restrictions. The UI handles `BirthBlocker.allWomenPregnant`, but this
@@ -185,16 +110,6 @@ open.
   still decode, while incomplete ones remain invalid. Focused contract
   round-trip checks pass. Complete and test the engine, contract, mock and UI
   together before shipping pregnancy; do not put existing saves at risk.
-- 🟡 The historical GameCore run included 100-day soaks, but those results do
-  not validate food survival or balance because farm functionality was
-  incomplete. A later headless run reached day 101 for seeds 1, 12, 42 and
-  1337 with the tested invariants intact, but included starvation deaths and
-  concurrent changes; this is not food-survival or risk calibration acceptance.
-- ⚠️ A full GameCore regression run during this iteration reported 34 issues
-  across 515 tests, including workplace capacity, taxes/wages, starter state,
-  tool priorities, risk snapshots and risk-soak bounds. Concurrent changes were
-  present during the run, so repeat it after integration and investigate the
-  failures individually; do not treat the suite or balance as passing.
 - ⬜ Verify cat and coop actions through the running app and save/reload.
 - 🟡 Queen work-choice fixtures now isolate the intended pre-market scoring;
   their prior failure was triggered by D-502's starter market enabling an adult
@@ -206,55 +121,10 @@ open.
 
 ## Front-end Bugs and progress
 
-### Review boundary
-
-Status: ✅ implemented, but real-window verification is still needed; 🟡 partly
-addressed or not yet verified against the full request; ⬜ open. These markers
-do not imply that the visual result has been accepted.
-
-The front end is being revised further. Real-window verification is still
-needed. Older bundles do not include all current changes.
-Do as many items as possible in one go in parallel. After a full iteration of multiple bugs the human will verify the output. Don't waste the humans time with a lot of small changes, but do as many as possible in one go. The human will verify the output and then you can continue with the next batch of changes.
-
-### Voorselectie voor de jonge front-end developer
-
-**8 voorgestelde vragen**, één voor één; antwoorden worden hieronder bijgehouden.
-Dit zijn kleine visuele programmeeropdrachten, geen vragen die alleen met
-“ja” of “nee” beantwoord hoeven te worden. Laat haar eerst het huidige
-resultaat bekijken: als het al goed is, hoeft er niets te worden veranderd.
-Een volwassene helpt waar gewenst met de code, het starten van de app en het
-controleren van de wijziging. Alleen de vormgeving aanpassen; geen spelregels,
-opgeslagen spellen, echte aantallen of locaties verzinnen. Daarna in de app
-bekijken en de bestaande punten hieronder pas na goedkeuring bijwerken.
-
-**Niet aan haar toewijzen als zelfstandige opdracht:** kippen die overlappen,
-groepsleiders en broeden; handmatige poppetjesbesturing; echte locaties en
-acties van bewoners; tuinen die niet passen; weg- en waterbotsingen; economie,
-boerderijbouw, honger, opslag, migraties en de dataovereenkomst. Deze vergen
-simulatie- of technische veranderingen of nog een besluit. Visuele inspectie
-en acceptatie blijven aparte stappen; de acht vragen zijn een voorselectie,
-geen acht gegarandeerde fouten.
-
-### Integratie en verificatie
-
-Eerdere inspectiebundels en aparte opslagmappen zijn historisch; toekomstige
-demo's gebruiken de geïntegreerde app en normale opslag. Wijzigingen moeten
-nog in het spel worden bekeken zonder bestaande spellen te overschrijven.
-
-- ⬜ Verify current UI changes in a running window and check save/reload through
-  the app; do not overwrite existing app bundles or saves.
-
 ### Centralized localization
 
-- 🟡 Centralize UI language lookup in SwiftPM resources and discover `.lproj`
-  folders automatically. Dutch, English, German, Spanish, Italian, French and
-  Japanese now each contain the full 597-key catalog; key sets and format
-  placeholders match, and the App package builds. Running-window checks for all
-  language choices remain.
-
-General overview:
-- 🟡 Functional checks of editing, actions, navigation and save/reload remain
-  distinct from the completed tab and top-bar mismatch review.
+- 🟡 Verify all seven languages in the running app. Each `.lproj` has the
+  complete 597-key catalog; keys and placeholders match, and the App builds.
 
 The map:
 - 🟡 The coop roof is restored, including for appearances without a roof
@@ -264,7 +134,8 @@ The map:
   positions; visual inspection remains.
 - 🟡 Cat coats now use stable non-grey colours and mice are grey. Existing cats
   may look different after this palette change; check variety and save/reload.
-- 🟡 the puppets look like crap, make them more realistic arms, legs, a face with a smile, hair that is not a block. I want to see them interacting with the environment, so they need arms. (Map figures have arms, legs, faces and hair; environmental interaction remains open.)
+- 🟡 Verify map figures' expressions, hair and environment interactions in
+  the running app.
 - 🟡 Map presentation: bird offsets now remain in world space while birds
   turn, and v21 identifies real groups; coop windows show birds actually inside; decorative fish swim/jump
   and pause with the game; gardens and playgrounds avoid resource cells.
@@ -456,103 +327,6 @@ Farms:
   nine food and had 605 coins and 20 food at 18:06; this does not explain
   the earlier report.
 
-Walk mode:
-  D-524: the player controls a separate visitor whose details are changed in
-  settings; this replaces D-517's choice of an existing villager. Other
-  D-517 interactions must be reconciled with the decisions below before use.
-  D-525/D-534: conversations use a local AI model when feasible and fall
-  back to local example phrases otherwise; no runtime network.
-  D-526: visitor settings include name, appearance and sex.
-  D-527/D-528: if a requested task is impossible, the resident finds an
-  alternative and the player is told why and what the alternative is.
-  D-529: select that alternative using the existing autonomous task choice.
-  D-530/D-531: an impossible order still interrupts the current activity;
-  orders take effect when the conversation closes and game time resumes.
-  D-532: conversations resume time when closed, even if it was paused before.
-  D-533: conversations end after five exchanges or earlier via Bye.
-  D-535: a clickable lever on each side opens the closed castle drawbridge.
-  D-536: drag left or right with the mouse button held to look around in walk mode.
-  🟡 In progress: an outdoor first-person camera, visitor settings, controls
-  and a resident conversation screen with example phrases are connected.
-  Collision, movement and the conversation clock still need window checks.
-  An initial first-person castle interior and room navigation are being
-  integrated; entry checks the open bridge and proximity, but physical bridge
-  crossing and running-window checks remain open. Closed-bridge levers and
-  mouse-drag looking in both directions are connected outdoors and in first-person
-  interiors; their visual and interaction checks remain open. A first-person market scene
-  now connects reachable stalls to purchases and has a walk-only hedge and exit
-  gate. The gap was widened to clear the gate and its upper board made easier
-  to click at eye height; both still need window verification. The backpack and gifts are
-  connected. Outdoor animal and playground animations are connected with a
-  temporary clock pause. These integrations still need running-window checks.
-  House, school, workplace, farm and coop scenes are now connected in first
-  person, including house/school floors and the animal-farm barn; they still
-  need window checks and complete entrance/room navigation. Playground
-  interaction hands and sleeves now use the visitor's chosen skin and clothing
-  colours. The schoolyard and house garden now connect their swing and slide,
-  and the schoolyard seesaw, to the paused interaction animation; their
-  reachability and visibility in the running app remain to be checked. Walk-only
-  house partitions, tiled kitchen and bathroom, room-door labels and door closing
-  are implemented but need running-window checks; the schoolyard return door has
-  a tentative positioning fix and a central hit-test check, but has not been
-  clicked through. The animal pasture has an exit gate and the seesaw support
-  is selectable; live interaction checks remain. Indoor resident hit testing
-  now resolves the foremost visible figure against the current snapshot and
-  checks reach, with focused house, school, workplace and occlusion tests.
-  Conversation start rechecks its source and current game before and after
-  pausing; live interaction remains to be verified. Go-home and currently
-  eligible gathering instructions are now wired to the engine and save path;
-  other work types, interruptions, autonomous alternatives and late deferral
-  remain incomplete.
-  Walk settings are grouped under Player/Speler. Settings allow selecting a local model
-  and runtime for conversation text, with example fallback; real model and
-  window checks remain open. The commerce engine purchases actual market stock
-  into a saved visitor inventory and gives items to
-  residents at home or in transit. Gift delivery, moves, death and reload have
-  focused engine coverage. Focused App integration checks now cover purchases,
-  sold-out and stale offers, gifts deposited at home, saved inventory, legacy
-  inventory initialization, context changes and game switching; window and
-  save-failure checks remain open. Timed resource
-  gathering is connected to the engine and backpack, with saved remaining-time
-  progress, pause behavior, cancellation and contested-object handling. A saved
-  action waits until its actual reachable object is selected again, or can be
-  cancelled while waiting; missing targets are cancelled. A failed progress
-  update stops the interaction before completion. Normal saves sample the
-  live real-time timer, including quit and game switching; scene teardown can
-  save progress while game selection suspends simulation time. Focused App tests
-  cover the resume boundary, timer, quit/switch saves, paused selection and
-  failed updates; live interaction, actual storage failures and crash recovery
-  need checks. Engine-side crafting batches,
-  level snapshots and a workbench panel are integrated. The panel opens from a
-  reachable selected workbench and gives missing-material guidance; active work
-  retains its stop control. First-person work hands and tool appear near the
-  bench, follow pause/resume and are removed when work ends or the scene changes.
-  The controller synchronizes simulation time before stopping, suspending or
-  resuming visitor work, including automatic settlement at input exhaustion.
-  Focused App checks cover clock boundaries, pause, saved-action reload and
-  settlement persistence as well as targeting and presentation; live
-  interaction, visual animation and broader persistence checks remain.
-  The school bell now has a bundled two-second chime for clicks and automatic
-  school start/end, plus two-second ring/reaction timing, a fresh actual-teacher
-  presence boundary, generation/context guards, transform cleanup and
-  continuity across scene refreshes covered by focused App tests; running-window
-  audio and acceptance remain open. Swimming and
-  recessed water remain unimplemented. Third-person view and jumping are
-  available but still need camera, terrain, collision and running-window
-  verification. Indoor jump animation is connected to the building, castle and
-  market scenes; the app builds, but the animation still needs window
-  verification. Exits, indoor person selection, playground use
-  and the requested building materials need fixes or verification. Shared
-  workplace and coop interiors, including the added walk-mode walls, and the
-  four exterior facades now use wood, brick or iron-plate detailing as
-  appropriate while retaining wall colours and window openings. Automated
-  facade checks cover each requested building type; visual verification remains.
-  Saved visitor gathering/crafting actions, timed gathering, engine-side craft
-  batches, a localized workbench panel and partial resident instructions are
-  integrated in progress; focused engine tests, app build, running-window
-  checks and the remaining Walk features are still open. This is not yet a
-  complete walk mode.
-
 ### Walk-around feature: detailed delivery checklist
 
 Status: ⬜ not started or not established; 🟡 partly built, being built, or
@@ -564,30 +338,15 @@ another.
 
 #### 1. Requirements and foundations
 
-- [x] ✅ Establish that the player is a separate visitor, not a resident (D-524).
-- [x] ✅ Record visitor customization, conversation timing, instruction timing,
-  fallback behavior and the offline model decision (D-525–D-534).
-- [x] ✅ Reconcile the remaining applicable D-517 rules with the separate
-  visitor, including movement, bridge access and pause behavior (D-567–D-580).
-- [x] ✅ Trace each requested interaction to engine state and scene objects;
-  distinguish actual resident locations from illustrative rooms in
-  `roles/specs/walk-around.md`.
 - [ ] 🟡 Define typed interfaces for visitor input, interactions, engine
   actions, errors and clock control, without giving the model control of rules;
   go-home execution now returns a typed plan and typed failure for interrupted
   unfinished crafting.
-- [x] ✅ Resolve the remaining walk-mode rule conflicts and record the decisions
-  before implementation (D-567–D-580).
 - [ ] 🟡 Keep the feature offline, compatible with macOS 14 and buildable with
   Command Line Tools, without overwriting existing games or app bundles.
 
 #### 2. Visitor identity and settings
 
-- [x] ✅ Store a separate visitor name and validate nonempty names of at most
-  20 user-perceived characters; per-game storage and grapheme limits have
-  focused App regression coverage.
-- [x] ✅ Provide visitor sex, skin, hair and clothing choices in settings using
-  the existing profile options and bindings.
 - [ ] 🟡 Show the chosen appearance wherever the visitor's body or reflection
   is visible, including interaction animations. Settings now include an
   appearance preview; playground hands and sleeves use the selected skin and
@@ -601,10 +360,7 @@ another.
 
 #### 3. Outdoor first-person movement and map controls
 
-- [x] ✅ Add Walk around beside Street view and Back to the map while walking.
 - [ ] 🟡 Start the separate visitor at a safe position near the map centre.
-- [x] ✅ Set a first-person perspective and preserve the original map camera
-  when leaving walk mode.
 - [ ] 🟡 Move forward and backward and turn with arrow keys or WASD, including
   held-key behavior and keyboard focus after closing an overlay. Held movement
   now advances at the resident pace; keyboard focus after overlay dismissal
@@ -612,12 +368,6 @@ another.
 - [ ] 🟡 Drag left or right with the mouse button held to look around in outdoor
   and indoor walk scenes; preserve clicks and block input behind overlays
   (D-536). Outdoor dragging was confirmed; indoor and overlay checks remain.
-- [x] ✅ Provide compact, aligned on-screen movement and turn buttons above
-  the zoom control, with Dutch/English accessibility labels; focused layout and
-  command-dispatch coverage passes. Running-window spacing remains to verify.
-- [x] ✅ Hide the normal Street view, map rotation and reset controls in walk
-  mode; restore them when returning to the map.
-- [x] ✅ Force 1× speed during walk mode and prevent choosing higher speeds.
 - [ ] 🟡 Match visitor walking speed to the decided movement behavior, including
   held-key and on-screen controls, now paced with the D-392 walking rate across
   outdoor and supported interiors; paused movement still needs a live-window
@@ -798,9 +548,6 @@ another.
 - [ ] 🟡 Select actual nearby cats, mice, chickens and wildlife without hitting
   an animal behind another object or inventing an animal; connected, pending
   window checks.
-- [x] ✅ Pause the game and show a roughly two-second playful cat interaction.
-- [x] ✅ Pause the game and show a roughly two-second chicken wing-flap or
-  other playful interaction.
 - [ ] 🟡 Pause the game and show mice and wildlife running away visually without
   silently changing simulation routes or positions.
 - [ ] 🟡 Select each reachable playground object and show the visitor interacting
@@ -815,10 +562,6 @@ another.
 
 #### 9. Integration, persistence and acceptance
 
-- [x] ✅ Update the engine/UI contract through v32, mock data and feasibility
-  notes. The schema version changed without adding snapshot fields; go-home
-  execution now safely refunds unfinished craft input and nails, and older
-  snapshots decode with the existing defaults.
 - [ ] 🟡 Integrate visitor gathering, saved-action resume, workbench controls
   and partial go-home/gathering instructions; other resident orders, bell
   behavior and other interactions remain open. The App maps the new typed
@@ -837,9 +580,6 @@ another.
   (15), App tests (93) and Persistence tests (24) pass. The full
   GameCore suite ran 552 tests with two known failures: farm
   construction and risk-soak bounds (three failing expectations total).
-- [x] ✅ The SwiftPM release build completes; do not run the bundle script:
-  it removes an existing app in `build/`; package safely after approval or an
-  alternate output path is available.
 - [ ] ⬜ Check every building type, camera control, dialogue, instruction,
   trade, gift and animation in the integrated app without overwriting saves.
 - [ ] ⬜ Check Dutch and English, small and large windows, pause/speed changes,
