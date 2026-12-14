@@ -23,6 +23,7 @@ struct WalkBuildingInterior: View {
     @State private var floor = 0
     @State private var barn = false
     @State private var craftingMessage: String?
+    @State private var workbenchSelected = false
     @State private var sceneLifetime = WalkInteriorSceneLifetime()
     @EnvironmentObject private var preferences: Preferences
 
@@ -36,6 +37,11 @@ struct WalkBuildingInterior: View {
         case .stoneMasonry: .stoneDecoration
         default: nil
         }
+    }
+    private var currentCraft: VisitorCraftingAction? {
+        guard case .crafting(let action) = snapshot.visitorAction,
+              action.buildingID == buildingID else { return nil }
+        return action
     }
 
     var body: some View {
@@ -62,8 +68,9 @@ struct WalkBuildingInterior: View {
                 }
             }
             .overlay(alignment: .topTrailing) {
-                if let craftProduct {
+                if let craftProduct, workbenchSelected || currentCraft != nil {
                     craftingPanel(for: craftProduct)
+                        .disabled(!inputEnabled)
                         .padding(10)
                 }
             }
@@ -88,13 +95,17 @@ struct WalkBuildingInterior: View {
 
     @ViewBuilder
     private func craftingPanel(for product: VisitorCraftingProduct) -> some View {
-        let currentCraft: VisitorCraftingAction? = {
-            guard case .crafting(let action) = snapshot.visitorAction,
-                  action.buildingID == buildingID else { return nil }
-            return action
-        }()
         VStack(alignment: .leading, spacing: 8) {
-            Text(dutch ? "Werkbank" : "Workbench").font(.headline)
+            HStack {
+                Text(dutch ? "Werkbank" : "Workbench").font(.headline)
+                Spacer()
+                if currentCraft == nil {
+                    Button(dutch ? "Sluiten" : "Close") {
+                        workbenchSelected = false
+                        craftingMessage = nil
+                    }
+                }
+            }
             if let currentCraft {
                 Text(dutch
                     ? "Bezig: \(currentCraft.elapsedWorkMinutes) / \(Balance.visitorCraftingBatchMinutes) minuten"
@@ -116,6 +127,10 @@ struct WalkBuildingInterior: View {
                     ? "Maak \(craftProductName(product, dutch: true)); nodig: 10 \(craftInputName(product, dutch: true))."
                     : "Make \(craftProductName(product, dutch: false)); needs 10 \(craftInputName(product, dutch: false)).")
                     .font(.caption)
+                if visitorInventory != nil && inputCount < 10 {
+                    Text(dutch ? "Verzamel eerst voldoende materiaal." : "Gather enough material first.")
+                        .font(.caption)
+                }
                 Button(dutch ? "Start maken (\(inputCount) beschikbaar)" : "Start crafting (\(inputCount) available)") {
                     switch startCrafting(buildingID, product) {
                     case .success:
@@ -186,7 +201,13 @@ struct WalkBuildingInterior: View {
     }
 
     private func select(_ value: String) {
-        if value == "exit" {
+        if value == "workbench" {
+            workbenchSelected = true
+            craftingMessage = nil
+        } else if value == "workbench:leave" {
+            workbenchSelected = false
+            craftingMessage = nil
+        } else if value == "exit" {
             leaveBuilding()
         } else if value == "barn:inside", building?.type == .farmAnimals {
             barn = true
@@ -431,6 +452,7 @@ final class WalkBuildingSceneView: SCNView {
                 !obstacles.contains(where: { $0.contains(x: x, z: z, radius: 0.14) }) {
                 position.x = x
                 position.z = z
+                select?("workbench:leave")
             }
         }
         applyCamera()
@@ -522,6 +544,14 @@ final class WalkBuildingSceneView: SCNView {
         }
         guard let hit = hitTest(point, options: [.searchMode: SCNHitTestSearchMode.closest.rawValue]).first else { return }
         if selectResident(for: hit, root: root) { return }
+        if let snapshot = interactionSnapshot, let context = residentContext,
+           WalkWorkbench.target(for: hit, root: root, visitorPosition: position,
+                                snapshot: snapshot, buildingID: context.buildingID,
+                                isHouse: context.isHouse, isSchool: context.isSchool) {
+            heldKeys.stop()
+            select?("workbench")
+            return
+        }
         if let snapshot = interactionSnapshot,
            let context = residentContext,
            let schoolID = WalkSchoolBell.target(for: hit, root: root,
@@ -839,6 +869,32 @@ final class WalkBuildingSceneView: SCNView {
         let run = schoolBellRun
         schoolBellRun = nil
         if cancel { run?.cancel() }
+    }
+}
+
+enum WalkWorkbench {
+    static func target(for hit: SCNHitTestResult, root: SCNNode, visitorPosition: SCNVector3,
+                       snapshot: WorldSnapshot, buildingID: ID, isHouse: Bool, isSchool: Bool) -> Bool {
+        target(node: hit.node, point: root.convertPosition(hit.worldCoordinates, from: nil),
+               root: root, visitorPosition: visitorPosition, snapshot: snapshot,
+               buildingID: buildingID, isHouse: isHouse, isSchool: isSchool)
+    }
+
+    static func target(node: SCNNode, point: SCNVector3, root: SCNNode,
+                       visitorPosition: SCNVector3, snapshot: WorldSnapshot,
+                       buildingID: ID, isHouse: Bool, isSchool: Bool) -> Bool {
+        guard !isHouse, !isSchool, !snapshot.isGameOver,
+              let building = snapshot.buildings.first(where: { $0.id == buildingID }),
+              [.woodWorker, .forge, .stoneMasonry].contains(building.type),
+              hypot(point.x - visitorPosition.x, point.z - visitorPosition.z) <= 1.6 else { return false }
+        var current: SCNNode? = node
+        while let candidate = current, candidate !== root {
+            if candidate.parent === root,
+               let name = candidate.name,
+               ["workbench", "benchLeg", "benchBrace"].contains(name) { return true }
+            current = candidate.parent
+        }
+        return false
     }
 }
 

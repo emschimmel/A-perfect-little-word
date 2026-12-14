@@ -491,8 +491,10 @@ Walk mode:
   gathering is connected to the engine and backpack, with saved remaining-time
   progress, pause behavior, cancellation and contested-object handling; its
   live interaction and save recovery need checks. Engine-side crafting batches,
-  level snapshots and a workbench panel are integrated in progress; tests and
-  live interaction/persistence checks remain.
+  level snapshots and a workbench panel are integrated. The panel opens from a
+  reachable selected workbench and gives missing-material guidance; active work
+  retains its stop control. Focused targeting checks cover all three workshops;
+  live interaction, animation and persistence checks remain.
   The school bell now has two-second ring/reaction timing, a fresh actual-teacher
   presence boundary, generation/context guards, transform cleanup and continuity
   across scene refreshes covered by focused App tests; running-window acceptance remains open. Swimming and
@@ -740,7 +742,8 @@ another.
 - [ ] 🟡 Integrate visitor gathering, saved-action resume, workbench controls
   and partial go-home/gathering instructions; other resident orders, bell
   behavior and other interactions remain open. The App maps the new typed
-  interruption error to localized failure feedback.
+  interruption error to localized failure feedback. Workbench selection uses
+  the foremost reachable bench mesh; movement closes the inactive panel.
 - [ ] ⬜ Verify new games, existing games, quit/relaunch and game switching,
   including visitor settings, orders and every backpack item.
 - [ ] 🟡 Run focused engine and persistence checks for all changed behaviors,
