@@ -135,6 +135,8 @@ struct SceneBuilder {
         }
         let boothPositions = TelephoneBoothLayout.positions(in: snapshot)
         telephoneBooths(root, positions: boothPositions)
+        let lampPositions = StreetLampLayout.positions(in: snapshot)
+        streetLamps(root, positions: lampPositions, lit: sunlight < 0.1)
         var decorationOccupied = Set(snapshot.roads + snapshot.houses.map(\.position) +
                                      snapshot.buildings.map(\.position) +
                                      snapshot.gatherables.map(\.position) + [snapshot.castle.position])
@@ -147,7 +149,7 @@ struct SceneBuilder {
         houseGardens(root, occupied: &decorationOccupied)
         schoolPlayground(root, occupied: &decorationOccupied)
         parks(root, occupied: &decorationOccupied)
-        villageDecorations(root, sunlight: sunlight, occupied: &decorationOccupied)
+        villageDecorations(root, occupied: &decorationOccupied)
         gatherableObjects(root)
         for worker in snapshot.workers where !worker.isDead {
             if let position = worker.position { villager(root, worker: worker, position: position) }
@@ -163,6 +165,24 @@ struct SceneBuilder {
             head.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f2c9a2")
             head.position = SCNVector3(0, 0.74, 0); hitTarget.addChildNode(head)
             cylinder(hitTarget, 0.16, 0.09, 0, 0.94, 0, Palette.color("#e5b94c"))
+        }
+        if let position = snapshot.castle.carriagePosition, position != snapshot.castle.position {
+            let carriage = SCNNode()
+            carriage.name = "carriage"
+            carriage.position = SCNVector3(Float(position.x), 0, Float(position.y))
+            let model = RoyalCarriageVisual.make()
+            model.name = "carriageDirection"
+            carriage.addChildNode(model)
+            let selectable = SCNNode()
+            selectable.name = "select:__queen__"
+            let hitArea = SCNCylinder(radius: 0.48, height: 0.9)
+            hitArea.firstMaterial?.diffuse.contents = Palette.color("#d8ad40")
+            hitArea.firstMaterial?.transparency = 0.001
+            let hitNode = SCNNode(geometry: hitArea)
+            hitNode.position.y = 0.45
+            selectable.addChildNode(hitNode)
+            carriage.addChildNode(selectable)
+            root.addChildNode(carriage)
         }
         for animal in snapshot.animals {
             if let position = animal.position { animalFigure(root, animal: animal, position: position) }
@@ -185,8 +205,10 @@ struct SceneBuilder {
         for position in positions {
             let booth = SCNNode()
             booth.name = "telephoneBooth:\(position.road.x):\(position.road.y)"
-            booth.position = SCNVector3(Float(position.road.x) + Float(position.offsetX) * 0.435,
-                                        0, Float(position.road.y) + Float(position.offsetY) * 0.435)
+            booth.position = SCNVector3(Float(position.road.x) + Float(position.offsetX) *
+                                         Float(PedestrianRouteProjection.sidewalkOffset),
+                                        0, Float(position.road.y) + Float(position.offsetY) *
+                                         Float(PedestrianRouteProjection.sidewalkOffset))
             root.addChildNode(booth)
             box(booth, 0.115, 0.015, 0.115, 0, 0, 0, frame)
             box(booth, 0.13, 0.025, 0.13, 0, 0.25, 0, frame)
@@ -195,6 +217,7 @@ struct SceneBuilder {
                     box(booth, 0.015, 0.24, 0.015, x, 0.125, z, frame)
                 }
             }
+
             let back = box(booth, 0.095, 0.16, 0.008, 0, 0.14, -0.05, glass)
             back.geometry?.firstMaterial?.transparency = 0.7
             for x: Float in [-0.05, 0.05] {
@@ -206,10 +229,22 @@ struct SceneBuilder {
         }
     }
 
+    private func streetLamps(_ root: SCNNode, positions: [SidewalkLocation], lit: Bool) {
+        for position in positions {
+            streetLamp(root,
+                       x: Float(position.road.x) + Float(position.offsetX) *
+                            Float(PedestrianRouteProjection.sidewalkOffset),
+                       z: Float(position.road.y) + Float(position.offsetY) *
+                            Float(PedestrianRouteProjection.sidewalkOffset),
+                       lit: lit)
+        }
+    }
+
     private func parks(_ root: SCNNode, occupied: inout Set<GridPoint>) {
         let roads = snapshot.roads.sorted { $0.y == $1.y ? $0.x < $1.x : $0.y < $1.y }
+        let desiredCount = (snapshot.houses.count + 4) / 5
         var count = 0
-        for road in roads where count < 3 {
+        for road in roads where count < desiredCount {
             for (dx, dz) in [(0, -2), (2, 0), (0, 2), (-2, 0)] {
                 var center = road
                 center.x += dx
@@ -390,29 +425,32 @@ struct SceneBuilder {
             let horizontal = dz != 0
             // Vertical strips own the corners; the horizontal strips stop
             // against them rather than overlapping on the same depth plane.
-            let left: CGFloat = horizontal && !hasRoad(-1, 0) ? 0.13 : 0
-            let right: CGFloat = horizontal && !hasRoad(1, 0) ? 0.13 : 0
+            let width = CGFloat(PedestrianRouteProjection.sidewalkWidth)
+            let left: CGFloat = horizontal && !hasRoad(-1, 0) ? width : 0
+            let right: CGFloat = horizontal && !hasRoad(1, 0) ? width : 0
             let span = 1 - left - right
-            let x = CGFloat(dx) * 0.435 + (left - right) / 2, z = CGFloat(dz) * 0.435
-            plane(name: "sidewalk", width: horizontal ? span : 0.13, length: horizontal ? 0.13 : 1,
+            let x = CGFloat(dx) * (0.5 - width / 2) + (left - right) / 2
+            let z = CGFloat(dz) * (0.5 - width / 2)
+            plane(name: "sidewalk", width: horizontal ? span : width, length: horizontal ? width : 1,
                   x: x, z: z, y: 0.030, color: sidewalk)
             plane(name: "sidewalkCurb", width: horizontal ? span : 0.012, length: horizontal ? 0.012 : 1,
-                  x: x - (horizontal ? 0 : CGFloat(dx) * 0.059),
-                  z: z - (horizontal ? CGFloat(dz) * 0.059 : 0), y: 0.032, color: curb)
+                  x: x - (horizontal ? 0 : CGFloat(dx) * (width / 2 - 0.006)),
+                  z: z - (horizontal ? CGFloat(dz) * (width / 2 - 0.006) : 0), y: 0.032, color: curb)
             for offset in [-0.375, -0.125, 0.125, 0.375] {
                 if horizontal && (offset < -0.5 + left || offset > 0.5 - right) { continue }
-                plane(name: "sidewalkJoint", width: horizontal ? 0.009 : 0.13,
-                      length: horizontal ? 0.13 : 0.009,
+                plane(name: "sidewalkJoint", width: horizontal ? 0.009 : width,
+                      length: horizontal ? width : 0.009,
                       x: horizontal ? offset : x, z: z + (horizontal ? 0 : offset),
                       y: 0.031, color: joint)
             }
         }
     }
 
-    private func villageDecorations(_ root: SCNNode, sunlight: Double, occupied: inout Set<GridPoint>) {
+    private func villageDecorations(_ root: SCNNode, occupied: inout Set<GridPoint>) {
         let roads = snapshot.roads.sorted { $0.y == $1.y ? $0.x < $1.x : $0.y < $1.y }
         let directions = [(0, -1), (1, 0), (0, 1), (-1, 0)]
         for (index, road) in roads.enumerated() {
+            guard index.isMultiple(of: 4) else { continue }
             for (dx, dy) in directions {
                 var point = road
                 point.x += dx
@@ -422,11 +460,7 @@ struct SceneBuilder {
                 occupied.insert(point)
                 let x = Float(point.x)
                 let z = Float(point.y)
-                if !index.isMultiple(of: 4) {
-                    streetLamp(root, x: x, z: z, lit: sunlight < 0.1)
-                } else {
-                    garden(root, x: x, z: z, index: index)
-                }
+                garden(root, x: x, z: z, index: index)
                 break
             }
         }

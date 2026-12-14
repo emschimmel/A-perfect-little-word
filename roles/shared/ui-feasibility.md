@@ -14,14 +14,20 @@ games, exact mid-day save and restoration, or save management. These now belong
 to the app/controller and persistence interfaces; see the build plan for
 current verification status.
 
-## Contract v26 (castle stable)
+## Contract v27 (royal carriage)
 
 The castle snapshot supplies the stable ID/name, three horses with stable or
 carriage locations, and the horse groom identity, role, current location and
-staff-bedroom room. Horse locations no longer need to be inferred from queen
-location fields. The engine currently supplies 07:00–19:00 as an unconfirmed
-`TODO(design)` work interval. This contract change was not visually verified;
-App integration remains open.
+staff-bedroom room, plus the carriage's position, route and edge timing. Old
+snapshots may omit carriage fields; new v27 snapshots require a carriage
+position. App consumers and focused scene tests are in place; running-window
+visual acceptance remains open.
+
+## Contract v26 (castle stable)
+
+The castle snapshot supplies stable, horse and keeper identities and locations.
+Horse locations no longer need to be inferred from queen location fields. The
+keeper works 07:00–19:00, end exclusive (D-552).
 
 ## Contract v24 (birth considerations)
 

@@ -116,6 +116,12 @@ extension GameEngine {
               let market = world.buildings.first(where: { $0.id == day.buildingID }),
               let outward = route(position, market.position),
               let back = route(market.position, world.main.position) else { return false }
+        if world.queenMarketTrip?.usesCarriage == true {
+            guard carriageJourney(from: position, to: market.position, formerTravelMinutes: outward.minutes,
+                                  purpose: .shopping) != nil,
+                  carriageJourney(from: market.position, to: world.main.position,
+                                  formerTravelMinutes: back.minutes, purpose: .shopping) != nil else { return false }
+        }
         let travel = Int(ceil(outward.minutes))
         let departure = day.closeMinute - Balance.queenArrivalBeforeClose - travel
         let now = (world.day - 1) * Balance.minutesPerDay + world.minute
@@ -145,12 +151,6 @@ extension GameEngine {
         trip.departureMinute = nil
         trip.bridgeRequested = false
         world.queenMarketTrip = trip
-    }
-
-    private func queenRoute(to target: GridPoint, trip: inout World.QueenMarketTrip) -> Bool {
-        guard let path = route(trip.position, target) else { return false }
-        trip.journey = World.Journey(purpose: .shopping, points: path.points)
-        return true
     }
 
     private func deliverQueenPurchases(legacyDueOnly: Bool = false) {
@@ -183,12 +183,24 @@ extension GameEngine {
     }
 
     private func queenReturnHome(_ trip: inout World.QueenMarketTrip) {
-        trip.marketID = nil
         if trip.position == world.main.position {
             trip.phase = .done
             trip.journey = nil
+            trip.marketID = nil
             deliverQueenPurchases()
-        } else if queenRoute(to: world.main.position, trip: &trip) {
+        } else if trip.usesCarriage == true,
+                  let oldRoute = route(world.buildings.first(where: { $0.id == trip.marketID })?.position ?? trip.position,
+                                       world.main.position),
+                  let journey = carriageJourney(from: trip.position, to: world.main.position,
+                                                formerTravelMinutes: oldRoute.minutes, purpose: .shopping) {
+            trip.marketID = nil
+            trip.journey = journey
+            trip.phase = .returning
+            trip.bridgeRequested = false
+        } else if trip.usesCarriage != true,
+                  let path = route(trip.position, world.main.position) {
+            trip.marketID = nil
+            trip.journey = World.Journey(purpose: .shopping, points: path.points)
             trip.phase = .returning
             trip.bridgeRequested = false
         } else {
@@ -197,23 +209,35 @@ extension GameEngine {
     }
 
     private func queenNextMarket(_ trip: inout World.QueenMarketTrip) {
-        let candidates = (world.marketDays ?? []).compactMap { day -> (World.MarketDay, World.Building, GridRoute.Route)? in
+        let currentMarketPosition = world.buildings.first(where: { $0.id == trip.marketID })?.position ?? trip.position
+        let candidates = (world.marketDays ?? []).compactMap { day -> (World.MarketDay, GridRoute.Route, World.Journey)? in
             guard !trip.visited.contains(day.buildingID), !day.queenShoppingDone,
                   day.offers.contains(where: { $0.remaining > 0 }),
                   let market = world.buildings.first(where: { $0.id == day.buildingID }),
-                  let outward = route(trip.position, market.position),
+                  let outward = route(currentMarketPosition, market.position),
                   let back = route(market.position, world.main.position) else { return nil }
+            let journey: World.Journey
+            if trip.usesCarriage == true {
+                guard let carriageOutward = carriageJourney(
+                    from: trip.position, to: market.position,
+                    formerTravelMinutes: outward.minutes, purpose: .shopping
+                ), carriageJourney(from: market.position, to: world.main.position,
+                                   formerTravelMinutes: back.minutes, purpose: .shopping) != nil else { return nil }
+                journey = carriageOutward
+            } else {
+                journey = World.Journey(purpose: .shopping, points: outward.points)
+            }
             let arrival = world.minute + Int(ceil(outward.minutes))
             let shopping = max(arrival, day.closeMinute - Balance.queenShoppingBeforeClose)
             guard arrival < day.closeMinute,
                   shopping + Int(ceil(back.minutes)) + Balance.bridgeTransitionMinutes <= Balance.dinnerMinute else { return nil }
-            return (day, market, outward)
+            return (day, outward, journey)
         }.sorted {
-            $0.2.minutes == $1.2.minutes ? $0.0.buildingID < $1.0.buildingID : $0.2.minutes < $1.2.minutes
+            $0.1.minutes == $1.1.minutes ? $0.0.buildingID < $1.0.buildingID : $0.1.minutes < $1.1.minutes
         }
         guard let candidate = candidates.first else { queenReturnHome(&trip); return }
         trip.marketID = candidate.0.buildingID
-        trip.journey = World.Journey(purpose: .shopping, points: candidate.2.points)
+        trip.journey = candidate.2
         trip.phase = .outbound
     }
 
@@ -256,7 +280,19 @@ extension GameEngine {
                 trip.bridgeRequested = true
             }
             if world.minute >= departure && world.castleBridge.state == .open {
-                trip.journey = World.Journey(purpose: .shopping, points: outward.points)
+                if trip.usesCarriage == true {
+                    guard let journey = carriageJourney(
+                        from: trip.position, to: market.position,
+                        formerTravelMinutes: outward.minutes, purpose: .shopping
+                    ) else {
+                        trip.phase = .done
+                        world.queenMarketTrip = trip
+                        return
+                    }
+                    trip.journey = journey
+                } else {
+                    trip.journey = World.Journey(purpose: .shopping, points: outward.points)
+                }
                 trip.phase = .outbound
             }
             world.queenMarketTrip = trip
@@ -265,7 +301,7 @@ extension GameEngine {
         guard trip.phase == .outbound || trip.phase == .returning, var journey = trip.journey else { return }
         var time = 1.0
         while journey.next < journey.points.count && time > 0 {
-            let a = journey.points[journey.next - 1], b = journey.points[journey.next]
+            let b = journey.points[journey.next]
             if trip.phase == .returning && b == world.main.position && journey.remainingOnEdge == 0 {
                 if !trip.bridgeRequested {
                     triggerCastleBridge()
@@ -274,9 +310,7 @@ extension GameEngine {
                 guard world.castleBridge.state == .open else { break }
             }
             if journey.remainingOnEdge == 0 {
-                let length = a.x != b.x && a.y != b.y ? sqrt(2.0) : 1.0
-                let road = world.roads.contains(a) && world.roads.contains(b) ? Balance.roadTravelMultiplier : 1.0
-                journey.remainingOnEdge = length * Balance.walkingMinutesPerHouseWidth * road
+                journey.remainingOnEdge = world.journeyStepMinutes(journey, at: journey.next - 1)
             }
             let elapsed = min(time, journey.remainingOnEdge)
             time -= elapsed
@@ -304,8 +338,12 @@ extension GameEngine {
 
     func finishQueenMarketMinute() {
         guard var trip = world.queenMarketTrip, trip.day == world.day, trip.phase == .waiting else { return }
+        let currentMarketPosition = world.buildings.first(where: { $0.id == trip.marketID })?.position ?? trip.position
         guard let day = queenMarketDay(trip.marketID),
-              let back = route(trip.position, world.main.position) else {
+              let back = route(currentMarketPosition, world.main.position),
+              trip.usesCarriage != true ||
+                carriageJourney(from: trip.position, to: world.main.position,
+                                formerTravelMinutes: back.minutes, purpose: .shopping) != nil else {
             queenReturnHome(&trip)
             world.queenMarketTrip = trip
             return

@@ -57,7 +57,7 @@ struct WalkPerspectiveTests {
     }
 
     @MainActor @Test
-    func testBlockedJumpCannotBeRequestedEvenOutdoors() throws {
+    func testJumpCanBeRequestedOutdoorsButNotIndoors() throws {
         let name = "WalkJumpTests.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
@@ -66,13 +66,13 @@ struct WalkPerspectiveTests {
         #expect(walk.jumpVersion == 0)
         walk.isActive = true
         walk.jump()
-        #expect(walk.jumpVersion == 0)
+        #expect(walk.jumpVersion == 1)
         walk.enterCastle()
         walk.jump()
-        #expect(walk.jumpVersion == 0)
+        #expect(walk.jumpVersion == 1)
         walk.leaveCastle()
         walk.jump()
-        #expect(walk.jumpVersion == 0)
+        #expect(walk.jumpVersion == 2)
     }
 
     @Test

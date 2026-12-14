@@ -13,34 +13,48 @@ enum GridRoute {
         let distance: Double
     }
 
-    /// Connects explicit road cells without cutting across the corners of grass cells.
-    /// TODO(design): confirm whether the D-392 eight-direction rule allows a
-    /// carriage to cross diagonally touching road cells before using this for D-550.
+    /// Connects explicit road cells using the D-392 eight-direction grid.
     static func roadCells(from start: GridPoint, to end: GridPoint,
                           roads: Set<GridPoint>, blocked: Set<GridPoint> = []) -> [GridPoint]? {
         guard roads.contains(start), roads.contains(end),
               !blocked.contains(start), !blocked.contains(end) else { return nil }
-        var pending = [start]
-        var index = 0
-        var visited: Set<GridPoint> = [start]
+        var distances: [GridPoint: Double] = [start: 0]
         var previous: [GridPoint: GridPoint] = [:]
-        let directions = [(0, -1), (-1, 0), (1, 0), (0, 1)]
-        while index < pending.count {
-            let current = pending[index]
-            index += 1
+        let directions = [(-1, -1), (0, -1), (1, -1), (-1, 0),
+                          (1, 0), (-1, 1), (0, 1), (1, 1)]
+        var pending = [Entry(point: start, distance: 0)]
+        while !pending.isEmpty {
+            pending.sort {
+                if $0.distance != $1.distance { return $0.distance > $1.distance }
+                if $0.point.y != $1.point.y { return $0.point.y > $1.point.y }
+                return $0.point.x > $1.point.x
+            }
+            let entry = pending.removeLast()
+            let current = entry.point
+            guard entry.distance == distances[current] else { continue }
             if current == end { break }
             for (dx, dy) in directions {
                 let (x, xOverflow) = current.x.addingReportingOverflow(dx)
                 let (y, yOverflow) = current.y.addingReportingOverflow(dy)
                 guard !xOverflow, !yOverflow else { continue }
                 let next = GridPoint(x: x, y: y)
-                guard roads.contains(next), !blocked.contains(next),
-                      visited.insert(next).inserted else { continue }
+                guard roads.contains(next), !blocked.contains(next) else { continue }
+                let diagonal = dx != 0 && dy != 0
+                if diagonal {
+                    let (horizontalX, horizontalOverflow) = current.x.addingReportingOverflow(dx)
+                    let (verticalY, verticalOverflow) = current.y.addingReportingOverflow(dy)
+                    guard !horizontalOverflow, !verticalOverflow,
+                          !blocked.contains(GridPoint(x: horizontalX, y: current.y)),
+                          !blocked.contains(GridPoint(x: current.x, y: verticalY)) else { continue }
+                }
+                let candidate = entry.distance + (diagonal ? sqrt(2.0) : 1.0)
+                guard candidate < (distances[next] ?? .infinity) else { continue }
+                distances[next] = candidate
                 previous[next] = current
-                pending.append(next)
+                pending.append(Entry(point: next, distance: candidate))
             }
         }
-        guard visited.contains(end) else { return nil }
+        guard distances[end] != nil else { return nil }
         var path = [end]
         while let last = path.last, last != start {
             guard let prior = previous[last] else { return nil }
@@ -49,12 +63,17 @@ enum GridRoute {
         return path.reversed()
     }
 
+    static func roadDistance(of points: [GridPoint]) -> Double {
+        zip(points, points.dropFirst()).reduce(0) { distance, pair in
+            let (a, b) = pair
+            return distance + (a.x != b.x && a.y != b.y ? sqrt(2.0) : 1.0)
+        }
+    }
+
     /// A road-to-road plan only. The caller must supply independently resolved
     /// road access points and the former complete trip time (D-550).
     ///
-    /// This value is not yet attached to a saved World or used for queen trips.
-    /// TODO(design): resolve building/castle access, legacy active trips and
-    /// retargeting before making it authoritative or distributing time over edges.
+    /// This value stores a validated, fixed road leg and its former total travel time.
     struct CarriageRoadPlan: Codable, Equatable, Sendable {
         let points: [GridPoint]
         let totalMinutes: Double
@@ -63,7 +82,8 @@ enum GridRoute {
             guard !points.isEmpty, totalMinutes.isFinite, totalMinutes >= 0,
                   (points.count == 1) == (totalMinutes == 0) else { return nil }
             for (a, b) in zip(points, points.dropFirst()) {
-                let adjacent = [(0, -1), (-1, 0), (1, 0), (0, 1)].contains { dx, dy in
+                let adjacent = [(-1, -1), (0, -1), (1, -1), (-1, 0),
+                                (1, 0), (-1, 1), (0, 1), (1, 1)].contains { dx, dy in
                     let (x, xOverflow) = a.x.addingReportingOverflow(dx)
                     let (y, yOverflow) = a.y.addingReportingOverflow(dy)
                     return !xOverflow && !yOverflow && x == b.x && y == b.y

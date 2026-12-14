@@ -2,8 +2,9 @@
 
 Status: `Decided` 2026-12-07 by D-343, D-344, D-346, D-347 and D-367–D-375;
 all original Q-C questions are closed. Contract fields were added in v5 (D-399).
-The later carriage and stable request is recorded in D-550/D-551; its
-implementation, active-save handling and keeper-schedule details remain open.
+The carriage, stable and courtyard clarifications are D-550–D-552 and D-556–D-557.
+Engine and App wiring have focused tests; running-window visual acceptance
+remains open.
 Confirmation owner:
 [`../01-game-designer.md`](../01-game-designer.md).
 
@@ -19,15 +20,23 @@ UI text.
 - Add more roads for carriage access and ensure they have no obstacles; when
   the drawbridge is open it is part of the road (D-551).
 - Only road-reachable destinations are eligible. Total travel time remains as
-  before even where a road route is longer. Building/bridge access and existing
-  trips on load must be resolved without silently moving the queen.
+  before even where a road route is longer. Active trips in pre-carriage saves
+  continue with their saved destination, position, route progress and remaining
+  time; the carriage is used on the next trip. A carriage leg retains its saved
+  destination and route if the world changes (D-552).
 - A new castle stable contains three stalls, water, hay, saddles and decorative
   tools. The third horse stays there while the other two pull the carriage.
-  A horse-keeper NPC works with them during the day and has a staff bedroom.
-  Exact working hours and the snapshot representation still need a decision.
-- The current presentation-only stable is reached from the kitchen in the
-  popup and walk views. It has fixtures but no invented horse or keeper
-  locations; the engine's room schedule is not changed by this visual link.
+  A horse-keeper NPC works with them during the day and has his own bedroom in
+  the staff room. The keeper works 07:00 inclusive to 19:00 exclusive (D-552).
+  Each stall occupies about 70% of available length, with additional decor,
+  lamps and hay on the floor (D-556). The v27 snapshot supplies stable, horse,
+  keeper and carriage state.
+- The presentation-only stable is reached from the courtyard in the popup and
+  walk views. Both views consume snapshot state; window verification remains.
+- The throne room links to the courtyard and dining hall, not directly to the
+  kitchen, staff quarters or dungeon. The courtyard links to the kitchen,
+  stable, staff quarters and dungeon (D-557). The courtyard is a presentation
+  place, not a new simulation room.
 
 ## Requirement map
 
@@ -64,14 +73,16 @@ UI text.
 
 | Room | Level | Area | Entry from throne room |
 |------|-------|------|------------------------|
-| Troonzaal | `ground` | `keep` | Start room |
-| Keuken | `ground` | `keep` | Door |
-| Eetzaal | `ground` | `keep` | Door via kitchen |
+| Troonzaal | `ground` | `keep` | Start room; door to courtyard and dining hall |
+| Binnenhof | presentation-only | castle courtyard | Door from throne room; not an engine room |
+| Keuken | `ground` | `keep` | Door via courtyard |
+| Eetzaal | `ground` | `keep` | Door from throne room and kitchen |
 | Balkon | `balcony` | `keep` | Luxury stair |
-| Kerker | `dungeon` | `keep` | Luxury stair |
+| Kerker | `dungeon` | `keep` | Luxury stair via courtyard |
 | Schatkamer | `ground` | `rightTower` | Luxury stair into right tower |
 | Slaapkamer | `ground` | `leftTower` | Luxury stair into left tower |
-| Wapen-/kleedkamer en slaapvertrekken | `ground` | `staffWing` | Door |
+| Wapen-/kleedkamer en slaapvertrekken | `ground` | `staffWing` | Door via courtyard |
+| Stal | presentation-only | castle courtyard | Door from courtyard; not an engine room |
 
 Luxury is a presentation token set (gold trim, velvet, chandeliers, tapestries,
 carpet). No costs, levels or capacities are implied.
@@ -80,13 +91,16 @@ carpet). No costs, levels or capacities are implied.
 
 | From | To | Kind | UI label |
 |------|----|------|----------|
-| `throneRoom` | `kitchen` | `door` | Deur naar de keuken |
+| `throneRoom` | `courtyard` | `door` | Deur naar de binnenplaats |
+| `throneRoom` | `diningHall` | `door` | Deur naar de eetzaal |
 | `kitchen` | `diningHall` | `door` | Deur naar de eetzaal |
+| `courtyard` | `kitchen` | `door` | Deur naar de keuken |
+| `courtyard` | `stable` | `door` | Deur naar de stal |
+| `courtyard` | `staffQuarters` | `door` | Deur naar de personeelsruimte |
+| `courtyard` | `dungeon` | `stair` | Trap naar de kerker |
 | `throneRoom` | `balcony` | `stair` | Luxe trap naar het balkon |
-| `throneRoom` | `dungeon` | `stair` | Luxe trap naar de kerker |
 | `throneRoom` | `treasury` | `stair` | Trap naar de rechter toren |
 | `throneRoom` | `bedroom` | `stair` | Trap naar de linker toren |
-| `throneRoom` | `staffQuarters` | `door` | Deur naar de personeelsruimte |
 
 Every link is bidirectional. `CastleLayout.isReachable(_:from:)` is the guard;
 views must not add private shortcuts.

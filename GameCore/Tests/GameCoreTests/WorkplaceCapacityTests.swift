@@ -13,6 +13,8 @@ import Testing
 
     private func engine(seed: UInt64 = 8) -> GameEngine {
         let e = GameEngine(seed: seed)
+        e.world.buildings.removeAll { $0.type == .market }
+        e.world.firstMarketBuilt = false
         e.world.firstMarketEligibleDay = nil
         return e
     }

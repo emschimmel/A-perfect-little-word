@@ -2,7 +2,7 @@
 //  WorldSnapshot.swift
 //  GameCore
 //
-// Engine <-> UI data contract, schemaVersion 26 (roles/shared/data-contract.md).
+// Engine <-> UI data contract, schemaVersion 27 (roles/shared/data-contract.md).
 //
 
 import Foundation
@@ -314,6 +314,10 @@ public struct CastleView: Codable, Hashable, Sendable {
     public var queenRoute: [GridPoint]? = nil
     public var queenRouteProgress: Double? = nil
     public var queenRouteStepMinutes: [Double]? = nil
+    public var carriagePosition: GridPoint? = nil // required in v27; main-building anchor when home
+    public var carriageRoute: [GridPoint]? = nil
+    public var carriageRouteProgress: Double? = nil
+    public var carriageRouteStepMinutes: [Double]? = nil
 }
 
 public struct QueenView: Codable, Hashable, Sendable {
@@ -455,7 +459,7 @@ public struct EventPage: Codable, Sendable {
 // MARK: - Snapshot
 
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 26; the incomplete v25 pregnancy fields remain unknown
+    public var schemaVersion: Int       // == 27; the incomplete v25 pregnancy fields remain unknown
     public var villageName: String?
     public var queenGoodMood: Bool?
     public var generalRiskLevel: Int
@@ -524,6 +528,10 @@ extension WorldSnapshot {
         if schemaVersion >= 26 && castle.stable == nil {
             throw DecodingError.dataCorruptedError(forKey: .castle, in: container,
                 debugDescription: "v26 castles require stable data")
+        }
+        if schemaVersion >= 27 && castle.carriagePosition == nil {
+            throw DecodingError.dataCorruptedError(forKey: .castle, in: container,
+                debugDescription: "v27 castles require a carriage position")
         }
         queen = try container.decode(QueenView.self, forKey: .queen)
         markets = try container.decode([MarketView].self, forKey: .markets)

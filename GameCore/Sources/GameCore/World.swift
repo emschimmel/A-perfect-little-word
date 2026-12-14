@@ -204,6 +204,7 @@ public struct World: Codable, Sendable {
         var next = 1
         var remainingOnEdge = 0.0
         var targetID: ID? = nil
+        var stepMinutes: [Double]? = nil
     }
 
     struct Gatherable: Codable, Sendable {
@@ -276,6 +277,7 @@ public struct World: Codable, Sendable {
         var plannedClose: Int? = nil
         var departureMinute: Int? = nil
         var bridgeRequested = false
+        var usesCarriage: Bool? = nil
     }
     // Optional for saves created before queen travel was tracked.
     var queenMarketTrip: QueenMarketTrip? = nil
@@ -286,9 +288,11 @@ public struct World: Codable, Sendable {
         var buildingID: ID?
         var position: GridPoint
         var journey: Journey?
+        var returnJourney: Journey? = nil
         var duration: Int
         var visitEnd: Int?
         var bridgeRequested = false
+        var usesCarriage: Bool? = nil
     }
     var queenVisitTrip: QueenVisitTrip? = nil
     struct QueenCourt: Codable, Sendable {
@@ -317,7 +321,8 @@ public struct World: Codable, Sendable {
         var horseIDs: [ID]
         var keeperID: ID
     }
-    var castleStable: CastleStableState
+    // Missing in legacy saves; GameEngine allocates stable IDs without drawing RNG.
+    var castleStable: CastleStableState? = nil
     // D-434: every market trades; one MarketDay per market. `marketDay` is the
     // day selected by `activeMarketDay` (default: the first) for single-market logic.
     var marketDays: [MarketDay]? = nil
@@ -492,14 +497,24 @@ public struct World: Codable, Sendable {
     /// Minutes per remaining route step and the walked fraction of the first step (derived, not saved).
     func routeTimes(_ journey: Journey?) -> (progress: Double, steps: [Double]) {
         guard let journey, journey.next >= 1, journey.next < journey.points.count else { return (0, []) }
-        let points = Array(journey.points[(journey.next - 1)...])
-        let steps = zip(points, points.dropFirst()).map { a, b -> Double in
-            let length = a.x != b.x && a.y != b.y ? 2.0.squareRoot() : 1.0
-            let road = roads.contains(a) && roads.contains(b) ? Balance.roadTravelMultiplier : 1.0
-            return length * Balance.walkingMinutesPerHouseWidth * road
+        let steps = (journey.next..<journey.points.count).map { index -> Double in
+            journeyStepMinutes(journey, at: index - 1)
         }
         let progress = journey.remainingOnEdge > 0 ? min(max(1 - journey.remainingOnEdge / steps[0], 0), 0.999999) : 0
         return (progress, steps)
+    }
+
+    func journeyStepMinutes(_ journey: Journey, at index: Int) -> Double {
+        if let stepMinutes = journey.stepMinutes,
+           stepMinutes.count == max(0, journey.points.count - 1),
+           stepMinutes.indices.contains(index),
+           stepMinutes[index].isFinite, stepMinutes[index] > 0 {
+            return stepMinutes[index]
+        }
+        let a = journey.points[index], b = journey.points[index + 1]
+        let length = a.x != b.x && a.y != b.y ? sqrt(2.0) : 1.0
+        let road = roads.contains(a) && roads.contains(b) ? Balance.roadTravelMultiplier : 1.0
+        return length * Balance.walkingMinutesPerHouseWidth * road
     }
 
     private func didWorkToday(_ person: Person, at building: Building) -> Bool {
@@ -775,7 +790,6 @@ public struct World: Codable, Sendable {
             queenRouteTiming.steps = Array(queenRouteTiming.steps.prefix(max(0, points.count - 2)))
         }
         let queenOutdoors = visitOutdoors || trip?.phase == .outbound || trip?.phase == .returning
-        let queenAwayFromCastle = queenOutdoors || visiting || queenMarket != nil
         let queenRoom: CastleRoom = {
             if minute < Balance.queenBreakfastMinute || minute >= Balance.queenBedtimeMinute { return .bedroom }
             if minute < Balance.queenEarliestDepartureMinute ||
@@ -802,17 +816,39 @@ public struct World: Codable, Sendable {
                               animation: phase < Balance.jesterPerformanceMinutes ? state.animation : nil,
                               cycleIndex: state.cycle, minutesIntoCycle: phase)
         }()
-        let stable = CastleStableView(
-            id: main.id, name: "Castle Stable",
-            horses: castleStable.horseIDs.enumerated().map { index, horseID in
-                CastleHorseView(id: horseID, homeStall: index + 1,
-                    location: queenAwayFromCastle && index < Balance.carriageHorseCount ? .carriage : .stable)
-            },
-            keeper: CastleKeeperView(
-                id: castleStable.keeperID, name: "Paardenverzorger", role: .horseGroom,
-                location: minute >= Balance.castleHorseKeeperWorkHours.startMinute &&
-                    minute < Balance.castleHorseKeeperWorkHours.endMinute ? .stable : .staffBedroom,
-                bedroomRoom: .staffQuarters))
+        let carriageAway = visit?.usesCarriage == true &&
+            [.outbound, .visiting, .returning].contains(visit?.phase) ||
+            trip?.usesCarriage == true &&
+            [.outbound, .waiting, .returning].contains(trip?.phase)
+        let stable = castleStable.map { stableState in
+            CastleStableView(
+                id: main.id, name: "Castle Stable",
+                horses: stableState.horseIDs.enumerated().map { index, horseID in
+                    CastleHorseView(id: horseID, homeStall: index + 1,
+                        location: carriageAway && index < Balance.carriageHorseCount ? .carriage : .stable)
+                },
+                keeper: CastleKeeperView(
+                    id: stableState.keeperID, name: "Paardenverzorger", role: .horseGroom,
+                    location: minute >= Balance.castleHorseKeeperWorkHours.startMinute &&
+                        minute < Balance.castleHorseKeeperWorkHours.endMinute ? .stable : .staffBedroom,
+                    bedroomRoom: .staffQuarters))
+        }
+        let carriageJourney: Journey? = {
+            if visit?.usesCarriage == true,
+               [.outbound, .returning].contains(visit?.phase) { return visit?.journey }
+            if trip?.usesCarriage == true,
+               [.outbound, .returning].contains(trip?.phase) { return trip?.journey }
+            return nil
+        }()
+        let carriagePosition: GridPoint = {
+            if let visit, visit.usesCarriage == true,
+               [.outbound, .visiting, .returning].contains(visit.phase) { return visit.position }
+            if let trip, trip.usesCarriage == true,
+               [.outbound, .waiting, .returning].contains(trip.phase) { return trip.position }
+            return main.position
+        }()
+        let carriageRouteTiming = routeTimes(carriageJourney)
+        let queenWalkPosition = queenOutdoors && !carriageAway ? queenPosition : nil
         let castle = CastleView(id: main.id, name: main.name, level: mainLevel, position: main.position, bridge: castleBridge.state, bridgeMinutesLeft: bridgeLeft, queenRoom: queenRoom,
             queenActivityText: activity, queenTargetBuildingID: visiting ? visit?.buildingID : queenMarket?.id,
             rooms: CastleRoom.allCases.map { room in
@@ -827,11 +863,15 @@ public struct World: Codable, Sendable {
                 return CastleRoomView(room: room, staff: staff, chestCount: chestCount)
             },
             jester: jester, stable: stable, appearance: main.appearance ?? appearance,
-            queenPosition: queenOutdoors ? queenPosition : nil,
-            queenRoute: queenOutdoors ? queenRoutePoints : nil,
-            queenRouteProgress: queenOutdoors ? queenRouteTiming.progress : nil,
-            queenRouteStepMinutes: queenOutdoors ? queenRouteTiming.steps : nil)
-        return WorldSnapshot(schemaVersion: 26, villageName: villageName, queenGoodMood: queenGoodMood, generalRiskLevel: generalRiskLevel ?? 0, day: day,
+            queenPosition: queenWalkPosition,
+            queenRoute: queenWalkPosition == nil ? nil : queenRoutePoints,
+            queenRouteProgress: queenWalkPosition == nil ? nil : queenRouteTiming.progress,
+            queenRouteStepMinutes: queenWalkPosition == nil ? nil : queenRouteTiming.steps,
+            carriagePosition: carriagePosition,
+            carriageRoute: carriageJourney.map { Array($0.points[max(0, $0.next - 1)...]) },
+            carriageRouteProgress: carriageJourney == nil ? nil : carriageRouteTiming.progress,
+            carriageRouteStepMinutes: carriageJourney == nil ? nil : carriageRouteTiming.steps)
+        return WorldSnapshot(schemaVersion: 27, villageName: villageName, queenGoodMood: queenGoodMood, generalRiskLevel: generalRiskLevel ?? 0, day: day,
             dayProgress: Double(minute) / Double(Balance.minutesPerDay), isPaused: false, speed: 1,
             season: seasonView, roads: StarterLayout.sorted(Set(roads)), squareCells: StarterLayout.sorted(Set(squareCells)), workers: workerViews, houses: houseViewsWithDailyData, buildings: buildingViews,
             castle: castle, queen: QueenView(name: queenName, mainBuildingLevel: mainLevel,

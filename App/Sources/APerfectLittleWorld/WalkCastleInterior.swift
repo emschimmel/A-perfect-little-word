@@ -10,6 +10,7 @@ struct WalkCastleInteriorScene: NSViewRepresentable {
     let style: VisualStyle
     let room: CastleRoom
     let showingStable: Bool
+    let showingCourtyard: Bool
     let roomTitle: String
     let fieldOfView: Double
     @ObservedObject var walk: WalkModeState
@@ -24,7 +25,8 @@ struct WalkCastleInteriorScene: NSViewRepresentable {
         view.antialiasingMode = .multisampling4X
         view.onNavigate = navigatePlace
         view.onOpenBridge = openBridge
-        view.apply(snapshot: snapshot, style: style, room: room, showingStable: showingStable, roomTitle: roomTitle,
+        view.apply(snapshot: snapshot, style: style, room: room, showingStable: showingStable,
+                   showingCourtyard: showingCourtyard, roomTitle: roomTitle,
                    commandVersion: walk.commandVersion,
                    command: walk.command, fieldOfView: fieldOfView, inputEnabled: inputEnabled)
         return view
@@ -33,7 +35,8 @@ struct WalkCastleInteriorScene: NSViewRepresentable {
     func updateNSView(_ view: WalkCastleInteriorSceneView, context: Context) {
         view.onNavigate = navigatePlace
         view.onOpenBridge = openBridge
-        view.apply(snapshot: snapshot, style: style, room: room, showingStable: showingStable, roomTitle: roomTitle,
+        view.apply(snapshot: snapshot, style: style, room: room, showingStable: showingStable,
+                   showingCourtyard: showingCourtyard, roomTitle: roomTitle,
                    commandVersion: walk.commandVersion,
                    command: walk.command, fieldOfView: fieldOfView, inputEnabled: inputEnabled)
     }
@@ -54,7 +57,8 @@ final class WalkCastleInteriorSceneView: SCNView {
     private let heldKeys = WalkHeldKeys()
     private var lookDrag = WalkInteriorLookDrag()
 
-    func apply(snapshot: WorldSnapshot, style: VisualStyle, room: CastleRoom, showingStable: Bool = false, roomTitle: String,
+    func apply(snapshot: WorldSnapshot, style: VisualStyle, room: CastleRoom, showingStable: Bool = false,
+               showingCourtyard: Bool = false, roomTitle: String,
                commandVersion: Int, command: WalkModeState.Direction, fieldOfView: Double,
                inputEnabled: Bool) {
         let restoreFocus = inputEnabled && !self.inputEnabled
@@ -62,7 +66,7 @@ final class WalkCastleInteriorSceneView: SCNView {
         if !inputEnabled { heldKeys.stop(); lookDrag.cancel() }
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
-        let place: CastlePlace = showingStable ? .stable : .room(room)
+        let place: CastlePlace = showingStable ? .stable : (showingCourtyard ? .courtyard : .room(room))
         let key = place.key + roomTitle + style.rawValue +
             ((try? encoder.encode(snapshot).base64EncodedString()) ?? "")
 
@@ -73,7 +77,7 @@ final class WalkCastleInteriorSceneView: SCNView {
             let previousYaw = yaw
             let newScene = CastleInteriorBuilder(
                 snapshot: snapshot, style: style, room: room,
-                roomTitle: roomTitle, showingStable: showingStable
+                roomTitle: roomTitle, showingStable: showingStable, showingCourtyard: showingCourtyard
             ).build()
             obstacles = WalkInteriorBounds.obstacles(in: newScene.rootNode)
             if place == .room(.throneRoom) {
@@ -391,12 +395,17 @@ struct WalkCastleOccupants: View {
 struct WalkCastleRoomNavigation: View {
     let room: CastleRoom
     let showingStable: Bool
+    let showingCourtyard: Bool
     let dutch: Bool
     let navigate: (CastlePlace) -> Void
     @EnvironmentObject private var preferences: Preferences
 
     private func text(_ nl: String, _ en: String) -> String { dutch ? nl : en }
-    private var place: CastlePlace { showingStable ? .stable : .room(room) }
+    private var place: CastlePlace {
+        if showingStable { return .stable }
+        if showingCourtyard { return .courtyard }
+        return .room(room)
+    }
     private func title(_ place: CastlePlace) -> String {
         preferences.text(CastleRooms.title(place, dutch: dutch))
     }
@@ -438,44 +447,59 @@ struct WalkCastleInteriorLayer: View {
     var openBridge: () -> Void = {}
     @EnvironmentObject private var preferences: Preferences
     @State private var showingStable = false
+    @State private var showingCourtyard = false
 
-    private var place: CastlePlace { showingStable ? .stable : .room(room) }
+    private var place: CastlePlace {
+        if showingStable { return .stable }
+        if showingCourtyard { return .courtyard }
+        return .room(room)
+    }
 
     private func navigate(_ target: CastlePlace) {
         guard CastleRooms.links(place).contains(where: { $0.target == target }) else { return }
         switch target {
-        case .stable: showingStable = true
+        case .stable: showingStable = true; showingCourtyard = false
+        case .courtyard: showingStable = false; showingCourtyard = true
         case .room(let targetRoom):
-            if showingStable {
-                showingStable = false
-            } else {
-                walk.navigateCastle(to: targetRoom)
-            }
+            showingStable = false
+            showingCourtyard = false
+            walk.navigateCastle(to: targetRoom)
         }
     }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             WalkCastleInteriorScene(snapshot: snapshot, style: style, room: room, showingStable: showingStable,
+                                    showingCourtyard: showingCourtyard,
                                     roomTitle: preferences.text(CastleRooms.title(place, dutch: dutch)),
                                     fieldOfView: fieldOfView, walk: walk,
                                     inputEnabled: inputEnabled, openBridge: openBridge, navigatePlace: navigate)
                 .clipShape(RoundedRectangle(cornerRadius: 16))
             HStack(alignment: .top) {
-                if showingStable {
-                    Text(dutch ? "Paarden en paardenverzorger zijn illustratief; hun exacte locaties en rooster zijn niet beschikbaar."
-                         : "The horses and groom are illustrative; their exact locations and schedule are unavailable.")
+                if showingStable, let stable = snapshot.castle.stable {
+                    Text(dutch
+                         ? "\(stable.horses.count) paarden · Paardenverzorger: \(stable.keeper.location == .stable ? "stal" : "personeelsruimte")"
+                         : "\(stable.horses.count) horses · Horse groom: \(stable.keeper.location == .stable ? "stable" : "staff quarters")")
                         .font(.caption).padding(10)
                         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+                } else if showingStable {
+                    Text(dutch ? "Stalgegevens ontbreken in deze oudere opslag."
+                         : "Stable data is unavailable in this older save.")
+                        .font(.caption).padding(10)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+                } else if showingCourtyard {
+                    Text(dutch ? "Binnenhof" : "Courtyard").font(.headline)
+                        .padding(10).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
                 } else {
                     WalkCastleOccupants(snapshot: snapshot, room: room, dutch: dutch,
                                         selectResident: selectResident)
                 }
                 Spacer(minLength: 12)
-                WalkCastleRoomNavigation(room: room, showingStable: showingStable, dutch: dutch,
+                WalkCastleRoomNavigation(room: room, showingStable: showingStable, showingCourtyard: showingCourtyard,
+                                         dutch: dutch,
                                          navigate: navigate)
             }
-            .onChange(of: room) { _, _ in showingStable = false }
+            .onChange(of: room) { _, _ in showingStable = false; showingCourtyard = false }
             .padding(12)
         }
     }

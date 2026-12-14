@@ -67,8 +67,13 @@ specifications; this document does not resolve their open questions (see D-392 f
   a party that cannot arrive in time skips that day. D-550 supersedes the
   queen's route: she uses a road-reachable carriage route while retaining the
   former total trip time. Add more obstacle-free roads for access; the open
-  castle drawbridge is part of the road (D-551). This change is not yet
-  integrated.
+  castle drawbridge is part of the road (D-551). Pre-carriage active trips
+  retain their destination, position, progress and remaining time; each
+  carriage leg retains its route and destination (D-552). Pedestrians prefer
+  sidewalks; animals do not (D-559). Carriage road routes follow D-392's
+  eight-direction grid: diagonally adjacent road cells connect, with no
+  diagonal step through a blocked building or water cell at either orthogonal
+  flank (D-560).
 - **Night and work minutes:** night changes only visuals; work runs from
   07:00 to the 18:00 deadline; the market opens at 07:00 and closes per D-355
   (the mockup's 19:00 is demo only).

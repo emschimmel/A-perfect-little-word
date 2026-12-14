@@ -8,21 +8,22 @@ struct CastleLink {
     let stair: Bool
 }
 
-/// The stable is a presentation-only destination until the engine contract
-/// supplies it. It must not enter CastleRoom.allCases or the queen's schedule.
 enum CastlePlace: Hashable {
     case room(CastleRoom)
+    case courtyard
     case stable
 
     var key: String {
         switch self {
         case .room(let room): return room.rawValue
+        case .courtyard: return "courtyard"
         case .stable: return "stable"
         }
     }
 
     init?(key: String) {
-        if key == "stable" { self = .stable }
+        if key == "courtyard" { self = .courtyard }
+        else if key == "stable" { self = .stable }
         else if let room = CastleRoom(rawValue: key) { self = .room(room) }
         else { return nil }
     }
@@ -49,51 +50,60 @@ enum CastleRooms {
     static func links(_ room: CastleRoom) -> [CastleLink] {
         switch room {
         case .throneRoom:
-            return [CastleLink(target: .kitchen, stair: false), CastleLink(target: .staffQuarters, stair: false),
-                    CastleLink(target: .balcony, stair: true), CastleLink(target: .dungeon, stair: true),
+            return [CastleLink(target: .diningHall, stair: false), CastleLink(target: .balcony, stair: true),
                     CastleLink(target: .treasury, stair: true), CastleLink(target: .bedroom, stair: true)]
-        case .kitchen: return [CastleLink(target: .throneRoom, stair: false), CastleLink(target: .diningHall, stair: false)]
-        case .diningHall: return [CastleLink(target: .kitchen, stair: false)]
-        default: return [CastleLink(target: .throneRoom, stair: room != .staffQuarters)]
+        case .kitchen: return [CastleLink(target: .diningHall, stair: false)]
+        case .diningHall:
+            return [CastleLink(target: .throneRoom, stair: false), CastleLink(target: .kitchen, stair: false)]
+        case .staffQuarters, .dungeon: return []
+        default: return [CastleLink(target: .throneRoom, stair: true)]
         }
     }
 
     static func title(_ place: CastlePlace, dutch: Bool) -> String {
         switch place {
         case .room(let room): return title(room)
+        case .courtyard: return dutch ? "Binnenhof" : "Courtyard"
         case .stable: return dutch ? "Stal" : "Stable"
         }
     }
 
     static func links(_ place: CastlePlace) -> [CastlePlaceLink] {
         switch place {
+        case .courtyard:
+            return [CastlePlaceLink(target: .room(.throneRoom), stair: false),
+                    CastlePlaceLink(target: .room(.kitchen), stair: false),
+                    CastlePlaceLink(target: .stable, stair: false),
+                    CastlePlaceLink(target: .room(.staffQuarters), stair: false),
+                    CastlePlaceLink(target: .room(.dungeon), stair: true)]
         case .stable:
-            return [CastlePlaceLink(target: .room(.kitchen), stair: false)]
+            return [CastlePlaceLink(target: .courtyard, stair: false)]
         case .room(let room):
             var result = links(room).map { CastlePlaceLink(target: .room($0.target), stair: $0.stair) }
-            // Provisional presentation link; the stable's permanent placement
-            // in the castle layout still requires a design decision.
-            if room == .kitchen { result.append(CastlePlaceLink(target: .stable, stair: false)) }
+            switch room {
+            case .throneRoom:
+                result.append(CastlePlaceLink(target: .courtyard, stair: false))
+            case .kitchen, .staffQuarters, .dungeon:
+                result.append(CastlePlaceLink(target: .courtyard, stair: room == .dungeon))
+            default:
+                break
+            }
             return result
         }
     }
 }
 
 enum CastleStaffPresentation {
-    // TODO(design): the snapshot has no groom or schedule. This is a purely
-    // illustrative placement using the existing castle daylight appearance,
-    // not an authoritative work or sleep schedule.
     static func groomPlace(snapshot: WorldSnapshot) -> CastlePlace {
-        let daylight = snapshot.dayProgress >= 7.0 / 24 && snapshot.dayProgress < 19.0 / 24
-        return daylight ? .stable : .room(.staffQuarters)
+        guard let keeper = snapshot.castle.stable?.keeper else { return .room(.staffQuarters) }
+        return keeper.location == .stable ? .stable : .room(keeper.bedroomRoom)
     }
 
     static func carriageHorsesAtHome(snapshot: WorldSnapshot) -> Bool {
-        // Match existing queen navigation; legacy snapshots without a target
-        // cannot distinguish an unknown destination from being at the castle.
-        snapshot.castle.queenPosition == nil &&
-            (snapshot.castle.queenTargetBuildingID == nil ||
-             snapshot.castle.queenTargetBuildingID == snapshot.castle.id)
+        guard let horses = snapshot.castle.stable?.horses.filter({ $0.homeStall <= 2 }), horses.count == 2 else {
+            return false
+        }
+        return horses.allSatisfy { $0.location == .stable }
     }
 
     struct Person {
@@ -200,6 +210,7 @@ struct CastlePopup: View {
     @Environment(\.popupDismiss) private var popupDismiss
     @State private var room: CastleRoom
     @State private var showingStable = false
+    @State private var showingCourtyard = false
     @State private var cameraReset = 0
 
     init(controller: EngineController, style: VisualStyle, initialRoom: CastleRoom = .throneRoom,
@@ -229,7 +240,11 @@ struct CastlePopup: View {
         }.padding(18).frame(minWidth: 760, idealWidth: 800, minHeight: 550, idealHeight: 750)
     }
 
-    private var place: CastlePlace { showingStable ? .stable : .room(room) }
+    private var place: CastlePlace {
+        if showingStable { return .stable }
+        if showingCourtyard { return .courtyard }
+        return .room(room)
+    }
 
     private func placeTitle(_ place: CastlePlace) -> String {
         preferences.text(CastleRooms.title(place, dutch: preferences.language == .nl))
@@ -238,10 +253,12 @@ struct CastlePopup: View {
     private func navigate(_ target: CastlePlace) {
         guard CastleRooms.links(place).contains(where: { $0.target == target }) else { return }
         switch target {
-        case .stable: showingStable = true
+        case .stable: showingStable = true; showingCourtyard = false
+        case .courtyard: showingStable = false; showingCourtyard = true
         case .room(let targetRoom):
             room = targetRoom
             showingStable = false
+            showingCourtyard = false
         }
     }
 
@@ -262,15 +279,17 @@ struct CastlePopup: View {
                      : "The audience is decorative and does not represent simulated residents.")
                     .font(.caption).foregroundStyle(.secondary)
             }
-            if place == .room(.staffQuarters) {
-                Text(preferences.language == .nl ? "De paardenverzorger en zijn kamer zijn illustratief; het rooster is nog niet bekend."
-                     : "The horse groom and his room are illustrative; his schedule is not yet available.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            if showingStable {
+            if place == .stable, let stable = snapshot.castle.stable {
+                let keeperLocation = stable.keeper.location == .stable
+                    ? (preferences.language == .nl ? "stal" : "stable")
+                    : preferences.text(CastleRooms.title(stable.keeper.bedroomRoom))
                 Text(preferences.language == .nl
-                     ? "Paarden en paardenverzorger zijn illustratief; hun exacte locaties en rooster zijn nog niet beschikbaar."
-                     : "The horses and groom are illustrative; their exact locations and schedule are not yet available.")
+                     ? "\(stable.horses.count) paarden · Paardenverzorger: \(keeperLocation)"
+                     : "\(stable.horses.count) horses · Horse groom: \(keeperLocation)")
+                    .font(.caption).foregroundStyle(.secondary)
+            } else if place == .stable {
+                Text(preferences.language == .nl ? "Stalgegevens ontbreken in deze oudere opslag."
+                     : "Stable data is unavailable in this older save.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Text(preferences.text("Klik op een deur of trap, of kies hieronder:")).font(.caption).foregroundStyle(.secondary)
@@ -354,6 +373,7 @@ struct CastlePopup: View {
                     if case let .castle(targetRoom) = destination {
                         room = targetRoom
                         showingStable = false
+                        showingCourtyard = false
                     } else {
                         openQueenDestination(destination)
                     }
@@ -369,6 +389,7 @@ struct CastlePopup: View {
                     Button(preferences.text(CastleRooms.title(jester.room))) {
                         room = jester.room
                         showingStable = false
+                        showingCourtyard = false
                     }
                 }
             }
@@ -376,8 +397,12 @@ struct CastlePopup: View {
                 Label(preferences.language == .nl ? "Paardenverzorger" : "Horse groom", systemImage: "figure.equestrian.sports")
                 Button(placeTitle(CastleStaffPresentation.groomPlace(snapshot: snapshot))) {
                     switch CastleStaffPresentation.groomPlace(snapshot: snapshot) {
-                    case .stable: showingStable = true
-                    case .room(let targetRoom): room = targetRoom; showingStable = false
+                    case .stable: showingStable = true; showingCourtyard = false
+                    case .courtyard: showingStable = false; showingCourtyard = true
+                    case .room(let targetRoom):
+                        room = targetRoom
+                        showingStable = false
+                        showingCourtyard = false
                     }
                 }
             }
@@ -430,6 +455,8 @@ struct CastleRoomScene: NSViewRepresentable {
     let snapshot: WorldSnapshot
     let style: VisualStyle
     let place: CastlePlace
+    var showingStable: Bool { place == .stable }
+    var showingCourtyard: Bool { place == .courtyard }
     let onNavigate: (CastlePlace) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -451,7 +478,7 @@ struct CastleRoomScene: NSViewRepresentable {
         let room: CastleRoom = { if case .room(let room) = place { return room }; return .kitchen }()
         let newScene = CastleInteriorBuilder(snapshot: snapshot, style: style, room: room,
             roomTitle: preferences.text(CastleRooms.title(place, dutch: preferences.language == .nl)),
-            showingStable: place == .stable).build()
+            showingStable: place == .stable, showingCourtyard: place == .courtyard).build()
         let camera = newScene.rootNode.childNode(withName: "mapCamera", recursively: false)
         if let previous, let camera {
             camera.position = previous.position
@@ -469,8 +496,13 @@ struct CastleInteriorBuilder {
     var roomTitle: String? = nil
     var showsIllustrativeStaff = true
     var showingStable = false
+    var showingCourtyard = false
 
-    private var place: CastlePlace { showingStable ? .stable : .room(room) }
+    private var place: CastlePlace {
+        if showingStable { return .stable }
+        if showingCourtyard { return .courtyard }
+        return .room(room)
+    }
 
     private var isSleepTime: Bool {
         snapshot.dayProgress < 7.0 / 24 || snapshot.dayProgress >= 22.0 / 24
@@ -496,7 +528,7 @@ struct CastleInteriorBuilder {
         if room != .balcony {
             box(root, 0.2, 4, 8, -6, 2, 0, room == .dungeon ? "#77757b" : "#e6d5b8")
         }
-        if room != .balcony && room != .dungeon && !showingStable {
+        if room != .balcony && room != .dungeon && !showingStable && !showingCourtyard {
             box(root, 10.8, 0.04, 3.2, 0, 0.03, -0.5, room == .dungeon ? "#77717a" : "#b84f56")
             for x: Float in [-4.5, 4.5] {
                 box(root, 0.8, 1.5, 0.07, x, 2.6, -3.86, "#ba6577")
@@ -513,14 +545,21 @@ struct CastleInteriorBuilder {
                 }
             }
         }
-        if showingStable { decorateStable(root) } else { decorate(root, dark: dark) }
+        if showingStable {
+            decorateStable(root)
+        } else if showingCourtyard {
+            decorateCourtyard(root, dark: dark)
+        } else {
+            decorate(root, dark: dark)
+        }
         roomSign(root, title: roomTitle ?? CastleRooms.title(place, dutch: true))
         let links = CastleRooms.links(place)
         for (index, link) in links.enumerated() {
             let x = Float(index) * 1.8 - Float(links.count - 1) * 0.9
             navigation(root, x: x, link: link)
         }
-        let queenIsHere = !showingStable && snapshot.castle.queenPosition == nil && snapshot.castle.queenRoom == room &&
+        let queenIsHere = !showingStable && !showingCourtyard &&
+            snapshot.castle.queenPosition == nil && snapshot.castle.queenRoom == room &&
             (snapshot.castle.queenTargetBuildingID == nil || snapshot.castle.queenTargetBuildingID == snapshot.castle.id)
         if queenIsHere {
             let queen = figure(root, x: -0.6, z: -1.0, clothes: "#9772bf", crown: true)
@@ -532,7 +571,7 @@ struct CastleInteriorBuilder {
                 queen.eulerAngles.x = -.pi / 2
             }
         }
-        if !showingStable && snapshot.castle.jester?.room == room {
+        if !showingStable && !showingCourtyard && snapshot.castle.jester?.room == room {
             let jester = figure(root, x: 0.7, z: -1.0, clothes: "#cf6584", crown: false)
             jester.name = "jester"
             if showsIllustrativeStaff && snapshot.castle.jester?.animation != nil && !queenIsHere,
@@ -572,7 +611,8 @@ struct CastleInteriorBuilder {
                 }
             }
         }
-        for staff in showsIllustrativeStaff && !showingStable ? CastleStaffPresentation.staff(in: room, snapshot: snapshot) : [] {
+        for staff in showsIllustrativeStaff && !showingStable && !showingCourtyard
+            ? CastleStaffPresentation.staff(in: room, snapshot: snapshot) : [] {
             let position = staffPosition(index: staff.index, role: staff.role)
             let person = figure(root, x: Float(position.x), z: Float(position.z),
                                 clothes: staff.role == .guardDuty ? "#66819e" : (staff.role == .chef ? "#eee9dc" : "#d0b595"),
@@ -706,30 +746,106 @@ struct CastleInteriorBuilder {
     }
 
     /// Decorative horses use the same queen-location interpretation as castle navigation.
+    private func decorateCourtyard(_ root: SCNNode, dark: Bool) {
+        for x: Float in stride(from: -5.0, through: 5.0, by: 1.0) {
+            for z: Float in stride(from: -3.0, through: 3.0, by: 1.0) {
+                let tile = box(root, 0.96, 0.025, 0.96, x, 0.12, z,
+                               (Int(x + z).isMultiple(of: 2) ? "#c9b998" : "#b9a784"))
+                tile.name = "courtyardPaving"
+            }
+        }
+        for x: Float in [-5.2, 5.2] {
+            for z: Float in [-2.7, 0.0, 2.7] {
+                box(root, 0.32, 3.1, 0.32, x, 1.55, z, "#d5c098").name = "courtyardColumn"
+                box(root, 0.6, 0.18, 0.6, x, 3.15, z, "#a98559").name = "courtyardCapital"
+            }
+        }
+        for x: Float in [-4.25, 4.25] {
+            let planter = SCNNode()
+            planter.name = "courtyardPlanter"
+            planter.position = SCNVector3(x, 0, -2.0)
+            root.addChildNode(planter)
+            box(planter, 0.8, 0.42, 0.8, 0, 0.21, 0, "#9a704d")
+            for offset: Float in [-0.2, 0.2] {
+                let shrub = SCNNode(geometry: SCNSphere(radius: 0.28))
+                shrub.name = "courtyardShrub"
+                shrub.position = SCNVector3(offset, 0.58, offset)
+                shrub.geometry?.firstMaterial?.diffuse.contents = Palette.color("#618553")
+                planter.addChildNode(shrub)
+            }
+        }
+        for x: Float in [-2.5, 2.5] {
+            let lantern = box(root, 0.24, 0.55, 0.24, x, 2.7, -3.2, dark ? "#f5d783" : "#d6c9a9")
+            lantern.name = "courtyardLamp"
+            if dark {
+                lantern.geometry?.firstMaterial?.emission.contents = Palette.color("#b07a32")
+                let light = SCNLight()
+                light.type = .omni
+                light.color = Palette.color("#ffdfa1")
+                light.intensity = 180
+                let node = SCNNode()
+                node.name = "courtyardLampLight"
+                node.light = light
+                node.position = SCNVector3(x, 2.4, -3.2)
+                root.addChildNode(node)
+            }
+        }
+        if snapshot.castle.carriagePosition == snapshot.castle.position {
+            let carriage = RoyalCarriageVisual.make()
+            carriage.name = "courtyardCarriage"
+            carriage.scale = SCNVector3(3.2, 3.2, 3.2)
+            carriage.position = SCNVector3(0, 0, -0.3)
+            root.addChildNode(carriage)
+        }
+    }
+
     private func decorateStable(_ root: SCNNode) {
         box(root, 11.6, 0.06, 7.6, 0, 0.03, 0, "#b89464").name = "stableFloor"
+        box(root, 11.2, 0.18, 0.18, 0, 3.12, -3.72, "#755239").name = "stableBeam"
+        for x: Float in [-4.3, -1.45, 1.45, 4.3] {
+            let lamp = box(root, 0.35, 0.16, 0.35, x, 3.25, -0.8, "#f5d783")
+            lamp.name = "stableLamp"
+            lamp.geometry?.firstMaterial?.emission.contents = Palette.color("#b07a32")
+            let light = SCNLight()
+            light.type = .omni
+            light.color = Palette.color("#ffdfa1")
+            light.intensity = 230
+            let node = SCNNode()
+            node.name = "stableLampLight"
+            node.light = light
+            node.position = SCNVector3(x, 3.05, -0.8)
+            root.addChildNode(node)
+        }
         for (index, x): (Int, Float) in [-3.35, 0, 3.35].enumerated() {
             let stall = SCNNode()
             stall.name = "stableStall:\(index)"
-            stall.position = SCNVector3(x, 0, -2.55)
+            stall.position = SCNVector3(x, 0, -1.0)
             root.addChildNode(stall)
-            if index == 2 || CastleStaffPresentation.carriageHorsesAtHome(snapshot: snapshot) {
+            if let horseView = snapshot.castle.stable?.horses.first(where: { $0.homeStall == index + 1 }),
+               horseView.location == .stable {
                 let horse = RoyalCarriageVisual.makeHorse()
-                horse.name = "stableHorse:\(index)"
+                horse.name = "stableHorse:\(horseView.id)"
                 horse.scale = SCNVector3(2.4, 2.4, 2.4)
                 horse.position = SCNVector3(0, 0, 0.25)
                 stall.addChildNode(horse)
             }
             for side: Float in [-1, 1] {
-                box(stall, 0.12, 1.45, 2.55, side * 1.5, 0.725, 0, "#8d5f3d")
+                box(stall, 0.12, 1.45, 5.25, side * 1.5, 0.725, 0, "#8d5f3d").name = "stableStallWall"
             }
-            box(stall, 3.0, 0.12, 0.12, 0, 1.35, 1.23, "#a77346")
-            box(stall, 3.0, 0.12, 0.12, 0, 0.55, 1.23, "#a77346")
+            box(stall, 3.0, 0.12, 0.12, 0, 1.35, 2.55, "#a77346")
+            box(stall, 3.0, 0.12, 0.12, 0, 0.55, 2.55, "#a77346")
             for offset: Float in [-1.4, 1.4] {
-                box(stall, 0.16, 1.55, 0.16, offset, 0.775, 1.23, "#704c35")
+                box(stall, 0.16, 1.55, 0.16, offset, 0.775, 2.55, "#704c35")
             }
             let hay = box(stall, 1.05, 0.35, 0.65, -0.75, 0.25, -0.6, "#d5b654")
             hay.name = "stableHay:\(index)"
+            for (strawIndex, position): (Int, (Float, Float)) in
+                [(-1.0, -1.9), (0.25, -2.3), (0.9, -1.25), (-0.3, 0.5), (0.95, 1.1)].enumerated() {
+                let straw = box(stall, 0.44, 0.025, 0.045, position.0, 0.07, position.1,
+                                strawIndex.isMultiple(of: 2) ? "#e1c36d" : "#c9a754")
+                straw.name = "stableFloorHay:\(index):\(strawIndex)"
+                straw.eulerAngles.y = CGFloat(strawIndex) * 0.65
+            }
             let water = SCNNode(geometry: SCNCylinder(radius: 0.32, height: 0.44))
             water.name = "stableWater:\(index)"
             water.geometry?.firstMaterial?.diffuse.contents = Palette.color("#7d8990")
@@ -742,6 +858,22 @@ struct CastleInteriorBuilder {
             let saddle = box(stall, 0.75, 0.22, 0.38, 0, 2.0, -1.24, "#75462e")
             saddle.name = "stableSaddle:\(index)"
             box(stall, 0.45, 0.20, 0.34, 0, 2.18, -1.24, "#a56c3c")
+        }
+        let tackRack = SCNNode()
+        tackRack.name = "stableTackRack"
+        tackRack.position = SCNVector3(5.15, 0, 1.5)
+        root.addChildNode(tackRack)
+        box(tackRack, 1.15, 1.8, 0.12, 0, 1.0, 0, "#80583d")
+        for y: Float in [0.55, 1.15, 1.7] {
+            box(tackRack, 0.95, 0.07, 0.28, 0, y, 0.16, "#bd9664")
+        }
+        for x: Float in [-0.34, 0, 0.34] {
+            let bridle = SCNTorus(ringRadius: 0.16, pipeRadius: 0.025)
+            bridle.firstMaterial?.diffuse.contents = Palette.color("#563d2f")
+            let loop = SCNNode(geometry: bridle)
+            loop.name = "stableBridle"
+            loop.position = SCNVector3(x, 1.35, 0.21)
+            tackRack.addChildNode(loop)
         }
         let fork = SCNNode()
         fork.name = "stablePitchfork"

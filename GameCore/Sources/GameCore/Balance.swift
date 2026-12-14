@@ -73,7 +73,7 @@ public enum Balance {
     static let bridgeTransitionMinutes = 1 // Presentation duration at minute resolution, D-344.
     public static let stableHorseCount = 3 // D-550
     public static let carriageHorseCount = 2 // D-550
-    public static let castleHorseKeeperWorkHours = (startMinute: 7 * 60, endMinute: 19 * 60) // TODO(design): Confirm exact hours and whether the end minute is inclusive.
+    public static let castleHorseKeeperWorkHours = (startMinute: 7 * 60, endMinute: 19 * 60) // D-552: end exclusive.
     static let jesterPerformanceMinutes = 15 // D-346
     static let jesterRestMinutes = 30 // D-346
     static let schoolEndMinute = 14 * 60 + 15 // D-87
@@ -186,6 +186,7 @@ public enum Balance {
     // Coop (D-55/D-395).
     static let coopStarterHens = 4
     static let extraCoopStarterHens = 3 // D-499
+    static let maximumChickenCoopCount = 6 // D-554: one starter plus five added coops
     static let chickenGroupMaximum = 3 // D-395
     /// D-474: extra cost for a step outside the animal's preferred house-adjacent zone.
     static let animalHouseSideWeight = 0.5

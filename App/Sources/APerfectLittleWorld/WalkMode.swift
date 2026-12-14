@@ -12,9 +12,7 @@ enum WalkFeatureAvailability {
     // The chase camera can currently lose the avatar or intersect geometry.
     // Do not expose it until collision, framing and visual checks are complete.
     static let thirdPerson = false
-    // The existing walk collision does not cover every surface or moving prop
-    // (for example the winter sledding hill and sled).
-    static let jump = false
+    static let jump = true
 }
 
 extension Notification.Name {
@@ -405,8 +403,7 @@ struct WalkControls: View {
                 }
                 .disabled(!WalkFeatureAvailability.jump || indoors)
                 .accessibilityLabel(label("Spring", "Jump"))
-                .help(label("Nog niet beschikbaar: ondergrond en botsingen.",
-                            "Not yet available: terrain and collision."))
+                .help(label("Spring met de spatiebalk.", "Jump with the spacebar."))
                 Button { walk.togglePerspective() } label: {
                     Text(label("Derde persoon", "Third person"))
                 }

@@ -1,0 +1,123 @@
+import Foundation
+import GameCore
+
+struct SidewalkLocation: Hashable {
+    let road: GridPoint
+    let offsetX: Int
+    let offsetY: Int
+}
+
+typealias TelephoneBoothPosition = SidewalkLocation
+
+enum StreetLampLayout {
+    private static let sides = [(0, -1), (1, 0), (0, 1), (-1, 0)]
+
+    static func positions(in snapshot: WorldSnapshot) -> [SidewalkLocation] {
+        let requested = (snapshot.houses.count + snapshot.buildings.count + 2) / 3
+        guard requested > 0 else { return [] }
+
+        let roads = Set(snapshot.roads)
+        let squares = Set(snapshot.squareCells)
+        let candidates = snapshot.roads
+            .sorted { $0.y == $1.y ? $0.x < $1.x : $0.y < $1.y }
+            .filter { !squares.contains($0) }
+            .flatMap { road in
+                sides.compactMap { dx, dy -> SidewalkLocation? in
+                    var adjacent = road
+                    adjacent.x += dx
+                    adjacent.y += dy
+                    return roads.contains(adjacent) ? nil : SidewalkLocation(road: road, offsetX: dx, offsetY: dy)
+                }
+            }
+
+        var selected: [SidewalkLocation] = []
+        while selected.count < requested {
+            let remaining = candidates.filter { !selected.contains($0) }
+            guard let next = remaining.max(by: { lhs, rhs in
+                func spacing(_ candidate: SidewalkLocation) -> Double {
+                    selected.map {
+                        hypot(Double(candidate.road.x - $0.road.x),
+                              Double(candidate.road.y - $0.road.y))
+                    }.min() ?? 0
+                }
+                let left = spacing(lhs), right = spacing(rhs)
+                if left != right { return left < right }
+                if lhs.road.y != rhs.road.y { return lhs.road.y > rhs.road.y }
+                if lhs.road.x != rhs.road.x { return lhs.road.x > rhs.road.x }
+                return lhs.offsetY == rhs.offsetY
+                    ? lhs.offsetX > rhs.offsetX
+                    : lhs.offsetY > rhs.offsetY
+            }) else { break }
+            selected.append(next)
+        }
+        return selected
+    }
+}
+
+enum PedestrianRouteProjection {
+    static let sidewalkOffset = 0.305
+    static let sidewalkWidth = 0.39
+
+    static func positions(route: [GridPoint], roads: Set<GridPoint>,
+                          fixtures: Set<SidewalkLocation>) -> [WorkerRouteInterpolator.Position] {
+        var offsets = Array(repeating: (x: 0.0, y: 0.0, count: 0), count: route.count)
+        guard route.count > 1 else {
+            return route.map { .init(x: Double($0.x), y: Double($0.y)) }
+        }
+
+        var previousDirection: (x: Int, y: Int)?
+        var previousSide: (x: Int, y: Int)?
+        for index in 0..<(route.count - 1) {
+            let start = route[index]
+            let end = route[index + 1]
+            guard roads.contains(start), roads.contains(end) else { continue }
+            let dx = end.x - start.x
+            let dy = end.y - start.y
+            guard abs(dx) + abs(dy) == 1 else { continue }
+            let candidates = dy == 0 ? [(0, -1), (0, 1)] : [(-1, 0), (1, 0)]
+            let available = candidates.filter { sideX, sideY in
+                !hasRoad(at: start, offsetX: sideX, offsetY: sideY, roads: roads) &&
+                !hasRoad(at: end, offsetX: sideX, offsetY: sideY, roads: roads) &&
+                !fixtures.contains(.init(road: start, offsetX: sideX, offsetY: sideY)) &&
+                !fixtures.contains(.init(road: end, offsetX: sideX, offsetY: sideY))
+            }
+            let direction = (x: dx == 0 ? 0 : 1, y: dy == 0 ? 0 : 1)
+            let keepsPreviousSide = previousDirection?.x == direction.x &&
+                previousDirection?.y == direction.y &&
+                previousSide.map { previous in
+                    available.contains { $0.0 == previous.x && $0.1 == previous.y }
+                } == true
+            let side = keepsPreviousSide
+                ? previousSide.map { ($0.x, $0.y) }
+                : available.first
+            previousDirection = direction
+            guard let side else { continue }
+            previousSide = (side.0, side.1)
+            let x = Double(side.0) * sidewalkOffset
+            let y = Double(side.1) * sidewalkOffset
+            offsets[index].x += x
+            offsets[index].y += y
+            offsets[index].count += 1
+            offsets[index + 1].x += x
+            offsets[index + 1].y += y
+            offsets[index + 1].count += 1
+        }
+
+        return route.enumerated().map { index, point in
+            let offset = offsets[index]
+            guard roads.contains(point), offset.count > 0 else {
+                return .init(x: Double(point.x), y: Double(point.y))
+            }
+            return .init(x: Double(point.x) + offset.x / Double(offset.count),
+                         y: Double(point.y) + offset.y / Double(offset.count))
+        }
+    }
+
+    private static func hasRoad(at point: GridPoint, offsetX: Int, offsetY: Int,
+                                roads: Set<GridPoint>) -> Bool {
+        var adjacent = point
+        adjacent.x += offsetX
+        adjacent.y += offsetY
+        return roads.contains(adjacent)
+    }
+}

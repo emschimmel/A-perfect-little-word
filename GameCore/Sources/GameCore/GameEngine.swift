@@ -14,6 +14,7 @@ public final class GameEngine {
 
     public init(world: World) {
         self.world = world
+        migrateCastleStable()
         migrateFarmTypes()
         keepBroodingFamiliesInside()
         // Older saves can contain the superseded one-hour D-390 delay.
@@ -33,6 +34,19 @@ public final class GameEngine {
     }
     public convenience init(seed: UInt64, language: NameLanguage = .english) {
         self.init(world: World(seed: seed, language: language))
+    }
+
+    private func migrateCastleStable() {
+        guard world.castleStable == nil else { return }
+        let idCount = ID(Balance.stableHorseCount + 1)
+        guard world.nextID > 0, world.nextID <= ID.max - idCount else {
+            world.simulationError = "Cannot allocate castle stable identifiers."
+            return
+        }
+        let horseIDs = (0..<Balance.stableHorseCount).map { world.nextID + ID($0) }
+        world.castleStable = .init(horseIDs: horseIDs,
+                                   keeperID: world.nextID + ID(Balance.stableHorseCount))
+        world.nextID += idCount
     }
 
     public var snapshot: WorldSnapshot { world.snapshot() }

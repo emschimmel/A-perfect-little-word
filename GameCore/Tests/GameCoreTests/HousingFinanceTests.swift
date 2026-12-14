@@ -273,6 +273,8 @@ import Testing
 
     @Test func unpaidWageExemptionIsFixedAndLatePaymentCollectsOriginalHouseTaxOnce() throws {
         var world = World(seed: 705)
+        world.buildings.removeAll { $0.type == .market }
+        world.firstMarketBuilt = false
         world.queenFood = Balance.foodWage - 1
         world.houses[0].budget = 0
         world.people[0].skills = [.init(skill: .teaching, level: 10)]
@@ -313,6 +315,8 @@ import Testing
     @Test(arguments: [true, false])
     func deferredWageTaxDoesNotChargeMissingOriginalHouse(houseCollapsed: Bool) throws {
         var world = World(seed: 705)
+        world.buildings.removeAll { $0.type == .market }
+        world.firstMarketBuilt = false
         world.queenFood = 0
         world.people[0].skills = [.init(skill: .teaching, level: 10)]
         world.people[1].kind = .child
@@ -417,6 +421,8 @@ import Testing
 
     @Test func provisionalForecastDoesNotCommitJobsOrSpendResources() throws {
         var world = World(seed: 710)
+        world.buildings.removeAll { $0.type == .market }
+        world.firstMarketBuilt = false
         world.people[0].skills = [.init(skill: .teaching, level: 10)]
         world.people[1].kind = .child
         world.people[1].skills = [.init(skill: .woodGathering, level: 1)]
@@ -501,6 +507,8 @@ import Testing
 
     @Test func foodBecomingAvailableAfterDinnerPaysOnceAndCollectsDeferredTax() throws {
         var world = World(seed: 711)
+        world.buildings.removeAll { $0.type == .market }
+        world.firstMarketBuilt = false
         world.people[0].skills = [.init(skill: .teaching, level: 10)]
         world.people[1].kind = .child
         world.people[1].skills = [.init(skill: .woodGathering, level: 1)]

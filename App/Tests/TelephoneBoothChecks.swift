@@ -72,8 +72,8 @@ struct TelephoneBoothChecks {
         let fixedScenery = TelephoneBoothLayout.positions(in: snapshot)
         precondition(!fixedScenery.isEmpty)
         for booth in fixedScenery {
-            let x = Double(booth.road.x - castle.x) + Double(booth.offsetX) * 0.435
-            let y = Double(booth.road.y - castle.y) + Double(booth.offsetY) * 0.435
+            let x = Double(booth.road.x - castle.x) + Double(booth.offsetX) * PedestrianRouteProjection.sidewalkOffset
+            let y = Double(booth.road.y - castle.y) + Double(booth.offsetY) * PedestrianRouteProjection.sidewalkOffset
             precondition(abs(x + 12) > 3.265 || abs(y - 12) > 1.965)
             precondition(abs(x - 10) > 1.565 || abs(y - 7) > 1.365)
             precondition(!snapshot.squareCells.contains(booth.road))

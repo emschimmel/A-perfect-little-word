@@ -25,6 +25,9 @@ public enum ChickenCoopActionError: Error, Equatable, Sendable {
     case gameOver
     case simulationFailed
     case noSpace
+    case maximumCoopsReached
+    case starterCoopCannotBeRemoved
+    case coopNotFound
     case idExhausted
     case nameUnavailable
 }
@@ -88,6 +91,9 @@ extension GameEngine {
     public func addChickenCoop() throws -> ID {
         guard !world.gameOver else { throw ChickenCoopActionError.gameOver }
         guard world.failure == nil else { throw ChickenCoopActionError.simulationFailed }
+        guard world.coops.count < Balance.maximumChickenCoopCount else {
+            throw ChickenCoopActionError.maximumCoopsReached
+        }
         guard let position = world.newBuildingPosition() else { throw ChickenCoopActionError.noSpace }
         // Building, rooster, hens and the building-completed event each need an ID.
         let requiredIDs = ID(Balance.extraCoopStarterHens) + 3
@@ -125,6 +131,38 @@ extension GameEngine {
             world = previous
             throw error
         }
+    }
+
+    public func canRemoveChickenCoop(id: ID) -> Bool {
+        (try? chickenCoopRemovalIndex(id)) != nil
+    }
+
+    /// Remove an added coop together with its animals, eggs and scheduled visits.
+    public func removeChickenCoop(id: ID) throws {
+        let index = try chickenCoopRemovalIndex(id)
+        let coop = world.coops[index]
+        guard let building = world.buildings.first(where: { $0.id == id }) else {
+            throw ChickenCoopActionError.coopNotFound
+        }
+        world.coops.remove(at: index)
+        world.buildings.removeAll { $0.id == id }
+        emit(.coopLifecycle, severity: .low, details: buildingFacts(building) + [
+            EventFact(key: "action", text: "coopRemoved", number: nil, entityID: nil),
+            EventFact(key: "animalsRemoved", text: nil, number: coop.animals.count, entityID: nil),
+            EventFact(key: "eggsRemoved", text: nil, number: coop.eggs.count, entityID: nil)
+        ])
+    }
+
+    private func chickenCoopRemovalIndex(_ id: ID) throws -> Int {
+        guard !world.gameOver else { throw ChickenCoopActionError.gameOver }
+        guard world.failure == nil else { throw ChickenCoopActionError.simulationFailed }
+        guard let index = world.coops.firstIndex(where: { $0.buildingID == id }),
+              world.buildings.contains(where: { $0.id == id && $0.type == .chickenCoop }) else {
+            throw ChickenCoopActionError.coopNotFound
+        }
+        guard index != 0 else { throw ChickenCoopActionError.starterCoopCannotBeRemoved }
+        guard world.nextID >= 0, world.nextID < ID.max else { throw ChickenCoopActionError.idExhausted }
+        return index
     }
 
     /// D-495: the same validation used by the mutation, without side effects.

@@ -22,6 +22,11 @@ extension GameEngine {
                   let market = world.buildings.first(where: { $0.id == day.buildingID }),
                   let outward = route(world.main.position, market.position),
                   let back = route(market.position, world.main.position),
+                  world.queenMarketTrip?.usesCarriage != true ||
+                    (carriageJourney(from: world.main.position, to: market.position,
+                                     formerTravelMinutes: outward.minutes, purpose: .shopping) != nil &&
+                     carriageJourney(from: market.position, to: world.main.position,
+                                     formerTravelMinutes: back.minutes, purpose: .shopping) != nil),
                   queenCanReachFirstMarket(close: day.closeMinute,
                                            outwardMinutes: Int(ceil(outward.minutes)),
                                            returnMinutes: Int(ceil(back.minutes))) else { return nil }
@@ -55,11 +60,17 @@ extension GameEngine {
                 world.buildings.filter { $0.type != .market }.map { ($0.id, $0.position) }
             let deadline = queenMarketDeadline()
             let duration = Int.random(in: 30...60, using: &world.rng)
-            let eligible = candidates.filter { id, position in
+            let eligible = candidates.compactMap { id, position -> (ID, GridPoint, World.Journey, World.Journey)? in
                 guard queenVisitOccupied(id), let outward = route(world.main.position, position),
-                      let back = route(position, world.main.position) else { return false }
-                return world.minute + 2 * Balance.bridgeTransitionMinutes + Int(ceil(outward.minutes)) +
-                    duration + Int(ceil(back.minutes)) <= deadline
+                      let back = route(position, world.main.position),
+                      let carriageOutward = carriageJourney(from: world.main.position, to: position,
+                                                            formerTravelMinutes: outward.minutes, purpose: .workplace),
+                      let destinationRoadCell = carriageOutward.points.last,
+                      let carriageBack = carriageJourney(from: destinationRoadCell, to: world.main.position,
+                                                         formerTravelMinutes: back.minutes, purpose: .home),
+                      world.minute + 2 * Balance.bridgeTransitionMinutes + Int(ceil(outward.minutes)) +
+                        duration + Int(ceil(back.minutes)) <= deadline else { return nil }
+                return (id, position, carriageOutward, carriageBack)
             }.sorted { $0.0 < $1.0 }
             guard let selected = eligible.randomElement(using: &world.rng) else {
                 world.queenVisitTrip = .init(day: world.day, phase: .done, buildingID: nil,
@@ -68,27 +79,48 @@ extension GameEngine {
             }
             triggerCastleBridge()
             world.queenVisitTrip = .init(day: world.day, phase: .openingBridge, buildingID: selected.0,
-                                         position: world.main.position, duration: duration, bridgeRequested: true)
+                                         position: world.main.position, journey: selected.2,
+                                         returnJourney: selected.3, duration: duration,
+                                         bridgeRequested: true, usesCarriage: true)
         }
         guard var visit = world.queenVisitTrip, visit.day == world.day, visit.phase != .done else { return }
         let deadline = queenMarketDeadline()
         if visit.phase == .openingBridge {
-            guard let id = visit.buildingID,
+            if visit.usesCarriage == true {
+                guard visit.journey != nil, visit.returnJourney != nil else {
+                    world.simulationError = "Queen carriage visit is missing its saved route."
+                    return
+                }
+                if world.castleBridge.state == .open { visit.phase = .outbound }
+            } else {
+                guard let id = visit.buildingID,
                   let target = world.houses.first(where: { $0.id == id })?.position ??
                     world.buildings.first(where: { $0.id == id })?.position,
                   let outward = route(visit.position, target), let back = route(target, world.main.position),
                   world.minute + Int(ceil(outward.minutes)) + visit.duration + Int(ceil(back.minutes)) +
                     Balance.bridgeTransitionMinutes <= deadline else {
-                visit.phase = .done
-                world.queenVisitTrip = visit
-                return
-            }
-            if world.castleBridge.state == .open {
-                visit.phase = .outbound
-                visit.journey = .init(purpose: .workplace, points: outward.points)
+                    visit.phase = .done
+                    world.queenVisitTrip = visit
+                    return
+                }
+                if world.castleBridge.state == .open {
+                    visit.phase = .outbound
+                    visit.journey = .init(purpose: .workplace, points: outward.points)
+                }
             }
         }
-        if visit.phase == .visiting || visit.phase == .outbound {
+        if visit.usesCarriage == true {
+            if visit.phase == .visiting {
+                let backMinutes = visit.returnJourney?.stepMinutes?.reduce(0, +) ??
+                    route(visit.position, world.main.position)?.minutes ?? .infinity
+                if world.minute + Int(ceil(backMinutes)) + Balance.bridgeTransitionMinutes >= deadline ||
+                    world.minute >= (visit.visitEnd ?? world.minute) {
+                    visit.phase = .returning
+                    visit.journey = visit.returnJourney
+                    visit.bridgeRequested = false
+                }
+            }
+        } else if visit.phase == .visiting || visit.phase == .outbound {
             guard let back = route(visit.position, world.main.position) else {
                 world.simulationError = "Queen cannot find a route home from visit."
                 return
@@ -104,8 +136,8 @@ extension GameEngine {
         if (visit.phase == .outbound || visit.phase == .returning), var journey = visit.journey {
             var time = 1.0
             while journey.next < journey.points.count && time > 0 {
-                let a = journey.points[journey.next - 1], b = journey.points[journey.next]
-                if visit.phase == .outbound && journey.remainingOnEdge == 0,
+                let b = journey.points[journey.next]
+                if visit.usesCarriage != true && visit.phase == .outbound && journey.remainingOnEdge == 0,
                    let back = route(visit.position, world.main.position),
                    Double(world.minute) + (1 - time) + back.minutes + Double(Balance.bridgeTransitionMinutes) >= Double(deadline) {
                     visit.phase = .returning
@@ -118,9 +150,7 @@ extension GameEngine {
                     guard world.castleBridge.state == .open else { break }
                 }
                 if journey.remainingOnEdge == 0 {
-                    let length = a.x != b.x && a.y != b.y ? sqrt(2.0) : 1.0
-                    let road = world.roads.contains(a) && world.roads.contains(b) ? Balance.roadTravelMultiplier : 1.0
-                    journey.remainingOnEdge = length * Balance.walkingMinutesPerHouseWidth * road
+                    journey.remainingOnEdge = world.journeyStepMinutes(journey, at: journey.next - 1)
                 }
                 let elapsed = min(time, journey.remainingOnEdge)
                 time -= elapsed
@@ -135,6 +165,14 @@ extension GameEngine {
                 visit.journey = nil
                 if visit.phase == .returning {
                     visit.phase = .done
+                } else if visit.usesCarriage == true, visit.returnJourney != nil,
+                          visit.phase == .outbound, let id = visit.buildingID, queenVisitOccupied(id) {
+                    visit.phase = .visiting
+                    visit.visitEnd = world.minute + visit.duration
+                } else if visit.usesCarriage == true, visit.returnJourney != nil {
+                    visit.phase = .returning
+                    visit.journey = visit.returnJourney
+                    visit.bridgeRequested = false
                 } else if let id = visit.buildingID, queenVisitOccupied(id) {
                     visit.phase = .visiting
                     visit.visitEnd = world.minute + visit.duration

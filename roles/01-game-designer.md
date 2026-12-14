@@ -17,9 +17,9 @@ De uitgewerkte regels zijn per element losgetrokken naar `roles/specs/`:
 |---|---|---|
 | Gedeelde eigenschappen | `specs/shared-entities.md` | D-58/D-64/D-218–D-225 namen/IDs |
 | Dag/nacht/schema | `specs/day-night-schedule.md` | D-48 |
-| Opslaan/tijd/controls | `specs/save-time-controls.md` | D-21, D-23, D-48 |
-| Wereld/kaart | `specs/world-map-layout.md` | ✅ Besloten (D-62, D-381); ontdekking D-393 |
-| Reizen/afstanden | `specs/travel-distances.md` | ✅ Besloten (D-167, D-191/D-200, D-293/D-294, D-392) |
+| Opslaan/tijd/controls | `specs/save-time-controls.md` | D-21, D-23, D-48, D-555 |
+| Wereld/kaart | `specs/world-map-layout.md` | ✅ Besloten (D-62, D-381, D-553, D-558, D-559); ontdekking D-393 |
+| Reizen/afstanden | `specs/travel-distances.md` | ✅ Besloten (D-167, D-191/D-200, D-293/D-294, D-392, D-560) |
 | Koningin | `specs/queen.md` | D-05, D-06, D-44, D-54, D-90–D-93, D-398 |
 | Gebouwen/werkplekken | `specs/buildings.md` | D-07, D-31, D-36, D-88 |
 | Huizen | `specs/houses.md` | ✅ Besloten (D-14, D-36, D-37, D-45–D-47, D-385); overdracht/strictheid in population-lifecycle |
@@ -36,13 +36,13 @@ De uitgewerkte regels zijn per element losgetrokken naar `roles/specs/`:
 | Productie-snelheden | `specs/production-rates.md` | D-08, D-40, D-41, D-74–D-76, D-396 |
 | Balanswaarden | `specs/balance.md` | D-07, D-08, D-10, D-396 |
 | Boerderijen | `specs/farms.md` | D-52, D-75, D-76, D-78 |
-| Kippenhokken, kippen en eieren | `specs/chickens.md` | ✅ Besloten (D-49, D-55, D-351, D-352, D-395) |
+| Kippenhokken, kippen en eieren | `specs/chickens.md` | ✅ Besloten (D-49, D-55, D-351, D-352, D-395, D-554) |
 | Katten en muizen | `specs/cats-and-mice.md` | D-56, D-60, D-61 |
 | Dieren/wildlife | `specs/animals-wildlife.md` | D-71, D-74, D-89 |
 | Markt | `specs/market.md` | D-04, D-33, D-51, D-388 |
 | School/speeltuin | `specs/school-playground.md` | ✅ Besloten (D-87, D-394, D-481) |
 | Gebeurtenissen/log | `specs/events-log.md` | D-204–D-209 |
-| Kasteel en hofnar | `specs/castle-court.md` | ✅ Besloten (D-343–D-347, D-367–D-375); Q-C03–Q-C09 gesloten |
+| Kasteel en hofnar | `specs/castle-court.md` | ✅ Besloten (D-343–D-347, D-367–D-375, D-550–D-552, D-556–D-557); Q-C03–Q-C09 gesloten |
 | Gebouwcustomization | `specs/building-customization.md` | ✅ Besloten (D-365, D-376); Q-BC01–Q-BC08 gesloten |
 | Seizoenen | `specs/seasons.md` | ✅ Besloten (D-345, D-390) |
 
@@ -433,10 +433,6 @@ to the decisions is checked:
   house site exists and how the household commissions and pays for a missing
   workplace under the existing construction rules. Verify family restrictions
   for all relocation paths.
-- ❓ Royal carriage (D-550/D-551): determine safe handling of an active trip
-  from an older save and how to retain the former total trip time when routes
-  or destinations change mid-trip. The stable keeper's exact day/night schedule
-  remains open.
 - ❓ Pregnancy (D-522): decide when the baby's sex is drawn; whether reserved
   slots count when planning housing construction and upgrades; whether a
   pregnant resident can run errands; and whether pregnancy start requires an
@@ -456,8 +452,17 @@ topic when referring to either. Neither historical decision is renumbered.
 
 | ID | Date | Decision | Replaces |
 |----|------|----------|----------|
+| D-560 | 2026-12-13 | Carriage road routes use D-392's eight-direction grid: diagonally adjacent road cells connect, and a diagonal step cannot pass through a blocked building or water cell at either orthogonal flank. | User clarification of carriage road connectivity. |
+| D-559 | 2026-12-13 | Sidewalks are three times their previous width. Pedestrians prefer the sidewalk and go around streetlights and telephone booths instead of through them. Streetlights and telephone booths are placed on sidewalks. Animals are not pedestrians and do not use this preference. | User clarification of the map and walking behavior. |
+| D-558 | 2026-12-13 | Keep streetlights for illumination, with one lamp per three buildings along a street, on either side. Do not remove streetlights to create building space. | User clarification of streetlight placement and building expansion. |
+| D-557 | 2026-12-13 | Castle navigation: the throne room connects to the courtyard and dining hall, not directly to the kitchen, staff quarters or dungeon. The courtyard connects to the kitchen, stable, staff quarters and dungeon. | User clarification; retain the existing remaining room links and bidirectional navigation. |
+| D-556 | 2026-12-13 | The stable should use about 70% of its available length for each stall, with more decoration, lamps and hay on the floor. | User visual finding for D-550; presentation only. |
+| D-555 | 2026-12-13 | In walk mode, Space leaves a bench when seated; otherwise Space requests a jump. | User interaction clarification. |
+| D-554 | 2026-12-13 | The starter coop cannot be removed. Up to five additional coops may be added. Removing an additional coop removes that coop and all its chickens and eggs. | User clarification for manual coop management. |
+| D-553 | 2026-12-13 | Show exactly `ceil(number of houses / 5)` parks; do not fill all available places with parks. | User map finding; presentation-only count. |
+| D-552 | 2026-12-13 | An active trip in a save made before carriage use keeps its saved destination, position, route progress and remaining time; the carriage is used on the next trip. Once a carriage leg starts, its destination and saved route remain fixed. The horse keeper works from 07:00 inclusive until 19:00 exclusive. | User clarifications for D-550/D-551. |
 | D-551 | 2026-12-13 | Add more roads for carriage access and make sure they have no obstacles. When the castle drawbridge is open, it forms part of the road. | User clarification of D-550 road access; safe implementation and existing-save compatibility remain required. |
-| D-550 | 2026-12-12 | The queen travels in a luxurious golden carriage pulled by two horses side by side, driven by a guard who remains on the driver's seat while parked. The carriage is parked in the castle courtyard when she is home, and on the street outside the building she visits. She visits only destinations reachable by road and the total travel time stays the same as before, even for a longer road route. The castle has a stable with three stalls, water, hay, saddles and decorative equipment. A third horse remains in the stable when the two carriage horses travel. A new NPC horse keeper has their own staff-quarters room and works with the horses during the day. | User request and clarifications; D-551 clarifies access. Active-trip migration and exact keeper schedule remain open. |
+| D-550 | 2026-12-12 | The queen travels in a luxurious golden carriage pulled by two horses side by side, driven by a guard who remains on the driver's seat while parked. The carriage is parked in the castle courtyard when she is home, and on the street outside the building she visits. She visits only destinations reachable by road and the total travel time stays the same as before, even for a longer road route. The castle has a stable with three stalls, water, hay, saddles and decorative equipment. A third horse remains in the stable when the two carriage horses travel. A new NPC horse keeper has their own staff-quarters room and works with the horses during the day. | User request and clarifications; D-551 clarifies road access and D-552 clarifies migration, route locking and work hours. |
 | D-549 | 2026-12-12 | Telephone calls reuse the in-person conversation behavior, including its pause and close lifecycle. The selectable recipients are living adult residents; children and dead residents cannot be called. | D-547's same-conversation and adult-only requirements, using D-532. |
 | D-548 | 2026-12-12 | Re-enabling immigration starts a new random 30–45-day interval. Adult immigrants' skill may be any existing skill. If no valid house site exists, extend a road or add a side road to create one. Immigrants must arrange and pay for missing workplaces themselves, using their resources; the government does not provide free workplaces. | User clarifications for D-546; road-extension and workplace-construction details remain open. |
 | D-547 | 2026-12-12 | Villages have 3–5 telephone booths on sidewalks depending on size. In walk mode the visitor may use one to converse with an adult as in an in-person conversation; the adult displays a mobile-phone animation. Children have no phones and cannot be called. | User request; availability and clock handling remain open. |

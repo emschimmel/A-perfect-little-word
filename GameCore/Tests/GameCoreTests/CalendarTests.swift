@@ -118,9 +118,11 @@ import Testing
         var w = World(seed: seed)
         w.day = day; w.minute = minute
         for i in 1..<w.people.count { w.people[i].isDead = true }
-        let farm = World.Building(id: w.nextID, name: "Farm", type: .farmPlants, position: GridPoint(x: 8, y: 1))
+        var farm = World.Building(id: w.nextID, name: "Farm", type: .farmPlants, position: GridPoint(x: 8, y: 1))
+        farm.farmStock = 100
         w.buildings.append(farm); w.nextID += 1
         var job = World.Job(kind: .farm, buildingID: farm.id, skill: 1, output: 100)
+        job.farmWorkMinutes = 1
         job.returnMinute = Balance.workStartMinute + 600
         w.people[0].job = job; w.people[0].position = farm.position
         let e = GameEngine(world: w)

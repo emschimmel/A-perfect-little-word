@@ -44,6 +44,46 @@ import Testing
         #expect(try encoder.encode(engine.world) == encoder.encode(restored.world))
     }
 
+    @Test func legacyActiveVisitKeepsItsWalkingProgressAndRemainingStay() throws {
+        let engine = GameEngine(seed: 55)
+        let house = try #require(engine.world.houses.first)
+        let route = try #require(engine.route(engine.world.main.position, house.position))
+        #expect(route.points.count > 2)
+        engine.world.minute = 550
+        engine.world.queenVisitTrip = .init(
+            day: engine.world.day,
+            phase: .outbound,
+            buildingID: house.id,
+            position: route.points[1],
+            journey: .init(purpose: .workplace, points: route.points,
+                           next: 2, remainingOnEdge: 0.4),
+            duration: 45,
+            visitEnd: 590
+        )
+
+        var saved = try #require(JSONSerialization.jsonObject(
+            with: JSONEncoder().encode(engine.world)) as? [String: Any])
+        var savedVisit = try #require(saved["queenVisitTrip"] as? [String: Any])
+        savedVisit.removeValue(forKey: "returnJourney")
+        savedVisit.removeValue(forKey: "usesCarriage")
+        saved["queenVisitTrip"] = savedVisit
+        saved.removeValue(forKey: "castleStable")
+
+        let legacy = try JSONDecoder().decode(
+            World.self, from: JSONSerialization.data(withJSONObject: saved))
+        let restored = GameEngine(world: legacy)
+        let trip = try #require(restored.world.queenVisitTrip)
+        #expect(trip.buildingID == house.id)
+        #expect(trip.phase == .outbound)
+        #expect(trip.usesCarriage == nil)
+        #expect(trip.position == route.points[1])
+        #expect(trip.journey?.points == route.points)
+        #expect(trip.journey?.next == 2)
+        #expect(trip.journey?.remainingOnEdge == 0.4)
+        #expect(trip.visitEnd == 590)
+        #expect(restored.snapshot.castle.carriagePosition == restored.world.main.position)
+    }
+
     @Test func emptyOnArrivalReturnsWithoutVisit() throws {
         let engine = try scheduledVisit()
         let id = try #require(engine.world.queenVisitTrip?.buildingID)

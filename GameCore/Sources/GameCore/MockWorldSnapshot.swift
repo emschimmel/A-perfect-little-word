@@ -2,7 +2,7 @@
 //  MockWorldSnapshot.swift
 //  GameCore
 //
-//  Mock snapshot for contract schemaVersion 26; illustrative village data.
+// Mock snapshot for contract schemaVersion 27; illustrative village data.
 //
 
 import Foundation
@@ -88,10 +88,10 @@ public enum MockWorldSnapshot {
                 CastleHorseView(id: 512, homeStall: 3, location: .stable),
             ], keeper: CastleKeeperView(id: 513, name: "Paardenverzorger", role: .horseGroom,
                 location: .stable, bedroomRoom: .staffQuarters)),
-            appearance: wall)
+            appearance: wall, carriagePosition: StarterLayout.main)
 
         return WorldSnapshot(
-            schemaVersion: 26, villageName: "Wobbleton", queenGoodMood: true, generalRiskLevel: 0, day: 1, dayProgress: 10.0 / 24, isPaused: false, speed: 1,
+            schemaVersion: 27, villageName: "Wobbleton", queenGoodMood: true, generalRiskLevel: 0, day: 1, dayProgress: 10.0 / 24, isPaused: false, speed: 1,
             season: SeasonView(season: .summer, dayInSeason: 1, weather: .sunny, temperatureCelsius: 20,
                                slipChance: 0, hasSnowCover: false, isPondFrozen: false, hasFallenLeaves: false,
                                hasBirdNests: false, hasPondSwimmers: true, babyAnimalBoost: false),

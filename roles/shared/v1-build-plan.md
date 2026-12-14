@@ -12,7 +12,7 @@ effort, playable features or the whole game's completion**.
 
 | Checklist | Completed / total | Completed |
 |-----------|------------------:|----------:|
-| Royal carriage and stable | 1 / 9 | 11.1% |
+| Royal carriage and stable | 2 / 9 | 22.2% |
 | Immigration | 1 / 8 | 12.5% |
 | Telephone booths | 1 / 6 | 16.7% |
 | Walk: requirements and foundations | 2 / 7 | 28.6% |
@@ -25,7 +25,7 @@ effort, playable features or the whole game's completion**.
 | Walk: animal and playground interactions | 2 / 7 | 28.6% |
 | Walk: integration, persistence and acceptance | 0 / 9 | 0.0% |
 | **Walk checklist subtotal** | **8 / 91** | **8.8%** |
-| **All four checklists** | **11 / 114** | **9.6%** |
+| **All four checklists** | **12 / 114** | **10.5%** |
 
 Several items at 0% have substantial partial implementation; see their 🟡
 statuses below. Recorded decisions count as completed checklist items, not as
@@ -50,18 +50,26 @@ launched in this round):**
 
 | # | Priority | Status |
 |---|----------|--------|
-| 1 | Road appearance | Implemented (dark road, tiled sidewalks, joins); 33 automated App tests passed; no visual check |
-| 2 | Carriage | Visual model and isolated road pathfinder only; engine integration agent was cancelled, so no World/queen/snapshot wiring |
-| 2 | Stable | Presentation-only (3 stalls, hay, water, saddles, pitchfork); keeper, staff bedroom and horses open |
+| 1 | Road appearance | Wider sidewalks, streetlights, pedestrian route projection, booths and park-count changes pass the 45-test App suite and release build; integrated-window visual check remains |
+| 2 | Carriage | Queen visits, legacy-trip compatibility, market trips and road routing pass focused GameCore/App tests; running-window checks remain |
+| 2 | Stable | v27 supplies carriage and stable state; snapshot-driven stable and courtyard navigation have focused tests. Keeper hours are decided by D-552; running-window visual check remains. |
 | 3 | Telephone booths | Booths, selection, call lifecycle, outdoor phone pose done; indoor pose and stable placement open |
 | 3 | Immigration | Internal groundwork only; no setting, arrival or UI; timing, blocked sites, road extension and funding need decisions |
 | 4 | Walk mode | Mostly open: third person, jump, swimming, pond recess, school bell, crafting, indoor exits |
 | 5 | Other bugs | Open |
 
-Open test blockers: `RoadVisualTests` used non-public `GridPoint(x:y:)`;
-`RoyalCarriageVisualTests` never ran; GameCore full suite showed 34 failures
-(not re-triaged). The checklist counts above are unchanged because no new item
-is fully verified.
+Open test blocker: a full GameCore run failed with 32 issues across 523 tests.
+All were reproduced on the unmodified HEAD (none come from the carriage work).
+Fixed as stale tests: schema-version expectations (now 27), tests that assumed
+no starter market (the starter village has had one since D-430), the farm
+type draw (D-340) and the farm-stock output. Still red, needing a design
+decision (not changed): `newVillageBuildsFarmWithoutWastingMaterialsOnUnusable
+Houses` (seed 42 builds its first farm on day 45 with 4 deaths) and
+`riskSoaks` (births 50 vs expected 8–28, starvation 43 vs expected 0–24).
+After D-560, the focused
+carriage, market and coop run passed 92 tests; the App suite passed 45 tests
+and Persistence passed 22 tests. The App release build succeeded. No visual
+acceptance is claimed.
 
 ## Save games (update)
 Per the designer, all earlier saved games and backups were deleted from normal
@@ -87,25 +95,28 @@ save roots. Never delete or overwrite the user's games to prepare a review.
 
 - [x] ✅ Record the carriage, road-only eligibility, unchanged total trip time,
   three horses, stable and keeper requirements.
-- [ ] 🟡 D-551 requests more obstacle-free roads and makes the open drawbridge
-  part of the road. Resolve in-progress legacy trips, retargeting and the
-  keeper's precise schedule before changing those simulation rules.
-- [ ] 🟡 Added an isolated deterministic road-cell pathfinder with no
-  corner-cutting; it is not connected to queen journeys. Model building
-  access, visits and markets, unchanged trip times, bridge handling and saves.
-- [ ] ⬜ Extend the engine/UI contract and mock for the stable, horses, keeper
-  and authoritative parked/travelling state; update feasibility and consumers.
-- [ ] 🟡 A gold carriage model with two harnessed horses and a seated guard
-  exists as isolated presentation groundwork; it is not shown in the game yet.
-  Connect it to the actual queen route and retain selection, follow, pause
-  and speed behavior once authoritative carriage state is available.
-- [ ] ⬜ Park it in the castle courtyard or at the actual visited building
-  without duplicating it or inventing the queen's location.
-- [ ] 🟡 A presentation-only stable connects to the kitchen in popup and walk
-  views, with three furnished stalls; it does not fabricate horse or keeper
-  locations. Add the correct horses, keeper and keeper's own staff bedroom.
-- [ ] ⬜ Cover road reachability, timings, bridge, old and new saves, trip
-  transitions, keeper schedule and all castle navigation.
+- [x] ✅ D-551–D-552 settle additional clear roads, the open bridge, legacy
+  active trips, route locking and keeper hours. D-557 settles the courtyard
+  room graph; D-556 settles stall length and stable detail; D-560 settles
+  diagonal carriage-road connectivity.
+- [ ] 🟡 Road-only routing, bridge visits, carriage timing and saved legacy-trip
+  behavior are integrated and focused GameCore tests pass, including the
+  eight-direction road rule (D-560).
+- [ ] 🟡 The v27 snapshot and mock expose stable, horse, keeper and carriage
+  state; App map and courtyard consumers are wired. The App suite, Persistence
+  suite and release build pass; the full GameCore suite remains red with 32
+  issues not yet attributed.
+- [ ] 🟡 The gold carriage, two harnessed horses and seated guard are shown on
+  the map and in the courtyard when home; selection/follow code is connected.
+  Running-window checks for movement, pause, speed and duplicate-free parking
+  remain.
+- [ ] 🟡 The stable connects through the courtyard in popup and walk views.
+  Snapshot-driven horses/keeper, longer stalls, lamps, floor hay and tack
+  details have focused scene tests; verify visually.
+- [ ] 🟡 Cover market trips, road reachability and timing, bridge transitions,
+  legacy and new saves, keeper schedule and all castle navigation. Focused
+  Queen visit, road-routing, market, legacy-trip and room-graph tests pass;
+  remaining coverage and visual checks are open.
 - [ ] ⬜ Build the integrated app and visually verify carriage, parking,
   stable and both languages without touching existing saves.
 

@@ -151,4 +151,78 @@ struct RoadVisualTests {
         snapshot.season.hasSnowCover = true
         #expect(signature(SceneBuilder(snapshot: snapshot, style: .lowPoly).build().rootNode) == normal)
     }
+
+    @Test @MainActor
+    func parkCountIsTheCeilingOfHouseCountDividedByFive() {
+        var snapshot = MockWorldSnapshot.make()
+        snapshot.roads = (20..<80).map { point($0, 0) }
+        snapshot.squareCells = []
+        let templateHouse = snapshot.houses[0]
+        for houseCount in [0, 1, 5, 6, 10, 11, 15, 16] {
+            snapshot.houses = houseCount == 0 ? [] : [templateHouse]
+            while snapshot.houses.count < houseCount {
+                var house = templateHouse
+                house.id = Int64(1_000 + snapshot.houses.count)
+                house.position = point(100 + snapshot.houses.count, 0)
+                snapshot.houses.append(house)
+            }
+            let root = SceneBuilder(snapshot: snapshot, style: .lowPoly).build().rootNode
+            let expected = (houseCount + 4) / 5
+            #expect(root.childNodes.filter { $0.name?.hasPrefix("walkPark:") == true }.count == expected)
+        }
+    }
+
+    @Test @MainActor
+    func sidewalksAreThreeTimesWiderAndLampsScaleWithBuildings() throws {
+        var snapshot = MockWorldSnapshot.make()
+        snapshot.roads = [point(0, 0)]
+        snapshot.squareCells = []
+        let root = SceneBuilder(snapshot: snapshot, style: .lowPoly).build().rootNode
+        let sidewalkWidths = root.childNodes.compactMap { node -> CGFloat? in
+            guard node.name == "sidewalk", let plane = node.geometry as? SCNPlane else { return nil }
+            return plane.width
+        }
+        #expect(sidewalkWidths.contains { abs($0 - 0.39) < 0.001 })
+
+        snapshot.roads = (20..<80).map { point($0, 0) }
+        let booths = Set(TelephoneBoothLayout.positions(in: snapshot))
+        let lamps = StreetLampLayout.positions(in: snapshot)
+        #expect(lamps.count == (snapshot.houses.count + snapshot.buildings.count + 2) / 3)
+        #expect(Set(lamps).count == lamps.count)
+        #expect(Set(lamps).isDisjoint(with: booths))
+        let scene = SceneBuilder(snapshot: snapshot, style: .lowPoly).build().rootNode
+        #expect(scene.childNodes.filter { $0.name == "streetLamp" }.count == lamps.count)
+
+        let previousLampSites = Set(lamps)
+        var extraHouse = snapshot.houses[0]
+        extraHouse.id += 10_000
+        extraHouse.position = point(100, 0)
+        snapshot.houses.append(extraHouse)
+        let expanded = snapshot.houses.count + snapshot.buildings.count
+        let next = StreetLampLayout.positions(
+            in: snapshot
+        )
+        #expect(next.count == (expanded + 2) / 3)
+        #expect(previousLampSites.isSubset(of: Set(next)))
+    }
+
+    @Test
+    func pedestriansPreferClearSidewalksWithoutChangingRouteTiming() {
+        let route = [point(0, 0), point(1, 0), point(2, 0)]
+        let roads = Set(route)
+        let obstructed = SidewalkLocation(road: route[0], offsetX: 0, offsetY: -1)
+        let positions = PedestrianRouteProjection.positions(
+            route: route, roads: roads, fixtures: [obstructed])
+        #expect(positions[0].y > Double(route[0].y))
+        #expect(positions[1].y > Double(route[1].y))
+        #expect(positions[2].y > Double(route[2].y))
+
+        let sample = WorkerRouteInterpolator.sample(
+            positions: positions, progress: 0, stepMinutes: [4, 4], elapsedRealSeconds: 0.4166666667,
+            speed: 1, isPaused: false, isDelayed: false)
+        #expect(abs((sample?.position.x ?? .infinity) -
+            (positions[0].x + (positions[1].x - positions[0].x) * 0.5)) < 0.000001)
+        #expect(abs((sample?.position.y ?? .infinity) -
+            (positions[0].y + (positions[1].y - positions[0].y) * 0.5)) < 0.000001)
+    }
 }

@@ -27,6 +27,7 @@ struct VillageTables: View {
     @State private var workerSort: WorkerSort?
     @State private var coopResult: EngineController.CoopEditResult?
     @State private var addCoopResult: EngineController.AddCoopResult?
+    @State private var removeCoopResult: EngineController.RemoveCoopResult?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -37,6 +38,9 @@ struct VillageTables: View {
                 }
                 .disabled(!controller.canAddChickenCoop)
                 if let addCoopResult, let message = addCoopMessage(addCoopResult) {
+                    Text(message).foregroundStyle(.red)
+                }
+                if let removeCoopResult, let message = removeCoopMessage(removeCoopResult) {
                     Text(message).foregroundStyle(.red)
                 }
             }
@@ -720,6 +724,17 @@ struct VillageTables: View {
                     }
                     .coopCell(widths[1])
                     Spacer(minLength: 0)
+                    if coop.buildingID != snapshot.coops.first?.buildingID {
+                        Button(role: .destructive) {
+                            removeCoopResult = controller.removeChickenCoop(id: coop.buildingID)
+                        } label: {
+                            Image(systemName: "trash")
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(!controller.canRemoveChickenCoop(id: coop.buildingID))
+                        .help(local("Verwijder dit kippenhok en alle kippen en eieren", "Remove this coop and all its chickens and eggs"))
+                        .accessibilityLabel(local("Verwijder kippenhok", "Remove chicken coop"))
+                    }
                     buildingNavigation(id: coop.buildingID).padding(.horizontal, 3)
                 }
                 HStack(alignment: .top, spacing: 0) {
@@ -792,6 +807,29 @@ struct VillageTables: View {
             case .gameOver: return local("Het spel is afgelopen.", "The game is over.")
             case .simulationFailed: return local("De simulatie heeft een fout.", "The simulation has failed.")
             case .noSpace: return local("Er is geen plek voor een kippenhok.", "There is no space for a chicken coop.")
+            case .maximumCoopsReached: return local("Er kunnen maximaal vijf extra kippenhokken worden toegevoegd.", "At most five additional chicken coops can be added.")
+            case .starterCoopCannotBeRemoved: return local("Het eerste kippenhok kan niet worden verwijderd.", "The first chicken coop cannot be removed.")
+            case .coopNotFound: return local("Het kippenhok bestaat niet meer.", "The chicken coop no longer exists.")
+            case .idExhausted: return local("Er zijn geen nieuwe ID's beschikbaar.", "No new IDs are available.")
+            case .nameUnavailable: return local("Er zijn geen unieke namen beschikbaar.", "No unique names are available.")
+            }
+        }
+    }
+
+    private func removeCoopMessage(_ result: EngineController.RemoveCoopResult) -> String? {
+        switch result {
+        case .success: return nil
+        case .unavailable: return local("Kippenhok verwijderen is nu niet beschikbaar.", "Removing a chicken coop is currently unavailable.")
+        case .saveFailed: return local("Het kippenhok is verwijderd, maar opslaan is mislukt.", "The coop was removed, but saving failed.")
+        case .unexpected(let detail): return local("Kippenhok verwijderen mislukt: \(detail)", "Removing a chicken coop failed: \(detail)")
+        case .rejected(let reason):
+            switch reason {
+            case .gameOver: return local("Het spel is afgelopen.", "The game is over.")
+            case .simulationFailed: return local("De simulatie heeft een fout.", "The simulation has failed.")
+            case .noSpace: return local("Er is geen plek voor een kippenhok.", "There is no space for a chicken coop.")
+            case .maximumCoopsReached: return local("Er kunnen maximaal vijf extra kippenhokken worden toegevoegd.", "At most five additional chicken coops can be added.")
+            case .starterCoopCannotBeRemoved: return local("Het eerste kippenhok kan niet worden verwijderd.", "The first chicken coop cannot be removed.")
+            case .coopNotFound: return local("Het kippenhok bestaat niet meer.", "The chicken coop no longer exists.")
             case .idExhausted: return local("Er zijn geen nieuwe ID's beschikbaar.", "No new IDs are available.")
             case .nameUnavailable: return local("Er zijn geen unieke namen beschikbaar.", "No unique names are available.")
             }

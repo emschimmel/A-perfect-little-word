@@ -175,6 +175,9 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         var baselineTime: TimeInterval?
         let speed: Double
         let isPaused: Bool
+        var prefersSidewalk = false
+        var sidewalkRoads: Set<GridPoint> = []
+        var sidewalkFixtures: Set<SidewalkLocation> = []
         var chickenID: ID? = nil
         var chickenLeaderID: ID? = nil
         var chickenRank: Int = 0
@@ -289,11 +292,23 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             camera.position = oldCamera.position
             camera.camera?.orthographicScale = oldCamera.camera?.orthographicScale ?? 9
         }
+        let sidewalkRoads = Set(snapshot.roads)
+        let booths = Set(TelephoneBoothLayout.positions(in: snapshot))
+        let sidewalkFixtures = booths.union(StreetLampLayout.positions(in: snapshot))
         let queenMotion: [(String, RouteMotion)] = snapshot.castle.queenPosition.map { position in
             [("queen", RouteMotion(position: position, route: snapshot.castle.queenRoute ?? [],
                 progress: snapshot.castle.queenRouteProgress ?? 0, stepMinutes: snapshot.castle.queenRouteStepMinutes ?? [],
-                isDelayed: false, baselineTime: nil, speed: snapshot.speed, isPaused: snapshot.isPaused))]
+                isDelayed: false, baselineTime: nil, speed: snapshot.speed, isPaused: snapshot.isPaused,
+                prefersSidewalk: true, sidewalkRoads: sidewalkRoads, sidewalkFixtures: sidewalkFixtures))]
         } ?? []
+        let carriageMotion: [(String, RouteMotion)] = {
+            guard let position = snapshot.castle.carriagePosition,
+                  position != snapshot.castle.position else { return [] }
+            return [("carriage", RouteMotion(position: position, route: snapshot.castle.carriageRoute ?? [],
+                progress: snapshot.castle.carriageRouteProgress ?? 0,
+                stepMinutes: snapshot.castle.carriageRouteStepMinutes ?? [],
+                isDelayed: false, baselineTime: nil, speed: snapshot.speed, isPaused: snapshot.isPaused))]
+        }()
         let birds = snapshot.animals.filter { [.rooster, .hen, .chick].contains($0.kind) && $0.position != nil }
         let minute = Double(snapshot.day) * 1440 + snapshot.dayProgress * 1440
         if let previous = chickenSnapshotMinute, minute < previous {
@@ -333,7 +348,9 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             return ("workerID:\(worker.id)", RouteMotion(position: position, route: worker.route,
                 progress: worker.routeProgress, stepMinutes: worker.routeStepMinutes,
                 isDelayed: worker.isRouteDelayed, baselineTime: nil,
-                speed: snapshot.speed, isPaused: snapshot.isPaused))
+                speed: snapshot.speed, isPaused: snapshot.isPaused,
+                prefersSidewalk: true, sidewalkRoads: sidewalkRoads,
+                sidewalkFixtures: sidewalkFixtures))
         } + snapshot.animals.compactMap { animal in
             guard let position = animal.position else { return nil }
             return ("animalID:\(animal.id)", RouteMotion(position: position, route: animal.route,
@@ -345,7 +362,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                 simulationMinute: minute,
                 chickenOffsetX: chickenOffsets[animal.id]?.0 ?? 0,
                 chickenOffsetZ: chickenOffsets[animal.id]?.1 ?? 0))
-        } + queenMotion)
+        } + queenMotion + carriageMotion)
         BridgePresentation.transfer(from: currentScene, to: newScene, snapshot: snapshot)
         if let currentScene, let previousCamera {
             for child in currentScene.rootNode.childNodes
@@ -454,8 +471,12 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         for (name, motion) in motions {
             guard let node = root.childNode(withName: name, recursively: false) else { continue }
             let route = motion.route.isEmpty ? [motion.position] : motion.route
+            let routePositions = motion.prefersSidewalk
+                ? PedestrianRouteProjection.positions(route: route, roads: motion.sidewalkRoads,
+                                                       fixtures: motion.sidewalkFixtures)
+                : route.map { .init(x: Double($0.x), y: Double($0.y)) }
             guard let sample = WorkerRouteInterpolator.sample(
-                route: route,
+                positions: routePositions,
                 progress: motion.progress,
                 stepMinutes: motion.stepMinutes,
                 elapsedRealSeconds: motion.baselineTime.map { max(0, time - $0) } ?? 0,
@@ -470,14 +491,18 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             }
             let pose = sample.position
             node.position = SCNVector3(Float(pose.x), 0, Float(pose.y))
+            let directionNode = name.hasPrefix("animalID:") ? "animalDirection" :
+                (name == "carriage" ? "carriageDirection" : "villagerDirection")
             if let direction = sample.direction,
-               let model = node.childNode(withName: name.hasPrefix("animalID:") ? "animalDirection" : "villagerDirection", recursively: false) {
+               let model = node.childNode(withName: directionNode, recursively: false) {
                 model.eulerAngles.y = CGFloat(atan2(direction.x, direction.y))
             }
         }
         updateChickens(chickens, root: root, time: time)
-        if isFollowingQueen, let queen = root.childNode(withName: "queen", recursively: false) {
-            centerCamera(x: queen.position.x, z: queen.position.z)
+        if isFollowingQueen,
+           let followed = root.childNode(withName: "carriage", recursively: false)
+                ?? root.childNode(withName: "queen", recursively: false) {
+            centerCamera(x: followed.position.x, z: followed.position.z)
         } else if let id = followID, let worker = root.childNode(withName: "workerID:\(id)", recursively: false) {
             centerCamera(x: worker.position.x, z: worker.position.z)
         }
@@ -606,8 +631,11 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         guard !walking else { isFollowingQueen = false; return }
         isFollowingQueen = enabled
         guard enabled else { return }
-        if let queen = scene?.rootNode.childNode(withName: "queen", recursively: false) {
-            centerCamera(x: queen.position.x, z: queen.position.z)
+        if let followed = scene?.rootNode.childNode(withName: "carriage", recursively: false)
+            ?? scene?.rootNode.childNode(withName: "queen", recursively: false) {
+            centerCamera(x: followed.position.x, z: followed.position.z)
+        } else if let position = snapshot.castle.carriagePosition {
+            centerCamera(x: CGFloat(position.x), z: CGFloat(position.y))
         } else if let point = QueenNavigationDestination.mapPosition(in: snapshot) {
             centerCamera(x: CGFloat(point.x), z: CGFloat(point.y))
         }
@@ -981,7 +1009,12 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             }
             if event.keyCode == 49 {
                 if !event.isARepeat {
-                    if WalkFeatureAvailability.jump {
+                    if let seat = parkSeat {
+                        parkSeat = nil
+                        walkYaw = seat.yaw
+                        walkPitch = seat.pitch
+                        applyWalkCamera()
+                    } else if WalkFeatureAvailability.jump {
                         startWalkJump()
                     } else {
                         walkState?.showNotice("Springen geblokkeerd: ondergrond en botsingen nog niet gereed. / Jumping blocked: terrain and collision are not ready.")
@@ -1372,9 +1405,25 @@ struct WorkerRouteInterpolator {
         isDelayed: Bool,
         maximumElapsedMinutes: Double? = nil
     ) -> Sample? {
-        guard let first = route.first else { return nil }
-        guard route.count > 1 else {
-            return Sample(position: Position(x: Double(first.x), y: Double(first.y)), direction: nil)
+        sample(positions: route.map { Position(x: Double($0.x), y: Double($0.y)) },
+               progress: progress, stepMinutes: stepMinutes,
+               elapsedRealSeconds: elapsedRealSeconds, speed: speed, isPaused: isPaused,
+               isDelayed: isDelayed, maximumElapsedMinutes: maximumElapsedMinutes)
+    }
+
+    static func sample(
+        positions: [Position],
+        progress: Double,
+        stepMinutes: [Double],
+        elapsedRealSeconds: Double,
+        speed: Double,
+        isPaused: Bool,
+        isDelayed: Bool,
+        maximumElapsedMinutes: Double? = nil
+    ) -> Sample? {
+        guard let first = positions.first else { return nil }
+        guard positions.count > 1 else {
+            return Sample(position: first, direction: nil)
         }
 
         var segmentProgress = progress.isFinite ? min(1, max(0, progress)) : 0
@@ -1388,9 +1437,9 @@ struct WorkerRouteInterpolator {
             remaining = min(remaining, max(0, maximumElapsedMinutes))
         }
 
-        while current < route.count - 1 {
-            let start = route[current]
-            let end = route[current + 1]
+        while current < positions.count - 1 {
+            let start = positions[current]
+            let end = positions[current + 1]
             guard current < stepMinutes.count,
                   stepMinutes[current].isFinite, stepMinutes[current] > 0 else {
                 return sample(start, end, fraction: segmentProgress)
@@ -1400,7 +1449,7 @@ struct WorkerRouteInterpolator {
                 remaining -= needed
                 current += 1
                 segmentProgress = 0
-                if current == route.count - 1 {
+                if current == positions.count - 1 {
                     return sample(start, end, fraction: 1)
                 }
             } else {
@@ -1408,15 +1457,14 @@ struct WorkerRouteInterpolator {
                 return sample(start, end, fraction: segmentProgress)
             }
         }
-        let destination = route[route.count - 1]
-        return Sample(position: Position(x: Double(destination.x), y: Double(destination.y)), direction: nil)
+        return Sample(position: positions[positions.count - 1], direction: nil)
     }
 
-    private static func sample(_ start: GridPoint, _ end: GridPoint, fraction: Double) -> Sample {
-        let dx = Double(end.x) - Double(start.x)
-        let dy = Double(end.y) - Double(start.y)
-        return Sample(position: Position(x: Double(start.x) + fraction * dx,
-                                         y: Double(start.y) + fraction * dy),
+    private static func sample(_ start: Position, _ end: Position, fraction: Double) -> Sample {
+        let dx = end.x - start.x
+        let dy = end.y - start.y
+        return Sample(position: Position(x: start.x + fraction * dx,
+                                         y: start.y + fraction * dy),
                       direction: dx == 0 && dy == 0 ? nil : Position(x: dx, y: dy))
     }
 }

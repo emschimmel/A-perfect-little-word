@@ -274,7 +274,8 @@ extension GameEngine {
         let choices = (world.marketDays ?? []).filter { $0.queenArrival != nil }
         let first = choices.count == 1 ? choices.first : choices.randomElement(using: &world.rng)
         world.queenMarketTrip = .init(day: world.day, phase: first == nil ? .done : .planned,
-                                      marketID: first?.buildingID, position: world.main.position)
+                                      marketID: first?.buildingID, position: world.main.position,
+                                      usesCarriage: true)
     }
 
     private func prepareMarketDay(at market: World.Building) {

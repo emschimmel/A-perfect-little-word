@@ -53,7 +53,7 @@ import Testing
 
     @Test func fullMapAndOtherErrorsLeaveWorldUnchanged() throws {
         let e = GameEngine(seed: 42)
-        while e.world.newBuildingPosition() != nil {
+        while e.world.newBuildingPosition() != nil && e.world.coops.count < Balance.maximumChickenCoopCount {
             _ = try e.addChickenCoop()
         }
         func reject(_ expected: ChickenCoopActionError) throws {
@@ -67,7 +67,7 @@ import Testing
             }
             #expect(try encoded(e.world) == before)
         }
-        try reject(.noSpace)
+        try reject(.maximumCoopsReached)
         e.world.gameOver = true
         try reject(.gameOver)
         e.world.gameOver = false
@@ -80,6 +80,48 @@ import Testing
         #expect(!exhausted.canAddChickenCoop())
         #expect(throws: ChickenCoopActionError.idExhausted) { try exhausted.addChickenCoop() }
         #expect(try encoded(exhausted.world) == before)
+    }
+
+    @Test func fiveAdditionalCoopsCanBeRemovedButStarterCannot() throws {
+        let engine = GameEngine(seed: 7)
+        let starterID = try #require(engine.world.coops.first?.buildingID)
+        let beforeStarterRemoval = try encoded(engine.world)
+        #expect(!engine.canRemoveChickenCoop(id: starterID))
+        #expect(throws: ChickenCoopActionError.starterCoopCannotBeRemoved) {
+            try engine.removeChickenCoop(id: starterID)
+        }
+        #expect(try encoded(engine.world) == beforeStarterRemoval)
+
+        var addedIDs: [ID] = []
+        for _ in 0..<5 { addedIDs.append(try engine.addChickenCoop()) }
+        #expect(engine.world.coops.count == Balance.maximumChickenCoopCount)
+        #expect(!engine.canAddChickenCoop())
+        let beforeSixth = try encoded(engine.world)
+        #expect(throws: ChickenCoopActionError.maximumCoopsReached) { try engine.addChickenCoop() }
+        #expect(try encoded(engine.world) == beforeSixth)
+
+        let removedID = addedIDs[0]
+        guard let coopIndex = engine.world.coops.firstIndex(where: { $0.buildingID == removedID }),
+              let motherID = engine.world.coops[coopIndex].animals.first(where: { $0.kind == .hen })?.id else {
+            Issue.record("Expected an added coop with a hen")
+            return
+        }
+        let eggID = engine.world.nextID
+        engine.world.nextID += 1
+        engine.world.coops[coopIndex].eggs.append(.init(id: eggID, motherID: motherID))
+        #expect(engine.canRemoveChickenCoop(id: removedID))
+        try engine.removeChickenCoop(id: removedID)
+        #expect(!engine.world.coops.contains { $0.buildingID == removedID })
+        #expect(!engine.world.buildings.contains { $0.id == removedID })
+        #expect(engine.world.events.last?.kind == .coopLifecycle)
+        #expect(engine.world.events.last?.facts.contains { $0.key == "animalsRemoved" && $0.number == 4 } == true)
+        #expect(engine.world.events.last?.facts.contains { $0.key == "eggsRemoved" && $0.number == 1 } == true)
+        #expect(engine.canAddChickenCoop())
+
+        let saved = try encoded(engine.world)
+        let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: saved))
+        #expect(try encoded(restored.world) == saved)
+        #expect(!restored.world.coops.contains { $0.buildingID == removedID })
     }
 
     @Test func scheduledHensAndVisitsSurviveSaveAndContinueMidDay() throws {

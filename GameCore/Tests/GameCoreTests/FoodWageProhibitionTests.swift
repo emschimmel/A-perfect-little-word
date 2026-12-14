@@ -446,6 +446,8 @@ import Testing
 
     @Test func preChoicePriorityKeepsOnlyFundableProposedProfession() throws {
         var world = World(seed: 77)
+        world.buildings.removeAll { $0.type == .market }
+        world.firstMarketBuilt = false
         world.minute = Balance.breakfastMinute
         world.strictness = .extremelyStrict
         world.houses[0].food = 100

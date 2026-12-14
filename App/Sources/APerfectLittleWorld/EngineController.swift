@@ -391,7 +391,17 @@ final class EngineController: ObservableObject {
         case unexpected(String)
     }
 
-    var canAddChickenCoop: Bool { canEditGame }
+    enum RemoveCoopResult {
+        case success, unavailable, saveFailed
+        case rejected(ChickenCoopActionError)
+        case unexpected(String)
+    }
+
+    var canAddChickenCoop: Bool { canEditGame && (engine?.canAddChickenCoop() ?? false) }
+
+    func canRemoveChickenCoop(id: ID) -> Bool {
+        canEditGame && (engine?.canRemoveChickenCoop(id: id) ?? false)
+    }
 
     func addChickenCoop() -> AddCoopResult {
         guard canEditGame, let engine else { return .unavailable }
@@ -399,6 +409,23 @@ final class EngineController: ObservableObject {
         guard canEditGame else { return .unavailable }
         do {
             _ = try engine.addChickenCoop()
+        } catch let error as ChickenCoopActionError {
+            return .rejected(error)
+        } catch {
+            return .unexpected(error.localizedDescription)
+        }
+        snapshot = engine.snapshot
+        ingest(snapshot.newEvents)
+        publishState()
+        return saveGame() ? .success : .saveFailed
+    }
+
+    func removeChickenCoop(id: ID) -> RemoveCoopResult {
+        guard canEditGame, let engine else { return .unavailable }
+        tick()
+        guard canEditGame else { return .unavailable }
+        do {
+            try engine.removeChickenCoop(id: id)
         } catch let error as ChickenCoopActionError {
             return .rejected(error)
         } catch {

@@ -87,8 +87,8 @@ struct TelephonePlacementTests {
         let positions = TelephoneBoothLayout.positions(in: snapshot)
         #expect(!positions.isEmpty)
         for booth in positions {
-            let x = Double(booth.road.x - castle.x) + Double(booth.offsetX) * 0.435
-            let y = Double(booth.road.y - castle.y) + Double(booth.offsetY) * 0.435
+            let x = Double(booth.road.x - castle.x) + Double(booth.offsetX) * PedestrianRouteProjection.sidewalkOffset
+            let y = Double(booth.road.y - castle.y) + Double(booth.offsetY) * PedestrianRouteProjection.sidewalkOffset
             #expect(abs(x + 12) > 3.265 || abs(y - 12) > 1.965)
             #expect(abs(x - 10) > 1.565 || abs(y - 7) > 1.365)
             #expect(!snapshot.squareCells.contains(booth.road))
@@ -111,8 +111,10 @@ struct TelephonePlacementTests {
             #expect(node != nil)
             #expect(TelephoneBoothLayout.position(named: name, in: snapshot) == booth)
             if let node {
-                #expect(abs(node.position.x - (CGFloat(booth.road.x) + CGFloat(booth.offsetX) * 0.435)) < 0.0001)
-                #expect(abs(node.position.z - (CGFloat(booth.road.y) + CGFloat(booth.offsetY) * 0.435)) < 0.0001)
+                #expect(abs(node.position.x - (CGFloat(booth.road.x) + CGFloat(booth.offsetX) *
+                    CGFloat(PedestrianRouteProjection.sidewalkOffset))) < 0.0001)
+                #expect(abs(node.position.z - (CGFloat(booth.road.y) + CGFloat(booth.offsetY) *
+                    CGFloat(PedestrianRouteProjection.sidewalkOffset))) < 0.0001)
                 #expect(!collision.allows(x: node.position.x, z: node.position.z))
             }
         }

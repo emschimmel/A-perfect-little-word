@@ -1,6 +1,6 @@
 # World / map layout
 
-Status: `Decided` (D-381, D-406). Discovery mechanics remain in
+Status: `Decided` (D-381, D-406, D-553, D-558, D-559). Discovery mechanics remain in
 [gathering-discovery.md](gathering-discovery.md) (D-66).
 
 ## Purpose
@@ -19,6 +19,15 @@ Define what the map represents and which map behaviors are visual vs gameplay.
   Road-to-road travel takes 0.75 times normal travel time (D-370/D-392).
 - D-545: new games have longer roads and side streets; existing saved villages
   retain their saved road layout. Road additions must not cover occupied cells.
+- D-553: show exactly `ceil(number of houses / 5)` parks. Do not fill every
+  available map place with a park; park placement is presentation-only.
+- D-558: retain streetlights for illumination, with one lamp per three
+  buildings along a street, on either side. Building placement must not remove
+  a lamp to make room.
+- D-559: sidewalks are three times their previous width. Streetlights and
+  telephone booths stand on sidewalks. Pedestrians prefer sidewalks and go
+  around those fixtures rather than through them; animals do not use pedestrian
+  routing.
 - D-547/D-549: place 3–5 telephone booths along sidewalks according to village
   size. In walk mode a booth permits a conversation with a living adult resident
   using the existing in-person conversation pause and close lifecycle; the

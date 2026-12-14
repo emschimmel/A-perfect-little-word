@@ -5,6 +5,8 @@ This is a specification, not an implemented feature.
 
 ## Clock and controls
 
+- In walk mode, Space leaves a bench when the visitor is seated; otherwise it
+  requests a jump (D-555).
 - One in-game day is 24 clock hours and takes five real minutes at 1×. Clock
   progression is linear: 4.8 in-game minutes per real second at 1×. Day 1 of
   a new game starts at 00:00; at each next 00:00 the day number increases

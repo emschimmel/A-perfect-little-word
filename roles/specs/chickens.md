@@ -2,7 +2,8 @@
 
 Status: D-55/D-83 partially confirmed; D-351/D-352 simplify v1 (no owner, no
 chicken death, eggs do not expire, broody hen hatches eggs, everyone can
-collect, random timing, village-center placement). D-521 changes capacity.
+collect, random timing, village-center placement). D-521 changes capacity;
+D-554 confirms extra-coop limits and removal.
 
 ## Animals and capacity
 - There is no coop owner (D-351).
@@ -56,6 +57,9 @@ collect, random timing, village-center placement). D-521 changes capacity.
 - The player may add an extra coop immediately and for free from the coop tab.
   It starts with one rooster and three hens and uses the existing seeded
   placement rule for new buildings (D-499).
+- The starter coop cannot be removed. The player may add up to five extra
+  coops, for a maximum of six total. Removing an extra coop removes that coop,
+  its chickens and its eggs (D-554).
 
 ## Mockup interior (presentation only)
 - D-511: a group follows its leader without birds overlapping. A hen wanting
@@ -81,7 +85,7 @@ collect, random timing, village-center placement). D-521 changes capacity.
   present mother hen when adding a chick. Removing a hen leaves her chicks in
   the coop and releases her brooded egg; existing hatched-family relationships
   remain historical. Brooding and hatching are not blocked by bird counts or
-  manual additions (D-521). Removing a coop remains mockup-only.
+  manual additions (D-521).
 - Orphan chicks join the nearest hen even if her group then exceeds three; if
   no hen exists, they form groups with each other, up to three (D-496).
 

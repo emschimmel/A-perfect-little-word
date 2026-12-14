@@ -27,6 +27,6 @@ import Testing
         #expect(engine.workplaceProductShortage(.farm))
         let project = try #require(engine.prepareConstruction(for: engine.world.people[0]))
         #expect(project.isNew)
-        #expect(project.building.type == .farmPlants)
+        #expect([.farmPlants, .farmAnimals].contains(project.building.type)) // farm type is drawn (D-340)
     }
 }

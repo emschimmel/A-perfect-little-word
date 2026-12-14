@@ -126,6 +126,8 @@ import Testing
     }
     @Test func allocationWaitsForWorkplaceAndTeacherHasPriority() {
         var w = World(seed: 77)
+        w.buildings.removeAll { $0.type == .market }
+        w.firstMarketBuilt = false
         w.people[1].kind = .child
         w.people[1].skills = [.init(skill: .farming, level: 2)]
         w.houses[0].tools = [.pencil]
@@ -223,6 +225,8 @@ import Testing
     }
     @Test func craftspersonProducesNeededTools() {
         var w = World(seed: 5)
+        w.buildings.removeAll { $0.type == .market }
+        w.firstMarketBuilt = false
         w.firstMarketEligibleDay = nil
         w.buildings = [World.Building(id: w.nextID, name: "Forge", type: .forge, position: GridPoint(x: 4, y: 1))]
         w.nextID += 1
@@ -236,6 +240,8 @@ import Testing
 
     @Test func craftspersonPrioritizesAnotherWorkersActualWorkTool() throws {
         var w = World(seed: 5)
+        w.buildings.removeAll { $0.type == .market }
+        w.firstMarketBuilt = false
         w.firstMarketEligibleDay = nil
         let forge = World.Building(id: w.nextID, name: "Forge", type: .forge, position: GridPoint(x: 4, y: 1))
         w.nextID += 1

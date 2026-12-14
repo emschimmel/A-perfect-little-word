@@ -1,12 +1,6 @@
 import GameCore
 import Foundation
 
-struct TelephoneBoothPosition: Equatable {
-    let road: GridPoint
-    let offsetX: Int
-    let offsetY: Int
-}
-
 enum TelephoneBoothLayout {
     // Stable across processes (unlike Swift's randomized Hasher). This ranks
     // road cells independently of their position in the snapshot arrays.
@@ -25,8 +19,8 @@ enum TelephoneBoothLayout {
     /// a booth cannot appear inside them or jump when the weather changes.
     private static func avoidsFixedScenery(road: GridPoint, dx: Int, dy: Int,
                                            castle: GridPoint) -> Bool {
-        let x = Double(road.x) + Double(dx) * 0.435 - Double(castle.x)
-        let y = Double(road.y) + Double(dy) * 0.435 - Double(castle.y)
+        let x = Double(road.x) + Double(dx) * PedestrianRouteProjection.sidewalkOffset - Double(castle.x)
+        let y = Double(road.y) + Double(dy) * PedestrianRouteProjection.sidewalkOffset - Double(castle.y)
         let halfWidth = 0.065
         let intersectsPond = abs(x + 12) <= 3.2 + halfWidth &&
                              abs(y - 12) <= 1.9 + halfWidth
@@ -45,7 +39,9 @@ enum TelephoneBoothLayout {
         let roads = Set(snapshot.roads)
         let squares = Set(snapshot.squareCells)
         let occupied = Set(snapshot.houses.map(\.position) + snapshot.buildings.map(\.position) +
+                           snapshot.gatherables.map(\.position) +
                            [snapshot.castle.position])
+        let lamps = Set(StreetLampLayout.positions(in: snapshot))
         let ordered = roads.sorted {
             let a = priority($0), b = priority($1)
             if a != b { return a < b }
@@ -61,6 +57,7 @@ enum TelephoneBoothLayout {
                 adjacent.x += x
                 adjacent.y += y
                 if !roads.contains(adjacent) && !occupied.contains(adjacent) &&
+                    !lamps.contains(.init(road: road, offsetX: x, offsetY: y)) &&
                     avoidsFixedScenery(road: road, dx: x, dy: y, castle: snapshot.castle.position) {
                     return TelephoneBoothPosition(road: road, offsetX: x, offsetY: y)
                 }

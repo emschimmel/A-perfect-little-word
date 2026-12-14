@@ -27,8 +27,10 @@ struct MapVisualChecks {
                 guard let booth = booths.first(where: { $0.name == name }) else {
                     preconditionFailure("missing telephone booth \(name)")
                 }
-                let x = CGFloat(position.road.x) + CGFloat(position.offsetX) * 0.435
-                let z = CGFloat(position.road.y) + CGFloat(position.offsetY) * 0.435
+                let x = CGFloat(position.road.x) + CGFloat(position.offsetX) *
+                    CGFloat(PedestrianRouteProjection.sidewalkOffset)
+                let z = CGFloat(position.road.y) + CGFloat(position.offsetY) *
+                    CGFloat(PedestrianRouteProjection.sidewalkOffset)
                 precondition(abs(booth.position.x - x) < 0.0001)
                 precondition(abs(booth.position.z - z) < 0.0001)
                 precondition(!booth.childNodes.isEmpty)
