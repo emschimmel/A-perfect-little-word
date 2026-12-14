@@ -4,7 +4,7 @@ import Foundation
 
 @Suite struct GameStoreTests {
     func tmp() -> URL {
-        URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("Persistence/.store-test-\(UUID().uuidString)")
+        FileManager.default.temporaryDirectory.appendingPathComponent("Persistence-store-test-\(UUID().uuidString)")
     }
     let sample = SavedGame(day: 42, minuteOfDay: 615, rngSeed: UInt64.max, rngState: 99,
                            isPaused: true, speed: 2, worldJSON: Data("{\"a\":1}".utf8))
@@ -98,7 +98,7 @@ import Foundation
         #expect(loaded.day == 8)
         #expect(loaded.minuteOfDay == 120)
         #expect(loaded.pendingMinutes == 0)
-        #expect(try database.query("SELECT version FROM schema_version").first?.first == .int(3))
+        #expect(try database.query("SELECT version FROM schema_version").first?.first == .int(4))
         #expect(try migrated.events().events.isEmpty)
     }
 
@@ -164,7 +164,7 @@ import Foundation
     }
 
 
-    @Test func v2SaveMigratesToV3WithIndexedSummary() throws {
+    @Test func v2SaveMigratesToV4WithIndexedSummary() throws {
         let root = tmp(); defer { try? FileManager.default.removeItem(at: root) }
         let dir = root.appendingPathComponent("legacy-v2")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -196,7 +196,7 @@ import Foundation
         #expect(index.season.isEmpty)
         #expect(!index.isGameOver)
         #expect(index.lastPlayedAt == ISO8601DateFormatter().date(from: "2026-01-02T03:04:05Z"))
-        #expect(try database.query("SELECT version FROM schema_version").first?.first == .int(3))
+        #expect(try database.query("SELECT version FROM schema_version").first?.first == .int(4))
         let backups = try FileManager.default.contentsOfDirectory(atPath: store.backupsURL.path)
         let migration = try #require(backups.first { $0.hasPrefix("migration-") })
         let beforeMigration = try SQLiteDatabase(path: store.backupsURL.appendingPathComponent(migration).path,
@@ -451,6 +451,88 @@ import Foundation
         let store = try GameStore(folder: dir)
         try store.save(game, summary: GameSummaryData(villageName: "JSON", population: 1, season: "summer"))
         #expect(try GameStore(folder: dir).load().worldJSON == currentPayload)
+    }
+
+    @Test func walkAroundProfileAndActiveVisitorStateSurviveSaveReloadAndBackup() throws {
+        let root = tmp(); defer { try? FileManager.default.removeItem(at: root) }
+        let first = try GameStore.createGame(in: root, name: "First")
+        let second = try GameStore.createGame(in: root, name: "Second")
+        let firstFolder = root.appendingPathComponent(first.id)
+        let firstStore = try GameStore(folder: firstFolder)
+        let secondStore = try GameStore(folder: root.appendingPathComponent(second.id))
+        let profile = VisitorProfile(name: "Robin", sex: "male", skin: "dark", hair: "red", clothes: "green")
+        let gatheringWorld = Data("""
+        {
+          "visitorInventory":[{"id":91,"kind":"wood"},{"id":92,"kind":"nails"}],
+          "visitorAction":{"gathering":{"objectID":17,"kind":"tree","remainingMilliseconds":8400}}
+        }
+        """.utf8)
+        let saved = SavedGame(day: 8, minuteOfDay: 435, rngSeed: 18, rngState: 29,
+                              isPaused: true, speed: 5, worldJSON: gatheringWorld, pendingMinutes: 0.25)
+        try firstStore.save(saved, summary: summary, visitorProfile: profile)
+
+        let reopened = try GameStore(folder: firstFolder)
+        #expect(try reopened.load() == saved)
+        #expect(try reopened.visitorProfile() == profile)
+        #expect(try secondStore.visitorProfile() == VisitorProfile.defaults)
+        try secondStore.saveVisitorProfile(profile)
+        #expect(try secondStore.visitorProfile() == profile)
+
+        let craftingWorld = Data("""
+        {
+          "visitorInventory":[{"id":91,"kind":"wood"},{"id":92,"kind":"nails"}],
+          "visitorAction":{"crafting":{"buildingID":4,"product":"woodDecoration",
+            "buildingLevel":4,"castleLevel":6,"elapsedWorkMinutes":275,
+            "producedQuantity":2,"reservedInputs":[{"id":93,"kind":"wood"}]}}
+        }
+        """.utf8)
+        var craftingSave = saved
+        craftingSave.minuteOfDay = 500
+        craftingSave.worldJSON = craftingWorld
+        try reopened.save(craftingSave, summary: summary, visitorProfile: profile)
+        try reopened.makeBackup(for: craftingSave, summary: summary)
+        #expect(try GameStore(folder: firstFolder).load() == craftingSave)
+
+        let backup = try #require(reopened.latestBackup())
+        let recoveredFolder = root.appendingPathComponent("recovered", isDirectory: true)
+        try FileManager.default.createDirectory(at: recoveredFolder, withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: backup, to: recoveredFolder.appendingPathComponent("game.sqlite"))
+        let recovered = try GameStore(folder: recoveredFolder)
+        #expect(try recovered.load() == craftingSave)
+        #expect(try recovered.visitorProfile() == profile)
+    }
+
+    @Test func v3SaveMigratesToV4WithDefaultVisitorProfileWithoutChangingWorld() throws {
+        let dir = tmp(); defer { try? FileManager.default.removeItem(at: dir) }
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let database = try SQLiteDatabase(path: dir.appendingPathComponent("game.sqlite").path)
+        try database.execute("CREATE TABLE schema_version(version INTEGER NOT NULL)")
+        try database.execute("INSERT INTO schema_version(version) VALUES (3)")
+        try database.execute("""
+        CREATE TABLE game(id INTEGER PRIMARY KEY CHECK(id = 1), day INTEGER NOT NULL,
+          minute_of_day INTEGER NOT NULL, rng_seed INTEGER NOT NULL, rng_state INTEGER NOT NULL,
+          is_paused INTEGER NOT NULL, speed REAL NOT NULL, world_json BLOB NOT NULL,
+          saved_at TEXT NOT NULL, pending_minutes REAL NOT NULL DEFAULT 0)
+        """)
+        let world = Data(#"{"visitorInventory":[],"visitorAction":{"gathering":{"remainingMilliseconds":3000}}}"#.utf8)
+        try database.execute("INSERT INTO game VALUES (1, 5, 222, 11, 12, 0, 1, ?, '2026-01-03T00:00:00.000000Z', 0)",
+                             [.blob(world)])
+        try database.execute("""
+        CREATE TABLE game_metadata(id INTEGER PRIMARY KEY CHECK(id = 1), game_id TEXT NOT NULL,
+          name TEXT NOT NULL, village_name TEXT NOT NULL, day INTEGER NOT NULL, population INTEGER NOT NULL,
+          season TEXT NOT NULL, is_game_over INTEGER NOT NULL, created_at TEXT NOT NULL, last_played_at TEXT NOT NULL)
+        """)
+        try database.execute("INSERT INTO game_metadata VALUES (1, 'legacy', 'Legacy', 'Legacy', 5, 4, 'summer', 0, '2026-01-01T00:00:00.000000Z', '2026-01-03T00:00:00.000000Z')")
+
+        let store = try GameStore(folder: dir, backupBeforeMigration: true)
+        #expect(try store.load().worldJSON == world)
+        #expect(try store.visitorProfile() == VisitorProfile.defaults)
+        #expect(try database.query("SELECT version FROM schema_version").first?.first == .int(4))
+        let migration = try #require(try FileManager.default.contentsOfDirectory(atPath: store.backupsURL.path)
+            .first { $0.hasPrefix("migration-") })
+        let beforeMigration = try SQLiteDatabase(path: store.backupsURL.appendingPathComponent(migration).path,
+                                                 readOnly: true, immutable: true)
+        #expect(try beforeMigration.query("SELECT version FROM schema_version").first?.first == .int(3))
     }
 
 

@@ -56,6 +56,20 @@ struct WalkVisitorSettings: View {
                            "The name cannot be empty or exceed 20 characters."))
                     .foregroundStyle(.red)
             }
+            HStack(spacing: 12) {
+                visitorPreview
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(local("Voorbeeld van je bezoeker", "Visitor appearance preview"))
+                        .font(.subheadline.weight(.semibold))
+                    Text("\(preferences.visitorName) · \(visitorAppearanceSummary)")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .padding(8)
+            .background(Color(nsColor: Palette.color("#f1f0eb")).opacity(0.65),
+                        in: RoundedRectangle(cornerRadius: 10))
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("\(local("Voorbeeldweergave bezoeker", "Visitor preview")): \(visitorAppearanceSummary)")
             HStack {
                 Text(local("Perspectief", "Perspective"))
                 if WalkFeatureAvailability.thirdPerson {
@@ -115,5 +129,53 @@ struct WalkVisitorSettings: View {
         }
         .onAppear { draftName = preferences.visitorName }
         .onChange(of: preferences.visitorName) { _, value in draftName = value }
+    }
+
+    private var visitorAppearanceSummary: String {
+        let sex = preferences.visitorSex == .female
+            ? local("vrouw", "female") : local("man", "male")
+        let dutchHairNames = ["blond": "blond", "brown": "bruin", "black": "zwart",
+                              "red": "rood", "grey": "grijs"]
+        let englishHairNames = ["blond": "blond", "brown": "brown", "black": "black",
+                                "red": "red", "grey": "grey"]
+        let hair = local(dutchHairNames[preferences.visitorHair.rawValue] ?? "bruin",
+                         englishHairNames[preferences.visitorHair.rawValue] ?? "brown")
+        return "\(sex), \(hair)"
+    }
+
+    private var visitorPreview: some View {
+        let appearance = preferences.walkInteractionAppearance
+        let skin = Color(nsColor: appearance.skin)
+        let clothes = Color(nsColor: appearance.clothes)
+        let hair = Color(nsColor: Palette.color(preferences.visitorHair.hex))
+        let longHair = preferences.visitorSex == .female
+        return ZStack(alignment: .top) {
+            RoundedRectangle(cornerRadius: 8)
+                .fill(Color(nsColor: Palette.color("#e8e4dc")))
+            VStack(spacing: 0) {
+                ZStack(alignment: .top) {
+                    if longHair {
+                        RoundedRectangle(cornerRadius: 12).fill(hair)
+                            .frame(width: 31, height: 36)
+                            .offset(y: 2)
+                    }
+                    Circle().fill(skin).frame(width: 25, height: 25).padding(.top, 5)
+                    Capsule().fill(hair).frame(width: 26, height: 9).padding(.top, 3)
+                }
+                .frame(height: 37)
+                RoundedRectangle(cornerRadius: 8).fill(clothes)
+                    .frame(width: 39, height: 35)
+                HStack(spacing: 4) {
+                    Capsule().fill(Color(nsColor: Palette.color("#554d4c")))
+                        .frame(width: 8, height: 14)
+                    Capsule().fill(Color(nsColor: Palette.color("#554d4c")))
+                        .frame(width: 8, height: 14)
+                }
+                .padding(.top, 2)
+            }
+            .padding(.top, 5)
+        }
+        .frame(width: 62, height: 82)
+        .accessibilityHidden(true)
     }
 }

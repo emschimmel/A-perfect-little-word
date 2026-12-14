@@ -1,6 +1,7 @@
 import Foundation
 import Combine
 import GameCore
+import Persistence
 
 @MainActor
 final class Preferences: ObservableObject {
@@ -12,10 +13,10 @@ final class Preferences: ObservableObject {
     private let defaults: UserDefaults
     @Published var language: Language { didSet { defaults.set(language.rawValue, forKey: "language") } }
     @Published private(set) var visitorName: String
-    @Published var visitorSex: VisitorSex { didSet { saveVisitorProfile() } }
-    @Published var visitorSkin: VisitorSkin { didSet { saveVisitorProfile() } }
-    @Published var visitorHair: VisitorHair { didSet { saveVisitorProfile() } }
-    @Published var visitorClothes: VisitorClothes { didSet { saveVisitorProfile() } }
+    @Published var visitorSex: VisitorSex { didSet { persistVisitorProfileChange() } }
+    @Published var visitorSkin: VisitorSkin { didSet { persistVisitorProfileChange() } }
+    @Published var visitorHair: VisitorHair { didSet { persistVisitorProfileChange() } }
+    @Published var visitorClothes: VisitorClothes { didSet { persistVisitorProfileChange() } }
     @Published var walkPerspective: WalkPerspective {
         didSet {
             guard oldValue != walkPerspective else { return }
@@ -26,6 +27,8 @@ final class Preferences: ObservableObject {
     private var perspectiveObserver: NSObjectProtocol?
     private var visitorGameID: String?
     private var loadingVisitorProfile = false
+    var onVisitorProfileChange: ((Persistence.VisitorProfile) -> Bool)?
+    @Published private(set) var visitorProfileSaveError: String?
     @Published var localDialogueEnabled: Bool {
         didSet { defaults.set(localDialogueEnabled, forKey: "localDialogueEnabled") }
     }
@@ -37,6 +40,11 @@ final class Preferences: ObservableObject {
     }
     @Published var localDialogueDiagnostic = ""
     var nameLanguage: NameLanguage { language == .nl ? .dutch : .english }
+    var visitorProfile: Persistence.VisitorProfile {
+        Persistence.VisitorProfile(name: visitorName, sex: visitorSex.rawValue,
+                                   skin: visitorSkin.rawValue, hair: visitorHair.rawValue,
+                                   clothes: visitorClothes.rawValue)
+    }
     @Published private(set) var disabled: Set<String>
     @Published private(set) var overrides: [String: String]
 
@@ -105,8 +113,57 @@ final class Preferences: ObservableObject {
     func setVisitorName(_ name: String) -> Bool {
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, name.count <= 20 else { return false }
         visitorName = name
-        saveVisitorProfile()
+        persistVisitorProfileChange()
         return true
+    }
+
+    /// Applies the canonical profile loaded from this game's SQLite store.
+    /// Loading must not write it back through the change callback.
+    func applyVisitorProfile(_ profile: Persistence.VisitorProfile, gameID: String) {
+        loadingVisitorProfile = true
+        visitorGameID = gameID
+        visitorName = profile.name
+        visitorSex = VisitorSex(rawValue: profile.sex) ?? .female
+        visitorSkin = VisitorSkin(rawValue: profile.skin) ?? .medium
+        visitorHair = VisitorHair(rawValue: profile.hair) ?? .brown
+        visitorClothes = VisitorClothes(rawValue: profile.clothes) ?? .blue
+        loadingVisitorProfile = false
+        visitorProfileSaveError = nil
+    }
+
+    /// Reads, but does not remove or rewrite, a profile left by the former
+    /// UserDefaults implementation. SQLite remains authoritative after the
+    /// caller completes and marks this one-time import.
+    func legacyVisitorProfile(forGameID id: String) -> Persistence.VisitorProfile? {
+        let nameKey = visitorKey("name", gameID: id)
+        if defaults.object(forKey: nameKey) != nil {
+            return Persistence.VisitorProfile(
+                name: defaults.string(forKey: nameKey) ?? Persistence.VisitorProfile.defaults.name,
+                sex: defaults.string(forKey: visitorKey("sex", gameID: id)) ?? Persistence.VisitorProfile.defaults.sex,
+                skin: defaults.string(forKey: visitorKey("skin", gameID: id)) ?? Persistence.VisitorProfile.defaults.skin,
+                hair: defaults.string(forKey: visitorKey("hair", gameID: id)) ?? Persistence.VisitorProfile.defaults.hair,
+                clothes: defaults.string(forKey: visitorKey("clothes", gameID: id)) ?? Persistence.VisitorProfile.defaults.clothes)
+        }
+        guard !defaults.bool(forKey: "visitorProfilesMigrated"),
+              defaults.object(forKey: "visitorName") != nil else { return nil }
+        return Persistence.VisitorProfile(
+            name: defaults.string(forKey: "visitorName") ?? Persistence.VisitorProfile.defaults.name,
+            sex: defaults.string(forKey: "visitorSex") ?? Persistence.VisitorProfile.defaults.sex,
+            skin: defaults.string(forKey: "visitorSkin") ?? Persistence.VisitorProfile.defaults.skin,
+            hair: defaults.string(forKey: "visitorHair") ?? Persistence.VisitorProfile.defaults.hair,
+            clothes: defaults.string(forKey: "visitorClothes") ?? Persistence.VisitorProfile.defaults.clothes)
+    }
+
+    func visitorProfileMigrationComplete(forGameID id: String) -> Bool {
+        defaults.bool(forKey: "visitorProfilePersistenceMigrated.\(id)")
+    }
+
+    func markVisitorProfileMigrationComplete(forGameID id: String) {
+        defaults.set(true, forKey: "visitorProfilePersistenceMigrated.\(id)")
+    }
+
+    func visitorProfileSaveDidSucceed() {
+        visitorProfileSaveError = nil
     }
 
     func selectVisitorGame(_ id: String, isNewGame: Bool = false) {
@@ -124,11 +181,11 @@ final class Preferences: ObservableObject {
             visitorClothes = VisitorClothes(rawValue: defaults.string(forKey: visitorKey("clothes", gameID: id)) ?? "") ?? .blue
             loadingVisitorProfile = false
         } else if !defaults.bool(forKey: "visitorProfilesMigrated") {
-            saveVisitorProfile()
+            persistVisitorProfileChange()
         } else {
             setVisitorDefaults()
         }
-        saveVisitorProfile()
+        persistVisitorProfileChange()
         defaults.set(true, forKey: "visitorProfilesMigrated")
     }
 
@@ -140,8 +197,19 @@ final class Preferences: ObservableObject {
         !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && name.count <= 20
     }
 
-    private func saveVisitorProfile() {
+    private func persistVisitorProfileChange() {
         guard !loadingVisitorProfile else { return }
+        if let onVisitorProfileChange {
+            let saved = onVisitorProfileChange(visitorProfile)
+            visitorProfileSaveError = saved ? nil :
+                (language == .nl ? "Bezoekersprofiel opslaan mislukt." : "Saving the visitor profile failed.")
+            return
+        }
+        writeLegacyVisitorProfile()
+        visitorProfileSaveError = nil
+    }
+
+    private func writeLegacyVisitorProfile() {
         if let visitorGameID {
             defaults.set(visitorName, forKey: visitorKey("name", gameID: visitorGameID))
             defaults.set(visitorSex.rawValue, forKey: visitorKey("sex", gameID: visitorGameID))
@@ -188,10 +256,10 @@ final class Preferences: ObservableObject {
         overrides[kind.rawValue] = severity?.rawValue
         defaults.set(overrides, forKey: "eventSeverity")
     }
-    func resetGameSettings() {
+    func resetGameSettings(resetVisitorProfile: Bool = true) {
         disabled = []; overrides = [:]
         defaults.removeObject(forKey: "eventDisabled"); defaults.removeObject(forKey: "eventSeverity")
-        setVisitorDefaults()
+        if resetVisitorProfile { setVisitorDefaults() }
         walkPerspective = .firstPerson
         localDialogueEnabled = false
         localDialogueRuntime = ""
@@ -200,7 +268,7 @@ final class Preferences: ObservableObject {
         for key in [WalkPerspectiveStore.key, "localDialogueEnabled", "localDialogueRuntime", "localDialogueModel"] {
             defaults.removeObject(forKey: key)
         }
-        saveVisitorProfile()
+        if resetVisitorProfile { persistVisitorProfileChange() }
     }
     func text(_ key: String) -> String {
         let values = translations[key]

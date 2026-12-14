@@ -1,4 +1,6 @@
 import Foundation
+import GameCore
+import Persistence
 import Testing
 @testable import APerfectLittleWorld
 
@@ -80,5 +82,80 @@ struct WalkVisitorProfileTests {
         #expect(preferences.visitorSkin == .dark)
         #expect(preferences.visitorHair == .red)
         #expect(preferences.visitorClothes == .green)
+    }
+
+    @MainActor @Test
+    func legacyPerGameProfileImportsIntoSQLiteWithoutDeletingDefaults() throws {
+        let token = UUID().uuidString
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("visitor-profile-\(token)")
+        let suite = "WalkVisitorProfileTests.\(token)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: root)
+        }
+
+        let initial = EngineController(seed: 2468, saveRoot: root, preferences: Preferences(defaults: defaults))
+        let gameID = try #require(initial.activeGameID)
+        defaults.removeObject(forKey: "visitorProfilePersistenceMigrated.\(gameID)")
+        defaults.set("Mila", forKey: "visitorProfile.\(gameID).name")
+        defaults.set("male", forKey: "visitorProfile.\(gameID).sex")
+        defaults.set("dark", forKey: "visitorProfile.\(gameID).skin")
+        defaults.set("red", forKey: "visitorProfile.\(gameID).hair")
+        defaults.set("green", forKey: "visitorProfile.\(gameID).clothes")
+
+        let reopened = EngineController(saveRoot: root, preferences: Preferences(defaults: defaults))
+        #expect(reopened.activeGameID == gameID)
+        #expect(reopened.preferences.visitorProfile == VisitorProfile(
+            name: "Mila", sex: "male", skin: "dark", hair: "red", clothes: "green"))
+        #expect(defaults.bool(forKey: "visitorProfilePersistenceMigrated.\(gameID)"))
+        #expect(defaults.string(forKey: "visitorProfile.\(gameID).name") == "Mila")
+
+        let savedProfile = try GameStore(folder: root.appendingPathComponent(gameID)).visitorProfile()
+        #expect(savedProfile == reopened.preferences.visitorProfile)
+    }
+
+    @MainActor @Test
+    func newGameDefaultsPersistAndProfilesReturnAfterGameSwitching() throws {
+        let token = UUID().uuidString
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("visitor-switch-\(token)")
+        let suite = "WalkVisitorProfileTests.\(token)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: root)
+        }
+
+        let controller = EngineController(seed: 2468, saveRoot: root, preferences: Preferences(defaults: defaults))
+        let firstID = try #require(controller.activeGameID)
+        let firstStore = try GameStore(folder: root.appendingPathComponent(firstID))
+        #expect(try firstStore.visitorProfile() == VisitorProfile.defaults)
+        #expect(controller.preferences.setVisitorName("Maya"))
+        controller.preferences.visitorHair = .red
+        #expect(controller.saveGame())
+
+        #expect(controller.createGame(seed: 1357))
+        let secondID = try #require(controller.activeGameID)
+        #expect(secondID != firstID)
+        #expect(controller.preferences.visitorProfile == VisitorProfile.defaults)
+        #expect(try GameStore(folder: root.appendingPathComponent(secondID)).visitorProfile() == VisitorProfile.defaults)
+        #expect(controller.preferences.setVisitorName("Noor"))
+        controller.preferences.visitorSkin = .dark
+        #expect(controller.openGame(id: firstID))
+        #expect(controller.preferences.visitorName == "Maya")
+        #expect(controller.preferences.visitorHair == .red)
+        #expect(controller.openGame(id: secondID))
+        #expect(controller.preferences.visitorName == "Noor")
+        #expect(controller.preferences.visitorSkin == .dark)
+    }
+
+    @MainActor @Test
+    func failedVisitorProfileSaveIsPresentedByPreferences() throws {
+        let (preferences, suite) = try isolatedPreferences()
+        defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite) }
+        preferences.onVisitorProfileChange = { _ in false }
+
+        preferences.visitorSex = .male
+        #expect(preferences.visitorProfileSaveError != nil)
     }
 }

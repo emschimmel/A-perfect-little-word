@@ -102,6 +102,30 @@ public struct GameSummary: Equatable {
     }
 }
 
+/// Walk-around visitor identity and appearance are settings of a saved game,
+/// not machine-local preferences. Values remain strings so Persistence does
+/// not depend on App or GameCore enums.
+public struct VisitorProfile: Equatable {
+    public var name: String
+    public var sex: String
+    public var skin: String
+    public var hair: String
+    public var clothes: String
+
+    public init(name: String, sex: String, skin: String, hair: String, clothes: String) {
+        self.name = name
+        self.sex = sex
+        self.skin = skin
+        self.hair = hair
+        self.clothes = clothes
+    }
+
+    /// Matches the visitor defaults used when a new game is created.
+    public static let defaults = VisitorProfile(
+        name: "Alex", sex: "female", skin: "medium", hair: "brown", clothes: "blue"
+    )
+}
+
 public struct RecoveryResult: Equatable {
     public let quarantinedURL: URL?
     public let restoredBackupURL: URL?

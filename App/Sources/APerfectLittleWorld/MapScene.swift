@@ -423,7 +423,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             pointOfView = camera
         }
         if walking {
-            walkCollision = WalkCollision(root: scene!.rootNode)
+            walkCollision = WalkCollision(root: scene!.rootNode, bridgeOpen: snapshot.castle.bridge == .open)
             if walkJumpStart != nil && walkCollision?.allowsJump(x: walkPosition.x, z: walkPosition.z) != true {
                 cancelWalkJump()
             }
@@ -902,7 +902,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                     onWalkTelephone?(booth)
                     return
                 }
-                if current.name == "bridgeLever:bank" {
+                if current.name == "bridgeLever:bank" || current.name == "bridgeLever:castle" {
                     if let root = scene?.rootNode {
                         let point = root.convertPosition(hit.worldCoordinates, from: nil)
                         guard hypot(point.x - walkPosition.x, point.z - walkPosition.z) <= 1.2 else {
@@ -994,26 +994,9 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         return nil
     }
 
-    /// The visitor cannot yet traverse the moat. Require a click from the
-    /// near-bank end of the actual rendered deck, not from behind or afar.
     private func isAtCastleApproach() -> Bool {
-        guard let root = scene?.rootNode,
-              let bridge = root.childNode(withName: "drawbridge", recursively: false),
-              let deck = bridge.childNodes.first(where: { $0.geometry != nil }),
-              let bounds = deck.geometry?.boundingBox else { return false }
-        let corners = [bounds.min.x, bounds.max.x].flatMap { x in
-            [bounds.min.y, bounds.max.y].flatMap { y in
-                [bounds.min.z, bounds.max.z].map { z in
-                    deck.convertPosition(SCNVector3(x, y, z), to: root)
-                }
-            }
-        }
-        guard let minX = corners.map(\.x).min(), let maxX = corners.map(\.x).max(),
-              let endZ = corners.map(\.z).max() else { return false }
-        // Presentation tolerances cover the visitor collision radius and one
-        // small step on the bank, without widening the deck into the moat.
-        return walkPosition.x >= minX - 0.09 && walkPosition.x <= maxX + 0.09 &&
-            walkPosition.z >= endZ - 0.09 && walkPosition.z <= endZ + 0.25
+        guard let snapshot = interactionSnapshot else { return false }
+        return WalkBridgePassage.canEnterCastle(visitor: walkPosition, castle: snapshot.castle.position)
     }
 
     override func scrollWheel(with event: NSEvent) {
@@ -1122,7 +1105,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             walking = true
             followID = nil
             isFollowingQueen = false
-            walkCollision = WalkCollision(root: root)
+            walkCollision = WalkCollision(root: root, bridgeOpen: snapshot.castle.bridge == .open)
             let target = initialTarget ?? SCNVector3Zero
             let candidates = snapshot.squareCells + snapshot.roads
             let ordered = candidates.sorted {
@@ -1241,7 +1224,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             let x = walkPosition.x - sin(walkYaw) * distance
             let z = walkPosition.z - cos(walkYaw) * distance
             let clear = walkJumpStart == nil
-                ? walkCollision?.allows(x: x, z: z)
+                ? walkCollision?.allows(x: x, z: z, fromX: walkPosition.x, fromZ: walkPosition.z)
                 : walkCollision?.allowsJump(x: x, z: z)
             if clear == true {
                 walkPosition.x = x

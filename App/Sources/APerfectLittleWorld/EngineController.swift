@@ -71,9 +71,12 @@ final class EngineController: ObservableObject {
     @Published private(set) var failedGameID: String?
     private var storedEventIDs: Set<ID> = []
     @Published private var persistenceIssue: ControllerIssue?
+    @Published private var visitorProfileIssue: ControllerIssue?
     // A failed new-game operation is visible without stopping the still-valid active game.
     @Published private var creationIssue: ControllerIssue?
-    var persistenceError: String? { (persistenceIssue ?? creationIssue)?.text(language: preferences.language) }
+    var persistenceError: String? {
+        (visitorProfileIssue ?? persistenceIssue ?? creationIssue)?.text(language: preferences.language)
+    }
 
     private enum CreationError: Error { case noDifferentVillageName }
     private enum GatheringClockError: Error { case invalidProgress }
@@ -108,6 +111,13 @@ final class EngineController: ObservableObject {
             let engine = GameEngine(seed: seed ?? UInt64.random(in: .min ... .max), language: self.preferences.nameLanguage)
             self.engine = engine
             snapshot = engine.snapshot
+        }
+        if self.saveRoot != nil {
+            self.preferences.onVisitorProfileChange = { [weak self] profile in
+                self?.persistVisitorProfile(profile) ?? false
+            }
+        } else {
+            self.preferences.onVisitorProfileChange = nil
         }
         if let root = self.saveRoot {
             do {
@@ -824,6 +834,22 @@ final class EngineController: ObservableObject {
         ControllerIssue(dutch: dutch, english: english, error: error)
     }
 
+    @discardableResult
+    private func persistVisitorProfile(_ profile: Persistence.VisitorProfile) -> Bool {
+        guard !isMock else { return true }
+        guard let store else { return saveRoot == nil }
+        do {
+            try store.saveVisitorProfile(profile)
+            visitorProfileIssue = nil
+            preferences.visitorProfileSaveDidSucceed()
+            return true
+        } catch {
+            visitorProfileIssue = localizedError("Bezoekersprofiel opslaan mislukt",
+                                                 "Saving the visitor profile failed", error)
+            return false
+        }
+    }
+
     var localizedFailure: String? {
         guard let failure else { return nil }
         if failure == "No unique generated name available" {
@@ -872,16 +898,19 @@ final class EngineController: ObservableObject {
                                   pendingMinutes: pendingMinutes)
             let details = summary(for: snapshot, name: metadata.villageName)
             if snapshot.isGameOver && !terminalBackupSaved {
-                _ = try store.saveGameOver(saved, summary: details)
+                _ = try store.saveGameOver(saved, summary: details,
+                                           visitorProfile: preferences.visitorProfile)
                 terminalBackupSaved = true
             } else {
-                try store.save(saved, summary: details)
+                try store.save(saved, summary: details, visitorProfile: preferences.visitorProfile)
             }
             if completedDayBackupPending {
                 try store.makeBackup(for: saved, summary: details)
                 completedDayBackupPending = false
             }
             persistenceIssue = nil
+            visitorProfileIssue = nil
+            preferences.visitorProfileSaveDidSucceed()
             refreshGames()
             return true
         } catch {
@@ -980,6 +1009,20 @@ final class EngineController: ObservableObject {
         do {
             let nextStore = try GameStore(folder: folder, backupBeforeMigration: true)
             let saved = try nextStore.load()
+            let visitorProfile: Persistence.VisitorProfile
+            if preferences.visitorProfileMigrationComplete(forGameID: id) {
+                visitorProfile = try nextStore.visitorProfile()
+            } else {
+                if let legacyProfile = preferences.legacyVisitorProfile(forGameID: id) {
+                    try nextStore.saveVisitorProfile(legacyProfile)
+                    visitorProfile = legacyProfile
+                } else {
+                    visitorProfile = try nextStore.visitorProfile()
+                }
+                // Keep legacy defaults intact. The marker is written only after
+                // SQLite has accepted the profile (or confirmed the DB default).
+                preferences.markVisitorProfileMigrationComplete(forGameID: id)
+            }
             let world = try JSONDecoder().decode(World.self, from: saved.worldJSON)
             let metadata = try JSONDecoder().decode(WorldMetadata.self, from: saved.worldJSON)
             guard saved.speed.isFinite, (1...60).contains(saved.speed), saved.speed.rounded() == saved.speed,
@@ -1009,7 +1052,7 @@ final class EngineController: ObservableObject {
                 }
             }
             engine = GameEngine(world: world); store = nextStore; activeGameID = id
-            preferences.selectVisitorGame(id)
+            preferences.applyVisitorProfile(visitorProfile, gameID: id)
             completedDayBackupPending = false
             snapshot = engine!.snapshot
             terminalBackupSaved = terminalBackupExists
@@ -1050,9 +1093,11 @@ final class EngineController: ObservableObject {
             let meta = try JSONDecoder().decode(WorldMetadata.self, from: data)
             try nextStore.save(SavedGame(day: nextEngine.snapshot.day, minuteOfDay: min(1439, Int((nextEngine.snapshot.dayProgress * 1440).rounded())), rngSeed: meta.seed,
                                          rngState: meta.rng.state, isPaused: false, speed: 1, worldJSON: data),
-                               summary: self.summary(for: nextEngine.snapshot, name: meta.villageName))
+                               summary: self.summary(for: nextEngine.snapshot, name: meta.villageName),
+                               visitorProfile: Persistence.VisitorProfile.defaults)
             engine = nextEngine; store = nextStore; terminalBackupSaved = false; activeGameID = summary.id
-            preferences.selectVisitorGame(summary.id, isNewGame: true)
+            preferences.applyVisitorProfile(.defaults, gameID: summary.id)
+            preferences.markVisitorProfileMigrationComplete(forGameID: summary.id)
             completedDayBackupPending = false
             paused = false; speed = 1; pendingMinutes = 0; lastTick = nil
             failure = nil; persistenceIssue = nil; creationIssue = nil; selectionIssue = nil; failedGameID = nil; recoveryAvailable = false
@@ -1099,6 +1144,7 @@ final class EngineController: ObservableObject {
             guard result.didRestore else { throw StoreError.corrupt(result.failureReason ?? "No backup") }
             let recovered = try GameStore(folder: folder)
             let saved = try recovered.load()
+            let recoveredVisitorProfile = try recovered.visitorProfile()
             let recoveredWorld = try JSONDecoder().decode(World.self, from: saved.worldJSON)
             let metadata = try JSONDecoder().decode(WorldMetadata.self, from: saved.worldJSON)
             let new = try GameStore.createGame(in: root, name: "Recovered game")
@@ -1112,10 +1158,11 @@ final class EngineController: ObservableObject {
             } while cursor != nil
             let details = summary(for: recoveredWorld.snapshot(), name: metadata.villageName)
             if details.isGameOver {
-                try target.saveGameOver(saved, summary: details)
+                try target.saveGameOver(saved, summary: details, visitorProfile: recoveredVisitorProfile)
             } else {
-                try target.save(saved, summary: details)
+                try target.save(saved, summary: details, visitorProfile: recoveredVisitorProfile)
             }
+            preferences.markVisitorProfileMigrationComplete(forGameID: new.id)
             try GameStore.deleteGame(id: stage.id, from: root); staging = nil
             refreshGames()
             return openGame(id: new.id)

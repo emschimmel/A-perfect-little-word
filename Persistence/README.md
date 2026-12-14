@@ -5,10 +5,16 @@ Each local game is stored in its own folder under
 `game.sqlite` and its `backups/` directory. Saves and backups are local and must
 not be committed or synchronized. Inspect a save after quitting the app with `sqlite3 game.sqlite ".tables"`.
 
-Schema v3 retains v1/v2 saves and adds complete lightweight game-selection metadata.
+Schema v4 retains v1/v2/v3 saves, adds complete lightweight game-selection
+metadata and stores a separate visitor profile for each saved game. The v3-to-v4
+migration supplies the new-game visitor defaults for legacy saves. Visitor
+profile changes can be written with `saveVisitorProfile(_:)`, or atomically
+alongside an exact world save with `save(_:summary:visitorProfile:now:)`.
 The v2-to-v3 migration preserves saved worlds and initializes summary fields from
-available v2 metadata/save state. The serialized world remains in the existing
-`world_json` blob; `GameStore.listGames` does not decode it. The app rebuilds
+available v2 metadata/save state. The serialized simulation world remains in the
+existing `world_json` blob; visitor inventory, active gathering progress and
+active crafting product/progress/starting levels are passed through unchanged.
+`GameStore.listGames` does not decode the world blob. The app rebuilds
 incomplete or stale summaries from the saved world when refreshing its game list,
 without changing creation or last-played times. A legacy schema is backed up
 before migration; reopening a current schema does not create a migration backup.

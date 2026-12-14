@@ -61,7 +61,8 @@ extension GameEngine {
 
     /// Apply after the conversation closes (D-531). Supported orders replace
     /// an idle resident's task, an unfinished craft (D-579), or gathering
-    /// before the resident has produced anything (D-569).
+    /// while preserving already-earned output when its carried resource is
+    /// compatible with the new gathering task (D-569).
     /// Unsupported interruptions and impossible orders fail atomically: this
     /// is not yet a complete implementation of D-527–D-530.
     @discardableResult
@@ -104,11 +105,25 @@ extension GameEngine {
             return .failure(.outsideSupportedTime)
         }
         let house = world.houses[h]
+        let kind = task.kind
+        let old = person.job
+        let compatibleGatheringOutput: Bool = {
+            guard person.workedToday, person.collectedToday > 0,
+                  person.collectedToday < Balance.objectsPerWorkday,
+                  let collectedKind = person.collectedKind,
+                  collectedKind.resource == kind.objectKind?.resource,
+                  person.carriedResource == collectedKind.resource,
+                  person.carriedAmount > 0,
+                  person.productionToday?.allSatisfy({ $0.resource == collectedKind.resource }) != false,
+                  old?.kind.objectKind?.resource == collectedKind.resource else { return false }
+            return true
+        }()
         // The current model ties carried goods, market proceeds, work rolls
         // and wages to the previous job. Do not lose or misattribute them.
-        guard !person.workedToday, person.collectedToday == 0,
-              person.schoolAttendedToday != true, person.carriedAmount == 0,
-              person.carriedResource == nil, person.carriedTools.isEmpty, person.carriedBricks == 0,
+        guard (!person.workedToday && person.collectedToday == 0) || compatibleGatheringOutput,
+              person.schoolAttendedToday != true,
+              compatibleGatheringOutput || (person.carriedAmount == 0 && person.carriedResource == nil),
+              person.carriedTools.isEmpty, person.carriedBricks == 0,
               (person.carriedUpgradeWood ?? 0) == 0, (person.carriedUpgradeIron ?? 0) == 0,
               (person.carriedCraftStone ?? 0) == 0, (person.carriedFarmItems ?? []).isEmpty,
               (person.carriedProducts ?? []).isEmpty, (person.carriedVisitorGifts ?? []).isEmpty,
@@ -116,7 +131,6 @@ extension GameEngine {
               !world.allMarketOffers.contains(where: { $0.sellerID == person.id }) else {
             return .failure(.unsupportedInterruption)
         }
-        let old = person.job
         let isCraft = old.map { [.craftWood, .craftIron, .craftStone].contains($0.kind) } ?? false
         let isGathering = old?.kind.objectKind != nil
         if let old, !old.finished, !isCraft && !isGathering {
@@ -151,13 +165,13 @@ extension GameEngine {
             guard !stock.addingReportingOverflow(raw).overflow,
                   !house.nails.addingReportingOverflow(nails).overflow else { return .failure(.invalidReservation) }
         }
-        let kind = task.kind
         let level = skill(person, kind.skill)
         guard level >= Balance.minimumWorkSkill else { return .failure(.insufficientSkill) }
         guard let objectKind = kind.objectKind else { return .failure(.alternativeNotImplemented) }
         let objects = world.gatherables.filter { $0.kind == objectKind && person.knownObjects.contains($0.id) }
             .sorted { $0.id < $1.id }
-        guard objects.count >= Balance.objectsPerWorkday else { return .failure(.insufficientObjects) }
+        let remainingObjects = Balance.objectsPerWorkday - person.collectedToday
+        guard remainingObjects > 0, objects.count >= remainingObjects else { return .failure(.insufficientObjects) }
         let start = person.position ?? house.position
         var reversePrefix: GridPoint?
         var reverseMinutes = 0.0
@@ -193,19 +207,24 @@ extension GameEngine {
         for building in buildings {
             let target = building?.position ?? start
             guard let outward = route(start, target) else { continue }
+            // WorkDay advances whole minutes and begins each subsequent leg on
+            // another tick. Count each leg the same way for one or two objects.
+            func ticks(_ minutes: Double) -> Double {
+                max(1, minutes.rounded(.up))
+            }
+            let workplaceTicks = outward.points.count > 1 || reversePrefix != nil
+                ? ticks(reverseMinutes + outward.minutes) : 0
             let enoughTime = objects.contains { first in
                 guard let firstRoute = route(target, first.position) else { return false }
+                if remainingObjects == 1 {
+                    guard let home = route(first.position, house.position) else { return false }
+                    let required = workplaceTicks + ticks(firstRoute.minutes) + ticks(home.minutes)
+                    return Double(world.minute + delay + Balance.gatheringMinutesPerObject) +
+                        required <= Double(Balance.dinnerMinute)
+                }
                 return objects.contains { second in
                     guard first.id != second.id, let between = route(first.position, second.position),
                           let home = route(second.position, house.position) else { return false }
-                    // WorkDay advances whole minutes and begins each subsequent
-                    // leg on another tick. Summing fractional travel times can
-                    // otherwise accept a route whose delivery misses dinner.
-                    func ticks(_ minutes: Double) -> Double {
-                        max(1, minutes.rounded(.up))
-                    }
-                    let workplaceTicks = outward.points.count > 1 || reversePrefix != nil
-                        ? ticks(reverseMinutes + outward.minutes) : 0
                     let required = workplaceTicks + ticks(firstRoute.minutes) +
                         ticks(between.minutes) + ticks(home.minutes)
                     return Double(world.minute + delay + Balance.gatheringMinutesPerObject * Balance.objectsPerWorkday)

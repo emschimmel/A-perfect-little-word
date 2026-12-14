@@ -206,7 +206,11 @@ final class WalkCastleInteriorSceneView: SCNView {
             if let name = current.name, name.hasPrefix("select:"),
                let target = CastlePlace(key: String(name.dropFirst("select:".count))),
                let place = currentPlace,
-               CastleRooms.links(place).contains(where: { $0.target == target }) {
+               CastleRooms.links(place).contains(where: { $0.target == target }),
+               let root = scene?.rootNode,
+               WalkCastlePortalAccess.permits(
+                    visitor: position,
+                    hit: root.convertPosition(hit.worldCoordinates, from: nil)) {
                 onNavigate?(target)
                 return
             }
@@ -396,7 +400,6 @@ struct WalkCastleRoomNavigation: View {
     let showingStable: Bool
     let showingCourtyard: Bool
     let dutch: Bool
-    let navigate: (CastlePlace) -> Void
     @EnvironmentObject private var preferences: Preferences
 
     private func text(_ nl: String, _ en: String) -> String { dutch ? nl : en }
@@ -412,21 +415,9 @@ struct WalkCastleRoomNavigation: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title(place)).font(.headline)
-            Text(text("Deuren en trappen", "Doors and stairs"))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            ForEach(CastleRooms.links(place), id: \.target) { link in
-                Button {
-                    navigate(link.target)
-                } label: {
-                    Label(
-                        "\(text(link.stair ? "Trap" : "Deur", link.stair ? "Stairs" : "Door")) · \(title(link.target))",
-                        systemImage: link.stair ? "stairs" : "door.left.hand.open"
-                    )
-                }
-                .buttonStyle(.plain)
-                .font(.caption)
-            }
+            Text(text("Loop naar een zichtbare deur of trap om verder te gaan.",
+                      "Walk to a visible door or stairs to continue."))
+                .font(.caption).foregroundStyle(.secondary)
         }
         .padding(10)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
@@ -495,8 +486,7 @@ struct WalkCastleInteriorLayer: View {
                 }
                 Spacer(minLength: 12)
                 WalkCastleRoomNavigation(room: room, showingStable: showingStable, showingCourtyard: showingCourtyard,
-                                         dutch: dutch,
-                                         navigate: navigate)
+                                         dutch: dutch)
             }
             .onChange(of: room) { _, _ in showingStable = false; showingCourtyard = false }
             .padding(12)

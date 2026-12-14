@@ -133,6 +133,37 @@ import Testing
         #expect(try encoded(engine.world) == before)
     }
 
+    @Test func sameResourceGatheringInterruptionPreservesEarnedOutput() throws {
+        var world = fixture()
+        let remainingTree = try #require(world.gatherables.first { $0.kind == .tree })
+        world.gatherables.removeAll { $0.kind == .tree && $0.id != remainingTree.id }
+        world.people[0].knownObjects = [remainingTree.id]
+        let houseIndex = try #require(world.houses.firstIndex { $0.id == world.people[0].homeID })
+        let originalWood = world.houses[houseIndex].wood
+        world.people[0].job = .init(kind: .wood, buildingID: nil, skill: 10)
+        world.people[0].collectedToday = 1
+        world.people[0].collectedKind = .tree
+        world.people[0].workedToday = true
+        world.people[0].carriedResource = .wood
+        world.people[0].carriedAmount = Balance.gathererDailyYield / Balance.objectsPerWorkday
+        world.people[0].productionToday = [.init(resource: .wood, amount: world.people[0].carriedAmount)]
+        let engine = GameEngine(world: world)
+        let id = world.people[0].id
+        let before = try encoded(engine.world)
+        let preview = try engine.visitorGatheringWorkPreview(residentID: id, task: .wood).get()
+        #expect(try encoded(engine.world) == before)
+        #expect(try engine.visitorGatheringWork(residentID: id, task: .wood).get() == preview)
+        #expect(engine.world.people[0].collectedToday == 1)
+        #expect(engine.world.people[0].carriedAmount == Balance.gathererDailyYield / Balance.objectsPerWorkday)
+        #expect(engine.world.houses[houseIndex].wood == originalWood)
+
+        engine.advance(minutes: Balance.dinnerMinute - engine.world.minute)
+        #expect(engine.world.houses[houseIndex].wood == originalWood + Balance.gathererDailyYield)
+        #expect(engine.world.people[0].collectedToday == Balance.objectsPerWorkday)
+        #expect(engine.world.people[0].productionToday?.first { $0.resource == .wood }?.amount ==
+                Balance.gathererDailyYield)
+    }
+
     @Test func gatheringAtWorkplaceCanKeepItsOwnCapacitySlot() throws {
         var world = fixture()
         let office = try #require(world.buildings.first { $0.type == .woodGathererOffice })

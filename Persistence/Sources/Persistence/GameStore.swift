@@ -23,7 +23,7 @@ public enum StoreError: Error { case corrupt(String), newerSchema(Int), noSave, 
 
 /// One game = one folder with `game.sqlite` and `backups/` (D-210–D-217).
 public final class GameStore {
-    public static let schemaVersion = 3
+    public static let schemaVersion = 4
     public static let maxBackups = 5          // D-217
 
     public let folder: URL
@@ -105,6 +105,7 @@ public final class GameStore {
                 try ensureV2Schema()
                 try ensureV3Schema()
                 try ensureGameMetadata()
+                try ensureV4Schema()
             }
             return
         }
@@ -122,6 +123,7 @@ public final class GameStore {
             try ensureV2Schema()
             if current < 3 { try ensureV3Schema() }
             try ensureGameMetadata()
+            if current < 4 { try ensureV4Schema() }
             try db.execute("UPDATE game_metadata SET day = COALESCE((SELECT day FROM game WHERE id = 1), 1), last_played_at = COALESCE((SELECT saved_at FROM game WHERE id = 1), last_played_at) WHERE id = 1")
             try db.execute("DELETE FROM schema_version")
             try db.execute("INSERT INTO schema_version(version) VALUES (?)", [.int(Int64(Self.schemaVersion))])
@@ -179,6 +181,23 @@ public final class GameStore {
         try db.execute("UPDATE game_metadata SET village_name = name WHERE village_name = ''")
     }
 
+    /// Visitor presentation settings belong to this saved game. A legacy save
+    /// gets the same defaults as a newly created game without changing world_json.
+    private func ensureV4Schema() throws {
+        try db.execute("""
+        CREATE TABLE IF NOT EXISTS visitor_profile(
+          id INTEGER PRIMARY KEY CHECK (id = 1),
+          name TEXT NOT NULL, sex TEXT NOT NULL, skin TEXT NOT NULL,
+          hair TEXT NOT NULL, clothes TEXT NOT NULL)
+        """)
+        try db.execute("""
+        INSERT OR IGNORE INTO visitor_profile(id, name, sex, skin, hair, clothes)
+        VALUES (1, ?, ?, ?, ?, ?)
+        """, [.text(VisitorProfile.defaults.name), .text(VisitorProfile.defaults.sex),
+              .text(VisitorProfile.defaults.skin), .text(VisitorProfile.defaults.hair),
+              .text(VisitorProfile.defaults.clothes)])
+    }
+
     private func ensureGameMetadata(name: String? = nil, now: Date = Date()) throws {
         let gameID = folder.lastPathComponent
         try db.execute("""
@@ -188,7 +207,8 @@ public final class GameStore {
     }
 
     /// Exact save and full lightweight-index refresh in one transaction (D-211).
-    public func save(_ g: SavedGame, summary: GameSummaryData, now: Date = Date()) throws {
+    public func save(_ g: SavedGame, summary: GameSummaryData, visitorProfile: VisitorProfile? = nil,
+                     now: Date = Date()) throws {
         try db.transaction {
             try db.execute("""
             INSERT OR REPLACE INTO game(id, day, minute_of_day, rng_seed, rng_state, is_paused, speed, world_json, saved_at, pending_minutes)
@@ -204,6 +224,7 @@ public final class GameStore {
             """, [.text(summary.villageName), .text(summary.villageName), .int(Int64(g.day)),
                   .int(Int64(summary.population)), .text(summary.season), .int(summary.isGameOver ? 1 : 0),
                   .text(Self.timestamp(now))])
+            if let visitorProfile { try updateVisitorProfile(visitorProfile) }
         }
     }
 
@@ -217,6 +238,35 @@ public final class GameStore {
         }
         try save(g, summary: GameSummaryData(villageName: villageName, population: Int(population),
                                              season: season, isGameOver: isGameOver != 0), now: now)
+    }
+
+    /// Returns this game's visitor profile. Migrations initialize legacy games
+    /// with the new-game defaults.
+    public func visitorProfile() throws -> VisitorProfile {
+        guard let row = try db.query("SELECT name, sex, skin, hair, clothes FROM visitor_profile WHERE id = 1").first,
+              row.count == 5,
+              case .text(let name) = row[0], case .text(let sex) = row[1],
+              case .text(let skin) = row[2], case .text(let hair) = row[3],
+              case .text(let clothes) = row[4] else {
+            throw StoreError.corrupt("Missing or invalid visitor profile")
+        }
+        return VisitorProfile(name: name, sex: sex, skin: skin, hair: hair, clothes: clothes)
+    }
+
+    /// Persists a profile change immediately, without advancing or rewriting
+    /// the simulation world.
+    public func saveVisitorProfile(_ profile: VisitorProfile) throws {
+        try db.transaction { try updateVisitorProfile(profile) }
+    }
+
+    private func updateVisitorProfile(_ profile: VisitorProfile) throws {
+        try db.execute("""
+        INSERT INTO visitor_profile(id, name, sex, skin, hair, clothes) VALUES (1, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          name = excluded.name, sex = excluded.sex, skin = excluded.skin,
+          hair = excluded.hair, clothes = excluded.clothes
+        """, [.text(profile.name), .text(profile.sex), .text(profile.skin),
+              .text(profile.hair), .text(profile.clothes)])
     }
 
     /// Rebuild a migrated or stale index from the decoded saved world without
@@ -237,10 +287,11 @@ public final class GameStore {
 
     /// Saves the terminal state immediately and creates a pinned game-over recovery copy.
     @discardableResult
-    public func saveGameOver(_ g: SavedGame, summary: GameSummaryData, now: Date = Date()) throws -> URL {
+    public func saveGameOver(_ g: SavedGame, summary: GameSummaryData,
+                             visitorProfile: VisitorProfile? = nil, now: Date = Date()) throws -> URL {
         var terminal = summary
         terminal.isGameOver = true
-        try save(g, summary: terminal, now: now)
+        try save(g, summary: terminal, visitorProfile: visitorProfile, now: now)
         return try makeGameOverBackup(for: g, summary: terminal, now: now)
     }
 

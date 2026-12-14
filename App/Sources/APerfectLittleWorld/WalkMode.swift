@@ -194,8 +194,7 @@ final class WalkHeldKeys {
 }
 
 /// Conservative presentation-only collision bounds from the actual rendered meshes.
-/// Water uses its rendered bounds; the moat bridge remains blocked until its
-/// visitor crossing and occupancy semantics are specified.
+/// The moat is traversable only along the lowered drawbridge.
 struct WalkCollision {
     struct Rect {
         var minX: CGFloat
@@ -211,11 +210,24 @@ struct WalkCollision {
 
     private var obstacles: [Rect] = []
     private var overhead: [Rect] = []
+    private var water: [Rect] = []
+    private var bridgePassage: Rect?
+    private var castleObstacles: [Rect] = []
+    private var castleDoorPassage: Rect?
+    private let bridgeOpen: Bool
     private let radius: CGFloat = 0.09
 
-    init(root: SCNNode) {
-        func addBounds(_ node: SCNNode, water: Bool = false) {
-            guard node.geometry != nil, let bounds = node.geometry?.boundingBox else { return }
+    init(root: SCNNode, bridgeOpen: Bool = false) {
+        self.bridgeOpen = bridgeOpen
+        var collectedObstacles: [Rect] = []
+        var collectedOverhead: [Rect] = []
+        var collectedWater: [Rect] = []
+        var collectedBridgePassage: Rect?
+        var collectedCastleObstacles: [Rect] = []
+        var collectedCastleDoorPassage: Rect?
+
+        func horizontalBounds(_ node: SCNNode) -> Rect? {
+            guard node.geometry != nil, let bounds = node.geometry?.boundingBox else { return nil }
             let corners = [bounds.min.x, bounds.max.x].flatMap { x in
                 [bounds.min.y, bounds.max.y].flatMap { y in
                     [bounds.min.z, bounds.max.z].map { z in
@@ -224,23 +236,38 @@ struct WalkCollision {
                 }
             }
             guard let minX = corners.map(\.x).min(), let maxX = corners.map(\.x).max(),
-                  let minY = corners.map(\.y).min(), let maxY = corners.map(\.y).max(),
-                  let minZ = corners.map(\.z).min(), let maxZ = corners.map(\.z).max() else { return }
-            let rect = Rect(minX: minX, maxX: maxX, minZ: minZ, maxZ: maxZ)
-            if !water && maxY > WalkAvatar.height &&
-                minY < WalkAvatar.height + WalkAvatar.jumpHeight {
-                overhead.append(rect)
+                  let minZ = corners.map(\.z).min(), let maxZ = corners.map(\.z).max() else { return nil }
+            return Rect(minX: minX, maxX: maxX, minZ: minZ, maxZ: maxZ)
+        }
+
+        func addBounds(_ node: SCNNode, water isWater: Bool = false, castleModel: Bool = false) {
+            guard let bounds = node.geometry?.boundingBox,
+                  let rect = horizontalBounds(node) else { return }
+            let corners = [bounds.min.x, bounds.max.x].flatMap { x in
+                [bounds.min.y, bounds.max.y].flatMap { y in
+                    [bounds.min.z, bounds.max.z].map { z in
+                        node.convertPosition(SCNVector3(x, y, z), to: root)
+                    }
+                }
             }
-            if water || (maxY > 0.13 && minY < 0.45) {
-                obstacles.append(rect)
+            guard let minY = corners.map(\.y).min(), let maxY = corners.map(\.y).max() else { return }
+            if !isWater && maxY > WalkAvatar.height &&
+                minY < WalkAvatar.height + WalkAvatar.jumpHeight {
+                collectedOverhead.append(rect)
+            }
+            if isWater {
+                collectedWater.append(rect)
+            } else if maxY > 0.13 && minY < 0.45 {
+                if castleModel { collectedCastleObstacles.append(rect) }
+                else { collectedObstacles.append(rect) }
             }
         }
 
-        func visit(_ node: SCNNode) {
+        func visit(_ node: SCNNode, castleModel: Bool = false) {
             // Text, movable figures and effects are not static barriers.
             if node.geometry is SCNText { return }
-            addBounds(node)
-            for child in node.childNodes { visit(child) }
+            addBounds(node, castleModel: castleModel)
+            for child in node.childNodes { visit(child, castleModel: castleModel) }
         }
 
         for node in root.childNodes {
@@ -251,6 +278,27 @@ struct WalkCollision {
                 }
             } else if name == "castleMoatWater" {
                 addBounds(node, water: true)
+            } else if name == "drawbridge",
+                      let deck = node.childNodes.first(where: { $0.geometry is SCNBox }),
+                      let box = deck.geometry as? SCNBox {
+                // Use the deck's unrotated dimensions so a raised bridge still
+                // has the same narrow passage bounds when it is lowered later.
+                // The bridge node is a direct child of the map root. Ignore its
+                // current hinge rotation and derive the planned deck centre.
+                let centerX = node.position.x + deck.position.x
+                let centerZ = node.position.z + deck.position.z
+                collectedBridgePassage = Rect(
+                    minX: centerX - max(0.01, box.width / 2 - radius),
+                    maxX: centerX + max(0.01, box.width / 2 - radius),
+                    minZ: centerZ - box.length / 2 - 0.20,
+                    maxZ: centerZ + box.length / 2 + 0.20
+                )
+            } else if name == "select:__castle__" {
+                let centerX = node.position.x
+                let centerZ = node.position.z
+                collectedCastleDoorPassage = Rect(minX: centerX - 0.09, maxX: centerX + 0.09,
+                                                  minZ: centerZ + 0.08, maxZ: centerZ + 0.40)
+                visit(node, castleModel: true)
             } else if name.hasPrefix("select:") || name.hasPrefix("gatherableID:") ||
                         name.hasPrefix("houseGarden:") || name == "schoolPlayground" ||
                         name == "streetLamp" || name == "villageGarden" ||
@@ -258,10 +306,33 @@ struct WalkCollision {
                 visit(node)
             }
         }
+        self.obstacles = collectedObstacles
+        self.overhead = collectedOverhead
+        self.water = collectedWater
+        self.bridgePassage = collectedBridgePassage
+        self.castleObstacles = collectedCastleObstacles
+        self.castleDoorPassage = collectedCastleDoorPassage
     }
 
-    func allows(x: CGFloat, z: CGFloat) -> Bool {
-        !obstacles.contains { $0.contains(x: x, z: z, margin: radius) }
+    func allows(x: CGFloat, z: CGFloat, fromX: CGFloat? = nil, fromZ: CGFloat? = nil) -> Bool {
+        guard !obstacles.contains(where: { $0.contains(x: x, z: z, margin: radius) }) else { return false }
+        let isCastleDoor = castleDoorPassage?.contains(x: x, z: z, margin: 0) == true
+        if !isCastleDoor && castleObstacles.contains(where: { $0.contains(x: x, z: z, margin: radius) }) {
+            return false
+        }
+        let isOnBridgePath = bridgePassage?.contains(x: x, z: z, margin: 0) == true
+        let wasOnBridgePath = bridgePassage?.contains(x: fromX ?? .nan, z: fromZ ?? .nan, margin: 0) == true
+        if water.contains(where: { $0.contains(x: x, z: z, margin: radius) }) {
+            return isOnBridgePath && (bridgeOpen || wasOnBridgePath)
+        }
+        // A closed/closing bridge is not a new route across the moat. If the
+        // visitor was already on it when it closed, they may finish crossing
+        // or retreat to dry ground rather than becoming trapped.
+        if let bridgePassage, bridgePassage.contains(x: x, z: z, margin: 0),
+           !bridgeOpen, !wasOnBridgePath {
+            return false
+        }
+        return true
     }
 
     /// Conservative swept head clearance for the entire jump, including the
@@ -282,6 +353,24 @@ struct WalkCollision {
             distance = next
         }
         return maximum
+    }
+}
+
+/// Pure presentation gates for the narrow, rendered castle crossing and its
+/// walk-up entrance. The engine remains authoritative for bridge state.
+enum WalkBridgePassage {
+    static func canEnterCastle(visitor: SCNVector3, castle: GridPoint) -> Bool {
+        abs(visitor.x - CGFloat(castle.x)) <= 0.30 &&
+            visitor.z >= CGFloat(castle.y) - 0.20 &&
+            visitor.z <= CGFloat(castle.y) + 0.42
+    }
+}
+
+enum WalkCastlePortalAccess {
+    static let reach: CGFloat = 1.6
+
+    static func permits(visitor: SCNVector3, hit: SCNVector3) -> Bool {
+        hypot(hit.x - visitor.x, hit.z - visitor.z) <= reach
     }
 }
 
