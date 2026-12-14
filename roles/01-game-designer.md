@@ -16,6 +16,7 @@ De uitgewerkte regels zijn per element losgetrokken naar `roles/specs/`:
 | Element | Spec | Belangrijkste D-xx / open punten |
 |---|---|---|
 | Gedeelde eigenschappen | `specs/shared-entities.md` | D-58/D-64/D-218–D-225 namen/IDs |
+| Walk-around | `specs/walk-around.md` | ✅ Besloten (D-524–D-580); implementatie en acceptatie volgen het bouwplan |
 | Dag/nacht/schema | `specs/day-night-schedule.md` | D-48 |
 | Opslaan/tijd/controls | `specs/save-time-controls.md` | D-21, D-23, D-48, D-555 |
 | Wereld/kaart | `specs/world-map-layout.md` | ✅ Besloten (D-62, D-381, D-553, D-558, D-559); ontdekking D-393 |
@@ -421,14 +422,10 @@ to the decisions is checked:
  The implementation currently retains only future visits;
   confirm this edge case.
 - The full-coop brooding conflict is resolved by D-521.
-- ❓ Walk around (D-524–D-533): reconcile D-517's remaining direct-control
-  details with the separate visitor, and resolve task eligibility and
-  interior coordinates/collision/door handling before implementation.
-- ❓ Visitor gathering and crafting (D-538/D-539/D-540): decide handling of
-  cancellation, paused games, day boundaries, persistence and workday timing
-  when the visitor begins partway through a day.
-- ❓ School bell (D-537/D-540/D-544): define the real teacher's route, return,
-  pause behavior and handling of game changes or disappearance.
+- Walk-around resident work-order interruptions are resolved in D-579–D-580;
+  other walk-around rules are resolved in D-567–D-578 and
+  `specs/walk-around.md`; remaining work and verification are tracked in
+  `roles/shared/v1-build-plan.md`.
 - ❓ Pregnancy (D-522): decide when the baby's sex is drawn; whether reserved
   slots count when planning housing construction and upgrades; whether a
   pregnant resident can run errands; and whether pregnancy start requires an
@@ -448,6 +445,20 @@ topic when referring to either. Neither historical decision is renumbered.
 
 | ID | Date | Decision | Replaces |
 |----|------|----------|----------|
+| D-580 | 2026-12-14 | Before 18:00, a crafting or construction work order that cannot complete a full workday under normal eligibility and route constraints is impossible for that day. Interrupt the current activity as required, use autonomous task choice for the alternative, and report the reason and alternative. Do not produce partial craft output or construction progress, and do not carry the order into the next day (D-572). Orders after 18:00 still defer to 07:00 the next day (D-571). | Clarifies D-527–D-530/D-569/D-571/D-572 for mid-day work orders under D-386/D-396. |
+| D-579 | 2026-12-14 | If a walk-mode resident work order interrupts crafting before a full workday's output is produced, return all raw input and nails reserved for that craft to the household; produce no partial output. | Clarifies D-569 for resident crafting under D-396. |
+| D-578 | 2026-12-14 | Visitor crafting consumes 10 matching backpack input units per 660 in-game work minutes. If fewer than 10 remain when a batch ends, crafting stops and settles any partial work already accrued; a player-stopped partial batch rounds input and output down to whole units. | Clarifies D-539–D-541 for crafting without a fixed end time. |
+| D-577 | 2026-12-14 | A visitor craft action uses the crafting-building and castle levels recorded when that action starts, even if either level changes before the action is stopped. | Clarifies D-539/D-541 for craft actions that may span more than one day. |
+| D-576 | 2026-12-14 | Visitor name and appearance are saved per game. Creating a new game resets them to the visitor defaults; switching back to a saved game restores that game's choices. | Clarifies D-526 and applies D-216 to visitor settings. |
+| D-575 | 2026-12-14 | During a school-bell reaction, game time continues. The actual teacher leaves the school, reacts angrily for two seconds, returns and resumes the interrupted lesson or other task. | Clarifies D-537/D-540/D-544. |
+| D-574 | 2026-12-14 | Saving an in-progress gathering action preserves its remaining real-time duration. Saving an in-progress craft action preserves its selected product and accrued work, together with the levels fixed at its start (D-577). Loading does not open Walk mode automatically; either action resumes when the player next enters Walk mode at its saved context. Crafting has no fixed end time and continues until Stop, leaving the building or leaving Walk mode. | Clarifies D-538–D-541/D-571 and exact-save behavior in D-211. |
+| D-573 | 2026-12-14 | The visitor's 15-second gathering interaction uses real time and continues while the simulation is paused. | Clarifies D-538/D-540 and the paused-game behavior in D-567. |
+| D-572 | 2026-12-14 | A resident work instruction applies for the current day only; the normal autonomous choice runs again on the next day. | Clarifies D-531. |
+| D-571 | 2026-12-14 | Direct visitor gathering and crafting while the player is actively controlling the visitor in Walk mode have no 18:00 work deadline. Resident work orders remain subject to normal eligibility; an order made after 18:00 waits until 07:00 the next day and tells the player it is deferred. | Clarifies D-392/D-539/D-541 and distinguishes visitor actions from resident work. |
+| D-570 | 2026-12-14 | Walk conversations may offer every existing resident work-task type; the engine validates the selected task. An impossible request interrupts the current activity, selects an alternative using autonomous task choice and reports both the reason and actual alternative. | Clarifies D-527–D-531 and D-517's profession-limited task selection. |
+| D-569 | 2026-12-14 | Preserve income and output already actually earned before a resident-work interruption; handle only unfinished work under its existing interruption rules. | Clarifies D-527–D-531 and D-517's interrupted-task behavior. |
+| D-568 | 2026-12-14 | Walk-mode building interiors use physical movement through reachable doors and stairs. Walls and fixed furniture block movement; clicking a distant room or door never teleports the visitor. | Clarifies the building-entry and navigation requirements in D-517/D-524. |
+| D-567 | 2026-12-14 | The visitor may move and enter buildings while the simulation is paused. Simulation-clock work waits until time resumes; the real-time gathering interaction follows D-573. | Reconciles D-517 with the separate visitor in D-524. |
 | D-566 | 2026-12-14 | If a scheduled immigrant family has no safe house site, leave the family pending and retry at the next midnight; do not skip it or stop the simulation. | User clarification of the blocked-site fallback for D-562. |
 | D-565 | 2026-12-14 | A scheduled immigrant family arrives at 00:00 on its due day, after existing deaths, moves and adoptions and before births or work. | User clarification of D-546 timing. |
 | D-564 | 2026-12-14 | If an immigrant adult's skill has no workplace, add the missing workplace immediately without construction time and charge its regular level-1 costs to the immigrant household. If farming is missing, add a grain plant farm. | User clarification of D-548 workplace commissioning and payment. |
@@ -474,7 +485,7 @@ topic when referring to either. Neither historical decision is renumbered.
 | D-543 | 2026-12-12 | Visitor crafting product eligibility follows the existing skill thresholds; at skill 1 the visitor can make only the relevant material's decoration. | User clarification for D-539/D-540. |
 | D-542 | 2026-12-12 | Visitors do not find gathering chests; the existing gathering chest chance remains for residents. | User clarification for D-538. |
 | D-541 | 2026-12-12 | To begin crafting, the visitor must have 10 units of the relevant input in the backpack. While the clock is paused, work animation and production wait until it resumes. Leaving the building or walk mode stops work and processes the elapsed work. | User clarification for D-539/D-540. |
-| D-540 | 2026-12-12 | Visitor gathering yields 10 wood, iron or stone per matching object and 10 food per plant. The clock continues during the 15-second interaction; if a resident collects the object first, stop and explain that it is unavailable. An interaction cancelled before completion gives nothing and leaves the object unless another gatherer collected it. At the workbench, the visitor chooses a product and uses the existing crafting formula at skill 1 with the building and castle levels. At Stop, both inputs and outputs are proportional to work time, rounded down to whole units. A teacher reacting to the school bell actually leaves the school and goes back inside, rather than merely appearing to do so. | User clarifications for D-537–D-539; remaining lifecycle details are open above. |
+| D-540 | 2026-12-12 | Visitor gathering yields 10 wood, iron or stone per matching object and 10 food per plant. The clock continues during the 15-second interaction; if a resident collects the object first, stop and explain that it is unavailable. An interaction cancelled before completion gives nothing and leaves the object unless another gatherer collected it. At the workbench, the visitor chooses a product and uses the existing crafting formula at skill 1 with the building and castle levels. At Stop, both inputs and outputs are proportional to work time, rounded down to whole units. A teacher reacting to the school bell actually leaves the school and goes back inside, rather than merely appearing to do so. | User clarifications for D-537–D-539; later timing and lifecycle details are clarified by D-573–D-578. |
 | D-539 | 2026-12-12 | In walk mode, clicking the workbench in an iron, wood or stone crafting building starts a working animation until workday end or Stop. The visitor receives output proportional to time worked in the backpack; without enough required resources, show an instruction to gather them first. | User request; exact visitor production and input rules remain open. |
 | D-538 | 2026-12-12 | In walk mode, clicking an iron, stone, tree or plant map resource starts a 15-second corresponding gathering animation; when complete, remove that resource and put its yield in the visitor's backpack. | User request; visitor yields and interruption/contested-object handling remain open. |
 | D-537 | 2026-12-12 | In walk mode, clicking the school bell plays a short animation; afterwards, if a teacher is inside at that moment, the teacher shows an angry animation for two seconds and returns inside. | User request; the simulation/presentation boundary remains open. |

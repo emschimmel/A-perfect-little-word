@@ -458,6 +458,11 @@ struct ContentView: View {
                                                      "Walk closer and click the entrance."))
                          },
                          onOpenBridge: openBridgeFromLever,
+                         onWalkModeChange: { active in
+                             guard !active else { return }
+                             stopVisitorCraftingIfNeeded()
+                             controller.suspendVisitorAction()
+                         },
                          walkInteractionAllowed: walk.isActive && walk.castleRoom == nil &&
                              walk.marketID == nil && walk.buildingID == nil && !hasPopup,
                          beginWalkInteraction: { beginWalkInteraction(buildingID: nil) },
@@ -474,6 +479,12 @@ struct ContentView: View {
                                        walk.buildingID == nil, !hasPopup else { return }
                                  walk.showNotice(mapText("Deze grondstof is niet meer beschikbaar.",
                                                          "This resource is no longer available."))
+                             }
+                         },
+                         cancelStaleGathering: {
+                             if !controller.cancelVisitorGathering(expectedGeneration: controller.gameGeneration) {
+                                 walk.showNotice(mapText("De verouderde verzamelactie kon niet worden opgeslagen.",
+                                                         "The stale gathering action could not be saved."))
                              }
                          },
                          interiorVisible: walk.castleRoom != nil || walk.marketID != nil || walk.buildingID != nil,
@@ -495,7 +506,7 @@ struct ContentView: View {
                     }
                     .overlay(alignment: .topLeading) {
                         if walkGatheringID != nil {
-                            Button(mapText("Stop verzamelen", "Stop gathering")) { walkGatheringID = nil }
+                            Button(mapText("Stop verzamelen", "Stop gathering")) { cancelWalkGathering() }
                                 .help(mapText("Stop zonder opbrengst (Escape)", "Stop without a reward (Escape)"))
                                 .padding(10)
                         }
@@ -543,7 +554,9 @@ struct ContentView: View {
                         }
                 }
                 if let buildingID = walk.buildingID {
-                    WalkBuildingInterior(snapshot: snapshot, buildingID: buildingID, style: visualStyle,
+                    let walkGeneration = controller.gameGeneration
+                    WalkBuildingInterior(snapshot: snapshot, buildingID: buildingID,
+                                         style: visualStyle,
                                          fieldOfView: walkFieldOfView, inputEnabled: !hasPopup,
                                          dutch: preferences.language == .nl, walk: walk,
                                          selectResident: { id, context, sceneIsCurrent in
@@ -551,12 +564,31 @@ struct ContentView: View {
                                              walkResidentSceneIsCurrent = sceneIsCurrent
                                              walkResidentID = id
                                          },
-                                         beginInteraction: { beginWalkInteraction(buildingID: buildingID) })
+                                         beginInteraction: { beginWalkInteraction(buildingID: buildingID) },
+                                         visitorInventory: controller.visitorInventory,
+                                         craftingAvailable: controller.visitorCraftingAvailable,
+                                         startCrafting: { id, product in
+                                             controller.startVisitorCrafting(
+                                                 buildingID: id, product: product,
+                                                 expectedGeneration: walkGeneration,
+                                                 currentBuildingID: {
+                                                     controller.gameGeneration == walkGeneration &&
+                                                         walk.isActive && walk.buildingID == id ? id : nil
+                                                 })
+                                         },
+                                         stopCrafting: {
+                                             controller.stopVisitorCrafting(expectedGeneration: walkGeneration)
+                                         },
+                                         resumeCrafting: {
+                                             guard controller.gameGeneration == walkGeneration else { return }
+                                             controller.resumeVisitorAction()
+                                         },
+                                         leaveBuilding: { leaveWalkBuilding(expectedGeneration: walkGeneration) })
                         .id("\(controller.gameGeneration)-\(buildingID)")
                         .overlay(alignment: .bottomLeading) {
                             WalkControls(walk: walk, dutch: preferences.language == .nl,
                                          zoom: $walkFieldOfView, exit: exitWalk,
-                                         leaveBuilding: walk.leaveBuilding)
+                                         leaveBuilding: { leaveWalkBuilding(expectedGeneration: walkGeneration) })
                                 .padding(10)
                         }
                 }
@@ -575,32 +607,60 @@ struct ContentView: View {
               walk.buildingID == nil, !hasPopup, !confirmNewGame,
               !walkInteractionActive, walkGatheringID == nil,
               !snapshot.isGameOver, controller.failure == nil, controller.persistenceError == nil else { return nil }
-        guard !snapshot.isPaused else {
-            walk.showNotice(mapText("Hervat het spel om te verzamelen.", "Resume the game to gather."))
-            return nil
-        }
         guard controller.visitorCommerceAvailable else {
             walk.showNotice(mapText("Verzamelen is nu niet beschikbaar.", "Gathering is unavailable right now."))
-            return nil
-        }
-        guard controller.visitorInventory != nil else {
-            walk.showNotice(mapText("Deze opslag heeft nog geen bezoekersrugzak. Maak die eerst aan bij een marktkraam.",
-                                    "This save has no visitor backpack yet. Create one at a market stall first."))
             return nil
         }
         let generation = controller.gameGeneration
         let interactionID = UUID()
         walkGatheringID = interactionID
+        let canStart: () -> Bool = {
+            walk.isActive && walk.castleRoom == nil && walk.marketID == nil &&
+                walk.buildingID == nil && section == .map && !hasPopup && !confirmNewGame &&
+                !walkInteractionActive
+        }
         let currentSnapshot: () -> WorldSnapshot? = {
             guard walkGatheringID == interactionID, controller.gameGeneration == generation,
-                  walk.isActive, walk.castleRoom == nil, walk.marketID == nil,
-                  walk.buildingID == nil, section == .map, !hasPopup, !confirmNewGame,
-                  !walkInteractionActive, controller.failure == nil, controller.persistenceError == nil,
-                  !controller.snapshot.isPaused, !controller.snapshot.isGameOver else { return nil }
+                  controller.failure == nil, controller.persistenceError == nil,
+                  !controller.snapshot.isGameOver else { return nil }
             return controller.snapshot
+        }
+        let remainingMilliseconds: Int
+        if case .gathering(let action) = controller.snapshot.visitorAction {
+            guard action.objectID == object.id, action.kind.rawValue == object.kind.rawValue else {
+                walkGatheringID = nil
+                walk.showNotice(mapText("Er is al een andere bezoekersactie bezig.",
+                                        "Another visitor action is already in progress."))
+                return nil
+            }
+            remainingMilliseconds = action.remainingMilliseconds
+        } else {
+            guard controller.visitorInventory != nil else {
+                walkGatheringID = nil
+                walk.showNotice(mapText("Deze opslag heeft nog geen bezoekersrugzak. Maak die eerst aan bij een marktkraam.",
+                                        "This save has no visitor backpack yet. Create one at a market stall first."))
+                return nil
+            }
+            switch controller.beginVisitorGathering(
+                objectID: object.id, kind: object.kind, expectedGeneration: generation,
+                contextIsValid: canStart) {
+            case .success:
+                remainingMilliseconds = Balance.visitorGatheringDurationMilliseconds
+            case .failure(let failure):
+                walkGatheringID = nil
+                walk.showNotice(mapText("Verzamelen starten is mislukt: \(failure).",
+                                        "Could not start gathering: \(failure)."))
+                return nil
+            }
         }
         return WalkGatheringSession(
             snapshot: currentSnapshot,
+            initialRemainingMilliseconds: remainingMilliseconds,
+            updateRemaining: { remaining in
+                controller.updateVisitorGathering(
+                    remainingMilliseconds: remaining, expectedGeneration: generation,
+                    contextIsValid: { currentSnapshot() != nil })
+            },
             complete: { selected in
                 guard let current = currentSnapshot() else { return .cancelled }
                 guard selected == object, current.gatherables.contains(object) else { return .unavailable }
@@ -631,11 +691,30 @@ struct ContentView: View {
                     return .cancelled
                 }
             },
+            cancel: {
+                if walkGatheringID == interactionID {
+                    _ = controller.cancelVisitorGathering(expectedGeneration: generation)
+                    walkGatheringID = nil
+                }
+            },
             release: {
                 DispatchQueue.main.async {
-                    if walkGatheringID == interactionID { walkGatheringID = nil }
+                    guard walkGatheringID == interactionID else { return }
+                    controller.suspendVisitorAction()
+                    walkGatheringID = nil
                 }
             })
+    }
+
+    private func cancelWalkGathering() {
+        guard walkGatheringID != nil else { return }
+        let cancelled = controller.cancelVisitorGathering(expectedGeneration: controller.gameGeneration)
+        walkGatheringID = nil
+        controller.suspendVisitorAction()
+        if !cancelled {
+            walk.showNotice(mapText("De verzamelactie kon niet worden opgeslagen.",
+                                    "The gathering cancellation could not be saved."))
+        }
     }
 
     private func beginWalkInteraction(buildingID: ID?) -> (WorldSnapshot, () -> Void)? {
@@ -1127,6 +1206,26 @@ struct ContentView: View {
         walk.isActive = false
     }
 
+    private func leaveWalkBuilding(expectedGeneration: Int? = nil) {
+        guard expectedGeneration == nil || expectedGeneration == controller.gameGeneration else { return }
+        stopVisitorCraftingIfNeeded(expectedGeneration: expectedGeneration, buildingID: walk.buildingID)
+        walk.leaveBuilding()
+    }
+
+    private func stopVisitorCraftingIfNeeded(expectedGeneration: Int? = nil, buildingID: ID? = nil) {
+        let expectedGeneration = expectedGeneration ?? controller.gameGeneration
+        guard expectedGeneration == controller.gameGeneration else { return }
+        guard case .crafting(let action) = controller.snapshot.visitorAction,
+              buildingID == nil || buildingID == action.buildingID else { return }
+        switch controller.stopVisitorCrafting(expectedGeneration: expectedGeneration) {
+        case .success:
+            break
+        case .failure(let failure):
+            walk.showNotice(mapText("Ambachtelijke actie stoppen is mislukt: \(failure).",
+                                    "Could not stop crafting: \(failure)."))
+        }
+    }
+
     private var telephoneResidentPicker: some View {
         let available = telephoneCall?.isAvailable(in: snapshot, generation: controller.gameGeneration) == true
         let adults = available ? TelephoneBoothLayout.callableAdults(in: snapshot) : []
@@ -1178,6 +1277,15 @@ struct ContentView: View {
         let source = walkResidentSource
         let sceneIsCurrent = walkResidentSceneIsCurrent
         return WalkAroundConversationBackend(
+            capabilities: .init(
+                canGoHome: { id in
+                    generation == controller.gameGeneration &&
+                        controller.visitorCanSendResidentHome(residentID: id, expectedGeneration: generation)
+                },
+                availableWorkSkills: { id in
+                    guard generation == controller.gameGeneration else { return [] }
+                    return controller.visitorGatheringWorkSkills(residentID: id, expectedGeneration: generation)
+                }),
             giftItems: {
                 guard telephone == nil, generation == controller.gameGeneration, walk.isActive,
                       controller.visitorCommerceAvailable else { return [] }
@@ -1225,10 +1333,99 @@ struct ContentView: View {
                                                         currentResidentID: { walkConversationResidentID })
                     return .init(clockResumed: true,
                                  order: WalkCommerceText.orderResult(result, language: preferences.language))
-                case .some(.goHome), .some(.work):
-                    return .init(clockResumed: true, order: .unavailable)
+                case .some(.goHome):
+                    let result = controller.visitorSendResidentHome(residentID: id,
+                                                                    expectedGeneration: generation)
+                    return .init(clockResumed: true,
+                                 order: residentInstructionResult(result, language: preferences.language))
+                case .some(.work(let skill)):
+                    let result = controller.visitorGatheringWork(residentID: id, skill: skill,
+                                                                 expectedGeneration: generation)
+                    return .init(clockResumed: true,
+                                 order: residentInstructionResult(result, language: preferences.language))
                 }
             })
+    }
+
+    private func residentInstructionResult<T>(
+        _ result: Result<T, WalkResidentInstructionFailure>,
+        language: Preferences.Language
+    ) -> WalkAroundConversationBackend.OrderResult {
+        func text(_ nl: String, _ en: String) -> String { language == .nl ? nl : en }
+        switch result {
+        case .success:
+            return .applied
+        case .failure(.contextChanged):
+            return .rejected(reason: text("Het gesprek of spel is veranderd.",
+                                          "The conversation or game changed."))
+        case .failure(.unavailable):
+            return .rejected(reason: text("De opdracht kan nu niet worden opgeslagen.",
+                                          "The instruction cannot be saved right now."))
+        case .failure(.unsupportedSkill):
+            return .rejected(reason: text("Dit type werk is nog niet aangesloten.",
+                                          "This type of work is not connected yet."))
+        case .failure(.saveFailed):
+            return .notSaved(reason: text("De opdracht is uitgevoerd, maar opslaan is mislukt. Probeer deze niet opnieuw.",
+                                          "The instruction was applied, but saving failed. Do not retry it."))
+        case .failure(.home(let error)):
+            return .rejected(reason: residentHomeFailureText(error, language: language))
+        case .failure(.gathering(let error)):
+            return .rejected(reason: residentGatheringFailureText(error, language: language))
+        }
+    }
+
+    private func residentHomeFailureText(_ error: VisitorOrderError,
+                                         language: Preferences.Language) -> String {
+        func text(_ nl: String, _ en: String) -> String { language == .nl ? nl : en }
+        return switch error {
+        case .gameOver: text("Het spel is afgelopen.", "The game has ended.")
+        case .simulationFailed: text("De simulatie is gestopt door een fout.", "The simulation failed.")
+        case .residentNotFound, .residentDead: text("De inwoner is niet beschikbaar.", "The resident is unavailable.")
+        case .householdNotFound: text("Het huishouden ontbreekt.", "The household is missing.")
+        case .alreadyHome: text("De inwoner is al thuis.", "The resident is already home.")
+        case .alreadyReturningHome: text("De inwoner is al onderweg naar huis.", "The resident is already returning home.")
+        case .outsideSupportedTime: text("Deze opdracht kan op dit tijdstip niet worden uitgevoerd.",
+                                         "This instruction is unavailable at this time.")
+        case .unsupportedActivity: text("De huidige activiteit kan niet worden onderbroken.",
+                                        "The current activity cannot be interrupted.")
+        case .locationUnavailable: text("De huidige locatie is niet beschikbaar.",
+                                        "The current location is unavailable.")
+        case .homeUnreachable: text("De woning is niet bereikbaar.", "The home is unreachable.")
+        case .cannotReachHomeBeforeMidnight: text("De inwoner kan voor middernacht niet thuiskomen.",
+                                                  "The resident cannot get home before midnight.")
+        case .interruptionFailed: text("De huidige opdracht kon niet veilig worden onderbroken.",
+                                       "The current task could not be interrupted safely.")
+        }
+    }
+
+    private func residentGatheringFailureText(_ error: ResidentGatheringInstructionError,
+                                               language: Preferences.Language) -> String {
+        func text(_ nl: String, _ en: String) -> String { language == .nl ? nl : en }
+        return switch error {
+        case .gameOver: text("Het spel is afgelopen.", "The game has ended.")
+        case .simulationFailed: text("De simulatie is gestopt door een fout.", "The simulation failed.")
+        case .residentNotFound, .residentDead: text("De inwoner is niet beschikbaar.", "The resident is unavailable.")
+        case .notAdult: text("Alleen volwassenen kunnen werken.", "Only adults can work.")
+        case .householdNotFound: text("Het huishouden ontbreekt.", "The household is missing.")
+        case .outsideSupportedTime: text("Deze werkopdracht is op dit tijdstip niet beschikbaar.",
+                                         "This work instruction is unavailable at this time.")
+        case .insufficientSkill: text("De inwoner heeft niet genoeg vaardigheid voor dit werk.",
+                                      "The resident does not have enough skill for this work.")
+        case .ineligible: text("De inwoner komt niet in aanmerking voor deze opdracht.",
+                               "The resident is not eligible for this instruction.")
+        case .noWorkplace: text("Er is geen passende werkplek.", "There is no matching workplace.")
+        case .workplaceFull: text("Alle passende werkplekken zijn vol.", "All matching workplaces are full.")
+        case .insufficientObjects: text("Er zijn niet genoeg bekende hulpbronnen.",
+                                        "There are not enough known resources.")
+        case .routeUnavailable: text("De hulpbron is niet op tijd bereikbaar.",
+                                     "The resource cannot be reached in time.")
+        case .unsupportedInterruption: text("De huidige activiteit kan nog niet worden onderbroken.",
+                                            "The current activity cannot be interrupted yet.")
+        case .invalidReservation: text("De gereserveerde materialen zijn ongeldig.",
+                                       "The reserved materials are invalid.")
+        case .alternativeNotImplemented: text("Dit werktype is nog niet aangesloten.",
+                                              "This type of work is not connected yet.")
+        }
     }
 
     private func mapButton(_ icon: String, _ label: String, action: @escaping () -> Void) -> some View {

@@ -329,6 +329,7 @@ public struct World: Codable, Sendable {
     var activeMarketDay: Int? = nil
     // Missing in legacy worlds: do not silently infer or overwrite an inventory.
     var visitorInventory: [VisitorItem]? = nil
+    var visitorAction: VisitorAction? = nil
     var marketDay: MarketDay? {
         get { marketDays.flatMap { $0.indices.contains(activeMarketDay ?? 0) ? $0[activeMarketDay ?? 0] : nil } }
         set {
@@ -871,7 +872,7 @@ public struct World: Codable, Sendable {
             carriageRoute: carriageJourney.map { Array($0.points[max(0, $0.next - 1)...]) },
             carriageRouteProgress: carriageJourney == nil ? nil : carriageRouteTiming.progress,
             carriageRouteStepMinutes: carriageJourney == nil ? nil : carriageRouteTiming.steps)
-        return WorldSnapshot(schemaVersion: 28, villageName: villageName, queenGoodMood: queenGoodMood,
+        return WorldSnapshot(schemaVersion: 31, villageName: villageName, queenGoodMood: queenGoodMood,
             immigrationEnabled: immigrationNextArrivalDay != nil, generalRiskLevel: generalRiskLevel ?? 0, day: day,
             dayProgress: Double(minute) / Double(Balance.minutesPerDay), isPaused: false, speed: 1,
             season: seasonView, roads: StarterLayout.sorted(Set(roads)), squareCells: StarterLayout.sorted(Set(squareCells)), workers: workerViews, houses: houseViewsWithDailyData, buildings: buildingViews,
@@ -931,7 +932,7 @@ public struct World: Codable, Sendable {
                 case .plant: kind = .plant
                 }
                 return GatherableView(id: object.id, kind: kind, position: object.position)
-            }, resourceTotals: ResourceKind.allCases.map { kind in
+            }, visitorAction: visitorAction, resourceTotals: ResourceKind.allCases.map { kind in
                 ResourceAmount(resource: kind, amount: resourceTotal(kind))
             }, newEvents: newEvents, latestEventID: events.last?.id ?? 0, isGameOver: gameOver, savedAt: nil)
     }

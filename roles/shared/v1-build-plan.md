@@ -15,17 +15,17 @@ effort, playable features or the whole game's completion**.
 | Royal carriage and stable | 2 / 9 | 22.2% |
 | Immigration | 5 / 8 | 62.5% |
 | Telephone booths | 1 / 6 | 16.7% |
-| Walk: requirements and foundations | 2 / 7 | 28.6% |
-| Walk: visitor identity and settings | 0 / 5 | 0.0% |
+| Walk: requirements and foundations | 5 / 7 | 71.4% |
+| Walk: visitor identity and settings | 1 / 5 | 20.0% |
 | Walk: outdoor movement and map controls | 4 / 14 | 28.6% |
 | Walk: building interiors and navigation | 0 / 14 | 0.0% |
 | Walk: conversations and local dialogue | 0 / 11 | 0.0% |
 | Walk: resident instructions | 0 / 13 | 0.0% |
 | Walk: market, backpack and gifts | 0 / 11 | 0.0% |
 | Walk: animal and playground interactions | 2 / 7 | 28.6% |
-| Walk: integration, persistence and acceptance | 0 / 9 | 0.0% |
-| **Walk checklist subtotal** | **8 / 91** | **8.8%** |
-| **All four checklists** | **13 / 114** | **11.4%** |
+| Walk: integration, persistence and acceptance | 1 / 9 | 11.1% |
+| **Walk checklist subtotal** | **13 / 91** | **14.3%** |
+| **All four checklists** | **18 / 114** | **15.8%** |
 
 Several items at 0% have substantial partial implementation; see their 🟡
 statuses below. Recorded decisions count as completed checklist items, not as
@@ -55,17 +55,16 @@ launched in this round):**
 | 2 | Stable | v27 supplies carriage and stable state; snapshot-driven stable and courtyard navigation have focused tests. Keeper hours are decided by D-552; running-window visual check remains. |
 | 3 | Telephone booths | Booths, selection, call lifecycle, outdoor phone pose done; indoor pose and stable placement open |
 | 3 | Immigration | Per-game switch, day-boundary arrivals, family/workplace placement and v28 contract implemented; focused tests and app build pass; full-suite and running-window checks remain |
-| 4 | Walk mode | Mostly open: third person, jump, swimming, pond recess, school bell, crafting, indoor exits |
+| 4 | Walk mode | Open implementation and acceptance work: resident instructions, physical navigation, school bell and running-window checks |
 | 5 | Other bugs | Open |
 
-Open test blocker: the latest full GameCore run, before the D-566 retry test,
-failed 3 assertions in 527 tests. The two failing tests are the known open
-design/balance discrepancies:
-`newVillageBuildsFarmWithoutWastingMaterialsOnUnusableHouses` (seed 42 builds
-its first farm on day 45 with 4 deaths) and `riskSoaks` (births 50 vs expected
-8–28, starvation 43 vs expected 0–24). No immigration tests failed. The
-focused immigration suites now pass 15 tests; Persistence passed 22 tests and
-the App release build succeeded. No visual acceptance is claimed.
+Open test blocker: the last full GameCore run, before the focused visitor-action
+tests were added, had 528 tests and 3 failing assertions. The known failures are
+`newVillageBuildsFarmWithoutWastingMaterialsOnUnusableHouses` (seed 42 does not
+build its first farm within the test window) and `riskSoaks` (births 50 vs
+expected 8–28, starvation 43 vs expected 0–24). The focused visitor gathering
+and crafting suites pass 11 tests; all 51 App tests pass and the SwiftPM release
+build succeeds. No visual acceptance is claimed.
 
 ## Save games (update)
 Per the designer, all earlier saved games and backups were deleted from normal
@@ -479,17 +478,22 @@ Walk mode:
   now resolves the foremost visible figure against the current snapshot and
   checks reach, with focused house, school, workplace and occlusion tests.
   Conversation start rechecks its source and current game before and after
-  pausing; live interaction remains to be verified. Resident
-  instructions are not connected.
+  pausing; live interaction remains to be verified. Go-home and currently
+  eligible gathering instructions are now wired to the engine and save path;
+  other work types, interruptions, autonomous alternatives and late deferral
+  remain incomplete.
   Walk settings are grouped under Player/Speler. Settings allow selecting a local model
   and runtime for conversation text, with example fallback; real model and
   window checks remain open. The commerce engine purchases actual market stock
   into a saved visitor inventory and gives items to
   residents at home or in transit. Gift delivery, moves, death and reload have
   focused engine coverage; end-to-end commerce checks remain open. Timed resource
-  gathering is connected to the engine and backpack, with cancellation and
-  contested-object handling; its live interaction and save recovery need checks.
-  The school bell/teacher reaction, workbench crafting, swimming and recessed
+  gathering is connected to the engine and backpack, with saved remaining-time
+  progress, pause behavior, cancellation and contested-object handling; its
+  live interaction and save recovery need checks. Engine-side crafting batches,
+  level snapshots and a workbench panel are integrated in progress; tests and
+  live interaction/persistence checks remain.
+  The school bell/teacher reaction, swimming and recessed
   water remain unimplemented. Third-person view and jumping have disabled
   groundwork: camera occlusion, terrain and collision are not ready, so the
   controls cannot yet be used. Exits, indoor person selection, playground use
@@ -498,7 +502,11 @@ Walk mode:
   four exterior facades now use wood, brick or iron-plate detailing as
   appropriate while retaining wall colours and window openings. Automated
   facade checks cover each requested building type; visual verification remains.
-  This is not yet a complete walk mode.
+  Saved visitor gathering/crafting actions, timed gathering, engine-side craft
+  batches, a localized workbench panel and partial resident instructions are
+  integrated in progress; focused engine tests, app build, running-window
+  checks and the remaining Walk features are still open. This is not yet a
+  complete walk mode.
 
 ### Walk-around feature: detailed delivery checklist
 
@@ -514,21 +522,23 @@ another.
 - [x] ✅ Establish that the player is a separate visitor, not a resident (D-524).
 - [x] ✅ Record visitor customization, conversation timing, instruction timing,
   fallback behavior and the offline model decision (D-525–D-534).
-- [ ] 🟡 Reconcile the remaining applicable D-517 rules with the separate
-  visitor, including movement, bridge access and pause behavior.
-- [ ] 🟡 Trace each requested interaction to the engine data and the scene
-  objects it needs; distinguish real resident locations from illustrative rooms.
+- [x] ✅ Reconcile the remaining applicable D-517 rules with the separate
+  visitor, including movement, bridge access and pause behavior (D-567–D-580).
+- [x] ✅ Trace each requested interaction to engine state and scene objects;
+  distinguish actual resident locations from illustrative rooms in
+  `roles/specs/walk-around.md`.
 - [ ] 🟡 Define typed interfaces for visitor input, interactions, engine
   actions, errors and clock control, without giving the model control of rules.
-- [ ] ⬜ Resolve any remaining rule conflicts that actually prevent safe
-  implementation; record decisions rather than silently inventing them.
+- [x] ✅ Resolve the remaining walk-mode rule conflicts and record the decisions
+  before implementation (D-567–D-580).
 - [ ] 🟡 Keep the feature offline, compatible with macOS 14 and buildable with
   Command Line Tools, without overwriting existing games or app bundles.
 
 #### 2. Visitor identity and settings
 
-- [ ] 🟡 Store a separate visitor name and validate nonempty names of at most
-  20 user-perceived characters.
+- [x] ✅ Store a separate visitor name and validate nonempty names of at most
+  20 user-perceived characters; per-game storage and grapheme limits have
+  focused App regression coverage.
 - [ ] 🟡 Provide visitor sex, skin, hair and clothing choices in settings.
 - [ ] 🟡 Show the chosen appearance wherever the visitor's body or reflection
   is visible, including interaction animations. Playground hands and sleeves
@@ -633,8 +643,9 @@ another.
   until the conversation closes and time resumes.
 - [ ] 🟡 Implement sending a resident home for all applicable states; the
   existing engine method covers only a restricted daytime subset.
-- [ ] ⬜ Offer and validate the requested work choices using existing skills,
-  workplace capacity, routes, inputs and other simulation eligibility rules.
+- [ ] 🟡 Offer and validate a limited set of gathering work choices using
+  existing skills, workplace capacity, known objects and routes; other work
+  types, impossible-order alternatives and late deferral are not implemented.
 - [ ] 🟡 Interrupt an existing journey safely, including a resident partway
   along an edge and delayed movement; the limited go-home engine action covers
   some cases, but general work instructions are still missing.
@@ -642,19 +653,26 @@ another.
   crafting, selling, construction, teaching, study and errands.
 - [ ] ⬜ Release market reservations and handle carried goods, ingredients,
   tools, construction and other in-progress commitments without duplication.
-- [ ] ⬜ Remove the interrupted day's previous income as requested and apply
-  the new work's income only where actually earned.
+- [ ] ⬜ Preserve income and output already earned before interruption, then
+  apply existing settlement rules to unfinished work (D-569); interrupted
+  resident crafting returns all reserved input and nails without partial output
+  (D-579).
 - [ ] ⬜ Keep sold goods, purchases and proceeds in transit until arrival home;
   handle moving house, death, save and reload consistently.
 - [ ] 🟡 Allow an instruction to cause a late dinner without treating the
   resident as absent without excuse; the limited go-home engine action supports
   delayed arrival and has focused coverage, but other instructions remain.
 - [ ] ⬜ For an impossible order, interrupt the current activity and select an
-  alternative through existing autonomous choices (D-527–D-530).
+  alternative through existing autonomous choices (D-527–D-530/D-580).
 - [ ] ⬜ Tell the player why the requested task could not be done and which
   actual alternative the resident selected.
-- [ ] ⬜ Connect instruction controls and engine results to the conversation;
-  never show success for an unsupported or failed order.
+- [ ] 🟡 Connect go-home and currently eligible gathering controls to the
+  conversation, with engine results, snapshot publication, persistence and
+  truthful failure feedback; unsupported and impossible-order alternatives
+  remain open.
+- [ ] ⬜ For interrupted resident crafting, return all reserved raw input and
+  nails without partial output; for impossible same-day craft/construction,
+  require a full workday and use the autonomous alternative (D-579/D-580).
 - [ ] ⬜ Verify instructions around midnight, meals, game over, resident death,
   missing workplaces, unreachable destinations and persistence failures.
 
@@ -708,16 +726,22 @@ another.
 
 #### 9. Integration, persistence and acceptance
 
-- [ ] 🟡 Update the engine/UI contract and schema, mock data and feasibility
-  notes as further snapshot data is required; maintain older-save compatibility.
-- [ ] ⬜ Integrate all separately built screens, controls and engine calls;
-  remove placeholders only when the corresponding action really works.
+- [x] ✅ Update the engine/UI contract through v31, mock data and feasibility
+  notes for saved visitor actions and partial resident gathering instructions;
+  older snapshots decode without an active visitor action.
+- [ ] 🟡 Integrate visitor gathering, saved-action resume, workbench controls
+  and partial go-home/gathering instructions; other resident orders, bell
+  behavior and other interactions remain open.
 - [ ] ⬜ Verify new games, existing games, quit/relaunch and game switching,
   including visitor settings, orders and every backpack item.
-- [ ] ⬜ Run focused engine and persistence checks for all changed behaviors,
-  deterministic replay and transaction failures.
-- [ ] ⬜ Build the integrated app without losing the user's existing work or
-  games; resolve feature-caused build failures.
+- [ ] 🟡 Run focused engine and persistence checks for all changed behaviors,
+  deterministic replay and transaction failures; resident-instruction tests
+  (14), App tests (51) and Persistence tests (22) pass. The full
+  GameCore suite ran 548 tests with two known baseline failures: farm
+  construction and risk-soak bounds (three failing expectations total).
+- [x] ✅ The SwiftPM release build completes; do not run the bundle script:
+  it removes an existing app in `build/`; package safely after approval or an
+  alternate output path is available.
 - [ ] ⬜ Check every building type, camera control, dialogue, instruction,
   trade, gift and animation in the integrated app without overwriting saves.
 - [ ] ⬜ Check Dutch and English, small and large windows, pause/speed changes,

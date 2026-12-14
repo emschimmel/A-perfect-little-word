@@ -54,6 +54,14 @@ This is a specification, not an implemented feature.
 - On launch, reopen the last active game; if none exists, show the saved-games
   menu. Preferences stay local to the Mac. Creating a new game resets the
   preferences described above; merely selecting an existing game does not.
+- The visitor's name and appearance are per-game settings: restore them when
+  that game is selected and reset them to defaults only for a newly created
+  game. Language remains the exception to the new-game reset (D-576).
+- Saving an in-progress visitor gathering action preserves its remaining
+  real-time duration. Saving an in-progress craft action preserves its selected
+  product, accrued work and start-time production levels. Loading keeps Walk
+  mode closed; the action resumes when the player enters Walk mode again at its
+  saved context (D-574/D-577).
 
 ## Saving and recovery
 

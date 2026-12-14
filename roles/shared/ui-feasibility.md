@@ -14,6 +14,29 @@ games, exact mid-day save and restoration, or save management. These now belong
 to the app/controller and persistence interfaces; see the build plan for
 current verification status.
 
+## Contract v31 (partial gathering interruptions)
+
+The existing gathering-order API can also redirect gathering before any output
+is earned, including mid-journey. The ordinary snapshot route reflects the
+redirect; no additional visual fields are needed. Other interruptions and
+autonomous alternatives remain incomplete.
+
+## Contract v30 (partial resident instructions)
+
+The engine provides typed gathering-order preview and execution for a limited
+set of interruption states. Impossible-order alternatives and late-order
+deferral remain unimplemented; these methods are not yet sufficient to enable
+the Walk conversation's complete work control. Partial conversation
+integration supports go-home and currently eligible gathering instructions;
+visual acceptance is not claimed.
+
+## Contract v29 (visitor actions)
+
+The optional `WorldSnapshot.visitorAction` exposes a saved in-progress visitor
+gathering or crafting action. Older snapshots decode with no active action.
+Action timing, persistence and workbench controls remain subject to the
+walk-around checklist and running-window acceptance.
+
 ## Contract v28 (immigration)
 
 The game-settings panel reads the per-game `immigrationEnabled` snapshot field

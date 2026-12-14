@@ -47,9 +47,11 @@ Status: `Decided` (D-87, D-394).
 In walk mode clicking the school bell plays a short animation. When it ends,
 if a teacher is inside at that moment, the actual teacher leaves, shows an
 angry animation for two seconds, returns inside and resumes the interrupted
-lesson or other task. The teacher's route and interruption, pause, disappearance
-and game-switch handling remain open in the designer brief. This interaction
-is not yet implemented; do not simulate an extra or fictitious teacher.
+lesson or other task. Game time continues during the sequence (D-575). If no
+teacher is inside when the bell interaction finishes, do not invent a teacher
+or change resident state (D-537/D-540/D-544). The visitor-triggered bell must
+use the actual teacher and preserve the interrupted task. Implementation and
+window verification remain open in the build plan.
 
 ## Mockup interior (presentation only)
 - The HTML mockup opens the school from its map door. It uses four floors with

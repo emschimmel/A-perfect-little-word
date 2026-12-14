@@ -44,6 +44,7 @@ public enum Balance {
     static let huntedAnimalFood = 20
     static let gatheredPlantFood = 10
     static let visitorGatheringYield = 10 // D-538/D-540, per completed object
+    public static let visitorGatheringDurationMilliseconds = 15_000 // D-538/D-573
     static let adulthoodSkillLevel = 10 // D-343
     static let minimumWorkSkill = 1
     static let maximumWorkSkill = 40 // D-73
@@ -58,6 +59,7 @@ public enum Balance {
     static let craftingProductionMultiplier = 5.0
     static let mainBuildingBonusDivisor = 100.0
     static let craftingInputPerWorker = 10
+    public static let visitorCraftingBatchMinutes = 660 // D-578: 07:00–18:00
     static let woodworkingNailThreshold = 20
 
     // Work and food wages (D-139/D-140/D-293/D-296/D-68/D-270)

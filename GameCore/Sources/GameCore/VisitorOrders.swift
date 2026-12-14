@@ -41,7 +41,20 @@ extension GameEngine {
     /// state change). Lets the conversation UI disable the control and explain
     /// why (`VisitorOrderError.reasonKey`, D-528).
     public func visitorSendResidentHomePreview(residentID: ID) -> Result<VisitorOrderPlan, VisitorOrderError> {
-        visitorHomePlan(residentID: residentID).map(\.plan)
+        switch visitorHomePlan(residentID: residentID) {
+        case .failure(let error):
+            return .failure(error)
+        case .success(let planned):
+            if planned.releasesMarket {
+                // Use the actual release logic on a separate engine, including
+                // its carry and reservation checks, without changing this
+                // world or consuming its saved RNG.
+                let preview = GameEngine(world: world)
+                preview.releaseMarketReservation(for: planned.index)
+                guard preview.world.failure == nil else { return .failure(.interruptionFailed) }
+            }
+            return .success(planned.plan)
+        }
     }
 
     /// Apply only after the conversation closes and time resumes (D-531).

@@ -1,5 +1,5 @@
 /// A purchased unit has an ID allocated from the world's existing ID stream.
-public enum VisitorItemKind: String, Codable, Sendable, CaseIterable {
+public enum VisitorItemKind: String, Codable, Equatable, Sendable, CaseIterable {
     case food, wood, iron, stone, bricks, nails, shovel, pencil, pickaxe, gun
     case fence, grindingStone, furniture, woodDecoration, ironDecoration, stoneDecoration
 }

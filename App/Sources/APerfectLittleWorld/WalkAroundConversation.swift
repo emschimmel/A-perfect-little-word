@@ -11,8 +11,8 @@ struct WalkAroundConversationBackend {
     }
 
     struct Capabilities {
-        var goHome = false
-        var work = false
+        var canGoHome: @MainActor (ID) -> Bool = { _ in false }
+        var availableWorkSkills: @MainActor (ID) -> Set<Skill> = { _ in [] }
     }
 
     enum OrderResult {
@@ -272,13 +272,15 @@ struct WalkAroundConversationView: View {
                 .font(.caption).foregroundStyle(.secondary)
             HStack {
                 Button(text("Ga naar huis", "Go home")) { session.order = .goHome }
-                    .disabled(!session.backend.capabilities.goHome)
+                    .disabled(!session.backend.capabilities.canGoHome(session.resident?.id ?? 0))
                 Menu(text("Ga werken als…", "Work as…")) {
                     ForEach(Skill.allCases, id: \.self) { skill in
                         Button(skillLabel(skill)) { session.order = .work(skill: skill) }
+                            .disabled(!session.backend.capabilities.availableWorkSkills(
+                                session.resident?.id ?? 0).contains(skill))
                     }
                 }
-                .disabled(!session.backend.capabilities.work)
+                .disabled(session.resident == nil)
                 Menu(text("Geef een voorwerp", "Give an item")) {
                     ForEach(VisitorItemKind.allCases, id: \.self) { kind in
                         if let items = giftChoices[kind], let item = items.first {
@@ -290,9 +292,9 @@ struct WalkAroundConversationView: View {
                 }
                 .disabled(giftChoices.isEmpty)
             }
-            if !session.backend.capabilities.goHome || !session.backend.capabilities.work {
-                Text(text("Niet beschikbare instructies zijn nog niet aangesloten.",
-                          "Unavailable instructions are not connected yet."))
+            if session.resident.map({ !session.backend.capabilities.canGoHome($0.id) }) ?? true {
+                Text(text("Alleen instructies die nu uitvoerbaar zijn, kunnen worden gekozen.",
+                          "Only instructions that can currently be performed can be selected."))
                     .font(.caption).foregroundStyle(.secondary)
             }
             if giftChoices.isEmpty {

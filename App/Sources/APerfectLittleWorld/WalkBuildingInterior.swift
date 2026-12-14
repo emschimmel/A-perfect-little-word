@@ -13,14 +13,29 @@ struct WalkBuildingInterior: View {
     @ObservedObject var walk: WalkModeState
     let selectResident: (ID, WalkInteriorSceneContext, @escaping () -> Bool) -> Void
     let beginInteraction: () -> (WorldSnapshot, () -> Void)?
+    let visitorInventory: [VisitorItem]?
+    let craftingAvailable: Bool
+    let startCrafting: (ID, VisitorCraftingProduct) -> Result<Void, WalkCraftingFailure>
+    let stopCrafting: () -> Result<[VisitorItem], WalkCraftingFailure>
+    let resumeCrafting: () -> Void
+    let leaveBuilding: () -> Void
     @State private var floor = 0
     @State private var barn = false
+    @State private var craftingMessage: String?
     @State private var sceneLifetime = WalkInteriorSceneLifetime()
     @EnvironmentObject private var preferences: Preferences
 
     private var isHouse: Bool { snapshot.houses.contains { $0.id == buildingID } }
     private var building: BuildingView? { snapshot.buildings.first { $0.id == buildingID } }
     private var isSchool: Bool { building?.type == .school }
+    private var craftProduct: VisitorCraftingProduct? {
+        switch building?.type {
+        case .woodWorker: .woodDecoration
+        case .forge: .ironDecoration
+        case .stoneMasonry: .stoneDecoration
+        default: nil
+        }
+    }
 
     var body: some View {
         WalkBuildingScene(snapshot: snapshot, buildingID: buildingID, isHouse: isHouse,
@@ -29,7 +44,7 @@ struct WalkBuildingInterior: View {
                           appearance: preferences.walkInteractionAppearance,
                           classroomTitle: { preferences.text($0) }, walk: walk,
                           unavailable: {
-                              walk.leaveBuilding()
+                              leaveBuilding()
                               walk.showNotice(dutch ? "Geen vrije plek in dit gebouw."
                                                     : "No free position in this building.")
                           },
@@ -44,16 +59,133 @@ struct WalkBuildingInterior: View {
                         .padding(10)
                 }
             }
-            .onChange(of: isHouse || building != nil) { _, exists in
-                if !exists { walk.leaveBuilding() }
+            .overlay(alignment: .topTrailing) {
+                if let craftProduct {
+                    craftingPanel(for: craftProduct)
+                        .padding(10)
+                }
             }
-            .onAppear { sceneLifetime = WalkInteriorSceneLifetime() }
-            .onDisappear { sceneLifetime.isCurrent = false }
+            .onChange(of: isHouse || building != nil) { _, exists in
+                if !exists { leaveBuilding() }
+            }
+            .onAppear {
+                sceneLifetime = WalkInteriorSceneLifetime()
+                if case .crafting(let action) = snapshot.visitorAction,
+                   action.buildingID == buildingID {
+                    resumeCrafting()
+                }
+            }
+            .onDisappear {
+                sceneLifetime.isCurrent = false
+                if case .crafting(let action) = snapshot.visitorAction,
+                   action.buildingID == buildingID {
+                    _ = stopCrafting()
+                }
+            }
+    }
+
+    @ViewBuilder
+    private func craftingPanel(for product: VisitorCraftingProduct) -> some View {
+        let currentCraft: VisitorCraftingAction? = {
+            guard case .crafting(let action) = snapshot.visitorAction,
+                  action.buildingID == buildingID else { return nil }
+            return action
+        }()
+        VStack(alignment: .leading, spacing: 8) {
+            Text(dutch ? "Werkbank" : "Workbench").font(.headline)
+            if let currentCraft {
+                Text(dutch
+                    ? "Bezig: \(currentCraft.elapsedWorkMinutes) / \(Balance.visitorCraftingBatchMinutes) minuten"
+                    : "Working: \(currentCraft.elapsedWorkMinutes) / \(Balance.visitorCraftingBatchMinutes) minutes")
+                    .font(.caption)
+                    .monospacedDigit()
+                Button(dutch ? "Stop en ontvang deelopbrengst" : "Stop and collect partial output") {
+                    switch stopCrafting() {
+                    case .success:
+                        craftingMessage = nil
+                    case .failure(let failure):
+                        craftingMessage = craftFailureText(failure)
+                    }
+                }
+            } else {
+                let inputKind = product.inputKind
+                let inputCount = visitorInventory?.filter { $0.kind == inputKind }.count ?? 0
+                Text(dutch
+                    ? "Maak \(craftProductName(product, dutch: true)); nodig: 10 \(craftInputName(product, dutch: true))."
+                    : "Make \(craftProductName(product, dutch: false)); needs 10 \(craftInputName(product, dutch: false)).")
+                    .font(.caption)
+                Button(dutch ? "Start maken (\(inputCount) beschikbaar)" : "Start crafting (\(inputCount) available)") {
+                    switch startCrafting(buildingID, product) {
+                    case .success:
+                        craftingMessage = nil
+                    case .failure(let failure):
+                        craftingMessage = craftFailureText(failure)
+                    }
+                }
+                .disabled(!craftingAvailable || inputCount < 10 || snapshot.visitorAction != nil)
+            }
+            if let craftingMessage {
+                Text(craftingMessage).font(.caption).foregroundStyle(.red)
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: 300, alignment: .leading)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    private func craftProductName(_ product: VisitorCraftingProduct, dutch: Bool) -> String {
+        switch product {
+        case .woodDecoration: dutch ? "houten decoraties" : "wood decorations"
+        case .ironDecoration: dutch ? "ijzeren decoraties" : "iron decorations"
+        case .stoneDecoration: dutch ? "stenen decoraties" : "stone decorations"
+        }
+    }
+
+    private func craftInputName(_ product: VisitorCraftingProduct, dutch: Bool) -> String {
+        switch product.inputKind {
+        case .wood: dutch ? "hout" : "wood"
+        case .iron: dutch ? "ijzer" : "iron"
+        case .stone: dutch ? "steen" : "stone"
+        default: ""
+        }
+    }
+
+    private func craftFailureText(_ failure: WalkCraftingFailure) -> String {
+        switch failure {
+        case .contextChanged:
+            return dutch ? "De situatie is veranderd; probeer opnieuw." : "The situation changed; try again."
+        case .unavailable:
+            return dutch ? "Ambachtelijk werk is nu niet beschikbaar." : "Crafting is unavailable right now."
+        case .saveFailed:
+            return dutch ? "De actie is uitgevoerd, maar opslaan is mislukt." : "The action completed, but saving failed."
+        case .engine(.gameOver):
+            return dutch ? "Het spel is afgelopen." : "The game has ended."
+        case .engine(.simulationFailed):
+            return dutch ? "De simulatie is vastgelopen." : "The simulation has failed."
+        case .engine(.inventoryUnavailable):
+            return dutch ? "De bezoekersrugzak is niet beschikbaar." : "The visitor backpack is unavailable."
+        case .engine(.actionAlreadyActive):
+            return dutch ? "Er is al een bezoekersactie bezig." : "Another visitor action is already active."
+        case .engine(.workbenchUnavailable):
+            return dutch ? "Deze werkbank is niet beschikbaar." : "This workbench is unavailable."
+        case .engine(.insufficientInput):
+            return dutch ? "Niet genoeg materiaal; er zijn 10 stuks nodig." : "Not enough material; 10 units are required."
+        case .engine(.invalidInventory):
+            return dutch ? "De inhoud van de rugzak is ongeldig." : "The backpack contents are invalid."
+        case .engine(.invalidAction):
+            return dutch ? "De opgeslagen maakactie is ongeldig." : "The saved crafting action is invalid."
+        case .engine(.invalidProductionRate):
+            return dutch ? "De productie kan niet worden berekend." : "The production rate cannot be calculated."
+        case .engine(.arithmeticOverflow):
+            return dutch ? "De productie overschrijdt de toegestane hoeveelheid." : "The production exceeds the supported quantity."
+        case .engine(.idExhausted):
+            return dutch ? "Er kunnen geen nieuwe voorwerpen meer worden geregistreerd." : "No more items can be registered."
+        }
     }
 
     private func select(_ value: String) {
         if value == "exit" {
-            walk.leaveBuilding()
+            leaveBuilding()
         } else if value == "barn:inside", building?.type == .farmAnimals {
             barn = true
         } else if value == "barn:outside", building?.type == .farmAnimals {

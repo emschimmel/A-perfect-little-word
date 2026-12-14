@@ -2,7 +2,7 @@
 //  WorldSnapshot.swift
 //  GameCore
 //
-// Engine <-> UI data contract, schemaVersion 28 (roles/shared/data-contract.md).
+// Engine <-> UI data contract, schemaVersion 31 (roles/shared/data-contract.md).
 //
 
 import Foundation
@@ -459,7 +459,7 @@ public struct EventPage: Codable, Sendable {
 // MARK: - Snapshot
 
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 28; the incomplete v25 pregnancy fields remain unknown
+    public var schemaVersion: Int       // == 31; the incomplete v25 pregnancy fields remain unknown
     public var villageName: String?
     public var queenGoodMood: Bool?
     public var immigrationEnabled: Bool
@@ -483,6 +483,7 @@ public struct WorldSnapshot: Codable, Sendable {
     public var coops: [CoopView]
     public var animals: [AnimalView]    // cats, mice and foraging chickens, sorted by kind then ID
     public var gatherables: [GatherableView] // all existing objects, sorted by ID
+    public var visitorAction: VisitorAction? = nil
     public var resourceTotals: [ResourceAmount]
     public var newEvents: [GameEventView]   // emitted since the previous snapshot
     public var latestEventID: ID
@@ -547,6 +548,9 @@ extension WorldSnapshot {
         } else {
             gatherables = try container.decode([GatherableView].self, forKey: .gatherables)
         }
+        visitorAction = schemaVersion >= 29
+            ? try container.decodeIfPresent(VisitorAction.self, forKey: .visitorAction)
+            : nil
         resourceTotals = try container.decode([ResourceAmount].self, forKey: .resourceTotals)
         newEvents = try container.decode([GameEventView].self, forKey: .newEvents)
         latestEventID = try container.decode(ID.self, forKey: .latestEventID)

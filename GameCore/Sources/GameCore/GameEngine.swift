@@ -11,6 +11,7 @@ public enum AddCatError: Error, Equatable, Sendable {
 /// Advances the clock, work and meal subset of the D-397 event order.
 public final class GameEngine {
     public internal(set) var world: World
+    var visitorActionRunning = false
 
     public init(world: World) {
         self.world = world
@@ -91,6 +92,7 @@ public final class GameEngine {
         while remaining > 0 && !world.gameOver && world.failure == nil {
             world.minute += 1
             remaining -= 1
+            advanceVisitorCraftingMinute()
             advanceCastleBridge()
             if world.minute >= Balance.firstWeatherChangeMinute &&
                (world.minute - Balance.firstWeatherChangeMinute) % Balance.weatherChangeMinutes == 0 {

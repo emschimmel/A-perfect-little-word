@@ -12,10 +12,10 @@ final class Preferences: ObservableObject {
     private let defaults: UserDefaults
     @Published var language: Language { didSet { defaults.set(language.rawValue, forKey: "language") } }
     @Published private(set) var visitorName: String
-    @Published var visitorSex: VisitorSex { didSet { defaults.set(visitorSex.rawValue, forKey: "visitorSex") } }
-    @Published var visitorSkin: VisitorSkin { didSet { defaults.set(visitorSkin.rawValue, forKey: "visitorSkin") } }
-    @Published var visitorHair: VisitorHair { didSet { defaults.set(visitorHair.rawValue, forKey: "visitorHair") } }
-    @Published var visitorClothes: VisitorClothes { didSet { defaults.set(visitorClothes.rawValue, forKey: "visitorClothes") } }
+    @Published var visitorSex: VisitorSex { didSet { saveVisitorProfile() } }
+    @Published var visitorSkin: VisitorSkin { didSet { saveVisitorProfile() } }
+    @Published var visitorHair: VisitorHair { didSet { saveVisitorProfile() } }
+    @Published var visitorClothes: VisitorClothes { didSet { saveVisitorProfile() } }
     @Published var walkPerspective: WalkPerspective {
         didSet {
             guard oldValue != walkPerspective else { return }
@@ -24,6 +24,8 @@ final class Preferences: ObservableObject {
         }
     }
     private var perspectiveObserver: NSObjectProtocol?
+    private var visitorGameID: String?
+    private var loadingVisitorProfile = false
     @Published var localDialogueEnabled: Bool {
         didSet { defaults.set(localDialogueEnabled, forKey: "localDialogueEnabled") }
     }
@@ -103,8 +105,65 @@ final class Preferences: ObservableObject {
     func setVisitorName(_ name: String) -> Bool {
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, name.count <= 20 else { return false }
         visitorName = name
-        defaults.set(name, forKey: "visitorName")
+        saveVisitorProfile()
         return true
+    }
+
+    func selectVisitorGame(_ id: String, isNewGame: Bool = false) {
+        visitorGameID = id
+        let nameKey = visitorKey("name", gameID: id)
+        if isNewGame {
+            setVisitorDefaults()
+        } else if defaults.object(forKey: nameKey) != nil {
+            loadingVisitorProfile = true
+            let storedName = defaults.string(forKey: nameKey) ?? ""
+            visitorName = validVisitorName(storedName) ? storedName : "Alex"
+            visitorSex = VisitorSex(rawValue: defaults.string(forKey: visitorKey("sex", gameID: id)) ?? "") ?? .female
+            visitorSkin = VisitorSkin(rawValue: defaults.string(forKey: visitorKey("skin", gameID: id)) ?? "") ?? .medium
+            visitorHair = VisitorHair(rawValue: defaults.string(forKey: visitorKey("hair", gameID: id)) ?? "") ?? .brown
+            visitorClothes = VisitorClothes(rawValue: defaults.string(forKey: visitorKey("clothes", gameID: id)) ?? "") ?? .blue
+            loadingVisitorProfile = false
+        } else if !defaults.bool(forKey: "visitorProfilesMigrated") {
+            saveVisitorProfile()
+        } else {
+            setVisitorDefaults()
+        }
+        saveVisitorProfile()
+        defaults.set(true, forKey: "visitorProfilesMigrated")
+    }
+
+    private func visitorKey(_ field: String, gameID: String) -> String {
+        "visitorProfile.\(gameID).\(field)"
+    }
+
+    private func validVisitorName(_ name: String) -> Bool {
+        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && name.count <= 20
+    }
+
+    private func saveVisitorProfile() {
+        guard !loadingVisitorProfile else { return }
+        if let visitorGameID {
+            defaults.set(visitorName, forKey: visitorKey("name", gameID: visitorGameID))
+            defaults.set(visitorSex.rawValue, forKey: visitorKey("sex", gameID: visitorGameID))
+            defaults.set(visitorSkin.rawValue, forKey: visitorKey("skin", gameID: visitorGameID))
+            defaults.set(visitorHair.rawValue, forKey: visitorKey("hair", gameID: visitorGameID))
+            defaults.set(visitorClothes.rawValue, forKey: visitorKey("clothes", gameID: visitorGameID))
+        }
+        defaults.set(visitorName, forKey: "visitorName")
+        defaults.set(visitorSex.rawValue, forKey: "visitorSex")
+        defaults.set(visitorSkin.rawValue, forKey: "visitorSkin")
+        defaults.set(visitorHair.rawValue, forKey: "visitorHair")
+        defaults.set(visitorClothes.rawValue, forKey: "visitorClothes")
+    }
+
+    private func setVisitorDefaults() {
+        loadingVisitorProfile = true
+        visitorName = "Alex"
+        visitorSex = .female
+        visitorSkin = .medium
+        visitorHair = .brown
+        visitorClothes = .blue
+        loadingVisitorProfile = false
     }
     func subscribed(_ kind: EventKind) -> Bool { !disabled.contains(kind.rawValue) }
     func setSubscribed(_ value: Bool, for kind: EventKind) {
@@ -132,20 +191,16 @@ final class Preferences: ObservableObject {
     func resetGameSettings() {
         disabled = []; overrides = [:]
         defaults.removeObject(forKey: "eventDisabled"); defaults.removeObject(forKey: "eventSeverity")
-        visitorName = "Alex"
-        visitorSex = .female
-        visitorSkin = .medium
-        visitorHair = .brown
-        visitorClothes = .blue
+        setVisitorDefaults()
         walkPerspective = .firstPerson
         localDialogueEnabled = false
         localDialogueRuntime = ""
         localDialogueModel = ""
         localDialogueDiagnostic = ""
-        for key in ["visitorName", "visitorSex", "visitorSkin", "visitorHair", "visitorClothes", WalkPerspectiveStore.key,
-                    "localDialogueEnabled", "localDialogueRuntime", "localDialogueModel"] {
+        for key in [WalkPerspectiveStore.key, "localDialogueEnabled", "localDialogueRuntime", "localDialogueModel"] {
             defaults.removeObject(forKey: key)
         }
+        saveVisitorProfile()
     }
     func text(_ key: String) -> String {
         let values = translations[key]

@@ -9,6 +9,32 @@ import Testing
         return try encoder.encode(world)
     }
 
+    private func begin(_ engine: GameEngine, objectID: ID, kind: GatherableKind) -> Bool {
+        if case .success = engine.beginVisitorGathering(objectID: objectID, expectedKind: kind) { return true }
+        return false
+    }
+
+    private func beginFailure(_ engine: GameEngine, objectID: ID, kind: GatherableKind)
+        -> VisitorGatheringError? {
+        if case .failure(let error) = engine.beginVisitorGathering(objectID: objectID, expectedKind: kind) {
+            return error
+        }
+        return nil
+    }
+
+    private func completeGathering(_ engine: GameEngine, objectID: ID,
+                                   kind: GatherableKind)
+        -> Result<[VisitorItem], VisitorGatheringError> {
+        switch engine.beginVisitorGathering(objectID: objectID, expectedKind: kind) {
+        case .failure(let error): return .failure(error)
+        case .success: break
+        }
+        guard engine.updateVisitorGathering(remainingMilliseconds: 0) else {
+            return .failure(.actionNotReady)
+        }
+        return engine.visitorGather(objectID: objectID, expectedKind: kind)
+    }
+
     @Test(arguments: [
         (GatherableKind.tree, VisitorItemKind.wood),
         (.iron, .iron), (.stone, .stone), (.plant, .food)
@@ -19,7 +45,7 @@ import Testing
         let object = try #require(world.gatherables.first { $0.kind.rawValue == kind.rawValue })
         for i in world.people.indices { world.people[i].knownObjects.append(object.id) }
         let engine = GameEngine(world: world)
-        let result = try engine.visitorGather(objectID: object.id, expectedKind: kind).get()
+        let result = try completeGathering(engine, objectID: object.id, kind: kind).get()
         #expect(result.count == 10)
         #expect(result.map(\.id) == (0..<10).map { world.nextID + ID($0) })
         #expect(result.allSatisfy { $0.kind == itemKind })
@@ -32,8 +58,29 @@ import Testing
         let saved = try encoded(engine.world)
         let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: saved))
         #expect(try encoded(restored.world) == saved)
-        #expect(restored.visitorGather(objectID: object.id, expectedKind: kind) == .failure(.objectUnavailable))
+        #expect(completeGathering(restored, objectID: object.id, kind: kind) == .failure(.objectUnavailable))
         #expect(try encoded(restored.world) == saved)
+    }
+
+    @Test func inProgressGatheringRestoresItsRemainingRealTime() throws {
+        var world = World(seed: 42)
+        world.minute = 100
+        let object = try #require(world.gatherables.first { $0.kind == .tree })
+        let engine = GameEngine(world: world)
+        #expect(begin(engine, objectID: object.id, kind: .tree))
+        #expect(engine.updateVisitorGathering(remainingMilliseconds: 6_250))
+
+        let saved = try encoded(engine.world)
+        let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: saved))
+        guard case .gathering(let savedAction) = restored.snapshot.visitorAction else {
+            Issue.record("Gathering action was not included in the snapshot.")
+            return
+        }
+        #expect(savedAction.objectID == object.id)
+        #expect(savedAction.remainingMilliseconds == 6_250)
+        #expect(restored.updateVisitorGathering(remainingMilliseconds: 0))
+        #expect(try restored.visitorGather(objectID: object.id, expectedKind: .tree).get().count == 10)
+        #expect(restored.snapshot.visitorAction == nil)
     }
 
     @Test func rejectsStaleUnsupportedAndInvalidRequestsAtomically() throws {
@@ -42,28 +89,33 @@ import Testing
         let object = try #require(world.gatherables.first { $0.kind == .tree })
         let engine = GameEngine(world: world)
         let before = try encoded(engine.world)
-        #expect(engine.visitorGather(objectID: -1, expectedKind: .tree) == .failure(.objectUnavailable))
-        #expect(engine.visitorGather(objectID: object.id, expectedKind: .stone) == .failure(.objectUnavailable))
-        #expect(engine.visitorGather(objectID: object.id, expectedKind: .wildAnimal) == .failure(.unsupportedKind))
+        #expect(beginFailure(engine, objectID: -1, kind: .tree) == .objectUnavailable)
+        #expect(beginFailure(engine, objectID: object.id, kind: .stone) == .objectUnavailable)
+        #expect(beginFailure(engine, objectID: object.id, kind: .wildAnimal) == .unsupportedKind)
         #expect(try encoded(engine.world) == before)
 
         engine.world.gatherables.append(object)
         let duplicate = try encoded(engine.world)
-        #expect(engine.visitorGather(objectID: object.id, expectedKind: .tree) == .failure(.invalidObjectState))
+        #expect(beginFailure(engine, objectID: object.id, kind: .tree) == .invalidObjectState)
         #expect(try encoded(engine.world) == duplicate)
         engine.world.gatherables.removeLast()
         engine.world.visitorInventory = nil
         let legacy = try encoded(engine.world)
-        #expect(engine.visitorGather(objectID: object.id, expectedKind: .tree) == .failure(.inventoryUnavailable))
+        #expect(beginFailure(engine, objectID: object.id, kind: .tree) == .inventoryUnavailable)
         #expect(try encoded(engine.world) == legacy)
         engine.world.visitorInventory = [VisitorItem(id: 1, kind: .food), VisitorItem(id: 1, kind: .wood)]
-        let invalid = try encoded(engine.world)
+        #expect(begin(engine, objectID: object.id, kind: .tree))
+        #expect(engine.updateVisitorGathering(remainingMilliseconds: 0))
+        let invalidAction = try encoded(engine.world)
         #expect(engine.visitorGather(objectID: object.id, expectedKind: .tree) == .failure(.invalidInventory))
-        #expect(try encoded(engine.world) == invalid)
+        #expect(try encoded(engine.world) == invalidAction)
         engine.world.visitorInventory = [VisitorItem(id: world.main.id, kind: .food)]
-        let colliding = try encoded(engine.world)
+        engine.cancelVisitorGathering()
+        #expect(begin(engine, objectID: object.id, kind: .tree))
+        #expect(engine.updateVisitorGathering(remainingMilliseconds: 0))
+        let collidingAction = try encoded(engine.world)
         #expect(engine.visitorGather(objectID: object.id, expectedKind: .tree) == .failure(.invalidInventory))
-        #expect(try encoded(engine.world) == colliding)
+        #expect(try encoded(engine.world) == collidingAction)
         engine.world.visitorInventory = []
         engine.world.gameOver = true
         let ended = try encoded(engine.world)
@@ -82,9 +134,11 @@ import Testing
         let object = try #require(world.gatherables.first { $0.kind == .tree })
         world.nextID = ID.max - 9
         let engine = GameEngine(world: world)
-        let before = try encoded(engine.world)
+        #expect(begin(engine, objectID: object.id, kind: .tree))
+        #expect(engine.updateVisitorGathering(remainingMilliseconds: 0))
+        let active = try encoded(engine.world)
         #expect(engine.visitorGather(objectID: object.id, expectedKind: .tree) == .failure(.idExhausted))
-        #expect(try encoded(engine.world) == before)
+        #expect(try encoded(engine.world) == active)
         engine.world.nextID = 0
         let zero = try encoded(engine.world)
         #expect(engine.visitorGather(objectID: object.id, expectedKind: .tree) == .failure(.idExhausted))
@@ -107,13 +161,15 @@ import Testing
         world.people[0].position = object.position
         world.people[0].knownObjects = [object.id]
         let residentFirst = GameEngine(world: world)
+        #expect(begin(residentFirst, objectID: object.id, kind: .tree))
         residentFirst.collect(0, id: object.id)
+        #expect(residentFirst.updateVisitorGathering(remainingMilliseconds: 0))
         let afterResident = try encoded(residentFirst.world)
         #expect(residentFirst.visitorGather(objectID: object.id, expectedKind: .tree) == .failure(.objectUnavailable))
         #expect(try encoded(residentFirst.world) == afterResident)
 
         let visitorFirst = GameEngine(world: world)
-        _ = try visitorFirst.visitorGather(objectID: object.id, expectedKind: .tree).get()
+        _ = try completeGathering(visitorFirst, objectID: object.id, kind: .tree).get()
         let afterVisitor = try encoded(visitorFirst.world)
         visitorFirst.collect(0, id: object.id)
         #expect(try encoded(visitorFirst.world) == afterVisitor)
@@ -130,7 +186,7 @@ import Testing
         world.people[0].knownObjects = [object.id]
         world.people[0].journey = .init(purpose: .target, points: [start, object.position], targetID: object.id)
         let engine = GameEngine(world: world)
-        _ = try engine.visitorGather(objectID: object.id, expectedKind: .tree).get()
+        _ = try completeGathering(engine, objectID: object.id, kind: .tree).get()
         engine.advanceWorkMinute()
         #expect(engine.world.people[0].journey == nil)
         #expect(engine.world.people[0].collectedToday == 0)
@@ -145,7 +201,7 @@ import Testing
         world.minute = 100
         let object = try #require(world.gatherables.first { $0.kind == .plant })
         let engine = GameEngine(world: world)
-        _ = try engine.visitorGather(objectID: object.id, expectedKind: .plant).get()
+        _ = try completeGathering(engine, objectID: object.id, kind: .plant).get()
         let count = engine.world.gatherables.filter { $0.kind == .plant }.count
         let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: encoded(engine.world)))
         engine.world.minute = Balance.minutesPerDay - 1

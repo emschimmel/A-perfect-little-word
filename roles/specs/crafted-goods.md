@@ -64,15 +64,21 @@ before per-worker rounding, and nails are counted against the final output
 ## Walk-mode visitor crafting (D-539–D-541/D-543)
 
 At a wood, stone or iron crafting workbench the visitor chooses an eligible
-product and works until the workday ends, Stop is pressed or the visitor leaves
-the building or walk mode. The visitor uses the existing production formula at
-skill 1, including workplace and main-building levels; current skill
-thresholds permit only the matching decoration. Starting requires 10 units of
-the relevant input in the backpack; otherwise explain what must be gathered.
-On stopping, input consumption and backpack output are proportional to work
-time and rounded down to whole units. A paused game pauses both the animation
-and production. Day-boundary, cancellation and persistence details remain
-open in the designer brief; this feature is not yet implemented.
+product and works until Stop or the visitor leaves the building or Walk mode.
+The visitor uses the existing production formula at skill 1, including the
+workbench and castle levels recorded when the action starts; current skill
+thresholds permit only the matching decoration (D-577). Starting requires 10
+units of the relevant input in the backpack; otherwise explain what must be
+gathered. Each 660 in-game work minutes consumes 10 matching input units. If
+fewer than 10 remain at a batch boundary, crafting stops and settles any
+partial work already accrued. On stopping, input consumption and backpack
+output are proportional to work time and rounded down to whole units (D-578).
+A paused game pauses production (D-541). Direct visitor crafting while actively
+controlled in Walk mode has no 18:00 deadline; resident work orders remain
+subject to normal eligibility (D-571). Saving preserves the selected product
+and accrued work. Loading does not open Walk mode automatically; the action
+resumes when the player enters Walk mode again (D-574). See `walk-around.md`
+for resident orders, movement and the overall lifecycle.
 
 Farm upgrades targeting level 13 or higher require fences; those targeting
 level 15 or higher also require a grinding stone, which is not a daily

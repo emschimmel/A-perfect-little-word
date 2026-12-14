@@ -2,7 +2,7 @@
 //  MockWorldSnapshot.swift
 //  GameCore
 //
-// Mock snapshot for contract schemaVersion 28; illustrative village data.
+// Mock snapshot for contract schemaVersion 31; illustrative village data.
 //
 
 import Foundation
@@ -91,7 +91,7 @@ public enum MockWorldSnapshot {
             appearance: wall, carriagePosition: StarterLayout.main)
 
         return WorldSnapshot(
-            schemaVersion: 28, villageName: "Wobbleton", queenGoodMood: true, immigrationEnabled: false,
+            schemaVersion: 31, villageName: "Wobbleton", queenGoodMood: true, immigrationEnabled: false,
             generalRiskLevel: 0, day: 1, dayProgress: 10.0 / 24, isPaused: false, speed: 1,
             season: SeasonView(season: .summer, dayInSeason: 1, weather: .sunny, temperatureCelsius: 20,
                                slipChance: 0, hasSnowCover: false, isPondFrozen: false, hasFallenLeaves: false,
@@ -124,6 +124,7 @@ public enum MockWorldSnapshot {
                 GatherableView(id: 504, kind: .wildAnimal, position: GridPoint(x: -9, y: 7)),
                 GatherableView(id: 505, kind: .plant, position: GridPoint(x: 8, y: 7)),
             ],
+            visitorAction: nil,
             resourceTotals: [ResourceAmount(resource: .wood, amount: 30), ResourceAmount(resource: .food, amount: 160)],
             newEvents: [
                 GameEventView(id: 1, day: 1, minuteOfDay: 0, kind: .jobOrStudyAssignment, defaultSeverity: .low,

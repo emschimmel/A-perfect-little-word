@@ -1,8 +1,36 @@
 # Engine ↔ UI Data Contract
 
-**Version 28 — active.** Owner: simulation developer. Consumers: front-end
+**Version 31 — active.** Owner: simulation developer. Consumers: front-end
 and persistence. Changes are announced, never made silently; update this file
 and bump the version first.
+
+**v31 change (partial resident work instructions):** The v30 gathering-order
+API also supports interrupting a resident's gathering before any output was
+earned, including travel to a workplace, exploration, or a target. Mid-edge
+travel is reversed without losing progress; the abandoned target is not
+collected. A redirect requiring a tool is rejected when the resident has
+already passed that day's tool allocation, or when gathering would begin
+immediately without a workplace-arrival allocation. Orders still reject
+earned-output and other unsupported interruption states atomically. No snapshot
+fields were added. Consumers must accept v31.
+
+**v30 change (partial resident work instructions):** `visitorGatheringWorkPreview`
+and `visitorGatheringWork` accept a resident ID and a
+`ResidentGatheringInstruction` (wood, iron, stone, hunting, plants), returning
+a typed plan or error. Successful orders replace idle work or interrupt an
+unfinished craft, returning reserved input and nails under D-579. The normal
+snapshot activity and route show the assigned work; no snapshot fields were
+added. This is a deliberately incomplete API: impossible requests do **not**
+yet select an autonomous alternative, late orders are **not** yet deferred,
+and interruptions of other work types are rejected without mutation. The UI
+must not present it as complete D-527–D-531/D-569–D-572 support. Previews do
+not mutate state or advance the saved RNG. Consumers must accept version 30.
+
+**v29 change (D-574):** `WorldSnapshot.visitorAction` exposes an optional,
+saved visitor gathering or crafting action, including the remaining gathering
+time or the selected craft and accrued work. Earlier snapshots decode it as
+`nil`; active visitor actions are saved in `World`, so no SQLite migration is
+required.
 
 **v28 change (D-546/D-562–D-565):** `WorldSnapshot.immigrationEnabled` reports
 whether this game's saved immigration schedule is active. It defaults to
@@ -562,7 +590,7 @@ public struct GameEventView: Codable, Identifiable, Hashable, Sendable {
 
 ```swift
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 27 for newly produced snapshots
+    public var schemaVersion: Int       // == 31 for newly produced snapshots
     public var queenGoodMood: Bool?     // nil only for legacy snapshots
     public var roads: [GridPoint]        // includes square; sorted y then x
     public var squareCells: [GridPoint] // subset of roads; sorted y then x

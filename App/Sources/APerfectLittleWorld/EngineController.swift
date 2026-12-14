@@ -17,6 +17,22 @@ enum WalkGatheringFailure: Error {
     case saveFailed
 }
 
+enum WalkCraftingFailure: Error {
+    case contextChanged
+    case unavailable
+    case engine(VisitorCraftingError)
+    case saveFailed
+}
+
+enum WalkResidentInstructionFailure: Error {
+    case contextChanged
+    case unavailable
+    case unsupportedSkill
+    case home(VisitorOrderError)
+    case gathering(ResidentGatheringInstructionError)
+    case saveFailed
+}
+
 @MainActor
 final class EngineController: ObservableObject {
     @Published private(set) var snapshot: WorldSnapshot
@@ -202,6 +218,43 @@ final class EngineController: ObservableObject {
         canEditGame && !clockSuspended && saveRoot != nil && store != nil && activeGameID != nil
     }
 
+    func beginVisitorGathering(objectID: ID, kind: GatherableKind, expectedGeneration: Int,
+                               contextIsValid: () -> Bool) -> Result<Void, WalkGatheringFailure> {
+        guard expectedGeneration == gameGeneration, contextIsValid() else { return .failure(.contextChanged) }
+        guard visitorCommerceAvailable, let engine else { return .failure(.unavailable) }
+        tick()
+        guard expectedGeneration == gameGeneration, contextIsValid(), visitorCommerceAvailable else {
+            return .failure(.contextChanged)
+        }
+        switch engine.beginVisitorGathering(objectID: objectID, expectedKind: kind) {
+        case .failure(let error):
+            return .failure(.engine(error))
+        case .success:
+            snapshot = engine.snapshot
+            publishState()
+            return saveGame() ? .success(()) : .failure(.saveFailed)
+        }
+    }
+
+    @discardableResult
+    func updateVisitorGathering(remainingMilliseconds: Int, expectedGeneration: Int,
+                                contextIsValid: () -> Bool) -> Bool {
+        guard expectedGeneration == gameGeneration, contextIsValid(),
+              visitorCommerceAvailable, let engine,
+              engine.updateVisitorGathering(remainingMilliseconds: remainingMilliseconds) else { return false }
+        snapshot = engine.snapshot
+        publishState()
+        return saveGame()
+    }
+
+    func cancelVisitorGathering(expectedGeneration: Int) -> Bool {
+        guard expectedGeneration == gameGeneration, visitorCommerceAvailable, let engine else { return false }
+        engine.cancelVisitorGathering()
+        snapshot = engine.snapshot
+        publishState()
+        return saveGame()
+    }
+
     func visitorGather(objectID: ID, kind: GatherableKind, expectedGeneration: Int,
                        contextIsValid: () -> Bool) -> Result<Void, WalkGatheringFailure> {
         guard expectedGeneration == gameGeneration, contextIsValid() else { return .failure(.contextChanged) }
@@ -218,6 +271,49 @@ final class EngineController: ObservableObject {
             publishState()
             return saveGame() ? .success(()) : .failure(.saveFailed)
         }
+    }
+
+    var visitorCraftingAvailable: Bool { visitorCommerceAvailable }
+
+    func startVisitorCrafting(buildingID: ID, product: VisitorCraftingProduct,
+                              expectedGeneration: Int, currentBuildingID: () -> ID?)
+        -> Result<Void, WalkCraftingFailure> {
+        guard expectedGeneration == gameGeneration, currentBuildingID() == buildingID else {
+            return .failure(.contextChanged)
+        }
+        guard visitorCraftingAvailable, let engine else { return .failure(.unavailable) }
+        tick()
+        guard expectedGeneration == gameGeneration, currentBuildingID() == buildingID,
+              visitorCraftingAvailable else { return .failure(.contextChanged) }
+        switch engine.startVisitorCrafting(buildingID: buildingID, product: product) {
+        case .failure(let error): return .failure(.engine(error))
+        case .success:
+            snapshot = engine.snapshot
+            publishState()
+            return saveGame() ? .success(()) : .failure(.saveFailed)
+        }
+    }
+
+    func stopVisitorCrafting(expectedGeneration: Int)
+        -> Result<[VisitorItem], WalkCraftingFailure> {
+        guard expectedGeneration == gameGeneration else { return .failure(.contextChanged) }
+        guard visitorCraftingAvailable, let engine else { return .failure(.unavailable) }
+        switch engine.stopVisitorCrafting() {
+        case .failure(let error): return .failure(.engine(error))
+        case .success(let output):
+            snapshot = engine.snapshot
+            ingest(snapshot.newEvents)
+            publishState()
+            return saveGame() ? .success(output) : .failure(.saveFailed)
+        }
+    }
+
+    func resumeVisitorAction() {
+        engine?.resumeVisitorAction()
+    }
+
+    func suspendVisitorAction() {
+        engine?.suspendVisitorAction()
     }
 
     func visitorMarketOffers(marketID: ID, expectedGeneration: Int,
@@ -282,6 +378,65 @@ final class EngineController: ObservableObject {
         switch engine.visitorGive(itemID: itemID, residentID: residentID) {
         case .failure(let error): return .failure(.engine(error))
         case .success: return finishVisitorCommerceMutation()
+        }
+    }
+
+    func visitorCanSendResidentHome(residentID: ID, expectedGeneration: Int) -> Bool {
+        guard expectedGeneration == gameGeneration, visitorCommerceAvailable, let engine else { return false }
+        if case .success = engine.visitorSendResidentHomePreview(residentID: residentID) { return true }
+        return false
+    }
+
+    func visitorGatheringWorkSkills(residentID: ID, expectedGeneration: Int) -> Set<Skill> {
+        guard expectedGeneration == gameGeneration, visitorCommerceAvailable, let engine else { return [] }
+        let options: [(Skill, ResidentGatheringInstruction)] = [
+            (.woodGathering, .wood), (.ironGathering, .iron), (.stoneGathering, .stone),
+            (.hunting, .hunting), (.farming, .plants)
+        ]
+        return Set(options.compactMap { skill, task in
+            if case .success = engine.visitorGatheringWorkPreview(residentID: residentID, task: task) {
+                return skill
+            }
+            return nil
+        })
+    }
+
+    func visitorSendResidentHome(residentID: ID, expectedGeneration: Int)
+        -> Result<VisitorOrderPlan, WalkResidentInstructionFailure> {
+        guard expectedGeneration == gameGeneration else { return .failure(.contextChanged) }
+        guard visitorCommerceAvailable, let engine else { return .failure(.unavailable) }
+        switch engine.visitorSendResidentHome(residentID: residentID) {
+        case .failure(let error):
+            return .failure(.home(error))
+        case .success(let plan):
+            snapshot = engine.snapshot
+            ingest(snapshot.newEvents)
+            publishState()
+            return saveGame() ? .success(plan) : .failure(.saveFailed)
+        }
+    }
+
+    func visitorGatheringWork(residentID: ID, skill: Skill, expectedGeneration: Int)
+        -> Result<ResidentGatheringInstructionPlan, WalkResidentInstructionFailure> {
+        guard expectedGeneration == gameGeneration else { return .failure(.contextChanged) }
+        guard visitorCommerceAvailable, let engine else { return .failure(.unavailable) }
+        let task: ResidentGatheringInstruction
+        switch skill {
+        case .woodGathering: task = .wood
+        case .ironGathering: task = .iron
+        case .stoneGathering: task = .stone
+        case .hunting: task = .hunting
+        case .farming: task = .plants
+        default: return .failure(.unsupportedSkill)
+        }
+        switch engine.visitorGatheringWork(residentID: residentID, task: task) {
+        case .failure(let error):
+            return .failure(.gathering(error))
+        case .success(let plan):
+            snapshot = engine.snapshot
+            ingest(snapshot.newEvents)
+            publishState()
+            return saveGame() ? .success(plan) : .failure(.saveFailed)
         }
     }
 
@@ -792,6 +947,7 @@ final class EngineController: ObservableObject {
                 }
             }
             engine = GameEngine(world: world); store = nextStore; activeGameID = id
+            preferences.selectVisitorGame(id)
             completedDayBackupPending = false
             snapshot = engine!.snapshot
             terminalBackupSaved = terminalBackupExists
@@ -834,6 +990,7 @@ final class EngineController: ObservableObject {
                                          rngState: meta.rng.state, isPaused: false, speed: 1, worldJSON: data),
                                summary: self.summary(for: nextEngine.snapshot, name: meta.villageName))
             engine = nextEngine; store = nextStore; terminalBackupSaved = false; activeGameID = summary.id
+            preferences.selectVisitorGame(summary.id, isNewGame: true)
             completedDayBackupPending = false
             paused = false; speed = 1; pendingMinutes = 0; lastTick = nil
             failure = nil; persistenceIssue = nil; creationIssue = nil; selectionIssue = nil; failedGameID = nil; recoveryAvailable = false

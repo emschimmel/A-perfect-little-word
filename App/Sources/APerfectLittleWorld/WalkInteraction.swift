@@ -80,7 +80,10 @@ enum WalkGatheringResult {
 
 struct WalkGatheringSession {
     let snapshot: () -> WorldSnapshot?
+    let initialRemainingMilliseconds: Int
+    let updateRemaining: (Int) -> Bool
     let complete: (GatherableView) -> WalkGatheringResult
+    let cancel: () -> Void
     let release: () -> Void
 }
 
@@ -89,6 +92,7 @@ struct WalkGatheringSession {
 final class WalkGathering {
     private(set) var object: GatherableView?
     private var startedAt: TimeInterval = 0
+    private var duration: TimeInterval = WalkGathering.duration
     private var tool: SCNNode?
     static let duration: TimeInterval = 15
 
@@ -110,15 +114,21 @@ final class WalkGathering {
         return hypot(point.x - visitor.x, point.z - visitor.z) <= 1.2
     }
 
-    func begin(_ object: GatherableView, now: TimeInterval) {
+    func begin(_ object: GatherableView, remainingMilliseconds: Int, now: TimeInterval) {
         self.object = object
         startedAt = now
+        duration = TimeInterval(max(0, remainingMilliseconds)) / 1_000
+    }
+
+    func remainingMilliseconds(now: TimeInterval) -> Int {
+        let remaining = max(0, duration - max(0, now - startedAt))
+        return Int((remaining * 1_000).rounded(.down))
     }
 
     func animate(camera: SCNNode, appearance: WalkInteractionAppearance, now: TimeInterval) -> Bool {
         guard let object else { return false }
         let elapsed = max(0, now - startedAt)
-        guard elapsed < Self.duration else { return true }
+        guard elapsed < duration else { return true }
         if tool?.parent !== camera {
             tool?.removeFromParentNode()
             let group = SCNNode()
@@ -161,6 +171,7 @@ final class WalkGathering {
         tool?.removeFromParentNode()
         tool = nil
         object = nil
+        duration = Self.duration
     }
 }
 

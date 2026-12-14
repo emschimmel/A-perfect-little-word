@@ -1,0 +1,239 @@
+/// The gathering tasks currently supported by the resident instruction engine.
+/// Other work types are deliberately not represented as successful orders.
+public enum ResidentGatheringInstruction: String, Codable, CaseIterable, Sendable {
+    case wood, iron, stone, hunting, plants
+}
+
+public enum ResidentGatheringInstructionError: Error, Equatable, Sendable {
+    case gameOver, simulationFailed, residentNotFound, residentDead, notAdult
+    case householdNotFound, outsideSupportedTime, insufficientSkill, ineligible
+    case noWorkplace, workplaceFull, insufficientObjects, routeUnavailable
+    case unsupportedInterruption, invalidReservation, alternativeNotImplemented
+}
+
+public struct ResidentGatheringInstructionPlan: Equatable, Sendable {
+    public let residentID: ID
+    public let task: ResidentGatheringInstruction
+    public let workplaceID: ID?
+    public let returnedRawInput: Int
+    public let returnedNails: Int
+}
+
+extension ResidentGatheringInstruction {
+    fileprivate var kind: World.WorkKind {
+        switch self {
+        case .wood: return .wood
+        case .iron: return .iron
+        case .stone: return .stone
+        case .hunting: return .hunting
+        case .plants: return .plant
+        }
+    }
+
+    fileprivate var workplaceType: BuildingType? {
+        switch self {
+        case .wood: return .woodGathererOffice
+        case .iron: return .ironGathererOffice
+        case .stone: return .stoneGathererOffice
+        case .hunting: return .huntingOffice
+        case .plants: return nil
+        }
+    }
+}
+
+extension GameEngine {
+    private struct ResidentGatheringPlan {
+        let publicPlan: ResidentGatheringInstructionPlan
+        let personIndex: Int
+        let houseIndex: Int
+        let job: World.Job
+        let journey: World.Journey?
+        let start: GridPoint
+    }
+
+    /// Validates without mutating state or consuming the saved random stream.
+    /// This partial API does not yet implement autonomous alternatives.
+    public func visitorGatheringWorkPreview(
+        residentID: ID, task: ResidentGatheringInstruction
+    ) -> Result<ResidentGatheringInstructionPlan, ResidentGatheringInstructionError> {
+        residentGatheringPlan(residentID: residentID, task: task).map(\.publicPlan)
+    }
+
+    /// Apply after the conversation closes (D-531). Supported orders replace
+    /// an idle resident's task, an unfinished craft (D-579), or gathering
+    /// before the resident has produced anything (D-569).
+    /// Unsupported interruptions and impossible orders fail atomically: this
+    /// is not yet a complete implementation of D-527–D-530.
+    @discardableResult
+    public func visitorGatheringWork(
+        residentID: ID, task: ResidentGatheringInstruction
+    ) -> Result<ResidentGatheringInstructionPlan, ResidentGatheringInstructionError> {
+        switch residentGatheringPlan(residentID: residentID, task: task) {
+        case .failure(let error): return .failure(error)
+        case .success(let plan):
+            let i = plan.personIndex, h = plan.houseIndex
+            if let old = world.people[i].job, !old.finished {
+                switch old.kind {
+                case .craftWood: world.houses[h].wood += plan.publicPlan.returnedRawInput
+                case .craftIron: world.houses[h].iron += plan.publicPlan.returnedRawInput
+                case .craftStone: world.houses[h].stone += plan.publicPlan.returnedRawInput
+                default: break
+                }
+                world.houses[h].nails += plan.publicPlan.returnedNails
+            }
+            world.people[i].job = plan.job
+            world.people[i].position = plan.start
+            world.people[i].journey = plan.journey
+            return .success(plan.publicPlan)
+        }
+    }
+
+    private func residentGatheringPlan(
+        residentID: ID, task: ResidentGatheringInstruction
+    ) -> Result<ResidentGatheringPlan, ResidentGatheringInstructionError> {
+        guard !world.gameOver else { return .failure(.gameOver) }
+        guard world.failure == nil else { return .failure(.simulationFailed) }
+        guard let i = world.people.firstIndex(where: { $0.id == residentID }) else { return .failure(.residentNotFound) }
+        let person = world.people[i]
+        guard !person.isDead else { return .failure(.residentDead) }
+        guard person.kind == .adult else { return .failure(.notAdult) }
+        guard person.pregnancyDueDay == nil else { return .failure(.ineligible) }
+        guard let h = world.houses.firstIndex(where: { $0.id == person.homeID }) else { return .failure(.householdNotFound) }
+        guard world.minute >= Balance.workStartMinute, world.minute < Balance.dinnerMinute else {
+            // TODO(implementation): save and execute D-571 late orders at 07:00.
+            return .failure(.outsideSupportedTime)
+        }
+        let house = world.houses[h]
+        // The current model ties carried goods, market proceeds, work rolls
+        // and wages to the previous job. Do not lose or misattribute them.
+        guard !person.workedToday, person.collectedToday == 0,
+              person.schoolAttendedToday != true, person.carriedAmount == 0,
+              person.carriedResource == nil, person.carriedTools.isEmpty, person.carriedBricks == 0,
+              (person.carriedUpgradeWood ?? 0) == 0, (person.carriedUpgradeIron ?? 0) == 0,
+              (person.carriedCraftStone ?? 0) == 0, (person.carriedFarmItems ?? []).isEmpty,
+              (person.carriedProducts ?? []).isEmpty, (person.carriedVisitorGifts ?? []).isEmpty,
+              person.visitorReturningHome != true, person.visitorDeferredDinnerDay == nil,
+              !world.allMarketOffers.contains(where: { $0.sellerID == person.id }) else {
+            return .failure(.unsupportedInterruption)
+        }
+        let old = person.job
+        let isCraft = old.map { [.craftWood, .craftIron, .craftStone].contains($0.kind) } ?? false
+        let isGathering = old?.kind.objectKind != nil
+        if let old, !old.finished, !isCraft && !isGathering {
+            return .failure(.unsupportedInterruption)
+        }
+        if let journey = person.journey {
+            guard let old, !old.finished,
+                  journey.purpose == .workplace ||
+                    (isGathering && (journey.purpose == .target || journey.purpose == .exploration)) else {
+                return .failure(.unsupportedInterruption)
+            }
+        }
+        var raw = 0, nails = 0
+        if let old, !old.finished, isCraft {
+            // Legacy jobs may not describe their reservation. Do not invent it.
+            guard let reserved = old.reservedCraftInput, reserved > 0 else {
+                return .failure(.invalidReservation)
+            }
+            if old.kind == .craftWood && old.skill > Balance.woodworkingNailThreshold && old.reservedNails == nil {
+                return .failure(.invalidReservation)
+            }
+            raw = reserved
+            nails = old.reservedNails ?? 0
+            guard raw >= 0, nails >= 0 else { return .failure(.invalidReservation) }
+            let stock: Int
+            switch old.kind {
+            case .craftWood: stock = house.wood
+            case .craftIron: stock = house.iron
+            case .craftStone: stock = house.stone
+            default: return .failure(.unsupportedInterruption)
+            }
+            guard !stock.addingReportingOverflow(raw).overflow,
+                  !house.nails.addingReportingOverflow(nails).overflow else { return .failure(.invalidReservation) }
+        }
+        let kind = task.kind
+        let level = skill(person, kind.skill)
+        guard level >= Balance.minimumWorkSkill else { return .failure(.insufficientSkill) }
+        guard let objectKind = kind.objectKind else { return .failure(.alternativeNotImplemented) }
+        let objects = world.gatherables.filter { $0.kind == objectKind && person.knownObjects.contains($0.id) }
+            .sorted { $0.id < $1.id }
+        guard objects.count >= Balance.objectsPerWorkday else { return .failure(.insufficientObjects) }
+        let start = person.position ?? house.position
+        var reversePrefix: GridPoint?
+        var reverseMinutes = 0.0
+        if let journey = person.journey {
+            guard person.position != nil, journey.next >= 1, journey.next < journey.points.count,
+                  journey.points[journey.next - 1] == start, journey.remainingOnEdge >= 0 else {
+                return .failure(.unsupportedInterruption)
+            }
+            if journey.remainingOnEdge > 0 {
+                guard let duration = world.routeTimes(journey).steps.first,
+                      journey.remainingOnEdge <= duration else { return .failure(.unsupportedInterruption) }
+                reverseMinutes = duration - journey.remainingOnEdge
+                if reverseMinutes > 0 { reversePrefix = journey.points[journey.next] }
+            }
+        }
+        let buildings: [World.Building?]
+        if let type = task.workplaceType {
+            let choices = world.buildings.filter { $0.type == type }.sorted { $0.id < $1.id }
+            guard !choices.isEmpty else { return .failure(.noWorkplace) }
+            let available = choices.filter { building in
+                world.people.filter {
+                    $0.id != person.id && !$0.isDead && $0.job?.finished == false &&
+                        $0.job?.buildingID == building.id && $0.job?.kind != .student
+                }.count < Balance.workerCapacity(level: building.level)
+            }
+            guard !available.isEmpty else { return .failure(.workplaceFull) }
+            buildings = available.map { Optional($0) }
+        } else {
+            buildings = [nil]
+        }
+        let now = (world.day - 1) * Balance.minutesPerDay + world.minute
+        let delay = max(0, (person.slipDelayUntil ?? now) - now)
+        for building in buildings {
+            let target = building?.position ?? start
+            guard let outward = route(start, target) else { continue }
+            let enoughTime = objects.contains { first in
+                guard let firstRoute = route(target, first.position) else { return false }
+                return objects.contains { second in
+                    guard first.id != second.id, let between = route(first.position, second.position),
+                          let home = route(second.position, house.position) else { return false }
+                    // WorkDay advances whole minutes and begins each subsequent
+                    // leg on another tick. Summing fractional travel times can
+                    // otherwise accept a route whose delivery misses dinner.
+                    func ticks(_ minutes: Double) -> Double {
+                        max(1, minutes.rounded(.up))
+                    }
+                    let workplaceTicks = outward.points.count > 1 || reversePrefix != nil
+                        ? ticks(reverseMinutes + outward.minutes) : 0
+                    let required = workplaceTicks + ticks(firstRoute.minutes) +
+                        ticks(between.minutes) + ticks(home.minutes)
+                    return Double(world.minute + delay + Balance.gatheringMinutesPerObject * Balance.objectsPerWorkday)
+                        + required <= Double(Balance.dinnerMinute)
+                }
+            }
+            guard enoughTime else { continue }
+            let plan = ResidentGatheringInstructionPlan(residentID: residentID, task: task,
+                                                        workplaceID: building?.id, returnedRawInput: raw,
+                                                        returnedNails: nails)
+            var journey = outward.points.count > 1 ? World.Journey(purpose: .workplace, points: outward.points) : nil
+            if let reversePrefix {
+                var reverse = World.Journey(purpose: .workplace, points: [reversePrefix] + outward.points)
+                reverse.remainingOnEdge = reverseMinutes
+                journey = reverse
+            }
+            // The daily tool allocator runs once per person and normally at
+            // workplace arrival. It cannot safely reallocate after a prior job,
+            // or before immediate gathering at the destination.
+            if let tool = toolKind(for: kind),
+               person.toolAllocationDay == world.day || journey == nil,
+               isGathering || person.tools.contains(where: { $0.kind == tool }) || house.tools.contains(tool) {
+                return .failure(.unsupportedInterruption)
+            }
+            return .success(ResidentGatheringPlan(publicPlan: plan, personIndex: i, houseIndex: h,
+                                                   job: World.Job(kind: kind, buildingID: building?.id, skill: level),
+                                                   journey: journey, start: start))
+        }
+        return .failure(.routeUnavailable)
+    }
+}

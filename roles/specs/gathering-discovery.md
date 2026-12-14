@@ -60,13 +60,14 @@ This is a gameplay specification, not an implemented simulation.
 ## Walk-mode visitor gathering (D-538/D-540/D-542)
 
 The visitor can select an actual tree, stone, iron deposit or plant and
-perform its corresponding 15-real-second gathering animation while game time
-continues. On completion the object is removed and the visitor's backpack
-receives 10 wood, stone, iron or food respectively. A cancelled interaction
-awards nothing; if a resident collects the object first, stop and explain it
-is unavailable. Visitors do not find chests. Pause and remaining
-save/recovery edge cases are open in the designer brief; consult the build plan
-for implementation and integrated-app verification.
+perform its corresponding 15-real-second gathering animation. It continues
+while the village clock is paused (D-573). On completion the object is removed
+and the visitor's backpack receives 10 wood, stone, iron or food respectively.
+A cancelled interaction awards nothing; if a resident collects the object
+first, stop and explain it is unavailable. Visitors do not find chests
+(D-538/D-540/D-542). Save/reload preserves the remaining interaction duration;
+Walk mode remains closed after loading and resumes the action when reopened
+(D-574). See `walk-around.md` for movement, clock and conversation rules.
 
 ## Resource-to-skill mapping (D-71)
 

@@ -56,6 +56,10 @@ import Testing
                   remaining: 3, sold: 2, proceeds: 20, price: 10, stall: 0)
         ], queenArrival: nil, queenReturn: nil)]
         let engine = GameEngine(world: world)
+        let before = try JSONEncoder.sorted.encode(engine.world)
+        let preview = try engine.visitorSendResidentHomePreview(residentID: world.people[0].id).get()
+        #expect(preview.releasedMarketOffers == 1)
+        #expect(try JSONEncoder.sorted.encode(engine.world) == before)
         guard case .success = engine.visitorSendResidentHome(residentID: world.people[0].id) else {
             Issue.record("Expected a supported market interruption")
             return
@@ -132,6 +136,10 @@ import Testing
         ], queenArrival: nil, queenReturn: nil)]
         let engine = GameEngine(world: world)
         let before = try JSONEncoder.sorted.encode(engine.world)
+        if case .failure(let error) = engine.visitorSendResidentHomePreview(residentID: world.people[0].id) {
+            #expect(error == .interruptionFailed)
+        } else { Issue.record("Expected preview to report the interruption failure") }
+        #expect(try JSONEncoder.sorted.encode(engine.world) == before)
         if case .failure(let error) = engine.visitorSendResidentHome(residentID: world.people[0].id) {
             #expect(error == .interruptionFailed)
         } else { Issue.record("Expected an atomic interruption failure") }
