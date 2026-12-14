@@ -1191,10 +1191,10 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             if walkInputEnabled { window?.makeFirstResponder(self) }
         }
         applyWalkCamera()
-        resumeWalkGatheringIfNeeded(snapshot: snapshot)
+        validateSavedWalkGathering(snapshot: snapshot)
     }
 
-    private func startWalkGathering(_ object: GatherableView, session: WalkGatheringSession) {
+    func startWalkGathering(_ object: GatherableView, session: WalkGatheringSession) {
         heldKeys.stop()
         cancelWalkJump()
         gatheringSession = session
@@ -1210,19 +1210,17 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         applyWalkCamera()
     }
 
-    private func resumeWalkGatheringIfNeeded(snapshot: WorldSnapshot) {
+    private func validateSavedWalkGathering(snapshot: WorldSnapshot) {
         guard walkGathering.object == nil, gatheringSession == nil,
+              walkInputEnabled, !isHidden,
               case .gathering(let action) = snapshot.visitorAction else { return }
-        guard let object = snapshot.gatherables.first(where: {
+        guard snapshot.gatherables.contains(where: {
             $0.id == action.objectID && $0.kind == action.kind
         }) else {
             cancelStaleGathering?()
             onGatheringUnavailable?()
             return
         }
-        guard let session = beginWalkGathering?(object),
-              session.initialRemainingMilliseconds == action.remainingMilliseconds else { return }
-        startWalkGathering(object, session: session)
     }
 
     private func stepWalk(_ direction: WalkModeState.Direction) {
@@ -1311,8 +1309,11 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         let remaining = walkGathering.remainingMilliseconds(now: now)
         let remainingSecond = (remaining + 999) / 1_000
         if lastPersistedGatheringSecond != remainingSecond {
+            guard session.updateRemaining(remaining) else {
+                finishWalkGathering(persist: false)
+                return
+            }
             lastPersistedGatheringSecond = remainingSecond
-            _ = session.updateRemaining(remaining)
         }
         if walkGathering.animate(camera: camera, appearance: walkAppearance,
                                  now: now) {
@@ -1327,21 +1328,20 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                 onGatheringUnavailable?()
                 return
             }
-            _ = session.updateRemaining(0)
             let result = session.complete(object)
-            finishWalkGathering()
+            finishWalkGathering(persist: false)
             if case .unavailable = result { onGatheringUnavailable?() }
         }
     }
 
-    func finishWalkGathering() {
+    func finishWalkGathering(persist: Bool = true) {
         guard gatheringTimer != nil || walkGathering.object != nil || gatheringSession != nil else { return }
         let remaining = walkGathering.remainingMilliseconds(now: ProcessInfo.processInfo.systemUptime)
         gatheringTimer?.invalidate()
         gatheringTimer = nil
         let session = gatheringSession
         gatheringSession = nil
-        if let session, session.snapshot() != nil {
+        if persist, let session, session.snapshot() != nil {
             _ = session.updateRemaining(remaining)
         }
         walkGathering.cancel()

@@ -509,10 +509,20 @@ struct ContentView: View {
                         }.padding(10)
                     }
                     .overlay(alignment: .topLeading) {
-                        if walkGatheringID != nil {
-                            Button(mapText("Stop verzamelen", "Stop gathering")) { cancelWalkGathering() }
-                                .help(mapText("Stop zonder opbrengst (Escape)", "Stop without a reward (Escape)"))
-                                .padding(10)
+                        if walk.isActive, case .gathering = snapshot.visitorAction {
+                            VStack(alignment: .leading, spacing: 6) {
+                                if walkGatheringID == nil {
+                                    Text(mapText("Loop naar de grondstof en klik erop om verder te verzamelen.",
+                                                 "Walk to the resource and click it to resume gathering."))
+                                        .font(.caption)
+                                }
+                                Button(mapText("Stop verzamelen", "Stop gathering")) { cancelWalkGathering() }
+                                    .help(walkGatheringID == nil
+                                          ? mapText("Stop zonder opbrengst", "Stop without a reward")
+                                          : mapText("Stop zonder opbrengst (Escape)", "Stop without a reward (Escape)"))
+                            }
+                            .padding(10)
+                            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
                         }
                     }
                 if let id = followWorkerID {
@@ -667,9 +677,14 @@ struct ContentView: View {
             snapshot: currentSnapshot,
             initialRemainingMilliseconds: remainingMilliseconds,
             updateRemaining: { remaining in
-                controller.updateVisitorGathering(
+                let saved = controller.updateVisitorGathering(
                     remainingMilliseconds: remaining, expectedGeneration: generation,
                     contextIsValid: { currentSnapshot() != nil })
+                if !saved, walkGatheringID == interactionID, controller.gameGeneration == generation {
+                    walk.showNotice(mapText("De voortgang van het verzamelen kon niet worden opgeslagen.",
+                                            "Gathering progress could not be saved."))
+                }
+                return saved
             },
             complete: { selected in
                 guard let current = currentSnapshot() else { return .cancelled }
@@ -703,7 +718,10 @@ struct ContentView: View {
             },
             cancel: {
                 if walkGatheringID == interactionID {
-                    _ = controller.cancelVisitorGathering(expectedGeneration: generation)
+                    if !controller.cancelVisitorGathering(expectedGeneration: generation) {
+                        walk.showNotice(mapText("De verzamelactie kon niet worden opgeslagen.",
+                                                "The gathering cancellation could not be saved."))
+                    }
                     walkGatheringID = nil
                 }
             },
@@ -717,7 +735,7 @@ struct ContentView: View {
     }
 
     private func cancelWalkGathering() {
-        guard walkGatheringID != nil else { return }
+        guard case .gathering = controller.snapshot.visitorAction else { return }
         let cancelled = controller.cancelVisitorGathering(expectedGeneration: controller.gameGeneration)
         walkGatheringID = nil
         controller.suspendVisitorAction()
