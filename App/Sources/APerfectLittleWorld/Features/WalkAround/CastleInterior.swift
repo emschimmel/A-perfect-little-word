@@ -1046,8 +1046,8 @@ struct CastleInteriorBuilder {
         if snapshot.castle.carriagePosition == snapshot.castle.position {
             let carriage = RoyalCarriageVisual.make()
             carriage.name = "courtyardCarriage"
-            carriage.scale = SCNVector3(1.8, 1.8, 1.8)
-            carriage.position = SCNVector3(0, 0, 2.0)
+            carriage.scale = SCNVector3(2.7, 2.7, 2.7)
+            carriage.position = SCNVector3(0, 0, 1.4)
             root.addChildNode(carriage)
         }
     }

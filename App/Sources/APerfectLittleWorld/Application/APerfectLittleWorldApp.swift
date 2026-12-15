@@ -1512,8 +1512,24 @@ struct ContentView: View {
                     let result = controller.visitorGive(itemID: itemID, residentID: id,
                                                         expectedGeneration: generation,
                                                         currentResidentID: { walkConversationResidentID })
-                    return .init(clockResumed: true,
-                                 order: WalkCommerceText.orderResult(result, language: preferences.language))
+                    if case .success = result,
+                       let resident = controller.snapshot.workers.first(where: { $0.id == id }) {
+                        let language = resident.conversationLanguage.map(Preferences.Language.init) ?? preferences.language
+                        let thanks = AppLocalization.format("walk.gift.thanks", language: language, resident.name)
+                        return .init(clockResumed: true, order: .giftGiven(message: thanks))
+                    }
+                    return .init(clockResumed: true, order: WalkCommerceText.orderResult(result, language: preferences.language))
+                case .some(.giveItems(let itemIDs, _)):
+                    let result = controller.visitorGive(itemIDs: itemIDs, residentID: id,
+                                                        expectedGeneration: generation,
+                                                        currentResidentID: { walkConversationResidentID })
+                    if case .success = result,
+                       let resident = controller.snapshot.workers.first(where: { $0.id == id }) {
+                        let language = resident.conversationLanguage.map(Preferences.Language.init) ?? preferences.language
+                        let thanks = AppLocalization.format("walk.gift.thanks", language: language, resident.name)
+                        return .init(clockResumed: true, order: .giftGiven(message: thanks))
+                    }
+                    return .init(clockResumed: true, order: WalkCommerceText.orderResult(result, language: preferences.language))
                 case .some(.goHome):
                     let result = controller.visitorSendResidentHome(residentID: id,
                                                                     expectedGeneration: generation)

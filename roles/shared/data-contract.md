@@ -4,6 +4,12 @@
 and persistence. Changes are announced, never made silently; update this file
 and bump the version first.
 
+**Visitor commerce quantity implementation note:** The existing purchase and
+gift APIs also accept a quantity or a list of item IDs. Each request applies
+all units or none; existing one-unit APIs remain available. No snapshot or
+saved-world fields change. Multi-unit controls and the recipient's thank-you
+still need running-window acceptance.
+
 **v34 change (divine building orders):** Resident instruction options may
 use task `.builder`; `workplaceID` identifies the active construction project.
 Optional `workplaceName`, `workplaceType` and `workplacePosition` identify

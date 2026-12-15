@@ -192,9 +192,11 @@ struct SceneBuilder {
             carriage.position = SCNVector3(Float(position.x), 0, Float(position.y))
             let model = RoyalCarriageVisual.make()
             model.name = "carriageDirection"
+            model.scale = SCNVector3(1.5, 1.5, 1.5)
             carriage.addChildNode(model)
             let selectable = SCNNode()
             selectable.name = "select:__queen__"
+            selectable.scale = SCNVector3(1.5, 1.5, 1.5)
             let hitArea = SCNCylinder(radius: 0.48, height: 0.9)
             hitArea.firstMaterial?.diffuse.contents = Palette.color("#d8ad40")
             hitArea.firstMaterial?.transparency = 0.001

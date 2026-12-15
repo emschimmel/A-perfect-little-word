@@ -590,6 +590,14 @@
 "walk.order.deferred" = "作業指示は明日の07:00まで延期されました。";
 "walk.order.unavailable" = "指示を利用できません。";
 "walk.purchaseSaved" = "購入して保存しました：%@。";
+"walk.purchase.quantitySaved" = "購入して保存しました：%lld × %@。";
+"walk.purchase.buy" = "購入";
+"walk.quantity.invalid" = "数量を1から利用可能な数の間で選んでください。";
+"walk.quantity.increase" = "数量を増やす";
+"walk.quantity.decrease" = "数量を減らす";
+"walk.quantity.maximum" = "すべて";
+"walk.quantity.total" = "合計";
+"walk.gift.thanks" = "%@：ご親切に、ありがとうございます！";
 "walk.skillLevel" = "レベル%lld";
 "walk.workTask.wood" = "木材を集める";
 "walk.workTask.iron" = "鉄を集める";

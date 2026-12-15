@@ -62,6 +62,8 @@ replaced only after the new bundle has been staged and signed.
   and castle behavior still need a running-window check.
 - [ ] 🟡 The gold carriage, two harnessed horses and seated guard are shown on
   the map and in the courtyard when home; selection/follow code is connected.
+  The carriage and its team are now 50% larger in both views; the courtyard
+  placement was adjusted to keep the team inside. Check size and clearance.
   The user reported never seeing it drive. An isolated app run showed a return
   trip taking about 1.2 real seconds at 1×; a map fix now also displays the
   carriage during its first outbound segment. The outward fix still needs live
@@ -482,10 +484,13 @@ another.
   first-person floors and garden are connected. The user reports that internal
   doors do not open far enough, exterior doors and stairs do not respond when
   clicked, and the wall has large gaps above doors and stairs. The common
-  first-person scene now dispatches nearby portal clicks, opens room doors to
-  145 degrees around their hinges and fills the wall headers above every portal.
-  Build and running-window verification remain. The castle has its own scene
-  and is not covered by this shared-scene change.
+  first-person scene dispatches nearby portal clicks and opens room doors to
+  145 degrees around their hinges. Exterior leaves now swing rather than
+  disappear on approach, the garden facade has a doorway, stair targets extend
+  above the raised eye position, and front-wall spans and headers fill the gaps.
+  The app builds and existing focused school-stair, wall-finish and castle
+  checks pass; running-window verification remains. The castle has its own
+  scene and is not covered by this shared-scene change.
 - [ ] 🟡 Enter school and navigate classrooms, floors and exits; first-person
   floors and the schoolyard are connected. Ground-floor doors now align with
   openings in the cutaway wall. Focused `WalkSchoolStairTests` pass across all
@@ -496,11 +501,11 @@ another.
   connected to the existing interior scenes. The exit now aligns with the wall
   opening. The user suspects the same door and wall defects affect other
   buildings; the shared first-person portal and wall-header changes apply here
-  too. Verify every supported building type; build and window checks remain.
+  too. Verify every supported building type in the running app.
 - [ ] 🟡 Enter workshops and navigate their available rooms and exits;
   connected to the existing interior scenes. The exit now aligns with the wall
   opening. The shared first-person portal and wall-header changes apply here
-  too; build and window checks remain.
+  too; running-window checks remain.
 - [ ] 🟡 Enter plant and animal farms and navigate their available areas;
   pasture and barn transitions are connected. The barn exit now aligns with
   its wall opening, and the barn interior now keeps openings for both the
@@ -592,7 +597,9 @@ another.
 - [ ] 🟡 Purchase an available item using the visitor's unlimited funds, update
   stall stock and account for the actual seller's proceeds. Feedback is now
   tied to the exact post-action offer state and disappears when that state
-  changes; the user reports they cannot purchase anything at the market.
+  changes; the user confirms that a market purchase works. A tabular offer,
+  editable quantity, total and atomic multi-unit purchase are implemented;
+  verify the new controls and quantities in the running app.
 - [ ] 🟡 Protect a purchase against a changed or sold-out offer and prevent
   negative stock, overflow, duplicate items or lost money.
 - [ ] 🟡 Connect clicking a reachable stand to its purchase interface; show
@@ -603,8 +610,8 @@ another.
   connected, pending window verification. The user could not check backpack
   interaction because the market purchase bug prevented obtaining an item.
 - [ ] 🟡 Show localized item names and quantities and let the visitor select
-  one item to give from a resident conversation; connected, pending end-to-end
-  verification.
+  a quantity to give from an in-person or telephone conversation. The recipient
+  thanks the visitor after a successful transfer; verify both in the app.
 - [ ] 🟡 Transfer a selected item to the actual recipient; the engine supports
   residents at home and elsewhere, and the conversation UI is connected.
 - [ ] 🟡 Preserve gifted items across arrival home, moves, death, saving and

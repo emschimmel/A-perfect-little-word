@@ -598,6 +598,14 @@
 "walk.order.deferred" = "The work instruction is deferred until tomorrow at 07:00.";
 "walk.order.unavailable" = "Instruction unavailable.";
 "walk.purchaseSaved" = "Purchased and saved: %@.";
+"walk.purchase.quantitySaved" = "Purchased and saved: %lld × %@.";
+"walk.purchase.buy" = "Buy";
+"walk.quantity.invalid" = "Choose a quantity between 1 and the amount available.";
+"walk.quantity.increase" = "Increase quantity";
+"walk.quantity.decrease" = "Decrease quantity";
+"walk.quantity.maximum" = "All";
+"walk.quantity.total" = "Total";
+"walk.gift.thanks" = "%@: How kind, thank you so much!";
 "walk.skillLevel" = "Level %lld";
 "walk.workTask.wood" = "Gather wood";
 "walk.workTask.iron" = "Gather iron";

@@ -590,6 +590,14 @@
 "walk.order.deferred" = "L'incarico di lavoro è rinviato a domani alle 07:00.";
 "walk.order.unavailable" = "Istruzione non disponibile.";
 "walk.purchaseSaved" = "Acquisto effettuato e salvato: %@.";
+"walk.purchase.quantitySaved" = "Acquisto effettuato e salvato: %lld × %@.";
+"walk.purchase.buy" = "Compra";
+"walk.quantity.invalid" = "Scegli una quantità tra 1 e quella disponibile.";
+"walk.quantity.increase" = "Aumenta quantità";
+"walk.quantity.decrease" = "Riduci quantità";
+"walk.quantity.maximum" = "Tutto";
+"walk.quantity.total" = "Totale";
+"walk.gift.thanks" = "%@: Che gentile, grazie mille!";
 "walk.skillLevel" = "Livello %lld";
 "walk.workTask.wood" = "Raccogliere legna";
 "walk.workTask.iron" = "Raccogliere ferro";

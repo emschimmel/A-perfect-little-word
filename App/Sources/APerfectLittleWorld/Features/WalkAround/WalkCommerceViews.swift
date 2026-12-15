@@ -62,6 +62,8 @@ enum WalkCommerceText {
                 return text("De inwoner is niet thuis.")
             case .itemNotFound:
                 return text("Dit voorwerp zit niet meer in de rugzak.")
+            case .invalidQuantity:
+                return text("walk.quantity.invalid")
             case .arithmeticOverflow:
                 return text("De wijziging zou een getallenlimiet overschrijden.")
             }
@@ -81,6 +83,39 @@ enum WalkCommerceText {
     }
 }
 
+struct WalkQuantityPicker: View {
+    @Binding var value: String
+    let maximum: Int
+    let language: Preferences.Language
+
+    private var amount: Int? {
+        guard let number = Int(value), number >= 1, number <= maximum else { return nil }
+        return number
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(AppLocalization.string("quantity", language: language))
+            Button {
+                value = String(max(1, (amount ?? 1) - 1))
+            } label: { Image(systemName: "minus") }
+                .disabled(amount == 1)
+                .accessibilityLabel(AppLocalization.string("walk.quantity.decrease", language: language))
+            TextField(AppLocalization.string("quantity", language: language), text: $value)
+                .frame(width: 65)
+                .multilineTextAlignment(.center)
+            Button {
+                value = String(min(maximum, (amount ?? 0) + 1))
+            } label: { Image(systemName: "plus") }
+                .disabled(amount == maximum)
+                .accessibilityLabel(AppLocalization.string("walk.quantity.increase", language: language))
+            Button(AppLocalization.string("walk.quantity.maximum", language: language)) {
+                value = String(maximum)
+            }
+        }
+    }
+}
+
 /// Presented only after the scene accepts a reachable stall hit. The host
 /// supplies the live market context (nil on exit, dismissal or invalidation).
 struct WalkMarketView: View {
@@ -95,6 +130,7 @@ struct WalkMarketView: View {
     @State private var feedback: String?
     @State private var feedbackState: DisplayedState?
     @State private var actionFailed = false
+    @State private var quantity = "1"
 
     /// What the stall showed when the feedback was reported. Feedback is only
     /// shown while the stall still shows the same thing, so a sell-out, closed
@@ -169,25 +205,54 @@ struct WalkMarketView: View {
                 .keyboardShortcut(.cancelAction)
         }
         .padding(20)
-        .frame(width: 350, alignment: .leading)
+        .frame(width: 460, alignment: .leading)
     }
 
     private func offerDetails(_ offer: VisitorMarketOffer, displayedDay: Int) -> some View {
         let sellerName = controller.snapshot.workers.first { $0.id == offer.sellerID }?.name ?? "#\(offer.sellerID)"
         let item = WalkCommerceText.item(offer.item, language: preferences.language)
-        return VStack(alignment: .leading, spacing: 6) {
-            Text("\(text("Verkoper")): \(sellerName)")
-            Text("\(text("Voorwerp")): \(item)")
-            Text("\(text("Op voorraad")): \(offer.remaining)")
-            Text("\(text("Prijs per stuk")): \(offer.price) \(preferences.text("munten"))")
-            Button(text("Koop één")) {
-                report(controller.visitorBuy(offer, marketID: marketID, expectedGeneration: expectedGeneration,
-                                             currentMarketID: currentMarketID, expectedDay: displayedDay),
+        let count = Int(quantity)
+        let validCount = count.map { $0 > 0 && $0 <= offer.remaining } ?? false
+        let total = count.flatMap { value -> Int? in
+            guard value > 0, value <= offer.remaining else { return nil }
+            let result = offer.price.multipliedReportingOverflow(by: value)
+            return result.overflow ? nil : result.partialValue
+        }
+        return VStack(alignment: .leading, spacing: 12) {
+            Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 8) {
+                GridRow {
+                    Text(text("Voorwerp")).bold()
+                    Text(text("Verkoper")).bold()
+                    Text(text("Op voorraad")).bold()
+                    Text(text("Prijs per stuk")).bold()
+                }
+                Divider()
+                GridRow {
+                    Text(item)
+                    Text(sellerName)
+                    Text("\(offer.remaining)").monospacedDigit()
+                    Text("\(offer.price) \(text("munten"))").monospacedDigit()
+                }
+            }
+            WalkQuantityPicker(value: $quantity, maximum: offer.remaining, language: preferences.language)
+            if let total {
+                Text("\(text("walk.quantity.total")): \(total) \(text("munten"))")
+                    .monospacedDigit()
+            } else {
+                Text(text(validCount ? "De wijziging zou een getallenlimiet overschrijden." : "walk.quantity.invalid"))
+                    .font(.caption).foregroundStyle(.red)
+            }
+            Button(text("walk.purchase.buy")) {
+                let result = controller.visitorBuy(offer, marketID: marketID, expectedGeneration: expectedGeneration,
+                                                   currentMarketID: currentMarketID, expectedDay: displayedDay,
+                                                   quantity: count ?? 0)
+                report(result,
                        success: AppLocalization.format(
-                        "walk.purchaseSaved", language: preferences.language, item))
+                        "walk.purchase.quantitySaved", language: preferences.language, count ?? 0, item))
+                if case .success = result { quantity = "1" }
             }
             .buttonStyle(.borderedProminent)
-            .disabled(controller.visitorInventory == nil)
+            .disabled(controller.visitorInventory == nil || total == nil)
         }
     }
 

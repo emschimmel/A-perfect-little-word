@@ -423,7 +423,8 @@ final class EngineController: ObservableObject {
     }
 
     func visitorBuy(_ offer: VisitorMarketOffer, marketID: ID, expectedGeneration: Int,
-                    currentMarketID: () -> ID?, expectedDay: Int? = nil) -> Result<Void, WalkCommerceFailure> {
+                    currentMarketID: () -> ID?, expectedDay: Int? = nil,
+                    quantity: Int = 1) -> Result<Void, WalkCommerceFailure> {
         guard offer.marketID == marketID, expectedGeneration == gameGeneration,
               currentMarketID() == marketID else { return .failure(.contextChanged) }
         guard visitorCommerceAvailable, let engine else { return .failure(.unavailable) }
@@ -441,7 +442,7 @@ final class EngineController: ObservableObject {
             guard offers.contains(offer) else { return .failure(.engine(.offerUnavailable)) }
         }
         switch engine.visitorBuy(marketID: marketID, stall: offer.stall, sellerID: offer.sellerID,
-                                 expectedItem: offer.item, expectedPrice: offer.price) {
+                                 expectedItem: offer.item, expectedPrice: offer.price, quantity: quantity) {
         case .failure(let error): return .failure(.engine(error))
         case .success: return finishVisitorCommerceMutation()
         }
@@ -449,6 +450,12 @@ final class EngineController: ObservableObject {
 
     /// Call only as the conversation's selected gift order takes effect on close.
     func visitorGive(itemID: ID, residentID: ID, expectedGeneration: Int,
+                     currentResidentID: () -> ID?) -> Result<Void, WalkCommerceFailure> {
+        visitorGive(itemIDs: [itemID], residentID: residentID, expectedGeneration: expectedGeneration,
+                    currentResidentID: currentResidentID)
+    }
+
+    func visitorGive(itemIDs: [ID], residentID: ID, expectedGeneration: Int,
                      currentResidentID: () -> ID?) -> Result<Void, WalkCommerceFailure> {
         guard expectedGeneration == gameGeneration, currentResidentID() == residentID else {
             return .failure(.contextChanged)
@@ -459,7 +466,7 @@ final class EngineController: ObservableObject {
             return .failure(.contextChanged)
         }
         guard visitorCommerceAvailable else { return .failure(.unavailable) }
-        switch engine.visitorGive(itemID: itemID, residentID: residentID) {
+        switch engine.visitorGive(itemIDs: itemIDs, residentID: residentID) {
         case .failure(let error): return .failure(.engine(error))
         case .success: return finishVisitorCommerceMutation()
         }

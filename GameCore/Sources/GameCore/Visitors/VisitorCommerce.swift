@@ -22,7 +22,7 @@ public enum VisitorCommerceError: Error, Equatable, Sendable {
     case gameOver, simulationFailed, inventoryUnavailable, inventoryAlreadyInitialized
     case marketNotFound, marketClosed, visitorPurchaseWindowClosed, offerUnavailable, invalidOffer
     case residentNotFound, residentDead, householdNotFound, residentNotAtHome
-    case itemNotFound, arithmeticOverflow
+    case itemNotFound, invalidQuantity, arithmeticOverflow
 }
 
 extension GameEngine {
@@ -151,6 +151,33 @@ extension GameEngine {
         return .success(item)
     }
 
+    /// Apply a quantity as one transaction, including trade events and seller state.
+    @discardableResult
+    public func visitorBuy(marketID: ID, stall: Int, sellerID: ID,
+                           expectedItem: VisitorItemKind, expectedPrice: Int,
+                           quantity: Int) -> Result<[VisitorItem], VisitorCommerceError> {
+        guard quantity > 0 else { return .failure(.invalidQuantity) }
+        switch visitorMarketOffers(marketID: marketID) {
+        case .failure(let error): return .failure(error)
+        case .success(let offers):
+            guard let offer = offers.first(where: { $0.stall == stall && $0.sellerID == sellerID }),
+                  offer.item == expectedItem, offer.price == expectedPrice,
+                  quantity <= offer.remaining else { return .failure(.offerUnavailable) }
+        }
+        let original = world
+        var purchased: [VisitorItem] = []
+        for _ in 0..<quantity {
+            switch visitorBuy(marketID: marketID, stall: stall, sellerID: sellerID,
+                              expectedItem: expectedItem, expectedPrice: expectedPrice) {
+            case .success(let item): purchased.append(item)
+            case .failure(let error):
+                world = original
+                return .failure(error)
+            }
+        }
+        return .success(purchased)
+    }
+
     /// Residents at home deposit the gift immediately; others carry it until
     /// arriving at their current home, or transfer it on death (D-364).
     @discardableResult
@@ -172,6 +199,19 @@ extension GameEngine {
             world.people[personIndex].carriedVisitorGifts = (resident.carriedVisitorGifts ?? []) + [inventory[item]]
         }
         world.visitorInventory!.remove(at: item)
+        return .success(())
+    }
+
+    @discardableResult
+    public func visitorGive(itemIDs: [ID], residentID: ID) -> Result<Void, VisitorCommerceError> {
+        guard !itemIDs.isEmpty, Set(itemIDs).count == itemIDs.count else { return .failure(.invalidQuantity) }
+        let original = world
+        for itemID in itemIDs {
+            if case .failure(let error) = visitorGive(itemID: itemID, residentID: residentID) {
+                world = original
+                return .failure(error)
+            }
+        }
         return .success(())
     }
 }

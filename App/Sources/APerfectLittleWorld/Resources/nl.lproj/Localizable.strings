@@ -598,6 +598,14 @@
 "walk.order.deferred" = "De werkopdracht is uitgesteld tot morgen om 07:00.";
 "walk.order.unavailable" = "Instructie niet beschikbaar.";
 "walk.purchaseSaved" = "Gekocht en opgeslagen: %@.";
+"walk.purchase.quantitySaved" = "Gekocht en opgeslagen: %lld × %@.";
+"walk.purchase.buy" = "Kopen";
+"walk.quantity.invalid" = "Kies een aantal tussen 1 en de beschikbare hoeveelheid.";
+"walk.quantity.increase" = "Aantal verhogen";
+"walk.quantity.decrease" = "Aantal verlagen";
+"walk.quantity.maximum" = "Alles";
+"walk.quantity.total" = "Totaal";
+"walk.gift.thanks" = "%@: Wat lief, heel erg bedankt!";
 "walk.skillLevel" = "Niveau %lld";
 "walk.workTask.wood" = "Hout verzamelen";
 "walk.workTask.iron" = "IJzer verzamelen";

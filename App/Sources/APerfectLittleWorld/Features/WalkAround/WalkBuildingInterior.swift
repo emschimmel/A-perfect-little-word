@@ -373,6 +373,8 @@ final class WalkBuildingSceneView: SCNView {
                     prepareRooms(in: newScene.rootNode, isHouse: isHouse, floor: floor, style: style)
                     configureRoomDoors(in: newScene.rootNode)
                     orientStairsForWalking(in: newScene.rootNode)
+                } else {
+                    WalkInteriorShell.openYardFacade(in: newScene.rootNode)
                 }
             } else {
                 newScene = WorkplaceInteriorBuilder(snapshot: snapshot, id: buildingID,
@@ -639,15 +641,26 @@ final class WalkBuildingSceneView: SCNView {
                 changed = true
                 continue
             }
-            func openLeaf(_ node: SCNNode) {
-                if ["doorPane", "exteriorDoorPane", "doorPanel"].contains(node.name ?? ""),
-                   !node.isHidden {
-                    node.isHidden = true
-                    changed = true
-                }
-                for child in node.childNodes { openLeaf(child) }
+            guard portal.childNode(withName: "walkExteriorDoorHinge", recursively: false) == nil,
+                  let leaf = portal.childNodes.first(where: {
+                      ["doorPane", "exteriorDoorPane", "doorPanel"].contains($0.name ?? "")
+                  }),
+                  let geometry = leaf.geometry as? SCNBox else { continue }
+            let hinge = SCNNode()
+            hinge.name = "walkExteriorDoorHinge"
+            hinge.position.x = leaf.position.x - geometry.width / 2
+            portal.addChildNode(hinge)
+            for part in portal.childNodes where part === leaf ||
+                part.name == "doorHandle" || part.name == "doorWindow" {
+                let localPosition = part.position
+                part.removeFromParentNode()
+                part.position = SCNVector3(localPosition.x - hinge.position.x,
+                                           localPosition.y, localPosition.z)
+                hinge.addChildNode(part)
             }
-            openLeaf(portal)
+            // Swing away from the visitor, preserving a visible, clickable leaf.
+            hinge.eulerAngles.y = context.floor == -1 ? .pi * 0.8 : -.pi * 0.8
+            changed = true
         }
         if changed {
             // Door geometry is also represented in the cached movement
@@ -694,6 +707,14 @@ final class WalkBuildingSceneView: SCNView {
             // In the cutaway the approach is reversed. Put the low end of an
             // upward flight at the hallway, without changing the popup scene.
             for step in group.childNodes where step.name == "stair" { step.position.z = -step.position.z }
+            if let target = group.childNodes.first(where: { $0.geometry is SCNPlane }),
+               let plane = target.geometry as? SCNPlane {
+                plane.height = 2.8
+                target.position.y = 1.4
+                for outline in target.childNodes where outline.renderingOrder == -1 {
+                    outline.removeFromParentNode()
+                }
+            }
         }
     }
 
@@ -1304,6 +1325,33 @@ enum WalkPastureExit {
 
 /// Complete the cutaway only in the first-person scene; popup builders remain unchanged.
 enum WalkInteriorShell {
+    static func openYardFacade(in root: SCNNode) {
+        guard let facade = root.childNode(withName: "exteriorFacade", recursively: false),
+              let geometry = facade.geometry as? SCNBox else { return }
+        let halfWidth = geometry.width / 2
+        let openingHalfWidth: CGFloat = 0.6
+        let openingHeight: CGFloat = 2.05
+        for (x, y, width, height): (CGFloat, CGFloat, CGFloat, CGFloat) in [
+            (-(halfWidth + openingHalfWidth) / 2, 2, halfWidth - openingHalfWidth, 4),
+            ((halfWidth + openingHalfWidth) / 2, 2, halfWidth - openingHalfWidth, 4),
+            (0, (4 + openingHeight) / 2, openingHalfWidth * 2, 4 - openingHeight)
+        ] {
+            let segment = facade.clone()
+            segment.geometry = geometry.copy() as? SCNGeometry
+            (segment.geometry as? SCNBox)?.width = width
+            (segment.geometry as? SCNBox)?.height = height
+            segment.position.x = x
+            segment.position.y = y
+            for outline in segment.childNodes where outline.renderingOrder == -1 {
+                outline.geometry = outline.geometry?.copy() as? SCNGeometry
+                (outline.geometry as? SCNBox)?.width = width
+                (outline.geometry as? SCNBox)?.height = height
+            }
+            root.addChildNode(segment)
+        }
+        facade.removeFromParentNode()
+    }
+
     static func add(to scene: SCNScene, style: VisualStyle, wallColor: String, dark: Bool,
                     finish: WorkplaceInteriorBuilder.WallFinish? = nil,
                     doorwayCenters: [Float] = [0]) {
@@ -1336,7 +1384,7 @@ enum WalkInteriorShell {
             node.name = name
             node.position = SCNVector3(x, y, z)
             node.geometry?.firstMaterial?.diffuse.contents = Palette.color(color ?? wallColor)
-            if let finish, name == "walkRightWall" || name == "walkFrontWall" {
+            if let finish, name == "walkRightWall" || name == "walkFrontWall" || name == "walkDoorHeader" {
                 let side = name == "walkRightWall"
                 WorkplaceInteriorBuilder.finishWall(node, width: side ? length : width, height: height,
                     along: side ? z : x, bottom: y - Float(height / 2), side: side,
@@ -1354,21 +1402,18 @@ enum WalkInteriorShell {
         for (z, length): (Float, CGFloat) in [(-3.3, 1.4), (0, 2.8), (3.3, 1.4)] {
             box("walkRightWall", 0.2, 4, length, 6, 2, z)
         }
-        for x: Float in [-4, 0, 4] {
-            let hasDoorway = doorwayCenters.contains(where: { abs($0 - x) < 1.2 })
-            if !hasDoorway {
-                box("walkFrontWall", 1.2, 2.3, 0.2, x, 1.15, 4)
-            }
-            box("walkWindow", 1.2, 1, 0.08, x, 2.8, 4, color: glass)
+        for (x, width) in wallSpans(left: -6, right: 6) {
+            box("walkFrontWall", width, 2.3, 0.2, x, 1.15, 4)
         }
         for center in doorwayCenters {
-            box("walkFrontWall", 1.2, 1.7, 0.2, center, 3.15, 4)
+            box("walkDoorHeader", 1.2, 0.25, 0.2, center, 2.175, 4)
+        }
+        for x: Float in [-4, 0, 4] {
+            box("walkWindow", 1.2, 1, 0.08, x, 2.8, 4, color: glass)
+            box("walkFrontWall", 1.2, 0.7, 0.2, x, 3.65, 4)
         }
         for (x, width): (Float, CGFloat) in [(-5.3, 1.4), (-2, 2.8), (2, 2.8), (5.3, 1.4)] {
-            for (segmentX, segmentWidth) in wallSpans(left: x - Float(width / 2),
-                                                       right: x + Float(width / 2)) {
-                box("walkFrontWall", segmentWidth, 4, 0.2, segmentX, 2, 4)
-            }
+            box("walkFrontWall", width, 1.7, 0.2, x, 3.15, 4)
         }
         Palette.apply(style: style, weather: .sunny, to: shell)
         for node in shell.rootNode.childNodes { scene.rootNode.addChildNode(node) }
