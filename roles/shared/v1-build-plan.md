@@ -7,6 +7,14 @@ they measure task count, not effort. Partly implemented or unverified items do
 not count as complete. Walk mode has 78 remaining items: 68 partly built or
 awaiting verification, and 10 not started.
 
+The verified-completion percentage below counts only behavior checked in the
+running app or otherwise accepted by its stated verification criteria. A
+separate implementation percentage should count fully implemented items even
+when interactive acceptance is pending. The current `🟡` status combines those
+items with partial implementations, so the implementation percentage is not
+yet measurable without auditing and splitting that status; do not treat all
+yellow items as built.
+
 | Area | Complete | Progress |
 |---|---:|---:|
 | Royal carriage and stable | 2/8 | 25% |
@@ -43,7 +51,7 @@ connected, but still need end-to-end checks.
   running-window verification is still open. No new tests until the user
   validates the feature.
 
-Status: ✅ complete and verified; 🟡 implemented or awaiting verification;
+Status: ✅ complete and verified; 🟡 partly built or awaiting verification;
 ⬜ open; ⚠️ blocked. Keep only unfinished work here. A build or focused test
 does not count as running-window acceptance.
 
