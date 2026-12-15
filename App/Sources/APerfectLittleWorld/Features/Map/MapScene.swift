@@ -1427,7 +1427,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         let now = ProcessInfo.processInfo.systemUptime
         let remaining = walkGathering.remainingMilliseconds(now: now)
         let remainingSecond = (remaining + 999) / 1_000
-        if lastPersistedGatheringSecond != remainingSecond {
+        if remaining > 0, lastPersistedGatheringSecond != remainingSecond {
             guard session.updateRemaining(remaining) else {
                 finishWalkGathering(persist: false)
                 return

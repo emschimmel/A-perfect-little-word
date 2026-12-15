@@ -105,4 +105,34 @@ struct WalkBridgeAndPortalTests {
         #expect(WalkCastlePortalAccess.permits(visitor: visitor, hit: SCNVector3(0, 1.0, 3.2)))
         #expect(!WalkCastlePortalAccess.permits(visitor: visitor, hit: SCNVector3(3, 1.0, 3.2)))
     }
+
+    @Test
+    func decorativeShrubsArePassableButSolidSceneryStillBlocks() {
+        let root = SCNNode()
+        let park = SCNNode()
+        park.name = "walkPark:test"
+        root.addChildNode(park)
+
+        let shrub = SCNNode(geometry: SCNSphere(radius: 0.16))
+        shrub.name = "parkShrub"
+        shrub.position.y = 0.16
+        park.addChildNode(shrub)
+
+        let tree = SCNNode(geometry: SCNBox(width: 0.5, height: 0.4,
+                                            length: 0.5, chamferRadius: 0))
+        tree.name = "tree"
+        tree.position = SCNVector3(1, 0.2, 0)
+        park.addChildNode(tree)
+
+        let collision = WalkCollision(root: root, bridgeOpen: true)
+        #expect(collision.allows(x: 0, z: 0))
+        #expect(!collision.allows(x: 1, z: 0))
+
+        let interior = SCNNode()
+        let courtyardShrub = SCNNode(geometry: SCNSphere(radius: 0.28))
+        courtyardShrub.name = "courtyardShrub"
+        courtyardShrub.position.y = 0.58
+        interior.addChildNode(courtyardShrub)
+        #expect(WalkInteriorBounds.obstacles(in: interior).isEmpty)
+    }
 }

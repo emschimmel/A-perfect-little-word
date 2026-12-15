@@ -118,13 +118,19 @@ do not invent missing choices.
 
 ```
 GameCore (Swift package)
-├── Model/          World, Worker, House, Building, Queen, Market, Event
-├── Rules/          Balance (one place for numbers), formulas
-├── Engine/         GameEngine, day loop, AutonomyPolicy, RNG
-├── Snapshot/       mapping model → WorldSnapshot (see data contract)
-└── Tests/          unit tests + 30-day soak test
+├── Simulation/     World, engine, day loop, RNG, snapshots, shared tools
+├── Population/     Residents, households, animals and immigration
+├── Buildings/      Construction, names, progress, capacity and starter layout
+├── Economy/        Markets, settlements, queen and household finance
+├── Work/           Autonomous selection, resident instructions and work rules
+├── Farms/          Farm production, items and settlement
+├── Visitors/       Visitor actions, gathering, crafting and orders
+└── Tests/          Matching domain folders, including the 30-day soak test
 ```
 
+- Keep tests under `Tests/GameCoreTests/<domain>/` matching their production
+  area under `Sources/GameCore/<domain>/`. These are organizational folders
+  inside the existing SwiftPM targets, not separate modules or packages.
 - **No SwiftUI or SQLite imports in `GameCore`.** It must be testable from the
   command line.
 - **Pure and deterministic:** same state + same seed ⇒ same next state. Persist

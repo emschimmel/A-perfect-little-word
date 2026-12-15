@@ -332,6 +332,7 @@ struct WalkCollision {
         }
 
         func addBounds(_ node: SCNNode, water isWater: Bool = false, castleModel: Bool = false) {
+            guard !WalkFoliage.isPassThrough(node) else { return }
             guard let bounds = node.geometry?.boundingBox,
                   let rect = horizontalBounds(node) else { return }
             let corners = [bounds.min.x, bounds.max.x].flatMap { x in
@@ -449,6 +450,17 @@ struct WalkCollision {
             distance = next
         }
         return maximum
+    }
+}
+
+enum WalkFoliage {
+    private static let passThroughNames: Set<String> = [
+        "parkShrub", "villageGardenShrub", "courtyardShrub"
+    ]
+
+    static func isPassThrough(_ node: SCNNode) -> Bool {
+        guard let name = node.name else { return false }
+        return passThroughNames.contains(name)
     }
 }
 
@@ -727,7 +739,7 @@ struct WalkControls: View {
         walk.castleRoom != nil || walk.marketID != nil || walk.buildingID != nil
     }
 
-    private let controlContentWidth: CGFloat = 120
+    private let controlContentWidth: CGFloat = 156
     private let buttonHeight: CGFloat = 26
     private let spacing: CGFloat = 4
     private var buttonWidth: CGFloat { (controlContentWidth - spacing * 2) / 3 }
@@ -746,6 +758,7 @@ struct WalkControls: View {
             Image(systemName: icon)
         }
         .frame(width: buttonWidth, height: buttonHeight)
+        .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
         .buttonStyle(.plain)
         .accessibilityLabel(text)
         .accessibilityHint(help)
@@ -761,6 +774,7 @@ struct WalkControls: View {
             Image(systemName: icon)
         }
         .frame(width: buttonWidth, height: buttonHeight)
+        .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
         .buttonStyle(.plain)
         .accessibilityLabel(text)
         .accessibilityHint(help)
@@ -810,9 +824,9 @@ struct WalkControls: View {
                             }
                         }
                     }
-                    .frame(width: movementPadWidth, alignment: .leading)
                 }
             }
+            .frame(width: movementPadWidth, alignment: .leading)
             HStack(spacing: spacing) {
                 iconButton("map.fill", label("Terug naar kaart", "Back to map"),
                            tooltip("walk.control.backToMap.tooltip"), action: exit)
@@ -828,13 +842,15 @@ struct WalkControls: View {
                 }
                 .disabled(!WalkFeatureAvailability.thirdPerson)
             }
-            .frame(width: movementPadWidth)
-            HStack {
+            .frame(width: movementPadWidth, alignment: .leading)
+            .frame(width: controlContentWidth, alignment: .leading)
+            VStack(alignment: .leading, spacing: 2) {
                 Text(label("Zoom", "Zoom")).font(.caption)
                 Slider(value: $zoom, in: 35...85)
                     .frame(width: controlContentWidth)
                     .accessibilityLabel(label("Gezichtsveld", "Field of view"))
             }
+            .frame(width: controlContentWidth, alignment: .leading)
             if let notice = walk.notice {
                 Text(notice).font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

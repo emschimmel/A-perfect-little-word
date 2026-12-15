@@ -167,12 +167,26 @@ ai-game/
 ├── first-draft.md
 ├── roles/
 ├── GameCore/                    # Swift package: model, rules, engine, snapshots
-│   ├── Sources/GameCore/
-│   └── Tests/GameCoreTests/
+│   ├── Sources/GameCore/        # Simulation, Population, Buildings, Economy,
+│   │                            # Work, Farms, Visitors
+│   └── Tests/GameCoreTests/     # Mirrors the source domain folders
 ├── Persistence/                 # Swift package: SQLite3 flat-file save/load, migrations
-├── App/                         # Swift package: SwiftUI executable (views, controller)
+├── App/                         # SwiftPM package; one SwiftUI executable target
+│   ├── Sources/APerfectLittleWorld/
+│   │   ├── Application/         # App composition, controller, preferences, resources
+│   │   ├── Features/
+│   │   │   ├── Map/
+│   │   │   ├── Telephone/
+│   │   │   ├── WalkAround/
+│   │   │   └── WorldViews/
+│   │   └── Resources/
+│   └── Tests/TelephoneFeatureTests/
 └── scripts/build-app.sh         # builds and signs A Perfect Little World.app
 ```
+
+These are source folders within their existing SwiftPM targets, not separate
+modules or Swift packages. Keep cross-domain types internal to the same module
+unless a real package boundary is needed.
 
 Data flow, one direction only:
 

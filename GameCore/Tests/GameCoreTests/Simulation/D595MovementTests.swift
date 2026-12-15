@@ -34,7 +34,10 @@ import Testing
         var legacy = journey
         legacy.walkingMinutesPerHouseWidth = nil
         let legacySteps = world.routeTimes(legacy).steps
-        #expect(abs(steps.reduce(0, +) - 5 * legacySteps.reduce(0, +)) < 1e-9)
+        let currentTotal = steps.reduce(0, +)
+        let legacyTotal = legacySteps.reduce(0, +)
+        let legacyRatioError = abs(currentTotal - 5 * legacyTotal)
+        #expect(legacyRatioError < 1e-9)
         // Road edge: 0.75 of a house-width at either pace.
         let a = GridPoint(x: 4, y: 1), b = GridPoint(x: 4, y: 2)
         #expect(world.roads.contains(a) && world.roads.contains(b))

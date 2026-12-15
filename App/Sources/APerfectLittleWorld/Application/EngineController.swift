@@ -304,8 +304,22 @@ final class EngineController: ObservableObject {
         tick()
         guard expectedGeneration == gameGeneration, contextIsValid() else { return .failure(.contextChanged) }
         guard visitorCommerceAvailable else { return .failure(.unavailable) }
+        if let clock = gatheringClock,
+           clock.generation == expectedGeneration,
+           clock.objectID == objectID,
+           clock.kind == kind {
+            guard clock.remaining() <= 0,
+                  engine.updateVisitorGathering(remainingMilliseconds: 0) else {
+                return .failure(.engine(.actionNotReady))
+            }
+        }
         switch engine.visitorGather(objectID: objectID, expectedKind: kind) {
         case .failure(let error):
+            if case .actionNotReady = error { return .failure(.engine(error)) }
+            engine.cancelVisitorGathering()
+            snapshot = engine.snapshot
+            publishState()
+            guard saveGame() else { return .failure(.saveFailed) }
             return .failure(.engine(error))
         case .success(let output):
             snapshot = engine.snapshot

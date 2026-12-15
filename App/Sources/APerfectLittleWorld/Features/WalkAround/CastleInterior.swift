@@ -570,6 +570,7 @@ struct CastleInteriorBuilder {
     var showsIllustrativeStaff = true
     var showingStable = false
     var showingCourtyard = false
+    var isWalkMode = false
 
     private var place: CastlePlace {
         if showingStable { return .stable }
@@ -618,6 +619,9 @@ struct CastleInteriorBuilder {
         roomFloor(root, descendingAnchor: descendingAnchor)
         roomWalls(root, anchors: anchors)
         if showingCourtyard { courtyardGate(root) }
+        if showingCourtyard && isWalkMode {
+            box(root, 12, 4, 0.2, 0, 2, 4, portalWallColor).name = "castlePerimeterWall"
+        }
         if isTowerRoom { decorateTowerArchitecture(root, dark: dark) }
         if room != .balcony && room != .dungeon && !showingStable && !showingCourtyard {
             if isTowerRoom {
@@ -887,7 +891,9 @@ struct CastleInteriorBuilder {
                 node.name = "castlePerimeterWall"
                 // This is the camera-facing cutaway wall. It still blocks Walk,
                 // but does not hide the furnishings in the popup overview.
-                if wall == .right { node.geometry?.firstMaterial?.transparency = 0.28 }
+                if wall == .right && !isWalkMode {
+                    node.geometry?.firstMaterial?.transparency = 0.28
+                }
             }
             for opening in openings {
                 segment(start, opening.center - opening.halfWidth, height: 4, y: 2)
@@ -905,11 +911,11 @@ struct CastleInteriorBuilder {
         gate.position = SCNVector3(0, 0, -3.9)
         root.addChildNode(gate)
         for side: Float in [-1, 1] {
-            box(gate, 1.25, 2.55, 0.12, side * 0.64, 1.3, 0.04, "#93643f").name = "courtyardGateLeaf"
-            for y: Float in [0.45, 1.35, 2.25] {
-                box(gate, 1.17, 0.09, 0.08, side * 0.64, y, 0.13, "#cfad6d")
+            box(gate, 1.4, 2.8, 0.12, side * 0.7, 1.4, 0.04, "#93643f").name = "courtyardGateLeaf"
+            for y: Float in [0.5, 1.4, 2.3] {
+                box(gate, 1.32, 0.09, 0.08, side * 0.7, y, 0.13, "#cfad6d")
             }
-            box(gate, 0.12, 0.18, 0.08, side * 0.16, 1.3, 0.16, "#e5c46e")
+            box(gate, 0.12, 0.18, 0.08, side * 0.16, 1.4, 0.16, "#e5c46e")
         }
         box(gate, 2.85, 0.2, 0.25, 0, 2.7, 0, "#b49771")
         destinationSign(gate, title: AppLocalization.string("Buiten", language: language), y: 3.02)
@@ -947,8 +953,9 @@ struct CastleInteriorBuilder {
                 box(group, 1.38, 0.08, 1.45, 0, -0.75, 0.625, "#655a50").name = "descendingStairWell"
             }
             for i in 0..<4 {
-                let y = down ? -0.675 + Float(i) * 0.15 : Float(3 - i) * 0.15 + 0.075
-                box(group, 1.3, 0.15, 0.4, 0, y, Float(i) * 0.25, "#d2ad71").name =
+                let y = down ? -0.375 + Float(i) * 0.15 : Float(3 - i) * 0.15 + 0.075
+                let z = Float(i) * 0.25 + (down ? 0.4 : 0)
+                box(group, 1.3, 0.15, 0.4, 0, y, z, "#d2ad71").name =
                     down ? "descendingStairStep" : "ascendingStairStep"
             }
             box(group, 0.1, 0.9, 1, -0.72, down ? 0.25 : 0.5, 0.35, "#e4c47d")
@@ -957,9 +964,11 @@ struct CastleInteriorBuilder {
                 box(group, 0.12, 1.9, 0.24, side, 0.95, 0, "#b49771")
             }
             box(group, 1.3, 0.16, 0.24, 0, 1.84, 0, "#b49771")
-            let glass = box(group, 0.95, 1.65, 0.08, 0, 0.85, 0.18, "#dff4ff")
-            glass.geometry?.firstMaterial?.transparency = 0.35
-            glass.geometry?.firstMaterial?.isDoubleSided = true
+            box(group, 1.34, 2.0, 0.08, 0, 1.0, 0.18, "#75513c")
+                .name = "castlePortalDoorLeaf"
+            for y: Float in [0.5, 1.0, 1.5] {
+                box(group, 1.24, 0.07, 0.035, 0, y, 0.24, "#b49771")
+            }
             box(group, 0.08, 0.08, 0.08, 0.3, 0.85, 0.27, "#eac862")
         }
     }
@@ -1037,8 +1046,8 @@ struct CastleInteriorBuilder {
         if snapshot.castle.carriagePosition == snapshot.castle.position {
             let carriage = RoyalCarriageVisual.make()
             carriage.name = "courtyardCarriage"
-            carriage.scale = SCNVector3(3.2, 3.2, 3.2)
-            carriage.position = SCNVector3(0, 0, -0.3)
+            carriage.scale = SCNVector3(1.8, 1.8, 1.8)
+            carriage.position = SCNVector3(0, 0, 2.0)
             root.addChildNode(carriage)
         }
     }

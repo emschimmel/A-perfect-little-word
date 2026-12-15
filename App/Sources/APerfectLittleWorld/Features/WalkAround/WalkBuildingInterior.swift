@@ -697,7 +697,7 @@ final class WalkBuildingSceneView: SCNView {
     private func movementObstacles(in root: SCNNode) -> [WalkInteriorBounds] {
         var result: [WalkInteriorBounds] = []
         func visit(_ node: SCNNode) {
-            if node.isHidden { return }
+            if node.isHidden || WalkFoliage.isPassThrough(node) { return }
             // The treads are a walkable flight; its posts and rails stay solid.
             if node.name == "stair" || node.name == "stairWell" || node.renderingOrder == -1 { return }
             if let geometry = node.geometry, !(geometry is SCNText),

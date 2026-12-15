@@ -531,7 +531,8 @@ struct ContentView: View {
                         }.padding(10)
                     }
                     .overlay(alignment: .center) {
-                        if walk.isActive, case .gathering(let action) = snapshot.visitorAction {
+                        if walk.isActive, walkGatheringID != nil,
+                           case .gathering(let action) = snapshot.visitorAction {
                             let titleKey: String = {
                                 switch action.kind {
                                 case .tree: "gatheringWood"

@@ -198,9 +198,12 @@ Main building:
   courtyard left rear leads to the stable, right rear to staff quarters and
   right front to the kitchen. The rear courtyard has a double exterior gate;
   Walk entry and exit now go through the courtyard and require the open bridge.
-  The existing room graph and stair locations are preserved. Destination signs
-  have been added. Visual appearance, sign readability, popup navigation and
-  physical Walk traversal remain unverified in a running window.
+  The Walk scene now uses opaque perimeter walls, full-size opaque door leaves
+  filling each wall opening, and gate leaves that fill the rear opening. The
+  dungeon stairs now meet the courtyard floor; the carriage is smaller and
+  parked away from the entry. The popup keeps its overview cutaway. Build and
+  click/clearance checks in the running window remain; the courtyard stays
+  open to the sky unless a roof is explicitly requested.
 - 🟡 Show descending stairs to the dungeon and from each tower room to the
   throne room, with floor openings; give the bedroom and treasury tower-style
   stone architecture and windows. Inspect appearance and traversal in the app.
@@ -425,11 +428,14 @@ another.
   buildings while paused; speed and on-screen controls still need live checks.
 - [ ] 🟡 Align the bottom-left movement/action controls with the zoom slider and
   show localized hover tooltips for every icon. The controls and slider now use
-  the same 120-point content width; all seven bundled languages have tooltip
-  text. Check the rendered alignment, hover behavior and disabled buttons in
-  the running app.
+  the same 156-point content width; all seven bundled languages have tooltip
+  text. Check rendered alignment, hover behavior and disabled buttons in the
+  running app.
 - [ ] 🟡 Prevent walking through buildings and scenery; check actual visible
   geometry, narrow passages and collisions after the scene refreshes.
+  Decorative park, garden and courtyard shrubs are now pass-through; trees,
+  buildings and market hedges remain solid. Focused collision checks are added;
+  running-window verification remains.
 - [ ] 🟡 Prevent walking through water without trapping the visitor on dry land.
   Rounded water collision handling now includes cylinders, spheres and
   capsules; the user could not reach the water because the pond edge was raised.
@@ -459,12 +465,15 @@ another.
   fingerprints now avoid rebuilds for clock, pause and route-progress changes;
   non-stair portals now have cutaway wall sections around their doors. After
   rebuilds, a retained visitor position is moved only if new collision bounds
-  obstruct it. Check portal appearance, collision, camera and running-window
-  flicker.
+  obstruct it. The upper-right room-name/instruction card is removed from Walk
+  mode; check portal appearance, collision, camera and running-window flicker.
 - [ ] 🟡 Navigate the castle's actual room links via visible doors and stairs;
   do not click through walls or select an obscured door. Portal frames now sit
-  in the added wall openings; castle navigation still uses proximity/clicks
-  rather than fully physical transitions. Live traversal remains unverified.
+  in the wall openings. Walk mode now renders opaque, full-size door leaves,
+  closes the rear gate opening, and joins the dungeon steps to floor level;
+  carriage clearance is improved. The scene builds pending verification, and
+  click reach, physical traversal, wall opacity and carriage clearance still
+  need a running-window check.
 - [ ] 🟡 Enter houses and navigate their available floors, doors and rooms;
   first-person floors and garden are connected. The user reports that internal
   doors do not open far enough, exterior doors and stairs do not respond when
@@ -659,9 +668,13 @@ another.
   animates the visitor's arms and body. Resident and inventory choices in the
   telephone conversation now have left-aligned labels and icons, and the clear
   action is an X. Idle walk animation now stops on key release, blocked
-  movement, or loss of input focus. Focused gathering-resume checks pass; timer,
-  animation, cancellation, phone-popup layout and notifications still require
-  interactive verification.
+  movement, or loss of input focus. The timer no longer persists a zero-time
+  progress update before completion; a registered zero-time clock applies zero
+  to the engine and completes gathering. A focused App test checks that this
+  adds ten stones without a preceding zero-progress save. The popup is tied to
+  the active local session. The focused Walk and gathering App tests pass;
+  live timer, animation, cancellation, backpack visibility, phone-popup layout
+  and notifications still require verification.
 - [ ] ⬜ Verify new games, existing games, quit/relaunch and game switching,
   including visitor settings, orders and every backpack item.
 - [ ] 🟡 Run focused engine and persistence checks for all changed behaviors,

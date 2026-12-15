@@ -93,7 +93,8 @@ final class WalkCastleInteriorSceneView: SCNView {
             let newScene = CastleInteriorBuilder(
                 snapshot: snapshot, style: style, room: room,
                 roomTitle: roomTitle, language: language,
-                showingStable: showingStable, showingCourtyard: showingCourtyard
+                showingStable: showingStable, showingCourtyard: showingCourtyard,
+                isWalkMode: true
             ).build()
             obstacles = WalkInteriorBounds.obstacles(in: newScene.rootNode)
             if place == .courtyard {
@@ -367,6 +368,7 @@ struct WalkInteriorBounds {
     static func obstacles(in root: SCNNode) -> [Self] {
         var result: [Self] = []
         func visit(_ node: SCNNode) {
+            if WalkFoliage.isPassThrough(node) { return }
             if node.geometry != nil, !(node.geometry is SCNText),
                let bounds = node.geometry?.boundingBox {
                 let name = node.name ?? ""
@@ -471,37 +473,6 @@ struct WalkCastleOccupants: View {
     }
 }
 
-struct WalkCastleRoomNavigation: View {
-    let room: CastleRoom
-    let showingStable: Bool
-    let showingCourtyard: Bool
-    let language: Preferences.Language
-    @EnvironmentObject private var preferences: Preferences
-
-    private func text(_ key: String) -> String {
-        AppLocalization.string(key, language: language)
-    }
-    private var place: CastlePlace {
-        if showingStable { return .stable }
-        if showingCourtyard { return .courtyard }
-        return .room(room)
-    }
-    private func title(_ place: CastlePlace) -> String {
-        preferences.text(CastleRooms.title(place, language: language))
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title(place)).font(.headline)
-            Text(text("Loop naar een zichtbare deur of trap om verder te gaan."))
-                .font(.caption).foregroundStyle(.secondary)
-        }
-        .padding(10)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
-        .frame(maxWidth: 230, alignment: .leading)
-    }
-}
-
 struct WalkCastleInteriorLayer: View {
     let snapshot: WorldSnapshot
     let style: VisualStyle
@@ -564,10 +535,6 @@ struct WalkCastleInteriorLayer: View {
                     WalkCastleOccupants(snapshot: snapshot, room: room, language: language,
                                         selectResident: selectResident)
                 }
-                Spacer(minLength: 12)
-                WalkCastleRoomNavigation(room: room, showingStable: place == .stable,
-                                         showingCourtyard: place == .courtyard,
-                                         language: language)
             }
             .padding(12)
         }

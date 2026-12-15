@@ -626,6 +626,7 @@ struct SceneBuilder {
         garden.position = SCNVector3(x, 0, z); root.addChildNode(garden)
         for (offset, radius): (Float, CGFloat) in [(-0.15, 0.16), (0.03, 0.2), (0.2, 0.14)] {
             let shrub = SCNNode(geometry: SCNSphere(radius: radius))
+            shrub.name = "villageGardenShrub"
             shrub.geometry?.firstMaterial?.diffuse.contents = snapshot.season.hasSnowCover
                 ? Palette.color("#cedfd9") : Palette.foliage(snapshot.season, index: index)
             shrub.position = SCNVector3(offset, Float(radius) * 0.65, 0)
