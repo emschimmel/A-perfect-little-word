@@ -47,15 +47,16 @@ connected, but still need end-to-end checks.
 
 - [ ] 🟡 Implement D-595: fivefold slower movement for people, animals and the
   carriage while keeping schedules unchanged and completing routes already in
-  progress in existing saves at their original speed. Engine and presentation
-  implementation and verification are in progress. Walk and independent
-  illustrative locomotion have been adjusted; snapshot-based movement follows
-  engine timings without a second slowdown. Interactive verification remains.
+  progress in existing saves at their original speed. Engine changes for route
+  pace and legacy journeys and presentation changes for Walk and illustrative
+  locomotion are present in the worktree, but the engine work was interrupted
+  before a completion report. Integrated build, save compatibility and actual
+  movement are not yet established; do not treat D-595 as finished.
 - [ ] 🟡 Verify the integrated app in a running window, including school-bell
   audio, school stair/door navigation, resident work orders and all seven
-  languages; do not overwrite existing games. The app builds successfully;
-  running-window verification is still open. No new tests until the user
-  validates the feature.
+  languages; do not overwrite existing games. Earlier builds succeeded, but
+  the current interrupted engine changes have not been verified together.
+  Stop creating tests as requested by the user.
 
 Status: ✅ complete and verified; 🟡 partly built or awaiting verification;
 ⬜ open; ⚠️ blocked. A build or focused test does not count as
