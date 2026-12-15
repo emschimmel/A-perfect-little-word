@@ -599,6 +599,7 @@
 "walk.quantity.total" = "合計";
 "walk.gift.thanks" = "%@：ご親切に、ありがとうございます！";
 "walk.gift.give" = "渡す";
+"walk.gathering.cancelSaved" = "保存された採集をキャンセル";
 "walk.skillLevel" = "レベル%lld";
 "walk.workTask.wood" = "木材を集める";
 "walk.workTask.iron" = "鉄を集める";

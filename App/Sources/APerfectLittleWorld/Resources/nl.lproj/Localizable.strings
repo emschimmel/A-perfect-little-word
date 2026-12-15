@@ -607,6 +607,7 @@
 "walk.quantity.total" = "Totaal";
 "walk.gift.thanks" = "%@: Wat lief, heel erg bedankt!";
 "walk.gift.give" = "Geef";
+"walk.gathering.cancelSaved" = "Annuleer bewaarde verzamelactie";
 "walk.skillLevel" = "Niveau %lld";
 "walk.workTask.wood" = "Hout verzamelen";
 "walk.workTask.iron" = "IJzer verzamelen";

@@ -122,6 +122,17 @@ typealias WalkAroundDialogueProvider =
 @MainActor
 final class WalkAroundConversationSession: ObservableObject {
     enum Phase { case ready, active, finished, unavailable }
+    enum TranscriptEntry {
+        case exchange(WalkAroundDialogue.Exchange)
+        case residentMessage(String)
+
+        var spokenText: String {
+            switch self {
+            case .exchange(let exchange): return exchange.villager
+            case .residentMessage(let message): return message
+            }
+        }
+    }
 
     let resident: WorkerView?
     let visitorName: String
@@ -136,6 +147,7 @@ final class WalkAroundConversationSession: ObservableObject {
 
     @Published private(set) var phase: Phase = .ready
     @Published private(set) var exchanges: [WalkAroundDialogue.Exchange] = []
+    @Published private(set) var transcript: [TranscriptEntry] = []
     @Published private(set) var loading = false
     @Published var order: WalkAroundConversationBackend.Order?
     @Published private(set) var result: WalkAroundConversationBackend.FinishResult?
@@ -226,10 +238,18 @@ final class WalkAroundConversationSession: ObservableObject {
         }
         if let exchange {
             exchanges.append(exchange)
+            transcript.append(.exchange(exchange))
         }
         loading = false
         generationTask = nil
         if exchanges.count == 5 { finish() }
+    }
+
+    func recordGiftThanks() {
+        guard phase == .active, let resident else { return }
+        transcript.append(.residentMessage(
+            AppLocalization.format("walk.gift.thanks", language: replyLanguage, resident.name)
+        ))
     }
 
     func finish(dismissView: Bool = true) {
@@ -266,8 +286,7 @@ struct WalkAroundConversationView: View {
     @State private var speechTask: Task<Void, Never>?
     @State private var giftKind: VisitorItemKind?
     @State private var giftQuantity = "1"
-    @State private var giftFeedback: String?
-    @State private var giftFailed = false
+    @State private var giftError: String?
     private let dismiss: () -> Void
     private let snapshot: WorldSnapshot
     private let isTelephone: Bool
@@ -331,7 +350,7 @@ struct WalkAroundConversationView: View {
             // The first "Verder praten" is already done when the conversation opens.
             if session.phase == .active, session.exchanges.isEmpty { session.requestNext() }
         }
-        .onChange(of: session.exchanges.count) { _, _ in startSpeaking() }
+        .onChange(of: session.transcript.count) { _, _ in startSpeaking() }
         .onChange(of: residentIsAvailable) { _, available in
             if !available { session.finish() }
         }
@@ -377,9 +396,9 @@ struct WalkAroundConversationView: View {
                 Text("\(session.visitorName) · \(resident.name)").font(.headline)
             }
             transcript
-            if let giftFeedback {
-                Text(giftFeedback)
-                    .foregroundStyle(giftFailed ? Color.red : Color.secondary)
+            if let giftError {
+                Text(giftError)
+                    .foregroundStyle(.red)
                     .textSelection(.enabled)
             }
             Text(text("Gesprekstekst voert geen acties uit; alleen gekozen instructies tellen."))
@@ -406,7 +425,7 @@ struct WalkAroundConversationView: View {
     }
 
     private func startSpeaking() {
-        guard let line = session.exchanges.last?.villager else { return }
+        guard let line = session.transcript.last?.spokenText else { return }
         speechTask?.cancel()
         speaking = true
         let seconds = min(6.0, max(1.5, Double(line.count) * 0.06))
@@ -424,15 +443,28 @@ struct WalkAroundConversationView: View {
     }
 
     private var transcript: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-                ForEach(Array(session.exchanges.enumerated()), id: \.offset) { _, exchange in
-                    Text("\(session.visitorName): \(exchange.visitor)")
-                    Text("\(session.resident?.name ?? ""): \(exchange.villager)")
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(Array(session.transcript.enumerated()), id: \.offset) { index, entry in
+                        switch entry {
+                        case .exchange(let exchange):
+                            VStack(alignment: .leading, spacing: 10) {
+                                Text("\(session.visitorName): \(exchange.visitor)")
+                                Text("\(session.resident?.name ?? ""): \(exchange.villager)")
+                            }
+                            .id(index)
+                        case .residentMessage(let message):
+                            Text(message).id(index)
+                        }
+                    }
+                    if session.loading { ProgressView() }
                 }
-                if session.loading { ProgressView() }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .onChange(of: session.transcript.count) { _, count in
+                if count > 0 { proxy.scrollTo(count - 1, anchor: .bottom) }
+            }
         }
         .frame(minHeight: 100, maxHeight: 300)
         .accessibilityLabel(text("Gesprek"))
@@ -514,14 +546,12 @@ struct WalkAroundConversationView: View {
                           let count = Int(giftQuantity), count > 0, count <= items.count else { return }
                     switch session.backend.give(resident.id, Array(items.prefix(count).map(\.id))) {
                     case .success:
-                        giftFailed = false
-                        giftFeedback = AppLocalization.format("walk.gift.thanks", language: session.replyLanguage,
-                                                              resident.name)
+                        giftError = nil
+                        session.recordGiftThanks()
                         self.giftKind = nil
                         giftQuantity = "1"
                     case .failure(let failure):
-                        giftFailed = true
-                        giftFeedback = WalkCommerceText.message(failure, language: session.language)
+                        giftError = WalkCommerceText.message(failure, language: session.language)
                     }
                 }
                 .disabled(Int(giftQuantity).map { $0 > 0 && $0 <= items.count } != true)

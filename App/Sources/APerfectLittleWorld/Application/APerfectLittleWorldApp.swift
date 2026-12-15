@@ -134,6 +134,12 @@ private enum GameStoreRoot {
     }
 }
 
+@MainActor var temporaryGatherProbe: ((WalkModeState, @escaping (GatherableView) -> WalkGatheringSession?) -> Void)?
+
+@MainActor private final class WalkGatheringState: ObservableObject {
+    @Published var id: UUID?
+}
+
 struct ContentView: View {
     @ObservedObject var controller: EngineController
     @Binding var confirmNewGame: Bool
@@ -169,7 +175,7 @@ struct ContentView: View {
     @State private var choosingTelephoneResident = false
     @State private var telephoneBoothLayout = TelephoneBoothLayout.Cache()
     @State private var walkInteractionID: UUID?
-    @State private var walkGatheringID: UUID?
+    @StateObject private var walkGathering = WalkGatheringState()
     @State private var visitorActionBusyNotice = false
     @State private var walkSchoolBellID: UUID?
     @State private var showSettings = false
@@ -326,6 +332,7 @@ struct ContentView: View {
             }
         }
         .onAppear {
+            temporaryGatherProbe?(walk, beginWalkGathering)
             if !controller.isMock && controller.activeGameID == nil {
                 controller.beginGameSelection(); showGames = true; controller.refreshGames()
             }
@@ -373,7 +380,7 @@ struct ContentView: View {
             walkGeneration = nil
             walkConversationResidentID = nil
             walkInteractionID = nil
-            walkGatheringID = nil
+            walkGathering.id = nil
             visitorActionBusyNotice = false
             walkSchoolBellID = nil
             stopFollowing()
@@ -531,7 +538,7 @@ struct ContentView: View {
                         }.padding(10)
                     }
                     .overlay(alignment: .center) {
-                        if walk.isActive, walkGatheringID != nil,
+                        if walk.isActive, walkGathering.id != nil,
                            case .gathering(let action) = snapshot.visitorAction {
                             let titleKey: String = {
                                 switch action.kind {
@@ -652,7 +659,7 @@ struct ContentView: View {
     private func beginWalkGathering(_ object: GatherableView) -> WalkGatheringSession? {
         guard walk.isActive, walk.castleRoom == nil, walk.marketID == nil,
               walk.buildingID == nil, !hasPopup, !confirmNewGame,
-              !walkInteractionActive, !walkSchoolBellActive, walkGatheringID == nil,
+              !walkInteractionActive, !walkSchoolBellActive, walkGathering.id == nil,
               !snapshot.isGameOver, controller.failure == nil, controller.persistenceError == nil else { return nil }
         guard controller.visitorCommerceAvailable else {
             walk.showNotice(mapText("Verzamelen is nu niet beschikbaar.", "Gathering is unavailable right now."))
@@ -660,14 +667,15 @@ struct ContentView: View {
         }
         let generation = controller.gameGeneration
         let interactionID = UUID()
-        walkGatheringID = interactionID
+        let gathering = walkGathering
+        walkGathering.id = interactionID
         let canStart: () -> Bool = {
             walk.isActive && walk.castleRoom == nil && walk.marketID == nil &&
                 walk.buildingID == nil && section == .map && !hasPopup && !confirmNewGame &&
                 !walkInteractionActive
         }
         let currentSnapshot: () -> WorldSnapshot? = {
-            guard walkGatheringID == interactionID, controller.gameGeneration == generation,
+            guard gathering.id == interactionID, controller.gameGeneration == generation,
                   controller.failure == nil, controller.persistenceError == nil,
                   !controller.snapshot.isGameOver else { return nil }
             return controller.snapshot
@@ -677,18 +685,18 @@ struct ContentView: View {
         switch controller.snapshot.visitorAction {
         case .gathering(let action):
             guard action.objectID == object.id, action.kind == object.kind else {
-                walkGatheringID = nil
+                walkGathering.id = nil
                 visitorActionBusyNotice = true
                 return nil
             }
             remainingMilliseconds = action.remainingMilliseconds
         case .crafting:
-            walkGatheringID = nil
+            walkGathering.id = nil
             visitorActionBusyNotice = true
             return nil
         case nil:
             guard controller.visitorInventory != nil else {
-                walkGatheringID = nil
+                walkGathering.id = nil
                 walk.showNotice(mapText("Deze opslag heeft nog geen bezoekersrugzak. Maak die eerst aan bij een marktkraam.",
                                         "This save has no visitor backpack yet. Create one at a market stall first."))
                 return nil
@@ -699,7 +707,7 @@ struct ContentView: View {
             case .success:
                 remainingMilliseconds = Balance.visitorGatheringDurationMilliseconds
             case .failure(let failure):
-                walkGatheringID = nil
+                walkGathering.id = nil
                 walk.showNotice(mapText("Verzamelen starten is mislukt: \(failure).",
                                         "Could not start gathering: \(failure)."))
                 return nil
@@ -722,7 +730,7 @@ struct ContentView: View {
                 let saved = controller.updateVisitorGathering(
                     remainingMilliseconds: remaining, expectedGeneration: generation,
                     contextIsValid: { currentSnapshot() != nil })
-                if !saved, walkGatheringID == interactionID, controller.gameGeneration == generation {
+                if !saved, gathering.id == interactionID, controller.gameGeneration == generation {
                     walk.showNotice(mapText("De voortgang van het verzamelen kon niet worden opgeslagen.",
                                             "Gathering progress could not be saved."))
                 }
@@ -769,20 +777,20 @@ struct ContentView: View {
                 }
             },
             cancel: {
-                if walkGatheringID == interactionID {
+                if gathering.id == interactionID {
                     if !controller.cancelVisitorGathering(expectedGeneration: generation) {
                         walk.showNotice(mapText("De verzamelactie kon niet worden opgeslagen.",
                                                 "The gathering cancellation could not be saved."))
                     }
-                    walkGatheringID = nil
+                    gathering.id = nil
                 }
             },
             release: {
                 DispatchQueue.main.async {
-                    guard walkGatheringID == interactionID,
+                    guard gathering.id == interactionID,
                           controller.gameGeneration == generation else { return }
                     controller.suspendVisitorAction()
-                    walkGatheringID = nil
+                    gathering.id = nil
                 }
             })
     }
@@ -790,9 +798,11 @@ struct ContentView: View {
     private func cancelWalkGathering() {
         guard case .gathering = controller.snapshot.visitorAction else { return }
         let cancelled = controller.cancelVisitorGathering(expectedGeneration: controller.gameGeneration)
-        walkGatheringID = nil
-        controller.suspendVisitorAction()
-        if !cancelled {
+        if cancelled {
+            walkGathering.id = nil
+            visitorActionBusyNotice = false
+            controller.suspendVisitorAction()
+        } else {
             walk.showNotice(mapText("De verzamelactie kon niet worden opgeslagen.",
                                     "The gathering cancellation could not be saved."))
         }
@@ -801,7 +811,7 @@ struct ContentView: View {
     private func beginWalkSchoolBell(schoolID: ID,
                                      context: WalkSchoolBell.Context) -> WalkSchoolBell.Session? {
         guard walk.isActive, !hasPopup, !confirmNewGame,
-              !walkInteractionActive, walkGatheringID == nil, !walkSchoolBellActive,
+              !walkInteractionActive, walkGathering.id == nil, !walkSchoolBellActive,
               !snapshot.isPaused, !snapshot.isGameOver,
               controller.failure == nil, controller.persistenceError == nil,
               snapshot.buildings.contains(where: { $0.id == schoolID && $0.type == .school }) else {
@@ -822,7 +832,7 @@ struct ContentView: View {
         let isCurrent: () -> Bool = {
             guard walkSchoolBellID == sessionID, generation == controller.gameGeneration,
                   walk.isActive, !hasPopup, !confirmNewGame, !walkInteractionActive,
-                  walkGatheringID == nil, !snapshot.isPaused, !snapshot.isGameOver,
+                  walkGathering.id == nil, !snapshot.isPaused, !snapshot.isGameOver,
                   controller.failure == nil, controller.persistenceError == nil else { return false }
             switch context {
             case .exterior:
@@ -849,7 +859,7 @@ struct ContentView: View {
 
     private func beginWalkInteraction(buildingID: ID?) -> (WorldSnapshot, () -> Void)? {
         guard walk.isActive, walk.castleRoom == nil, walk.marketID == nil,
-              walk.buildingID == buildingID, !hasPopup, !walkInteractionActive, walkGatheringID == nil,
+              walk.buildingID == buildingID, !hasPopup, !walkInteractionActive, walkGathering.id == nil,
               !walkSchoolBellActive,
               !controller.snapshot.isGameOver, controller.failure == nil,
               controller.persistenceError == nil else { return nil }
@@ -1210,19 +1220,26 @@ struct ContentView: View {
         return ScrollView {
             VStack(alignment: .trailing, spacing: 6) {
                 if visitorActionBusyNotice {
-                    HStack(alignment: .top, spacing: 8) {
-                        Text(AppLocalization.string("Er is al een bezoekersactie bezig.",
-                                                    language: preferences.language))
-                            .font(.caption)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Button {
-                            visitorActionBusyNotice = false
-                        } label: {
-                            Image(systemName: "xmark")
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(alignment: .top, spacing: 8) {
+                            Text(AppLocalization.string("Er is al een bezoekersactie bezig.",
+                                                        language: preferences.language))
+                                .font(.caption)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Button {
+                                visitorActionBusyNotice = false
+                            } label: {
+                                Image(systemName: "xmark")
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(preferences.text("Sluiten"))
+                            .help(preferences.text("Sluiten"))
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(preferences.text("Sluiten"))
-                        .help(preferences.text("Sluiten"))
+                        if case .gathering = snapshot.visitorAction, walkGathering.id == nil {
+                            Button(preferences.text("walk.gathering.cancelSaved")) {
+                                cancelWalkGathering()
+                            }
+                        }
                     }
                     .padding(10)
                     .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))

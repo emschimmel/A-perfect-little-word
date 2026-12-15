@@ -493,9 +493,12 @@ another.
   The user reports doors and stairs still do not work after the previous fix,
   and traces the regression to their relocation into the walls. Approaching
   swung doors left no clickable surface; walk-only targets now remain at the
-  thresholds. School exit and schoolyard clicks were exercised in a SceneKit
-  view; all house, school and workplace door and stair routes still need
-  running-app verification.
+  thresholds. The user still reports failed clicks in houses, schools and the
+  courtyard. A SceneKit probe reproduced a visible, clicked school door being
+  rejected solely by the short reach; portal reach now matches the existing
+  1.6-unit interior interaction reach while retaining foremost-hit occlusion.
+  House and school exit clicks at that distance now dispatch in the probe;
+  all door and stair routes still need running-app verification.
 - [ ] 🟡 Enter school and navigate classrooms, floors and exits; first-person
   floors and the schoolyard are connected. Ground-floor doors now align with
   openings in the cutaway wall. Focused `WalkSchoolStairTests` pass across all
@@ -684,7 +687,11 @@ another.
   remains open.
 - 🔴 The user reports that gathering still closes almost immediately, produces
   nothing in the backpack and leaves an action active that blocks another
-  interaction. The cause and a running-app fix are not yet verified.
+  interaction, even while standing still. A button can explicitly cancel a
+  suspended saved gathering action when another action is blocked; this is a
+  recovery control, not a fix for the reported premature closure. A standalone
+  scene and controller completed gathering, but the integrated cause and
+  running-app fix are not yet verified.
   Earlier, after reports of gathering flicker, a misleading busy message, English
   text and continued gathering while walking away, code now cancels without
   yield beyond interaction range, preserves saved-action resume on leaving

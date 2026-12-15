@@ -607,6 +607,7 @@
 "walk.quantity.total" = "Total";
 "walk.gift.thanks" = "%@: How kind, thank you so much!";
 "walk.gift.give" = "Give";
+"walk.gathering.cancelSaved" = "Cancel saved gathering action";
 "walk.skillLevel" = "Level %lld";
 "walk.workTask.wood" = "Gather wood";
 "walk.workTask.iron" = "Gather iron";

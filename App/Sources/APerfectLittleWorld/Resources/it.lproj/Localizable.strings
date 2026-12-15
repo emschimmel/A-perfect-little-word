@@ -599,6 +599,7 @@
 "walk.quantity.total" = "Totale";
 "walk.gift.thanks" = "%@: Che gentile, grazie mille!";
 "walk.gift.give" = "Dona";
+"walk.gathering.cancelSaved" = "Annulla raccolta salvata";
 "walk.skillLevel" = "Livello %lld";
 "walk.workTask.wood" = "Raccogliere legna";
 "walk.workTask.iron" = "Raccogliere ferro";

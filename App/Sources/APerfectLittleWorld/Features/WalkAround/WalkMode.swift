@@ -486,7 +486,7 @@ enum WalkCastlePortalAccess {
 /// Portals in first-person interiors must be physically close and foremost
 /// in the hit-test result before they can change rooms.
 enum WalkInteriorPortalAccess {
-    static let reach: CGFloat = 0.9
+    static let reach: CGFloat = 1.6
 
     static func permits(visitor: SCNVector3, hit: SCNVector3) -> Bool {
         hypot(hit.x - visitor.x, hit.z - visitor.z) <= reach
