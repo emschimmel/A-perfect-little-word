@@ -13,6 +13,9 @@ tracked in `../shared/v1-build-plan.md`.
 
 ## Movement and interiors
 
+- When starting Walk mode, place the visitor at a safe position near the
+  centre of the currently visible map area, not the centre of the entire map.
+  An active saved action still resumes at its saved context (D-574).
 - Outdoor movement is free of resident routes, at the resident walking speed;
   buildings and water block movement (D-517). The visitor may move and enter
   buildings while the simulation is paused; simulation-clock work waits for

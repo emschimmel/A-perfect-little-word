@@ -14,6 +14,23 @@ enum BridgePresentation {
         bridge.eulerAngles.x = current
         let duration = (300.0 / 1440.0) / max(snapshot.speed, 1) * Double(abs(target - current) / (.pi / 2))
         bridge.runAction(.rotateTo(x: target, y: 0, z: 0, duration: duration), forKey: "bridgeTransition")
+
+        // The lever arm and its red top button are one assembly. Animate that
+        // assembly with the deck instead of leaving the button visually fixed.
+        for side in ["castle", "bank"] {
+            let name = "bridgeLever:\(side)"
+            guard let lever = newScene.rootNode.childNode(withName: name, recursively: true),
+                  let arm = lever.childNode(withName: "bridgeLeverArm", recursively: true) else { continue }
+            let oldLever = oldScene?.rootNode.childNode(withName: name, recursively: true)
+            let oldArm = oldLever?.childNode(withName: "bridgeLeverArm", recursively: true)
+            let targetAngle = arm.eulerAngles.x
+            let currentAngle = oldArm?.presentation.eulerAngles.x ??
+                (snapshot.castle.bridge == .opening ? 0.35 : -0.35)
+            guard abs(targetAngle - currentAngle) > 0.001 else { continue }
+            arm.eulerAngles.x = currentAngle
+            arm.runAction(.rotateTo(x: targetAngle, y: 0, z: 0, duration: max(duration, 0.18)),
+                          forKey: "bridgeLeverTransition")
+        }
     }
 }
 
@@ -52,6 +69,7 @@ struct MapScene: NSViewRepresentable {
     var beginWalkGathering: (GatherableView) -> WalkGatheringSession?
     var onGatheringTooFar: () -> Void
     var onGatheringUnavailable: () -> Void
+    var onGatheringWalkedAway: () -> Void = {}
     var cancelStaleGathering: () -> Void
     var interiorVisible: Bool
     var telephoneBoothPositions: [TelephoneBoothPosition]? = nil
@@ -80,6 +98,7 @@ struct MapScene: NSViewRepresentable {
         view.beginWalkGathering = beginWalkGathering
         view.onGatheringTooFar = onGatheringTooFar
         view.onGatheringUnavailable = onGatheringUnavailable
+        view.onGatheringWalkedAway = onGatheringWalkedAway
         view.cancelStaleGathering = cancelStaleGathering
         view.isHidden = interiorVisible
         view.walkAppearance = walkAppearance
@@ -114,6 +133,7 @@ struct MapScene: NSViewRepresentable {
         view.beginWalkGathering = beginWalkGathering
         view.onGatheringTooFar = onGatheringTooFar
         view.onGatheringUnavailable = onGatheringUnavailable
+        view.onGatheringWalkedAway = onGatheringWalkedAway
         view.cancelStaleGathering = cancelStaleGathering
         view.isHidden = interiorVisible
         view.walkAppearance = walkAppearance
@@ -167,6 +187,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     var beginWalkGathering: ((GatherableView) -> WalkGatheringSession?)?
     var onGatheringTooFar: (() -> Void)?
     var onGatheringUnavailable: (() -> Void)?
+    var onGatheringWalkedAway: (() -> Void)?
     var cancelStaleGathering: (() -> Void)?
     var walkAppearance = WalkInteractionAppearance(skin: Palette.color("#c98e65"),
                                                    clothes: Palette.color("#66819e"))
@@ -283,7 +304,16 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         let boothPositions = telephoneBoothPositions ?? TelephoneBoothLayout.positions(in: snapshot)
         interactionTelephoneBooths = boothPositions
         let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
-        let data = try? encoder.encode(snapshot)
+        // The real-time gathering clock is saved every second, but it does not
+        // change map geometry. Excluding only that countdown from the scene
+        // fingerprint prevents an otherwise unnecessary full-scene rebuild
+        // during the paused-game interaction.
+        var sceneSnapshot = snapshot
+        if case .gathering(var action) = sceneSnapshot.visitorAction {
+            action.remainingMilliseconds = 0
+            sceneSnapshot.visitorAction = .gathering(action)
+        }
+        let data = try? encoder.encode(sceneSnapshot)
         guard data != lastData || style != lastStyle ||
                 boothPositions != lastTelephoneBoothPositions ||
                 telephoneResidentID != lastTelephoneResidentID || scene == nil else { return }
@@ -865,7 +895,8 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                     session.release()
                     return
                 }
-                startWalkGathering(object, session: session)
+                let reachAnchor = root.convertPosition(hit.worldCoordinates, from: nil)
+                startWalkGathering(object, session: session, reachAnchor: reachAnchor)
                 return
             }
             if let snapshot = interactionSnapshot, let root = scene?.rootNode,
@@ -1130,7 +1161,10 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             followID = nil
             isFollowingQueen = false
             walkCollision = WalkCollision(root: root, bridgeOpen: snapshot.castle.bridge == .open)
-            let target = initialTarget ?? SCNVector3Zero
+            // Spawn against the camera's current ground target, so entering
+            // Walk mode follows the visible (possibly panned) map viewport.
+            let target = SCNVector3(camera.position.x - cameraOffset.x, 0,
+                                    camera.position.z - cameraOffset.z)
             let candidates = snapshot.squareCells + snapshot.roads
             let ordered = candidates.sorted {
                 hypot(CGFloat($0.x) - target.x, CGFloat($0.y) - target.z) <
@@ -1205,13 +1239,14 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         validateSavedWalkGathering(snapshot: snapshot)
     }
 
-    func startWalkGathering(_ object: GatherableView, session: WalkGatheringSession) {
+    func startWalkGathering(_ object: GatherableView, session: WalkGatheringSession,
+                            reachAnchor: SCNVector3? = nil) {
         heldKeys.stop()
         cancelWalkJump()
         gatheringSession = session
         lastPersistedGatheringSecond = nil
         walkGathering.begin(object, remainingMilliseconds: session.initialRemainingMilliseconds,
-                            now: ProcessInfo.processInfo.systemUptime)
+                            reachAnchor: reachAnchor, now: ProcessInfo.processInfo.systemUptime)
         let gathering = walkGathering
         guard session.registerClock({
             gathering.remainingMilliseconds(now: ProcessInfo.processInfo.systemUptime)
@@ -1243,7 +1278,8 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
 
     private func stepWalk(_ direction: WalkModeState.Direction, elapsedSeconds: TimeInterval) {
         guard walking, walkInputEnabled, parkSeat == nil, walkInteraction.target == nil,
-              walkGathering.object == nil, schoolBellRun == nil else { return }
+              schoolBellRun == nil else { return }
+        let startingPosition = walkPosition
         switch direction {
         case .left: walkYaw += .pi / 24
         case .right: walkYaw -= .pi / 24
@@ -1261,6 +1297,12 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             }
         }
         applyWalkCamera()
+        if walkPosition.x != startingPosition.x || walkPosition.z != startingPosition.z,
+           walkState?.effectivePerspective == .thirdPerson,
+           !walkBlocksBody, !walkIndoors,
+           let walkAvatar {
+            WalkAvatar.animateMovement(on: walkAvatar)
+        }
         positionWeather()
     }
 
@@ -1309,6 +1351,11 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             finishWalkGathering()
             return
         }
+        guard case .gathering(let action) = snapshot.visitorAction,
+              action.objectID == object.id, action.kind == object.kind else {
+            finishWalkGathering(persist: false)
+            return
+        }
         guard snapshot.gatherables.contains(object) else {
             session.cancel()
             finishWalkGathering()
@@ -1322,6 +1369,14 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         guard let object = walkGathering.object, let session = gatheringSession,
               let camera = pointOfView else {
             finishWalkGathering()
+            return
+        }
+        guard walkGathering.remainsInReach(visitor: walkPosition) else {
+            // Cancel before releasing the clock; the engine clears the active
+            // action without removing the resource or awarding any items.
+            onGatheringWalkedAway?()
+            session.cancel()
+            finishWalkGathering(persist: false)
             return
         }
         let now = ProcessInfo.processInfo.systemUptime

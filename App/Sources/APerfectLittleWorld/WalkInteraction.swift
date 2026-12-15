@@ -96,6 +96,7 @@ final class WalkGathering {
     private var startedAt: TimeInterval = 0
     private var duration: TimeInterval = WalkGathering.duration
     private var tool: SCNNode?
+    private var reachAnchor: SCNVector3?
     static let duration: TimeInterval = 15
 
     static func object(for hit: SCNHitTestResult, snapshot: WorldSnapshot, root: SCNNode) -> GatherableView? {
@@ -116,10 +117,17 @@ final class WalkGathering {
         return hypot(point.x - visitor.x, point.z - visitor.z) <= 1.2
     }
 
-    func begin(_ object: GatherableView, remainingMilliseconds: Int, now: TimeInterval) {
+    func begin(_ object: GatherableView, remainingMilliseconds: Int,
+               reachAnchor: SCNVector3? = nil, now: TimeInterval) {
         self.object = object
+        self.reachAnchor = reachAnchor
         startedAt = now
         duration = TimeInterval(max(0, remainingMilliseconds)) / 1_000
+    }
+
+    func remainsInReach(visitor: SCNVector3) -> Bool {
+        guard let reachAnchor else { return true }
+        return hypot(reachAnchor.x - visitor.x, reachAnchor.z - visitor.z) <= 1.2
     }
 
     func remainingMilliseconds(now: TimeInterval) -> Int {
@@ -173,6 +181,7 @@ final class WalkGathering {
         tool?.removeFromParentNode()
         tool = nil
         object = nil
+        reachAnchor = nil
         duration = Self.duration
     }
 }

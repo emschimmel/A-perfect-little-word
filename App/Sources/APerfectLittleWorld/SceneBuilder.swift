@@ -68,8 +68,12 @@ struct SceneBuilder {
         if snapshot.castle.bridge == .closed || snapshot.castle.bridge == .closing {
             bridge.eulerAngles.x = -.pi / 2
         }
-        bridgeLever(root, x: castleX + 0.19, y: 0.25, z: castleZ + 0.49, side: "castle")
-        bridgeLever(root, x: castleX + 0.19, y: 0, z: castleZ + 0.95, side: "bank")
+        bridgeLever(root, x: castleX + 0.19, y: 0.25, z: castleZ + 0.49,
+                    side: "castle", bridgeOpen: snapshot.castle.bridge == .opening ||
+                        snapshot.castle.bridge == .open)
+        bridgeLever(root, x: castleX + 0.19, y: 0, z: castleZ + 0.95,
+                    side: "bank", bridgeOpen: snapshot.castle.bridge == .opening ||
+                        snapshot.castle.bridge == .open)
         // A visible approach crosses the hilltop from the door and meets the
         // lowered deck; the drawbridge and its hinge remain unchanged.
         let approachColor = Palette.color(snapshot.season.hasSnowCover ? "#e5e9e7" : "#c5a77d")
@@ -91,7 +95,9 @@ struct SceneBuilder {
         bed.name = "pondBed"; pondGroup.addChildNode(bed)
         let rim = SCNNode(geometry: SCNTorus(ringRadius: 2.2, pipeRadius: 0.12))
         rim.geometry?.firstMaterial?.diffuse.contents = Palette.color("#819b84")
-        rim.scale = SCNVector3(1.35, 1, 0.75); rim.position = SCNVector3(pondX, 0.16, pondZ)
+        // Sink the shoreline torus below the terrain/water surface so it
+        // cannot read as a raised wall around the decorative pond.
+        rim.scale = SCNVector3(1.35, 1, 0.75); rim.position = SCNVector3(pondX, -0.105, pondZ)
         rim.name = "pondRim"; pondGroup.addChildNode(rim)
         let pond = SCNNode(geometry: SCNCylinder(radius: 2.2, height: 0.02))
         pond.geometry?.firstMaterial?.diffuse.contents = Palette.color(snapshot.season.isPondFrozen ? "#d4eef4" : "#79c5df")
@@ -99,7 +105,7 @@ struct SceneBuilder {
             pond.geometry?.firstMaterial?.transparency = 0.65
             pond.geometry?.firstMaterial?.writesToDepthBuffer = false
         }
-        pond.scale = SCNVector3(1.35, 1, 0.75); pond.position = SCNVector3(pondX, 0.19, pondZ)
+        pond.scale = SCNVector3(1.35, 1, 0.75); pond.position = SCNVector3(pondX, 0.01, pondZ)
         pond.name = "pond"; pondGroup.addChildNode(pond)
         pondReeds(pondGroup, x: pondX, z: pondZ)
         if !snapshot.season.isPondFrozen {
@@ -112,14 +118,14 @@ struct SceneBuilder {
                     let ring = SCNNode(geometry: ripple)
                     ring.name = "pondSwimmerRipple"
                     ring.scale = SCNVector3(1.35, 1, 0.75)
-                    ring.position = SCNVector3(pondX + point.0, 0.205, pondZ + point.1)
+                    ring.position = SCNVector3(pondX + point.0, 0.025, pondZ + point.1)
                     ring.eulerAngles.y = CGFloat(index) * 0.35
                     pondGroup.addChildNode(ring)
                 }
             }
         } else {
             for i in 0..<3 {
-                let crack = box(pondGroup, 0.7, 0.02, 0.025, pondX - 1.0 + Float(i) * 0.7, 0.21, pondZ, Palette.color("#ffffff"))
+                let crack = box(pondGroup, 0.7, 0.02, 0.025, pondX - 1.0 + Float(i) * 0.7, 0.025, pondZ, Palette.color("#ffffff"))
                 crack.eulerAngles.y = CGFloat(i) * 0.4
             }
             frozenPondSkatingMarks(pondGroup, x: pondX, z: pondZ)
@@ -501,15 +507,20 @@ struct SceneBuilder {
         return node
     }
 
-    private func bridgeLever(_ root: SCNNode, x: Float, y: Float, z: Float, side: String) {
+    private func bridgeLever(_ root: SCNNode, x: Float, y: Float, z: Float,
+                             side: String, bridgeOpen: Bool) {
         let lever = SCNNode()
         lever.name = "bridgeLever:\(side)"
         lever.position = SCNVector3(x, y, z)
         root.addChildNode(lever)
         box(lever, 0.09, 0.08, 0.09, 0, 0.04, 0, Palette.color("#635343"))
-        let handle = box(lever, 0.035, 0.16, 0.035, 0, 0.15, 0, Palette.color("#d9aa48"))
-        handle.eulerAngles.x = 0.35
-        box(lever, 0.065, 0.045, 0.065, 0, 0.23, -0.02, Palette.color("#a94033"))
+        let arm = SCNNode()
+        arm.name = "bridgeLeverArm"
+        arm.position = SCNVector3(0, 0.08, 0)
+        arm.eulerAngles.x = bridgeOpen ? -0.35 : 0.35
+        lever.addChildNode(arm)
+        box(arm, 0.035, 0.16, 0.035, 0, 0.07, 0, Palette.color("#d9aa48"))
+        box(arm, 0.065, 0.045, 0.065, 0, 0.15, -0.02, Palette.color("#a94033"))
     }
 
     private func castleMoat(_ root: SCNNode, x: Float, z: Float) {
@@ -1835,7 +1846,7 @@ struct SceneBuilder {
 
             let fish = SCNNode()
             fish.name = "cosmeticPondFish"
-            fish.position = SCNVector3(0.65 + Float(index) * 0.32, 0.11, 0)
+            fish.position = SCNVector3(0.65 + Float(index) * 0.32, 0.02, 0)
             fish.eulerAngles.y = .pi
             orbit.addChildNode(fish)
             let color = Palette.color(colors[index])
@@ -1875,7 +1886,7 @@ struct SceneBuilder {
             track.scale = SCNVector3(1.0, 0.72, 0.82)
             track.eulerAngles.x = .pi / 2
             track.eulerAngles.z = CGFloat(index) * 0.28
-            track.position = SCNVector3(x + offset, 0.215, z)
+            track.position = SCNVector3(x + offset, 0.025, z)
             root.addChildNode(track)
         }
     }
@@ -2239,7 +2250,7 @@ struct SceneBuilder {
             ? (worker.kind == .child ? 0.32 * 0.7 : 0.32)
             : (worker.kind == .child ? 0.42 * 0.7 : 0.42)
         group.scale = SCNVector3(scale, scale, scale)
-        let body = cylinder(group, 0.2, 0.55, 0, 0.28, 0, Palette.color(worker.sex == .female ? "#cb7595" : "#5c88b8"))
+        let body = cylinder(group, 0.2, 0.55, 0, 0.28, 0, Palette.color(WorkerFigureAppearance.clothingHex(for: worker)))
         if worker.destination != nil && !snapshot.isPaused {
             let sway = SCNAction.sequence([.rotateBy(x: 0, y: 0, z: 0.12, duration: 0.3), .rotateBy(x: 0, y: 0, z: -0.24, duration: 0.6), .rotateBy(x: 0, y: 0, z: 0.12, duration: 0.3)])
             body.runAction(.repeatForever(sway))
@@ -2251,7 +2262,7 @@ struct SceneBuilder {
             group.addChildNode(leg)
             box(group, 0.09, 0.06, 0.15, side * 0.13, 0.025, 0.045, Palette.color("#493d43"))
             let arm = SCNNode(geometry: SCNCapsule(capRadius: 0.065, height: 0.34))
-            arm.geometry?.firstMaterial?.diffuse.contents = Palette.color(worker.isTanned ? "#c98e65" : "#f2c9a2")
+            arm.geometry?.firstMaterial?.diffuse.contents = Palette.color(WorkerFigureAppearance.skinHex(for: worker))
             arm.position = SCNVector3(side * 0.23, 0.37, 0.015)
             arm.eulerAngles.z = CGFloat(side) * 0.16
             let isWorking = [.gatheringWood, .gatheringIron, .gatheringStone, .craftingWood,
@@ -2260,7 +2271,7 @@ struct SceneBuilder {
             if isWorking && worker.route.count <= 1 { arm.eulerAngles.x = -0.35 }
             group.addChildNode(arm)
             let hand = SCNNode(geometry: SCNSphere(radius: 0.06))
-            hand.geometry?.firstMaterial?.diffuse.contents = Palette.color(worker.isTanned ? "#c98e65" : "#f2c9a2")
+            hand.geometry?.firstMaterial?.diffuse.contents = Palette.color(WorkerFigureAppearance.skinHex(for: worker))
             hand.position = SCNVector3(side * 0.24, 0.18, 0.015)
             group.addChildNode(hand)
             if worker.route.count > 1 && !worker.isRouteDelayed && !snapshot.isPaused {
@@ -2272,9 +2283,9 @@ struct SceneBuilder {
                 ])))
             }
         }
-        let head = SCNNode(geometry: SCNSphere(radius: 0.19)); head.geometry?.firstMaterial?.diffuse.contents = Palette.color(worker.isTanned ? "#c98e65" : "#f2c9a2")
+        let head = SCNNode(geometry: SCNSphere(radius: 0.19)); head.geometry?.firstMaterial?.diffuse.contents = Palette.color(WorkerFigureAppearance.skinHex(for: worker))
         head.position = SCNVector3(0, 0.74, 0); group.addChildNode(head)
-        let hairColor = Palette.color("#765343")
+        let hairColor = Palette.color(WorkerFigureAppearance.hairHex)
         let hair = SCNNode(geometry: SCNSphere(radius: 0.18))
         hair.geometry?.firstMaterial?.diffuse.contents = hairColor
         hair.scale = SCNVector3(1, 0.34, 1)

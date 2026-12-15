@@ -337,7 +337,7 @@ final class WalkBuildingSceneView: SCNView {
                inputEnabled: Bool, language: Preferences.Language, craftingPresentationAvailable: Bool = true,
                classroomTitle: (String) -> String,
                commandVersion: Int, command: WalkModeState.Direction, jumpVersion: Int,
-               inputFocusVersion: Int) {
+               inputFocusVersion: Int = 0) {
         let canWalk = inputEnabled && !snapshot.isGameOver
         let restoreFocus = canWalk && !self.inputEnabled
         let focusRequested = lastInputFocusVersion.map { $0 != inputFocusVersion } ?? false
@@ -495,7 +495,8 @@ final class WalkBuildingSceneView: SCNView {
             for point in WalkMovement.positions(fromX: position.x, fromZ: position.z, yaw: yaw,
                                                 direction: direction, elapsedSeconds: elapsedSeconds) {
                 if let root = scene?.rootNode {
-                    openDoorOnApproach(from: position, to: point, root: root)
+                    openExteriorDoorOnApproach(from: position, to: point, root: root)
+                    openRoomDoorOnApproach(from: position, to: point, root: root)
                 }
                 guard point.x >= -5.7 && point.x <= 5.7 &&
                       point.z >= -3.7 && point.z <= 3.7 &&
@@ -566,7 +567,49 @@ final class WalkBuildingSceneView: SCNView {
 
     /// Move the door before collision is evaluated, leaving its frame and the
     /// open leaf solid. Doors remain open until explicitly closed or floor change.
-    private func openDoorOnApproach(from: SCNVector3, to: SCNVector3, root: SCNNode) {
+    private func openExteriorDoorOnApproach(from: SCNVector3, to: SCNVector3, root: SCNNode) {
+        guard let context = residentContext else { return }
+        let names: Set<String>
+        if context.isHouse || context.isSchool {
+            if context.floor == -1 {
+                names = ["select:floor:0"]
+            } else if context.floor == 0 {
+                names = ["select:exit", "select:floor:-1"]
+            } else {
+                names = []
+            }
+        } else if let type = interactionSnapshot?.buildings.first(where: { $0.id == context.buildingID })?.type,
+                  type != .farmPlants, (type != .farmAnimals || context.barn) {
+            names = ["select:exit"]
+        } else {
+            names = []
+        }
+
+        var changed = false
+        for portal in root.childNodes where names.contains(portal.name ?? "") {
+            let door = portal.convertPosition(SCNVector3Zero, to: root)
+            let approaching = abs(to.z - door.z) < 0.8 &&
+                abs(to.z - door.z) < abs(from.z - door.z) &&
+                abs(to.x - door.x) < 0.6
+            guard approaching else { continue }
+            func openLeaf(_ node: SCNNode) {
+                if ["doorPane", "exteriorDoorPane", "doorPanel"].contains(node.name ?? ""),
+                   !node.isHidden {
+                    node.isHidden = true
+                    changed = true
+                }
+                for child in node.childNodes { openLeaf(child) }
+            }
+            openLeaf(portal)
+        }
+        if changed {
+            // Door geometry is also represented in the cached movement
+            // bounds. Remove the newly opened leaf before checking this step.
+            obstacles = movementObstacles(in: root)
+        }
+    }
+
+    private func openRoomDoorOnApproach(from: SCNVector3, to: SCNVector3, root: SCNNode) {
         guard let context = residentContext, (context.isHouse || context.isSchool),
               context.floor >= 0, abs(to.z - 1.6) < abs(from.z - 1.6) else { return }
         for index in 0...2 where !openRoomDoors.contains(index) {
@@ -610,6 +653,7 @@ final class WalkBuildingSceneView: SCNView {
     private func movementObstacles(in root: SCNNode) -> [WalkInteriorBounds] {
         var result: [WalkInteriorBounds] = []
         func visit(_ node: SCNNode) {
+            if node.isHidden { return }
             // The treads are a walkable flight; its posts and rails stay solid.
             if node.name == "stair" || node.name == "stairWell" || node.renderingOrder == -1 { return }
             if let geometry = node.geometry, !(geometry is SCNText),

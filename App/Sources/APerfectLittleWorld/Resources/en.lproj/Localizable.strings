@@ -55,6 +55,7 @@
 "Controleer lokaal" = "Check locally";
 "Created" = "Created";
 "Dag" = "Day";
+"walk.conversation.bye" = "Bye";
 "Dakkleur" = "Roof colour";
 "De actie is uitgevoerd, maar opslaan is mislukt." = "The action completed, but saving failed.";
 "De bezoekersrugzak bestaat al." = "The visitor backpack already exists.";
@@ -130,7 +131,11 @@
 "Eetzaal" = "Dining hall";
 "Effective risk" = "Effective risk";
 "Eieren" = "Eggs";
-"Er is al een bezoekersactie bezig." = "Another visitor action is already active.";
+"Er is al een bezoekersactie bezig." = "Your visitor action is still in progress.";
+"Verzamelen stoppen" = "Stop gathering";
+"Stop verzamelen zonder opbrengst" = "Stop gathering without a reward";
+"Verzamelen is onderbroken; er is niets verzameld." = "Gathering was interrupted; nothing was collected.";
+"Verzameld:" = "Collected:";
 "Er is geen passende werkplek." = "There is no matching workplace.";
 "Er kunnen geen nieuwe voorwerpen meer worden geregistreerd." = "No more items can be registered.";
 "Er zijn geen nieuwe ID's beschikbaar." = "No new IDs are available.";
@@ -634,3 +639,16 @@
 "Voorbeeldweergave van je bezoeker" = "Visitor preview";
 "Wandelbezoeker" = "Walk-around visitor";
 "— = niet beschikbaar in de huidige snapshot." = "— = unavailable in the current snapshot.";
+"Voorbeeldgesprek: het antwoord gebruikt de taal van de inwoner." = "Example conversation: the reply uses the resident's language.";
+"Alleen lokale bestanden. Minimaal 8 GiB RAM; GGUF maximaal 512 MiB. Per antwoord: maximaal 30 seconden en 1,5 GiB procesgeheugen. Bij een probleem volgen voorbeelden." = "Local files only. At least 8 GiB RAM; GGUF at most 512 MiB. Per reply: up to 30 seconds and 1.5 GiB process memory. Problems fall back to examples.";
+"Controleer lokaal controleert bestanden en geheugen; de compatibiliteit blijkt pas bij het genereren." = "Check locally inspects files and memory; compatibility is only checked during generation.";
+"Local model disabled; using examples." = "Local model disabled; using examples.";
+"Select both a trusted runtime and a local GGUF; using examples." = "Select both a trusted runtime and a local GGUF; using examples.";
+"Local model selected; compatibility is checked when generating." = "Local model selected; compatibility is checked when generating.";
+"Selection changed; check locally before use." = "Selection changed; check locally before use.";
+"Local checks passed. Runtime and model compatibility is checked when generating." = "Local checks passed. Runtime and model compatibility is checked when generating.";
+"Local model unavailable: %@; using examples." = "Local model unavailable: %@; using examples.";
+"Local dialogue is already running; using examples." = "Local dialogue is already running; using examples.";
+"Local model returned invalid dialogue; using examples." = "Local model returned invalid dialogue; using examples.";
+"Local model generated this exchange." = "Local model generated this exchange.";
+"Local dialogue unavailable: %@; using examples." = "Local dialogue unavailable: %@; using examples.";

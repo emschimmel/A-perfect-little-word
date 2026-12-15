@@ -186,14 +186,16 @@ struct MarketInteriorBuilder {
             box(queen, "queenCrown", 0.24, 0.1, 0.2, 0, 1.06, 0, "#efcb57")
         }
         let dark = snapshot.dayProgress < 7.0 / 24 || snapshot.dayProgress >= 19.0 / 24
-        for x: Float in [-7, 7] {
-            box(root, "lanternPost", 0.12, 2.6, 0.12, x, 1.3, 0, "#7d604a")
-            let lantern = box(root, "lantern", 0.5, 0.6, 0.5, x, 2.8, 0, dark ? "#ffd57f" : "#eadcc0")
+        // Keep the east-side exit approach clear. The lantern formerly stood
+        // directly in front of the gate and was treated as a solid obstacle.
+        for (x, z): (Float, Float) in [(-7, 0), (7, -2.5)] {
+            box(root, "lanternPost", 0.12, 2.6, 0.12, x, 1.3, z, "#7d604a")
+            let lantern = box(root, "lantern", 0.5, 0.6, 0.5, x, 2.8, z, dark ? "#ffd57f" : "#eadcc0")
             if dark {
                 lantern.geometry?.firstMaterial?.emission.contents = Palette.color("#9c6722")
                 let light = SCNLight(); light.type = .omni; light.color = Palette.color("#ffdb98"); light.intensity = 500
                 let node = SCNNode(); node.name = "nightLight"; node.light = light
-                node.position = SCNVector3(x, 2.8, 0); root.addChildNode(node)
+                node.position = SCNVector3(x, 2.8, z); root.addChildNode(node)
             }
         }
         let camera = SCNCamera(); camera.usesOrthographicProjection = true; camera.orthographicScale = 9; camera.zFar = 100
@@ -242,8 +244,9 @@ struct MarketInteriorBuilder {
     private func seller(_ root: SCNNode, person: WorkerView) {
         let group = SCNNode(); group.name = "seller:\(person.id)"; group.position = SCNVector3(0, 0, -0.75); root.addChildNode(group)
         if person.kind == .child { group.scale = SCNVector3(0.75, 0.75, 0.75) }
-        figure(group, prefix: "seller", clothing: person.sex == .female ? "#cb7595" : "#5c88b8",
-               skin: person.isTanned ? "#c98e65" : "#f0c9a6")
+        figure(group, prefix: "seller",
+               clothing: WorkerFigureAppearance.clothingHex(for: person),
+               skin: WorkerFigureAppearance.skinHex(for: person))
         box(group, "sellerApron", 0.24, 0.3, 0.035, 0, 0.49, 0.13, "#f1dfbf")
     }
     private func figure(_ root: SCNNode, prefix: String, clothing: String, skin: String) {
@@ -260,9 +263,16 @@ struct MarketInteriorBuilder {
         head.name = "\(prefix)Head"; head.geometry?.firstMaterial?.diffuse.contents = Palette.color(skin)
         head.position = SCNVector3(0, 0.86, 0); root.addChildNode(head)
         let hair = SCNNode(geometry: SCNSphere(radius: 0.15))
-        hair.name = "\(prefix)Hair"; hair.geometry?.firstMaterial?.diffuse.contents = Palette.color("#765343")
+        hair.name = "\(prefix)Hair"; hair.geometry?.firstMaterial?.diffuse.contents = Palette.color(WorkerFigureAppearance.hairHex)
         hair.scale = SCNVector3(1, 0.42, 1)
         hair.position = SCNVector3(0, 0.98, -0.02); root.addChildNode(hair)
+        for side: Float in [-1, 1] {
+            let lock = SCNNode(geometry: SCNSphere(radius: 0.06))
+            lock.name = "\(prefix)HairLock"
+            lock.geometry?.firstMaterial?.diffuse.contents = Palette.color(WorkerFigureAppearance.hairHex)
+            lock.position = SCNVector3(side * 0.095, 0.92, -0.055)
+            root.addChildNode(lock)
+        }
         for side: Float in [-1, 1] {
             let eye = SCNNode(geometry: SCNSphere(radius: 0.014))
             eye.name = "\(prefix)Eye"; eye.geometry?.firstMaterial?.diffuse.contents = Palette.color("#3a3040")

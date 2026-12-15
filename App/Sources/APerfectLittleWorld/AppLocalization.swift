@@ -22,6 +22,8 @@ enum AppLocalization {
     static func pair(_ dutchKey: String, englishFallback: String,
                      language: Preferences.Language) -> String {
         let localized = string(dutchKey, language: language)
+        // Dutch keys are the Dutch text: an unchanged value is correct for Dutch.
+        if language.isDutch { return localized }
         return localized == dutchKey ? englishFallback : localized
     }
 

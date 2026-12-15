@@ -2,10 +2,10 @@
 
 ## Progress
 
-Percentages count checklist items completed before finished items were removed;
-they measure task count, not effort. Partly implemented or unverified items do
-not count as complete. Walk mode has 78 remaining items: 68 partly built or
-awaiting verification, and 10 not started.
+Percentages count checklist items, including completed items retained below and
+those previously removed; they measure task count, not effort. Partly
+implemented or unverified items do not count as complete. Walk mode has 69
+remaining items: 59 partly built or awaiting verification, and 10 not started.
 
 The verified-completion percentage below counts only behavior checked in the
 running app or otherwise accepted by its stated verification criteria. A
@@ -19,18 +19,18 @@ yellow items as built.
 |---|---:|---:|
 | Royal carriage and stable | 2/8 | 25% |
 | Immigration | 5/9 | 56% |
-| Telephone booths | 1/6 | 17% |
+| Telephone booths | 5/9 | 56% |
 | Walk mode — requirements | 5/7 | 71% |
 | Walk mode — visitor settings | 2/5 | 40% |
-| Walk mode — outdoor movement | 5/14 | 36% |
-| Walk mode — interiors | 0/14 | 0% |
-| Walk mode — resident conversations | 0/12 | 0% |
+| Walk mode — outdoor movement | 8/14 | 57% |
+| Walk mode — interiors | 1/14 | 7% |
+| Walk mode — resident conversations | 4/12 | 33% |
 | Walk mode — instructions | 0/14 | 0% |
 | Walk mode — market and inventory | 0/11 | 0% |
-| Walk mode — animal/playground interactions | 2/8 | 25% |
+| Walk mode — animal/playground interactions | 3/8 | 38% |
 | Walk mode — integration and acceptance | 2/9 | 22% |
-| **Walk mode total** | **16/94** | **17%** |
-| **Overall** | **24/117** | **21%** |
+| **Walk mode total** | **25/94** | **27%** |
+| **Overall** | **37/120** | **31%** |
 
 Largest remaining work: finish supported resident work orders and safe
 interruptions; make indoor navigation reliable (doors, stairs, collision and
@@ -52,8 +52,8 @@ connected, but still need end-to-end checks.
   validates the feature.
 
 Status: ✅ complete and verified; 🟡 partly built or awaiting verification;
-⬜ open; ⚠️ blocked. Keep only unfinished work here. A build or focused test
-does not count as running-window acceptance.
+⬜ open; ⚠️ blocked. A build or focused test does not count as
+running-window acceptance.
 
 ## Save safety
 
@@ -101,24 +101,22 @@ state changes. Never delete or overwrite saves or app bundles for a review.
 
 ### Telephone booths (D-547)
 
-- [ ] 🟡 Added deterministic sidewalk-position selection, size-scaled target
-  count, living-adult filtering and initial booth models with walk collision.
-  A per-game layout cache now keeps valid existing positions and replaces only
-  blocked sites; focused tests cover that behavior. Sparse layouts may have
-  fewer candidates; integrated visual verification remains.
-- [ ] 🟡 Select a nearby booth in walk mode, list only living adults, and
-  validate the selected adult, booth and current game before connecting.
-  Selection is connected and has focused checks; live interaction remains.
+- [ ] 🟡 Verify validation when the selected adult, booth or current game
+  changes before a call connects.
 - [ ] 🟡 Reuse the existing conversation lifecycle and cancellation/error
   handling. Phone conversations now expose the visitor inventory and submit
   selected gifts through the same engine path as in-person conversations;
-  normal quit now finishes the session before saving, while live close and pause
-  paths remain to be checked.
+  normal quit now finishes the session before saving. The user confirms
+  cancellation, farewell, game switching and English conversation; errors,
+  gifts and other lifecycle paths remain to be checked.
 - [ ] 🟡 A successfully connected living adult now holds and moves a mobile
   phone on their existing outdoor or garden map figure during the call; no
   child or unlocated resident is fabricated. Indoor calls use a separate
-  portrait with a focused adult-only phone-pose check. Running-window
-  appearance and call-lifecycle verification remain.
+  portrait with a focused adult-only phone-pose check. The user reports that
+  the figure used to be visible while calling but is no longer visible. Calls
+  to adults without a known location now show that same resident's phone
+  portrait instead of omitting it; focused phone checks pass. The user requires
+  the defect fixed before acceptance; live visual verification remains.
 - [ ] ⬜ Verify placement, adult filtering, interrupted calls, game switching,
   death, pause/resume and both languages in the integrated app.
 
@@ -145,6 +143,8 @@ state changes. Never delete or overwrite saves or app bundles for a review.
 
 - 🟡 Verify all seven languages in the running app. Each `.lproj` has the
   complete 597-key catalog; keys and placeholders match, and the App builds.
+- 🟡 The immigration toggle was moved above the queen-strictness slider as
+  requested; verify its position and behavior in game settings.
 
 The map:
 - 🟡 The coop roof is restored, including for appearances without a roof
@@ -167,13 +167,15 @@ The map:
 - 🟡 New games have longer connected roads, dark surfaces and tiled sidewalks.
   Existing saved layouts remain unchanged (D-545). Decorative parks and initial
   sitting interactions exist. Some parks now have small ponds and decorative
-  ducks that pause with the scene and stop on frozen water. These pond surfaces
-  still sit above the terrain rather than recessed, so the water-height request
-  remains open. Road, park, duck and seating appearance and interaction need
-  integrated-app verification.
+  ducks that pause with the scene and stop on frozen water. The user reported
+  that the raised edge prevented reaching the water; pond edges and water
+  visuals have now been lowered, pending interactive verification. Road, park,
+  duck and seating appearance and interaction also need verification.
 - 🟡 Walk around: the visitor replaces D-517's player-controlled resident
   (D-524). Movement, market access and some interactions are connected;
   interiors, instructions and verification remain incomplete. See Walk mode.
+- 🟡 The line beneath the Walk arrow keys was realigned after a user report;
+  verify the layout in the running app.
 - 🟡 D-515: a household chooses indoor or garden dinner randomly in suitable
   weather. The v22 snapshot identifies residents who received a meal and are
   actually home; the house view and available map gardens place them at the
@@ -187,11 +189,11 @@ popups:
   unknown. Verify the event log and navigation in the running app.
 
 Main building:
-- 🟡 Closed drawbridge opening levers are connected on the bank and in the
-  throne room; their placement and interaction need a running-window check.
-  Manual closing remains blocked: bridge occupancy is not identified,
-  including for older saves. Resolve occupancy and unknown-state handling
-  before implementing it.
+- 🟡 The user confirms that the drawbridge opening levers work on both sides,
+  but reported that the knob at the top did not move with the lever. The knob
+  now follows the lever in code; visually verify it. Manual closing remains blocked: bridge
+  occupancy is not identified, including for older saves. Resolve occupancy
+  and unknown-state handling before implementing it.
 - 🟡 The castle popup no longer has separate inside/outside or top reset
   controls. Its camera instructions and reset appear at the bottom right of
   the scene, like house, school, market and workplace interiors; check them
@@ -210,6 +212,11 @@ Main building:
 - 🟡 The user finds the figures insufficiently detailed. Castle and workplace
   figures gained hair, faces, hands or footwear where missing; review these and
   the other figure styles in the running app.
+- 🟡 The user reported that residents look different indoors and outdoors:
+  indoors two looked male although one is female. Houses, school, workplaces,
+  farms, markets and phone portraits now use shared snapshot-based appearance
+  conventions with the map; visually verify consistency. Illustrative castle
+  staff are not represented by resident snapshots.
 - 🟡 Staff room: twelve illustrative bedrooms now have walls and doors around
   a central hallway; inspect the layout in the running app.
 - 🟡 Throne room: added a decorative audience, plants, banners and a carpet.
@@ -251,7 +258,8 @@ School:
   chime from both the exterior and school interior, and at school start (07:00)
   and end (14:15) from the game clock, outside walk mode. Cancellation stops
   interactive playback; focused schedule tests cover boundary and day changes.
-  Verify audibility and cancellation in the running app.
+  The user reports that the Walk bell button and sound do not work; investigate
+  and verify audibility and cancellation in the running app.
 - 🟡 Worker navigation now applies the follow target when the map is first
   created, including when navigating from another tab. Check workers at home,
   at school, in a workplace and travelling in the running app.
@@ -370,7 +378,15 @@ another.
 - [ ] 🟡 Show the chosen appearance wherever the visitor's body or reflection
   is visible, including interaction animations. Settings now include an
   appearance preview; playground hands and sleeves use the selected skin and
-  clothing colours. Live-window verification remains.
+  clothing colours. The user has not checked playground colours and reports
+  that the visible visitor figure was insufficiently detailed and did not
+  animate while walking. The third-person figure now uses configured colours
+  and has limbs and a walking animation; verify it in the running app.
+- [ ] 🟡 Visitor settings previously accepted for Dutch and English have been
+  reopened: the user reports English text in Dutch. The preview is now on the
+  right, settings on the left, the name uses the building-name editor, and
+  hair and clothing use colour pickers. A new default female name and
+  localization fixes are implemented; validate all of these in the app.
 - [ ] 🟡 Restore settings after app restart and apply the existing new-game
   reset rule; check switching games does not leak inappropriate state.
   Per-game profiles now load and save through SQLite, import existing per-game
@@ -378,41 +394,34 @@ another.
   game switching; opening an existing saved profile no longer replaces it with
   a stale per-Mac legacy profile. Focused App tests pass. Live restart/recovery
   checks remain; migration backups from before the profile table still restore
-  defaults.
-- [ ] 🟡 Walk settings labels, name validation feedback and appearance preview
-  now have Dutch and English localization and accessibility text; inspect
-  layout and validation in the running app.
+  defaults. The user confirms name and appearance persist when closing and
+  reopening Walk; restart and game-switch verification remain.
 
 #### 3. Outdoor first-person movement and map controls
 
-- [ ] 🟡 Start the separate visitor at a safe position near the map centre.
-- [ ] 🟡 Move forward and backward and turn with arrow keys or WASD, including
-  held-key behavior and keyboard focus after closing an overlay. Held movement
-  now advances at the resident pace; keyboard focus after overlay dismissal
-  and window verification remain.
-- [ ] 🟡 Drag left or right with the mouse button held to look around in outdoor
-  and indoor walk scenes; preserve clicks and block input behind overlays
-  (D-536). Outdoor dragging was confirmed; indoor and overlay checks remain.
+- [ ] 🟡 Start the separate visitor at a safe position near the centre of the
+  currently visible map area. The user reported a start at the centre of the
+  entire map; the code now uses the current camera's ground point. Verify
+  positioning and safety interactively.
 - [ ] 🟡 Match visitor walking speed to the decided movement behavior, including
   held-key and on-screen controls, now paced with the D-392 walking rate across
-  outdoor and supported interiors; paused movement still needs a live-window
-  check.
+  outdoor and supported interiors. The user confirms walking and entering
+  buildings while paused; speed and on-screen controls still need live checks.
 - [ ] 🟡 Prevent walking through buildings and scenery; check actual visible
   geometry, narrow passages and collisions after the scene refreshes.
 - [ ] 🟡 Prevent walking through water without trapping the visitor on dry land.
   Rounded water collision handling now includes cylinders, spheres and
-  capsules; visual collision and escape still need window verification.
+  capsules; the user could not reach the water because the pond edge was raised.
+  Water collision and escape still need window verification.
 - [ ] 🟡 Allow physical crossing of the castle drawbridge only when fully open;
   handle closing or opening while the visitor approaches or crosses.
   Collision now permits only the lowered bridge path and lets an occupant
-  retreat if it closes; focused App checks pass, but running-window acceptance
-  remains.
-- [ ] 🟡 Provide a clickable opening lever on both sides of the closed
-  drawbridge (D-535). Both sides are connected to the saved engine state;
-  focused App checks pass. Confirm both rendered levers in a window.
+  retreat if it closes; after the user reported failed crossing, the passage
+  was widened. Verify traversal and opening/closing transitions in the app.
 - [ ] 🟡 Backpack dismissal now requests outdoor Walk keyboard focus; still
   verify entry, return to map, tab changes, game switching and game over do not
-  leave the wrong camera, speed, focus or interaction state behind.
+  leave the wrong camera, speed, focus or interaction state behind. The user
+  confirms normal map drag and zoom after returning from Walk.
 
 #### 4. Building interiors and navigation
 
@@ -423,8 +432,8 @@ another.
   App checks pass; running-window acceptance remains.
 - [ ] 🟡 Enter the castle only when its bridge is fully open; complete physical
   crossing instead of the current bank-side shortcut. The bridge route and
-  castle-side approach are now collision-gated; live traversal remains to be
-  checked.
+  castle-side approach are collision-gated; the passage was widened after the
+  user's failed traversal. Live verification remains.
 - [ ] 🟡 Display castle rooms in first person with walls and furniture; keep
   collision and camera position stable during snapshot updates. Interior scene
   fingerprints now avoid rebuilds for clock, pause and route-progress changes;
@@ -437,8 +446,8 @@ another.
   in the added wall openings; live traversal remains unverified.
 - [ ] 🟡 Enter houses and navigate their available floors, doors and rooms;
   first-person floors and garden are connected. Ground-floor doors now align
-  with openings in the cutaway wall; the app builds, but window verification
-  remains.
+  with openings in the cutaway wall. After the user's report of nonworking
+  exits, door collision caches now update as panels open; verify all exits.
 - [ ] 🟡 Enter school and navigate classrooms, floors and exits; first-person
   floors and the schoolyard are connected. Ground-floor doors now align with
   openings in the cutaway wall; nearly invisible stair hit targets that could
@@ -457,14 +466,16 @@ another.
   pasture door and the return-to-map door. The app builds, but window checks
   remain.
 - [ ] 🟡 Enter chicken coops and navigate their available areas and exits;
-  the user entered a coop but reported flicker. Subsequent camera changes
-  need a running-window check.
+  the user now reports that the earlier flicker is gone, but doors leading
+  outside from all "huisjes" no longer work. Check coop exit and full navigation.
 - [ ] 🟡 Enter markets and reach their actual stands; the first-person market
   and reachable stand selection are connected. The exit is now on an adjacent
-  side with an open, clickable gate; the user reported flicker, so gate access,
-  camera changes and stand access need a running-window check. Market scenes
-  now ignore sellers' route-position changes in their rebuild fingerprint;
-  arrival/departure still updates contents. The app builds.
+  side with an open, clickable gate; the user reports they cannot leave the
+  market, a lantern is directly in front of the door, and there is a gap in
+  the hedge on one side. Market scenes now ignore sellers' route-position
+  changes in their rebuild fingerprint; arrival/departure still updates
+  contents. The lantern was moved, hedge completed and stand hit testing
+  changed; verify exit, camera, stand access and purchase in the running app.
 - [ ] 🟡 Keep interior input and state stable through view teardown, game over,
   building changes and floor/barn transitions. Focus requests, local input
   cleanup and entrance reset are implemented; window interaction and tab/game
@@ -472,8 +483,6 @@ another.
 - [ ] 🟡 Return to the parked outdoor visitor position; floor and barn
   transitions select a free interior position. Check entrances, collisions and
   scene changes in the running app.
-- [ ] 🟡 Show and select only residents actually present in a building; where
-  exact rooms are unavailable, clearly distinguish illustrative placement.
 - [ ] 🟡 Removed school stair hit targets that could intercept occupant/door
   clicks; backpack dismissal restores outdoor Walk focus. Consistent indoor
   movement, other overlays, doors, stairs and occupant selection at different
@@ -481,15 +490,18 @@ another.
 
 #### 5. Conversations and local dialogue
 
-- [ ] 🟡 Select an actual visible resident outdoors and a resident actually
-  present indoors, without selecting someone behind another object.
+- 🟡 The requested conversation redesign places the speaking partner and
+  activity/instructions on the left, conversation on the right, and starts the
+  first exchange automatically. The duplicate phone portrait was removed;
+  name, speaking portrait and current activity now precede vertically stacked,
+  equal-width instruction controls. Visually and interactively verify the
+  portrait, animation, layout, instructions and conversation lifecycle.
+- 🟡 Conversation farewell now uses a separate localized key rather than the
+  calendar-day label in all seven languages; verify in the running app.
 - [ ] 🟡 Pause the simulation as the conversation opens, including when a
-  resident disappears, the game ends or the user changes games.
-- [ ] 🟡 Display the visitor and resident names and the conversation in the
-  selected language.
-- [ ] 🟡 Supply varied offline example exchanges when no usable model is present.
-- [ ] 🟡 Stop after five exchanges or Bye; close the conversation and resume
-  time even if it was paused before opening (D-532/D-533).
+  resident disappears, the game ends or the user changes games. The user
+  confirms the clock pauses and visitor movement stops on opening; the
+  exceptional paths remain open.
 - [ ] 🟡 Make selected resident work instructions reliably take effect. The
   conversation now connects to the typed engine API for supported gathering
   and crafting orders. Other interruptions and the required autonomous
@@ -498,7 +510,8 @@ another.
   reopen the conversation or change game state. Resident death/disappearance
   now closes through the idempotent finish path.
 - [ ] 🟡 Allow deliberate configuration of a locally installed compatible
-  runtime and model; do not download either during gameplay.
+  runtime and model; do not download either during gameplay. The user reports
+  that selecting a local runtime and model does not work; investigate.
 - [ ] 🟡 Connect local model output to conversation text only, not game actions.
 - [ ] 🟡 Bound runtime, memory use and generated output; stop on error, timeout
   or memory pressure and fall back to examples with a useful diagnostic.
@@ -590,13 +603,16 @@ another.
 - [ ] 🟡 Purchase an available item using the visitor's unlimited funds, update
   stall stock and account for the actual seller's proceeds. Feedback is now
   tied to the exact post-action offer state and disappears when that state
-  changes.
+  changes; the user reports they cannot purchase anything at the market.
 - [ ] 🟡 Protect a purchase against a changed or sold-out offer and prevent
   negative stock, overflow, duplicate items or lost money.
 - [ ] 🟡 Connect clicking a reachable stand to its purchase interface; show
-  unavailable and closed markets accurately. Connected; window checks remain.
+  unavailable and closed markets accurately. Hit testing now considers multiple
+  scene hits after the user reported a non-clickable stand; live verification
+  and older-save purchase behavior remain open.
 - [ ] 🟡 Show the backpack at bottom right only while it contains items;
-  connected, pending window verification.
+  connected, pending window verification. The user could not check backpack
+  interaction because the market purchase bug prevented obtaining an item.
 - [ ] 🟡 Show localized item names and quantities and let the visitor select
   one item to give from a resident conversation; connected, pending end-to-end
   verification.
@@ -626,15 +642,14 @@ another.
   the foremost visible animal. Bell playback now stops when an animation run
   ends or is invalidated. Verify loudness, arrival and mute behavior in the
   running app.
-- [ ] 🟡 Select actual nearby cats, mice, chickens and wildlife without hitting
-  an animal behind another object or inventing an animal; connected, pending
-  window checks.
 - [ ] 🟡 Pause the game and show mice and wildlife running away visually without
-  silently changing simulation routes or positions.
+  silently changing simulation routes or positions. The user confirms pause
+  and visible escape for both; unchanged simulation positions remain to check.
 - [ ] 🟡 Select each reachable playground object and show the visitor interacting
   with that specific object for roughly two seconds. Hands and sleeves reflect
   the visitor's selected skin and clothing colours. Schoolyard and house-garden
-  swing/slide and the schoolyard seesaw are connected; window checks remain.
+  swing/slide and the schoolyard seesaw are connected; the user could not
+  reach the playgrounds because of the door bug, so window checks remain.
 - [ ] 🟡 Restore the correct clock and input state after completion,
   cancellation, game switch or game over; prevent overlapping interactions.
   Connected with generation-aware restoration; window checks remain.
@@ -653,13 +668,23 @@ another.
   automatic exhaustion settlement have focused App coverage; running-window
   verification remains open. Visitor profiles are integrated with per-game
   SQLite saves, including legacy UserDefaults import and recovery; an existing
-  saved profile is no longer overwritten by stale per-Mac settings. Focused App
-  tests (93), Persistence tests (24) and resident-instruction tests (15) pass.
+  saved profile is no longer overwritten by stale per-Mac settings. Earlier
+  focused App tests (93), Persistence tests (24) and resident-instruction tests
+  (15) passed. The latest full App suite reports 59 issues in 103 tests; an
+  earlier run reported 54, also present in a clean HEAD baseline after a
+  temporary test-compilation compatibility adjustment. Additional current
+  failures remain to investigate; no full-suite pass is claimed.
+- 🟡 After reports of gathering flicker, a misleading busy message, English
+  text and continued gathering while walking away, code now cancels without
+  yield beyond interaction range, preserves saved-action resume on leaving
+  Walk, localizes the feedback, and reduces scene refreshes. Icon tooltips are
+  added. Focused gathering-resume checks pass; visible animation, cancellation
+  and notifications still require interactive verification.
 - [ ] ⬜ Verify new games, existing games, quit/relaunch and game switching,
   including visitor settings, orders and every backpack item.
 - [ ] 🟡 Run focused engine and persistence checks for all changed behaviors,
   deterministic replay and transaction failures; resident-instruction tests
-  (15), App tests (93) and Persistence tests (24) pass. The full
+  (15), earlier App tests (93) and Persistence tests (24) passed. The full
   GameCore suite ran 552 tests with two known failures: farm
   construction and risk-soak bounds (three failing expectations total).
 - [ ] ⬜ Check every building type, camera control, dialogue, instruction,

@@ -17,13 +17,9 @@ struct LocalDialogueSettingsView: View {
             if preferences.localDialogueEnabled {
             Text(text("Hiervoor heb je twee zelf geïnstalleerde bestanden nodig: een vertrouwd llama-completion-programma en een GGUF-model. Het spel downloadt niets en gebruikt geen online AI."))
                 .font(.caption).foregroundStyle(.secondary)
-            Text(preferences.language.isDutch
-                 ? "Alleen lokale bestanden. Minimaal 8 GiB RAM; GGUF maximaal 512 MiB. Per antwoord: maximaal 30 seconden en 1,5 GiB procesgeheugen. Bij een probleem volgen voorbeelden."
-                 : "Local files only. At least 8 GiB RAM; GGUF at most 512 MiB. Per reply: up to 30 seconds and 1.5 GiB process memory. Problems fall back to examples.")
+            Text(text("Alleen lokale bestanden. Minimaal 8 GiB RAM; GGUF maximaal 512 MiB. Per antwoord: maximaal 30 seconden en 1,5 GiB procesgeheugen. Bij een probleem volgen voorbeelden."))
                 .font(.caption).foregroundStyle(.secondary)
-            Text(preferences.language.isDutch
-                 ? "Controleer lokaal controleert bestanden en geheugen; de compatibiliteit blijkt pas bij het genereren."
-                 : "Check locally inspects files and memory; compatibility is only checked during generation.")
+            Text(text("Controleer lokaal controleert bestanden en geheugen; de compatibiliteit blijkt pas bij het genereren."))
                 .font(.caption).foregroundStyle(.secondary)
             HStack {
                 Button(text("Kies programma…")) {
@@ -53,7 +49,7 @@ struct LocalDialogueSettingsView: View {
                 }
             }
             if !preferences.localDialogueDiagnostic.isEmpty {
-                Text(preferences.localDialogueDiagnostic)
+                Text(preferences.localizedDialogueDiagnostic(preferences.localDialogueDiagnostic))
                     .font(.caption).foregroundStyle(.secondary)
                     .textSelection(.enabled)
             }

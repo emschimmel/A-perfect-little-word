@@ -899,33 +899,42 @@ struct WorkplaceInteriorBuilder {
     private func figure(_ root: SCNNode, person: WorkerView, index: Int, farmer: Bool) {
         let group = SCNNode(); group.name = "occupant:\(person.id)"; group.position = SCNVector3(Float(index % 8) * 0.7 - 2.5, 0, 1.5 + Float(index / 8) * 0.6); root.addChildNode(group)
         if person.kind == .child { group.scale = SCNVector3(0.75, 0.75, 0.75) }
+        let clothing = WorkerFigureAppearance.clothingHex(for: person)
+        let skin = WorkerFigureAppearance.skinHex(for: person)
         if farmer {
             for x: Float in [-0.13, 0.13] {
                 box(group, "farmerLeg", 0.16, 0.35, 0.2, x, 0.18, 0, "#5d6951")
                 box(group, "farmerBoot", 0.19, 0.12, 0.3, x, 0.06, 0.05, "#624633")
-                box(group, "farmerArm", 0.14, 0.43, 0.17, x * 2.15, 0.6, 0, "#e9c39d")
+                box(group, "farmerArm", 0.14, 0.43, 0.17, x * 2.15, 0.6, 0, skin)
             }
-            box(group, "farmerBody", 0.46, 0.48, 0.3, 0, 0.58, 0, "#698e59")
+            box(group, "farmerBody", 0.46, 0.48, 0.3, 0, 0.58, 0, clothing)
             box(group, "farmerApron", 0.3, 0.4, 0.04, 0, 0.52, 0.17, "#d0ae77")
             cylinder(group, "strawHatBrim", 0.34, 0.06, 0, 1.16, 0, "#d7b76c")
             cylinder(group, "strawHatCrown", 0.2, 0.15, 0, 1.25, 0, "#e5cb85")
             box(group, "hatBand", 0.38, 0.045, 0.39, 0, 1.19, 0, "#866a43")
         } else {
-            box(group, "body", 0.4, 0.7, 0.3, 0, 0.35, 0, "#5b8def")
+            box(group, "body", 0.4, 0.7, 0.3, 0, 0.35, 0, clothing)
             for x: Float in [-1, 1] {
-                box(group, "arm", 0.14, 0.45, 0.16, x * 0.28, 0.48, 0, "#5b8def")
-                box(group, "hand", 0.13, 0.12, 0.14, x * 0.28, 0.19, 0, "#f0c9a6")
+                box(group, "arm", 0.14, 0.45, 0.16, x * 0.28, 0.48, 0, clothing)
+                box(group, "hand", 0.13, 0.12, 0.14, x * 0.28, 0.19, 0, skin)
                 box(group, "leg", 0.15, 0.29, 0.19, x * 0.11, 0.15, 0, "#665d70")
                 box(group, "shoe", 0.17, 0.09, 0.26, x * 0.11, 0.05, 0.04, "#493d43")
             }
         }
-        let head = SCNNode(geometry: SCNSphere(radius: 0.22)); head.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f0c9a6")
+        let head = SCNNode(geometry: SCNSphere(radius: 0.22)); head.geometry?.firstMaterial?.diffuse.contents = Palette.color(skin)
         head.position = SCNVector3(0, 0.9, 0); group.addChildNode(head)
         if !farmer {
             let hair = SCNNode(geometry: SCNSphere(radius: 0.22))
-            hair.name = "hair"; hair.geometry?.firstMaterial?.diffuse.contents = Palette.color("#765343")
+            hair.name = "hair"; hair.geometry?.firstMaterial?.diffuse.contents = Palette.color(WorkerFigureAppearance.hairHex)
             hair.scale = SCNVector3(1, 0.4, 1)
             hair.position = SCNVector3(0, 1.08, -0.03); group.addChildNode(hair)
+            for side: Float in [-1, 1] {
+                let lock = SCNNode(geometry: SCNSphere(radius: 0.09))
+                lock.name = "hairLock"
+                lock.geometry?.firstMaterial?.diffuse.contents = Palette.color(WorkerFigureAppearance.hairHex)
+                lock.position = SCNVector3(side * 0.14, 1.0, -0.07)
+                group.addChildNode(lock)
+            }
         }
         for x: Float in [-0.08, 0.08] {
             box(group, "eye", 0.045, 0.05, 0.025, x, 0.93, 0.2, "#41352d")

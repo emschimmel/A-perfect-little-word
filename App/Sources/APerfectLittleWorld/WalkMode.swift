@@ -176,6 +176,7 @@ final class WalkModeState: ObservableObject {
     func showNotice(_ text: String) {
         notice = text
     }
+
 }
 
 @MainActor
@@ -356,9 +357,13 @@ struct WalkCollision {
                 // current hinge rotation and derive the planned deck centre.
                 let centerX = node.position.x + deck.position.x
                 let centerZ = node.position.z + deck.position.z
+                // The visitor's visible body is narrower than the conservative
+                // general collision radius. Use its actual half-width here so
+                // small steering corrections do not make the bridge uncrossable.
+                let crossingHalfWidth = max(0.01, box.width / 2 - 0.05)
                 collectedBridgePassage = Rect(
-                    minX: centerX - max(0.01, box.width / 2 - radius),
-                    maxX: centerX + max(0.01, box.width / 2 - radius),
+                    minX: centerX - crossingHalfWidth,
+                    maxX: centerX + crossingHalfWidth,
                     minZ: centerZ - box.length / 2 - 0.20,
                     maxZ: centerZ + box.length / 2 + 0.20
                 )
@@ -483,15 +488,39 @@ enum WalkAvatar {
         let trousers = NSColor(calibratedRed: 0.28, green: 0.27, blue: 0.33, alpha: 1)
         // The figure faces -z, like the walk camera at yaw 0.
         for x in [-0.03, 0.03] as [CGFloat] {
-            root.addChildNode(part(SCNBox(width: 0.045, height: 0.14, length: 0.05, chamferRadius: 0.01), trousers, x, 0.07, 0))
-            root.addChildNode(part(SCNBox(width: 0.035, height: 0.12, length: 0.04, chamferRadius: 0.01), appearance.clothes, x * 3, 0.20, 0))
-            root.addChildNode(part(SCNSphere(radius: 0.02), appearance.skin, x * 3, 0.135, 0))
+            let leg = SCNNode()
+            leg.name = x < 0 ? "walkAvatarLeg:left" : "walkAvatarLeg:right"
+            leg.position = SCNVector3(x, 0.14, 0)
+            leg.addChildNode(part(SCNBox(width: 0.035, height: 0.12, length: 0.04, chamferRadius: 0.008),
+                                  trousers, 0, -0.055, 0))
+            leg.addChildNode(part(SCNBox(width: 0.039, height: 0.025, length: 0.055, chamferRadius: 0.008),
+                                  trousers, 0, -0.117, -0.008))
+            root.addChildNode(leg)
         }
-        root.addChildNode(part(SCNBox(width: 0.13, height: 0.14, length: 0.07, chamferRadius: 0.015), appearance.clothes, 0, 0.21, 0))
+        let torso = SCNNode()
+        torso.name = "walkAvatarTorso"
+        torso.position = SCNVector3(0, 0.21, 0)
+        torso.addChildNode(part(SCNBox(width: 0.13, height: 0.14, length: 0.07, chamferRadius: 0.015),
+                                appearance.clothes, 0, 0, 0))
+        for side: CGFloat in [-1, 1] {
+            let arm = SCNNode()
+            arm.name = side < 0 ? "walkAvatarArm:left" : "walkAvatarArm:right"
+            arm.position = SCNVector3(side * 0.082, 0.045, 0)
+            arm.addChildNode(part(SCNBox(width: 0.035, height: 0.11, length: 0.04, chamferRadius: 0.01),
+                                  appearance.clothes, 0, -0.045, 0))
+            arm.addChildNode(part(SCNSphere(radius: 0.019), appearance.skin, 0, -0.105, 0))
+            torso.addChildNode(arm)
+        }
+        root.addChildNode(torso)
         root.addChildNode(part(SCNSphere(radius: 0.05), appearance.skin, 0, height - 0.05, 0))
         root.addChildNode(part(SCNSphere(radius: 0.054), look.hair, 0, height - 0.054, 0.01))
         if look.longHair {
-            root.addChildNode(part(SCNBox(width: 0.09, height: 0.1, length: 0.03, chamferRadius: 0.01), look.hair, 0, 0.29, 0.045))
+            for side: CGFloat in [-1, 1] {
+                root.addChildNode(part(SCNBox(width: 0.022, height: 0.105, length: 0.03, chamferRadius: 0.008),
+                                       look.hair, side * 0.042, 0.292, 0.022))
+            }
+            root.addChildNode(part(SCNBox(width: 0.075, height: 0.075, length: 0.025, chamferRadius: 0.008),
+                                   look.hair, 0, 0.287, 0.047))
         }
         for x in [-0.02, 0.02] as [CGFloat] {
             root.addChildNode(part(SCNSphere(radius: 0.007), NSColor.black, x, height - 0.045, -0.047))
@@ -499,6 +528,41 @@ enum WalkAvatar {
         for node in root.childNodes { node.categoryBitMask = 1 << 20 }
         root.categoryBitMask = 1 << 20
         return root
+    }
+
+    /// Begin a small limb cycle and let it settle shortly after the final
+    /// movement command. Position and appearance continue to come from the
+    /// visitor camera and saved visitor preferences.
+    static func animateMovement(on root: SCNNode) {
+        let leftLeg = root.childNode(withName: "walkAvatarLeg:left", recursively: false)
+        let rightLeg = root.childNode(withName: "walkAvatarLeg:right", recursively: false)
+        let leftArm = root.childNode(withName: "walkAvatarArm:left", recursively: true)
+        let rightArm = root.childNode(withName: "walkAvatarArm:right", recursively: true)
+        guard let leftLeg, let rightLeg, let leftArm, let rightArm else { return }
+
+        if leftLeg.action(forKey: "walkAvatarGait") == nil {
+            for (limb, swing): (SCNNode, CGFloat) in [
+                (leftLeg, 0.42), (rightLeg, -0.42),
+                (leftArm, -0.30), (rightArm, 0.30)
+            ] {
+                let forward = SCNAction.rotateTo(x: swing, y: 0, z: 0, duration: 0.12)
+                let backward = SCNAction.rotateTo(x: -swing, y: 0, z: 0, duration: 0.12)
+                limb.runAction(.repeatForever(.sequence([forward, backward])), forKey: "walkAvatarGait")
+            }
+        }
+        root.removeAction(forKey: "walkAvatarGaitStop")
+        root.runAction(.sequence([
+            .wait(duration: 0.2),
+            .run { [weak root] _ in
+                guard let root else { return }
+                for name in ["walkAvatarLeg:left", "walkAvatarLeg:right",
+                             "walkAvatarArm:left", "walkAvatarArm:right"] {
+                    guard let limb = root.childNode(withName: name, recursively: true) else { continue }
+                    limb.removeAction(forKey: "walkAvatarGait")
+                    limb.runAction(.rotateTo(x: 0, y: 0, z: 0, duration: 0.1))
+                }
+            }
+        ]), forKey: "walkAvatarGaitStop")
     }
 }
 
@@ -604,10 +668,13 @@ struct WalkControls: View {
             walk.move(direction)
             walk.requestInputFocus()
         } label: {
-            Image(systemName: icon).frame(width: buttonWidth, height: buttonHeight)
+            Image(systemName: icon)
         }
+        .frame(width: buttonWidth, height: buttonHeight)
+        .buttonStyle(.plain)
         .accessibilityLabel(text)
-        .help(text)
+        .accessibilityHint(text)
+        .help(Text(text))
     }
 
     private func iconButton(_ icon: String, _ text: String, action: @escaping () -> Void) -> some View {
@@ -615,10 +682,13 @@ struct WalkControls: View {
             action()
             walk.requestInputFocus()
         } label: {
-            Image(systemName: icon).frame(width: buttonWidth, height: buttonHeight)
+            Image(systemName: icon)
         }
+        .frame(width: buttonWidth, height: buttonHeight)
+        .buttonStyle(.plain)
         .accessibilityLabel(text)
-        .help(text)
+        .accessibilityHint(text)
+        .help(Text(text))
     }
 
     private func waveHand() {
@@ -658,6 +728,7 @@ struct WalkControls: View {
                             }
                         }
                     }
+                    .frame(width: movementPadWidth, alignment: .leading)
                 }
             }
             HStack(spacing: spacing) {

@@ -158,7 +158,7 @@ private final class WalkMarketSceneView: SCNView {
         for i in -15...15 {
             let x = CGFloat(i) * 0.48
             shrub(x: x, z: -4.85)
-            if abs(x) > 1.2 { shrub(x: x, z: 4.85) }
+            shrub(x: x, z: 4.85)
         }
         for i in -9...9 {
             let z = CGFloat(i) * 0.5
@@ -273,23 +273,25 @@ private final class WalkMarketSceneView: SCNView {
         pitch = min(1.45, max(-1.45, pitch + result.rotation.pitch))
         if result.rotation.yaw != 0 || result.rotation.pitch != 0 { applyCamera() }
         guard result.isClick, let root = scene?.rootNode else { return }
-        guard let hit = hitTest(point, options: [.searchMode: SCNHitTestSearchMode.closest.rawValue]).first else { return }
-        let hitPosition = root.convertPosition(hit.worldCoordinates, from: nil)
-        guard hypot(hitPosition.x - position.x, hitPosition.z - position.z) <= 1.6 else { return }
-        var node: SCNNode? = hit.node
-        while let current = node, current !== root {
-            if let name = current.name {
-                if name == "walkMarketExit" {
-                    leaveMarket?()
-                    return
+        for hit in hitTest(point, options: [:]) {
+            let hitPosition = root.convertPosition(hit.worldCoordinates, from: nil)
+            guard hypot(hitPosition.x - position.x, hitPosition.z - position.z) <= 1.6 else { continue }
+            var node: SCNNode? = hit.node
+            while let current = node, current !== root {
+                if let name = current.name {
+                    if name == "walkMarketExit" {
+                        leaveMarket?()
+                        return
+                    }
+                    let parts = name.split(separator: ":")
+                    if parts.count == 3, parts[0] == "stall",
+                       let stall = Int(parts[1]), (0..<10).contains(stall) {
+                        selectStall?(stall)
+                        return
+                    }
                 }
-                let parts = name.split(separator: ":")
-                if parts.count == 3, parts[0] == "stall", let stall = Int(parts[1]), (0..<10).contains(stall) {
-                    selectStall?(stall)
-                    return
-                }
+                node = current.parent
             }
-            node = current.parent
         }
     }
 }

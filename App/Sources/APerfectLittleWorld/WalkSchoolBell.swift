@@ -384,8 +384,8 @@ final class WalkSchoolBellRun {
     private static func teacherFigure(_ worker: WorkerView) -> SCNNode {
         let figure = SCNNode()
         figure.name = "walkSchoolBellTeacher:\(worker.id)"
-        let shirt = Palette.color(worker.activity == .teaching ? "#8b7cf0" : "#5b8def")
-        let skin = Palette.color(worker.isTanned ? "#c98e65" : "#f2c9a2")
+        let shirt = Palette.color(WorkerFigureAppearance.clothingHex(for: worker))
+        let skin = Palette.color(WorkerFigureAppearance.skinHex(for: worker))
         func part(_ name: String, _ geometry: SCNGeometry,
                   _ position: SCNVector3, _ color: NSColor) -> SCNNode {
             let node = SCNNode(geometry: geometry)
@@ -405,7 +405,13 @@ final class WalkSchoolBellRun {
                      SCNVector3(side * 0.11, 0.21, 0), Palette.color("#65575b"))
         }
         _ = part("head", SCNSphere(radius: 0.19), SCNVector3(0, 1.03, 0), skin)
-        _ = part("hair", SCNSphere(radius: 0.18), SCNVector3(0, 1.17, -0.025), Palette.color("#765343"))
+        _ = part("hair", SCNSphere(radius: 0.18), SCNVector3(0, 1.17, -0.025),
+                 Palette.color(WorkerFigureAppearance.hairHex))
+        for side: CGFloat in [-1, 1] {
+            _ = part("hairLock", SCNSphere(radius: 0.075),
+                     SCNVector3(side * 0.115, 1.12, -0.06),
+                     Palette.color(WorkerFigureAppearance.hairHex))
+        }
         for side: CGFloat in [-1, 1] {
             let brow = part("angryBrow", SCNBox(width: 0.08, height: 0.018, length: 0.025,
                                                  chamferRadius: 0),

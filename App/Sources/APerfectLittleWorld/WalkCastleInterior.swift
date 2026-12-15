@@ -70,7 +70,7 @@ final class WalkCastleInteriorSceneView: SCNView {
     func apply(snapshot: WorldSnapshot, style: VisualStyle, room: CastleRoom, showingStable: Bool = false,
                showingCourtyard: Bool = false, roomTitle: String,
                commandVersion: Int, command: WalkModeState.Direction, jumpVersion: Int, fieldOfView: Double,
-               inputEnabled: Bool, inputFocusVersion: Int) {
+               inputEnabled: Bool, inputFocusVersion: Int = 0) {
         let canWalk = inputEnabled && !snapshot.isGameOver
         let restoreFocus = canWalk && !self.inputEnabled
         let focusRequested = lastInputFocusVersion.map { $0 != inputFocusVersion } ?? false

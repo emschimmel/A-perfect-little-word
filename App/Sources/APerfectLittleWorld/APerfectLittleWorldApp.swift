@@ -170,6 +170,7 @@ struct ContentView: View {
     @State private var telephoneBoothLayout = TelephoneBoothLayout.Cache()
     @State private var walkInteractionID: UUID?
     @State private var walkGatheringID: UUID?
+    @State private var visitorActionBusyNotice = false
     @State private var walkSchoolBellID: UUID?
     @State private var showSettings = false
     @State private var showGames = false
@@ -354,6 +355,9 @@ struct ContentView: View {
             }
         }
         .onChange(of: showGames) { _, shown in if !shown { controller.endGameSelection() } }
+        .onChange(of: walk.isActive) { _, active in
+            if !active { visitorActionBusyNotice = false }
+        }
         .onChange(of: confirmNewGame) { _, shown in
             if shown {
                 confirmation = InWindowConfirmation(
@@ -370,6 +374,7 @@ struct ContentView: View {
             walkConversationResidentID = nil
             walkInteractionID = nil
             walkGatheringID = nil
+            visitorActionBusyNotice = false
             walkSchoolBellID = nil
             stopFollowing()
             mapZoom = MapSceneView.initialZoom
@@ -495,6 +500,11 @@ struct ContentView: View {
                                                          "This resource is no longer available."))
                              }
                          },
+                         onGatheringWalkedAway: {
+                             walk.showNotice(AppLocalization.string(
+                                 "Verzamelen is onderbroken; er is niets verzameld.",
+                                 language: preferences.language))
+                         },
                          cancelStaleGathering: {
                              guard mapGeneration == controller.gameGeneration else { return }
                              if !controller.cancelVisitorGathering(expectedGeneration: mapGeneration) {
@@ -521,17 +531,35 @@ struct ContentView: View {
                         }.padding(10)
                     }
                     .overlay(alignment: .topLeading) {
-                        if walk.isActive, case .gathering = snapshot.visitorAction {
-                            VStack(alignment: .leading, spacing: 6) {
-                                if walkGatheringID == nil {
-                                    Text(mapText("Loop naar de grondstof en klik erop om verder te verzamelen.",
-                                                 "Walk to the resource and click it to resume gathering."))
-                                        .font(.caption)
+                        if walk.isActive, case .gathering(let action) = snapshot.visitorAction {
+                            let duration = max(1, Balance.visitorGatheringDurationMilliseconds)
+                            let remaining = min(duration, max(0, action.remainingMilliseconds))
+                            let titleKey: String = {
+                                switch action.kind {
+                                case .tree: "gatheringWood"
+                                case .iron: "gatheringIron"
+                                case .stone: "gatheringStone"
+                                case .plant: "plant"
+                                case .wildAnimal: "gatheringWood"
                                 }
-                                Button(mapText("Stop verzamelen", "Stop gathering")) { cancelWalkGathering() }
-                                    .help(walkGatheringID == nil
-                                          ? mapText("Stop zonder opbrengst", "Stop without a reward")
-                                          : mapText("Stop zonder opbrengst (Escape)", "Stop without a reward (Escape)"))
+                            }()
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack(spacing: 8) {
+                                    Image(systemName: "hand.raised.fill")
+                                    Text(AppLocalization.string(titleKey, language: preferences.language))
+                                    Text("\((remaining + 999) / 1_000) s")
+                                        .monospacedDigit()
+                                }
+                                ProgressView(value: Double(duration - remaining),
+                                             total: Double(duration))
+                                    .animation(.linear(duration: 0.25),
+                                               value: action.remainingMilliseconds)
+                                Button(AppLocalization.string("Verzamelen stoppen",
+                                                             language: preferences.language)) {
+                                    cancelWalkGathering()
+                                }
+                                    .help(AppLocalization.string("Stop verzamelen zonder opbrengst",
+                                                                 language: preferences.language))
                             }
                             .padding(10)
                             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
@@ -659,16 +687,21 @@ struct ContentView: View {
                   !controller.snapshot.isGameOver else { return nil }
             return controller.snapshot
         }
+        visitorActionBusyNotice = false
         let remainingMilliseconds: Int
-        if case .gathering(let action) = controller.snapshot.visitorAction {
-            guard action.objectID == object.id, action.kind.rawValue == object.kind.rawValue else {
+        switch controller.snapshot.visitorAction {
+        case .gathering(let action):
+            guard action.objectID == object.id, action.kind == object.kind else {
                 walkGatheringID = nil
-                walk.showNotice(mapText("Er is al een andere bezoekersactie bezig.",
-                                        "Another visitor action is already in progress."))
+                visitorActionBusyNotice = true
                 return nil
             }
             remainingMilliseconds = action.remainingMilliseconds
-        } else {
+        case .crafting:
+            walkGatheringID = nil
+            visitorActionBusyNotice = true
+            return nil
+        case nil:
             guard controller.visitorInventory != nil else {
                 walkGatheringID = nil
                 walk.showNotice(mapText("Deze opslag heeft nog geen bezoekersrugzak. Maak die eerst aan bij een marktkraam.",
@@ -716,7 +749,17 @@ struct ContentView: View {
                 switch controller.visitorGather(objectID: object.id, kind: object.kind,
                                                 expectedGeneration: generation,
                                                 contextIsValid: { currentSnapshot() != nil }) {
-                case .success:
+                case .success(let items):
+                    let output = VisitorItemKind.allCases.compactMap { kind -> String? in
+                        let count = items.filter { $0.kind == kind }.count
+                        guard count > 0 else { return nil }
+                        return "\(count) \(WalkCommerceText.item(kind, language: preferences.language))"
+                    }.joined(separator: ", ")
+                    if !output.isEmpty {
+                        let prefix = AppLocalization.string("Verzameld:",
+                                                             language: preferences.language)
+                        walk.showNotice("\(prefix) \(output)")
+                    }
                     return .success
                 case .failure(.engine(.objectUnavailable)):
                     return .unavailable
@@ -1181,6 +1224,24 @@ struct ContentView: View {
         }
         return ScrollView {
             VStack(alignment: .trailing, spacing: 6) {
+                if visitorActionBusyNotice {
+                    HStack(alignment: .top, spacing: 8) {
+                        Text(AppLocalization.string("Er is al een bezoekersactie bezig.",
+                                                    language: preferences.language))
+                            .font(.caption)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Button {
+                            visitorActionBusyNotice = false
+                        } label: {
+                            Image(systemName: "xmark")
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(preferences.text("Sluiten"))
+                        .help(preferences.text("Sluiten"))
+                    }
+                    .padding(10)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+                }
                 ForEach(kinds, id: \.self) { kind in
                     NotificationStack(
                         events: controller.notifications.filter { $0.kind == kind },
@@ -1191,7 +1252,7 @@ struct ContentView: View {
                     .id("\(controller.gameGeneration)-\(kind.rawValue)")
                 }
             }
-            .allowsHitTesting(!kinds.isEmpty)
+            .allowsHitTesting(!kinds.isEmpty || visitorActionBusyNotice)
         }
     }
 
@@ -1843,7 +1904,6 @@ struct SettingsSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
             Text(preferences.text(Section.game.title)).font(.headline)
-            QueenStrictnessSlider(controller: controller)
             Toggle(preferences.text("Immigration"), isOn: Binding(
                 get: { controller.snapshot.immigrationEnabled },
                 set: { _ = controller.setImmigrationEnabled($0) }
@@ -1851,6 +1911,7 @@ struct SettingsSheet: View {
             .disabled(!controller.canEditImmigration)
             Text(preferences.text("Immigration brings a family every 30–45 in-game days."))
                 .font(.caption).foregroundStyle(.secondary)
+            QueenStrictnessSlider(controller: controller)
             Text(preferences.text("General risk"))
             RiskSlider(value: controller.snapshot.generalRiskLevel, label: preferences.text("General risk"), enabled: controller.canEditRisk) {
                 _ = controller.setGeneralRisk($0)

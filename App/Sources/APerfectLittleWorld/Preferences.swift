@@ -25,8 +25,7 @@ final class Preferences: ObservableObject {
     }
     enum VisitorSex: String, CaseIterable { case female, male }
     enum VisitorSkin: String, CaseIterable { case light, medium, dark }
-    enum VisitorHair: String, CaseIterable { case blond, brown, black, red, grey }
-    enum VisitorClothes: String, CaseIterable { case blue, green, red, purple, brown }
+    // VisitorHair and VisitorClothes are in WalkVisitorSettings.swift: a named preset or a custom #RRGGBB.
     private let defaults: UserDefaults
     @Published var language: Language { didSet { defaults.set(language.rawValue, forKey: "language") } }
     let audio = GameAudio()
@@ -85,10 +84,11 @@ final class Preferences: ObservableObject {
             ?? availableLanguages.first
             ?? .en
         soundsEnabled = defaults.object(forKey: "soundsEnabled") as? Bool ?? true
+        let savedVisitorSex = VisitorSex(rawValue: defaults.string(forKey: "visitorSex") ?? "") ?? .female
         let savedVisitorName = defaults.string(forKey: "visitorName") ?? ""
         visitorName = !savedVisitorName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && savedVisitorName.count <= 20
-            ? savedVisitorName : "Alex"
-        visitorSex = VisitorSex(rawValue: defaults.string(forKey: "visitorSex") ?? "") ?? .female
+            ? savedVisitorName : Self.defaultVisitorName(for: savedVisitorSex)
+        visitorSex = savedVisitorSex
         visitorSkin = VisitorSkin(rawValue: defaults.string(forKey: "visitorSkin") ?? "") ?? .medium
         visitorHair = VisitorHair(rawValue: defaults.string(forKey: "visitorHair") ?? "") ?? .brown
         visitorClothes = VisitorClothes(rawValue: defaults.string(forKey: "visitorClothes") ?? "") ?? .blue
@@ -139,6 +139,21 @@ final class Preferences: ObservableObject {
             ? "Local model selected; compatibility is checked when generating."
             : localDialogueDiagnostic
     }
+    /// The status in the app language. The engine-independent adapter reports fixed English
+    /// sentences; they are translated here and unknown text is shown unchanged.
+    var localizedLocalDialogueStatus: String { localizedDialogueDiagnostic(localDialogueStatus) }
+
+    func localizedDialogueDiagnostic(_ message: String) -> String {
+        let exact = AppLocalization.string(message, language: language)
+        if exact != message || language.rawValue == "en" { return exact }
+        for (prefix, suffix) in [("Local model unavailable: ", "; using examples."),
+                                 ("Local dialogue unavailable: ", "; using examples.")]
+        where message.hasPrefix(prefix) && message.hasSuffix(suffix) {
+            let detail = String(message.dropFirst(prefix.count).dropLast(suffix.count))
+            return AppLocalization.format("\(prefix)%@\(suffix)", language: language, detail)
+        }
+        return message
+    }
     func checkLocalDialogueConfiguration() {
         guard !localDialogueRuntime.isEmpty, !localDialogueModel.isEmpty else {
             localDialogueDiagnostic = "Select both a trusted runtime and a local GGUF; using examples."
@@ -169,6 +184,15 @@ final class Preferences: ObservableObject {
         visitorClothes = VisitorClothes(rawValue: profile.clothes) ?? .blue
         loadingVisitorProfile = false
         visitorProfileSaveError = nil
+        mirrorVisitorLookForWalkMode()
+    }
+
+    /// WalkMode reads the figure's hair and sex from UserDefaults. Keep those two keys
+    /// current in every persistence mode; they are not the saved profile and do not
+    /// take part in the legacy name-based import.
+    private func mirrorVisitorLookForWalkMode() {
+        defaults.set(visitorSex.rawValue, forKey: "visitorSex")
+        defaults.set(visitorHair.rawValue, forKey: "visitorHair")
     }
 
     /// Reads, but does not remove or rewrite, a profile left by the former
@@ -214,8 +238,9 @@ final class Preferences: ObservableObject {
         } else if defaults.object(forKey: nameKey) != nil {
             loadingVisitorProfile = true
             let storedName = defaults.string(forKey: nameKey) ?? ""
-            visitorName = validVisitorName(storedName) ? storedName : "Alex"
-            visitorSex = VisitorSex(rawValue: defaults.string(forKey: visitorKey("sex", gameID: id)) ?? "") ?? .female
+            let storedSex = VisitorSex(rawValue: defaults.string(forKey: visitorKey("sex", gameID: id)) ?? "") ?? .female
+            visitorName = validVisitorName(storedName) ? storedName : Self.defaultVisitorName(for: storedSex)
+            visitorSex = storedSex
             visitorSkin = VisitorSkin(rawValue: defaults.string(forKey: visitorKey("skin", gameID: id)) ?? "") ?? .medium
             visitorHair = VisitorHair(rawValue: defaults.string(forKey: visitorKey("hair", gameID: id)) ?? "") ?? .brown
             visitorClothes = VisitorClothes(rawValue: defaults.string(forKey: visitorKey("clothes", gameID: id)) ?? "") ?? .blue
@@ -239,6 +264,7 @@ final class Preferences: ObservableObject {
 
     private func persistVisitorProfileChange() {
         guard !loadingVisitorProfile else { return }
+        mirrorVisitorLookForWalkMode()
         if let onVisitorProfileChange {
             let saved = onVisitorProfileChange(visitorProfile)
             visitorProfileSaveError = saved ? nil :
@@ -266,7 +292,7 @@ final class Preferences: ObservableObject {
 
     private func setVisitorDefaults() {
         loadingVisitorProfile = true
-        visitorName = "Alex"
+        visitorName = Self.defaultVisitorName(for: .female)
         visitorSex = .female
         visitorSkin = .medium
         visitorHair = .brown
@@ -312,6 +338,8 @@ final class Preferences: ObservableObject {
     }
     func text(_ key: String) -> String {
         let localized = AppLocalization.string(key, language: language)
+        // Dutch phrases are their own keys; only identifier-like keys are humanised.
+        if localized == key, key.contains(where: \.isWhitespace) { return key }
         return localized == key ? humanize(key) : localized
     }
 }

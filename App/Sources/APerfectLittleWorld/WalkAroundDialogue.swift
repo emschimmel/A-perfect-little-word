@@ -134,7 +134,6 @@ enum WalkAroundDialogue {
     }
 
     static func byeLabel(language: Preferences.Language) -> String {
-        if language.isDutch { return "Dag" }
-        return AppLocalization.pair("Dag", englishFallback: "Bye", language: language)
+        AppLocalization.string("walk.conversation.bye", language: language)
     }
 }

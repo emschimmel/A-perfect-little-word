@@ -15,7 +15,10 @@ final class LocalLlamaDialogue {
     private static var running = false
 
     init(configuration: Configuration, diagnostic: @escaping (String) -> Void) {
-        self.configuration = configuration
+        // Package managers (e.g. Homebrew) install runtimes as symlinks; judge and run the real file.
+        self.configuration = Configuration(
+            executable: configuration.executable.resolvingSymlinksInPath(),
+            model: configuration.model.resolvingSymlinksInPath())
         self.diagnostic = diagnostic
     }
 

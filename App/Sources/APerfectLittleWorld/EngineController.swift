@@ -298,7 +298,7 @@ final class EngineController: ObservableObject {
     }
 
     func visitorGather(objectID: ID, kind: GatherableKind, expectedGeneration: Int,
-                       contextIsValid: () -> Bool) -> Result<Void, WalkGatheringFailure> {
+                       contextIsValid: () -> Bool) -> Result<[VisitorItem], WalkGatheringFailure> {
         guard expectedGeneration == gameGeneration, contextIsValid() else { return .failure(.contextChanged) }
         guard visitorCommerceAvailable, let engine else { return .failure(.unavailable) }
         tick()
@@ -307,11 +307,11 @@ final class EngineController: ObservableObject {
         switch engine.visitorGather(objectID: objectID, expectedKind: kind) {
         case .failure(let error):
             return .failure(.engine(error))
-        case .success:
+        case .success(let output):
             snapshot = engine.snapshot
             ingest(snapshot.newEvents)
             publishState()
-            return saveGame() ? .success(()) : .failure(.saveFailed)
+            return saveGame() ? .success(output) : .failure(.saveFailed)
         }
     }
 
@@ -1211,9 +1211,9 @@ final class EngineController: ObservableObject {
             try nextStore.save(SavedGame(day: nextEngine.snapshot.day, minuteOfDay: min(1439, Int((nextEngine.snapshot.dayProgress * 1440).rounded())), rngSeed: meta.seed,
                                          rngState: meta.rng.state, isPaused: false, speed: 1, worldJSON: data),
                                summary: self.summary(for: nextEngine.snapshot, name: meta.villageName),
-                               visitorProfile: Persistence.VisitorProfile.defaults)
+                               visitorProfile: Preferences.newGameVisitorProfile)
             engine = nextEngine; store = nextStore; terminalBackupSaved = false; activeGameID = summary.id
-            preferences.applyVisitorProfile(.defaults, gameID: summary.id)
+            preferences.applyVisitorProfile(Preferences.newGameVisitorProfile, gameID: summary.id)
             preferences.markVisitorProfileMigrationComplete(forGameID: summary.id)
             completedDayBackupPending = false
             paused = false; speed = 1; pendingMinutes = 0; lastTick = nil

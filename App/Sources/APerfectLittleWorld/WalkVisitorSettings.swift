@@ -1,6 +1,112 @@
 import SwiftUI
+import AppKit
+import Persistence
+
+/// A visitor colour is either a named preset (kept for saves written before the colour
+/// pickers) or a custom `#RRGGBB`. Both are stored as text in the existing profile columns.
+protocol VisitorPresetColor: RawRepresentable, Hashable, CaseIterable where RawValue == String {
+    static var presets: [(name: String, hex: String)] { get }
+    init(validRawValue: String)
+}
+
+extension VisitorPresetColor {
+    init?(rawValue: String) {
+        if Self.presets.contains(where: { $0.name == rawValue }) {
+            self.init(validRawValue: rawValue)
+        } else if let hex = VisitorColorHex.normalized(rawValue) {
+            self.init(validRawValue: hex)
+        } else {
+            return nil
+        }
+    }
+
+    static var allCases: [Self] { presets.map { Self(validRawValue: $0.name) } }
+
+    var hex: String {
+        Self.presets.first { $0.name == rawValue }?.hex ?? rawValue
+    }
+
+    var isCustom: Bool { rawValue.hasPrefix("#") }
+
+    init(hex: String) {
+        self = Self(rawValue: hex) ?? Self.allCases[0]
+    }
+
+    func label(_ language: Preferences.Language) -> String {
+        isCustom ? rawValue : AppLocalization.string(Self.labelKey(rawValue), language: language)
+    }
+
+    fileprivate static func labelKey(_ name: String) -> String {
+        switch name {
+        case "blond": "Blond"
+        case "brown": "Bruin"
+        case "black": "Zwart"
+        case "red": "Rood"
+        case "grey": "Grijs"
+        case "blue": "Blauw"
+        case "green": "Groen"
+        case "purple": "Paars"
+        default: name
+        }
+    }
+}
+
+enum VisitorColorHex {
+    /// Returns `#RRGGBB` (upper case) or nil when `value` is not a six-digit hex colour.
+    static func normalized(_ value: String) -> String? {
+        guard value.count == 7, value.hasPrefix("#"),
+              value.dropFirst().allSatisfy(\.isHexDigit) else { return nil }
+        return value.uppercased()
+    }
+
+    static func hex(from color: Color) -> String? {
+        guard let rgb = NSColor(color).usingColorSpace(.sRGB) else { return nil }
+        return String(format: "#%02X%02X%02X", Int((rgb.redComponent * 255).rounded()),
+                      Int((rgb.greenComponent * 255).rounded()), Int((rgb.blueComponent * 255).rounded()))
+    }
+}
 
 extension Preferences {
+    struct VisitorHair: VisitorPresetColor {
+        let rawValue: String
+        init(validRawValue: String) { rawValue = validRawValue }
+        static var presets: [(name: String, hex: String)] {
+            [("blond", "#e0c070"), ("brown", "#6b4426"), ("black", "#222020"),
+             ("red", "#b4502c"), ("grey", "#a8a8a8")]
+        }
+        static let blond = VisitorHair(validRawValue: "blond")
+        static let brown = VisitorHair(validRawValue: "brown")
+        static let black = VisitorHair(validRawValue: "black")
+        static let red = VisitorHair(validRawValue: "red")
+        static let grey = VisitorHair(validRawValue: "grey")
+    }
+
+    struct VisitorClothes: VisitorPresetColor {
+        let rawValue: String
+        init(validRawValue: String) { rawValue = validRawValue }
+        static var presets: [(name: String, hex: String)] {
+            [("blue", "#66819e"), ("green", "#668678"), ("red", "#b84f56"),
+             ("purple", "#9772bf"), ("brown", "#9d7657")]
+        }
+        static let blue = VisitorClothes(validRawValue: "blue")
+        static let green = VisitorClothes(validRawValue: "green")
+        static let red = VisitorClothes(validRawValue: "red")
+        static let purple = VisitorClothes(validRawValue: "purple")
+        static let brown = VisitorClothes(validRawValue: "brown")
+    }
+
+    /// Default names for a new game: the default visitor is a woman, so her name is female.
+    /// A sex change never renames the visitor: a typed name cannot be told from a proposed one.
+    static func defaultVisitorName(for sex: VisitorSex) -> String {
+        sex == .female ? "Mia" : "Max"
+    }
+
+    static var newGameVisitorProfile: Persistence.VisitorProfile {
+        var profile = Persistence.VisitorProfile.defaults
+        profile.name = defaultVisitorName(for: .female)
+        return profile
+    }
+
     var walkInteractionAppearance: WalkInteractionAppearance {
         let skin: String
         switch visitorSkin {
@@ -8,15 +114,7 @@ extension Preferences {
         case .medium: skin = "#c98e65"
         case .dark: skin = "#704535"
         }
-        let clothes: String
-        switch visitorClothes {
-        case .blue: clothes = "#66819e"
-        case .green: clothes = "#668678"
-        case .red: clothes = "#b84f56"
-        case .purple: clothes = "#9772bf"
-        case .brown: clothes = "#9d7657"
-        }
-        return WalkInteractionAppearance(skin: Palette.color(skin), clothes: Palette.color(clothes))
+        return WalkInteractionAppearance(skin: Palette.color(skin), clothes: Palette.color(visitorClothes.hex))
     }
 }
 
@@ -39,177 +137,111 @@ extension Preferences.VisitorSkin {
     }
 }
 
-extension Preferences.VisitorHair {
-    func label(_ language: Preferences.Language) -> String {
-        switch self {
-        case .blond: AppLocalization.string("Blond", language: language)
-        case .brown: AppLocalization.string("Bruin", language: language)
-        case .black: AppLocalization.string("Zwart", language: language)
-        case .red: AppLocalization.string("Rood", language: language)
-        case .grey: AppLocalization.string("Grijs", language: language)
-        }
-    }
-
-    var hex: String {
-        switch self {
-        case .blond: "#e0c070"
-        case .brown: "#6b4426"
-        case .black: "#222020"
-        case .red: "#b4502c"
-        case .grey: "#a8a8a8"
-        }
-    }
-}
-
-extension Preferences.VisitorClothes {
-    func label(_ language: Preferences.Language) -> String {
-        switch self {
-        case .blue: AppLocalization.string("Blauw", language: language)
-        case .green: AppLocalization.string("Groen", language: language)
-        case .red: AppLocalization.string("Rood", language: language)
-        case .purple: AppLocalization.string("Paars", language: language)
-        case .brown: AppLocalization.string("Bruin", language: language)
-        }
-    }
-}
-
+/// Player settings: controls on the left, a live preview on the right. Every change is
+/// saved immediately through `Preferences` (name like renaming a building, no save button).
 struct WalkVisitorSettings: View {
     @EnvironmentObject private var preferences: Preferences
-    @State private var draftName = ""
-    @State private var invalidName = false
 
-    private func local(_ nl: String, _ en: String) -> String {
-        AppLocalization.pair(nl, englishFallback: en, language: preferences.language)
+    private func text(_ key: String) -> String {
+        AppLocalization.string(key, language: preferences.language)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(local("Wandelbezoeker", "Walk-around visitor")).font(.headline)
-            HStack {
-                TextField(local("Naam (maximaal 20 tekens)", "Name (maximum 20 characters)"), text: $draftName)
-                    .frame(maxWidth: 240)
-                Button(local("Bewaar naam", "Save name")) {
-                    invalidName = !preferences.setVisitorName(draftName)
-                }
+            Text(text("Wandelbezoeker")).font(.headline)
+            HStack(alignment: .top, spacing: 24) {
+                controls.frame(maxWidth: .infinity, alignment: .leading)
+                preview
             }
-            if invalidName {
-                Text(local("Voer een naam met niet-lege tekst in (maximaal 20 tekens).",
-                           "Enter a name containing non-whitespace text (maximum 20 characters)."))
-                    .foregroundStyle(.red)
+            if let error = preferences.visitorProfileSaveError {
+                Text(error).font(.caption).foregroundStyle(.red)
             }
-            HStack(spacing: 12) {
-                visitorPreview
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(local("Voorbeeld van je bezoeker", "Visitor appearance preview"))
-                        .font(.subheadline.weight(.semibold))
-                    Text("\(preferences.visitorName) · \(visitorAppearanceSummary)")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-            }
-            .padding(8)
-            .background(Color(nsColor: Palette.color("#f1f0eb")).opacity(0.65),
-                        in: RoundedRectangle(cornerRadius: 10))
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel(
-                "\(local("Voorbeeldweergave van je bezoeker", "Visitor preview")): \(preferences.visitorName), \(visitorAppearanceSummary)"
-            )
-            HStack {
-                Text(local("Perspectief", "Perspective"))
-                if WalkFeatureAvailability.thirdPerson {
-                    Picker(local("Perspectief", "Perspective"), selection: $preferences.walkPerspective) {
-                        Text(local("Eerste persoon", "First person")).tag(WalkPerspective.firstPerson)
-                        Text(local("Derde persoon (figuur zichtbaar)", "Third person (figure visible)"))
-                            .tag(WalkPerspective.thirdPerson)
-                    }
-                    .labelsHidden()
-                    .frame(maxWidth: 260)
-                } else {
-                    Text(local("Eerste persoon", "First person"))
-                }
-            }
-            if !WalkFeatureAvailability.thirdPerson {
-                Text(local("Derde persoon is geblokkeerd totdat camera en botsingen zijn gecontroleerd. De wandeling blijft eerste persoon.",
-                           "Third person is blocked until camera and collision are checked. Walking remains first person."))
-                    .font(.caption).foregroundStyle(.secondary)
-            }
+        }
+    }
+
+    private var controls: some View {
+        VStack(alignment: .leading, spacing: 10) {
             Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 8) {
                 GridRow {
-                    Text(local("Geslacht", "Sex"))
-                    Picker(local("Geslacht", "Sex"), selection: $preferences.visitorSex) {
+                    Text(text("Naam"))
+                    EditableTableName(name: preferences.visitorName, enabled: true, singleLine: true) { draft in
+                        preferences.setVisitorName(draft)
+                            ? nil : "Voer een naam met niet-lege tekst in (maximaal 20 tekens)."
+                    }
+                    .font(.title3.bold())
+                }
+                GridRow {
+                    Text(text("Geslacht"))
+                    Picker(text("Geslacht"), selection: $preferences.visitorSex) {
                         ForEach(Preferences.VisitorSex.allCases, id: \.self) { choice in
                             Text(choice.label(preferences.language)).tag(choice)
                         }
-                    }.labelsHidden()
+                    }.labelsHidden().frame(width: 160, alignment: .leading)
                 }
                 GridRow {
-                    Text(local("Huidskleur", "Skin tone"))
-                    Picker(local("Huidskleur", "Skin tone"), selection: $preferences.visitorSkin) {
+                    Text(text("Huidskleur"))
+                    Picker(text("Huidskleur"), selection: $preferences.visitorSkin) {
                         ForEach(Preferences.VisitorSkin.allCases, id: \.self) { choice in
                             Text(choice.label(preferences.language)).tag(choice)
                         }
-                    }.labelsHidden()
+                    }.labelsHidden().frame(width: 160, alignment: .leading)
                 }
                 GridRow {
-                    Text(local("Haarkleur", "Hair colour"))
-                    Picker(local("Haarkleur", "Hair colour"), selection: $preferences.visitorHair) {
-                        ForEach(Preferences.VisitorHair.allCases, id: \.self) { choice in
-                            Text(choice.label(preferences.language)).tag(choice)
-                        }
-                    }.labelsHidden()
+                    Text(text("Haarkleur"))
+                    ColorPicker(text("Haarkleur"), selection: colorBinding(
+                        get: { preferences.visitorHair.hex },
+                        set: { preferences.visitorHair = Preferences.VisitorHair(hex: $0) }),
+                                supportsOpacity: false)
+                        .labelsHidden().help(text("Haarkleur"))
                 }
                 GridRow {
-                    Text(local("Kledingkleur", "Clothing colour"))
-                    Picker(local("Kledingkleur", "Clothing colour"), selection: $preferences.visitorClothes) {
-                        ForEach(Preferences.VisitorClothes.allCases, id: \.self) { choice in
-                            Text(choice.label(preferences.language)).tag(choice)
-                        }
-                    }.labelsHidden()
+                    Text(text("Kledingkleur"))
+                    ColorPicker(text("Kledingkleur"), selection: colorBinding(
+                        get: { preferences.visitorClothes.hex },
+                        set: { preferences.visitorClothes = Preferences.VisitorClothes(hex: $0) }),
+                                supportsOpacity: false)
+                        .labelsHidden().help(text("Kledingkleur"))
                 }
-            }
-        }
-        .onAppear { draftName = preferences.visitorName }
-        .onChange(of: preferences.visitorName) { _, value in draftName = value }
-    }
-
-    private var visitorAppearanceSummary: String {
-        let sex = preferences.visitorSex.label(preferences.language).lowercased()
-        let hair = preferences.visitorHair.label(preferences.language).lowercased()
-        return "\(sex), \(hair)"
-    }
-
-    private var visitorPreview: some View {
-        let appearance = preferences.walkInteractionAppearance
-        let skin = Color(nsColor: appearance.skin)
-        let clothes = Color(nsColor: appearance.clothes)
-        let hair = Color(nsColor: Palette.color(preferences.visitorHair.hex))
-        let longHair = preferences.visitorSex == .female
-        return ZStack(alignment: .top) {
-            RoundedRectangle(cornerRadius: 8)
-                .fill(Color(nsColor: Palette.color("#e8e4dc")))
-            VStack(spacing: 0) {
-                ZStack(alignment: .top) {
-                    if longHair {
-                        RoundedRectangle(cornerRadius: 12).fill(hair)
-                            .frame(width: 31, height: 36)
-                            .offset(y: 2)
+                GridRow {
+                    Text(text("Perspectief"))
+                    if WalkFeatureAvailability.thirdPerson {
+                        Picker(text("Perspectief"), selection: $preferences.walkPerspective) {
+                            Text(text("Eerste persoon")).tag(WalkPerspective.firstPerson)
+                            Text(text("Derde persoon (figuur zichtbaar)")).tag(WalkPerspective.thirdPerson)
+                        }
+                        .labelsHidden().frame(width: 260, alignment: .leading)
+                    } else {
+                        Text(text("Eerste persoon"))
                     }
-                    Circle().fill(skin).frame(width: 25, height: 25).padding(.top, 5)
-                    Capsule().fill(hair).frame(width: 26, height: 9).padding(.top, 3)
                 }
-                .frame(height: 37)
-                RoundedRectangle(cornerRadius: 8).fill(clothes)
-                    .frame(width: 39, height: 35)
-                HStack(spacing: 4) {
-                    Capsule().fill(Color(nsColor: Palette.color("#554d4c")))
-                        .frame(width: 8, height: 14)
-                    Capsule().fill(Color(nsColor: Palette.color("#554d4c")))
-                        .frame(width: 8, height: 14)
-                }
-                .padding(.top, 2)
             }
-            .padding(.top, 5)
+            if !WalkFeatureAvailability.thirdPerson {
+                Text(text("Derde persoon is geblokkeerd totdat camera en botsingen zijn gecontroleerd. De wandeling blijft eerste persoon."))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
         }
-        .frame(width: 62, height: 82)
-        .accessibilityHidden(true)
+    }
+
+    private func colorBinding(get: @escaping () -> String, set: @escaping (String) -> Void) -> Binding<Color> {
+        Binding(get: { Color(nsColor: Palette.color(get())) }, set: { color in
+            if let hex = VisitorColorHex.hex(from: color) { set(hex) }
+        })
+    }
+
+    private var preview: some View {
+        let appearance = preferences.walkInteractionAppearance
+        return VStack(spacing: 8) {
+            Text(text("Voorbeeld van je bezoeker")).font(.subheadline.weight(.semibold))
+            FacePortrait(skin: Color(nsColor: appearance.skin),
+                         hair: Color(nsColor: Palette.color(preferences.visitorHair.hex)),
+                         clothes: Color(nsColor: appearance.clothes),
+                         longHair: preferences.visitorSex == .female, width: 170)
+            Text("\(preferences.visitorName) · \(preferences.visitorSex.label(preferences.language))")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .padding(12)
+        .background(Color(nsColor: Palette.color("#f1f0eb")).opacity(0.65), in: RoundedRectangle(cornerRadius: 10))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(text("Voorbeeldweergave van je bezoeker")): \(preferences.visitorName), \(preferences.visitorSex.label(preferences.language))")
     }
 }

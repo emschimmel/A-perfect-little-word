@@ -1051,9 +1051,11 @@ struct BuildingInteriorBuilder {
             marker.geometry?.firstMaterial?.emission.contents = Palette.color("#b07a05")
             group.addChildNode(marker)
         }
-        box(group, "body", 0.4, 0.7, 0.3, 0, 0.35, 0, person.activity == .teaching ? "#8b7cf0" : "#5b8def")
+        let clothing = WorkerFigureAppearance.clothingHex(for: person)
+        let skin = WorkerFigureAppearance.skinHex(for: person)
+        box(group, "body", 0.4, 0.7, 0.3, 0, 0.35, 0, clothing)
         for x: Float in [-0.28, 0.28] {
-            let arm = box(group, "arm", 0.13, 0.54, 0.14, x, 0.42, 0, person.activity == .teaching ? "#8b7cf0" : "#5b8def")
+            let arm = box(group, "arm", 0.13, 0.54, 0.14, x, 0.42, 0, clothing)
             if isSchool && floor == -1 && person.activity == .playing {
                 let angle: CGFloat = x < 0 ? 0.45 : -0.45
                 let wave = SCNAction.sequence([
@@ -1065,18 +1067,25 @@ struct BuildingInteriorBuilder {
             }
             let hand = SCNNode(geometry: SCNSphere(radius: 0.08))
             hand.name = "hand"; hand.position = SCNVector3(0, -0.3, 0)
-            hand.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f0c9a6"); arm.addChildNode(hand)
+            hand.geometry?.firstMaterial?.diffuse.contents = Palette.color(skin); arm.addChildNode(hand)
         }
         for x: Float in [-0.11, 0.11] {
             box(group, "leg", 0.14, 0.25, 0.17, x, 0.12, 0, "#665d70")
         }
-        let head = SCNNode(geometry: SCNSphere(radius: 0.22)); head.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f0c9a6")
+        let head = SCNNode(geometry: SCNSphere(radius: 0.22)); head.geometry?.firstMaterial?.diffuse.contents = Palette.color(skin)
         head.position = SCNVector3(0, 0.9, 0); group.addChildNode(head)
         let hair = SCNNode(geometry: SCNSphere(radius: 0.22))
         hair.name = "hair"; hair.scale = SCNVector3(1.02, 0.38, 1.02)
         hair.position = SCNVector3(0, 1.08, -0.03)
-        hair.geometry?.firstMaterial?.diffuse.contents = Palette.color(person.sex == .female ? "#76533e" : "#5f483a")
+        hair.geometry?.firstMaterial?.diffuse.contents = Palette.color(WorkerFigureAppearance.hairHex)
         group.addChildNode(hair)
+        for side: Float in [-1, 1] {
+            let lock = SCNNode(geometry: SCNSphere(radius: 0.09))
+            lock.name = "hairLock"
+            lock.geometry?.firstMaterial?.diffuse.contents = Palette.color(WorkerFigureAppearance.hairHex)
+            lock.position = SCNVector3(side * 0.14, 1.0, -0.07)
+            group.addChildNode(lock)
+        }
         for x: Float in [-0.075, 0.075] {
             let eye = SCNNode(geometry: SCNSphere(radius: 0.025))
             eye.name = "eye"; eye.position = SCNVector3(x, 0.93, 0.2)

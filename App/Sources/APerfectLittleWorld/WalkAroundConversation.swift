@@ -235,6 +235,8 @@ final class WalkAroundConversationSession: ObservableObject {
 struct WalkAroundConversationView: View {
     @StateObject private var session: WalkAroundConversationSession
     @EnvironmentObject private var preferences: Preferences
+    @State private var speaking = false
+    @State private var speechTask: Task<Void, Never>?
     private let dismiss: () -> Void
     private let snapshot: WorldSnapshot
     private let isTelephone: Bool
@@ -274,27 +276,6 @@ struct WalkAroundConversationView: View {
         VStack(alignment: .leading, spacing: 14) {
             Text(text("Gesprek"))
                 .font(.title2.bold())
-            if let resident = session.resident {
-                Text("\(session.visitorName) · \(resident.name)")
-                    .font(.headline)
-                Text("\(text("Activiteit")): \(resident.activityText)")
-                    .foregroundStyle(.secondary)
-            }
-
-            if isTelephone, session.phase == .active,
-               let resident = session.resident,
-               let current = snapshot.workers.first(where: { $0.id == resident.id }),
-               !current.isDead, current.kind == .adult,
-               current.position == nil, current.insideBuildingID != nil,
-               current.dinnerLocation != .garden {
-                HStack {
-                    TelephoneIndoorPortrait(worker: current)
-                        .frame(width: 92, height: 110)
-                    Text(text("Inwoner aan de telefoon (illustratie; kamer onbekend)."))
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-            }
-
             switch session.phase {
             case .ready:
                 ProgressView()
@@ -302,51 +283,108 @@ struct WalkAroundConversationView: View {
                 Text(text("Gesprek niet beschikbaar: de inwoner ontbreekt of de tijd kon niet worden gepauzeerd."))
                 Button(text("Sluit"), action: dismiss)
             case .active, .finished:
-                transcript
-                Text(text("Gesprekstekst voert geen acties uit; alleen gekozen instructies tellen."))
-                    .font(.caption).foregroundStyle(.secondary)
-                Text(dialogueStatus)
-                    .font(.caption).foregroundStyle(.secondary)
-                if session.phase == .active {
-                    instructionControls
-                    HStack {
-                        Button(WalkAroundDialogue.byeLabel(language: session.language)) {
-                            session.finish()
-                        }
-                        Spacer()
-                        Button(text("Verder praten")) {
-                            session.requestNext()
-                        }
-                        .disabled(session.loading)
-                    }
-                } else {
-                    finishSummary
-                    Button(text("Sluit"), action: dismiss)
+                HStack(alignment: .top, spacing: 20) {
+                    partnerColumn
+                        .frame(width: 280, alignment: .topLeading)
+                    Divider()
+                    conversationColumn
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
                 }
             }
         }
         .padding(20)
-        .frame(minWidth: 420, idealWidth: 520, minHeight: 320)
+        .frame(minWidth: 420, idealWidth: 760, minHeight: 320)
         .onAppear {
             onSessionAppear(session)
             session.begin()
+            // The first "Verder praten" is already done when the conversation opens.
+            if session.phase == .active, session.exchanges.isEmpty { session.requestNext() }
         }
+        .onChange(of: session.exchanges.count) { _, _ in startSpeaking() }
         .onChange(of: residentIsAvailable) { _, available in
             if !available { session.finish() }
         }
         .onDisappear {
+            speechTask?.cancel()
             session.finish(dismissView: false)
             onSessionDisappear(session)
         }
     }
 
+    /// Left: the conversation partner with a face, then activity and instructions.
+    private var partnerColumn: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let resident = session.resident {
+                let current = snapshot.workers.first(where: { $0.id == resident.id }) ?? resident
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(current.name).font(.headline)
+                    SpeakingFacePortrait(
+                        skin: Color(nsColor: Palette.color(WorkerFigureAppearance.skinHex(for: current))),
+                        hair: Color(nsColor: Palette.color(WorkerFigureAppearance.hairHex)),
+                        clothes: Color(nsColor: Palette.color(WorkerFigureAppearance.clothingHex(for: current))),
+                        longHair: current.sex == .female, speaking: speaking, width: 120)
+                    Text("\(text("Activiteit")): \(current.activityText)")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if isTelephone, current.position == nil, current.dinnerLocation != .garden {
+                        Text(text("Inwoner aan de telefoon (illustratie; kamer onbekend)."))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+            if session.phase == .active {
+                ScrollView { instructionControls }
+            }
+        }
+    }
+
+    /// Right: the conversation itself and its controls.
+    private var conversationColumn: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let resident = session.resident {
+                Text("\(session.visitorName) · \(resident.name)").font(.headline)
+            }
+            transcript
+            Text(text("Gesprekstekst voert geen acties uit; alleen gekozen instructies tellen."))
+                .font(.caption).foregroundStyle(.secondary)
+            Text(dialogueStatus)
+                .font(.caption).foregroundStyle(.secondary)
+            Spacer(minLength: 0)
+            if session.phase == .active {
+                HStack {
+                    Button(WalkAroundDialogue.byeLabel(language: session.language)) {
+                        session.finish()
+                    }
+                    Spacer()
+                    Button(text("Verder praten")) {
+                        session.requestNext()
+                    }
+                    .disabled(session.loading)
+                }
+            } else {
+                finishSummary
+                Button(text("Sluit"), action: dismiss)
+            }
+        }
+    }
+
+    private func startSpeaking() {
+        guard let line = session.exchanges.last?.villager else { return }
+        speechTask?.cancel()
+        speaking = true
+        let seconds = min(6.0, max(1.5, Double(line.count) * 0.06))
+        speechTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+            if !Task.isCancelled { speaking = false }
+        }
+    }
+
     private var dialogueStatus: String {
         if session.resident?.conversationLanguage != nil {
-            return session.language.isDutch
-                ? "Voorbeeldgesprek: het antwoord gebruikt de taal van de inwoner."
-                : "Example conversation: the reply uses the resident's language."
+            return text("Voorbeeldgesprek: het antwoord gebruikt de taal van de inwoner.")
         }
-        return preferences.localDialogueStatus
+        return preferences.localizedLocalDialogueStatus
     }
 
     private var transcript: some View {
@@ -360,7 +398,7 @@ struct WalkAroundConversationView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(minHeight: 100, maxHeight: 260)
+        .frame(minHeight: 100, maxHeight: 300)
         .accessibilityLabel(text("Gesprek"))
     }
 
@@ -382,18 +420,24 @@ struct WalkAroundConversationView: View {
             Text(text("Instructies")).font(.headline)
             Text(text("Een gekozen instructie wordt pas bij het sluiten doorgegeven."))
                 .font(.caption).foregroundStyle(.secondary)
-            HStack {
-                Button(text("Ga naar huis")) { session.order = .goHome }
-                    .disabled(!session.backend.capabilities.canGoHome(session.resident?.id ?? 0))
-                Menu(text("Ga werken als…")) {
+            VStack(spacing: 8) {
+                Button {
+                    session.order = .goHome
+                } label: {
+                    Text(text("Ga naar huis")).frame(maxWidth: .infinity)
+                }
+                .disabled(!session.backend.capabilities.canGoHome(session.resident?.id ?? 0))
+                Menu {
                     ForEach(Array(availableWorkOptions.enumerated()), id: \.offset) { _, option in
                         Button(workOptionLabel(option)) {
                             session.order = .work(option: option)
                         }
                     }
+                } label: {
+                    Text(text("Ga werken als…")).frame(maxWidth: .infinity)
                 }
                 .disabled(session.resident == nil || availableWorkOptions.isEmpty)
-                Menu(text("Geef een voorwerp")) {
+                Menu {
                     ForEach(VisitorItemKind.allCases, id: \.self) { kind in
                         if let items = giftChoices[kind], let item = items.first {
                             Button("\(WalkCommerceText.item(kind, language: session.language)) × \(items.count)") {
@@ -401,6 +445,8 @@ struct WalkAroundConversationView: View {
                             }
                         }
                     }
+                } label: {
+                    Text(text("Geef een voorwerp")).frame(maxWidth: .infinity)
                 }
                 .disabled(giftChoices.isEmpty)
             }
