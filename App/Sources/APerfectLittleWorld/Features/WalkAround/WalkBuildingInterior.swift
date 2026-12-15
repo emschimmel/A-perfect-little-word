@@ -409,6 +409,8 @@ final class WalkBuildingSceneView: SCNView {
                                       dark: snapshot.dayProgress < 7.0 / 24 || snapshot.dayProgress >= 19.0 / 24,
                                       finish: finish, doorwayCenters: doorwayCenters)
             }
+            addExteriorPortalTargets(to: newScene.rootNode, isHouse: isHouse, isSchool: isSchool,
+                                     floor: floor, barn: barn, type: type)
             guard let camera = newScene.rootNode.childNode(withName: "mapCamera", recursively: false) else { return }
             obstacles = movementObstacles(in: newScene.rootNode)
             if let seat, seatNode(in: newScene.rootNode, matching: seat) == nil {
@@ -623,6 +625,7 @@ final class WalkBuildingSceneView: SCNView {
 
         var changed = false
         for portal in root.childNodes where names.contains(portal.name ?? "") {
+            if portal.geometry is SCNPlane { continue }
             let door = portal.convertPosition(SCNVector3Zero, to: root)
             let approaching = abs(to.z - door.z) < 0.8 &&
                 abs(to.z - door.z) < abs(from.z - door.z) &&
@@ -699,6 +702,32 @@ final class WalkBuildingSceneView: SCNView {
         if abs(point.x - 4.8) < 0.55, context.floor + 1 < floors { return 0.6 * progress }
         if abs(point.x + 4.8) < 0.55, context.floor > 0 { return -0.4 * progress }
         return 0
+    }
+
+    private func addExteriorPortalTargets(to root: SCNNode, isHouse: Bool, isSchool: Bool,
+                                          floor: Int, barn: Bool, type: BuildingType?) {
+        let targets: [(String, Float, Float, CGFloat, CGFloat)]
+        if isHouse || isSchool {
+            if floor == -1 {
+                targets = [("floor:0", 0, -3.5, 1, 2)]
+            } else if floor == 0 {
+                targets = [("exit", 0, 3.5, 1, 2), ("floor:-1", 2.5, 3.5, 1, 2)]
+            } else {
+                targets = []
+            }
+        } else if type == .farmAnimals {
+            targets = barn
+                ? [("exit", 0, 3.5, 1, 2), ("barn:outside", 3.5, 3.5, 1, 2)]
+                : [("exit", 0, 3.0, 1, 1.8), ("barn:inside", 3.5, -2.7, 0.8, 1.5)]
+        } else if type == .farmPlants {
+            targets = [("exit", -5, -2.3, 0.6, 1)]
+        } else {
+            targets = [("exit", 0, 3.5, 1, 2)]
+        }
+        for (name, x, z, width, height) in targets {
+            WalkInteriorPortalAccess.addClickTarget(to: root, name: "select:\(name)",
+                position: SCNVector3(x, Float(height / 2), z), width: width, height: height)
+        }
     }
 
     private func orientStairsForWalking(in root: SCNNode) {

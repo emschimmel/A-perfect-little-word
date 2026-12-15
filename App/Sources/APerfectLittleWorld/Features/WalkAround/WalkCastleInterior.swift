@@ -96,6 +96,12 @@ final class WalkCastleInteriorSceneView: SCNView {
                 showingStable: showingStable, showingCourtyard: showingCourtyard,
                 isWalkMode: true
             ).build()
+            for link in CastleRooms.links(place) where link.stair {
+                guard let portal = newScene.rootNode.childNode(withName: "select:\(link.target.key)",
+                                                               recursively: false) else { continue }
+                WalkInteriorPortalAccess.addClickTarget(to: portal, name: "select:\(link.target.key)",
+                    position: SCNVector3(0, 1.1, 0.95), width: 1.25, height: 2.2)
+            }
             obstacles = WalkInteriorBounds.obstacles(in: newScene.rootNode)
             if place == .courtyard {
                 addBridgeLever(to: newScene.rootNode)

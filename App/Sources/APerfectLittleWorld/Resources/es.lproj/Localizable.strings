@@ -598,6 +598,7 @@
 "walk.quantity.maximum" = "Todo";
 "walk.quantity.total" = "Total";
 "walk.gift.thanks" = "%@: ¡Qué detalle, muchas gracias!";
+"walk.gift.give" = "Dar";
 "walk.skillLevel" = "Nivel %lld";
 "walk.workTask.wood" = "Recoger madera";
 "walk.workTask.iron" = "Recoger hierro";

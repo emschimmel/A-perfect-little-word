@@ -70,6 +70,8 @@ private struct WalkMarketScene: NSViewRepresentable {
 }
 
 private final class WalkMarketSceneView: SCNView {
+    private static let stallReach: CGFloat = 2.0
+    private static let exitReach: CGFloat = 1.6
     var selectStall: ((Int) -> Void)?
     var leaveMarket: (() -> Void)?
     private var sceneFingerprint: WalkSceneFingerprint?
@@ -275,17 +277,18 @@ private final class WalkMarketSceneView: SCNView {
         guard result.isClick, let root = scene?.rootNode else { return }
         for hit in hitTest(point, options: [:]) {
             let hitPosition = root.convertPosition(hit.worldCoordinates, from: nil)
-            guard hypot(hitPosition.x - position.x, hitPosition.z - position.z) <= 1.6 else { continue }
+            let distance = hypot(hitPosition.x - position.x, hitPosition.z - position.z)
             var node: SCNNode? = hit.node
             while let current = node, current !== root {
                 if let name = current.name {
-                    if name == "walkMarketExit" {
+                    if name == "walkMarketExit", distance <= Self.exitReach {
                         leaveMarket?()
                         return
                     }
                     let parts = name.split(separator: ":")
                     if parts.count == 3, parts[0] == "stall",
-                       let stall = Int(parts[1]), (0..<10).contains(stall) {
+                       let stall = Int(parts[1]), (0..<10).contains(stall),
+                       distance <= Self.stallReach {
                         selectStall?(stall)
                         return
                     }

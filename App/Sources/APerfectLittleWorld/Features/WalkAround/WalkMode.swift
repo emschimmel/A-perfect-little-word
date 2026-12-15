@@ -491,6 +491,21 @@ enum WalkInteriorPortalAccess {
     static func permits(visitor: SCNVector3, hit: SCNVector3) -> Bool {
         hypot(hit.x - visitor.x, hit.z - visitor.z) <= reach
     }
+
+    static func addClickTarget(to parent: SCNNode, name: String, position: SCNVector3,
+                               width: CGFloat, height: CGFloat) {
+        let plane = SCNPlane(width: width, height: height)
+        let material = SCNMaterial()
+        material.diffuse.contents = NSColor.white
+        material.transparency = 0.001
+        material.isDoubleSided = true
+        material.writesToDepthBuffer = false
+        plane.materials = [material]
+        let target = SCNNode(geometry: plane)
+        target.name = name
+        target.position = position
+        parent.addChildNode(target)
+    }
 }
 
 /// The visitor's visible body. Height is the unit for jumping: a jump rises 25% of it.

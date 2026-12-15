@@ -70,17 +70,6 @@ enum WalkCommerceText {
         }
     }
 
-    static func orderResult(_ result: Result<Void, WalkCommerceFailure>,
-                            language: Preferences.Language) -> WalkAroundConversationBackend.OrderResult {
-        switch result {
-        case .success:
-            return .applied
-        case .failure(.saveFailed):
-            return .notSaved(reason: message(.saveFailed, language: language))
-        case .failure(let failure):
-            return .rejected(reason: message(failure, language: language))
-        }
-    }
 }
 
 struct WalkQuantityPicker: View {
@@ -173,7 +162,11 @@ struct WalkMarketView: View {
         let offers = currentOffers()
         let visibleFeedback = feedbackState == displayedState(offers) ? feedback : nil
         VStack(alignment: .leading, spacing: 12) {
-            Text(text("Marktkraam")).font(.title2.bold())
+            HStack(alignment: .top) {
+                Text(text("Marktkraam")).font(.title2.bold())
+                Spacer()
+                PopupCloseButton(action: dismiss)
+            }
             Text("\(text("Kraam")) \(stall + 1)").font(.headline)
             switch offers {
             case .success(let offers):
@@ -201,8 +194,6 @@ struct WalkMarketView: View {
                     .foregroundStyle(actionFailed ? Color.red : Color.secondary)
                     .textSelection(.enabled)
             }
-            Button(text("Sluit"), action: dismiss)
-                .keyboardShortcut(.cancelAction)
         }
         .padding(20)
         .frame(width: 460, alignment: .leading)

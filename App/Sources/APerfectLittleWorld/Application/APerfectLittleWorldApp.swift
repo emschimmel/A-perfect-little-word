@@ -1475,6 +1475,20 @@ struct ContentView: View {
                       controller.visitorCommerceAvailable else { return [] }
                 return controller.visitorInventory ?? []
             },
+            give: { id, itemIDs in
+                let activeResident: () -> ID? = {
+                    guard generation == controller.gameGeneration, walkResidentID == id,
+                          walkConversationResidentID == id, controller.snapshot.isPaused,
+                          (sceneIsCurrent?() ?? true),
+                          (source?.permits(id, snapshot: controller.snapshot, generation: controller.gameGeneration,
+                                           walking: walk.isActive, buildingID: walk.buildingID,
+                                           marketID: walk.marketID, castleRoom: walk.castleRoom) ?? false)
+                    else { return nil }
+                    return id
+                }
+                return controller.visitorGive(itemIDs: itemIDs, residentID: id,
+                                              expectedGeneration: generation, currentResidentID: activeResident)
+            },
             begin: { id in
                 let valid = {
                     generation == controller.gameGeneration && walkResidentID == id &&
@@ -1508,28 +1522,6 @@ struct ContentView: View {
                 switch order {
                 case .none:
                     return .init(clockResumed: true, order: .notRequested)
-                case .some(.giveItem(let itemID)):
-                    let result = controller.visitorGive(itemID: itemID, residentID: id,
-                                                        expectedGeneration: generation,
-                                                        currentResidentID: { walkConversationResidentID })
-                    if case .success = result,
-                       let resident = controller.snapshot.workers.first(where: { $0.id == id }) {
-                        let language = resident.conversationLanguage.map(Preferences.Language.init) ?? preferences.language
-                        let thanks = AppLocalization.format("walk.gift.thanks", language: language, resident.name)
-                        return .init(clockResumed: true, order: .giftGiven(message: thanks))
-                    }
-                    return .init(clockResumed: true, order: WalkCommerceText.orderResult(result, language: preferences.language))
-                case .some(.giveItems(let itemIDs, _)):
-                    let result = controller.visitorGive(itemIDs: itemIDs, residentID: id,
-                                                        expectedGeneration: generation,
-                                                        currentResidentID: { walkConversationResidentID })
-                    if case .success = result,
-                       let resident = controller.snapshot.workers.first(where: { $0.id == id }) {
-                        let language = resident.conversationLanguage.map(Preferences.Language.init) ?? preferences.language
-                        let thanks = AppLocalization.format("walk.gift.thanks", language: language, resident.name)
-                        return .init(clockResumed: true, order: .giftGiven(message: thanks))
-                    }
-                    return .init(clockResumed: true, order: WalkCommerceText.orderResult(result, language: preferences.language))
                 case .some(.goHome):
                     let result = controller.visitorSendResidentHome(residentID: id,
                                                                     expectedGeneration: generation)

@@ -598,6 +598,7 @@
 "walk.quantity.maximum" = "すべて";
 "walk.quantity.total" = "合計";
 "walk.gift.thanks" = "%@：ご親切に、ありがとうございます！";
+"walk.gift.give" = "渡す";
 "walk.skillLevel" = "レベル%lld";
 "walk.workTask.wood" = "木材を集める";
 "walk.workTask.iron" = "鉄を集める";

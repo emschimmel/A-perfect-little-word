@@ -606,6 +606,7 @@
 "walk.quantity.maximum" = "Alles";
 "walk.quantity.total" = "Totaal";
 "walk.gift.thanks" = "%@: Wat lief, heel erg bedankt!";
+"walk.gift.give" = "Geef";
 "walk.skillLevel" = "Niveau %lld";
 "walk.workTask.wood" = "Hout verzamelen";
 "walk.workTask.iron" = "IJzer verzamelen";

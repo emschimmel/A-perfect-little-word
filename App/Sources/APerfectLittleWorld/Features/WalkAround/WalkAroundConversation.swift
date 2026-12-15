@@ -28,8 +28,6 @@ struct WalkAroundConversationBackend {
     enum Order {
         case goHome
         case work(option: ResidentWorkInstructionOption)
-        case giveItem(itemID: ID)
-        case giveItems(itemIDs: [ID], kind: VisitorItemKind)
     }
 
     struct Capabilities {
@@ -45,7 +43,6 @@ struct WalkAroundConversationBackend {
     enum OrderResult {
         case notRequested
         case applied
-        case giftGiven(message: String)
         case workOrdered
         case residentDied
         case materialShortage(ResidentWorkInstructionHomeState)
@@ -66,7 +63,6 @@ struct WalkAroundConversationBackend {
             switch order {
             case .notRequested: return nil
             case .applied: return AppLocalization.string("walk.order.applied", language: language)
-            case .giftGiven(let message): return message
             case .workOrdered: return AppLocalization.string("walk.work.issued", language: language)
             case .residentDied: return AppLocalization.string("walk.work.residentDied", language: language)
             case .materialShortage(let homeState):
@@ -94,6 +90,9 @@ struct WalkAroundConversationBackend {
     var capabilities = Capabilities()
     /// Real, currently selectable items. Reading inventory does not transfer it.
     var giftItems: @MainActor () -> [VisitorItem] = { [] }
+    var give: @MainActor (ID, [ID]) -> Result<Void, WalkCommerceFailure> = {
+        _, _ in .failure(.unavailable)
+    }
     /// Return true only if the clock is actually paused. Called at most once.
     var begin: (_ residentID: ID) -> Bool
     /// Called once after a successful begin, including dismissal by the host.
@@ -267,6 +266,8 @@ struct WalkAroundConversationView: View {
     @State private var speechTask: Task<Void, Never>?
     @State private var giftKind: VisitorItemKind?
     @State private var giftQuantity = "1"
+    @State private var giftFeedback: String?
+    @State private var giftFailed = false
     private let dismiss: () -> Void
     private let snapshot: WorldSnapshot
     private let isTelephone: Bool
@@ -376,6 +377,11 @@ struct WalkAroundConversationView: View {
                 Text("\(session.visitorName) · \(resident.name)").font(.headline)
             }
             transcript
+            if let giftFeedback {
+                Text(giftFeedback)
+                    .foregroundStyle(giftFailed ? Color.red : Color.secondary)
+                    .textSelection(.enabled)
+            }
             Text(text("Gesprekstekst voert geen acties uit; alleen gekozen instructies tellen."))
                 .font(.caption).foregroundStyle(.secondary)
             Text(dialogueStatus)
@@ -478,11 +484,10 @@ struct WalkAroundConversationView: View {
                 .disabled(session.resident == nil || availableWorkOptions.isEmpty)
                 Menu {
                     ForEach(VisitorItemKind.allCases, id: \.self) { kind in
-                        if let items = giftChoices[kind], let item = items.first {
+                        if let items = giftChoices[kind], !items.isEmpty {
                             Button {
                                 giftKind = kind
                                 giftQuantity = "1"
-                                session.order = .giveItems(itemIDs: [item.id], kind: kind)
                             } label: {
                                 Label("\(WalkCommerceText.item(kind, language: session.language)) × \(items.count)",
                                       systemImage: giftSymbol(kind))
@@ -500,19 +505,26 @@ struct WalkAroundConversationView: View {
             if let giftKind, let items = giftChoices[giftKind], !items.isEmpty {
                 Text(WalkCommerceText.item(giftKind, language: session.language))
                     .font(.subheadline)
-                WalkQuantityPicker(value: Binding(
-                    get: { giftQuantity },
-                    set: { value in
-                        giftQuantity = value
-                        guard let count = Int(value), count > 0, count <= items.count else {
-                            if case .giveItems = session.order { session.order = nil }
-                            return
-                        }
-                        session.order = .giveItems(itemIDs: Array(items.prefix(count).map(\.id)), kind: giftKind)
-                    }), maximum: items.count, language: session.language)
+                WalkQuantityPicker(value: $giftQuantity, maximum: items.count, language: session.language)
                 if Int(giftQuantity).map({ $0 > 0 && $0 <= items.count }) != true {
                     Text(text("walk.quantity.invalid")).font(.caption).foregroundStyle(.red)
                 }
+                Button(text("walk.gift.give")) {
+                    guard session.phase == .active, let resident = session.resident,
+                          let count = Int(giftQuantity), count > 0, count <= items.count else { return }
+                    switch session.backend.give(resident.id, Array(items.prefix(count).map(\.id))) {
+                    case .success:
+                        giftFailed = false
+                        giftFeedback = AppLocalization.format("walk.gift.thanks", language: session.replyLanguage,
+                                                              resident.name)
+                        self.giftKind = nil
+                        giftQuantity = "1"
+                    case .failure(let failure):
+                        giftFailed = true
+                        giftFeedback = WalkCommerceText.message(failure, language: session.language)
+                    }
+                }
+                .disabled(Int(giftQuantity).map { $0 > 0 && $0 <= items.count } != true)
             }
             if case .failure(let failure) = homeAvailability {
                 Text(homeInstructionFailureText(failure))
@@ -589,8 +601,6 @@ struct WalkAroundConversationView: View {
                     EmptyView()
                 case .applied:
                     Text(text("Instructie uitgevoerd."))
-                case .giftGiven(let message):
-                    Text(message)
                 case .workOrdered:
                     Text(text("walk.work.issued"))
                 case .residentDied:
@@ -618,12 +628,6 @@ struct WalkAroundConversationView: View {
         case .goHome: return text("Ga naar huis")
         case let .work(option):
             return "\(text("Werk")): \(workOptionLabel(option))"
-        case .giveItem(let itemID):
-            let label = text("Geef een voorwerp")
-            guard let item = session.backend.giftItems().first(where: { $0.id == itemID }) else { return label }
-            return "\(label): \(WalkCommerceText.item(item.kind, language: session.language))"
-        case .giveItems(let ids, let kind):
-            return "\(text("Geef een voorwerp")): \(ids.count) × \(WalkCommerceText.item(kind, language: session.language))"
         }
     }
 

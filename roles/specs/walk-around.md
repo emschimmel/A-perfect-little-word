@@ -1,6 +1,6 @@
 # Walk-around
 
-Status: rules confirmed in D-524–D-617; implementation and acceptance are
+Status: rules confirmed in D-524–D-618; implementation and acceptance are
 tracked in `../shared/v1-build-plan.md`.
 
 ## Visitor and settings
@@ -67,7 +67,10 @@ tracked in `../shared/v1-build-plan.md`.
   residents are not assigned that language.
 - Local dialogue text cannot issue game actions. Only a selected instruction
   is sent to the engine, after the conversation closes and time resumes
-  (D-531/D-534).
+  (D-531/D-534). Gifts are an exception: pressing Give transfers the selected
+  items during the conversation, which stays open, and the resident thanks the
+  visitor after success. Multiple gifts can be given in the same conversation,
+  in person or by telephone (D-618).
 - A visitor-directed return home may cross days. A deferred dinner is served
   on arrival, or counted as missed before the next scheduled meal if the
   resident has not arrived (D-616).

@@ -477,9 +477,11 @@ another.
   closes the rear gate opening, and joins the dungeon steps to floor level;
   carriage clearance is improved. Focused `CastleStableTests` now pass: aisle
   rays hit the visible portal doors and the initial camera position is checked.
-  The user also reports the drawbridge is still broken; click reach, physical
-  traversal, wall opacity and carriage clearance remain unverified in a running
-  window.
+  The user reports doors and stairs still fail after their relocation to the
+  walls. Castle stairs now have reachable click targets aligned with the
+  flights; a courtyard-to-dungeon click was exercised in a SceneKit view.
+  The drawbridge is still reported broken; all room links, physical traversal,
+  wall opacity and carriage clearance remain unverified in the running app.
 - [ ] 🟡 Enter houses and navigate their available floors, doors and rooms;
   first-person floors and garden are connected. The user reports that internal
   doors do not open far enough, exterior doors and stairs do not respond when
@@ -488,9 +490,12 @@ another.
   145 degrees around their hinges. Exterior leaves now swing rather than
   disappear on approach, the garden facade has a doorway, stair targets extend
   above the raised eye position, and front-wall spans and headers fill the gaps.
-  The app builds and existing focused school-stair, wall-finish and castle
-  checks pass; running-window verification remains. The castle has its own
-  scene and is not covered by this shared-scene change.
+  The user reports doors and stairs still do not work after the previous fix,
+  and traces the regression to their relocation into the walls. Approaching
+  swung doors left no clickable surface; walk-only targets now remain at the
+  thresholds. School exit and schoolyard clicks were exercised in a SceneKit
+  view; all house, school and workplace door and stair routes still need
+  running-app verification.
 - [ ] 🟡 Enter school and navigate classrooms, floors and exits; first-person
   floors and the schoolyard are connected. Ground-floor doors now align with
   openings in the cutaway wall. Focused `WalkSchoolStairTests` pass across all
@@ -522,7 +527,10 @@ another.
   the hedge on one side. Market scenes now ignore sellers' route-position
   changes in their rebuild fingerprint; arrival/departure still updates
   contents. The lantern was moved, hedge completed and stand hit testing
-  changed; verify exit, camera, stand access and purchase in the running app.
+  changed. Selecting the counter or goods uses the stall's selection and a
+  slightly longer reach, without changing exit reach. A SceneKit click probe
+  exercised the counter, goods and distance limit; verify seller, counter,
+  goods, distance limit, exit, camera and purchase in the running app.
 - [ ] 🟡 Keep interior input and state stable through view teardown, game over,
   building changes and floor/barn transitions. Focus requests, local input
   cleanup and entrance reset are implemented; window interaction and tab/game
@@ -598,8 +606,13 @@ another.
   stall stock and account for the actual seller's proceeds. Feedback is now
   tied to the exact post-action offer state and disappears when that state
   changes; the user confirms that a market purchase works. A tabular offer,
-  editable quantity, total and atomic multi-unit purchase are implemented;
-  verify the new controls and quantities in the running app.
+  editable quantity, total, atomic multi-unit purchase and the shared red
+  top-right close button are implemented; verify the new controls and
+  quantities in the running app.
+- [ ] 🟡 Give selected items immediately with the Give button, in person and by
+  telephone (D-618). The conversation stays open for additional gifts; successful
+  transfers are saved and the resident thanks the visitor. Pending work orders
+  still apply on closing. Verify repeated gifts and failures in the running app.
 - [ ] 🟡 Protect a purchase against a changed or sold-out offer and prevent
   negative stock, overflow, duplicate items or lost money.
 - [ ] 🟡 Connect clicking a reachable stand to its purchase interface; show
@@ -669,7 +682,10 @@ another.
   road/square overlap, school stair access, castle portal raycasts, crafting
   presentation and visitor profiles are covered; running-window validation
   remains open.
-- 🟡 After reports of gathering flicker, a misleading busy message, English
+- 🔴 The user reports that gathering still closes almost immediately, produces
+  nothing in the backpack and leaves an action active that blocks another
+  interaction. The cause and a running-app fix are not yet verified.
+  Earlier, after reports of gathering flicker, a misleading busy message, English
   text and continued gathering while walking away, code now cancels without
   yield beyond interaction range, preserves saved-action resume on leaving
   Walk, localizes the feedback, and reduces scene refreshes. The progress UI is
@@ -682,7 +698,8 @@ another.
   progress update before completion; a registered zero-time clock applies zero
   to the engine and completes gathering. A focused App test checks that this
   adds ten stones without a preceding zero-progress save. The popup is tied to
-  the active local session. The focused Walk and gathering App tests pass;
+  the active local session. The focused Walk and gathering App tests pass but
+  did not catch the reported failure;
   live timer, animation, cancellation, backpack visibility, phone-popup layout
   and notifications still require verification.
 - [ ] ⬜ Verify new games, existing games, quit/relaunch and game switching,

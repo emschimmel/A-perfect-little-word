@@ -448,7 +448,7 @@ final class EngineController: ObservableObject {
         }
     }
 
-    /// Call only as the conversation's selected gift order takes effect on close.
+    /// Gifts take effect immediately during an active conversation (D-618).
     func visitorGive(itemID: ID, residentID: ID, expectedGeneration: Int,
                      currentResidentID: () -> ID?) -> Result<Void, WalkCommerceFailure> {
         visitorGive(itemIDs: [itemID], residentID: residentID, expectedGeneration: expectedGeneration,
