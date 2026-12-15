@@ -206,18 +206,19 @@ GameEngine.advanceDay()
 
 ## Build and test
 
-The GameCore and Persistence packages have tests; the App tests were removed on
-2026-12-10 (user decision: they missed visual/interaction bugs; add back only
-tests that demonstrably prevent real bugs). Do not create or expand tests for a
-feature until the user has validated that feature in the running app. First
-finish the feature end to end and support its interactive verification; add
-tests only afterward, based on the validated behavior. Tests use Swift Testing;
-with only the Command Line Tools, `swift test` needs extra framework/rpath
-flags (see README). Build and test commands:
+GameCore and Persistence have Swift Testing suites. App regression tests live
+under `App/Tests/TelephoneFeatureTests/` and mirror their source groups under
+`Application/` and `Features/<area>/`; they remain in the existing App test
+target. Do not create or expand feature tests until the user has validated that
+feature in the running app. First finish the feature end to end and support its
+interactive verification; add tests only afterward, based on the validated
+behavior. With only the Command Line Tools, `swift test` needs extra
+framework/rpath flags (see README). Build and test commands:
 
 ```sh
 swift test --package-path GameCore
 swift test --package-path Persistence
+swift test --package-path App
 scripts/build-app.sh && open "build/A Perfect Little World.app"
 ```
 

@@ -983,8 +983,8 @@ struct BuildingInteriorBuilder {
         group.scale.z = 0.65
         root.addChildNode(group)
         let clickTarget = SCNNode(geometry: SCNPlane(width: 1.35, height: 1.8))
-        clickTarget.name = "stairClickTarget"
-        clickTarget.position = SCNVector3(0, 0.9, -1.0)
+        clickTarget.name = "select:floor:\(target)"
+        clickTarget.position = SCNVector3(0, 0.9, -0.25)
         clickTarget.geometry?.firstMaterial?.diffuse.contents = NSColor.clear
         clickTarget.geometry?.firstMaterial?.transparency = 0.001
         clickTarget.geometry?.firstMaterial?.isDoubleSided = true

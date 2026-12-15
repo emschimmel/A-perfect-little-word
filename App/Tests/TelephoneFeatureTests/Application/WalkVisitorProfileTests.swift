@@ -24,7 +24,7 @@ struct WalkVisitorProfileTests {
         #expect(Preferences.VisitorSkin.allCases.map { $0.label(.nl) } == ["Licht", "Midden", "Donker"])
         #expect(Preferences.VisitorSkin.allCases.map { $0.label(.en) } == ["Light", "Medium", "Dark"])
         #expect(Preferences.VisitorHair.allCases.map { $0.label(.nl) } == ["Blond", "Bruin", "Zwart", "Rood", "Grijs"])
-        #expect(Preferences.VisitorHair.allCases.map { $0.label(.en) } == ["Blond", "Brown", "Black", "Red", "Grey"])
+        #expect(Preferences.VisitorHair.allCases.map { $0.label(.en) } == ["Blonde", "Brown", "Black", "Red", "Grey"])
         #expect(Preferences.VisitorClothes.allCases.map { $0.label(.nl) } == ["Blauw", "Groen", "Rood", "Paars", "Bruin"])
         #expect(Preferences.VisitorClothes.allCases.map { $0.label(.en) } == ["Blue", "Green", "Red", "Purple", "Brown"])
     }
@@ -98,7 +98,7 @@ struct WalkVisitorProfileTests {
         preferences.visitorClothes = .green
 
         preferences.selectVisitorGame("second", isNewGame: true)
-        #expect(preferences.visitorName == "Alex")
+        #expect(preferences.visitorName == Preferences.newGameVisitorProfile.name)
         #expect(preferences.visitorSex == .female)
         #expect(preferences.visitorSkin == .medium)
         #expect(preferences.visitorHair == .brown)
@@ -202,7 +202,7 @@ struct WalkVisitorProfileTests {
         let controller = EngineController(seed: 2468, saveRoot: root, preferences: Preferences(defaults: defaults))
         let firstID = try #require(controller.activeGameID)
         let firstStore = try GameStore(folder: root.appendingPathComponent(firstID))
-        #expect(try firstStore.visitorProfile() == VisitorProfile.defaults)
+        #expect(try firstStore.visitorProfile() == Preferences.newGameVisitorProfile)
         #expect(controller.preferences.setVisitorName("Maya"))
         controller.preferences.visitorHair = .red
         #expect(controller.saveGame())
@@ -210,8 +210,9 @@ struct WalkVisitorProfileTests {
         #expect(controller.createGame(seed: 1357))
         let secondID = try #require(controller.activeGameID)
         #expect(secondID != firstID)
-        #expect(controller.preferences.visitorProfile == VisitorProfile.defaults)
-        #expect(try GameStore(folder: root.appendingPathComponent(secondID)).visitorProfile() == VisitorProfile.defaults)
+        #expect(controller.preferences.visitorProfile == Preferences.newGameVisitorProfile)
+        #expect(try GameStore(folder: root.appendingPathComponent(secondID)).visitorProfile() ==
+                Preferences.newGameVisitorProfile)
         #expect(controller.preferences.setVisitorName("Noor"))
         controller.preferences.visitorSkin = .dark
         #expect(controller.openGame(id: firstID))

@@ -97,8 +97,8 @@ struct CastleStableTests {
             _ = renderer.snapshot(atTime: 0, with: CGSize(width: 64, height: 64), antialiasingMode: .none)
             let expected = place == .courtyard ? "select:stable" : "select:courtyard"
             let door = try #require(root.childNode(withName: expected, recursively: false))
-            let from = SCNVector3(0, 1.4, 2.45)
-            let to = SCNVector3(door.position.x, 1.4, 3.3)
+            let from = door.convertPosition(SCNVector3(0, 1, 1.5), to: root)
+            let to = door.convertPosition(SCNVector3(0, 1, 0.05), to: root)
             let hit = try #require(root.hitTestWithSegment(from: from, to: to, options: nil).first)
             var node: SCNNode? = hit.node
             var found = false

@@ -47,7 +47,8 @@ running-window acceptance.
 ## Save safety
 
 Preserve existing games and backups. Keep older-save compatibility when saved
-state changes. Never delete or overwrite saves or app bundles for a review.
+state changes. Never overwrite saves. The requested app build output may be
+replaced only after the new bundle has been staged and signed.
 
 ## Engine and contract tasks
 
@@ -116,9 +117,9 @@ state changes. Never delete or overwrite saves or app bundles for a review.
   complete 597-key catalog; keys and placeholders match, and the App builds.
 - 🟡 The immigration toggle was moved above the queen-strictness slider as
   requested; verify its position and behavior in game settings.
-- 🟡 App packaging accepts a distinct output path and refuses to overwrite an
-  existing bundle. A separate validation app has been built; running-window
-  checks remain.
+- 🟡 App packaging accepts a distinct output path and stages/signs the new
+  bundle before replacing an existing one; installation failure restores the
+  previous bundle. Run the build script and check the app in a window.
 
 The map:
 - [ ] 🟡 Enclosed buildings now face an adjacent road, with a deterministic
@@ -464,16 +465,19 @@ another.
   collision and camera position stable during snapshot updates. Interior scene
   fingerprints now avoid rebuilds for clock, pause and route-progress changes;
   non-stair portals now have cutaway wall sections around their doors. After
-  rebuilds, a retained visitor position is moved only if new collision bounds
-  obstruct it. The upper-right room-name/instruction card is removed from Walk
-  mode; check portal appearance, collision, camera and running-window flicker.
+  same-floor scene rebuilds, the current camera position is retained unless new
+  collision bounds obstruct it. The upper-right room-name/instruction card is
+  removed from Walk mode; check portal appearance, collision, camera and
+  running-window flicker.
 - [ ] 🟡 Navigate the castle's actual room links via visible doors and stairs;
   do not click through walls or select an obscured door. Portal frames now sit
   in the wall openings. Walk mode now renders opaque, full-size door leaves,
   closes the rear gate opening, and joins the dungeon steps to floor level;
-  carriage clearance is improved. The scene builds pending verification, and
-  click reach, physical traversal, wall opacity and carriage clearance still
-  need a running-window check.
+  carriage clearance is improved. Focused `CastleStableTests` now pass: aisle
+  rays hit the visible portal doors and the initial camera position is checked.
+  The user also reports the drawbridge is still broken; click reach, physical
+  traversal, wall opacity and carriage clearance remain unverified in a running
+  window.
 - [ ] 🟡 Enter houses and navigate their available floors, doors and rooms;
   first-person floors and garden are connected. The user reports that internal
   doors do not open far enough, exterior doors and stairs do not respond when
@@ -484,11 +488,10 @@ another.
   and is not covered by this shared-scene change.
 - [ ] 🟡 Enter school and navigate classrooms, floors and exits; first-person
   floors and the schoolyard are connected. Ground-floor doors now align with
-  openings in the cutaway wall; nearly invisible stair hit targets that could
-  intercept clicks on occupants or doors were removed. The user reported
-  flicker and nonworking stairs and doors. The shared first-person portal and
-  wall-header changes above also apply to school interiors; verify them in the
-  running app.
+  openings in the cutaway wall. Focused `WalkSchoolStairTests` pass across all
+  floors and styles: stair targets are clickable from eye height and no longer
+  block the landing. The shared first-person portal and wall-header changes
+  above also apply to school interiors; verify them in the running app.
 - [ ] 🟡 Enter gathering offices and navigate their available rooms and exits;
   connected to the existing interior scenes. The exit now aligns with the wall
   opening. The user suspects the same door and wall defects affect other
@@ -522,10 +525,11 @@ another.
 - [ ] 🟡 Return to the parked outdoor visitor position; floor and barn
   transitions select a free interior position. Check entrances, collisions and
   scene changes in the running app.
-- [ ] 🟡 Removed school stair hit targets that could intercept occupant/door
-  clicks; backpack dismissal restores outdoor Walk focus. Consistent indoor
-  movement, other overlays, doors, stairs and occupant selection at different
-  window sizes and camera angles still need work and live verification.
+- [ ] 🟡 Repositioned the school stair hit target onto the stair flight so it
+  remains clickable without blocking the landing; backpack dismissal restores
+  outdoor Walk focus. Consistent indoor movement, other overlays, doors, stairs
+  and occupant selection at different window sizes and camera angles still need
+  live verification.
 
 #### 5. Conversations and local dialogue
 
@@ -653,12 +657,11 @@ another.
   automatic exhaustion settlement have focused App coverage; running-window
   verification remains open. Visitor profiles are integrated with per-game
   SQLite saves, including legacy UserDefaults import and recovery; an existing
-  saved profile is no longer overwritten by stale per-Mac settings. Earlier
-  focused App tests (93), Persistence tests (24) and resident-instruction tests
-  (15) passed. The latest full App suite reports 59 issues in 103 tests; an
-  earlier run reported 54, also present in a clean HEAD baseline after a
-  temporary test-compilation compatibility adjustment. Additional current
-  failures remain to investigate; no full-suite pass is claimed.
+  saved profile is no longer overwritten by stale per-Mac settings. The full
+  App suite now passes: 115 tests across 27 suites. The recent regressions for
+  road/square overlap, school stair access, castle portal raycasts, crafting
+  presentation and visitor profiles are covered; running-window validation
+  remains open.
 - 🟡 After reports of gathering flicker, a misleading busy message, English
   text and continued gathering while walking away, code now cancels without
   yield beyond interaction range, preserves saved-action resume on leaving

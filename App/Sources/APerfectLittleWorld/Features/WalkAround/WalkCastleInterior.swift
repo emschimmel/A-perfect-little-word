@@ -121,7 +121,7 @@ final class WalkCastleInteriorSceneView: SCNView {
                 yaw = previousYaw
             } else {
                 position = place == .courtyard
-                    ? SCNVector3(0, 1.58, -2.95) : SCNVector3(0, 1.58, 0.65)
+                    ? SCNVector3(0, 1.58, -2.95) : SCNVector3(0, 1.58, 2.45)
                 yaw = place == .courtyard ? .pi : 0
                 pitch = 0
             }
@@ -365,6 +365,17 @@ struct WalkInteriorBounds {
         z >= minZ - radius && z <= maxZ + radius
     }
 
+    static func isWalkableStairNode(_ node: SCNNode) -> Bool {
+        if node.name == "stair" || node.name == "stairWell" { return true }
+        guard node.name == nil else { return false }
+        var ancestor = node.parent
+        while let current = ancestor {
+            if current.name?.hasPrefix("select:floor:") == true { return true }
+            ancestor = current.parent
+        }
+        return false
+    }
+
     static func obstacles(in root: SCNNode) -> [Self] {
         var result: [Self] = []
         func visit(_ node: SCNNode) {
@@ -372,7 +383,8 @@ struct WalkInteriorBounds {
             if node.geometry != nil, !(node.geometry is SCNText),
                let bounds = node.geometry?.boundingBox {
                 let name = node.name ?? ""
-                if !name.hasPrefix("select:"), name != "mapCamera" {
+                if !name.hasPrefix("select:"), name != "mapCamera",
+                   !isWalkableStairNode(node) {
                     let corners = [bounds.min.x, bounds.max.x].flatMap { x in
                         [bounds.min.y, bounds.max.y].flatMap { y in
                             [bounds.min.z, bounds.max.z].map { z in

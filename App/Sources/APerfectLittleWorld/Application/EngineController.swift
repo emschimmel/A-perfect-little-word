@@ -1145,7 +1145,7 @@ final class EngineController: ObservableObject {
                 // SQLite profile is authoritative and must not be overwritten by
                 // another game's or the machine-global legacy profile.
                 let storedProfile = try nextStore.visitorProfile()
-                if storedProfile == Persistence.VisitorProfile.defaults,
+                if storedProfile == Preferences.newGameVisitorProfile,
                    let legacyProfile = preferences.legacyVisitorProfile(forGameID: id) {
                     try nextStore.saveVisitorProfile(legacyProfile)
                     visitorProfile = legacyProfile

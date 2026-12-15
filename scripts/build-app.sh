@@ -10,10 +10,6 @@ if [ "$#" -gt 1 ]; then
   echo "Usage: $0 [output.app]" >&2
   exit 2
 fi
-if [ -e "$APP" ]; then
-  echo "Refusing to overwrite existing app bundle: $APP" >&2
-  exit 1
-fi
 
 swift build -c release --package-path App
 BIN_DIR="$(swift build -c release --package-path App --show-bin-path)"
@@ -21,10 +17,27 @@ BIN="$BIN_DIR/$EXE"
 RESOURCES="$BIN_DIR/App_APerfectLittleWorld.bundle"
 [ -d "$RESOURCES" ] || { echo "Missing SwiftPM resource bundle: $RESOURCES" >&2; exit 1; }
 
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN" "$APP/Contents/MacOS/$EXE"
-cp -R "$RESOURCES" "$APP/Contents/Resources/App_APerfectLittleWorld.bundle"
-cat > "$APP/Contents/Info.plist" <<PL
+APP_PARENT="$(dirname "$APP")"
+mkdir -p "$APP_PARENT"
+STAGING="$(mktemp -d "$APP.tmp.XXXXXX")"
+STAGED_APP="$STAGING/$NAME.app"
+BACKUP="$STAGING/previous.app"
+
+cleanup() {
+  result=$?
+  trap - EXIT
+  if [ "$result" -ne 0 ] && [ -e "$BACKUP" ] && [ ! -e "$APP" ]; then
+    mv "$BACKUP" "$APP" || echo "Could not restore previous app bundle: $APP" >&2
+  fi
+  rm -rf "$STAGING"
+  return "$result"
+}
+trap cleanup EXIT
+
+mkdir -p "$STAGED_APP/Contents/MacOS" "$STAGED_APP/Contents/Resources"
+cp "$BIN" "$STAGED_APP/Contents/MacOS/$EXE"
+cp -R "$RESOURCES" "$STAGED_APP/Contents/Resources/App_APerfectLittleWorld.bundle"
+cat > "$STAGED_APP/Contents/Info.plist" <<PL
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -41,5 +54,12 @@ cat > "$APP/Contents/Info.plist" <<PL
 </dict>
 </plist>
 PL
-codesign --force --sign - "$APP"
+codesign --force --sign - "$STAGED_APP"
+if [ -e "$APP" ]; then
+  mv "$APP" "$BACKUP"
+fi
+if ! mv "$STAGED_APP" "$APP"; then
+  echo "Could not install new app bundle: $APP" >&2
+  exit 1
+fi
 echo "Built $APP"

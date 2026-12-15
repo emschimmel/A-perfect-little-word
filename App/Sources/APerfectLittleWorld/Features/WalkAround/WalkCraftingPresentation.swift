@@ -23,7 +23,8 @@ final class WalkCraftingPresentation {
             remove()
             return
         }
-        let visitor = bench.convertPosition(camera.worldPosition, from: nil)
+        let cameraPosition = camera.convertPosition(SCNVector3Zero, to: root)
+        let visitor = bench.convertPosition(cameraPosition, from: root)
         let dx = max(bounds.min.x - visitor.x, 0, visitor.x - bounds.max.x)
         let dz = max(bounds.min.z - visitor.z, 0, visitor.z - bounds.max.z)
         guard hypot(dx, dz) <= 1.6 else {

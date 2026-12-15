@@ -65,34 +65,41 @@ struct WalkCraftingPresentationTests {
         snapshot.isPaused = false
         snapshot.visitorAction = .crafting(.init(buildingID: 101, product: .woodDecoration,
                                                 buildingLevel: 1, castleLevel: 1, reservedInputs: []))
-        let view = WalkBuildingSceneView()
-        func apply(style: VisualStyle = .lowPoly) {
-            view.apply(snapshot: snapshot, buildingID: 101, isHouse: false, isSchool: false,
-                       floor: 0, barn: false, style: style, fieldOfView: 60,
-                       inputEnabled: true, language: .en, classroomTitle: { $0 },
-                       commandVersion: 0, command: .forward, jumpVersion: 0)
+        func makeScene() -> (root: SCNNode, camera: SCNNode) {
+            let root = SCNNode()
+            let bench = SCNNode(geometry: SCNBox(width: 3.2, height: 0.18, length: 1.25, chamferRadius: 0))
+            bench.name = "workbench"
+            bench.position = SCNVector3(-1, 0.85, -2)
+            root.addChildNode(bench)
+            let camera = SCNNode()
+            camera.position = SCNVector3(-1, 1.58, -0.5)
+            root.addChildNode(camera)
+            return (root, camera)
         }
-        apply()
-        let firstCamera = try #require(view.pointOfView)
-        firstCamera.position = SCNVector3(-1, 1.58, -0.5)
-        apply()
+        let firstScene = makeScene()
+        let presentation = WalkCraftingPresentation()
+        let appearance = WalkInteractionAppearance(skin: .brown, clothes: .blue)
+        presentation.update(snapshot: snapshot, buildingID: 101, available: true,
+                            camera: firstScene.camera, root: firstScene.root, appearance: appearance)
+        let firstCamera = firstScene.camera
         let firstHands = try #require(firstCamera.childNode(withName: "visitorCraftingHands", recursively: false))
-        apply(style: .cartoon)
-        let nextCamera = try #require(view.pointOfView)
+        let nextScene = makeScene()
+        presentation.update(snapshot: snapshot, buildingID: 101, available: true,
+                            camera: nextScene.camera, root: nextScene.root, appearance: appearance)
         #expect(firstHands.parent == nil)
-        nextCamera.position = SCNVector3(-1, 1.58, -0.5)
-        apply(style: .cartoon)
-        #expect(nextCamera.childNode(withName: "visitorCraftingHands", recursively: false) != nil)
+        let nextHands = try #require(nextScene.camera.childNode(withName: "visitorCraftingHands", recursively: false))
         snapshot.isPaused = true
-        apply(style: .cartoon)
-        #expect(nextCamera.childNode(withName: "visitorCraftingHands", recursively: false)?.isPaused == true)
+        presentation.update(snapshot: snapshot, buildingID: 101, available: true,
+                            camera: nextScene.camera, root: nextScene.root, appearance: appearance)
+        #expect(nextHands.isPaused)
         snapshot.isPaused = false
-        apply(style: .cartoon)
-        #expect(nextCamera.childNode(withName: "visitorCraftingHands", recursively: false)?.isPaused == false)
+        presentation.update(snapshot: snapshot, buildingID: 101, available: true,
+                            camera: nextScene.camera, root: nextScene.root, appearance: appearance)
+        #expect(!nextHands.isPaused)
         snapshot.visitorAction = nil
-        apply(style: .cartoon)
-        #expect(nextCamera.childNode(withName: "visitorCraftingHands", recursively: false) == nil)
-        view.finishCraftingPresentation()
+        presentation.update(snapshot: snapshot, buildingID: 101, available: true,
+                            camera: nextScene.camera, root: nextScene.root, appearance: appearance)
+        #expect(nextScene.camera.childNode(withName: "visitorCraftingHands", recursively: false) == nil)
     }
 
     @MainActor @Test

@@ -50,15 +50,15 @@ struct SceneBuilder {
             let dz = abs(Float(cell.y) - castleZ)
             return hypot(max(0, dx - 0.5), max(0, dz - 0.5)) < 0.85
         }
+        let sidewalkCells = Set(snapshot.roads.filter { !square.contains($0) && !isNearMoat($0) })
         let ordinaryRoads = Set(roadCells.filter { !square.contains($0) && !isNearMoat($0) })
-        roadPavement(root, cells: ordinaryRoads,
+        roadPavement(root, cells: ordinaryRoads, overlappingSquares: square,
                      color: snapshot.season.hasSnowCover ? "#cbd2d3" : "#45494d")
         for cell in snapshot.roads {
             let isSquare = square.contains(cell)
             let color = snapshot.season.hasSnowCover ? (isSquare ? "#d8e1e2" : "#cbd2d3") : (isSquare ? "#b7b0a4" : "#45494d")
             let nearMoat = isNearMoat(cell)
             if !isSquare && !nearMoat {
-                roadSidewalks(root, cell: cell, roads: roadCells)
                 continue
             }
             let tile = nearMoat
@@ -72,6 +72,7 @@ struct SceneBuilder {
                 }
             }
         }
+        roadSidewalks(root, cells: sidewalkCells, roads: roadCells)
         castleMoat(root, x: castleX, z: castleZ)
         castle(root, x: castleX, z: castleZ, light: sunlight)
         // Drawbridge: hinged at the hilltop edge; lowered, its deck top runs
@@ -380,7 +381,8 @@ struct SceneBuilder {
 
     // Merge adjacent cells into non-overlapping rectangles. Unlike overlapping
     // per-cell planes, their shared edges cannot z-fight at a junction.
-    private func roadPavement(_ root: SCNNode, cells: Set<GridPoint>, color: String) {
+    private func roadPavement(_ root: SCNNode, cells: Set<GridPoint>,
+                              overlappingSquares: Set<GridPoint>, color: String) {
         var remaining = cells
         for start in cells.sorted(by: { $0.y == $1.y ? $0.x < $1.x : $0.y < $1.y }) {
             guard remaining.contains(start) else { continue }
@@ -411,69 +413,152 @@ struct SceneBuilder {
                     remaining.remove(point)
                 }
             }
-            let edgeExtension = CGFloat(PedestrianRouteProjection.roadSurfaceWidth - 1)
-            let geometry = SCNPlane(width: CGFloat(endX - start.x + 1) + edgeExtension,
-                                    height: CGFloat(endY - start.y + 1) + edgeExtension)
+            let extensionWidth = CGFloat(PedestrianRouteProjection.roadSurfaceWidth - 1)
+            let extendsLeft = (start.y...endY).contains { y in
+                var square = start
+                square.x = start.x - 1
+                square.y = y
+                return overlappingSquares.contains(square)
+            }
+            let extendsRight = (start.y...endY).contains { y in
+                var square = start
+                square.x = endX + 1
+                square.y = y
+                return overlappingSquares.contains(square)
+            }
+            let extendsBottom = (start.x...endX).contains { x in
+                var square = start
+                square.x = x
+                square.y = start.y - 1
+                return overlappingSquares.contains(square)
+            }
+            let extendsTop = (start.x...endX).contains { x in
+                var square = start
+                square.x = x
+                square.y = endY + 1
+                return overlappingSquares.contains(square)
+            }
+            let minX = CGFloat(start.x) - 0.5 - (extendsLeft ? extensionWidth : 0)
+            let maxX = CGFloat(endX) + 0.5 + (extendsRight ? extensionWidth : 0)
+            let minY = CGFloat(start.y) - 0.5 - (extendsBottom ? extensionWidth : 0)
+            let maxY = CGFloat(endY) + 0.5 + (extendsTop ? extensionWidth : 0)
+            let geometry = SCNPlane(width: maxX - minX, height: maxY - minY)
             geometry.firstMaterial?.diffuse.contents = Palette.color(color)
             geometry.firstMaterial?.isDoubleSided = true
             let node = SCNNode(geometry: geometry)
             node.name = "road"
-            // Expanded road rectangles overlap square and moat tiles. Keep the
-            // road just below their 0.0275 top surface to avoid z-fighting.
-            node.position = SCNVector3(CGFloat(start.x + endX) / 2, 0.0225,
-                                       CGFloat(start.y + endY) / 2)
+            // Roads entering the square tuck underneath its top face.
+            node.position = SCNVector3((minX + maxX) / 2, 0.0225, (minY + maxY) / 2)
             node.eulerAngles.x = -.pi / 2
             root.addChildNode(node)
         }
     }
 
-    private func roadSidewalks(_ root: SCNNode, cell: GridPoint, roads: Set<GridPoint>) {
-        func plane(name: String, width: CGFloat, length: CGFloat, x: CGFloat, z: CGFloat, y: CGFloat, color: String) {
-            let geometry = SCNPlane(width: width, height: length)
+    private func roadSidewalks(_ root: SCNNode, cells: Set<GridPoint>, roads: Set<GridPoint>) {
+        struct Strip {
+            let horizontal: Bool
+            let fixed: CGFloat
+            let start: CGFloat
+            let end: CGFloat
+            let side: Int
+            let cell: GridPoint
+        }
+
+        let width = CGFloat(PedestrianRouteProjection.sidewalkWidth)
+        let offset = CGFloat(PedestrianRouteProjection.sidewalkOffset)
+        let capInset = 0.5 - offset + width / 2
+
+        var strips: [Strip] = []
+        for cell in cells.sorted(by: { $0.y == $1.y ? $0.x < $1.x : $0.y < $1.y }) {
+            func hasRoad(_ dx: Int, _ dz: Int) -> Bool {
+                var point = cell
+                point.x += dx
+                point.y += dz
+                return roads.contains(point)
+            }
+            for (dx, dz) in [(0, -1), (0, 1), (-1, 0), (1, 0)] where !hasRoad(dx, dz) {
+                let horizontal = dz != 0
+                let before = horizontal ? !hasRoad(-1, 0) : !hasRoad(0, -1)
+                let after = horizontal ? !hasRoad(1, 0) : !hasRoad(0, 1)
+                let startInset = before ? capInset : 0
+                let endInset = after ? capInset : 0
+                let center = horizontal ? CGFloat(cell.x) : CGFloat(cell.y)
+                strips.append(Strip(
+                    horizontal: horizontal,
+                    fixed: (horizontal ? CGFloat(cell.y) : CGFloat(cell.x)) +
+                        CGFloat(horizontal ? dz : dx) * offset,
+                    start: center - 0.5 + startInset,
+                    end: center + 0.5 - endInset,
+                    side: horizontal ? dz : dx,
+                    cell: cell
+                ))
+            }
+        }
+
+        let horizontal = strips.filter(\.horizontal)
+        let vertical = strips.filter { !$0.horizontal }
+        let sidewalk = snapshot.season.hasSnowCover ? "#e1e7e5" : "#aaa9a4"
+        let joint = snapshot.season.hasSnowCover ? "#c8d1d0" : "#777b78"
+        let curb = snapshot.season.hasSnowCover ? "#d3dedd" : "#8e918d"
+
+        func addPlane(_ name: String, horizontal: Bool, fixed: CGFloat,
+                      start: CGFloat, end: CGFloat, thickness: CGFloat, y: CGFloat, color: String) {
+            guard end - start > 0.00001 else { return }
+            let geometry = SCNPlane(
+                width: horizontal ? end - start : thickness,
+                height: horizontal ? thickness : end - start
+            )
             geometry.firstMaterial?.diffuse.contents = Palette.color(color)
             geometry.firstMaterial?.isDoubleSided = true
             let node = SCNNode(geometry: geometry)
             node.name = name
-            node.position = SCNVector3(CGFloat(cell.x) + x, y, CGFloat(cell.y) + z)
+            node.position = horizontal
+                ? SCNVector3((start + end) / 2, y, fixed)
+                : SCNVector3(fixed, y, (start + end) / 2)
             node.eulerAngles.x = -.pi / 2
             root.addChildNode(node)
         }
-        let sidewalk = snapshot.season.hasSnowCover ? "#e1e7e5" : "#aaa9a4"
-        let joint = snapshot.season.hasSnowCover ? "#c8d1d0" : "#777b78"
-        let curb = snapshot.season.hasSnowCover ? "#d3dedd" : "#8e918d"
-        func hasRoad(_ dx: Int, _ dz: Int) -> Bool {
-            var point = cell
-            point.x += dx
-            point.y += dz
-            return roads.contains(point)
+
+        for strip in horizontal {
+            var spans = [(strip.start, strip.end)]
+            for corner in vertical where strip.fixed + width / 2 > corner.start &&
+                strip.fixed - width / 2 < corner.end {
+                let cutStart = corner.fixed - width / 2
+                let cutEnd = corner.fixed + width / 2
+                spans = spans.flatMap { start, end -> [(CGFloat, CGFloat)] in
+                    guard cutStart < end, cutEnd > start else { return [(start, end)] }
+                    return [(start, min(end, cutStart)), (max(start, cutEnd), end)]
+                        .filter { $0.1 - $0.0 > 0.00001 }
+                }
+            }
+            for (start, end) in spans {
+                addPlane("sidewalk", horizontal: true, fixed: strip.fixed, start: start, end: end,
+                         thickness: width, y: 0.030, color: sidewalk)
+                let curbPosition = strip.fixed - CGFloat(strip.side) * (width / 2 - 0.006)
+                addPlane("sidewalkCurb", horizontal: true, fixed: curbPosition, start: start, end: end,
+                         thickness: 0.012, y: 0.032, color: curb)
+                for jointOffset in [-0.375, -0.125, 0.125, 0.375] {
+                    let jointX = CGFloat(strip.cell.x) + jointOffset
+                    guard jointX > start + 0.005, jointX < end - 0.005 else { continue }
+                    addPlane("sidewalkJoint", horizontal: false, fixed: jointX,
+                             start: strip.fixed - width / 2, end: strip.fixed + width / 2,
+                             thickness: 0.009, y: 0.031, color: joint)
+                }
+            }
         }
-        for (dx, dz) in [(0, -1), (0, 1), (-1, 0), (1, 0)] {
-            guard !hasRoad(dx, dz) else { continue }
-            let horizontal = dz != 0
-            // Vertical strips own the corners; the horizontal strips stop
-            // against them rather than overlapping on the same depth plane.
-            let width = CGFloat(PedestrianRouteProjection.sidewalkWidth)
-            let offset = CGFloat(PedestrianRouteProjection.sidewalkOffset)
-            let capInset = 0.5 - offset + width / 2
-            let before = horizontal ? !hasRoad(-1, 0) : !hasRoad(0, -1)
-            let after = horizontal ? !hasRoad(1, 0) : !hasRoad(0, 1)
-            let startInset = before ? capInset : 0
-            let endInset = after ? capInset : 0
-            let span = 1 - startInset - endInset
-            let alongOffset = (startInset - endInset) / 2
-            let x = horizontal ? alongOffset : CGFloat(dx) * offset
-            let z = horizontal ? CGFloat(dz) * offset : alongOffset
-            plane(name: "sidewalk", width: horizontal ? span : width, length: horizontal ? width : 1,
-                  x: x, z: z, y: 0.030, color: sidewalk)
-            plane(name: "sidewalkCurb", width: horizontal ? span : 0.012, length: horizontal ? 0.012 : 1,
-                  x: x - (horizontal ? 0 : CGFloat(dx) * (width / 2 - 0.006)),
-                  z: z - (horizontal ? CGFloat(dz) * (width / 2 - 0.006) : 0), y: 0.032, color: curb)
-            for offset in [-0.375, -0.125, 0.125, 0.375] {
-                if abs(offset) > span / 2 - 0.005 { continue }
-                plane(name: "sidewalkJoint", width: horizontal ? 0.009 : width,
-                      length: horizontal ? width : 0.009,
-                      x: horizontal ? offset : x, z: z + (horizontal ? 0 : offset),
-                      y: 0.031, color: joint)
+
+        for strip in vertical {
+            addPlane("sidewalk", horizontal: false, fixed: strip.fixed, start: strip.start, end: strip.end,
+                     thickness: width, y: 0.030, color: sidewalk)
+            let curbPosition = strip.fixed - CGFloat(strip.side) * (width / 2 - 0.006)
+            addPlane("sidewalkCurb", horizontal: false, fixed: curbPosition,
+                     start: strip.start, end: strip.end, thickness: 0.012, y: 0.032, color: curb)
+            for jointOffset in [-0.375, -0.125, 0.125, 0.375] {
+                let jointZ = CGFloat(strip.cell.y) + jointOffset
+                guard jointZ > strip.start + 0.005, jointZ < strip.end - 0.005 else { continue }
+                addPlane("sidewalkJoint", horizontal: true, fixed: jointZ,
+                         start: strip.fixed - width / 2, end: strip.fixed + width / 2,
+                         thickness: 0.009, y: 0.031, color: joint)
             }
         }
     }

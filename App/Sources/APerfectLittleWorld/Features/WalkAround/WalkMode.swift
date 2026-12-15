@@ -9,7 +9,7 @@ enum WalkPerspective: String, CaseIterable {
 }
 
 enum WalkFeatureAvailability {
-    static let thirdPerson = true
+    static let thirdPerson = false
     static let jump = true
 }
 
@@ -107,7 +107,8 @@ final class WalkModeState: ObservableObject {
     }
 
     func jump() {
-        guard WalkFeatureAvailability.jump, isActive else { return }
+        guard WalkFeatureAvailability.jump, isActive,
+              castlePlace == nil, marketID == nil, buildingID == nil else { return }
         jumpVersion += 1
     }
     @Published private(set) var castleRoom: CastleRoom?

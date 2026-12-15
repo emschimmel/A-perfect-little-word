@@ -344,6 +344,7 @@ final class WalkBuildingSceneView: SCNView {
         let focusRequested = lastInputFocusVersion.map { $0 != inputFocusVersion } ?? false
         lastInputFocusVersion = inputFocusVersion
         self.inputEnabled = canWalk
+        let previousCameraPosition = pointOfView?.position
         if !canWalk { heldKeys.stop(); lookDrag.cancel(); finishInteraction(); finishSchoolBell() }
         if interaction.target != nil && (floor != -1 || !snapshot.isPaused || snapshot.isGameOver) {
             finishInteraction()
@@ -432,6 +433,8 @@ final class WalkBuildingSceneView: SCNView {
 
             } else if !firstScene && previousBarn != barn {
                 position = SCNVector3(3.5, 1.58, barn ? 2 : -1.8)
+            } else if !firstScene, seat == nil, let previousCameraPosition {
+                position = SCNVector3(previousCameraPosition.x, 1.58, previousCameraPosition.z)
             }
             // A snapshot refresh can put a newly displayed occupant or object on
             // the visitor. Do not leave them trapped inside its collision bounds.
@@ -699,7 +702,7 @@ final class WalkBuildingSceneView: SCNView {
         func visit(_ node: SCNNode) {
             if node.isHidden || WalkFoliage.isPassThrough(node) { return }
             // The treads are a walkable flight; its posts and rails stay solid.
-            if node.name == "stair" || node.name == "stairWell" || node.renderingOrder == -1 { return }
+            if WalkInteriorBounds.isWalkableStairNode(node) || node.renderingOrder == -1 { return }
             if let geometry = node.geometry, !(geometry is SCNText),
                node.name?.hasPrefix("select:") != true, node.name != "mapCamera" {
                 let bounds = geometry.boundingBox

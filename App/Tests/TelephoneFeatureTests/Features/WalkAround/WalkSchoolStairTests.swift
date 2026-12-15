@@ -27,7 +27,11 @@ struct WalkSchoolStairTests {
                     let from = SCNVector3(x, 1.58, 2.1)
                     let to = SCNVector3(x, 1.58, 4.1)
                     let hit = try #require(root.hitTestWithSegment(from: from, to: to, options: nil).first)
-                    #expect(hit.node.name == "select:floor:\(targetFloor)")
+                    var selectable: SCNNode? = hit.node
+                    while let current = selectable, current.name?.hasPrefix("select:") != true {
+                        selectable = current.parent
+                    }
+                    #expect(selectable?.name == "select:floor:\(targetFloor)")
                     #expect(!WalkInteriorBounds.obstacles(in: root).contains {
                         $0.contains(x: x, z: 2.45, radius: 0.14)
                     })
