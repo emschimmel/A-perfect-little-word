@@ -480,6 +480,7 @@ another.
   The user reports doors and stairs still fail after their relocation to the
   walls. Castle stairs now have reachable click targets aligned with the
   flights; a courtyard-to-dungeon click was exercised in a SceneKit view.
+  The user now confirms doors and stairs work but reports missing signs.
   The drawbridge is still reported broken; all room links, physical traversal,
   wall opacity and carriage clearance remain unverified in the running app.
 - [ ] 🟡 Enter houses and navigate their available floors, doors and rooms;
@@ -498,7 +499,10 @@ another.
   rejected solely by the short reach; portal reach now matches the existing
   1.6-unit interior interaction reach while retaining foremost-hit occlusion.
   House and school exit clicks at that distance now dispatch in the probe;
-  all door and stair routes still need running-app verification.
+  the user confirms doors and stairs work, but their signs disappeared.
+  Walk-only door signs now face the room and stair arrows face the approach;
+  signs on hidden doors remain visible. Check their appearance and all routes
+  in the running app.
 - [ ] 🟡 Enter school and navigate classrooms, floors and exits; first-person
   floors and the schoolyard are connected. Ground-floor doors now align with
   openings in the cutaway wall. Focused `WalkSchoolStairTests` pass across all
@@ -614,8 +618,15 @@ another.
   quantities in the running app.
 - [ ] 🟡 Give selected items immediately with the Give button, in person and by
   telephone (D-618). The conversation stays open for additional gifts; successful
-  transfers are saved and the resident thanks the visitor. Pending work orders
-  still apply on closing. Verify repeated gifts and failures in the running app.
+  transfers are saved and each thank-you is kept in the conversation transcript.
+  After the greeting the resident requests one random item their household
+  lacks and the visitor carries (D-619); unknown legacy product stock is not
+  treated as absent. Pending work orders still apply on closing. Verify
+  repeated gifts, requests and failures in the running app.
+- [ ] 🟡 Offer three random unused follow-up lines in each conversation,
+  with paired translated replies or a configured local-model reply (D-620).
+  The five-exchange limit remains; verify selection, repetition, languages,
+  local-model fallback and telephone/in-person layouts in the running app.
 - [ ] 🟡 Protect a purchase against a changed or sold-out offer and prevent
   negative stock, overflow, duplicate items or lost money.
 - [ ] 🟡 Connect clicking a reachable stand to its purchase interface; show
@@ -685,13 +696,14 @@ another.
   road/square overlap, school stair access, castle portal raycasts, crafting
   presentation and visitor profiles are covered; running-window validation
   remains open.
-- 🔴 The user reports that gathering still closes almost immediately, produces
+- 🟡 The user reported that gathering closed almost immediately, produced
   nothing in the backpack and leaves an action active that blocks another
   interaction, even while standing still. A button can explicitly cancel a
   suspended saved gathering action when another action is blocked; this is a
-  recovery control, not a fix for the reported premature closure. A standalone
-  scene and controller completed gathering, but the integrated cause and
-  running-app fix are not yet verified.
+  recovery control. The live SwiftUI host reproduced a stale interaction
+  identity; a stable reference now retains it across updates. A paused host
+  probe completed the action and added ten items. Running-app acceptance,
+  including running time, cancellation and saved-action resume, remains open.
   Earlier, after reports of gathering flicker, a misleading busy message, English
   text and continued gathering while walking away, code now cancels without
   yield beyond interaction range, preserves saved-action resume on leaving

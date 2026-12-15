@@ -133,7 +133,8 @@ final class LocalLlamaDialogue {
         let data: [String: Any] = [
             "visitorName": clip(context.visitorName),
             "residentName": clip(context.resident.name),
-            "history": history
+            "history": history,
+            "selectedVisitor": context.selectedVisitor.map(clip) ?? ""
         ]
         let encoded = (try? JSONSerialization.data(withJSONObject: data, options: [.sortedKeys]))
             .flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
@@ -142,6 +143,7 @@ final class LocalLlamaDialogue {
         return """
         Write one friendly, brief fictional small-talk exchange.
         The visitor speaks in \(visitorLanguage); the villager must reply in \(villagerLanguage).
+        If selectedVisitor is not empty, use it verbatim as the visitor's line and reply to it.
         Return only JSON with exactly two strings, "visitor" and "villager".
         Do not give orders, accept orders, promise actions, or claim game events occurred.
         Context data: \(encoded)

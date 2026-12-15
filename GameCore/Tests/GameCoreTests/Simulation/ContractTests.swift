@@ -4,7 +4,46 @@ import Testing
 
 @Suite struct ContractTests {
     @Test func mockSnapshotHasCurrentSchemaVersion() {
-        #expect(MockWorldSnapshot.make().schemaVersion == 33)
+        #expect(MockWorldSnapshot.make().schemaVersion == 35)
+    }
+
+    @Test func householdMissingKindsReflectKnownStock() throws {
+        var world = World(seed: 42)
+        world.houses[0].food = 1
+        world.houses[0].wood = 0
+        world.houses[0].bricks = 1
+        world.houses[0].tools = [.shovel]
+        world.houses[0].farmItems = [.fence]
+        world.houses[0].goods = 1
+        world.houses[0].identifiedGoods = [.init(product: .furniture, quantity: 1)]
+        let house = try #require(world.snapshot().houses.first { $0.id == world.houses[0].id })
+        let missing = try #require(house.missingVisitorItemKinds)
+        #expect(missing.contains(.wood))
+        #expect(!missing.contains(.food))
+        #expect(!missing.contains(.bricks))
+        #expect(!missing.contains(.shovel))
+        #expect(!missing.contains(.fence))
+        #expect(!missing.contains(.furniture))
+        #expect(missing.contains(.woodDecoration))
+
+        world.houses[0].goods = 2
+        let uncertain = try #require(world.snapshot().houses.first { $0.id == world.houses[0].id }?.missingVisitorItemKinds)
+        #expect(!uncertain.contains(.woodDecoration))
+        #expect(uncertain.contains(.wood))
+    }
+
+    @Test func missingHouseholdKindsAreRequiredInV35() throws {
+        var object = try #require(
+            JSONSerialization.jsonObject(with: JSONEncoder().encode(MockWorldSnapshot.make())) as? [String: Any])
+        var houses = try #require(object["houses"] as? [[String: Any]])
+        for i in houses.indices { houses[i].removeValue(forKey: "missingVisitorItemKinds") }
+        object["houses"] = houses
+        #expect(throws: DecodingError.self) {
+            try JSONDecoder().decode(WorldSnapshot.self, from: JSONSerialization.data(withJSONObject: object))
+        }
+        object["schemaVersion"] = 34
+        let legacy = try JSONDecoder().decode(WorldSnapshot.self, from: JSONSerialization.data(withJSONObject: object))
+        #expect(legacy.houses.allSatisfy { $0.missingVisitorItemKinds == nil })
     }
 
     @Test(arguments: [30, 31])
@@ -87,7 +126,7 @@ import Testing
         var restored = try JSONDecoder().decode(World.self, from: saved)
         #expect(restored.people[index].pregnancyDueDay == world.people[index].pregnancyDueDay)
         let snapshot = restored.snapshot()
-        #expect(snapshot.schemaVersion == 33)
+        #expect(snapshot.schemaVersion == 35)
         let pregnantHouse = try #require(snapshot.houses.first { $0.id == restored.people[index].homeID })
         #expect(pregnantHouse.birthConsideration?.reservedSlots == nil)
         #expect(pregnantHouse.birthConsideration?.eligibleWomen == nil)

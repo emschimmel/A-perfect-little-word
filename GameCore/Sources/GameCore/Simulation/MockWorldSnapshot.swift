@@ -2,7 +2,7 @@
 //  MockWorldSnapshot.swift
 //  GameCore
 //
-// Mock snapshot for contract schemaVersion 34; illustrative village data.
+// Mock snapshot for contract schemaVersion 35; illustrative village data.
 //
 
 import Foundation
@@ -41,14 +41,16 @@ public enum MockWorldSnapshot {
                       catNames: ["Mimi"], catCount: 1, occupiedDays: 0, emptyDays: nil,
                       collectedToday: [ResourceAmount(resource: .wood, amount: 10)],
                       birthConsideration: BirthConsideration(freeSlots: 0, adultWomen: 1, hasAdultMale: true, children: 0, foodAvailable: 30, foodRequired: 25, riskEffect: 0,
-                          scenarios: [BirthConsiderationScenario(strictness: .friendly, blockers: [.noSpace], chance: nil)])),
+                          scenarios: [BirthConsiderationScenario(strictness: .friendly, blockers: [.noSpace], chance: nil)]),
+                      missingVisitorItemKinds: VisitorItemKind.allCases.filter { $0 != .wood && $0 != .food }),
             HouseView(id: 2, name: "Huis Berk", level: 1, capacity: 2, residentIDs: [3, 4],
                       residentNames: ["Mo", "Lina"], householdBudget: 90,
                       inventory: [ResourceAmount(resource: .wood, amount: 10), ResourceAmount(resource: .food, amount: 30)],
                       taxPerDay: 0, isStarving: false, riskLevel: 0, effectiveRisk: 0, position: StarterLayout.houses[1], appearance: wall,
                       catNames: [], catCount: 0, occupiedDays: 0, emptyDays: nil, collectedToday: [],
                       birthConsideration: BirthConsideration(freeSlots: 0, adultWomen: 0, hasAdultMale: true, children: 1, foodAvailable: 30, foodRequired: 20, riskEffect: 0,
-                          scenarios: [BirthConsiderationScenario(strictness: .friendly, blockers: [.noAdultWoman, .noSpace], chance: nil)])),
+                          scenarios: [BirthConsiderationScenario(strictness: .friendly, blockers: [.noAdultWoman, .noSpace], chance: nil)]),
+                      missingVisitorItemKinds: VisitorItemKind.allCases.filter { $0 != .wood && $0 != .food }),
         ]
 
         let buildings = [
@@ -91,7 +93,7 @@ public enum MockWorldSnapshot {
             appearance: wall, carriagePosition: StarterLayout.main)
 
         return WorldSnapshot(
-            schemaVersion: 34, villageName: "Wobbleton", queenGoodMood: true, immigrationEnabled: false,
+            schemaVersion: 35, villageName: "Wobbleton", queenGoodMood: true, immigrationEnabled: false,
             generalRiskLevel: 0, day: 1, dayProgress: 10.0 / 24, isPaused: false, speed: 1,
             season: SeasonView(season: .summer, dayInSeason: 1, weather: .sunny, temperatureCelsius: 20,
                                slipChance: 0, hasSnowCover: false, isPondFrozen: false, hasFallenLeaves: false,

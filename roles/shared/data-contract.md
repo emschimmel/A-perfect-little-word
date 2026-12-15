@@ -1,8 +1,15 @@
 # Engine ↔ UI Data Contract
 
-**Version 34 — active.** Owner: simulation developer. Consumers: front-end
+**Version 35 — active.** Owner: simulation developer. Consumers: front-end
 and persistence. Changes are announced, never made silently; update this file
 and bump the version first.
+
+**v35 change (D-619):** `HouseView.missingVisitorItemKinds` lists, in
+`VisitorItemKind.allCases` order, kinds definitely absent from household stock.
+It is required on v35 snapshots and nil on older snapshots. When legacy goods
+lack product identities, specific unidentifiable goods are not claimed missing.
+The field is derived, requires no save migration, and does not include items
+still carried by residents. The UI intersects it with the visitor's backpack.
 
 **Visitor commerce quantity implementation note:** The existing purchase and
 gift APIs also accept a quantity or a list of item IDs. Each request applies
@@ -559,6 +566,7 @@ public struct HouseView: Codable, Identifiable, Hashable, Sendable {
     public var residentNames: [String]  // same order as residentIDs
     public var householdBudget: Int     // coins
     public var inventory: [ResourceAmount] // storage capacity is infinite (D-47)
+    public var missingVisitorItemKinds: [VisitorItemKind]? // v35; nil = legacy unknown
     public var taxPerDay: Int
     public var isStarving: Bool         // at least one living resident has missed a meal
     public var birthConsideration: BirthConsideration? // v24; nil = legacy unknown
@@ -646,7 +654,7 @@ public struct GameEventView: Codable, Identifiable, Hashable, Sendable {
 
 ```swift
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 34 for newly produced snapshots
+    public var schemaVersion: Int       // == 35 for newly produced snapshots
     public var queenGoodMood: Bool?     // nil only for legacy snapshots
     public var roads: [GridPoint]        // includes square; sorted y then x
     public var squareCells: [GridPoint] // subset of roads; sorted y then x

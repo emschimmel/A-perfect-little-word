@@ -900,6 +900,7 @@ public struct World: Codable, Sendable {
                 birthConsideration: birthConsideration(for: house))
             view.immigrantLanguage = activeImmigrantLanguage(house.immigrantLanguage,
                                                               arrivalDay: house.immigrationDay)
+            view.missingVisitorItemKinds = house.missingVisitorItemKinds
             return view
         }.sorted { $0.name == $1.name ? $0.id < $1.id : $0.name < $1.name }
         var workerViews: [WorkerView] = []
@@ -1056,7 +1057,7 @@ public struct World: Codable, Sendable {
             carriageRoute: carriageJourney.map { Array($0.points[max(0, $0.next - 1)...]) },
             carriageRouteProgress: carriageJourney == nil ? nil : carriageRouteTiming.progress,
             carriageRouteStepMinutes: carriageJourney == nil ? nil : carriageRouteTiming.steps)
-        return WorldSnapshot(schemaVersion: 34, villageName: villageName, queenGoodMood: queenGoodMood,
+        return WorldSnapshot(schemaVersion: 35, villageName: villageName, queenGoodMood: queenGoodMood,
             immigrationEnabled: immigrationNextArrivalDay != nil, generalRiskLevel: generalRiskLevel ?? 0, day: day,
             dayProgress: Double(minute) / Double(Balance.minutesPerDay), isPaused: false, speed: 1,
             season: seasonView, roads: StarterLayout.sorted(Set(roads)), squareCells: StarterLayout.sorted(Set(squareCells)), workers: workerViews, houses: houseViewsWithDailyData, buildings: buildingViews,

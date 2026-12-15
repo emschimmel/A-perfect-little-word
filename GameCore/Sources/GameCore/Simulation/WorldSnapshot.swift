@@ -2,7 +2,7 @@
 //  WorldSnapshot.swift
 //  GameCore
 //
-// Engine <-> UI data contract, schemaVersion 34 (roles/shared/data-contract.md).
+// Engine <-> UI data contract, schemaVersion 35 (roles/shared/data-contract.md).
 //
 
 import Foundation
@@ -211,6 +211,8 @@ public struct HouseView: Codable, Identifiable, Hashable, Sendable {
     public var birthConsideration: BirthConsideration? = nil
     /// Active immigrant household language; nil outside its first 180 days.
     public var immigrantLanguage: String? = nil
+    /// Kinds definitely absent from household stock; nil in snapshots before v35.
+    public var missingVisitorItemKinds: [VisitorItemKind]? = nil
 }
 
 public struct BuildingView: Codable, Identifiable, Hashable, Sendable {
@@ -463,7 +465,7 @@ public struct EventPage: Codable, Sendable {
 // MARK: - Snapshot
 
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 34; the incomplete v25 pregnancy fields remain unknown
+    public var schemaVersion: Int       // == 35; the incomplete v25 pregnancy fields remain unknown
     public var villageName: String?
     public var queenGoodMood: Bool?
     public var immigrationEnabled: Bool
@@ -522,6 +524,10 @@ extension WorldSnapshot {
                 debugDescription: "v25 workers require isPregnant")
         }
         houses = try container.decode([HouseView].self, forKey: .houses)
+        if schemaVersion >= 35 && houses.contains(where: { $0.missingVisitorItemKinds == nil }) {
+            throw DecodingError.dataCorruptedError(forKey: .houses, in: container,
+                debugDescription: "v35 houses require missingVisitorItemKinds")
+        }
         if schemaVersion >= 24 && houses.contains(where: { $0.birthConsideration == nil }) {
             throw DecodingError.dataCorruptedError(forKey: .houses, in: container,
                 debugDescription: "v24 houses require birthConsideration")

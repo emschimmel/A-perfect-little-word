@@ -1,5 +1,5 @@
 /// A purchased unit has an ID allocated from the world's existing ID stream.
-public enum VisitorItemKind: String, Codable, Equatable, Sendable, CaseIterable {
+public enum VisitorItemKind: String, Codable, Hashable, Sendable, CaseIterable {
     case food, wood, iron, stone, bricks, nails, shovel, pencil, pickaxe, gun
     case fence, grindingStone, furniture, woodDecoration, ironDecoration, stoneDecoration
 }
@@ -7,6 +7,34 @@ public enum VisitorItemKind: String, Codable, Equatable, Sendable, CaseIterable 
 public struct VisitorItem: Codable, Equatable, Sendable, Identifiable {
     public let id: ID
     public let kind: VisitorItemKind
+}
+
+extension World.House {
+    /// Unknown legacy goods cannot establish that a specific product is absent.
+    var missingVisitorItemKinds: [VisitorItemKind] {
+        let identified = identifiedGoods ?? []
+        var unclassifiedGoods = max(0, goods)
+        for item in identified where item.quantity > 0 {
+            unclassifiedGoods -= min(unclassifiedGoods, item.quantity)
+        }
+        return VisitorItemKind.allCases.filter { kind in
+            switch kind {
+            case .food: return food == 0
+            case .wood: return wood == 0
+            case .iron: return iron == 0
+            case .stone: return stone == 0
+            case .bricks: return bricks == 0
+            case .nails: return nails == 0
+            case .shovel, .pencil, .pickaxe, .gun:
+                return !tools.contains { $0.rawValue == kind.rawValue }
+            case .fence, .grindingStone:
+                return !(farmItems ?? []).contains { $0.rawValue == kind.rawValue }
+            case .furniture, .woodDecoration, .ironDecoration, .stoneDecoration:
+                return unclassifiedGoods == 0 &&
+                    !identified.contains { $0.product.rawValue == kind.rawValue && $0.quantity > 0 }
+            }
+        }
+    }
 }
 
 public struct VisitorMarketOffer: Equatable, Sendable {

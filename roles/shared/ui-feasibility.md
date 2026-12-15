@@ -14,6 +14,13 @@ games, exact mid-day save and restoration, or save management. These now belong
 to the app/controller and persistence interfaces; see the build plan for
 current verification status.
 
+## Contract v35 (household requests)
+
+The engine identifies known-absent visitor item kinds per household. The
+conversation intersects those with the backpack and can display a request in
+the resident's language. Unknown legacy product identities are not guessed.
+Running-window verification remains open.
+
 ## Contract v34 (building and school instructions)
 
 Construction options include a project ID, name, building type and grid

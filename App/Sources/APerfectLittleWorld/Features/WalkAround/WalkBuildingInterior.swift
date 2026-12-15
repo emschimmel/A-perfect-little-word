@@ -389,6 +389,7 @@ final class WalkBuildingSceneView: SCNView {
             let indoors = (isHouse || isSchool) ? floor >= 0 :
                 (type != .farmPlants && (type != .farmAnimals || barn))
             if indoors {
+                orientDoorSignsForWalking(in: newScene.rootNode)
                 let doorwayCenters: [Float]
                 if isHouse || isSchool {
                     let floors = BuildingInteriorBuilder(snapshot: snapshot, id: buildingID,
@@ -640,6 +641,12 @@ final class WalkBuildingSceneView: SCNView {
             let isFieldShedDoor = portalName == "select:exit" &&
                 interactionSnapshot?.buildings.first(where: { $0.id == context.buildingID })?.type == .farmPlants
             if (isFarmGate || isBarnReturnDoor || isFieldShedDoor) && !portal.isHidden {
+                if let sign = portal.childNode(withName: "doorSign", recursively: false) {
+                    let transform = root.convertTransform(sign.transform, from: portal)
+                    sign.removeFromParentNode()
+                    root.addChildNode(sign)
+                    sign.transform = transform
+                }
                 portal.isHidden = true
                 changed = true
                 continue
@@ -736,6 +743,10 @@ final class WalkBuildingSceneView: SCNView {
             // In the cutaway the approach is reversed. Put the low end of an
             // upward flight at the hallway, without changing the popup scene.
             for step in group.childNodes where step.name == "stair" { step.position.z = -step.position.z }
+            if let direction = group.childNode(withName: "stairDirection", recursively: false) {
+                direction.position = SCNVector3(0.2, 1.3, -1.05)
+                direction.eulerAngles.y = .pi
+            }
             if let target = group.childNodes.first(where: { $0.geometry is SCNPlane }),
                let plane = target.geometry as? SCNPlane {
                 plane.height = 2.8
@@ -744,6 +755,14 @@ final class WalkBuildingSceneView: SCNView {
                     outline.removeFromParentNode()
                 }
             }
+        }
+    }
+
+    private func orientDoorSignsForWalking(in root: SCNNode) {
+        for portal in root.childNodes where portal.name?.hasPrefix("select:") == true && portal.position.z > 3 {
+            guard let sign = portal.childNode(withName: "doorSign", recursively: false) else { continue }
+            sign.position.z = -0.2
+            sign.eulerAngles.y = .pi
         }
     }
 

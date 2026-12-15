@@ -90,6 +90,7 @@ struct WalkAroundConversationBackend {
     var capabilities = Capabilities()
     /// Real, currently selectable items. Reading inventory does not transfer it.
     var giftItems: @MainActor () -> [VisitorItem] = { [] }
+    var missingHouseholdItems: @MainActor (ID) -> [VisitorItemKind] = { _ in [] }
     var give: @MainActor (ID, [ID]) -> Result<Void, WalkCommerceFailure> = {
         _, _ in .failure(.unavailable)
     }
@@ -114,6 +115,7 @@ struct WalkAroundDialogueContext {
     let language: Preferences.Language
     let replyLanguage: Preferences.Language
     let previousExchanges: [WalkAroundDialogue.Exchange]
+    var selectedVisitor: String? = nil
 }
 
 typealias WalkAroundDialogueProvider =
@@ -143,16 +145,19 @@ final class WalkAroundConversationSession: ObservableObject {
     let onFinished: (WalkAroundConversationBackend.FinishResult) -> Void
     private let close: () -> Void
     private let examples: [WalkAroundDialogue.Exchange]
+    private let allSuggestions: [WalkAroundDialogue.Suggestion]
     private static var previousExampleIndex: Int?
 
     @Published private(set) var phase: Phase = .ready
     @Published private(set) var exchanges: [WalkAroundDialogue.Exchange] = []
     @Published private(set) var transcript: [TranscriptEntry] = []
+    @Published private(set) var suggestions: [WalkAroundDialogue.Suggestion] = []
     @Published private(set) var loading = false
     @Published var order: WalkAroundConversationBackend.Order?
     @Published private(set) var result: WalkAroundConversationBackend.FinishResult?
     private var generationTask: Task<Void, Never>?
-    private var exampleStart: Int?
+    private var usedSuggestionIDs: Set<Int> = []
+    private var providerAvailable = true
     private var isClosed = false
     private var isBeginning = false
     private var didBegin = false
@@ -179,6 +184,7 @@ final class WalkAroundConversationSession: ObservableObject {
         Self.previousExampleIndex = index
         examples = WalkAroundDialogue.exchanges(at: index, visitorLanguage: language,
                                                  villagerLanguage: replyLanguage) ?? []
+        allSuggestions = WalkAroundDialogue.suggestions(visitorLanguage: language, villagerLanguage: replyLanguage)
     }
 
     func begin() {
@@ -203,23 +209,35 @@ final class WalkAroundConversationSession: ObservableObject {
         phase = .active
     }
 
-    func requestNext() {
+    func requestNext(_ selection: WalkAroundDialogue.Suggestion? = nil) {
         guard phase == .active, !loading else { return }
+        let selected: WalkAroundDialogue.Suggestion?
+        if exchanges.isEmpty {
+            guard selection == nil else { return }
+            selected = nil
+        } else {
+            guard let selection, let current = suggestions.first(where: { $0.id == selection.id }),
+                  !usedSuggestionIDs.contains(current.id) else { return }
+            selected = current
+            usedSuggestionIDs.insert(current.id)
+            suggestions = []
+        }
         loading = true
-        generationTask = Task { await next() }
+        generationTask = Task { await next(selected) }
     }
 
-    private func next() async {
+    private func next(_ selection: WalkAroundDialogue.Suggestion?) async {
         guard phase == .active, !Task.isCancelled,
               let resident, exchanges.count < 5 else { return }
         let context = WalkAroundDialogueContext(resident: resident, visitorName: visitorName,
                                                 language: language, replyLanguage: replyLanguage,
-                                                previousExchanges: exchanges)
+                                                previousExchanges: exchanges,
+                                                selectedVisitor: selection?.exchange.visitor)
         let generated: WalkAroundDialogue.Exchange?
         // The curated bilingual exchanges guarantee D-589's reply language.
         // Mixing a generated question with an unrelated translated answer is
         // incoherent, and a model's language cannot be verified from its text.
-        if exampleStart == nil, resident.conversationLanguage == nil, let provider {
+        if providerAvailable, resident.conversationLanguage == nil, let provider {
             generated = try? await provider(context)
         } else {
             generated = nil
@@ -228,21 +246,36 @@ final class WalkAroundConversationSession: ObservableObject {
         guard phase == .active, !Task.isCancelled else { return }
         let exchange: WalkAroundDialogue.Exchange?
         if let generated {
-            exchange = generated
+            exchange = selection.map { .init(visitor: $0.exchange.visitor, villager: generated.villager) } ?? generated
         } else {
             // Once generation fails, do not repeat a potentially 30-second
-            // failure on every click. Start a coherent example conversation.
-            if exampleStart == nil { exampleStart = exchanges.count }
-            let index = exchanges.count - (exampleStart ?? 0)
-            exchange = examples.indices.contains(index) ? examples[index] : nil
+            // failure on every click. Use the paired example response.
+            providerAvailable = false
+            exchange = selection?.exchange ?? examples.first
         }
         if let exchange {
             exchanges.append(exchange)
             transcript.append(.exchange(exchange))
+            if exchanges.count == 1 {
+                let available = Set(backend.giftItems().map(\.kind))
+                let candidates = backend.missingHouseholdItems(resident.id).filter { available.contains($0) }
+                if let kind = candidates.randomElement() {
+                    transcript.append(.residentMessage(AppLocalization.format(
+                        "walk.gift.request", language: replyLanguage, resident.name,
+                        WalkCommerceText.item(kind, language: replyLanguage))))
+                }
+            }
         }
         loading = false
         generationTask = nil
-        if exchanges.count == 5 { finish() }
+        if exchanges.count == 5 {
+            finish()
+        } else {
+            let usedLines = Set(exchanges.map(\.visitor))
+            suggestions = Array(allSuggestions.filter {
+                !usedSuggestionIDs.contains($0.id) && !usedLines.contains($0.exchange.visitor)
+            }.shuffled().prefix(3))
+        }
     }
 
     func recordGiftThanks() {
@@ -347,7 +380,7 @@ struct WalkAroundConversationView: View {
         .onAppear {
             onSessionAppear(session)
             session.begin()
-            // The first "Verder praten" is already done when the conversation opens.
+            // The greeting is already exchanged when the conversation opens.
             if session.phase == .active, session.exchanges.isEmpty { session.requestNext() }
         }
         .onChange(of: session.transcript.count) { _, _ in startSpeaking() }
@@ -407,15 +440,20 @@ struct WalkAroundConversationView: View {
                 .font(.caption).foregroundStyle(.secondary)
             Spacer(minLength: 0)
             if session.phase == .active {
-                HStack {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(session.suggestions) { suggestion in
+                        Button {
+                            session.requestNext(suggestion)
+                        } label: {
+                            Text(suggestion.exchange.visitor)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .disabled(session.loading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                     Button(WalkAroundDialogue.byeLabel(language: session.language)) {
                         session.finish()
                     }
-                    Spacer()
-                    Button(text("Verder praten")) {
-                        session.requestNext()
-                    }
-                    .disabled(session.loading)
                 }
             } else {
                 finishSummary

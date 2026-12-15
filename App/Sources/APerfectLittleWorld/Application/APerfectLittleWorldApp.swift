@@ -134,8 +134,6 @@ private enum GameStoreRoot {
     }
 }
 
-@MainActor var temporaryGatherProbe: ((WalkModeState, @escaping (GatherableView) -> WalkGatheringSession?) -> Void)?
-
 @MainActor private final class WalkGatheringState: ObservableObject {
     @Published var id: UUID?
 }
@@ -332,7 +330,6 @@ struct ContentView: View {
             }
         }
         .onAppear {
-            temporaryGatherProbe?(walk, beginWalkGathering)
             if !controller.isMock && controller.activeGameID == nil {
                 controller.beginGameSelection(); showGames = true; controller.refreshGames()
             }
@@ -1491,6 +1488,13 @@ struct ContentView: View {
                 guard generation == controller.gameGeneration, walk.isActive,
                       controller.visitorCommerceAvailable else { return [] }
                 return controller.visitorInventory ?? []
+            },
+            missingHouseholdItems: { id in
+                guard generation == controller.gameGeneration, walkConversationResidentID == id,
+                      let resident = controller.snapshot.workers.first(where: { $0.id == id && !$0.isDead }),
+                      let homeID = resident.homeID,
+                      let home = controller.snapshot.houses.first(where: { $0.id == homeID }) else { return [] }
+                return home.missingVisitorItemKinds ?? []
             },
             give: { id, itemIDs in
                 let activeResident: () -> ID? = {

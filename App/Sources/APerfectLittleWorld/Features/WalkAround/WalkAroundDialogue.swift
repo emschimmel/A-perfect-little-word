@@ -6,6 +6,20 @@ enum WalkAroundDialogue {
         let villager: String
     }
 
+    struct Suggestion: Identifiable {
+        let id: Int
+        let exchange: Exchange
+    }
+
+    static func suggestions(visitorLanguage: Preferences.Language,
+                            villagerLanguage: Preferences.Language) -> [Suggestion] {
+        (1...10).map { index in
+            Suggestion(id: index, exchange: Exchange(
+                visitor: AppLocalization.string("walk.chat.\(index).question", language: visitorLanguage),
+                villager: AppLocalization.string("walk.chat.\(index).reply", language: villagerLanguage)))
+        }
+    }
+
     private struct LocalizedText {
         let dutch: String
         let english: String
