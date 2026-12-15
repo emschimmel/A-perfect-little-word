@@ -530,10 +530,8 @@ struct ContentView: View {
                             }
                         }.padding(10)
                     }
-                    .overlay(alignment: .topLeading) {
+                    .overlay(alignment: .center) {
                         if walk.isActive, case .gathering(let action) = snapshot.visitorAction {
-                            let duration = max(1, Balance.visitorGatheringDurationMilliseconds)
-                            let remaining = min(duration, max(0, action.remainingMilliseconds))
                             let titleKey: String = {
                                 switch action.kind {
                                 case .tree: "gatheringWood"
@@ -543,26 +541,12 @@ struct ContentView: View {
                                 case .wildAnimal: "gatheringWood"
                                 }
                             }()
-                            VStack(alignment: .leading, spacing: 6) {
-                                HStack(spacing: 8) {
-                                    Image(systemName: "hand.raised.fill")
-                                    Text(AppLocalization.string(titleKey, language: preferences.language))
-                                    Text("\((remaining + 999) / 1_000) s")
-                                        .monospacedDigit()
-                                }
-                                ProgressView(value: Double(duration - remaining),
-                                             total: Double(duration))
-                                    .animation(.linear(duration: 0.25),
-                                               value: action.remainingMilliseconds)
-                                Button(AppLocalization.string("Verzamelen stoppen",
-                                                             language: preferences.language)) {
-                                    cancelWalkGathering()
-                                }
-                                    .help(AppLocalization.string("Stop verzamelen zonder opbrengst",
-                                                                 language: preferences.language))
-                            }
-                            .padding(10)
-                            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+                            WalkGatheringProgressView(
+                                title: AppLocalization.string(titleKey, language: preferences.language),
+                                remainingMilliseconds: action.remainingMilliseconds,
+                                durationMilliseconds: Balance.visitorGatheringDurationMilliseconds
+                            )
+                            .id(action.objectID)
                         }
                     }
                 if let id = followWorkerID {
@@ -1426,7 +1410,7 @@ struct ContentView: View {
                              "There are no adults to call."))
             } else {
                 List(adults) { worker in
-                    Button(worker.name) {
+                    Button {
                         guard telephoneCall?.canCall(worker.id, in: controller.snapshot,
                                                      generation: controller.gameGeneration) == true else {
                             choosingTelephoneResident = false
@@ -1440,8 +1424,15 @@ struct ContentView: View {
                         walkResidentSource = .telephone(call)
                         walkResidentSceneIsCurrent = nil
                         walkResidentID = worker.id
+                    } label: {
+                        Label(worker.name,
+                              systemImage: worker.sex == .male ? "person.fill" : "person.crop.circle.fill")
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
+                    .buttonStyle(.plain)
                 }
+                .listStyle(.plain)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             Button(mapText("Sluit", "Close")) {
                 choosingTelephoneResident = false

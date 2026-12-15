@@ -18,6 +18,10 @@ struct SceneBuilder {
         let sunlight = Palette.configureLighting(scene: scene, snapshot: snapshot, style: style)
         let castleX = Float(snapshot.castle.position.x), castleZ = Float(snapshot.castle.position.y)
         let ground = Palette.ground(snapshot.season)
+        let pondX = castleX - 12
+        let pondZ = castleZ + 12
+        let pondOpeningRadiusX: Float = 3.2
+        let pondOpeningRadiusZ: Float = 1.8
         let radius: Float = 0.92
         let extent: Float = 1500
         for (width, depth, x, z): (Float, Float, Float, Float) in [
@@ -26,7 +30,17 @@ struct SceneBuilder {
             (radius * 2, extent - radius, castleX, castleZ - (extent + radius) / 2),
             (radius * 2, extent - radius, castleX, castleZ + (extent + radius) / 2)
         ] {
-            box(root, CGFloat(width), 0.1, CGFloat(depth), x, -0.07, z, ground).name = "ground"
+            let minX = x - width / 2, maxX = x + width / 2
+            let minZ = z - depth / 2, maxZ = z + depth / 2
+            if minX < pondX - pondOpeningRadiusX, maxX > pondX + pondOpeningRadiusX,
+               minZ < pondZ - pondOpeningRadiusZ, maxZ > pondZ + pondOpeningRadiusZ {
+                groundAroundPond(root, minX: minX, maxX: maxX, minZ: minZ, maxZ: maxZ,
+                                 pondX: pondX, pondZ: pondZ,
+                                 radiusX: pondOpeningRadiusX, radiusZ: pondOpeningRadiusZ,
+                                 color: ground)
+            } else {
+                box(root, CGFloat(width), 0.1, CGFloat(depth), x, -0.07, z, ground).name = "ground"
+            }
         }
         box(root, CGFloat(radius * 2), 0.1, CGFloat(radius * 2), castleX, -0.10, castleZ, ground).name = "moatGround"
         let square = Set(snapshot.squareCells)
@@ -83,28 +97,26 @@ struct SceneBuilder {
         // Keep this decorative pond anchored to the fixed castle position.
         // Gatherable replenishment and later village growth must not move it;
         // it remains presentation-only geometry, with no gameplay obstacle.
-        let pondX = castleX - 12
-        let pondZ = castleZ + 12
         let pondGroup = SCNNode()
         pondGroup.name = "pondGroup"
         root.addChildNode(pondGroup)
         let bed = SCNNode(geometry: SCNCylinder(radius: 2.2, height: 0.05))
-        bed.geometry?.firstMaterial?.diffuse.contents = Palette.color("#607d6e")
-        bed.scale = SCNVector3(1.35, 1, 0.75); bed.position = SCNVector3(pondX, 0.025, pondZ)
+        bed.geometry?.firstMaterial?.diffuse.contents = Palette.color("#594b3b")
+        bed.scale = SCNVector3(1.35, 1, 0.75); bed.position = SCNVector3(pondX, -0.095, pondZ)
         bed.name = "pondBed"; pondGroup.addChildNode(bed)
         let rim = SCNNode(geometry: SCNTorus(ringRadius: 2.2, pipeRadius: 0.12))
         rim.geometry?.firstMaterial?.diffuse.contents = Palette.color("#819b84")
-        // Sink the shoreline torus below the terrain/water surface so it
-        // cannot read as a raised wall around the decorative pond.
-        rim.scale = SCNVector3(1.35, 1, 0.75); rim.position = SCNVector3(pondX, -0.105, pondZ)
+        rim.scale = SCNVector3(1.35, 1, 0.75); rim.position = SCNVector3(pondX, -0.14, pondZ)
         rim.name = "pondRim"; pondGroup.addChildNode(rim)
         let pond = SCNNode(geometry: SCNCylinder(radius: 2.2, height: 0.02))
-        pond.geometry?.firstMaterial?.diffuse.contents = Palette.color(snapshot.season.isPondFrozen ? "#d4eef4" : "#79c5df")
+        pond.geometry?.firstMaterial?.diffuse.contents = Palette.color(snapshot.season.isPondFrozen ? "#d4eef4" : "#279fc4")
         if !snapshot.season.isPondFrozen {
-            pond.geometry?.firstMaterial?.transparency = 0.65
+            pond.geometry?.firstMaterial?.transparency = 0.28
             pond.geometry?.firstMaterial?.writesToDepthBuffer = false
+            pond.geometry?.firstMaterial?.specular.contents = Palette.color("#d5f5ff")
+            pond.geometry?.firstMaterial?.shininess = 0.7
         }
-        pond.scale = SCNVector3(1.35, 1, 0.75); pond.position = SCNVector3(pondX, 0.01, pondZ)
+        pond.scale = SCNVector3(1.35, 1, 0.75); pond.position = SCNVector3(pondX, -0.06, pondZ)
         pond.name = "pond"; pondGroup.addChildNode(pond)
         pondReeds(pondGroup, x: pondX, z: pondZ)
         if !snapshot.season.isPondFrozen {
@@ -117,14 +129,14 @@ struct SceneBuilder {
                     let ring = SCNNode(geometry: ripple)
                     ring.name = "pondSwimmerRipple"
                     ring.scale = SCNVector3(1.35, 1, 0.75)
-                    ring.position = SCNVector3(pondX + point.0, 0.025, pondZ + point.1)
+                    ring.position = SCNVector3(pondX + point.0, -0.045, pondZ + point.1)
                     ring.eulerAngles.y = CGFloat(index) * 0.35
                     pondGroup.addChildNode(ring)
                 }
             }
         } else {
             for i in 0..<3 {
-                let crack = box(pondGroup, 0.7, 0.02, 0.025, pondX - 1.0 + Float(i) * 0.7, 0.025, pondZ, Palette.color("#ffffff"))
+                let crack = box(pondGroup, 0.7, 0.02, 0.025, pondX - 1.0 + Float(i) * 0.7, -0.045, pondZ, Palette.color("#ffffff"))
                 crack.eulerAngles.y = CGFloat(i) * 0.4
             }
             frozenPondSkatingMarks(pondGroup, x: pondX, z: pondZ)
@@ -793,7 +805,7 @@ struct SceneBuilder {
         group.name = "select:" + name
         let mapScale: Float = type == .chickenCoop ? 0.52 : 0.64
         group.scale = SCNVector3(mapScale, mapScale, mapScale)
-        if type == .house, let facing = houseRoadFacing(at: position) {
+        if type != .market, let facing = buildingRoadFacing(at: position) {
             group.eulerAngles.y = facing
         }
         root.addChildNode(group)
@@ -803,13 +815,6 @@ struct SceneBuilder {
             return
         }
         if type == .chickenCoop {
-            if let road = snapshot.roads.filter({ $0 != position }).min(by: {
-                let a = abs($0.x - position.x) + abs($0.y - position.y)
-                let b = abs($1.x - position.x) + abs($1.y - position.y)
-                return a == b ? ($0.x == $1.x ? $0.y < $1.y : $0.x < $1.x) : a < b
-            }) {
-                group.eulerAngles.y = CGFloat(atan2(Double(road.x - position.x), Double(road.y - position.y)))
-            }
             chickenCoop(group, buildingID: buildingID, wall: wall,
                         roofColor: Palette.color(appearance.roofColorHex ?? "#8b3a2f"), light: light)
             return
@@ -836,19 +841,22 @@ struct SceneBuilder {
         }
         box(group, 0.26, 0.5, 0.04, 0, 0.25, 0.57, Palette.color("#80583d")).name = "walkEntrance"
         if type == .school {
+            let bellTarget = SCNNode()
+            bellTarget.name = "schoolExteriorBellHitTarget"
+            group.addChildNode(bellTarget)
             let bellShape = SCNCone(topRadius: 0.055, bottomRadius: 0.14, height: 0.19)
             bellShape.firstMaterial?.diffuse.contents = Palette.color("#e9c977")
             let bell = SCNNode(geometry: bellShape)
             bell.name = "schoolExteriorBell"
             bell.position = SCNVector3(0.46, 0.92, 0.67)
-            group.addChildNode(bell)
-            cylinder(group, 0.14, 0.035, 0.46, 0.82, 0.67, Palette.color("#b78736"))
+            bellTarget.addChildNode(bell)
+            cylinder(bellTarget, 0.14, 0.035, 0.46, 0.82, 0.67, Palette.color("#b78736"))
             let clapper = SCNNode(geometry: SCNSphere(radius: 0.035))
             clapper.geometry?.firstMaterial?.diffuse.contents = Palette.color("#80583d")
             clapper.position = SCNVector3(0.46, 0.785, 0.67)
-            group.addChildNode(clapper)
-            box(group, 0.045, 0.16, 0.05, 0.46, 1.06, 0.60, Palette.color("#80583d"))
-            box(group, 0.19, 0.04, 0.16, 0.46, 1.045, 0.64, Palette.color("#80583d"))
+            bellTarget.addChildNode(clapper)
+            box(bellTarget, 0.045, 0.16, 0.05, 0.46, 1.06, 0.60, Palette.color("#80583d"))
+            box(bellTarget, 0.19, 0.04, 0.16, 0.46, 1.045, 0.64, Palette.color("#80583d"))
         } else if appearance.roofColorHex != nil {
             box(group, 0.16, 0.45, 0.16, -0.35, 1.54, -0.15, Palette.color("#976956"))
         }
@@ -871,7 +879,7 @@ struct SceneBuilder {
         }
     }
 
-    private func houseRoadFacing(at position: GridPoint) -> CGFloat? {
+    private func buildingRoadFacing(at position: GridPoint) -> CGFloat? {
         let roads = Set(snapshot.roads)
         // Prefer an adjoining road and keep ties stable across scene rebuilds.
         let sides: [(dx: Int, dy: Int, angle: CGFloat)] = [
@@ -884,8 +892,7 @@ struct SceneBuilder {
             if roads.contains(adjacent) { return side.angle }
         }
 
-        // Older villages may not have a directly adjacent road. Face the
-        // nearest available road without altering the saved village layout.
+        // Face the nearest road without altering the saved village layout.
         guard let nearest = roads.filter({ $0 != position }).min(by: {
             let a = abs($0.x - position.x) + abs($0.y - position.y)
             let b = abs($1.x - position.x) + abs($1.y - position.y)
@@ -1191,6 +1198,14 @@ struct SceneBuilder {
                               height: 0.79, bottom: 0.38, windowWidth: 0.32,
                               windowHeight: 0.26, centersBySide: [[-0.4], [0], [-0.3, 0.3], [0]],
                               windowColor: windowColor, finish: .wood)
+        for z: Float in [-0.45, 0.45] {
+            let gable = SCNPyramid(width: 1.18, height: 0.46, length: 0.16)
+            gable.firstMaterial?.diffuse.contents = wall
+            let wallPiece = SCNNode(geometry: gable)
+            wallPiece.name = "coopGableWall"
+            wallPiece.position = SCNVector3(0, 1.02, z)
+            group.addChildNode(wallPiece)
+        }
         box(group, 1.08, 0.045, 0.96, 0, 0.045, 0, floor)
         if let roofColor {
             let leftRoof = box(group, 0.82, 0.11, 1.28, -0.3, 0.99, 0, roofColor)
@@ -1536,8 +1551,8 @@ struct SceneBuilder {
         if isOffice {
             for side: Float in [-1, 1] {
                 let hunting = type == .huntingOffice
-                box(sign, 0.035, hunting ? 0.64 : 0.26, 0.035,
-                    side * 0.25, hunting ? -0.43 : -0.24, -0.03, Palette.color("#584e45"))
+                box(sign, 0.035, hunting ? 0.64 : 0.42, 0.035,
+                    side * 0.25, hunting ? -0.43 : -0.32, -0.03, Palette.color("#584e45"))
             }
         }
         box(sign, 0.65, 0.3, 0.07, 0, 0, 0, Palette.color("#384348"))
@@ -1850,10 +1865,67 @@ struct SceneBuilder {
         }
     }
 
+    private func groundAroundPond(
+        _ root: SCNNode,
+        minX: Float,
+        maxX: Float,
+        minZ: Float,
+        maxZ: Float,
+        pondX: Float,
+        pondZ: Float,
+        radiusX: Float,
+        radiusZ: Float,
+        color: NSColor
+    ) {
+        func slab(minX: Float, maxX: Float, minZ: Float, maxZ: Float) {
+            guard maxX > minX, maxZ > minZ else { return }
+            box(root, CGFloat(maxX - minX), 0.1, CGFloat(maxZ - minZ),
+                (minX + maxX) / 2, -0.07, (minZ + maxZ) / 2, color).name = "ground"
+        }
+
+        let openingMinX = pondX - radiusX, openingMaxX = pondX + radiusX
+        let openingMinZ = pondZ - radiusZ, openingMaxZ = pondZ + radiusZ
+        slab(minX: minX, maxX: openingMinX, minZ: minZ, maxZ: maxZ)
+        slab(minX: openingMaxX, maxX: maxX, minZ: minZ, maxZ: maxZ)
+        slab(minX: openingMinX, maxX: openingMaxX, minZ: minZ, maxZ: openingMinZ)
+        slab(minX: openingMinX, maxX: openingMaxX, minZ: openingMaxZ, maxZ: maxZ)
+
+        let corners: [(start: Double, end: Double, x: Float, z: Float)] = [
+            (0, .pi / 2, 1, 1),
+            (.pi / 2, .pi, -1, 1),
+            (.pi, 3 * .pi / 2, -1, -1),
+            (3 * .pi / 2, 2 * .pi, 1, -1)
+        ]
+        for corner in corners {
+            let vertices = [SCNVector3(corner.x * radiusX, 0, corner.z * radiusZ)] +
+                (0...16).map { step in
+                    let angle = corner.start + (corner.end - corner.start) * Double(step) / 16
+                    return SCNVector3(radiusX * Float(cos(angle)), 0, radiusZ * Float(sin(angle)))
+                }
+            var indices: [Int32] = []
+            for index in 1..<(vertices.count - 1) {
+                indices.append(contentsOf: [0, Int32(index), Int32(index + 1)])
+            }
+            let geometry = SCNGeometry(
+                sources: [SCNGeometrySource(vertices: vertices)],
+                elements: [SCNGeometryElement(indices: indices, primitiveType: .triangles)]
+            )
+            let material = SCNMaterial()
+            material.diffuse.contents = color
+            material.lightingModel = .constant
+            material.isDoubleSided = true
+            geometry.materials = [material]
+            let bank = SCNNode(geometry: geometry)
+            bank.name = "ground"
+            bank.position = SCNVector3(pondX, -0.02, pondZ)
+            root.addChildNode(bank)
+        }
+    }
+
     private func pondReeds(_ root: SCNNode, x: Float, z: Float) {
         let reeds = SCNNode()
         reeds.name = "pondReeds"
-        reeds.position = SCNVector3(x, 0, z)
+        reeds.position = SCNVector3(x, -0.05, z)
         root.addChildNode(reeds)
         for (index, offset): (Int, Float) in [-0.24 as Float, 0, 0.24].enumerated() {
             let height = 0.48 + CGFloat(index % 2) * 0.13
@@ -1880,7 +1952,7 @@ struct SceneBuilder {
 
             let fish = SCNNode()
             fish.name = "cosmeticPondFish"
-            fish.position = SCNVector3(0.65 + Float(index) * 0.32, 0.02, 0)
+            fish.position = SCNVector3(0.65 + Float(index) * 0.32, -0.11, 0)
             fish.eulerAngles.y = .pi
             orbit.addChildNode(fish)
             let color = Palette.color(colors[index])
@@ -1912,7 +1984,7 @@ struct SceneBuilder {
             track.scale = SCNVector3(1.0, 0.72, 0.82)
             track.eulerAngles.x = .pi / 2
             track.eulerAngles.z = CGFloat(index) * 0.28
-            track.position = SCNVector3(x + offset, 0.025, z)
+            track.position = SCNVector3(x + offset, -0.045, z)
             root.addChildNode(track)
         }
     }
@@ -2053,6 +2125,7 @@ struct SceneBuilder {
                 }
             case .wildAnimal:
                 wildAnimal(model, variant: Int(UInt64(bitPattern: object.id) % 4))
+                model.eulerAngles.y = CGFloat(UInt64(bitPattern: object.id) % 8) * .pi / 4
             }
         }
     }
@@ -2090,7 +2163,7 @@ struct SceneBuilder {
                     branch.eulerAngles.z = CGFloat(side) * -0.75
                 }
                 for z: Float in [-0.13, 0.12] {
-                    let height: CGFloat = deer ? 0.25 : rabbit ? 0.08 : 0.14
+                    let height: CGFloat = deer ? 0.32 : rabbit ? 0.08 : 0.14
                     cylinder(model, deer ? 0.018 : 0.03, height, side * 0.09, Float(height / 2), z, dark).name = "wildlifeLeg"
                 }
             } else {

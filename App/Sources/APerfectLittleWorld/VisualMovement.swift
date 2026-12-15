@@ -27,7 +27,7 @@ enum VisualMovement {
                 let cycle = seconds.truncatingRemainder(dividingBy: 3 + 2 * travel)
                 let height = cycle < 3 ? 0 : (cycle < 3 + travel
                     ? (cycle - 3) / travel : (3 + 2 * travel - cycle) / travel)
-                fish.position.y = CGFloat(0.02 + 0.36 * height)
+                fish.position.y = CGFloat(-0.11 + 0.045 * height)
             }
         }
     }

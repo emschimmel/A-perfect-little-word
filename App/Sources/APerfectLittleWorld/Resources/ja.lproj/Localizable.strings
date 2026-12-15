@@ -660,3 +660,12 @@
 "Local model returned invalid dialogue; using examples." = "ローカルモデルが無効な会話を返しました。例文を使います。";
 "Local model generated this exchange." = "このやり取りはローカルモデルが生成しました。";
 "Local dialogue unavailable: %@; using examples." = "ローカル会話を利用できません：%@。例文を使います。";
+"walk.control.turnLeft.tooltip" = "視点を左に向けます。";
+"walk.control.forward.tooltip" = "前に進みます。";
+"walk.control.backward.tooltip" = "後ろに下がります。";
+"walk.control.turnRight.tooltip" = "視点を右に向けます。";
+"walk.control.jump.tooltip" = "ジャンプします。";
+"walk.control.wave.tooltip" = "手を振ります。";
+"walk.control.backToMap.tooltip" = "散策を終了してマップに戻ります。";
+"walk.control.goOutside.tooltip" = "建物から外に出ます。";
+"walk.control.perspective.tooltip" = "一人称視点と三人称視点を切り替えます。";

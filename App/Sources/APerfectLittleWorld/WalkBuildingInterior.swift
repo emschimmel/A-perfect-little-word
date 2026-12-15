@@ -331,6 +331,7 @@ final class WalkBuildingSceneView: SCNView {
     private var openRoomDoors: Set<Int> = []
     private var transitionPending = false
     private var seat: (name: String, x: CGFloat, z: CGFloat, yaw: CGFloat, pitch: CGFloat)?
+    private let roomDoorOpenAngle = CGFloat(145) * .pi / 180
 
     func apply(snapshot: WorldSnapshot, buildingID: ID, isHouse: Bool, isSchool: Bool,
                floor: Int, barn: Bool, style: VisualStyle, fieldOfView: Double,
@@ -901,11 +902,6 @@ final class WalkBuildingSceneView: SCNView {
                     let hitPosition = root.convertPosition(hit.worldCoordinates, from: nil)
                     guard WalkInteriorPortalAccess.permits(visitor: position, hit: hitPosition) else { return }
                     let target = String(name.dropFirst("select:".count))
-                    if let context = residentContext {
-                        if context.isHouse || context.isSchool { return }
-                        if let type = interactionSnapshot?.buildings.first(where: { $0.id == context.buildingID })?.type,
-                           type != .farmAnimals && type != .farmPlants { return }
-                    }
                     select?(target)
                     return
                 }
@@ -1083,11 +1079,12 @@ final class WalkBuildingSceneView: SCNView {
                     : Int(((node.position.x - 0.9) / 4).rounded()) + 1
                 guard (0...2).contains(index) else { continue }
                 node.name = "walkRoomDoor:\(index)"
-                let originalX = CGFloat(index * 4 - 4) + 0.9
+                let hingeX = CGFloat(index * 4 - 4) + 0.45
                 let opened = openRoomDoors.contains(index)
-                node.position.x = originalX + (opened ? -0.45 : 0)
-                node.position.z = opened ? 1.15 : 1.6
-                node.eulerAngles.y = opened ? .pi / 2 : 0
+                let angle = opened ? roomDoorOpenAngle : 0
+                node.position.x = hingeX + 0.45 * cos(angle)
+                node.position.z = 1.6 - 0.45 * sin(angle)
+                node.eulerAngles.y = angle
                 node.geometry?.firstMaterial?.transparency = 1
             } else if name == "glassRoomDoorHandle" || name.hasPrefix("walkRoomHandle:") {
                 let index = name.hasPrefix("walkRoomHandle:")
@@ -1096,9 +1093,11 @@ final class WalkBuildingSceneView: SCNView {
                 guard (0...2).contains(index) else { continue }
                 node.name = "walkRoomHandle:\(index)"
                 let opened = openRoomDoors.contains(index)
-                node.position.x = CGFloat(index * 4 - 4) + (opened ? 0.37 : 1.2)
-                node.position.z = opened ? 0.85 : 1.68
-                node.eulerAngles.y = opened ? .pi / 2 : 0
+                let hingeX = CGFloat(index * 4 - 4) + 0.45
+                let angle = opened ? roomDoorOpenAngle : 0
+                node.position.x = hingeX + 0.75 * cos(angle)
+                node.position.z = 1.6 - 0.75 * sin(angle) + 0.08
+                node.eulerAngles.y = angle
             }
         }
     }
@@ -1353,11 +1352,14 @@ enum WalkInteriorShell {
             box("walkRightWall", 0.2, 4, length, 6, 2, z)
         }
         for x: Float in [-4, 0, 4] {
-            if !doorwayCenters.contains(where: { abs($0 - x) < 1.2 }) {
+            let hasDoorway = doorwayCenters.contains(where: { abs($0 - x) < 1.2 })
+            if !hasDoorway {
                 box("walkFrontWall", 1.2, 2.3, 0.2, x, 1.15, 4)
             }
-            box("walkFrontWall", 1.2, 0.7, 0.2, x, 3.65, 4)
             box("walkWindow", 1.2, 1, 0.08, x, 2.8, 4, color: glass)
+        }
+        for center in doorwayCenters {
+            box("walkFrontWall", 1.2, 1.7, 0.2, center, 3.15, 4)
         }
         for (x, width): (Float, CGFloat) in [(-5.3, 1.4), (-2, 2.8), (2, 2.8), (5.3, 1.4)] {
             for (segmentX, segmentWidth) in wallSpans(left: x - Float(width / 2),

@@ -188,6 +188,12 @@ final class WalkHeldKeys {
     private var timer: Timer?
     private var lastTickTime: TimeInterval?
     private var turnElapsed: TimeInterval = 0
+    var isTranslationHeld: Bool {
+        keys.contains {
+            guard let direction = WalkModeState.Direction.key($0) else { return false }
+            return direction == .forward || direction == .backward
+        }
+    }
 
     func down(_ code: UInt16, step: @escaping (WalkModeState.Direction, TimeInterval) -> Void) {
         guard let direction = WalkModeState.Direction.key(code), keys.insert(code).inserted else { return }
@@ -580,6 +586,53 @@ enum WalkAvatar {
             }
         ]), forKey: "walkAvatarGaitStop")
     }
+
+    static func stopMovement(on root: SCNNode) {
+        guard root.childNode(withName: "walkAvatarArm:left", recursively: true)?
+            .action(forKey: "walkAvatarGathering") == nil else { return }
+        root.removeAction(forKey: "walkAvatarGaitStop")
+        for name in ["walkAvatarLeg:left", "walkAvatarLeg:right",
+                     "walkAvatarArm:left", "walkAvatarArm:right"] {
+            guard let limb = root.childNode(withName: name, recursively: true) else { continue }
+            limb.removeAction(forKey: "walkAvatarGait")
+            limb.runAction(.rotateTo(x: 0, y: 0, z: 0, duration: 0.1))
+        }
+    }
+
+    static func animateGathering(on root: SCNNode) {
+        root.removeAction(forKey: "walkAvatarGaitStop")
+        for name in ["walkAvatarLeg:left", "walkAvatarLeg:right",
+                     "walkAvatarArm:left", "walkAvatarArm:right"] {
+            root.childNode(withName: name, recursively: true)?.removeAction(forKey: "walkAvatarGait")
+            root.childNode(withName: name, recursively: true)?
+                .runAction(.rotateTo(x: 0, y: 0, z: 0, duration: 0.1))
+        }
+        guard let leftArm = root.childNode(withName: "walkAvatarArm:left", recursively: true),
+              let rightArm = root.childNode(withName: "walkAvatarArm:right", recursively: true),
+              let torso = root.childNode(withName: "walkAvatarTorso", recursively: false) else { return }
+        for arm in [leftArm, rightArm] {
+            let swing = SCNAction.sequence([
+                .rotateTo(x: -0.85, y: 0, z: 0, duration: 0.22),
+                .rotateTo(x: 0.38, y: 0, z: 0, duration: 0.14),
+                .rotateTo(x: 0, y: 0, z: 0, duration: 0.18)
+            ])
+            arm.runAction(.repeatForever(swing), forKey: "walkAvatarGathering")
+        }
+        let lean = SCNAction.sequence([
+            .rotateTo(x: 0.12, y: 0, z: 0, duration: 0.25),
+            .rotateTo(x: -0.04, y: 0, z: 0, duration: 0.30)
+        ])
+        torso.runAction(.repeatForever(lean), forKey: "walkAvatarGathering")
+    }
+
+    static func stopGathering(on root: SCNNode) {
+        for name in ["walkAvatarArm:left", "walkAvatarArm:right", "walkAvatarTorso",
+                     "walkAvatarLeg:left", "walkAvatarLeg:right"] {
+            guard let node = root.childNode(withName: name, recursively: true) else { continue }
+            node.removeAction(forKey: "walkAvatarGathering")
+            node.runAction(.rotateTo(x: 0, y: 0, z: 0, duration: 0.12))
+        }
+    }
 }
 
 /// Parabolic jump: apex is `WalkAvatar.jumpHeight`, independent of horizontal movement.
@@ -674,12 +727,18 @@ struct WalkControls: View {
         walk.castleRoom != nil || walk.marketID != nil || walk.buildingID != nil
     }
 
-    private let buttonWidth: CGFloat = 30
+    private let controlContentWidth: CGFloat = 120
     private let buttonHeight: CGFloat = 26
     private let spacing: CGFloat = 4
-    private var movementPadWidth: CGFloat { buttonWidth * 3 + spacing * 2 }
+    private var buttonWidth: CGFloat { (controlContentWidth - spacing * 2) / 3 }
+    private var movementPadWidth: CGFloat { controlContentWidth }
 
-    private func button(_ icon: String, _ text: String, _ direction: WalkModeState.Direction) -> some View {
+    private func tooltip(_ key: String) -> String {
+        AppLocalization.string(key, language: language)
+    }
+
+    private func button(_ icon: String, _ text: String, _ help: String,
+                        _ direction: WalkModeState.Direction) -> some View {
         Button {
             walk.move(direction)
             walk.requestInputFocus()
@@ -689,11 +748,12 @@ struct WalkControls: View {
         .frame(width: buttonWidth, height: buttonHeight)
         .buttonStyle(.plain)
         .accessibilityLabel(text)
-        .accessibilityHint(text)
-        .help(Text(text))
+        .accessibilityHint(help)
+        .help(Text(help))
     }
 
-    private func iconButton(_ icon: String, _ text: String, action: @escaping () -> Void) -> some View {
+    private func iconButton(_ icon: String, _ text: String, _ help: String,
+                            action: @escaping () -> Void) -> some View {
         Button {
             action()
             walk.requestInputFocus()
@@ -703,8 +763,8 @@ struct WalkControls: View {
         .frame(width: buttonWidth, height: buttonHeight)
         .buttonStyle(.plain)
         .accessibilityLabel(text)
-        .accessibilityHint(text)
-        .help(Text(text))
+        .accessibilityHint(help)
+        .help(Text(help))
     }
 
     private func waveHand() {
@@ -725,19 +785,25 @@ struct WalkControls: View {
                             if let direction = WalkModeState.movementPadRows[row][column] {
                                 switch direction {
                                 case .left:
-                                    button("arrow.turn.up.left", label("Draai links", "Turn left"), direction)
+                                    button("arrow.turn.up.left", label("Draai links", "Turn left"),
+                                           tooltip("walk.control.turnLeft.tooltip"), direction)
                                 case .forward:
-                                    button("arrow.up", label("Vooruit", "Forward"), direction)
+                                    button("arrow.up", label("Vooruit", "Forward"),
+                                           tooltip("walk.control.forward.tooltip"), direction)
                                 case .backward:
-                                    button("arrow.down", label("Achteruit", "Backward"), direction)
+                                    button("arrow.down", label("Achteruit", "Backward"),
+                                           tooltip("walk.control.backward.tooltip"), direction)
                                 case .right:
-                                    button("arrow.turn.up.right", label("Draai rechts", "Turn right"), direction)
+                                    button("arrow.turn.up.right", label("Draai rechts", "Turn right"),
+                                           tooltip("walk.control.turnRight.tooltip"), direction)
                                 }
                             } else if row == 1 && column == 0 {
-                                iconButton("figure.jumprope", label("Spring", "Jump")) { walk.jump() }
+                                iconButton("figure.jumprope", label("Spring", "Jump"),
+                                           tooltip("walk.control.jump.tooltip")) { walk.jump() }
                                     .disabled(!WalkFeatureAvailability.jump)
                             } else if row == 1 && column == 2 {
-                                iconButton("hand.wave.fill", label("Zwaai", "Wave")) { waveHand() }
+                                iconButton("hand.wave.fill", label("Zwaai", "Wave"),
+                                           tooltip("walk.control.wave.tooltip")) { waveHand() }
                                     .rotationEffect(.degrees(waveAngle))
                             } else {
                                 Color.clear.frame(width: buttonWidth, height: buttonHeight).accessibilityHidden(true)
@@ -748,13 +814,16 @@ struct WalkControls: View {
                 }
             }
             HStack(spacing: spacing) {
-                iconButton("map.fill", label("Terug naar kaart", "Back to map"), action: exit)
-                iconButton("leaf.fill", label("Naar buiten", "Go outside"), action: leaveBuilding)
+                iconButton("map.fill", label("Terug naar kaart", "Back to map"),
+                           tooltip("walk.control.backToMap.tooltip"), action: exit)
+                iconButton("leaf.fill", label("Naar buiten", "Go outside"),
+                           tooltip("walk.control.goOutside.tooltip"), action: leaveBuilding)
                     .disabled(!indoors || walk.castleRoom != nil)
                 iconButton(walk.effectivePerspective == .thirdPerson ? "video.fill" : "video",
                            walk.effectivePerspective == .thirdPerson
                                ? label("Eerste persoon", "First person")
-                               : label("Derde persoon", "Third person")) {
+                               : label("Derde persoon", "Third person"),
+                           tooltip("walk.control.perspective.tooltip")) {
                     walk.togglePerspective()
                 }
                 .disabled(!WalkFeatureAvailability.thirdPerson)
@@ -763,7 +832,7 @@ struct WalkControls: View {
             HStack {
                 Text(label("Zoom", "Zoom")).font(.caption)
                 Slider(value: $zoom, in: 35...85)
-                    .frame(width: 120)
+                    .frame(width: controlContentWidth)
                     .accessibilityLabel(label("Gezichtsveld", "Field of view"))
             }
             if let notice = walk.notice {

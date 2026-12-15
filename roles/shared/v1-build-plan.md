@@ -40,21 +40,6 @@ gathering, farming and crafting orders. D-593 requires a full ordinary task
 and its travel before 18:00; partial-day autonomous output is not allowed.
 School orders are connected; some interruptions and end-to-end checks remain open.
 
-## Current focus
-
-- [ ] 🟡 Implement D-595: fivefold slower movement for people, animals and the
-  carriage while keeping schedules unchanged and completing routes already in
-  progress in existing saves at their original speed. Engine changes for route
-  pace and legacy journeys and presentation changes for Walk and illustrative
-  locomotion are present. The App SwiftPM release target builds successfully;
-  the existing `.app` bundle was not replaced. Save compatibility and actual
-  movement are not yet established; do not treat D-595 as finished.
-- [ ] 🟡 Verify the integrated app in a running window, including school-bell
-  audio, school stair/door navigation, resident work orders and all seven
-  languages; do not overwrite existing games. The app packaging includes its
-  SwiftPM language and sound bundle; window verification remains open.
-  Do not create tests as requested by the user.
-
 Status: ✅ complete and verified; 🟡 partly built or awaiting verification;
 ⬜ open; ⚠️ blocked. A build or focused test does not count as
 running-window acceptance.
@@ -131,15 +116,19 @@ state changes. Never delete or overwrite saves or app bundles for a review.
   complete 597-key catalog; keys and placeholders match, and the App builds.
 - 🟡 The immigration toggle was moved above the queen-strictness slider as
   requested; verify its position and behavior in game settings.
+- 🟡 App packaging accepts a distinct output path and refuses to overwrite an
+  existing bundle. A separate validation app has been built; running-window
+  checks remain.
 
 The map:
-- [ ] 🟡 House exteriors now face an adjacent road, with a deterministic
-  nearest-road direction for older layouts without one. The entire house,
-  including its Walk entrance, rotates; existing saved layouts are unchanged.
-  Verify all four directions and door interaction in the running app.
+- [ ] 🟡 Enclosed buildings now face an adjacent road, with a deterministic
+  nearest-road direction for older layouts without one. Houses, schools,
+  workplaces, farms and coops rotate with their entrance; saved positions are
+  unchanged. The open-air market and castle are separate layouts. Verify road
+  alignment and door interaction in the running app.
 - 🟡 The coop roof is restored, including for appearances without a roof
-  colour. Both slopes have snow when snow cover is present; visual inspection
-  remains.
+  colour. Both slopes have snow when snow cover is present; gable wall panels
+  now fill the gap beneath the ridge. Visual inspection remains.
 - 🟡 Winter trees and plants have more detail without changing gatherable
   positions; visual inspection remains.
 - 🟡 Cat coats now use stable non-grey colours and mice are grey. Existing cats
@@ -147,9 +136,18 @@ The map:
 - 🟡 Verify map figures' expressions, hair and environment interactions in
   the running app.
 - 🟡 Map presentation: bird offsets now remain in world space while birds
-  turn, and v21 identifies real groups; coop windows show birds actually inside; decorative fish swim/jump
-  and pause with the game; gardens and playgrounds avoid resource cells.
-  Running-window verification remains.
+  turn, and v21 identifies real groups; idle chickens and gatherable wildlife
+  now face varied deterministic directions, deer legs overlap the body, and
+  coop birds use matching colours at the window and indoors. Decorative fish
+  swim/jump and pause with the game; gardens and playgrounds avoid resource
+  cells. Running-window verification remains.
+- 🟡 Neon profession signs have longer supports that meet the roofline.
+  Park-pond ground now has an elliptical opening, the water is more opaque and
+  fish stay close to the surface. Verify the pond and signs in the running app.
+- 🟡 Houses tab birth guidance is collapsed to a short status by default;
+  expanding it shows occupancy, adult counts, food thresholds and queen
+  blockers. Worker skills use distinct SF Symbols instead of bullet marks.
+  Check readability and layout in the running app.
 - 🟡 Plants or rocks on roads: raised decorative stones were removed and
   shrubs moved inside house cells. New and replenished gatherables avoid roads
   and occupied cells; existing saved objects are not moved. The user reported
@@ -275,8 +273,9 @@ School:
   chime from both the exterior and school interior, and at school start (07:00)
   and end (14:15) from the game clock, outside walk mode. Cancellation stops
   interactive playback; focused schedule tests cover boundary and day changes.
-  The user reports that the Walk bell button and sound do not work; investigate
-  and verify audibility and cancellation in the running app.
+  The complete exterior bell assembly now shares the clickable hit target; the
+  user reports it was not clickable. Verify exterior and interior activation,
+  audibility and cancellation in the running app.
 - 🟡 Worker navigation now applies the follow target when the map is first
   created, including when navigating from another tab. Check workers at home,
   at school, in a workplace and travelling in the running app.
@@ -424,6 +423,11 @@ another.
   held-key and on-screen controls, now paced with the D-392 walking rate across
   outdoor and supported interiors. The user confirms walking and entering
   buildings while paused; speed and on-screen controls still need live checks.
+- [ ] 🟡 Align the bottom-left movement/action controls with the zoom slider and
+  show localized hover tooltips for every icon. The controls and slider now use
+  the same 120-point content width; all seven bundled languages have tooltip
+  text. Check the rendered alignment, hover behavior and disabled buttons in
+  the running app.
 - [ ] 🟡 Prevent walking through buildings and scenery; check actual visible
   geometry, narrow passages and collisions after the scene refreshes.
 - [ ] 🟡 Prevent walking through water without trapping the visitor on dry land.
@@ -462,22 +466,29 @@ another.
   in the added wall openings; castle navigation still uses proximity/clicks
   rather than fully physical transitions. Live traversal remains unverified.
 - [ ] 🟡 Enter houses and navigate their available floors, doors and rooms;
-  first-person floors and garden are connected. The latest user test failed:
-  doors and stairs still do not work after the attempted fixes. Investigate
-  the complete interaction and navigation path in the running app.
+  first-person floors and garden are connected. The user reports that internal
+  doors do not open far enough, exterior doors and stairs do not respond when
+  clicked, and the wall has large gaps above doors and stairs. The common
+  first-person scene now dispatches nearby portal clicks, opens room doors to
+  145 degrees around their hinges and fills the wall headers above every portal.
+  Build and running-window verification remain. The castle has its own scene
+  and is not covered by this shared-scene change.
 - [ ] 🟡 Enter school and navigate classrooms, floors and exits; first-person
   floors and the schoolyard are connected. Ground-floor doors now align with
   openings in the cutaway wall; nearly invisible stair hit targets that could
   intercept clicks on occupants or doors were removed. The user reported
-  flicker and nonworking stairs and doors; the latest user test again reports
-  that doors and stairs do not work. Investigate and verify the full navigation
-  path in the running app.
+  flicker and nonworking stairs and doors. The shared first-person portal and
+  wall-header changes above also apply to school interiors; verify them in the
+  running app.
 - [ ] 🟡 Enter gathering offices and navigate their available rooms and exits;
   connected to the existing interior scenes. The exit now aligns with the wall
-  opening; the app builds, but window checks remain.
+  opening. The user suspects the same door and wall defects affect other
+  buildings; the shared first-person portal and wall-header changes apply here
+  too. Verify every supported building type; build and window checks remain.
 - [ ] 🟡 Enter workshops and navigate their available rooms and exits;
   connected to the existing interior scenes. The exit now aligns with the wall
-  opening; the app builds, but window checks remain.
+  opening. The shared first-person portal and wall-header changes apply here
+  too; build and window checks remain.
 - [ ] 🟡 Enter plant and animal farms and navigate their available areas;
   pasture and barn transitions are connected. The barn exit now aligns with
   its wall opening, and the barn interior now keeps openings for both the
@@ -642,9 +653,15 @@ another.
 - 🟡 After reports of gathering flicker, a misleading busy message, English
   text and continued gathering while walking away, code now cancels without
   yield beyond interaction range, preserves saved-action resume on leaving
-  Walk, localizes the feedback, and reduces scene refreshes. Icon tooltips are
-  added. Focused gathering-resume checks pass; visible animation, cancellation
-  and notifications still require interactive verification.
+  Walk, localizes the feedback, and reduces scene refreshes. The progress UI is
+  centered and compact, has no stop button, and shows a tenth-second local
+  countdown. Walking out of reach cancels immediately; third-person gathering
+  animates the visitor's arms and body. Resident and inventory choices in the
+  telephone conversation now have left-aligned labels and icons, and the clear
+  action is an X. Idle walk animation now stops on key release, blocked
+  movement, or loss of input focus. Focused gathering-resume checks pass; timer,
+  animation, cancellation, phone-popup layout and notifications still require
+  interactive verification.
 - [ ] ⬜ Verify new games, existing games, quit/relaunch and game switching,
   including visitor settings, orders and every backpack item.
 - [ ] 🟡 Run focused engine and persistence checks for all changed behaviors,

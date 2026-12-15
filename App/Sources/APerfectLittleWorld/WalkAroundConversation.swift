@@ -450,30 +450,42 @@ struct WalkAroundConversationView: View {
                 Button {
                     session.order = .goHome
                 } label: {
-                    Text(text("Ga naar huis")).frame(maxWidth: .infinity)
+                    Label(text("Ga naar huis"), systemImage: "house.fill")
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .disabled((try? homeAvailability.get()) == nil)
                 Menu {
                     ForEach(Array(availableWorkOptions.enumerated()), id: \.offset) { _, option in
-                        Button(workOptionLabel(option)) {
+                        Button {
                             session.order = .work(option: option)
+                        } label: {
+                            Label(workOptionLabel(option), systemImage: workOptionSymbol(option.task))
                         }
                     }
                 } label: {
-                    Text(text("Ga werken als…")).frame(maxWidth: .infinity)
+                    Text(text("Ga werken als…"))
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .labelStyle(.titleAndIcon)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .disabled(session.resident == nil || availableWorkOptions.isEmpty)
                 Menu {
                     ForEach(VisitorItemKind.allCases, id: \.self) { kind in
                         if let items = giftChoices[kind], let item = items.first {
-                            Button("\(WalkCommerceText.item(kind, language: session.language)) × \(items.count)") {
+                            Button {
                                 session.order = .giveItem(itemID: item.id)
+                            } label: {
+                                Label("\(WalkCommerceText.item(kind, language: session.language)) × \(items.count)",
+                                      systemImage: giftSymbol(kind))
                             }
                         }
                     }
                 } label: {
-                    Text(text("Geef een voorwerp")).frame(maxWidth: .infinity)
+                    Text(text("Geef een voorwerp"))
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .labelStyle(.titleAndIcon)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .disabled(giftChoices.isEmpty)
             }
             if case .failure(let failure) = homeAvailability {
@@ -494,10 +506,48 @@ struct WalkAroundConversationView: View {
             if let order = session.order {
                 HStack {
                     Text("\(text("Geselecteerd")): \(orderLabel(order))")
-                    Button(text("Wis")) { session.order = nil }
+                    Button {
+                        session.order = nil
+                    } label: {
+                        Image(systemName: "xmark")
+                    }
+                    .buttonStyle(.plain)
+                    .help(text("Wis"))
+                    .accessibilityLabel(text("Wis"))
                 }
                 .font(.caption)
             }
+        }
+    }
+
+    private func workOptionSymbol(_ task: ResidentWorkInstructionTask) -> String {
+        switch task {
+        case .wood, .plants: "leaf.fill"
+        case .iron: "gearshape.fill"
+        case .stone: "mountain.2.fill"
+        case .hunting: "pawprint.fill"
+        case .craftWood, .craftIron, .craftStone, .builder: "hammer.fill"
+        case .farm: "building.2.fill"
+        case .market: "cart.fill"
+        case .teacher, .student: "book.fill"
+        }
+    }
+
+    private func giftSymbol(_ kind: VisitorItemKind) -> String {
+        switch kind {
+        case .food: "fork.knife"
+        case .wood: "leaf.fill"
+        case .iron: "gearshape.fill"
+        case .stone: "mountain.2.fill"
+        case .bricks, .fence: "square.stack.3d.up.fill"
+        case .nails, .shovel, .pickaxe: "hammer.fill"
+        case .pencil: "pencil"
+        case .gun: "target"
+        case .grindingStone: "circle.grid.cross.fill"
+        case .furniture: "chair.lounge.fill"
+        case .woodDecoration: "leaf.fill"
+        case .ironDecoration: "gearshape.fill"
+        case .stoneDecoration: "mountain.2.fill"
         }
     }
 

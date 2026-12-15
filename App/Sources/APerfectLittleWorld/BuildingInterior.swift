@@ -982,6 +982,14 @@ struct BuildingInteriorBuilder {
         let group = SCNNode(); group.name = "select:floor:\(target)"; group.position = SCNVector3(x, 0, 3.2)
         group.scale.z = 0.65
         root.addChildNode(group)
+        let clickTarget = SCNNode(geometry: SCNPlane(width: 1.35, height: 1.8))
+        clickTarget.name = "stairClickTarget"
+        clickTarget.position = SCNVector3(0, 0.9, -1.0)
+        clickTarget.geometry?.firstMaterial?.diffuse.contents = NSColor.clear
+        clickTarget.geometry?.firstMaterial?.transparency = 0.001
+        clickTarget.geometry?.firstMaterial?.isDoubleSided = true
+        clickTarget.geometry?.firstMaterial?.writesToDepthBuffer = false
+        group.addChildNode(clickTarget)
         // Descending steps recede into an opening; their tops fall away from
         // the landing, unlike the ascending flight on the other side.
         box(group, "stairWell", 1.65, 0.05, 2.15, 0, 0.03, 0, up ? "#b89468" : "#78664f")

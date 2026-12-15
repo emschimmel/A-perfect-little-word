@@ -30,7 +30,10 @@ enum WalkSchoolBell {
         var bell: SCNNode?
         var buildingID: ID?
         while let node = current, node !== root {
-            if context == .exterior, node.name == "schoolExteriorBell" { bell = node }
+            if context == .exterior,
+               node.name == "schoolExteriorBell" || node.name == "schoolExteriorBellHitTarget" {
+                bell = node
+            }
             if case .interior = context, node.name == "schoolBell" { bell = node }
             if let name = node.name, name.hasPrefix("select:building:") {
                 buildingID = ID(name.dropFirst("select:building:".count))

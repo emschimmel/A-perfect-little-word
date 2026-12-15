@@ -660,3 +660,12 @@
 "Local model returned invalid dialogue; using examples." = "El modelo local devolvió un diálogo no válido; se usan ejemplos.";
 "Local model generated this exchange." = "El modelo local generó este intercambio.";
 "Local dialogue unavailable: %@; using examples." = "Diálogo local no disponible: %@; se usan ejemplos.";
+"walk.control.turnLeft.tooltip" = "Gira la vista hacia la izquierda.";
+"walk.control.forward.tooltip" = "Camina hacia delante.";
+"walk.control.backward.tooltip" = "Camina hacia atrás.";
+"walk.control.turnRight.tooltip" = "Gira la vista hacia la derecha.";
+"walk.control.jump.tooltip" = "Salta.";
+"walk.control.wave.tooltip" = "Saluda con la mano.";
+"walk.control.backToMap.tooltip" = "Deja de caminar y vuelve al mapa.";
+"walk.control.goOutside.tooltip" = "Sal de este edificio.";
+"walk.control.perspective.tooltip" = "Cambia entre primera y tercera persona.";

@@ -1,6 +1,22 @@
 import SwiftUI
 import GameCore
 
+private func skillSymbol(_ skill: Skill) -> String {
+    switch skill {
+    case .woodWorking: "hammer.fill"
+    case .ironWorking: "hammer"
+    case .stoneWorking: "cube.fill"
+    case .buildingEfficiency: "building.2.fill"
+    case .woodGathering: "tree.fill"
+    case .ironGathering: "wrench.and.screwdriver"
+    case .stoneGathering: "mountain.2.fill"
+    case .hunting: "scope"
+    case .farming: "leaf.fill"
+    case .trading: "cart.fill"
+    case .teaching: "book.fill"
+    }
+}
+
 struct VillageTables: View {
     enum Section: String, CaseIterable {
         case map = "Kaart", workers = "Werkers", houses = "Huizen", buildings = "Gebouwen"
@@ -24,6 +40,7 @@ struct VillageTables: View {
     @State private var severityFilter = ""
     @State private var kindFilter = ""
     @State private var expandedSkills: Set<ID> = []
+    @State private var expandedBirthConsiderations: Set<ID> = []
     @State private var workerSort: WorkerSort?
     @State private var coopResult: EngineController.CoopEditResult?
     @State private var addCoopResult: EngineController.AddCoopResult?
@@ -136,7 +153,18 @@ struct VillageTables: View {
                                 Text(preferences.text("Vaardigheden")).font(.caption.bold()).foregroundStyle(.secondary)
                                 if worker.skills.isEmpty { Text(detailText("No skills", preferences)).foregroundStyle(.secondary) }
                                 ForEach(expandedSkills.contains(worker.id) ? worker.skills : Array(worker.skills.prefix(3))) { skill in
-                                    Text("• \(preferences.text(skill.skill.rawValue)) \(skill.level)")
+                                    HStack(spacing: 5) {
+                                        Image(systemName: skillSymbol(skill.skill))
+                                            .foregroundStyle(.secondary)
+                                            .frame(width: 14)
+                                            .accessibilityHidden(true)
+                                        Text(preferences.text(skill.skill.rawValue))
+                                        Text("\(skill.level)")
+                                            .monospacedDigit()
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    .font(.caption)
+                                    .help(preferences.text(skill.skill.rawValue))
                                 }
                                 if worker.skills.count > 3 {
                                     Button(expandedSkills.contains(worker.id) ? detailText("Fewer skills", preferences) : "+\(worker.skills.count - 3) \(detailText("More skills", preferences))") {
@@ -356,6 +384,7 @@ struct VillageTables: View {
             case (nil, nil): return left.id < right.id
             }
         }
+
     }
 
     private func tablePanel<Content: View>(@ViewBuilder content: () -> Content) -> some View {
@@ -626,8 +655,8 @@ struct VillageTables: View {
                                      count: DetailPresentation.catCount(in: house, snapshot: snapshot))
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    birthConsideration(house.birthConsideration)
-                        .padding(.top, 10)
+                    birthConsideration(house)
+                        .padding(.top, 6)
                 }
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -636,66 +665,167 @@ struct VillageTables: View {
         }
     }
 
-    @ViewBuilder private func birthConsideration(_ consideration: BirthConsideration?) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("👶").accessibilityHidden(true)
-                Text(local("Een kind krijgen", "Having a child"))
-                    .font(.caption.bold())
-            }
-            if let consideration {
-                Text(consideration.freeSlots == 0
-                     ? local("Woonruimte: geen vrije plek", "Space: no free place")
-                     : local("Woonruimte: \(consideration.freeSlots) vrije plekken",
-                            "Space: \(consideration.freeSlots) free places"))
-                Text(local("Voedsel: \(consideration.foodAvailable) beschikbaar, \(consideration.foodRequired) nodig",
-                          "Food: \(consideration.foodAvailable) available, \(consideration.foodRequired) required"))
-                if consideration.scenarios.isEmpty {
-                    Text(local("Beoordeling: niet beschikbaar", "Assessment: unavailable"))
-                }
-                ForEach(Array(consideration.scenarios.enumerated()), id: \.offset) { _, scenario in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(local("Beoordeling bij strengheid: \(preferences.text(scenario.strictness.rawValue))",
-                                  "Assessment at strictness: \(preferences.text(scenario.strictness.rawValue))"))
-                           .fontWeight(.semibold)
-                        if scenario.blockers.isEmpty {
-                           if let chance = scenario.chance {
-                               Text(local("Mogelijk; kans per overwogen vrouw: \(chance.formatted(.percent.precision(.fractionLength(1))))",
-                                          "Possible; chance per woman considered: \(chance.formatted(.percent.precision(.fractionLength(1))))"))
-                           } else {
-                               Text(local("Kans niet beschikbaar.", "Chance unavailable."))
-                           }
-                        } else {
-                           Text(local("Nu niet mogelijk:", "Not currently possible:"))
-                           ForEach(scenario.blockers, id: \.self) { blocker in
-                               Text("• \(birthBlockerText(blocker))")
-                           }
-                        }
+    private func birthConsideration(_ house: HouseView) -> some View {
+        DisclosureGroup(
+            isExpanded: Binding(
+                get: { expandedBirthConsiderations.contains(house.id) },
+                set: { isExpanded in
+                    if isExpanded {
+                        expandedBirthConsiderations.insert(house.id)
+                    } else {
+                        expandedBirthConsiderations.remove(house.id)
                     }
-                    .fixedSize(horizontal: false, vertical: true)
                 }
-                Text(local("Dit toont de huidige situatie, niet de uiteindelijke beslissing. Er is geen aparte geldeis.",
-                          "This shows current conditions, not the final decision. There is no separate money requirement."))
+            )
+        ) {
+            birthConsiderationDetails(house)
+                .padding(.top, 4)
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "figure.and.child.holdinghands")
+                    .accessibilityHidden(true)
+                Text(local("Kind", "Child"))
+                    .fontWeight(.semibold)
+                Text(birthSummary(house))
                     .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            } else {
-                Text(local("Niet beschikbaar voor deze snapshot.", "Not available for this snapshot."))
-                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                Spacer(minLength: 0)
             }
+            .font(.caption)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .font(.caption)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func birthBlockerText(_ blocker: BirthBlocker) -> String {
+    private func birthSummary(_ house: HouseView) -> String {
+        guard let consideration = house.birthConsideration else {
+            return local("onbekende status", "status unknown")
+        }
+        guard let scenario = consideration.scenarios.first else {
+            return local("beoordeling ontbreekt", "assessment unavailable")
+        }
+        if scenario.blockers.isEmpty {
+            guard let chance = scenario.chance else {
+                return local("kans onbekend", "chance unknown")
+            }
+            return local("kans \(chance.formatted(.percent.precision(.fractionLength(1)))) per vrouw",
+                         "\(chance.formatted(.percent.precision(.fractionLength(1)))) per woman")
+        }
+        let blockers = scenario.blockers.prefix(2).map {
+            birthCompactBlockerText($0, house: house, consideration: consideration)
+        }
+        let more = scenario.blockers.count > 2
+            ? local(" +\(scenario.blockers.count - 2)", " +\(scenario.blockers.count - 2)")
+            : ""
+        return blockers.joined(separator: " · ") + more
+    }
+
+    @ViewBuilder private func birthConsiderationDetails(_ house: HouseView) -> some View {
+        if let consideration = house.birthConsideration {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(local("Huidige waarden", "Current values"))
+                    .fontWeight(.semibold)
+                Text(local("Ruimte: \(house.residentIDs.count)/\(house.capacity) bezet; \(consideration.freeSlots) vrij",
+                          "Space: \(house.residentIDs.count)/\(house.capacity) occupied; \(consideration.freeSlots) free"))
+                Text(local("Volwassen vrouwen: \(consideration.adultWomen); volwassen man: \(consideration.hasAdultMale ? "ja" : "nee")",
+                          "Adult women: \(consideration.adultWomen); adult man: \(consideration.hasAdultMale ? "yes" : "no")"))
+                Text(local("Kinderen in huis: \(consideration.children)",
+                          "Children in house: \(consideration.children)"))
+                Text(local("Voedsel: \(consideration.foodAvailable) aanwezig / \(consideration.foodRequired) nodig",
+                          "Food: \(consideration.foodAvailable) available / \(consideration.foodRequired) required"))
+                    .help(local("Benodigd voedsel is de risicogecorrigeerde dagvoorraad voor alle bewoners en een mogelijk kind.",
+                                "Required food is the risk-adjusted daily amount for all residents and a possible child."))
+
+                if consideration.scenarios.isEmpty {
+                    Text(local("Er is geen geboorte-beoordeling beschikbaar.",
+                              "No birth assessment is available."))
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(Array(consideration.scenarios.enumerated()), id: \.offset) { _, scenario in
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(local("Koningin: \(preferences.text(scenario.strictness.rawValue))",
+                                  "Queen: \(preferences.text(scenario.strictness.rawValue))"))
+                            .fontWeight(.semibold)
+                        if scenario.blockers.isEmpty {
+                            if let chance = scenario.chance {
+                                Text(local("Voorwaarden kloppen; kans \(chance.formatted(.percent.precision(.fractionLength(1)))) per vrouw die wordt beoordeeld.",
+                                          "Checks pass; \(chance.formatted(.percent.precision(.fractionLength(1)))) chance per woman considered."))
+                            } else {
+                                Text(local("Kans niet beschikbaar.", "Chance unavailable."))
+                            }
+                        } else {
+                            ForEach(scenario.blockers, id: \.self) { blocker in
+                                Text("• \(birthBlockerText(blocker, consideration: consideration, strictness: scenario.strictness))")
+                            }
+                        }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+                Text(local("Dit is de huidige stand; de geboortecontrole gebeurt om 00:00. Geld is geen voorwaarde.",
+                          "These are current values; births are checked at 00:00. Money is not a requirement."))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        } else {
+            Text(local("Status onbekend voor deze snapshot.", "Status unknown for this snapshot."))
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func birthCompactBlockerText(
+        _ blocker: BirthBlocker,
+        house: HouseView,
+        consideration: BirthConsideration
+    ) -> String {
         switch blocker {
-        case .noAdultWoman: local("geen volwassen vrouw", "no adult woman")
-        case .allWomenPregnant: local("alle volwassen vrouwen zijn zwanger", "all adult women are pregnant")
-        case .noSpace: local("geen vrije woonplek", "no free place")
-        case .noPartner: local("geen geschikte partner", "no eligible partner")
-        case .insufficientFood: local("te weinig voedsel", "not enough food")
-        case .queenChildLimit: local("kinderlimiet van de koningin", "queen's child limit")
-        case .queenChildSafety: local("risico voor een bestaand kind", "risk to an existing child")
+        case .noAdultWoman:
+            local("0 volwassen vrouwen", "0 adult women")
+        case .allWomenPregnant:
+            local("zwangerschap onbekend", "pregnancy status unknown")
+        case .noSpace:
+            local("ruimte \(house.residentIDs.count)/\(house.capacity)",
+                  "space \(house.residentIDs.count)/\(house.capacity)")
+        case .noPartner:
+            local("geen volwassen man", "no adult man")
+        case .insufficientFood:
+            local("voedsel \(consideration.foodAvailable)/\(consideration.foodRequired)",
+                  "food \(consideration.foodAvailable)/\(consideration.foodRequired)")
+        case .queenChildLimit:
+            local("koningin: kindlimiet (\(consideration.children))",
+                  "queen: child limit (\(consideration.children))")
+        case .queenChildSafety:
+            local("koningin: kindveiligheid", "queen: child safety")
+        }
+    }
+
+    private func birthBlockerText(
+        _ blocker: BirthBlocker,
+        consideration: BirthConsideration,
+        strictness: QueenStrictness
+    ) -> String {
+        switch blocker {
+        case .noAdultWoman:
+            local("Er woont geen volwassen vrouw.", "There is no adult woman in this house.")
+        case .allWomenPregnant:
+            local("Zwangerschap is niet beschikbaar in deze versie.", "Pregnancy is not implemented in this version.")
+        case .noSpace:
+            local("Geen vrije plek: \(consideration.freeSlots) vrij; een huis moet eerst ruimte hebben.",
+                  "No free slot: \(consideration.freeSlots) available; the house needs room first.")
+        case .noPartner:
+            local("Er woont geen volwassen man. Alleen bij extreme strengheid kan een alleenstaande vrouw deze controle passeren.",
+                  "There is no adult man in the house. Only extreme strictness lets a lone woman pass this check.")
+        case .insufficientFood:
+            local("Te weinig voedsel: \(consideration.foodAvailable) aanwezig, \(consideration.foodRequired) nodig.",
+                  "Not enough food: \(consideration.foodAvailable) available, \(consideration.foodRequired) required.")
+        case .queenChildLimit:
+            local("De koningin blokkeert dit aantal kinderen (\(consideration.children)) bij strengheid \(preferences.text(strictness.rawValue)).",
+                  "The queen blocks this child count (\(consideration.children)) at \(preferences.text(strictness.rawValue)) strictness.")
+        case .queenChildSafety:
+            local("De veiligheidscontrole van de koningin blokkeert een kind in deze situatie.",
+                  "The queen's child-safety check blocks a birth in this situation.")
         }
     }
 

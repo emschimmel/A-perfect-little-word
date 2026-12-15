@@ -66,7 +66,7 @@ enum Palette {
                     }
                     material.diffuse.contents = surface
                 }
-                if style == .realistic { material.roughness.contents = 0.85 }
+                if style == .realistic { material.roughness.contents = node.name == "pond" ? 0.18 : 0.85 }
             }
             if style == .cartoon && node.name != "ground" && node.name != "pond" && node.name != "terrain" && node.name != "road" && node.name != "square" {
                 let outlineGeometry = geometry.copy() as! SCNGeometry

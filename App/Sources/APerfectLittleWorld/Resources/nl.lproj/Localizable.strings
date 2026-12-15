@@ -660,3 +660,12 @@
 "Local model returned invalid dialogue; using examples." = "Lokaal model gaf ongeldige gesprekstekst; voorbeelden worden gebruikt.";
 "Local model generated this exchange." = "Het lokale model maakte deze woordenwisseling.";
 "Local dialogue unavailable: %@; using examples." = "Lokaal gesprek niet beschikbaar: %@; voorbeelden worden gebruikt.";
+"walk.control.turnLeft.tooltip" = "Draai je kijkrichting naar links.";
+"walk.control.forward.tooltip" = "Loop vooruit.";
+"walk.control.backward.tooltip" = "Loop achteruit.";
+"walk.control.turnRight.tooltip" = "Draai je kijkrichting naar rechts.";
+"walk.control.jump.tooltip" = "Spring.";
+"walk.control.wave.tooltip" = "Zwaai met je hand.";
+"walk.control.backToMap.tooltip" = "Stop met rondlopen en ga terug naar de kaart.";
+"walk.control.goOutside.tooltip" = "Verlaat dit gebouw en ga naar buiten.";
+"walk.control.perspective.tooltip" = "Wissel tussen eerste- en derdepersoonsperspectief.";

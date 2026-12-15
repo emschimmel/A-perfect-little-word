@@ -1,6 +1,7 @@
 import AppKit
 import GameCore
 import SceneKit
+import SwiftUI
 
 /// Identifies the presentation that produced a selection, not a simulated room.
 enum WalkConversationSource {
@@ -87,6 +88,47 @@ struct WalkGatheringSession {
     let complete: (GatherableView) -> WalkGatheringResult
     let cancel: () -> Void
     let release: () -> Void
+}
+
+struct WalkGatheringProgressView: View {
+    let title: String
+    let remainingMilliseconds: Int
+    let durationMilliseconds: Int
+    @State private var deadline: Date
+
+    init(title: String, remainingMilliseconds: Int, durationMilliseconds: Int) {
+        self.title = title
+        self.remainingMilliseconds = remainingMilliseconds
+        self.durationMilliseconds = durationMilliseconds
+        _deadline = State(initialValue: Date().addingTimeInterval(
+            Double(max(0, remainingMilliseconds)) / 1_000))
+    }
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 0.1)) { context in
+            let duration = max(1, durationMilliseconds)
+            let remaining = min(duration, max(0, Int(deadline.timeIntervalSince(context.date) * 1_000)))
+            VStack(alignment: .leading, spacing: 7) {
+                HStack(spacing: 8) {
+                    Image(systemName: "hammer.fill")
+                    Text(title)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Text((Double(remaining) / 1_000).formatted(.number.precision(.fractionLength(1))) + " s")
+                        .monospacedDigit()
+                }
+                ProgressView(value: Double(duration - remaining), total: Double(duration))
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 9)
+            .frame(width: 230)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+            .accessibilityElement(children: .combine)
+        }
+        .onChange(of: remainingMilliseconds) { _, remaining in
+            deadline = Date().addingTimeInterval(Double(max(0, remaining)) / 1_000)
+        }
+    }
 }
 
 /// Outdoor gathering is presentation only; the engine owns removal and reward.

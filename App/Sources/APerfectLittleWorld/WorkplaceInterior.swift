@@ -974,7 +974,7 @@ struct WorkplaceInteriorBuilder {
         }
         if bird.isChick { group.scale = SCNVector3(0.65, 0.65, 0.65) }
         root.addChildNode(group)
-        let color = bird.isChick ? "#ffdf70" : (bird.isRooster ? "#fff6e8" : "#f8eee0")
+        let color = bird.isChick ? "#f8d85c" : (bird.isRooster ? "#c87853" : "#efe1be")
         let body = SCNNode(geometry: SCNSphere(radius: 0.36))
         body.name = "birdBody"; body.geometry?.firstMaterial?.diffuse.contents = Palette.color(color)
         body.scale = SCNVector3(0.86, sitting ? 0.65 : 0.9, 1.15)

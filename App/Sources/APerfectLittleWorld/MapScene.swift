@@ -664,7 +664,10 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                   let node = root.childNode(withName: name, recursively: false) else { continue }
             let initial = ChickenPoint(x: sample.position.x + motion.chickenOffsetX,
                                        z: sample.position.y + motion.chickenOffsetZ)
-            var display = chickenDisplays[id] ?? ChickenDisplay(position: initial)
+            var display = chickenDisplays[id] ?? ChickenDisplay(
+                position: initial,
+                heading: Double(id % 8) * .pi / 4
+            )
             var target = initial
             if let leader = motion.chickenLeaderID, motion.chickenRank > 0,
                leaderSamples[leader] != nil, let trail = chickenTrails[leader], trail.count > 1 {
@@ -1168,6 +1171,9 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     override func keyUp(with event: NSEvent) {
         if walking && WalkModeState.Direction.key(event.keyCode) != nil {
             heldKeys.up(event.keyCode)
+            if !heldKeys.isTranslationHeld, let walkAvatar {
+                WalkAvatar.stopMovement(on: walkAvatar)
+            }
         } else {
             super.keyUp(with: event)
         }
@@ -1175,6 +1181,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
 
     override func resignFirstResponder() -> Bool {
         heldKeys.stop()
+        if let walkAvatar { WalkAvatar.stopMovement(on: walkAvatar) }
         return super.resignFirstResponder()
     }
 
@@ -1296,6 +1303,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         }
         gatheringTimer = timer
         RunLoop.main.add(timer, forMode: .common)
+        if let walkAvatar { WalkAvatar.animateGathering(on: walkAvatar) }
         updateWalkGathering()
         applyWalkCamera()
     }
@@ -1334,12 +1342,16 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             }
         }
         applyWalkCamera()
-        if walkPosition.x != startingPosition.x || walkPosition.z != startingPosition.z,
+        let moved = walkPosition.x != startingPosition.x || walkPosition.z != startingPosition.z
+        if moved,
            walkState?.effectivePerspective == .thirdPerson,
            !walkBlocksBody, !walkIndoors,
            let walkAvatar {
             WalkAvatar.animateMovement(on: walkAvatar)
+        } else if !moved, walkGathering.object == nil, let walkAvatar {
+            WalkAvatar.stopMovement(on: walkAvatar)
         }
+        cancelWalkGatheringIfOutsideReach()
         positionWeather()
     }
 
@@ -1409,11 +1421,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             return
         }
         guard walkGathering.remainsInReach(visitor: walkPosition) else {
-            // Cancel before releasing the clock; the engine clears the active
-            // action without removing the resource or awarding any items.
-            onGatheringWalkedAway?()
-            session.cancel()
-            finishWalkGathering(persist: false)
+            cancelWalkGatheringIfOutsideReach()
             return
         }
         let now = ProcessInfo.processInfo.systemUptime
@@ -1458,8 +1466,17 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         }
         walkGathering.cancel()
         lastPersistedGatheringSecond = nil
+        if let walkAvatar { WalkAvatar.stopGathering(on: walkAvatar) }
         session?.release()
         if walking { applyWalkCamera() }
+    }
+
+    private func cancelWalkGatheringIfOutsideReach() {
+        guard walkGathering.object != nil, let session = gatheringSession,
+              !walkGathering.remainsInReach(visitor: walkPosition) else { return }
+        onGatheringWalkedAway?()
+        session.cancel()
+        finishWalkGathering(persist: false)
     }
 
     func cancelWalkGathering() {
@@ -1626,6 +1643,9 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         } else {
             camera.position = eye
             walkAvatar?.isHidden = true
+            if walkGathering.object == nil, let walkAvatar {
+                WalkAvatar.stopMovement(on: walkAvatar)
+            }
         }
         camera.eulerAngles = SCNVector3(walkPitch, walkYaw, 0)
     }

@@ -4,7 +4,16 @@ set -e
 cd "$(dirname "$0")/.."
 NAME="A Perfect Little World"
 EXE="APerfectLittleWorld"
-APP="build/$NAME.app"
+APP="${1:-build/$NAME.app}"
+
+if [ "$#" -gt 1 ]; then
+  echo "Usage: $0 [output.app]" >&2
+  exit 2
+fi
+if [ -e "$APP" ]; then
+  echo "Refusing to overwrite existing app bundle: $APP" >&2
+  exit 1
+fi
 
 swift build -c release --package-path App
 BIN_DIR="$(swift build -c release --package-path App --show-bin-path)"
@@ -12,7 +21,6 @@ BIN="$BIN_DIR/$EXE"
 RESOURCES="$BIN_DIR/App_APerfectLittleWorld.bundle"
 [ -d "$RESOURCES" ] || { echo "Missing SwiftPM resource bundle: $RESOURCES" >&2; exit 1; }
 
-rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/$EXE"
 cp -R "$RESOURCES" "$APP/Contents/Resources/App_APerfectLittleWorld.bundle"

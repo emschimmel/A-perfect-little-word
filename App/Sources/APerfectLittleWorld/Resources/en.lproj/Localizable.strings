@@ -660,3 +660,12 @@
 "Local model returned invalid dialogue; using examples." = "Local model returned invalid dialogue; using examples.";
 "Local model generated this exchange." = "Local model generated this exchange.";
 "Local dialogue unavailable: %@; using examples." = "Local dialogue unavailable: %@; using examples.";
+"walk.control.turnLeft.tooltip" = "Turn your view to the left.";
+"walk.control.forward.tooltip" = "Walk forward.";
+"walk.control.backward.tooltip" = "Walk backward.";
+"walk.control.turnRight.tooltip" = "Turn your view to the right.";
+"walk.control.jump.tooltip" = "Jump.";
+"walk.control.wave.tooltip" = "Wave your hand.";
+"walk.control.backToMap.tooltip" = "Stop walking and return to the map.";
+"walk.control.goOutside.tooltip" = "Leave this building and go outside.";
+"walk.control.perspective.tooltip" = "Switch between first-person and third-person views.";
