@@ -81,8 +81,8 @@ extension GameEngine {
         guard !initial.isDead else { return .failure(.residentDead) }
         if initial.journey?.purpose == .home { return .failure(.alreadyReturningHome) }
         guard initial.position != nil else { return .failure(.alreadyHome) }
-        if initial.journey?.purpose == .shopping {
-            guard staged.stageOutboundShoppingInterruption(residentID: residentID) else {
+        if initial.journey?.purpose == .shopping || initial.journey?.purpose == .eggs {
+            guard staged.stageOutboundErrandInterruption(residentID: residentID) else {
                 return .failure(.unsupportedActivity)
             }
         }

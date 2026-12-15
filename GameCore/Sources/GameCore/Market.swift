@@ -858,6 +858,7 @@ extension GameEngine {
             }
             staged.world.people[i].job?.finished = true
             staged.world.people[i].visitorReturningHome = true
+            staged.collectingZeroFractionArrivals = collectingZeroFractionArrivals
             if let homeJourney {
                 staged.world.people[i].journey = homeJourney
             } else {
@@ -869,6 +870,7 @@ extension GameEngine {
                 return
             }
             world = staged.world
+            pendingZeroFractionArrivals += staged.pendingZeroFractionArrivals
         }
     }
 

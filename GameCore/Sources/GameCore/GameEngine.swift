@@ -330,12 +330,20 @@ public final class GameEngine {
             } else if world.minute == departureMinute {
                 startJourneys()
                 reconcileFoodWageCredits()
+                collectingZeroFractionArrivals = true
                 releaseDepartingMarketSellers()
+                collectingZeroFractionArrivals = false
+                if world.failure != nil { break }
+                settlePendingZeroFractionArrivals()
+                if world.failure != nil || world.gameOver { break }
             } else if world.minute > departureMinute && world.minute <= Balance.dinnerMinute {
                 if world.minute == Balance.workStartMinute {
                     applyDeferredResidentWorkOrders()
                 }
+                collectingZeroFractionArrivals = true
                 releaseDepartingMarketSellers()
+                collectingZeroFractionArrivals = false
+                if world.failure != nil { break }
                 let farmArrivals = prepareFarmArrivals()
                 if !farmArrivals.isEmpty { allocateWorkplaceTools() }
                 advanceFarmWorkMinute(arrivals: farmArrivals)

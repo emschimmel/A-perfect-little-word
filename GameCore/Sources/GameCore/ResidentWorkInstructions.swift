@@ -63,13 +63,92 @@ struct StagedOrderInterruption {
 }
 
 extension GameEngine {
-    /// Cancel an outbound shopping trip without buying or changing carried
-    /// property. The caller operates on an isolated engine and then plans
-    /// the replacement order using the existing edge-reversal logic.
-    func stageOutboundShoppingInterruption(residentID: ID) -> Bool {
-        guard let i = world.people.firstIndex(where: { $0.id == residentID }) else { return false }
+    /// Once today's settlement exists, actual work records its skill and
+    /// workplace at the time it happens. `workedToday` can instead reflect an
+    /// earlier job, so replaying the completed job here could overwrite the
+    /// last actual workplace or invent a roll for an unworked assignment.
+    private func preserveCompletedWorkSkill(_ i: Int, job: World.Job) {
         let person = world.people[i]
-        guard let journey = person.journey, journey.purpose == .shopping,
+        guard person.workedToday,
+              person.residentFarmSettlement?.skillWorkDay != world.day else { return }
+        if let kind = job.kind.objectKind {
+            // Gathering qualifies only after collecting an object (D-68),
+            // not merely after spending time on an interrupted work unit.
+            guard person.collectedToday > 0, person.collectedKind == kind else { return }
+        }
+        guard job.kind != .student, job.kind != .errand else { return }
+        var settlement = person.residentFarmSettlement ??
+            ResidentFarmSettlement(carriedFood: 0, skillWorkDay: world.day, skillWork: [])
+        let workedSkill = person.collectedKind?.skill ?? job.kind.skill
+        settlement.recordWork(day: world.day, skill: workedSkill, qualifies: true,
+                              workplaceID: job.buildingID, kind: job.kind)
+        world.people[i].residentFarmSettlement = settlement
+    }
+
+    /// A completed ordinary job remains on a resident after arrival home.
+    /// Preserve its pending day-end skill roll before a new order replaces it.
+    /// Output has already been physically delivered by arriveHome.
+    func stageCompletedHomeWorkInterruption(residentID: ID) -> Bool {
+        guard let i = world.people.firstIndex(where: { $0.id == residentID }),
+              let job = world.people[i].job, job.finished,
+              !world.people[i].isDead, world.people[i].journey == nil,
+              let home = world.houses.first(where: { $0.id == world.people[i].homeID }),
+              world.people[i].position == nil || world.people[i].position == home.position,
+              job.divineGathering == nil, job.divineFarm == nil, job.divineCraft == nil,
+              job.divineConstruction == nil, job.divineSchool == nil,
+              job.reservedCraftInput == nil, job.reservedNails == nil,
+              world.workStateDay == world.day else { return false }
+        let person = world.people[i]
+        guard person.collectedToday >= 0,
+              person.collectedToday == 0 || (person.workedToday && person.collectedKind != nil),
+              job.kind.objectKind != nil || job.kind == .farm ||
+                [.craftWood, .craftIron, .craftStone].contains(job.kind),
+              !world.allMarketOffers.contains(where: { $0.sellerID == residentID })
+        else { return false }
+
+        preserveCompletedWorkSkill(i, job: job)
+        world.people[i].workedToday = false
+        world.people[i].collectedToday = 0
+        world.people[i].collectedKind = nil
+        world.people[i].job = World.Job(kind: .wood, buildingID: nil, skill: 0)
+        return true
+    }
+
+    /// Cancel an outbound shopping or egg-collection trip before arrival.
+    /// No purchase or collection has occurred; carried property stays with
+    /// the resident. The caller stages the replacement on an isolated engine.
+    func stageOutboundErrandInterruption(residentID: ID) -> Bool {
+        guard let i = world.people.firstIndex(where: { $0.id == residentID }) else { return false }
+        // A seller may have returned, settled the offer, and then left for
+        // the coop. Remove only an already-empty offer on a disposable copy;
+        // restore the actual errand edge before planning the replacement.
+        if world.people[i].job?.kind == .market, world.people[i].job?.finished == true {
+            let offers = world.allMarketOffers.filter { $0.sellerID == residentID }
+            if !offers.isEmpty {
+                guard offers.count == 1, offers.allSatisfy({
+                    $0.remaining == 0 && $0.proceeds == 0
+                }) else { return false }
+                let staged = GameEngine(world: world)
+                staged.world = world
+                let journey = staged.world.people[i].journey
+                let position = staged.world.people[i].position
+                let gifts = staged.world.people[i].carriedVisitorGifts
+                let attended = staged.world.people[i].schoolAttendedToday
+                staged.world.people[i].journey = nil
+                staged.world.people[i].position = nil
+                staged.world.people[i].carriedVisitorGifts = nil
+                staged.world.people[i].schoolAttendedToday = false
+                guard staged.stageMarketWorkInterruption(residentID: residentID),
+                      staged.world.failure == nil else { return false }
+                staged.world.people[i].journey = journey
+                staged.world.people[i].position = position
+                staged.world.people[i].carriedVisitorGifts = gifts
+                staged.world.people[i].schoolAttendedToday = attended
+                world = staged.world
+            }
+        }
+        let person = world.people[i]
+        guard let journey = person.journey, [.shopping, .eggs].contains(journey.purpose),
               person.visitorReturningHome != true, person.position != nil,
               journey.next >= 1, journey.next < journey.points.count,
               journey.points[journey.next - 1] == person.position,
@@ -82,7 +161,7 @@ extension GameEngine {
               person.job?.reservedCraftInput == nil, person.job?.reservedNails == nil
         else { return false }
         if let job = person.job {
-            // beginFoodErrand normally leaves a completed job in place; a
+            // Both errand routes normally leave a completed job in place; a
             // bare errand has no production or reservation of its own.
             guard job.finished || (job.kind == .errand && !person.workedToday &&
                                    person.collectedToday == 0) else { return false }
@@ -96,15 +175,7 @@ extension GameEngine {
                         recordEarnedFoodWageClaim(personID: residentID, deferredUntilNextDay: false)
                         guard world.failure == nil else { return false }
                     }
-                    var settlement = person.residentFarmSettlement ??
-                        ResidentFarmSettlement(carriedFood: 0, skillWorkDay: world.day, skillWork: [])
-                    let workedSkill = person.collectedKind?.skill ?? job.kind.skill
-                    if settlement.skillWorkDay != world.day ||
-                        !settlement.skillWork.contains(where: { $0.skill == workedSkill && $0.qualifiesForRoll }) {
-                        settlement.recordWork(day: world.day, skill: workedSkill, qualifies: true,
-                                              workplaceID: job.buildingID, kind: job.kind)
-                    }
-                    world.people[i].residentFarmSettlement = settlement
+                    preserveCompletedWorkSkill(i, job: job)
                     world.people[i].workedToday = false
                 }
             }

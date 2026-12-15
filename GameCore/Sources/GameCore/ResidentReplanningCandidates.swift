@@ -806,8 +806,7 @@ extension GameEngine {
                 $0.id == buildingID && $0.type == .school && $0.position == position
             }) else { return false }
             guard schoolArrivalDisplaced(world.people[i], school: school) else { return false }
-            let staged = GameEngine(world: world)
-            staged.world = world
+            let staged = stagedArrivalSettlementEngine()
             // Pupil links to the displaced teacher must not continue to
             // signal a valid assigned counterpart.
             if job.kind == .student {
@@ -818,7 +817,7 @@ extension GameEngine {
             if let gap = staged.replanAtArrival(i, job: job) {
                 world.simulationError = "Cannot replan arriving school resident \(id): \(gap)"
             } else {
-                world = staged.world
+                commitArrivalSettlementState(from: staged)
             }
             return true
         }
@@ -851,8 +850,7 @@ extension GameEngine {
         // Release a market seller's offer first: the stock and proceeds become
         // carried property. Without that, no safe outcome exists, and the
         // resident must still not work over capacity.
-        let base = GameEngine(world: world)
-        base.world = world
+        let base = stagedArrivalSettlementEngine()
         if job.kind == .market {
             guard base.stageMarketWorkInterruption(residentID: id, asOf: marketTime) else {
                 // Do not partially mutate the offer, job, or inventory. Stop
@@ -861,12 +859,11 @@ extension GameEngine {
                 return true
             }
         }
-        let attempt = GameEngine(world: base.world)
-        attempt.world = base.world
+        let attempt = base.stagedArrivalSettlementEngine()
         if let gap = attempt.replanAtArrival(i, job: base.world.people[i].job ?? job) {
             // No safe alternative: keep what the interruption preserved, go
             // home, and surface the failure. Never work over capacity.
-            world = base.world
+            commitArrivalSettlementState(from: base)
             if job.kind != .market, let h = world.houses.firstIndex(where: { $0.id == world.people[i].homeID }),
                returnReplannedCraftReservation(job, houseIndex: h) {
                 world.people[i].job = nil
@@ -880,7 +877,7 @@ extension GameEngine {
             }
             world.simulationError = "Cannot replan arriving resident \(id) after a divine order: \(gap)"
         } else {
-            world = attempt.world
+            commitArrivalSettlementState(from: attempt)
         }
         return true
     }
@@ -888,18 +885,19 @@ extension GameEngine {
     /// D-603/D-613 school fallback, staged. The caller (school settlement)
     /// first records what was earned at school and clears the school job;
     /// this chooses another normal task from the resident's actual position
-    /// with the autonomous policy and D-593 whole-task feasibility. Returns
-    /// the staged world to commit, or the gap; the live world is not changed.
+    /// with the autonomous policy and D-593 whole-task feasibility. The
+    /// receiver is updated only after the isolated replan succeeds, so its
+    /// caller can commit the resulting world and arrival state together.
     func stagedNormalTaskFromCurrentPosition(residentID: ID) -> Result<World, SameDayReplanningGap> {
         guard let i = world.people.firstIndex(where: { $0.id == residentID }), !world.people[i].isDead,
               world.people[i].journey == nil, world.people[i].position != nil else {
             return .failure(.notInAssignmentOrder)
         }
-        let staged = GameEngine(world: world)
-        staged.world = world
+        let staged = stagedArrivalSettlementEngine()
         let job = staged.world.people[i].job ?? World.Job(kind: .wood, buildingID: nil, skill: 0)
         if let gap = staged.replanAtArrival(i, job: job) { return .failure(gap) }
-        return .success(staged.world)
+        commitArrivalSettlementState(from: staged)
+        return .success(world)
     }
 
     private func replanAtArrival(_ i: Int, job: World.Job) -> SameDayReplanningGap? {

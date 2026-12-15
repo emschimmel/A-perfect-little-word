@@ -220,10 +220,10 @@ extension GameEngine {
     ) -> Result<ResidentWorkInstructionResult, ResidentWorkInstructionError> {
         let currentPerson = world.people.first(where: { $0.id == residentID })
         let currentJob = currentPerson?.job
-        if currentPerson?.journey?.purpose == .shopping {
+        if currentPerson?.journey?.purpose == .shopping || currentPerson?.journey?.purpose == .eggs {
             let staged = GameEngine(world: world)
             staged.world = world
-            guard staged.stageOutboundShoppingInterruption(residentID: residentID) else {
+            guard staged.stageOutboundErrandInterruption(residentID: residentID) else {
                 return .failure(.unsupportedInterruption)
             }
             let result = staged.issueResidentWorkInstruction(residentID: residentID, option: option)
@@ -235,7 +235,8 @@ extension GameEngine {
             return result
         }
         if !stagingSchoolInterruption, let currentJob,
-           (!currentJob.finished || currentPerson?.journey?.purpose == .home),
+           (!currentJob.finished || currentPerson?.journey?.purpose == .home ||
+            (currentJob.kind == .teacher && currentPerson?.workedToday == true)),
            currentJob.kind == .teacher || currentJob.kind == .student {
             let staged = GameEngine(world: world)
             staged.world = world
@@ -336,6 +337,43 @@ extension GameEngine {
             }
             world = staged.world
             return .success(finalResult)
+        }
+        if let person = currentPerson, let job = currentJob, job.finished,
+           person.journey == nil,
+           world.houses.contains(where: {
+               $0.id == person.homeID && (person.position == nil || person.position == $0.position)
+           }),
+           person.workedToday || person.collectedToday > 0 ||
+             (job.kind == .market && world.allMarketOffers.contains(where: { $0.sellerID == residentID })) {
+            let staged = GameEngine(world: world)
+            staged.world = world
+            let settled: Bool
+            if job.kind == .market {
+                // arriveHome already settled the offer. Remove its now-empty
+                // record while keeping any day-end trading attribution.
+                let offers = staged.world.allMarketOffers.filter { $0.sellerID == residentID }
+                let gifts = staged.world.people.first(where: { $0.id == residentID })?.carriedVisitorGifts
+                if let i = staged.world.people.firstIndex(where: { $0.id == residentID }) {
+                    staged.world.people[i].carriedVisitorGifts = nil
+                }
+                settled = offers.count == 1 && offers.allSatisfy {
+                    $0.remaining == 0 && $0.proceeds == 0
+                } && staged.stageMarketWorkInterruption(residentID: residentID)
+                if let i = staged.world.people.firstIndex(where: { $0.id == residentID }) {
+                    staged.world.people[i].carriedVisitorGifts = gifts
+                }
+            } else {
+                settled = staged.stageCompletedHomeWorkInterruption(residentID: residentID)
+            }
+            if settled {
+                let result = staged.issueResidentWorkInstruction(residentID: residentID, option: option)
+                guard case .success = result, staged.world.failure == nil else {
+                    if case .failure = result { return result }
+                    return .failure(.simulationFailed)
+                }
+                world = staged.world
+                return result
+            }
         }
         // Normalize all gathering, farm and craft destinations on a single
         // disposable world. Keep independently typed property on the carrier;

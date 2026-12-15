@@ -67,7 +67,7 @@ final class GameAudio {
         sounds = sounds.filter { $0.value.sound.isPlaying }
         guard !sounds.values.contains(where: { $0.effect == effect }) else { return nil }
         guard !effect.isAnimalCue || !sounds.values.contains(where: { $0.effect.isAnimalCue }) else { return nil }
-        guard let url = Bundle.module.url(forResource: effect.rawValue, withExtension: "wav") else {
+        guard let url = AppResources.bundle.url(forResource: effect.rawValue, withExtension: "wav") else {
             NSLog("Audio resource %@ is missing.", effect.rawValue)
             return nil
         }

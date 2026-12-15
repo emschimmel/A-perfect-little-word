@@ -38,7 +38,7 @@ flicker); then verify the integrated feature, save/reload and game-switch paths.
 Same-day replanning under D-592 is connected for construction, market,
 gathering, farming and crafting orders. D-593 requires a full ordinary task
 and its travel before 18:00; partial-day autonomous output is not allowed.
-School, some interruptions and end-to-end checks remain open.
+School orders are connected; some interruptions and end-to-end checks remain open.
 
 ## Current focus
 
@@ -51,9 +51,9 @@ School, some interruptions and end-to-end checks remain open.
   movement are not yet established; do not treat D-595 as finished.
 - [ ] 🟡 Verify the integrated app in a running window, including school-bell
   audio, school stair/door navigation, resident work orders and all seven
-  languages; do not overwrite existing games. Earlier builds succeeded, but
-  the current interrupted engine changes have not been verified together.
-  Stop creating tests as requested by the user.
+  languages; do not overwrite existing games. The app packaging includes its
+  SwiftPM language and sound bundle; window verification remains open.
+  Do not create tests as requested by the user.
 
 Status: ✅ complete and verified; 🟡 partly built or awaiting verification;
 ⬜ open; ⚠️ blocked. A build or focused test does not count as
@@ -523,8 +523,8 @@ another.
   exceptional paths remain open.
 - [ ] 🟡 Make selected resident work instructions reliably take effect. The
   conversation connects to the typed engine API for gathering, crafting,
-  farming, market, construction and school orders. Some interruptions and
-  the required autonomous fallback remain open.
+  farming, market, construction and school orders; verify interruptions and
+  the school fallback in the running app.
 - [ ] 🟡 Cancel pending text generation on dismissal; a late response must not
   reopen the conversation or change game state. Resident death/disappearance
   now closes through the idempotent finish path.
@@ -551,11 +551,11 @@ another.
 - [ ] 🟡 Preserve earned goods, income, skill attribution and reservations
   through supported interruptions, including travel and return after a move.
   Ordinary and divine crafting use their respective D-579/D-596 settlements.
-  Some incompatible states and older school saves with unknown lesson history
-  are rejected; verify delivery, death and save/reload.
+  Inconsistent states are rejected; verify delivery, death and save/reload.
 - [ ] 🟡 Long returns and deferred dinners are implemented (D-616/D-617).
-  Verify arrival ordering, meals, shopping, midnight, game over, missing or
-  unreachable destinations and persistence failures in the running app.
+  Departing market sellers at home join the same arrival settlement. Verify
+  arrival ordering, meals, shopping, midnight, game over, missing or unreachable
+  destinations and persistence failures in the running app.
 
 #### 7. Market, backpack and gifts
 

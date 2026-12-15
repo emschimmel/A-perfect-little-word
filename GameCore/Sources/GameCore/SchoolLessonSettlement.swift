@@ -90,8 +90,7 @@ extension GameEngine {
                 }
             }
             if !hasCounterpart {
-                let staged = GameEngine(world: world)
-                staged.world = world
+                let staged = stagedArrivalSettlementEngine()
                 let id = world.people[i].id
                 // A counterpart can disappear after actual teaching. Preserve
                 // those recorded segments before replacing either school job.
@@ -110,7 +109,8 @@ extension GameEngine {
                     staged.world.people[i].workedToday = false
                 }
                 switch staged.stagedNormalTaskFromCurrentPosition(residentID: id) {
-                case .success(let revised): world = revised
+                case .success:
+                    commitArrivalSettlementState(from: staged)
                 case .failure(let gap):
                     world.simulationError = "Cannot replan divine school resident \(id): \(gap)"
                     return

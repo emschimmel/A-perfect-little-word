@@ -7,11 +7,15 @@ EXE="APerfectLittleWorld"
 APP="build/$NAME.app"
 
 swift build -c release --package-path App
-BIN="$(swift build -c release --package-path App --show-bin-path)/$EXE"
+BIN_DIR="$(swift build -c release --package-path App --show-bin-path)"
+BIN="$BIN_DIR/$EXE"
+RESOURCES="$BIN_DIR/App_APerfectLittleWorld.bundle"
+[ -d "$RESOURCES" ] || { echo "Missing SwiftPM resource bundle: $RESOURCES" >&2; exit 1; }
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/$EXE"
+cp -R "$RESOURCES" "$APP/Contents/Resources/App_APerfectLittleWorld.bundle"
 cat > "$APP/Contents/Info.plist" <<PL
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

@@ -2,16 +2,16 @@ import Foundation
 
 enum AppLocalization {
     static var availableLanguages: [Preferences.Language] {
-        Bundle.module.localizations
+        AppResources.bundle.localizations
             .filter { $0 != "Base" }
-            .filter { Bundle.module.path(forResource: $0, ofType: "lproj") != nil }
+            .filter { AppResources.bundle.path(forResource: $0, ofType: "lproj") != nil }
             .map(Preferences.Language.init)
             .sorted { $0.rawValue.localizedStandardCompare($1.rawValue) == .orderedAscending }
     }
 
     static func string(_ key: String, language: Preferences.Language) -> String {
-        let fallback = Bundle.module.localizedString(forKey: key, value: key, table: nil)
-        if let localizationPath = Bundle.module.path(
+        let fallback = AppResources.bundle.localizedString(forKey: key, value: key, table: nil)
+        if let localizationPath = AppResources.bundle.path(
             forResource: language.rawValue, ofType: "lproj"
         ), let localizationBundle = Bundle(path: localizationPath) {
             return localizationBundle.localizedString(forKey: key, value: fallback, table: nil)

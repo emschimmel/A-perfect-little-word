@@ -114,7 +114,8 @@ to the designer, not sub-agents; agents must implement only decided rules.
    Never point it at a public repository.
 
 3. Build the SwiftPM app with `scripts/build-app.sh`; it creates
-   `A Perfect Little World.app`, which can be opened with `open`. Tests are in
+   `A Perfect Little World.app`, including its language and sound resources,
+   which can be opened with `open`. Tests are in
    GameCore and Persistence (the App tests were removed on 2026-12-10 because
    they did not catch visual and interaction bugs):
 
