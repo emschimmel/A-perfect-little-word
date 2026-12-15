@@ -81,9 +81,26 @@ extension GameEngine {
                 person.job?.kind == .teacher || person.job?.kind == .builder ? person.id : nil
             })
         } else {
-            return 0
+            // D-604 claims remain due even before today's jobs are planned.
+            ids = []
         }
         let paid = Set(world.foodWagePaidIDs ?? [])
+        if !(world.divineBuilderWageClaims ?? []).isEmpty {
+            let claims = (world.divineBuilderWageClaims ?? []).filter { claim in
+                !claim.paid && claim.dueDay <= world.day &&
+                    world.people.contains { $0.id == claim.personID && !$0.isDead }
+            }
+            let planned = world.people.filter { person in
+                ids.contains(person.id) && !paid.contains(person.id) && !person.isDead &&
+                    (person.job?.kind == .teacher || person.job?.kind == .builder) &&
+                    !(world.divineBuilderWageClaims ?? []).contains {
+                        $0.personID == person.id && $0.workDay == world.day
+                    }
+            }.count
+            let (count, countOverflow) = planned.addingReportingOverflow(claims.count)
+            let (amount, amountOverflow) = count.multipliedReportingOverflow(by: Balance.foodWage)
+            return countOverflow || amountOverflow ? Int.max : amount
+        }
         return world.people.filter {
             ids.contains($0.id) && !paid.contains($0.id) && !$0.isDead &&
                 ($0.job?.kind == .teacher || $0.job?.kind == .builder)
@@ -138,6 +155,24 @@ extension GameEngine {
             return !person.isDead &&
                 (person.job?.kind == .teacher || person.job?.kind == .builder) &&
                 world.houses.contains(where: { $0.id == person.homeID })
+        }
+        if (world.divineBuilderWageClaims ?? []).contains(where: { !$0.paid && $0.dueDay <= world.day }) {
+            // Project the same whole-wage and donor allocation as payment.
+            // This copy never commits food, taxes, prohibitions, or jobs.
+            let estimate = GameEngine(world: world)
+            estimate.world = world
+            estimate.world.minute = Balance.dinnerMinute
+            let candidateSet = Set(candidates)
+            for i in estimate.world.people.indices {
+                estimate.world.people[i].workedToday = candidateSet.contains(i)
+            }
+            estimate.payWagesWithDivineBuilderClaims(projecting: true)
+            world.rng = estimate.world.rng
+            let paid = Set(estimate.world.foodWagePaidIDs ?? [])
+            return Set(candidates.compactMap { index in
+                let id = world.people[index].id
+                return paid.contains(id) ? nil : id
+            })
         }
         guard world.strictness == .extremelyStrict else {
             var available = max(0, world.queenFood)

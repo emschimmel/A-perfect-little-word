@@ -225,6 +225,9 @@ visual style friendly, colorful, and readable. The reference mockup is
 
 ### House interior (mockup interaction)
 
+- On the 3D map, face each house's front door toward an adjacent road. If an
+  older village has no adjacent road for a house, face its nearest road without
+  changing the saved layout. Keep the entrance clickable in Walk mode.
 - Clicking a house's front door on the map opens an interior overlay for that
   house. The X button, the Escape key and a click on the dimmed backdrop close
   it. Door clicks must not start a map drag and must not trigger the editable
@@ -333,7 +336,16 @@ their contents to scroll, while keeping the drawing proportional.
   rooms with a bed, pillow and wardrobe or chest; without room assignments in
   the snapshot, their layout is illustrative. The throne room needs plants, a
   luxurious appearance and a default audience explicitly identified as
-  decorative rather than actual simulated villagers. Inspect these in the app.
+  decorative rather than actual simulated villagers. The bedroom and treasury
+  should look like tower rooms; stairs to the dungeon and from those tower rooms
+  to the throne room should visibly descend. Inspect these in the app.
+- **Castle doors:** connect the throne room's left door to the dining hall's
+  right door and its right door to the courtyard's left front door. The dining
+  hall's left door connects to the kitchen's right door; the kitchen's left
+  door connects to the courtyard's right front door. The courtyard's left and
+  right rear doors lead to the stable and staff quarters respectively. A
+  double gate at the rear connects the courtyard to the drawbridge; the throne
+  room has no exterior door. Keep the existing stair locations.
 - **Crafting huts:** one daytime workplace per material. Wood shows a bench and
   a chair in progress, stone a kiln and bricks, iron an anvil and tools; all have
   a material pile, finished items, windows and a lamp. The top shows today's

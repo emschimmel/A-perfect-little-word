@@ -27,6 +27,8 @@ public struct World: Codable, Sendable {
         // D-586: after an input shortage remain home until breakfast.
         // Optional for worlds saved before divine work orders.
         var divineSleeping: Bool? = nil
+        // D-569: a replaced building order must not lose its earned food wage.
+        var divineBuilderWageDay: Int? = nil
         // D-531: an interrupted resident may need a deferred evening meal;
         // nil in older saves.
         var visitorDeferredDinnerDay: Int? = nil
@@ -43,6 +45,13 @@ public struct World: Codable, Sendable {
         var carriedCraftStone: Int? = nil
         var carriedFarmItems: [FarmItem]? = nil
         var carriedProducts: [ProductSalesDay.Amount]? = nil
+        // D-364: interrupted market property stays with the resident,
+        // independently of the current job. Absent in older saved worlds.
+        var carriedMarketProperty: MarketProperty? = nil
+        // D-596: earned output from a replaced divine craft remains separately
+        // typed in transit, so a later job cannot reinterpret it on arrival.
+        // Optional for saves written before interrupted-craft output tracking.
+        var carriedCraftOutputs: [CarriedCraftOutput]? = nil
         // D-364: visitor gifts remain separately typed and identified in transit.
         // Missing in older worlds means there were no tracked carried gifts.
         var carriedVisitorGifts: [VisitorItem]? = nil
@@ -53,6 +62,12 @@ public struct World: Codable, Sendable {
         var earnedYesterday: Int? = nil
         var productionToday: [ResourceAmount]? = []
         var schoolAttendedToday: Bool? = false
+        // Actual matched school participation. Kept independently of the
+        // current job so an interruption or save cannot erase the lesson.
+        // Missing in older saves.
+        var schoolLessonAttendance: [SchoolLessonAttendance]? = nil
+        // D-614: last actual lesson, independent of the current assignment.
+        var schoolPencilTarget: SchoolPencilTarget? = nil
         var toolAllocationDay: Int? = nil
         var slipDelayUntil: Int? = nil
         var shoppedToday = false
@@ -88,6 +103,29 @@ public struct World: Codable, Sendable {
     struct SkillProgress: Codable, Sendable {
         var skill: Skill
         var progress: Int
+    }
+
+    struct SchoolLessonAttendance: Codable, Sendable {
+        var day: Int
+        var schoolID: ID
+        var teacherID: ID
+        var pupilID: ID
+        var studySkill: Skill
+        var teacherSkill: Int
+        var schoolLevel: Int
+        var minutes: Double
+        // D-614: aggregation must not discard when this lesson last occurred.
+        // Missing in saves written before this field was introduced.
+        var lastLessonMinute: Int? = nil
+        // True if either participant was following a divine school order.
+        // Optional for attendance recorded before divine lessons existed.
+        var divineLesson: Bool? = nil
+    }
+
+    struct SchoolPencilTarget: Codable, Sendable {
+        var day: Int
+        var skill: Skill
+        var lastLessonMinute: Int? = nil
     }
 
     struct HouseholdDinner: Codable, Sendable {
@@ -138,6 +176,8 @@ public struct World: Codable, Sendable {
         var farmWorkedDay: Int? = nil
         var farmProductionDay: Int? = nil
         var farmProductionAmount: Int? = nil
+        /// Actual seller work, independent of the worker's later job or death.
+        var marketWorkedDay: Int? = nil
     }
 
     enum WorkKind: String, Codable, Sendable {
@@ -188,6 +228,14 @@ public struct World: Codable, Sendable {
         }
     }
 
+    enum CarriedCraftOutput: Codable, Sendable, Equatable {
+        case goods(Int)
+        case farmItem(FarmItem, Int)
+        case tool(ToolKind, Int)
+        case product(SoldProduct, Int)
+        case bricks(Int)
+    }
+
     // D-586/D-588: a craft order can span days and several 60-minute units.
     // Optional on Job so older saved worlds remain decodable.
     struct DivineCraft: Codable, Sendable {
@@ -227,6 +275,22 @@ public struct World: Codable, Sendable {
         var lastWorkDay: Int? = nil
     }
 
+    // Missing in older saves. Work is credited to the project each minute;
+    // the counters prevent re-crediting it after a save or interruption.
+    struct DivineConstruction: Codable, Sendable {
+        var cutoff: Int
+        var workedMinutes = 0
+        var creditedUnits = 0
+        var workStarted = false
+        var lastWorkDay: Int? = nil
+    }
+
+    // Optional on Job: old saves did not contain divine school orders.
+    struct DivineSchool: Codable, Sendable {
+        var issuedDay: Int
+        var firstSchoolDay: Int
+    }
+
     struct Job: Codable, Sendable {
         var kind: WorkKind
         var buildingID: ID?
@@ -247,6 +311,10 @@ public struct World: Codable, Sendable {
         var divineGathering: DivineGathering? = nil
         var divineCraft: DivineCraft? = nil
         var divineFarm: DivineFarm? = nil
+        // D-597/D-598: optional so older saved jobs continue to decode.
+        var divineMarket: DivineMarket? = nil
+        var divineConstruction: DivineConstruction? = nil
+        var divineSchool: DivineSchool? = nil
         var finished = false
         var returnMinute = Balance.dinnerMinute
         var farmWorkMinutes: Int? = nil
@@ -282,6 +350,9 @@ public struct World: Codable, Sendable {
     var rng: SplitMix64
     var day = 1
     var minute = 0
+    // Missing in saves from before per-minute school tracking. A migration
+    // during school hours starts reliable tracking on the following day.
+    var schoolLessonTrackingStartedDay: Int? = 1
     /// Day for which daily earning/production snapshots are complete; nil in legacy saves.
     var dailyDataDay: Int? = 1
     /// Day the existing person work flags were reset for; nil in legacy saves.
@@ -309,6 +380,14 @@ public struct World: Codable, Sendable {
         var destinationID: ID
     }
     var lastFoodPrice: Int? = nil
+    /// D-421: the priority builder chosen by the morning planner, kept so
+    /// same-day replanning can reconstruct the seller designation. Absent in
+    /// older saves; `personID` is nil when no priority builder was chosen.
+    struct PriorityBuilderRecord: Codable, Sendable {
+        var day: Int
+        var personID: ID?
+    }
+    var priorityBuilderRecord: PriorityBuilderRecord? = nil
     var acceleratedChildIDs: [ID]? = nil
     var brickLearnerID: ID? = nil // Obsolete since D-427 (drawn anew daily); kept so old saves decode.
     var generalRiskLevel: Int? = nil // D-417; nil in older saves means zero.
@@ -319,6 +398,8 @@ public struct World: Codable, Sendable {
     var housingTaxAssessments: [HousingTaxAssessment]? = nil
     var housingTaxExemptionsResolved: Bool? = nil
     var foodWagePaidIDs: [ID]? = nil
+    // D-604/D-611: per-workday claims survive midnight and saves.
+    var divineBuilderWageClaims: [DivineBuilderWageClaim]? = nil
     var foodWageCredits: [HouseholdFoodWageCredit]? = nil
     var foodWageProhibitions: [FoodWageProfessionProhibition]? = nil
     var morningFoodWagePlan: MorningFoodWagePlan? = nil
@@ -850,7 +931,9 @@ public struct World: Codable, Sendable {
             let currentWorkers = people.filter { !$0.isDead && $0.job?.buildingID == building.id }
             let hasWorkedToday: Bool? = dailyDataDay == day
                 ? (workStateDay == day && ((building.type == .farmPlants || building.type == .farmAnimals)
-                    ? building.farmWorkedDay == day : currentWorkers.contains { didWorkToday($0, at: building) }))
+                    ? building.farmWorkedDay == day
+                    : (building.type == .market && building.marketWorkedDay == day) ||
+                        currentWorkers.contains { didWorkToday($0, at: building) }))
                 : nil
             let isFarm = building.type == .farmPlants || building.type == .farmAnimals
             let production: [ResourceAmount]? = dailyDataDay != day ? nil : isFarm
@@ -973,7 +1056,7 @@ public struct World: Codable, Sendable {
             carriageRoute: carriageJourney.map { Array($0.points[max(0, $0.next - 1)...]) },
             carriageRouteProgress: carriageJourney == nil ? nil : carriageRouteTiming.progress,
             carriageRouteStepMinutes: carriageJourney == nil ? nil : carriageRouteTiming.steps)
-        return WorldSnapshot(schemaVersion: 33, villageName: villageName, queenGoodMood: queenGoodMood,
+        return WorldSnapshot(schemaVersion: 34, villageName: villageName, queenGoodMood: queenGoodMood,
             immigrationEnabled: immigrationNextArrivalDay != nil, generalRiskLevel: generalRiskLevel ?? 0, day: day,
             dayProgress: Double(minute) / Double(Balance.minutesPerDay), isPaused: false, speed: 1,
             season: seasonView, roads: StarterLayout.sorted(Set(roads)), squareCells: StarterLayout.sorted(Set(squareCells)), workers: workerViews, houses: houseViewsWithDailyData, buildings: buildingViews,
@@ -1053,7 +1136,20 @@ public struct World: Codable, Sendable {
         }
         for person in people {
             if person.carriedResource == kind { total += person.carriedAmount }
+            for item in person.carriedMarketProperty?.goods ?? [] {
+                let resource: ResourceKind
+                switch item.product {
+                case .food: resource = .food
+                case .wood: resource = .wood
+                case .iron: resource = .iron
+                case .stone: resource = .stone
+                default: resource = .luxury
+                }
+                if resource == kind { total += item.quantity }
+            }
             if kind == .food { total += person.residentFarmSettlement?.carriedFood ?? 0 }
+            total += (person.residentFarmSettlement?.carriedResources ?? [])
+                .filter { $0.resource == kind }.reduce(0) { $0 + $1.amount }
             switch kind {
             case .wood: total += person.carriedUpgradeWood ?? 0
             case .iron: total += person.carriedUpgradeIron ?? 0
@@ -1061,6 +1157,13 @@ public struct World: Codable, Sendable {
             case .luxury:
                 total += person.tools.count + person.carriedTools.count + person.carriedBricks + (person.carriedFarmItems?.count ?? 0)
                 total += (person.carriedProducts ?? []).reduce(0) { $0 + $1.quantity }
+                total += (person.carriedCraftOutputs ?? []).reduce(0) { total, output in
+                    switch output {
+                    case .goods(let amount), .bricks(let amount),
+                         .farmItem(_, let amount), .tool(_, let amount), .product(_, let amount):
+                        total + amount
+                    }
+                }
             case .food: break
             }
         }

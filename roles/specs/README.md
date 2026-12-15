@@ -23,7 +23,7 @@ Purpose: make gameplay manageable by splitting rules into small, element-specifi
 - `map-3d.md` — 3D village map and camera. Decided (D-401)
 - `travel-distances.md` — shared movement, distances and reachability. Decided (D-392)
 - `walk-around.md` — visitor movement, interiors, actions, conversations,
-  resident instructions and market purchases. Decided (D-524–D-592)
+  resident instructions and market purchases. Decided (D-524–D-614)
 - `queen.md` — queen role, shopping and strictness/autonomy. Decided (D-397/D-398)
 - `buildings.md` — confirmed core building use, vacancy and collapse; Decided (D-398)
 - `houses.md` — housing, household rules, collapse/adoption constraints; decided (D-385)

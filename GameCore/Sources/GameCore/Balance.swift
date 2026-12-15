@@ -85,6 +85,7 @@ public enum Balance {
     static let schoolProgressPerLevel = 40 // D-259
     static let schoolProgressPerBuildingLevel = 2 // D-259
     static let foodWage = 15
+    static let housingTaxPerAdult = 1 // D-226/D-248
     static let chestChance = 0.005
     static let chestCoins = 1000
     static let workSkillChance = 0.01

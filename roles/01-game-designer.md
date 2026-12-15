@@ -16,7 +16,7 @@ De uitgewerkte regels zijn per element losgetrokken naar `roles/specs/`:
 | Element | Spec | Belangrijkste D-xx / open punten |
 |---|---|---|
 | Gedeelde eigenschappen | `specs/shared-entities.md` | D-58/D-64/D-218–D-225 namen/IDs |
-| Walk-around | `specs/walk-around.md` | ✅ Besloten (D-524–D-592); implementatie en acceptatie volgen het bouwplan |
+| Walk-around | `specs/walk-around.md` | ✅ Besloten (D-524–D-617); implementatie en acceptatie volgen het bouwplan |
 | Dag/nacht/schema | `specs/day-night-schedule.md` | D-48 |
 | Opslaan/tijd/controls | `specs/save-time-controls.md` | D-21, D-23, D-48, D-555 |
 | Wereld/kaart | `specs/world-map-layout.md` | ✅ Besloten (D-62, D-381, D-553, D-558, D-559); ontdekking D-393 |
@@ -424,9 +424,8 @@ to the decisions is checked:
  The implementation currently retains only future visits;
   confirm this edge case.
 - The full-coop brooding conflict is resolved by D-521.
-- Walk-around rules are resolved in D-567–D-592 and
-  `specs/walk-around.md`; implementation and verification are tracked in
-  `roles/shared/v1-build-plan.md`.
+- Walk-around divine craft interruption accounting is decided in D-596;
+  implementation and verification are tracked in the build plan.
 - D-591 resolves the D-76 output basis for level-zero divine farm orders.
 - ❓ Pregnancy (D-522): decide when the baby's sex is drawn; whether reserved
   slots count when planning housing construction and upgrades; whether a
@@ -447,6 +446,28 @@ topic when referring to either. Neither historical decision is renumbered.
 
 | ID | Date | Decision | Replaces |
 |----|------|----------|----------|
+| D-617 | 2026-12-15 | For residents arriving home at exactly the same simulated time, deliver their carried goods first, then allocate deferred dinners per household using D-161's missed-meal priority and seeded tie-breaking. Process distinct arrival times chronologically; settle these dinners before a scheduled meal or subsequent errands. | User delegated remaining details; clarifies D-161/D-177/D-616 for simultaneous arrivals. |
+| D-616 | 2026-12-15 | A visitor-directed return home may continue across days. A dinner deferred for the return is served on physical arrival; if the next scheduled meal begins before arrival, first count the deferred dinner as missed, then resolve the new meal normally. Arrival in the same simulation minute as a scheduled meal is processed first. | User delegated remaining details; preserves meal order and the physical-home requirement under D-165/D-166. |
+| D-615 | 2026-12-15 | A pupil's actual partial lesson under a divine school order counts as one school attendance day, once per calendar day even if lessons or assignments change. Travelling or waiting without attending a lesson does not count. | User delegated remaining details; clarifies D-420 and D-606 for interrupted school days. |
+| D-614 | 2026-12-15 | If a resident both teaches and studies, or studies different skills, on one day, the single daily pencil roll targets the skill from their last actual lesson: teaching for a teacher, or the skill studied as a pupil. | User delegated the remaining details; follows D-253/D-255 and the last-activity principle in D-594. |
+| D-613 | 2026-12-15 | An assigned teacher or pupil at school waits for their assigned counterpart who is still travelling to that school. If there is no assigned counterpart, they choose another normal activity under D-603. | User delegated the remaining details; clarifies D-603 for travel. |
+| D-612 | 2026-12-15 | If a resident is already travelling to a workplace whose last place is taken by a divine order, they continue their journey and choose another normal task on arrival rather than working over capacity. | User choice; specifies D-587/D-592 for travellers displaced by a divine order. |
+| D-611 | 2026-12-15 | If a resident has both an older deferred food wage and a newly earned food wage due on the same payment day, pay that resident's oldest wage first when food is insufficient. Worker priority remains governed by D-244. | User choice; specifies D-604 when wage claims overlap. |
+| D-610 | 2026-12-15 | A divine school order given after school closes but before 18:00 continues through the normal 18:00 order cutoff so the resident can attend or teach the next morning. | User choice; specifies D-609 as an exception to the D-586 cutoff. |
+| D-609 | 2026-12-15 | A resident given a divine school order outside school hours travels to school and waits there until the next school day. | User choice; specifies D-602 and takes precedence over D-603 while waiting outside school hours. |
+| D-608 | 2026-12-15 | The existing daily pencil roll applies to each resident who actually teaches or attends a lesson that day, including a partial divine lesson. | User choice; specifies pencil eligibility for partial divine lessons. |
+| D-607 | 2026-12-15 | A teacher who actually teaches part of a school day under a divine order receives the full daily food wage, subject to the existing shortage and payment rules. | User choice; specifies D-139 for partial divine lessons. |
+| D-606 | 2026-12-15 | A partial divine school lesson earns the D-259 learning progress in proportion to actual lesson time, rounded down to whole progress units. | User choice; specifies D-588 for partial school lessons. |
+| D-605 | 2026-12-15 | For a divine order to study, the player selects the skill to be learned when issuing the order. | User choice; specifies divine school orders. |
+| D-604 | 2026-12-15 | If a divine builder starts work after 18:00, pay that day's fixed food wage at 18:00 the following day. The existing food-shortage and later-payment rules still apply. | User choice; specifies D-139/D-306 for late divine construction work. |
+| D-603 | 2026-12-15 | If a resident ordered to teach has no pupils, or a resident ordered to study has no teacher, they choose another normal activity instead. | User choice; extends D-277 to divine school orders. |
+| D-602 | 2026-12-15 | Divine school orders do not extend teaching or learning outside the normal school hours. | User choice; limits D-586/D-587 school activity under D-87. |
+| D-601 | 2026-12-15 | When a construction project is completed, an active divine construction order stops immediately and the builder returns home, even if a work unit was in progress. | User choice; defines project-completion handling under D-586. |
+| D-600 | 2026-12-15 | For a divine construction order at building skill level 0, calculate construction progress using level 1 as the minimum formula input. | User choice; specifies the level-zero basis under D-586/D-268. |
+| D-599 | 2026-12-15 | A construction site's simultaneous builder capacity equals the worker capacity of the building at its target level, using the existing level-based capacity table. | User choice; specifies available construction places under D-587. |
+| D-598 | 2026-12-15 | A resident ordered to sell at a market while away from home first collects the household's sale stock at home, then travels to the market. | User choice; clarifies D-586 and D-358/D-363. |
+| D-597 | 2026-12-15 | If a resident ordered to work at a market arrives after closing, they work one full market workday after arrival, even without making a sale. | User choice; specifies the late-arrival work unit under D-587. |
+| D-596 | 2026-12-15 | When a divine resident crafting order is interrupted after work begins, preserve the output already earned. Consume raw input in proportion to time worked, rounding up to whole units; consume nails according to the whole products made. Return the unused reserved input and nails to the household. | User choice; resolves D-579 versus D-586/D-588 for interrupted divine crafting. |
 | D-595 | 2026-12-15 | Make movement five times slower than before for all people, including the Walk visitor, all animals and the royal carriage. Apply the same factor to decorative animal locomotion; preserve existing relative speeds and road modifiers. Keep the existing clock, schedules, deadlines and eligibility rules, even if slower journeys make some activities unreachable. In an existing save, journeys already in progress finish their current route at the old speed; subsequent routes use the new speed. | User decision; supersedes the absolute speeds in D-392 and scales the pre-change carriage trip time in D-550. |
 | D-594 | 2026-12-14 | If interrupted work makes a resident qualify for work-based gains in the same skill at multiple workplaces in one day, make at most one roll for that skill and attribute any gain to the last workplace where that skill was worked. When multiple different skills qualify, consume that resident's seeded rolls in the order each skill was first worked that day; process residents in stable ID order. | User choice; settles skill-gain attribution and seeded-roll ordering for interrupted work (D-270/D-72). |
 | D-593 | 2026-12-14 | During D-592 same-day replanning, assign another resident only a normal autonomous task that can be completed in full, including required travel, before the 18:00 cutoff. Do not start a partial-day task or prorate its ordinary output. | User choice; defines "feasible" in D-592 without adding partial-day production rules. |

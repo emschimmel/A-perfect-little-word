@@ -87,6 +87,11 @@ extension GameEngine {
     ) {
         let paid = Set(world.foodWagePaidIDs ?? [])
         for person in world.people.sorted(by: { $0.id < $1.id }) where !person.isDead && person.workedToday {
+            // D-604: a late construction wage is not unpaid before its due
+            // day and must not trigger a premature profession prohibition.
+            if (world.divineBuilderWageClaims ?? []).contains(where: {
+                $0.personID == person.id && $0.workDay == world.day && $0.dueDay > world.day
+            }) { continue }
             guard let kind = person.job?.kind,
                   let profession = FoodWageProfessionProhibition.Profession(kind) else { continue }
             if paid.contains(person.id) {
@@ -137,7 +142,31 @@ extension GameEngine {
         // against the remainder rather than promising the same food twice.
         // This is a projection; D-309's actual withdrawal still rolls its
         // own ties at payment and no projection advances the saved RNG.
-        if let plan = world.morningFoodWagePlan, plan.day == world.day,
+        let dueClaims = (world.divineBuilderWageClaims ?? []).contains {
+            !$0.paid && $0.dueDay <= world.day
+        }
+        if dueClaims {
+            // Project due old wages and current choices together, rather
+            // than promising the same donor food again when lifting a ban.
+            let estimate = GameEngine(world: world)
+            estimate.world = world
+            estimate.world.minute = Balance.dinnerMinute
+            let plan = world.morningFoodWagePlan.flatMap { $0.day == world.day ? $0 : nil }
+            for i in estimate.world.people.indices {
+                let person = estimate.world.people[i]
+                estimate.world.people[i].workedToday = (plan?.personIDs.contains(person.id) ?? false) &&
+                    (person.job?.kind == .teacher || person.job?.kind == .builder)
+            }
+            estimate.payWagesWithDivineBuilderClaims(projecting: true)
+            let projectedCredits = estimate.world.foodWageCredits ?? []
+            stocks = Dictionary(uniqueKeysWithValues: estimate.world.houses.map { house in
+                let credit = projectedCredits.first(where: { $0.houseID == house.id })?.amount ?? 0
+                return (house.id, max(0, house.food - credit))
+            })
+            queenStock = max(0, estimate.world.queenFood)
+            let previouslyPaid = Set(world.foodWagePaidIDs ?? [])
+            reservedPeople = Set(estimate.world.foodWagePaidIDs ?? []).subtracting(previouslyPaid)
+        } else if let plan = world.morningFoodWagePlan, plan.day == world.day,
            world.minute < Balance.dinnerMinute {
             let paid = Set(world.foodWagePaidIDs ?? [])
             let candidates = world.people.indices.filter {

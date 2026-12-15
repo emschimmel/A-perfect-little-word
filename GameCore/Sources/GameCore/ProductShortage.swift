@@ -64,10 +64,33 @@ extension GameEngine {
             identified(house.identifiedGoods)
         }
         for person in world.people {
+            identified(person.carriedMarketProperty?.goods)
             add(.food, person.residentFarmSettlement?.carriedFood ?? 0)
+            for item in person.residentFarmSettlement?.carriedResources ?? [] {
+                switch item.resource {
+                case .wood: add(.wood, item.amount)
+                case .iron: add(.iron, item.amount)
+                case .stone: add(.stone, item.amount)
+                case .food, .luxury: break
+                }
+            }
             tools(person.tools.map(\.kind)); tools(person.carriedTools)
             farmItems(person.carriedFarmItems ?? [])
             identified(person.carriedProducts)
+            for output in person.carriedCraftOutputs ?? [] {
+                switch output {
+                case .goods:
+                    break
+                case .bricks(let amount):
+                    add(.bricks, amount)
+                case .farmItem(let item, let amount):
+                    add(.init(item), amount)
+                case .tool(let item, let amount):
+                    add(.init(item), amount)
+                case .product(let product, let amount):
+                    add(product, amount)
+                }
+            }
             if !person.isDead, let job = person.job, !job.finished {
                 switch job.kind {
                 case .craftWood: add(.wood, job.reservedCraftInput ?? 0)

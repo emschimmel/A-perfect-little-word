@@ -46,6 +46,162 @@ public struct ResidentCraftInstructionPlan: Sendable {
 }
 
 extension GameEngine {
+    struct DivineCraftInterruptionSettlement {
+        let returnedRawInput: Int
+        let returnedNails: Int
+    }
+
+    /// D-596. Stage on a disposable engine copy; the caller commits only after
+    /// the replacement order or home route has also been validated.
+    func interruptDivineCraft(residentIndex i: Int, allowIndependentCargo: Bool = false) -> DivineCraftInterruptionSettlement? {
+        guard world.people.indices.contains(i),
+              let job = world.people[i].job,
+              let order = job.divineCraft,
+              [.craftWood, .craftIron, .craftStone].contains(job.kind),
+              !job.finished,
+              let h = world.houses.firstIndex(where: { $0.id == world.people[i].homeID })
+        else { return nil }
+        let person = world.people[i]
+        guard person.carriedAmount >= 0,
+              (person.carriedAmount == 0 && person.carriedResource == nil) ||
+                (person.carriedAmount > 0 && person.carriedResource == .luxury),
+              person.carriedBricks >= 0, (person.carriedUpgradeWood ?? 0) >= 0,
+              (person.carriedUpgradeIron ?? 0) >= 0, (person.carriedCraftStone ?? 0) >= 0,
+              (person.carriedProducts ?? []).allSatisfy({ $0.quantity > 0 }),
+              allowIndependentCargo || (person.carriedTools.isEmpty && person.carriedBricks == 0 &&
+                (person.carriedUpgradeWood ?? 0) == 0 && (person.carriedUpgradeIron ?? 0) == 0 &&
+                (person.carriedCraftStone ?? 0) == 0 && (person.carriedFarmItems ?? []).isEmpty &&
+                (person.carriedProducts ?? []).isEmpty && person.carriedVisitorGifts?.isEmpty != false),
+              person.carriedCraftOutputs?.allSatisfy({ Self.validCarriedCraftOutput($0) }) != false,
+              person.collectedToday == 0, person.schoolAttendedToday != true,
+              person.visitorReturningHome != true, person.visitorDeferredDinnerDay == nil,
+              !world.allMarketOffers.contains(where: { $0.sellerID == person.id }),
+              order.completedUnits >= 0,
+              order.minutesRemaining >= 0,
+              order.minutesRemaining <= Balance.residentCraftTaskMinutes,
+              order.workedMinutes.map({ $0 >= 0 }) != false,
+              order.creditedOutput.map({ $0 >= 0 }) != false,
+              job.output >= 0,
+              let reservedRaw = job.reservedCraftInput, reservedRaw >= 0,
+              job.kind != .craftWood || job.skill <= Balance.woodworkingNailThreshold ||
+                job.reservedNails != nil
+        else { return nil }
+
+        let duration = Balance.residentCraftTaskMinutes
+        let (completedMinutes, completedOverflow) =
+            order.completedUnits.multipliedReportingOverflow(by: duration)
+        guard !completedOverflow else { return nil }
+        if let journey = person.journey {
+            guard journey.purpose == .workplace,
+                  journey.next >= 1, journey.next < journey.points.count,
+                  journey.points[journey.next - 1] == person.position,
+                  journey.remainingOnEdge.isFinite, journey.remainingOnEdge >= 0,
+                  let duration = world.routeTimes(journey).steps.first, duration.isFinite,
+                  duration > 0, journey.remainingOnEdge <= duration else { return nil }
+        } else {
+            guard let buildingID = job.buildingID,
+                  let building = world.buildings.first(where: { $0.id == buildingID }),
+                  person.position == building.position else { return nil }
+        }
+        let partialMinutes = order.minutesRemaining > 0
+            ? duration - order.minutesRemaining
+            : 0
+        let (workedMinutes, workedOverflow) = completedMinutes.addingReportingOverflow(partialMinutes)
+        guard !workedOverflow,
+              !Balance.craftingInputPerWorker.multipliedReportingOverflow(by: workedMinutes).overflow,
+              !job.output.multipliedReportingOverflow(by: workedMinutes).overflow else { return nil }
+
+        // The saved unit counter and remaining-unit clock describe actual
+        // elapsed work. `workedMinutes` is retained for old-save decoding but
+        // is not used to infer elapsed time.
+        let rawNumerator = Balance.craftingInputPerWorker * workedMinutes
+        let batchMinutes = Balance.visitorCraftingBatchMinutes
+        let usedRaw = rawNumerator / batchMinutes +
+            (rawNumerator % batchMinutes == 0 ? 0 : 1)
+        let formulaOutput = job.output * workedMinutes / batchMinutes
+        let carriedOutput = person.carriedResource == .luxury ? person.carriedAmount : 0
+        let earnedOutput = max(formulaOutput, max(carriedOutput, order.creditedOutput ?? 0))
+        let reservedNails = job.reservedNails ?? 0
+        guard reservedNails >= 0,
+              usedRaw <= reservedRaw else { return nil }
+        let usedNails = job.kind == .craftWood &&
+            job.skill > Balance.woodworkingNailThreshold ? earnedOutput : 0
+        guard usedNails <= reservedNails else { return nil }
+        let returnedRaw = reservedRaw - usedRaw
+        let returnedNails = reservedNails - usedNails
+
+        var house = world.houses[h]
+        let (newNails, nailOverflow) = house.nails.addingReportingOverflow(returnedNails)
+        guard !nailOverflow else { return nil }
+        switch job.kind {
+        case .craftWood:
+            let (newStock, overflow) = house.wood.addingReportingOverflow(returnedRaw)
+            guard !overflow else { return nil }
+            house.wood = newStock
+        case .craftIron:
+            let (newStock, overflow) = house.iron.addingReportingOverflow(returnedRaw)
+            guard !overflow else { return nil }
+            house.iron = newStock
+        case .craftStone:
+            let (newStock, overflow) = house.stone.addingReportingOverflow(returnedRaw)
+            guard !overflow else { return nil }
+            house.stone = newStock
+        default:
+            return nil
+        }
+        house.nails = newNails
+
+        var outputs = person.carriedCraftOutputs ?? []
+        if earnedOutput > 0 {
+            let output: World.CarriedCraftOutput
+            if let item = job.productFarmItem {
+                output = .farmItem(item, earnedOutput)
+            } else if let tool = job.productTool {
+                output = .tool(tool, earnedOutput)
+            } else if let product = job.product {
+                output = product == .bricks ? .bricks(earnedOutput) : .product(product, earnedOutput)
+            } else if job.kind == .craftIron && job.skill >= Balance.nailsMinimumSkill {
+                output = .product(.nails, earnedOutput)
+            } else if job.kind == .craftStone && job.skill >= Balance.brickCraftMinimumSkill {
+                output = .bricks(earnedOutput)
+            } else {
+                output = .goods(earnedOutput)
+            }
+            outputs.append(output)
+        }
+
+        var settlement = person.residentFarmSettlement ??
+            ResidentFarmSettlement(carriedFood: 0, skillWorkDay: world.day, skillWork: [])
+        guard settlement.carriedFood >= 0 else { return nil }
+        if person.workedToday {
+            settlement.recordWork(
+                day: world.day, skill: job.kind.skill, qualifies: true,
+                workplaceID: job.buildingID, kind: job.kind
+            )
+        } else if settlement.skillWorkDay != world.day {
+            settlement.skillWorkDay = world.day
+            settlement.skillWork = []
+        }
+
+        world.houses[h] = house
+        world.people[i].carriedCraftOutputs = outputs
+        world.people[i].carriedAmount = 0
+        world.people[i].carriedResource = nil
+        world.people[i].residentFarmSettlement = settlement
+        world.people[i].workedToday = false
+        world.people[i].job?.divineCraft = nil
+        world.people[i].job?.reservedCraftInput = nil
+        world.people[i].job?.reservedNails = nil
+        return .init(returnedRawInput: returnedRaw, returnedNails: returnedNails)
+    }
+
+    static func validCarriedCraftOutput(_ output: World.CarriedCraftOutput) -> Bool {
+        switch output {
+        case .goods(let amount), .bricks(let amount): amount > 0
+        case .farmItem(_, let amount), .tool(_, let amount), .product(_, let amount): amount > 0
+        }
+    }
+
     public func visitorCraftInstructionPreview(
         residentID: ID, task: ResidentCraftInstruction
     ) -> Result<ResidentCraftInstructionPlan, ResidentGatheringInstructionError> {
@@ -73,15 +229,12 @@ extension GameEngine {
     func residentCraftWorkPreview(
         residentID: ID, kind: World.WorkKind
     ) -> Result<ResidentCraftInstructionPlan, ResidentGatheringInstructionError> {
-        if world.people.first(where: { $0.id == residentID })?.job?.divineFarm != nil {
-            let staged = GameEngine(world: world)
-            staged.world = world
-            guard staged.stageFarmInterruption(residentID: residentID) else {
-                return .failure(.unsupportedInterruption)
-            }
-            staged.stagingFarmInterruption = true
-            let result = staged.executeCraftOrder(residentID: residentID, kind: kind)
-            guard staged.world.failure == nil else { return .failure(.simulationFailed) }
+        if stageOrderInterruption(residentID: residentID) != nil {
+            // Dry run on a disposable engine; the real world is untouched.
+            let dry = GameEngine(world: world)
+            dry.world = world
+            let result = dry.executeCraftOrder(residentID: residentID, kind: kind)
+            guard dry.world.failure == nil else { return .failure(.simulationFailed) }
             return result
         }
         return craftOrder(residentID: residentID, kind: kind).map(\.plan)
@@ -98,18 +251,20 @@ extension GameEngine {
     func executeCraftOrder(
         residentID: ID, kind: World.WorkKind, forcedWorkplaceID: ID? = nil
     ) -> Result<ResidentCraftInstructionPlan, ResidentGatheringInstructionError> {
-        if world.people.first(where: { $0.id == residentID })?.job?.divineFarm != nil {
-            let staged = GameEngine(world: world)
-            staged.world = world
-            guard staged.stageFarmInterruption(residentID: residentID) else {
-                return .failure(.unsupportedInterruption)
-            }
-            staged.stagingFarmInterruption = true
-            let result = staged.executeCraftOrder(residentID: residentID, kind: kind, forcedWorkplaceID: forcedWorkplaceID)
-            guard case .success = result else { return result }
-            guard staged.world.failure == nil else { return .failure(.simulationFailed) }
-            world = staged.world
-            return result
+        if let interruption = stageOrderInterruption(residentID: residentID) {
+            guard case .success(let stage) = interruption else { return .failure(.unsupportedInterruption) }
+            let result = stage.engine.executeCraftOrder(
+                residentID: residentID, kind: kind, forcedWorkplaceID: forcedWorkplaceID)
+            guard case .success(let plan) = result else { return result }
+            guard stage.engine.world.failure == nil else { return .failure(.simulationFailed) }
+            let (raw, rawOverflow) = plan.returnedRawInput.addingReportingOverflow(stage.returnedRawInput)
+            let (nails, nailsOverflow) = plan.returnedNails.addingReportingOverflow(stage.returnedNails)
+            guard !rawOverflow, !nailsOverflow else { return .failure(.simulationFailed) }
+            world = stage.engine.world
+            return .success(.init(residentID: plan.residentID, task: plan.task, workplaceID: plan.workplaceID,
+                                  returnedRawInput: raw, returnedNails: nails,
+                                  deferredUntilTomorrow: plan.deferredUntilTomorrow,
+                                  sentHomeForMaterialShortage: plan.sentHomeForMaterialShortage))
         }
         switch craftOrder(residentID: residentID, kind: kind, forcedWorkplaceID: forcedWorkplaceID) {
         case .failure(let error): return .failure(error)
@@ -123,8 +278,8 @@ extension GameEngine {
             world.people[order.personIndex].visitorReturningHome =
                 order.inputUnavailable && order.journey != nil ? true : nil
             world.people[order.personIndex].visitorDeferredDinnerDay = nil
-            if order.inputUnavailable && order.journey == nil &&
-                world.people[order.personIndex].residentFarmSettlement != nil {
+            if order.inputUnavailable && order.journey == nil {
+                world.people[order.personIndex].position = order.start
                 world.people[order.personIndex].visitorReturningHome = true
                 arriveHome(order.personIndex, allowErrand: false)
             }
@@ -151,20 +306,22 @@ extension GameEngine {
         guard let h = world.houses.firstIndex(where: { $0.id == person.homeID }) else { return .failure(.householdNotFound) }
         let level = skill(person, kind.skill)
         guard level >= 0 else { return .failure(.insufficientSkill) }
+        let old = person.job
         guard !person.workedToday, person.collectedToday == 0,
               person.schoolAttendedToday != true, person.carriedAmount == 0, person.carriedResource == nil,
-              person.carriedTools.isEmpty, person.carriedBricks == 0,
-              (person.carriedUpgradeWood ?? 0) == 0, (person.carriedUpgradeIron ?? 0) == 0,
-              (person.carriedCraftStone ?? 0) == 0, (person.carriedFarmItems ?? []).isEmpty,
-              (person.carriedProducts ?? []).isEmpty, (person.carriedVisitorGifts ?? []).isEmpty,
+              person.carriedBricks >= 0, (person.carriedUpgradeWood ?? 0) >= 0,
+              (person.carriedUpgradeIron ?? 0) >= 0, (person.carriedCraftStone ?? 0) >= 0,
+              (person.carriedProducts ?? []).allSatisfy({ $0.quantity > 0 }),
+              stagingSchoolInterruption || (person.carriedTools.isEmpty && person.carriedBricks == 0 &&
+                (person.carriedUpgradeWood ?? 0) == 0 && (person.carriedUpgradeIron ?? 0) == 0 &&
+                (person.carriedCraftStone ?? 0) == 0 && (person.carriedFarmItems ?? []).isEmpty &&
+                (person.carriedProducts ?? []).isEmpty && (person.carriedVisitorGifts ?? []).isEmpty),
+              person.carriedCraftOutputs?.allSatisfy({ Self.validCarriedCraftOutput($0) }) != false,
               person.visitorReturningHome != true, person.visitorDeferredDinnerDay == nil,
               !world.allMarketOffers.contains(where: { $0.sellerID == person.id }) else {
             return .failure(.unsupportedInterruption)
         }
-        let old = person.job
         if old?.divineGathering != nil { return .failure(.unsupportedInterruption) }
-        // A running divine craft has accumulated fractional production, which
-        // the older interruption/refund path cannot settle.
         if old?.divineCraft != nil { return .failure(.unsupportedInterruption) }
         if let old, !old.finished,
            ![.craftWood, .craftIron, .craftStone].contains(old.kind), old.kind.objectKind == nil,
@@ -197,27 +354,32 @@ extension GameEngine {
         var house = world.houses[h]
         var raw = 0, nails = 0
         if let old, !old.finished, [.craftWood, .craftIron, .craftStone].contains(old.kind) {
-            guard let reserved = old.reservedCraftInput, reserved > 0,
-                  old.kind != .craftWood || old.skill <= Balance.woodworkingNailThreshold || old.reservedNails != nil
-            else { return .failure(.invalidReservation) }
-            raw = reserved
-            nails = old.reservedNails ?? 0
-            guard nails >= 0 else { return .failure(.invalidReservation) }
-            let stock: Int
-            switch old.kind {
-            case .craftWood: stock = house.wood
-            case .craftIron: stock = house.iron
-            default: stock = house.stone
+            if stagingDivineCraftInterruption, old.divineCraft == nil,
+               old.reservedCraftInput == nil, old.reservedNails == nil {
+                // D-596 settlement already returned only the unused amount.
+            } else {
+                guard let reserved = old.reservedCraftInput, reserved > 0,
+                      old.kind != .craftWood || old.skill <= Balance.woodworkingNailThreshold ||
+                        old.reservedNails != nil else { return .failure(.invalidReservation) }
+                raw = reserved
+                nails = old.reservedNails ?? 0
+                guard nails >= 0 else { return .failure(.invalidReservation) }
+                let stock: Int
+                switch old.kind {
+                case .craftWood: stock = house.wood
+                case .craftIron: stock = house.iron
+                default: stock = house.stone
+                }
+                let (newStock, overflow) = stock.addingReportingOverflow(raw)
+                let (newNails, nailsOverflow) = house.nails.addingReportingOverflow(nails)
+                guard !overflow, !nailsOverflow else { return .failure(.invalidReservation) }
+                switch old.kind {
+                case .craftWood: house.wood = newStock
+                case .craftIron: house.iron = newStock
+                default: house.stone = newStock
+                }
+                house.nails = newNails
             }
-            let (newStock, overflow) = stock.addingReportingOverflow(raw)
-            let (newNails, nailsOverflow) = house.nails.addingReportingOverflow(nails)
-            guard !overflow, !nailsOverflow else { return .failure(.invalidReservation) }
-            switch old.kind {
-            case .craftWood: house.wood = newStock
-            case .craftIron: house.iron = newStock
-            default: house.stone = newStock
-            }
-            house.nails = newNails
         }
         let buildings = world.buildings.filter {
             $0.type == buildingType && (forcedWorkplaceID == nil || $0.id == forcedWorkplaceID)

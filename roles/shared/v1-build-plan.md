@@ -35,13 +35,10 @@ yellow items as built.
 Largest remaining work: finish supported resident work orders and safe
 interruptions; make indoor navigation reliable (doors, stairs, collision and
 flicker); then verify the integrated feature, save/reload and game-switch paths.
-Same-day replanning under D-592 remains unimplemented: the breakfast-wide
-planner resets village-wide jobs and journeys and has coupled market, school,
-construction and reservation side effects. It needs a safe per-resident
-selection refactor before same-day use. D-593 defines feasibility as completing
-the full ordinary task and required travel before 18:00; partial-day autonomous
-output is not allowed. Market, inventory and several interactions are
-connected, but still need end-to-end checks.
+Same-day replanning under D-592 is connected for construction, market,
+gathering, farming and crafting orders. D-593 requires a full ordinary task
+and its travel before 18:00; partial-day autonomous output is not allowed.
+School, some interruptions and end-to-end checks remain open.
 
 ## Current focus
 
@@ -49,8 +46,8 @@ connected, but still need end-to-end checks.
   carriage while keeping schedules unchanged and completing routes already in
   progress in existing saves at their original speed. Engine changes for route
   pace and legacy journeys and presentation changes for Walk and illustrative
-  locomotion are present in the worktree, but the engine work was interrupted
-  before a completion report. Integrated build, save compatibility and actual
+  locomotion are present. The App SwiftPM release target builds successfully;
+  the existing `.app` bundle was not replaced. Save compatibility and actual
   movement are not yet established; do not treat D-595 as finished.
 - [ ] 🟡 Verify the integrated app in a running window, including school-bell
   audio, school stair/door navigation, resident work orders and all seven
@@ -136,6 +133,10 @@ state changes. Never delete or overwrite saves or app bundles for a review.
   requested; verify its position and behavior in game settings.
 
 The map:
+- [ ] 🟡 House exteriors now face an adjacent road, with a deterministic
+  nearest-road direction for older layouts without one. The entire house,
+  including its Walk entrance, rotates; existing saved layouts are unchanged.
+  Verify all four directions and door interaction in the running app.
 - 🟡 The coop roof is restored, including for appearances without a roof
   colour. Both slopes have snow when snow cover is present; visual inspection
   remains.
@@ -192,6 +193,19 @@ popups:
   unknown. Verify the event log and navigation in the running app.
 
 Main building:
+- 🟡 Redesign the courtyard and castle-room portals: remove freestanding
+  partition walls, place doors in visible side walls, and align connected
+  rooms (kitchen right to dining room left; dining room right to throne room
+  left). The throne room's right door leads to the courtyard's left front;
+  courtyard left rear leads to the stable, right rear to staff quarters and
+  right front to the kitchen. The rear courtyard has a double exterior gate;
+  Walk entry and exit now go through the courtyard and require the open bridge.
+  The existing room graph and stair locations are preserved. Destination signs
+  have been added. Visual appearance, sign readability, popup navigation and
+  physical Walk traversal remain unverified in a running window.
+- 🟡 Show descending stairs to the dungeon and from each tower room to the
+  throne room, with floor openings; give the bedroom and treasury tower-style
+  stone architecture and windows. Inspect appearance and traversal in the app.
 - 🟡 The user confirms that the drawbridge opening levers work on both sides,
   but reported that the knob at the top did not move with the lever. The knob
   now follows the lever in code; visually verify it. Manual closing remains blocked: bridge
@@ -418,13 +432,9 @@ another.
   Water collision and escape still need window verification.
 - [ ] 🟡 Allow physical crossing of the castle drawbridge only when fully open;
   handle closing or opening while the visitor approaches or crosses.
-  Collision now permits only the lowered bridge path and lets an occupant
-  retreat if it closes; after the user reported failed crossing, the passage
-  was widened. Following the user's report that the bridge still did not line
-  up, shared bridge geometry now joins the hill path and bank and sets visitor
-  height along the crossing. Scene renders and focused checks cover the
-  geometry, but keyboard crossing and lever interaction remain unverified in
-  the app. Timer closure while the visitor occupies the bridge remains open.
+  The latest user test failed: the drawbridge is still broken despite the
+  geometry and collision changes. Investigate the actual failure in the
+  running app; timer closure while the visitor occupies it also remains open.
 - [ ] 🟡 Backpack dismissal now requests outdoor Walk keyboard focus; still
   verify entry, return to map, tab changes, game switching and game over do not
   leave the wrong camera, speed, focus or interaction state behind. The user
@@ -438,9 +448,8 @@ another.
   portals require proximity and use the rendered visitor position. Focused
   App checks pass; running-window acceptance remains.
 - [ ] 🟡 Enter the castle only when its bridge is fully open; complete physical
-  crossing instead of the current bank-side shortcut. The bridge route and
-  castle-side approach are collision-gated; the passage was widened after the
-  user's failed traversal. Live verification remains.
+  crossing instead of the current bank-side shortcut. The latest user test
+  reports the drawbridge is still broken; castle crossing remains open.
 - [ ] 🟡 Display castle rooms in first person with walls and furniture; keep
   collision and camera position stable during snapshot updates. Interior scene
   fingerprints now avoid rebuilds for clock, pause and route-progress changes;
@@ -453,19 +462,16 @@ another.
   in the added wall openings; castle navigation still uses proximity/clicks
   rather than fully physical transitions. Live traversal remains unverified.
 - [ ] 🟡 Enter houses and navigate their available floors, doors and rooms;
-  first-person floors and garden are connected. Ground-floor doors now align
-  with openings in the cutaway wall. After the user's report of nonworking
-  exits, door collision caches were updated as panels open, but the user
-  reports that outside doors and stairs still do not work. Openings at
-  existing stair landings have now been added; the existing exit path remains
-  unchanged. Verify stairs and exits in the running app.
+  first-person floors and garden are connected. The latest user test failed:
+  doors and stairs still do not work after the attempted fixes. Investigate
+  the complete interaction and navigation path in the running app.
 - [ ] 🟡 Enter school and navigate classrooms, floors and exits; first-person
   floors and the schoolyard are connected. Ground-floor doors now align with
   openings in the cutaway wall; nearly invisible stair hit targets that could
   intercept clicks on occupants or doors were removed. The user reported
-  flicker and nonworking stairs and doors; the user reports that stairs and
-  outside doors still do not work after the attempted fix. Investigate and
-  verify the full navigation path in the running app.
+  flicker and nonworking stairs and doors; the latest user test again reports
+  that doors and stairs do not work. Investigate and verify the full navigation
+  path in the running app.
 - [ ] 🟡 Enter gathering offices and navigate their available rooms and exits;
   connected to the existing interior scenes. The exit now aligns with the wall
   opening; the app builds, but window checks remain.
@@ -516,9 +522,9 @@ another.
   confirms the clock pauses and visitor movement stops on opening; the
   exceptional paths remain open.
 - [ ] 🟡 Make selected resident work instructions reliably take effect. The
-  conversation now connects to the typed engine API for supported gathering
-  and crafting orders. Other interruptions and the required autonomous
-  fallback remain open.
+  conversation connects to the typed engine API for gathering, crafting,
+  farming, market, construction and school orders. Some interruptions and
+  the required autonomous fallback remain open.
 - [ ] 🟡 Cancel pending text generation on dismissal; a late response must not
   reopen the conversation or change game state. Resident death/disappearance
   now closes through the idempotent finish path.
@@ -537,73 +543,19 @@ another.
 
 #### 6. Resident instructions and their consequences
 
-- [ ] 🟡 Model an instruction separately from dialogue and defer applying it
-  until the conversation closes and time resumes.
-- [ ] 🟡 Implement sending a resident home for all applicable states; the
-  engine now supports divine gathering and unstarted divine crafting, including
-  eligible work journeys outside the daytime window. Active farm orders now
-  preserve earned farm food, transit food and D-594 skill attribution when
-  interrupted by a supported work order; active craft after accrued work,
-  builder, teacher/student and some rollover journeys remain unsupported.
-- [ ] 🟡 Offer all available work types only where a matching workplace has
-  a free worker slot, show the resident's skill level, and treat unstarted
-  daily assignments as non-occupying; other residents choose remaining tasks
-  when a divine order takes a slot (D-586/D-587). Same-day replanning is limited
-  to residents still at home with no work or journey started, using existing
-  policy and only tasks that can complete in full before 18:00 (D-592/D-593).
-  Gathering, crafting and farm order options are connected to the typed engine
-  API. Farm-order interruption now stages supported replacements and settles
-  earned output without removing food still in farm stock. Other work types,
-  some mid-edge re-interruptions and same-day replanning remain open; the
-  existing breakfast-wide planner cannot safely reassign a single resident.
-  Level-zero farm output uses the level-1 formula minimum (D-591). Interrupted
-  skill attribution and seeded-roll order follow D-594. Build succeeds;
-  interactive and save/reload verification remain open.
-- [ ] 🟡 Interrupt an existing journey safely, including a resident partway
-  along an edge and delayed movement; the limited go-home engine action covers
-  some cases, but general work instructions are still missing.
-- [ ] 🟡 Go-home and work-order paths support selected gathering and unstarted
-  crafting interruptions. Interrupt each relevant activity safely: gathering,
-  farming, hunting, crafting, selling, construction, teaching, study and errands.
-- [ ] 🟡 Go-home preserves supported carried goods and input refunds. Release
-  market reservations and handle ingredients, tools, construction and all other
-  in-progress commitments without duplication.
-- [ ] 🟡 Preserve income and output already earned before interruption, then
-  apply existing settlement rules to unfinished work (D-569); interrupted
-  resident crafting returns all reserved input and nails without partial output
-  (D-579), implemented and covered by focused engine tests; active farm-order
-  interruption now preserves earned output and carries it to household
-  settlement, with engine build complete but runtime/save verification open.
-- [ ] 🟡 Supported go-home interruptions keep carried goods and earned proceeds
-  in transit; verify other order types, moving house, death, save and reload.
-- [ ] 🟡 Allow an instruction to cause a late dinner without treating the
-  resident as absent without excuse; the limited go-home engine action supports
-  delayed arrival and has focused coverage, but other instructions remain.
-- [ ] 🟡 Apply a divine work order immediately, travel to its available
-  workplace, continue through the correct 18:00 cutoff, finish a unit already
-  started (or start and finish one if travel arrives after cutoff), and return
-  home to sleep when required material runs out; prorate daily output to actual
-  work minutes (D-586–D-588). Gathering and crafting have immediate order paths
-  with cutoff and shortage handling; farm work now supports active-order
-  interruption and saved settlement. Other work types and some active-order
-  interruptions remain open.
-- [ ] 🟡 Tell the player when material shortage prevents the order and confirm
-  that the resident returns home to sleep; autonomous choice resumes after
-  breakfast (D-586). The conversation reports shortage and the engine-reported
-  home state; verify it in the running app.
-- [ ] 🟡 Connect go-home and work-order controls to the conversation, with
-  engine results, snapshot publication, persistence and truthful feedback.
-  Gathering and crafting options now use the typed API and apply after the
-  conversation closes; other D-586 work types and unsupported interruptions
-  remain open.
-- [ ] 🟡 For interrupted resident crafting, return all reserved raw input and
-  nails without partial output (D-579); resident craft units take 60 in-game
-  work minutes (D-584). Divine orders no longer defer for an impossible
-  same-day completion; material shortage sends the resident home (D-586).
-  Existing craft refunds and some go-home interruptions are implemented; the
-  full order execution path and earned-output settlement remain incomplete.
-- [ ] ⬜ Verify instructions around midnight, meals, game over, resident death,
-  missing workplaces, unreachable destinations and persistence failures.
+- [ ] 🟡 The conversation applies go-home and gathering, craft, farm, market,
+  construction and school orders after closing. The engine exposes available
+  places and skills, stages interruptions, replans displaced residents, and
+  reports material shortage or immediate death (D-531/D-586–D-594). Verify
+  interaction, slot contention, cutoff and persistence in the running app.
+- [ ] 🟡 Preserve earned goods, income, skill attribution and reservations
+  through supported interruptions, including travel and return after a move.
+  Ordinary and divine crafting use their respective D-579/D-596 settlements.
+  Some incompatible states and older school saves with unknown lesson history
+  are rejected; verify delivery, death and save/reload.
+- [ ] 🟡 Long returns and deferred dinners are implemented (D-616/D-617).
+  Verify arrival ordering, meals, shopping, midnight, game over, missing or
+  unreachable destinations and persistence failures in the running app.
 
 #### 7. Market, backpack and gifts
 

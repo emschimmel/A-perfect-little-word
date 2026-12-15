@@ -4,7 +4,7 @@ import Foundation
 /// These cases are intentionally limited to work types with an existing
 /// resident-order execution path.
 public enum ResidentWorkInstructionTask: String, Codable, CaseIterable, Sendable {
-    case wood, iron, stone, hunting, plants, farm
+    case wood, iron, stone, hunting, plants, farm, market, builder, teacher, student
     case craftWood, craftIron, craftStone
 
     fileprivate var gatheringTask: ResidentGatheringInstruction? {
@@ -14,7 +14,7 @@ public enum ResidentWorkInstructionTask: String, Codable, CaseIterable, Sendable
         case .stone: .stone
         case .hunting: .hunting
         case .plants: .plants
-        case .farm, .craftWood, .craftIron, .craftStone: nil
+        case .farm, .market, .builder, .teacher, .student, .craftWood, .craftIron, .craftStone: nil
         }
     }
 
@@ -23,7 +23,7 @@ public enum ResidentWorkInstructionTask: String, Codable, CaseIterable, Sendable
         case .craftWood: .wood
         case .craftIron: .iron
         case .craftStone: .stone
-        case .wood, .iron, .stone, .hunting, .plants, .farm: nil
+        case .wood, .iron, .stone, .hunting, .plants, .farm, .market, .builder, .teacher, .student: nil
         }
     }
 
@@ -34,6 +34,9 @@ public enum ResidentWorkInstructionTask: String, Codable, CaseIterable, Sendable
         case .stone: [.stoneGathererOffice]
         case .hunting: [.huntingOffice]
         case .farm: [.farmPlants, .farmAnimals]
+        case .market: [.market]
+        case .builder: []
+        case .teacher, .student: [.school]
         case .craftWood: [.woodWorker]
         case .craftIron: [.forge]
         case .craftStone: [.stoneMasonry]
@@ -41,7 +44,7 @@ public enum ResidentWorkInstructionTask: String, Codable, CaseIterable, Sendable
         }
     }
 
-    fileprivate var skill: Skill {
+    public var skill: Skill {
         switch self {
         case .wood: .woodGathering
         case .iron: .ironGathering
@@ -49,6 +52,9 @@ public enum ResidentWorkInstructionTask: String, Codable, CaseIterable, Sendable
         case .hunting: .hunting
         case .plants: .farming
         case .farm: .farming
+        case .market: .trading
+        case .builder: .buildingEfficiency
+        case .teacher, .student: .teaching
         case .craftWood: .woodWorking
         case .craftIron: .ironWorking
         case .craftStone: .stoneWorking
@@ -62,11 +68,23 @@ public struct ResidentWorkInstructionOption: Equatable, Codable, Sendable {
     public let task: ResidentWorkInstructionTask
     public let skillLevel: Int
     public let workplaceID: ID?
+    /// Populated for construction projects, including not-yet-built sites.
+    public let workplaceName: String?
+    public let workplaceType: BuildingType?
+    public let workplacePosition: GridPoint?
+    /// D-605: chosen skill for a school student; nil for other tasks.
+    public let studySkill: Skill?
 
-    public init(task: ResidentWorkInstructionTask, skillLevel: Int, workplaceID: ID?) {
+    public init(task: ResidentWorkInstructionTask, skillLevel: Int, workplaceID: ID?,
+                workplaceName: String? = nil, workplaceType: BuildingType? = nil,
+                workplacePosition: GridPoint? = nil, studySkill: Skill? = nil) {
         self.task = task
         self.skillLevel = skillLevel
         self.workplaceID = workplaceID
+        self.workplaceName = workplaceName
+        self.workplaceType = workplaceType
+        self.workplacePosition = workplacePosition
+        self.studySkill = studySkill
     }
 }
 
@@ -89,6 +107,7 @@ public enum ResidentWorkInstructionError: Error, Equatable, Sendable {
 public enum ResidentWorkInstructionOutcome: String, Codable, Sendable {
     case ordered
     case sentHomeForMaterialShortage
+    case residentDied
 }
 
 public enum ResidentWorkInstructionHomeState: String, Codable, Sendable {
@@ -129,6 +148,14 @@ public struct ResidentWorkInstructionResult: Equatable, Sendable {
     }
 }
 
+private extension ResidentWorkInstructionResult {
+    func reportingResidentDeath() -> Self {
+        .init(residentID: residentID, task: task, workplaceID: workplaceID,
+              outcome: .residentDied, homeState: .notReturning,
+              returnedRawInput: returnedRawInput, returnedNails: returnedNails)
+    }
+}
+
 extension GameEngine {
     /// Returns only work types with a free matching place. Unstarted
     /// autonomous assignments do not occupy a place (D-587). Options display
@@ -150,13 +177,32 @@ extension GameEngine {
         var options: [ResidentWorkInstructionOption] = []
         for task in ResidentWorkInstructionTask.allCases {
             let level = skill(person, task.skill)
+            if task == .teacher || task == .student {
+                options.append(contentsOf: divineSchoolOptions(resident: person, task: task))
+                continue
+            }
+            if task == .builder {
+                for site in divineConstructionSites(excluding: residentID) where site.occupants < site.capacity {
+                    let building = world.constructionProject.flatMap {
+                        $0.building.id == site.projectID ? $0.building : nil
+                    } ?? world.firstMarketProject.flatMap {
+                        $0.building.id == site.projectID ? $0.building : nil
+                    }
+                    guard let building else { continue }
+                    options.append(.init(task: .builder, skillLevel: level,
+                                         workplaceID: site.projectID, workplaceName: building.name,
+                                         workplaceType: building.type, workplacePosition: building.position))
+                }
+                continue
+            }
             guard let buildingTypes = task.workplaceTypes else {
                 options.append(.init(task: task, skillLevel: level, workplaceID: nil))
                 continue
             }
             let buildings = world.buildings.filter { buildingTypes.contains($0.type) }.sorted { $0.id < $1.id }
-            for building in buildings where
-                residentInstructionWorkplaceOccupancy(building.id, excluding: residentID) <
+            for building in buildings where task == .market
+                ? divineMarketOccupancy(building.id, excluding: residentID) < Balance.marketOfferSlots
+                : residentInstructionWorkplaceOccupancy(building.id, excluding: residentID) <
                     Balance.workerCapacity(level: building.level) {
                 options.append(.init(task: task, skillLevel: level, workplaceID: building.id))
             }
@@ -172,7 +218,394 @@ extension GameEngine {
         residentID: ID,
         option: ResidentWorkInstructionOption
     ) -> Result<ResidentWorkInstructionResult, ResidentWorkInstructionError> {
-        guard world.people.first(where: { $0.id == residentID })?.job?.divineFarm != nil else {
+        let currentPerson = world.people.first(where: { $0.id == residentID })
+        let currentJob = currentPerson?.job
+        if currentPerson?.journey?.purpose == .shopping {
+            let staged = GameEngine(world: world)
+            staged.world = world
+            guard staged.stageOutboundShoppingInterruption(residentID: residentID) else {
+                return .failure(.unsupportedInterruption)
+            }
+            let result = staged.issueResidentWorkInstruction(residentID: residentID, option: option)
+            guard case .success = result, staged.world.failure == nil else {
+                if case .failure = result { return result }
+                return .failure(.simulationFailed)
+            }
+            world = staged.world
+            return result
+        }
+        if !stagingSchoolInterruption, let currentJob,
+           (!currentJob.finished || currentPerson?.journey?.purpose == .home),
+           currentJob.kind == .teacher || currentJob.kind == .student {
+            let staged = GameEngine(world: world)
+            staged.world = world
+            guard let index = staged.world.people.firstIndex(where: { $0.id == residentID }),
+                  staged.stageSchoolInterruption(residentID: residentID),
+                  staged.retainSchoolResidentResources(index),
+                  staged.world.failure == nil else {
+                return .failure(.unsupportedInterruption)
+            }
+            let attended = staged.world.people[index].schoolAttendedToday
+            // Existing work-order validators reject school attendance; keep
+            // the persisted day flag, but remove it only while validating
+            // this explicit divine interruption.
+            if staged.world.people[index].workedToday {
+                if currentJob.finished && currentJob.kind == .teacher &&
+                    staged.world.workStateDay == staged.world.day {
+                    if staged.world.people[index].residentFarmSettlement == nil {
+                        staged.world.people[index].residentFarmSettlement =
+                            .init(carriedFood: 0, skillWorkDay: staged.world.day, skillWork: [])
+                    }
+                    staged.recordFarmSettlementWork(index, job: currentJob, qualifies: true)
+                    staged.recordEarnedFoodWageClaim(personID: residentID, deferredUntilNextDay: false)
+                }
+                guard currentJob.kind == .teacher,
+                      staged.world.people[index].residentFarmSettlement?.skillWork.contains(where: {
+                          $0.skill == .teaching && $0.qualifiesForRoll
+                      }) == true else { return .failure(.unsupportedInterruption) }
+                staged.world.people[index].workedToday = false
+            }
+            var deferredDinner: Int?
+            if option.task == .builder {
+                deferredDinner = staged.world.people[index].visitorDeferredDinnerDay
+                staged.world.people[index].visitorDeferredDinnerDay = nil
+                if staged.world.people[index].journey?.purpose == .home {
+                    staged.world.people[index].journey?.purpose = .workplace
+                    staged.world.people[index].job?.finished = false
+                    staged.world.people[index].visitorReturningHome = nil
+                }
+            }
+            staged.world.people[index].schoolAttendedToday = false
+            staged.stagingSchoolInterruption = true
+            let result = staged.issueResidentWorkInstruction(residentID: residentID, option: option)
+            guard case .success(let value) = result, staged.world.failure == nil,
+                  let updated = staged.world.people.firstIndex(where: { $0.id == residentID }) else {
+                if case .failure = result { return result }
+                return .failure(.simulationFailed)
+            }
+            staged.world.people[updated].schoolAttendedToday = attended
+            var finalResult = value
+            if let deferredDinner {
+                staged.world.people[updated].visitorDeferredDinnerDay = deferredDinner
+                if value.homeState == .sleepingAtHome {
+                    staged.serveDeferredVisitorDinner(updated)
+                    guard staged.world.failure == nil else { return .failure(.simulationFailed) }
+                }
+            }
+            if staged.world.people[updated].isDead {
+                finalResult = value.reportingResidentDeath()
+            }
+            world = staged.world
+            return .success(finalResult)
+        }
+        if !stagingSchoolInterruption, currentPerson?.schoolAttendedToday == true {
+            let staged = GameEngine(world: world)
+            staged.world = world
+            guard let index = staged.world.people.firstIndex(where: { $0.id == residentID }) else {
+                return .failure(.residentNotFound)
+            }
+            // Attendance is independent of the current job. Keep it saved,
+            // but do not let an ordinary-work eligibility guard veto a later
+            // explicit divine instruction (D-586).
+            staged.world.people[index].schoolAttendedToday = false
+            let deferredDinner: Int?
+            if option.task == .builder {
+                deferredDinner = staged.world.people[index].visitorDeferredDinnerDay
+                staged.world.people[index].visitorDeferredDinnerDay = nil
+            } else {
+                deferredDinner = nil
+            }
+            staged.stagingSchoolInterruption = true
+            let result = staged.issueResidentWorkInstruction(residentID: residentID, option: option)
+            guard case .success(let value) = result, staged.world.failure == nil,
+                  let updated = staged.world.people.firstIndex(where: { $0.id == residentID }) else {
+                if case .failure = result { return result }
+                return .failure(.simulationFailed)
+            }
+            staged.world.people[updated].schoolAttendedToday = true
+            var finalResult = value
+            if let deferredDinner {
+                staged.world.people[updated].visitorDeferredDinnerDay = deferredDinner
+                if value.homeState == .sleepingAtHome {
+                    staged.serveDeferredVisitorDinner(updated)
+                    guard staged.world.failure == nil else { return .failure(.simulationFailed) }
+                }
+            }
+            if staged.world.people[updated].isDead {
+                finalResult = value.reportingResidentDeath()
+            }
+            world = staged.world
+            return .success(finalResult)
+        }
+        // Normalize all gathering, farm and craft destinations on a single
+        // disposable world. Keep independently typed property on the carrier;
+        // only physical arrival may deliver it.
+        if !stagingNormalizedResidentOrder,
+           option.task != .teacher, option.task != .student,
+           option.task != .market, option.task != .builder {
+            return issueNormalizedResidentOrder(residentID: residentID, option: option)
+        }
+        if option.task == .teacher || option.task == .student {
+            return issueDivineSchoolInstruction(residentID: residentID, option: option)
+        }
+        if !stagingOrdinaryBuilderInterruption, currentJob?.kind == .builder,
+           currentJob?.divineConstruction == nil {
+            let staged = GameEngine(world: world)
+            staged.world = world
+            guard staged.stageOrdinaryBuilderInterruption(residentID: residentID) else {
+                return .failure(.unsupportedInterruption)
+            }
+            staged.stagingOrdinaryBuilderInterruption = true
+            let result = staged.issueResidentWorkInstruction(residentID: residentID, option: option)
+            guard case .success = result, staged.world.failure == nil else {
+                if case .failure = result { return result }
+                return .failure(.simulationFailed)
+            }
+            world = staged.world
+            return result
+        }
+        if option.task == .builder {
+            switch residentWorkInstructionOptions(residentID: residentID) {
+            case .failure(let error): return .failure(error)
+            case .success(let options):
+                guard options.contains(option), let projectID = option.workplaceID else {
+                    return .failure(.staleOption)
+                }
+                switch executeDivineConstructionOrder(residentID: residentID, projectID: projectID) {
+                case .failure(let error): return .failure(error)
+                case .success(let value):
+                    let person = world.people.first { $0.id == residentID }
+                    let died = person?.isDead == true
+                    let homeState: ResidentWorkInstructionHomeState = died || !value.shortage ? .notReturning :
+                        (person?.journey?.purpose == .home ? .travellingHome : .sleepingAtHome)
+                    return .success(.init(residentID: residentID, task: .builder, workplaceID: projectID,
+                        outcome: died ? .residentDied : (value.shortage ? .sentHomeForMaterialShortage : .ordered),
+                        homeState: homeState, returnedRawInput: value.returnedRawInput,
+                        returnedNails: value.returnedNails))
+                }
+            }
+        }
+        if currentJob?.divineConstruction != nil, currentJob?.finished != true {
+            let staged = GameEngine(world: world)
+            staged.world = world
+            guard staged.stageDivineConstructionInterruption(residentID: residentID) else {
+                return .failure(.unsupportedInterruption)
+            }
+            let result = staged.issueResidentWorkInstruction(residentID: residentID, option: option)
+            guard case .success = result, staged.world.failure == nil else {
+                if case .failure = result { return result }
+                return .failure(.simulationFailed)
+            }
+            world = staged.world
+            return result
+        }
+        if option.task == .market {
+            switch residentWorkInstructionOptions(residentID: residentID) {
+            case .failure(let error): return .failure(error)
+            case .success(let options):
+                guard options.contains(option), let marketID = option.workplaceID else {
+                    return .failure(.staleOption)
+                }
+                let staged = GameEngine(world: world)
+                staged.world = world
+                guard let index = staged.world.people.firstIndex(where: { $0.id == residentID }) else {
+                    return .failure(.residentNotFound)
+                }
+                let returning = staged.world.people[index].journey?.purpose == .home
+                let deferredDinner = staged.world.people[index].visitorDeferredDinnerDay
+                guard staged.world.people[index].visitorReturningHome != true || returning else {
+                    return .failure(.unsupportedInterruption)
+                }
+                // Normalize only on this disposable engine. A visitor return
+                // may have marked a still-carried job finished before arrival.
+                staged.world.people[index].visitorReturningHome = nil
+                staged.world.people[index].visitorDeferredDinnerDay = nil
+                if returning, currentJob?.finished == true, staged.world.people[index].workedToday,
+                   let job = currentJob,
+                   job.kind.objectKind != nil || job.kind == .farm ||
+                     [.craftWood, .craftIron, .craftStone].contains(job.kind) {
+                    staged.world.people[index].job?.finished = false
+                }
+                var previousRaw = 0, previousNails = 0
+                if currentJob?.kind == .market &&
+                    (currentJob?.finished == false ||
+                     staged.world.allMarketOffers.contains(where: { $0.sellerID == residentID })) {
+                    // The market settlement does not touch independent gifts.
+                    let gifts = staged.world.people[index].carriedVisitorGifts
+                    staged.world.people[index].carriedVisitorGifts = nil
+                    guard staged.stageMarketWorkInterruption(residentID: residentID) else {
+                        return .failure(.unsupportedInterruption)
+                    }
+                    staged.world.people[index].carriedVisitorGifts = gifts
+                } else if returning, staged.world.people[index].carriedResource == .luxury,
+                          currentJob?.divineCraft == nil,
+                          [.craftWood, .craftIron, .craftStone].contains(currentJob?.kind) {
+                    // Keep the finished product typed across the job change,
+                    // including a return trip that has crossed midnight.
+                    guard staged.retainReturningCompletedCraft(index) else {
+                        return .failure(.unsupportedInterruption)
+                    }
+                    staged.stagingDivineCraftInterruption = true
+                } else if let job = staged.world.people[index].job,
+                          staged.ordinaryStartedWorkNeedsSettlement(staged.world.people[index], job: job) {
+                    guard staged.stageOrdinaryWorkInterruption(residentID: residentID, allowIndependentCargo: true) else {
+                        return .failure(.unsupportedInterruption)
+                    }
+                    staged.stagingDivineCraftInterruption = job.kind != .farm
+                } else if let job = staged.world.people[index].job,
+                          job.divineGathering != nil ||
+                            (job.kind.objectKind != nil && !job.finished &&
+                             staged.world.people[index].workedToday && staged.world.people[index].collectedToday > 0) {
+                    guard staged.stageGatheringInterruption(residentID: residentID, allowIndependentCargo: true) else {
+                        return .failure(.unsupportedInterruption)
+                    }
+                } else if staged.world.people[index].job?.divineFarm != nil {
+                    guard staged.stageFarmInterruption(residentID: residentID, allowIndependentCargo: true) else {
+                        return .failure(.unsupportedInterruption)
+                    }
+                } else if staged.world.people[index].job?.divineCraft != nil {
+                    // The craft helper consumes only its job-dependent cargo.
+                    // Keep independently typed possessions aside on this copy
+                    // while it validates and settles the craft.
+                    let cargo = staged.world.people[index]
+                    staged.world.people[index].carriedTools = []
+                    staged.world.people[index].carriedBricks = 0
+                    staged.world.people[index].carriedUpgradeWood = nil
+                    staged.world.people[index].carriedUpgradeIron = nil
+                    staged.world.people[index].carriedCraftStone = nil
+                    staged.world.people[index].carriedFarmItems = nil
+                    staged.world.people[index].carriedProducts = nil
+                    staged.world.people[index].carriedVisitorGifts = nil
+                    guard let settlement = staged.interruptDivineCraft(residentIndex: index) else {
+                        return .failure(.unsupportedInterruption)
+                    }
+                    staged.world.people[index].carriedTools = cargo.carriedTools
+                    staged.world.people[index].carriedBricks = cargo.carriedBricks
+                    staged.world.people[index].carriedUpgradeWood = cargo.carriedUpgradeWood
+                    staged.world.people[index].carriedUpgradeIron = cargo.carriedUpgradeIron
+                    staged.world.people[index].carriedCraftStone = cargo.carriedCraftStone
+                    staged.world.people[index].carriedFarmItems = cargo.carriedFarmItems
+                    staged.world.people[index].carriedProducts = cargo.carriedProducts
+                    staged.world.people[index].carriedVisitorGifts = cargo.carriedVisitorGifts
+                    staged.stagingDivineCraftInterruption = true
+                    previousRaw = settlement.returnedRawInput
+                    previousNails = settlement.returnedNails
+                } else if let interruption = staged.stageOrderInterruption(residentID: residentID) {
+                    guard case .success(let stage) = interruption else {
+                        return .failure(.unsupportedInterruption)
+                    }
+                    staged.world = stage.engine.world
+                    staged.stagingDivineCraftInterruption = stage.engine.stagingDivineCraftInterruption
+                    previousRaw = stage.returnedRawInput
+                    previousNails = stage.returnedNails
+                }
+                staged.world.people[index].visitorDeferredDinnerDay = deferredDinner
+                let result = staged.startDivineMarketOrder(residentID: residentID, marketID: marketID)
+                guard case .success(let started) = result else {
+                    if case .failure(let error) = result { return .failure(error) }
+                    return .failure(.simulationFailed)
+                }
+                let (raw, rawOverflow) = previousRaw.addingReportingOverflow(started.returnedRawInput)
+                let (nails, nailOverflow) = previousNails.addingReportingOverflow(started.returnedNails)
+                guard !rawOverflow, !nailOverflow, staged.world.failure == nil else {
+                    return .failure(.simulationFailed)
+                }
+                if !started.shortage && !staged.world.people[index].isDead && !staged.world.gameOver {
+                    switch staged.stagedSameDayReplanning(afterOrderBy: residentID, at: marketID) {
+                    case .success(let replanned): staged.world = replanned
+                    case .failure: return .failure(.unsupportedTask)
+                    }
+                }
+                guard staged.world.failure == nil else { return .failure(.simulationFailed) }
+                let person = staged.world.people.first { $0.id == residentID }
+                let died = person?.isDead == true
+                let homeState: ResidentWorkInstructionHomeState = died || !started.shortage ? .notReturning :
+                    (person?.journey?.purpose == .home ? .travellingHome : .sleepingAtHome)
+                world = staged.world
+                return .success(.init(residentID: residentID, task: .market, workplaceID: marketID,
+                                      outcome: died ? .residentDied :
+                                          (started.shortage ? .sentHomeForMaterialShortage : .ordered),
+                                      homeState: homeState,
+                                      returnedRawInput: raw, returnedNails: nails))
+            }
+        }
+        if currentJob?.kind == .market {
+            switch residentWorkInstructionOptions(residentID: residentID) {
+            case .failure(let error): return .failure(error)
+            case .success(let options):
+                guard options.contains(option) else { return .failure(.staleOption) }
+            }
+            let staged = GameEngine(world: world)
+            staged.world = world
+            guard staged.stageMarketWorkInterruption(residentID: residentID) else {
+                return .failure(.unsupportedInterruption)
+            }
+            // Immediate gathering shortage must preserve a reversed mid-edge
+            // journey just as for other staged interruptions.
+            staged.stagingGatheringInterruption = true
+            let result = staged.issueResidentWorkInstructionDirect(residentID: residentID, option: option)
+            guard case .success = result else { return result }
+            guard staged.world.failure == nil else { return .failure(.simulationFailed) }
+            world = staged.world
+            return result
+        }
+        if currentJob?.divineGathering != nil ||
+            (currentJob?.kind.objectKind != nil && currentJob?.finished == false &&
+             currentPerson?.workedToday == true && (currentPerson?.collectedToday ?? 0) > 0) {
+            switch residentWorkInstructionOptions(residentID: residentID) {
+            case .failure(let error): return .failure(error)
+            case .success(let options):
+                guard options.contains(option) else { return .failure(.staleOption) }
+            }
+            let staged = GameEngine(world: world)
+            staged.world = world
+            guard staged.stageGatheringInterruption(residentID: residentID) else {
+                return .failure(.unsupportedInterruption)
+            }
+            staged.stagingGatheringInterruption = true
+            let result = staged.issueResidentWorkInstructionDirect(residentID: residentID, option: option)
+            guard case .success = result else { return result }
+            guard staged.world.failure == nil else { return .failure(.simulationFailed) }
+            world = staged.world
+            return result
+        }
+        if let currentJob, currentJob.divineCraft != nil {
+            switch residentWorkInstructionOptions(residentID: residentID) {
+            case .failure(let error): return .failure(error)
+            case .success(let options):
+                guard options.contains(option) else { return .failure(.staleOption) }
+            }
+            guard let index = world.people.firstIndex(where: { $0.id == residentID }) else {
+                return .failure(.residentNotFound)
+            }
+            let staged = GameEngine(world: world)
+            staged.world = world
+            guard let settlement = staged.interruptDivineCraft(residentIndex: index) else {
+                return .failure(.unsupportedInterruption)
+            }
+            staged.stagingDivineCraftInterruption = true
+            let result = staged.issueResidentWorkInstructionDirect(residentID: residentID, option: option)
+            guard case .success(let value) = result else { return result }
+            let (returnedRawInput, rawOverflow) =
+                value.returnedRawInput.addingReportingOverflow(settlement.returnedRawInput)
+            let (returnedNails, nailsOverflow) =
+                value.returnedNails.addingReportingOverflow(settlement.returnedNails)
+            guard !rawOverflow, !nailsOverflow, staged.world.failure == nil else {
+                return .failure(.simulationFailed)
+            }
+            staged.stagingDivineCraftInterruption = false
+            world = staged.world
+            return .success(.init(
+                residentID: value.residentID,
+                task: value.task,
+                workplaceID: value.workplaceID,
+                outcome: value.outcome,
+                homeState: value.homeState,
+                returnedRawInput: returnedRawInput,
+                returnedNails: returnedNails
+            ))
+        }
+        guard currentJob?.divineFarm != nil else {
             return issueResidentWorkInstructionDirect(residentID: residentID, option: option)
         }
         switch residentWorkInstructionOptions(residentID: residentID) {
@@ -191,6 +624,137 @@ extension GameEngine {
         guard staged.world.failure == nil else { return .failure(.simulationFailed) }
         world = staged.world
         return result
+    }
+
+    private func issueNormalizedResidentOrder(
+        residentID: ID, option: ResidentWorkInstructionOption
+    ) -> Result<ResidentWorkInstructionResult, ResidentWorkInstructionError> {
+        switch residentWorkInstructionOptions(residentID: residentID) {
+        case .failure(let error): return .failure(error)
+        case .success(let options):
+            guard options.contains(option) else { return .failure(.staleOption) }
+        }
+        var staged = GameEngine(world: world)
+        staged.world = world
+        guard let i = staged.world.people.firstIndex(where: { $0.id == residentID }) else {
+            return .failure(.residentNotFound)
+        }
+        let original = staged.world.people[i]
+        let returning = original.journey?.purpose == .home
+        guard original.visitorReturningHome != true || returning else {
+            return .failure(.unsupportedInterruption)
+        }
+        staged.world.people[i].visitorReturningHome = nil
+        staged.world.people[i].visitorDeferredDinnerDay = nil
+        if returning, let job = original.job, job.finished, original.workedToday,
+           job.divineFarm == nil, job.divineCraft == nil, job.divineGathering == nil,
+           job.kind.objectKind != nil || job.kind == .farm ||
+             [.craftWood, .craftIron, .craftStone].contains(job.kind) {
+            staged.world.people[i].job?.finished = false
+        }
+
+        let priorSkillSettlement = staged.world.people[i].residentFarmSettlement
+        let priorDayOrdinaryWork = returning && staged.world.workStateDay != staged.world.day &&
+            staged.world.people[i].job.map {
+                staged.ordinaryStartedWorkNeedsSettlement(staged.world.people[i], job: $0)
+            } == true
+        var raw = 0, nails = 0
+        if let job = staged.world.people[i].job, job.kind == .builder {
+            let ok = job.divineConstruction != nil
+                ? staged.stageDivineConstructionInterruption(residentID: residentID)
+                : staged.stageOrdinaryBuilderInterruption(residentID: residentID)
+            guard ok else { return .failure(.unsupportedInterruption) }
+        } else if staged.world.people[i].job?.kind == .market {
+            let gifts = staged.world.people[i].carriedVisitorGifts
+            staged.world.people[i].carriedVisitorGifts = nil
+            let offers = staged.world.allMarketOffers.contains { $0.sellerID == residentID }
+            if offers {
+                guard staged.stageMarketWorkInterruption(residentID: residentID) else {
+                    return .failure(.unsupportedInterruption)
+                }
+            } else {
+                let job = staged.world.people[i].job
+                guard !staged.world.people[i].workedToday,
+                      job?.finished == true || job?.divineMarket == nil ||
+                        job?.divineMarket?.phase == .collecting else {
+                    return .failure(.unsupportedInterruption)
+                }
+                staged.world.people[i].job = World.Job(kind: .wood, buildingID: nil, skill: 0)
+            }
+            staged.world.people[i].carriedVisitorGifts = gifts
+        } else if returning, staged.world.people[i].carriedResource == .luxury,
+                  staged.world.people[i].job?.divineCraft == nil,
+                  [.craftWood, .craftIron, .craftStone].contains(staged.world.people[i].job?.kind) {
+            guard staged.retainReturningCompletedCraft(i) else {
+                return .failure(.unsupportedInterruption)
+            }
+            staged.stagingDivineCraftInterruption = true
+        } else if let interruption = staged.stageOrderInterruption(
+            residentID: residentID, allowIndependentCargo: true
+        ) {
+            guard case .success(let value) = interruption else {
+                return .failure(.unsupportedInterruption)
+            }
+            staged = value.engine
+            raw = value.returnedRawInput
+            nails = value.returnedNails
+            if priorDayOrdinaryWork {
+                staged.world.people[i].residentFarmSettlement?.skillWorkDay =
+                    priorSkillSettlement?.skillWorkDay ?? world.workStateDay ?? world.day
+                staged.world.people[i].residentFarmSettlement?.skillWork =
+                    priorSkillSettlement?.skillWork ?? []
+            }
+        }
+        guard staged.retainSchoolResidentResources(i) else {
+            return .failure(.unsupportedInterruption)
+        }
+        // A homeward trip retains its exact edge state. Existing destination
+        // planners reverse it using current pace (D-595).
+        if returning {
+            staged.world.people[i].journey?.purpose = .workplace
+            if staged.world.people[i].job == nil ||
+                staged.world.people[i].job?.finished == true ||
+                staged.world.people[i].job?.kind == .errand {
+                staged.world.people[i].job = World.Job(kind: .wood, buildingID: nil, skill: 0)
+            }
+        }
+        staged.stagingSchoolInterruption = true
+        staged.stagingNormalizedResidentOrder = true
+        let result = staged.issueResidentWorkInstructionDirect(residentID: residentID, option: option)
+        guard case .success(let value) = result else { return result }
+        guard staged.world.failure == nil else { return .failure(.simulationFailed) }
+        let (totalRaw, rawOverflow) = value.returnedRawInput.addingReportingOverflow(raw)
+        let (totalNails, nailsOverflow) = value.returnedNails.addingReportingOverflow(nails)
+        guard !rawOverflow, !nailsOverflow else { return .failure(.simulationFailed) }
+        var finalHomeState = value.homeState
+        if returning, value.materialShortage, let prior = original.journey,
+           prior.remainingOnEdge > 0,
+           let duration = world.routeTimes(prior).steps.first,
+           duration.isFinite, prior.remainingOnEdge < duration {
+            // A shortage cancels the just-planned reversal: the resident was
+            // already returning, so finish the original edge at its saved pace.
+            guard !staged.world.people[i].isDead,
+                  staged.world.people[i].journey?.purpose == .home else {
+                return .failure(.unsupportedInterruption)
+            }
+            staged.world.people[i].journey = prior
+            staged.world.people[i].visitorReturningHome = true
+            finalHomeState = .travellingHome
+        }
+        if let dinner = original.visitorDeferredDinnerDay {
+            staged.world.people[i].visitorDeferredDinnerDay = dinner
+            if finalHomeState == .sleepingAtHome && !staged.world.people[i].isDead {
+                staged.serveDeferredVisitorDinner(i)
+                guard staged.world.failure == nil else { return .failure(.simulationFailed) }
+            }
+        }
+        let died = staged.world.people[i].isDead
+        world = staged.world
+        return .success(.init(residentID: value.residentID, task: value.task,
+                              workplaceID: value.workplaceID,
+                              outcome: died ? .residentDied : value.outcome,
+                              homeState: died ? .notReturning : finalHomeState,
+                              returnedRawInput: totalRaw, returnedNails: totalNails))
     }
 
     private func issueResidentWorkInstructionDirect(
@@ -215,9 +779,13 @@ extension GameEngine {
 
         if option.task == .farm {
             guard let workplaceID = option.workplaceID else { return .failure(.invalidOption) }
-            return executeDivineFarmOrder(residentID: residentID, workplaceID: workplaceID)
+            let before = world
+            let farmResult = executeDivineFarmOrder(residentID: residentID, workplaceID: workplaceID)
+            return replanningAfterOrder(farmResult, residentID: residentID,
+                                        workplaceID: workplaceID, before: before)
         }
 
+        let orderBaseline = world
         let returnedRawInput: Int
         let returnedNails: Int
         let shortage: Bool
@@ -252,6 +820,26 @@ extension GameEngine {
             return .failure(.unsupportedTask)
         }
 
+        if world.people.first(where: { $0.id == residentID })?.isDead == true {
+            return .success(.init(residentID: residentID, task: option.task,
+                                  workplaceID: option.workplaceID, outcome: .residentDied,
+                                  homeState: .notReturning, returnedRawInput: returnedRawInput,
+                                  returnedNails: returnedNails))
+        }
+
+        // D-592/D-593: an order that took a workplace place replans unstarted
+        // ordinary residents atomically; a gap rolls the whole order back.
+        if !shortage, let workplaceID = option.workplaceID {
+            let probe = ResidentWorkInstructionResult(
+                residentID: residentID, task: option.task, workplaceID: workplaceID,
+                outcome: .ordered, homeState: .notReturning,
+                returnedRawInput: returnedRawInput, returnedNails: returnedNails)
+            if case .failure(let error) = replanningAfterOrder(
+                .success(probe), residentID: residentID, workplaceID: workplaceID, before: orderBaseline) {
+                return .failure(error)
+            }
+        }
+
         let updated = world.people.first { $0.id == residentID }
         let homeState: ResidentWorkInstructionHomeState
         if shortage {
@@ -277,6 +865,30 @@ extension GameEngine {
             returnedRawInput: returnedRawInput,
             returnedNails: returnedNails
         ))
+    }
+
+    /// Commits the staged D-592/D-593 replan after a successful order, or
+    /// restores the pre-order world and fails; never leaves a partial state.
+    private func replanningAfterOrder(
+        _ result: Result<ResidentWorkInstructionResult, ResidentWorkInstructionError>,
+        residentID: ID,
+        workplaceID: ID?,
+        before: World
+    ) -> Result<ResidentWorkInstructionResult, ResidentWorkInstructionError> {
+        guard case .success(let value) = result else { return result }
+        guard world.failure == nil else {
+            world = before
+            return .failure(.simulationFailed)
+        }
+        guard value.outcome == .ordered, let workplaceID else { return result }
+        switch stagedSameDayReplanning(afterOrderBy: residentID, at: workplaceID) {
+        case .success(let replanned):
+            world = replanned
+            return result
+        case .failure:
+            world = before
+            return .failure(.unsupportedTask)
+        }
     }
 
     private func applyDivineGatheringOrder(

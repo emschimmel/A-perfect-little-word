@@ -35,30 +35,72 @@ struct CastlePlaceLink {
 }
 
 struct CastlePortalAnchor {
+    enum Wall {
+        case left, right, back
+    }
+
+    let wall: Wall
     let x: Float
     let z: Float
+
+    var rotation: CGFloat {
+        switch wall {
+        case .left: return .pi / 2
+        case .right: return -.pi / 2
+        case .back: return 0
+        }
+    }
+
+    /// Arrival is just inside the destination, facing away from its portal.
+    var arrival: SCNVector3 {
+        switch wall {
+        case .left: return SCNVector3(-4.95, 1.58, z)
+        case .right: return SCNVector3(4.95, 1.58, z)
+        case .back: return SCNVector3(x, 1.58, -2.95)
+        }
+    }
+
+    var arrivalYaw: CGFloat {
+        switch wall {
+        case .left: return -.pi / 2
+        case .right: return .pi / 2
+        case .back: return .pi
+        }
+    }
 }
 
 enum CastleRooms {
-    /// Each undirected graph edge uses the same visible doorway position at
-    /// both ends. Coordinates are presentation layout only; CastleRooms.links
-    /// remains the source of which destinations are actually reachable.
-    private static let portalAnchors: [String: CastlePortalAnchor] = [
-        "balcony|throneRoom": CastlePortalAnchor(x: -1.8, z: 3.0),
-        "courtyard|dungeon": CastlePortalAnchor(x: -4.5, z: 3.0),
-        "courtyard|kitchen": CastlePortalAnchor(x: -1.8, z: 3.0),
-        "courtyard|staffQuarters": CastlePortalAnchor(x: 2.25, z: 0.0),
-        "courtyard|stable": CastlePortalAnchor(x: 0.0, z: 3.0),
-        "courtyard|throneRoom": CastlePortalAnchor(x: 3.6, z: 3.0),
-        "diningHall|kitchen": CastlePortalAnchor(x: 0.0, z: 3.0),
-        "diningHall|throneRoom": CastlePortalAnchor(x: -3.6, z: 3.0),
-        "bedroom|throneRoom": CastlePortalAnchor(x: 1.8, z: 3.0),
-        "throneRoom|treasury": CastlePortalAnchor(x: 0.0, z: 3.0)
-    ]
-
+    /// Portals have a position on each end, not one shared scene coordinate.
+    /// The graph remains the authority for which links exist.
     static func portalAnchor(from source: CastlePlace, to target: CastlePlace) -> CastlePortalAnchor? {
-        let edge = [source.key, target.key].sorted().joined(separator: "|")
-        return portalAnchors[edge]
+        func left(_ z: Float) -> CastlePortalAnchor { .init(wall: .left, x: -5.9, z: z) }
+        func right(_ z: Float) -> CastlePortalAnchor { .init(wall: .right, x: 5.9, z: z) }
+        func back(_ x: Float) -> CastlePortalAnchor { .init(wall: .back, x: x, z: -3.9) }
+        switch (source, target) {
+        case (.room(.kitchen), .room(.diningHall)): return right(1.5)
+        case (.room(.diningHall), .room(.kitchen)): return left(1.5)
+        case (.room(.diningHall), .room(.throneRoom)): return right(1.5)
+        case (.room(.throneRoom), .room(.diningHall)): return left(1.5)
+        case (.room(.throneRoom), .courtyard): return right(1.5)
+        case (.room(.throneRoom), .room(.balcony)): return left(-1.5)
+        case (.room(.throneRoom), .room(.bedroom)): return back(-3)
+        case (.room(.throneRoom), .room(.treasury)): return back(3)
+        case (.courtyard, .room(.throneRoom)): return left(1.5)
+        case (.courtyard, .room(.kitchen)): return right(1.5)
+        case (.courtyard, .stable): return left(-1.5)
+        case (.courtyard, .room(.staffQuarters)): return right(-1.5)
+        case (.courtyard, .room(.dungeon)): return back(-3)
+        case (.room(.kitchen), .courtyard): return left(1.5)
+        // The stable's cross-aisle and the staff quarters' hallway are the
+        // unobstructed approaches to their respective perimeter doors.
+        case (.stable, .courtyard): return left(2.7)
+        case (.room(.staffQuarters), .courtyard): return left(-0.15)
+        case (.room(.dungeon), .courtyard): return right(1.5)
+        case (.room(.balcony), .room(.throneRoom)): return back(0)
+        case (.room(.bedroom), .room(.throneRoom)),
+             (.room(.treasury), .room(.throneRoom)): return left(1.5)
+        default: return nil
+        }
     }
 
     static func title(_ room: CastleRoom) -> String {
@@ -91,6 +133,13 @@ enum CastleRooms {
         case .room(let room): return title(room)
         case .courtyard: return AppLocalization.string("Binnenhof", language: language)
         case .stable: return AppLocalization.string("Stal", language: language)
+        }
+    }
+
+    static func localizedTitle(_ place: CastlePlace, language: Preferences.Language) -> String {
+        switch place {
+        case .room(let room): return AppLocalization.string(title(room), language: language)
+        case .courtyard, .stable: return title(place, language: language)
         }
     }
 
@@ -500,6 +549,7 @@ struct CastleRoomScene: NSViewRepresentable {
         let room: CastleRoom = { if case .room(let room) = place { return room }; return .kitchen }()
         let newScene = CastleInteriorBuilder(snapshot: snapshot, style: style, room: room,
             roomTitle: preferences.text(CastleRooms.title(place, language: preferences.language)),
+            language: preferences.language,
             showingStable: place == .stable, showingCourtyard: place == .courtyard).build()
         let camera = newScene.rootNode.childNode(withName: "mapCamera", recursively: false)
         if let previous, let camera {
@@ -516,6 +566,7 @@ struct CastleInteriorBuilder {
     let style: VisualStyle
     let room: CastleRoom
     var roomTitle: String? = nil
+    var language: Preferences.Language = .en
     var showsIllustrativeStaff = true
     var showingStable = false
     var showingCourtyard = false
@@ -528,6 +579,21 @@ struct CastleInteriorBuilder {
 
     private var isSleepTime: Bool {
         snapshot.dayProgress < 7.0 / 24 || snapshot.dayProgress >= 22.0 / 24
+    }
+
+    private var isTowerRoom: Bool {
+        !showingStable && !showingCourtyard && (room == .bedroom || room == .treasury)
+    }
+
+    private func descends(to target: CastlePlace) -> Bool {
+        switch (place, target) {
+        case (.courtyard, .room(.dungeon)),
+             (.room(.bedroom), .room(.throneRoom)),
+             (.room(.treasury), .room(.throneRoom)):
+            return true
+        default:
+            return false
+        }
     }
 
     private var queenIsSittingOnThrone: Bool {
@@ -544,17 +610,29 @@ struct CastleInteriorBuilder {
         let scene = SCNScene(); let root = scene.rootNode
         _ = Palette.configureLighting(scene: scene, snapshot: snapshot, style: style)
         let dark = snapshot.dayProgress < 7.0 / 24 || snapshot.dayProgress >= 19.0 / 24
-        box(root, 12, 0.3, 8, 0, -0.15, 0, "#aa8560")
         scene.background.contents = Palette.color(dark ? "#263b60" : "#b4d9e8")
-        box(root, 12, 4, 0.2, 0, 2, -4, room == .dungeon ? "#77757b" : "#e6d5b8")
-        if room != .balcony {
-            box(root, 0.2, 4, 8, -6, 2, 0, room == .dungeon ? "#77757b" : "#e6d5b8")
-        }
+        let links = CastleRooms.links(place)
+        let anchors = links.compactMap { CastleRooms.portalAnchor(from: place, to: $0.target) }
+        let descendingAnchor = links.first(where: { $0.stair && descends(to: $0.target) })
+            .flatMap { CastleRooms.portalAnchor(from: place, to: $0.target) }
+        roomFloor(root, descendingAnchor: descendingAnchor)
+        roomWalls(root, anchors: anchors)
+        if showingCourtyard { courtyardGate(root) }
+        if isTowerRoom { decorateTowerArchitecture(root, dark: dark) }
         if room != .balcony && room != .dungeon && !showingStable && !showingCourtyard {
-            box(root, 10.8, 0.04, 3.2, 0, 0.03, -0.5, room == .dungeon ? "#77717a" : "#b84f56")
-            for x: Float in [-4.5, 4.5] {
-                box(root, 0.8, 1.5, 0.07, x, 2.6, -3.86, "#ba6577")
-                box(root, 0.08, 3.8, 0.09, x + 0.52, 1.9, -3.86, "#d8b15e")
+            if isTowerRoom {
+                let rug = SCNNode(geometry: SCNCylinder(radius: 2.5, height: 0.04))
+                rug.name = "towerRug"
+                rug.geometry?.firstMaterial?.diffuse.contents = Palette.color("#b84f56")
+                rug.scale = SCNVector3(1.25, 1, 0.6)
+                rug.position = SCNVector3(0, 0.03, -0.5)
+                root.addChildNode(rug)
+            } else {
+                box(root, 10.8, 0.04, 3.2, 0, 0.03, -0.5, "#b84f56")
+                for x: Float in [-4.5, 4.5] {
+                    box(root, 0.8, 1.5, 0.07, x, 2.6, -3.86, "#ba6577")
+                    box(root, 0.08, 3.8, 0.09, x + 0.52, 1.9, -3.86, "#d8b15e")
+                }
             }
             for x: Float in [-3, 0, 3] {
                 let lamp = box(root, 0.55, 0.18, 0.55, x, 3.65, -1.5, dark ? "#ffdc86" : "#eee1c5")
@@ -575,14 +653,9 @@ struct CastleInteriorBuilder {
             decorate(root, dark: dark)
         }
         roomSign(root, title: roomTitle ?? CastleRooms.title(place, language: .en))
-        let links = CastleRooms.links(place)
         for link in links {
             guard let anchor = CastleRooms.portalAnchor(from: place, to: link.target) else { continue }
-            if !link.stair {
-                portalWall(root, x: anchor.x, z: anchor.z,
-                           color: portalWallColor)
-            }
-            navigation(root, x: anchor.x, z: anchor.z, link: link)
+            navigation(root, anchor: anchor, link: link)
         }
         let queenIsHere = !showingStable && !showingCourtyard &&
             snapshot.castle.queenPosition == nil && snapshot.castle.queenRoom == room &&
@@ -741,16 +814,107 @@ struct CastleInteriorBuilder {
         if room == .dungeon { return "#77757b" }
         if showingCourtyard { return "#b9a784" }
         if showingStable { return "#9d784f" }
+        if isTowerRoom { return "#c9bba3" }
         return "#e6d5b8"
     }
 
-    private func portalWall(_ root: SCNNode, x: Float, z: Float, color: String) {
-        let wallZ = z - 0.1
-        for side: Float in [-1, 1] {
-            _ = box(root, 1.0, 1.9, 0.2, x + side * 1.15, 0.95, wallZ, color)
+    private func roomFloor(_ root: SCNNode, descendingAnchor: CastlePortalAnchor?) {
+        func floor(_ minX: Float, _ maxX: Float, _ minZ: Float, _ maxZ: Float) {
+            guard maxX > minX, maxZ > minZ else { return }
+            box(root, CGFloat(maxX - minX), 0.3, CGFloat(maxZ - minZ),
+                (minX + maxX) / 2, -0.15, (minZ + maxZ) / 2, "#aa8560")
         }
-        _ = box(root, 1.3, 2.05, 0.2, x, 2.975, wallZ, color)
+        guard let anchor = descendingAnchor else {
+            floor(-6, 6, -4, 4)
+            return
+        }
+        switch anchor.wall {
+        case .left:
+            floor(-4.55, 6, -4, 4)
+            floor(-6, -4.55, -4, anchor.z - 0.7)
+            floor(-6, -4.55, anchor.z + 0.7, 4)
+        case .right:
+            floor(-6, 4.55, -4, 4)
+            floor(4.55, 6, -4, anchor.z - 0.7)
+            floor(4.55, 6, anchor.z + 0.7, 4)
+        case .back:
+            floor(-6, 6, -2.55, 4)
+            floor(-6, anchor.x - 0.7, -4, -2.55)
+            floor(anchor.x + 0.7, 6, -4, -2.55)
+        }
     }
+
+    private func decorateTowerArchitecture(_ root: SCNNode, dark: Bool) {
+        // Angled upper corners suggest the inside of a polygonal tower while
+        // keeping the existing floor, furnishings and portal approaches clear.
+        for side: Float in [-1, 1] {
+            let corner = box(root, 2.5, 2.0, 0.2, side * 4.95, 3, -3.05, "#c9bba3")
+            corner.name = "towerAngledWall"
+            corner.eulerAngles.y = CGFloat(side) * -.pi / 4
+            let rim = box(root, 2.5, 0.16, 0.27, side * 4.95, 3.83, -3.05, "#a99a82")
+            rim.name = "towerStoneRim"
+            rim.eulerAngles.y = corner.eulerAngles.y
+            let frame = box(root, 0.75, 1.55, 0.10, side * 3.0, 2.1, -3.84, "#8f806d")
+            frame.name = "towerWindowFrame"
+            let glass = box(root, 0.53, 1.28, 0.08, side * 3.0, 2.1, -3.76,
+                            dark ? "#e5ba76" : "#86afcf")
+            glass.name = "towerWindow"
+            if dark { glass.geometry?.firstMaterial?.emission.contents = Palette.color("#8a5c25") }
+            box(root, 0.06, 1.28, 0.07, side * 3.0, 2.1, -3.69, "#8f806d")
+            box(root, 0.53, 0.06, 0.07, side * 3.0, 2.1, -3.69, "#8f806d")
+        }
+        box(root, 8.5, 0.16, 0.14, 0, 3.85, -3.85, "#a99a82").name = "towerStoneRim"
+    }
+
+    private func roomWalls(_ root: SCNNode, anchors: [CastlePortalAnchor]) {
+        for wall: CastlePortalAnchor.Wall in [.back, .left, .right] {
+            let horizontal = wall == .back
+            let limit: Float = horizontal ? 6 : 4
+            var openings = anchors.filter { $0.wall == wall }
+                .map { (center: horizontal ? $0.x : $0.z, halfWidth: Float(0.7), height: CGFloat(2.05)) }
+            if showingCourtyard && wall == .back {
+                openings.append((center: 0, halfWidth: 1.4, height: 2.8))
+            }
+            openings.sort { $0.center < $1.center }
+            var start = -limit
+            func segment(_ lower: Float, _ upper: Float, height: CGFloat, y: Float) {
+                guard upper > lower else { return }
+                let center = (lower + upper) / 2
+                let length = CGFloat(upper - lower)
+                let node = horizontal
+                    ? box(root, length, height, 0.2, center, y, -4, portalWallColor)
+                    : box(root, 0.2, height, length, wall == .left ? -6 : 6, y, center, portalWallColor)
+                node.name = "castlePerimeterWall"
+                // This is the camera-facing cutaway wall. It still blocks Walk,
+                // but does not hide the furnishings in the popup overview.
+                if wall == .right { node.geometry?.firstMaterial?.transparency = 0.28 }
+            }
+            for opening in openings {
+                segment(start, opening.center - opening.halfWidth, height: 4, y: 2)
+                segment(opening.center - opening.halfWidth, opening.center + opening.halfWidth,
+                        height: 4 - opening.height, y: Float((4 + opening.height) / 2))
+                start = opening.center + opening.halfWidth
+            }
+
+            segment(start, limit, height: 4, y: 2)
+        }
+    }
+    private func courtyardGate(_ root: SCNNode) {
+        let gate = SCNNode()
+        gate.name = "castleCourtyardExit"
+        gate.position = SCNVector3(0, 0, -3.9)
+        root.addChildNode(gate)
+        for side: Float in [-1, 1] {
+            box(gate, 1.25, 2.55, 0.12, side * 0.64, 1.3, 0.04, "#93643f").name = "courtyardGateLeaf"
+            for y: Float in [0.45, 1.35, 2.25] {
+                box(gate, 1.17, 0.09, 0.08, side * 0.64, y, 0.13, "#cfad6d")
+            }
+            box(gate, 0.12, 0.18, 0.08, side * 0.16, 1.3, 0.16, "#e5c46e")
+        }
+        box(gate, 2.85, 0.2, 0.25, 0, 2.7, 0, "#b49771")
+        destinationSign(gate, title: AppLocalization.string("Buiten", language: language), y: 3.02)
+    }
+
     private func roomSign(_ root: SCNNode, title: String) {
         let sign = box(root, 3.65, 0.64, 0.1, 0, 3.64, -3.84, "#fff3d4")
         sign.name = "castleRoomSign"
@@ -771,14 +935,23 @@ struct CastleInteriorBuilder {
                                     -(minPoint.y + maxPoint.y) * scale / 2, 0.06)
         sign.addChildNode(label)
     }
-    private func navigation(_ root: SCNNode, x: Float, z: Float, link: CastlePlaceLink) {
+    private func navigation(_ root: SCNNode, anchor: CastlePortalAnchor, link: CastlePlaceLink) {
         let group = SCNNode(); group.name = "select:" + link.target.key
-        group.position = SCNVector3(x, 0, z); root.addChildNode(group)
+        group.position = SCNVector3(anchor.x, 0, anchor.z)
+        group.eulerAngles.y = anchor.rotation
+        root.addChildNode(group)
+        destinationSign(group, title: CastleRooms.localizedTitle(link.target, language: language))
         if link.stair {
-            for i in 0..<4 {
-                box(group, 1.3, 0.15, 0.4, 0, Float(i) * 0.15 + 0.075, Float(i) * -0.25, "#d2ad71")
+            let down = descends(to: link.target)
+            if down {
+                box(group, 1.38, 0.08, 1.45, 0, -0.75, 0.625, "#655a50").name = "descendingStairWell"
             }
-            box(group, 0.1, 0.9, 1, -0.62, 0.5, -0.35, "#e4c47d")
+            for i in 0..<4 {
+                let y = down ? -0.675 + Float(i) * 0.15 : Float(3 - i) * 0.15 + 0.075
+                box(group, 1.3, 0.15, 0.4, 0, y, Float(i) * 0.25, "#d2ad71").name =
+                    down ? "descendingStairStep" : "ascendingStairStep"
+            }
+            box(group, 0.1, 0.9, 1, -0.72, down ? 0.25 : 0.5, 0.35, "#e4c47d")
         } else {
             for side: Float in [-0.59, 0.59] {
                 box(group, 0.12, 1.9, 0.24, side, 0.95, 0, "#b49771")
@@ -791,10 +964,35 @@ struct CastleInteriorBuilder {
         }
     }
 
+    private func destinationSign(_ door: SCNNode, title: String, y: Float = 2.13) {
+        let plaque = box(door, 1.15, 0.32, 0.06, 0, y, 0.2, "#fff3d4")
+        plaque.name = "castleDoorSign"
+        plaque.geometry?.firstMaterial?.lightingModel = .constant
+        let text = SCNText(string: title, extrusionDepth: 0)
+        text.font = .systemFont(ofSize: 24, weight: .bold)
+        text.firstMaterial?.diffuse.contents = Palette.color("#26213a")
+        text.firstMaterial?.lightingModel = .constant
+        let (lower, upper) = text.boundingBox
+        let width = upper.x - lower.x
+        let height = upper.y - lower.y
+        guard width > 0, height > 0 else { return }
+        let scale = min(1.02 / width, 0.22 / height)
+        let label = SCNNode(geometry: text)
+        label.name = "castleDoorSignText"
+        label.scale = SCNVector3(scale, scale, scale)
+        label.position = SCNVector3(-(lower.x + upper.x) * scale / 2,
+                                    -(lower.y + upper.y) * scale / 2, 0.04)
+        plaque.addChildNode(label)
+    }
+
     /// Decorative horses use the same queen-location interpretation as castle navigation.
     private func decorateCourtyard(_ root: SCNNode, dark: Bool) {
+        let dungeonStair = CastleRooms.portalAnchor(from: .courtyard, to: .room(.dungeon))
         for x: Float in stride(from: -5.0, through: 5.0, by: 1.0) {
             for z: Float in stride(from: -3.0, through: 3.0, by: 1.0) {
+                if let stair = dungeonStair, abs(x - stair.x) < 1.18, z - 0.48 < -2.55 {
+                    continue
+                }
                 let tile = box(root, 0.96, 0.025, 0.96, x, 0.12, z,
                                (Int(x + z).isMultiple(of: 2) ? "#c9b998" : "#b9a784"))
                 tile.name = "courtyardPaving"
@@ -1038,7 +1236,7 @@ struct CastleInteriorBuilder {
             }
         case .diningHall:
             for (x, z): (Float, Float) in [(-5.1, -3.0), (-4.2, -3.15), (4.2, -3.15), (5.1, -3.0),
-                                            (-5.1, 0.6), (5.1, 0.6)] {
+                                            (-5.1, -0.3), (5.1, -0.3)] {
                 let pot = SCNNode(geometry: SCNCone(topRadius: 0.32, bottomRadius: 0.22, height: 0.5))
                 pot.name = "diningPlantPot"
                 pot.geometry?.firstMaterial?.diffuse.contents = Palette.color("#b77958")
@@ -1131,8 +1329,6 @@ struct CastleInteriorBuilder {
             for x: Float in [-3.1, -2.3, -1.5, -0.7, 0.1, 0.9, 1.7, 2.5, 3.3] {
                 box(root, 0.48, 0.45, 0.3, x, 4.15, -3.7, "#c9b9a2")
             }
-            box(root, 1.25, 2.45, 0.16, 0, 1.23, -3.78, "#805a46")
-            box(root, 0.9, 1.7, 0.08, 0, 1.27, -3.67, "#a26b50")
             for x: Float in [-2.25, 2.25] {
                 box(root, 0.82, 1.25, 0.1, x, 2.25, -3.83, "#b39a79")
                 let window = box(root, 0.62, 1.03, 0.08, x, 2.25, -3.72, dark ? "#ffd78a" : "#86afcf")

@@ -12,10 +12,12 @@ struct WalkCastleInteriorScene: NSViewRepresentable {
     let showingStable: Bool
     let showingCourtyard: Bool
     let roomTitle: String
+    let language: Preferences.Language
     let fieldOfView: Double
     @ObservedObject var walk: WalkModeState
     var inputEnabled = true
     var openBridge: () -> Void = {}
+    var leaveCastle: () -> Void = {}
     var navigatePlace: (CastlePlace) -> Void
 
     func makeNSView(context: Context) -> WalkCastleInteriorSceneView {
@@ -25,8 +27,9 @@ struct WalkCastleInteriorScene: NSViewRepresentable {
         view.antialiasingMode = .multisampling4X
         view.onNavigate = navigatePlace
         view.onOpenBridge = openBridge
+        view.onLeaveCastle = leaveCastle
         view.apply(snapshot: snapshot, style: style, room: room, showingStable: showingStable,
-                   showingCourtyard: showingCourtyard, roomTitle: roomTitle,
+                   showingCourtyard: showingCourtyard, roomTitle: roomTitle, language: language,
                    commandVersion: walk.commandVersion,
                    command: walk.command, jumpVersion: walk.jumpVersion,
                    fieldOfView: fieldOfView, inputEnabled: inputEnabled,
@@ -37,8 +40,9 @@ struct WalkCastleInteriorScene: NSViewRepresentable {
     func updateNSView(_ view: WalkCastleInteriorSceneView, context: Context) {
         view.onNavigate = navigatePlace
         view.onOpenBridge = openBridge
+        view.onLeaveCastle = leaveCastle
         view.apply(snapshot: snapshot, style: style, room: room, showingStable: showingStable,
-                   showingCourtyard: showingCourtyard, roomTitle: roomTitle,
+                   showingCourtyard: showingCourtyard, roomTitle: roomTitle, language: language,
                    commandVersion: walk.commandVersion,
                    command: walk.command, jumpVersion: walk.jumpVersion,
                    fieldOfView: fieldOfView, inputEnabled: inputEnabled,
@@ -53,6 +57,7 @@ struct WalkCastleInteriorScene: NSViewRepresentable {
 final class WalkCastleInteriorSceneView: SCNView {
     var onNavigate: ((CastlePlace) -> Void)?
     var onOpenBridge: (() -> Void)?
+    var onLeaveCastle: (() -> Void)?
 
     private var sceneFingerprint: WalkSceneFingerprint?
     private var currentPlace: CastlePlace?
@@ -68,7 +73,7 @@ final class WalkCastleInteriorSceneView: SCNView {
     private var lookDrag = WalkInteriorLookDrag()
 
     func apply(snapshot: WorldSnapshot, style: VisualStyle, room: CastleRoom, showingStable: Bool = false,
-               showingCourtyard: Bool = false, roomTitle: String,
+               showingCourtyard: Bool = false, roomTitle: String, language: Preferences.Language = .en,
                commandVersion: Int, command: WalkModeState.Direction, jumpVersion: Int, fieldOfView: Double,
                inputEnabled: Bool, inputFocusVersion: Int = 0) {
         let canWalk = inputEnabled && !snapshot.isGameOver
@@ -79,7 +84,7 @@ final class WalkCastleInteriorSceneView: SCNView {
         if !canWalk { heldKeys.stop(); lookDrag.cancel() }
         let place: CastlePlace = showingStable ? .stable : (showingCourtyard ? .courtyard : .room(room))
         let fingerprint = WalkSceneFingerprint.castle(
-            snapshot: snapshot, place: place.key, title: roomTitle, style: style)
+            snapshot: snapshot, place: place.key, title: roomTitle + "\u{0}" + language.rawValue, style: style)
 
         if fingerprint != sceneFingerprint {
             let firstScene = sceneFingerprint == nil
@@ -87,10 +92,11 @@ final class WalkCastleInteriorSceneView: SCNView {
             let previousYaw = yaw
             let newScene = CastleInteriorBuilder(
                 snapshot: snapshot, style: style, room: room,
-                roomTitle: roomTitle, showingStable: showingStable, showingCourtyard: showingCourtyard
+                roomTitle: roomTitle, language: language,
+                showingStable: showingStable, showingCourtyard: showingCourtyard
             ).build()
             obstacles = WalkInteriorBounds.obstacles(in: newScene.rootNode)
-            if place == .room(.throneRoom) {
+            if place == .courtyard {
                 addBridgeLever(to: newScene.rootNode)
             }
             let camera = newScene.rootNode.childNode(withName: "mapCamera", recursively: false)
@@ -100,20 +106,22 @@ final class WalkCastleInteriorSceneView: SCNView {
             camera.camera?.zNear = 0.03
             camera.camera?.zFar = 100
 
-            if let previousPosition {
-                // Room changes replace the rendered scene, not the visitor's
-                // position. Keep the camera at the doorway they just reached;
-                // resetting to the room spawn would turn a door click into a
-                // teleport.
+            if let previousPlace = currentPlace, previousPlace != place,
+               let arrival = CastleRooms.portalAnchor(from: place, to: previousPlace) {
+                // A linked room has its own wall and coordinates. Enter at the
+                // matching doorway, not at the old room's unrelated position.
+                position = arrival.arrival
+                yaw = arrival.arrivalYaw
+                pitch = 0
+            } else if let previousPosition {
+                // Snapshot refreshes within the same room retain the visitor.
                 position = previousPosition
                 position.y -= jumpAnimator.offset
                 yaw = previousYaw
             } else {
-                // Begin inside the throne room, away from every portal. This
-                // keeps the first visible door from being immediately usable
-                // without walking up to it.
-                position = SCNVector3(0, 1.58, 0.65)
-                yaw = 0
+                position = place == .courtyard
+                    ? SCNVector3(0, 1.58, -2.95) : SCNVector3(0, 1.58, 0.65)
+                yaw = place == .courtyard ? .pi : 0
                 pitch = 0
             }
             // A room change or snapshot refresh can put furniture or a person
@@ -251,8 +259,16 @@ final class WalkCastleInteriorSceneView: SCNView {
         guard let hit = hitTest(point, options: [.searchMode: SCNHitTestSearchMode.closest.rawValue]).first else { return }
         var node: SCNNode? = hit.node
         while let current = node {
-            if current.name == "bridgeLever:interior", currentPlace == .room(.throneRoom) {
+            if current.name == "bridgeLever:interior", currentPlace == .courtyard {
                 onOpenBridge?()
+                return
+            }
+            if current.name == "castleCourtyardExit", currentPlace == .courtyard,
+               let root = scene?.rootNode,
+               WalkInteriorPortalAccess.permits(
+                    visitor: position,
+                    hit: root.convertPosition(hit.worldCoordinates, from: nil)) {
+                onLeaveCastle?()
                 return
             }
             if let name = current.name, name.hasPrefix("select:"),
@@ -506,14 +522,26 @@ struct WalkCastleInteriorLayer: View {
         walk.navigateCastle(to: target)
     }
 
+    private func leaveCastle() {
+        guard snapshot.castle.bridge == .open else {
+            walk.showNotice(AppLocalization.pair(
+                "De ophaalbrug is niet helemaal open.",
+                englishFallback: "The drawbridge is not fully open.", language: language))
+            return
+        }
+        walk.leaveCastle()
+    }
+
     var body: some View {
         ZStack(alignment: .topLeading) {
             WalkCastleInteriorScene(snapshot: snapshot, style: style, room: room,
                                     showingStable: place == .stable,
                                     showingCourtyard: place == .courtyard,
                                     roomTitle: preferences.text(CastleRooms.title(place, language: language)),
+                                    language: language,
                                     fieldOfView: fieldOfView, walk: walk,
-                                    inputEnabled: inputEnabled, openBridge: openBridge, navigatePlace: navigate)
+                                    inputEnabled: inputEnabled, openBridge: openBridge,
+                                    leaveCastle: leaveCastle, navigatePlace: navigate)
                 .clipShape(RoundedRectangle(cornerRadius: 16))
             HStack(alignment: .top) {
                 if place == .stable, let stable = snapshot.castle.stable {

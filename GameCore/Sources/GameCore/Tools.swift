@@ -181,6 +181,11 @@ extension GameEngine {
               world.rng.nextUnit() < Balance.pencilSkillChance else { return }
         world.people[i].skills[level].level += 1
         let newLevel = world.people[i].skills[level].level
+        // D-290: reaching the cap by pencil also discards saved school progress.
+        if newLevel >= Balance.maximumWorkSkill,
+           let progress = world.people[i].schoolProgress.firstIndex(where: { $0.skill == target }) {
+            world.people[i].schoolProgress[progress].progress = 0
+        }
         emit(.skillLevelUp, severity: .normal, person: world.people[i], count: newLevel, skill: target)
         if world.people[i].kind == .child && newLevel >= Balance.adulthoodSkillLevel {
             world.people[i].kind = .adult

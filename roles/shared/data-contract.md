@@ -1,8 +1,40 @@
 # Engine ↔ UI Data Contract
 
-**Version 33 — active.** Owner: simulation developer. Consumers: front-end
+**Version 34 — active.** Owner: simulation developer. Consumers: front-end
 and persistence. Changes are announced, never made silently; update this file
 and bump the version first.
+
+**v34 change (divine building orders):** Resident instruction options may
+use task `.builder`; `workplaceID` identifies the active construction project.
+Optional `workplaceName`, `workplaceType` and `workplacePosition` identify
+the site even when it is not in the snapshot. The `.teacher` and `.student`
+tasks identify a school by `workplaceID`; student options carry the chosen
+`studySkill` and its current `skillLevel`. An instruction result may report
+`.residentDied` if immediate settlement causes the resident's death; the world
+contains that outcome and no further work is assigned. Building orders and their
+earned wage claims use optional saved world state. Unsupported interruption
+states still fail atomically. Snapshot fields are unchanged.
+
+**D-596 implementation note:** interrupted divine craft output is kept in an
+optional Codable world field with its product identity until delivered. Older
+saves omit it; no SQLite migration or snapshot-shape change is required.
+Supported active craft orders can be replaced by craft, gathering or farm
+orders, or interrupted by go-home; incompatible states still reject the
+request. Running-window and save/reload verification remain open.
+
+**D-586/D-594 implementation note:** supported active divine gathering orders
+and ordinary gathering with collected output can also be replaced by gathering,
+crafting or farm orders. Earned materials and daily skill attribution remain in
+optional Codable world state until delivery or day-end settlement; older saves
+omit the new material field. This
+does not change the snapshot shape or require a SQLite migration. Runtime and
+save/reload verification remain open.
+
+**Market seller interruption note:** supported orders and go-home can interrupt
+active sellers. Their carried goods and proceeds use optional Codable world
+state until delivery; incompatible states reject the instruction. Older saves
+omit this field. No snapshot or SQLite schema change is required. Runtime and
+save/reload verification remain open.
 
 **v33 change (D-589):** `HouseView.immigrantLanguage` is the household's
 assigned language during its first 180 days after immigration and is nil
@@ -608,7 +640,7 @@ public struct GameEventView: Codable, Identifiable, Hashable, Sendable {
 
 ```swift
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 33 for newly produced snapshots
+    public var schemaVersion: Int       // == 34 for newly produced snapshots
     public var queenGoodMood: Bool?     // nil only for legacy snapshots
     public var roads: [GridPoint]        // includes square; sorted y then x
     public var squareCells: [GridPoint] // subset of roads; sorted y then x

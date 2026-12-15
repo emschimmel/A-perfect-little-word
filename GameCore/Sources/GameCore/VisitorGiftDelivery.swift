@@ -19,10 +19,12 @@ extension GameEngine {
             case .bricks: guard addOne(&house.bricks) else { return nil }
             case .nails: guard addOne(&house.nails) else { return nil }
             case .shovel, .pencil, .pickaxe, .gun:
-                guard let tool = World.ToolKind(rawValue: gift.kind.rawValue) else { return nil }
+                guard let tool = World.ToolKind(rawValue: gift.kind.rawValue),
+                      !house.tools.count.addingReportingOverflow(1).overflow else { return nil }
                 house.tools.append(tool)
             case .fence, .grindingStone:
-                guard let item = World.FarmItem(rawValue: gift.kind.rawValue) else { return nil }
+                guard let item = World.FarmItem(rawValue: gift.kind.rawValue),
+                      !(house.farmItems ?? []).count.addingReportingOverflow(1).overflow else { return nil }
                 house.farmItems = (house.farmItems ?? []) + [item]
             case .furniture, .woodDecoration, .ironDecoration, .stoneDecoration:
                 guard let product = World.SoldProduct(rawValue: gift.kind.rawValue),

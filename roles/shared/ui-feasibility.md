@@ -14,6 +14,15 @@ games, exact mid-day save and restoration, or save management. These now belong
 to the app/controller and persistence interfaces; see the build plan for
 current verification status.
 
+## Contract v34 (building and school instructions)
+
+Construction options include a project ID, name, building type and grid
+position even when the new project is absent from the building snapshot.
+Teaching and study options identify the school; a study option also supplies
+the chosen skill and resident's level. The conversation presents these engine
+options and reports typed failures. Execution, save/restore and visual behavior
+still need verification.
+
 ## Contract v33 (immigrant language)
 
 The house and resident snapshots expose an immigrant language only during the

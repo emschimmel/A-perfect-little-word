@@ -12,6 +12,7 @@ extension GameEngine {
                   !job.finished,
                   var order = job.divineGathering else { continue }
 
+            if world.people[i].journey != nil && delayedBySlip(world.people[i]) { continue }
             let journeyPurpose = world.people[i].journey?.purpose
             // D-586: workplace travel is pre-work. Once the resident arrives,
             // travel to gathering targets is part of the ordered work interval.
@@ -46,9 +47,19 @@ extension GameEngine {
                     world.people[i].job?.divineGathering = order
                     startDivineGatheringUnit(i, now: now)
                 case .target:
-                    guard let targetID = journey.targetID,
-                          collectDivineGatheringTarget(i, id: targetID, job: job) else {
-                        finishDivineGathering(i, shortage: true)
+                    guard let targetID = journey.targetID else {
+                        world.simulationError = "Divine gathering journey for resident \(world.people[i].id) has no target."
+                        continue
+                    }
+                    if !world.gatherables.contains(where: { $0.id == targetID }) {
+                        // Another resident or the visitor collected the target
+                        // while this unit was in progress. Complete that unit
+                        // at another available object, even after the cutoff.
+                        startDivineGatheringUnit(i, now: now)
+                        continue
+                    }
+                    guard collectDivineGatheringTarget(i, id: targetID, job: job) else {
+                        world.simulationError = "Divine gathering target for resident \(world.people[i].id) has an invalid resource type."
                         continue
                     }
                     order.unitStarted = false
@@ -185,7 +196,12 @@ extension GameEngine {
         }
         order.workedMinutes = minutes
         let fullDayYield = kind.fullDayYield
-        let totalEarned = fullDayYield * minutes / Balance.residentWorkdayMinutes
+        let (earnedNumerator, earnedOverflow) = fullDayYield.multipliedReportingOverflow(by: minutes)
+        guard !earnedOverflow else {
+            world.simulationError = "Divine gathering output counter overflow for resident \(world.people[i].id)."
+            return
+        }
+        let totalEarned = earnedNumerator / Balance.residentWorkdayMinutes
         let delta = max(0, totalEarned - order.creditedOutput)
         guard delta > 0 else {
             world.people[i].workedToday = true
@@ -234,9 +250,11 @@ extension GameEngine {
     func finishDivineGathering(_ i: Int, shortage: Bool) {
         guard world.people.indices.contains(i) else { return }
         let person = world.people[i]
-        // An immediate shortage can occur while an interrupted farmer is
+        // An immediate shortage can occur while an interrupted worker is
         // still reversing the edge from the abandoned journey.
-        if stagingFarmInterruption, shortage, let journey = person.journey,
+        if (stagingFarmInterruption || stagingDivineCraftInterruption ||
+            stagingGatheringInterruption || stagingNormalizedResidentOrder), shortage,
+           let journey = person.journey,
            journey.remainingOnEdge > 0, journey.next == 1, journey.points.count > 1,
            journey.points[1] == person.position,
            let home = world.houses.first(where: { $0.id == person.homeID }),
@@ -262,13 +280,9 @@ extension GameEngine {
         }
         let start = person.position ?? home.position
         guard start != home.position else {
-            if world.people[i].residentFarmSettlement != nil {
-                arriveHome(i, allowErrand: false)
-                return
-            }
-            world.people[i].position = nil
+            world.people[i].position = home.position
             world.people[i].journey = nil
-            world.people[i].visitorReturningHome = nil
+            arriveHome(i, allowErrand: false)
             return
         }
         guard let path = route(start, home.position) else {
@@ -279,8 +293,8 @@ extension GameEngine {
             ? World.Journey(purpose: .home, points: path.points)
             : nil
         if path.points.count == 1 {
-            world.people[i].position = nil
-            world.people[i].visitorReturningHome = nil
+            world.people[i].position = home.position
+            arriveHome(i, allowErrand: false)
         }
     }
 }

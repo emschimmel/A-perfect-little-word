@@ -135,7 +135,7 @@ final class WalkModeState: ObservableObject {
         guard isActive else { return }
         notice = nil
         castleRoom = .throneRoom
-        castlePlace = .room(.throneRoom)
+        castlePlace = .courtyard
     }
 
     func navigateCastle(to place: CastlePlace) {
@@ -750,7 +750,7 @@ struct WalkControls: View {
             HStack(spacing: spacing) {
                 iconButton("map.fill", label("Terug naar kaart", "Back to map"), action: exit)
                 iconButton("leaf.fill", label("Naar buiten", "Go outside"), action: leaveBuilding)
-                    .disabled(!indoors)
+                    .disabled(!indoors || walk.castleRoom != nil)
                 iconButton(walk.effectivePerspective == .thirdPerson ? "video.fill" : "video",
                            walk.effectivePerspective == .thirdPerson
                                ? label("Eerste persoon", "First person")

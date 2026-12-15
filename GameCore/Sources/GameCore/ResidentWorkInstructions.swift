@@ -53,12 +53,289 @@ extension ResidentGatheringInstruction {
     }
 }
 
+/// A started divine (or compatible autonomous gathering) activity that a new
+/// resident work order replaces. Settlement happens on a disposable engine and
+/// is committed only after the replacement order succeeded.
+struct StagedOrderInterruption {
+    let engine: GameEngine
+    let returnedRawInput: Int
+    let returnedNails: Int
+}
+
 extension GameEngine {
+    /// Cancel an outbound shopping trip without buying or changing carried
+    /// property. The caller operates on an isolated engine and then plans
+    /// the replacement order using the existing edge-reversal logic.
+    func stageOutboundShoppingInterruption(residentID: ID) -> Bool {
+        guard let i = world.people.firstIndex(where: { $0.id == residentID }) else { return false }
+        let person = world.people[i]
+        guard let journey = person.journey, journey.purpose == .shopping,
+              person.visitorReturningHome != true, person.position != nil,
+              journey.next >= 1, journey.next < journey.points.count,
+              journey.points[journey.next - 1] == person.position,
+              journey.remainingOnEdge.isFinite, journey.remainingOnEdge >= 0,
+              let duration = world.routeTimes(journey).steps.first, duration.isFinite,
+              duration > 0, journey.remainingOnEdge <= duration,
+              person.collectedToday >= 0,
+              person.collectedToday == 0 || (person.workedToday && person.collectedKind != nil),
+              !world.allMarketOffers.contains(where: { $0.sellerID == residentID }),
+              person.job?.reservedCraftInput == nil, person.job?.reservedNails == nil
+        else { return false }
+        if let job = person.job {
+            // beginFoodErrand normally leaves a completed job in place; a
+            // bare errand has no production or reservation of its own.
+            guard job.finished || (job.kind == .errand && !person.workedToday &&
+                                   person.collectedToday == 0) else { return false }
+            if person.workedToday {
+                guard world.workStateDay == world.day, job.kind != .errand else { return false }
+                if job.kind == .builder {
+                    guard job.divineConstruction == nil,
+                          stageOrdinaryBuilderInterruption(residentID: residentID) else { return false }
+                } else {
+                    if job.kind == .teacher {
+                        recordEarnedFoodWageClaim(personID: residentID, deferredUntilNextDay: false)
+                        guard world.failure == nil else { return false }
+                    }
+                    var settlement = person.residentFarmSettlement ??
+                        ResidentFarmSettlement(carriedFood: 0, skillWorkDay: world.day, skillWork: [])
+                    let workedSkill = person.collectedKind?.skill ?? job.kind.skill
+                    if settlement.skillWorkDay != world.day ||
+                        !settlement.skillWork.contains(where: { $0.skill == workedSkill && $0.qualifiesForRoll }) {
+                        settlement.recordWork(day: world.day, skill: workedSkill, qualifies: true,
+                                              workplaceID: job.buildingID, kind: job.kind)
+                    }
+                    world.people[i].residentFarmSettlement = settlement
+                    world.people[i].workedToday = false
+                }
+            }
+        } else if person.workedToday || person.collectedToday != 0 {
+            return false
+        }
+        world.people[i].collectedToday = 0
+        world.people[i].collectedKind = nil
+        world.people[i].job = World.Job(kind: .wood, buildingID: nil, skill: 0)
+        world.people[i].journey?.purpose = .workplace
+        return true
+    }
+
+    /// Completed craft output remains owned by the carrier until home arrival,
+    /// including when the return crosses midnight and workedToday was reset.
+    func retainReturningCompletedCraft(_ i: Int) -> Bool {
+        let person = world.people[i]
+        guard let job = person.job, job.divineCraft == nil,
+              [.craftWood, .craftIron, .craftStone].contains(job.kind),
+              person.journey?.purpose == .home,
+              job.reservedCraftInput == nil, job.reservedNails == nil,
+              person.carriedResource == .luxury, person.carriedAmount > 0,
+              person.carriedCraftOutputs?.allSatisfy({ Self.validCarriedCraftOutput($0) }) != false
+        else { return false }
+        let amount = person.carriedAmount
+        let output: World.CarriedCraftOutput
+        if let item = job.productFarmItem {
+            output = .farmItem(item, amount)
+        } else if let tool = job.productTool {
+            output = .tool(tool, amount)
+        } else if let product = job.product {
+            output = product == .bricks ? .bricks(amount) : .product(product, amount)
+        } else if job.kind == .craftIron && job.skill >= Balance.nailsMinimumSkill {
+            output = .product(.nails, amount)
+        } else if job.kind == .craftStone && job.skill >= Balance.brickCraftMinimumSkill {
+            output = .bricks(amount)
+        } else {
+            output = .goods(amount)
+        }
+        if person.workedToday {
+            guard world.workStateDay == world.day else { return false }
+            var settlement = person.residentFarmSettlement ??
+                ResidentFarmSettlement(carriedFood: 0, skillWorkDay: world.day, skillWork: [])
+            settlement.recordWork(day: world.day, skill: job.kind.skill, qualifies: true,
+                                  workplaceID: job.buildingID, kind: job.kind)
+            world.people[i].residentFarmSettlement = settlement
+        }
+        world.people[i].carriedCraftOutputs = (person.carriedCraftOutputs ?? []) + [output]
+        world.people[i].carriedResource = nil
+        world.people[i].carriedAmount = 0
+        world.people[i].workedToday = false
+        world.people[i].job = World.Job(kind: job.kind, buildingID: job.buildingID, skill: job.skill)
+        return true
+    }
+
+    /// nil: the resident has no started activity needing settlement. `.failure`:
+    /// such an activity exists but cannot be settled safely (nothing changed).
+    func stageOrderInterruption(residentID: ID, allowIndependentCargo: Bool = false) -> Result<StagedOrderInterruption, ResidentWorkInstructionError>? {
+        guard let i = world.people.firstIndex(where: { $0.id == residentID }),
+              let job = world.people[i].job else { return nil }
+        let person = world.people[i]
+        let startedGathering = job.kind.objectKind != nil && !job.finished &&
+            person.workedToday && person.collectedToday > 0
+        let ordinary = ordinaryStartedWorkNeedsSettlement(person, job: job)
+        guard job.divineFarm != nil || job.divineGathering != nil ||
+                job.divineCraft != nil || startedGathering || ordinary else { return nil }
+        let staged = GameEngine(world: world)
+        staged.world = world
+        var raw = 0, nails = 0
+        if ordinary {
+            // D-569: earned output is kept; D-579: unfinished craft input is
+            // returned by the replacement order's existing reservation path.
+            guard staged.stageOrdinaryWorkInterruption(residentID: residentID, allowIndependentCargo: allowIndependentCargo) else {
+                return .failure(.unsupportedInterruption)
+            }
+            if job.kind == .farm { staged.stagingFarmInterruption = true }
+            else { staged.stagingDivineCraftInterruption = true }
+        } else if job.divineFarm != nil {
+            guard staged.stageFarmInterruption(residentID: residentID, allowIndependentCargo: allowIndependentCargo) else {
+                return .failure(.unsupportedInterruption)
+            }
+            staged.stagingFarmInterruption = true
+        } else if job.divineGathering != nil || startedGathering {
+            guard staged.stageGatheringInterruption(residentID: residentID, allowIndependentCargo: allowIndependentCargo) else {
+                return .failure(.unsupportedInterruption)
+            }
+            staged.stagingGatheringInterruption = true
+        } else {
+            guard let settlement = staged.interruptDivineCraft(residentIndex: i, allowIndependentCargo: allowIndependentCargo) else {
+                return .failure(.unsupportedInterruption)
+            }
+            raw = settlement.returnedRawInput
+            nails = settlement.returnedNails
+            staged.stagingDivineCraftInterruption = true
+        }
+        return .success(.init(engine: staged, returnedRawInput: raw, returnedNails: nails))
+    }
+}
+
+extension GameEngine {
+    /// A started ordinary farm task (credited minutes or output being carried
+    /// home) or an ordinary craft whose finished output is being carried home.
+    /// An in-progress ordinary craft is not included: D-579 returns its whole
+    /// reservation through the replacement order itself.
+    func ordinaryStartedWorkNeedsSettlement(_ person: World.Person, job: World.Job) -> Bool {
+        // `job.finished` is set only once the resident has arrived home and
+        // delivered (arriveHome); a resident still walking home carrying output
+        // has finished == false, so this guard excludes only delivered work.
+        guard !job.finished, job.divineFarm == nil, job.divineCraft == nil,
+              job.divineGathering == nil, job.divineMarket == nil, job.divineConstruction == nil,
+              job.divineSchool == nil, job.visitorCraftOrder != true, job.visitorGatheringOrder != true,
+              !person.isDead else { return false }
+        if job.kind == .farm {
+            let elapsed = job.farmElapsedMinutes ?? Double(job.farmWorkMinutes ?? 0)
+            return elapsed > 0 || (job.farmCreditedOutput ?? 0) > 0 ||
+                (person.journey?.purpose == .home && person.workedToday)
+        }
+        if [.craftWood, .craftIron, .craftStone].contains(job.kind) {
+            return person.journey?.purpose == .home && person.workedToday &&
+                person.carriedResource == .luxury && person.carriedAmount > 0
+        }
+        return false
+    }
+
+    /// Settles an ordinary farm/craft activity on a disposable engine without
+    /// losing earned output, carried property or skill-work history (D-569,
+    /// D-594). The caller commits only together with the replacement order.
+    func stageOrdinaryWorkInterruption(residentID: ID, allowIndependentCargo: Bool = false) -> Bool {
+        guard let i = world.people.firstIndex(where: { $0.id == residentID }),
+              let job = world.people[i].job,
+              ordinaryStartedWorkNeedsSettlement(world.people[i], job: job),
+              let home = world.houses.first(where: { $0.id == world.people[i].homeID }) else { return false }
+        let person = world.people[i]
+        let isFarm = job.kind == .farm
+        guard person.collectedToday == 0, person.schoolAttendedToday != true,
+              person.carriedAmount >= 0,
+              person.carriedBricks >= 0, (person.carriedUpgradeWood ?? 0) >= 0,
+              (person.carriedUpgradeIron ?? 0) >= 0, (person.carriedCraftStone ?? 0) >= 0,
+              (person.carriedProducts ?? []).allSatisfy({ $0.quantity > 0 }),
+              allowIndependentCargo || (person.carriedTools.isEmpty && person.carriedBricks == 0 &&
+                (person.carriedUpgradeWood ?? 0) == 0 && (person.carriedUpgradeIron ?? 0) == 0 &&
+                (person.carriedCraftStone ?? 0) == 0 && (person.carriedFarmItems ?? []).isEmpty &&
+                (person.carriedProducts ?? []).isEmpty && (person.carriedVisitorGifts ?? []).isEmpty),
+              person.carriedCraftOutputs?.allSatisfy({ Self.validCarriedCraftOutput($0) }) != false,
+              person.visitorReturningHome != true, person.visitorDeferredDinnerDay == nil,
+              person.position != nil,
+              !world.allMarketOffers.contains(where: { $0.sellerID == residentID }) else { return false }
+        if isFarm {
+            guard (person.carriedAmount == 0 && person.carriedResource == nil) ||
+                    person.carriedResource == .food else { return false }
+        } else {
+            guard person.carriedResource == .luxury, person.carriedAmount > 0 else { return false }
+        }
+        var settlement = person.residentFarmSettlement ??
+            ResidentFarmSettlement(carriedFood: 0, skillWorkDay: world.day, skillWork: [])
+        guard settlement.carriedFood >= 0 else { return false }
+        var outputs = person.carriedCraftOutputs ?? []
+        if isFarm {
+            let (food, overflow) = settlement.carriedFood.addingReportingOverflow(person.carriedAmount)
+            guard !overflow else { return false }
+            settlement.carriedFood = food
+        } else {
+            let amount = person.carriedAmount
+            if let item = job.productFarmItem {
+                outputs.append(.farmItem(item, amount))
+            } else if let tool = job.productTool {
+                outputs.append(.tool(tool, amount))
+            } else if let product = job.product {
+                outputs.append(product == .bricks ? .bricks(amount) : .product(product, amount))
+            } else if job.kind == .craftIron && job.skill >= Balance.nailsMinimumSkill {
+                outputs.append(.product(.nails, amount))
+            } else if job.kind == .craftStone && job.skill >= Balance.brickCraftMinimumSkill {
+                outputs.append(.bricks(amount))
+            } else {
+                outputs.append(.goods(amount))
+            }
+        }
+        // The work was actually done; keep its D-594 skill-roll attribution.
+        settlement.recordWork(day: world.day, skill: job.kind.skill, qualifies: true,
+                              workplaceID: job.buildingID, kind: job.kind)
+        if let journey = person.journey {
+            guard person.position != nil, journey.purpose == .home || journey.purpose == .workplace,
+                  journey.next >= 1, journey.next < journey.points.count,
+                  journey.points[journey.next - 1] == person.position,
+                  journey.remainingOnEdge.isFinite, journey.remainingOnEdge >= 0,
+                  let duration = world.routeTimes(journey).steps.first, duration.isFinite,
+                  duration > 0, journey.remainingOnEdge <= duration else { return false }
+            world.people[i].journey?.purpose = .workplace
+        }
+        world.people[i].residentFarmSettlement = settlement
+        world.people[i].carriedCraftOutputs = outputs.isEmpty ? person.carriedCraftOutputs : outputs
+        world.people[i].carriedResource = nil
+        world.people[i].carriedAmount = 0
+        world.people[i].workedToday = false
+        world.people[i].visitorReturningHome = nil
+        world.people[i].divineSleeping = nil
+        world.people[i].position = person.position ?? home.position
+        if isFarm {
+            // Farm output already credited stays in the farm's stock.
+            world.people[i].job = World.Job(kind: .farm, buildingID: job.buildingID, skill: job.skill)
+        } else {
+            // Output is now carried property and the reservation was consumed
+            // by the finished work: a clean, unreserved craft job remains so
+            // the replacement order neither returns materials a second time
+            // nor re-stages this activity (its condition no longer holds).
+            world.people[i].job = World.Job(kind: job.kind, buildingID: job.buildingID, skill: job.skill)
+        }
+        return true
+    }
+
     func executeDivineGatheringOrder(
         residentID: ID,
         task: ResidentGatheringInstruction,
         workplaceID: ID?
     ) -> Result<ResidentGatheringInstructionPlan, ResidentGatheringInstructionError> {
+        // Replace a started divine/gathering/farm/craft activity atomically on a
+        // disposable engine (D-569/D-596); commit only with the new order.
+        if let interruption = stageOrderInterruption(residentID: residentID) {
+            guard case .success(let stage) = interruption else { return .failure(.unsupportedInterruption) }
+            let result = stage.engine.executeDivineGatheringOrder(
+                residentID: residentID, task: task, workplaceID: workplaceID)
+            guard case .success(let plan) = result else { return result }
+            guard stage.engine.world.failure == nil else { return .failure(.simulationFailed) }
+            let (raw, rawOverflow) = plan.returnedRawInput.addingReportingOverflow(stage.returnedRawInput)
+            let (nails, nailsOverflow) = plan.returnedNails.addingReportingOverflow(stage.returnedNails)
+            guard !rawOverflow, !nailsOverflow else { return .failure(.simulationFailed) }
+            world = stage.engine.world
+            return .success(.init(residentID: plan.residentID, task: plan.task, workplaceID: plan.workplaceID,
+                                  returnedRawInput: raw, returnedNails: nails,
+                                  deferredUntilTomorrow: plan.deferredUntilTomorrow))
+        }
         switch residentGatheringPlan(
             residentID: residentID,
             task: task,
@@ -70,6 +347,7 @@ extension GameEngine {
         case .success(let plan):
             applyGatheringPlan(plan)
             let i = plan.personIndex
+            world.people[i].divineSleeping = nil
             let now = (world.day - 1) * Balance.minutesPerDay + world.minute
             let cutoff = (world.day - 1) * Balance.minutesPerDay + Balance.dinnerMinute +
                 (world.minute >= Balance.dinnerMinute ? Balance.minutesPerDay : 0)
@@ -99,30 +377,37 @@ extension GameEngine {
         world.people.filter { person in
             guard person.id != residentID, !person.isDead,
                   let job = person.job, job.buildingID == buildingID,
-                  job.kind != .student else { return false }
-            return person.workedToday || job.visitorGatheringOrder == true ||
-                job.visitorCraftOrder == true || job.divineCraft != nil ||
-                (job.divineFarm != nil && !job.finished)
+                  job.kind != .student, !job.finished,
+                  person.journey?.purpose != .home else { return false }
+            if job.divineGathering != nil || job.divineCraft != nil || job.divineFarm != nil {
+                return true
+            }
+            if job.visitorGatheringOrder == true || job.visitorCraftOrder == true {
+                return true
+            }
+            if person.workedToday { return true }
+            guard person.journey == nil, let position = person.position else { return false }
+            return world.buildings.contains { $0.id == buildingID && $0.position == position }
         }.count
     }
 
     func canInterruptUnstartedResidentWork(_ person: World.Person, job: World.Job) -> Bool {
         guard !person.workedToday, person.collectedToday == 0,
               person.schoolAttendedToday != true, person.carriedAmount == 0,
-              person.carriedResource == nil, person.carriedTools.isEmpty,
-              person.carriedBricks == 0, (person.carriedUpgradeWood ?? 0) == 0,
-              (person.carriedUpgradeIron ?? 0) == 0, (person.carriedCraftStone ?? 0) == 0,
-              (person.carriedFarmItems ?? []).isEmpty, (person.carriedProducts ?? []).isEmpty,
-              (person.carriedVisitorGifts ?? []).isEmpty,
+              person.carriedResource == nil,
+              person.carriedBricks >= 0, (person.carriedUpgradeWood ?? 0) >= 0,
+              (person.carriedUpgradeIron ?? 0) >= 0, (person.carriedCraftStone ?? 0) >= 0,
+              (person.carriedProducts ?? []).allSatisfy({ $0.quantity > 0 }),
+              stagingSchoolInterruption || (person.carriedTools.isEmpty &&
+                person.carriedBricks == 0 && (person.carriedUpgradeWood ?? 0) == 0 &&
+                (person.carriedUpgradeIron ?? 0) == 0 && (person.carriedCraftStone ?? 0) == 0 &&
+                (person.carriedFarmItems ?? []).isEmpty && (person.carriedProducts ?? []).isEmpty &&
+                (person.carriedVisitorGifts ?? []).isEmpty),
               person.visitorReturningHome != true, person.visitorDeferredDinnerDay == nil,
               !world.allMarketOffers.contains(where: { $0.sellerID == person.id }) else {
             return false
         }
         switch job.kind {
-        case .teacher:
-            return job.pupils.isEmpty
-        case .student:
-            return false
         case .farm:
             return (job.farmElapsedMinutes ?? Double(job.farmWorkMinutes ?? 0)) == 0 &&
                 (job.farmCreditedOutput ?? 0) == 0
@@ -288,8 +573,6 @@ extension GameEngine {
         let kind = task.kind
         let old = replacingAutonomousAssignment ? nil : person.job
         if old?.divineGathering != nil { return .failure(.unsupportedInterruption) }
-        // The legacy refund path cannot settle a partially completed divine
-        // craft order. Reject rather than discard its earned output.
         if old?.divineCraft != nil { return .failure(.unsupportedInterruption) }
         let compatibleGatheringOutput: Bool = {
             guard person.workedToday, person.collectedToday > 0,
@@ -307,10 +590,14 @@ extension GameEngine {
         guard (!person.workedToday && person.collectedToday == 0) || compatibleGatheringOutput,
               person.schoolAttendedToday != true,
               compatibleGatheringOutput || (person.carriedAmount == 0 && person.carriedResource == nil),
-              person.carriedTools.isEmpty, person.carriedBricks == 0,
-              (person.carriedUpgradeWood ?? 0) == 0, (person.carriedUpgradeIron ?? 0) == 0,
-              (person.carriedCraftStone ?? 0) == 0, (person.carriedFarmItems ?? []).isEmpty,
-              (person.carriedProducts ?? []).isEmpty, (person.carriedVisitorGifts ?? []).isEmpty,
+              person.carriedBricks >= 0, (person.carriedUpgradeWood ?? 0) >= 0,
+              (person.carriedUpgradeIron ?? 0) >= 0, (person.carriedCraftStone ?? 0) >= 0,
+              (person.carriedProducts ?? []).allSatisfy({ $0.quantity > 0 }),
+              stagingSchoolInterruption || (person.carriedTools.isEmpty && person.carriedBricks == 0 &&
+                (person.carriedUpgradeWood ?? 0) == 0 && (person.carriedUpgradeIron ?? 0) == 0 &&
+                (person.carriedCraftStone ?? 0) == 0 && (person.carriedFarmItems ?? []).isEmpty &&
+                (person.carriedProducts ?? []).isEmpty && (person.carriedVisitorGifts ?? []).isEmpty),
+              person.carriedCraftOutputs?.allSatisfy({ Self.validCarriedCraftOutput($0) }) != false,
               person.visitorReturningHome != true, person.visitorDeferredDinnerDay == nil,
               !world.allMarketOffers.contains(where: { $0.sellerID == person.id }) else {
             return .failure(.unsupportedInterruption)
@@ -331,25 +618,26 @@ extension GameEngine {
         }
         var raw = 0, nails = 0
         if let old, !old.finished, isCraft {
-            // Legacy jobs may not describe their reservation. Do not invent it.
-            guard let reserved = old.reservedCraftInput, reserved > 0 else {
-                return .failure(.invalidReservation)
+            if !(stagingDivineCraftInterruption && old.reservedCraftInput == nil && old.reservedNails == nil) {
+                guard let reserved = old.reservedCraftInput, reserved > 0 else {
+                    return .failure(.invalidReservation)
+                }
+                if old.kind == .craftWood && old.skill > Balance.woodworkingNailThreshold && old.reservedNails == nil {
+                    return .failure(.invalidReservation)
+                }
+                raw = reserved
+                nails = old.reservedNails ?? 0
+                guard raw >= 0, nails >= 0 else { return .failure(.invalidReservation) }
+                let stock: Int
+                switch old.kind {
+                case .craftWood: stock = house.wood
+                case .craftIron: stock = house.iron
+                case .craftStone: stock = house.stone
+                default: return .failure(.unsupportedInterruption)
+                }
+                guard !stock.addingReportingOverflow(raw).overflow,
+                      !house.nails.addingReportingOverflow(nails).overflow else { return .failure(.invalidReservation) }
             }
-            if old.kind == .craftWood && old.skill > Balance.woodworkingNailThreshold && old.reservedNails == nil {
-                return .failure(.invalidReservation)
-            }
-            raw = reserved
-            nails = old.reservedNails ?? 0
-            guard raw >= 0, nails >= 0 else { return .failure(.invalidReservation) }
-            let stock: Int
-            switch old.kind {
-            case .craftWood: stock = house.wood
-            case .craftIron: stock = house.iron
-            case .craftStone: stock = house.stone
-            default: return .failure(.unsupportedInterruption)
-            }
-            guard !stock.addingReportingOverflow(raw).overflow,
-                  !house.nails.addingReportingOverflow(nails).overflow else { return .failure(.invalidReservation) }
         }
         let level = skill(person, kind.skill)
         guard level >= 0 else { return .failure(.insufficientSkill) }

@@ -1,6 +1,27 @@
 import SwiftUI
 import GameCore
 
+enum WalkResidentInstructionText {
+    static func homeFailure(_ error: VisitorOrderError, language: Preferences.Language) -> String {
+        func text(_ key: String) -> String { AppLocalization.string(key, language: language) }
+        return switch error {
+        case .gameOver: text("Het spel is afgelopen.")
+        case .simulationFailed: text("De simulatie is gestopt door een fout.")
+        case .residentNotFound, .residentDead: text("De inwoner is niet beschikbaar.")
+        case .householdNotFound: text("Het huishouden ontbreekt.")
+        case .alreadyHome: text("De inwoner is al thuis.")
+        case .alreadyReturningHome: text("De inwoner is al onderweg naar huis.")
+        case .outsideSupportedTime: text("Deze opdracht kan op dit tijdstip niet worden uitgevoerd.")
+        case .unsupportedActivity: text("De huidige activiteit kan niet worden onderbroken.")
+        case .locationUnavailable: text("De huidige locatie is niet beschikbaar.")
+        case .homeUnreachable: text("De woning is niet bereikbaar.")
+        case .cannotReachHomeBeforeMidnight: text("De inwoner kan voor middernacht niet thuiskomen.")
+        case .interruptionFailed: text("De huidige opdracht kon niet veilig worden onderbroken.")
+        case .invalidCraftReservation: text("De gereserveerde grondstoffen voor het ambacht kloppen niet.")
+        }
+    }
+}
+
 /// Integration boundary for a separate visitor; no visitor is represented by a WorkerView.
 /// The host must keep both callbacks offline and provide authoritative engine results.
 struct WalkAroundConversationBackend {
@@ -11,7 +32,9 @@ struct WalkAroundConversationBackend {
     }
 
     struct Capabilities {
-        var canGoHome: @MainActor (ID) -> Bool = { _ in false }
+        var homeAvailability: @MainActor (ID) -> Result<Void, WalkResidentInstructionFailure> = {
+            _ in .failure(.unavailable)
+        }
         var availableWorkOptions: @MainActor
             (ID) -> Result<[ResidentWorkInstructionOption], WalkResidentInstructionFailure> = {
                 _ in .failure(.unavailable)
@@ -22,6 +45,7 @@ struct WalkAroundConversationBackend {
         case notRequested
         case applied
         case workOrdered
+        case residentDied
         case materialShortage(ResidentWorkInstructionHomeState)
         case deferredUntilTomorrow
         case alternative(reason: String, alternative: String)
@@ -41,6 +65,7 @@ struct WalkAroundConversationBackend {
             case .notRequested: return nil
             case .applied: return AppLocalization.string("walk.order.applied", language: language)
             case .workOrdered: return AppLocalization.string("walk.work.issued", language: language)
+            case .residentDied: return AppLocalization.string("walk.work.residentDied", language: language)
             case .materialShortage(let homeState):
                 let stateKey: String
                 switch homeState {
@@ -405,6 +430,7 @@ struct WalkAroundConversationView: View {
     private var instructionControls: some View {
         let giftChoices = Dictionary(grouping: session.backend.giftItems(), by: \.kind)
         let residentID = session.resident?.id ?? 0
+        let homeAvailability = session.backend.capabilities.homeAvailability(residentID)
         let workOptionsResult = session.backend.capabilities.availableWorkOptions(residentID)
         let availableWorkOptions: [ResidentWorkInstructionOption]
         let workOptionsFailure: WalkResidentInstructionFailure?
@@ -426,7 +452,7 @@ struct WalkAroundConversationView: View {
                 } label: {
                     Text(text("Ga naar huis")).frame(maxWidth: .infinity)
                 }
-                .disabled(!session.backend.capabilities.canGoHome(session.resident?.id ?? 0))
+                .disabled((try? homeAvailability.get()) == nil)
                 Menu {
                     ForEach(Array(availableWorkOptions.enumerated()), id: \.offset) { _, option in
                         Button(workOptionLabel(option)) {
@@ -449,6 +475,10 @@ struct WalkAroundConversationView: View {
                     Text(text("Geef een voorwerp")).frame(maxWidth: .infinity)
                 }
                 .disabled(giftChoices.isEmpty)
+            }
+            if case .failure(let failure) = homeAvailability {
+                Text(homeInstructionFailureText(failure))
+                    .font(.caption).foregroundStyle(.secondary)
             }
             if let workOptionsFailure {
                 Text(workInstructionFailureText(workOptionsFailure))
@@ -484,6 +514,8 @@ struct WalkAroundConversationView: View {
                     Text(text("Instructie uitgevoerd."))
                 case .workOrdered:
                     Text(text("walk.work.issued"))
+                case .residentDied:
+                    Text(text("walk.work.residentDied"))
                 case .materialShortage(let homeState):
                     Text(materialShortageText(homeState))
                 case .deferredUntilTomorrow:
@@ -526,21 +558,51 @@ struct WalkAroundConversationView: View {
         case .craftIron: taskKey = "walk.workTask.craftIron"
         case .craftStone: taskKey = "walk.workTask.craftStone"
         case .farm: taskKey = "walk.workTask.farm"
+        case .market: taskKey = "walk.workTask.market"
+        case .builder: taskKey = "walk.workTask.builder"
+        case .teacher: taskKey = "walk.workTask.teacher"
+        case .student: taskKey = "walk.workTask.student"
         }
         let workplace: String
-        if let workplaceID = option.workplaceID,
+        if option.task == .builder, option.workplaceID != nil {
+            var details: [String] = []
+            if let name = option.workplaceName, !name.isEmpty {
+                details.append(name)
+            }
+            if let type = option.workplaceType {
+                details.append(text(type.rawValue))
+            }
+            if let position = option.workplacePosition {
+                details.append("(\(position.x), \(position.y))")
+            }
+            if details.isEmpty, let id = option.workplaceID {
+                workplace = AppLocalization.format("walk.work.projectID", language: session.language, id)
+            } else {
+                workplace = details.joined(separator: " · ")
+            }
+        } else if let workplaceID = option.workplaceID,
            let building = snapshot.buildings.first(where: { $0.id == workplaceID }) {
-            workplace = building.name ?? AppLocalization.string(building.type.rawValue, language: session.language)
+            let name = building.name.flatMap { $0.isEmpty ? nil : $0 } ?? text(building.type.rawValue)
+            workplace = [.market, .teacher, .student].contains(option.task)
+                ? "\(name) (\(building.position.x), \(building.position.y))"
+                : name
         } else if option.workplaceID == nil {
             workplace = text("walk.work.noWorkplace")
         } else {
             workplace = text("walk.work.workplaceUnavailable")
         }
+        let skill = option.studySkill ?? option.task.skill
+        let skillName: String
+        switch skill {
+        case .trading: skillName = text("walk.skill.trading")
+        case .teaching: skillName = text("walk.skill.teaching")
+        default: skillName = text(skill.rawValue)
+        }
         return AppLocalization.format(
             "walk.work.optionFormat",
             language: session.language,
             AppLocalization.string(taskKey, language: session.language),
-            AppLocalization.format("walk.skillLevel", language: session.language, option.skillLevel),
+            "\(skillName) \(AppLocalization.format("walk.skillLevel", language: session.language, option.skillLevel))",
             workplace
         )
     }
@@ -560,13 +622,27 @@ struct WalkAroundConversationView: View {
             case .simulationFailed: key = "De simulatie is gestopt door een fout."
             case .residentNotFound, .residentDead: key = "De inwoner is niet beschikbaar."
             case .householdNotFound: key = "Het huishouden ontbreekt."
-            case .noWorkplace, .workplaceFull: key = "walk.work.noMatchingWorkplace"
+            case .noWorkplace: key = "walk.work.noMatchingWorkplace"
+            case .workplaceFull: key = "walk.work.workplaceFull"
             case .routeUnavailable: key = "walk.work.routeUnavailable"
-            case .unsupportedTask, .unsupportedInterruption, .invalidReservation, .invalidOption:
+            case .unsupportedInterruption: key = "De huidige activiteit kan niet worden onderbroken."
+            case .invalidReservation: key = "De gereserveerde grondstoffen voor het ambacht kloppen niet."
+            case .unsupportedTask, .invalidOption:
                 key = "walk.work.instructionUnavailable"
             case .staleOption: key = "walk.work.staleOption"
             }
             return text(key)
+        }
+    }
+
+    private func homeInstructionFailureText(_ failure: WalkResidentInstructionFailure) -> String {
+        switch failure {
+        case .home(let error):
+            return WalkResidentInstructionText.homeFailure(error, language: session.language)
+        case .contextChanged:
+            return text("Het gesprek of spel is veranderd.")
+        case .unavailable, .unsupportedSkill, .saveFailed, .gathering, .crafting, .workInstruction:
+            return text("De opdracht kan nu niet worden opgeslagen.")
         }
     }
 

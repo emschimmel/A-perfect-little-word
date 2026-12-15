@@ -13,6 +13,9 @@ extension World {
         var idleDays = 0
         var needsRestartPayment = false
         var skillGains = 0
+        // Missing in older saves. Keep idle-day accounting when the builder
+        // has already been redirected after crediting minute-based work.
+        var divineWorkedDay: Int? = nil
     }
 }
 
@@ -315,8 +318,11 @@ extension GameEngine {
             world.deferredConstructionProject = deferred
         }
         guard var project = world.constructionProject else { return }
-        let workers = world.people.filter { !$0.isDead && $0.workedToday && $0.job?.kind == .builder && $0.job?.buildingID == project.building.id }
-        if workers.isEmpty {
+        let workers = world.people.filter {
+            !$0.isDead && $0.workedToday && $0.job?.kind == .builder &&
+                $0.job?.divineConstruction == nil && $0.job?.buildingID == project.building.id
+        }
+        if workers.isEmpty && project.divineWorkedDay != world.day {
             project.idleDays += 1
             if project.idleDays >= Balance.constructionIdleDays && !project.needsRestartPayment {
                 project.workUnits = 0; project.needsRestartPayment = true
@@ -345,6 +351,7 @@ extension GameEngine {
         }
         world.constructionProject = world.deferredConstructionProject
         world.deferredConstructionProject = nil
+        finishDivineOrdersForCompletedConstruction(projectID: project.building.id)
         emit(project.isNew ? .buildingCompleted : .buildingUpgradeCompleted, severity: .normal, details: buildingFacts(project.building) + [EventFact(key: "targetLevel", text: nil, number: project.targetLevel, entityID: nil)])
     }
 }

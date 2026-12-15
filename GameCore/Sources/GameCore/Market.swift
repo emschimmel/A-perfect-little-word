@@ -21,11 +21,18 @@ extension World {
         var amounts: [ProductSalesDay.Amount]
     }
 
+    struct MarketProperty: Codable, Sendable {
+        var proceeds: Int
+        var goods: [ProductSalesDay.Amount]
+    }
+
     struct MarketProject: Codable, Sendable {
         var building: Building
         var workUnits = 0
         var idleDays = 0
         var needsRestartPayment = false
+        // Optional for worlds predating divine construction accounting.
+        var divineWorkedDay: Int? = nil
         var skillGains = 0
     }
     struct MarketOffer: Codable, Sendable {
@@ -63,6 +70,75 @@ extension World {
 }
 
 extension GameEngine {
+    func marketWasWorkedToday(_ buildingID: ID) -> Bool {
+        guard let building = world.buildings.first(where: { $0.id == buildingID && $0.type == .market }) else {
+            return false
+        }
+        return building.marketWorkedDay == world.day
+    }
+
+    /// D-364: deliver only on physical arrival or death. Prepare the complete
+    /// household change first so overflow never consumes part of the cargo.
+    func deliverCarriedMarketProperty(_ i: Int, houseIndex h: Int) -> Bool {
+        guard let property = world.people[i].carriedMarketProperty else { return true }
+        guard property.proceeds >= 0,
+              property.goods.allSatisfy({ $0.quantity > 0 }),
+              Set(property.goods.map(\.product)).count == property.goods.count else { return false }
+        var house = world.houses[h]
+        func add(_ value: inout Int, _ amount: Int) -> Bool {
+            guard value >= 0 else { return false }
+            let (result, overflow) = value.addingReportingOverflow(amount)
+            guard !overflow else { return false }
+            value = result
+            return true
+        }
+        for item in property.goods {
+            let n = item.quantity
+            switch item.product {
+            case .food: guard add(&house.food, n) else { return false }
+            case .wood: guard add(&house.wood, n) else { return false }
+            case .iron: guard add(&house.iron, n) else { return false }
+            case .stone: guard add(&house.stone, n) else { return false }
+            case .bricks: guard add(&house.bricks, n) else { return false }
+            case .nails: guard add(&house.nails, n) else { return false }
+            case .shovel, .pencil, .pickaxe, .gun:
+                let tool: World.ToolKind
+                switch item.product {
+                case .shovel: tool = .shovel
+                case .pencil: tool = .pencil
+                case .pickaxe: tool = .pickaxe
+                default: tool = .gun
+                }
+                guard !house.tools.count.addingReportingOverflow(n).overflow else { return false }
+                house.tools.append(contentsOf: repeatElement(tool, count: n))
+            case .fence, .grindingStone:
+                let farmItem: World.FarmItem = item.product == .fence ? .fence : .grindingStone
+                var items = house.farmItems ?? []
+                guard !items.count.addingReportingOverflow(n).overflow else { return false }
+                items.append(contentsOf: repeatElement(farmItem, count: n))
+                house.farmItems = items
+            case .furniture, .woodDecoration, .ironDecoration, .stoneDecoration:
+                guard add(&house.goods, n) else { return false }
+                var identified = house.identifiedGoods ?? []
+                if let index = identified.firstIndex(where: { $0.product == item.product }) {
+                    guard add(&identified[index].quantity, n) else { return false }
+                } else {
+                    identified.append(item)
+                }
+                house.identifiedGoods = identified
+            }
+        }
+        guard house.budget >= 0, (house.housingTaxDebt ?? 0) >= 0 else { return false }
+        let repayment = min(property.proceeds, house.housingTaxDebt ?? 0)
+        guard add(&house.budget, property.proceeds - repayment),
+              !world.queenEarned.addingReportingOverflow(repayment).overflow else { return false }
+        house.housingTaxDebt = (house.housingTaxDebt ?? 0) - repayment
+        world.houses[h] = house
+        world.queenEarned += repayment
+        world.people[i].carriedMarketProperty = nil
+        return true
+    }
+
     func recordProductSale(_ offer: World.MarketOffer, quantity: Int) {
         guard quantity > 0, var sales = world.productSalesToday, sales.day == world.day else { return }
         guard let product = product(of: offer) else { return }
@@ -195,8 +271,11 @@ extension GameEngine {
 
     func finishFirstMarketWork() {
         guard var project = world.firstMarketProject else { return }
-        let workers = world.people.filter { !$0.isDead && $0.workedToday && $0.job?.kind == .builder && $0.job?.buildingID == project.building.id }
-        if workers.isEmpty {
+        let workers = world.people.filter {
+            !$0.isDead && $0.workedToday && $0.job?.kind == .builder &&
+                $0.job?.divineConstruction == nil && $0.job?.buildingID == project.building.id
+        }
+        if workers.isEmpty && project.divineWorkedDay != world.day {
             project.idleDays += 1
             if project.idleDays >= Balance.marketUnusedDaysBeforeCollapse && !project.needsRestartPayment {
                 project.workUnits = 0
@@ -211,6 +290,7 @@ extension GameEngine {
             world.buildings.append(project.building)
             world.firstMarketBuilt = true
             world.firstMarketProject = nil
+            finishDivineOrdersForCompletedConstruction(projectID: project.building.id)
             emit(.buildingCompleted, severity: .normal, details: buildingFacts(project.building))
         } else { world.firstMarketProject = project }
     }
@@ -271,6 +351,11 @@ extension GameEngine {
         for market in world.buildings.filter({ $0.type == .market }).sorted(by: { $0.id < $1.id }) {
             prepareMarketDay(at: market)
         }
+    }
+
+    /// Select only after carried-over divine offers have been merged, so
+    /// every eligible market participates in the same seeded choice.
+    func planQueenMarketDay() {
         let choices = (world.marketDays ?? []).filter { $0.queenArrival != nil }
         let first = choices.count == 1 ? choices.first : choices.randomElement(using: &world.rng)
         world.queenMarketTrip = .init(day: world.day, phase: first == nil ? .done : .planned,
@@ -278,8 +363,56 @@ extension GameEngine {
                                       usesCarriage: true)
     }
 
+    /// Reserve an ordinary market offer from this seller's household.
+    /// The caller decides when the seller is entitled to take household stock;
+    /// this helper does not move goods to a resident who is away from home.
+    func reserveMarketOffer(for i: Int) -> World.MarketOffer? {
+        guard let h = world.houses.firstIndex(where: { $0.id == world.people[i].homeID }),
+              let (resource, amount) = marketOfferResource(h) else { return nil }
+        let tool = resource == .luxury ? World.ToolKind.allCases.first { tool in
+            let count = world.houses[h].tools.filter { $0 == tool }.count
+            let reserve = world.people.filter { !$0.isDead && $0.homeID == world.houses[h].id && needsTool(tool, person: $0) }.count
+            return count > reserve
+        } : nil
+        let farmItem = resource == .luxury && tool == nil ? world.houses[h].farmItems?.first : nil
+        let reservedBricks = world.houses[h].food >= world.people.filter { !$0.isDead && $0.homeID == world.houses[h].id }.reduce(0, { $0 + ($1.kind == .adult ? Balance.adultFoodPerDay : Balance.childFoodPerDay) })
+            ? (upgradeRequirements(world.houses[h])?.bricks ?? 0) : 0
+        let named: World.SoldProduct? = resource == .luxury && tool == nil && farmItem == nil && world.houses[h].bricks <= reservedBricks
+            ? (world.houses[h].nails > 0 ? .nails : world.houses[h].identifiedGoods?.first(where: { $0.quantity > 0 })?.product) : nil
+        switch resource {
+        case .food: world.houses[h].food -= amount
+        case .wood: world.houses[h].wood -= amount
+        case .iron: world.houses[h].iron -= amount
+        case .stone: world.houses[h].stone -= amount
+        case .luxury:
+            if let farmItem { world.houses[h].farmItems?.removeAll { $0 == farmItem } }
+            else if let named {
+                if named == .nails { world.houses[h].nails -= amount }
+                else {
+                    world.houses[h].goods -= amount
+                    adjustProducts(&world.houses[h].identifiedGoods, product: named, amount: -amount)
+                }
+            }
+            else if tool == nil { world.houses[h].bricks -= amount }
+            else {
+                for _ in 0..<amount {
+                    if let index = world.houses[h].tools.firstIndex(where: { $0 == tool }) { world.houses[h].tools.remove(at: index) }
+                }
+            }
+        }
+        let level = max(Balance.minimumWorkSkill, skill(world.people[i], .trading))
+        let namedPrice = named == .nails ? Balance.nailBasePrice : (named == .furniture ? Balance.furnitureBasePrice : Balance.decorationBasePrice)
+        let basePrice = resource == .luxury ? (farmItem?.price ?? (named != nil ? namedPrice : (tool == nil ? Balance.brickBasePrice : Balance.toolBasePrice))) : Balance.basicMarketPrice
+        let price = (basePrice * (Balance.marketPriceScale + max(0, level - 1)) + Balance.marketPriceScale / 2) / Balance.marketPriceScale
+        return .init(sellerID: world.people[i].id, houseID: world.houses[h].id, resource: resource, remaining: amount, price: price, tool: tool, farmItem: farmItem, product: named)
+    }
+
     private func prepareMarketDay(at market: World.Building) {
-        var sellers = world.people.indices.filter { world.people[$0].job?.kind == .market && world.people[$0].job?.buildingID == market.id }
+        var sellers = world.people.indices.filter {
+            world.people[$0].job?.kind == .market &&
+                world.people[$0].job?.divineMarket == nil &&
+                world.people[$0].job?.buildingID == market.id
+        }
         // D-434: the seller living closest to this market has precedence, then lowest ID.
         sellers.sort { a, b in
             func minutes(_ i: Int) -> Double {
@@ -290,47 +423,11 @@ extension GameEngine {
         }
         var offers: [World.MarketOffer] = []
         for i in sellers {
-            guard let h = world.houses.firstIndex(where: { $0.id == world.people[i].homeID }),
-                  let (resource, amount) = marketOfferResource(h) else {
+            guard let offer = reserveMarketOffer(for: i) else {
                 world.people[i].job = nil
                 continue
             }
-            let tool = resource == .luxury ? World.ToolKind.allCases.first { tool in
-                let count = world.houses[h].tools.filter { $0 == tool }.count
-                let reserve = world.people.filter { !$0.isDead && $0.homeID == world.houses[h].id && needsTool(tool, person: $0) }.count
-                return count > reserve
-            } : nil
-            let farmItem = resource == .luxury && tool == nil ? world.houses[h].farmItems?.first : nil
-            let reservedBricks = world.houses[h].food >= world.people.filter { !$0.isDead && $0.homeID == world.houses[h].id }.reduce(0, { $0 + ($1.kind == .adult ? Balance.adultFoodPerDay : Balance.childFoodPerDay) })
-                ? (upgradeRequirements(world.houses[h])?.bricks ?? 0) : 0
-            let named: World.SoldProduct? = resource == .luxury && tool == nil && farmItem == nil && world.houses[h].bricks <= reservedBricks
-                ? (world.houses[h].nails > 0 ? .nails : world.houses[h].identifiedGoods?.first(where: { $0.quantity > 0 })?.product) : nil
-            switch resource {
-            case .food: world.houses[h].food -= amount
-            case .wood: world.houses[h].wood -= amount
-            case .iron: world.houses[h].iron -= amount
-            case .stone: world.houses[h].stone -= amount
-            case .luxury:
-                if let farmItem { world.houses[h].farmItems?.removeAll { $0 == farmItem } }
-                else if let named {
-                    if named == .nails { world.houses[h].nails -= amount }
-                    else {
-                        world.houses[h].goods -= amount
-                        adjustProducts(&world.houses[h].identifiedGoods, product: named, amount: -amount)
-                    }
-                }
-                else if tool == nil { world.houses[h].bricks -= amount }
-                else {
-                    for _ in 0..<amount {
-                        if let index = world.houses[h].tools.firstIndex(where: { $0 == tool }) { world.houses[h].tools.remove(at: index) }
-                    }
-                }
-            }
-            let level = max(Balance.minimumWorkSkill, skill(world.people[i], .trading))
-            let namedPrice = named == .nails ? Balance.nailBasePrice : (named == .furniture ? Balance.furnitureBasePrice : Balance.decorationBasePrice)
-            let basePrice = resource == .luxury ? (farmItem?.price ?? (named != nil ? namedPrice : (tool == nil ? Balance.brickBasePrice : Balance.toolBasePrice))) : Balance.basicMarketPrice
-            let price = (basePrice * (Balance.marketPriceScale + max(0, level - 1)) + Balance.marketPriceScale / 2) / Balance.marketPriceScale
-            offers.append(.init(sellerID: world.people[i].id, houseID: world.houses[h].id, resource: resource, remaining: amount, price: price, tool: tool, farmItem: farmItem, product: named))
+            offers.append(offer)
         }
         guard !offers.isEmpty else { return }
         var close = Balance.dinnerMinute
@@ -395,31 +492,81 @@ extension GameEngine {
                 // D-397 orders otherwise simultaneous events by worker ID.
                 return dx == dy ? x.sellerID < y.sellerID : dx < dy
             }
+            // A divine order reserves its place, but cannot evict an
+            // already-working seller. Admit those sellers first, then new
+            // arrivals in the market's existing order. Assign priority
+            // places only among admitted sellers.
+            let orderedPresent = present.filter { index in
+                world.people.contains {
+                    $0.id == days[d].offers[index].sellerID && $0.job?.divineMarket != nil
+                }
+            }
+            let occupiedPresent = present.filter {
+                days[d].offers[$0].stall != nil && !orderedPresent.contains($0)
+            }
+            let newPresent = present.filter { !orderedPresent.contains($0) && !occupiedPresent.contains($0) }
             var assignments: [Int: Int] = [:]
             var occupied = Set<Int>()
+            let presentIDs = Set(present.map { days[d].offers[$0].sellerID })
+            let absentReservations = world.people.filter {
+                !$0.isDead && $0.job?.kind == .market && $0.job?.buildingID == market.id &&
+                    $0.job?.finished == false && $0.job?.divineMarket != nil &&
+                    !presentIDs.contains($0.id)
+            }.count
+            // Reserve only places that are not already occupied. This avoids
+            // evicting an existing seller when an order starts (D-587).
+            let existingSlots = Set(present.compactMap { days[d].offers[$0].stall })
+            let unoccupiedSlots = (0..<Balance.marketOfferSlots).reversed().filter {
+                !existingSlots.contains($0)
+            }
+            occupied.formUnion(unoccupiedSlots.prefix(absentReservations))
+            let admitted: [Int]
+            if orderedPresent.isEmpty && absentReservations == 0 {
+                admitted = present
+            } else {
+                let limit = max(0, Balance.marketOfferSlots - occupied.count)
+                var chosen = Array((orderedPresent + occupiedPresent).prefix(limit))
+                for (slot, kind) in Balance.marketPriorityKinds.enumerated() where !occupied.contains(slot) {
+                    if chosen.count < limit,
+                       !chosen.contains(where: { days[d].offers[$0].resource == kind }),
+                       let index = newPresent.first(where: { days[d].offers[$0].resource == kind }) {
+                        chosen.append(index)
+                    }
+                }
+                for index in newPresent where chosen.count < limit && !chosen.contains(index) {
+                    chosen.append(index)
+                }
+                admitted = chosen
+            }
             for (slot, kind) in Balance.marketPriorityKinds.enumerated() {
-                if let index = present.first(where: { days[d].offers[$0].resource == kind }) {
+                if !occupied.contains(slot),
+                   let index = admitted.first(where: { days[d].offers[$0].resource == kind }) {
                     assignments[index] = slot
                     occupied.insert(slot)
                 }
             }
-            for index in present where assignments[index] == nil {
+            for index in admitted where assignments[index] == nil {
                 if let slot = days[d].offers[index].stall, !occupied.contains(slot) {
                     assignments[index] = slot
                     occupied.insert(slot)
                 }
             }
             let slots = Array(Balance.marketPriorityKinds.count..<Balance.marketOfferSlots) + Array(Balance.marketPriorityKinds.indices)
-            for index in present where assignments[index] == nil {
+            for index in admitted where assignments[index] == nil {
                 guard let slot = slots.first(where: { !occupied.contains($0) }) else { break }
                 assignments[index] = slot
                 occupied.insert(slot)
             }
             for index in days[d].offers.indices { days[d].offers[index].stall = assignments[index] }
             if (asOf ?? Double(world.minute)) >= Double(Balance.workStartMinute) {
-                for index in assignments.keys {
+                for index in assignments.keys.sorted(by: {
+                    days[d].offers[$0].sellerID < days[d].offers[$1].sellerID
+                }) {
                     if let person = world.people.firstIndex(where: { $0.id == days[d].offers[index].sellerID }) {
                         world.people[person].workedToday = true
+                        if let buildingIndex = world.buildings.firstIndex(where: { $0.id == days[d].buildingID }) {
+                            world.buildings[buildingIndex].marketWorkedDay = world.day
+                        }
                         if let job = world.people[person].job {
                             recordFarmSettlementWork(person, job: job, qualifies: true)
                         }
@@ -439,13 +586,14 @@ extension GameEngine {
             let offer = day.offers[index]
             guard let i = world.people.firstIndex(where: { $0.id == offer.sellerID }),
                   sellerPresent(offer, market: market),
-                  let home = world.houses.first(where: { $0.id == offer.houseID }),
+                  let home = world.houses.first(where: { $0.id == world.people[i].homeID }),
                   route(market.position, home.position) != nil else { continue }
             world.people[i].workedToday = true
             if let job = world.people[i].job {
                 recordFarmSettlementWork(i, job: job, qualifies: true)
             }
             world.people[i].job?.finished = true
+            world.people[i].job?.divineMarket = nil
             day.offers[index].stall = nil
             send(i, to: home.position, purpose: .home)
             departed = true
@@ -456,7 +604,7 @@ extension GameEngine {
         refreshMarketStalls(asOf: asOf)
     }
 
-    private func recalculateMarketClosing(_ day: inout World.MarketDay, market: World.Building) {
+    func recalculateMarketClosing(_ day: inout World.MarketDay, market: World.Building) {
         let remaining = day.offers.filter { offer in
             offer.remaining > 0 && world.people.contains {
                 $0.id == offer.sellerID && !$0.isDead && $0.job?.finished == false
@@ -468,7 +616,8 @@ extension GameEngine {
         } else {
             var close = Balance.dinnerMinute
             for offer in remaining {
-                guard let home = world.houses.first(where: { $0.id == offer.houseID }),
+                guard let seller = world.people.first(where: { $0.id == offer.sellerID }),
+                      let home = world.houses.first(where: { $0.id == seller.homeID }),
                       let trip = route(market.position, home.position) else { continue }
                 close = min(close, Balance.dinnerMinute - Int(ceil(trip.minutes)))
             }
@@ -495,9 +644,9 @@ extension GameEngine {
     func finishMarketDay() {
         for i in world.buildings.indices.reversed() where world.buildings[i].type == .market {
             let id = world.buildings[i].id
-            let used = (world.marketDays ?? []).first { $0.buildingID == id }?.offers.contains { offer in
+            let used = marketWasWorkedToday(id) || (world.marketDays ?? []).first { $0.buildingID == id }?.offers.contains { offer in
                 world.people.contains { $0.id == offer.sellerID && $0.workedToday }
-            } ?? false
+            } == true
             world.buildings[i].unusedDays = used ? 0 : world.buildings[i].unusedDays + 1
             // D-432: the last remaining market never collapses from disuse.
             if world.buildings[i].unusedDays >= Balance.marketUnusedDaysBeforeCollapse,
@@ -662,6 +811,7 @@ extension GameEngine {
                 guard offer.remaining > 0,
                       let i = world.people.firstIndex(where: { $0.id == offer.sellerID }),
                       !world.people[i].isDead, world.people[i].job?.kind == .market,
+                      world.people[i].job?.divineMarket == nil,
                       world.people[i].job?.finished == false,
                       let market = world.buildings.first(where: { $0.id == day.buildingID }) else { return nil }
                 let person = world.people[i]
@@ -677,35 +827,54 @@ extension GameEngine {
                   let position = world.people[i].position,
                   let path = route(position, home.position) else {
                 world.simulationError = "Cannot return interrupted market seller \(world.people[i].id) home"
-                continue
+                return
             }
             let oldJourney = world.people[i].journey
-            releaseMarketReservation(for: i)
-            guard world.simulationError == nil else { return }
-            world.people[i].job?.finished = true
+            var homeJourney: World.Journey?
             if returningFromJourney, let journey = oldJourney, journey.remainingOnEdge > 0,
                journey.next >= 1, journey.next < journey.points.count,
                world.routeTimes(journey).progress > 0 {
-                let from = journey.points[journey.next - 1]
-                let to = journey.points[journey.next]
                 let timing = world.routeTimes(journey)
                 guard let duration = timing.steps.first,
-                      // D-595: turning back is a new route at the current pace.
                       let back = world.currentPaceEdgeMinutes(max(0, duration - journey.remainingOnEdge),
-                                                              onCurrentEdgeOf: journey) else { continue }
-                var reverse = World.Journey(purpose: .home, points: [to] + path.points)
-                reverse.remainingOnEdge = back
-                world.people[i].journey = reverse
-                world.people[i].position = from
-            } else {
-                world.people[i].journey = World.Journey(purpose: .home, points: path.points)
+                                                              onCurrentEdgeOf: journey) else {
+                    world.simulationError = "Cannot reverse departing market seller's journey."
+                    return
+                }
+                if back > 0 {
+                    var reverse = World.Journey(purpose: .home, points: [journey.points[journey.next]] + path.points)
+                    reverse.remainingOnEdge = back
+                    homeJourney = reverse
+                }
             }
+            if homeJourney == nil, path.points.count > 1 {
+                homeJourney = World.Journey(purpose: .home, points: path.points)
+            }
+            let staged = GameEngine(world: world)
+            staged.world = world
+            guard staged.stageMarketWorkInterruption(residentID: world.people[i].id) else {
+                world.simulationError = "Cannot preserve departing seller's market property."
+                return
+            }
+            staged.world.people[i].job?.finished = true
+            staged.world.people[i].visitorReturningHome = true
+            if let homeJourney {
+                staged.world.people[i].journey = homeJourney
+            } else {
+                staged.world.people[i].journey = nil
+                staged.arriveHome(i, allowErrand: false)
+            }
+            guard staged.world.failure == nil else {
+                world.simulationError = "Cannot deliver departing seller's market property."
+                return
+            }
+            world = staged.world
         }
     }
 
     /// Call before a seller abandons the market task, while their position and
     /// outgoing journey still describe where their reserved goods are.
-    func releaseMarketReservation(for i: Int) {
+    func releaseMarketReservation(for i: Int, asOf: Double? = nil) {
         guard world.people.indices.contains(i), var days = world.marketDays else { return }
         let person = world.people[i]
         for d in days.indices {
@@ -768,15 +937,254 @@ extension GameEngine {
             }
         }
         world.marketDays = days
-        refreshMarketStalls()
+        refreshMarketStalls(asOf: asOf)
+    }
+
+    /// D-569/D-586: normalize a seller before planning a replacement order.
+    /// Even a caller operating on a staged engine must not retain partial
+    /// reservation, skill or stall changes when validation fails.
+    func stageMarketWorkInterruption(residentID: ID, asOf: Double? = nil) -> Bool {
+        let staged = GameEngine(world: world)
+        // Initializer migrations must not be included in this operation.
+        staged.world = world
+        // Before the market-day preparation an ordinary seller has an
+        // assignment but no offer yet. Replacing it must not require a
+        // reservation that has not been made.
+        if let i = staged.world.people.firstIndex(where: { $0.id == residentID }),
+           let job = staged.world.people[i].job, job.kind == .market,
+           job.divineMarket == nil, !job.finished,
+           staged.world.workStateDay == staged.world.day,
+           staged.world.minute < staged.departureMinute,
+           !staged.world.allMarketOffers.contains(where: { $0.sellerID == residentID }),
+           let home = staged.world.houses.first(where: { $0.id == staged.world.people[i].homeID }),
+           staged.world.people[i].journey == nil,
+           (staged.world.people[i].position == nil || staged.world.people[i].position == home.position) {
+            var validationPerson = staged.world.people[i]
+            // Independent typed possessions are not part of this unreserved
+            // offer and remain untouched for their physical home delivery.
+            guard (validationPerson.carriedAmount == 0 && validationPerson.carriedResource == nil) ||
+                    (validationPerson.carriedAmount > 0 && validationPerson.carriedResource != nil &&
+                     validationPerson.carriedResource != .luxury),
+                  validationPerson.carriedBricks >= 0, (validationPerson.carriedUpgradeWood ?? 0) >= 0,
+                  (validationPerson.carriedUpgradeIron ?? 0) >= 0, (validationPerson.carriedCraftStone ?? 0) >= 0,
+                  (validationPerson.carriedProducts ?? []).allSatisfy({
+                      $0.quantity > 0 &&
+                      [.nails, .furniture, .woodDecoration, .ironDecoration, .stoneDecoration].contains($0.product)
+                  }),
+                  validationPerson.carriedCraftOutputs?.allSatisfy({ Self.validCarriedCraftOutput($0) }) != false
+            else { return false }
+            validationPerson.carriedAmount = 0
+            validationPerson.carriedResource = nil
+            validationPerson.carriedTools = []
+            validationPerson.carriedBricks = 0
+            validationPerson.carriedUpgradeWood = nil
+            validationPerson.carriedUpgradeIron = nil
+            validationPerson.carriedCraftStone = nil
+            validationPerson.carriedFarmItems = nil
+            validationPerson.carriedProducts = nil
+            validationPerson.carriedVisitorGifts = nil
+            guard staged.canInterruptUnstartedResidentWork(validationPerson, job: job) else { return false }
+            staged.world.people[i].position = home.position
+            staged.world.people[i].job = World.Job(kind: .wood, buildingID: nil, skill: 0)
+            world = staged.world
+            return true
+        }
+        if let i = staged.world.people.firstIndex(where: { $0.id == residentID }),
+           let job = staged.world.people[i].job,
+           job.kind == .market, job.divineMarket?.phase == .collecting,
+           !staged.world.allMarketOffers.contains(where: { $0.sellerID == residentID }) {
+            let person = staged.world.people[i]
+            guard !person.isDead, !job.finished, !person.workedToday,
+                  person.collectedToday == 0,
+                  let home = staged.world.houses.first(where: { $0.id == person.homeID }) else { return false }
+            if let journey = person.journey {
+                guard journey.purpose == .workplace, person.position != nil,
+                      journey.next >= 1, journey.next < journey.points.count,
+                      journey.points[journey.next - 1] == person.position,
+                      journey.remainingOnEdge.isFinite, journey.remainingOnEdge >= 0,
+                      let duration = staged.world.routeTimes(journey).steps.first,
+                      duration.isFinite, duration > 0, journey.remainingOnEdge <= duration else { return false }
+            }
+            staged.world.people[i].position = person.position ?? home.position
+            staged.world.people[i].job = World.Job(kind: .wood, buildingID: nil, skill: 0)
+            world = staged.world
+            return true
+        }
+        guard staged.stageMarketWorkInterruptionInPlace(residentID: residentID, asOf: asOf),
+              staged.world.failure == nil else { return false }
+        world = staged.world
+        return true
+    }
+
+    private func stageMarketWorkInterruptionInPlace(residentID: ID, asOf: Double?) -> Bool {
+        guard let i = world.people.firstIndex(where: { $0.id == residentID }),
+              let job = world.people[i].job, job.kind == .market,
+              !world.people[i].isDead,
+              let h = world.houses.firstIndex(where: { $0.id == world.people[i].homeID }),
+              let days = world.marketDays else { return false }
+        let person = world.people[i]
+        let matches = days.indices.flatMap { d in
+            days[d].offers.indices.compactMap { o in
+                days[d].offers[o].sellerID == residentID ? (d, o) : nil
+            }
+        }
+        guard matches.count == 1, let (d, o) = matches.first else { return false }
+        let offer = days[d].offers[o]
+        let variantCount = [offer.tool != nil, offer.farmItem != nil, offer.product != nil]
+            .filter { $0 }.count
+        let reservationHouse = world.houses.first(where: { $0.id == offer.houseID })
+        let reservationAtHome = reservationHouse.map { home in
+            !job.finished && (person.position == home.position ||
+                (person.position == nil && person.homeID == home.id)) &&
+                (person.journey == nil ||
+                 (person.journey?.next == 1 && world.routeTimes(person.journey).progress == 0))
+        } ?? false
+        guard offer.remaining >= 0,
+              offer.proceeds >= 0, offer.sold >= 0, offer.price >= 0,
+              variantCount <= 1, offer.resource == .luxury || variantCount == 0,
+              offer.product.map({
+                  [.nails, .furniture, .woodDecoration, .ironDecoration, .stoneDecoration].contains($0)
+              }) != false,
+              days[d].buildingID == job.buildingID,
+              (job.finished || world.buildings.contains(where: { $0.id == days[d].buildingID && $0.type == .market })),
+              !(person.position == nil && person.homeID != offer.houseID && !job.finished),
+              person.collectedToday == 0, person.schoolAttendedToday != true,
+              person.visitorDeferredDinnerDay == nil,
+              (person.carriedVisitorGifts ?? []).isEmpty,
+              person.carriedCraftOutputs?.allSatisfy({ Self.validCarriedCraftOutput($0) }) != false,
+              person.carriedAmount >= 0,
+              (person.carriedAmount == 0 && person.carriedResource == nil) ||
+                (person.carriedAmount > 0 && person.carriedResource != nil && person.carriedResource != .luxury),
+              (person.carriedUpgradeWood ?? 0) >= 0, (person.carriedUpgradeIron ?? 0) >= 0,
+              (person.carriedCraftStone ?? 0) >= 0, person.carriedBricks >= 0,
+              (person.carriedProducts ?? []).allSatisfy({
+                  $0.quantity > 0 &&
+                  [.nails, .furniture, .woodDecoration, .ironDecoration, .stoneDecoration].contains($0.product)
+              }),
+              !reservationAtHome || reservationHouse.map({
+                  canReleaseVisitorMarketOffer(offer, person: person, home: $0)
+              }) == true
+        else { return false }
+        if let journey = person.journey {
+            guard [.workplace, .home].contains(journey.purpose),
+                  journey.next >= 1, journey.next < journey.points.count,
+                  journey.points[journey.next - 1] == person.position,
+                  journey.remainingOnEdge.isFinite, journey.remainingOnEdge >= 0,
+                  let duration = world.routeTimes(journey).steps.first,
+                  duration.isFinite, duration > 0, journey.remainingOnEdge <= duration else { return false }
+        }
+        var settlement = person.residentFarmSettlement ??
+            ResidentFarmSettlement(carriedFood: 0, skillWorkDay: world.day, skillWork: [])
+        guard settlement.carriedFood >= 0,
+              (settlement.carriedMarketProceeds ?? 0) >= 0 else { return false }
+        let actuallyOffered = (person.workedToday && world.workStateDay == world.day) ||
+            (world.minute >= Balance.workStartMinute && !job.finished &&
+             offer.stall != nil && offer.remaining > 0 && person.journey == nil &&
+             world.buildings.contains { $0.id == days[d].buildingID && $0.position == person.position })
+        if actuallyOffered {
+            guard world.workStateDay == world.day else { return false }
+            settlement.recordWork(day: world.day, skill: .trading, qualifies: true,
+                                  workplaceID: job.buildingID, kind: .market)
+            if let marketIndex = world.buildings.firstIndex(where: { $0.id == days[d].buildingID }) {
+                world.buildings[marketIndex].marketWorkedDay = world.day
+            }
+        }
+
+        // Stock that never left the original house remains there. Otherwise
+        // it was carried with the seller, even if that house has since gone.
+        if reservationAtHome { releaseMarketReservation(for: i, asOf: asOf) }
+        guard world.failure == nil, var updatedDays = world.marketDays,
+              updatedDays.indices.contains(d), updatedDays[d].offers.indices.contains(o) else { return false }
+        updatedDays[d].offers.remove(at: o)
+        if let market = world.buildings.first(where: { $0.id == updatedDays[d].buildingID }) {
+            recalculateMarketClosing(&updatedDays[d], market: market)
+        }
+        world.marketDays = updatedDays
+
+        let carrier = world.people[i]
+        var property = carrier.carriedMarketProperty ?? .init(proceeds: 0, goods: [])
+        guard property.proceeds >= 0, property.goods.allSatisfy({ $0.quantity > 0 }),
+              Set(property.goods.map(\.product)).count == property.goods.count else { return false }
+        let (proceeds, overflow) = property.proceeds.addingReportingOverflow(offer.proceeds)
+        guard !overflow else { return false }
+        let (allProceeds, legacyOverflow) =
+            proceeds.addingReportingOverflow(settlement.carriedMarketProceeds ?? 0)
+        guard !legacyOverflow else { return false }
+        property.proceeds = allProceeds
+        settlement.carriedMarketProceeds = nil
+        settlement.marketProceedsHouseID = nil
+        func retain(_ product: World.SoldProduct, _ amount: Int) -> Bool {
+            guard amount >= 0 else { return false }
+            guard amount > 0 else { return true }
+            if let index = property.goods.firstIndex(where: { $0.product == product }) {
+                let (quantity, overflow) = property.goods[index].quantity.addingReportingOverflow(amount)
+                guard !overflow else { return false }
+                property.goods[index].quantity = quantity
+            } else {
+                property.goods.append(.init(product: product, quantity: amount))
+            }
+            return true
+        }
+        if !reservationAtHome, offer.remaining > 0 {
+            guard let product = product(of: offer), retain(product, offer.remaining) else { return false }
+        }
+        if let kind = carrier.carriedResource {
+            let product: World.SoldProduct
+            switch kind {
+            case .food: product = .food
+            case .wood: product = .wood
+            case .iron: product = .iron
+            case .stone: product = .stone
+            case .luxury: return false
+            }
+            guard retain(product, carrier.carriedAmount) else { return false }
+        }
+        guard retain(.wood, carrier.carriedUpgradeWood ?? 0),
+              retain(.iron, carrier.carriedUpgradeIron ?? 0),
+              retain(.stone, carrier.carriedCraftStone ?? 0),
+              retain(.bricks, carrier.carriedBricks) else { return false }
+        for tool in carrier.carriedTools { guard retain(.init(tool), 1) else { return false } }
+        for item in carrier.carriedFarmItems ?? [] { guard retain(.init(item), 1) else { return false } }
+        for item in carrier.carriedProducts ?? [] { guard retain(item.product, item.quantity) else { return false } }
+        property.goods.sort { $0.product.rawValue < $1.product.rawValue }
+        world.people[i].residentFarmSettlement = settlement
+        world.people[i].carriedMarketProperty =
+            property.proceeds == 0 && property.goods.isEmpty ? nil : property
+        world.people[i].carriedResource = nil
+        world.people[i].carriedAmount = 0
+        world.people[i].carriedTools = []
+        world.people[i].carriedBricks = 0
+        world.people[i].carriedUpgradeWood = nil
+        world.people[i].carriedUpgradeIron = nil
+        world.people[i].carriedCraftStone = nil
+        world.people[i].carriedFarmItems = nil
+        world.people[i].carriedProducts = nil
+        world.people[i].workedToday = false
+        world.people[i].visitorReturningHome = nil
+        world.people[i].divineSleeping = nil
+        world.people[i].position = person.position ?? world.houses[h].position
+        world.people[i].journey?.purpose = .workplace
+        // A neutral unfinished gathering job allows the existing planners to
+        // redirect a workplace journey, including an in-progress edge.
+        world.people[i].job = World.Job(kind: .wood, buildingID: nil, skill: 0)
+        refreshMarketStalls(asOf: asOf)
+        return true
     }
 
     // Called after death, before removing the person or their household.
     func settleMarketReservationOnDeath(for personID: ID) {
-        guard var days = world.marketDays else { return }
+        guard world.failure == nil, var days = world.marketDays else { return }
         for d in days.indices {
             var changed = false
             for o in days[d].offers.indices where days[d].offers[o].sellerID == personID {
+                if world.workStateDay == world.day,
+                   world.people.contains(where: {
+                       $0.id == personID && $0.workedToday && $0.job?.kind == .market &&
+                           $0.job?.buildingID == days[d].buildingID
+                   }),
+                   let building = world.buildings.firstIndex(where: { $0.id == days[d].buildingID }) {
+                    world.buildings[building].marketWorkedDay = world.day
+                }
                 if days[d].offers[o].remaining > 0 || days[d].offers[o].proceeds > 0 || days[d].offers[o].stall != nil {
                     changed = settleMarketOffer(&days[d].offers[o]) || changed
                 }

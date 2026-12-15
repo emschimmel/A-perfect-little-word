@@ -13,6 +13,21 @@ public final class GameEngine {
     public internal(set) var world: World
     var visitorActionRunning = false
     var stagingFarmInterruption = false
+    var stagingDivineCraftInterruption = false
+    var stagingGatheringInterruption = false
+    var stagingOrdinaryBuilderInterruption = false
+    var stagingSchoolInterruption = false
+    var stagingNormalizedResidentOrder = false
+    var stagingHomeArrival = false
+    /// D-617: while the divine minute loops run, zero-distance home arrivals
+    /// (fraction 0) are only recorded here and settled together afterwards.
+    var collectingZeroFractionArrivals = false
+    var pendingZeroFractionArrivals: [ID] = []
+    /// D-617: market pickups (collecting phase) that reached home this minute,
+    /// with their arrival fraction; settled together with the other arrivals.
+    var pendingMarketPickups: [(id: ID, elapsed: Double)] = []
+    /// Residents whose D-617 group arrival finished with an errand still due.
+    var errandDueAfterGroup: [ID] = []
     private struct ImmigrationLanguageOptions {
         let available: [String]
         let selected: String
@@ -21,6 +36,18 @@ public final class GameEngine {
 
     public init(world: World) {
         self.world = world
+        if self.world.schoolLessonTrackingStartedDay == nil {
+            if self.world.minute > Balance.workStartMinute {
+                let (nextDay, overflow) = self.world.day.addingReportingOverflow(1)
+                if overflow {
+                    self.world.simulationError = "Cannot establish school attendance tracking day."
+                } else {
+                    self.world.schoolLessonTrackingStartedDay = nextDay
+                }
+            } else {
+                self.world.schoolLessonTrackingStartedDay = self.world.day
+            }
+        }
         validateJourneyPaces()
         migrateCastleStable()
         migrateFarmTypes()
@@ -76,7 +103,7 @@ public final class GameEngine {
     public var snapshot: WorldSnapshot { world.snapshot() }
 
     public func setQueenStrictness(_ level: QueenStrictness) {
-        guard !world.gameOver else { return }
+        guard !world.gameOver, world.failure == nil else { return }
         world.strictness = level
         evaluateChildInterventions()
     }
@@ -145,9 +172,42 @@ public final class GameEngine {
             remaining -= 1
             advanceVisitorCraftingMinute()
             advanceCastleBridge()
+            collectingZeroFractionArrivals = true
+            pendingZeroFractionArrivals = []
+            pendingMarketPickups = []
             advanceDivineCraftMinute()
             advanceDivineGatheringMinute()
             advanceDivineFarmMinute()
+            let divineMarketArrivals = advanceDivineMarketMinute()
+            if world.failure != nil {
+                collectingZeroFractionArrivals = false
+                pendingZeroFractionArrivals = []
+                pendingMarketPickups = []
+                break
+            }
+            advanceDivineConstructionMinute()
+            recordSchoolLessonMinute()
+            advanceDivineSchoolOrders()
+            collectingZeroFractionArrivals = false
+            // D-616/D-617: pickups that arrived this minute must be settled
+            // before any meal or day change. When advanceWorkMinute runs this
+            // minute it settles them together with the travelled home arrivals;
+            // otherwise they are settled right here, in order of arrival fraction.
+            let returnsOnlyRuns = (world.minute > Balance.dinnerMinute || world.minute <= departureMinute) &&
+                world.people.contains(where: {
+                    !$0.isDead && $0.journey?.purpose == .home &&
+                        (($0.job?.kind == .market && $0.job?.finished == true) ||
+                         $0.visitorReturningHome == true)
+                })
+            let mainWorkMinuteRuns = world.minute > departureMinute && world.minute <= Balance.dinnerMinute
+            let workMinuteRuns = returnsOnlyRuns || mainWorkMinuteRuns
+            // When advanceWorkMinute runs, every fraction-0 arrival (divine loops,
+            // school end, pickups) stays pending and is settled there as one
+            // group with the ordinary arrivals; no resident moves twice.
+            if world.failure == nil, !workMinuteRuns {
+                settlePendingZeroFractionArrivals(includeAllPickups: true)
+            }
+            if world.failure != nil || world.gameOver { break }
             if world.minute >= Balance.firstWeatherChangeMinute &&
                (world.minute - Balance.firstWeatherChangeMinute) % Balance.weatherChangeMinutes == 0 {
                 applyWinterSlips()
@@ -156,13 +216,14 @@ public final class GameEngine {
                 let portion = Balance.queenFoodPerDay / Balance.mealsPerDay
                 withdrawQueenFood(portion, for: .breakfast)
             }
-            if (world.minute > Balance.dinnerMinute || world.minute <= departureMinute),
+            if returnsOnlyRuns || ((world.minute > Balance.dinnerMinute || world.minute <= departureMinute) &&
                world.people.contains(where: {
                    !$0.isDead && $0.journey?.purpose == .home &&
                        (($0.job?.kind == .market && $0.job?.finished == true) ||
                         $0.visitorReturningHome == true)
-               }) {
+               })) {
                 advanceWorkMinute(returnsOnly: true)
+                if world.failure != nil || world.gameOver { break }
             }
             if world.minute == Balance.minutesPerDay {
                 world.minute = Balance.minutesPerDay - 1
@@ -174,7 +235,8 @@ public final class GameEngine {
                     let offers = day.offers.filter { offer in
                         world.people.contains {
                             $0.id == offer.sellerID && !$0.isDead && $0.job?.kind == .market &&
-                                $0.job?.finished == true && $0.journey?.purpose == .home
+                                (($0.job?.finished == true && $0.journey?.purpose == .home) ||
+                                 ($0.job?.divineMarket != nil && $0.job?.finished == false))
                         }
                     }
                     guard !offers.isEmpty else { return nil }
@@ -194,6 +256,8 @@ public final class GameEngine {
                 world.productSalesToday = .init(day: world.day + 1, amounts: [])
                 world.day += 1
                 world.minute = 0
+                let newDay = world.day
+                world.divineBuilderWageClaims?.removeAll { $0.paid && $0.workDay < newDay }
                 world.morningFoodWagePlan = nil
                 updateVacantHouses()
                 world.dailyDataDay = world.day
@@ -215,8 +279,10 @@ public final class GameEngine {
                 resolveFamilyMoves()
                 resolveAdultMoves()
                 evaluateChildInterventions()
+                if world.failure != nil { break }
                 resolveChildMoves()
                 updateChildSafety(resolveAdoption: true)
+                if world.failure != nil { break }
                 if !world.gameOver, world.failure == nil,
                    world.immigrationNextArrivalDay == world.day {
                     switch completeScheduledImmigrationArrival() {
@@ -230,9 +296,11 @@ public final class GameEngine {
                 }
                 if !world.gameOver, world.failure == nil { checkBirths(); evaluateChildInterventions() }
                 if !world.gameOver, world.failure == nil { assessHousingTaxIfNeeded(forecast: unpaidWageForecast) }
+                if world.failure != nil { break }
                 scheduleFirstMarketIfNeeded()
             } else if world.minute == Balance.breakfastMinute {
                 meal(isBreakfast: true, queenAlreadyFed: true)
+                if world.failure != nil { break }
                 if !world.gameOver {
                     for i in world.people.indices where world.people[i].divineSleeping == true &&
                         world.people[i].position == nil && world.people[i].journey == nil {
@@ -240,6 +308,23 @@ public final class GameEngine {
                     }
                     prepareFirstMarket()
                     assignJobs()
+                    // Orders spanning breakfast already occupy market places.
+                    // Replan unstarted ordinary assignments before departure.
+                    let orderedMarkets = world.people.filter {
+                        !$0.isDead && $0.job?.finished == false && $0.job?.divineMarket != nil &&
+                            $0.job?.buildingID != nil
+                    }.sorted { $0.id < $1.id }.compactMap { person in
+                        person.job?.buildingID.map { (person.id, $0) }
+                    }
+                    for (residentID, marketID) in orderedMarkets {
+                        switch stagedSameDayReplanning(afterOrderBy: residentID, at: marketID) {
+                        case .success(let replanned): world = replanned
+                        case .failure(let gap):
+                            world.simulationError = "Cannot replan morning market assignments: \(gap)"
+                        }
+                        if world.failure != nil { break }
+                    }
+                    if world.failure != nil { break }
                     planMorningFoodWages()
                 }
             } else if world.minute == departureMinute {
@@ -254,7 +339,8 @@ public final class GameEngine {
                 let farmArrivals = prepareFarmArrivals()
                 if !farmArrivals.isEmpty { allocateWorkplaceTools() }
                 advanceFarmWorkMinute(arrivals: farmArrivals)
-                advanceWorkMinute()
+                advanceWorkMinute(divineMarketArrivals: divineMarketArrivals)
+                if world.failure != nil || world.gameOver { break }
                 allocateWorkplaceTools()
                 advanceQueenVisit()
                 if world.queenVisitTrip?.day != world.day || world.queenVisitTrip?.phase == .done {
@@ -266,12 +352,19 @@ public final class GameEngine {
                     payWagesAndQueenDinner()
                     world.morningFoodWagePlan = nil
                     meal(isBreakfast: false, queenAlreadyFed: true)
+                    if world.failure != nil { break }
                 }
             }
             if !world.gameOver {
                 advanceQueenCourt(); advanceJester(); advanceCoops(); advanceAnimals()
                 reconcileFoodWageCredits()
-                updateChildSafety(resolveAdoption: false); updateVacantHouses()
+                updateChildSafety(resolveAdoption: false)
+                if world.failure != nil { break }
+                updateVacantHouses()
+            }
+            if !pendingMarketPickups.isEmpty || !pendingZeroFractionArrivals.isEmpty {
+                world.simulationError = "Home arrivals were not settled before the end of the minute."
+                break
             }
             if !world.gameOver && world.minute > Balance.dinnerMinute {
                 retryUnpaidFoodWagesIfFundable()
@@ -330,22 +423,42 @@ public final class GameEngine {
         let queenPortion = Balance.queenFoodPerDay / Balance.mealsPerDay
         if !queenAlreadyFed { withdrawQueenFood(queenPortion, for: isBreakfast ? .breakfast : .dinner) }
         var served = Set<ID>()
+        // A dinner owed from an earlier day to a resident who is still travelling
+        // home is settled as missed before this meal begins (oldest first, stable
+        // ID order): it is never served physically afterwards and never counted
+        // twice. A resident who arrived home already had it served and cleared.
+        for index in world.people.indices.sorted(by: { world.people[$0].id < world.people[$1].id }) {
+            guard let owed = world.people[index].visitorDeferredDinnerDay, owed < world.day else { continue }
+            world.people[index].visitorDeferredDinnerDay = nil
+            guard !world.people[index].isDead else { continue }
+            applyMealOutcome(index, served: false)
+            if world.gameOver || world.failure != nil { return }
+        }
         if !isBreakfast {
             for index in world.people.indices where !world.people[index].isDead &&
                 world.people[index].visitorReturningHome == true &&
                 world.people[index].divineSleeping != true &&
+                world.people[index].visitorDeferredDinnerDay == nil &&
                 world.people[index].journey?.purpose == .home {
                 world.people[index].visitorDeferredDinnerDay = world.day
             }
         }
         for houseIndex in world.houses.indices.sorted(by: { world.houses[$0].id < world.houses[$1].id }) {
             let residents = world.people.indices.filter {
-                !world.people[$0].isDead && world.people[$0].homeID == world.houses[houseIndex].id
-                    && world.people[$0].job?.divineCraft == nil
-                    && world.people[$0].job?.divineGathering == nil
-                    && !(world.people[$0].divineSleeping == true &&
-                         (world.people[$0].position != nil || world.people[$0].journey != nil))
-                    && (isBreakfast || world.people[$0].visitorDeferredDinnerDay != world.day)
+                let person = world.people[$0]
+                let home = world.houses[houseIndex]
+                guard !person.isDead, person.homeID == home.id,
+                      person.journey == nil,
+                      person.position == nil || person.position == home.position,
+                      isBreakfast || person.visitorDeferredDinnerDay != world.day else { return false }
+                // A house upgrade can share the resident's home position and
+                // ID; working at that construction site is not dining at home.
+                if let job = person.job, !job.finished,
+                   job.buildingID == home.id,
+                   job.divineConstruction?.workStarted == true {
+                    return false
+                }
+                return true
             }.sorted { world.people[$0].id < world.people[$1].id }
             func portion(_ index: Int) -> Int {
                 if world.people[index].kind == .adult { return Balance.adultFoodPerDay / Balance.mealsPerDay }
@@ -388,7 +501,7 @@ public final class GameEngine {
             guard !world.people[index].isDead else { continue }
             if !isBreakfast && world.people[index].visitorDeferredDinnerDay == world.day { continue }
             applyMealOutcome(index, served: served.contains(world.people[index].id))
-            if world.gameOver { return }
+            if world.gameOver || world.failure != nil { return }
         }
     }
 
@@ -403,14 +516,7 @@ public final class GameEngine {
         world.people[index].missedMeals += 1
         let person = world.people[index]
         if person.missedMeals >= Balance.fatalMissedMeals {
-            let originalHome = world.people[index].homeID
-            if person.job?.kind == .market, person.job?.finished == true,
-               person.journey?.purpose == .home,
-               let offer = world.allMarketOffers.first(where: { $0.sellerID == person.id }) {
-                world.people[index].homeID = offer.houseID
-            }
-            handleDeathInventory(index)
-            world.people[index].homeID = originalHome
+            guard handleDeathInventory(index) else { return }
             world.people[index].isDead = true
             settleMarketReservationOnDeath(for: world.people[index].id)
             emit(.villagerDeath, severity: .critical, person: person, cause: "starvation")
@@ -423,11 +529,75 @@ public final class GameEngine {
         }
     }
 
+    /// Atomic D-161 service of deferred dinners for residents who physically
+    /// arrived home at the same instant: per household (ID order), if food is
+    /// short rank by missed meals (longest first) and shuffle only equal
+    /// groups with the saved RNG; outcomes are applied in resident ID order.
+    func serveSimultaneousDeferredDinners(_ indices: [Int]) {
+        guard !indices.isEmpty else { return }
+        let staged = GameEngine(world: world)
+        staged.world = world
+        staged.applySimultaneousDeferredDinners(indices)
+        guard staged.world.failure == nil else {
+            world.simulationError = staged.world.failure
+            return
+        }
+        world = staged.world
+    }
+
+    private func applySimultaneousDeferredDinners(_ indices: [Int]) {
+        let owing = indices.filter { index in
+            let person = world.people[index]
+            return person.visitorDeferredDinnerDay != nil && !person.isDead &&
+                world.houses.contains { $0.id == person.homeID }
+        }
+        var served = Set<ID>()
+        let houseIDs = Set(owing.compactMap { world.people[$0].homeID }).sorted()
+        for houseID in houseIDs {
+            guard let houseIndex = world.houses.firstIndex(where: { $0.id == houseID }) else { continue }
+            let residents = owing.filter { world.people[$0].homeID == houseID }
+                .sorted { world.people[$0].id < world.people[$1].id }
+            func portion(_ index: Int) -> Int {
+                world.people[index].kind == .adult
+                    ? Balance.adultFoodPerDay / Balance.mealsPerDay : Balance.childDinnerFood
+            }
+            var order = residents
+            let (total, overflow) = residents.reduce((0, false)) { acc, index in
+                let sum = acc.0.addingReportingOverflow(portion(index))
+                return (sum.partialValue, acc.1 || sum.overflow)
+            }
+            if overflow || total > world.houses[houseIndex].food {
+                let ranks = Set(residents.map { world.people[$0].missedMeals }).sorted(by: >)
+                order = ranks.flatMap { rank -> [Int] in
+                    var tied = residents.filter { world.people[$0].missedMeals == rank }
+                    if tied.count > 1 { tied.shuffle(using: &world.rng) }
+                    return tied
+                }
+            }
+            for index in order {
+                let amount = portion(index)
+                if world.houses[houseIndex].food >= amount {
+                    world.houses[houseIndex].food -= amount
+                    served.insert(world.people[index].id)
+                }
+            }
+        }
+        for index in owing { world.people[index].visitorDeferredDinnerDay = nil }
+        reconcileFoodWageCredits()
+        for index in owing.sorted(by: { world.people[$0].id < world.people[$1].id }) {
+            guard !world.people[index].isDead else { continue }
+            applyMealOutcome(index, served: served.contains(world.people[index].id))
+            if world.gameOver || world.failure != nil { return }
+        }
+    }
+
     func serveDeferredVisitorDinner(_ index: Int) {
         guard world.people[index].visitorDeferredDinnerDay != nil, !world.people[index].isDead,
               let house = world.houses.firstIndex(where: { $0.id == world.people[index].homeID }) else { return }
-        // TODO(design): clarify priority and ordering if a deferred dinner
-        // overlaps another meal or several residents arrive at once.
+        // D-617: simultaneous arrivals are grouped in `settleHomeArrivals`
+        // (travelled arrivals and the divine minute loops' fraction-0 arrivals).
+        // This direct path remains for arrivals outside the minute loop (order
+        // API) and for the market pickup delivery, which are single events.
         let portion = world.people[index].kind == .adult
             ? Balance.adultFoodPerDay / Balance.mealsPerDay : Balance.childDinnerFood
         let served = world.houses[house].food >= portion

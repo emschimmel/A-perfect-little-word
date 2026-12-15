@@ -1,6 +1,6 @@
 # Walk-around
 
-Status: rules confirmed in D-524–D-590; implementation and acceptance are
+Status: rules confirmed in D-524–D-617; implementation and acceptance are
 tracked in `../shared/v1-build-plan.md`.
 
 ## Visitor and settings
@@ -68,6 +68,12 @@ tracked in `../shared/v1-build-plan.md`.
 - Local dialogue text cannot issue game actions. Only a selected instruction
   is sent to the engine, after the conversation closes and time resumes
   (D-531/D-534).
+- A visitor-directed return home may cross days. A deferred dinner is served
+  on arrival, or counted as missed before the next scheduled meal if the
+  resident has not arrived (D-616).
+- For exactly simultaneous arrivals, deliver carried goods before distributing
+  deferred dinners by household and D-161 priority. Process different arrival
+  times in order, before a scheduled meal or later errands (D-617).
 - The conversation offers a work type only when a matching work location has a
   free worker slot. Each option shows the resident's current skill level.
   Unstarted autonomous daily assignments do not occupy slots; slots are
@@ -80,6 +86,9 @@ tracked in `../shared/v1-build-plan.md`.
   already travelling (D-587/D-592/D-593). The resident
   travels to the selected work location; travel time
   counts, and production starts on arrival (D-586).
+- If a traveller arrives at a workplace whose last place was taken by a
+  divine order, the traveller chooses another normal task on arrival instead
+  of working over capacity (D-612).
 - A divine order interrupts the current activity immediately. Age, skill,
   pregnancy, time of day and ordinary task eligibility do not prevent the
   requested work from starting. The only reason not to begin or continue a
@@ -91,6 +100,43 @@ tracked in `../shared/v1-build-plan.md`.
   consume its normal inputs while available (D-586).
 - If travel delays arrival until after the cutoff, the resident still starts
   and completes one work unit before returning home (D-587).
+- A market worker arriving after closing works one full market workday after
+  arrival, even without a sale (D-597).
+- A resident ordered to sell while away from home first collects the
+  household's sale stock at home and then travels to the market (D-598).
+- A construction site's builder capacity follows the workplace capacity table
+  for its target level (D-599).
+- A divine builder with skill level 0 uses level 1 as the minimum input for
+  the construction-progress calculation (D-600).
+- When the construction project completes, an active divine builder stops
+  immediately and goes home (D-601).
+- A divine builder who starts work after 18:00 receives that day's food wage
+  at 18:00 the following day, subject to the existing shortage and
+  later-payment rules (D-604).
+- If an older deferred food wage and a new wage are both due for one resident
+  and food is insufficient, pay that resident's oldest wage first (D-611).
+- Divine school orders do not extend teaching or learning outside normal
+  school hours (D-602).
+- A resident given a school order outside school hours travels to school and
+  waits there until the next school day (D-609).
+- An order given after school closes but before 18:00 continues past the
+  ordinary cutoff so that the resident can attend or teach the next morning
+  (D-610).
+- A teacher without pupils or a pupil without a teacher chooses another
+  normal activity instead (D-603).
+- A teacher or pupil waits for an assigned counterpart who is still travelling
+  to the school (D-613).
+- For an order to study, the player selects the skill to be learned (D-605).
+- A partial lesson earns its normal learning progress in proportion to actual
+  lesson time, rounded down to whole progress units (D-606).
+- Actual partial attendance counts as one school day per calendar day;
+  travelling or waiting without a lesson does not count (D-615).
+- A teacher who actually teaches a partial lesson receives the full daily food
+  wage, subject to the normal payment rules (D-607).
+- The existing daily pencil roll applies when a resident actually teaches or
+  attends a lesson, including a partial lesson (D-608).
+- If a resident taught or studied different skills that day, their one pencil
+  roll targets the skill from their last actual lesson (D-614).
 - Work types whose ordinary output is settled per day produce output in
   proportion to the actual minutes worked, using their existing full-day rate
   (D-588).
@@ -98,6 +144,10 @@ tracked in `../shared/v1-build-plan.md`.
   cutoff, the resident returns home, sleeps and resumes autonomous work
   selection after breakfast. A resident may miss meals while following the
   order. Preserve output already earned before interruption (D-586).
+- For an interrupted divine crafting order, retain earned output, consume raw
+  input proportionally to time worked rounded up to whole units, and consume
+  nails according to whole products made. Return unused reserved inputs and
+  nails to the household (D-596).
 - D-527–D-530 and D-569–D-585 remain relevant to other visitor/resident
   behavior where not superseded; they do not add eligibility, deferral,
   fallback or refund rules to a D-586 divine work order.

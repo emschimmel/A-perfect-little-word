@@ -1463,9 +1463,11 @@ struct ContentView: View {
         let sceneIsCurrent = walkResidentSceneIsCurrent
         return WalkAroundConversationBackend(
             capabilities: .init(
-                canGoHome: { id in
-                    generation == controller.gameGeneration &&
-                        controller.visitorCanSendResidentHome(residentID: id, expectedGeneration: generation)
+                homeAvailability: { id in
+                    guard generation == controller.gameGeneration, walkResidentID == id else {
+                        return .failure(.contextChanged)
+                    }
+                    return controller.visitorSendResidentHomeAvailability(residentID: id, expectedGeneration: generation)
                 },
                 availableWorkOptions: { id in
                     guard generation == controller.gameGeneration, walkResidentID == id else {
@@ -1524,7 +1526,7 @@ struct ContentView: View {
                     let result = controller.visitorSendResidentHome(residentID: id,
                                                                     expectedGeneration: generation)
                     return .init(clockResumed: true,
-                                 order: residentInstructionResult(result, language: preferences.language))
+                                 order: residentInstructionResult(result, residentID: id, language: preferences.language))
                 case .some(.work(let option)):
                     let result = controller.issueResidentWorkInstruction(
                         residentID: id,
@@ -1544,21 +1546,26 @@ struct ContentView: View {
     ) -> WalkAroundConversationBackend.OrderResult {
         switch result {
         case .success(let outcome):
-            if outcome.materialShortage {
-                return .materialShortage(outcome.homeState)
+            switch outcome.outcome {
+            case .ordered: return .workOrdered
+            case .sentHomeForMaterialShortage: return .materialShortage(outcome.homeState)
+            case .residentDied: return .residentDied
             }
-            return .workOrdered
         case .failure(let failure):
             return residentInstructionFailureResult(failure, language: language)
         }
     }
 
-    private func residentInstructionResult<T>(
-        _ result: Result<T, WalkResidentInstructionFailure>,
+    private func residentInstructionResult(
+        _ result: Result<VisitorOrderPlan, WalkResidentInstructionFailure>,
+        residentID: ID,
         language: Preferences.Language
     ) -> WalkAroundConversationBackend.OrderResult {
         switch result {
         case .success:
+            if controller.snapshot.workers.first(where: { $0.id == residentID })?.isDead == true {
+                return .residentDied
+            }
             return .applied
         case .failure(let failure):
             return residentInstructionFailureResult(failure, language: language)
@@ -1604,7 +1611,7 @@ struct ContentView: View {
         case .saveFailed:
             return .notSaved(reason: text("De opdracht is uitgevoerd, maar opslaan is mislukt. Probeer deze niet opnieuw."))
         case .home(let error):
-            return .rejected(reason: residentHomeFailureText(error, language: language))
+            return .rejected(reason: WalkResidentInstructionText.homeFailure(error, language: language))
         case .gathering(let error):
             return .rejected(reason: residentGatheringFailureText(error, language: language))
         case .crafting(let error):
@@ -1627,30 +1634,11 @@ struct ContentView: View {
         case .noWorkplace: text("walk.work.noMatchingWorkplace")
         case .workplaceFull: text("walk.work.workplaceFull")
         case .routeUnavailable: text("walk.work.routeUnavailable")
-        case .unsupportedTask, .unsupportedInterruption, .invalidReservation:
-            text("walk.work.instructionUnavailable")
+        case .unsupportedTask: text("walk.work.instructionUnavailable")
+        case .unsupportedInterruption: text("De huidige activiteit kan niet worden onderbroken.")
+        case .invalidReservation: text("De gereserveerde grondstoffen voor het ambacht kloppen niet.")
         case .staleOption: text("walk.work.staleOption")
         case .invalidOption: text("walk.work.instructionUnavailable")
-        }
-    }
-
-    private func residentHomeFailureText(_ error: VisitorOrderError,
-                                         language: Preferences.Language) -> String {
-        func text(_ key: String) -> String { AppLocalization.string(key, language: language) }
-        return switch error {
-        case .gameOver: text("Het spel is afgelopen.")
-        case .simulationFailed: text("De simulatie is gestopt door een fout.")
-        case .residentNotFound, .residentDead: text("De inwoner is niet beschikbaar.")
-        case .householdNotFound: text("Het huishouden ontbreekt.")
-        case .alreadyHome: text("De inwoner is al thuis.")
-        case .alreadyReturningHome: text("De inwoner is al onderweg naar huis.")
-        case .outsideSupportedTime: text("Deze opdracht kan op dit tijdstip niet worden uitgevoerd.")
-        case .unsupportedActivity: text("De huidige activiteit kan niet worden onderbroken.")
-        case .locationUnavailable: text("De huidige locatie is niet beschikbaar.")
-        case .homeUnreachable: text("De woning is niet bereikbaar.")
-        case .cannotReachHomeBeforeMidnight: text("De inwoner kan voor middernacht niet thuiskomen.")
-        case .interruptionFailed: text("De huidige opdracht kon niet veilig worden onderbroken.")
-        case .invalidCraftReservation: text("De gereserveerde grondstoffen voor het ambacht kloppen niet.")
         }
     }
 

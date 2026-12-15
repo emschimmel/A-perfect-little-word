@@ -161,8 +161,15 @@ extension GameEngine {
                     emit(.queenIntervention, severity: .high, person: world.people[i], details: [EventFact(key: "action", text: "relocation", number: nil, entityID: world.houses[chosen].id)])
                 } else if decision == .extremelyStrict {
                     let penalty = min(world.houses[h].budget, Balance.extremeChildPenalty)
-                    world.houses[h].budget -= penalty; world.queenEarned += penalty
-                    handleDeathInventory(i)
+                    let staged = GameEngine(world: world)
+                    staged.world = world
+                    staged.world.houses[h].budget -= penalty
+                    staged.world.queenEarned += penalty
+                    guard staged.handleDeathInventory(i) else {
+                        world.simulationError = staged.world.failure ?? "Cannot settle inventory for queen intervention."
+                        return
+                    }
+                    world = staged.world
                     world.people[i].isDead = true
                     settleMarketReservationOnDeath(for: world.people[i].id)
                     emit(.queenIntervention, severity: .high, person: world.people[i], details: [EventFact(key: "action", text: "death", number: penalty, entityID: nil)])

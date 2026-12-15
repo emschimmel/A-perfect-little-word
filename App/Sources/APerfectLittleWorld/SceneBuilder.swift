@@ -793,6 +793,9 @@ struct SceneBuilder {
         group.name = "select:" + name
         let mapScale: Float = type == .chickenCoop ? 0.52 : 0.64
         group.scale = SCNVector3(mapScale, mapScale, mapScale)
+        if type == .house, let facing = houseRoadFacing(at: position) {
+            group.eulerAngles.y = facing
+        }
         root.addChildNode(group)
         let wall = Palette.color(appearance.wallColorHex)
         if type == .market {
@@ -866,6 +869,31 @@ struct SceneBuilder {
            let language = snapshot.houses.first(where: { $0.id == buildingID })?.immigrantLanguage {
             immigrantLanguageFlag(group, language: language)
         }
+    }
+
+    private func houseRoadFacing(at position: GridPoint) -> CGFloat? {
+        let roads = Set(snapshot.roads)
+        // Prefer an adjoining road and keep ties stable across scene rebuilds.
+        let sides: [(dx: Int, dy: Int, angle: CGFloat)] = [
+            (0, 1, 0), (1, 0, .pi / 2), (-1, 0, -.pi / 2), (0, -1, .pi)
+        ]
+        for side in sides {
+            var adjacent = position
+            adjacent.x += side.dx
+            adjacent.y += side.dy
+            if roads.contains(adjacent) { return side.angle }
+        }
+
+        // Older villages may not have a directly adjacent road. Face the
+        // nearest available road without altering the saved village layout.
+        guard let nearest = roads.filter({ $0 != position }).min(by: {
+            let a = abs($0.x - position.x) + abs($0.y - position.y)
+            let b = abs($1.x - position.x) + abs($1.y - position.y)
+            return a == b ? ($0.y == $1.y ? $0.x < $1.x : $0.y < $1.y) : a < b
+        }) else { return nil }
+        let dx = nearest.x - position.x, dy = nearest.y - position.y
+        if abs(dx) > abs(dy) { return dx > 0 ? .pi / 2 : -.pi / 2 }
+        return dy > 0 ? 0 : .pi
     }
 
     private func immigrantLanguageFlag(_ group: SCNNode, language: String) {

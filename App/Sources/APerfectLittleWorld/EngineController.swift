@@ -451,10 +451,13 @@ final class EngineController: ObservableObject {
         }
     }
 
-    func visitorCanSendResidentHome(residentID: ID, expectedGeneration: Int) -> Bool {
-        guard expectedGeneration == gameGeneration, visitorCommerceAvailable, let engine else { return false }
-        if case .success = engine.visitorSendResidentHomePreview(residentID: residentID) { return true }
-        return false
+    func visitorSendResidentHomeAvailability(residentID: ID, expectedGeneration: Int)
+        -> Result<Void, WalkResidentInstructionFailure> {
+        guard expectedGeneration == gameGeneration else { return .failure(.contextChanged) }
+        guard visitorCommerceAvailable, let engine else { return .failure(.unavailable) }
+        return engine.visitorSendResidentHomePreview(residentID: residentID)
+            .map { _ in () }
+            .mapError { .home($0) }
     }
 
     func residentWorkInstructionOptions(

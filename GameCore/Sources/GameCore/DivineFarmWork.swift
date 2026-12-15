@@ -49,15 +49,20 @@ extension GameEngine {
 
         guard !person.workedToday, person.collectedToday == 0,
               person.schoolAttendedToday != true, person.carriedAmount == 0,
-              person.carriedResource == nil, person.carriedTools.isEmpty,
-              person.carriedBricks == 0, (person.carriedUpgradeWood ?? 0) == 0,
-              (person.carriedUpgradeIron ?? 0) == 0, (person.carriedCraftStone ?? 0) == 0,
-              (person.carriedFarmItems ?? []).isEmpty, (person.carriedProducts ?? []).isEmpty,
-              (person.carriedVisitorGifts ?? []).isEmpty,
+              person.carriedResource == nil,
+              person.carriedBricks >= 0, (person.carriedUpgradeWood ?? 0) >= 0,
+              (person.carriedUpgradeIron ?? 0) >= 0, (person.carriedCraftStone ?? 0) >= 0,
+              (person.carriedProducts ?? []).allSatisfy({ $0.quantity > 0 }),
+              stagingSchoolInterruption || (person.carriedTools.isEmpty && person.carriedBricks == 0 &&
+                (person.carriedUpgradeWood ?? 0) == 0 && (person.carriedUpgradeIron ?? 0) == 0 &&
+                (person.carriedCraftStone ?? 0) == 0 && (person.carriedFarmItems ?? []).isEmpty &&
+                (person.carriedProducts ?? []).isEmpty && (person.carriedVisitorGifts ?? []).isEmpty),
+              person.carriedCraftOutputs?.allSatisfy({ Self.validCarriedCraftOutput($0) }) != false,
               person.visitorReturningHome != true, person.visitorDeferredDinnerDay == nil,
               !world.allMarketOffers.contains(where: { $0.sellerID == person.id }) else {
             return .failure(.unsupportedInterruption)
         }
+        if person.job?.divineCraft != nil { return .failure(.unsupportedInterruption) }
         if let old = person.job, !old.finished,
            !canInterruptUnstartedResidentWork(person, job: old) {
             return .failure(.unsupportedInterruption)
@@ -71,7 +76,9 @@ extension GameEngine {
         var returnedNails = 0
         var returnedCraftKind: World.WorkKind?
         if let old = person.job, !old.finished,
-           [.craftWood, .craftIron, .craftStone].contains(old.kind) {
+           [.craftWood, .craftIron, .craftStone].contains(old.kind),
+           !(stagingDivineCraftInterruption && old.divineCraft == nil &&
+             old.reservedCraftInput == nil && old.reservedNails == nil) {
             guard let reserved = old.reservedCraftInput, reserved >= 0,
                   old.kind != .craftWood || old.skill <= Balance.woodworkingNailThreshold ||
                     old.reservedNails != nil else {
@@ -130,19 +137,25 @@ extension GameEngine {
         )
         var reversePrefix: GridPoint?
         var reverseMinutes = 0.0
-        if stagingFarmInterruption, let prior = person.journey, prior.remainingOnEdge > 0 {
-            guard let duration = world.routeTimes(prior).steps.first,
+        if let prior = person.journey {
+            guard prior.purpose == .workplace,
                   prior.next >= 1, prior.next < prior.points.count,
+                  prior.points[prior.next - 1] == start,
+                  prior.remainingOnEdge.isFinite, prior.remainingOnEdge >= 0,
+                  let duration = world.routeTimes(prior).steps.first,
+                  duration.isFinite, duration > 0,
                   prior.remainingOnEdge <= duration else {
                 return .failure(.unsupportedInterruption)
             }
-            // D-595: turning back is a new route at the current pace.
-            guard let reverse = world.currentPaceEdgeMinutes(duration - prior.remainingOnEdge,
-                                                             onCurrentEdgeOf: prior) else {
-                return .failure(.unsupportedInterruption)
+            if prior.remainingOnEdge > 0 {
+                // D-595: turning back is a new route at the current pace.
+                guard let reverse = world.currentPaceEdgeMinutes(duration - prior.remainingOnEdge,
+                                                                 onCurrentEdgeOf: prior) else {
+                    return .failure(.unsupportedInterruption)
+                }
+                reverseMinutes = reverse
+                if reverseMinutes > 0 { reversePrefix = prior.points[prior.next] }
             }
-            reverseMinutes = reverse
-            if reverseMinutes > 0 { reversePrefix = prior.points[prior.next] }
         }
         if outward.points.count == 1 && reversePrefix == nil {
             job.divineFarm?.workStarted = true
@@ -173,18 +186,18 @@ extension GameEngine {
         residentID: ID,
         workplaceID: ID
     ) -> Result<ResidentWorkInstructionResult, ResidentWorkInstructionError> {
-        if world.people.first(where: { $0.id == residentID })?.job?.divineFarm != nil {
-            let staged = GameEngine(world: world)
-            staged.world = world
-            guard staged.stageFarmInterruption(residentID: residentID) else {
-                return .failure(.unsupportedInterruption)
-            }
-            staged.stagingFarmInterruption = true
-            let result = staged.executeDivineFarmOrder(residentID: residentID, workplaceID: workplaceID)
-            guard case .success = result else { return result }
-            guard staged.world.failure == nil else { return .failure(.simulationFailed) }
-            world = staged.world
-            return result
+        if let interruption = stageOrderInterruption(residentID: residentID) {
+            guard case .success(let stage) = interruption else { return .failure(.unsupportedInterruption) }
+            let result = stage.engine.executeDivineFarmOrder(residentID: residentID, workplaceID: workplaceID)
+            guard case .success(let value) = result else { return result }
+            guard stage.engine.world.failure == nil else { return .failure(.simulationFailed) }
+            let (raw, rawOverflow) = value.returnedRawInput.addingReportingOverflow(stage.returnedRawInput)
+            let (nails, nailsOverflow) = value.returnedNails.addingReportingOverflow(stage.returnedNails)
+            guard !rawOverflow, !nailsOverflow else { return .failure(.simulationFailed) }
+            world = stage.engine.world
+            return .success(.init(residentID: value.residentID, task: value.task, workplaceID: value.workplaceID,
+                                  outcome: value.outcome, homeState: value.homeState,
+                                  returnedRawInput: raw, returnedNails: nails))
         }
         switch divineFarmOrderPlan(residentID: residentID, workplaceID: workplaceID) {
         case .failure(let error):
@@ -276,13 +289,16 @@ extension GameEngine {
                     world.simulationError = "Divine farm stock overflow at building \(job.buildingID ?? 0)."
                     continue
                 }
-                world.buildings[buildingIndex].farmStock = newStock
-                if world.buildings[buildingIndex].farmProductionDay != world.day {
-                    world.buildings[buildingIndex].farmProductionDay = world.day
-                    world.buildings[buildingIndex].farmProductionAmount = 0
+                let produced = world.buildings[buildingIndex].farmProductionDay == world.day
+                    ? (world.buildings[buildingIndex].farmProductionAmount ?? 0) : 0
+                let (newProduction, productionOverflow) = produced.addingReportingOverflow(delta)
+                guard !productionOverflow else {
+                    world.simulationError = "Divine farm production overflow at building \(job.buildingID ?? 0)."
+                    continue
                 }
-                world.buildings[buildingIndex].farmProductionAmount =
-                    (world.buildings[buildingIndex].farmProductionAmount ?? 0) + delta
+                world.buildings[buildingIndex].farmStock = newStock
+                world.buildings[buildingIndex].farmProductionDay = world.day
+                world.buildings[buildingIndex].farmProductionAmount = newProduction
                 order.creditedOutput = earned
                 recordDailyProduction(for: i, resource: .food, amount: delta)
             }

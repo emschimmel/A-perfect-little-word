@@ -73,8 +73,8 @@ UI text.
 
 | Room | Level | Area | Entry from throne room |
 |------|-------|------|------------------------|
-| Troonzaal | `ground` | `keep` | Start room; door to courtyard and dining hall |
-| Binnenhof | presentation-only | castle courtyard | Door from throne room; not an engine room |
+| Troonzaal | `ground` | `keep` | Left door to dining hall, right door to courtyard; no exterior door |
+| Binnenhof | presentation-only | castle courtyard | Double exterior gate at the back, connected to the drawbridge; not an engine room |
 | Keuken | `ground` | `keep` | Door via courtyard |
 | Eetzaal | `ground` | `keep` | Door from throne room and kitchen |
 | Balkon | `balcony` | `keep` | Luxury stair |
@@ -86,6 +86,15 @@ UI text.
 
 Luxury is a presentation token set (gold trim, velvet, chandeliers, tapestries,
 carpet). No costs, levels or capacities are implied.
+The bedroom and treasury are visually tower rooms; their stairs to the throne
+room descend, as do the courtyard stairs to the dungeon. The snapshot's `ground`
+classification remains unchanged.
+The courtyard's left front door leads to the throne room, left rear to the
+stable, right rear to staff quarters and right front to the kitchen. The
+kitchen's left door returns to the courtyard and its right door leads to the
+dining hall; the dining hall's left door returns to the kitchen and its right
+door leads to the throne room. The carriage uses the courtyard's rear gate.
+Visitors enter via the open bridge and courtyard before reaching the throne room.
 
 ## Navigation graph
 

@@ -146,7 +146,7 @@ extension GameEngine {
             }
             guard let since = world.people[index].adultAbsentSince,
                   now - since >= Balance.minutesPerDay else { continue }
-            handleDeathInventory(index)
+            guard handleDeathInventory(index) else { return }
             world.people[index].isDead = true
             settleMarketReservationOnDeath(for: world.people[index].id)
             emit(.villagerDeath, severity: .critical, person: world.people[index], cause: "parentless")

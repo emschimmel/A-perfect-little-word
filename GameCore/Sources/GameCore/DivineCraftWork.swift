@@ -37,19 +37,30 @@ extension GameEngine {
                 continue
             }
             guard let workplace = world.buildings.first(where: { $0.id == job.buildingID }),
-                  world.people[i].position == workplace.position else { continue }
+                  world.people[i].position == workplace.position else {
+                world.simulationError = "Divine craft workplace is unavailable for resident \(world.people[i].id)."
+                continue
+            }
             if order.minutesRemaining == 0 {
                 order.minutesRemaining = Balance.residentCraftTaskMinutes
             }
             order.minutesRemaining -= 1
-            let previousWorkedMinutes = resolvedDivineCraftWorkedMinutes(order)
-            let workedMinutes = previousWorkedMinutes + 1
+            let (completedMinutes, completedOverflow) =
+                order.completedUnits.multipliedReportingOverflow(by: Balance.residentCraftTaskMinutes)
+            let (workedMinutes, workedOverflow) = completedMinutes.addingReportingOverflow(
+                Balance.residentCraftTaskMinutes - order.minutesRemaining
+            )
+            guard !completedOverflow, !workedOverflow,
+                  !job.output.multipliedReportingOverflow(by: workedMinutes).overflow else {
+                world.simulationError = "Divine craft work-minute counter overflow for resident \(world.people[i].id)."
+                continue
+            }
             let outputEarned = job.output * workedMinutes / Balance.visitorCraftingBatchMinutes
             // Older active orders may not have these optional settlement
             // fields. Reconstruct the prior credit from saved work progress so
             // loading one cannot award its already-earned output again.
             let inferredPreviousCredit =
-                job.output * previousWorkedMinutes / Balance.visitorCraftingBatchMinutes
+                job.output * max(0, workedMinutes - 1) / Balance.visitorCraftingBatchMinutes
             let alreadyCredited = order.workedMinutes == nil
                 ? inferredPreviousCredit
                 : (order.creditedOutput ?? inferredPreviousCredit)
@@ -57,8 +68,19 @@ extension GameEngine {
             order.workedMinutes = workedMinutes
             order.creditedOutput = max(alreadyCredited, outputEarned)
             if newOutput > 0 {
+                guard world.people[i].carriedResource == nil ||
+                        world.people[i].carriedResource == .luxury,
+                      world.people[i].carriedAmount >= 0 else {
+                    world.simulationError = "Divine craft output conflicts with resident \(world.people[i].id)'s carried resource."
+                    continue
+                }
+                let (amount, overflow) = world.people[i].carriedAmount.addingReportingOverflow(newOutput)
+                guard !overflow else {
+                    world.simulationError = "Divine craft output overflow for resident \(world.people[i].id)."
+                    continue
+                }
                 world.people[i].carriedResource = .luxury
-                world.people[i].carriedAmount += newOutput
+                world.people[i].carriedAmount = amount
                 recordDailyProduction(for: i, resource: .luxury, amount: newOutput)
             }
             world.people[i].workedToday = true
@@ -76,14 +98,18 @@ extension GameEngine {
                 }
                 world.people[i].divineSleeping = true
             }
+            guard let home = world.houses.first(where: { $0.id == world.people[i].homeID }),
+                  let position = world.people[i].position,
+                  let path = route(position, home.position) else {
+                world.simulationError = "Divine craft resident \(world.people[i].id) cannot return home."
+                continue
+            }
             world.people[i].job?.reservedCraftInput = nil
             world.people[i].job?.reservedNails = nil
             world.people[i].job?.divineCraft = nil
             world.people[i].job?.finished = true
             world.people[i].visitorReturningHome = true
-            if let home = world.houses.first(where: { $0.id == world.people[i].homeID }) {
-                send(i, to: home.position, purpose: .home)
-            }
+            world.people[i].journey = World.Journey(purpose: .home, points: path.points)
         }
     }
 
