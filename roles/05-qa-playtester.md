@@ -8,8 +8,9 @@
   only, check the adult's phone animation, and exercise conversation close,
   pause/resume, death and game-switch paths; children must not be callable.
   The picker, placement cache, conversation lifecycle, outdoor/garden phone
-  pose and indoor call portrait have focused checks. Integrated-window
-  appearance and call-lifecycle verification remain open.
+  pose and indoor call portrait have focused checks. The user accepts telephone
+  interactions as complete; this does not assert every exceptional path was
+  individually exercised.
 - Open settings and confirm saved games is selected first; switch away and back,
   then close settings and confirm the clock resumes as before. Check aligned
   general-setting rows and the seven strictness explanations in both languages.

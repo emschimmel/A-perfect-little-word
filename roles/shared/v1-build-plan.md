@@ -122,6 +122,8 @@ replaced only after the new bundle has been staged and signed.
 - 🟡 App packaging accepts a distinct output path and stages/signs the new
   bundle before replacing an existing one; installation failure restores the
   previous bundle. Run the build script and check the app in a window.
+- 🟡 A custom village icon is generated locally into the app bundle during
+  packaging. Check its appearance in Finder and the Dock after rebuilding.
 
 The map:
 - [ ] 🟡 Enclosed buildings now face an adjacent road, with a deterministic
@@ -553,12 +555,15 @@ another.
 
 #### 5. Conversations and local dialogue
 
+- ✅ Telephone interactions are accepted as complete by the user. This
+  acceptance applies to the telephone interaction; shared conversation and
+  resident-order items below retain their separately recorded status.
 - 🟡 The requested conversation redesign places the speaking partner and
   activity/instructions on the left, conversation on the right, and starts the
   first exchange automatically. The duplicate phone portrait was removed;
   name, speaking portrait and current activity now precede vertically stacked,
-  equal-width instruction controls. Visually and interactively verify the
-  portrait, animation, layout, instructions and conversation lifecycle.
+  equal-width instruction controls. Telephone interactions are user-accepted;
+  verify the in-person portrait, animation, layout, instructions and lifecycle.
 - 🟡 Conversation farewell now uses a separate localized key rather than the
   calendar-day label in all seven languages; verify in the running app.
 - [ ] 🟡 Pause the simulation as the conversation opens, including when a
@@ -696,14 +701,15 @@ another.
   road/square overlap, school stair access, castle portal raycasts, crafting
   presentation and visitor profiles are covered; running-window validation
   remains open.
-- 🟡 The user reported that gathering closed almost immediately, produced
+- ✅ The user reported that gathering closed almost immediately, produced
   nothing in the backpack and leaves an action active that blocks another
   interaction, even while standing still. A button can explicitly cancel a
   suspended saved gathering action when another action is blocked; this is a
   recovery control. The live SwiftUI host reproduced a stale interaction
   identity; a stable reference now retains it across updates. A paused host
-  probe completed the action and added ten items. Running-app acceptance,
-  including running time, cancellation and saved-action resume, remains open.
+  probe completed the action and added ten items. The user now confirms that
+  gathering works in the running app. Separate checks of running time,
+  cancellation and saved-action resume remain open.
   Earlier, after reports of gathering flicker, a misleading busy message, English
   text and continued gathering while walking away, code now cancels without
   yield beyond interaction range, preserves saved-action resume on leaving
@@ -719,7 +725,7 @@ another.
   adds ten stones without a preceding zero-progress save. The popup is tied to
   the active local session. The focused Walk and gathering App tests pass but
   did not catch the reported failure;
-  live timer, animation, cancellation, backpack visibility, phone-popup layout
+  the remaining timer states, animation, cancellation, backpack presentation
   and notifications still require verification.
 - [ ] ⬜ Verify new games, existing games, quit/relaunch and game switching,
   including visitor settings, orders and every backpack item.

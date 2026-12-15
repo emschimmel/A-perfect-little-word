@@ -117,6 +117,8 @@ to the designer, not sub-agents; agents must implement only decided rules.
    `build/A Perfect Little World.app`, including its language and sound resources,
    which can be opened with `open`. The new bundle is staged and signed before
    replacing the existing app, so a failed build keeps the previous bundle.
+   Its village icon is drawn locally by `scripts/draw-app-icon.swift` during the
+   build; no Xcode asset catalog is needed.
    Tests are in GameCore, Persistence and App:
 
    ```sh
