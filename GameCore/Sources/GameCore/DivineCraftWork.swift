@@ -13,12 +13,9 @@ extension GameEngine {
                 if delayedBySlip(world.people[i]) { continue }
                 var time = 1.0
                 while journey.next < journey.points.count && time > 0 {
-                    let from = journey.points[journey.next - 1], to = journey.points[journey.next]
+                    let to = journey.points[journey.next]
                     if journey.remainingOnEdge == 0 {
-                        let length = from.x != to.x && from.y != to.y ? sqrt(2.0) : 1.0
-                        let factor = world.roads.contains(from) && world.roads.contains(to)
-                            ? Balance.roadTravelMultiplier : 1.0
-                        journey.remainingOnEdge = length * Balance.walkingMinutesPerHouseWidth * factor
+                        journey.remainingOnEdge = world.journeyStepMinutes(journey, at: journey.next - 1)
                     }
                     let step = min(time, journey.remainingOnEdge)
                     time -= step

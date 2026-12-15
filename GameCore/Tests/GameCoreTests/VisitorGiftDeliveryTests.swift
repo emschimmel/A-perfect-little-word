@@ -34,7 +34,7 @@ import Testing
         #expect(engine.visitorGive(itemID: items[0].id, residentID: personID).failure == .itemNotFound)
         let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world)))
         #expect(restored.world.people[0].carriedVisitorGifts == items)
-        for _ in 0..<4 { restored.world.minute += 1; restored.advanceWorkMinute() }
+        for _ in 0..<(Int(Balance.walkingMinutesPerHouseWidth) + 3) { restored.world.minute += 1; restored.advanceWorkMinute() }
         let house = restored.world.houses[0]
         #expect(house.food == world.houses[0].food + 2)
         #expect(house.wood == world.houses[0].wood + 1)
@@ -80,7 +80,7 @@ import Testing
         engine.world.people[0].journey = .init(purpose: .home, points: [start, newHome.position])
         world = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world))
         let restored = GameEngine(world: world)
-        for _ in 0..<4 { restored.world.minute += 1; restored.advanceWorkMinute() }
+        for _ in 0..<(Int(Balance.walkingMinutesPerHouseWidth) + 3) { restored.world.minute += 1; restored.advanceWorkMinute() }
         #expect(restored.world.houses[0].wood == oldHome.wood)
         #expect(restored.world.houses[1].wood == newHome.wood + 1)
         #expect(restored.world.people[0].carriedVisitorGifts == nil)

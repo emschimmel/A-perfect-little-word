@@ -15,6 +15,9 @@ import Testing
         world.buildings.append(.init(id: world.nextID, name: "Workshop", type: .woodWorker, position: GridPoint(x: 5, y: 1)))
         world.nextID += 1
         world.people[0].skills = [.init(skill: .woodWorking, level: 12), .init(skill: .stoneGathering, level: 20)]
+        // D-595: seed 77's market (4,12) is beyond 30 walking minutes of every
+        // house; D-387 then cancels adult learning. Keep a reachable market.
+        if let m = world.buildings.firstIndex(where: { $0.type == .market }) { world.buildings[m].position = GridPoint(x: 4, y: 5) }
         return world
     }
 

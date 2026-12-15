@@ -9,10 +9,12 @@ enum BridgePresentation {
         guard snapshot.castle.bridge == .opening || snapshot.castle.bridge == .closing else { return }
         let target = bridge.eulerAngles.x
         let old = oldScene?.rootNode.childNode(withName: "drawbridge", recursively: true)
-        let current = old?.presentation.eulerAngles.x ?? (snapshot.castle.bridge == .opening ? -.pi / 2 : 0)
+        let current = old?.presentation.eulerAngles.x ?? (snapshot.castle.bridge == .opening
+            ? DrawbridgeGeometry.raisedAngle : DrawbridgeGeometry.loweredAngle)
         guard abs(target - current) > 0.001 else { return }
         bridge.eulerAngles.x = current
-        let duration = (300.0 / 1440.0) / max(snapshot.speed, 1) * Double(abs(target - current) / (.pi / 2))
+        let sweep = DrawbridgeGeometry.loweredAngle - DrawbridgeGeometry.raisedAngle
+        let duration = (300.0 / 1440.0) / max(snapshot.speed, 1) * Double(abs(target - current) / sweep)
         bridge.runAction(.rotateTo(x: target, y: 0, z: 0, duration: duration), forKey: "bridgeTransition")
 
         // The lever arm and its red top button are one assembly. Animate that
@@ -205,6 +207,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     private var interactionTelephoneBooths: [TelephoneBoothPosition] = []
     private var castleBuildingID: ID?
     private var castleBridge: DrawbridgeState = .closed
+    private var castleMapPosition: GridPoint?
     private var lastData: Data?
     private var lastStyle: VisualStyle?
     private var lastTelephoneBoothPositions: [TelephoneBoothPosition]?
@@ -248,6 +251,17 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     private var chickenTrails: [ID: [ChickenPoint]] = [:]
     private var chickenFrameTime: TimeInterval?
     private var chickenSnapshotMinute: Double?
+    private var visualMinute = 0.0
+    private var visualSpeed = 1.0
+    private var visualPaused = false
+    private var visualBaseline: TimeInterval?
+    // Gait follows actual rendered distance, not a separately guessed route
+    // speed. This also keeps pre-change saved journeys at their old pace.
+    private struct WalkingGait {
+        var position: WorkerRouteInterpolator.Position
+        var distance: Double = 0
+    }
+    private var walkingGaits: [String: WalkingGait] = [:]
     private var motions: [String: RouteMotion] = [:]
     private let motionLock = NSLock()
     private var motionGeneration = 0
@@ -319,6 +333,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                 telephoneResidentID != lastTelephoneResidentID || scene == nil else { return }
         castleBuildingID = snapshot.castle.id
         castleBridge = snapshot.castle.bridge
+        castleMapPosition = snapshot.castle.position
         let sameStyle = style == lastStyle
         lastData = data; lastStyle = style
         lastTelephoneBoothPositions = boothPositions
@@ -381,8 +396,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                 prefersSidewalk: true, sidewalkRoads: sidewalkRoads, sidewalkFixtures: sidewalkFixtures))]
         } ?? []
         let carriageMotion: [(String, RouteMotion)] = {
-            guard let position = snapshot.castle.carriagePosition,
-                  position != snapshot.castle.position else { return [] }
+            guard let position = RoyalCarriageVisual.mapPosition(for: snapshot.castle) else { return [] }
             return [("carriage", RouteMotion(position: position, route: snapshot.castle.carriageRoute ?? [],
                 progress: snapshot.castle.carriageRouteProgress ?? 0,
                 stepMinutes: snapshot.castle.carriageRouteStepMinutes ?? [],
@@ -390,6 +404,10 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         }()
         let birds = snapshot.animals.filter { [.rooster, .hen, .chick].contains($0.kind) && $0.position != nil }
         let minute = Double(snapshot.day) * 1440 + snapshot.dayProgress * 1440
+        visualMinute = minute
+        visualSpeed = snapshot.speed
+        visualPaused = snapshot.isPaused
+        visualBaseline = nil
         if let previous = chickenSnapshotMinute, minute < previous {
             chickenDisplays.removeAll()
             chickenTrails.removeAll()
@@ -442,6 +460,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                 chickenOffsetX: chickenOffsets[animal.id]?.0 ?? 0,
                 chickenOffsetZ: chickenOffsets[animal.id]?.1 ?? 0))
         } + queenMotion + carriageMotion)
+        walkingGaits = walkingGaits.filter { newMotions[$0.key] != nil }
         BridgePresentation.transfer(from: currentScene, to: newScene, snapshot: snapshot)
         if let currentScene, let previousCamera {
             for child in currentScene.rootNode.childNodes
@@ -546,6 +565,9 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         SCNTransaction.begin()
         SCNTransaction.disableActions = true
         defer { SCNTransaction.commit() }
+        if time > 0, visualBaseline == nil { visualBaseline = time }
+        let elapsed = visualPaused ? 0 : min(1, max(0, time - (visualBaseline ?? time)) * visualSpeed * 1440 / 300)
+        VisualMovement.updateFish(in: root, minute: visualMinute + elapsed)
         var chickens: [(String, RouteMotion, WorkerRouteInterpolator.Sample)] = []
         for (name, motion) in motions {
             guard let node = root.childNode(withName: name, recursively: false) else { continue }
@@ -570,6 +592,19 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             }
             let pose = sample.position
             node.position = SCNVector3(Float(pose.x), 0, Float(pose.y))
+            if name.hasPrefix("workerID:") {
+                var gait = walkingGaits[name] ?? WalkingGait(position: pose)
+                let distance = hypot(pose.x - gait.position.x, pose.y - gait.position.y)
+                if distance < 2.5 { gait.distance += distance }
+                gait.position = pose
+                walkingGaits[name] = gait
+                if motion.route.count > 1, !motion.isDelayed {
+                    let step = sin(gait.distance * 2 * .pi * 3)
+                    node.childNode(withName: "workerWalkArm:left", recursively: true)?.eulerAngles.x = CGFloat(step * 0.45)
+                    node.childNode(withName: "workerWalkArm:right", recursively: true)?.eulerAngles.x = CGFloat(-step * 0.45)
+                    node.childNode(withName: "workerWalkBody", recursively: true)?.eulerAngles.z = CGFloat(step * 0.12)
+                }
+            }
             let directionNode = name.hasPrefix("animalID:") ? "animalDirection" :
                 (name == "carriage" ? "carriageDirection" : "villagerDirection")
             if let direction = sample.direction,
@@ -671,7 +706,9 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             if let model = node.childNode(withName: "animalDirection", recursively: false) {
                 let elapsed = motion.isPaused ? 0 : min(1, (motion.baselineTime.map { max(0, time - $0) } ?? 0) * motion.speed * 1440 / 300)
                 let phase = (motion.simulationMinute + elapsed) * 0.4 + Double(id % 31)
-                model.position = moving ? SCNVector3Zero : SCNVector3(Float(0.015 * sin(phase * 0.63)), 0, Float(0.015 * sin(phase * 0.87)))
+                let travelPhase = VisualMovement.phase(minute: motion.simulationMinute + elapsed,
+                                                       rate: 0.4, offset: Double(id % 31))
+                model.position = moving ? SCNVector3Zero : SCNVector3(Float(0.015 * sin(travelPhase * 0.63)), 0, Float(0.015 * sin(travelPhase * 0.87)))
                 model.eulerAngles.y = CGFloat(display.heading)
                 model.eulerAngles.x = moving ? 0 : CGFloat(max(0, sin(phase * 1.7)) * 0.22)
             }
@@ -1435,6 +1472,15 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             schoolBellRun != nil
     }
 
+    /// Presentation-only ground height on the castle hill path and lowered
+    /// drawbridge; collision and jumping keep using the flat `walkPosition`.
+    private var walkGroundLift: CGFloat {
+        guard !walkIndoors, let castle = castleMapPosition else { return 0 }
+        return DrawbridgeGeometry.walkLift(dx: walkPosition.x - CGFloat(castle.x),
+                                           d: walkPosition.z - CGFloat(castle.y),
+                                           open: castleBridge == .open)
+    }
+
     private var walkIndoors: Bool {
         guard let state = walkState else { return false }
         return state.castleRoom != nil || state.marketID != nil || state.buildingID != nil
@@ -1569,7 +1615,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             return
         }
         let jump = walkBlocksBody || walkIndoors ? 0 : walkJumpOffset
-        let eye = SCNVector3(walkPosition.x, walkPosition.y + jump, walkPosition.z)
+        let eye = SCNVector3(walkPosition.x, walkPosition.y + jump + walkGroundLift, walkPosition.z)
         // Hands, tools and conversation animations are first-person, as are bench seats,
         // so those states force the first-person camera and hide the figure.
         if walkState?.effectivePerspective == .thirdPerson, !walkBlocksBody, !walkIndoors {

@@ -44,6 +44,19 @@ extension GameEngine {
         return World.Journey(purpose: purpose, points: points, stepMinutes: stepMinutes)
     }
 
+    /// D-595: a carriage return leg saved before D-595 but not yet started is
+    /// a subsequent route. Keep its saved route (D-552) and scale its saved
+    /// step times to the current pace when it starts; an already started leg
+    /// or a leg planned under D-595 is returned unchanged.
+    func currentPaceLeg(_ journey: World.Journey?) -> World.Journey? {
+        guard var leg = journey, leg.walkingMinutesPerHouseWidth == nil,
+              leg.next == 1, leg.remainingOnEdge == 0 else { return journey }
+        let factor = Balance.walkingMinutesPerHouseWidth / Balance.legacyWalkingMinutesPerHouseWidth
+        leg.stepMinutes = leg.stepMinutes?.map { $0 * factor }
+        leg.walkingMinutesPerHouseWidth = Balance.walkingMinutesPerHouseWidth
+        return leg
+    }
+
     private func carriageAccessPoints(for position: GridPoint, roads: Set<GridPoint>,
                                       blocked: Set<GridPoint>) -> [GridPoint] {
         if roads.contains(position), !blocked.contains(position) { return [position] }

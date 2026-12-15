@@ -786,7 +786,14 @@ struct WorkplaceInteriorBuilder {
                 root.addChildNode(plant)
             }
         }
-        box(root, "fieldShed", 1.5, 1.5, 1.1, -5, 0.75, -3.1, "#b6855e")
+        for x: Float in [-5.7, -4.3] {
+            box(root, "fieldShed", 0.1, 1.5, 1.1, x, 0.75, -3.1, "#b6855e")
+        }
+        box(root, "fieldShed", 1.5, 1.5, 0.1, -5, 0.75, -3.65, "#b6855e")
+        for x: Float in [-5.5375, -4.4625] {
+            box(root, "fieldShed", 0.425, 1.5, 0.08, x, 0.75, -2.55, "#b6855e")
+        }
+        box(root, "fieldShed", 0.65, 0.5, 0.08, -5, 1.25, -2.55, "#b6855e")
         box(root, "fieldShedRoof", 1.7, 0.2, 1.3, -5, 1.58, -3.1, "#895241")
         let door = box(root, "select:exit", 0.65, 1, 0.1, -5, 0.5, -2.52, "#765039")
         box(door, "doorHandle", 0.09, 0.09, 0.09, 0.2, 0, 0.08, "#f4d79a")
@@ -822,7 +829,10 @@ struct WorkplaceInteriorBuilder {
         for x: Float in [-3.5, -1.5, 0.5, 2.5, 4.5] {
             box(root, "pastureFencePost", 0.16, 1.15, 0.16, x, 0.575, 3.3, "#9d784f")
         }
-        box(root, "barnExterior", 3, 2.3, 1, 3.5, 1.15, -3.5, "#b86f5c")
+        for x: Float in [2.525, 4.475] {
+            box(root, "barnExterior", 1.05, 2.3, 1, x, 1.15, -3.5, "#b86f5c")
+        }
+        box(root, "barnExterior", 0.9, 0.8, 1, 3.5, 1.9, -3.5, "#b86f5c")
         box(root, "barnRoof", 3.3, 0.25, 1.4, 3.5, 2.42, -3.5, "#814e3e")
         let door = box(root, "barnDoor", 0.9, 1.5, 0.12, 3.5, 0.75, -2.95, "#80583d")
         door.name = "select:barn:inside"
@@ -945,19 +955,21 @@ struct WorkplaceInteriorBuilder {
         guard let id = bird.id else { return }
         let group = SCNNode(); group.name = "bird:\(id)"
         group.position = position
-        let minute = Double(snapshot.day) * 1440 + snapshot.dayProgress * 1440
+        let minute = VisualMovement.minute(snapshot)
         let phase = minute * 0.3 + Double(id % 31)
+        let travelPhase = VisualMovement.phase(minute: minute, rate: 0.3, offset: Double(id % 31))
         let onFloor = !sitting && position.y == 0
         // Snapshot time, not wall time: pause freezes the pose and speed changes
         // take effect through the engine clock. These motions never alter state.
-        let jumpPhase = (minute + Double(id % 29) * 3).truncatingRemainder(dividingBy: 64)
+        let jumpPhase = (minute / VisualMovement.slowdown + Double(id % 29) * 3)
+            .truncatingRemainder(dividingBy: 64)
         let jump = onFloor && trough == nil && jumpPhase < 14 ? sin(.pi * jumpPhase / 14) : 0
         if trough != nil {
             group.eulerAngles.y = .pi // face the trough behind the bird
         } else if onFloor {
-            group.position.x += CGFloat(0.18 * sin(phase * 0.7))
-            group.position.z += CGFloat(0.18 * sin(phase))
-            group.eulerAngles.y = CGFloat(atan2(0.7 * cos(phase * 0.7), cos(phase)))
+            group.position.x += CGFloat(0.18 * sin(travelPhase * 0.7))
+            group.position.z += CGFloat(0.18 * sin(travelPhase))
+            group.eulerAngles.y = CGFloat(atan2(0.7 * cos(travelPhase * 0.7), cos(travelPhase)))
             group.position.y += CGFloat(jump * 0.38)
         }
         if bird.isChick { group.scale = SCNVector3(0.65, 0.65, 0.65) }

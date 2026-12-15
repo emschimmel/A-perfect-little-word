@@ -678,7 +678,8 @@ struct CastleInteriorBuilder {
             return SCNVector3(index.isMultiple(of: 2) ? -3.8 : 3.8, 0, 0.4 + Float(index / 2) * 0.8)
         }
         if role == .servant {
-            let phase = snapshot.dayProgress * 1440 * 0.08 + Double(index) * 2.1
+            let phase = VisualMovement.phase(minute: VisualMovement.minute(snapshot),
+                                             rate: 0.08, offset: Double(index) * 2.1)
             return SCNVector3(Float(sin(phase)) * 2.6, 0, 1.1 + Float(index % 2) * 0.5)
         }
         return SCNVector3(Float(index % 8) * 1.25 - 4.375, 0, 0.2 + Float(index / 8) * 0.6)
@@ -699,12 +700,16 @@ struct CastleInteriorBuilder {
             box(person, 0.35, 0.08, 0.12, 0.35, 0.35, 0, "#d5ad50")
             box(person, 0.46, 0.13, 0.36, 0, 1.1, 0, "#879cac").name = "guardHelmet"
         case .servant:
-            let step = sin(phase)
+            let walkPhase = VisualMovement.phase(minute: VisualMovement.minute(snapshot),
+                                                 rate: 0.24, offset: Double(index) * 1.7)
+            let step = sin(walkPhase)
             person.childNode(withName: "leg:1", recursively: false)?.eulerAngles.x = CGFloat(step * 0.35)
             person.childNode(withName: "leg:-1", recursively: false)?.eulerAngles.x = CGFloat(-step * 0.35)
             person.childNode(withName: "arm:1", recursively: false)?.eulerAngles.x = CGFloat(-step * 0.25)
             person.childNode(withName: "arm:-1", recursively: false)?.eulerAngles.x = CGFloat(step * 0.25)
-            person.eulerAngles.y = cos(snapshot.dayProgress * 1440 * 0.08 + Double(index) * 2.1) >= 0 ? .pi / 2 : -.pi / 2
+            let travelPhase = VisualMovement.phase(minute: VisualMovement.minute(snapshot),
+                                                   rate: 0.08, offset: Double(index) * 2.1)
+            person.eulerAngles.y = cos(travelPhase) >= 0 ? .pi / 2 : -.pi / 2
         case .prisoner:
             break
         }

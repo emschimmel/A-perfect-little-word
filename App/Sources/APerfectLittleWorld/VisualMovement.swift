@@ -1,0 +1,34 @@
+import Foundation
+import GameCore
+import SceneKit
+
+/// Only independent presentation movement uses this factor. Snapshot routes
+/// already contain their own timings, including timings saved by older journeys.
+enum VisualMovement {
+    static let slowdown = Balance.movementSlowdownFactor
+
+    static func minute(_ snapshot: WorldSnapshot) -> Double {
+        Double(snapshot.day) * 1440 + snapshot.dayProgress * 1440
+    }
+
+    static func phase(minute: Double, rate: Double, offset: Double = 0) -> Double {
+        minute * rate / slowdown + offset
+    }
+
+    static func updateFish(in root: SCNNode, minute: Double) {
+        guard let pond = root.name == "pondFish" ? root : root.childNode(withName: "pondFish", recursively: true) else { return }
+        let seconds = minute * 300 / 1440
+        for (index, orbit) in pond.childNodes.enumerated() where orbit.name == "fishOrbit" {
+            let duration = (8 + Double(index) * 2) * slowdown
+            orbit.eulerAngles.y = CGFloat(Double(index) * 2.1 +
+                seconds.truncatingRemainder(dividingBy: duration) / duration * 2 * .pi)
+            if index == 2, let fish = orbit.childNode(withName: "cosmeticPondFish", recursively: false) {
+                let travel = 0.4 * slowdown
+                let cycle = seconds.truncatingRemainder(dividingBy: 3 + 2 * travel)
+                let height = cycle < 3 ? 0 : (cycle < 3 + travel
+                    ? (cycle - 3) / travel : (3 + 2 * travel - cycle) / travel)
+                fish.position.y = CGFloat(0.02 + 0.36 * height)
+            }
+        }
+    }
+}

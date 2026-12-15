@@ -61,11 +61,8 @@ extension GameEngine {
             var travel = 0.0
             if journey.next < journey.points.count {
                 for step in journey.next..<journey.points.count {
-                    let from = journey.points[step - 1], to = journey.points[step]
-                    let length = from.x != to.x && from.y != to.y ? 2.0.squareRoot() : 1.0
-                    let factor = world.roads.contains(from) && world.roads.contains(to) ? Balance.roadTravelMultiplier : 1.0
                     travel += step == journey.next && journey.remainingOnEdge > 0
-                        ? journey.remainingOnEdge : length * Balance.walkingMinutesPerHouseWidth * factor
+                        ? journey.remainingOnEdge : world.journeyStepMinutes(journey, at: step - 1)
                 }
             }
             guard travel <= 1 else { continue }
@@ -96,7 +93,9 @@ extension GameEngine {
             let duration = Double(job.returnMinute) - start
             guard duration > 0 else { continue }
             let elapsed = min(duration, (job.farmElapsedMinutes ?? oldElapsed) + end - intervalStart)
-            let produced = elapsed >= duration ? job.output : Int((Double(job.output) * elapsed / duration).rounded(.down))
+            // Accumulated fractional minutes can fall a rounding error short of
+            // the full interval (exposed by D-595 arrival times); treat as complete.
+            let produced = elapsed >= duration - 1e-9 ? job.output : Int((Double(job.output) * elapsed / duration).rounded(.down))
             let delta = max(0, produced - (job.farmCreditedOutput ?? 0))
             world.people[i].job?.farmStartMinute = start
             world.people[i].job?.farmElapsedMinutes = elapsed

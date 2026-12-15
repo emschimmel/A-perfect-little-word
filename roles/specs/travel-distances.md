@@ -1,6 +1,6 @@
 # Travel and distances
 
-Status: `Decided` (D-392). Implementation and verification status are tracked
+Status: `Decided` (D-392/D-595). Implementation and verification status are tracked
 in [the build plan](../shared/v1-build-plan.md).
 
 ## Purpose and boundaries
@@ -46,8 +46,12 @@ specifications; this document does not resolve their open questions (see D-392 f
 
 ## Closed questions (D-392)
 
-- **Speed:** an adult walks 1 standard house-width per in-game minute (60 per
-  hour); cats the same, mice half. Road travel takes 0.75x the time (D-370).
+- **Speed:** D-595 makes movement five times slower than D-392: an adult walks
+  1 standard house-width per five in-game minutes; cats the same, mice half.
+  Road travel takes 0.75x the time (D-370). This also applies to the visitor,
+  other animals and the carriage; decorative animal locomotion slows equally.
+  Journeys already in progress in an existing save finish their current route
+  at the old speed, then new routes use the slower speed.
 - **Coordinates and routes:** a 2D grid in standard house-widths, integer
   coordinates, y downwards. A route is the shortest path in 8 directions (a
   diagonal step costs sqrt(2)) around obstacles such as water and buildings;
@@ -66,7 +70,7 @@ specifications; this document does not resolve their open questions (see D-392 f
   previously used the same speed, travel counts in the D-355 closing time, and
   a party that cannot arrive in time skips that day. D-550 supersedes the
   queen's route: she uses a road-reachable carriage route while retaining the
-  former total trip time. Add more obstacle-free roads for access; the open
+  former total trip time, scaled fivefold by D-595. Add more obstacle-free roads for access; the open
   castle drawbridge is part of the road (D-551). Pre-carriage active trips
   retain their destination, position, progress and remaining time; each
   carriage leg retains its route and destination (D-552). Pedestrians prefer

@@ -180,7 +180,8 @@ import Testing
     }
 
     @Test func highRiskCanBuildAndResumeMasonryForHousing() throws {
-        var w = World(seed: 8)
+        // D-595: seed 13's new-building site is within 30 walking minutes of both houses.
+        var w = World(seed: 13)
         w.houses[0].level = 3
         w.queenWood = 30; w.queenIron = 15; w.queenStone = 15
         w.people[0].skills.append(.init(skill: .stoneWorking, level: Balance.brickCraftMinimumSkill))
@@ -235,7 +236,8 @@ import Testing
     }
 
     @Test func projectIsWorkedAndCompletedByEngine() {
-        var w = World(seed: 8)
+        // D-595: seed 13's new-building site is within 30 walking minutes of both houses.
+        var w = World(seed: 13)
         w.firstMarketEligibleDay = nil
         w.queenWood = 10; w.queenIron = 5; w.queenStone = 5
         let e = GameEngine(world: w)

@@ -136,7 +136,12 @@ extension GameEngine {
                   prior.remainingOnEdge <= duration else {
                 return .failure(.unsupportedInterruption)
             }
-            reverseMinutes = duration - prior.remainingOnEdge
+            // D-595: turning back is a new route at the current pace.
+            guard let reverse = world.currentPaceEdgeMinutes(duration - prior.remainingOnEdge,
+                                                             onCurrentEdgeOf: prior) else {
+                return .failure(.unsupportedInterruption)
+            }
+            reverseMinutes = reverse
             if reverseMinutes > 0 { reversePrefix = prior.points[prior.next] }
         }
         if outward.points.count == 1 && reversePrefix == nil {
@@ -297,14 +302,9 @@ extension GameEngine {
     private func advanceFarmOrderJourney(_ i: Int, journey: inout World.Journey) {
         var time = 1.0
         while journey.next < journey.points.count && time > 0 {
-            let from = journey.points[journey.next - 1]
             let to = journey.points[journey.next]
             if journey.remainingOnEdge == 0 {
-                let diagonal = from.x != to.x && from.y != to.y
-                let length = diagonal ? sqrt(2.0) : 1.0
-                let factor = world.roads.contains(from) && world.roads.contains(to)
-                    ? Balance.roadTravelMultiplier : 1.0
-                journey.remainingOnEdge = length * Balance.walkingMinutesPerHouseWidth * factor
+                journey.remainingOnEdge = world.journeyStepMinutes(journey, at: journey.next - 1)
             }
             let step = min(time, journey.remainingOnEdge)
             time -= step

@@ -98,7 +98,9 @@ struct RoadVisualTests {
         let square = try #require(root.childNodes.first { $0.name == "square" })
         let box = try #require(square.geometry as? SCNBox)
         let road = try #require(root.childNodes.first { $0.name == "road" && $0.geometry is SCNPlane })
-        #expect(abs(square.position.y + box.height / 2 - road.position.y) < 0.0001)
+        // The widened road overlaps the square's footprint but must not be
+        // coplanar with its differently coloured top surface.
+        #expect(square.position.y + box.height / 2 - road.position.y > 0.004)
         let sidewalks = rectangles(root, named: "sidewalk")
         #expect(!sidewalks.contains { $0.contains(100.435, 100) || $0.contains(101.565, 100) })
 
@@ -115,7 +117,7 @@ struct RoadVisualTests {
     }
 
     @Test @MainActor
-    func moatApproachMeetsPavementAtTheSameHeight() throws {
+    func moatApproachRendersAboveOverlappingPavement() throws {
         var snapshot = GameEngine(seed: 12).snapshot
         var approach = snapshot.castle.position
         approach.y += 1
@@ -128,7 +130,7 @@ struct RoadVisualTests {
         let strip = try #require(clipped.childNodes.first)
         let box = try #require(strip.geometry as? SCNBox)
         let pavement = try #require(root.childNodes.first { $0.name == "road" && $0.geometry is SCNPlane })
-        #expect(abs(clipped.position.y + strip.position.y + box.height / 2 - pavement.position.y) < 0.0001)
+        #expect(clipped.position.y + strip.position.y + box.height / 2 - pavement.position.y > 0.004)
         #expect(!clipped.childNodes.isEmpty)
     }
 

@@ -181,10 +181,13 @@ final class WalkModeState: ObservableObject {
 
 @MainActor
 final class WalkHeldKeys {
-    private(set) var repeatInterval: TimeInterval = 0.06
+    // Sample translation more often than button presses, while preserving the
+    // existing 60 ms repeat cadence for fixed-angle turns in every scene.
+    private(set) var repeatInterval: TimeInterval = 1.0 / 60.0
     private var keys: Set<UInt16> = []
     private var timer: Timer?
     private var lastTickTime: TimeInterval?
+    private var turnElapsed: TimeInterval = 0
 
     func down(_ code: UInt16, step: @escaping (WalkModeState.Direction, TimeInterval) -> Void) {
         guard let direction = WalkModeState.Direction.key(code), keys.insert(code).inserted else { return }
@@ -198,8 +201,17 @@ final class WalkHeldKeys {
                 let now = ProcessInfo.processInfo.systemUptime
                 let elapsed = max(0, now - (self.lastTickTime ?? now))
                 self.lastTickTime = now
+                self.turnElapsed += elapsed
+                let repeatTurn = self.turnElapsed >= WalkMovement.commandDuration
+                if repeatTurn {
+                    // Do not queue extra turns after a blocked main thread.
+                    self.turnElapsed.formTruncatingRemainder(dividingBy: WalkMovement.commandDuration)
+                }
                 for code in self.keys.sorted() {
-                    if let direction = WalkModeState.Direction.key(code) { step(direction, elapsed) }
+                    guard let direction = WalkModeState.Direction.key(code) else { continue }
+                    if direction == .forward || direction == .backward || repeatTurn {
+                        step(direction, elapsed)
+                    }
                 }
             }
         }
@@ -217,12 +229,13 @@ final class WalkHeldKeys {
         timer?.invalidate()
         timer = nil
         lastTickTime = nil
+        turnElapsed = 0
     }
 }
 
-/// Visitor translation uses D-392's adult pace (one standard house-width per
-/// in-game minute), converted using the existing game clock scale. The fixed
-/// input quantum is the same duration as the held-key repeat interval.
+/// Visitor translation uses the independently controlled visual pace, converted
+/// using the existing game clock scale. A button or
+/// initial key press uses a fixed quantum; held translation uses actual elapsed time.
 enum WalkMovement {
     static let commandDuration: TimeInterval = 0.06
     private static let collisionSampleDistance: CGFloat = 0.08
@@ -234,7 +247,7 @@ enum WalkMovement {
               elapsedSeconds.isFinite, elapsedSeconds > 0 else { return [] }
 
         let realSecondsPerGameMinute = Balance.realSecondsPerDay / Double(Balance.minutesPerDay)
-        let distance = CGFloat(elapsedSeconds / realSecondsPerGameMinute)
+        let distance = CGFloat(elapsedSeconds / realSecondsPerGameMinute / Balance.walkingMinutesPerHouseWidth)
         guard distance.isFinite, distance > 0 else { return [] }
         let signedDistance = direction == .forward ? distance : -distance
         let sampleCount = max(1, Int(ceil(distance / collisionSampleDistance)))
@@ -248,7 +261,8 @@ enum WalkMovement {
 }
 
 /// Conservative presentation-only collision bounds from the actual rendered meshes.
-/// The moat is traversable only along the lowered drawbridge.
+/// The moat is traversable only along the drawbridge passage (hill path plus
+/// deck). Crossing onto the deck requires the bridge to be fully open.
 struct WalkCollision {
     struct Rect {
         var minX: CGFloat
@@ -280,6 +294,8 @@ struct WalkCollision {
     }
     private var water: [WaterBounds] = []
     private var bridgePassage: Rect?
+    /// World z of the hinge; the deck zone is `z >= bridgeHingeZ`.
+    private var bridgeHingeZ: CGFloat?
     private var castleObstacles: [Rect] = []
     private var castleDoorPassage: Rect?
     private let bridgeOpen: Bool
@@ -291,6 +307,7 @@ struct WalkCollision {
         var collectedOverhead: [Rect] = []
         var collectedWater: [WaterBounds] = []
         var collectedBridgePassage: Rect?
+        var collectedBridgeHingeZ: CGFloat?
         var collectedCastleObstacles: [Rect] = []
         var collectedCastleDoorPassage: Rect?
 
@@ -348,25 +365,20 @@ struct WalkCollision {
                 }
             } else if name == "castleMoatWater" {
                 addBounds(node, water: true)
-            } else if name == "drawbridge",
-                      let deck = node.childNodes.first(where: { $0.geometry is SCNBox }),
-                      let box = deck.geometry as? SCNBox {
-                // Use the deck's unrotated dimensions so a raised bridge still
-                // has the same narrow passage bounds when it is lowered later.
-                // The bridge node is a direct child of the map root. Ignore its
-                // current hinge rotation and derive the planned deck centre.
-                let centerX = node.position.x + deck.position.x
-                let centerZ = node.position.z + deck.position.z
-                // The visitor's visible body is narrower than the conservative
-                // general collision radius. Use its actual half-width here so
-                // small steering corrections do not make the bridge uncrossable.
-                let crossingHalfWidth = max(0.01, box.width / 2 - 0.05)
+            } else if name == "drawbridge" {
+                // The passage is fixed by DrawbridgeGeometry, independent of the
+                // deck's current rotation. The bridge node is a direct child of
+                // the map root at the hinge, `hingeOffset` in front of the castle.
+                let castleX = node.position.x
+                let castleZ = node.position.z - DrawbridgeGeometry.hingeOffset
+                let halfWidth = DrawbridgeGeometry.crossingHalfWidth
                 collectedBridgePassage = Rect(
-                    minX: centerX - crossingHalfWidth,
-                    maxX: centerX + crossingHalfWidth,
-                    minZ: centerZ - box.length / 2 - 0.20,
-                    maxZ: centerZ + box.length / 2 + 0.20
+                    minX: castleX - halfWidth,
+                    maxX: castleX + halfWidth,
+                    minZ: castleZ + DrawbridgeGeometry.passageStart,
+                    maxZ: castleZ + DrawbridgeGeometry.passageEnd
                 )
+                collectedBridgeHingeZ = node.position.z
             } else if name == "select:__castle__" {
                 let centerX = node.position.x
                 let centerZ = node.position.z
@@ -384,6 +396,7 @@ struct WalkCollision {
         self.overhead = collectedOverhead
         self.water = collectedWater
         self.bridgePassage = collectedBridgePassage
+        self.bridgeHingeZ = collectedBridgeHingeZ
         self.castleObstacles = collectedCastleObstacles
         self.castleDoorPassage = collectedCastleDoorPassage
     }
@@ -395,16 +408,19 @@ struct WalkCollision {
             return false
         }
         let isOnBridgePath = bridgePassage?.contains(x: x, z: z, margin: 0) == true
-        let wasOnBridgePath = bridgePassage?.contains(x: fromX ?? .nan, z: fromZ ?? .nan, margin: 0) == true
-        if water.contains(where: { $0.contains(x: x, z: z, margin: radius) }) {
-            return isOnBridgePath && (bridgeOpen || wasOnBridgePath)
+        // Small tolerance: the hinge z comes from a Float scene position.
+        if isOnBridgePath, !bridgeOpen, let hingeZ = bridgeHingeZ.map({ $0 - 0.001 }), z >= hingeZ {
+            // Not fully open: nobody may step onto the deck zone, from the bank
+            // or from the hilltop. A visitor already on the deck when it began
+            // closing may move anywhere on the passage, so they are never trapped.
+            let wasOnDeck = bridgePassage?.contains(x: fromX ?? .nan, z: fromZ ?? .nan, margin: 0) == true &&
+                (fromZ ?? -.infinity) >= hingeZ
+            if !wasOnDeck { return false }
         }
-        // A closed/closing bridge is not a new route across the moat. If the
-        // visitor was already on it when it closed, they may finish crossing
-        // or retreat to dry ground rather than becoming trapped.
-        if let bridgePassage, bridgePassage.contains(x: x, z: z, margin: 0),
-           !bridgeOpen, !wasOnBridgePath {
-            return false
+        if water.contains(where: { $0.contains(x: x, z: z, margin: radius) }) {
+            // Off the passage the moat is never walkable; the hilltop part of
+            // the passage is walkable in every bridge state.
+            return isOnBridgePath
         }
         return true
     }
@@ -545,8 +561,8 @@ enum WalkAvatar {
                 (leftLeg, 0.42), (rightLeg, -0.42),
                 (leftArm, -0.30), (rightArm, 0.30)
             ] {
-                let forward = SCNAction.rotateTo(x: swing, y: 0, z: 0, duration: 0.12)
-                let backward = SCNAction.rotateTo(x: -swing, y: 0, z: 0, duration: 0.12)
+                let forward = SCNAction.rotateTo(x: swing, y: 0, z: 0, duration: 0.12 * VisualMovement.slowdown)
+                let backward = SCNAction.rotateTo(x: -swing, y: 0, z: 0, duration: 0.12 * VisualMovement.slowdown)
                 limb.runAction(.repeatForever(.sequence([forward, backward])), forKey: "walkAvatarGait")
             }
         }

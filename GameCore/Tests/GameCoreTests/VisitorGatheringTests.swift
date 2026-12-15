@@ -184,7 +184,8 @@ import Testing
         world.people[0].job = .init(kind: .wood, buildingID: nil, skill: 1)
         world.people[0].position = start
         world.people[0].knownObjects = [object.id]
-        world.people[0].journey = .init(purpose: .target, points: [start, object.position], targetID: object.id)
+        world.people[0].journey = .init(purpose: .target, points: [start, object.position], targetID: object.id,
+                                           walkingMinutesPerHouseWidth: nil) // arrives after one pre-D-595 minute
         let engine = GameEngine(world: world)
         _ = try completeGathering(engine, objectID: object.id, kind: .tree).get()
         engine.advanceWorkMinute()

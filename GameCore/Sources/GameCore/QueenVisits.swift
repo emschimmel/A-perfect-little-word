@@ -91,7 +91,10 @@ extension GameEngine {
                     world.simulationError = "Queen carriage visit is missing its saved route."
                     return
                 }
-                if world.castleBridge.state == .open { visit.phase = .outbound }
+                if world.castleBridge.state == .open {
+                    visit.phase = .outbound
+                    visit.journey = currentPaceLeg(visit.journey)
+                }
             } else {
                 guard let id = visit.buildingID,
                   let target = world.houses.first(where: { $0.id == id })?.position ??
@@ -111,12 +114,12 @@ extension GameEngine {
         }
         if visit.usesCarriage == true {
             if visit.phase == .visiting {
-                let backMinutes = visit.returnJourney?.stepMinutes?.reduce(0, +) ??
+                let backMinutes = currentPaceLeg(visit.returnJourney)?.stepMinutes?.reduce(0, +) ??
                     route(visit.position, world.main.position)?.minutes ?? .infinity
                 if world.minute + Int(ceil(backMinutes)) + Balance.bridgeTransitionMinutes >= deadline ||
                     world.minute >= (visit.visitEnd ?? world.minute) {
                     visit.phase = .returning
-                    visit.journey = visit.returnJourney
+                    visit.journey = currentPaceLeg(visit.returnJourney)
                     visit.bridgeRequested = false
                 }
             }
@@ -171,7 +174,7 @@ extension GameEngine {
                     visit.visitEnd = world.minute + visit.duration
                 } else if visit.usesCarriage == true, visit.returnJourney != nil {
                     visit.phase = .returning
-                    visit.journey = visit.returnJourney
+                    visit.journey = currentPaceLeg(visit.returnJourney)
                     visit.bridgeRequested = false
                 } else if let id = visit.buildingID, queenVisitOccupied(id) {
                     visit.phase = .visiting

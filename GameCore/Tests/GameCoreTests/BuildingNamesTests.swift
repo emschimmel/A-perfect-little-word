@@ -97,9 +97,15 @@ import Testing
     @Test func fractionalStepGivesNonZeroProgress() throws {
         var world = World(seed: 91)
         world.people[0].journey = .init(purpose: .home, points: [GridPoint(x: 0, y: 0), GridPoint(x: 1, y: 1), GridPoint(x: 2, y: 1)],
-                                       next: 1, remainingOnEdge: sqrt(2.0) / 2)
+                                       next: 1, remainingOnEdge: sqrt(2.0) * Balance.walkingMinutesPerHouseWidth / 2)
         let timing = world.routeTimes(world.people[0].journey)
         #expect(abs(timing.progress - 0.5) < 1e-9)
         #expect(timing.steps.count == 2)
+        // D-595: a journey saved before the slowdown (no pace) keeps the D-392 pace.
+        world.people[0].journey?.walkingMinutesPerHouseWidth = nil
+        world.people[0].journey?.remainingOnEdge = sqrt(2.0) * Balance.legacyWalkingMinutesPerHouseWidth / 2
+        let legacy = world.routeTimes(world.people[0].journey)
+        #expect(abs(legacy.progress - 0.5) < 1e-9)
+        #expect(abs(legacy.steps[0] - sqrt(2.0)) < 1e-9)
     }
 }

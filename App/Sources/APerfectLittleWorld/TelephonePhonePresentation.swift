@@ -26,9 +26,9 @@ enum TelephonePhonePresentation {
     @discardableResult
     static func install(on figure: SCNNode, worker: WorkerView) -> SCNNode? {
         guard !worker.isDead, worker.kind == .adult else { return nil }
-        // SceneBuilder's two right-side pieces are unnamed; leave all other
-        // geometry and animations untouched. This scene is rebuilt on call end.
-        for node in figure.childNodes where node.name == nil && node.position.x > 0.2 {
+        // The map's gait arm is named; portrait pieces can still be unnamed.
+        // Leave all other geometry and animations untouched.
+        for node in figure.childNodes where (node.name == nil || node.name == "workerWalkArm:right") && node.position.x > 0.2 {
             if node.geometry is SCNCapsule && abs(node.position.y - 0.37) < 0.01 ||
                 node.geometry is SCNSphere && abs(node.position.y - 0.18) < 0.01 {
                 node.isHidden = true

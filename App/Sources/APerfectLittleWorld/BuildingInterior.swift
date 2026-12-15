@@ -1033,7 +1033,8 @@ struct BuildingInteriorBuilder {
                 group.position = SCNVector3(Float(index % 5) * 0.65 - 1.3, 0, 1)
             }
         } else {
-            let phase = snapshot.dayProgress * 2 * .pi * 144 + Double(person.id % 17)
+            let phase = VisualMovement.phase(minute: VisualMovement.minute(snapshot),
+                                             rate: 2 * .pi / 10, offset: Double(person.id % 17))
             let step = isSchool ? 0 : Float(sin(phase) * 0.25)
             group.position = SCNVector3(Float(index % 8) * 0.65 - 2.3, 0, min(1.0, Float(index / 8) * 0.25 + 0.5 + step))
             if !isSchool { group.eulerAngles.y = cos(phase) >= 0 ? 0 : .pi }

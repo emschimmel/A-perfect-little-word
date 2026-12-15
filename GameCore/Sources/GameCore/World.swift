@@ -263,6 +263,13 @@ public struct World: Codable, Sendable {
         var remainingOnEdge = 0.0
         var targetID: ID? = nil
         var stepMinutes: [Double]? = nil
+        /// D-595: pace (minutes per standard house-width) fixed when this route
+        /// started. Absent in saves from before D-595, so such a journey
+        /// finishes its current route at the D-392 pace; never rewrite it.
+        var walkingMinutesPerHouseWidth: Double? = Balance.walkingMinutesPerHouseWidth
+
+        /// The pace this route is walked at (D-392 for pre-D-595 journeys).
+        var pace: Double { walkingMinutesPerHouseWidth ?? Balance.legacyWalkingMinutesPerHouseWidth }
     }
 
     struct Gatherable: Codable, Sendable {
@@ -570,10 +577,27 @@ public struct World: Codable, Sendable {
            stepMinutes[index].isFinite, stepMinutes[index] > 0 {
             return stepMinutes[index]
         }
-        let a = journey.points[index], b = journey.points[index + 1]
+        return edgeMinutes(from: journey.points[index], to: journey.points[index + 1], pace: journey.pace)
+    }
+
+    /// D-392/D-370 time for one grid step at a given pace (minutes per house-width).
+    func edgeMinutes(from a: GridPoint, to b: GridPoint,
+                     pace: Double = Balance.walkingMinutesPerHouseWidth) -> Double {
         let length = a.x != b.x && a.y != b.y ? sqrt(2.0) : 1.0
         let road = roads.contains(a) && roads.contains(b) ? Balance.roadTravelMultiplier : 1.0
-        return length * Balance.walkingMinutesPerHouseWidth * road
+        return length * pace * road
+    }
+
+    /// D-595: a new route that continues over (or reverses along) the current
+    /// edge of `journey` is a subsequent route, so it uses the current pace.
+    /// Converts `minutes` on that edge at the journey's own pace into minutes
+    /// at the current pace, preserving the walked fraction of the edge.
+    func currentPaceEdgeMinutes(_ minutes: Double, onCurrentEdgeOf journey: Journey) -> Double? {
+        guard journey.next >= 1, journey.next < journey.points.count else { return nil }
+        let duration = journeyStepMinutes(journey, at: journey.next - 1)
+        guard duration.isFinite, duration > 0, minutes.isFinite, minutes >= 0, minutes <= duration else { return nil }
+        let current = edgeMinutes(from: journey.points[journey.next - 1], to: journey.points[journey.next])
+        return minutes / duration * current
     }
 
     private func didWorkToday(_ person: Person, at building: Building) -> Bool {
@@ -617,7 +641,7 @@ public struct World: Codable, Sendable {
             guard let journey, journey.next >= 1, journey.next < journey.points.count else { return ([], 0, []) }
             let points = Array(journey.points[(journey.next - 1)...])
             let steps = zip(points, points.dropFirst()).map { a, b -> Double in
-                (a.x != b.x && a.y != b.y ? 2.0.squareRoot() : 1.0) * Balance.walkingMinutesPerHouseWidth * speed
+                (a.x != b.x && a.y != b.y ? 2.0.squareRoot() : 1.0) * journey.pace * speed
             }
             let progress = journey.remaining > 0 ? min(max(1 - journey.remaining / steps[0], 0), 0.999999) : 0
             return (points, progress, steps)
@@ -649,9 +673,15 @@ public struct World: Codable, Sendable {
                 }
                 let kind: AnimalKind = bird.kind == .rooster ? .rooster : (bird.kind == .hen ? .hen : .chick)
                 var route: [GridPoint] = [], progress = 0.0, steps: [Double] = []
-                if let from = group.movedFrom, let at = group.movedAtMinute, minute - at < 1, from != group.position {
-                    let step = (from.x != group.position.x && from.y != group.position.y ? 2.0.squareRoot() : 1.0) * Balance.walkingMinutesPerHouseWidth
-                    route = [from, group.position]; steps = [step]; progress = 0
+                if let from = group.movedFrom, let at = group.movedAtMinute, from != group.position {
+                    // D-428 display only; D-595 slows the walk of a move made under the current rules.
+                    let step = (from.x != group.position.x && from.y != group.position.y ? 2.0.squareRoot() : 1.0) *
+                        (group.movedPace ?? Balance.legacyWalkingMinutesPerHouseWidth)
+                    let elapsed = Double(minute - at)
+                    if elapsed >= 0 && elapsed < step {
+                        route = [from, group.position]; steps = [step]
+                        progress = min(elapsed / step, 0.999999)
+                    }
                 }
                 views.append(AnimalView(id: bird.id, name: bird.name, kind: kind, position: route.first ?? group.position, route: route, routeProgress: progress, routeStepMinutes: steps, chickenGroupLeaderID: leader))
             }

@@ -60,27 +60,26 @@ struct SceneBuilder {
         }
         castleMoat(root, x: castleX, z: castleZ)
         castle(root, x: castleX, z: castleZ, light: sunlight)
+        // Drawbridge: hinged at the hilltop edge; lowered, its deck top runs
+        // from the hill path surface down onto the bank road (DrawbridgeGeometry).
         let bridge = SCNNode()
         bridge.name = "drawbridge"
-        bridge.position = SCNVector3(castleX, 0.15, castleZ + 0.325)
+        bridge.position = SCNVector3(castleX, Float(DrawbridgeGeometry.hingeHeight),
+                                     castleZ + Float(DrawbridgeGeometry.hingeOffset))
         root.addChildNode(bridge)
-        box(bridge, 0.25, 0.06, 0.45, 0, 0, 0.225, Palette.color("#a77a4e"))
-        if snapshot.castle.bridge == .closed || snapshot.castle.bridge == .closing {
-            bridge.eulerAngles.x = -.pi / 2
-        }
-        bridgeLever(root, x: castleX + 0.19, y: 0.25, z: castleZ + 0.49,
+        let deckLength = DrawbridgeGeometry.length
+        box(bridge, DrawbridgeGeometry.deckWidth, DrawbridgeGeometry.deckThickness, deckLength,
+            0, 0, Float(deckLength / 2), Palette.color("#a77a4e"))
+        bridge.eulerAngles.x = DrawbridgeGeometry.angle(for: snapshot.castle.bridge)
+        bridgeLever(root, x: castleX + 0.17, y: 0.25, z: castleZ + 0.44,
                     side: "castle", bridgeOpen: snapshot.castle.bridge == .opening ||
                         snapshot.castle.bridge == .open)
         bridgeLever(root, x: castleX + 0.19, y: 0, z: castleZ + 0.95,
                     side: "bank", bridgeOpen: snapshot.castle.bridge == .opening ||
                         snapshot.castle.bridge == .open)
-        // A visible approach crosses the hilltop from the door and meets the
-        // lowered deck; the drawbridge and its hinge remain unchanged.
+        // A flat approach crosses the hilltop from the door to the hinge.
         let approachColor = Palette.color(snapshot.season.hasSnowCover ? "#e5e9e7" : "#c5a77d")
-        box(root, 0.21, 0.008, 0.285, castleX, 0.254, castleZ + 0.3875, approachColor).name = "castleHillPath"
-        let approachSlope = box(root, 0.21, 0.008, 0.112, castleX, 0.219, castleZ + 0.57, approachColor)
-        approachSlope.name = "castleHillPathSlope"
-        approachSlope.eulerAngles.x = 0.773
+        box(root, 0.21, 0.008, 0.315, castleX, 0.254, castleZ + 0.4025, approachColor).name = "castleHillPath"
         // Keep this decorative pond anchored to the fixed castle position.
         // Gatherable replenishment and later village growth must not move it;
         // it remains presentation-only geometry, with no gameplay obstacle.
@@ -174,7 +173,7 @@ struct SceneBuilder {
             head.position = SCNVector3(0, 0.74, 0); hitTarget.addChildNode(head)
             cylinder(hitTarget, 0.16, 0.09, 0, 0.94, 0, Palette.color("#e5b94c"))
         }
-        if let position = snapshot.castle.carriagePosition, position != snapshot.castle.position {
+        if let position = RoyalCarriageVisual.mapPosition(for: snapshot.castle) {
             let carriage = SCNNode()
             carriage.name = "carriage"
             carriage.position = SCNVector3(Float(position.x), 0, Float(position.y))
@@ -332,7 +331,12 @@ struct SceneBuilder {
         for index in 0..<2 {
             let orbit = SCNNode()
             orbit.name = "parkDuckOrbit"
-            orbit.eulerAngles.y = CGFloat(index) * .pi
+            let duration = (12 + Double(index) * 3) * VisualMovement.slowdown
+            // Parks are rebuilt on snapshots. Anchor the orbit to game time so
+            // rebuilding cannot restart a slow swim before it makes progress.
+            let gameSeconds = VisualMovement.minute(snapshot) * 300 / 1440
+            orbit.eulerAngles.y = CGFloat(index) * .pi +
+                CGFloat(gameSeconds.truncatingRemainder(dividingBy: duration) / duration * 2 * .pi)
             pond.addChildNode(orbit)
 
             let duck = SCNNode()
@@ -355,9 +359,9 @@ struct SceneBuilder {
                 duck.addChildNode(eye)
             }
             if !snapshot.season.isPondFrozen {
-                orbit.runAction(.repeatForever(.rotateBy(x: 0, y: .pi * 2, z: 0,
-                                                        duration: 12 + Double(index) * 3)),
-                                forKey: "parkDuckSwim")
+                let swim = SCNAction.repeatForever(.rotateBy(x: 0, y: .pi * 2, z: 0,
+                                                              duration: duration / max(snapshot.speed, 1)))
+                orbit.runAction(swim, forKey: "parkDuckSwim")
             }
         }
     }
@@ -402,7 +406,9 @@ struct SceneBuilder {
             geometry.firstMaterial?.isDoubleSided = true
             let node = SCNNode(geometry: geometry)
             node.name = "road"
-            node.position = SCNVector3(CGFloat(start.x + endX) / 2, 0.0275,
+            // Expanded road rectangles overlap square and moat tiles. Keep the
+            // road just below their 0.0275 top surface to avoid z-fighting.
+            node.position = SCNVector3(CGFloat(start.x + endX) / 2, 0.0225,
                                        CGFloat(start.y + endY) / 2)
             node.eulerAngles.x = -.pi / 2
             root.addChildNode(node)
@@ -1864,16 +1870,8 @@ struct SceneBuilder {
             eye.position = SCNVector3(0.065, 0.03, 0.10)
             fish.addChildNode(eye)
 
-            orbit.runAction(.repeatForever(.rotateBy(x: 0, y: .pi * 2, z: 0,
-                                                      duration: 8 + Double(index) * 2)))
-            if index == 2 {
-                fish.runAction(.repeatForever(.sequence([
-                    .wait(duration: 3),
-                    .moveBy(x: 0, y: 0.36, z: 0, duration: 0.4),
-                    .moveBy(x: 0, y: -0.36, z: 0, duration: 0.4)
-                ])))
-            }
         }
+        VisualMovement.updateFish(in: pondFish, minute: VisualMovement.minute(snapshot))
     }
 
     private func frozenPondSkatingMarks(_ root: SCNNode, x: Float, z: Float) {
@@ -2251,10 +2249,7 @@ struct SceneBuilder {
             : (worker.kind == .child ? 0.42 * 0.7 : 0.42)
         group.scale = SCNVector3(scale, scale, scale)
         let body = cylinder(group, 0.2, 0.55, 0, 0.28, 0, Palette.color(WorkerFigureAppearance.clothingHex(for: worker)))
-        if worker.destination != nil && !snapshot.isPaused {
-            let sway = SCNAction.sequence([.rotateBy(x: 0, y: 0, z: 0.12, duration: 0.3), .rotateBy(x: 0, y: 0, z: -0.24, duration: 0.6), .rotateBy(x: 0, y: 0, z: 0.12, duration: 0.3)])
-            body.runAction(.repeatForever(sway))
-        }
+        body.name = "workerWalkBody"
         for side: Float in [-1, 1] {
             let leg = SCNNode(geometry: SCNCapsule(capRadius: 0.055, height: 0.34))
             leg.geometry?.firstMaterial?.diffuse.contents = Palette.color("#65575b")
@@ -2262,6 +2257,7 @@ struct SceneBuilder {
             group.addChildNode(leg)
             box(group, 0.09, 0.06, 0.15, side * 0.13, 0.025, 0.045, Palette.color("#493d43"))
             let arm = SCNNode(geometry: SCNCapsule(capRadius: 0.065, height: 0.34))
+            arm.name = side < 0 ? "workerWalkArm:left" : "workerWalkArm:right"
             arm.geometry?.firstMaterial?.diffuse.contents = Palette.color(WorkerFigureAppearance.skinHex(for: worker))
             arm.position = SCNVector3(side * 0.23, 0.37, 0.015)
             arm.eulerAngles.z = CGFloat(side) * 0.16
@@ -2274,14 +2270,6 @@ struct SceneBuilder {
             hand.geometry?.firstMaterial?.diffuse.contents = Palette.color(WorkerFigureAppearance.skinHex(for: worker))
             hand.position = SCNVector3(side * 0.24, 0.18, 0.015)
             group.addChildNode(hand)
-            if worker.route.count > 1 && !worker.isRouteDelayed && !snapshot.isPaused {
-                let angle = CGFloat(side) * 0.45
-                arm.runAction(.repeatForever(.sequence([
-                    .rotateBy(x: angle, y: 0, z: 0, duration: 0.3),
-                    .rotateBy(x: -2 * angle, y: 0, z: 0, duration: 0.6),
-                    .rotateBy(x: angle, y: 0, z: 0, duration: 0.3)
-                ])))
-            }
         }
         let head = SCNNode(geometry: SCNSphere(radius: 0.19)); head.geometry?.firstMaterial?.diffuse.contents = Palette.color(WorkerFigureAppearance.skinHex(for: worker))
         head.position = SCNVector3(0, 0.74, 0); group.addChildNode(head)

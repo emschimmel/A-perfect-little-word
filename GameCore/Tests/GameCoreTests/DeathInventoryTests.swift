@@ -55,7 +55,7 @@ import Testing
         world.people[0].journey = .init(purpose: .home, points: [previous, home])
         world.people[0].carriedFarmItems = [.fence, .grindingStone]
         let engine = GameEngine(world: world)
-        for _ in 0..<4 { engine.world.minute += 1; engine.advanceWorkMinute() }
+        for _ in 0..<(Int(Balance.walkingMinutesPerHouseWidth) + 3) { engine.world.minute += 1; engine.advanceWorkMinute() }
         #expect(engine.world.houses[0].farmItems == [.fence, .grindingStone])
         #expect(engine.world.people[0].carriedFarmItems == nil)
     }

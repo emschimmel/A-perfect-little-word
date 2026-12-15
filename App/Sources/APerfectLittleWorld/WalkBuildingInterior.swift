@@ -387,7 +387,12 @@ final class WalkBuildingSceneView: SCNView {
             if indoors {
                 let doorwayCenters: [Float]
                 if isHouse || isSchool {
-                    doorwayCenters = floor == 0 ? [0, 2.5] : []
+                    let floors = BuildingInteriorBuilder(snapshot: snapshot, id: buildingID,
+                                                         isSchool: isSchool, floor: floor,
+                                                         style: style).floorCount
+                    doorwayCenters = (floor == 0 ? [0, 2.5] : []) +
+                        (floor > 0 ? [-4.8] : []) +
+                        (floor + 1 < floors ? [4.8] : [])
                 } else if type == .farmAnimals {
                     doorwayCenters = [0, 3.5]
                 } else {
@@ -557,10 +562,28 @@ final class WalkBuildingSceneView: SCNView {
             if abs(to.x + 4.8) < 0.46, context.floor > 0 {
                 return "floor:\(context.floor - 1)"
             }
-        } else if let building = interactionSnapshot?.buildings.first(where: { $0.id == context.buildingID }),
-                  building.type != .farmAnimals, building.type != .farmPlants,
-                  abs(to.x) < 0.42, from.z < 3.5, to.z >= 3.5 {
-            return "exit"
+        } else if let building = interactionSnapshot?.buildings.first(where: { $0.id == context.buildingID }) {
+            switch building.type {
+            case .farmAnimals where context.barn:
+                guard from.z < 3.5, to.z >= 3.5 else { return nil }
+                if abs(to.x) < 0.42 { return "exit" }
+                if abs(to.x - 3.5) < 0.5 { return "barn:outside" }
+            case .farmAnimals:
+                if abs(to.x - 3.5) < 0.5, from.z > -2.95, to.z <= -2.95 {
+                    return "barn:inside"
+                }
+                if abs(to.x) < 0.42, from.z < 3.3, to.z >= 3.3 {
+                    return "exit"
+                }
+            case .farmPlants:
+                if abs(to.x + 5) < 0.16, from.z > -2.52, to.z <= -2.52 {
+                    return "exit"
+                }
+            default:
+                if abs(to.x) < 0.42, from.z < 3.5, to.z >= 3.5 {
+                    return "exit"
+                }
+            }
         }
         return nil
     }
@@ -578,9 +601,16 @@ final class WalkBuildingSceneView: SCNView {
             } else {
                 names = []
             }
-        } else if let type = interactionSnapshot?.buildings.first(where: { $0.id == context.buildingID })?.type,
-                  type != .farmPlants, (type != .farmAnimals || context.barn) {
-            names = ["select:exit"]
+        } else if let type = interactionSnapshot?.buildings.first(where: { $0.id == context.buildingID })?.type {
+            switch type {
+            case .farmAnimals:
+                names = context.barn ? ["select:exit", "select:barn:outside"] :
+                    ["select:exit", "select:barn:inside"]
+            case .farmPlants:
+                names = ["select:exit"]
+            default:
+                names = ["select:exit"]
+            }
         } else {
             names = []
         }
@@ -592,6 +622,19 @@ final class WalkBuildingSceneView: SCNView {
                 abs(to.z - door.z) < abs(from.z - door.z) &&
                 abs(to.x - door.x) < 0.6
             guard approaching else { continue }
+            let portalName = portal.name ?? ""
+            let isFarmGate = context.barn == false &&
+                ((portalName == "select:exit" &&
+                  interactionSnapshot?.buildings.first(where: { $0.id == context.buildingID })?.type == .farmAnimals) ||
+                 portalName == "select:barn:inside")
+            let isBarnReturnDoor = context.barn && portalName == "select:barn:outside"
+            let isFieldShedDoor = portalName == "select:exit" &&
+                interactionSnapshot?.buildings.first(where: { $0.id == context.buildingID })?.type == .farmPlants
+            if (isFarmGate || isBarnReturnDoor || isFieldShedDoor) && !portal.isHidden {
+                portal.isHidden = true
+                changed = true
+                continue
+            }
             func openLeaf(_ node: SCNNode) {
                 if ["doorPane", "exteriorDoorPane", "doorPanel"].contains(node.name ?? ""),
                    !node.isHidden {

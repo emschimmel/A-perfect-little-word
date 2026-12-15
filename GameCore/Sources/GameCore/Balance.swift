@@ -205,8 +205,15 @@ public enum Balance {
     static let eggsPerCollection = 4
     static let eggFood = 5
 
-    // Grid movement (D-370, D-392)
-    static let walkingMinutesPerHouseWidth = 1.0
+    // Grid movement (D-370, D-392, D-595)
+    /// D-392 adult pace (one standard house-width per in-game minute). Since
+    /// D-595 it only applies to journeys already in progress in an older save.
+    public static let legacyWalkingMinutesPerHouseWidth = 1.0
+    /// D-595: all movement (people, Walk visitor, animals, carriage, decorative
+    /// animal locomotion) is five times slower than D-392.
+    public static let movementSlowdownFactor = 5.0
+    /// D-595 adult pace for every route started under the current rules.
+    public static let walkingMinutesPerHouseWidth = legacyWalkingMinutesPerHouseWidth * movementSlowdownFactor
     static let roadTravelMultiplier = 0.75
 
     // Assignment priorities (D-387)

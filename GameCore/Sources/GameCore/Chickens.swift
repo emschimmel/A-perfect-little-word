@@ -51,6 +51,8 @@ extension World {
         var position: GridPoint
         var movedFrom: GridPoint? = nil   // D-428: derived walking display of the latest one-cell move
         var movedAtMinute: Int? = nil
+        /// D-595 display pace of the latest move; absent for moves saved before D-595 (D-392 pace).
+        var movedPace: Double? = nil
     }
     struct Coop: Codable, Sendable {
         var buildingID: ID
@@ -508,6 +510,7 @@ extension GameEngine {
         }
         groups[index].movedFrom = groups[index].position
         groups[index].movedAtMinute = world.minute
+        groups[index].movedPace = Balance.walkingMinutesPerHouseWidth
         groups[index].position = position
         world.coops[coopIndex].foragingGroups = groups
         return true

@@ -169,7 +169,8 @@ import Testing
         let next = GridPoint(x: home.x, y: home.y + 1)
         engine.world.minute = Balance.dinnerMinute - 2
         engine.world.queenMarketTrip = .init(day: 1, phase: .returning, marketID: nil,
-                                             position: next, journey: .init(purpose: .home, points: [next, home]))
+                                             position: next, journey: .init(purpose: .home, points: [next, home],
+                                                                                         walkingMinutesPerHouseWidth: nil)) // pre-D-595 leg
         engine.advanceQueenMarketTravel()
         engine.advance(minutes: 2)
         #expect(engine.world.queenMarketTrip?.phase == .done)

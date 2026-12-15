@@ -19,7 +19,7 @@ yellow items as built.
 |---|---:|---:|
 | Royal carriage and stable | 2/8 | 25% |
 | Immigration | 5/9 | 56% |
-| Telephone booths | 5/9 | 56% |
+| Telephone booths | 9/9 | 100% |
 | Walk mode — requirements | 5/7 | 71% |
 | Walk mode — visitor settings | 2/5 | 40% |
 | Walk mode — outdoor movement | 8/14 | 57% |
@@ -30,7 +30,7 @@ yellow items as built.
 | Walk mode — animal/playground interactions | 3/8 | 38% |
 | Walk mode — integration and acceptance | 2/9 | 22% |
 | **Walk mode total** | **25/94** | **27%** |
-| **Overall** | **37/120** | **31%** |
+| **Overall** | **41/120** | **34%** |
 
 Largest remaining work: finish supported resident work orders and safe
 interruptions; make indoor navigation reliable (doors, stairs, collision and
@@ -45,6 +45,12 @@ connected, but still need end-to-end checks.
 
 ## Current focus
 
+- [ ] 🟡 Implement D-595: fivefold slower movement for people, animals and the
+  carriage while keeping schedules unchanged and completing routes already in
+  progress in existing saves at their original speed. Engine and presentation
+  implementation and verification are in progress. Walk and independent
+  illustrative locomotion have been adjusted; snapshot-based movement follows
+  engine timings without a second slowdown. Interactive verification remains.
 - [ ] 🟡 Verify the integrated app in a running window, including school-bell
   audio, school stair/door navigation, resident work orders and all seven
   languages; do not overwrite existing games. The app builds successfully;
@@ -72,8 +78,11 @@ state changes. Never delete or overwrite saves or app bundles for a review.
   and castle behavior still need a running-window check.
 - [ ] 🟡 The gold carriage, two harnessed horses and seated guard are shown on
   the map and in the courtyard when home; selection/follow code is connected.
-  Running-window checks for movement, pause, speed and duplicate-free parking
-  remain.
+  The user reported never seeing it drive. An isolated app run showed a return
+  trip taking about 1.2 real seconds at 1×; a map fix now also displays the
+  carriage during its first outbound segment. The outward fix still needs live
+  verification. During that segment the courtyard popup can also show the
+  carriage, so duplicate-free parking remains open; pause and speed need checks.
 - [ ] 🟡 The stable connects through the courtyard in popup and walk views.
   Snapshot-driven horses/keeper, longer stalls, lamps, floor hay and tack
   details have focused scene tests; verify visually.
@@ -98,27 +107,6 @@ state changes. Never delete or overwrite saves or app bundles for a review.
   original residents' phone and in-person replies for 180 days, excluding
   later-born/adopted residents, and show the matching house flag. SwiftPM App
   build passes; running-window verification remains.
-
-### Telephone booths (D-547)
-
-- [ ] 🟡 Verify validation when the selected adult, booth or current game
-  changes before a call connects.
-- [ ] 🟡 Reuse the existing conversation lifecycle and cancellation/error
-  handling. Phone conversations now expose the visitor inventory and submit
-  selected gifts through the same engine path as in-person conversations;
-  normal quit now finishes the session before saving. The user confirms
-  cancellation, farewell, game switching and English conversation; errors,
-  gifts and other lifecycle paths remain to be checked.
-- [ ] 🟡 A successfully connected living adult now holds and moves a mobile
-  phone on their existing outdoor or garden map figure during the call; no
-  child or unlocated resident is fabricated. Indoor calls use a separate
-  portrait with a focused adult-only phone-pose check. The user reports that
-  the figure used to be visible while calling but is no longer visible. Calls
-  to adults without a known location now show that same resident's phone
-  portrait instead of omitting it; focused phone checks pass. The user requires
-  the defect fixed before acceptance; live visual verification remains.
-- [ ] ⬜ Verify placement, adult filtering, interrupted calls, game switching,
-  death, pause/resume and both languages in the integrated app.
 
 - ⚠️ D-522 pregnancy implementation is incomplete: partial model and draft v25
   fields do not yet implement pregnancy, reserved housing, birth or work
@@ -164,6 +152,14 @@ The map:
   shrubs moved inside house cells. New and replenished gatherables avoid roads
   and occupied cells; existing saved objects are not moved. The user reported
   the broader issue persists, so check the current app and existing saves.
+- 🟡 The user reports that road connections to the square flicker when the
+  map moves. The overlapping road surface is now slightly below the square
+  to avoid z-fighting; focused geometry checks pass. Confirm the flicker is
+  gone in the running app.
+- 🟡 Streetlights along roads now use the existing one-per-three-buildings
+  target in addition to the square's four corner lights, rather than counting
+  the corner lights against it. Verify road coverage and placement in the app;
+  no road-length spacing rule has been chosen.
 - 🟡 New games have longer connected roads, dark surfaces and tiled sidewalks.
   Existing saved layouts remain unchanged (D-545). Decorative parks and initial
   sitting interactions exist. Some parks now have small ponds and decorative
@@ -174,6 +170,12 @@ The map:
 - 🟡 Walk around: the visitor replaces D-517's player-controlled resident
   (D-524). Movement, market access and some interactions are connected;
   interiors, instructions and verification remain incomplete. See Walk mode.
+- 🟡 The user reports visibly jerky movement and poor performance in Walk
+  mode. Held forward/backward input now targets 60 Hz rather than 60 ms while
+  retaining elapsed-time pacing. A five-second profile also found significant
+  main-thread waiting in SceneKit transactions; full outdoor scene rebuilds
+  remain a possible source. Frame-rate improvement and the user's experience
+  have not been verified.
 - 🟡 The line beneath the Walk arrow keys was realigned after a user report;
   verify the layout in the running app.
 - 🟡 D-515: a household chooses indoor or garden dinner randomly in suitable
@@ -417,7 +419,11 @@ another.
   handle closing or opening while the visitor approaches or crosses.
   Collision now permits only the lowered bridge path and lets an occupant
   retreat if it closes; after the user reported failed crossing, the passage
-  was widened. Verify traversal and opening/closing transitions in the app.
+  was widened. Following the user's report that the bridge still did not line
+  up, shared bridge geometry now joins the hill path and bank and sets visitor
+  height along the crossing. Scene renders and focused checks cover the
+  geometry, but keyboard crossing and lever interaction remain unverified in
+  the app. Timer closure while the visitor occupies the bridge remains open.
 - [ ] 🟡 Backpack dismissal now requests outdoor Walk keyboard focus; still
   verify entry, return to map, tab changes, game switching and game over do not
   leave the wrong camera, speed, focus or interaction state behind. The user
@@ -443,17 +449,22 @@ another.
   flicker.
 - [ ] 🟡 Navigate the castle's actual room links via visible doors and stairs;
   do not click through walls or select an obscured door. Portal frames now sit
-  in the added wall openings; live traversal remains unverified.
+  in the added wall openings; castle navigation still uses proximity/clicks
+  rather than fully physical transitions. Live traversal remains unverified.
 - [ ] 🟡 Enter houses and navigate their available floors, doors and rooms;
   first-person floors and garden are connected. Ground-floor doors now align
   with openings in the cutaway wall. After the user's report of nonworking
-  exits, door collision caches now update as panels open; verify all exits.
+  exits, door collision caches were updated as panels open, but the user
+  reports that outside doors and stairs still do not work. Openings at
+  existing stair landings have now been added; the existing exit path remains
+  unchanged. Verify stairs and exits in the running app.
 - [ ] 🟡 Enter school and navigate classrooms, floors and exits; first-person
   floors and the schoolyard are connected. Ground-floor doors now align with
   openings in the cutaway wall; nearly invisible stair hit targets that could
   intercept clicks on occupants or doors were removed. The user reported
-  flicker and nonworking stairs and doors; camera, doors and full navigation
-  still need a running-window check.
+  flicker and nonworking stairs and doors; the user reports that stairs and
+  outside doors still do not work after the attempted fix. Investigate and
+  verify the full navigation path in the running app.
 - [ ] 🟡 Enter gathering offices and navigate their available rooms and exits;
   connected to the existing interior scenes. The exit now aligns with the wall
   opening; the app builds, but window checks remain.
@@ -463,7 +474,8 @@ another.
 - [ ] 🟡 Enter plant and animal farms and navigate their available areas;
   pasture and barn transitions are connected. The barn exit now aligns with
   its wall opening, and the barn interior now keeps openings for both the
-  pasture door and the return-to-map door. The app builds, but window checks
+  pasture door and the return-to-map door. Physical thresholds and openings
+  have been added for the barn, pasture gate and field shed; window checks
   remain.
 - [ ] 🟡 Enter chicken coops and navigate their available areas and exits;
   the user now reports that the earlier flicker is gone, but doors leading

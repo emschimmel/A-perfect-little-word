@@ -17,13 +17,27 @@ struct WalkBridgeAndPortalTests {
 
         let bridge = SCNNode()
         bridge.name = "drawbridge"
-        bridge.position = SCNVector3(0, 0.15, 0.325)
+        bridge.position = SCNVector3(0, DrawbridgeGeometry.hingeHeight, DrawbridgeGeometry.hingeOffset)
+        bridge.eulerAngles.x = bridgeOpen ? DrawbridgeGeometry.loweredAngle : DrawbridgeGeometry.raisedAngle
         root.addChildNode(bridge)
-        let deck = SCNNode(geometry: SCNBox(width: 0.25, height: 0.06, length: 0.45, chamferRadius: 0))
-        deck.position = SCNVector3(0, 0, 0.225)
+        let deck = SCNNode(geometry: SCNBox(width: DrawbridgeGeometry.deckWidth,
+                                            height: DrawbridgeGeometry.deckThickness,
+                                            length: DrawbridgeGeometry.length, chamferRadius: 0))
+        deck.position = SCNVector3(0, 0, DrawbridgeGeometry.length / 2)
         bridge.addChildNode(deck)
 
         return WalkCollision(root: root, bridgeOpen: bridgeOpen)
+    }
+
+    /// Walks in 0.02 steps and reports whether every step is allowed.
+    private func walk(_ collision: WalkCollision, x: CGFloat = 0, from: CGFloat, to: CGFloat) -> Bool {
+        let step: CGFloat = from < to ? 0.02 : -0.02
+        var z = from
+        while (step > 0 && z + step <= to + 1e-9) || (step < 0 && z + step >= to - 1e-9) {
+            guard collision.allows(x: x, z: z + step, fromX: x, fromZ: z) else { return false }
+            z += step
+        }
+        return true
     }
 
     @Test
@@ -33,15 +47,32 @@ struct WalkBridgeAndPortalTests {
         #expect(!collision.allows(x: 0.5, z: 0.55))
         #expect(!collision.allows(x: 0.5, z: 0.55, fromX: 0.5, fromZ: 1.1))
         #expect(collision.allows(x: 0, z: 1.1))
+        #expect(walk(collision, from: 0.13, to: 1.15))
+        #expect(walk(collision, from: 1.15, to: 0.13))
+        #expect(walk(collision, x: 0.07, from: 0.13, to: 1.15))
+        for d in stride(from: CGFloat(0.9), through: 0.975, by: 0.015) {
+            #expect(collision.allows(x: 0, z: d, fromX: 0, fromZ: d - 0.02))
+        }
+        #expect(!collision.allows(x: 0.2, z: 0.7, fromX: 0, fromZ: 0.7))
+        #expect(!collision.allows(x: 0, z: 0.1, fromX: 0, fromZ: 0.13))
     }
 
     @Test
     func closedBridgeBlocksEntryButLetsAnOccupantRetreat() {
         let collision = collision(bridgeOpen: false)
+        // Bank -> deck and hill -> deck are denied.
+        #expect(!collision.allows(x: 0, z: 0.95, fromX: 0, fromZ: 1.1))
         #expect(!collision.allows(x: 0, z: 0.55, fromX: 0, fromZ: 1.1))
-        #expect(collision.allows(x: 0, z: 0.55, fromX: 0, fromZ: 0.45))
-        #expect(collision.allows(x: 0, z: 1.1, fromX: 0, fromZ: 0.55))
-        #expect(!collision.allows(x: 0.4, z: 0.55, fromX: 0, fromZ: 0.55))
+        #expect(!collision.allows(x: 0, z: 0.56, fromX: 0, fromZ: 0.54))
+        #expect(!walk(collision, from: 0.2, to: 1.1))
+        #expect(!walk(collision, from: 1.1, to: 0.2))
+        // Walking on the hilltop stays allowed.
+        #expect(walk(collision, from: 0.13, to: 0.54))
+        #expect(walk(collision, from: 0.54, to: 0.13))
+        // Someone already on the deck can retreat either way, never into water.
+        #expect(walk(collision, from: 0.7, to: 1.15))
+        #expect(walk(collision, from: 0.7, to: 0.2))
+        #expect(!collision.allows(x: 0.4, z: 0.7, fromX: 0, fromZ: 0.7))
     }
 
     @Test

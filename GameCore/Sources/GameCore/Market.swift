@@ -689,9 +689,12 @@ extension GameEngine {
                 let from = journey.points[journey.next - 1]
                 let to = journey.points[journey.next]
                 let timing = world.routeTimes(journey)
-                guard let duration = timing.steps.first else { continue }
+                guard let duration = timing.steps.first,
+                      // D-595: turning back is a new route at the current pace.
+                      let back = world.currentPaceEdgeMinutes(max(0, duration - journey.remainingOnEdge),
+                                                              onCurrentEdgeOf: journey) else { continue }
                 var reverse = World.Journey(purpose: .home, points: [to] + path.points)
-                reverse.remainingOnEdge = max(0, duration - journey.remainingOnEdge)
+                reverse.remainingOnEdge = back
                 world.people[i].journey = reverse
                 world.people[i].position = from
             } else {

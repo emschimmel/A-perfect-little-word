@@ -14,6 +14,11 @@ extension World {
         var points: [GridPoint]
         var next = 1
         var remaining = 0.0
+        /// D-595: adult pace fixed when this route started; absent in saves
+        /// from before D-595, so such a route finishes at the D-392 pace.
+        var walkingMinutesPerHouseWidth: Double? = Balance.walkingMinutesPerHouseWidth
+
+        var pace: Double { walkingMinutesPerHouseWidth ?? Balance.legacyWalkingMinutesPerHouseWidth }
     }
     struct Cat: Codable, Sendable {
         var id: ID
@@ -145,7 +150,7 @@ extension GameEngine {
             if j.remaining == 0 {
                 let length = from.x != to.x && from.y != to.y ? sqrt(2.0) : 1.0
                 // D-428: animals get no speed gain on roads.
-                j.remaining = length * Balance.walkingMinutesPerHouseWidth * speed
+                j.remaining = length * j.pace * speed
             }
             let step = min(left, j.remaining)
             left -= step; j.remaining -= step

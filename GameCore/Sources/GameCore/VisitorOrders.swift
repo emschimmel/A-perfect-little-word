@@ -210,7 +210,12 @@ extension GameEngine {
                   duration.isFinite, duration > 0,
                   journey.remainingOnEdge <= duration else { return .failure(.locationUnavailable) }
             if journey.remainingOnEdge > 0 {
-                reverseRemaining = duration - journey.remainingOnEdge
+                // D-595: turning back is a new route at the current pace.
+                guard let reverse = world.currentPaceEdgeMinutes(duration - journey.remainingOnEdge,
+                                                                 onCurrentEdgeOf: journey) else {
+                    return .failure(.locationUnavailable)
+                }
+                reverseRemaining = reverse
                 if reverseRemaining > 0 { reversePrefix = journey.points[journey.next] }
             }
         }

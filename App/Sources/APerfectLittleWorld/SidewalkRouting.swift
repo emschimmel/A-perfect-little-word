@@ -30,7 +30,7 @@ enum StreetLampLayout {
             }
 
         var selected = squareLamps
-        let targetCount = max(requested, squareLamps.count)
+        let targetCount = squareLamps.count + requested
         while selected.count < targetCount {
             let remaining = candidates.filter { !selected.contains($0) }
             guard let next = remaining.max(by: { lhs, rhs in

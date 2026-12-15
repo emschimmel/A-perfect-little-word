@@ -251,6 +251,8 @@ import Testing
         for i in 2..<w.people.count { w.people[i].isDead = true }
         w.houses[0].food = 100
         w.houses[0].iron = 10
+        // D-595: the starter hunting office (9,2) is beyond 30 walking minutes from house (2,2).
+        if let h = w.buildings.firstIndex(where: { $0.type == .huntingOffice }) { w.buildings[h].position = GridPoint(x: 3, y: 2) }
         w.day = 2
         w.productSalesYesterday = .init(day: 1, amounts: [
             .init(product: .nails, quantity: 3), .init(product: .pickaxe, quantity: 5),

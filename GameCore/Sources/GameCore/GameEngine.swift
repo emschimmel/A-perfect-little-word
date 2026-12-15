@@ -21,6 +21,7 @@ public final class GameEngine {
 
     public init(world: World) {
         self.world = world
+        validateJourneyPaces()
         migrateCastleStable()
         migrateFarmTypes()
         keepBroodingFamiliesInside()
@@ -41,6 +42,22 @@ public final class GameEngine {
     }
     public convenience init(seed: UInt64, language: NameLanguage = .english) {
         self.init(world: World(seed: seed, language: language))
+    }
+
+    /// D-595: a saved journey pace is either absent (pre-D-595, D-392 pace) or
+    /// positive and finite. Never rewrite it; reject a corrupt value instead.
+    private func validateJourneyPaces() {
+        func valid(_ pace: Double?) -> Bool { pace.map { $0.isFinite && $0 > 0 } ?? true }
+        let journeys = world.people.map(\.journey) +
+            [world.queenMarketTrip?.journey, world.queenVisitTrip?.journey, world.queenVisitTrip?.returnJourney]
+        let animalJourneys = world.cats.map(\.journey) + world.mice.map(\.journey)
+        let chickenPaces = world.coops.flatMap { $0.foragingGroups ?? [] }.map(\.movedPace)
+        guard journeys.allSatisfy({ valid($0?.walkingMinutesPerHouseWidth) }),
+              animalJourneys.allSatisfy({ valid($0?.walkingMinutesPerHouseWidth) }),
+              chickenPaces.allSatisfy(valid) else {
+            world.simulationError = "Saved movement pace is invalid."
+            return
+        }
     }
 
     private func migrateCastleStable() {

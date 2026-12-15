@@ -148,7 +148,8 @@ import Testing
         let away = GridPoint(x: home.x + 1, y: home.y)
         engine.world.people[0].position = away
         engine.world.people[0].job = .init(kind: .market, buildingID: nil, skill: 1, finished: true)
-        engine.world.people[0].journey = .init(purpose: .home, points: [away, home])
+        // A pre-D-595 journey (no saved pace) arrives after one legacy minute.
+        engine.world.people[0].journey = .init(purpose: .home, points: [away, home], walkingMinutesPerHouseWidth: nil)
         let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world)))
         engine.advance(minutes: 1)
         restored.advance(minutes: 1)

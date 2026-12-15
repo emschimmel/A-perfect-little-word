@@ -106,14 +106,9 @@ extension GameEngine {
     private func advanceDivineGatheringJourney(_ i: Int, journey: inout World.Journey) {
         var time = 1.0
         while journey.next < journey.points.count && time > 0 {
-            let from = journey.points[journey.next - 1]
             let to = journey.points[journey.next]
             if journey.remainingOnEdge == 0 {
-                let diagonal = from.x != to.x && from.y != to.y
-                let length = diagonal ? sqrt(2.0) : 1.0
-                let factor = world.roads.contains(from) && world.roads.contains(to)
-                    ? Balance.roadTravelMultiplier : 1.0
-                journey.remainingOnEdge = length * Balance.walkingMinutesPerHouseWidth * factor
+                journey.remainingOnEdge = world.journeyStepMinutes(journey, at: journey.next - 1)
             }
             let step = min(time, journey.remainingOnEdge)
             time -= step
@@ -245,9 +240,11 @@ extension GameEngine {
            journey.remainingOnEdge > 0, journey.next == 1, journey.points.count > 1,
            journey.points[1] == person.position,
            let home = world.houses.first(where: { $0.id == person.homeID }),
-           let start = person.position, let path = route(start, home.position) {
+           let start = person.position, let path = route(start, home.position),
+           // D-595: the homeward route is new, so it uses the current pace.
+           let remaining = world.currentPaceEdgeMinutes(journey.remainingOnEdge, onCurrentEdgeOf: journey) {
             var homeward = World.Journey(purpose: .home, points: [journey.points[0]] + path.points)
-            homeward.remainingOnEdge = journey.remainingOnEdge
+            homeward.remainingOnEdge = remaining
             world.people[i].job?.divineGathering = nil
             world.people[i].job?.finished = true
             world.people[i].divineSleeping = true

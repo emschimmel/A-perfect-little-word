@@ -1,7 +1,19 @@
 import AppKit
+import GameCore
 import SceneKit
 
 enum RoyalCarriageVisual {
+    /// Map position for the carriage model, or nil when it is parked in the
+    /// courtyard. A carriage that is still on its first edge reports the
+    /// castle anchor as its position, but it is already driving: its saved
+    /// route is present, so it must be drawn and animated on the map.
+    static func mapPosition(for castle: CastleView) -> GridPoint? {
+        guard let position = castle.carriagePosition else { return nil }
+        if position != castle.position { return position }
+        if let route = castle.carriageRoute, route.count > 1 { return position }
+        return nil
+    }
+
     /// The caller positions this model from authoritative carriage state.
     static func make() -> SCNNode {
         let root = SCNNode()

@@ -51,7 +51,7 @@ import Testing
     }
 
     @Test func absentWorkplaceTypeIsNotFullAndClearsDemandStreak() throws {
-        let e = engine()
+        let e = engine(seed: 13) // D-595: new-building site within 30 walking minutes of house 0
         e.world.buildings.removeAll { $0.type == .woodGathererOffice }
         e.world.queenWood = 0
         e.world.blockedWorkplaceChoicesDay = e.world.day
@@ -240,6 +240,8 @@ import Testing
         for i in e.world.buildings.indices { e.world.buildings[i].level = 4 }
         let low = e.world.buildings.firstIndex { $0.type == .huntingOffice }!
         e.world.buildings[low].level = 2
+        // D-595: the starter hunting office (9,2) is beyond 30 walking minutes from house (2,2).
+        e.world.buildings[low].position = GridPoint(x: 3, y: 2)
         e.world.houses.indices.forEach { e.world.houses[$0].level = Balance.maximumHouseLevel }
         setSkill(e, 0, .buildingEfficiency, 5)
         let project = try #require(e.prepareConstruction(for: e.world.people[0]))
@@ -257,6 +259,9 @@ import Testing
 
     @Test func dayBoundaryReloadAndProjectSelectionUseTwoDayDemand() throws {
         let e = engine()
+        // D-595: seed 8's site (9,0) is beyond 30 walking minutes of house 0; the
+        // builder lives in house 1, which still reaches it.
+        e.world.people[0].homeID = e.world.houses[1].id
         e.world.houses.indices.forEach { e.world.houses[$0].level = 3 }
         for i in e.world.people.indices {
             e.world.people[i].skills = [.init(skill: .ironGathering, level: 10)]
@@ -434,6 +439,8 @@ import Testing
         let e = choiceEngine()
         e.world.houses[0].food = 0
         e.world.people[1].skills.append(.init(skill: .hunting, level: 1))
+        // D-595: the starter hunting office (9,2) is beyond 30 walking minutes from house (2,2).
+        if let h = e.world.buildings.firstIndex(where: { $0.type == .huntingOffice }) { e.world.buildings[h].position = GridPoint(x: 3, y: 2) }
         e.assignJobs()
         #expect(e.world.people[1].job?.kind == .hunting)
         #expect(e.workplaceUnfilledWorkers(.wood) == 0)

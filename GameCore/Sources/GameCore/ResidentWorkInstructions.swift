@@ -375,7 +375,12 @@ extension GameEngine {
             if journey.remainingOnEdge > 0 {
                 guard let duration = world.routeTimes(journey).steps.first,
                       journey.remainingOnEdge <= duration else { return .failure(.unsupportedInterruption) }
-                reverseMinutes = duration - journey.remainingOnEdge
+                // D-595: turning back is a new route at the current pace.
+                guard let reverse = world.currentPaceEdgeMinutes(duration - journey.remainingOnEdge,
+                                                                 onCurrentEdgeOf: journey) else {
+                    return .failure(.unsupportedInterruption)
+                }
+                reverseMinutes = reverse
                 if reverseMinutes > 0 { reversePrefix = journey.points[journey.next] }
             }
         }

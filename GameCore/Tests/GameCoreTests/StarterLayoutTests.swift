@@ -172,7 +172,7 @@ import Testing
         let road = Set([start, GridPoint(x: 1, y: 0), end])
         let straight = GridRoute.find(from: start, to: end, blocked: [], roads: road)!
         #expect(straight.distance == 2)
-        #expect(straight.minutes == 1.5)
+        #expect(straight.minutes == 1.5 * Balance.movementSlowdownFactor) // D-595: road factor kept, 5x slower
         let obstacle = Set([GridPoint(x: 1, y: 0)])
         let detour = GridRoute.find(from: start, to: end, blocked: obstacle, roads: [])!
         #expect(!detour.points.contains(GridPoint(x: 1, y: 0)))
