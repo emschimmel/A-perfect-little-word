@@ -227,7 +227,9 @@ private final class WalkMarketSceneView: SCNView {
                 position.x = point.x
                 position.z = point.z
             }
-            if oldPosition.x != position.x || oldPosition.z != position.z { interiorCamera.animateMovement() }
+            if oldPosition.x != position.x || oldPosition.z != position.z {
+                interiorCamera.animateMovement(isPaused: scene?.isPaused == true)
+            }
         }
         applyCamera()
     }

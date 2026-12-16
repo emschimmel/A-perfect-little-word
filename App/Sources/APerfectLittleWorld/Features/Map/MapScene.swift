@@ -297,6 +297,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     private var walkJumpTimer: Timer?
     private var walkAvatar: SCNNode?
     private var walkAvatarKey = ""
+    private let pausedWalkGait = WalkPausedGait()
     var minimumZoom: Double = 9 / 1.7
     var maximumZoom: Double = 900
     static let initialZoom = 7.5
@@ -1172,7 +1173,8 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         if walking && WalkModeState.Direction.key(event.keyCode) != nil {
             heldKeys.up(event.keyCode)
             if !heldKeys.isTranslationHeld, let walkAvatar {
-                WalkAvatar.stopMovement(on: walkAvatar)
+                pausedWalkGait.stop()
+                if scene?.isPaused != true { WalkAvatar.stopMovement(on: walkAvatar) }
             }
         } else {
             super.keyUp(with: event)
@@ -1181,7 +1183,8 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
 
     override func resignFirstResponder() -> Bool {
         heldKeys.stop()
-        if let walkAvatar { WalkAvatar.stopMovement(on: walkAvatar) }
+        pausedWalkGait.stop()
+        if scene?.isPaused != true, let walkAvatar { WalkAvatar.stopMovement(on: walkAvatar) }
         return super.resignFirstResponder()
     }
 
@@ -1240,6 +1243,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             finishWalkInteraction()
             finishWalkGathering()
             heldKeys.stop()
+            pausedWalkGait.stop()
             cancelWalkJump()
             walkAvatar?.removeFromParentNode()
             walkAvatar = nil
@@ -1286,6 +1290,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     func startWalkGathering(_ object: GatherableView, session: WalkGatheringSession,
                             reachAnchor: SCNVector3? = nil) {
         heldKeys.stop()
+        pausedWalkGait.stop()
         cancelWalkJump()
         gatheringSession = session
         lastPersistedGatheringSecond = nil
@@ -1347,9 +1352,15 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
            walkState?.effectivePerspective == .thirdPerson,
            !walkBlocksBody, !walkIndoors,
            let walkAvatar {
-            WalkAvatar.animateMovement(on: walkAvatar)
+            if scene?.isPaused == true {
+                pausedWalkGait.animate(on: walkAvatar)
+            } else {
+                pausedWalkGait.stop()
+                WalkAvatar.animateMovement(on: walkAvatar)
+            }
         } else if !moved, walkGathering.object == nil, let walkAvatar {
-            WalkAvatar.stopMovement(on: walkAvatar)
+            pausedWalkGait.stop()
+            if scene?.isPaused != true { WalkAvatar.stopMovement(on: walkAvatar) }
         }
         cancelWalkGatheringIfOutsideReach()
         positionWeather()
@@ -1550,6 +1561,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
 
     func stopWalkPresentation() {
         heldKeys.stop()
+        pausedWalkGait.stop()
         cancelWalkJump()
         finishWalkSchoolBell()
         walkAvatar?.removeFromParentNode()
@@ -1643,7 +1655,8 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         } else {
             camera.position = eye
             walkAvatar?.isHidden = true
-            if walkGathering.object == nil, let walkAvatar {
+            pausedWalkGait.stop()
+            if scene?.isPaused != true, walkGathering.object == nil, let walkAvatar {
                 WalkAvatar.stopMovement(on: walkAvatar)
             }
         }

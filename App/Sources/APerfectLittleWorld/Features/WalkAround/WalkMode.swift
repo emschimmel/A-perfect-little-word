@@ -663,6 +663,52 @@ enum WalkAvatar {
     }
 }
 
+@MainActor
+final class WalkPausedGait {
+    private weak var avatar: SCNNode?
+    private var timer: Timer?
+
+    deinit { timer?.invalidate() }
+
+    func animate(on avatar: SCNNode) {
+        if self.avatar !== avatar {
+            stop()
+            self.avatar = avatar
+            avatar.removeAction(forKey: "walkAvatarGaitStop")
+            for name in ["walkAvatarLeg:left", "walkAvatarLeg:right", "walkAvatarArm:left", "walkAvatarArm:right"] {
+                avatar.childNode(withName: name, recursively: true)?.removeAction(forKey: "walkAvatarGait")
+            }
+        }
+        let swing = CGFloat(sin(ProcessInfo.processInfo.systemUptime * .pi / (0.12 * VisualMovement.slowdown))) * 0.42
+        pose(avatar, swing: swing)
+        timer?.invalidate()
+        let timer = Timer(timeInterval: 0.2, repeats: false) { [weak self] _ in
+            Task { @MainActor in self?.stop() }
+        }
+        self.timer = timer
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
+    func stop() {
+        timer?.invalidate()
+        timer = nil
+        if let avatar { pose(avatar, swing: 0) }
+        avatar = nil
+    }
+
+    private func pose(_ avatar: SCNNode, swing: CGFloat) {
+        SCNTransaction.begin()
+        SCNTransaction.disableActions = true
+        defer { SCNTransaction.commit() }
+        for (name, angle) in [
+            ("walkAvatarLeg:left", swing), ("walkAvatarLeg:right", -swing),
+            ("walkAvatarArm:left", -swing * 0.3 / 0.42), ("walkAvatarArm:right", swing * 0.3 / 0.42)
+        ] {
+            avatar.childNode(withName: name, recursively: true)?.eulerAngles.x = angle
+        }
+    }
+}
+
 /// Parabolic jump: apex is `WalkAvatar.jumpHeight`, independent of horizontal movement.
 enum WalkJump {
     static let duration: TimeInterval = 0.5

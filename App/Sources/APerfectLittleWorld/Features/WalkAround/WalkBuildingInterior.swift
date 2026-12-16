@@ -54,6 +54,7 @@ struct WalkBuildingInterior: View {
                           fieldOfView: fieldOfView, inputEnabled: inputEnabled && storage == nil, language: language,
                           audio: preferences.audio,
                           appearance: preferences.walkInteractionAppearance,
+                          storageIsFood: storage?.isFood,
                           craftingPresentationAvailable: craftingAvailable,
                           classroomTitle: { preferences.text($0) }, walk: walk,
                           unavailable: {
@@ -280,6 +281,7 @@ private struct WalkBuildingScene: NSViewRepresentable {
     let language: Preferences.Language
     let audio: GameAudio
     let appearance: WalkInteractionAppearance
+    let storageIsFood: Bool?
     let craftingPresentationAvailable: Bool
     let classroomTitle: (String) -> String
     @ObservedObject var walk: WalkModeState
@@ -311,7 +313,8 @@ private struct WalkBuildingScene: NSViewRepresentable {
                    craftingPresentationAvailable: craftingPresentationAvailable,
                    classroomTitle: classroomTitle,
                    commandVersion: walk.commandVersion, command: walk.command,
-                   jumpVersion: walk.jumpVersion, inputFocusVersion: walk.inputFocusVersion)
+                   jumpVersion: walk.jumpVersion, inputFocusVersion: walk.inputFocusVersion,
+                   storageIsFood: storageIsFood)
     }
 
     static func dismantleNSView(_ view: WalkBuildingSceneView, coordinator: ()) {
@@ -336,6 +339,8 @@ final class WalkBuildingSceneView: SCNView {
     var walkPerspective: WalkPerspective = .firstPerson
     var visitorLook = WalkAvatar.Look(hair: Palette.color("#573b2c"), longHair: false)
     private let interiorCamera = WalkInteriorCamera()
+    private let storageDoors = WalkHouseStorageDoors()
+    private let windowVillage = WalkWindowVillage()
     private var sceneFingerprint: WalkSceneFingerprint?
     private var previousFloor: Int?
     private var previousBarn = false
@@ -371,7 +376,7 @@ final class WalkBuildingSceneView: SCNView {
                inputEnabled: Bool, language: Preferences.Language, craftingPresentationAvailable: Bool = true,
                classroomTitle: (String) -> String,
                commandVersion: Int, command: WalkModeState.Direction, jumpVersion: Int,
-               inputFocusVersion: Int = 0) {
+               inputFocusVersion: Int = 0, storageIsFood: Bool? = nil) {
         let canWalk = inputEnabled && !snapshot.isGameOver
         let restoreFocus = canWalk && !self.inputEnabled
         let focusRequested = lastInputFocusVersion.map { $0 != inputFocusVersion } ?? false
@@ -512,6 +517,12 @@ final class WalkBuildingSceneView: SCNView {
             }
         }
         scene?.isPaused = snapshot.isPaused || (isSchool && snapshot.isGameOver)
+        let type = snapshot.buildings.first(where: { $0.id == buildingID })?.type
+        let indoors = (isHouse || isSchool) ? floor >= 0 :
+            (type != .farmPlants && (type != .farmAnimals || barn))
+        windowVillage.update(view: self, snapshot: snapshot, buildingID: buildingID,
+                             isHouse: isHouse, floor: floor, style: style, indoors: indoors)
+        if let root = scene?.rootNode { storageDoors.update(root: root, isFood: storageIsFood) }
         jumpAnimator.update(
             version: jumpVersion,
             inputEnabled: inputEnabled,
@@ -558,7 +569,7 @@ final class WalkBuildingSceneView: SCNView {
                 moved = true
             }
             if moved { select?("workbench:leave") }
-            if moved { interiorCamera.animateMovement() }
+            if moved { interiorCamera.animateMovement(isPaused: scene?.isPaused == true) }
         }
         applyCamera()
     }
@@ -868,7 +879,8 @@ final class WalkBuildingSceneView: SCNView {
     private func movementObstacles(in root: SCNNode) -> [WalkInteriorBounds] {
         var result: [WalkInteriorBounds] = []
         func visit(_ node: SCNNode) {
-            if node.isHidden || node.name == "gardenView" || node.name == WalkAvatar.nodeName ||
+            if node.isHidden || node.name == "gardenView" || node.name == WalkWindowVillage.nodeName ||
+                node.name == WalkAvatar.nodeName ||
                 WalkFoliage.isPassThrough(node) { return }
             // The treads are a walkable flight; its posts and rails stay solid.
             if WalkInteriorBounds.isWalkableStairNode(node) || node.renderingOrder == -1 { return }
@@ -989,17 +1001,25 @@ final class WalkBuildingSceneView: SCNView {
         craftingPresentation.setHidden(true)
         let garden = root.childNode(withName: "gardenView", recursively: false)
         let gardenWasHidden = garden?.isHidden
+        let village = root.childNode(withName: WalkWindowVillage.nodeName, recursively: false)
+        let villageWasHidden = village?.isHidden
         garden?.isHidden = true
+        village?.isHidden = true
         let hit = interiorCamera.withoutAvatar {
             hitTest(point, options: [.searchMode: SCNHitTestSearchMode.closest.rawValue]).first
         }
         if let gardenWasHidden { garden?.isHidden = gardenWasHidden }
+        if let villageWasHidden { village?.isHidden = villageWasHidden }
         craftingPresentation.setHidden(false)
         guard let hit else { return }
+        var storageNode: SCNNode? = hit.node
+        while let node = storageNode, node !== root, node.name != "houseFridge" {
+            storageNode = node.parent
+        }
         if let context = residentContext, context.isHouse, context.floor == 0,
-           ["fridge", "fridgeHandle", "fridgeDivider"].contains(hit.node.name ?? "") {
+           storageNode?.name == "houseFridge" {
             let point = root.convertPosition(hit.worldCoordinates, from: nil)
-            if WalkInteriorPortalAccess.permits(visitor: position, hit: point) {
+            if hypot(point.x - position.x, point.z - position.z) <= 3.2 {
                 heldKeys.stop()
                 select?("houseStorage:fridge")
             }
@@ -1352,6 +1372,7 @@ final class WalkBuildingSceneView: SCNView {
 
     func cleanupTransientInput() {
         inputEnabled = false
+        storageDoors.stop()
         heldKeys.stop()
         lookDrag.cancel()
         jumpAnimator.update(version: 0, inputEnabled: false, canJump: false) {}

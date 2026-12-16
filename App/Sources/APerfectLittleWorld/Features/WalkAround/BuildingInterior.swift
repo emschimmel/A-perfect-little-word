@@ -667,10 +667,33 @@ struct BuildingInteriorBuilder {
             box(root, "kitchenTap", 0.08, 0.3, 0.08, -4.5, 1.14, -2.95, "#a9b5b7")
             box(root, "kitchenTapSpout", 0.08, 0.08, 0.23, -4.5, 1.27, -2.85, "#a9b5b7")
             box(root, "stove", 0.7, 0.08, 0.48, -3.2, 0.97, -2.7, "#60666c")
-            box(root, "fridge", 0.75, 1.85, 0.7, -5.35, 0.925, -3.45, "#e5eeec")
-            box(root, "fridgeHandle", 0.08, 0.38, 0.08, -5.08, 1.15, -3.05, "#91a5a4")
-            box(root, "fridgeDivider", 0.7, 0.035, 0.035, -5.35, 1.3, -3.08, "#abbcba")
-            box(root, "select:houseStorage:chest", 0.85, 0.75, 0.65, -5.25, 0.375, 3.2, "#a87545")
+            let fridge = SCNNode(); fridge.name = "houseFridge"; root.addChildNode(fridge)
+            box(fridge, "fridge", 0.75, 1.85, 0.09, -5.35, 0.925, -3.755, "#c8d5d3")
+            for x: Float in [-5.68, -5.02] {
+                box(fridge, "fridge", 0.09, 1.85, 0.62, x, 0.925, -3.4, "#e5eeec")
+            }
+            for y: Float in [0.05, 0.65, 1.25, 1.8] {
+                box(fridge, "fridge", 0.66, 0.08, 0.62, -5.35, y, -3.4, "#e5eeec")
+            }
+            let fridgeHinge = SCNNode(); fridgeHinge.name = "houseFridgeHinge"
+            fridgeHinge.position = SCNVector3(-5.725, 0, -3.08); fridge.addChildNode(fridgeHinge)
+            box(fridgeHinge, "fridge", 0.75, 1.85, 0.1, 0.375, 0.925, 0, "#e5eeec")
+            box(fridgeHinge, "fridgeHandle", 0.08, 0.38, 0.08, 0.64, 1.15, 0.09, "#91a5a4")
+            box(fridgeHinge, "fridgeDivider", 0.7, 0.035, 0.035, 0.375, 1.3, 0.07, "#abbcba")
+            let chest = SCNNode(); chest.name = "select:houseStorage:chest"
+            chest.position = SCNVector3(-5.58, 0, 3.05); chest.eulerAngles.y = .pi / 2
+            root.addChildNode(chest)
+            box(chest, "chestBase", 0.9, 0.62, 0.64, 0, 0.31, 0, "#a87545")
+            for x: Float in [-0.32, 0.32] {
+                box(chest, "chestBand", 0.07, 0.62, 0.66, x, 0.31, 0, "#765239")
+            }
+            let lid = SCNNode(); lid.name = "houseChestHinge"
+            lid.position = SCNVector3(0, 0.62, -0.32); chest.addChildNode(lid)
+            box(lid, "chestLid", 0.94, 0.16, 0.68, 0, 0.08, 0.32, "#bb8953")
+            for x: Float in [-0.32, 0.32] {
+                box(lid, "chestLidBand", 0.07, 0.17, 0.7, x, 0.08, 0.32, "#765239")
+            }
+            box(lid, "chestClasp", 0.12, 0.18, 0.05, 0, 0.01, 0.67, "#d5b35e")
             for dx: Float in [-0.18, 0.18] {
                 let burner = SCNNode(geometry: SCNCylinder(radius: 0.12, height: 0.025))
                 burner.name = "stoveBurner"; burner.position = SCNVector3(-3.2 + dx, 1.03, -2.7)

@@ -8,8 +8,8 @@ running-app verification remains.
 
 Percentages count checklist items, including completed items retained below and
 those previously removed; they measure task count, not effort. Partly
-implemented or unverified items do not count as complete. Walk mode has 56
-remaining items: 46 partly built or awaiting verification, and 10 not started.
+implemented or unverified items do not count as complete. Walk mode has 55
+remaining items: 45 partly built or awaiting verification, and 10 not started.
 
 The verified-completion percentage below counts only behavior checked in the
 running app or otherwise accepted by its stated verification criteria. A
@@ -25,7 +25,7 @@ yellow items as built.
 | Immigration | 5/9 | 56% |
 | Telephone booths | 9/9 | 100% |
 | Walk mode — requirements | 5/7 | 71% |
-| Walk mode — visitor settings | 4/5 | 80% |
+| Walk mode — visitor settings | 5/5 | 100% |
 | Walk mode — outdoor movement | 15/15 | 100% |
 | Walk mode — interiors | 1/14 | 7% |
 | Walk mode — resident conversations | 4/12 | 33% |
@@ -33,8 +33,8 @@ yellow items as built.
 | Walk mode — market and inventory | 6/12 | 50% |
 | Walk mode — animal/playground interactions | 3/8 | 38% |
 | Walk mode — integration and acceptance | 2/9 | 22% |
-| **Walk mode total** | **40/96** | **42%** |
-| **Overall** | **56/122** | **46%** |
+| **Walk mode total** | **41/96** | **43%** |
+| **Overall** | **57/122** | **47%** |
 
 Largest remaining work: finish supported resident work orders and safe
 interruptions; make indoor navigation reliable (doors, stairs, collision and
@@ -284,10 +284,13 @@ Houses:
 - 🟡 Walk interior windows: house, school and workplace windows and their
   wall openings have been lowered to door-top height. The house garden door
   remains glass and now shows the corresponding garden scene from the current
-  snapshot, including its occupants and equipment. Verify alignment, garden
-  visibility and door interaction in the running app. The separate request
-  for the actual village through other windows remains open: those panes are
-  still opaque and the map is not integrated into interior scenes.
+  snapshot, including its occupants and equipment. The user chose to preserve
+  that view even where its position differs from the garden on the map.
+  Other windows now reveal a masked view of the actual village snapshot,
+  oriented to the building's map-facing direction. The interior and map use
+  different model scales, so exact exterior-to-interior alignment remains an
+  approximation. Verify view, alignment, refresh, navigation and preservation
+  of the garden and its door in the running app.
 
 School:
 - 🟡 The duplicate classroom-name bar above the school scene was removed.
@@ -420,7 +423,7 @@ another.
 
 #### 2. Visitor identity and settings
 
-- [ ] 🟡 Show the chosen appearance wherever the visitor's body or reflection
+- [x] ✅ Show the chosen appearance wherever the visitor's body or reflection
   is visible, including interaction animations. Settings now include an
   appearance preview; playground hands and sleeves use the selected skin and
   clothing colours. The user has not checked playground colours and reports
@@ -430,8 +433,9 @@ another.
   first/third-person switch was disabled. It is re-enabled at the user's
   request. The user confirms the selected skin and clothing colours appear
   on the arms and hands at both the swing and slide, and confirms third-person
-  appearance and walking animation outdoors. Switching indoors is reported
-  broken and remains open.
+  appearance and walking animation outdoors and in a house, including while
+  paused. Other indoor navigation and camera-clearance checks remain in the
+  interiors section.
 - [x] ✅ Visitor settings previously accepted for Dutch and English were
   reopened: the user reports English text in Dutch. The preview is now on the
   right, settings on the left, the name uses the building-name editor, and
@@ -549,19 +553,34 @@ another.
   in the running app. The user reports that the attempted right-wall layout
   blocked the adjacent room door and stairs could not be clicked. The right
   room door has now been moved left to make space for the revised right-wall
-  stairs. Check both doors and stair flights in the running app. The user
+  stairs. The user confirms both stair flights and the adjacent room door work
+  in houses and school. The user
   reports descending stairs in houses and schools stand on the floor; Walk
   scenes now cut a floor opening and place the descending steps below it.
   Stair arrows were lowered and stair click reach increased to 4 scene units,
-  retaining foremost-hit occlusion. Visual and interaction acceptance remain.
+  retaining foremost-hit occlusion. The user confirms the lowered arrows and
+  recessed descending stairs look right in houses and school; long-distance
+  and obstructed click cases remain to be checked.
   The illustrative-placement notice in the top-left corner was removed from
   Walk interiors at the user's request; check its absence in the running app.
 - 🟡 Third-person view: the user reports that the perspective control does not
   activate inside. Third-person camera and visitor rendering have been added to
   houses, schools, workplaces, markets and the castle, with first-person
   fallback when the camera is obstructed or during seated interactions.
-  The App test target compiles; camera clearance, interaction and transitions
-  still need running-app verification.
+  The user reports flickering between perspectives in a house. The camera
+  sweep now excludes the visitor's own figure and uses separate obstruction
+  thresholds to reduce rapid switching; the user confirms a stable picture in
+  a house and the correct indoor appearance. The user reported no indoor
+  walking animation while paused; the paused-scene gait is now also used
+  indoors, and the user confirms that it works in a house. Camera clearance,
+  interaction and transitions still need running-app verification.
+- 🟡 Outdoor third-person animation: the user reports the figure does not
+  animate while walking with the game paused. A movement-driven gait now
+  updates independently of paused scene actions; the user confirms that
+  arms and legs move while walking outside with the game paused. Focused
+  automated checks cover the paused gait and confirmed house camera and
+  appearance. Stopping, unpaused movement and transitions still need
+  running-app verification.
 - [ ] 🟡 Enter school and navigate classrooms, floors and exits; first-person
   floors and the schoolyard are connected. Ground-floor doors now align with
   openings in the cutaway wall. Focused `WalkSchoolStairTests` pass across all
@@ -672,8 +691,16 @@ another.
   direction between household stock and the visitor backpack. The hallway chest
   covers other materials and crafted goods. Both use a centred popup, pause
   while open and restore the prior pause state. Engine transfers, persistence
-  integration and interior interactions are connected; running-app acceptance
-  remains. Unidentified goods are shown but cannot be transferred as a named
+  integration and interior interactions are connected. The chest has been
+  modelled with its back against the hallway's left wall and an opening lid;
+  the refrigerator has an opening door and its click reach is 3.2 scene units.
+  Both animate with their popup, including while paused; the user confirms
+  that both work, quantities transfer correctly in both directions and the
+  previous running or paused state is restored after closing either popup,
+  household and backpack contents survive reopening the game, and attempts
+  to transfer more than available leave the contents correct; both show empty
+  stock clearly. The user confirms refrigerator and chest functionality as a
+  whole. Unidentified goods are shown but cannot be transferred as a named
   item. The snapshot contract was extended to v36 with household stock.
 - [x] ✅ Keep a separate visitor inventory in saved game state; safely handle
   older games that predate the inventory. Reachable stalls now show explicit
