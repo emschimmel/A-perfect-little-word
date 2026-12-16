@@ -164,7 +164,8 @@ struct WalkVisitorSettings: View {
             Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 8) {
                 GridRow {
                     Text(text("Naam"))
-                    EditableTableName(name: preferences.visitorName, enabled: true, singleLine: true) { draft in
+                    EditableTableName(name: preferences.visitorName, enabled: true, singleLine: true,
+                                      saveOnOutsideClick: true) { draft in
                         preferences.setVisitorName(draft)
                             ? nil : "Voer een naam met niet-lege tekst in (maximaal 20 tekens)."
                     }

@@ -596,6 +596,14 @@
 "walk.quantity.increase" = "Aumenta quantità";
 "walk.quantity.decrease" = "Riduci quantità";
 "walk.quantity.maximum" = "Tutto";
+"walk.storage.fridge" = "Frigorifero";
+"walk.storage.chest" = "Cassa";
+"walk.storage.item" = "Oggetto";
+"walk.storage.house" = "Famiglia";
+"walk.storage.empty" = "Vuoto";
+"walk.storage.take" = "Nello zaino";
+"walk.storage.deposit" = "Alla famiglia";
+"walk.storage.unidentified" = "Merci non identificate (non trasferibili)";
 "walk.quantity.total" = "Totale";
 "walk.gift.thanks" = "%@: Che gentile, grazie mille!";
 "walk.gift.request" = "%@: Non abbiamo %@ a casa. Per caso ne hai un po'?";

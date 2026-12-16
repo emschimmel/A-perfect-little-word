@@ -14,6 +14,12 @@ games, exact mid-day save and restoration, or save management. These now belong
 to the app/controller and persistence interfaces; see the build plan for
 current verification status.
 
+## Contract v36 (household storage)
+
+The house snapshot supplies named household-item quantities and unidentified
+goods. Walk mode displays them in the refrigerator and chest; the engine owns
+transfers. Running-window verification remains open.
+
 ## Contract v35 (household requests)
 
 The engine identifies known-absent visitor item kinds per household. The

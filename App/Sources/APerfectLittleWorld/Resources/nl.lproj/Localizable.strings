@@ -604,6 +604,14 @@
 "walk.quantity.increase" = "Aantal verhogen";
 "walk.quantity.decrease" = "Aantal verlagen";
 "walk.quantity.maximum" = "Alles";
+"walk.storage.fridge" = "Koelkast";
+"walk.storage.chest" = "Voorraadkist";
+"walk.storage.item" = "Voorwerp";
+"walk.storage.house" = "Huishouden";
+"walk.storage.empty" = "Leeg";
+"walk.storage.take" = "Naar rugzak";
+"walk.storage.deposit" = "Aan huishouden geven";
+"walk.storage.unidentified" = "Niet-geïdentificeerde goederen (niet overdraagbaar)";
 "walk.quantity.total" = "Totaal";
 "walk.gift.thanks" = "%@: Wat lief, heel erg bedankt!";
 "walk.gift.request" = "%@: Wij hebben thuis geen %@. Heb jij misschien iets daarvan?";

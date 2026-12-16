@@ -4,6 +4,12 @@
 and persistence. Changes are announced, never made silently; update this file
 and bump the version first.
 
+**v36 change (D-621):** `HouseView.visitorHouseStock` exposes identified
+visitor-item quantities in stable `VisitorItemKind` order and the count of
+unidentified goods. Nil means the stock is unavailable or unrepresentable; it
+must not be treated as empty. Older snapshots may omit it. The engine validates
+and performs transfers; the UI does not calculate household stock.
+
 **v35 change (D-619):** `HouseView.missingVisitorItemKinds` lists, in
 `VisitorItemKind.allCases` order, kinds definitely absent from household stock.
 It is required on v35 snapshots and nil on older snapshots. When legacy goods
@@ -567,6 +573,7 @@ public struct HouseView: Codable, Identifiable, Hashable, Sendable {
     public var householdBudget: Int     // coins
     public var inventory: [ResourceAmount] // storage capacity is infinite (D-47)
     public var missingVisitorItemKinds: [VisitorItemKind]? // v35; nil = legacy unknown
+    public var visitorHouseStock: VisitorHouseStock? // v36; nil = unavailable
     public var taxPerDay: Int
     public var isStarving: Bool         // at least one living resident has missed a meal
     public var birthConsideration: BirthConsideration? // v24; nil = legacy unknown
@@ -654,7 +661,7 @@ public struct GameEventView: Codable, Identifiable, Hashable, Sendable {
 
 ```swift
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 35 for newly produced snapshots
+    public var schemaVersion: Int       // == 36 for newly produced snapshots
     public var queenGoodMood: Bool?     // nil only for legacy snapshots
     public var roads: [GridPoint]        // includes square; sorted y then x
     public var squareCells: [GridPoint] // subset of roads; sorted y then x

@@ -3,7 +3,7 @@ import SceneKit
 import SwiftUI
 import GameCore
 
-/// First-person presentation of the castle's decided room graph. Room identity,
+/// Walk presentation of the castle's decided room graph. Room identity,
 /// queen/jester room and worker occupancy come only from the current snapshot.
 struct WalkCastleInteriorScene: NSViewRepresentable {
     let snapshot: WorldSnapshot
@@ -15,6 +15,7 @@ struct WalkCastleInteriorScene: NSViewRepresentable {
     let language: Preferences.Language
     let fieldOfView: Double
     @ObservedObject var walk: WalkModeState
+    @EnvironmentObject private var preferences: Preferences
     var inputEnabled = true
     var openBridge: () -> Void = {}
     var leaveCastle: () -> Void = {}
@@ -28,6 +29,9 @@ struct WalkCastleInteriorScene: NSViewRepresentable {
         view.onNavigate = navigatePlace
         view.onOpenBridge = openBridge
         view.onLeaveCastle = leaveCastle
+        view.walkPerspective = walk.effectivePerspective
+        view.visitorLook = walk.avatarLook
+        view.visitorAppearance = preferences.walkInteractionAppearance
         view.apply(snapshot: snapshot, style: style, room: room, showingStable: showingStable,
                    showingCourtyard: showingCourtyard, roomTitle: roomTitle, language: language,
                    commandVersion: walk.commandVersion,
@@ -41,6 +45,9 @@ struct WalkCastleInteriorScene: NSViewRepresentable {
         view.onNavigate = navigatePlace
         view.onOpenBridge = openBridge
         view.onLeaveCastle = leaveCastle
+        view.walkPerspective = walk.effectivePerspective
+        view.visitorLook = walk.avatarLook
+        view.visitorAppearance = preferences.walkInteractionAppearance
         view.apply(snapshot: snapshot, style: style, room: room, showingStable: showingStable,
                    showingCourtyard: showingCourtyard, roomTitle: roomTitle, language: language,
                    commandVersion: walk.commandVersion,
@@ -58,6 +65,10 @@ final class WalkCastleInteriorSceneView: SCNView {
     var onNavigate: ((CastlePlace) -> Void)?
     var onOpenBridge: (() -> Void)?
     var onLeaveCastle: (() -> Void)?
+    var walkPerspective: WalkPerspective = .firstPerson
+    var visitorLook = WalkAvatar.Look(hair: Palette.color("#573b2c"), longHair: false)
+    var visitorAppearance = WalkInteractionAppearance(skin: Palette.color("#c98e65"), clothes: Palette.color("#66819e"))
+    private let interiorCamera = WalkInteriorCamera()
 
     private var sceneFingerprint: WalkSceneFingerprint?
     private var currentPlace: CastlePlace?
@@ -88,7 +99,6 @@ final class WalkCastleInteriorSceneView: SCNView {
 
         if fingerprint != sceneFingerprint {
             let firstScene = sceneFingerprint == nil
-            let previousPosition = pointOfView?.position
             let previousYaw = yaw
             let newScene = CastleInteriorBuilder(
                 snapshot: snapshot, style: style, room: room,
@@ -120,10 +130,8 @@ final class WalkCastleInteriorSceneView: SCNView {
                 position = arrival.arrival
                 yaw = arrival.arrivalYaw
                 pitch = 0
-            } else if let previousPosition {
+            } else if !firstScene {
                 // Snapshot refreshes within the same room retain the visitor.
-                position = previousPosition
-                position.y -= jumpAnimator.offset
                 yaw = previousYaw
             } else {
                 position = place == .courtyard
@@ -158,6 +166,7 @@ final class WalkCastleInteriorSceneView: SCNView {
         )
         if restoreFocus || (focusRequested && canWalk) { window?.makeFirstResponder(self) }
         pointOfView?.camera?.fieldOfView = CGFloat(min(85, max(35, fieldOfView)))
+        applyCamera()
         guard commandVersion != lastCommandVersion else { return }
         lastCommandVersion = commandVersion
         if canWalk {
@@ -193,6 +202,7 @@ final class WalkCastleInteriorSceneView: SCNView {
         case .forward, .backward:
             // The camera is transient and deliberately constrained to the
             // rendered room shell. Actual resident locations are never moved.
+            let oldPosition = position
             for point in WalkMovement.positions(fromX: position.x, fromZ: position.z, yaw: yaw,
                                                 direction: direction, elapsedSeconds: elapsedSeconds) {
                 guard point.x >= -5.35 && point.x <= 5.35 &&
@@ -203,14 +213,16 @@ final class WalkCastleInteriorSceneView: SCNView {
                 position.x = point.x
                 position.z = point.z
             }
+            if oldPosition.x != position.x || oldPosition.z != position.z { interiorCamera.animateMovement() }
         }
         applyCamera()
     }
 
     private func applyCamera() {
-        guard let camera = pointOfView else { return }
-        camera.position = SCNVector3(position.x, position.y + jumpAnimator.offset, position.z)
-        camera.eulerAngles = SCNVector3(pitch, yaw, 0)
+        guard let camera = pointOfView, let root = scene?.rootNode else { return }
+        let eye = SCNVector3(position.x, position.y + jumpAnimator.offset, position.z)
+        interiorCamera.apply(camera: camera, root: root, eye: eye, yaw: yaw, pitch: pitch,
+                             perspective: walkPerspective, appearance: visitorAppearance, look: visitorLook)
     }
 
     override var acceptsFirstResponder: Bool { true }
@@ -263,7 +275,9 @@ final class WalkCastleInteriorSceneView: SCNView {
         guard result.isClick else { return }
         // Only the foremost surface may activate a portal. A wall, furniture,
         // or other foreground geometry must not select a door behind it.
-        guard let hit = hitTest(point, options: [.searchMode: SCNHitTestSearchMode.closest.rawValue]).first else { return }
+        guard let hit = interiorCamera.withoutAvatar({
+            hitTest(point, options: [.searchMode: SCNHitTestSearchMode.closest.rawValue]).first
+        }) else { return }
         var node: SCNNode? = hit.node
         while let current = node {
             if current.name == "bridgeLever:interior", currentPlace == .courtyard {
@@ -385,7 +399,7 @@ struct WalkInteriorBounds {
     static func obstacles(in root: SCNNode) -> [Self] {
         var result: [Self] = []
         func visit(_ node: SCNNode) {
-            if WalkFoliage.isPassThrough(node) { return }
+            if node.name == WalkAvatar.nodeName || WalkFoliage.isPassThrough(node) { return }
             if node.geometry != nil, !(node.geometry is SCNText),
                let bounds = node.geometry?.boundingBox {
                 let name = node.name ?? ""

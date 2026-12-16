@@ -28,9 +28,11 @@ struct WalkWallFinishTests {
             for name in ["walkFrontWall", "walkRightWall"] {
                 let walls = scene.rootNode.childNodes.filter { $0.name == name }
                 #expect(!walls.isEmpty)
-                #expect(walls.allSatisfy { $0.childNode(withName: seamName, recursively: true) != nil })
+                let fullHeightPanels = walls.filter { ($0.geometry as? SCNBox)?.height ?? 0 > 1 }
+                #expect(!fullHeightPanels.isEmpty)
+                #expect(fullHeightPanels.allSatisfy { $0.childNode(withName: seamName, recursively: true) != nil })
             }
-            #expect(scene.rootNode.childNodes.filter { $0.name == "walkWindow" }.count == 5)
+            #expect(scene.rootNode.childNodes.filter { $0.name == "walkWindow" }.count == 4)
         }
     }
 }

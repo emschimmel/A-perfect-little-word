@@ -1818,7 +1818,15 @@ struct SceneBuilder {
         let roofColor = snapshot.castle.appearance.roofColorHex.map { Palette.color($0) }
         fourSidedBuildingBody(group, width: 3.1, depth: 2.1, wall: wall, light: light,
                               height: 2.2, bottom: 1.15)
-        box(group, 0.65, 1.0, 0.08, 0, 0.5, 1.09, Palette.color("#76543d"))
+        box(group, 0.65, 1.0, 0.08, 0, 0.5, 1.09, Palette.color("#76543d")).name = "castleEntrance"
+        let entranceTarget = SCNNode(geometry: SCNPlane(width: 0.9, height: 2.0))
+        entranceTarget.name = "castleEntranceTarget"
+        entranceTarget.position = SCNVector3(0, 1.05, 1.16)
+        entranceTarget.geometry?.firstMaterial?.diffuse.contents = NSColor.clear
+        entranceTarget.geometry?.firstMaterial?.transparency = 0.001
+        entranceTarget.geometry?.firstMaterial?.isDoubleSided = true
+        entranceTarget.geometry?.firstMaterial?.writesToDepthBuffer = false
+        group.addChildNode(entranceTarget)
         for side: Float in [-1, 1] {
             // A notched circular middle section leaves a real recess in the
             // curved tower, without changing its outer radius or height.

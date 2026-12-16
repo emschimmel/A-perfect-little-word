@@ -164,6 +164,12 @@ tracked in `../shared/v1-build-plan.md`.
 
 ## Market
 
+- In a house, the refrigerator represents the actual household food stock.
+  The ground-floor hallway has a clickable chest for all other household
+  materials and crafted items. Each opens a centred interface for transferring
+  selected quantities between that household and the visitor's backpack. Pause
+  while the interface is open and restore the previous pause state on close
+  (D-621). Implementation and interactive acceptance are open.
 - A visitor may buy actual market offers only through the same cutoff as
   resident buyers: up to 10 in-game minutes before that market closes. After
   this cutoff, the market may remain open for the queen's final shopping

@@ -1096,6 +1096,7 @@ struct EditableTableName: View {
     let enabled: Bool
     var onEditingChange: (Bool) -> Void = { _ in }
     var singleLine = false
+    var saveOnOutsideClick = false
     let save: (String) -> String?
     @State private var editing = false
     @State private var draft = ""
@@ -1114,7 +1115,9 @@ struct EditableTableName: View {
                         .buttonStyle(.plain)
                         .accessibilityLabel(preferences.text("Bewaar naam"))
                 }
-                .background(OutsideClickMonitor { cancel() })
+                .background(OutsideClickMonitor {
+                    if saveOnOutsideClick { commit() } else { cancel() }
+                })
                 .onAppear { focused = true }
                 .onExitCommand { cancel() }
             } else {

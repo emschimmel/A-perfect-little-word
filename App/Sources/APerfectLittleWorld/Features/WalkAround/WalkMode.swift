@@ -9,7 +9,7 @@ enum WalkPerspective: String, CaseIterable {
 }
 
 enum WalkFeatureAvailability {
-    static let thirdPerson = false
+    static let thirdPerson = true
     static let jump = true
 }
 

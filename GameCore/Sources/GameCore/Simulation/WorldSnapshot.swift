@@ -2,7 +2,7 @@
 //  WorldSnapshot.swift
 //  GameCore
 //
-// Engine <-> UI data contract, schemaVersion 35 (roles/shared/data-contract.md).
+// Engine <-> UI data contract, schemaVersion 36 (roles/shared/data-contract.md).
 //
 
 import Foundation
@@ -213,6 +213,8 @@ public struct HouseView: Codable, Identifiable, Hashable, Sendable {
     public var immigrantLanguage: String? = nil
     /// Kinds definitely absent from household stock; nil in snapshots before v35.
     public var missingVisitorItemKinds: [VisitorItemKind]? = nil
+    /// Nil for older snapshots or invalid stock that cannot be represented safely.
+    public var visitorHouseStock: VisitorHouseStock? = nil
 }
 
 public struct BuildingView: Codable, Identifiable, Hashable, Sendable {
@@ -465,7 +467,7 @@ public struct EventPage: Codable, Sendable {
 // MARK: - Snapshot
 
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 35; the incomplete v25 pregnancy fields remain unknown
+    public var schemaVersion: Int       // == 36; the incomplete v25 pregnancy fields remain unknown
     public var villageName: String?
     public var queenGoodMood: Bool?
     public var immigrationEnabled: Bool

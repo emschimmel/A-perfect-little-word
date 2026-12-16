@@ -417,7 +417,10 @@ struct WalkAroundConversationView: View {
                 .accessibilityElement(children: .combine)
             }
             if session.phase == .active {
-                ScrollView { instructionControls }
+                ScrollView {
+                    instructionControls
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
         }
     }
@@ -532,9 +535,9 @@ struct WalkAroundConversationView: View {
                     giftKind = nil
                     session.order = .goHome
                 } label: {
-                    Label(text("Ga naar huis"), systemImage: "house.fill")
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    instructionLabel("Ga naar huis", symbol: "house.fill")
                 }
+                .buttonStyle(.plain)
                 .disabled((try? homeAvailability.get()) == nil)
                 Menu {
                     ForEach(Array(availableWorkOptions.enumerated()), id: \.offset) { _, option in
@@ -546,10 +549,10 @@ struct WalkAroundConversationView: View {
                         }
                     }
                 } label: {
-                    Text(text("Ga werken als…"))
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    instructionLabel("Ga werken als…", symbol: "hammer.fill", menu: true)
                 }
-                .labelStyle(.titleAndIcon)
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .disabled(session.resident == nil || availableWorkOptions.isEmpty)
                 Menu {
@@ -565,13 +568,14 @@ struct WalkAroundConversationView: View {
                         }
                     }
                 } label: {
-                    Text(text("Geef een voorwerp"))
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    instructionLabel("Geef een voorwerp", symbol: "gift.fill", menu: true)
                 }
-                .labelStyle(.titleAndIcon)
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .disabled(giftChoices.isEmpty)
             }
+
             if let giftKind, let items = giftChoices[giftKind], !items.isEmpty {
                 Text(WalkCommerceText.item(giftKind, language: session.language))
                     .font(.subheadline)
@@ -625,6 +629,20 @@ struct WalkAroundConversationView: View {
                 .font(.caption)
             }
         }
+    }
+
+    private func instructionLabel(_ key: String, symbol: String, menu: Bool = false) -> some View {
+        HStack {
+            Label(text(key), systemImage: symbol)
+            Spacer(minLength: 4)
+            if menu { Image(systemName: "chevron.up.chevron.down").font(.caption) }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(nsColor: .controlColor), in: RoundedRectangle(cornerRadius: 6))
+        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.secondary.opacity(0.35)))
+        .contentShape(Rectangle())
     }
 
     private func workOptionSymbol(_ task: ResidentWorkInstructionTask) -> String {

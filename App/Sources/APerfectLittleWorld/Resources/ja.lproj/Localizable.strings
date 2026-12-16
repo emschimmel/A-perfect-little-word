@@ -596,6 +596,14 @@
 "walk.quantity.increase" = "数量を増やす";
 "walk.quantity.decrease" = "数量を減らす";
 "walk.quantity.maximum" = "すべて";
+"walk.storage.fridge" = "冷蔵庫";
+"walk.storage.chest" = "保管箱";
+"walk.storage.item" = "アイテム";
+"walk.storage.house" = "世帯";
+"walk.storage.empty" = "空";
+"walk.storage.take" = "リュックへ";
+"walk.storage.deposit" = "世帯へ";
+"walk.storage.unidentified" = "種類不明の品（移動不可）";
 "walk.quantity.total" = "合計";
 "walk.gift.thanks" = "%@：ご親切に、ありがとうございます！";
 "walk.gift.request" = "%@：家に%@がないんです。何か持っていますか？";

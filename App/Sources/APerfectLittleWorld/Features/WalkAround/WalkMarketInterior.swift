@@ -8,8 +8,9 @@ struct WalkMarketInterior: View {
     @ObservedObject var walk: WalkModeState
     let marketID: ID
     let style: VisualStyle
-    let fieldOfView: Double
+    @Binding var fieldOfView: Double
     let generation: Int
+    let exitWalk: () -> Void
     var inputEnabled = true
     @State private var selectedStall: Int?
 
@@ -18,6 +19,12 @@ struct WalkMarketInterior: View {
             WalkMarketScene(snapshot: controller.snapshot, marketID: marketID, style: style,
                             fieldOfView: fieldOfView, walk: walk, inputEnabled: inputEnabled && selectedStall == nil,
                             selectStall: { selectedStall = $0 }, leaveMarket: { walk.leaveMarket() })
+                .overlay(alignment: .bottomLeading) {
+                    WalkControls(walk: walk, language: controller.preferences.language,
+                                 zoom: $fieldOfView, exit: exitWalk,
+                                 leaveBuilding: walk.leaveMarket)
+                        .padding(10)
+                }
             if let stall = selectedStall {
                 Color.black.opacity(0.25)
                     .contentShape(Rectangle())
@@ -50,6 +57,7 @@ private struct WalkMarketScene: NSViewRepresentable {
     let inputEnabled: Bool
     let selectStall: (Int) -> Void
     let leaveMarket: () -> Void
+    @EnvironmentObject private var preferences: Preferences
 
     func makeNSView(context: Context) -> WalkMarketSceneView {
         let view = WalkMarketSceneView()
@@ -62,10 +70,18 @@ private struct WalkMarketScene: NSViewRepresentable {
     func updateNSView(_ view: WalkMarketSceneView, context: Context) {
         view.selectStall = selectStall
         view.leaveMarket = leaveMarket
+        view.walkPerspective = walk.effectivePerspective
+        view.visitorLook = walk.avatarLook
+        view.visitorAppearance = preferences.walkInteractionAppearance
         view.apply(snapshot: snapshot, marketID: marketID, style: style,
                    fieldOfView: fieldOfView, commandVersion: walk.commandVersion,
                    jumpVersion: walk.jumpVersion,
-                   command: walk.command, inputEnabled: inputEnabled)
+                   command: walk.command, inputEnabled: inputEnabled,
+                   inputFocusVersion: walk.inputFocusVersion)
+    }
+
+    static func dismantleNSView(_ view: WalkMarketSceneView, coordinator: ()) {
+        view.cleanupTransientInput()
     }
 }
 
@@ -74,12 +90,17 @@ private final class WalkMarketSceneView: SCNView {
     private static let exitReach: CGFloat = 1.6
     var selectStall: ((Int) -> Void)?
     var leaveMarket: (() -> Void)?
+    var walkPerspective: WalkPerspective = .firstPerson
+    var visitorLook = WalkAvatar.Look(hair: Palette.color("#573b2c"), longHair: false)
+    var visitorAppearance = WalkInteractionAppearance(skin: Palette.color("#c98e65"), clothes: Palette.color("#66819e"))
+    private let interiorCamera = WalkInteriorCamera()
     private var sceneFingerprint: WalkSceneFingerprint?
     private var position = SCNVector3(0, 1.58, 0)
     private var yaw: CGFloat = 0
     private var pitch: CGFloat = 0
     private var obstacles: [WalkInteriorBounds] = []
     private var lastCommandVersion = -1
+    private var lastInputFocusVersion: Int?
     private let jumpAnimator = WalkJumpAnimator()
     private var inputEnabled = true
     private let heldKeys = WalkHeldKeys()
@@ -87,8 +108,10 @@ private final class WalkMarketSceneView: SCNView {
 
     func apply(snapshot: WorldSnapshot, marketID: ID, style: VisualStyle, fieldOfView: Double,
                commandVersion: Int, jumpVersion: Int, command: WalkModeState.Direction,
-               inputEnabled: Bool) {
+               inputEnabled: Bool, inputFocusVersion: Int = 0) {
         let enableFocus = inputEnabled && !self.inputEnabled
+        let focusRequested = lastInputFocusVersion.map { $0 != inputFocusVersion } ?? false
+        lastInputFocusVersion = inputFocusVersion
         self.inputEnabled = inputEnabled
         if !inputEnabled { heldKeys.stop(); lookDrag.cancel() }
         // Seller routes change as they travel, but the interior only depends on
@@ -138,8 +161,9 @@ private final class WalkMarketSceneView: SCNView {
             canJump: inputEnabled,
             onFrame: { [weak self] in self?.applyCamera() }
         )
-        if enableFocus { window?.makeFirstResponder(self) }
+        if enableFocus || (focusRequested && inputEnabled) { window?.makeFirstResponder(self) }
         pointOfView?.camera?.fieldOfView = CGFloat(min(85, max(35, fieldOfView)))
+        applyCamera()
         guard commandVersion != lastCommandVersion else { return }
         lastCommandVersion = commandVersion
         if inputEnabled {
@@ -192,6 +216,7 @@ private final class WalkMarketSceneView: SCNView {
         case .left: yaw += .pi / 24
         case .right: yaw -= .pi / 24
         case .forward, .backward:
+            let oldPosition = position
             for point in WalkMovement.positions(fromX: position.x, fromZ: position.z, yaw: yaw,
                                                 direction: direction, elapsedSeconds: elapsedSeconds) {
                 guard point.x >= -7.0 && point.x <= 7.0 &&
@@ -202,13 +227,16 @@ private final class WalkMarketSceneView: SCNView {
                 position.x = point.x
                 position.z = point.z
             }
+            if oldPosition.x != position.x || oldPosition.z != position.z { interiorCamera.animateMovement() }
         }
         applyCamera()
     }
 
     private func applyCamera() {
-        pointOfView?.position = SCNVector3(position.x, position.y + jumpAnimator.offset, position.z)
-        pointOfView?.eulerAngles = SCNVector3(pitch, yaw, 0)
+        guard let camera = pointOfView, let root = scene?.rootNode else { return }
+        let eye = SCNVector3(position.x, position.y + jumpAnimator.offset, position.z)
+        interiorCamera.apply(camera: camera, root: root, eye: eye, yaw: yaw, pitch: pitch,
+                             perspective: walkPerspective, appearance: visitorAppearance, look: visitorLook)
     }
 
     private func nearestOpenPosition(to desired: SCNVector3) -> SCNVector3? {
@@ -275,7 +303,8 @@ private final class WalkMarketSceneView: SCNView {
         pitch = min(1.45, max(-1.45, pitch + result.rotation.pitch))
         if result.rotation.yaw != 0 || result.rotation.pitch != 0 { applyCamera() }
         guard result.isClick, let root = scene?.rootNode else { return }
-        for hit in hitTest(point, options: [:]) {
+        let hits = interiorCamera.withoutAvatar { hitTest(point, options: [:]) }
+        for hit in hits {
             let hitPosition = root.convertPosition(hit.worldCoordinates, from: nil)
             let distance = hypot(hitPosition.x - position.x, hitPosition.z - position.z)
             var node: SCNNode? = hit.node
@@ -296,5 +325,13 @@ private final class WalkMarketSceneView: SCNView {
                 node = current.parent
             }
         }
+
+    }
+
+    func cleanupTransientInput() {
+        inputEnabled = false
+        heldKeys.stop()
+        lookDrag.cancel()
+        jumpAnimator.update(version: 0, inputEnabled: false, canJump: false) {}
     }
 }

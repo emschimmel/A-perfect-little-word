@@ -53,6 +53,7 @@ enum Palette {
         var nodes: [SCNNode] = []
         scene.rootNode.enumerateChildNodes { node, _ in nodes.append(node) }
         for node in nodes {
+            if node.name == "castleEntranceTarget" { continue }
             guard let geometry = node.geometry else { continue }
             for material in geometry.materials {
                 if var surface = material.diffuse.contents as? NSColor {
@@ -68,7 +69,7 @@ enum Palette {
                 }
                 if style == .realistic { material.roughness.contents = node.name == "pond" ? 0.18 : 0.85 }
             }
-            if style == .cartoon && node.name != "ground" && node.name != "pond" && node.name != "terrain" && node.name != "road" && node.name != "square" {
+            if style == .cartoon && node.name != "ground" && node.name != "pond" && node.name != "terrain" && node.name != "road" && node.name != "square" && node.name != "exteriorDoorPane" {
                 let outlineGeometry = geometry.copy() as! SCNGeometry
                 let material = SCNMaterial()
                 material.diffuse.contents = NSColor.black

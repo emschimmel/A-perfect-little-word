@@ -179,11 +179,7 @@ struct ContentView: View {
     @State private var showSettings = false
     @State private var showGames = false
     @State private var confirmation: InWindowConfirmation?
-    @State private var editingVillage = false
-    @State private var villageDraft = ""
-    @State private var villageError: String?
     @State private var bridgeNotice: String?
-    @FocusState private var villageNameFocused: Bool
 
     private var snapshot: WorldSnapshot { controller.snapshot }
     private var telephoneBoothPositions: [TelephoneBoothPosition] {
@@ -385,9 +381,6 @@ struct ContentView: View {
             mapRotation = 0
             mapLowAngle = false
             mapResetVersion += 1
-            editingVillage = false
-            villageNameFocused = false
-            villageError = nil
             selection = nil
             showDetails = false
             showWorkerDestination = false
@@ -585,22 +578,18 @@ struct ContentView: View {
                 }
                 if let marketID = walk.marketID {
                     WalkMarketInterior(controller: controller, walk: walk, marketID: marketID,
-                                       style: visualStyle, fieldOfView: walkFieldOfView,
+                                       style: visualStyle, fieldOfView: $walkFieldOfView,
                                        generation: controller.gameGeneration,
+                                       exitWalk: exitWalk,
                                        inputEnabled: !hasPopup && !walkInteractionActive)
                         .id("\(controller.gameGeneration)-\(marketID)")
-                        .overlay(alignment: .bottomLeading) {
-                            WalkControls(walk: walk, language: preferences.language,
-                                         zoom: $walkFieldOfView, exit: exitWalk,
-                                         leaveBuilding: walk.leaveMarket)
-                                .padding(10)
-                        }
                 }
                 if let buildingID = walk.buildingID {
                     let walkGeneration = controller.gameGeneration
-                    WalkBuildingInterior(snapshot: snapshot, buildingID: buildingID,
+                    WalkBuildingInterior(controller: controller, generation: walkGeneration,
+                                         snapshot: snapshot, buildingID: buildingID,
                                          style: visualStyle,
-                                         fieldOfView: walkFieldOfView,
+                                         fieldOfView: $walkFieldOfView,
                                          inputEnabled: !hasPopup && !walkInteractionActive,
                                          language: preferences.language, walk: walk,
                                          selectResident: { id, context, sceneIsCurrent in
@@ -632,14 +621,9 @@ struct ContentView: View {
                                                          walk.isActive && walk.buildingID == buildingID ? buildingID : nil
                                                  })
                                          },
+                                         exitWalk: exitWalk,
                                          leaveBuilding: { leaveWalkBuilding(expectedGeneration: walkGeneration) })
                         .id("\(controller.gameGeneration)-\(buildingID)")
-                        .overlay(alignment: .bottomLeading) {
-                            WalkControls(walk: walk, language: preferences.language,
-                                         zoom: $walkFieldOfView, exit: exitWalk,
-                                         leaveBuilding: { leaveWalkBuilding(expectedGeneration: walkGeneration) })
-                                .padding(10)
-                        }
                 }
                 if walk.isActive {
                     WalkBackpackButton(controller: controller, restoreInputFocus: {
@@ -944,49 +928,22 @@ struct ContentView: View {
                 .accessibilityHidden(true)
                 .frame(minWidth: 260, minHeight: 32, alignment: .leading)
                 .overlay(alignment: .leading) {
-                    if editingVillage {
-                        HStack(spacing: 6) {
-                            TextField(preferences.text("Naam (maximaal 20 tekens)"), text: $villageDraft)
-                                .focused($villageNameFocused)
-                                .onSubmit(saveVillageName)
-                            Button(preferences.text("Bewaar naam"), action: saveVillageName)
+                    EditableTableName(name: snapshot.villageName ?? "—",
+                                      enabled: controller.canRenameVillage && snapshot.villageName != nil,
+                                      singleLine: true, saveOnOutsideClick: true) { draft in
+                        let result = controller.renameVillage(draft)
+                        switch result {
+                        case .emptyName, .nameTooLong:
+                            return "Voer een naam met niet-lege tekst in (maximaal 20 tekens)."
+                        default:
+                            return result.message
                         }
-                        .background(OutsideClickMonitor { cancelVillageEdit() })
-                        .onAppear { villageNameFocused = true }
-                        .onExitCommand { cancelVillageEdit() }
-                    } else {
-                        Button {
-                            villageDraft = snapshot.villageName ?? ""
-                            villageError = nil
-                            editingVillage = true
-                        } label: {
-                            Text(snapshot.villageName ?? "—").font(.title.bold()).foregroundStyle(.indigo)
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(!controller.canRenameVillage || snapshot.villageName == nil)
-                        .help(AppLocalization.string("Dorpsnaam wijzigen", language: preferences.language))
                     }
+                    .id(controller.gameGeneration)
+                    .font(.title.bold())
+                    .foregroundStyle(.indigo)
                 }
-            if editingVillage, let villageError {
-                Text(villageError).font(.caption).foregroundStyle(.red)
-            }
             Text("\(preferences.text("Dag")) \(snapshot.day) · \(preferences.text(controller.isMock ? "voorbeelddata" : "simulatie"))").foregroundStyle(.secondary)
-        }
-    }
-
-    private func cancelVillageEdit() {
-        editingVillage = false
-        villageError = nil
-        villageNameFocused = false
-    }
-
-    private func saveVillageName() {
-        let result = controller.renameVillage(villageDraft)
-        if case .success = result {
-            editingVillage = false
-            villageError = nil
-        } else {
-            villageError = result.message.map(preferences.text)
         }
     }
 

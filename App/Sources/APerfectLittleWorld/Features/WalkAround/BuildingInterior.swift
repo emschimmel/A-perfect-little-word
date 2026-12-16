@@ -451,6 +451,9 @@ struct BuildingInteriorBuilder {
         [.stoneGathering, .hunting, .farming],
         [.trading, .teaching, nil]
     ]
+    static func roomDoorCenter(_ index: Int) -> CGFloat {
+        CGFloat(index * 4 - 4) + (index == 2 ? -0.2 : 0.9)
+    }
 
     func build(classroomTitle: (String) -> String = { $0 }, language: Preferences.Language = .en) -> SCNScene {
         let scene = SCNScene(), root = scene.rootNode
@@ -473,9 +476,9 @@ struct BuildingInteriorBuilder {
         windowedBackWall(root, color: isSchool ? "#f4effb" : "#f4e3ce")
         box(root, "sideWall", 0.2, 4, 8, -6, 2, 0, "#eadcc8")
         for (index, x) in [Float(-4), 0, 4].enumerated() {
-            box(root, "window:\(index)", 1.25, 0.95, 0.08, x, 2.8, -4, dark ? "#273957" : "#b9e3f5")
-            box(root, "windowFrame", 0.08, 0.98, 0.1, x, 2.8, -3.8, "#fff8ed")
-            box(root, "windowFrame", 1.3, 0.08, 0.1, x, 2.8, -3.8, "#fff8ed")
+            box(root, "window:\(index)", 1.25, 1, 0.08, x, 1.5, -4, dark ? "#273957" : "#b9e3f5")
+            box(root, "windowFrame", 0.08, 1, 0.1, x, 1.5, -3.8, "#fff8ed")
+            box(root, "windowFrame", 1.3, 0.08, 0.1, x, 1.5, -3.8, "#fff8ed")
             let lamp = box(root, "lamp:\(index)", 0.65, 0.16, 0.65, x, 3.65, -1.5, dark ? "#ffdc86" : "#eee1c5")
             if dark { lamp.geometry?.firstMaterial?.emission.contents = Palette.color("#9c6722") }
             if dark {
@@ -537,8 +540,8 @@ struct BuildingInteriorBuilder {
             box(root, "backWall", width, 4, 0.2, x, 2, -4, color)
         }
         for x: Float in [-4, 0, 4] {
-            box(root, "backWall", 1.25, 2.325, 0.2, x, 1.1625, -4, color)
-            box(root, "backWall", 1.25, 0.725, 0.2, x, 3.6375, -4, color)
+            box(root, "backWall", 1.25, 1, 0.2, x, 0.5, -4, color)
+            box(root, "backWall", 1.25, 2, 0.2, x, 3, -4, color)
         }
     }
     private func exterior(_ root: SCNNode) {
@@ -546,7 +549,7 @@ struct BuildingInteriorBuilder {
         box(root, "exteriorFacade", 12, 4, 0.3, 0, 2, -4, isSchool ? "#f4effb" : "#f4e3ce")
         let dark = snapshot.dayProgress < 7.0 / 24 || snapshot.dayProgress >= 19.0 / 24
         for x: Float in [-4, 0, 4] {
-            let window = box(root, "exteriorWindow", 1.25, 1, 0.1, x, 2.8, -3.8, dark ? "#ffd889" : "#b9e3f5")
+            let window = box(root, "exteriorWindow", 1.25, 1, 0.1, x, 1.5, -3.8, dark ? "#ffd889" : "#b9e3f5")
             if dark { window.geometry?.firstMaterial?.emission.contents = Palette.color("#9c6722") }
         }
         exteriorDoor(root, target: 0, x: 0, z: -3.8)
@@ -667,6 +670,7 @@ struct BuildingInteriorBuilder {
             box(root, "fridge", 0.75, 1.85, 0.7, -5.35, 0.925, -3.45, "#e5eeec")
             box(root, "fridgeHandle", 0.08, 0.38, 0.08, -5.08, 1.15, -3.05, "#91a5a4")
             box(root, "fridgeDivider", 0.7, 0.035, 0.035, -5.35, 1.3, -3.08, "#abbcba")
+            box(root, "select:houseStorage:chest", 0.85, 0.75, 0.65, -5.25, 0.375, 3.2, "#a87545")
             for dx: Float in [-0.18, 0.18] {
                 let burner = SCNNode(geometry: SCNCylinder(radius: 0.12, height: 0.025))
                 burner.name = "stoveBurner"; burner.position = SCNVector3(-3.2 + dx, 1.03, -2.7)
@@ -835,23 +839,26 @@ struct BuildingInteriorBuilder {
 
     private func roomFrontWalls(_ root: SCNNode, color: String, trim: String) {
         let z = roomFrontZ
-        for x: Float in [-4, 0, 4] {
-            for (width, offset): (CGFloat, Float) in [(2.45, -0.775), (0.65, 1.675)] {
+        for (index, x) in [Float(-4), 0, 4].enumerated() {
+            let doorOffset: Float = index == 2 ? -0.2 : 0.9
+            let spans: [(CGFloat, Float)] = index == 2
+                ? [(1.35, -1.325), (1.75, 1.125)] : [(2.45, -0.775), (0.65, 1.675)]
+            for (width, offset) in spans {
                 let wall = box(root, "glassFrontWall", width, 2.4, 0.08, x + offset, 1.2, z, color)
                 wall.geometry?.firstMaterial?.transparency = 0.5
                 wall.geometry?.firstMaterial?.isDoubleSided = true
             }
-            let top = box(root, "glassFrontWall", 0.9, 0.35, 0.08, x + 0.9, 2.225, z, color)
+            let top = box(root, "glassFrontWall", 0.9, 0.35, 0.08, x + doorOffset, 2.225, z, color)
             top.geometry?.firstMaterial?.transparency = 0.5
             top.geometry?.firstMaterial?.isDoubleSided = true
-            for offset: Float in [0.4, 1.4] {
+            for offset: Float in [doorOffset - 0.5, doorOffset + 0.5] {
                 box(root, "glassRoomDoorFrame", 0.1, 2.05, 0.1, x + offset, 1.025, z, trim)
             }
-            box(root, "glassRoomDoorFrame", 1.1, 0.1, 0.1, x + 0.9, 2.05, z, trim)
-            let door = box(root, "glassRoomDoor", 0.9, 1.95, 0.06, x + 0.9, 0.98, z, "#c8e8ed")
+            box(root, "glassRoomDoorFrame", 1.1, 0.1, 0.1, x + doorOffset, 2.05, z, trim)
+            let door = box(root, "glassRoomDoor", 0.9, 1.95, 0.06, x + doorOffset, 0.98, z, "#c8e8ed")
             door.geometry?.firstMaterial?.transparency = 0.5
             door.geometry?.firstMaterial?.isDoubleSided = true
-            box(root, "glassRoomDoorHandle", 0.09, 0.09, 0.12, x + 1.2, 0.95, z + 0.08, "#e9c879")
+            box(root, "glassRoomDoorHandle", 0.09, 0.09, 0.12, x + doorOffset + 0.3, 0.95, z + 0.08, "#e9c879")
         }
     }
     private func schoolBell(_ root: SCNNode, x: Float, z: Float) {
@@ -1021,7 +1028,8 @@ struct BuildingInteriorBuilder {
             if person.dinnerLocation == .garden {
                 group.position = SCNVector3(-4.4 + x, 0.5, side * 0.95)
             } else {
-                group.position = SCNVector3(-0.75 + x, 0.4, -2.1 + side * 0.95)
+                let diningX = Float((index / 2) % 4) * 0.6 - 0.9
+                group.position = SCNVector3(diningX, 0.4, -2.1 + side * 0.95)
             }
             group.eulerAngles.y = side < 0 ? 0 : .pi
         } else if isSchool, floor >= 0, person.activity == .studying, let skill = person.studyingSkill,
@@ -1044,7 +1052,8 @@ struct BuildingInteriorBuilder {
             let phase = VisualMovement.phase(minute: VisualMovement.minute(snapshot),
                                              rate: 2 * .pi / 10, offset: Double(person.id % 17))
             let step = isSchool ? 0 : Float(sin(phase) * 0.25)
-            group.position = SCNVector3(Float(index % 8) * 0.65 - 2.3, 0, min(1.0, Float(index / 8) * 0.25 + 0.5 + step))
+            let x = isSchool ? Float(index % 8) * 0.65 - 2.3 : Float(index % 4) * 0.9 - 1.35
+            group.position = SCNVector3(x, 0, min(1.0, Float(index / 8) * 0.25 + 0.5 + step))
             if !isSchool { group.eulerAngles.y = cos(phase) >= 0 ? 0 : .pi }
         }
         if person.kind == .child {

@@ -604,6 +604,14 @@
 "walk.quantity.increase" = "Increase quantity";
 "walk.quantity.decrease" = "Decrease quantity";
 "walk.quantity.maximum" = "All";
+"walk.storage.fridge" = "Refrigerator";
+"walk.storage.chest" = "Storage chest";
+"walk.storage.item" = "Item";
+"walk.storage.house" = "Household";
+"walk.storage.empty" = "Empty";
+"walk.storage.take" = "To backpack";
+"walk.storage.deposit" = "To household";
+"walk.storage.unidentified" = "Unidentified goods (cannot be transferred)";
 "walk.quantity.total" = "Total";
 "walk.gift.thanks" = "%@: How kind, thank you so much!";
 "walk.gift.request" = "%@: We don't have any %@ at home. Do you have some, perhaps?";

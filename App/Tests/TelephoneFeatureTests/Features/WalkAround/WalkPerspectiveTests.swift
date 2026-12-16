@@ -45,10 +45,9 @@ struct WalkPerspectiveTests {
         #expect(walk.perspective == .thirdPerson)
         #expect(preferences.walkPerspective == .thirdPerson)
         #expect(WalkModeState(defaults: defaults).perspective == .thirdPerson)
-        // An older stored setting must not enable an unverified camera.
-        #expect(walk.effectivePerspective == .firstPerson)
+        #expect(walk.effectivePerspective == .thirdPerson)
         walk.togglePerspective()
-        #expect(walk.perspective == .thirdPerson)
+        #expect(walk.perspective == .firstPerson)
         preferences.walkPerspective = .firstPerson
         #expect(walk.perspective == .firstPerson)
         preferences.walkPerspective = .thirdPerson

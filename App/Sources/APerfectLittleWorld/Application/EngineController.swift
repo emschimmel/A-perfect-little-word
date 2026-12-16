@@ -400,6 +400,30 @@ final class EngineController: ObservableObject {
         engine?.suspendVisitorAction()
     }
 
+    func visitorTransferHouseStock(houseID: ID, kind: VisitorItemKind, quantity: Int, take: Bool,
+                                   expectedGeneration: Int, contextIsValid: () -> Bool) -> Result<Void, WalkCommerceFailure> {
+        guard expectedGeneration == gameGeneration, contextIsValid() else { return .failure(.contextChanged) }
+        guard visitorCommerceAvailable, let engine else { return .failure(.unavailable) }
+        tick()
+        guard expectedGeneration == gameGeneration, contextIsValid() else { return .failure(.contextChanged) }
+        guard visitorCommerceAvailable else { return .failure(.unavailable) }
+        let result: Result<Void, VisitorCommerceError>
+        if take {
+            result = engine.visitorTakeHouseStock(houseID: houseID, kind: kind, quantity: quantity)
+        } else {
+            guard quantity > 0, let inventory = engine.visitorInventory else {
+                return .failure(.engine(quantity > 0 ? .inventoryUnavailable : .invalidQuantity))
+            }
+            let items = inventory.filter { $0.kind == kind }.prefix(quantity).map(\.id)
+            guard items.count == quantity else { return .failure(.engine(.invalidQuantity)) }
+            result = engine.visitorDepositHouseStock(houseID: houseID, itemIDs: items)
+        }
+        switch result {
+        case .failure(let error): return .failure(.engine(error))
+        case .success: return finishVisitorCommerceMutation()
+        }
+    }
+
     func visitorMarketOffers(marketID: ID, expectedGeneration: Int,
                              currentMarketID: () -> ID?) -> Result<[VisitorMarketOffer], WalkCommerceFailure> {
         guard expectedGeneration == gameGeneration, currentMarketID() == marketID else {

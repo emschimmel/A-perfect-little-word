@@ -2,10 +2,14 @@
 
 ## Progress
 
+Village-name editing: 🟡 The explicit save button is replaced by the
+visitor-name editor's outside-click/Enter save and Escape cancellation;
+running-app verification remains.
+
 Percentages count checklist items, including completed items retained below and
 those previously removed; they measure task count, not effort. Partly
-implemented or unverified items do not count as complete. Walk mode has 69
-remaining items: 59 partly built or awaiting verification, and 10 not started.
+implemented or unverified items do not count as complete. Walk mode has 56
+remaining items: 46 partly built or awaiting verification, and 10 not started.
 
 The verified-completion percentage below counts only behavior checked in the
 running app or otherwise accepted by its stated verification criteria. A
@@ -21,16 +25,16 @@ yellow items as built.
 | Immigration | 5/9 | 56% |
 | Telephone booths | 9/9 | 100% |
 | Walk mode — requirements | 5/7 | 71% |
-| Walk mode — visitor settings | 2/5 | 40% |
-| Walk mode — outdoor movement | 8/14 | 57% |
+| Walk mode — visitor settings | 4/5 | 80% |
+| Walk mode — outdoor movement | 15/15 | 100% |
 | Walk mode — interiors | 1/14 | 7% |
 | Walk mode — resident conversations | 4/12 | 33% |
 | Walk mode — instructions | 0/14 | 0% |
-| Walk mode — market and inventory | 0/11 | 0% |
+| Walk mode — market and inventory | 6/12 | 50% |
 | Walk mode — animal/playground interactions | 3/8 | 38% |
 | Walk mode — integration and acceptance | 2/9 | 22% |
-| **Walk mode total** | **25/94** | **27%** |
-| **Overall** | **41/120** | **34%** |
+| **Walk mode total** | **40/96** | **42%** |
+| **Overall** | **56/122** | **46%** |
 
 Largest remaining work: finish supported resident work orders and safe
 interruptions; make indoor navigation reliable (doors, stairs, collision and
@@ -43,6 +47,10 @@ School orders are connected; some interruptions and end-to-end checks remain ope
 Status: ✅ complete and verified; 🟡 partly built or awaiting verification;
 ⬜ open; ⚠️ blocked. A build or focused test does not count as
 running-window acceptance.
+
+For interactive acceptance the user requests testing the current game only;
+do not block completion on manual checks with older games. Preserve existing
+compatibility code and distinguish untested legacy behavior from verified behavior.
 
 ## Save safety
 
@@ -124,6 +132,9 @@ replaced only after the new bundle has been staged and signed.
   previous bundle. Run the build script and check the app in a window.
 - 🟡 A custom village icon is generated locally into the app bundle during
   packaging. Check its appearance in Finder and the Dock after rebuilding.
+- 🟡 Walk-mode market and workbench popups are layered above movement controls
+  after the user reported controls overlapping popups. Verify popup appearance
+  and click blocking in the running app.
 
 The map:
 - [ ] 🟡 Enclosed buildings now face an adjacent road, with a deterministic
@@ -267,6 +278,16 @@ Houses:
   At the user's request, idle residents actually at home are shown in
   illustrative beds from 19:00 until 07:00; other home activities and visual
   verification remain open. No simulation sleep rule is introduced.
+- 🟡 A resident was reported standing inside the kitchen–dining room wall in
+  Walk mode. Illustrative idle and dining positions now stay clear of the
+  partitions; verify their placement in the running app.
+- 🟡 Walk interior windows: house, school and workplace windows and their
+  wall openings have been lowered to door-top height. The house garden door
+  remains glass and now shows the corresponding garden scene from the current
+  snapshot, including its occupants and equipment. Verify alignment, garden
+  visibility and door interaction in the running app. The separate request
+  for the actual village through other windows remains open: those panes are
+  still opaque and the map is not integrated into interior scenes.
 
 School:
 - 🟡 The duplicate classroom-name bar above the school scene was removed.
@@ -405,13 +426,23 @@ another.
   clothing colours. The user has not checked playground colours and reports
   that the visible visitor figure was insufficiently detailed and did not
   animate while walking. The third-person figure now uses configured colours
-  and has limbs and a walking animation; verify it in the running app.
-- [ ] 🟡 Visitor settings previously accepted for Dutch and English have been
+  and has limbs and a walking animation. The user now reports that the
+  first/third-person switch was disabled. It is re-enabled at the user's
+  request. The user confirms the selected skin and clothing colours appear
+  on the arms and hands at both the swing and slide, and confirms third-person
+  appearance and walking animation outdoors. Switching indoors is reported
+  broken and remains open.
+- [x] ✅ Visitor settings previously accepted for Dutch and English were
   reopened: the user reports English text in Dutch. The preview is now on the
   right, settings on the left, the name uses the building-name editor, and
-  hair and clothing use colour pickers. A new default female name and
-  localization fixes are implemented; validate all of these in the app.
-- [ ] 🟡 Restore settings after app restart and apply the existing new-game
+  hair and clothing use colour pickers. The user confirms the layout, editing
+  and Dutch localization are correct; the new default female name is in place.
+  The user reports that clicking outside after editing the visitor name discards
+  it. The visitor editor now saves a valid name on outside click while retaining
+  explicit validation and Escape cancellation. The user confirms that a valid
+  name is saved when clicking outside, Escape cancels and invalid names are
+  clearly rejected.
+- [x] ✅ Restore settings after app restart and apply the existing new-game
   reset rule; check switching games does not leak inappropriate state.
   Per-game profiles now load and save through SQLite, import existing per-game
   UserDefaults values without deleting them, reset for new games and survive
@@ -419,41 +450,48 @@ another.
   a stale per-Mac legacy profile. Focused App tests pass. Live restart/recovery
   checks remain; migration backups from before the profile table still restore
   defaults. The user confirms name and appearance persist when closing and
-  reopening Walk; restart and game-switch verification remain.
+  reopening Walk and after restarting the app. The user confirms settings remain
+  separate when switching games and reset for a new game while language remains.
 
 #### 3. Outdoor first-person movement and map controls
 
-- [ ] 🟡 Start the separate visitor at a safe position near the centre of the
+- [x] ✅ Start the separate visitor at a safe position near the centre of the
   currently visible map area. The user reported a start at the centre of the
-  entire map; the code now uses the current camera's ground point. Verify
-  positioning and safety interactively.
-- [ ] 🟡 Match visitor walking speed to the decided movement behavior, including
+  entire map; the code now uses the current camera's ground point. The user
+  confirms the position and safety after moving or zooming the map.
+- [x] ✅ Match visitor walking speed to the decided movement behavior, including
   held-key and on-screen controls, now paced with the D-392 walking rate across
-  outdoor and supported interiors. The user confirms walking and entering
-  buildings while paused; speed and on-screen controls still need live checks.
-- [ ] 🟡 Align the bottom-left movement/action controls with the zoom slider and
+  outdoor and supported interiors. The user confirms the walking controls and
+  speed feel right indoors and outdoors, including while paused.
+- [x] ✅ Align the bottom-left movement/action controls with the zoom slider and
   show localized hover tooltips for every icon. The controls and slider now use
-  the same 156-point content width; all seven bundled languages have tooltip
-  text. Check rendered alignment, hover behavior and disabled buttons in the
-  running app.
-- [ ] 🟡 Prevent walking through buildings and scenery; check actual visible
+  the same 156-point content width; the user confirms alignment and hover text
+  for the controls in all bundled languages.
+- [x] ✅ Prevent walking through buildings and scenery; check actual visible
   geometry, narrow passages and collisions after the scene refreshes.
   Decorative park, garden and courtyard shrubs are now pass-through; trees,
   buildings and market hedges remain solid. Focused collision checks are added;
-  running-window verification remains.
-- [ ] 🟡 Prevent walking through water without trapping the visitor on dry land.
+  the user confirms trees, buildings, hedges, pass-through decorative shrubs,
+  narrow passages and collisions after scene refresh.
+- [x] ✅ Prevent walking through water without trapping the visitor on dry land.
   Rounded water collision handling now includes cylinders, spheres and
-  capsules; the user could not reach the water because the pond edge was raised.
-  Water collision and escape still need window verification.
-- [ ] 🟡 Allow physical crossing of the castle drawbridge only when fully open;
+  capsules; the user confirms water blocks movement without trapping the visitor
+  on dry land.
+- [x] ✅ Allow physical crossing of the castle drawbridge only when fully open;
   handle closing or opening while the visitor approaches or crosses.
-  The latest user test failed: the drawbridge is still broken despite the
-  geometry and collision changes. Investigate the actual failure in the
-  running app; timer closure while the visitor occupies it also remains open.
-- [ ] 🟡 Backpack dismissal now requests outdoor Walk keyboard focus; still
-  verify entry, return to map, tab changes, game switching and game over do not
-  leave the wrong camera, speed, focus or interaction state behind. The user
-  confirms normal map drag and zoom after returning from Walk.
+  The user previously reported the drawbridge broken and now confirms crossing
+  works and that crossing is blocked while closed, opening or closing. Closing
+  and opening while the visitor approaches or occupies the bridge are safe
+  according to the user.
+- [x] ✅ Backpack dismissal restores outdoor Walk keyboard focus; entry, return
+  to map, tab changes, game switching and game over do not leave the wrong
+  camera, speed, focus or interaction state behind. The user
+  confirms keyboard movement works immediately after closing the backpack,
+  normal map drag and zoom work after returning from Walk, and camera, speed
+  and controls work when entering, leaving and re-entering Walk and when
+  switching tabs and returning or switching to another game. The user confirms
+  Walk closes cleanly and controls remain usable at game over, and confirms no
+  previous visitor interaction blocks a new action after those transitions.
 
 #### 4. Building interiors and navigation
 
@@ -463,8 +501,12 @@ another.
   portals require proximity and use the rendered visitor position. Focused
   App checks pass; running-window acceptance remains.
 - [ ] 🟡 Enter the castle only when its bridge is fully open; complete physical
-  crossing instead of the current bank-side shortcut. The latest user test
-  reports the drawbridge is still broken; castle crossing remains open.
+  crossing instead of the current bank-side shortcut. The user confirms
+  crossing works, but reports that the castle door does nothing afterward.
+- 🟡 The user reports that clicking the castle door after crossing the bridge
+  does nothing. An eye-height click target now covers the entrance while the
+  existing bridge-state and approach checks remain in place. Verify the door
+  from the castle-side approach in the running app.
 - [ ] 🟡 Display castle rooms in first person with walls and furniture; keep
   collision and camera position stable during snapshot updates. Interior scene
   fingerprints now avoid rebuilds for clock, pause and route-progress changes;
@@ -483,8 +525,8 @@ another.
   walls. Castle stairs now have reachable click targets aligned with the
   flights; a courtyard-to-dungeon click was exercised in a SceneKit view.
   The user now confirms doors and stairs work but reports missing signs.
-  The drawbridge is still reported broken; all room links, physical traversal,
-  wall opacity and carriage clearance remain unverified in the running app.
+  All room links, physical traversal, wall opacity and carriage clearance
+  remain unverified in the running app.
 - [ ] 🟡 Enter houses and navigate their available floors, doors and rooms;
   first-person floors and garden are connected. The user reports that internal
   doors do not open far enough, exterior doors and stairs do not respond when
@@ -504,7 +546,22 @@ another.
   the user confirms doors and stairs work, but their signs disappeared.
   Walk-only door signs now face the room and stair arrows face the approach;
   signs on hidden doors remain visible. Check their appearance and all routes
-  in the running app.
+  in the running app. The user reports that the attempted right-wall layout
+  blocked the adjacent room door and stairs could not be clicked. The right
+  room door has now been moved left to make space for the revised right-wall
+  stairs. Check both doors and stair flights in the running app. The user
+  reports descending stairs in houses and schools stand on the floor; Walk
+  scenes now cut a floor opening and place the descending steps below it.
+  Stair arrows were lowered and stair click reach increased to 4 scene units,
+  retaining foremost-hit occlusion. Visual and interaction acceptance remain.
+  The illustrative-placement notice in the top-left corner was removed from
+  Walk interiors at the user's request; check its absence in the running app.
+- 🟡 Third-person view: the user reports that the perspective control does not
+  activate inside. Third-person camera and visitor rendering have been added to
+  houses, schools, workplaces, markets and the castle, with first-person
+  fallback when the camera is obstructed or during seated interactions.
+  The App test target compiles; camera clearance, interaction and transitions
+  still need running-app verification.
 - [ ] 🟡 Enter school and navigate classrooms, floors and exits; first-person
   floors and the schoolyard are connected. Ground-floor doors now align with
   openings in the cutaway wall. Focused `WalkSchoolStairTests` pass across all
@@ -563,7 +620,9 @@ another.
   first exchange automatically. The duplicate phone portrait was removed;
   name, speaking portrait and current activity now precede vertically stacked,
   equal-width instruction controls. Telephone interactions are user-accepted;
-  verify the in-person portrait, animation, layout, instructions and lifecycle.
+  the user reports uneven instruction menu widths. The controls now share a
+  full-width label style; verify their rendered width and the in-person
+  portrait, animation, layout, instructions and lifecycle.
 - 🟡 Conversation farewell now uses a separate localized key rather than the
   calendar-day label in all seven languages; verify in the running app.
 - [ ] 🟡 Pause the simulation as the conversation opens, including when a
@@ -608,42 +667,62 @@ another.
 
 #### 7. Market, backpack and gifts
 
-- [ ] 🟡 Keep a separate visitor inventory in saved game state; safely handle
+- 🟡 House refrigerator and hallway chest (D-621): show representative actual
+  food in the refrigerator and allow selecting quantities to transfer in either
+  direction between household stock and the visitor backpack. The hallway chest
+  covers other materials and crafted goods. Both use a centred popup, pause
+  while open and restore the prior pause state. Engine transfers, persistence
+  integration and interior interactions are connected; running-app acceptance
+  remains. Unidentified goods are shown but cannot be transferred as a named
+  item. The snapshot contract was extended to v36 with household stock.
+- [x] ✅ Keep a separate visitor inventory in saved game state; safely handle
   older games that predate the inventory. Reachable stalls now show explicit
   legacy initialization even if offer lookup fails because the market is
-  closed or has no current offer.
-- [ ] 🟡 Represent the actual goods offered by each real market stall, seller,
-  quantity and price; do not create decorative goods to sell.
-- [ ] 🟡 Purchase an available item using the visitor's unlimited funds, update
+  closed or has no current offer. The user confirms backpack contents survive
+  app restart. Older-save initialization is outside the user's current-game
+  acceptance scope and has not been separately verified in the running app.
+- [x] ✅ Represent the actual goods offered by each real market stall, seller,
+  quantity and price; do not create decorative goods to sell. The user confirms
+  the shown goods, seller, price and quantities are correct.
+- [x] ✅ Purchase an available item using the visitor's unlimited funds, update
   stall stock and account for the actual seller's proceeds. Feedback is now
   tied to the exact post-action offer state and disappears when that state
   changes; the user confirms that a market purchase works. A tabular offer,
   editable quantity, total, atomic multi-unit purchase and the shared red
-  top-right close button are implemented; verify the new controls and
-  quantities in the running app.
+  top-right close button are implemented; the user confirms the table, quantity
+  controls and close button work, and confirms that a multi-unit purchase adds
+  the exact quantity to the backpack and removes it from the stall, and the
+  proceeds reach the correct seller's household.
 - [ ] 🟡 Give selected items immediately with the Give button, in person and by
   telephone (D-618). The conversation stays open for additional gifts; successful
   transfers are saved and each thank-you is kept in the conversation transcript.
   After the greeting the resident requests one random item their household
   lacks and the visitor carries (D-619); unknown legacy product stock is not
-  treated as absent. Pending work orders still apply on closing. Verify
-  repeated gifts, requests and failures in the running app.
+  treated as absent. The user confirms repeated gifts, separate thank-yous and
+  requests for a missing carried item and that a chosen work order waits until
+  the conversation closes. Invalid quantities are blocked without a gift or
+  thank-you; other gift failures remain to verify.
 - [ ] 🟡 Offer three random unused follow-up lines in each conversation,
   with paired translated replies or a configured local-model reply (D-620).
-  The five-exchange limit remains; verify selection, repetition, languages,
-  local-model fallback and telephone/in-person layouts in the running app.
+  The user confirms selection, matching replies and no repeated choice within
+  a conversation, closing after five exchanges or via Bye, and translations
+  including immigrant replies in all languages. Local-model fallback still
+  needs running-app verification.
 - [ ] 🟡 Protect a purchase against a changed or sold-out offer and prevent
   negative stock, overflow, duplicate items or lost money.
-- [ ] 🟡 Connect clicking a reachable stand to its purchase interface; show
+- [x] ✅ Connect clicking a reachable stand to its purchase interface; show
   unavailable and closed markets accurately. Hit testing now considers multiple
   scene hits after the user reported a non-clickable stand; live verification
-  and older-save purchase behavior remain open.
-- [ ] 🟡 Show the backpack at bottom right only while it contains items;
-  connected, pending window verification. The user could not check backpack
-  interaction because the market purchase bug prevented obtaining an item.
-- [ ] 🟡 Show localized item names and quantities and let the visitor select
+  now confirms reachable stands and goods open while distant stands do not,
+  and that closed or empty markets are explained. The user also confirms a
+  purchase works in an older save.
+- [x] ✅ Show the backpack at bottom right only while it contains items;
+  the user confirms that it appears when filled and disappears when empty.
+- [x] ✅ Show localized item names and quantities and let the visitor select
   a quantity to give from an in-person or telephone conversation. The recipient
-  thanks the visitor after a successful transfer; verify both in the app.
+  thanks the visitor after a successful transfer. The user confirms the
+  backpack and gift menu show correct names and quantities and that selecting
+  a gift quantity works, including item names in all available languages.
 - [ ] 🟡 Transfer a selected item to the actual recipient; the engine supports
   residents at home and elsewhere, and the conversation UI is connected.
 - [ ] 🟡 Preserve gifted items across arrival home, moves, death, saving and

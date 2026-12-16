@@ -155,13 +155,13 @@ struct WorkplaceInteriorBuilder {
             let wall = box(root, "sideWall", 0.2, 4, 8, -6, 2, 0, sideColor)
             if let wallFinish { Self.finishWall(wall, width: 8, height: 4, along: 0, bottom: 0, side: true, finish: wallFinish, color: sideColor) }
             for x: Float in [-4, 0, 4] {
-                let lower = box(root, "backWall", 1.2, 2.3, 0.2, x, 1.15, -4, backColor)
-                let upper = box(root, "backWall", 1.2, 0.7, 0.2, x, 3.65, -4, backColor)
+                let lower = box(root, "backWall", 1.2, 1, 0.2, x, 0.5, -4, backColor)
+                let upper = box(root, "backWall", 1.2, 2, 0.2, x, 3, -4, backColor)
                 if let wallFinish {
-                    Self.finishWall(lower, width: 1.2, height: 2.3, along: x, bottom: 0, side: false, finish: wallFinish, color: backColor)
-                    Self.finishWall(upper, width: 1.2, height: 0.7, along: x, bottom: 3.3, side: false, finish: wallFinish, color: backColor)
+                    Self.finishWall(lower, width: 1.2, height: 1, along: x, bottom: 0, side: false, finish: wallFinish, color: backColor)
+                    Self.finishWall(upper, width: 1.2, height: 2, along: x, bottom: 2, side: false, finish: wallFinish, color: backColor)
                 }
-                box(root, "window", 1.2, 1, 0.08, x, 2.8, -4, dark ? "#273957" : "#b9e3f5")
+                box(root, "window", 1.2, 1, 0.08, x, 1.5, -4, dark ? "#273957" : "#b9e3f5")
                 let lamp = box(root, "lamp", 0.45, 0.16, 0.45, x, 3.65, -1.5, dark ? "#ffdc86" : "#eee1c5")
                 if dark {
                     lamp.geometry?.firstMaterial?.emission.contents = Palette.color("#9c6722")

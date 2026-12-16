@@ -21,11 +21,11 @@ struct WalkSchoolStairTests {
                 renderer.pointOfView = view.pointOfView
                 _ = renderer.snapshot(atTime: 0, with: CGSize(width: 64, height: 64), antialiasingMode: .none)
 
-                let stairs: [(CGFloat, Int)] = (floor > 0 ? [(-4.8, floor - 1)] : [])
-                    + (floor < 3 ? [(4.8, floor + 1)] : [])
-                for (x, targetFloor) in stairs {
-                    let from = SCNVector3(x, 1.58, 2.1)
-                    let to = SCNVector3(x, 1.58, 4.1)
+                let stairs: [(CGFloat, Int)] = (floor > 0 ? [(WalkHouseStairs.downZ, floor - 1)] : [])
+                    + (floor < 3 ? [(WalkHouseStairs.upZ, floor + 1)] : [])
+                for (z, targetFloor) in stairs {
+                    let from = SCNVector3(4.1, 1.58, z)
+                    let to = SCNVector3(5.9, 1.58, z)
                     let hit = try #require(root.hitTestWithSegment(from: from, to: to, options: nil).first)
                     var selectable: SCNNode? = hit.node
                     while let current = selectable, current.name?.hasPrefix("select:") != true {
@@ -33,7 +33,7 @@ struct WalkSchoolStairTests {
                     }
                     #expect(selectable?.name == "select:floor:\(targetFloor)")
                     #expect(!WalkInteriorBounds.obstacles(in: root).contains {
-                        $0.contains(x: x, z: 2.45, radius: 0.14)
+                        $0.contains(x: 4.1, z: z, radius: 0.14)
                     })
                 }
             }
