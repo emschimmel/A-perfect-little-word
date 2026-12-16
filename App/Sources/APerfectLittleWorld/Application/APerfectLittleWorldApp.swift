@@ -590,7 +590,8 @@ struct ContentView: View {
                                          snapshot: snapshot, buildingID: buildingID,
                                          style: visualStyle,
                                          fieldOfView: $walkFieldOfView,
-                                         inputEnabled: !hasPopup && !walkInteractionActive,
+                                         inputEnabled: !hasPopup,
+                                         interactionActive: walkInteractionActive,
                                          language: preferences.language, walk: walk,
                                          selectResident: { id, context, sceneIsCurrent in
                                              walkResidentSource = .building(context)

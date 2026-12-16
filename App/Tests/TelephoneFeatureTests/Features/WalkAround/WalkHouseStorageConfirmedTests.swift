@@ -22,6 +22,20 @@ struct WalkHouseStorageConfirmedTests {
                        storageIsFood: food)
         }
 
+        func waitForHinges(_ fridge: SCNNode, _ chest: SCNNode, food: Bool?) async throws {
+            let clock = ContinuousClock()
+            let deadline = clock.now.advanced(by: .seconds(5))
+            let fridgeTarget: CGFloat = food == true ? -.pi / 2 : 0
+            let chestTarget: CGFloat = food == false ? -.pi / 2 : 0
+            while clock.now < deadline {
+                if abs(fridge.eulerAngles.y - fridgeTarget) < 0.02 &&
+                    abs(chest.eulerAngles.x - chestTarget) < 0.02 { return }
+                try await Task.sleep(for: .milliseconds(25))
+            }
+            #expect(abs(fridge.eulerAngles.y - fridgeTarget) < 0.02)
+            #expect(abs(chest.eulerAngles.x - chestTarget) < 0.02)
+        }
+
         apply(nil)
         let root = try #require(view.scene?.rootNode)
         let fridge = try #require(root.childNode(withName: "houseFridgeHinge", recursively: true))
@@ -31,12 +45,12 @@ struct WalkHouseStorageConfirmedTests {
 
         for food in [true, false] {
             apply(food)
-            try await Task.sleep(for: .milliseconds(600))
+            try await waitForHinges(fridge, chest, food: food)
             #expect(view.scene?.rootNode === root)
             #expect(abs(fridge.eulerAngles.y - (food ? -.pi / 2 : 0)) < 0.02)
             #expect(abs(chest.eulerAngles.x - (food ? 0 : -.pi / 2)) < 0.02)
             apply(nil)
-            try await Task.sleep(for: .milliseconds(600))
+            try await waitForHinges(fridge, chest, food: nil)
             #expect(abs(fridge.eulerAngles.y) < 0.02)
             #expect(abs(chest.eulerAngles.x) < 0.02)
         }

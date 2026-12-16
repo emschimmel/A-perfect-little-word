@@ -17,6 +17,9 @@ final class GameAudio {
         case cat = "cat-meow"
         case chicken = "chicken-cluck"
         case mouse = "mouse-squeak"
+        case horse = "horse-whinny"
+        case pig = "pig-grunt"
+        case sheep = "sheep-bleat"
         case carriageArrival = "carriage-hoofbeats"
 
         var volume: Float {
@@ -25,6 +28,8 @@ final class GameAudio {
             case .cat: 0.2
             case .chicken: 0.18
             case .mouse: 0.14
+            case .horse: 0.18
+            case .pig, .sheep: 0.18
             case .carriageArrival: 0.2
             }
         }
@@ -33,13 +38,13 @@ final class GameAudio {
             switch self {
             case .schoolBell: 0.2
             case .carriageArrival: 0.5
-            case .cat, .chicken, .mouse: 1.0
+            case .cat, .chicken, .mouse, .horse, .pig, .sheep: 1.0
             }
         }
 
         var isAnimalCue: Bool {
             switch self {
-            case .cat, .chicken, .mouse: true
+            case .cat, .chicken, .mouse, .horse, .pig, .sheep: true
             case .schoolBell, .carriageArrival: false
             }
         }

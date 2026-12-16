@@ -254,7 +254,12 @@ final class WalkInteraction {
         let eulerAngles: SCNVector3
     }
 
-    private let duration: TimeInterval = 2
+    private func duration(for target: Target) -> TimeInterval {
+        switch target {
+        case .swing, .slide, .yardSwing, .yardSlide, .yardSeesaw: 3.2
+        case .animal, .wildlife: 2
+        }
+    }
     private(set) var target: Target?
     private var startedAt: TimeInterval = 0
     private var poses: [Pose] = []
@@ -326,7 +331,7 @@ final class WalkInteraction {
             cancel()
             return .cancelled
         }
-        let progress = max(0, (now - startedAt) / duration)
+        let progress = max(0, (now - startedAt) / duration(for: target))
         guard progress < 1 else {
             cancel()
             return .finished

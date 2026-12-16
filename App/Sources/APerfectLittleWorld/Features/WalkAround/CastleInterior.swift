@@ -619,7 +619,7 @@ struct CastleInteriorBuilder {
         roomFloor(root, descendingAnchor: descendingAnchor)
         roomWalls(root, anchors: anchors)
         if showingCourtyard { courtyardGate(root) }
-        if showingCourtyard && isWalkMode {
+        if (showingCourtyard || showingStable) && isWalkMode {
             box(root, 12, 4, 0.2, 0, 2, 4, portalWallColor).name = "castlePerimeterWall"
         }
         if isTowerRoom { decorateTowerArchitecture(root, dark: dark) }
@@ -815,9 +815,9 @@ struct CastleInteriorBuilder {
     }
 
     private var portalWallColor: String {
-        if room == .dungeon { return "#77757b" }
         if showingCourtyard { return "#b9a784" }
         if showingStable { return "#9d784f" }
+        if room == .dungeon { return "#77757b" }
         if isTowerRoom { return "#c9bba3" }
         return "#e6d5b8"
     }
@@ -1078,7 +1078,7 @@ struct CastleInteriorBuilder {
                horseView.location == .stable {
                 let horse = RoyalCarriageVisual.makeHorse()
                 horse.name = "stableHorse:\(horseView.id)"
-                horse.scale = SCNVector3(2.4, 2.4, 2.4)
+                horse.scale = SCNVector3(3, 3, 3)
                 horse.position = SCNVector3(0, 0, 0.25)
                 stall.addChildNode(horse)
             }

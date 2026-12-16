@@ -32,6 +32,7 @@ struct WalkCastleInteriorScene: NSViewRepresentable {
         view.walkPerspective = walk.effectivePerspective
         view.visitorLook = walk.avatarLook
         view.visitorAppearance = preferences.walkInteractionAppearance
+        view.audio = preferences.audio
         view.apply(snapshot: snapshot, style: style, room: room, showingStable: showingStable,
                    showingCourtyard: showingCourtyard, roomTitle: roomTitle, language: language,
                    commandVersion: walk.commandVersion,
@@ -48,6 +49,7 @@ struct WalkCastleInteriorScene: NSViewRepresentable {
         view.walkPerspective = walk.effectivePerspective
         view.visitorLook = walk.avatarLook
         view.visitorAppearance = preferences.walkInteractionAppearance
+        view.audio = preferences.audio
         view.apply(snapshot: snapshot, style: style, room: room, showingStable: showingStable,
                    showingCourtyard: showingCourtyard, roomTitle: roomTitle, language: language,
                    commandVersion: walk.commandVersion,
@@ -68,7 +70,9 @@ final class WalkCastleInteriorSceneView: SCNView {
     var walkPerspective: WalkPerspective = .firstPerson
     var visitorLook = WalkAvatar.Look(hair: Palette.color("#573b2c"), longHair: false)
     var visitorAppearance = WalkInteractionAppearance(skin: Palette.color("#c98e65"), clothes: Palette.color("#66819e"))
+    var audio: GameAudio?
     private let interiorCamera = WalkInteriorCamera()
+    private let stablePetting = WalkStablePetting()
 
     private var sceneFingerprint: WalkSceneFingerprint?
     private var currentPlace: CastlePlace?
@@ -92,12 +96,13 @@ final class WalkCastleInteriorSceneView: SCNView {
         let focusRequested = lastInputFocusVersion.map { $0 != inputFocusVersion } ?? false
         lastInputFocusVersion = inputFocusVersion
         self.inputEnabled = canWalk
-        if !canWalk { heldKeys.stop(); lookDrag.cancel() }
+        if !canWalk { heldKeys.stop(); lookDrag.cancel(); stablePetting.stop() }
         let place: CastlePlace = showingStable ? .stable : (showingCourtyard ? .courtyard : .room(room))
         let fingerprint = WalkSceneFingerprint.castle(
             snapshot: snapshot, place: place.key, title: roomTitle + "\u{0}" + language.rawValue, style: style)
 
         if fingerprint != sceneFingerprint {
+            stablePetting.stop()
             let firstScene = sceneFingerprint == nil
             let previousYaw = yaw
             let newScene = CastleInteriorBuilder(
@@ -161,7 +166,7 @@ final class WalkCastleInteriorSceneView: SCNView {
         jumpAnimator.update(
             version: jumpVersion,
             inputEnabled: canWalk,
-            canJump: canWalk,
+            canJump: canWalk && !stablePetting.isActive,
             onFrame: { [weak self] in self?.applyCamera() }
         )
         if restoreFocus || (focusRequested && canWalk) { window?.makeFirstResponder(self) }
@@ -193,7 +198,7 @@ final class WalkCastleInteriorSceneView: SCNView {
     }
 
     private func step(_ direction: WalkModeState.Direction, elapsedSeconds: TimeInterval) {
-        guard inputEnabled else { return }
+        guard inputEnabled, !stablePetting.isActive else { return }
         switch direction {
         case .left:
             yaw += .pi / 24
@@ -230,7 +235,7 @@ final class WalkCastleInteriorSceneView: SCNView {
     override var acceptsFirstResponder: Bool { true }
 
     override func keyDown(with event: NSEvent) {
-        guard inputEnabled, event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        guard inputEnabled, !stablePetting.isActive, event.modifierFlags.intersection(.deviceIndependentFlagsMask)
             .isDisjoint(with: [.command, .control, .option]) else {
             super.keyDown(with: event)
             return
@@ -255,12 +260,12 @@ final class WalkCastleInteriorSceneView: SCNView {
     }
 
     override func mouseDown(with event: NSEvent) {
-        guard inputEnabled else { return }
+        guard inputEnabled, !stablePetting.isActive else { return }
         lookDrag.begin(at: convert(event.locationInWindow, from: nil))
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard inputEnabled else { return }
+        guard inputEnabled, !stablePetting.isActive else { return }
         let rotation = lookDrag.move(to: convert(event.locationInWindow, from: nil))
         yaw -= rotation.yaw
         pitch = min(1.45, max(-1.45, pitch + rotation.pitch))
@@ -269,7 +274,7 @@ final class WalkCastleInteriorSceneView: SCNView {
 
     override func mouseUp(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
-        guard inputEnabled else { lookDrag.cancel(); return }
+        guard inputEnabled, !stablePetting.isActive else { lookDrag.cancel(); return }
         let result = lookDrag.end(at: point)
         yaw -= result.rotation.yaw
         pitch = min(1.45, max(-1.45, pitch + result.rotation.pitch))
@@ -282,6 +287,19 @@ final class WalkCastleInteriorSceneView: SCNView {
         }) else { return }
         var node: SCNNode? = hit.node
         while let current = node {
+            if currentPlace == .stable, current.name?.hasPrefix("stableHorse:") == true,
+               let root = scene?.rootNode, let camera = pointOfView {
+                let target = root.convertPosition(hit.worldCoordinates, from: nil)
+                guard hypot(target.x - position.x, target.z - position.z) <= 2.4 else { return }
+                heldKeys.stop()
+                stablePetting.begin(horse: current, camera: camera,
+                                    arm: interiorCamera.armForInteraction(),
+                                    appearance: visitorAppearance) { [weak self] in
+                    self?.applyCamera()
+                }
+                audio?.play(.horse)
+                return
+            }
             if current.name == "bridgeLever:interior", currentPlace == .courtyard {
                 onOpenBridge?()
                 return
@@ -331,6 +349,7 @@ final class WalkCastleInteriorSceneView: SCNView {
 
     func cleanupTransientInput() {
         inputEnabled = false
+        stablePetting.stop()
         heldKeys.stop()
         lookDrag.cancel()
         jumpAnimator.update(version: 0, inputEnabled: false, canJump: false) {}

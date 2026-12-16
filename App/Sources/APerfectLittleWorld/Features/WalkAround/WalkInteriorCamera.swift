@@ -95,6 +95,13 @@ final class WalkInteriorCamera {
         }
     }
 
+    func armForInteraction() -> SCNNode? {
+        guard let avatar, !avatar.isHidden else { return nil }
+        pausedGait.stop()
+        WalkAvatar.stopMovement(on: avatar)
+        return avatar.childNode(withName: "walkAvatarArm:right", recursively: true)
+    }
+
     func withoutAvatar<T>(_ body: () -> T) -> T {
         let hidden = avatar?.isHidden
         avatar?.isHidden = true

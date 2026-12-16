@@ -11,6 +11,7 @@ struct WalkBuildingInterior: View {
     let style: VisualStyle
     @Binding var fieldOfView: Double
     let inputEnabled: Bool
+    let interactionActive: Bool
     let language: Preferences.Language
     @ObservedObject var walk: WalkModeState
     let selectResident: (ID, WalkInteriorSceneContext, @escaping () -> Bool) -> Void
@@ -66,12 +67,13 @@ struct WalkBuildingInterior: View {
             .overlay(alignment: .bottomLeading) {
                 WalkControls(walk: walk, language: language, zoom: $fieldOfView,
                              exit: exitWalk, leaveBuilding: leaveBuilding)
+                    .disabled(interactionActive)
                     .padding(10)
             }
             .overlay(alignment: .topTrailing) {
                 if let craftProduct, workbenchSelected || currentCraft != nil {
                     craftingPanel(for: craftProduct)
-                        .disabled(!inputEnabled)
+                        .disabled(!inputEnabled || interactionActive)
                         .padding(10)
                 }
             }
@@ -356,6 +358,7 @@ final class WalkBuildingSceneView: SCNView {
     private let heldKeys = WalkHeldKeys()
     private var lookDrag = WalkInteriorLookDrag()
     private let interaction = WalkInteraction()
+    private let livestockInteraction = WalkStablePetting()
     private let craftingPresentation = WalkCraftingPresentation()
     private var craftingPresentationAvailable = true
     private var interactionTimer: Timer?
@@ -382,7 +385,10 @@ final class WalkBuildingSceneView: SCNView {
         let focusRequested = lastInputFocusVersion.map { $0 != inputFocusVersion } ?? false
         lastInputFocusVersion = inputFocusVersion
         self.inputEnabled = canWalk
-        if !canWalk { heldKeys.stop(); lookDrag.cancel(); finishInteraction(); finishSchoolBell() }
+        if !canWalk {
+            heldKeys.stop(); lookDrag.cancel(); finishInteraction(); finishSchoolBell()
+            livestockInteraction.stop()
+        }
         if interaction.target != nil && (floor != -1 || !snapshot.isPaused || snapshot.isGameOver) {
             finishInteraction()
         }
@@ -394,6 +400,7 @@ final class WalkBuildingSceneView: SCNView {
             snapshot: snapshot, id: buildingID, isHouse: isHouse, isSchool: isSchool,
             floor: floor, barn: barn, style: style, language: language.rawValue)
         if fingerprint != sceneFingerprint {
+            livestockInteraction.stop()
             let firstScene = sceneFingerprint == nil
             let enteredDifferentBuilding = previousBuildingID != nil && previousBuildingID != buildingID
             if previousFloor != floor || previousBarn != barn ||
@@ -416,6 +423,9 @@ final class WalkBuildingSceneView: SCNView {
                     }
                 } else {
                     WalkInteriorShell.openYardFacade(in: newScene.rootNode)
+                    if isSchool {
+                        WalkSchoolPlayground.addSurroundings(to: newScene, snapshot: snapshot, style: style)
+                    }
                 }
             } else {
                 newScene = WorkplaceInteriorBuilder(snapshot: snapshot, id: buildingID,
@@ -423,6 +433,11 @@ final class WalkBuildingSceneView: SCNView {
                 if snapshot.buildings.contains(where: { $0.id == buildingID && $0.type == .farmAnimals }),
                    !barn {
                     WalkPastureExit.add(to: newScene, style: style, weather: snapshot.season.weather)
+                }
+                if let building = snapshot.buildings.first(where: { $0.id == buildingID }),
+                   building.type == .farmPlants || (building.type == .farmAnimals && !barn) {
+                    WalkFarmSurroundings.add(to: newScene, snapshot: snapshot, style: style,
+                                             field: building.type == .farmPlants)
                 }
             }
             let building = snapshot.buildings.first { $0.id == buildingID }
@@ -526,7 +541,7 @@ final class WalkBuildingSceneView: SCNView {
         jumpAnimator.update(
             version: jumpVersion,
             inputEnabled: inputEnabled,
-            canJump: seat == nil && interaction.target == nil && schoolBellRun == nil,
+            canJump: seat == nil && interaction.target == nil && schoolBellRun == nil && !livestockInteraction.isActive,
             onFrame: { [weak self] in self?.applyJumpFrame() }
         )
         applyCamera()
@@ -541,7 +556,8 @@ final class WalkBuildingSceneView: SCNView {
     }
 
     private func step(_ direction: WalkModeState.Direction, elapsedSeconds: TimeInterval) {
-        guard inputEnabled, !transitionPending, interaction.target == nil, schoolBellRun == nil, seat == nil else { return }
+        guard inputEnabled, !transitionPending, interaction.target == nil, schoolBellRun == nil,
+              !livestockInteraction.isActive, seat == nil else { return }
         switch direction {
         case .left: yaw += .pi / 24
         case .right: yaw -= .pi / 24
@@ -643,6 +659,9 @@ final class WalkBuildingSceneView: SCNView {
                 if abs(to.x + 5) < 0.16, from.z > -2.52, to.z <= -2.52 {
                     return "exit"
                 }
+                if abs(to.x) < 0.42, from.z < 3.3, to.z >= 3.3 {
+                    return "exit"
+                }
             default:
                 if abs(to.x) < 0.42, from.z < 3.5, to.z >= 3.5 {
                     return "exit"
@@ -690,7 +709,9 @@ final class WalkBuildingSceneView: SCNView {
             let portalName = portal.name ?? ""
             let isFarmGate = context.barn == false &&
                 ((portalName == "select:exit" &&
-                  interactionSnapshot?.buildings.first(where: { $0.id == context.buildingID })?.type == .farmAnimals) ||
+                  (interactionSnapshot?.buildings.first(where: { $0.id == context.buildingID })?.type == .farmAnimals ||
+                   (interactionSnapshot?.buildings.first(where: { $0.id == context.buildingID })?.type == .farmPlants &&
+                    abs(door.z - 3.3) < 0.1))) ||
                  portalName == "select:barn:inside")
             let isBarnReturnDoor = context.barn && portalName == "select:barn:outside"
             let isFieldShedDoor = portalName == "select:exit" &&
@@ -782,7 +803,7 @@ final class WalkBuildingSceneView: SCNView {
                 ? [("exit", 0, 3.5, 1, 2), ("barn:outside", 3.5, 3.5, 1, 2)]
                 : [("exit", 0, 3.0, 1, 1.8), ("barn:inside", 3.5, -2.7, 0.8, 1.5)]
         } else if type == .farmPlants {
-            targets = [("exit", -5, -2.3, 0.6, 1)]
+            targets = [("exit", -5, -2.3, 0.6, 1), ("exit", 0, 3.0, 1, 1.8)]
         } else {
             targets = [("exit", 0, 3.5, 1, 2)]
         }
@@ -949,7 +970,7 @@ final class WalkBuildingSceneView: SCNView {
     override var acceptsFirstResponder: Bool { true }
 
     override func keyDown(with event: NSEvent) {
-        guard inputEnabled, interaction.target == nil, schoolBellRun == nil, seat == nil,
+        guard inputEnabled, interaction.target == nil, schoolBellRun == nil, !livestockInteraction.isActive, seat == nil,
               event.modifierFlags.intersection(.deviceIndependentFlagsMask)
             .isDisjoint(with: [.command, .control, .option]) else {
             super.keyDown(with: event)
@@ -974,18 +995,18 @@ final class WalkBuildingSceneView: SCNView {
     }
 
     override func mouseDown(with event: NSEvent) {
-        guard inputEnabled, interaction.target == nil, schoolBellRun == nil else { return }
+        guard inputEnabled, interaction.target == nil, schoolBellRun == nil, !livestockInteraction.isActive else { return }
         lookDrag.begin(at: convert(event.locationInWindow, from: nil))
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard inputEnabled, interaction.target == nil, schoolBellRun == nil, seat == nil else { return }
+        guard inputEnabled, interaction.target == nil, schoolBellRun == nil, !livestockInteraction.isActive, seat == nil else { return }
         look(lookDrag.move(to: convert(event.locationInWindow, from: nil)))
     }
 
     override func mouseUp(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
-        guard inputEnabled, interaction.target == nil, schoolBellRun == nil else { lookDrag.cancel(); return }
+        guard inputEnabled, interaction.target == nil, schoolBellRun == nil, !livestockInteraction.isActive else { lookDrag.cancel(); return }
         let result = lookDrag.end(at: point)
         look(result.rotation)
         guard result.isClick, let root = scene?.rootNode else { return }
@@ -1026,6 +1047,31 @@ final class WalkBuildingSceneView: SCNView {
             return
         }
         if selectResident(for: hit, root: root) { return }
+        if let snapshot = interactionSnapshot, let context = residentContext,
+           let farm = snapshot.buildings.first(where: { $0.id == context.buildingID && $0.type == .farmAnimals }),
+           let type = farm.farmType, let camera = pointOfView {
+            var candidate: SCNNode? = hit.node
+            while let node = candidate, node !== root, node.name != "farmAnimal:\(type.rawValue)" {
+                candidate = node.parent
+            }
+            if let animal = candidate, animal !== root {
+                let point = root.convertPosition(hit.worldCoordinates, from: nil)
+                guard hypot(point.x - position.x, point.z - position.z) <= 2.4 else { return }
+                heldKeys.stop()
+                livestockInteraction.begin(horse: animal, camera: camera,
+                                           arm: interiorCamera.armForInteraction(),
+                                           appearance: visitorAppearance, farmType: type) { [weak self] in
+                    self?.applyCamera()
+                }
+                switch type {
+                case .pigs: audio?.play(.pig)
+                case .sheep: audio?.play(.sheep)
+                case .chickens: audio?.play(.chicken)
+                case .cows, .goats, .grain, .potatoes, .corn: break
+                }
+                return
+            }
+        }
         if let snapshot = interactionSnapshot, let context = residentContext,
            WalkWorkbench.target(for: hit, root: root, visitorPosition: position,
                                 snapshot: snapshot, buildingID: context.buildingID,
@@ -1372,6 +1418,7 @@ final class WalkBuildingSceneView: SCNView {
 
     func cleanupTransientInput() {
         inputEnabled = false
+        livestockInteraction.stop()
         storageDoors.stop()
         heldKeys.stop()
         lookDrag.cancel()

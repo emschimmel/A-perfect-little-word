@@ -8,8 +8,10 @@ running-app verification remains.
 
 Percentages count checklist items, including completed items retained below and
 those previously removed; they measure task count, not effort. Partly
-implemented or unverified items do not count as complete. Walk mode has 55
-remaining items: 45 partly built or awaiting verification, and 10 not started.
+implemented or unverified items do not count as complete. Walk mode has 48
+remaining items: 39 partly built or awaiting verification, and 9 not started.
+The market/inventory denominator was corrected from 12 to 13: its checklist
+contains 13 counted tasks. Walk and overall totals include that correction.
 
 The verified-completion percentage below counts only behavior checked in the
 running app or otherwise accepted by its stated verification criteria. A
@@ -27,14 +29,14 @@ yellow items as built.
 | Walk mode — requirements | 5/7 | 71% |
 | Walk mode — visitor settings | 5/5 | 100% |
 | Walk mode — outdoor movement | 15/15 | 100% |
-| Walk mode — interiors | 1/14 | 7% |
+| Walk mode — interiors | 5/14 | 36% |
 | Walk mode — resident conversations | 4/12 | 33% |
 | Walk mode — instructions | 0/14 | 0% |
-| Walk mode — market and inventory | 6/12 | 50% |
+| Walk mode — market and inventory | 10/13 | 77% |
 | Walk mode — animal/playground interactions | 3/8 | 38% |
 | Walk mode — integration and acceptance | 2/9 | 22% |
-| **Walk mode total** | **41/96** | **43%** |
-| **Overall** | **57/122** | **47%** |
+| **Walk mode total** | **49/97** | **51%** |
+| **Overall** | **65/123** | **53%** |
 
 Largest remaining work: finish supported resident work orders and safe
 interruptions; make indoor navigation reliable (doors, stairs, collision and
@@ -79,7 +81,10 @@ replaced only after the new bundle has been staged and signed.
   carriage, so duplicate-free parking remains open; pause and speed need checks.
 - [ ] 🟡 The stable connects through the courtyard in popup and walk views.
   Snapshot-driven horses/keeper, longer stalls, lamps, floor hay and tack
-  details have focused scene tests; verify visually.
+  details have focused scene tests. A Walk-only front wall closes the missing
+  side; stable horses are larger, and clicking one nearby plays a petting
+  animation and a synthesized horse cue. Check wall, exit, scale, reach, audio
+  and both perspectives in the running app.
 - [ ] 🟡 Cover market trips, road reachability and timing, bridge transitions,
   legacy and new saves, keeper schedule and all castle navigation. Focused
   Queen visit, road-routing, market, legacy-trip and room-graph tests pass;
@@ -504,13 +509,10 @@ another.
   Castle entry now requires reaching the castle side of the open bridge;
   portals require proximity and use the rendered visitor position. Focused
   App checks pass; running-window acceptance remains.
-- [ ] 🟡 Enter the castle only when its bridge is fully open; complete physical
-  crossing instead of the current bank-side shortcut. The user confirms
-  crossing works, but reports that the castle door does nothing afterward.
-- 🟡 The user reports that clicking the castle door after crossing the bridge
-  does nothing. An eye-height click target now covers the entrance while the
-  existing bridge-state and approach checks remain in place. Verify the door
-  from the castle-side approach in the running app.
+- [x] ✅ Enter the castle only when its bridge is fully open; complete physical
+  crossing instead of the current bank-side shortcut. The user confirms crossing
+  and entering through the castle door work, and entry is blocked when the
+  bridge is closed or still opening.
 - [ ] 🟡 Display castle rooms in first person with walls and furniture; keep
   collision and camera position stable during snapshot updates. Interior scene
   fingerprints now avoid rebuilds for clock, pause and route-progress changes;
@@ -559,8 +561,8 @@ another.
   scenes now cut a floor opening and place the descending steps below it.
   Stair arrows were lowered and stair click reach increased to 4 scene units,
   retaining foremost-hit occlusion. The user confirms the lowered arrows and
-  recessed descending stairs look right in houses and school; long-distance
-  and obstructed click cases remain to be checked.
+  recessed descending stairs look right in houses and school. The user also
+  confirms long-distance clicks and obstruction handling in both buildings.
   The illustrative-placement notice in the top-left corner was removed from
   Walk interiors at the user's request; check its absence in the running app.
 - 🟡 Third-person view: the user reports that the perspective control does not
@@ -570,7 +572,7 @@ another.
   The user reports flickering between perspectives in a house. The camera
   sweep now excludes the visitor's own figure and uses separate obstruction
   thresholds to reduce rapid switching; the user confirms a stable picture in
-  a house and the correct indoor appearance. The user reported no indoor
+  all indoor buildings and the correct appearance in a house. The user reported no indoor
   walking animation while paused; the paused-scene gait is now also used
   indoors, and the user confirms that it works in a house. Camera clearance,
   interaction and transitions still need running-app verification.
@@ -587,21 +589,32 @@ another.
   floors and styles: stair targets are clickable from eye height and no longer
   block the landing. The shared first-person portal and wall-header changes
   above also apply to school interiors; verify them in the running app.
-- [ ] 🟡 Enter gathering offices and navigate their available rooms and exits;
+- [x] ✅ Enter gathering offices and navigate their available rooms and exits;
   connected to the existing interior scenes. The exit now aligns with the wall
-  opening. The user suspects the same door and wall defects affect other
-  buildings; the shared first-person portal and wall-header changes apply here
-  too. Verify every supported building type in the running app.
-- [ ] 🟡 Enter workshops and navigate their available rooms and exits;
+  opening. The user confirms entering, navigating and exiting the wood, iron,
+  stone and hunting offices.
+- [x] ✅ Enter workshops and navigate their available rooms and exits;
   connected to the existing interior scenes. The exit now aligns with the wall
-  opening. The shared first-person portal and wall-header changes apply here
-  too; running-window checks remain.
-- [ ] 🟡 Enter plant and animal farms and navigate their available areas;
+  opening. The user confirms entering, navigating and exiting the woodworker,
+  forge and stone masonry.
+- [x] ✅ Enter plant and animal farms and navigate their available areas;
   pasture and barn transitions are connected. The barn exit now aligns with
   its wall opening, and the barn interior now keeps openings for both the
   pasture door and the return-to-map door. Physical thresholds and openings
-  have been added for the barn, pasture gate and field shed; window checks
-  remain.
+  have been added for the barn, pasture gate and field shed. The user confirms
+  all passages for the field, shed, pasture and barn work.
+- 🟡 Farm surroundings: the user requests a fence and pasture-style gate at the
+  field, and no blue void beyond either farm. Walk scenes now add a field
+  fence and gate and seasonal ground beyond the field and pasture. Verify
+  both exits, shed access, scenery, styles and seasons in the running app;
+  the surrounding terrain is not a map-backed village.
+- 🟡 Livestock interaction: clicking a nearby visible animal in the pasture or
+  barn shows presentation-only petting and a head reaction for cows and goats,
+  scratching and a synthesized grunt for pigs, petting and a synthesized bleat
+  for sheep, and feeding and pecking for chickens, without products or
+  simulation effects. The animation also runs while paused and respects the
+  sound setting. Verify each species, both perspectives, reach, occlusion,
+  interruption and sounds in the running app.
 - [ ] 🟡 Enter chicken coops and navigate their available areas and exits;
   the user now reports that the earlier flicker is gone, but doors leading
   outside from all "huisjes" no longer work. Check coop exit and full navigation.
@@ -729,14 +742,16 @@ another.
   requests for a missing carried item and that a chosen work order waits until
   the conversation closes. Invalid quantities are blocked without a gift or
   thank-you; other gift failures remain to verify.
-- [ ] 🟡 Offer three random unused follow-up lines in each conversation,
+- [x] ✅ Offer three random unused follow-up lines in each conversation,
   with paired translated replies or a configured local-model reply (D-620).
   The user confirms selection, matching replies and no repeated choice within
   a conversation, closing after five exchanges or via Bye, and translations
-  including immigrant replies in all languages. Local-model fallback still
-  needs running-app verification.
-- [ ] 🟡 Protect a purchase against a changed or sold-out offer and prevent
-  negative stock, overflow, duplicate items or lost money.
+  including immigrant replies in all languages. The user also confirms
+  fallback to fixed replies when the local model is unavailable.
+- [x] ✅ Protect a purchase against a changed or sold-out offer and prevent
+  negative stock, overflow, duplicate items or lost money. The user confirms
+  sold-out handling in the running app; engine and App checks cover stale
+  offers, atomic failures, overflow and inventory identity.
 - [x] ✅ Connect clicking a reachable stand to its purchase interface; show
   unavailable and closed markets accurately. Hit testing now considers multiple
   scene hits after the user reported a non-clickable stand; live verification
@@ -750,8 +765,9 @@ another.
   thanks the visitor after a successful transfer. The user confirms the
   backpack and gift menu show correct names and quantities and that selecting
   a gift quantity works, including item names in all available languages.
-- [ ] 🟡 Transfer a selected item to the actual recipient; the engine supports
-  residents at home and elsewhere, and the conversation UI is connected.
+- [x] ✅ Transfer a selected item to the actual recipient; the user confirms
+  the selected quantity leaves the backpack and reaches the chosen person's
+  household through both in-person and telephone conversations.
 - [ ] 🟡 Preserve gifted items across arrival home, moves, death, saving and
   loading; focused engine tests cover these cases, while app integration and
   real-save checks remain open. A source audit found that a moved seller with a
@@ -764,8 +780,11 @@ another.
   Save-failure and running-window checks remain open. Purchase events and world
   saves use separate SQLite transactions, so crash-time event consistency
   remains unresolved.
-- [ ] ⬜ Verify all item types, multiple markets, empty backpacks, repeat clicks,
-  seller departure and save/reload.
+- [x] ✅ Verify all item types, multiple markets, empty backpacks, repeat clicks,
+  seller departure and save/reload. The user confirms all goods available in
+  the current game, multiple markets, repeat purchases after emptying the
+  backpack and safe rejection when a seller leaves; backpack persistence was
+  already confirmed. Engine tests also cover every named item kind.
 
 #### 8. Animal and playground interactions
 
@@ -780,10 +799,13 @@ another.
   silently changing simulation routes or positions. The user confirms pause
   and visible escape for both; unchanged simulation positions remain to check.
 - [ ] 🟡 Select each reachable playground object and show the visitor interacting
-  with that specific object for roughly two seconds. Hands and sleeves reflect
-  the visitor's selected skin and clothing colours. Schoolyard and house-garden
-  swing/slide and the schoolyard seesaw are connected; the user could not
-  reach the playgrounds because of the door bug, so window checks remain.
+  with that specific object for at least three seconds. Hands and sleeves reflect
+  the visitor's selected skin and clothing colours. The user reports that
+  interactions end almost immediately; the indoor input lock no longer cancels
+  its own interaction and playground animations now last 3.2 seconds. A fence
+  and extended ground replace the schoolyard's open blue edge, without a village
+  view. All five devices, both perspectives and the surroundings still need
+  running-app verification.
 - [ ] 🟡 Restore the correct clock and input state after completion,
   cancellation, game switch or game over; prevent overlapping interactions.
   Connected with generation-aware restoration; window checks remain.
