@@ -619,10 +619,25 @@ struct CastleInteriorBuilder {
         roomFloor(root, descendingAnchor: descendingAnchor)
         roomWalls(root, anchors: anchors)
         if showingCourtyard { courtyardGate(root) }
-        if (showingCourtyard || showingStable) && isWalkMode {
+        if isWalkMode && (place == .courtyard || place == .stable ||
+                          place == .room(.kitchen) || place == .room(.diningHall) ||
+                          place == .room(.throneRoom) || isTowerRoom) {
             box(root, 12, 4, 0.2, 0, 2, 4, portalWallColor).name = "castlePerimeterWall"
         }
         if isTowerRoom { decorateTowerArchitecture(root, dark: dark) }
+        if isWalkMode && isTowerRoom {
+            let ceiling = SCNCylinder(radius: 5.7, height: 0.18)
+            ceiling.radialSegmentCount = 8
+            ceiling.firstMaterial?.diffuse.contents = Palette.color(portalWallColor)
+            let node = SCNNode(geometry: ceiling)
+            node.name = "towerCeiling"
+            node.position = SCNVector3(0, 4.09, 0)
+            node.scale = SCNVector3(1.5, 1, 1)
+            root.addChildNode(node)
+        }
+        if isWalkMode && [.room(.kitchen), .room(.diningHall), .room(.throneRoom)].contains(place) {
+            box(root, 12, 0.18, 8, 0, 4.09, 0, portalWallColor).name = "castleCeiling"
+        }
         if room != .balcony && room != .dungeon && !showingStable && !showingCourtyard {
             if isTowerRoom {
                 let rug = SCNNode(geometry: SCNCylinder(radius: 2.5, height: 0.04))
@@ -823,26 +838,27 @@ struct CastleInteriorBuilder {
     }
 
     private func roomFloor(_ root: SCNNode, descendingAnchor: CastlePortalAnchor?) {
+        let front: Float = isWalkMode && place == .room(.balcony) ? 1.7 : 4
         func floor(_ minX: Float, _ maxX: Float, _ minZ: Float, _ maxZ: Float) {
             guard maxX > minX, maxZ > minZ else { return }
             box(root, CGFloat(maxX - minX), 0.3, CGFloat(maxZ - minZ),
                 (minX + maxX) / 2, -0.15, (minZ + maxZ) / 2, "#aa8560")
         }
         guard let anchor = descendingAnchor else {
-            floor(-6, 6, -4, 4)
+            floor(-6, 6, -4, front)
             return
         }
         switch anchor.wall {
         case .left:
-            floor(-4.55, 6, -4, 4)
+            floor(-4.55, 6, -4, front)
             floor(-6, -4.55, -4, anchor.z - 0.7)
-            floor(-6, -4.55, anchor.z + 0.7, 4)
+            floor(-6, -4.55, anchor.z + 0.7, front)
         case .right:
-            floor(-6, 4.55, -4, 4)
+            floor(-6, 4.55, -4, front)
             floor(4.55, 6, -4, anchor.z - 0.7)
-            floor(4.55, 6, anchor.z + 0.7, 4)
+            floor(4.55, 6, anchor.z + 0.7, front)
         case .back:
-            floor(-6, 6, -2.55, 4)
+            floor(-6, 6, -2.55, front)
             floor(-6, anchor.x - 0.7, -4, -2.55)
             floor(anchor.x + 0.7, 6, -4, -2.55)
         }
@@ -871,7 +887,9 @@ struct CastleInteriorBuilder {
     }
 
     private func roomWalls(_ root: SCNNode, anchors: [CastlePortalAnchor]) {
-        for wall: CastlePortalAnchor.Wall in [.back, .left, .right] {
+        let walls: [CastlePortalAnchor.Wall] = isWalkMode && place == .room(.balcony)
+            ? [.back] : [.back, .left, .right]
+        for wall in walls {
             let horizontal = wall == .back
             let limit: Float = horizontal ? 6 : 4
             var openings = anchors.filter { $0.wall == wall }
@@ -1322,8 +1340,11 @@ struct CastleInteriorBuilder {
                 box(root, 0.14, 1.2, 0.18, x, 0.6, 1.7, "#e6d3ac")
             }
             for x: Float in [-5.85, 5.85] {
-                box(root, 0.28, 0.25, 3.4, x, 1.2, 0, "#d5bc8e")
-                for z: Float in [-1.2, -0.2, 0.8] {
+                let railLength: CGFloat = isWalkMode ? 5.7 : 3.4
+                let railCenter: Float = isWalkMode ? -1.15 : 0
+                box(root, 0.28, 0.25, railLength, x, 1.2, railCenter, "#d5bc8e").name = "balconySideRail"
+                let posts: [Float] = isWalkMode ? [-3.6, -2.6, -1.6, -0.6, 0.4, 1.4] : [-1.2, -0.2, 0.8]
+                for z in posts {
                     box(root, 0.18, 1.2, 0.14, x, 0.6, z, "#e6d3ac")
                 }
             }
@@ -1524,7 +1545,7 @@ struct CastleInteriorBuilder {
             (Float(Double(point.x) - midX) * scale, 5.3 + Float(Double(point.y) - midY) * scale)
         }
         let village = SCNNode(); village.name = "balconyVillage"; root.addChildNode(village)
-        box(village, 11, 0.15, 5.4, 0, -1.85, 5.3,
+        box(village, 11, 0.15, isWalkMode ? 6.3 : 5.4, 0, -1.85, isWalkMode ? 4.85 : 5.3,
             snapshot.season.hasSnowCover ? "#e5f0f3" : (dark ? "#405d46" : "#91c77d"))
         @discardableResult
         func miniBox(_ parent: SCNNode, _ w: CGFloat, _ h: CGFloat, _ d: CGFloat,

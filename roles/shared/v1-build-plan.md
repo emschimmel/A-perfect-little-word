@@ -12,6 +12,8 @@ implemented or unverified items do not count as complete. Walk mode has 48
 remaining items: 39 partly built or awaiting verification, and 9 not started.
 The market/inventory denominator was corrected from 12 to 13: its checklist
 contains 13 counted tasks. Walk and overall totals include that correction.
+The confirmed basic instruction flow is now counted separately from its
+remaining interruption and persistence work.
 
 The verified-completion percentage below counts only behavior checked in the
 running app or otherwise accepted by its stated verification criteria. A
@@ -31,12 +33,12 @@ yellow items as built.
 | Walk mode — outdoor movement | 15/15 | 100% |
 | Walk mode — interiors | 5/14 | 36% |
 | Walk mode — resident conversations | 4/12 | 33% |
-| Walk mode — instructions | 0/14 | 0% |
+| Walk mode — instructions | 1/15 | 7% |
 | Walk mode — market and inventory | 10/13 | 77% |
 | Walk mode — animal/playground interactions | 3/8 | 38% |
 | Walk mode — integration and acceptance | 2/9 | 22% |
-| **Walk mode total** | **49/97** | **51%** |
-| **Overall** | **65/123** | **53%** |
+| **Walk mode total** | **50/98** | **51%** |
+| **Overall** | **66/124** | **53%** |
 
 Largest remaining work: finish supported resident work orders and safe
 interruptions; make indoor navigation reliable (doors, stairs, collision and
@@ -225,6 +227,14 @@ Main building:
   parked away from the entry. The popup keeps its overview cutaway. Build and
   click/clearance checks in the running window remain; the courtyard stays
   open to the sky unless a roof is explicitly requested.
+- 🟡 The user reports a missing wall in the castle kitchen, dining hall and
+  throne room. Their Walk scenes now include the front wall; the popup cutaway
+  is unchanged. Walk-only ceilings have also been added to the three rooms.
+  Check all three rooms, ceilings and doors in the running app.
+- 🟡 The user reports a missing wall and ceiling in the treasury and bedroom
+  towers. Their Walk scenes now have a front wall and an eight-sided stone
+  ceiling; the popup remains open for its overview. Check their appearance and
+  stair access in the running app.
 - 🟡 Show descending stairs to the dungeon and from each tower room to the
   throne room, with floor openings; give the bedroom and treasury tower-style
   stone architecture and windows. Inspect appearance and traversal in the app.
@@ -240,7 +250,10 @@ Main building:
 - 🟡 Balcony: the user wants the downstairs stairs at the side of the balcony
   and the village view looks displaced instead of forming one whole with the
   balcony. Facade, towers, railings, windows, banners and a simplified
-  snapshot-based vista exist; moving villagers remain open.
+  snapshot-based vista exist; moving villagers remain open. In Walk mode,
+  side walls are replaced by railings and the floor and vista meet at the
+  front rail. Check the view, side rails and navigation in the running app;
+  the vista is a simplified representation, not the live map.
 - 🟡 Kitchen: added cooking pots and hanging utensils alongside the existing
   furnishings. The three illustrative cooks move their arms with utensils based
   on game time; check whether the kitchen is furnished enough in the app.
@@ -618,23 +631,20 @@ another.
   movement through the pasture exit, barn-to-pasture and pasture-to-barn
   thresholds, and barn exit. It checks callbacks, repeat-exit suppression and
   collision with the barn wall away from the door. A barn-door lintel no longer
-  blocks entry from the pasture; confirm this correction in the running app.
+  blocks entry from the pasture; the user confirms the farm changes.
   Actual mouse-event delivery, castle entry dispatch and other farm/workplace
   traversal routes remain to be covered.
-- 🟡 Farm surroundings: the user requests a fence and pasture-style gate at the
-  field, and no blue void beyond either farm. Walk scenes now add a field
-  fence and gate and seasonal ground beyond the field and pasture. A detached
-  gate sign no longer blocks the visitor, and field crops are passable; a
-  temporary movement probe reached the field exit. Verify
-  both exits, shed access, scenery, styles and seasons in the running app;
-  the surrounding terrain is not a map-backed village.
-- 🟡 Livestock interaction: clicking a nearby visible animal in the pasture or
+- ✅ Farm surroundings: the field fence and gate, ground beyond the field and
+  pasture, and passage corrections are confirmed by the user. A temporary
+  movement probe reached the field exit; automated coverage of that route
+  remains open. The surrounding terrain is not a map-backed village.
+- ✅ Livestock interaction: clicking a nearby visible animal in the pasture or
   barn shows presentation-only petting and a head reaction for cows and goats,
   scratching and a synthesized grunt for pigs, petting and a synthesized bleat
   for sheep, and feeding and pecking for chickens, without products or
   simulation effects. The animation also runs while paused and respects the
-  sound setting. Verify each species, both perspectives, reach, occlusion,
-  interruption and sounds in the running app.
+  sound setting. The user confirms the farm changes; focused automated
+  regression coverage for these interactions remains open.
 - [ ] 🟡 Enter chicken coops and navigate their available areas and exits;
   the user now reports that the earlier flicker is gone, but doors leading
   outside from all "huisjes" no longer work. Check coop exit and full navigation.
@@ -707,11 +717,17 @@ another.
 
 #### 6. Resident instructions and their consequences
 
-- [ ] 🟡 The conversation applies go-home and gathering, craft, farm, market,
-  construction and school orders after closing. The engine exposes available
-  places and skills, stages interruptions, replans displaced residents, and
-  reports material shortage or immediate death (D-531/D-586–D-594). Verify
-  interaction, slot contention, cutoff and persistence in the running app.
+- [x] ✅ The user confirms residents carry out instructions after a conversation
+  closes, including attending a lesson, going home and work. App tests check
+  that selected school, gathering and go-home orders are passed to the host
+  once after dismissal; these tests use a stub host, not the live engine.
+- [ ] 🟡 The engine exposes available places and skills, stages interruptions,
+  replans displaced residents, and reports material shortage or immediate
+  death (D-531/D-586–D-594). Slot contention, cutoff and persistence remain
+  open. A focused GameCore run found failures in both
+  `ResidentWorkInstructionTests` and `VisitorOrderTests`, including capacity,
+  craft reservations and timing; investigate whether tests or engine need
+  correction before treating these scenarios as verified.
 - [ ] 🟡 Preserve earned goods, income, skill attribution and reservations
   through supported interruptions, including travel and return after a move.
   Ordinary and divine crafting use their respective D-579/D-596 settlements.

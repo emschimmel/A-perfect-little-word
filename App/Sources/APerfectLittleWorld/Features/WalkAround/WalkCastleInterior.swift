@@ -139,8 +139,8 @@ final class WalkCastleInteriorSceneView: SCNView {
                 // Snapshot refreshes within the same room retain the visitor.
                 yaw = previousYaw
             } else {
-                position = place == .courtyard
-                    ? SCNVector3(0, 1.58, -2.95) : SCNVector3(0, 1.58, 2.45)
+                position = place == .courtyard ? SCNVector3(0, 1.58, -2.95) :
+                    (place == .room(.balcony) ? SCNVector3(0, 1.58, 0.7) : SCNVector3(0, 1.58, 2.45))
                 yaw = place == .courtyard ? .pi : 0
                 pitch = 0
             }
