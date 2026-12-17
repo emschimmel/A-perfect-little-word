@@ -1195,6 +1195,19 @@ struct ContentView: View {
                                 cancelWalkGathering()
                             }
                         }
+                        if case .crafting = snapshot.visitorAction {
+                            Button(mapText("Opgeslagen maakactie stoppen",
+                                           "Stop saved crafting")) {
+                                switch controller.stopVisitorCrafting(expectedGeneration: controller.gameGeneration) {
+                                case .success:
+                                    visitorActionBusyNotice = false
+                                    walk.requestInputFocus()
+                                case .failure(let failure):
+                                    walk.showNotice(mapText("Ambachtelijke actie stoppen is mislukt: \(failure).",
+                                                            "Could not stop crafting: \(failure)."))
+                                }
+                            }
+                        }
                     }
                     .padding(10)
                     .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
@@ -1303,6 +1316,15 @@ struct ContentView: View {
                     controller.setSpeed(1)
                     walkGeneration = controller.gameGeneration
                     walk.isActive = true
+                    if case .crafting(let action) = controller.snapshot.visitorAction {
+                        if controller.snapshot.buildings.contains(where: {
+                            $0.id == action.buildingID && $0.type == action.product.buildingType
+                        }) {
+                            walk.enterBuilding(action.buildingID)
+                        } else {
+                            visitorActionBusyNotice = true
+                        }
+                    }
                 }
                 .disabled(snapshot.isGameOver)
                 mapButton("rotate.left", mapText("Draai linksom (10% van een ronde)", "Rotate counterclockwise (10% of a turn)")) {

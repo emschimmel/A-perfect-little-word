@@ -57,7 +57,10 @@ tracked in `../shared/v1-build-plan.md`.
   Saving an active crafting action preserves its selected product and accrued
   work, including the starting building/castle levels. The app does not reopen
   Walk mode after load; the action resumes when the player enters Walk mode
-  again at its saved context (D-574/D-577).
+  again at its saved context (D-574/D-577). A saved craft reopens its workshop
+  with the visitor near the workbench and its stop control available. If the
+  workshop is no longer available, the action-busy notice offers a stop
+  control that uses the normal partial-work settlement and reports failures.
 
 ## Conversations and resident instructions
 

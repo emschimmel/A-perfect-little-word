@@ -139,6 +139,18 @@ replaced only after the new bundle has been staged and signed.
 
 ## Front-end Bugs and progress
 
+- ⚠️ User reports an app crash during visitor crafting in the stone workshop.
+  The macOS report records SIGBUS/invalid memory access at 19:13 on 17 December;
+  the log extraction omitted stack frames, so the responsible component and
+  cause are not established. Existing crafting presentation checks pass but
+  do not reproduce the crash. Investigation and a fix remain open.
+- 🟡 After a crash, a saved craft could leave the visitor outdoors with an
+  inaccessible active action. Entering Walk now reopens the saved workshop at
+  its workbench and resumes the action; the busy notice also offers normal
+  settlement if the workshop is unavailable. Focused crafting clock and
+  presentation checks pass, and a temporary stone-workshop presentation probe
+  passed. The reported save and real-window recovery still need verification.
+
 ### Centralized localization
 
 - 🟡 Verify all seven languages in the running app. Each `.lproj` has the

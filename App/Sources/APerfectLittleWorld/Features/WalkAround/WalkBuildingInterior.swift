@@ -475,7 +475,17 @@ final class WalkBuildingSceneView: SCNView {
             camera.camera?.usesOrthographicProjection = false
             camera.camera?.zNear = 0.03
             camera.camera?.zFar = 100
-            if enteredDifferentBuilding {
+            if firstScene, case .crafting(let action) = snapshot.visitorAction,
+               action.buildingID == buildingID,
+               let bench = newScene.rootNode.childNode(withName: "workbench", recursively: false),
+               let bounds = bench.geometry?.boundingBox {
+                let point = bench.convertPosition(
+                    SCNVector3((bounds.min.x + bounds.max.x) / 2, 0, bounds.max.z + 0.4),
+                    to: newScene.rootNode)
+                position = SCNVector3(point.x, 1.58, point.z)
+                yaw = 0
+                pitch = 0
+            } else if enteredDifferentBuilding {
                 // A reused SceneKit view belongs to a different physical
                 // entrance now; do not carry the previous building's room
                 // coordinates into this one.
