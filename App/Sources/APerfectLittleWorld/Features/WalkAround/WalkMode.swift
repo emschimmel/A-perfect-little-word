@@ -13,6 +13,20 @@ enum WalkFeatureAvailability {
     static let jump = true
 }
 
+enum WalkInputFocus {
+    static func afterAttachment<View: NSView>(_ view: View, enabled: @escaping (View) -> Bool) {
+        guard let window = view.window else { return }
+        DispatchQueue.main.async { [weak view, weak window] in
+            guard let view, let window, view.window === window,
+                  view.acceptsFirstResponder, !view.isHiddenOrHasHiddenAncestor,
+                  enabled(view) else { return }
+            if !window.makeFirstResponder(view) {
+                NSLog("Walk input: could not focus the attached scene view")
+            }
+        }
+    }
+}
+
 extension Notification.Name {
     /// Posted with the `UserDefaults` instance as object when the walk perspective changes.
     static let walkPerspectiveChanged = Notification.Name("walkPerspectiveChanged")

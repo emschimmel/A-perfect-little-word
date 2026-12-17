@@ -378,6 +378,11 @@ final class WalkBuildingSceneView: SCNView {
     private var seat: (name: String, x: CGFloat, z: CGFloat, yaw: CGFloat, pitch: CGFloat)?
     private let roomDoorOpenAngle = CGFloat(145) * .pi / 180
 
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        WalkInputFocus.afterAttachment(self) { $0.inputEnabled && $0.scene != nil }
+    }
+
     func apply(snapshot: WorldSnapshot, buildingID: ID, isHouse: Bool, isSchool: Bool,
                floor: Int, barn: Bool, style: VisualStyle, fieldOfView: Double,
                inputEnabled: Bool, language: Preferences.Language, craftingPresentationAvailable: Bool = true,

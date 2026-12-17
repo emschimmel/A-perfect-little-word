@@ -52,6 +52,21 @@ Status: ✅ complete and verified; 🟡 partly built or awaiting verification;
 ⬜ open; ⚠️ blocked. A build or focused test does not count as
 running-window acceptance.
 
+- 🟡 Performance: a sample of the running game showed the main thread waiting
+  for a SceneKit transaction while the map renderer was drawing. Paused map
+  frames no longer update motion, and the outdoor map stops rendering and
+  rebuilding while an interior is visible; it refreshes when revealed again.
+  Route projections and motion baselines are calculated once per snapshot
+  rather than on every frame; hidden transitions invalidate queued motion.
+  Focused movement checks and a temporary paused/resumed frame probe pass.
+  The measured impact and remaining stutter, including while unpaused, still
+  require verification in the rebuilt running app.
+
+- 🟡 Walk interior keyboard focus: building, castle and market scenes now request
+  focus after attachment to the window, only while input is enabled. A temporary
+  window probe checked focus, an arrow-key event, and disabled/detached views;
+  verify entry and popup interactions in the running app.
+
 - 🟡 Seasonal visual surprises: the outdoor map and Walk view now show spring
   wildflowers around trees and drifting autumn leaves. Moving residents leave
   temporary footprints near snowy roads, and rain/storm creates temporary

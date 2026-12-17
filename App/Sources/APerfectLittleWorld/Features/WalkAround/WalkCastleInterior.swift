@@ -87,6 +87,11 @@ final class WalkCastleInteriorSceneView: SCNView {
     private let heldKeys = WalkHeldKeys()
     private var lookDrag = WalkInteriorLookDrag()
 
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        WalkInputFocus.afterAttachment(self) { $0.inputEnabled && $0.scene != nil }
+    }
+
     func apply(snapshot: WorldSnapshot, style: VisualStyle, room: CastleRoom, showingStable: Bool = false,
                showingCourtyard: Bool = false, roomTitle: String, language: Preferences.Language = .en,
                commandVersion: Int, command: WalkModeState.Direction, jumpVersion: Int, fieldOfView: Double,

@@ -80,7 +80,7 @@ struct MapScene: NSViewRepresentable {
     func makeNSView(context: Context) -> MapSceneView {
         let view = MapSceneView()
         view.allowsCameraControl = false
-        view.isPlaying = true
+        view.isPlaying = false
         view.antialiasingMode = .multisampling4X
         view.audio = preferences.audio
         view.onSelect = { selection = $0 }
@@ -113,6 +113,7 @@ struct MapScene: NSViewRepresentable {
         view.ignorePreviousPanCommand(panCommand)
         view.follow(id: followWorkerID, snapshot: snapshot)
         view.setQueenFollow(followQueen, snapshot: snapshot)
+        view.isPlaying = !interiorVisible
         return view
     }
 
@@ -137,6 +138,8 @@ struct MapScene: NSViewRepresentable {
         view.onGatheringUnavailable = onGatheringUnavailable
         view.onGatheringWalkedAway = onGatheringWalkedAway
         view.cancelStaleGathering = cancelStaleGathering
+        if interiorVisible != view.isHidden { view.invalidatePendingMotion() }
+        if interiorVisible { view.isPlaying = false }
         view.isHidden = interiorVisible
         view.walkAppearance = walkAppearance
         view.setWalkInputEnabled(walkInteractionAllowed)
@@ -144,15 +147,19 @@ struct MapScene: NSViewRepresentable {
             view.finishWalkInteraction()
             view.finishWalkGathering()
         }
-        view.update(snapshot: snapshot, style: style,
-                    telephoneBoothPositions: telephoneBoothPositions,
-                    telephoneResidentID: telephoneResidentID)
+        // Catch up to the latest snapshot when the outdoor map becomes visible.
+        if !interiorVisible || view.scene == nil {
+            view.update(snapshot: snapshot, style: style,
+                        telephoneBoothPositions: telephoneBoothPositions,
+                        telephoneResidentID: telephoneResidentID)
+        }
         view.validateWalkGathering()
         view.applyWalk(walk, snapshot: snapshot, fieldOfView: walkFieldOfView)
         view.applyCamera(zoom: zoom, rotation: rotation, lowAngle: lowAngle, resetVersion: resetVersion)
         view.applyPanCommand(panCommand)
         view.follow(id: followWorkerID, snapshot: snapshot)
         view.setQueenFollow(followQueen, snapshot: snapshot)
+        if !interiorVisible && !view.isPlaying { view.isPlaying = true }
     }
 
     static func dismantleNSView(_ view: MapSceneView, coordinator: ()) {
@@ -230,6 +237,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         var prefersSidewalk = false
         var sidewalkRoads: Set<GridPoint> = []
         var sidewalkFixtures: Set<SidewalkLocation> = []
+        var projectedRoute: [WorkerRouteInterpolator.Position] = []
         var chickenID: ID? = nil
         var chickenLeaderID: ID? = nil
         var chickenRank: Int = 0
@@ -284,6 +292,8 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     private let motionLock = NSLock()
     private var motionGeneration = 0
     private var motionUpdatePending = false
+    private var motionPaused = false
+    private var motionNeedsBaseline = false
     private var mouseStart: NSPoint?
     private var lastMouse: NSPoint?
     private var dragged = false
@@ -477,7 +487,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             chickenOffsets[bird.id] = ((Double(index % columns) - Double(columns - 1) / 2) * 0.32,
                                        (Double(index / columns) - Double(rows - 1) / 2) * 0.32)
         }
-        let newMotions = Dictionary(uniqueKeysWithValues: snapshot.workers.compactMap { worker in
+        let unprojectedMotions = Dictionary(uniqueKeysWithValues: snapshot.workers.compactMap { worker in
             guard let position = worker.position, !worker.isDead else { return nil }
             return ("workerID:\(worker.id)", RouteMotion(position: position, route: worker.route,
                 progress: worker.routeProgress, stepMinutes: worker.routeStepMinutes,
@@ -497,6 +507,17 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                 chickenOffsetX: chickenOffsets[animal.id]?.0 ?? 0,
                 chickenOffsetZ: chickenOffsets[animal.id]?.1 ?? 0))
         } + queenMotion + carriageMotion)
+        // Routes and sidewalk fixtures are fixed for this snapshot. Projecting
+        // them every rendered frame repeats the same allocations and searches.
+        let newMotions = unprojectedMotions.mapValues { motion in
+            var motion = motion
+            let route = motion.route.isEmpty ? [motion.position] : motion.route
+            motion.projectedRoute = motion.prefersSidewalk
+                ? PedestrianRouteProjection.positions(route: route, roads: motion.sidewalkRoads,
+                                                       fixtures: motion.sidewalkFixtures)
+                : route.map { .init(x: Double($0.x), y: Double($0.y)) }
+            return motion
+        }
         walkingGaits = walkingGaits.filter { newMotions[$0.key] != nil }
         footprintDistance = footprintDistance.filter { newMotions[$0.key] != nil }
         puddleStomps = puddleStomps.filter { newMotions[$0.key] != nil && childNames.contains($0.key) }
@@ -539,6 +560,8 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         delegate = self
         motionLock.lock()
         motions = newMotions
+        motionPaused = snapshot.isPaused
+        motionNeedsBaseline = true
         motionGeneration += 1
         motionLock.unlock()
         updatePositions(newMotions, at: 0)
@@ -553,6 +576,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         TelephonePhonePresentation.animate(pose, at: ProcessInfo.processInfo.systemUptime)
         let timer = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] timer in
             guard let pose = self?.telephonePose else { timer.invalidate(); return }
+            guard self?.isHidden == false else { return }
             SCNTransaction.begin()
             SCNTransaction.disableActions = true
             TelephonePhonePresentation.animate(pose, at: ProcessInfo.processInfo.systemUptime)
@@ -569,13 +593,26 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         telephonePose = nil
     }
 
+    func invalidatePendingMotion() {
+        motionLock.lock()
+        motionGeneration += 1
+        motionLock.unlock()
+    }
+
     func renderer(_ renderer: SCNSceneRenderer, updateAtTime time: TimeInterval) {
         guard time.isFinite else { return }
         motionLock.lock()
-        motions = motions.mapValues { motion in
-            var motion = motion
-            if motion.baselineTime == nil { motion.baselineTime = time }
-            return motion
+        guard !motionPaused else {
+            motionLock.unlock()
+            return
+        }
+        if motionNeedsBaseline {
+            motions = motions.mapValues { motion in
+                var motion = motion
+                if motion.baselineTime == nil { motion.baselineTime = time }
+                return motion
+            }
+            motionNeedsBaseline = false
         }
         let currentMotions = motions
         let generation = motionGeneration
@@ -596,9 +633,9 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             guard let self else { return }
             self.motionLock.lock()
             self.motionUpdatePending = false
-            let isCurrent = self.motionGeneration == generation
+            let isCurrent = self.motionGeneration == generation && !self.motionPaused
             self.motionLock.unlock()
-            guard isCurrent else { return }
+            guard isCurrent, !self.isHidden else { return }
             self.updatePositions(currentMotions, at: time)
         }
     }
@@ -622,13 +659,8 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         var chickens: [(String, RouteMotion, WorkerRouteInterpolator.Sample)] = []
         for (name, motion) in motions {
             guard let node = root.childNode(withName: name, recursively: false) else { continue }
-            let route = motion.route.isEmpty ? [motion.position] : motion.route
-            let routePositions = motion.prefersSidewalk
-                ? PedestrianRouteProjection.positions(route: route, roads: motion.sidewalkRoads,
-                                                       fixtures: motion.sidewalkFixtures)
-                : route.map { .init(x: Double($0.x), y: Double($0.y)) }
             guard let sample = WorkerRouteInterpolator.sample(
-                positions: routePositions,
+                positions: motion.projectedRoute,
                 progress: motion.progress,
                 stepMinutes: motion.stepMinutes,
                 elapsedRealSeconds: motion.baselineTime.map { max(0, time - $0) } ?? 0,

@@ -131,6 +131,11 @@ private final class WalkMarketSceneView: SCNView {
     private let heldKeys = WalkHeldKeys()
     private var lookDrag = WalkInteriorLookDrag()
 
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        WalkInputFocus.afterAttachment(self) { $0.inputEnabled && $0.scene != nil }
+    }
+
     func apply(snapshot: WorldSnapshot, marketID: ID, style: VisualStyle, fieldOfView: Double,
                commandVersion: Int, jumpVersion: Int, command: WalkModeState.Direction,
                inputEnabled: Bool, inputFocusVersion: Int = 0) {
