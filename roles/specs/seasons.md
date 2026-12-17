@@ -73,6 +73,19 @@ are visual gear, not items that are bought, assigned or consumed (D-390).
 Per D-390 all these activities are cosmetic; views must not create simulated
 participants or affect their positions, schedules or events.
 
+## Seasonal surprises
+
+The user requests visual-only details initially. The map and its outdoor Walk
+view add spring wildflowers around trees and drifting autumn leaves. Moving
+residents leave short-lived visual footprints near snowy roads; rain and storms
+create temporary puddles on roads. Both fade after approximately five real
+seconds while the scene runs and pause with it. Snow cover already remains
+throughout winter under D-390, including after snowfall ends; no accumulation
+or melting simulation has been added. Traces are transient, not saved, and
+disappear when their scene is destroyed. Flowers and leaves are not gatherable.
+These details do not change simulation state, stock, events or movement.
+Running-app appearance and interaction checks remain open.
+
 ## Data types
 
 The current data types are in

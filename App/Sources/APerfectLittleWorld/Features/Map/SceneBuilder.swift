@@ -2,6 +2,12 @@ import AppKit
 import SceneKit
 import GameCore
 
+enum SeasonalScenery {
+    static func isDecoration(_ node: SCNNode) -> Bool {
+        ["weatherFootprint", "weatherPuddle", "springWildflower", "autumnWindLeaf"].contains(node.name ?? "")
+    }
+}
+
 struct SceneBuilder {
     let snapshot: WorldSnapshot
     let style: VisualStyle
@@ -1938,6 +1944,35 @@ struct SceneBuilder {
                 leaf.position = SCNVector3(x + cos(angle) * distance, 0.045, z + sin(angle) * distance)
                 leaf.eulerAngles.y = CGFloat(angle)
                 root.addChildNode(leaf)
+            }
+            let wind = SCNNode()
+            wind.name = "autumnWindLeaves"
+            root.addChildNode(wind)
+            for i in 0..<3 {
+                let leaf = SCNNode(geometry: SCNSphere(radius: 0.055))
+                leaf.name = "autumnWindLeaf"
+                leaf.geometry?.firstMaterial?.diffuse.contents = Palette.foliage(snapshot.season, index: index + i)
+                leaf.scale = SCNVector3(1.5, 0.14, 0.7)
+                leaf.position = SCNVector3(x - 0.7 + Float(i) * 0.25, 0.35 + Float(i) * 0.28, z + 0.5)
+                wind.addChildNode(leaf)
+                let drift = SCNAction.sequence([
+                    .moveBy(x: 0.7, y: 0.18, z: 0.15, duration: 1.8),
+                    .moveBy(x: -0.7, y: -0.18, z: -0.15, duration: 1.8)
+                ])
+                leaf.runAction(.repeatForever(drift), forKey: "autumnLeafDrift")
+            }
+        }
+        if snapshot.season.season == .spring {
+            let colors = ["#f3d16f", "#e98faa", "#ece5f2"]
+            for i in 0..<6 {
+                let angle = Float(i) * 2.399 + Float(index) * 0.37
+                let distance = 0.65 + Float(i % 2) * 0.18
+                let flower = SCNNode(geometry: SCNSphere(radius: 0.055))
+                flower.name = "springWildflower"
+                flower.geometry?.firstMaterial?.diffuse.contents = Palette.color(colors[i % colors.count])
+                flower.scale = SCNVector3(1, 0.55, 1)
+                flower.position = SCNVector3(x + cos(angle) * distance, 0.045, z + sin(angle) * distance)
+                root.addChildNode(flower)
             }
         }
     }

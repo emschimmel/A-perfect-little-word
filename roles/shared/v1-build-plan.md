@@ -52,6 +52,14 @@ Status: ✅ complete and verified; 🟡 partly built or awaiting verification;
 ⬜ open; ⚠️ blocked. A build or focused test does not count as
 running-window acceptance.
 
+- 🟡 Seasonal visual surprises: the outdoor map and Walk view now show spring
+  wildflowers around trees and drifting autumn leaves. Moving residents leave
+  temporary footprints near snowy roads, and rain/storm creates temporary
+  puddles on roads. Winter snow cover already persists throughout winter; no
+  extra accumulation simulation is implemented. The effects are presentation
+  only and do not block movement or clicks. Verify appearance, lifetime, pause,
+  weather and season changes, clicks and movement in the running app.
+
 For interactive acceptance the user requests testing the current game only;
 do not block completion on manual checks with older games. Preserve existing
 compatibility code and distinguish untested legacy behavior from verified behavior.

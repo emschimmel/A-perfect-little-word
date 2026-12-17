@@ -262,6 +262,8 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         var distance: Double = 0
     }
     private var walkingGaits: [String: WalkingGait] = [:]
+    private let weatherTraces = WeatherTraces()
+    private var footprintDistance: [String: Double] = [:]
     private var motions: [String: RouteMotion] = [:]
     private let motionLock = NSLock()
     private var motionGeneration = 0
@@ -315,7 +317,9 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     func update(snapshot: WorldSnapshot, style: VisualStyle,
                 telephoneBoothPositions: [TelephoneBoothPosition]? = nil,
                 telephoneResidentID: ID? = nil) {
+        let previousSeason = interactionSnapshot?.season.season
         interactionSnapshot = snapshot
+        weatherTraces.configure(snapshot: snapshot)
         let boothPositions = telephoneBoothPositions ?? TelephoneBoothLayout.positions(in: snapshot)
         interactionTelephoneBooths = boothPositions
         let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
@@ -359,6 +363,20 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         }
         SCNTransaction.begin()
         SCNTransaction.disableActions = true
+        if sameStyle, previousSeason == .autumn, snapshot.season.season == .autumn,
+           let previousRoot = currentScene?.rootNode {
+            for marker in newScene.rootNode.childNodes where marker.name?.hasPrefix("gatherableID:") == true {
+                guard let name = marker.name,
+                      let previous = previousRoot.childNode(withName: name, recursively: false),
+                      previous.position.x == marker.position.x, previous.position.z == marker.position.z,
+                      let oldLeaves = previous.childNode(withName: "autumnWindLeaves", recursively: true),
+                      let newLeaves = marker.childNode(withName: "autumnWindLeaves", recursively: true),
+                      let parent = newLeaves.parent else { continue }
+                oldLeaves.removeFromParentNode()
+                newLeaves.removeFromParentNode()
+                parent.addChildNode(oldLeaves)
+            }
+        }
         // Snapshots arrive frequently. Keep existing precipitation alive instead of
         // restarting the particle system before its particles reach the ground.
         if lastWeather == snapshot.season.weather,
@@ -462,6 +480,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                 chickenOffsetZ: chickenOffsets[animal.id]?.1 ?? 0))
         } + queenMotion + carriageMotion)
         walkingGaits = walkingGaits.filter { newMotions[$0.key] != nil }
+        footprintDistance = footprintDistance.filter { newMotions[$0.key] != nil }
         BridgePresentation.transfer(from: currentScene, to: newScene, snapshot: snapshot)
         if let currentScene, let previousCamera {
             for child in currentScene.rootNode.childNodes
@@ -474,9 +493,11 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             }
             currentScene.background.contents = newScene.background.contents
             currentScene.isPaused = newScene.isPaused
+            currentScene.rootNode.addChildNode(weatherTraces.node)
         } else {
             scene = newScene
             pointOfView = camera
+            newScene.rootNode.addChildNode(weatherTraces.node)
         }
         if walking {
             walkCollision = WalkCollision(root: scene!.rootNode, bridgeOpen: snapshot.castle.bridge == .open)
@@ -569,6 +590,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         if time > 0, visualBaseline == nil { visualBaseline = time }
         let elapsed = visualPaused ? 0 : min(1, max(0, time - (visualBaseline ?? time)) * visualSpeed * 1440 / 300)
         VisualMovement.updateFish(in: root, minute: visualMinute + elapsed)
+        if let snapshot = interactionSnapshot { weatherTraces.update(time: time, snapshot: snapshot) }
         var chickens: [(String, RouteMotion, WorkerRouteInterpolator.Sample)] = []
         for (name, motion) in motions {
             guard let node = root.childNode(withName: name, recursively: false) else { continue }
@@ -596,7 +618,20 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             if name.hasPrefix("workerID:") {
                 var gait = walkingGaits[name] ?? WalkingGait(position: pose)
                 let distance = hypot(pose.x - gait.position.x, pose.y - gait.position.y)
-                if distance < 2.5 { gait.distance += distance }
+                if distance < 2.5 {
+                    gait.distance += distance
+                    if time > 0, !motion.isPaused, !motion.isDelayed,
+                       interactionSnapshot?.season.hasSnowCover == true, distance > 0.0001 {
+                        let last = footprintDistance[name] ?? (gait.distance - distance)
+                        if gait.distance - last >= 0.12 {
+                            weatherTraces.footprint(x: pose.x, z: pose.y,
+                                                    directionX: pose.x - gait.position.x,
+                                                    directionZ: pose.y - gait.position.y,
+                                                    left: Int(gait.distance / 0.12).isMultiple(of: 2))
+                            footprintDistance[name] = gait.distance
+                        }
+                    }
+                }
                 gait.position = pose
                 walkingGaits[name] = gait
                 if motion.route.count > 1, !motion.isDelayed {
@@ -903,8 +938,8 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             // The visible figure must never intercept clicks aimed at the world behind it.
             walkAvatar?.isHidden = true
             let firstHit = hitTest(point, options: [
-                .searchMode: SCNHitTestSearchMode.closest.rawValue
-            ]).first
+                .searchMode: SCNHitTestSearchMode.all.rawValue
+            ]).first { !SeasonalScenery.isDecoration($0.node) }
             applyWalkCamera()
             guard let hit = firstHit else { return }
             if let root = scene?.rootNode {
@@ -1038,7 +1073,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             return
         }
 
-        let hits = hitTest(point, options: nil)
+        let hits = hitTest(point, options: nil).filter { !SeasonalScenery.isDecoration($0.node) }
         if let hit = hits.first {
             var node: SCNNode? = hit.node
             while let current = node {

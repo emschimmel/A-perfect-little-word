@@ -99,6 +99,14 @@ bugs that another role can fix without guessing.
 
 ## Walk-around checks
 
+- For the visual seasonal surprises, inspect spring wildflowers, moving autumn
+  leaves, footprints behind moving residents on snowy roads and rain/storm
+  puddles on the map and in outdoor Walk mode. Check that traces fade after
+  about five running seconds, pause with the scene, survive ordinary scene
+  refreshes, and do not block walking or selection. Check weather and season
+  transitions and visual styles. Winter ground stays snow-covered even after
+  snowfall ends. 🟡 Running-app verification remains.
+
 - At a market stall, select both the seller and the counter or goods, including
   from slightly farther away; a distant stall must not open. Check that a
   foreground object prevents selecting a stall or exit behind it. Foremost-hit

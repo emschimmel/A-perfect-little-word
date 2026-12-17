@@ -334,6 +334,7 @@ struct WalkCollision {
 
         func addBounds(_ node: SCNNode, water isWater: Bool = false, castleModel: Bool = false) {
             guard !WalkFoliage.isPassThrough(node) else { return }
+            guard !SeasonalScenery.isDecoration(node) else { return }
             guard let bounds = node.geometry?.boundingBox,
                   let rect = horizontalBounds(node) else { return }
             let corners = [bounds.min.x, bounds.max.x].flatMap { x in
