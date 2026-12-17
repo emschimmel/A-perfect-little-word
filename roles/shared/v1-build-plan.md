@@ -542,8 +542,10 @@ another.
   non-stair portals now have cutaway wall sections around their doors. After
   same-floor scene rebuilds, the current camera position is retained unless new
   collision bounds obstruct it. The upper-right room-name/instruction card is
-  removed from Walk mode; check portal appearance, collision, camera and
-  running-window flicker.
+  removed from Walk mode. To address the reported flicker, castle scene refreshes
+  retain the Walk scene and camera instead of replacing them with a new scene;
+  the initial camera is configured before display. Check portal appearance,
+  collision, camera and whether flicker is gone in the running app.
 - [ ] 🟡 Navigate the castle's actual room links via visible doors and stairs;
   do not click through walls or select an obscured door. Portal frames now sit
   in the wall openings. Walk mode now renders opaque, full-size door leaves,

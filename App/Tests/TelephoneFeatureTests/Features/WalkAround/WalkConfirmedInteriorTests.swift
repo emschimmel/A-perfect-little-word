@@ -180,10 +180,11 @@ struct WalkConfirmedInteriorTests {
 
     @Test
     func castleRefreshKeepsWalkSceneAndCamera() throws {
+        for perspective in [WalkPerspective.firstPerson, .thirdPerson] {
             var snapshot = MockWorldSnapshot.make()
             snapshot.dayProgress = 12.0 / 24
             let view = WalkCastleInteriorSceneView()
-            view.walkPerspective = .thirdPerson
+            view.walkPerspective = perspective
             func refresh(_ room: CastleRoom) {
                 view.apply(snapshot: snapshot, style: .lowPoly, room: room, roomTitle: "Castle",
                            commandVersion: 0, command: .forward, jumpVersion: 0,
@@ -203,7 +204,9 @@ struct WalkConfirmedInteriorTests {
             #expect(scene.background.contents as? NSColor != originalBackground)
             #expect(abs(camera.position.x - originalPosition.x) < 0.0001)
             #expect(abs(camera.position.z - originalPosition.z) < 0.0001)
-            #expect(scene.rootNode.childNode(withName: WalkAvatar.nodeName, recursively: true) != nil)
+            if perspective == .thirdPerson {
+                #expect(scene.rootNode.childNode(withName: WalkAvatar.nodeName, recursively: true) != nil)
+            }
 
             refresh(.kitchen)
             #expect(view.scene === scene)
@@ -211,5 +214,6 @@ struct WalkConfirmedInteriorTests {
             #expect(camera.camera?.usesOrthographicProjection == false)
             #expect(scene.rootNode.childNode(withName: "castleCeiling", recursively: false) != nil)
             view.cleanupTransientInput()
+        }
     }
 }
