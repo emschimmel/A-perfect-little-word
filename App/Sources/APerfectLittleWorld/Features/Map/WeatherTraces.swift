@@ -43,15 +43,58 @@ final class WeatherTraces {
         if let lastPuddleTime, time >= lastPuddleTime, time - lastPuddleTime < 0.8 { return }
         lastPuddleTime = time
         let cell = roads[puddleIndex % roads.count]
-        let offset = Float((puddleIndex % 3) - 1) * 0.13
+        let along = Float((puddleIndex % 3) - 1) * 0.13
+        let side = Float(PedestrianRouteProjection.sidewalkOffset)
+        let offsets: [(Float, Float)] = [(along, -side), (-side, along),
+                                         (along, side), (side, along), (along, 0)]
+        let offset = offsets[puddleIndex % offsets.count]
         puddleIndex += 1
         let puddle = SCNNode(geometry: SCNSphere(radius: 0.13))
         puddle.name = "weatherPuddle"
         puddle.geometry?.firstMaterial?.diffuse.contents = Palette.color("#799ca9")
         puddle.opacity = 0.65
         puddle.scale = SCNVector3(1.3, 0.025, 0.75)
-        puddle.position = SCNVector3(Float(cell.x) + offset, 0.027, Float(cell.y))
+        puddle.position = SCNVector3(Float(cell.x) + offset.0, 0.032, Float(cell.y) + offset.1)
         add(puddle, lifetime: 5)
+    }
+
+    func puddleCrossed(from start: WorkerRouteInterpolator.Position,
+                       to end: WorkerRouteInterpolator.Position) -> (SCNNode, WorkerRouteInterpolator.Position)? {
+        for puddle in node.childNodes where puddle.name == "weatherPuddle" && puddle.presentation.opacity > 0.1 {
+            let x = Double(puddle.position.x), z = Double(puddle.position.z)
+            let dx = (end.x - start.x) / 0.169, dz = (end.y - start.y) / 0.0975
+            let sx = (start.x - x) / 0.169, sz = (start.y - z) / 0.0975
+            let lengthSquared = dx * dx + dz * dz
+            guard lengthSquared > 0 else { continue }
+            let fraction = min(1, max(0, -(sx * dx + sz * dz) / lengthSquared))
+            guard hypot(sx + fraction * dx, sz + fraction * dz) <= 1 else { continue }
+            return (puddle, .init(x: start.x + (end.x - start.x) * fraction,
+                                  y: start.y + (end.y - start.y) * fraction))
+        }
+        return nil
+    }
+
+    func contains(_ puddle: SCNNode, position: WorkerRouteInterpolator.Position) -> Bool {
+        puddle.parent === node && puddle.presentation.opacity > 0.1 &&
+        hypot((position.x - Double(puddle.position.x)) / 0.169,
+              (position.y - Double(puddle.position.z)) / 0.0975) <= 1
+    }
+
+    func splash(at position: WorkerRouteInterpolator.Position) {
+        let spray = SCNNode()
+        spray.position = SCNVector3(position.x, 0.035, position.y)
+        for index in 0..<6 {
+            let angle = Double(index) * .pi / 3
+            let drop = SCNNode(geometry: SCNSphere(radius: 0.018))
+            drop.name = "weatherSplash"
+            drop.geometry?.firstMaterial?.diffuse.contents = Palette.color("#b5dce6")
+            spray.addChildNode(drop)
+            let out = SCNAction.moveBy(x: CGFloat(cos(angle) * 0.13), y: 0.13,
+                                       z: CGFloat(sin(angle) * 0.13), duration: 0.22)
+            let reset = SCNAction.move(to: SCNVector3Zero, duration: 0)
+            drop.runAction(.repeatForever(.sequence([out, reset])))
+        }
+        add(spray, lifetime: 2.4)
     }
 
     private func add(_ trace: SCNNode, lifetime: TimeInterval) {

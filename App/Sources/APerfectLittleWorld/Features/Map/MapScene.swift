@@ -264,6 +264,14 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     private var walkingGaits: [String: WalkingGait] = [:]
     private let weatherTraces = WeatherTraces()
     private var footprintDistance: [String: Double] = [:]
+    private struct PuddleStomp {
+        var position: WorkerRouteInterpolator.Position
+        var elapsed = 0.0
+    }
+    private var childNames: Set<String> = []
+    private var puddleStomps: [String: PuddleStomp] = [:]
+    private var visitedPuddles: [String: SCNNode] = [:]
+    private var puddleFrameTime: TimeInterval?
     private var motions: [String: RouteMotion] = [:]
     private let motionLock = NSLock()
     private var motionGeneration = 0
@@ -319,6 +327,8 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                 telephoneResidentID: ID? = nil) {
         let previousSeason = interactionSnapshot?.season.season
         interactionSnapshot = snapshot
+        childNames = Set(snapshot.workers.filter { $0.kind == .child && !$0.isDead }
+            .map { "workerID:\($0.id)" })
         weatherTraces.configure(snapshot: snapshot)
         let boothPositions = telephoneBoothPositions ?? TelephoneBoothLayout.positions(in: snapshot)
         interactionTelephoneBooths = boothPositions
@@ -481,6 +491,8 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         } + queenMotion + carriageMotion)
         walkingGaits = walkingGaits.filter { newMotions[$0.key] != nil }
         footprintDistance = footprintDistance.filter { newMotions[$0.key] != nil }
+        puddleStomps = puddleStomps.filter { newMotions[$0.key] != nil && childNames.contains($0.key) }
+        visitedPuddles = visitedPuddles.filter { newMotions[$0.key] != nil && childNames.contains($0.key) }
         BridgePresentation.transfer(from: currentScene, to: newScene, snapshot: snapshot)
         if let currentScene, let previousCamera {
             for child in currentScene.rootNode.childNodes
@@ -591,6 +603,13 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         let elapsed = visualPaused ? 0 : min(1, max(0, time - (visualBaseline ?? time)) * visualSpeed * 1440 / 300)
         VisualMovement.updateFish(in: root, minute: visualMinute + elapsed)
         if let snapshot = interactionSnapshot { weatherTraces.update(time: time, snapshot: snapshot) }
+        let puddleDelta: TimeInterval
+        if time > 0 {
+            puddleDelta = visualPaused ? 0 : min(0.1, max(0, time - (puddleFrameTime ?? time)))
+            puddleFrameTime = time
+        } else {
+            puddleDelta = 0
+        }
         var chickens: [(String, RouteMotion, WorkerRouteInterpolator.Sample)] = []
         for (name, motion) in motions {
             guard let node = root.childNode(withName: name, recursively: false) else { continue }
@@ -618,6 +637,18 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             if name.hasPrefix("workerID:") {
                 var gait = walkingGaits[name] ?? WalkingGait(position: pose)
                 let distance = hypot(pose.x - gait.position.x, pose.y - gait.position.y)
+                if childNames.contains(name), time > 0, !motion.isPaused, !motion.isDelayed,
+                   distance > 0.0001, distance < 2.5, puddleStomps[name] == nil {
+                    if let visited = visitedPuddles[name], !weatherTraces.contains(visited, position: gait.position) {
+                        visitedPuddles.removeValue(forKey: name)
+                    }
+                    if visitedPuddles[name] == nil,
+                       let (puddle, position) = weatherTraces.puddleCrossed(from: gait.position, to: pose) {
+                        puddleStomps[name] = PuddleStomp(position: position)
+                        visitedPuddles[name] = puddle
+                        weatherTraces.splash(at: position)
+                    }
+                }
                 if distance < 2.5 {
                     gait.distance += distance
                     if time > 0, !motion.isPaused, !motion.isDelayed,
@@ -639,6 +670,28 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                     node.childNode(withName: "workerWalkArm:left", recursively: true)?.eulerAngles.x = CGFloat(step * 0.45)
                     node.childNode(withName: "workerWalkArm:right", recursively: true)?.eulerAngles.x = CGFloat(-step * 0.45)
                     node.childNode(withName: "workerWalkBody", recursively: true)?.eulerAngles.z = CGFloat(step * 0.12)
+                }
+                if var stomp = puddleStomps[name] {
+                    stomp.elapsed += puddleDelta
+                    let rejoin = min(1, max(0, (stomp.elapsed - 2.4) / 0.6))
+                    node.position = SCNVector3(stomp.position.x + (pose.x - stomp.position.x) * rejoin,
+                                               0, stomp.position.y + (pose.y - stomp.position.y) * rejoin)
+                    if let figure = node.childNode(withName: "mapFigure:worker:\(name.dropFirst("workerID:".count))",
+                                                   recursively: true) {
+                        let intensity = 1 - rejoin
+                        let step = sin(stomp.elapsed * .pi * 5)
+                        figure.position.y = CGFloat(abs(step) * 0.035 * intensity)
+                        for (side, lift) in [("left", max(0, step)), ("right", max(0, -step))] {
+                            figure.childNode(withName: "workerWalkLeg:\(side)", recursively: false)?.position.y =
+                                CGFloat(0.16 + lift * 0.2 * intensity)
+                            figure.childNode(withName: "workerWalkFoot:\(side)", recursively: false)?.position.y =
+                                CGFloat(0.025 + lift * 0.2 * intensity)
+                        }
+                        figure.childNode(withName: "workerWalkArm:left", recursively: false)?.eulerAngles.x = CGFloat(step * 0.6 * intensity)
+                        figure.childNode(withName: "workerWalkArm:right", recursively: false)?.eulerAngles.x = CGFloat(-step * 0.6 * intensity)
+                    }
+                    if rejoin >= 1 { puddleStomps.removeValue(forKey: name) }
+                    else { puddleStomps[name] = stomp }
                 }
             }
             let directionNode = name.hasPrefix("animalID:") ? "animalDirection" :

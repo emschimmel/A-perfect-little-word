@@ -4,7 +4,7 @@ import GameCore
 
 enum SeasonalScenery {
     static func isDecoration(_ node: SCNNode) -> Bool {
-        ["weatherFootprint", "weatherPuddle", "springWildflower", "autumnWindLeaf"].contains(node.name ?? "")
+        ["weatherFootprint", "weatherPuddle", "weatherSplash", "springWildflower", "autumnWindLeaf"].contains(node.name ?? "")
     }
 }
 
@@ -2484,10 +2484,12 @@ struct SceneBuilder {
         body.name = "workerWalkBody"
         for side: Float in [-1, 1] {
             let leg = SCNNode(geometry: SCNCapsule(capRadius: 0.055, height: 0.34))
+            leg.name = side < 0 ? "workerWalkLeg:left" : "workerWalkLeg:right"
             leg.geometry?.firstMaterial?.diffuse.contents = Palette.color("#65575b")
             leg.position = SCNVector3(side * 0.13, 0.16, 0)
             group.addChildNode(leg)
             box(group, 0.09, 0.06, 0.15, side * 0.13, 0.025, 0.045, Palette.color("#493d43"))
+                .name = side < 0 ? "workerWalkFoot:left" : "workerWalkFoot:right"
             let arm = SCNNode(geometry: SCNCapsule(capRadius: 0.065, height: 0.34))
             arm.name = side < 0 ? "workerWalkArm:left" : "workerWalkArm:right"
             arm.geometry?.firstMaterial?.diffuse.contents = Palette.color(WorkerFigureAppearance.skinHex(for: worker))
