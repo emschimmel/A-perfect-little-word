@@ -176,9 +176,10 @@ struct WalkConfirmedInteriorTests {
             }
             view.cleanupTransientInput()
         }
+    }
 
-        @Test
-        func castleRefreshKeepsWalkSceneAndCamera() throws {
+    @Test
+    func castleRefreshKeepsWalkSceneAndCamera() throws {
             var snapshot = MockWorldSnapshot.make()
             snapshot.dayProgress = 12.0 / 24
             let view = WalkCastleInteriorSceneView()
@@ -210,6 +211,5 @@ struct WalkConfirmedInteriorTests {
             #expect(camera.camera?.usesOrthographicProjection == false)
             #expect(scene.rootNode.childNode(withName: "castleCeiling", recursively: false) != nil)
             view.cleanupTransientInput()
-        }
     }
 }
