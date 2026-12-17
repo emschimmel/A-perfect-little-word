@@ -275,7 +275,11 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     private var snowballClock = 0.0
     private var nextSnowballTime = 3.0
     private var snowballThrowIndex = 0
-    private var snowballThrows: [String: Double] = [:]
+    private struct SnowballThrow {
+        var elapsed = 0.0
+        let direction: CGFloat
+    }
+    private var snowballThrows: [String: SnowballThrow] = [:]
     private var motions: [String: RouteMotion] = [:]
     private let motionLock = NSLock()
     private var motionGeneration = 0
@@ -331,7 +335,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                 telephoneResidentID: ID? = nil) {
         let previousSeason = interactionSnapshot?.season.season
         interactionSnapshot = snapshot
-        childNames = Set(snapshot.workers.filter { $0.kind == .child && !$0.isDead }
+        childNames = Set(snapshot.workers.filter { $0.kind == .child && !$0.isDead && $0.position != nil }
             .map { "workerID:\($0.id)" })
         weatherTraces.configure(snapshot: snapshot)
         let boothPositions = telephoneBoothPositions ?? TelephoneBoothLayout.positions(in: snapshot)
@@ -730,40 +734,41 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             return (name, node)
         }
         if time > 0, !visualPaused, snowballClock >= nextSnowballTime, children.count > 1 {
+            nextSnowballTime = snowballClock + 1
             for offset in 0..<children.count {
                 let index = (snowballThrowIndex + offset) % children.count
                 let (name, child) = children[index]
-                guard puddleStomps[name] == nil else { continue }
+                guard puddleStomps[name] == nil,
+                      lastTelephoneResidentID.map({ name != "workerID:\($0)" }) ?? true else { continue }
                 let target = children.filter { $0.0 != name }.compactMap { other -> (SCNNode, Double)? in
                     let distance = hypot(Double(other.1.position.x - child.position.x),
                                          Double(other.1.position.z - child.position.z))
                     return distance >= 0.6 && distance <= 3 ? (other.1, distance) : nil
                 }.min { $0.1 < $1.1 }
                 guard let target else { continue }
-                snowballThrows[name] = 0
+                let direction = CGFloat(atan2(target.0.position.x - child.position.x,
+                                               target.0.position.z - child.position.z))
+                snowballThrows[name] = SnowballThrow(direction: direction)
                 weatherTraces.throwSnowball(from: child.position, to: target.0.position)
-                if let direction = child.childNode(withName: "villagerDirection", recursively: false) {
-                    direction.eulerAngles.y = CGFloat(atan2(target.0.position.x - child.position.x,
-                                                            target.0.position.z - child.position.z))
-                }
                 snowballThrowIndex = index + 1
                 nextSnowballTime = snowballClock + 3
                 break
             }
         }
-        for (name, elapsed) in snowballThrows {
+        for (name, var throwState) in snowballThrows {
             guard let child = root.childNode(withName: name, recursively: false),
                   let arm = child.childNode(withName: "workerWalkArm:right", recursively: true) else {
                 snowballThrows.removeValue(forKey: name)
                 continue
             }
-            let next = elapsed + delta
-            if next >= 0.8 {
+            throwState.elapsed += delta
+            if throwState.elapsed >= 0.8 {
                 arm.eulerAngles.x = 0
                 snowballThrows.removeValue(forKey: name)
             } else {
-                arm.eulerAngles.x = CGFloat(-1.3 * sin(.pi * next / 0.8))
-                snowballThrows[name] = next
+                child.childNode(withName: "villagerDirection", recursively: false)?.eulerAngles.y = throwState.direction
+                arm.eulerAngles.x = CGFloat(-1.3 * sin(.pi * throwState.elapsed / 0.8))
+                snowballThrows[name] = throwState
             }
         }
     }

@@ -55,9 +55,11 @@ running-window acceptance.
 - 🟡 Seasonal visual surprises: the outdoor map and Walk view now show spring
   wildflowers around trees and drifting autumn leaves. Moving residents leave
   temporary footprints near snowy roads, and rain/storm creates temporary
-  puddles on roads. Winter snow cover already persists throughout winter; no
-  extra accumulation simulation is implemented. The effects are presentation
-  only and do not block movement or clicks. Verify appearance, lifetime, pause,
+  puddles on roads. Children can visually stamp in puddles and throw snowballs
+  towards nearby outdoor children. Their simulation routes do not change; after
+  stamping the displayed child catches up. Winter snow cover already persists
+  throughout winter; no extra accumulation simulation is implemented. The
+  effects do not block movement or clicks. Verify appearance, lifetime, pause,
   weather and season changes, clicks and movement in the running app.
 
 For interactive acceptance the user requests testing the current game only;

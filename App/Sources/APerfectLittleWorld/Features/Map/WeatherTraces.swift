@@ -105,9 +105,10 @@ final class WeatherTraces {
         let midpoint = SCNVector3((start.x + end.x) / 2, 0.48, (start.z + end.z) / 2)
         ball.runAction(.sequence([
             .move(to: midpoint, duration: 0.4),
-            .move(to: SCNVector3(end.x, 0.15, end.z), duration: 0.4)
+            .move(to: SCNVector3(end.x, 0.15, end.z), duration: 0.4),
+            .removeFromParentNode()
         ]))
-        add(ball, lifetime: 1)
+        add(ball, lifetime: 1.8)
     }
 
     private func add(_ trace: SCNNode, lifetime: TimeInterval) {

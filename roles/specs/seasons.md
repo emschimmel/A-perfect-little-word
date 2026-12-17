@@ -78,7 +78,11 @@ participants or affect their positions, schedules or events.
 The user requests visual-only details initially. The map and its outdoor Walk
 view add spring wildflowers around trees and drifting autumn leaves. Moving
 residents leave short-lived visual footprints near snowy roads; rain and storms
-create temporary puddles on roads. Both fade after approximately five real
+create temporary puddles on roads. A child crossing a puddle can briefly appear
+to stop and splash before visually catching up to the unchanged simulation
+position. When snow covers the ground, nearby outdoor children can visibly
+throw snowballs towards one another; this is only an animation, with no
+simulated play, hits or route changes. Traces fade after approximately five real
 seconds while the scene runs and pause with it. Snow cover already remains
 throughout winter under D-390, including after snowfall ends; no accumulation
 or melting simulation has been added. Traces are transient, not saved, and

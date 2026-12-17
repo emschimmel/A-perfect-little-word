@@ -104,7 +104,10 @@ bugs that another role can fix without guessing.
   puddles on the map and in outdoor Walk mode. Check that traces fade after
   about five running seconds, pause with the scene, survive ordinary scene
   refreshes, and do not block walking or selection. Check weather and season
-  transitions and visual styles. Winter ground stays snow-covered even after
+  transitions and visual styles. Check that children crossing puddles visibly
+  stamp and splash before catching up with their unchanged route, and that
+  nearby outdoor children throw visible snowballs only with snow cover. Check
+  pause and scene refresh during both animations. Winter ground stays snow-covered even after
   snowfall ends. 🟡 Running-app verification remains.
 
 - At a market stall, select both the seller and the counter or goods, including
