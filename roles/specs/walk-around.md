@@ -24,6 +24,10 @@ tracked in `../shared/v1-build-plan.md`.
 - Interiors are navigated physically through reachable entrances, doors and
   stairs. Walls and fixed furniture block movement. Clicking distant rooms or
   doors never teleports the visitor (D-568).
+- Visitor translation in enclosed interiors is 25% faster than the outdoor
+  control speed; turns are unchanged. Gardens, playgrounds, fields, pastures,
+  the courtyard and balcony retain the outdoor speed. This is presentation
+  control only and does not change resident travel or simulation time.
 - Castle entry and crossing require the drawbridge to be fully open. Manual
   closing is allowed only when nobody occupies the bridge (D-523/D-535).
 - Walk mode forces 1× simulation speed. It does not otherwise change simulation

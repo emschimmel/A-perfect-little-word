@@ -95,8 +95,9 @@ replaced only after the new bundle has been staged and signed.
   Snapshot-driven horses/keeper, longer stalls, lamps, floor hay and tack
   details have focused scene tests. A Walk-only front wall closes the missing
   side; stable horses are larger, and clicking one nearby plays a petting
-  animation and a synthesized horse cue. Check wall, exit, scale, reach, audio
-  and both perspectives in the running app.
+  animation and a synthesized horse cue. A Walk-only ceiling closes the stable;
+  the popup stays open. Check ceiling, wall, exit, scale, reach, audio and both
+  perspectives in the running app.
 - [ ] 🟡 Cover market trips, road reachability and timing, bridge transitions,
   legacy and new saves, keeper schedule and all castle navigation. Focused
   Queen visit, road-routing, market, legacy-trip and room-graph tests pass;
@@ -245,6 +246,22 @@ Main building:
   towers. Their Walk scenes now have a front wall and an eight-sided stone
   ceiling; the popup remains open for its overview. Check their appearance and
   stair access in the running app.
+- 🟡 The user reports a missing wall and ceiling in the staff quarters. A
+  front wall and ceiling have been added in Walk only; check their appearance
+  and courtyard door access in the running app.
+- 🟡 The user reports a missing wall and ceiling in the dungeon. A Walk-only
+  front wall and ceiling have been added; check the stairs and popup overview
+  in the running app.
+- 🟡 Kitchen chefs now make continuous visual stirring motions beside the pots;
+  animation follows scene pause and speed, without producing food or changing
+  staff. Check motion, placement and scene refresh in the running app.
+- 🟡 Indoor visitor translation is 25% faster while turning and outdoor
+  movement are unchanged. Check buttons, held keys, collisions and transitions
+  between indoor and outdoor spaces in the running app.
+- 🟡 The courtyard exit's double doors have a Walk-only click target across the
+  seam between the leaves. A temporary hit-test probe covered the seam and both
+  leaves in all visual styles; check real mouse clicks, range, obstructions and
+  open/closed bridge behavior in the running app.
 - 🟡 Show descending stairs to the dungeon and from each tower room to the
   throne room, with floor openings; give the bedroom and treasury tower-style
   stone architecture and windows. Inspect appearance and traversal in the app.

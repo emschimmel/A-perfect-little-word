@@ -117,6 +117,11 @@ final class WalkCastleInteriorSceneView: SCNView {
                 WalkInteriorPortalAccess.addClickTarget(to: portal, name: "select:\(link.target.key)",
                     position: SCNVector3(0, 1.1, 0.95), width: 1.25, height: 2.2)
             }
+            if place == .courtyard,
+               let gate = newScene.rootNode.childNode(withName: "castleCourtyardExit", recursively: false) {
+                WalkInteriorPortalAccess.addClickTarget(to: gate, name: "select:castleCourtyardExit",
+                    position: SCNVector3(0, 1.4, 0.22), width: 2.8, height: 2.7)
+            }
             obstacles = WalkInteriorBounds.obstacles(in: newScene.rootNode)
             if place == .courtyard {
                 addBridgeLever(to: newScene.rootNode)
@@ -182,6 +187,13 @@ final class WalkCastleInteriorSceneView: SCNView {
         }
 
         scene?.isPaused = snapshot.isPaused || snapshot.isGameOver
+        scene?.rootNode.enumerateChildNodes { node, _ in
+            guard node.name == "staff:\(StaffRole.chef.rawValue)" else { return }
+            node.childNode(withName: "arm:1", recursively: false)?
+                .action(forKey: "chefStir")?.speed = CGFloat(snapshot.speed)
+            node.childNode(withName: "arm:-1", recursively: false)?
+                .action(forKey: "chefWork")?.speed = CGFloat(snapshot.speed)
+        }
         jumpAnimator.update(
             version: jumpVersion,
             inputEnabled: canWalk,
@@ -228,7 +240,8 @@ final class WalkCastleInteriorSceneView: SCNView {
             // rendered room shell. Actual resident locations are never moved.
             let oldPosition = position
             for point in WalkMovement.positions(fromX: position.x, fromZ: position.z, yaw: yaw,
-                                                direction: direction, elapsedSeconds: elapsedSeconds) {
+                                                direction: direction, elapsedSeconds: elapsedSeconds,
+                                                indoors: currentPlace != .courtyard && currentPlace != .room(.balcony)) {
                 guard point.x >= -5.35 && point.x <= 5.35 &&
                       point.z >= -3.35 && point.z <= 3.35 &&
                       !obstacles.contains(where: { $0.contains(x: point.x, z: point.z, radius: 0.14) }) else {

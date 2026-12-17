@@ -621,7 +621,8 @@ struct CastleInteriorBuilder {
         if showingCourtyard { courtyardGate(root) }
         if isWalkMode && (place == .courtyard || place == .stable ||
                           place == .room(.kitchen) || place == .room(.diningHall) ||
-                          place == .room(.throneRoom) || isTowerRoom) {
+                          place == .room(.throneRoom) || place == .room(.staffQuarters) ||
+                          place == .room(.dungeon) || isTowerRoom) {
             box(root, 12, 4, 0.2, 0, 2, 4, portalWallColor).name = "castlePerimeterWall"
         }
         if isTowerRoom { decorateTowerArchitecture(root, dark: dark) }
@@ -635,7 +636,8 @@ struct CastleInteriorBuilder {
             node.scale = SCNVector3(1.5, 1, 1)
             root.addChildNode(node)
         }
-        if isWalkMode && [.room(.kitchen), .room(.diningHall), .room(.throneRoom)].contains(place) {
+        if isWalkMode && [.stable, .room(.kitchen), .room(.diningHall),
+                          .room(.throneRoom), .room(.staffQuarters), .room(.dungeon)].contains(place) {
             box(root, 12, 0.18, 8, 0, 4.09, 0, portalWallColor).name = "castleCeiling"
         }
         if room != .balcony && room != .dungeon && !showingStable && !showingCourtyard {
@@ -764,7 +766,7 @@ struct CastleInteriorBuilder {
             return SCNVector3(cell + Float(index / 2 % 3 - 1) * 0.45, 0, -2.3)
         }
         if role == .chef && room == .kitchen {
-            return SCNVector3(Float(index % 3 - 1) * 1.15, 0, -1.8)
+            return SCNVector3(Float(index % 3 - 1) * 0.8, 0, -2.0)
         }
         if role == .guardDuty {
             return SCNVector3(index.isMultiple(of: 2) ? -3.8 : 3.8, 0, 0.4 + Float(index / 2) * 0.8)
@@ -777,16 +779,29 @@ struct CastleInteriorBuilder {
         return SCNVector3(Float(index % 8) * 1.25 - 4.375, 0, 0.2 + Float(index / 8) * 0.6)
     }
     private func decorateStaff(_ person: SCNNode, role: StaffRole, index: Int) {
-        let phase = snapshot.dayProgress * 1440 * 0.24 + Double(index) * 1.7
         switch role {
         case .chef:
             box(person, 0.43, 0.20, 0.36, 0, 1.18, 0, "#f7f4e8").name = "chefHat"
             if let arm = person.childNode(withName: "arm:1", recursively: false) {
-                box(arm, 0.08, 0.55, 0.08, 0.02, -0.18, 0.24, "#a16c40").name = "cookingSpoon"
+                box(arm, 0.08, 0.55, 0.08, 0.02, 0.08, 0.36, "#a16c40").name = "cookingSpoon"
+                arm.eulerAngles.x = -0.9
+                let stir = SCNAction.repeatForever(.sequence([
+                    .rotateBy(x: -0.3, y: 0, z: 0.12, duration: 0.45),
+                    .rotateBy(x: 0.3, y: 0, z: -0.12, duration: 0.45)
+                ]))
+                stir.speed = CGFloat(snapshot.speed)
+                arm.runAction(stir, forKey: "chefStir")
             }
             person.eulerAngles.y = .pi
-            person.childNode(withName: "arm:1", recursively: false)?.eulerAngles.x = CGFloat(0.65 + 0.4 * sin(phase))
-            person.childNode(withName: "arm:-1", recursively: false)?.eulerAngles.x = CGFloat(0.35 + 0.25 * sin(phase + 1.2))
+            if let arm = person.childNode(withName: "arm:-1", recursively: false) {
+                arm.eulerAngles.x = -0.5
+                let work = SCNAction.repeatForever(.sequence([
+                    .rotateBy(x: -0.2, y: 0, z: 0, duration: 0.6),
+                    .rotateBy(x: 0.2, y: 0, z: 0, duration: 0.6)
+                ]))
+                work.speed = CGFloat(snapshot.speed)
+                arm.runAction(work, forKey: "chefWork")
+            }
         case .guardDuty:
             box(person, 0.10, 0.95, 0.10, 0.35, 0.55, 0, "#a7b3bd").name = "guardSword"
             box(person, 0.35, 0.08, 0.12, 0.35, 0.35, 0, "#d5ad50")

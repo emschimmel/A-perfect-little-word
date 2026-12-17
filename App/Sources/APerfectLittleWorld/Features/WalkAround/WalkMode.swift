@@ -245,16 +245,18 @@ final class WalkHeldKeys {
 /// initial key press uses a fixed quantum; held translation uses actual elapsed time.
 enum WalkMovement {
     static let commandDuration: TimeInterval = 0.06
+    static let indoorSpeedMultiplier: CGFloat = 1.25
     private static let collisionSampleDistance: CGFloat = 0.08
 
     static func positions(fromX: CGFloat, fromZ: CGFloat, yaw: CGFloat,
                           direction: WalkModeState.Direction,
-                          elapsedSeconds: TimeInterval) -> [SCNVector3] {
+                          elapsedSeconds: TimeInterval, indoors: Bool = false) -> [SCNVector3] {
         guard direction == .forward || direction == .backward,
               elapsedSeconds.isFinite, elapsedSeconds > 0 else { return [] }
 
         let realSecondsPerGameMinute = Balance.realSecondsPerDay / Double(Balance.minutesPerDay)
         let distance = CGFloat(elapsedSeconds / realSecondsPerGameMinute / Balance.walkingMinutesPerHouseWidth)
+            * (indoors ? indoorSpeedMultiplier : 1)
         guard distance.isFinite, distance > 0 else { return [] }
         let signedDistance = direction == .forward ? distance : -distance
         let sampleCount = max(1, Int(ceil(distance / collisionSampleDistance)))

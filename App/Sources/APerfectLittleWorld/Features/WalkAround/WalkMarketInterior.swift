@@ -243,7 +243,7 @@ private final class WalkMarketSceneView: SCNView {
         case .forward, .backward:
             let oldPosition = position
             for point in WalkMovement.positions(fromX: position.x, fromZ: position.z, yaw: yaw,
-                                                direction: direction, elapsedSeconds: elapsedSeconds) {
+                                                direction: direction, elapsedSeconds: elapsedSeconds, indoors: true) {
                 guard point.x >= -7.0 && point.x <= 7.0 &&
                       point.z >= -4.6 && point.z <= 4.6 &&
                       !obstacles.contains(where: { $0.contains(x: point.x, z: point.z, radius: 0.14) }) else {

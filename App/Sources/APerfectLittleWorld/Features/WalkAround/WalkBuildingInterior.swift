@@ -567,8 +567,11 @@ final class WalkBuildingSceneView: SCNView {
         case .right: yaw -= .pi / 24
         case .forward, .backward:
             var moved = false
+            let type = interactionSnapshot?.buildings.first { $0.id == residentContext?.buildingID }?.type
+            let indoors = yardBuildingID == nil && type != .farmPlants &&
+                (type != .farmAnimals || residentContext?.barn == true)
             for point in WalkMovement.positions(fromX: position.x, fromZ: position.z, yaw: yaw,
-                                                direction: direction, elapsedSeconds: elapsedSeconds) {
+                                                direction: direction, elapsedSeconds: elapsedSeconds, indoors: indoors) {
                 if let root = scene?.rootNode {
                     openExteriorDoorOnApproach(from: position, to: point, root: root)
                     openRoomDoorOnApproach(from: position, to: point, root: root)

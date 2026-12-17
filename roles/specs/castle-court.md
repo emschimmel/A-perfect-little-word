@@ -33,6 +33,9 @@ UI text.
   keeper and carriage state.
 - The presentation-only stable is reached from the courtyard in the popup and
   walk views. Both views consume snapshot state; window verification remains.
+- Illustrative kitchen chefs stand by the cooking pots and make continuous
+  stirring movements. This is presentation only, pauses with the scene and
+  does not produce food or change staff assignments.
 - The throne room links to the courtyard and dining hall, not directly to the
   kitchen, staff quarters or dungeon. The courtyard links to the kitchen,
   stable, staff quarters and dungeon (D-557). The courtyard is a presentation
