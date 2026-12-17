@@ -272,6 +272,10 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     private var puddleStomps: [String: PuddleStomp] = [:]
     private var visitedPuddles: [String: SCNNode] = [:]
     private var puddleFrameTime: TimeInterval?
+    private var snowballClock = 0.0
+    private var nextSnowballTime = 3.0
+    private var snowballThrowIndex = 0
+    private var snowballThrows: [String: Double] = [:]
     private var motions: [String: RouteMotion] = [:]
     private let motionLock = NSLock()
     private var motionGeneration = 0
@@ -493,6 +497,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         footprintDistance = footprintDistance.filter { newMotions[$0.key] != nil }
         puddleStomps = puddleStomps.filter { newMotions[$0.key] != nil && childNames.contains($0.key) }
         visitedPuddles = visitedPuddles.filter { newMotions[$0.key] != nil && childNames.contains($0.key) }
+        snowballThrows = snowballThrows.filter { newMotions[$0.key] != nil && childNames.contains($0.key) }
         BridgePresentation.transfer(from: currentScene, to: newScene, snapshot: snapshot)
         if let currentScene, let previousCamera {
             for child in currentScene.rootNode.childNodes
@@ -701,6 +706,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                 model.eulerAngles.y = CGFloat(atan2(direction.x, direction.y))
             }
         }
+        updateSnowballPlay(root: root, time: time, delta: puddleDelta)
         updateChickens(chickens, root: root, time: time)
         if isFollowingQueen,
            let followed = root.childNode(withName: "carriage", recursively: false)
@@ -708,6 +714,57 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             centerCamera(x: followed.position.x, z: followed.position.z)
         } else if let id = followID, let worker = root.childNode(withName: "workerID:\(id)", recursively: false) {
             centerCamera(x: worker.position.x, z: worker.position.z)
+        }
+    }
+
+    private func updateSnowballPlay(root: SCNNode, time: TimeInterval, delta: TimeInterval) {
+        guard interactionSnapshot?.season.hasSnowCover == true else {
+            snowballThrows.removeAll()
+            snowballClock = 0
+            nextSnowballTime = 3
+            return
+        }
+        snowballClock += delta
+        let children = childNames.sorted().compactMap { name -> (String, SCNNode)? in
+            guard let node = root.childNode(withName: name, recursively: false) else { return nil }
+            return (name, node)
+        }
+        if time > 0, !visualPaused, snowballClock >= nextSnowballTime, children.count > 1 {
+            for offset in 0..<children.count {
+                let index = (snowballThrowIndex + offset) % children.count
+                let (name, child) = children[index]
+                guard puddleStomps[name] == nil else { continue }
+                let target = children.filter { $0.0 != name }.compactMap { other -> (SCNNode, Double)? in
+                    let distance = hypot(Double(other.1.position.x - child.position.x),
+                                         Double(other.1.position.z - child.position.z))
+                    return distance >= 0.6 && distance <= 3 ? (other.1, distance) : nil
+                }.min { $0.1 < $1.1 }
+                guard let target else { continue }
+                snowballThrows[name] = 0
+                weatherTraces.throwSnowball(from: child.position, to: target.0.position)
+                if let direction = child.childNode(withName: "villagerDirection", recursively: false) {
+                    direction.eulerAngles.y = CGFloat(atan2(target.0.position.x - child.position.x,
+                                                            target.0.position.z - child.position.z))
+                }
+                snowballThrowIndex = index + 1
+                nextSnowballTime = snowballClock + 3
+                break
+            }
+        }
+        for (name, elapsed) in snowballThrows {
+            guard let child = root.childNode(withName: name, recursively: false),
+                  let arm = child.childNode(withName: "workerWalkArm:right", recursively: true) else {
+                snowballThrows.removeValue(forKey: name)
+                continue
+            }
+            let next = elapsed + delta
+            if next >= 0.8 {
+                arm.eulerAngles.x = 0
+                snowballThrows.removeValue(forKey: name)
+            } else {
+                arm.eulerAngles.x = CGFloat(-1.3 * sin(.pi * next / 0.8))
+                snowballThrows[name] = next
+            }
         }
     }
 

@@ -97,6 +97,19 @@ final class WeatherTraces {
         add(spray, lifetime: 2.4)
     }
 
+    func throwSnowball(from start: SCNVector3, to end: SCNVector3) {
+        let ball = SCNNode(geometry: SCNSphere(radius: 0.035))
+        ball.name = "weatherSnowball"
+        ball.geometry?.firstMaterial?.diffuse.contents = Palette.color("#ffffff")
+        ball.position = SCNVector3(start.x, 0.24, start.z)
+        let midpoint = SCNVector3((start.x + end.x) / 2, 0.48, (start.z + end.z) / 2)
+        ball.runAction(.sequence([
+            .move(to: midpoint, duration: 0.4),
+            .move(to: SCNVector3(end.x, 0.15, end.z), duration: 0.4)
+        ]))
+        add(ball, lifetime: 1)
+    }
+
     private func add(_ trace: SCNNode, lifetime: TimeInterval) {
         if node.childNodes.count >= 160 { node.childNodes.first?.removeFromParentNode() }
         node.addChildNode(trace)

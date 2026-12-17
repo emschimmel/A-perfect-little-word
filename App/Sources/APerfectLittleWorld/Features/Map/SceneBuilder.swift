@@ -4,7 +4,8 @@ import GameCore
 
 enum SeasonalScenery {
     static func isDecoration(_ node: SCNNode) -> Bool {
-        ["weatherFootprint", "weatherPuddle", "weatherSplash", "springWildflower", "autumnWindLeaf"].contains(node.name ?? "")
+        ["weatherFootprint", "weatherPuddle", "weatherSplash", "weatherSnowball",
+         "springWildflower", "autumnWindLeaf"].contains(node.name ?? "")
     }
 }
 
