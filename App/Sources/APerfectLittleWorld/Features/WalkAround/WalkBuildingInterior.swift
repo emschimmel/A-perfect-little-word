@@ -329,6 +329,10 @@ enum WalkHouseStairs {
     static let downZ: CGFloat = 3.42
     static let thresholdX: CGFloat = 5.35
     static let clickReach: CGFloat = 4.0
+
+    static func permits(visitor: SCNVector3, hit: SCNVector3) -> Bool {
+        hypot(hit.x - visitor.x, hit.z - visitor.z) <= clickReach
+    }
 }
 
 final class WalkBuildingSceneView: SCNView {
@@ -900,9 +904,20 @@ final class WalkBuildingSceneView: SCNView {
     private func movementObstacles(in root: SCNNode) -> [WalkInteriorBounds] {
         var result: [WalkInteriorBounds] = []
         func visit(_ node: SCNNode) {
-            if node.isHidden || node.name == "gardenView" || node.name == WalkWindowVillage.nodeName ||
+            if node.isHidden || node.name == "gardenView" || (node.name == "doorSign" && node.parent === root) ||
+                node.name == WalkWindowVillage.nodeName ||
                 node.name == WalkAvatar.nodeName ||
                 WalkFoliage.isPassThrough(node) { return }
+            if node.name == "fieldPlant",
+               let context = residentContext,
+               interactionSnapshot?.buildings.first(where: { $0.id == context.buildingID })?.type == .farmPlants {
+                return
+            }
+            if node.name == "barnDoorLintel",
+               let context = residentContext, !context.barn,
+               interactionSnapshot?.buildings.first(where: { $0.id == context.buildingID })?.type == .farmAnimals {
+                return
+            }
             // The treads are a walkable flight; its posts and rails stay solid.
             if WalkInteriorBounds.isWalkableStairNode(node) || node.renderingOrder == -1 { return }
             if let geometry = node.geometry, !(geometry is SCNText),
@@ -1033,6 +1048,12 @@ final class WalkBuildingSceneView: SCNView {
         if let villageWasHidden { village?.isHidden = villageWasHidden }
         craftingPresentation.setHidden(false)
         guard let hit else { return }
+        dispatchClick(hit, root: root)
+    }
+
+    func dispatchClick(_ hit: SCNHitTestResult, root: SCNNode) {
+        guard inputEnabled, interaction.target == nil, schoolBellRun == nil,
+              !livestockInteraction.isActive, root === scene?.rootNode else { return }
         var storageNode: SCNNode? = hit.node
         while let node = storageNode, node !== root, node.name != "houseFridge" {
             storageNode = node.parent
@@ -1156,7 +1177,7 @@ final class WalkBuildingSceneView: SCNView {
                     let hitPosition = root.convertPosition(hit.worldCoordinates, from: nil)
                     let stair = current.childNodes.contains { $0.name == "stairWell" } ||
                         (current.parent?.childNodes.contains { $0.name == "stairWell" } == true)
-                    guard stair ? distance <= WalkHouseStairs.clickReach :
+                    guard stair ? WalkHouseStairs.permits(visitor: position, hit: hitPosition) :
                         WalkInteriorPortalAccess.permits(visitor: position, hit: hitPosition) else { return }
                     let target = String(name.dropFirst("select:".count))
                     select?(target)

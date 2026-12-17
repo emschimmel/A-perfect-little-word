@@ -563,6 +563,11 @@ another.
   retaining foremost-hit occlusion. The user confirms the lowered arrows and
   recessed descending stairs look right in houses and school. The user also
   confirms long-distance clicks and obstruction handling in both buildings.
+  `WalkConfirmedInteriorTests` checks both buildings' stair rays, foreground
+  obstruction, the exact four-unit reach boundary, and a ray to the adjacent
+  room door. `WalkPortalInteractionTests` sends real stair and blocking hits
+  into the same dispatch used by mouse clicks for house and school, but does
+  not exercise OS mouse-event delivery or the SwiftUI floor transition.
   The illustrative-placement notice in the top-left corner was removed from
   Walk interiors at the user's request; check its absence in the running app.
 - 🟡 Third-person view: the user reports that the perspective control does not
@@ -576,6 +581,10 @@ another.
   walking animation while paused; the paused-scene gait is now also used
   indoors, and the user confirms that it works in a house. Camera clearance,
   interaction and transitions still need running-app verification.
+  `WalkConfirmedInteriorTests` checks stable camera position and avatar
+  visibility across repeated unchanged refreshes in school, offices,
+  workshops, coop and five castle rooms; it does not test the market view,
+  movement, obstacle transitions or actual rendered flicker.
 - 🟡 Outdoor third-person animation: the user reports the figure does not
   animate while walking with the game paused. A movement-driven gait now
   updates independently of paused scene actions; the user confirms that
@@ -603,9 +612,20 @@ another.
   pasture door and the return-to-map door. Physical thresholds and openings
   have been added for the barn, pasture gate and field shed. The user confirms
   all passages for the field, shed, pasture and barn work.
+- 🟡 Automated navigation regression: `WalkConfirmedInteriorTests` exercises
+  exit rays for all seven confirmed offices and workshops and checks that farm
+  exit and barn-transition targets exist. `WalkPortalInteractionTests` drives
+  movement through the pasture exit, barn-to-pasture and pasture-to-barn
+  thresholds, and barn exit. It checks callbacks, repeat-exit suppression and
+  collision with the barn wall away from the door. A barn-door lintel no longer
+  blocks entry from the pasture; confirm this correction in the running app.
+  Actual mouse-event delivery, castle entry dispatch and other farm/workplace
+  traversal routes remain to be covered.
 - 🟡 Farm surroundings: the user requests a fence and pasture-style gate at the
   field, and no blue void beyond either farm. Walk scenes now add a field
-  fence and gate and seasonal ground beyond the field and pasture. Verify
+  fence and gate and seasonal ground beyond the field and pasture. A detached
+  gate sign no longer blocks the visitor, and field crops are passable; a
+  temporary movement probe reached the field exit. Verify
   both exits, shed access, scenery, styles and seasons in the running app;
   the surrounding terrain is not a map-backed village.
 - 🟡 Livestock interaction: clicking a nearby visible animal in the pasture or

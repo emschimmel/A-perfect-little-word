@@ -832,7 +832,7 @@ struct WorkplaceInteriorBuilder {
         for x: Float in [2.525, 4.475] {
             box(root, "barnExterior", 1.05, 2.3, 1, x, 1.15, -3.5, "#b86f5c")
         }
-        box(root, "barnExterior", 0.9, 0.8, 1, 3.5, 1.9, -3.5, "#b86f5c")
+        box(root, "barnDoorLintel", 0.9, 0.8, 1, 3.5, 1.9, -3.5, "#b86f5c")
         box(root, "barnRoof", 3.3, 0.25, 1.4, 3.5, 2.42, -3.5, "#814e3e")
         let door = box(root, "barnDoor", 0.9, 1.5, 0.12, 3.5, 0.75, -2.95, "#80583d")
         door.name = "select:barn:inside"
