@@ -85,9 +85,34 @@ private struct WalkMarketScene: NSViewRepresentable {
     }
 }
 
+enum WalkMarketClickTarget: Equatable {
+    case stall(Int)
+    case exit
+
+    static func resolve(_ hits: [SCNHitTestResult], root: SCNNode, visitor: SCNVector3) -> Self? {
+        guard let hit = hits.first else { return nil }
+        let point = root.convertPosition(hit.worldCoordinates, from: nil)
+        let distance = hypot(point.x - visitor.x, point.z - visitor.z)
+        var target: Self?
+        var node: SCNNode? = hit.node
+        while let current = node, current !== root {
+            if let name = current.name {
+                if name == "walkMarketExit", distance <= 1.6 {
+                    target = .exit
+                }
+                let parts = name.split(separator: ":")
+                if parts.count == 3, parts[0] == "stall",
+                   let stall = Int(parts[1]), (0..<10).contains(stall), distance <= 2.0 {
+                    target = .stall(stall)
+                }
+            }
+            node = current.parent
+        }
+        return node === root ? target : nil
+    }
+}
+
 private final class WalkMarketSceneView: SCNView {
-    private static let stallReach: CGFloat = 2.0
-    private static let exitReach: CGFloat = 1.6
     var selectStall: ((Int) -> Void)?
     var leaveMarket: (() -> Void)?
     var walkPerspective: WalkPerspective = .firstPerson
@@ -305,29 +330,16 @@ private final class WalkMarketSceneView: SCNView {
         pitch = min(1.45, max(-1.45, pitch + result.rotation.pitch))
         if result.rotation.yaw != 0 || result.rotation.pitch != 0 { applyCamera() }
         guard result.isClick, let root = scene?.rootNode else { return }
-        let hits = interiorCamera.withoutAvatar { hitTest(point, options: [:]) }
-        for hit in hits {
-            let hitPosition = root.convertPosition(hit.worldCoordinates, from: nil)
-            let distance = hypot(hitPosition.x - position.x, hitPosition.z - position.z)
-            var node: SCNNode? = hit.node
-            while let current = node, current !== root {
-                if let name = current.name {
-                    if name == "walkMarketExit", distance <= Self.exitReach {
-                        leaveMarket?()
-                        return
-                    }
-                    let parts = name.split(separator: ":")
-                    if parts.count == 3, parts[0] == "stall",
-                       let stall = Int(parts[1]), (0..<10).contains(stall),
-                       distance <= Self.stallReach {
-                        selectStall?(stall)
-                        return
-                    }
-                }
-                node = current.parent
-            }
+        let hits = interiorCamera.withoutAvatar {
+            hitTest(point, options: [.searchMode: SCNHitTestSearchMode.closest.rawValue])
         }
-
+        guard let target = WalkMarketClickTarget.resolve(hits, root: root, visitor: position) else { return }
+        switch target {
+        case .exit:
+            leaveMarket?()
+        case .stall(let stall):
+            selectStall?(stall)
+        }
     }
 
     func cleanupTransientInput() {

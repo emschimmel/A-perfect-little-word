@@ -649,6 +649,10 @@ another.
   slightly longer reach, without changing exit reach. A SceneKit click probe
   exercised the counter, goods and distance limit; verify seller, counter,
   goods, distance limit, exit, camera and purchase in the running app.
+  Market clicks now consider only the foremost hit, so an unrelated foreground
+  object cannot activate a stall or exit behind it. `WalkMarketClickTests`
+  covers stall/exit reach, foreground obstruction and stall surfaces using
+  SceneKit hits, not macOS mouse events; verify the change in the running app.
 - [ ] 🟡 Keep interior input and state stable through view teardown, game over,
   building changes and floor/barn transitions. Focus requests, local input
   cleanup and entrance reset are implemented; window interaction and tab/game

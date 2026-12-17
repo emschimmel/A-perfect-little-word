@@ -100,7 +100,10 @@ bugs that another role can fix without guessing.
 ## Walk-around checks
 
 - At a market stall, select both the seller and the counter or goods, including
-  from slightly farther away; a distant stall must not open. Check the offer
+  from slightly farther away; a distant stall must not open. Check that a
+  foreground object prevents selecting a stall or exit behind it. Foremost-hit
+  handling and distance boundaries have SceneKit regression coverage, but
+  still need a running-window check. Check the offer
   table, unit price, total, typed quantity,
   plus/minus and All controls. Buy one, several and all available items; verify
   stock, seller proceeds, backpack and save/reload. Invalid and stale quantities
