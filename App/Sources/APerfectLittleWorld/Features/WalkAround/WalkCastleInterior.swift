@@ -121,8 +121,8 @@ final class WalkCastleInteriorSceneView: SCNView {
             if place == .courtyard {
                 addBridgeLever(to: newScene.rootNode)
             }
-            let camera = newScene.rootNode.childNode(withName: "mapCamera", recursively: false)
-            guard let camera else { return }
+            guard let newCamera = newScene.rootNode.childNode(withName: "mapCamera", recursively: false) else { return }
+            let camera = pointOfView ?? newCamera
             camera.camera?.usesOrthographicProjection = false
             camera.camera?.fieldOfView = CGFloat(min(85, max(35, fieldOfView)))
             camera.camera?.zNear = 0.03
@@ -150,10 +150,29 @@ final class WalkCastleInteriorSceneView: SCNView {
                let open = nearestOpenPosition(to: position) {
                 position = open
             }
-            camera.position = position
-            camera.eulerAngles = SCNVector3(pitch, yaw, 0)
-            scene = newScene
-            pointOfView = camera
+            SCNTransaction.begin()
+            SCNTransaction.disableActions = true
+            let root: SCNNode
+            if let currentScene = scene, camera !== newCamera {
+                root = currentScene.rootNode
+                for child in root.childNodes where child !== camera {
+                    child.removeFromParentNode()
+                }
+                for child in newScene.rootNode.childNodes where child !== newCamera {
+                    root.addChildNode(child)
+                }
+                currentScene.background.contents = newScene.background.contents
+            } else {
+                root = newScene.rootNode
+            }
+            let eye = SCNVector3(position.x, position.y + jumpAnimator.offset, position.z)
+            interiorCamera.apply(camera: camera, root: root, eye: eye, yaw: yaw, pitch: pitch,
+                                 perspective: walkPerspective, appearance: visitorAppearance, look: visitorLook)
+            if scene == nil || camera === newCamera {
+                scene = newScene
+                pointOfView = camera
+            }
+            SCNTransaction.commit()
             sceneFingerprint = fingerprint
             currentPlace = place
             if firstScene {

@@ -176,5 +176,40 @@ struct WalkConfirmedInteriorTests {
             }
             view.cleanupTransientInput()
         }
+
+        @Test
+        func castleRefreshKeepsWalkSceneAndCamera() throws {
+            var snapshot = MockWorldSnapshot.make()
+            snapshot.dayProgress = 12.0 / 24
+            let view = WalkCastleInteriorSceneView()
+            view.walkPerspective = .thirdPerson
+            func refresh(_ room: CastleRoom) {
+                view.apply(snapshot: snapshot, style: .lowPoly, room: room, roomTitle: "Castle",
+                           commandVersion: 0, command: .forward, jumpVersion: 0,
+                           fieldOfView: 60, inputEnabled: true)
+            }
+            refresh(.throneRoom)
+            let scene = try #require(view.scene)
+            let camera = try #require(view.pointOfView)
+            let originalPosition = camera.position
+            let originalBackground = scene.background.contents as? NSColor
+
+            snapshot.dayProgress = 20.0 / 24
+            refresh(.throneRoom)
+            #expect(view.scene === scene)
+            #expect(view.pointOfView === camera)
+            #expect(camera.camera?.usesOrthographicProjection == false)
+            #expect(scene.background.contents as? NSColor != originalBackground)
+            #expect(abs(camera.position.x - originalPosition.x) < 0.0001)
+            #expect(abs(camera.position.z - originalPosition.z) < 0.0001)
+            #expect(scene.rootNode.childNode(withName: WalkAvatar.nodeName, recursively: true) != nil)
+
+            refresh(.kitchen)
+            #expect(view.scene === scene)
+            #expect(view.pointOfView === camera)
+            #expect(camera.camera?.usesOrthographicProjection == false)
+            #expect(scene.rootNode.childNode(withName: "castleCeiling", recursively: false) != nil)
+            view.cleanupTransientInput()
+        }
     }
 }
