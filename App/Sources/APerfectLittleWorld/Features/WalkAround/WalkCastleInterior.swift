@@ -19,6 +19,7 @@ struct WalkCastleInteriorScene: NSViewRepresentable {
     var inputEnabled = true
     var openBridge: () -> Void = {}
     var leaveCastle: () -> Void = {}
+    var enterCarriage: (SCNVector3) -> Void = { _ in }
     var navigatePlace: (CastlePlace) -> Void
 
     func makeNSView(context: Context) -> WalkCastleInteriorSceneView {
@@ -29,6 +30,8 @@ struct WalkCastleInteriorScene: NSViewRepresentable {
         view.onNavigate = navigatePlace
         view.onOpenBridge = openBridge
         view.onLeaveCastle = leaveCastle
+        view.onEnterCarriage = enterCarriage
+        if showingCourtyard { view.carriageReturnPosition = walk.takeCarriageCourtyardReturn() }
         view.walkPerspective = walk.effectivePerspective
         view.visitorLook = walk.avatarLook
         view.visitorAppearance = preferences.walkInteractionAppearance
@@ -46,6 +49,7 @@ struct WalkCastleInteriorScene: NSViewRepresentable {
         view.onNavigate = navigatePlace
         view.onOpenBridge = openBridge
         view.onLeaveCastle = leaveCastle
+        view.onEnterCarriage = enterCarriage
         view.walkPerspective = walk.effectivePerspective
         view.visitorLook = walk.avatarLook
         view.visitorAppearance = preferences.walkInteractionAppearance
@@ -67,6 +71,8 @@ final class WalkCastleInteriorSceneView: SCNView {
     var onNavigate: ((CastlePlace) -> Void)?
     var onOpenBridge: (() -> Void)?
     var onLeaveCastle: (() -> Void)?
+    var onEnterCarriage: ((SCNVector3) -> Void)?
+    var carriageReturnPosition: SCNVector3?
     var walkPerspective: WalkPerspective = .firstPerson
     var visitorLook = WalkAvatar.Look(hair: Palette.color("#573b2c"), longHair: false)
     var visitorAppearance = WalkInteractionAppearance(skin: Palette.color("#c98e65"), clothes: Palette.color("#66819e"))
@@ -79,11 +85,14 @@ final class WalkCastleInteriorSceneView: SCNView {
     private var lastCommandVersion = -1
     private var lastInputFocusVersion: Int?
     private let jumpAnimator = WalkJumpAnimator()
+    private var currentJumpVersion = 0
     private var position = SCNVector3(0, 1.58, 0.65)
     private var yaw: CGFloat = 0
     private var pitch: CGFloat = 0
     private var obstacles: [WalkInteriorBounds] = []
     private var inputEnabled = true
+    private var seat: WalkSeat?
+    private var carriageIsParked = false
     private let heldKeys = WalkHeldKeys()
     private var lookDrag = WalkInteriorLookDrag()
 
@@ -96,6 +105,8 @@ final class WalkCastleInteriorSceneView: SCNView {
                showingCourtyard: Bool = false, roomTitle: String, language: Preferences.Language = .en,
                commandVersion: Int, command: WalkModeState.Direction, jumpVersion: Int, fieldOfView: Double,
                inputEnabled: Bool, inputFocusVersion: Int = 0) {
+        currentJumpVersion = jumpVersion
+        carriageIsParked = WalkCarriageRideState.isParked(snapshot.castle)
         let canWalk = inputEnabled && !snapshot.isGameOver
         let restoreFocus = canWalk && !self.inputEnabled
         let focusRequested = lastInputFocusVersion.map { $0 != inputFocusVersion } ?? false
@@ -109,13 +120,17 @@ final class WalkCastleInteriorSceneView: SCNView {
         if fingerprint != sceneFingerprint {
             stablePetting.stop()
             let firstScene = sceneFingerprint == nil
-            let previousYaw = yaw
             let newScene = CastleInteriorBuilder(
                 snapshot: snapshot, style: style, room: room,
                 roomTitle: roomTitle, language: language,
                 showingStable: showingStable, showingCourtyard: showingCourtyard,
                 isWalkMode: true
             ).build()
+            if let seat, (currentPlace != place || seat.node(in: newScene.rootNode) == nil ||
+                          seat.occupied(in: newScene.rootNode)) {
+                standUp()
+            }
+            let previousYaw = yaw
             for link in CastleRooms.links(place) where link.stair {
                 guard let portal = newScene.rootNode.childNode(withName: "select:\(link.target.key)",
                                                                recursively: false) else { continue }
@@ -149,8 +164,9 @@ final class WalkCastleInteriorSceneView: SCNView {
                 // Snapshot refreshes within the same room retain the visitor.
                 yaw = previousYaw
             } else {
-                position = place == .courtyard ? SCNVector3(0, 1.58, -2.95) :
+                position = place == .courtyard ? (carriageReturnPosition ?? SCNVector3(0, 1.58, -2.95)) :
                     (place == .room(.balcony) ? SCNVector3(0, 1.58, 0.7) : SCNVector3(0, 1.58, 2.45))
+                carriageReturnPosition = nil
                 yaw = place == .courtyard ? .pi : 0
                 pitch = 0
             }
@@ -175,9 +191,10 @@ final class WalkCastleInteriorSceneView: SCNView {
             } else {
                 root = newScene.rootNode
             }
-            let eye = SCNVector3(position.x, position.y + jumpAnimator.offset, position.z)
+            let eye = seat?.eye(in: root) ?? SCNVector3(position.x, position.y + jumpAnimator.offset, position.z)
             interiorCamera.apply(camera: camera, root: root, eye: eye, yaw: yaw, pitch: pitch,
-                                 perspective: walkPerspective, appearance: visitorAppearance, look: visitorLook)
+                                 perspective: walkPerspective, appearance: visitorAppearance, look: visitorLook,
+                                 forceFirstPerson: seat != nil)
             if scene == nil || camera === newCamera {
                 scene = newScene
                 pointOfView = camera
@@ -202,7 +219,7 @@ final class WalkCastleInteriorSceneView: SCNView {
         jumpAnimator.update(
             version: jumpVersion,
             inputEnabled: canWalk,
-            canJump: canWalk && !stablePetting.isActive,
+            canJump: canWalk && !stablePetting.isActive && seat == nil,
             onFrame: { [weak self] in self?.applyCamera() }
         )
         if restoreFocus || (focusRequested && canWalk) { window?.makeFirstResponder(self) }
@@ -234,7 +251,7 @@ final class WalkCastleInteriorSceneView: SCNView {
     }
 
     private func step(_ direction: WalkModeState.Direction, elapsedSeconds: TimeInterval) {
-        guard inputEnabled, !stablePetting.isActive else { return }
+        guard inputEnabled, !stablePetting.isActive, seat == nil else { return }
         switch direction {
         case .left:
             yaw += .pi / 24
@@ -264,14 +281,33 @@ final class WalkCastleInteriorSceneView: SCNView {
 
     private func applyCamera() {
         guard let camera = pointOfView, let root = scene?.rootNode else { return }
-        let eye = SCNVector3(position.x, position.y + jumpAnimator.offset, position.z)
+        let eye = seat?.eye(in: root) ?? SCNVector3(position.x, position.y + jumpAnimator.offset, position.z)
         interiorCamera.apply(camera: camera, root: root, eye: eye, yaw: yaw, pitch: pitch,
-                             perspective: walkPerspective, appearance: visitorAppearance, look: visitorLook)
+                             perspective: walkPerspective, appearance: visitorAppearance, look: visitorLook,
+                             forceFirstPerson: seat != nil)
+    }
+
+    private func standUp() {
+        guard let seat else { return }
+        yaw = seat.previousYaw
+        pitch = seat.previousPitch
+        self.seat = nil
+    }
+
+    private func leaveSeat() {
+        standUp()
+        if obstacles.contains(where: { $0.contains(x: position.x, z: position.z, radius: 0.14) }),
+           let open = nearestOpenPosition(to: position) { position = open }
+        applyCamera()
     }
 
     override var acceptsFirstResponder: Bool { true }
 
     override func keyDown(with event: NSEvent) {
+        if inputEnabled, event.keyCode == 49, seat != nil {
+            if !event.isARepeat { leaveSeat() }
+            return
+        }
         guard inputEnabled, !stablePetting.isActive, event.modifierFlags.intersection(.deviceIndependentFlagsMask)
             .isDisjoint(with: [.command, .control, .option]) else {
             super.keyDown(with: event)
@@ -302,7 +338,7 @@ final class WalkCastleInteriorSceneView: SCNView {
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard inputEnabled, !stablePetting.isActive else { return }
+        guard inputEnabled, !stablePetting.isActive, seat == nil else { return }
         let rotation = lookDrag.move(to: convert(event.locationInWindow, from: nil))
         yaw -= rotation.yaw
         pitch = min(1.45, max(-1.45, pitch + rotation.pitch))
@@ -317,13 +353,36 @@ final class WalkCastleInteriorSceneView: SCNView {
         pitch = min(1.45, max(-1.45, pitch + result.rotation.pitch))
         if result.rotation.yaw != 0 || result.rotation.pitch != 0 { applyCamera() }
         guard result.isClick else { return }
+        if seat != nil {
+            leaveSeat()
+            return
+        }
         // Only the foremost surface may activate a portal. A wall, furniture,
         // or other foreground geometry must not select a door behind it.
         guard let hit = interiorCamera.withoutAvatar({
             hitTest(point, options: [.searchMode: SCNHitTestSearchMode.closest.rawValue]).first
         }) else { return }
+        if let root = scene?.rootNode,
+           let (target, facing) = WalkSeating.select(hit: hit, root: root, visitor: position,
+                                                      yaw: yaw, pitch: pitch, obstacles: obstacles) {
+            heldKeys.stop()
+            jumpAnimator.update(version: currentJumpVersion, inputEnabled: false, canJump: false) {}
+            seat = target
+            yaw = facing
+            pitch = 0
+            applyCamera()
+            return
+        }
         var node: SCNNode? = hit.node
         while let current = node {
+            if currentPlace == .courtyard, current.name == "courtyardCarriage" {
+                guard carriageIsParked, let root = scene?.rootNode else { return }
+                let point = root.convertPosition(hit.worldCoordinates, from: nil)
+                guard hypot(point.x - position.x, point.z - position.z) <= 1.6 else { return }
+                heldKeys.stop()
+                onEnterCarriage?(position)
+                return
+            }
             if currentPlace == .stable, current.name?.hasPrefix("stableHorse:") == true,
                let root = scene?.rootNode, let camera = pointOfView {
                 let target = root.convertPosition(hit.worldCoordinates, from: nil)
@@ -437,6 +496,7 @@ struct WalkInteriorBounds {
     let maxX: CGFloat
     let minZ: CGFloat
     let maxZ: CGFloat
+    var node: SCNNode? = nil
 
     func contains(x: CGFloat, z: CGFloat, radius: CGFloat) -> Bool {
         x >= minX - radius && x <= maxX + radius &&
@@ -475,7 +535,7 @@ struct WalkInteriorBounds {
                        let minZ = corners.map(\.z).min(), let maxZ = corners.map(\.z).max(),
                        maxY > 0.4, minY < 1.75,
                        !(maxX - minX > 8 && maxZ - minZ > 6) {
-                        result.append(Self(minX: minX, maxX: maxX, minZ: minZ, maxZ: maxZ))
+                        result.append(Self(minX: minX, maxX: maxX, minZ: minZ, maxZ: maxZ, node: node))
                     }
                 }
             }
@@ -574,6 +634,7 @@ struct WalkCastleInteriorLayer: View {
     var inputEnabled = true
     var openBridge: () -> Void = {}
     @EnvironmentObject private var preferences: Preferences
+    @State private var carriageExitBlocked = false
 
     private var place: CastlePlace {
         walk.castlePlace ?? .room(room)
@@ -595,17 +656,31 @@ struct WalkCastleInteriorLayer: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            WalkCastleInteriorScene(snapshot: snapshot, style: style, room: room,
-                                    showingStable: place == .stable,
-                                    showingCourtyard: place == .courtyard,
-                                    roomTitle: preferences.text(CastleRooms.title(place, language: language)),
-                                    language: language,
-                                    fieldOfView: fieldOfView, walk: walk,
-                                    inputEnabled: inputEnabled, openBridge: openBridge,
-                                    leaveCastle: leaveCastle, navigatePlace: navigate)
-                .clipShape(RoundedRectangle(cornerRadius: 16))
+            if walk.isRidingCarriage {
+                WalkCarriageRideScene(snapshot: snapshot, style: style, language: language,
+                                      visitorAppearance: preferences.walkInteractionAppearance,
+                                      visitorLook: walk.avatarLook)
+                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                    .overlay {
+                        carriageExitPopup
+                    }
+            } else {
+                WalkCastleInteriorScene(snapshot: snapshot, style: style, room: room,
+                                        showingStable: place == .stable,
+                                        showingCourtyard: place == .courtyard,
+                                        roomTitle: preferences.text(CastleRooms.title(place, language: language)),
+                                        language: language,
+                                        fieldOfView: fieldOfView, walk: walk,
+                                        inputEnabled: inputEnabled, openBridge: openBridge,
+                                        leaveCastle: leaveCastle,
+                                        enterCarriage: { enterCarriageIfParked(from: $0) },
+                                        navigatePlace: navigate)
+                    .clipShape(RoundedRectangle(cornerRadius: 16))
+            }
             HStack(alignment: .top) {
-                if place == .stable, let stable = snapshot.castle.stable {
+                if walk.isRidingCarriage {
+                    EmptyView()
+                } else if place == .stable, let stable = snapshot.castle.stable {
                     let locationKey = stable.keeper.location == .stable
                         ? "castle.stableKeeper.stable" : "castle.stableKeeper.staffQuarters"
                     let location = AppLocalization.string(locationKey, language: preferences.language)
@@ -634,5 +709,65 @@ struct WalkCastleInteriorLayer: View {
         .onChange(of: snapshot.isGameOver) { _, isGameOver in
             if isGameOver { walk.isActive = false }
         }
+    }
+
+    private var carriageExitPopup: some View {
+        let moving = WalkCarriageRideState.isMoving(snapshot)
+        let queenAboard = WalkCarriageRideState.queenIsAboard(snapshot.castle)
+        let title = AppLocalization.pair(
+            moving
+                ? (queenAboard ? "Je rijdt mee met de koningin." : "De koets is onderweg.")
+                : (queenAboard ? "De koningin reist met je mee." : "De koets staat stil."),
+            englishFallback: moving
+                ? (queenAboard ? "You are travelling with the queen." : "The carriage is travelling.")
+                : (queenAboard ? "The queen is travelling with you." : "The carriage is stationary."),
+            language: language)
+        let detail = AppLocalization.pair(
+            moving ? "Je kunt pas uitstappen op de begin- of eindbestemming. Pauzeren onderweg maakt uitstappen niet mogelijk."
+                   : "Je kunt nu uitstappen.",
+            englishFallback: moving ? "You can leave only at the starting point or destination. Pausing mid-journey does not allow you to leave."
+                                    : "You can leave now.",
+            language: language)
+        return VStack(spacing: 10) {
+            Text(AppLocalization.pair("In de koninklijke koets", englishFallback: "In the royal carriage",
+                                      language: language))
+                .font(.headline)
+            Text(title).font(.subheadline)
+            Text(detail).font(.caption).foregroundStyle(.secondary)
+            if carriageExitBlocked {
+                Text(AppLocalization.pair(
+                    "Er is geen vrije plek naast de koets om uit te stappen.",
+                    englishFallback: "There is no clear space beside the carriage.",
+                    language: language))
+                    .font(.caption).foregroundStyle(.red)
+            }
+            Button(AppLocalization.pair("Uitstappen", englishFallback: "Leave carriage",
+                                        language: language)) {
+                guard !WalkCarriageRideState.isMoving(snapshot),
+                      snapshot.castle.carriagePosition != nil else { return }
+                if WalkCarriageRideState.isParked(snapshot.castle) {
+                    carriageExitBlocked = false
+                    walk.leaveCarriage(at: nil)
+                } else if let position = WalkCarriageRideState.exitPosition(snapshot: snapshot, style: style) {
+                    carriageExitBlocked = false
+                    walk.leaveCarriage(at: position)
+                } else {
+                    carriageExitBlocked = true
+                }
+            }
+            .disabled(moving || snapshot.castle.carriagePosition == nil)
+            .keyboardShortcut(.defaultAction)
+        }
+        .padding(18)
+        .frame(width: 310)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+        .shadow(color: .black.opacity(0.25), radius: 18, y: 8)
+        .accessibilityElement(children: .contain)
+    }
+
+    private func enterCarriageIfParked(from position: SCNVector3) {
+        guard WalkCarriageRideState.isParked(snapshot.castle) else { return }
+        carriageExitBlocked = false
+        walk.enterCarriage(from: position)
     }
 }

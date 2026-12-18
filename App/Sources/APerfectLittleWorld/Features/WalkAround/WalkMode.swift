@@ -69,6 +69,9 @@ final class WalkModeState: ObservableObject {
                 castlePlace = nil
                 marketID = nil
                 buildingID = nil
+                isRidingCarriage = false
+                carriageCourtyardApproach = nil
+                carriageCourtyardReturn = nil
                 notice = nil
             }
         }
@@ -77,6 +80,11 @@ final class WalkModeState: ObservableObject {
     @Published var jumpVersion = 0
     @Published private(set) var inputFocusVersion = 0
     @Published private(set) var perspective: WalkPerspective
+    @Published private(set) var isRidingCarriage = false
+    @Published private(set) var carriageExitVersion = 0
+    private(set) var carriageExitPosition: SCNVector3?
+    private var carriageCourtyardApproach: SCNVector3?
+    private var carriageCourtyardReturn: SCNVector3?
     private let defaults: UserDefaults
     private var perspectiveObserver: NSObjectProtocol?
 
@@ -122,7 +130,7 @@ final class WalkModeState: ObservableObject {
 
     func jump() {
         guard WalkFeatureAvailability.jump, isActive,
-              castlePlace == nil, marketID == nil, buildingID == nil else { return }
+              !isRidingCarriage, castlePlace == nil, marketID == nil, buildingID == nil else { return }
         jumpVersion += 1
     }
     @Published private(set) var castleRoom: CastleRoom?
@@ -133,10 +141,36 @@ final class WalkModeState: ObservableObject {
     var command: Direction = .forward
 
     func move(_ direction: Direction) {
-        guard isActive else { return }
+        guard isActive, !isRidingCarriage else { return }
         notice = nil
         command = direction
         commandVersion += 1
+    }
+
+    func enterCarriage(from position: SCNVector3) {
+        guard isActive, castlePlace == .courtyard else { return }
+        notice = nil
+        carriageCourtyardApproach = position
+        isRidingCarriage = true
+    }
+
+    func leaveCarriage(at position: SCNVector3?) {
+        guard isActive, isRidingCarriage else { return }
+        isRidingCarriage = false
+        guard let position else {
+            carriageCourtyardReturn = carriageCourtyardApproach
+            carriageCourtyardApproach = nil
+            return
+        }
+        carriageCourtyardApproach = nil
+        carriageExitPosition = position
+        carriageExitVersion += 1
+        leaveCastle()
+    }
+
+    func takeCarriageCourtyardReturn() -> SCNVector3? {
+        defer { carriageCourtyardReturn = nil }
+        return carriageCourtyardReturn
     }
 
     /// Ask the active SceneKit view to reclaim keyboard input after an

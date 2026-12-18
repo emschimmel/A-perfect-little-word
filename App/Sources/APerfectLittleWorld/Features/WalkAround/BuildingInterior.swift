@@ -454,6 +454,7 @@ struct BuildingInteriorBuilder {
     static func roomDoorCenter(_ index: Int) -> CGFloat {
         CGFloat(index * 4 - 4) + (index == 2 ? -0.2 : 0.9)
     }
+    private static let backWindowCenters: [Float] = [-4, -1.3, 4]
 
     func build(classroomTitle: (String) -> String = { $0 }, language: Preferences.Language = .en) -> SCNScene {
         let scene = SCNScene(), root = scene.rootNode
@@ -475,7 +476,7 @@ struct BuildingInteriorBuilder {
         box(root, "floor", 12, 0.3, 8, 0, -0.15, 0, isSchool ? "#dfd5ed" : "#c69b75")
         windowedBackWall(root, color: isSchool ? "#f4effb" : "#f4e3ce")
         box(root, "sideWall", 0.2, 4, 8, -6, 2, 0, "#eadcc8")
-        for (index, x) in [Float(-4), 0, 4].enumerated() {
+        for (index, x) in Self.backWindowCenters.enumerated() {
             box(root, "window:\(index)", 1.25, 1, 0.08, x, 1.5, -4, dark ? "#273957" : "#b9e3f5")
             box(root, "windowFrame", 0.08, 1, 0.1, x, 1.5, -3.8, "#fff8ed")
             box(root, "windowFrame", 1.3, 0.08, 0.1, x, 1.5, -3.8, "#fff8ed")
@@ -510,6 +511,8 @@ struct BuildingInteriorBuilder {
         let queen = SCNNode()
         queen.name = "queen"
         queen.position = SCNVector3(3.5, 0, 1.5)
+        let scale = WorkerFigureAppearance.interiorAdultScale
+        queen.scale = SCNVector3(scale, scale, scale)
         func part(_ name: String, geometry: SCNGeometry, position: SCNVector3, color: String) {
             let node = SCNNode(geometry: geometry)
             node.name = name
@@ -536,19 +539,21 @@ struct BuildingInteriorBuilder {
         parent.addChildNode(node); return node
     }
     private func windowedBackWall(_ root: SCNNode, color: String) {
-        for (x, width): (Float, CGFloat) in [(-5.3125, 1.375), (-2, 2.75), (2, 2.75), (5.3125, 1.375)] {
-            box(root, "backWall", width, 4, 0.2, x, 2, -4, color)
-        }
-        for x: Float in [-4, 0, 4] {
+        var left: Float = -6
+        for x in Self.backWindowCenters {
+            let right = x - 0.625
+            box(root, "backWall", CGFloat(right - left), 4, 0.2, (left + right) / 2, 2, -4, color)
             box(root, "backWall", 1.25, 1, 0.2, x, 0.5, -4, color)
             box(root, "backWall", 1.25, 2, 0.2, x, 3, -4, color)
+            left = x + 0.625
         }
+        box(root, "backWall", CGFloat(6 - left), 4, 0.2, (left + 6) / 2, 2, -4, color)
     }
     private func exterior(_ root: SCNNode) {
         box(root, "exteriorGround", 12, 0.3, 8, 0, -0.15, 0, "#9fc886")
         box(root, "exteriorFacade", 12, 4, 0.3, 0, 2, -4, isSchool ? "#f4effb" : "#f4e3ce")
         let dark = snapshot.dayProgress < 7.0 / 24 || snapshot.dayProgress >= 19.0 / 24
-        for x: Float in [-4, 0, 4] {
+        for x in Self.backWindowCenters {
             let window = box(root, "exteriorWindow", 1.25, 1, 0.1, x, 1.5, -3.8, dark ? "#ffd889" : "#b9e3f5")
             if dark { window.geometry?.firstMaterial?.emission.contents = Palette.color("#9c6722") }
         }
@@ -621,7 +626,7 @@ struct BuildingInteriorBuilder {
         let group = SCNNode(); group.name = "select:floor:\(target)"; group.position = SCNVector3(x, 0, z); root.addChildNode(group)
         for dx: Float in [-0.55, 0.55] { box(group, "exteriorDoorFrame", 0.12, 2, 0.2, dx, 1, 0, "#b07d4f") }
         box(group, "exteriorDoorFrame", 1.2, 0.12, 0.2, 0, 1.95, 0, "#b07d4f")
-        let pane = box(group, "exteriorDoorPane", 1, 1.85, 0.08, 0, 1, 0, "#c8e8ed")
+        let pane = box(group, "exteriorDoorPane", 1, 2, 0.08, 0, 1, 0, "#c8e8ed")
         pane.geometry?.firstMaterial?.transparency = 0.32
         box(group, "doorHandle", 0.12, 0.12, 0.12, 0.4, 0.9, 0.18, "#f4d79a")
         DoorSign.add(to: group, destination: target == -1 ? .outdoorArea : .inside, height: 2.26)
@@ -878,7 +883,7 @@ struct BuildingInteriorBuilder {
                 box(root, "glassRoomDoorFrame", 0.1, 2.05, 0.1, x + offset, 1.025, z, trim)
             }
             box(root, "glassRoomDoorFrame", 1.1, 0.1, 0.1, x + doorOffset, 2.05, z, trim)
-            let door = box(root, "glassRoomDoor", 0.9, 1.95, 0.06, x + doorOffset, 0.98, z, "#c8e8ed")
+            let door = box(root, "glassRoomDoor", 0.9, 2, 0.06, x + doorOffset, 1, z, "#c8e8ed")
             door.geometry?.firstMaterial?.transparency = 0.5
             door.geometry?.firstMaterial?.isDoubleSided = true
             box(root, "glassRoomDoorHandle", 0.09, 0.09, 0.12, x + doorOffset + 0.3, 0.95, z + 0.08, "#e9c879")
@@ -1003,7 +1008,7 @@ struct BuildingInteriorBuilder {
         let group = SCNNode(); group.name = "select:exit"; group.position = SCNVector3(x, 0, 4); root.addChildNode(group)
         for dx: Float in [-0.6, 0.6] { box(group, "doorFrame", 0.12, 2, 0.22, dx, 1, 0, "#b07d4f") }
         box(group, "doorFrame", 1.3, 0.12, 0.22, 0, 1.95, 0, "#b07d4f")
-        let pane = box(group, "doorPane", 1.05, 1.85, 0.08, 0, 1, 0, "#dff4ff")
+        let pane = box(group, "doorPane", 1.05, 2, 0.08, 0, 1, 0, "#dff4ff")
         pane.geometry?.firstMaterial?.transparency = 0.32
         box(group, "doorHandle", 0.1, 0.1, 0.1, 0.45, 0.8, 0.23, "#f4d79a")
         DoorSign.add(to: group, destination: .exit, height: 2.26)
@@ -1079,10 +1084,8 @@ struct BuildingInteriorBuilder {
             group.position = SCNVector3(x, 0, min(1.0, Float(index / 8) * 0.25 + 0.5 + step))
             if !isSchool { group.eulerAngles.y = cos(phase) >= 0 ? 0 : .pi }
         }
-        if person.kind == .child {
-            let scale: Float = person.age.map { $0 < 5 } == true ? 0.5 : 0.75
-            group.scale = SCNVector3(scale, scale, scale)
-        }
+        let scale = WorkerFigureAppearance.interiorAdultScale * WorkerFigureAppearance.childScale(for: person)
+        group.scale = SCNVector3(scale, scale, scale)
         root.addChildNode(group)
         if person.id == focusedPersonID {
             let marker = SCNNode(geometry: SCNSphere(radius: 0.14))

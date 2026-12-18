@@ -181,6 +181,8 @@ struct MarketInteriorBuilder {
         if QueenNavigationDestination.isInside(id, in: snapshot) {
             let queen = SCNNode(); queen.name = "queen"
             queen.position = SCNVector3(0, 0, 0)
+            let scale = WorkerFigureAppearance.interiorAdultScale * 1.12
+            queen.scale = SCNVector3(scale, scale, scale)
             root.addChildNode(queen)
             figure(queen, prefix: "queen", clothing: "#9772bf", skin: "#f0c9a6")
             box(queen, "queenCrown", 0.24, 0.1, 0.2, 0, 1.06, 0, "#efcb57")
@@ -243,7 +245,8 @@ struct MarketInteriorBuilder {
     }
     private func seller(_ root: SCNNode, person: WorkerView) {
         let group = SCNNode(); group.name = "seller:\(person.id)"; group.position = SCNVector3(0, 0, -0.75); root.addChildNode(group)
-        if person.kind == .child { group.scale = SCNVector3(0.75, 0.75, 0.75) }
+        let scale = WorkerFigureAppearance.interiorAdultScale * 1.12 * WorkerFigureAppearance.childScale(for: person)
+        group.scale = SCNVector3(scale, scale, scale)
         figure(group, prefix: "seller",
                clothing: WorkerFigureAppearance.clothingHex(for: person),
                skin: WorkerFigureAppearance.skinHex(for: person))

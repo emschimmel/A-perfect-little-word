@@ -2,6 +2,17 @@
 
 ## Settings and navigation inspection
 
+- For D-624, inspect the name sign above each building entrance, rename the
+  building and verify the sign updates to the saved name in the running app.
+- For D-622, compare person and door heights and window/door top alignment
+  indoors and outdoors across building types. Check that no interior door
+  covers a window. In Walk mode, use each kind of chair, picnic table, garden
+  set, throne, sofa, dining chair and classroom chair, then stand up again.
+- For D-623, enter the parked courtyard carriage, let the queen depart and
+  ride together, and check the centred exit popup. Pause mid-journey and check
+  that exiting remains unavailable; check exit at both endpoints, including a
+  blocked destination where the visitor must remain aboard with an explanation.
+
 - For D-547/D-549/D-561, inspect telephone booths along sidewalks in the
   integrated app. Existing valid positions must stay fixed when unrelated map
   occupancy changes; only a newly blocked booth may move. Select living adults

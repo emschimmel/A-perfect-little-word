@@ -105,7 +105,7 @@ struct MapScene: NSViewRepresentable {
         view.isHidden = interiorVisible
         view.walkAppearance = walkAppearance
         view.setWalkInputEnabled(walkInteractionAllowed)
-        view.update(snapshot: snapshot, style: style,
+        view.update(snapshot: snapshot, style: style, language: preferences.language,
                     telephoneBoothPositions: telephoneBoothPositions,
                     telephoneResidentID: telephoneResidentID)
         view.applyWalk(walk, snapshot: snapshot, fieldOfView: walkFieldOfView)
@@ -149,7 +149,7 @@ struct MapScene: NSViewRepresentable {
         }
         // Catch up to the latest snapshot when the outdoor map becomes visible.
         if !interiorVisible || view.scene == nil {
-            view.update(snapshot: snapshot, style: style,
+            view.update(snapshot: snapshot, style: style, language: preferences.language,
                         telephoneBoothPositions: telephoneBoothPositions,
                         telephoneResidentID: telephoneResidentID)
         }
@@ -217,6 +217,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     private var castleMapPosition: GridPoint?
     private var lastData: Data?
     private var lastStyle: VisualStyle?
+    private var lastLanguage: Preferences.Language?
     private var lastTelephoneBoothPositions: [TelephoneBoothPosition]?
     private var lastTelephoneResidentID: ID?
     private var telephoneTimer: Timer?
@@ -308,6 +309,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     private var walking = false
     private var walkInputEnabled = false
     private var walkState: WalkModeState?
+    private var appliedCarriageExitVersion = 0
     private var lastWalkInputFocusVersion: Int?
     private var walkCommandVersion = 0
     private var walkPosition = SCNVector3Zero
@@ -340,7 +342,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         mapMinimumZoom * pow(mapMaximumZoom / mapMinimumZoom, 1 - min(1, max(0, slider)))
     }
 
-    func update(snapshot: WorldSnapshot, style: VisualStyle,
+    func update(snapshot: WorldSnapshot, style: VisualStyle, language: Preferences.Language = .en,
                 telephoneBoothPositions: [TelephoneBoothPosition]? = nil,
                 telephoneResidentID: ID? = nil) {
         let previousSeason = interactionSnapshot?.season.season
@@ -361,7 +363,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             sceneSnapshot.visitorAction = .gathering(action)
         }
         let data = try? encoder.encode(sceneSnapshot)
-        guard data != lastData || style != lastStyle ||
+        guard data != lastData || style != lastStyle || language != lastLanguage ||
                 boothPositions != lastTelephoneBoothPositions ||
                 telephoneResidentID != lastTelephoneResidentID || scene == nil else { return }
         castleBuildingID = snapshot.castle.id
@@ -369,10 +371,11 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         castleMapPosition = snapshot.castle.position
         let sameStyle = style == lastStyle
         lastData = data; lastStyle = style
+        lastLanguage = language
         lastTelephoneBoothPositions = boothPositions
         lastTelephoneResidentID = telephoneResidentID
         let newScene = SceneBuilder(snapshot: snapshot, style: style,
-                                    telephoneBoothPositions: boothPositions).build()
+                                    telephoneBoothPositions: boothPositions, language: language).build()
         let phonePose = TelephonePhonePresentation.install(in: newScene.rootNode, snapshot: snapshot,
                                                           residentID: telephoneResidentID)
         let currentScene = scene
@@ -546,8 +549,9 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             if walkJumpStart != nil && walkCollision?.allowsJump(x: walkPosition.x, z: walkPosition.z) != true {
                 cancelWalkJump()
             }
-            if let seat = parkSeat,
-               scene?.rootNode.childNode(withName: seat.name, recursively: true) == nil {
+            if let seat = parkSeat, let root = scene?.rootNode,
+               (root.childNode(withName: seat.name, recursively: true) == nil ||
+                outdoorSeatOccupied(named: seat.name, in: root)) {
                 parkSeat = nil
                 walkYaw = seat.yaw
                 walkPitch = seat.pitch
@@ -1094,11 +1098,13 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                 while let node = target, node !== root {
                     if let name = node.name, name.hasPrefix("walkParkBench:") {
                         let hitPosition = root.convertPosition(hit.worldCoordinates, from: nil)
-                        guard hypot(hitPosition.x - walkPosition.x, hitPosition.z - walkPosition.z) <= 0.65 else { return }
+                        guard hypot(hitPosition.x - walkPosition.x, hitPosition.z - walkPosition.z) <= 0.65,
+                              !outdoorSeatOccupied(named: name, in: root) else { return }
                         heldKeys.stop()
                         cancelWalkJump()
                         parkSeat = (name, walkYaw, walkPitch)
-                        walkYaw = node.eulerAngles.y + .pi
+                        let forward = node.convertVector(SCNVector3(0, 0, 1), to: root)
+                        walkYaw = atan2(forward.x, forward.z) + .pi
                         walkPitch = 0
                         applyWalkCamera()
                         return
@@ -1441,6 +1447,12 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             onWalkModeChange?(false)
         }
         guard walking else { return }
+        if state.carriageExitVersion != appliedCarriageExitVersion {
+            appliedCarriageExitVersion = state.carriageExitVersion
+            if let position = state.carriageExitPosition {
+                disembarkCarriage(at: position)
+            }
+        }
         if restoreRequested && walkInputEnabled,
            state.castleRoom == nil, state.marketID == nil, state.buildingID == nil {
             window?.makeFirstResponder(self)
@@ -1467,6 +1479,15 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         }
         applyWalkCamera()
         validateSavedWalkGathering(snapshot: snapshot)
+    }
+
+    private func disembarkCarriage(at position: SCNVector3) {
+        walkPosition = position
+        walkYaw = 0
+        walkPitch = 0
+        parkSeat = nil
+        cancelWalkJump()
+        applyWalkCamera()
     }
 
     func startWalkGathering(_ object: GatherableView, session: WalkGatheringSession,
@@ -1819,12 +1840,15 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         if let seat = parkSeat,
            let bench = scene?.rootNode.childNode(withName: seat.name, recursively: true),
            let root = scene?.rootNode {
-            let point = bench.convertPosition(SCNVector3(0, 0.27, 0), to: root)
-            camera.position = point
+            let surface = bench.childNode(withName: "walkSeatSurface", recursively: false)
+            let top = surface.map { $0.position.y + ($0.geometry?.boundingBox.max.y ?? 0) } ?? 0.15
+            let point = bench.convertPosition(SCNVector3(0, top, 0), to: root)
+            camera.position = SCNVector3(point.x, point.y + 0.22, point.z)
             camera.eulerAngles = SCNVector3(walkPitch, walkYaw, 0)
             walkAvatar?.isHidden = true
             return
         }
+
         let jump = walkBlocksBody || walkIndoors ? 0 : walkJumpOffset
         let eye = SCNVector3(walkPosition.x, walkPosition.y + jump + walkGroundLift, walkPosition.z)
         // Hands, tools and conversation animations are first-person, as are bench seats,
@@ -1843,6 +1867,15 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             }
         }
         camera.eulerAngles = SCNVector3(walkPitch, walkYaw, 0)
+    }
+
+    private func outdoorSeatOccupied(named name: String, in root: SCNNode) -> Bool {
+        guard let bench = root.childNode(withName: name, recursively: true) else { return true }
+        let point = bench.convertPosition(SCNVector3Zero, to: root)
+        return root.childNodes.contains { node in
+            guard node.name?.hasPrefix("workerID:") == true || node.name == "queen" else { return false }
+            return hypot(node.position.x - point.x, node.position.z - point.z) < 0.15
+        }
     }
 }
 

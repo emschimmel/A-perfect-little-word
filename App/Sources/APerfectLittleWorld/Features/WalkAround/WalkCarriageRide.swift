@@ -1,0 +1,273 @@
+import AppKit
+import GameCore
+import SceneKit
+import SwiftUI
+
+enum WalkCarriageRideState {
+    static func isParked(_ castle: CastleView) -> Bool {
+        castle.carriagePosition == castle.position && castle.carriageRoute == nil
+    }
+
+    static func isMoving(_ snapshot: WorldSnapshot) -> Bool {
+        snapshot.castle.carriageRoute != nil
+    }
+
+    static func mapPosition(_ castle: CastleView) -> (x: CGFloat, z: CGFloat) {
+        guard let position = castle.carriagePosition else {
+            return (CGFloat(castle.position.x), CGFloat(castle.position.y))
+        }
+        let route = castle.carriageRoute ?? []
+        guard route.count > 1 else { return (CGFloat(position.x), CGFloat(position.y)) }
+        let progress = CGFloat(min(1, max(0, castle.carriageRouteProgress ?? 0)))
+        let from = route[0]
+        let to = route[1]
+        return (CGFloat(from.x) + CGFloat(to.x - from.x) * progress,
+                CGFloat(from.y) + CGFloat(to.y - from.y) * progress)
+    }
+
+    static func queenIsAboard(_ castle: CastleView) -> Bool {
+        castle.carriageRoute != nil
+    }
+
+    static func exitPosition(snapshot: WorldSnapshot, style: VisualStyle) -> SCNVector3? {
+        guard snapshot.castle.carriagePosition != nil else { return nil }
+        let scene = SceneBuilder(snapshot: snapshot, style: style).build()
+        let collision = WalkCollision(root: scene.rootNode, bridgeOpen: snapshot.castle.bridge == .open)
+        let origin = mapPosition(snapshot.castle)
+        for radius: CGFloat in [0.55, 0.8, 1.05, 1.3, 1.55] {
+            for index in 0..<24 {
+                let angle = CGFloat(index) * .pi / 12
+                let x = origin.x + radius * cos(angle)
+                let z = origin.z + radius * sin(angle)
+                if collision.allows(x: x, z: z) {
+                    return SCNVector3(x, WalkAvatar.eyeHeight, z)
+                }
+            }
+        }
+        return nil
+    }
+}
+
+struct WalkCarriageRideScene: NSViewRepresentable {
+    let snapshot: WorldSnapshot
+    let style: VisualStyle
+    let language: Preferences.Language
+    let visitorAppearance: WalkInteractionAppearance
+    let visitorLook: WalkAvatar.Look
+
+    func makeNSView(context: Context) -> WalkCarriageRideSceneView {
+        let view = WalkCarriageRideSceneView()
+        view.allowsCameraControl = false
+        view.antialiasingMode = .multisampling4X
+        view.isPlaying = true
+        view.apply(snapshot: snapshot, style: style, language: language,
+                   visitorAppearance: visitorAppearance, visitorLook: visitorLook)
+        return view
+    }
+
+    func updateNSView(_ view: WalkCarriageRideSceneView, context: Context) {
+        view.apply(snapshot: snapshot, style: style, language: language,
+                   visitorAppearance: visitorAppearance, visitorLook: visitorLook)
+    }
+}
+
+final class WalkCarriageRideSceneView: SCNView {
+    private weak var environment: SCNNode?
+    private var mapFingerprint: Int?
+    private var riderFingerprint: Int?
+
+    func apply(snapshot: WorldSnapshot, style: VisualStyle, language: Preferences.Language,
+               visitorAppearance: WalkInteractionAppearance, visitorLook: WalkAvatar.Look) {
+        let nextMapFingerprint = Self.mapFingerprint(snapshot, style: style, language: language)
+        let nextRiderFingerprint = Self.riderFingerprint(snapshot)
+        if scene == nil || nextMapFingerprint != mapFingerprint ||
+            nextRiderFingerprint != riderFingerprint {
+            rebuild(snapshot: snapshot, style: style, language: language,
+                    visitorAppearance: visitorAppearance, visitorLook: visitorLook)
+            mapFingerprint = nextMapFingerprint
+            riderFingerprint = nextRiderFingerprint
+        }
+        guard let environment else { return }
+        positionEnvironment(environment, for: snapshot.castle)
+        scene?.isPaused = snapshot.isPaused || snapshot.isGameOver
+    }
+
+    private func rebuild(snapshot: WorldSnapshot, style: VisualStyle, language: Preferences.Language,
+                         visitorAppearance: WalkInteractionAppearance, visitorLook: WalkAvatar.Look) {
+        let mapScene = SceneBuilder(snapshot: snapshot, style: style, language: language).build()
+        let rideScene = SCNScene()
+        _ = Palette.configureLighting(scene: rideScene, snapshot: snapshot, style: style)
+        rideScene.background.contents = mapScene.background.contents
+
+        let movingWorld = SCNNode()
+        movingWorld.name = "carriageRideWorld"
+        for node in Array(mapScene.rootNode.childNodes) {
+            switch node.name {
+            case "mapCamera", "weather", "carriage", "queen":
+                continue
+            default:
+                node.removeFromParentNode()
+                movingWorld.addChildNode(node)
+            }
+        }
+        rideScene.rootNode.addChildNode(movingWorld)
+        environment = movingWorld
+
+        addCabin(to: rideScene.rootNode)
+        if WalkCarriageRideState.queenIsAboard(snapshot.castle) {
+            addQueenPassenger(to: rideScene.rootNode, name: snapshot.queen.name)
+        }
+
+        let camera = SCNCamera()
+        camera.fieldOfView = 70
+        camera.zNear = 0.02
+        camera.zFar = 180
+        let cameraNode = SCNNode()
+        cameraNode.name = "carriageRideCamera"
+        cameraNode.camera = camera
+        cameraNode.position = SCNVector3(0, 1.48, 0.08)
+        cameraNode.look(at: SCNVector3(0, 1.25, -2))
+        rideScene.rootNode.addChildNode(cameraNode)
+        scene = rideScene
+        pointOfView = cameraNode
+        scene?.isPaused = snapshot.isPaused || snapshot.isGameOver
+        self.visitorAppearance = visitorAppearance
+        self.visitorLook = visitorLook
+    }
+
+    private var visitorAppearance = WalkInteractionAppearance(
+        skin: Palette.color("#c98e65"), clothes: Palette.color("#66819e"))
+    private var visitorLook = WalkAvatar.Look(hair: Palette.color("#573b2c"), longHair: false)
+
+    private func positionEnvironment(_ node: SCNNode, for castle: CastleView) {
+        let position = WalkCarriageRideState.mapPosition(castle)
+        let route = castle.carriageRoute ?? []
+        let heading: CGFloat
+        if route.count > 1 {
+            heading = atan2(CGFloat(route[0].x - route[1].x),
+                            CGFloat(route[0].y - route[1].y))
+        } else {
+            heading = 0
+        }
+        let rotation = -heading
+        let cosine = cos(rotation), sine = sin(rotation)
+        let x = -position.x, z = -position.z
+        let scale = 1.58 / WalkAvatar.eyeHeight
+        node.scale = SCNVector3(scale, scale, scale)
+        node.eulerAngles.y = rotation
+        node.position = SCNVector3((x * cosine - z * sine) * scale, 0.55,
+                                   (x * sine + z * cosine) * scale)
+    }
+
+    private func addCabin(to root: SCNNode) {
+        func material(_ hex: String, transparency: CGFloat = 1) -> SCNMaterial {
+            let value = SCNMaterial()
+            value.diffuse.contents = Palette.color(hex)
+            value.lightingModel = .lambert
+            value.transparency = transparency
+            value.isDoubleSided = true
+            return value
+        }
+        func box(_ name: String, _ width: CGFloat, _ height: CGFloat, _ depth: CGFloat,
+                 _ x: CGFloat, _ y: CGFloat, _ z: CGFloat, _ color: String) {
+            let geometry = SCNBox(width: width, height: height, length: depth, chamferRadius: 0.025)
+            geometry.firstMaterial = material(color)
+            let node = SCNNode(geometry: geometry)
+            node.name = name
+            node.position = SCNVector3(x, y, z)
+            root.addChildNode(node)
+        }
+
+        box("rideCabinFloor", 1.12, 0.08, 1.55, 0, 0.87, 0.02, "#5b3824")
+        box("rideCabinRoof", 1.12, 0.08, 1.55, 0, 2.12, 0.02, "#6a421f")
+        for side: CGFloat in [-1, 1] {
+            box("rideSideLowPanel", 0.08, 0.30, 1.48, side * 0.52, 1.04, 0.02, "#704c2b")
+            box("rideSideHighPanel", 0.08, 0.32, 1.48, side * 0.52, 1.94, 0.02, "#704c2b")
+            box("rideFrontPost", 0.16, 0.70, 0.08, side * 0.44, 1.30, -0.70, "#704c2b")
+        }
+        box("rideFrontLowPanel", 0.72, 0.20, 0.08, 0, 1.02, -0.70, "#704c2b")
+        box("rideFrontHighPanel", 1.04, 0.26, 0.08, 0, 1.96, -0.70, "#704c2b")
+        box("rideRearPanel", 1.04, 0.70, 0.08, 0, 1.30, 0.74, "#704c2b")
+
+        for side: CGFloat in [-1, 1] {
+            let glass = SCNPlane(width: 1.18, height: 0.48)
+            let glassMaterial = material("#9fd7e5", transparency: 0.22)
+            glassMaterial.writesToDepthBuffer = false
+            glass.firstMaterial = glassMaterial
+            let pane = SCNNode(geometry: glass)
+            pane.name = "rideWindow"
+            pane.position = SCNVector3(side * 0.475, 1.48, 0.02)
+            pane.eulerAngles.y = side < 0 ? .pi / 2 : -.pi / 2
+            root.addChildNode(pane)
+            box("rideWindowSill", 0.12, 0.06, 0.90, side * 0.47, 1.25, 0.02, "#c8a05a")
+        }
+        let frontGlass = SCNPlane(width: 0.72, height: 0.48)
+        let frontGlassMaterial = material("#9fd7e5", transparency: 0.20)
+        frontGlassMaterial.writesToDepthBuffer = false
+        frontGlass.firstMaterial = frontGlassMaterial
+        let frontPane = SCNNode(geometry: frontGlass)
+        frontPane.name = "rideFrontWindow"
+        frontPane.position = SCNVector3(0, 1.48, -0.655)
+        root.addChildNode(frontPane)
+        box("rideSeat", 0.82, 0.13, 0.38, 0, 1.02, 0.34, "#8d2826")
+        box("rideSeatBack", 0.82, 0.42, 0.12, 0, 1.27, 0.52, "#8d2826")
+
+        let lamp = SCNNode(geometry: SCNSphere(radius: 0.055))
+        lamp.name = "rideCabinLamp"
+        lamp.position = SCNVector3(0, 2.02, 0.02)
+        lamp.geometry?.firstMaterial = material("#f5d783")
+        lamp.geometry?.firstMaterial?.emission.contents = Palette.color("#d29b43")
+        root.addChildNode(lamp)
+    }
+
+    private func addQueenPassenger(to root: SCNNode, name: String) {
+        let figure = SCNNode()
+        figure.name = "carriageQueenPassenger:\(name)"
+        figure.position = SCNVector3(0.27, 0.91, -0.28)
+        figure.scale = SCNVector3(1.5, 1.5, 1.5)
+        let robe = SCNNode(geometry: SCNCone(topRadius: 0.075, bottomRadius: 0.15, height: 0.40))
+        robe.geometry?.firstMaterial?.diffuse.contents = Palette.color("#a9444b")
+        robe.position.y = 0.20
+        figure.addChildNode(robe)
+        let head = SCNNode(geometry: SCNSphere(radius: 0.075))
+        head.geometry?.firstMaterial?.diffuse.contents = Palette.color("#efc19c")
+        head.position.y = 0.46
+        figure.addChildNode(head)
+        let crown = SCNNode(geometry: SCNCone(topRadius: 0.025, bottomRadius: 0.085, height: 0.09))
+        crown.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f0c84f")
+        crown.position.y = 0.55
+        figure.addChildNode(crown)
+        root.addChildNode(figure)
+    }
+
+    private static func mapFingerprint(_ snapshot: WorldSnapshot, style: VisualStyle,
+                                       language: Preferences.Language) -> Int {
+        var hash = Hasher()
+        hash.combine(style.rawValue)
+        hash.combine(language.rawValue)
+        hash.combine(snapshot.season)
+        hash.combine(Int(snapshot.dayProgress * 24))
+        hash.combine(snapshot.roads)
+        hash.combine(snapshot.squareCells)
+        hash.combine(snapshot.castle.position)
+        hash.combine(snapshot.castle.appearance)
+        hash.combine(snapshot.castle.name)
+        hash.combine(snapshot.houses.map { "\($0.id):\($0.name):\($0.position.x):\($0.position.y):\($0.appearance)" })
+        hash.combine(snapshot.buildings.map { "\($0.id):\($0.name ?? ""):\($0.type.rawValue):\($0.position.x):\($0.position.y):\($0.appearance)" })
+        hash.combine(snapshot.gatherables.map { "\($0.id):\($0.position.x):\($0.position.y):\($0.kind.rawValue)" })
+        hash.combine(snapshot.workers.compactMap { worker in
+            worker.position.map { "\(worker.id):\($0.x):\($0.y):\(worker.sex.rawValue):\(worker.kind.rawValue)" }
+        })
+        hash.combine(snapshot.animals.compactMap { animal in
+            animal.position.map { "\(animal.id):\($0.x):\($0.y):\(animal.kind.rawValue)" }
+        })
+        return hash.finalize()
+    }
+
+    private static func riderFingerprint(_ snapshot: WorldSnapshot) -> Int {
+        var hash = Hasher()
+        hash.combine(WalkCarriageRideState.queenIsAboard(snapshot.castle))
+        hash.combine(snapshot.queen.name)
+        return hash.finalize()
+    }
+}

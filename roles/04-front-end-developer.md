@@ -109,6 +109,10 @@ reviewed card layouts:
 
 ## The v1 window
 
+- D-624: put each building's current name on a sign above its entrance and
+  update it when the building is renamed. Implementation and running-window
+  acceptance remain open.
+
 One main window. Suggested shell (the layout is yours to refine):
 
 ```

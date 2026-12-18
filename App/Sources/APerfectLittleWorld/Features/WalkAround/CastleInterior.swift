@@ -889,14 +889,14 @@ struct CastleInteriorBuilder {
             let rim = box(root, 2.5, 0.16, 0.27, side * 4.95, 3.83, -3.05, "#a99a82")
             rim.name = "towerStoneRim"
             rim.eulerAngles.y = corner.eulerAngles.y
-            let frame = box(root, 0.75, 1.55, 0.10, side * 3.0, 2.1, -3.84, "#8f806d")
+            let frame = box(root, 0.75, 1.55, 0.10, side * 3.0, 1.225, -3.84, "#8f806d")
             frame.name = "towerWindowFrame"
-            let glass = box(root, 0.53, 1.28, 0.08, side * 3.0, 2.1, -3.76,
+            let glass = box(root, 0.53, 1.28, 0.08, side * 3.0, 1.36, -3.76,
                             dark ? "#e5ba76" : "#86afcf")
             glass.name = "towerWindow"
             if dark { glass.geometry?.firstMaterial?.emission.contents = Palette.color("#8a5c25") }
-            box(root, 0.06, 1.28, 0.07, side * 3.0, 2.1, -3.69, "#8f806d")
-            box(root, 0.53, 0.06, 0.07, side * 3.0, 2.1, -3.69, "#8f806d")
+            box(root, 0.06, 1.28, 0.07, side * 3.0, 1.36, -3.69, "#8f806d")
+            box(root, 0.53, 0.06, 0.07, side * 3.0, 1.36, -3.69, "#8f806d")
         }
         box(root, 8.5, 0.16, 0.14, 0, 3.85, -3.85, "#a99a82").name = "towerStoneRim"
     }
@@ -1184,6 +1184,8 @@ struct CastleInteriorBuilder {
     }
     @discardableResult private func figure(_ root: SCNNode, x: Float, z: Float, clothes: String, crown: Bool) -> SCNNode {
         let group = SCNNode(); group.position = SCNVector3(x, 0, z); root.addChildNode(group)
+        let scale = WorkerFigureAppearance.interiorAdultScale
+        group.scale = SCNVector3(scale, scale, scale)
         box(group, 0.4, 0.55, 0.3, 0, 0.48, 0, clothes)
         for side: Float in [-1, 1] {
             box(group, 0.13, 0.45, 0.15, side * 0.27, 0.48, 0, clothes).name = side < 0 ? "arm:-1" : "arm:1"
@@ -1232,11 +1234,11 @@ struct CastleInteriorBuilder {
         switch room {
         case .throneRoom:
             box(root, 2.3, 0.22, 1.4, 0, 0.12, -2.6, "#d3ad61")
-            box(root, 0.9, 1.5, 0.25, 0, 1.0, -2.9, "#c39248")
-            box(root, 0.8, 0.3, 0.65, 0, 0.55, -2.55, "#9e4059")
+            box(root, 0.9, 1.5, 0.25, 0, 1.0, -2.9, "#c39248").name = "castleThroneBack"
+            box(root, 0.8, 0.3, 0.65, 0, 0.55, -2.55, "#9e4059").name = "castleThroneSeat"
             for x: Float in [-0.55, 0.55] {
-                box(root, 0.13, 0.6, 0.85, x, 0.7, -2.55, "#d5ad50")
-                box(root, 0.16, 0.16, 0.16, x, 1.08, -2.85, "#efd279")
+                box(root, 0.13, 0.6, 0.85, x, 0.7, -2.55, "#d5ad50").name = "castleThroneArm"
+                box(root, 0.16, 0.16, 0.16, x, 1.08, -2.85, "#efd279").name = "castleThroneArm"
             }
             box(root, 2.7, 0.09, 3.2, 0, 0.07, -0.5, "#a23956").name = "throneCarpet"
             for x: Float in [-3.6, 3.6] {
@@ -1305,8 +1307,8 @@ struct CastleInteriorBuilder {
             }
             for x: Float in [-1.7, -0.85, 0, 0.85, 1.7] {
                 for z: Float in [-2.7, -0.1] {
-                    box(root, 0.55, 0.12, 0.55, x, 0.48, z, "#9d704d")
-                    box(root, 0.55, 0.85, 0.12, x, 0.86, z + (z < -1 ? -0.23 : 0.23), "#9d704d")
+                    box(root, 0.55, 0.12, 0.55, x, 0.48, z, "#9d704d").name = "castleDiningChair"
+                    box(root, 0.55, 0.85, 0.12, x, 0.86, z + (z < -1 ? -0.23 : 0.23), "#9d704d").name = "castleDiningChairBack"
                     let plate = SCNNode(geometry: SCNCylinder(radius: 0.22, height: 0.035))
                     plate.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f9f4e4")
                     plate.position = SCNVector3(x, 1.1, z < -1 ? -1.95 : -0.85)
@@ -1368,18 +1370,18 @@ struct CastleInteriorBuilder {
                 let roof = SCNNode(geometry: SCNCone(topRadius: 0, bottomRadius: 1.45, height: 1.4))
                 roof.geometry?.firstMaterial?.diffuse.contents = Palette.color("#805344")
                 roof.position = SCNVector3(x, 5.5, -3.6); root.addChildNode(roof)
-                let window = box(root, 0.52, 1, 0.08, x, 2.7, -3.14, dark ? "#ffd78a" : "#86afcf")
+                let window = box(root, 0.52, 1, 0.08, x, 1.5, -3.14, dark ? "#ffd78a" : "#86afcf")
                 if dark { window.geometry?.firstMaterial?.emission.contents = Palette.color("#8a5c25") }
             }
             for x: Float in [-3.1, -2.3, -1.5, -0.7, 0.1, 0.9, 1.7, 2.5, 3.3] {
                 box(root, 0.48, 0.45, 0.3, x, 4.15, -3.7, "#c9b9a2")
             }
             for x: Float in [-2.25, 2.25] {
-                box(root, 0.82, 1.25, 0.1, x, 2.25, -3.83, "#b39a79")
-                let window = box(root, 0.62, 1.03, 0.08, x, 2.25, -3.72, dark ? "#ffd78a" : "#86afcf")
+                box(root, 0.82, 1.25, 0.1, x, 1.375, -3.83, "#b39a79")
+                let window = box(root, 0.62, 1.03, 0.08, x, 1.485, -3.72, dark ? "#ffd78a" : "#86afcf")
                 if dark { window.geometry?.firstMaterial?.emission.contents = Palette.color("#8a5c25") }
-                box(root, 0.06, 1.03, 0.06, x, 2.25, -3.65, "#b39a79")
-                box(root, 0.62, 0.06, 0.06, x, 2.25, -3.65, "#b39a79")
+                box(root, 0.06, 1.03, 0.06, x, 1.485, -3.65, "#b39a79")
+                box(root, 0.62, 0.06, 0.06, x, 1.485, -3.65, "#b39a79")
             }
             for x: Float in [-3.45, 3.45] {
                 box(root, 0.55, 1.15, 0.08, x, 2.35, -3.82, x < 0 ? "#b5464a" : "#5b7fd4")
@@ -1509,25 +1511,25 @@ struct CastleInteriorBuilder {
 
                 // Each hallway-facing wall has a real opening and a glazed door.
                 for side: Float in [-1, 1] {
-                    let wall = box(bedroom, 0.62, 1.45, 0.09, x + side * 0.64, 0.725, hallWall, "#cbbba3")
+                    let wall = box(bedroom, 0.62, 2.25, 0.09, x + side * 0.64, 1.125, hallWall, "#cbbba3")
                     wall.name = "staffRoomHallWall"
                     wall.geometry?.firstMaterial?.transparency = 0.5
                 }
-                let lintel = box(bedroom, 0.65, 0.25, 0.09, x, 1.325, hallWall, "#cbbba3")
+                let lintel = box(bedroom, 0.65, 0.25, 0.09, x, 2.125, hallWall, "#cbbba3")
                 lintel.name = "staffRoomHallWall"
                 lintel.geometry?.firstMaterial?.transparency = 0.5
-                let door = box(bedroom, 0.58, 1.16, 0.06, x, 0.58, hallWall, "#dff4ff")
+                let door = box(bedroom, 0.58, 2, 0.06, x, 1, hallWall, "#dff4ff")
                 door.name = "staffRoomDoor:\(index)"
                 door.geometry?.firstMaterial?.transparency = 0.35
                 door.geometry?.firstMaterial?.isDoubleSided = true
-                box(bedroom, 0.07, 0.07, 0.1, x + 0.2, 0.65, hallWall, "#d8b15e")
+                box(bedroom, 0.07, 0.07, 0.1, x + 0.2, 1, hallWall, "#d8b15e")
                 if column < 5 {
-                    let partition = box(bedroom, 0.08, 1.45, 2.7, x + 0.95, 0.725, z, "#cbbba3")
+                    let partition = box(bedroom, 0.08, 2.25, 2.7, x + 0.95, 1.125, z, "#cbbba3")
                     partition.name = "staffRoomPartition"
                 }
                 if column == 0 || column == 5 {
-                    let sideWall = box(bedroom, 0.08, 1.45, 2.7,
-                                       x + (column == 0 ? -0.95 : 0.95), 0.725, z, "#cbbba3")
+                    let sideWall = box(bedroom, 0.08, 2.25, 2.7,
+                                       x + (column == 0 ? -0.95 : 0.95), 1.125, z, "#cbbba3")
                     sideWall.name = "staffRoomPartition"
                 }
                 if !backRow {

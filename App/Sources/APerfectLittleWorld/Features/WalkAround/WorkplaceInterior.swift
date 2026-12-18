@@ -328,7 +328,7 @@ struct WorkplaceInteriorBuilder {
     private func exitDoor(_ root: SCNNode) {
         let door = SCNNode(); door.name = "select:exit"
         door.position = SCNVector3(0, 0, 4); root.addChildNode(door)
-        box(door, "doorPanel", 1.15, 1.9, 0.16, 0, 0.95, 0, "#a8754d")
+        box(door, "doorPanel", 1.15, 2, 0.16, 0, 1, 0, "#a8754d")
         for x: Float in [-0.62, 0.62] {
             box(door, "doorFrame", 0.12, 2.05, 0.22, x, 1.02, 0, "#80583d")
         }
@@ -787,17 +787,17 @@ struct WorkplaceInteriorBuilder {
             }
         }
         for x: Float in [-5.7, -4.3] {
-            box(root, "fieldShed", 0.1, 1.5, 1.1, x, 0.75, -3.1, "#b6855e")
+            box(root, "fieldShed", 0.1, 2.5, 1.1, x, 1.25, -3.1, "#b6855e")
         }
-        box(root, "fieldShed", 1.5, 1.5, 0.1, -5, 0.75, -3.65, "#b6855e")
+        box(root, "fieldShed", 1.5, 2.5, 0.1, -5, 1.25, -3.65, "#b6855e")
         for x: Float in [-5.5375, -4.4625] {
-            box(root, "fieldShed", 0.425, 1.5, 0.08, x, 0.75, -2.55, "#b6855e")
+            box(root, "fieldShed", 0.425, 2.5, 0.08, x, 1.25, -2.55, "#b6855e")
         }
-        box(root, "fieldShed", 0.65, 0.5, 0.08, -5, 1.25, -2.55, "#b6855e")
-        box(root, "fieldShedRoof", 1.7, 0.2, 1.3, -5, 1.58, -3.1, "#895241")
-        let door = box(root, "select:exit", 0.65, 1, 0.1, -5, 0.5, -2.52, "#765039")
+        box(root, "fieldShed", 0.65, 0.5, 0.08, -5, 2.25, -2.55, "#b6855e")
+        box(root, "fieldShedRoof", 1.7, 0.2, 1.3, -5, 2.58, -3.1, "#895241")
+        let door = box(root, "select:exit", 0.65, 2, 0.1, -5, 1, -2.52, "#765039")
         box(door, "doorHandle", 0.09, 0.09, 0.09, 0.2, 0, 0.08, "#f4d79a")
-        DoorSign.add(to: door, destination: .exit, height: 0.77, z: 0.08)
+        DoorSign.add(to: door, destination: .exit, height: 1.27, z: 0.08)
     }
     private func pasture(_ root: SCNNode) {
         // The barn facade closes the rear edge between x=2 and x=5.
@@ -832,9 +832,9 @@ struct WorkplaceInteriorBuilder {
         for x: Float in [2.525, 4.475] {
             box(root, "barnExterior", 1.05, 2.3, 1, x, 1.15, -3.5, "#b86f5c")
         }
-        box(root, "barnDoorLintel", 0.9, 0.8, 1, 3.5, 1.9, -3.5, "#b86f5c")
+        box(root, "barnDoorLintel", 0.9, 0.3, 1, 3.5, 2.15, -3.5, "#b86f5c")
         box(root, "barnRoof", 3.3, 0.25, 1.4, 3.5, 2.42, -3.5, "#814e3e")
-        let door = box(root, "barnDoor", 0.9, 1.5, 0.12, 3.5, 0.75, -2.95, "#80583d")
+        let door = box(root, "barnDoor", 0.9, 2, 0.12, 3.5, 1, -2.95, "#80583d")
         door.name = "select:barn:inside"
         box(door, "doorBrace", 0.75, 0.1, 0.05, 0, 0, 0.09, "#c6a37a")
         trough(root, name: "pastureFeedTrough", x: 1.4, z: 2.7, contents: "#d7ba6f")
@@ -908,7 +908,8 @@ struct WorkplaceInteriorBuilder {
     }
     private func figure(_ root: SCNNode, person: WorkerView, index: Int, farmer: Bool) {
         let group = SCNNode(); group.name = "occupant:\(person.id)"; group.position = SCNVector3(Float(index % 8) * 0.7 - 2.5, 0, 1.5 + Float(index / 8) * 0.6); root.addChildNode(group)
-        if person.kind == .child { group.scale = SCNVector3(0.75, 0.75, 0.75) }
+        let scale = WorkerFigureAppearance.interiorAdultScale * WorkerFigureAppearance.childScale(for: person)
+        group.scale = SCNVector3(scale, scale, scale)
         let clothing = WorkerFigureAppearance.clothingHex(for: person)
         let skin = WorkerFigureAppearance.skinHex(for: person)
         if farmer {

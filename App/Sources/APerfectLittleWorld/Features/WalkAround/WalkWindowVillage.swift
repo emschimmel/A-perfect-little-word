@@ -39,7 +39,7 @@ final class WalkWindowVillage {
     ])
 
     func update(view: SCNView, snapshot: WorldSnapshot, buildingID: ID, isHouse: Bool,
-                floor: Int, style: VisualStyle, indoors: Bool) {
+                floor: Int, style: VisualStyle, language: Preferences.Language, indoors: Bool) {
         guard indoors, let scene = view.scene else {
             view.technique = nil
             fingerprint = nil
@@ -55,9 +55,10 @@ final class WalkWindowVillage {
         if installedRoot !== root {
             fingerprint = nil
         }
-        let next = Self.fingerprint(snapshot, buildingID: buildingID, floor: floor, style: style)
+        let next = Self.fingerprint(snapshot, buildingID: buildingID, floor: floor, style: style,
+                                    language: language)
         if fingerprint != next {
-            let map = SceneBuilder(snapshot: snapshot, style: style).build()
+            let map = SceneBuilder(snapshot: snapshot, style: style, language: language).build()
             let hostName = isHouse ? "select:house:\(buildingID)" : "select:building:\(buildingID)"
             guard let host = map.rootNode.childNode(withName: hostName, recursively: false) else {
                 NSLog("Walk window village: building %@ is absent from the map", hostName)
@@ -105,22 +106,23 @@ final class WalkWindowVillage {
     }
 
     private static func fingerprint(_ snapshot: WorldSnapshot, buildingID: ID,
-                                    floor: Int, style: VisualStyle) -> Int {
+                                    floor: Int, style: VisualStyle, language: Preferences.Language) -> Int {
         var hash = Hasher()
         hash.combine(buildingID)
         hash.combine(floor)
         hash.combine(style.rawValue)
+        hash.combine(language.rawValue)
         hash.combine(snapshot.season)
         hash.combine(Int(snapshot.dayProgress * 48))
         hash.combine(snapshot.roads)
         hash.combine(snapshot.squareCells)
         for house in snapshot.houses {
             hash.combine(house.id); hash.combine(house.position); hash.combine(house.appearance)
-            hash.combine(house.immigrantLanguage)
+            hash.combine(house.immigrantLanguage); hash.combine(house.name)
         }
         for building in snapshot.buildings {
             hash.combine(building.id); hash.combine(building.position); hash.combine(building.type)
-            hash.combine(building.appearance); hash.combine(building.farmType)
+            hash.combine(building.appearance); hash.combine(building.farmType); hash.combine(building.name)
         }
         for worker in snapshot.workers {
             hash.combine(worker.id); hash.combine(worker.position); hash.combine(worker.isDead)
@@ -129,6 +131,7 @@ final class WalkWindowVillage {
             hash.combine(worker.activity); hash.combine(worker.hasUmbrella)
         }
         hash.combine(snapshot.castle.position)
+        hash.combine(snapshot.castle.name)
         hash.combine(snapshot.castle.appearance)
         hash.combine(snapshot.castle.bridge)
         hash.combine(snapshot.castle.queenPosition)

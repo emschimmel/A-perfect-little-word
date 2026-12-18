@@ -5,6 +5,16 @@ tracked in `../shared/v1-build-plan.md`.
 
 ## Visitor and settings
 
+- Doors are slightly taller than all people; window tops align with door tops
+  inside and outside, and doors do not overlap interior windows. Person sizes
+  are brought closer together (D-622).
+- The visitor can sit on chairs, picnic tables, garden sets, the throne, sofas,
+  and dining and classroom chairs (D-622).
+- Clicking the carriage while it is parked in the courtyard seats the visitor
+  inside. The queen joins them for her ride and the visitor travels with the
+  carriage. A centred popup offers an exit only at the starting point or
+  destination, not when a journey is paused (D-623).
+
 - Walk mode controls a separate visitor, not a resident (D-524).
 - The visitor's name, sex and appearance are stored per saved game. A new game
   receives the default visitor; returning to a saved game restores its visitor
