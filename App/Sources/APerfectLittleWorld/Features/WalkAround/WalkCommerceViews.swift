@@ -274,8 +274,8 @@ struct WalkMarketView: View {
     }
 }
 
-/// Place at bottom trailing of the active walk surface. This button is absent
-/// for both an empty backpack and a legacy save without an inventory.
+/// Place at bottom trailing of the active walk surface. An empty backpack and a
+/// legacy save without an inventory show a disabled button with count 0.
 struct WalkBackpackButton: View {
     @ObservedObject var controller: EngineController
     @EnvironmentObject private var preferences: Preferences
@@ -283,13 +283,14 @@ struct WalkBackpackButton: View {
     @State private var isOpen = false
 
     var body: some View {
-        if let inventory = controller.visitorInventory, !inventory.isEmpty {
-            let title = AppLocalization.string("Rugzak", language: preferences.language)
-            Button {
-                isOpen.toggle()
-            } label: {
-                Label("\(title) (\(inventory.count))", systemImage: "backpack")
-            }
+        let inventory = controller.visitorInventory ?? []
+        let title = AppLocalization.string("Rugzak", language: preferences.language)
+        Button {
+            isOpen.toggle()
+        } label: {
+            Label("\(title) (\(inventory.count))", systemImage: "backpack")
+        }
+            .disabled(inventory.isEmpty)
             .padding(8)
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
             .popover(isPresented: $isOpen, arrowEdge: .bottom) {
@@ -314,6 +315,8 @@ struct WalkBackpackButton: View {
                 if wasOpen && !isOpen { restoreInputFocus() }
             }
             .onChange(of: controller.gameGeneration) { _, _ in isOpen = false }
-        }
+            .onChange(of: inventory.isEmpty) { _, isEmpty in
+                if isEmpty { isOpen = false }
+            }
     }
 }

@@ -67,6 +67,15 @@ running-window acceptance.
   window probe checked focus, an arrow-key event, and disabled/detached views;
   verify entry and popup interactions in the running app.
 
+- 🟡 Walk crafting popup position: the workbench panel, both before and during
+  crafting, now appears centred with the same width as the outdoor gathering
+  popup. Focused crafting tests pass; confirm the
+  placement visually in the running app.
+
+- 🟡 Walk backpack button: always shown bottom-right in Walk; when empty (or a
+  legacy save without inventory) it is disabled and shows (0). Builds; confirm
+  in the running app.
+
 - 🟡 Seasonal visual surprises: the outdoor map and Walk view now show spring
   wildflowers around trees and drifting autumn leaves. Moving residents leave
   temporary footprints near snowy roads, and rain/storm creates temporary
@@ -161,8 +170,9 @@ replaced only after the new bundle has been staged and signed.
   do not reproduce the crash. Investigation and a fix remain open.
 - 🟡 After a crash, a saved craft could leave the visitor outdoors with an
   inaccessible active action. Entering Walk now reopens the saved workshop at
-  its workbench and resumes the action; the busy notice also offers normal
-  settlement if the workshop is unavailable. Focused crafting clock and
+  its workbench and resumes the action; an unavailable workshop is settled
+  automatically. The action-busy notice is removed (2026-12-18): stale saved
+  gathering is cancelled and stale crafting settled when a new action starts. Focused crafting clock and
   presentation checks pass, and a temporary stone-workshop presentation probe
   passed. The reported save and real-window recovery still need verification.
 

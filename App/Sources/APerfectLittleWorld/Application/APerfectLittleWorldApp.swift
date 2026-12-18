@@ -174,7 +174,6 @@ struct ContentView: View {
     @State private var telephoneBoothLayout = TelephoneBoothLayout.Cache()
     @State private var walkInteractionID: UUID?
     @StateObject private var walkGathering = WalkGatheringState()
-    @State private var visitorActionBusyNotice = false
     @State private var walkSchoolBellID: UUID?
     @State private var showSettings = false
     @State private var showGames = false
@@ -355,9 +354,6 @@ struct ContentView: View {
             }
         }
         .onChange(of: showGames) { _, shown in if !shown { controller.endGameSelection() } }
-        .onChange(of: walk.isActive) { _, active in
-            if !active { visitorActionBusyNotice = false }
-        }
         .onChange(of: confirmNewGame) { _, shown in
             if shown {
                 confirmation = InWindowConfirmation(
@@ -374,7 +370,6 @@ struct ContentView: View {
             walkConversationResidentID = nil
             walkInteractionID = nil
             walkGathering.id = nil
-            visitorActionBusyNotice = false
             walkSchoolBellID = nil
             stopFollowing()
             mapZoom = MapSceneView.initialZoom
@@ -603,7 +598,9 @@ struct ContentView: View {
                                          visitorInventory: controller.visitorInventory,
                                          craftingAvailable: controller.visitorCraftingAvailable,
                                          startCrafting: { id, product in
-                                             controller.startVisitorCrafting(
+                                             clearStaleVisitorAction(beforeCraftingIn: id,
+                                                                     expectedGeneration: walkGeneration)
+                                             return controller.startVisitorCrafting(
                                                  buildingID: id, product: product,
                                                  expectedGeneration: walkGeneration,
                                                  currentBuildingID: {
@@ -662,19 +659,31 @@ struct ContentView: View {
                   !controller.snapshot.isGameOver else { return nil }
             return controller.snapshot
         }
-        visitorActionBusyNotice = false
         let remainingMilliseconds: Int
-        switch controller.snapshot.visitorAction {
-        case .gathering(let action):
-            guard action.objectID == object.id, action.kind == object.kind else {
+        // A saved action for another object or a leftover crafting action is
+        // stale here; settle it automatically instead of blocking the visitor.
+        if case .gathering(let action) = controller.snapshot.visitorAction,
+           action.objectID != object.id || action.kind != object.kind {
+            guard controller.cancelVisitorGathering(expectedGeneration: generation) else {
                 walkGathering.id = nil
-                visitorActionBusyNotice = true
+                walk.showNotice(mapText("De verzamelactie kon niet worden opgeslagen.",
+                                        "The gathering cancellation could not be saved."))
                 return nil
             }
+        }
+        if case .crafting = controller.snapshot.visitorAction {
+            stopVisitorCraftingIfNeeded(expectedGeneration: generation)
+            if case .crafting = controller.snapshot.visitorAction {
+                walkGathering.id = nil
+                return nil
+            }
+        }
+        guard walkGathering.id == interactionID, controller.gameGeneration == generation else { return nil }
+        switch controller.snapshot.visitorAction {
+        case .gathering(let action):
             remainingMilliseconds = action.remainingMilliseconds
         case .crafting:
             walkGathering.id = nil
-            visitorActionBusyNotice = true
             return nil
         case nil:
             guard controller.visitorInventory != nil else {
@@ -777,16 +786,19 @@ struct ContentView: View {
             })
     }
 
-    private func cancelWalkGathering() {
-        guard case .gathering = controller.snapshot.visitorAction else { return }
-        let cancelled = controller.cancelVisitorGathering(expectedGeneration: controller.gameGeneration)
-        if cancelled {
-            walkGathering.id = nil
-            visitorActionBusyNotice = false
-            controller.suspendVisitorAction()
-        } else {
-            walk.showNotice(mapText("De verzamelactie kon niet worden opgeslagen.",
-                                    "The gathering cancellation could not be saved."))
+    /// Inside a workshop no gathering can be running and crafting elsewhere has
+    /// been left; settle such saved actions so the visitor is never blocked.
+    private func clearStaleVisitorAction(beforeCraftingIn buildingID: ID, expectedGeneration: Int) {
+        guard expectedGeneration == controller.gameGeneration else { return }
+        switch controller.snapshot.visitorAction {
+        case .gathering:
+            if controller.cancelVisitorGathering(expectedGeneration: expectedGeneration) {
+                walkGathering.id = nil
+            }
+        case .crafting(let action) where action.buildingID != buildingID:
+            stopVisitorCraftingIfNeeded(expectedGeneration: expectedGeneration)
+        default:
+            break
         }
     }
 
@@ -1174,44 +1186,6 @@ struct ContentView: View {
         }
         return ScrollView {
             VStack(alignment: .trailing, spacing: 6) {
-                if visitorActionBusyNotice {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack(alignment: .top, spacing: 8) {
-                            Text(AppLocalization.string("Er is al een bezoekersactie bezig.",
-                                                        language: preferences.language))
-                                .font(.caption)
-                                .fixedSize(horizontal: false, vertical: true)
-                            Button {
-                                visitorActionBusyNotice = false
-                            } label: {
-                                Image(systemName: "xmark")
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(preferences.text("Sluiten"))
-                            .help(preferences.text("Sluiten"))
-                        }
-                        if case .gathering = snapshot.visitorAction, walkGathering.id == nil {
-                            Button(preferences.text("walk.gathering.cancelSaved")) {
-                                cancelWalkGathering()
-                            }
-                        }
-                        if case .crafting = snapshot.visitorAction {
-                            Button(mapText("Opgeslagen maakactie stoppen",
-                                           "Stop saved crafting")) {
-                                switch controller.stopVisitorCrafting(expectedGeneration: controller.gameGeneration) {
-                                case .success:
-                                    visitorActionBusyNotice = false
-                                    walk.requestInputFocus()
-                                case .failure(let failure):
-                                    walk.showNotice(mapText("Ambachtelijke actie stoppen is mislukt: \(failure).",
-                                                            "Could not stop crafting: \(failure)."))
-                                }
-                            }
-                        }
-                    }
-                    .padding(10)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
-                }
                 ForEach(kinds, id: \.self) { kind in
                     NotificationStack(
                         events: controller.notifications.filter { $0.kind == kind },
@@ -1222,7 +1196,7 @@ struct ContentView: View {
                     .id("\(controller.gameGeneration)-\(kind.rawValue)")
                 }
             }
-            .allowsHitTesting(!kinds.isEmpty || visitorActionBusyNotice)
+            .allowsHitTesting(!kinds.isEmpty)
         }
     }
 
@@ -1322,7 +1296,7 @@ struct ContentView: View {
                         }) {
                             walk.enterBuilding(action.buildingID)
                         } else {
-                            visitorActionBusyNotice = true
+                            stopVisitorCraftingIfNeeded()
                         }
                     }
                 }

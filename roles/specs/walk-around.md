@@ -59,8 +59,11 @@ tracked in `../shared/v1-build-plan.md`.
   Walk mode after load; the action resumes when the player enters Walk mode
   again at its saved context (D-574/D-577). A saved craft reopens its workshop
   with the visitor near the workbench and its stop control available. If the
-  workshop is no longer available, the action-busy notice offers a stop
-  control that uses the normal partial-work settlement and reports failures.
+  workshop is no longer available, entering Walk settles it automatically with
+  the normal partial-work settlement. There is no action-busy notice: starting
+  gathering on another object cancels a stale saved gathering action (no
+  reward), and gathering or starting a craft elsewhere first settles a stale
+  saved craft. Only real save failures are reported.
 
 ## Conversations and resident instructions
 

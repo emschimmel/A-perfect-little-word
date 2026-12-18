@@ -84,7 +84,8 @@ struct WalkPortalInteractionTests {
         view.select = { if $0 != "workbench:leave" { selections.append($0) } }
         apply(.forward)
         for _ in 0..<12 { version += 1; apply(.right) }
-        for _ in 0..<65 { version += 1; apply(.forward) }
+        // 65 steps at the original indoor speed; indoor movement is 1.25× faster.
+        for _ in 0..<52 { version += 1; apply(.forward) }
         for _ in 0..<12 { version += 1; apply(.left) }
         for _ in 0..<100 { version += 1; apply(.backward) }
         #expect(selections == ["barn:outside"], "Position \(String(describing: view.pointOfView?.position))")

@@ -70,11 +70,11 @@ struct WalkBuildingInterior: View {
                     .disabled(interactionActive)
                     .padding(10)
             }
-            .overlay(alignment: .topTrailing) {
+            .overlay(alignment: .center) {
+                // Same place as the outdoor gathering progress popup.
                 if let craftProduct, workbenchSelected || currentCraft != nil {
                     craftingPanel(for: craftProduct)
                         .disabled(!inputEnabled || interactionActive)
-                        .padding(10)
                 }
             }
             .overlay {
@@ -168,14 +168,14 @@ struct WalkBuildingInterior: View {
                         craftingMessage = craftFailureText(failure)
                     }
                 }
-                .disabled(!craftingAvailable || inputCount < 10 || snapshot.visitorAction != nil)
+                .disabled(!craftingAvailable || inputCount < 10)
             }
             if let craftingMessage {
                 Text(craftingMessage).font(.caption).foregroundStyle(.red)
             }
         }
-        .padding(10)
-        .frame(maxWidth: 300, alignment: .leading)
+        .padding(12)
+        .frame(width: 230, alignment: .leading)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
     }
 
