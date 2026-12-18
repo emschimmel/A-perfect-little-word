@@ -1583,13 +1583,33 @@ enum WalkInteriorShell {
         guard let facade = root.childNode(withName: "exteriorFacade", recursively: false),
               let geometry = facade.geometry as? SCNBox else { return }
         let halfWidth = geometry.width / 2
-        let openingHalfWidth: CGFloat = 0.6
-        let openingHeight: CGFloat = 2.05
-        for (x, y, width, height): (CGFloat, CGFloat, CGFloat, CGFloat) in [
-            (-(halfWidth + openingHalfWidth) / 2, 2, halfWidth - openingHalfWidth, 4),
-            ((halfWidth + openingHalfWidth) / 2, 2, halfWidth - openingHalfWidth, 4),
-            (0, (4 + openingHeight) / 2, openingHalfWidth * 2, 4 - openingHeight)
-        ] {
+        var openings: [(left: CGFloat, right: CGFloat, bottom: CGFloat, top: CGFloat)] =
+            [(-0.6, 0.6, 0, 2.05)]
+        for window in root.childNodes where window.name == "exteriorWindow" {
+            guard let box = window.geometry as? SCNBox else { continue }
+            openings.append((window.position.x - box.width / 2, window.position.x + box.width / 2,
+                             window.position.y - box.height / 2, window.position.y + box.height / 2))
+        }
+        openings.sort { $0.left < $1.left }
+        var segments: [(CGFloat, CGFloat, CGFloat, CGFloat)] = []
+        var left = -halfWidth
+        for opening in openings {
+            if opening.left > left {
+                segments.append(((left + opening.left) / 2, 2, opening.left - left, 4))
+            }
+            let width = opening.right - opening.left
+            if opening.bottom > 0 {
+                segments.append(((opening.left + opening.right) / 2, opening.bottom / 2, width, opening.bottom))
+            }
+            if opening.top < 4 {
+                segments.append(((opening.left + opening.right) / 2, (4 + opening.top) / 2, width, 4 - opening.top))
+            }
+            left = max(left, opening.right)
+        }
+        if left < halfWidth {
+            segments.append(((left + halfWidth) / 2, 2, halfWidth - left, 4))
+        }
+        for (x, y, width, height) in segments {
             let segment = facade.clone()
             segment.geometry = geometry.copy() as? SCNGeometry
             (segment.geometry as? SCNBox)?.width = width

@@ -188,6 +188,7 @@ Versie 1 is vooral een simulatie om naar te kijken en te begeleiden. Je bestuurt
 - **Namen** wijzigen (optioneel): dorpsbewoner- en diernamen mogen aangepast worden (max. 20 tekens, niet leeg/alleen spaties).
 - **Risico-instellingen** aanpassen (algemeen en per huishouden, volgens de risico-regels).
 - **Event-instellingen** aanpassen: per type severity, filters en welke meldingen als zij-notificatie verschijnen.
+- **Speurtocht** aan/uit zetten (standaard uit).
 - **Visuele stijl** kiezen: low-poly (standaard), realistic of cartoon.
 - **Kaartindeling** kiezen (map layout).
 - **Gebouwuiterlijk** aanpassen: muur-/dakkleur en (waar van toepassing) huis-skins via de gebouwpopup.
@@ -203,6 +204,14 @@ Wat je als bezoeker kunt doen:
 - Tijdens pauze rondlopen en gebouwen ingaan; sim-werk dat spel-tijd nodig heeft wacht wel op hervatten.
 - Op een stoel/bank/stoel-meubel gaan zitten (waar ondersteund). Met Spatie sta je op van een bank of spring je (afhankelijk van context).
 - Op de geparkeerde koets klikken om in te stappen en mee te rijden met de koningin; uitstappen kan via de popup als de koets stilstaat.
+
+**Speurtocht (optioneel, Walk-modus):**
+
+- Als Speurtocht aanstaat, verschijnt in Walk-modus een knop boven de rugzak met het aantal open opdrachten.
+- Overdag krijg je 5 dagelijkse opdrachten (elke dag nieuw; niet opgelost neem je niet mee naar de volgende dag). 's Nachts is zoeken niet mogelijk.
+- Opdrachttypes: iets verzamelen (bestaande actie), iets doen (bestaande actie, zoals iemand iets geven/een kip aanklikken/opdracht geven), of een verborgen voorwerp zoeken op de kaart/in een gebouw.
+- Zoekvoorwerpen zijn ook in normale modus zichtbaar, maar kunnen alleen in Walk-modus worden aangeklikt/verzameld.
+- Bij voltooiing krijg je een beloning (extra verzamelde items, een random waardevol voorwerp met gelijke kans, of 100 voedsel, afhankelijk van type) die direct in de rugzak komt.
 
 **Verzamelen en maken (als bezoeker):**
 

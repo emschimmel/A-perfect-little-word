@@ -216,9 +216,10 @@ The map:
   Park-pond ground now has an elliptical opening, the water is more opaque and
   fish stay close to the surface. Verify the pond and signs in the running app.
 - 🟡 D-624: Map nameplates use the current snapshot name for houses, workplaces,
-  farms, markets, coops and the castle; a missing optional name is not invented.
-  Map and Walk-window refreshes include name changes. Verify placement,
-  readability and renaming for every building type in the running app.
+  farms, markets, coops and the castle; missing names use the existing localized
+  building-type label. Map, Walk-window and carriage views refresh for name and
+  language changes. Verify placement, readability and renaming for every
+  building type in the running app.
 - 🟡 Houses tab birth guidance is collapsed to a short status by default;
   expanding it shows occupancy, adult counts, food thresholds and queen
   blockers. Worker skills use distinct SF Symbols instead of bullet marks.
@@ -588,7 +589,8 @@ another.
 - [ ] 🟡 D-622: Align all door, window and person sizes and eliminate
   door/window overlaps indoors and outdoors. The middle back window in house
   and school interiors and yards has been moved clear of the yard door. The
-  Walk shell no longer cuts an empty window opening behind a door. House,
+  Walk shells cut real window openings clear of the doors, including the yard
+  facade. House,
   school, workplace, market and castle residents are closer in scale, including
   child proportions. Ordinary map buildings, coops, farm sheds and the castle have
   taller entrances aligned with their main windows; farm-interior doors are
@@ -598,9 +600,10 @@ another.
 - [ ] 🟡 D-622: Interior chairs, garden benches, sofas, throne and castle
   dining chairs use shared reachable-seat and occupancy handling; click or
   Space stands up. Outdoor garden benches use the park seating interaction,
-  with occupancy checks and scene-refresh handling. Check all seating and
-  standing in the running app. A chair being built on a workbench is not an
-  accessible seat; a full collision-safe path to every indoor seat is open.
+  with occupancy checks and scene-refresh handling. Indoor seating checks the
+  approach against movement obstacles, excluding the selected seat itself.
+  A chair being built on a workbench is not an accessible seat. Check all seating,
+  blocked approaches and standing in the running app.
 - [ ] 🟡 D-623: Boarding the parked courtyard carriage opens an interior ride
   view and centred exit popup; the visitor follows the snapshot carriage and
   the queen appears during its journey. Exiting is disabled while a route is

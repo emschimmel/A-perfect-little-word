@@ -211,6 +211,7 @@ final class WalkCarriageRideSceneView: SCNView {
         root.addChildNode(frontPane)
         box("rideSeat", 0.82, 0.13, 0.38, 0, 1.02, 0.34, "#8d2826")
         box("rideSeatBack", 0.82, 0.42, 0.12, 0, 1.27, 0.52, "#8d2826")
+        box("rideOppositeSeat", 0.82, 0.13, 0.30, 0, 1.02, -0.46, "#8d2826")
 
         let lamp = SCNNode(geometry: SCNSphere(radius: 0.055))
         lamp.name = "rideCabinLamp"
@@ -223,19 +224,25 @@ final class WalkCarriageRideSceneView: SCNView {
     private func addQueenPassenger(to root: SCNNode, name: String) {
         let figure = SCNNode()
         figure.name = "carriageQueenPassenger:\(name)"
-        figure.position = SCNVector3(0.27, 0.91, -0.28)
-        figure.scale = SCNVector3(1.5, 1.5, 1.5)
-        let robe = SCNNode(geometry: SCNCone(topRadius: 0.075, bottomRadius: 0.15, height: 0.40))
+        figure.position = SCNVector3(0.23, 1.085, -0.45)
+        figure.scale = SCNVector3(1.3, 1.3, 1.3)
+        let robe = SCNNode(geometry: SCNCone(topRadius: 0.075, bottomRadius: 0.15, height: 0.36))
         robe.geometry?.firstMaterial?.diffuse.contents = Palette.color("#a9444b")
-        robe.position.y = 0.20
+        robe.position.y = 0.18
         figure.addChildNode(robe)
+        for side: CGFloat in [-1, 1] {
+            let leg = SCNNode(geometry: SCNBox(width: 0.11, height: 0.10, length: 0.25, chamferRadius: 0.02))
+            leg.geometry?.firstMaterial?.diffuse.contents = Palette.color("#a9444b")
+            leg.position = SCNVector3(side * 0.08, 0.02, 0.14)
+            figure.addChildNode(leg)
+        }
         let head = SCNNode(geometry: SCNSphere(radius: 0.075))
         head.geometry?.firstMaterial?.diffuse.contents = Palette.color("#efc19c")
-        head.position.y = 0.46
+        head.position.y = 0.42
         figure.addChildNode(head)
         let crown = SCNNode(geometry: SCNCone(topRadius: 0.025, bottomRadius: 0.085, height: 0.09))
         crown.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f0c84f")
-        crown.position.y = 0.55
+        crown.position.y = 0.51
         figure.addChildNode(crown)
         root.addChildNode(figure)
     }

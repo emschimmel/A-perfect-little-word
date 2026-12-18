@@ -16,13 +16,23 @@ Jij bent een beetje de baas van het overzicht. Je hoeft niet alles te besturen, 
 
 Je kunt de kaart van het dorp bekijken in 3D. Je kunt inzoomen, rondkijken en op gebouwen of bewoners klikken om meer over ze te weten te komen. Zo zie je bijvoorbeeld wie er in een huis woont, wat iemand aan het doen is, of hoe het met een gebouw gaat.
 
-### 2. De tijd regelen
+### 2. Op speurtocht gaan
+
+Wil je een echt missiegevoel? Zet dan de **speurtocht** aan! Elke dag overdag krijg je 5 opdrachten. Bijvoorbeeld:
+
+- verzamel een steen;
+- zoek een verstopt voorwerp, zoals een paddenstoel of een kabouter;
+- bel iemand in het dorp of geef iemand een cadeautje.
+
+Sommige dingen kun je al zien als je goed rondkijkt, maar om ze echt te pakken moet je in Walk-modus ernaartoe lopen. Als je een opdracht haalt, krijg je een beloning in je rugzak. De volgende dag zijn er weer nieuwe opdrachten!
+
+### 3. De tijd regelen
 
 Wil je even rustig kijken? Zet het spel op **pauze**.
 Wil je sneller zien wat er gebeurt? Zet de tijd sneller.
 Een hele dag in het spel duurt maar 5 minuten (op normale snelheid), dus er gebeurt best veel in korte tijd.
 
-### 3. Zelf rondlopen als bezoeker
+### 4. Zelf rondlopen als bezoeker
 
 Dit is extra leuk: je kunt met een eigen bezoeker door het dorp lopen! Je kiest zelf hoe je bezoeker heet en eruitziet.
 
@@ -40,11 +50,11 @@ Als bezoeker kun je bijvoorbeeld:
 
 Het voelt alsof je even op bezoek bent in jouw eigen kleine wereld.
 
-### 4. Bewoners een klusje geven
+### 5. Bewoners een klusje geven
 
 Als je met een bewoner praat, kun je soms een speciale opdracht geven. Bijvoorbeeld: “ga dit werk doen”. Dat is handig als jij denkt dat iemand beter iets anders kan doen. Jij geeft het idee, en daarna gaat de bewoner aan de slag.
 
-### 5. Je dorp mooi en gezellig maken
+### 6. Je dorp mooi en gezellig maken
 
 Je kunt ook kiezen hoe dingen eruitzien. Zo kun je onder andere:
 
@@ -103,6 +113,7 @@ Dit spel is leuk als jij het fijn vindt om:
 - verhalen te bedenken bij de bewoners;
 - rond te lopen in een dorp alsof je er echt bent;
 - dingen te verzamelen en te maken;
+- speurtocht-opdrachten te doen en beloningen te verdienen;
 - huisjes, namen en kleuren uit te kiezen;
 - rustig te kijken, maar ook af en toe mee te doen.
 
