@@ -45,6 +45,15 @@ Define birth, aging, adulthood, death, and adoption.
 - When a man and woman live in a house they can make a child (takes 1 day).
   A spare slot and one day's food including the child are required, with no
   separate money minimum or birth charge (D-34/D-327/D-328).
+- Determine the baby's sex with saved seeded randomness at the start of
+  pregnancy, not at birth (D-646). D-522 implementation remains incomplete.
+- Count slots reserved for unborn babies as occupied when planning house
+  construction and upgrades (D-647).
+- Pregnant residents may perform existing household errands, although they
+  cannot work during pregnancy (D-522/D-648).
+- Record pregnancy start in local event history and show a side notification
+  according to the existing notification settings; its default severity is
+  normal, like a birth (D-649/D-650/D-657).
 - A child normally cannot live without at least 1 adult in the home (D-37).
   After a queen-directed transfer to a house without an adult, the child can
   wait two in-game days for an adult to move in before dying (D-104), but

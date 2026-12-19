@@ -153,6 +153,7 @@ extension GameEngine {
             EventFact(key: "animalsRemoved", text: nil, number: coop.animals.count, entityID: nil),
             EventFact(key: "eggsRemoved", text: nil, number: coop.eggs.count, entityID: nil)
         ])
+        reconcileScavengerBoundary()
     }
 
     private func chickenCoopRemovalIndex(_ id: ID) throws -> Int {

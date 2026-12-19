@@ -102,6 +102,9 @@ extension GameEngine {
         let family: [(sex: Sex, kind: WorkerKind)] = [
             (.male, .adult), (.female, .adult), (.male, .child), (.female, .child)
         ]
+        guard world.nextID > 0, world.nextID <= ID.max - ID(family.count + 1) else {
+            return .failure(.idExhausted)
+        }
         guard let level = (Balance.starterLevel...Balance.maximumHouseLevel)
             .first(where: { Balance.houseCapacity(level: $0) >= family.count }) else {
             return .failure(.simulationFailed)
@@ -193,7 +196,11 @@ extension GameEngine {
                 return .failure(.noBuildingSite)
             }
             used.insert(name.lowercased())
-            var building = World.Building(id: houseID + ID(family.count + workplaces.count + 1),
+            let (buildingID, idOverflow) = houseID.addingReportingOverflow(
+                ID(family.count + workplaces.count + 1)
+            )
+            guard !idOverflow else { return .failure(.idExhausted) }
+            var building = World.Building(id: buildingID,
                                           name: name, type: type, position: site.position)
             if type == .farmPlants {
                 building.farmType = .grain

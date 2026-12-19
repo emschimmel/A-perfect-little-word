@@ -2,7 +2,7 @@
 //  WorldSnapshot.swift
 //  GameCore
 //
-// Engine <-> UI data contract, schemaVersion 42 (roles/shared/data-contract.md).
+// Engine <-> UI data contract, schemaVersion 43 (roles/shared/data-contract.md).
 //
 
 import Foundation
@@ -513,7 +513,7 @@ public struct WorldSnapshot: Codable, Sendable {
         case scavengerHuntPendingRewards, resourceTotals, newEvents, latestEventID, isGameOver, savedAt
     }
 
-    public var schemaVersion: Int       // == 42; the incomplete v25 pregnancy fields remain unknown
+    public var schemaVersion: Int       // == 43; the incomplete v25 pregnancy fields remain unknown
     public var villageName: String?
     public var queenGoodMood: Bool?
     public var immigrationEnabled: Bool

@@ -716,6 +716,7 @@
 "hunt.openCount" = "未完了：%lld件";
 "hunt.panel.title" = "クエスト";
 "hunt.daylightOnly" = "探せるのは日中だけです。";
+"hunt.nextSunrise" = "次の日の出にクエストが表示されます。";
 "hunt.generationUnavailable" = "今日のクエストを安全に作成できませんでした。";
 "hunt.quest.collect" = "集める：%@";
 "hunt.quest.find" = "見つける：%@";
@@ -724,6 +725,7 @@
 "hunt.find.greenPyramid" = "緑のピラミッドを探す";
 "hunt.find.purpleRing" = "紫のリングを探す";
 "hunt.find.goldSphere" = "金色の球を探す";
+"hunt.find.orangeCapsule" = "オレンジ色のカプセルを探す";
 "hunt.quest.call" = "%@に電話する";
 "hunt.quest.namedAnimal" = "%@をなでる";
 "hunt.quest.farmAnimalAt" = "%2$@の動物%1$dをなでる";

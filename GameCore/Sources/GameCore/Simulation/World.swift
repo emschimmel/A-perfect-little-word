@@ -1082,7 +1082,7 @@ public struct World: Codable, Sendable {
                   !WorldCalendar.isNight(minute: minute) else { return nil }
             return scavengerHuntState
         }()
-        return WorldSnapshot(schemaVersion: 42, villageName: villageName, queenGoodMood: queenGoodMood,
+        return WorldSnapshot(schemaVersion: 43, villageName: villageName, queenGoodMood: queenGoodMood,
             immigrationEnabled: immigrationNextArrivalDay != nil, generalRiskLevel: generalRiskLevel ?? 0, day: day,
             dayProgress: Double(minute) / Double(Balance.minutesPerDay), isPaused: false, speed: 1,
             season: seasonView, roads: StarterLayout.sorted(Set(roads)), squareCells: StarterLayout.sorted(Set(squareCells)), workers: workerViews, houses: houseViewsWithDailyData, buildings: buildingViews,

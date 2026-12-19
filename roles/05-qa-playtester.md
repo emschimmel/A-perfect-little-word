@@ -2,13 +2,20 @@
 
 ## Settings and navigation inspection
 
-- For the Speurtocht, enable it and check five daylight quests, at least three
-  distinct visible search targets, daily replacement and the night message.
+- For the Speurtocht, enable it and check ten daylight quests, normally at
+  least three distinct search targets and at most 60% search quests, daily
+  replacement and the night message (D-662).
   Verify at least 30 distinct practical candidate hiding locations in
-  representative village layouts (D-644), a daily pool of 30 and five random
-  potential placements while retaining the quest-type mix (D-645). Simulate a
-  search-location shortage and confirm that other playable tasks fill the five
+  representative village layouts (D-644), a daily pool of 30 and six random
+  potential placements while retaining the quest-type mix (D-665). Simulate a
+  search-location shortage and confirm that other playable tasks fill the ten
   slots rather than leaving the list empty (D-643).
+  Check house interiors on different randomly chosen floors, at most 50% of
+  find quests outside the D-663 village boundary, and at most two search
+  objects visible from any Walk viewpoint and direction without hiding them
+  (D-662/D-664). Shrink the boundary and check relocation inside; when no
+  valid reachable location exists, the quest remains and the object becomes
+  temporarily unavailable until relocation is possible (D-666/D-667).
   Check outdoor targets in normal map mode and collect them only from within
   reach in Walk mode. Exercise collection, search and each available do-action,
   including making a missing gift from backpack or gathered materials before
@@ -16,8 +23,10 @@
   Check quest and reward icons, the two-second reward popup, then strike-through
   and backpack delivery in that order. Repeat with successive rewards, quitting
   or switching games during a popup, and reloading without duplicate or lost
-  rewards. Check notifications can overlap the panel and inspect narrow and
-  wide windows. These scenarios remain unverified until run in the app.
+  rewards. Check the panel and both buttons visually form one box, notifications
+  can overlap it, and inspect narrow and wide windows. The D-662–D-667
+  generation and placement changes are only partly implemented; these
+  scenarios remain unverified until run in the app.
 - For D-624, inspect the name sign above each building entrance, rename the
   building and verify the sign updates to the saved name in the running app.
 - For D-622, compare person and door heights and window/door top alignment
@@ -310,7 +319,7 @@ bundles and do not create an isolated demo or save root.
 | Farm construction and housing | In a fresh village with food shortage, check a farm can be built instead of repeatedly consuming materials on houses that cannot create a usable slot; check housing that can create a slot still takes its decided priority (D-425/D-487). | 🔴 Seed-42 farm construction regression currently fails; fresh running-game inspection remains. |
 | Interiors and school | Check the school bell and subject decorations, bedroom walls and transparent doors, and the child-only garden equipment. On every house and school floor, check rooms take approximately 70% of the depth and the hallway 30%, with clearance between stairs and room doors, 50%-opacity front walls and doors in those walls rather than the partitions; rooms and occupants remain visible, and floor, garden, playground and exit navigation still work. Check the sideways sofa faces a TV. Inspect children of both sexes at skill-based ages 4 and 5: under 5 gets a crib and baby toys; 5 and above gets a bed, desk and older-child toys. Check unknown age and sleeping poses; room assignments shown as examples must not be presented as engine facts. | 🟡 App stair and castle-door raycast regression tests pass; geometry, full navigation and visuals still need a window check |
 | Walk visitor gathering (D-538/D-540/D-542/D-573/D-574) | For each supported map resource, check the compact centered progress bar visibly counts down all 15 real seconds, including while paused and at night; there is no stop button. Check the visitor's figure visibly works while gathering. Walk beyond reach and verify immediate cancellation with no reward, then stay nearby to completion and verify the selected object is removed and 10 matching units enter the backpack. Contest the object with a resident; verify no duplicate rewards or visitor chests. After reload, check the saved object resumes when selected, and selecting another object cancels the stale action without reward and starts the new one; the action-busy notice must never appear. Check game switching and save errors without risking existing saves. | 🔴 User reports progress closes almost immediately even while standing still, gives no items and leaves a blocking action; cause remains unverified. A recovery button was added for a suspended action. |
-| Speurtocht (D-625–D-641) | Enable the setting, wait for 07:00, and check five quests, at least three of them visible find objects. In map mode objects must not be selectable or collectible; in Walk collect them and check the two-second reward and backpack. When generated, complete the specified resource, school bell, telephone call, gift, go-home order, work instruction, outdoor chicken or numbered farm-animal interaction; verify wrong targets and cancellations give nothing and rewards are granted once. Check the random daily mix, night, 60×, save/reload, game switching and practical placement/reach. | 🟡 Isolated generation and action probes cover supported types; running-window verification remains. |
+| Speurtocht (D-625–D-645/D-662–D-667) | Enable the setting, wait for 07:00, and check ten quests, normally at least three and at most 60% find quests. Check house floors, at most 50% outside the village even after boundary changes, and at most two objects visible from any Walk viewpoint without visibility filtering. In map mode outdoor objects must not be selectable or collectible; in Walk collect them and check the two-second reward and backpack. Exercise eligible collect and do actions, wrong targets and cancellations; verify rewards once, shortage fallback, random daily mix, night, 60×, save/reload, game switching and practical placement/reach. Check the panel and both buttons form one box. | 🟡 Previous isolated generation and action probes cover supported types. The new generation/placement rules and running-window verification remain open. |
 | Walk workbench (D-539–D-543/D-577–D-579) | At all three crafting types approach and select the actual workbench; check distant or obstructed clicks, eligible skill-1 products, missing-input guidance, 10-unit starting requirement, 660-minute batches, fixed starting levels, elapsed-time input/output rounding, stop, leaving, day end and pause/resume. Check the visitor's work animation near the bench, its pause/resume and cleanup after stopping, leaving, game switching and scene refresh. Check ordinary interrupted crafting refunds under D-579 and divine-craft settlement under D-596 separately. Verify backpack and persistence errors. | 🟡 Focused App tests cover workbench targeting, animation and cleanup, clock boundaries, pause, saved-action reload and persistence of partial and automatic exhaustion settlements. Engine tests cover fixed levels and input exhaustion. Running-window interaction and broader UI/persistence checks remain. |
 | Walk school bell (D-537/D-540/D-544/D-575/D-581) | Approach and click each visible part of the exterior bell assembly, then check the inside bell. Verify the visitor rings with sound for two seconds; the school-start bell also sounds at 07:00 and school-end bell at 14:15, including outside walk mode. Check whether an actual teacher is inside after a click; if present, the teacher leaves, reacts for two seconds, returns and resumes the interrupted task. Check no teacher, pause, cancellation, disappearance and game switch. | 🟡 Focused App tests cover closest-hit/reach targeting, fresh-presence boundary, two-second interaction timing, cancellation, transform restoration, scene-refresh continuity, and scheduled start/end crossings including day boundaries. Running-window audio, teacher movement, time continuity and acceptance remain open. |
 | Walk market boundary | Reach and select the exit gate from inside, return to the same outdoor location and verify nearby hedges do not obstruct it. Check reachability and selection of stalls as well as gate clicks at different camera angles. | 🟡 Gap and eye-height gate target adjusted; window verification remains. |

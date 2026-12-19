@@ -276,6 +276,14 @@ struct WalkMarketView: View {
     }
 }
 
+struct WalkSidebarControl: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .buttonStyle(.bordered)
+            .frame(maxWidth: .infinity)
+    }
+}
+
 /// Place at bottom trailing of the active walk surface. An empty backpack and a
 /// legacy save without an inventory show a disabled button with count 0.
 struct WalkBackpackButton: View {
@@ -291,10 +299,11 @@ struct WalkBackpackButton: View {
             isOpen.toggle()
         } label: {
             Label("\(title) (\(inventory.count))", systemImage: "backpack")
+                .lineLimit(1)
+                .frame(maxWidth: .infinity)
         }
             .disabled(inventory.isEmpty)
-            .padding(8)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+            .modifier(WalkSidebarControl())
             .popover(isPresented: $isOpen, arrowEdge: .bottom) {
                 let counts = Dictionary(grouping: inventory, by: \.kind).mapValues(\.count)
                 VStack(alignment: .leading, spacing: 8) {

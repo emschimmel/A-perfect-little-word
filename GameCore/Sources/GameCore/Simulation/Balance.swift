@@ -46,10 +46,13 @@ public enum Balance {
     static let visitorGatheringYield = 10 // D-538/D-540, per completed object
     static let scavengerCollectBonusMultiplier = 2 // D-625: twice the collected amount extra.
     static let scavengerGatheredRewardSources = 4 // D-626/D-627: four collected source objects.
-    static let scavengerDailyQuestCount = 5 // D-625/D-627.
+    static let scavengerDailyQuestCount = 10 // D-662.
     static let scavengerMinimumFindCount = 3 // D-625/D-627.
     static let scavengerDailyCandidateCount = 30 // D-644/D-645.
-    static let scavengerDailyPotentialPlacementCount = 5 // D-645.
+    static let scavengerDailyPotentialPlacementCount = 6 // D-665.
+    static let scavengerMaximumFindNumerator = 3 // D-662: 60%.
+    static let scavengerMaximumFindDenominator = 5
+    static let scavengerOutsideFindDenominator = 2 // D-662/D-666: at most half.
     static let scavengerDoRewardFood = 100 // D-625.
     static let scavengerCraftRewardMinutes = 4 * 60 // D-626/D-628: four in-game hours.
     static let scavengerReferenceWorkbenchLevel = 1 // D-628, user clarification.

@@ -2,13 +2,27 @@ import SceneKit
 import GameCore
 
 enum ScavengerSearchPresentationCatalog: String, CaseIterable {
-    case redCone, blueCube, greenPyramid, purpleRing, goldSphere
+    case redCone, blueCube, greenPyramid, purpleRing, goldSphere, orangeCapsule
 
     // The base is the widest part of every search marker.
     static let footprintRadius = 0.21
 
     static var presentations: [ScavengerSearchPresentation] {
         allCases.map { ScavengerSearchPresentation(kindKey: $0.rawValue, displayKey: $0.displayKey) }
+    }
+
+    static func marker(for item: ScavengerSearchItemState) -> SCNNode {
+        let marker = SCNNode()
+        marker.name = "scavengerSearchItem:\(item.id)"
+        if let presentation = Self(rawValue: item.kindKey) {
+            presentation.addGeometry(to: marker)
+        } else {
+            let geometry = SCNNode(geometry: SCNSphere(radius: 0.18))
+            geometry.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f8c64b")
+            geometry.position.y = 0.23
+            marker.addChildNode(geometry)
+        }
+        return marker
     }
 
     private var displayKey: String { "hunt.find.\(rawValue)" }
@@ -37,6 +51,9 @@ enum ScavengerSearchPresentationCatalog: String, CaseIterable {
         case .goldSphere:
             shape = SCNSphere(radius: 0.18)
             color = "#edaa12"
+        case .orangeCapsule:
+            shape = SCNCapsule(capRadius: 0.12, height: 0.38)
+            color = "#e56619"
         }
         shape.firstMaterial?.diffuse.contents = Palette.color(color)
         let node = SCNNode(geometry: shape)

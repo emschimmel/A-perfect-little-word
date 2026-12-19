@@ -13,9 +13,13 @@ let package = Package(
             resources: [.process("Resources")]
         ),
         .testTarget(
-            name: "TelephoneFeatureTests",
-            dependencies: ["APerfectLittleWorld", .product(name: "GameCore", package: "GameCore")],
-            path: "Tests/TelephoneFeatureTests"
+            name: "APerfectLittleWorldTests",
+            dependencies: [
+                "APerfectLittleWorld",
+                .product(name: "GameCore", package: "GameCore"),
+                .product(name: "Persistence", package: "Persistence")
+            ],
+            path: "Tests/APerfectLittleWorldTests"
         ),
     ]
 )

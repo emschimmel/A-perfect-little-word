@@ -231,12 +231,15 @@ final class EngineController: ObservableObject {
         _ = expectedGeneration
     }
 
-    func completeWalkSearchItem(id: ID, expectedGeneration: Int) -> (ScavengerHuntSearchReward, Bool)? {
+    func completeWalkSearchItem(id: ID, expectedGeneration: Int,
+                                buildingID: ID? = nil, floor: Int? = nil)
+        -> (ScavengerHuntSearchReward, Bool)? {
         guard expectedGeneration == gameGeneration, canEditGame, !clockSuspended, let engine else { return nil }
         tick()
         guard expectedGeneration == gameGeneration, canEditGame, !clockSuspended,
               snapshot.scavengerHunt?.searchItems.contains(where: {
-                  $0.id == id && !$0.isCollected && $0.buildingID == nil && $0.position != nil
+                  $0.id == id && !$0.isCollected && $0.buildingID == buildingID &&
+                      $0.floor == floor && $0.position != nil
               }) == true else { return nil }
         guard case .success(let reward) = engine.completeScavengerHuntSearchItem(id: id) else { return nil }
         snapshot = engine.snapshot

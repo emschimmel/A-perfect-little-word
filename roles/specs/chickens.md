@@ -32,8 +32,28 @@ D-554 confirms extra-coop limits and removal.
 - Each hen has a **33% chance per in-game day** to lay an egg.
 - An egg can be laid at a seeded random time anywhere in the 24-hour day,
   including at night (D-475, overriding D-83's daytime restriction).
+- A laying hen lays her egg at the end of her 30-minute nest visit (D-651);
+  the visit is not yet implemented.
+- Preserve the seeded random laying time as the egg-laying moment; start the
+  visit 30 minutes earlier, on the previous day when needed (D-653).
+- A hen travelling from outside leaves early enough to reach the nest before
+  that 30-minute visit begins (D-656).
+- On a new game or existing save where a complete preceding nest visit
+  cannot be recorded, start immediately and lay after a full 30-minute visit
+  (D-658).
+- A broody hen due to lay uses her current nest and keeps brooding her
+  original egg while laying the new egg (D-652).
+- If all four nest boxes are occupied, another hen waits for a free box and
+  lays after a complete 30-minute visit (D-659).
+- A hen starting to brood may share an occupied nest box if all four boxes
+  are occupied (D-660).
+- A hen needing her nest during group feeding or drinking goes there
+  immediately; the other chickens finish feeding or drinking (D-661).
 - A manually added hen receives the same roll immediately and can lay that day
   if her chosen laying time is still in the future (D-497).
+- If her selected laying time is less than 30 minutes after addition, a newly
+  added hen starts her visit immediately and lays 30 minutes after addition
+  instead (D-654), even if that falls on the next day.
 - Eggs do not expire (D-352).
 - Everyone can collect eggs (D-351). Collection timing may be random (D-351).
 - Eggs being brooded by a hen cannot be collected (D-353).
@@ -65,6 +85,8 @@ D-554 confirms extra-coop limits and removal.
 - D-511: a group follows its leader without birds overlapping. A hen wanting
   to lay immediately leads; after she lays, the priority is rooster, random
   hen, then chick. Laying-visit state is not implemented yet.
+- If several hens in a group want to lay, the earliest laying time takes
+  priority; equal times use saved seeded randomness (D-655).
 - D-510: show chickens eating inside before sleep, then eating and drinking
   together after waking and before going outside. This is visual behaviour,
   not a simulation need; presentation timing is not yet resolved.

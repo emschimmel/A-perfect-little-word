@@ -64,15 +64,18 @@ import Testing
             Issue.record("Expected a supported market interruption")
             return
         }
-        #expect(engine.world.people[0].carriedUpgradeWood == 3)
-        #expect(engine.world.allMarketOffers.first?.remaining == 0)
-        #expect(engine.world.allMarketOffers.first?.proceeds == 20)
+        #expect(engine.world.people[0].carriedMarketProperty?.goods == [.init(product: .wood, quantity: 3)])
+        #expect(engine.world.people[0].carriedMarketProperty?.proceeds == 20)
+        #expect(engine.world.allMarketOffers.isEmpty)
         #expect(engine.world.houses.first { $0.id == house.id }?.budget == house.budget)
+        let replay = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder.sorted.encode(engine.world)))
         let trip = try #require(engine.route(market.position, house.position))
         engine.advance(minutes: Int(ceil(trip.minutes)) + 1)
+        replay.advance(minutes: Int(ceil(trip.minutes)) + 1)
         #expect(engine.world.houses.first { $0.id == house.id }?.wood == house.wood + 3)
         #expect(engine.world.houses.first { $0.id == house.id }?.budget == house.budget + 20)
-        #expect(engine.world.allMarketOffers.first?.proceeds == 0)
+        #expect(engine.world.people[0].carriedMarketProperty == nil)
+        #expect(try JSONEncoder.sorted.encode(engine.world) == JSONEncoder.sorted.encode(replay.world))
     }
 
     @Test func farmInterruptionLeavesAccumulatedFoodAtFarm() throws {
@@ -176,7 +179,7 @@ import Testing
         let initialIron = world.houses[h].iron
         let initialGoods = world.houses[h].goods
         world.people[0].job?.finished = true
-        world.people[0].job?.reservedCraftInput = Balance.craftingInputPerWorker
+        world.people[0].job?.reservedCraftInput = nil
         world.people[0].job?.product = .ironDecoration
         world.people[0].workedToday = true
         world.people[0].carriedResource = .luxury
@@ -190,14 +193,24 @@ import Testing
         #expect(engine.world.houses[h].iron == initialIron)
     }
 
+    @Test func completedCraftWithUnsettledReservationIsRejectedAtomically() throws {
+        var world = try interruptedWorld(kind: .craftIron)
+        world.people[0].job?.finished = true
+        world.people[0].job?.reservedCraftInput = Balance.craftingInputPerWorker
+        let engine = GameEngine(world: world)
+        let before = try JSONEncoder.sorted.encode(engine.world)
+        #expect(engine.visitorSendResidentHome(residentID: world.people[0].id) == .failure(.invalidCraftReservation))
+        #expect(try JSONEncoder.sorted.encode(engine.world) == before)
+    }
+
     @Test func unrepresentableMarketReleaseRollsBackAtomically() throws {
         var world = try interruptedWorld(kind: .market)
         let houseID = try #require(world.people[0].homeID)
         let market = try #require(world.buildings.first { $0.type == .market })
         world.people[0].position = market.position
         world.people[0].job?.buildingID = market.id
-        world.people[0].carriedResource = .wood
-        world.people[0].carriedAmount = 1
+        world.people[0].carriedMarketProperty = .init(
+            proceeds: 0, goods: [.init(product: .food, quantity: Int.max)])
         world.marketDays = [.init(buildingID: market.id, closeMinute: 900, offers: [
             .init(sellerID: world.people[0].id, houseID: houseID, resource: .food,
                   remaining: 3, proceeds: 20, price: 10, stall: 0)
@@ -246,15 +259,13 @@ import Testing
         #expect(foodAfter == foodBefore - portion - others)
     }
 
-    @Test func ordersOutsideTheWindowOrAfterGameOverAreRefused() throws {
+    @Test func ordersAtDinnerAreAllowedButDeadResidentsAndGameOverAreRefused() throws {
         var world = try interruptedWorld(kind: .wood)
         world.minute = Balance.dinnerMinute
         var engine = GameEngine(world: world)
         let id = world.people[0].id
-        if case .failure(let error) = engine.visitorSendResidentHomePreview(residentID: id) {
-            #expect(error == .outsideSupportedTime)
-            #expect(error.reasonKey == "visitorOrder.outsideSupportedTime")
-        } else { Issue.record("Expected a time window failure") }
+        let dinnerPlan = try engine.visitorSendResidentHomePreview(residentID: id).get()
+        #expect(dinnerPlan.arrivesAfterDinner)
         world.minute = 600
         world.people[0].isDead = true
         engine = GameEngine(world: world)

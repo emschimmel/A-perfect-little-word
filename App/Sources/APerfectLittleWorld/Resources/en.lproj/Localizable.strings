@@ -716,6 +716,7 @@
 "hunt.openCount" = "%lld open";
 "hunt.panel.title" = "Quests";
 "hunt.daylightOnly" = "Searching is only possible during the day.";
+"hunt.nextSunrise" = "Quests appear at the next sunrise.";
 "hunt.generationUnavailable" = "Today's quests could not be created safely.";
 "hunt.quest.collect" = "Collect: %@";
 "hunt.quest.find" = "Find: %@";
@@ -724,6 +725,7 @@
 "hunt.find.greenPyramid" = "Find the green pyramid";
 "hunt.find.purpleRing" = "Find the purple ring";
 "hunt.find.goldSphere" = "Find the golden sphere";
+"hunt.find.orangeCapsule" = "Find the orange capsule";
 "hunt.quest.call" = "Call %@";
 "hunt.quest.namedAnimal" = "Pet %@";
 "hunt.quest.farmAnimalAt" = "Pet animal %d at %@";

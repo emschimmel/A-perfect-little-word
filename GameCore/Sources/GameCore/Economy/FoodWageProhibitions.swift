@@ -148,8 +148,7 @@ extension GameEngine {
         if dueClaims {
             // Project due old wages and current choices together, rather
             // than promising the same donor food again when lifting a ban.
-            let estimate = GameEngine(world: world)
-            estimate.world = world
+            let estimate = GameEngine(projecting: world)
             estimate.world.minute = Balance.dinnerMinute
             let plan = world.morningFoodWagePlan.flatMap { $0.day == world.day ? $0 : nil }
             for i in estimate.world.people.indices {

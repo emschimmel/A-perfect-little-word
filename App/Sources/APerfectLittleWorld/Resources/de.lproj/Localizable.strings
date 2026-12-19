@@ -716,6 +716,7 @@
 "hunt.openCount" = "%lld offen";
 "hunt.panel.title" = "Aufgaben";
 "hunt.daylightOnly" = "Suchen ist nur tagsüber möglich.";
+"hunt.nextSunrise" = "Die Aufgaben erscheinen beim nächsten Sonnenaufgang.";
 "hunt.generationUnavailable" = "Die heutigen Aufgaben konnten nicht sicher erstellt werden.";
 "hunt.quest.collect" = "Sammle: %@";
 "hunt.quest.find" = "Finde: %@";
@@ -724,6 +725,7 @@
 "hunt.find.greenPyramid" = "Finde die grüne Pyramide";
 "hunt.find.purpleRing" = "Finde den lila Ring";
 "hunt.find.goldSphere" = "Finde die goldene Kugel";
+"hunt.find.orangeCapsule" = "Finde die orange Kapsel";
 "hunt.quest.call" = "Rufe %@ an";
 "hunt.quest.namedAnimal" = "Streichle %@";
 "hunt.quest.farmAnimalAt" = "Streichle Tier %d bei %@";

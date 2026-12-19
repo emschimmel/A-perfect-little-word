@@ -113,6 +113,7 @@ extension GameEngine {
         fallbackClearance: Double? = nil
     ) -> Result<Void, ScavengerPlacementInstallationError> {
         scavengerPlacementProof = nil
+        scavengerBoundaryLastAttempt = nil
         guard presentations.count >= min(Balance.scavengerDailyQuestCount, Balance.scavengerMinimumFindCount),
               presentations.allSatisfy({ !$0.kindKey.isEmpty && !$0.displayKey.isEmpty }),
               Set(presentations.map(\.kindKey)).count == presentations.count,
@@ -167,6 +168,7 @@ extension GameEngine {
             presentations: presentations, clearance: choice.separation, starts: starts,
             telephoneAvailable: telephoneAvailable)
         retryBlockedScavengerHuntGenerationIfPossible()
+        reconcileScavengerBoundary()
         return .success(())
     }
 
@@ -189,6 +191,7 @@ extension GameEngine {
         maximumVisitedCellsPerRoute: Int
     ) -> Result<Void, ScavengerPlacementInstallationError> {
         scavengerPlacementProof = nil
+        scavengerBoundaryLastAttempt = nil
         guard case .complete = closedBridgeAndPresentation else {
             return .failure(.closedBridgeAndPresentationNotProven)
         }
@@ -241,6 +244,7 @@ extension GameEngine {
             presentations: presentations, clearance: effectiveClearance, starts: starts,
             telephoneAvailable: false)
         retryBlockedScavengerHuntGenerationIfPossible()
+        reconcileScavengerBoundary()
         return .success(())
     }
 

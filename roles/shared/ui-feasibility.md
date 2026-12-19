@@ -14,6 +14,12 @@ games, exact mid-day save and restoration, or save management. These now belong
 to the app/controller and persistence interfaces; see the build plan for
 current verification status.
 
+## Contract v43 (partial house search items)
+
+The house ID, floor and local position can be shown and clicked in an interior
+scene, and provisional daily generation includes house floors. The new placement
+limits, running app and complete older-save handling still require verification.
+
 ## Contract v42 (pending Speurtocht rewards)
 
 The snapshot includes an ordered pending-reward queue even outside daylight or
@@ -25,11 +31,11 @@ interactive verification is still open.
 
 The snapshot carries a daylight-only projection of saved daily hunt state.
 The setting is available; before sunrise the App installs a practical
-closed-bridge Walk projection and GameCore generates five quests with at least
-three find quests and a seeded mix of find, collect and available do quests. D-641
+closed-bridge Walk projection and GameCore targets ten quests with at most six
+find quests and a seeded mix of find, collect and available do quests. D-641
 removes the formal completeness-proof prerequisite. If projection fails, the
 day reports a blocker and the App retries if its geometry or other projection
-inputs change, including after reload. Five localized shapes, Walk-only clicks and feedback are
+inputs change, including after reload. Six localized shapes, Walk-only clicks and feedback are
 wired; visibility and reach still require running-app checks. Collect, bell,
 telephone call, gift, go-home, specific work instruction, outdoor chicken and
 numbered farm animal rewards follow matching actions. Farm animal slots are

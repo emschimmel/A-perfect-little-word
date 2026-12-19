@@ -163,6 +163,7 @@ struct WalkSceneFingerprint: Hashable {
     private let workers: [Person]
     private let animals: [Animal]
     private let huntAnimalTargets: [String]
+    private let huntSearchItems: [String]
 
     static func building(snapshot: WorldSnapshot, id: ID, isHouse: Bool, isSchool: Bool,
                          floor: Int, barn: Bool, style: VisualStyle, language: String) -> Self {
@@ -193,6 +194,11 @@ struct WalkSceneFingerprint: Hashable {
                 guard $0.targetID == id, !$0.isCompleted,
                       let key = $0.targetKey, key.hasPrefix("farmAnimal:") else { return nil }
                 return key
+            } ?? [],
+            huntSearchItems: snapshot.scavengerHunt?.searchItems.compactMap {
+                guard $0.buildingID == id, $0.floor == floor, !$0.isCollected,
+                      let position = $0.position else { return nil }
+                return "\($0.id):\($0.kindKey):\(position.x):\(position.y)"
             } ?? []
         )
     }
@@ -204,7 +210,7 @@ struct WalkSceneFingerprint: Hashable {
             isNight: isNight(snapshot.dayProgress), season: snapshot.season, isGameOver: snapshot.isGameOver,
             building: nil, house: nil, school: School(nil), coopBirds: [], market: nil,
             castle: Castle(snapshot.castle), queenIsInside: false,
-            workers: workers.map(Person.init), animals: [], huntAnimalTargets: []
+            workers: workers.map(Person.init), animals: [], huntAnimalTargets: [], huntSearchItems: []
         )
     }
 
@@ -219,7 +225,7 @@ struct WalkSceneFingerprint: Hashable {
             building: building.map(Building.init), house: nil, school: School(nil), coopBirds: [],
             market: market, castle: nil,
             queenIsInside: QueenNavigationDestination.isInside(id, in: snapshot),
-            workers: workers.map(Person.init), animals: [], huntAnimalTargets: []
+            workers: workers.map(Person.init), animals: [], huntAnimalTargets: [], huntSearchItems: []
         )
     }
 

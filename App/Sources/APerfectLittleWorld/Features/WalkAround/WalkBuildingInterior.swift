@@ -233,7 +233,18 @@ struct WalkBuildingInterior: View {
     }
 
     private func select(_ value: String) {
-        if value == "houseStorage:fridge" || value == "houseStorage:chest" {
+        if value.hasPrefix("scavengerSearchItem:"),
+           let id = ID(value.dropFirst("scavengerSearchItem:".count)) {
+            guard isHouse, floor >= 0, walk.isActive, walk.buildingID == buildingID,
+                  let (_, saved) = controller.completeWalkSearchItem(
+                    id: id, expectedGeneration: generation, buildingID: buildingID, floor: floor) else {
+                walk.showNotice(preferences.text("hunt.generationUnavailable"))
+                return
+            }
+            if !saved {
+                walk.showNotice(WalkCommerceText.message(.saveFailed, language: language))
+            }
+        } else if value == "houseStorage:fridge" || value == "houseStorage:chest" {
             guard isHouse, floor == 0, storage == nil,
                   let (_, release) = beginInteraction() else { return }
             storage = WalkHouseStorageSession(isFood: value.hasSuffix("fridge"), release: release)
@@ -930,6 +941,7 @@ final class WalkBuildingSceneView: SCNView {
             if node.isHidden || node.name == "gardenView" || (node.name == "doorSign" && node.parent === root) ||
                 node.name == WalkWindowVillage.nodeName ||
                 node.name == WalkAvatar.nodeName ||
+                node.name?.hasPrefix("scavengerSearchItem:") == true ||
                 WalkFoliage.isPassThrough(node) { return }
             if node.name == "fieldPlant",
                let context = residentContext,
@@ -1196,6 +1208,12 @@ final class WalkBuildingSceneView: SCNView {
         var node: SCNNode? = hit.node
         while let current = node, current !== root {
             if let name = current.name {
+                if name.hasPrefix("scavengerSearchItem:") {
+                    guard WalkGathering.inReach(hit, root: root, visitor: position) else { return }
+                    heldKeys.stop()
+                    select?(name)
+                    return
+                }
                 if (name.hasPrefix("walkRoomDoor:") || name.hasPrefix("walkRoomHandle:")),
                    let index = Int(name.split(separator: ":").last ?? ""), distance <= 1.6 {
                     if openRoomDoors.contains(index) { openRoomDoors.remove(index) }

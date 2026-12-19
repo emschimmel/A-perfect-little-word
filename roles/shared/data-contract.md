@@ -1,8 +1,16 @@
 # Engine ↔ UI Data Contract
 
-**Version 42 — active.** Owner: simulation developer. Consumers: front-end
+**Version 43 — active.** Owner: simulation developer. Consumers: front-end
 and persistence. Changes are announced, never made silently; update this file
 and bump the version first.
+
+**v43 change (D-662; partial):** `ScavengerSearchItemState.floor` is optional.
+An item inside a house has its house ID in `buildingID`, a nonnegative `floor`,
+and its local interior x/z coordinates in `position`. Outdoor items have a
+nil building ID and floor and use world coordinates. Older saved items without
+`floor` decode as nil. Interior presentation, collection and provisional
+generation are connected. The complete placement, visibility and changing
+village-boundary rules remain open.
 
 **v42 change (user clarification 2026-12-19):** `scavengerHuntPendingRewards`
 is an ordered, non-optional queue of earned rewards, independent of the daylight
@@ -22,8 +30,9 @@ The inventory and queue are saved together in the existing exact World save.
 `WorldSnapshot.scavengerHunt` is null when the hunt is disabled, at night,
 before that day's sunrise boundary, or for snapshots before v41. Otherwise it
 contains the persisted day's `day`, quest records, search-item records, and
-`generationBlockers`. When a usable placement projection is unavailable the GameCore sunrise
-path creates an empty day with blockers and consumes no RNG. Quest records
+`generationBlockers`. Without a usable placement projection the sunrise path
+can use non-search actions, or record a blocked empty day if those actions are
+insufficient. Quest records
 contain identity, kind, display/target references, completion and reward-granted
 state. Search-item records contain identity, localization key, optional outdoor
 position/interior building and collection state.
@@ -33,14 +42,13 @@ decode with `scavengerHunt == nil`; older worlds have no hunt state and their
 setting defaults off. v41 snapshots must contain the `scavengerHunt` key,
 including explicit null when there is no daylight projection. At night the
 snapshot omits the daily list while the exact-saved world retains it. The engine
-now generates five quests with at least three find quests at 07:00 when the App installs a usable
-closed-bridge Walk projection; if installation fails, generation is blocked
-without consuming RNG. When a usable projection is installed later during
-daylight, the blocked generation is retried. D-641 does not require formal
+targets ten quests with at most six find quests at 07:00, normally at least
+three when placements permit. When generation is blocked and a usable projection
+is installed later during daylight, it is retried. D-641 does not require formal
 proof of scene completeness.
 Click completion is typed; v42 changes when its selected reward is granted.
 The App has provisional rendering, Walk hit testing, save and feedback wiring,
-and five localized shape presentations; their placement visibility and
+and six localized shape presentations; their placement visibility and
 interactive verification remain open.
 Collect quests identify a resource using `itemKind`; `targetID` can optionally
 specify a source for older states. A successful matching gather records its
@@ -116,9 +124,9 @@ GameCore and App use the same pure outdoor Walk-map/reachability model. D-640
 restricts outdoor Walk starts and hunt placements to the stable outdoor
 component reachable from the village square while the drawbridge is closed;
 the visitor spawns at the nearest valid position in that component to the
-current viewport. Current implementation excludes castle-island and interior
-placements; D-644 permits, but does not require, interior placements. Every
-generated placement is checked against the projection's enumerated starts.
+current viewport. Current outdoor placements exclude the castle island; house
+interior locations are also generated, but their reach is not established by
+the outdoor projection. Outdoor placements are checked against the projection's enumerated starts.
 Pass-through scene geometry can be represented as placement-only exclusions
 without treating it as a movement obstacle. Complete scene coverage and all
 possible starts are not proven; D-641 permits practical placement anyway. The
@@ -129,8 +137,9 @@ routes from every start. `installScavengerHuntPlacementMap` additionally
 requires the closed-bridge/presentation validation and five distinct visible
 types. The App instead installs a practical projection immediately before
 07:00, falling back to the marker's footprint when the standard clearance
-cannot place five. A daily seeded pool of 30 yields up to five potential
-placements; fewer placements or no projection use other existing actions to
+cannot place five. A daily seeded pool of up to 30 yields up to six potential
+placements, with at most one outdoor item and one per house floor in the current
+selection; six compatible locations are not guaranteed. Fewer placements or no projection use other existing actions to
 fill the list when possible. Without a projection, action reach is not
 established. Overlarge projection grids are bounded around the village square.
 Geometry is not persisted; actual visibility and reach need live checks.

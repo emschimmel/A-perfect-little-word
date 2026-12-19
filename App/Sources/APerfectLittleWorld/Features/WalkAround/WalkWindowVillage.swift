@@ -143,6 +143,12 @@ final class WalkWindowVillage {
             hash.combine(animal.homeID); hash.combine(animal.chickenGroupLeaderID)
         }
         hash.combine(snapshot.gatherables)
+        for item in snapshot.scavengerHunt?.searchItems ?? [] where item.buildingID == nil {
+            hash.combine(item.id)
+            hash.combine(item.kindKey)
+            hash.combine(item.position)
+            hash.combine(item.isCollected)
+        }
         return hash.finalize()
     }
 }

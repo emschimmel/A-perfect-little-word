@@ -2,12 +2,49 @@
 
 ## Progress
 
+- ⬜ D-522 pregnancy: implement saved pregnancy and sex, reserved housing
+  capacity, birth and work restrictions, permitted errands, the pregnancy
+  event/notification and house display (D-646–D-650/D-657). Existing saves,
+  the data contract, localization and interactive acceptance remain open.
+- ⬜ D-509/D-511 chicken laying: implement scheduled nest visits, group
+  following and laying-hen leadership, including brooding, manual additions and
+  initial saves and occupied nest boxes (D-651–D-656/D-658/D-659), plus
+  visible egg collection. Persistence, snapshot/scene
+  integration and interactive acceptance remain open.
+
+- 🟡 Specification compliance inventory: the preliminary
+  [specification baseline](specification-baseline.md) records three evidenced
+  incomplete decision groups, including open design blockers. A complete
+  requirement-by-requirement audit across the specifications, current
+  decisions and implementation remains open; unverified is not the same as
+  unimplemented.
+
+- 🟡 Speed 20×/60× crash: recent app crash reports show recursive midnight
+  wage forecasting with an unpaid builder wage claim. Forecast copies now
+  bypass initial tax assessment; a focused deterministic midnight regression
+  passes and the app has been rebuilt. In-app verification at both speeds
+  remains open.
+
 Code organization review: 🟡 App and GameCore feature areas, existing tests
 and duplication have been inventoried. Proposed follow-up work remains open:
 extract shared Walk presentation and navigation helpers, split large
 feature-mixed files, and align test organization with source features.
+The existing scavenger-hunt source files are grouped in `Features/ScavengerHunt/`
+in App and `GameCore/ScavengerHunt/` within their existing targets. Marker creation is shared
+through the presentation catalog rather than embedded in the map builder.
+This is a partial refactor, not the broader deduplication or test reorganization.
+The app builds and two existing Walk presentation checks pass. The current
+working tree is 65,312 production-and-test Swift lines versus the 65,241
+baseline; other uncommitted changes are included, so this is not an isolated
+refactor measurement.
 Preserve behavior and existing validation; do not expand unaccepted feature
-tests before running-app acceptance.
+tests before running-app acceptance. The pre-refactoring line-count benchmark
+is recorded in [code-structure-baseline.md](code-structure-baseline.md); the
+documentation counts are in [specification-baseline.md](specification-baseline.md).
+The measured [test coverage baseline](test-coverage-baseline.md) distinguishes
+the full App and Persistence runs from a limited GameCore selection. A complete
+GameCore coverage measurement is blocked by a test-process crash; the App run
+also has a failing storage-hinge test.
 
 Village-name editing: 🟡 The explicit save button is replaced by the
 visitor-name editor's outside-click/Enter save and Escape cancellation;
@@ -1012,16 +1049,97 @@ another.
 
 ### Speurtocht and skill XP (D-625–D-645)
 
-- [ ] 🟡 Implement D-643–D-645: provide and measure at least 30 distinct,
-  practical candidate hiding places, select 30 daily and choose five, and fill
+- [ ] 🟡 App test reorganization: the active SwiftPM test target is being
+  consolidated under `App/Tests/APerfectLittleWorldTests/`, with `Application`
+  and `Features/<area>` following the source tree. The 16 restored test files
+  are being included; their old expectations and failures require investigation.
+  The four original standalone checks are preserved separately under
+  `App/Tests/Manual/` and are not part of the automated target. Coverage and
+  code-structure baselines must be remeasured after this work.
+- [ ] 🟡 D-662/D-665: change daily hunt to ten quests with at most 60% find
+  quests and six potential hiding places selected from the daily 30;
+  include house interiors and random floors, limit finds outside the village
+  and simultaneously visible in the forward Walk view, and visually combine
+  the hunt panel and backpack/hunt buttons. The village boundary follows the
+  existing wildlife-visibility rectangle (D-663); placement, not dynamic
+  hiding, must enforce the viewpoint limit (D-664). Recheck the outdoor
+  percentage when the boundary changes; relocate objects inside, or keep
+  their quests while temporarily unavailable if no valid location exists
+  (D-666/D-667). One shared background now encloses the hunt panel and both
+  controls; the application builds, but running-app verification of this
+  change remains open. Provisional generation targets ten quests with at most
+  six finds and includes house-floor positions; it does not yet satisfy all
+  placement and changing-boundary requirements.
+- [ ] 🟡 Contract v43 adds an optional house floor and local interior position;
+  interior rendering and reachable clicks feed the existing reward queue.
+  Generation includes house floors; complete older-save compatibility and
+  running-app verification remain open.
+- [ ] ⬜ Implement and verify the 30-candidate/six-location selection, the
+  quest-type and changing-village-boundary limits, safe relocation, and the
+  placement-only two-object visibility limit for every Walk view. Existing
+  outdoor clearance and route checks do not prove that visibility limit.
+- [ ] 🟡 The generation-time work-order previews were moved out of the larger
+  daily selection frame after a debug stack overflow. A 30-seed synthetic
+  telephone-enabled probe and one real starter-map projection then completed.
+  The starter layout can still provide fewer than six compatible locations;
+  boundary-change handling, full reach and live play remain open.
+- [ ] 🟡 Daily candidate selection now includes randomly ordered house-floor
+  groups and the outdoor group before filling the remaining places, rather
+  than letting numerous outdoor cells crowd house floors out of the daily 30.
+  A temporary probe covered 100 synthetic starter seeds and ten actual starter
+  SceneKit projections with telephone enabled: each produced ten quests and
+  at least three finds, including indoor and outdoor objects. This does not
+  establish interior reach or six mutually compatible locations.
+- [ ] 🟡 A fresh instrumented App run passed 136 tests in 33 suites; the
+  measurement and its limitations are in `test-coverage-baseline.md`. The 16
+  restored files under `App/Tests/APerfectLittleWorldTests/` are not part of
+  the current App test target, so that run does not verify them.
+- [ ] 🟡 The four previously failing `VisitorOrderTests` used outdated
+  expectations: market interruption now retains typed carried property,
+  completed crafting cannot still have a reservation, and home orders can
+  be previewed at dinner. The targeted suite passed after updating its
+  fixtures and assertions; it also checks save/replay of carried market
+  property and rejects a completed craft with an unsettled reservation.
+  The full App suite passed (136 tests) and Persistence passed (24 tests).
+- [ ] 🟡 Immigration creation now checks ID exhaustion before constructing
+  person and workplace IDs, rather than trapping before its existing atomic
+  rollback check. Its boundary test checks three near-maximum values. An
+  outdated dinner test now checks that a traveller away from home misses the
+  meal (D-166) while keeping the route. The combined immigration, dinner and
+  visitor-order suites passed (30 tests), and a separate app bundle built.
+- [ ] 🔴 The complete optimized GameCore run finished without the earlier
+  immigration crash, but failed: 22 of 575 tests, with 71 reported issues.
+  Failures remain in the engine and risk soaks, farm construction, market,
+  queen intervention, resident moves and work instructions, and school/work
+  tests. These need individual investigation against current decisions; the
+  results do not establish that the remaining behavior or expectations are
+  correct.
+- [ ] 🟡 The seed-42 farm-construction regression still fails: residents
+  die from day 8 onward, an empty house later collapses, and a house upgrade
+  remains in progress rather than a farm appearing by day 30. The simulation
+  does not fail or end; the cause of the food and construction outcome still
+  needs investigation against the decisions, not a weakened assertion.
+- [ ] 🟡 Six distinct search shapes and their seven localizations are available
+  for the six-find mix, but the current selection may find fewer than six
+  compatible locations. The app builds and all localization files parse; the new
+  shape has not been visually verified.
+
+- [ ] 🟡 Walk hunt sidebar: the hunt and backpack controls now share their
+  width and appearance; the open hunt panel fills the available map height
+  above them. Daylight before the first generated day shows the next-sunrise
+  message rather than the night-only message. The app builds; running-app visual
+  verification remains open.
+
+- [ ] 🟡 Implement D-643–D-645/D-665: provide and measure at least 30 distinct,
+  practical candidate hiding places, select 30 daily and choose six, and fill
   search-location shortages with other playable daily tasks. The actual
   starter SceneKit projection returned 400, 401 and 399 candidate grid
-  positions for seeds 0, 42 and 100. Daily generation now selects a seeded
-  pool of 30 and up to five non-overlapping placements. Temporary probes
+  positions for seeds 0, 42 and 100. Daily generation now selects a seeded,
+  group-balanced pool of up to 30 and up to six compatible placements. Temporary probes
   covered zero, one, two, three and five placements and all five rewards
   without a projection. With no projection, action reach is not established;
   fallback can repeat the school bell if other actions are insufficient.
-  The five potential locations are selected independently of the configurable
+  The potential locations are selected independently of the configurable
   daily quest count.
   Other layouts, visibility, actual reach and running-app play remain unverified.
 
@@ -1030,8 +1148,8 @@ another.
   (D-635–D-637).
 - [ ] 🟡 Resident and visitor XP progression, v40 progress snapshots and
   read-only find-reward previews are implemented. v41 persists a daily hunt
-  state and exposes it in daylight snapshots. GameCore generates five quests
-  with at least three find quests and a seeded mix of find, resource-collect,
+  state and exposes it in daylight snapshots. GameCore targets ten quests
+  with normally at least three and at most six find quests and a seeded mix of find, resource-collect,
   school-bell, call, gift, go-home, work, outdoor chicken and numbered farm-animal quests. It grants each reward once. Generation uses a
   practical closed-bridge Walk projection installed just before sunrise;
   D-641 removes the formal completeness-proof prerequisite. A failed projection
@@ -1039,12 +1157,10 @@ another.
   spawn selector; truly nearest starts and complete geometry remain unproven. Shared
   candidate search now uses a single bounded component search when possible;
   bridge-state transitions no longer discard closed-bridge hunt proof.
-  Daily item selection backtracks over the seeded candidate order within a
-  bounded budget, rather than rejecting a feasible combination after a greedy
-  first choice. Practical placement retains up to five mutually separated
-  positions as a fallback if the shuffled search reaches its budget. When fewer
-  than five positions are available, eligible non-search actions fill the
-  remaining slots. Search descriptions must also have distinct localization keys.
+  Daily selection currently permits one outdoor item and one per house floor;
+  this conservative strategy can yield fewer than six compatible positions.
+  When placements are insufficient, eligible non-search actions fill the
+  remaining slots where possible. Search descriptions must also have distinct localization keys.
   Search-object rendering, Walk hit testing, save and feedback are provisionally
   connected. Five distinct search-object shapes and their seven-language quest
   labels are installed for generation. The shared map separates walk-through scenery from placement

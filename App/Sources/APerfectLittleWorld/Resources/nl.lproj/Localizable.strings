@@ -716,6 +716,7 @@
 "hunt.openCount" = "%lld open";
 "hunt.panel.title" = "Opdrachten";
 "hunt.daylightOnly" = "Zoeken kan alleen overdag.";
+"hunt.nextSunrise" = "De opdrachten verschijnen bij de volgende zonsopgang.";
 "hunt.generationUnavailable" = "De opdrachten kunnen vandaag niet veilig worden aangemaakt.";
 "hunt.quest.collect" = "Verzamel: %@";
 "hunt.quest.find" = "Zoek: %@";
@@ -724,6 +725,7 @@
 "hunt.find.greenPyramid" = "Zoek de groene piramide";
 "hunt.find.purpleRing" = "Zoek de paarse ring";
 "hunt.find.goldSphere" = "Zoek de gouden bol";
+"hunt.find.orangeCapsule" = "Zoek de oranje capsule";
 "hunt.quest.call" = "Bel %@";
 "hunt.quest.namedAnimal" = "Aai %@";
 "hunt.quest.farmAnimalAt" = "Aai dier %d bij %@";

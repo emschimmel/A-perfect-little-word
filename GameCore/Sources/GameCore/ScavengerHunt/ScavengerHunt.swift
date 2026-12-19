@@ -48,14 +48,15 @@ public struct ScavengerHuntQuestState: Codable, Equatable, Sendable, Identifiabl
 }
 
 /// Persisted hidden-object position and collection state for a hunt day.
-/// `buildingID` distinguishes an interior placement; `position` is populated
-/// only when the current shared placement model can express that location.
+/// `buildingID` and `floor` distinguish an interior placement. Interior
+/// positions use the house scene's local x/z coordinates.
 public struct ScavengerSearchItemState: Codable, Equatable, Sendable, Identifiable {
     public var id: ID
     public var kindKey: String
     public var position: GridPoint?
     public var buildingID: ID?
     public var isCollected: Bool
+    public var floor: Int? = nil
 }
 
 /// Exact-save state for one daily hunt. Blocked generation is represented by
@@ -111,6 +112,42 @@ public enum ScavengerHuntBlocker: String, Codable, Equatable, Sendable {
     case questLifecycleAndSettlementNotIntegrated
 }
 
+private struct ScavengerLocation: Hashable {
+    let position: GridPoint
+    let buildingID: ID?
+    let floor: Int?
+}
+
+private struct ScavengerLocationGroup: Hashable {
+    let buildingID: ID?
+    let floor: Int?
+}
+
+private func scavengerDailyCandidates(from shuffled: [ScavengerLocation], limit: Int) -> [ScavengerLocation] {
+    guard limit > 0 else { return [] }
+    var groups: Set<ScavengerLocationGroup> = []
+    var selected: [ScavengerLocation] = []
+    var selectedLocations: Set<ScavengerLocation> = []
+    if let outdoor = shuffled.first(where: { $0.buildingID == nil }) {
+        groups.insert(ScavengerLocationGroup(buildingID: nil, floor: nil))
+        selectedLocations.insert(outdoor)
+        selected.append(outdoor)
+        if selected.count == limit { return selected }
+    }
+    for candidate in shuffled {
+        let group = ScavengerLocationGroup(buildingID: candidate.buildingID, floor: candidate.floor)
+        if groups.insert(group).inserted && selectedLocations.insert(candidate).inserted {
+            selected.append(candidate)
+            if selected.count == limit { return selected }
+        }
+    }
+    for candidate in shuffled where selectedLocations.insert(candidate).inserted {
+        selected.append(candidate)
+        if selected.count == limit { break }
+    }
+    return selected
+}
+
 extension GameEngine {
     /// The allocator must be ahead of every live ID involved in these actions.
     private func scavengerAllocatorIsValid() -> Bool {
@@ -158,11 +195,12 @@ extension GameEngine {
             world.scavengerHuntState?.generationBlockers == [.completeSceneGeometryAndWalkStartSetNotProven]
     }
 
-    /// Opaque equality key for throttling App projection recovery. Nil unless
-    /// the current daylight hunt was blocked at sunrise by missing placement.
-    /// The App also keys on the game, day and its own presentation inputs.
+    /// Opaque equality key for throttling App projection recovery. The App
+    /// also keys on the game, day and its own presentation inputs.
     public var scavengerHuntRecoveryGeometryKey: Data? {
-        guard canRetryBlockedScavengerHuntGeneration else { return nil }
+        guard canRetryBlockedScavengerHuntGeneration ||
+                (scavengerBoundaryHasUnavailableItems && currentScavengerPlacementProof() == nil)
+        else { return nil }
         return outdoorWalkPlacementWorldState(closedBridge: true)
     }
 
@@ -185,32 +223,93 @@ extension GameEngine {
             blocked(.questLifecycleAndSettlementNotIntegrated)
             return
         }
-        let idLimitedFindCount = Int(min(ID(count), ID.max - world.nextID - ID(count)))
-        let potentialPlacementCount = min(proof?.fallbackPositions.count ?? 0,
-                                          Balance.scavengerDailyPotentialPlacementCount)
-        var rng = world.rng
-        var candidates = proof?.candidates ?? []
-        candidates.shuffle(using: &rng)
-        let chosen: [GridPoint]
-        if let proof, potentialPlacementCount > 0 {
-            var dailyCandidates = Array(candidates.prefix(
-                Balance.scavengerDailyCandidateCount))
-            if ScavengerPlacementSelection.select(
-                from: dailyCandidates, count: potentialPlacementCount,
-                clearance: proof.clearance) == nil {
-                let fallback = Array(proof.fallbackPositions.prefix(potentialPlacementCount))
-                let fallbackSet = Set(fallback)
-                dailyCandidates = fallback + dailyCandidates.filter { !fallbackSet.contains($0) }
-                dailyCandidates = Array(dailyCandidates.prefix(Balance.scavengerDailyCandidateCount))
-                dailyCandidates.shuffle(using: &rng)
-            }
-            chosen = ScavengerPlacementSelection.select(
-                from: dailyCandidates, count: potentialPlacementCount,
-                clearance: proof.clearance) ?? Array(proof.fallbackPositions.prefix(potentialPlacementCount))
-        } else {
-            chosen = []
+        // Keep order previews outside the larger selection frame to limit stack use.
+        let callable = proof?.telephoneAvailable == true
+            ? world.people.filter { !$0.isDead && $0.kind == .adult }.map(\.id).sorted()
+            : []
+        let homeOrders = callable.filter {
+            if case .success = visitorSendResidentHomePreview(residentID: $0) { return true }
+            return false
         }
-        let placementCapacity = min(chosen.count, idLimitedFindCount,
+        var workOrders: [(residentID: ID, option: ResidentWorkInstructionOption)] = []
+        for residentID in callable {
+            guard case .success(let options) = residentWorkInstructionOptions(residentID: residentID) else { continue }
+            for option in options {
+                let preview = GameEngine(world: world)
+                preview.world = world
+                if case .success(let result) = preview.issueResidentWorkInstruction(residentID: residentID, option: option),
+                   result.outcome == .ordered {
+                    workOrders.append((residentID, option))
+                }
+            }
+        }
+        generateScavengerHuntDay(proof: proof, callable: callable,
+                                  homeOrders: homeOrders, workOrders: workOrders)
+    }
+
+    private func generateScavengerHuntDay(
+        proof: ScavengerPlacementProof?, callable initialCallable: [ID], homeOrders initialHomeOrders: [ID],
+        workOrders initialWorkOrders: [(residentID: ID, option: ResidentWorkInstructionOption)]
+    ) {
+        func blocked(_ reason: ScavengerHuntBlocker) {
+            world.scavengerHuntState = .init(day: world.day, quests: [],
+                                             searchItems: [], generationBlockers: [reason])
+        }
+        let count = Balance.scavengerDailyQuestCount
+        var callable = initialCallable
+        var homeOrders = initialHomeOrders
+        var workOrders = initialWorkOrders
+        let idLimitedFindCount = Int(min(ID(count), ID.max - world.nextID - ID(count)))
+        var rng = world.rng
+        func nearStart(_ position: GridPoint) -> Bool {
+            guard let proof else { return true }
+            return proof.starts.contains {
+                abs(Double($0.x) - Double(position.x)) <= 1 &&
+                abs(Double($0.y) - Double(position.y)) <= 1
+            }
+        }
+        let village = world.roads + world.houses.map(\.position) +
+            world.buildings.map(\.position) + [world.main.position]
+        let minX = village.map(\.x).min()!, maxX = village.map(\.x).max()!
+        let minY = village.map(\.y).min()!, maxY = village.map(\.y).max()!
+        var candidates = (proof?.candidates ?? []).filter {
+            (minX...maxX).contains($0.x) && (minY...maxY).contains($0.y)
+        }.map { ScavengerLocation(position: $0, buildingID: nil, floor: nil) }
+        if proof != nil {
+            for house in world.houses.sorted(by: { $0.id < $1.id }) where nearStart(house.position) {
+                let floors = Balance.houseCapacity(level: house.level) > 3 ? 3 : 2
+                for floor in 0..<floors {
+                    for x in -3...3 {
+                        candidates.append(ScavengerLocation(position: GridPoint(x: x, y: 2),
+                                                            buildingID: house.id, floor: floor))
+                    }
+                }
+            }
+        }
+        candidates.shuffle(using: &rng)
+        // A uniformly shuffled prefix can contain almost exclusively outdoor
+        // cells, even when several distinct house floors are available.
+        let dailyCandidates = scavengerDailyCandidates(from: candidates, limit: Balance.scavengerDailyCandidateCount)
+        var chosen: [ScavengerLocation] = []
+        // A house view can also show the outdoor map through its windows.
+        // One outdoor item and one per house floor therefore bound every
+        // rendered Walk view to at most two, regardless of camera angle.
+        for candidate in dailyCandidates where candidate.buildingID != nil {
+            guard !chosen.contains(where: {
+                $0.buildingID == candidate.buildingID && $0.floor == candidate.floor
+            }) else { continue }
+            chosen.append(candidate)
+            if chosen.count == Balance.scavengerDailyPotentialPlacementCount { break }
+        }
+        if !chosen.isEmpty, let outdoor = dailyCandidates.first(where: { $0.buildingID == nil }) {
+            chosen.insert(outdoor, at: min(1, chosen.count))
+            if chosen.count > Balance.scavengerDailyPotentialPlacementCount { chosen.removeLast() }
+        }
+        let maximumFindCount = count / Balance.scavengerMaximumFindDenominator *
+            Balance.scavengerMaximumFindNumerator +
+            count % Balance.scavengerMaximumFindDenominator * Balance.scavengerMaximumFindNumerator /
+            Balance.scavengerMaximumFindDenominator
+        let placementCapacity = min(chosen.count, idLimitedFindCount, maximumFindCount,
                                     proof?.presentations.count ?? 0)
         var presentations = proof?.presentations ?? []
         presentations.shuffle(using: &rng)
@@ -218,13 +317,6 @@ extension GameEngine {
         let priorFindLabels = Set(prior?.quests.filter { $0.kind == .find }.map(\.displayKey) ?? [])
         func repeatsFindLabels(_ size: Int) -> Bool {
             priorFindLabels == Set(presentations.prefix(size).map(\.displayKey))
-        }
-        func nearStart(_ position: GridPoint) -> Bool {
-            guard let proof else { return true }
-            return proof.starts.contains {
-                abs(Double($0.x) - Double(position.x)) <= 1 &&
-                abs(Double($0.y) - Double(position.y)) <= 1
-            }
         }
         var resources: [VisitorItemKind] = []
         for object in world.gatherables.sorted(by: { $0.id < $1.id }) where nearStart(object.position) {
@@ -247,25 +339,6 @@ extension GameEngine {
         }.sorted { $0.id < $1.id }.flatMap { building in
             guard let type = building.farmType else { return [(buildingID: ID, type: FarmType, index: Int)]() }
             return (0..<3).map { (buildingID: building.id, type: type, index: $0) }
-        }
-        var callable = proof?.telephoneAvailable == true
-            ? world.people.filter { !$0.isDead && $0.kind == .adult }.map(\.id).sorted()
-            : []
-        var homeOrders = callable.filter {
-            if case .success = visitorSendResidentHomePreview(residentID: $0) { return true }
-            return false
-        }
-        var workOrders: [(residentID: ID, option: ResidentWorkInstructionOption)] = []
-        for residentID in callable {
-            guard case .success(let options) = residentWorkInstructionOptions(residentID: residentID) else { continue }
-            for option in options {
-                let preview = GameEngine(world: world)
-                preview.world = world
-                if case .success(let result) = preview.issueResidentWorkInstruction(residentID: residentID, option: option),
-                   result.outcome == .ordered {
-                    workOrders.append((residentID, option))
-                }
-            }
         }
         var gifts: [(residentID: ID, kind: VisitorItemKind, requiresCraft: Bool)] = []
         if proof?.telephoneAvailable == true, let inventory = world.visitorInventory {
@@ -392,8 +465,11 @@ extension GameEngine {
         }
         if findCount > 1, let prior,
            prior.searchItems.count == findCount,
-           zip(chosen.prefix(findCount), presentations.prefix(findCount)).allSatisfy({ position, presentation in
-               prior.searchItems.contains { $0.position == position && $0.kindKey == presentation.kindKey }
+           zip(chosen.prefix(findCount), presentations.prefix(findCount)).allSatisfy({ location, presentation in
+               prior.searchItems.contains {
+                   $0.position == location.position && $0.buildingID == location.buildingID &&
+                       $0.floor == location.floor && $0.kindKey == presentation.kindKey
+               }
            }) {
             presentations.swapAt(0, 1)
         }
@@ -409,8 +485,10 @@ extension GameEngine {
                                 targetID: nil, targetKey: presentation.kindKey, itemKind: nil,
                                 searchItemID: itemID, isCompleted: false, rewardGranted: false,
                                 rewardKind: nil, rewardQuantity: nil))
+            let location = chosen[index]
             items.append(.init(id: itemID, kindKey: presentation.kindKey,
-                               position: chosen[index], buildingID: nil, isCollected: false))
+                               position: location.position, buildingID: location.buildingID,
+                               isCollected: false, floor: location.floor))
         }
         for kind in collectKinds {
             quests.append(.init(id: nextID, kind: .collect, displayKey: "hunt.quest.collect",
@@ -582,8 +660,18 @@ extension GameEngine {
               day.quests[questIndex].kind == .find, !day.quests[questIndex].isCompleted,
               !day.quests[questIndex].rewardGranted,
               day.quests[questIndex].rewardKind == nil, day.quests[questIndex].rewardQuantity == nil,
-              day.searchItems[itemIndex].buildingID == nil,
               day.searchItems[itemIndex].position != nil else { return .failure(.invalidQuestState) }
+        let item = day.searchItems[itemIndex]
+        if let buildingID = item.buildingID {
+            guard let floor = item.floor,
+                  let house = world.houses.first(where: { $0.id == buildingID }),
+                  floor >= 0,
+                  floor < (Balance.houseCapacity(level: house.level) > 3 ? 3 : 2) else {
+                return .failure(.itemUnavailable)
+            }
+        } else if item.floor != nil {
+            return .failure(.invalidQuestState)
+        }
         // The Walk hit test checks the actual visible object and interaction
         // distance. A transient sunrise projection need not survive reloads
         // or later changes to the village.
@@ -610,6 +698,7 @@ extension GameEngine {
         world.scavengerHuntPendingRewards = (world.scavengerHuntPendingRewards ?? []) +
             [.init(questID: questID, kind: kind, quantity: quantity, items: granted)]
         world.scavengerHuntState = day
+        reconcileScavengerBoundary()
         return .success(.init(questID: questID, searchItemID: id, kind: kind, quantity: quantity))
     }
 

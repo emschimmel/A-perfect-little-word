@@ -3,6 +3,11 @@ import Testing
 @testable import GameCore
 
 @Suite struct ImmigrantFamilyTests {
+    private func configured(_ engine: GameEngine) -> GameEngine {
+        #expect(engine.setImmigrationLanguageOptions(available: ["en", "nl"], selected: "en"))
+        return engine
+    }
+
     private func bytes(_ world: World) throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
@@ -10,7 +15,7 @@ import Testing
     }
 
     @Test func createsWholeFamilyAtMinimumLevelAndProjectsSnapshot() throws {
-        let engine = GameEngine(seed: 42)
+        let engine = configured(GameEngine(seed: 42))
         let old = engine.world
         let homeID = try engine.createImmigrantFamily().get()
         let home = try #require(engine.world.houses.first { $0.id == homeID })
@@ -66,7 +71,7 @@ import Testing
     }
 
     @Test func queenUsesStockThenUnspentMarketOffersForImmigrantHouseMaterials() throws {
-        let engine = GameEngine(seed: 9)
+        let engine = configured(GameEngine(seed: 9))
         let market = try #require(engine.world.buildings.first { $0.type == .market })
         let seller = engine.world.people[0]
         let sellerHouse = try #require(seller.homeID)
@@ -93,10 +98,10 @@ import Testing
     }
 
     @Test func siblingLinksSurviveSaveAndEnforceMovesAfterAdulthood() throws {
-        let engine = GameEngine(seed: 10)
+        let engine = configured(GameEngine(seed: 10))
         let home = try engine.createImmigrantFamily().get()
         let saved = try JSONDecoder().decode(World.self, from: bytes(engine.world))
-        let restored = GameEngine(world: saved)
+        let restored = configured(GameEngine(world: saved))
         let indices = restored.world.people.indices.filter {
             restored.world.people[$0].homeID == home && restored.world.people[$0].kind == .child
         }
@@ -116,8 +121,8 @@ import Testing
     @Test func creationIsSeededAndContinuesIdenticallyAfterReload() throws {
         var observed = Set<Skill>()
         for seed in 0..<100 {
-            let a = GameEngine(seed: UInt64(seed))
-            let b = GameEngine(seed: UInt64(seed))
+            let a = configured(GameEngine(seed: UInt64(seed)))
+            let b = configured(GameEngine(seed: UInt64(seed)))
             let id = try a.createImmigrantFamily().get()
             #expect(try b.createImmigrantFamily().get() == id)
             #expect(try bytes(a.world) == bytes(b.world))
@@ -126,26 +131,28 @@ import Testing
             }
         }
         #expect(observed == Set(Skill.allCases))
-        let original = GameEngine(seed: 1337)
+        let original = configured(GameEngine(seed: 1337))
         _ = try original.createImmigrantFamily().get()
-        let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: bytes(original.world)))
+        let restored = configured(GameEngine(world: try JSONDecoder().decode(World.self, from: bytes(original.world))))
         original.advance(minutes: Balance.minutesPerDay)
         restored.advance(minutes: Balance.minutesPerDay)
         #expect(try bytes(original.world) == bytes(restored.world))
     }
 
     @Test func failureDoesNotConsumeIDsNamesOrRandomness() throws {
-        let engine = GameEngine(seed: 1)
+        let engine = configured(GameEngine(seed: 1))
         engine.world.roads = []
         var before = try bytes(engine.world)
         #expect(engine.createImmigrantFamily() == .failure(.noBuildingSite))
         #expect(try bytes(engine.world) == before)
 
         engine.world.roads = StarterLayout.sorted(StarterLayout.roadCells)
-        engine.world.nextID = ID.max - 4
-        before = try bytes(engine.world)
-        #expect(engine.createImmigrantFamily() == .failure(.idExhausted))
-        #expect(try bytes(engine.world) == before)
+        for offset in 4...6 {
+            engine.world.nextID = ID.max - ID(offset)
+            before = try bytes(engine.world)
+            #expect(engine.createImmigrantFamily() == .failure(.idExhausted))
+            #expect(try bytes(engine.world) == before)
+        }
 
         engine.world.nextID = 100_000
         let bases = BuildingNames.names(for: .house, language: .english)
@@ -162,7 +169,7 @@ import Testing
     }
 
     @Test func scheduledCompletionReschedulesOnlyAfterSuccessfulFamilyCreation() throws {
-        let engine = GameEngine(seed: 12)
+        let engine = configured(GameEngine(seed: 12))
         #expect(engine.setImmigrationSchedulingEnabled(true))
         var before = try bytes(engine.world)
         #expect(engine.completeScheduledImmigrationArrival() == .failure(.notScheduledForToday))
@@ -177,7 +184,7 @@ import Testing
         engine.world.roads = roads
         engine.world.minute = 1
 
-        let resumed = GameEngine(world: try JSONDecoder().decode(World.self, from: bytes(engine.world)))
+        let resumed = configured(GameEngine(world: try JSONDecoder().decode(World.self, from: bytes(engine.world))))
         for _ in 0..<2 {
             let arrival = engine.world.day
             let house = try engine.completeScheduledImmigrationArrival().get()
@@ -192,7 +199,7 @@ import Testing
     }
 
     @Test func dueArrivalIsSavedAndShownAtMidnightBeforeDailyBirthCheck() throws {
-        let engine = GameEngine(seed: 77)
+        let engine = configured(GameEngine(seed: 77))
         #expect(engine.setImmigrationEnabled(true))
         let dueDay = try #require(engine.world.immigrationNextArrivalDay)
         engine.world.day = dueDay - 1
@@ -209,7 +216,7 @@ import Testing
     }
 
     @Test func dueArrivalRetriesNextMidnightWhenNoSafeSiteExists() throws {
-        let engine = GameEngine(seed: 78)
+        let engine = configured(GameEngine(seed: 78))
         #expect(engine.setImmigrationEnabled(true))
         let dueDay = try #require(engine.world.immigrationNextArrivalDay)
         engine.world.day = dueDay - 1
@@ -235,12 +242,12 @@ import Testing
 
     private func engineWithImmigrantSkill(_ skill: Skill) -> GameEngine? {
         for seed in 0..<100 {
-            let engine = GameEngine(seed: UInt64(seed))
+            let engine = configured(GameEngine(seed: UInt64(seed)))
             guard let id = try? engine.createImmigrantFamily().get() else { continue }
             if engine.world.people.contains(where: {
                 $0.homeID == id && $0.skills.contains { $0.skill == skill }
             }) {
-                return GameEngine(seed: UInt64(seed))
+                return configured(GameEngine(seed: UInt64(seed)))
             }
         }
         return nil

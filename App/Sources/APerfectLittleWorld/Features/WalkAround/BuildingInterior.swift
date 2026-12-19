@@ -494,6 +494,15 @@ struct BuildingInteriorBuilder {
         }
         if floor > 0 { stair(root, x: -4.8, target: floor - 1, up: false) }
         if floor + 1 < floorCount { stair(root, x: 4.8, target: floor + 1, up: true) }
+        if !isSchool {
+            for item in snapshot.scavengerHunt?.searchItems ?? []
+                where !item.isCollected && item.buildingID == id && item.floor == floor {
+                guard let position = item.position else { continue }
+                let marker = ScavengerSearchPresentationCatalog.marker(for: item)
+                marker.position = SCNVector3(Float(position.x), 0, Float(position.y))
+                root.addChildNode(marker)
+            }
+        }
         let visible = occupants.filter { person in displayFloor(for: person) == floor && !playgroundPeople.contains(where: { $0.id == person.id }) }
         for (index, person) in visible.enumerated() {
             figure(root, person: person, index: index)

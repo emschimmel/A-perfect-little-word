@@ -716,6 +716,7 @@
 "hunt.openCount" = "%lld en cours";
 "hunt.panel.title" = "Quêtes";
 "hunt.daylightOnly" = "La recherche n’est possible que pendant la journée.";
+"hunt.nextSunrise" = "Les quêtes apparaîtront au prochain lever du soleil.";
 "hunt.generationUnavailable" = "Les quêtes du jour n’ont pas pu être créées en toute sécurité.";
 "hunt.quest.collect" = "Collecter : %@";
 "hunt.quest.find" = "Trouver : %@";
@@ -724,6 +725,7 @@
 "hunt.find.greenPyramid" = "Trouve la pyramide verte";
 "hunt.find.purpleRing" = "Trouve l'anneau violet";
 "hunt.find.goldSphere" = "Trouve la sphère dorée";
+"hunt.find.orangeCapsule" = "Trouve la capsule orange";
 "hunt.quest.call" = "Appeler %@";
 "hunt.quest.namedAnimal" = "Caresser %@";
 "hunt.quest.farmAnimalAt" = "Caresser l’animal %d à %@";

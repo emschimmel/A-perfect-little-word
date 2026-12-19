@@ -427,10 +427,8 @@ to the decisions is checked:
 - Walk-around divine craft interruption accounting is decided in D-596;
   implementation and verification are tracked in the build plan.
 - D-591 resolves the D-76 output basis for level-zero divine farm orders.
-- ❓ Pregnancy (D-522): decide when the baby's sex is drawn; whether reserved
-  slots count when planning housing construction and upgrades; whether a
-  pregnant resident can run errands; and whether pregnancy start requires an
-  event or notification. The incomplete implementation was not enabled.
+- D-646–D-650 close the listed pregnancy choices; implementation remains
+  incomplete.
 - Daytime foraging below the 15-animal capacity is decided in D-501.
 - Adult chronological age is not specified; the contract deliberately
   exposes no adult age. Decided-but-incomplete implementation is tracked
@@ -446,6 +444,28 @@ topic when referring to either. Neither historical decision is renumbered.
 
 | ID | Date | Decision | Replaces |
 |----|------|----------|----------|
+| D-667 | 2026-12-19 | If a shrinking village boundary requires a search object to be moved but no valid reachable location inside the village is available, keep its quest on the list and make the object temporarily unavailable until relocation is possible. | User clarification of D-662/D-666. |
+| D-666 | 2026-12-19 | The maximum 50% of find quests outside the village also applies after village boundaries change during the day. When a shrinking boundary would exceed it, move as many search objects as necessary to valid locations inside the village. | User clarification of D-662/D-663. |
+| D-665 | 2026-12-19 | For each scavenger-hunt day choose six potential hiding locations from the daily list of 30, so up to six find quests are possible. | User clarification of D-662; supersedes the five-location count in D-645. |
+| D-664 | 2026-12-19 | Enforce the maximum of two simultaneously visible search objects through their placement, for every Walk viewpoint and direction; do not enforce it by dynamically hiding otherwise visible objects. | User clarification of D-662. |
+| D-663 | 2026-12-19 | For the scavenger-hunt outside-village limit, use the existing wildlife-visibility rectangle enclosing roads, houses, workplaces and the castle as the village boundary. | User clarification of D-662. |
+| D-662 | 2026-12-19 | Generate 10 daily scavenger-hunt quests. At most 60% may be find quests; the remainder are collect or do quests. Hide search objects both on the map and inside houses on random floors. At most 50% of find quests may be outside the village, and at most two search objects may be visible simultaneously in the visitor's forward Walk view. The open hunt panel and hunt/backpack buttons must visually form one box. | User request; supersedes the five-quest count and unrestricted find-quest mix in D-625/D-627. Boundary and visibility handling are clarified by D-663/D-664. |
+| D-661 | 2026-12-19 | When a hen needs her nest while her group is eating or drinking, she goes to the nest immediately; the other chickens finish eating or drinking. | User clarification of D-509/D-510. |
+| D-660 | 2026-12-19 | A hen may start brooding even when all four nest boxes are occupied; brooding hens may share a nest box. | User clarification of D-509/D-659. |
+| D-659 | 2026-12-19 | When all four nest boxes are occupied, a hen waiting to lay waits until a box becomes available, then lays after a full 30-minute nest visit. | User clarification of D-509. |
+| D-658 | 2026-12-19 | For an existing save or new game, if a hen is scheduled to lay before a complete prior nest visit can be recorded, she starts immediately and lays after a full 30-minute visit. | User clarification of D-509/D-651 for initial state and migration. |
+| D-657 | 2026-12-19 | The pregnancy-start event has normal default severity, like a birth; existing event and notification settings still apply. | User clarification of D-649/D-650. |
+| D-656 | 2026-12-19 | A hen travelling from outside departs early enough to arrive at the nest 30 minutes before her scheduled laying time. | User clarification of D-509/D-653. |
+| D-655 | 2026-12-19 | When several hens in one group want to lay at the same time, the hen with the earliest laying time leads; ties are broken using saved seeded randomness. | User clarification of D-511. |
+| D-654 | 2026-12-19 | If a newly added hen's daily laying roll schedules an egg less than 30 minutes after she is added, she starts her nest visit immediately and lays 30 minutes after addition. | User clarification of D-497/D-509/D-651. |
+| D-653 | 2026-12-19 | Keep the seeded random laying time as the moment the egg is laid; the 30-minute nest visit starts beforehand, including on the previous day when necessary. | User clarification of D-475/D-509/D-651. |
+| D-652 | 2026-12-19 | When a broody hen is due to lay, she lays the new egg in her current nest while continuing to brood her original egg. | User clarification of D-509. |
+| D-651 | 2026-12-19 | A laying hen lays her egg at the end of her 30-minute nest visit. | User clarification of D-509. |
+| D-650 | 2026-12-19 | The pregnancy-start event is eligible for a side notification according to the existing notification settings. | User clarification of D-522/D-649. |
+| D-649 | 2026-12-19 | Record the start of pregnancy as an event in local event history. | User clarification of D-522. |
+| D-648 | 2026-12-19 | A pregnant resident may run existing household errands despite the prohibition on working during pregnancy. | User clarification of D-522. |
+| D-647 | 2026-12-19 | Count slots reserved for unborn babies as occupied when planning house construction and upgrades. | User clarification of D-522. |
+| D-646 | 2026-12-19 | Determine the baby's sex using the saved seeded randomness when pregnancy starts, not at birth. | User clarification of D-522. |
 | D-645 | 2026-12-19 | For each scavenger-hunt day, select 30 candidate hiding places and randomly choose five of them as potential placements. Keep the existing mix of quest types: use as many of those five locations as needed for the search quests, normally at least three. When fewer places can actually be used, retain D-643's playable-task fallback. | User clarification; extends D-643/D-644 without requiring five search quests. |
 | D-644 | 2026-12-19 | Speurtocht requires at least 30 distinct, practical candidate hiding places, selected using saved randomness. Places may be on the map, in the village or inside buildings. Fewer than 30 is a defect. If fewer than three search items can actually be placed, still fill the five daily slots with other playable tasks as in D-643. | User correction; clarifies D-643 and replaces D-640's exclusion of interior placements. |
 | D-643 | 2026-12-19 | Speurtocht must not show an empty daily list because too few search locations were found. Normally select at least three search tasks; if fewer can actually be placed, fill the five daily slots with other existing playable task types instead. At least 30 practical candidate hiding places are required by D-644. | User clarification; supersedes the unconditional minimum of three search tasks in D-625/D-627 for placement shortages. |
@@ -583,8 +603,8 @@ topic when referring to either. Neither historical decision is renumbered.
 | D-511 | 2026-12-11 | Outdoor chicken groups follow a leader rather than overlapping. A hen wanting to lay takes priority immediately; once she lays, the next leader follows this priority: rooster, random hen, then chick. Hens want to lay at random times of day. | Chicken group presentation; extends D-509 |
 | D-510 | 2026-12-11 | Chicken eating and drinking before sleep and before going outside are visual behaviour only, not a simulation need. | Chicken presentation |
 | D-509 | 2026-12-11 | A hen about to lay goes inside and occupies a nest box for 30 minutes, at any time of day. During daytime her group follows her inside; at night her group does not follow. Existing scheduled collection visits remain; an egg being available does not trigger a new visit. Show an actual villager collecting an egg once the laying hen has left the nest. Show each broody hen on a nest until her chick hatches, including at night. Laying timing and the interaction of laying and brooding require clarification before implementation. | Extends D-395/D-475 |
-| ❓ | 2026-12-11 | For D-509, clarify the exact 30-minute/laying ordering and overlapping brooding and laying. | D-509 |
-| ❓ | 2026-12-11 | Resolve the presentation timing and interactions of chicken feeding, foraging and brooding alongside D-509. | D-509/D-510 |
+| ✅ | 2026-12-11 | D-651/D-652 settle the 30-minute/laying ordering and overlapping brooding and laying. | D-509 |
+| ❓ | 2026-12-11 | Resolve presentation timing and remaining interactions of chicken feeding, foraging and brooding alongside D-509; D-661 settles priority when a hen needs her nest during feeding or drinking. | D-509/D-510 |
 | D-508 | 2026-12-11 | If a farm collapses from neglect while being upgraded, the unfinished upgrade is cancelled and all materials already spent on it are lost. | Clarifies D-341/D-386 |
 | D-507 | 2026-12-11 | Farm food accumulates in farm stock proportionally to time actually worked at the farm, rounding down to whole food units and reaching the worker's normal daily output at their planned departure. The next farmer to finish work takes all available farm stock home. Food made before interrupted work remains at the farm for later collection. Changing farm type retains stock as ordinary food. | Supersedes D-339's direct-at-end production and D-396's no-output-on-interruption rule for farms only |
 | D-506 | 2026-12-11 | A new farm's initial type is a seeded random choice among cows, chickens, pigs, goats, sheep, grain, potatoes and corn. Thereafter only the player changes its type, directly and free, including between crops and livestock. Existing saved farms without a specific type receive a deterministic seeded type within their existing crop/livestock category. | Supersedes D-338's autonomous-only subsequent type choice |

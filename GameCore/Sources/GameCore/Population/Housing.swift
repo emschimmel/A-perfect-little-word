@@ -159,8 +159,7 @@ extension GameEngine {
         if (world.divineBuilderWageClaims ?? []).contains(where: { !$0.paid && $0.dueDay <= world.day }) {
             // Project the same whole-wage and donor allocation as payment.
             // This copy never commits food, taxes, prohibitions, or jobs.
-            let estimate = GameEngine(world: world)
-            estimate.world = world
+            let estimate = GameEngine(projecting: world)
             estimate.world.minute = Balance.dinnerMinute
             let candidateSet = Set(candidates)
             for i in estimate.world.people.indices {

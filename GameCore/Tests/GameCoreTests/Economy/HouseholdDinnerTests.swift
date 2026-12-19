@@ -121,7 +121,7 @@ import Testing
         #expect(try worker(engine, ranked[1]).dinnerLocation == nil)
     }
 
-    @Test func fedTravellerKeepsRealRouteRatherThanDinnerLocation() throws {
+    @Test func travellerAwayAtDinnerMissesMealAndKeepsRealRoute() throws {
         let engine = fixture()
         let id = engine.world.people[0].id
         let home = engine.world.houses[0].position
@@ -132,8 +132,9 @@ import Testing
         engine.world.people[0].slipDelayUntil = Balance.dinnerMinute + 2
         engine.advance(minutes: 1)
         let view = try worker(engine, id)
-        #expect(engine.world.houses[0].food == 90)
-        #expect(engine.world.houses[0].dinner?.servedPersonIDs.contains(id) == true)
+        #expect(engine.world.houses[0].food == 95)
+        #expect(engine.world.houses[0].dinner?.servedPersonIDs.contains(id) == false)
+        #expect(engine.world.people[0].missedMeals == 1)
         #expect(view.dinnerLocation == nil)
         #expect(view.position == away)
         #expect(!view.route.isEmpty)

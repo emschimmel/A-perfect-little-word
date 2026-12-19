@@ -21,13 +21,16 @@ struct WalkScavengerHuntButton: View {
             }
             .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.bordered)
+        .modifier(WalkSidebarControl())
         .accessibilityLabel(preferences.text("hunt.button.accessibility"))
+        .accessibilityValue(AppLocalization.format(
+            "hunt.openCount", language: preferences.language, openQuestCount))
     }
 }
 
 struct WalkScavengerHuntPanel: View {
     let hunt: ScavengerHuntDayState?
+    let isDaylight: Bool
     let workers: [WorkerView]
     let animals: [AnimalView]
     let coops: [CoopView]
@@ -93,26 +96,23 @@ struct WalkScavengerHuntPanel: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .frame(maxHeight: 250)
+                .frame(maxHeight: .infinity, alignment: .top)
             } else if let hunt, !hunt.generationBlockers.isEmpty {
                 Text(preferences.text("hunt.generationUnavailable"))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxHeight: .infinity, alignment: .top)
             } else {
-                Text(preferences.text("hunt.daylightOnly"))
+                Text(preferences.text(isDaylight ? "hunt.nextSunrise" : "hunt.daylightOnly"))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxHeight: .infinity, alignment: .top)
             }
         }
-        .padding(12)
-        .frame(width: 220, alignment: .leading)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
-        .overlay {
-            RoundedRectangle(cornerRadius: 12)
-                .strokeBorder(.black.opacity(0.08), lineWidth: 1)
-        }
+        .padding(4)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .accessibilityElement(children: .contain)
         .accessibilityValue(AppLocalization.format(
             "hunt.openCount", language: preferences.language, openQuestCount))
@@ -293,7 +293,7 @@ enum WalkScavengerItemIcon {
     }
 }
 
-/// Miniatures of the actual five SceneKit search geometries and their colours.
+/// Miniatures of the SceneKit search geometries and their colours.
 private struct WalkSearchShapeIcon: View {
     let shape: ScavengerSearchPresentationCatalog
 
@@ -328,6 +328,9 @@ private struct WalkSearchShapeIcon: View {
                     .overlay(alignment: .topLeading) {
                         Circle().fill(.white.opacity(0.55)).frame(width: 5, height: 5).offset(x: 3, y: 3)
                     }
+            case .orangeCapsule:
+                Capsule().fill(Color(nsColor: Palette.color("#e56619")))
+                    .frame(width: 12, height: 19)
             }
         }
     }

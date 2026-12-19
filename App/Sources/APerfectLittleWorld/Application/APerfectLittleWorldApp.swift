@@ -448,6 +448,9 @@ struct ContentView: View {
                 finishWalkMode()
             }
         }
+        .onChange(of: snapshot.scavengerHuntEnabled) { _, enabled in
+            if !enabled { showScavengerHunt = false }
+        }
         .onChange(of: snapshot.isGameOver) { _, isGameOver in
             if isGameOver { exitWalk() }
         }
@@ -731,6 +734,9 @@ struct ContentView: View {
                             if showScavengerHunt {
                                 WalkScavengerHuntPanel(
                                     hunt: snapshot.scavengerHunt,
+                                    isDaylight: !WorldCalendar.isNight(minute: min(
+                                        Balance.minutesPerDay - 1,
+                                        max(0, Int((snapshot.dayProgress * Double(Balance.minutesPerDay)).rounded())))),
                                     workers: snapshot.workers,
                                     animals: snapshot.animals,
                                     coops: snapshot.coops,
@@ -751,7 +757,13 @@ struct ContentView: View {
                             walk.requestInputFocus()
                         })
                     }
+                    .padding(8)
                     .frame(width: 220, alignment: .trailing)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 10)
+                            .strokeBorder(.black.opacity(0.08), lineWidth: 1)
+                    }
                     .disabled(walkInteractionActive || walkSchoolBellActive)
                     .padding(10)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)

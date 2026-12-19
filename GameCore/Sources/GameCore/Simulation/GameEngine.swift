@@ -16,6 +16,7 @@ public final class GameEngine {
     // Transient only; never included in World or a saved game.
     var outdoorWalkPlacementMap: (map: OutdoorWalkMap, worldState: Data)?
     var scavengerPlacementProof: ScavengerPlacementProof?
+    var scavengerBoundaryLastAttempt: (worldState: Data, day: ScavengerHuntDayState)?
     var visitorActionRunning = false
     var stagingFarmInterruption = false
     var stagingDivineCraftInterruption = false
@@ -38,6 +39,12 @@ public final class GameEngine {
         let selected: String
     }
     private var immigrationLanguageOptions: ImmigrationLanguageOptions?
+
+    /// Internal forecasts operate on an already-initialized world copy and
+    /// must not assess midnight tax while constructing that copy.
+    init(projecting world: World) {
+        self.world = world
+    }
 
     public init(world: World) {
         self.world = world
@@ -67,6 +74,7 @@ public final class GameEngine {
         if self.world.minute == 0 {
             assessHousingTaxIfNeeded()
         }
+        reconcileScavengerBoundary()
     }
 
     var departureMinute: Int {
@@ -390,7 +398,9 @@ public final class GameEngine {
                 liftFundableFoodWageProhibitions(&prohibitions)
                 world.foodWageProhibitions = prohibitions
             }
+            reconcileScavengerBoundary()
         }
+        reconcileScavengerBoundary()
         return snapshot
     }
 

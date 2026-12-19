@@ -716,6 +716,7 @@
 "hunt.openCount" = "%lld pendientes";
 "hunt.panel.title" = "Misiones";
 "hunt.daylightOnly" = "Solo se puede buscar durante el día.";
+"hunt.nextSunrise" = "Las misiones aparecerán al próximo amanecer.";
 "hunt.generationUnavailable" = "No se pudieron crear las misiones de hoy de forma segura.";
 "hunt.quest.collect" = "Recoge: %@";
 "hunt.quest.find" = "Encuentra: %@";
@@ -724,6 +725,7 @@
 "hunt.find.greenPyramid" = "Encuentra la pirámide verde";
 "hunt.find.purpleRing" = "Encuentra el anillo morado";
 "hunt.find.goldSphere" = "Encuentra la esfera dorada";
+"hunt.find.orangeCapsule" = "Encuentra la cápsula naranja";
 "hunt.quest.call" = "Llama a %@";
 "hunt.quest.namedAnimal" = "Acaricia a %@";
 "hunt.quest.farmAnimalAt" = "Acaricia al animal %d en %@";

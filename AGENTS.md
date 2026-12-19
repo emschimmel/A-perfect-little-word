@@ -180,7 +180,7 @@ ai-game/
 │   │   │   ├── WalkAround/
 │   │   │   └── WorldViews/
 │   │   └── Resources/
-│   └── Tests/TelephoneFeatureTests/
+│   └── Tests/APerfectLittleWorldTests/
 └── scripts/build-app.sh         # builds and signs A Perfect Little World.app
 ```
 
@@ -207,7 +207,7 @@ GameEngine.advanceDay()
 ## Build and test
 
 GameCore and Persistence have Swift Testing suites. App regression tests live
-under `App/Tests/TelephoneFeatureTests/` and mirror their source groups under
+under `App/Tests/APerfectLittleWorldTests/` and mirror their source groups under
 `Application/` and `Features/<area>/`; they remain in the existing App test
 target. Do not create or expand feature tests until the user has validated that
 feature in the running app. First finish the feature end to end and support its

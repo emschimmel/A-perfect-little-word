@@ -1,6 +1,18 @@
 # Speurtocht (scavenger hunt)
 
-Status: `Decided` (D-625–D-645). D-644 requires at least 30 practical candidate hiding places. D-645 selects 30 candidates daily and five potential placements from them, keeping the mix of quest types. D-643 requires filling missing search slots with other playable tasks if too few locations are available. Do targets include the school bell, a telephone call, a gift, a go-home or specific work instruction, an outdoor chicken, and a numbered animal in a farm scene. Rewards settle once after the matching action. D-641 removes formal scene-completeness proof as a prerequisite; the 30-place requirement, fallback, visibility, actual reach and end-to-end play still need verification.
+Status: `Decided` (D-625–D-645, D-662–D-667). D-665 replaces D-645's five
+potential placements with six selected from the daily 30 candidates. D-662–D-667
+are partially implemented: generation targets ten quests with at most six
+finds, including provisional house-floor locations, and the controls share a
+background. Running-app verification remains open. D-643 requires filling
+missing search slots with other playable tasks. Six compatible locations from
+30 practical candidates, fallback, visibility, actual reach, boundary changes
+and end-to-end play are not yet established.
+
+The presentation catalog contains six distinct localized search shapes.
+The provisional generator balances its seeded daily candidate pool across
+available house floors and outdoors before filling the remaining places; it
+does not yet guarantee six compatible placements.
 
 ## Purpose
 
@@ -32,12 +44,14 @@ tasks with rewards that encourage exploration and interaction.
 - Clicking the Speurtocht button opens a panel above the button.
 - The panel stays visible on the right side of the screen, with the same width
   as the Speurtocht/backpack buttons.
+- The open panel and the hunt and backpack buttons visually form one box
+  (D-662).
 - Notifications may overlap this panel.
 - The panel has a red close button with an X at the top right.
 - The panel is only meaningful during **daylight** (sun up, 07:00–19:00,
   D-184/D-186). When it is dark, the panel shows a message telling the player
   that searching is only possible during daytime.
-- During daylight the panel shows **5 quests**.
+- During daylight the panel shows **10 quests** (D-662).
 - Quests are different each day.
 - Unsolved quests do **not** carry over to the next day.
 - At night the list becomes empty. When the sun comes up again, there are new
@@ -65,16 +79,17 @@ Examples shown in the panel:
 
 ## Quest composition
 
-- Normally at least **3 zoekopdrachten** appear among the 5 daily quests.
+- Normally at least **3 zoekopdrachten** appear among the 10 daily quests,
+  and at most **60%** are search quests (D-643/D-662).
   There must be at least **30 distinct, practical candidate hiding places**
   for random selection, on the map, in the village or inside buildings
-  (D-644). Each day select 30 candidates and randomly choose five potential
+  (D-644). Each day select 30 candidates and randomly choose six potential
   placements from those; only the locations needed by the quest mix are used
-  (D-645). A shortfall is a defect. If fewer than three search items can
+  (D-645/D-665). A shortfall is a defect. If fewer than three search items can
   actually be placed, fill the missing slots with other playable tasks; a
   shortage must not leave the list empty (D-643).
-- The other slots may be search, collection or do quests; their type mix is
-  random within available tasks (D-627/D-643).
+- The other slots are collection or do quests; their type mix is random
+  within available tasks (D-627/D-643/D-662).
 - Quests are generated per day with saved seeded randomness at the sunrise/day
   boundary (07:00) and only possible/eligible quests are generated (D-627/D-628).
 - Generation is at sunrise, not at toggle time. If the saved-game toggle is
@@ -115,16 +130,27 @@ Examples shown in the panel:
   in a confusing way.
 - Outdoor search placements use the stable village component reachable from
   the village square with the drawbridge closed; castle-island placements
-  remain excluded (D-640). Interior placements are permitted but not required
-  (D-644). The current implementation supports outdoor placements only.
+  remain excluded (D-640). Use house interiors and random floors as well as
+  outdoor locations (D-662). The implementation includes provisional house
+  locations; their reachability in all house scenes is not yet established.
+- At most 50% of find quests may be outside the village. The village boundary
+  is the existing wildlife rectangle around roads and building positions
+  (D-663); house interiors count as inside. The limit also applies when the
+  boundary changes during the day: relocate as many objects as needed to
+  valid reachable places inside. If no such place is available, keep the quest
+  but make its object temporarily unavailable until relocation is possible
+  (D-666/D-667).
+- At every Walk viewpoint and direction, at most two search objects may be
+  visible simultaneously. Enforce this through placement, not by dynamically
+  hiding otherwise visible objects (D-664).
 - Search-item positions are chosen per day with saved seeded randomness from
   valid reachable visible placements (not overlapping/confusable with existing
   game objects; large enough to see). Each day's search items are removed when
   the night reset happens (D-628). Every valid placement must be reachable from
   every valid Walk start within the D-640 component.
-- Search items are visible in normal mode too, but in normal mode they cannot be
-  collected, clicked, selected, or marked. They simply remain visible where they
-  are.
+- Outdoor search items are visible in normal mode too, but cannot be
+  collected, clicked, selected, or marked there (D-627). Interior objects are
+  not all visible on the outdoor map (D-662).
 - To collect/complete a found search item, the player must go to it in **Walk
   mode** and click it.
 - When a search item is clicked (collected in Walk mode), the item disappears.
@@ -192,6 +218,10 @@ Examples shown in the panel:
 
 ## Save / load
 
+- The user approved extending and versioning the snapshot contract for house,
+  floor and interior position, with backward compatibility for existing saves
+  (2026-12-19). Contract v43 carries these fields; a legacy-item decoding probe
+  passed, but complete old-save and running-app verification remain open.
 - Speurtocht progress/state is included in exact saves: daily quests, completion
   state, rewards granted, and search-item positions/states (D-627).
 - On load, restore the same day’s scavenger-hunt state; do not regenerate it.

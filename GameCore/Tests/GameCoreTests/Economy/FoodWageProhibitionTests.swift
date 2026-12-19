@@ -8,6 +8,34 @@ import Testing
         var prohibitions: [FoodWageProfessionProhibition]
     }
 
+    @Test func dueBuilderWageAtMidnightDoesNotRecursivelyAssessTax() throws {
+        var world = World(seed: 981)
+        world.day = 2
+        world.minute = 0
+        world.housingTaxAssessedDay = nil
+        world.strictness = .extremelyStrict
+        world.divineBuilderWageClaims = [
+            .init(personID: world.people[0].id, workDay: 1, dueDay: 2,
+                  taxHouseID: world.people[0].homeID, taxExempt: false, paid: false)
+        ]
+        let replayWorld = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(world))
+        let engine = GameEngine(world: world)
+        let replay = GameEngine(world: replayWorld)
+        #expect(engine.world.failure == nil)
+        #expect(engine.world.housingTaxAssessedDay == 2)
+        #expect(engine.world.divineBuilderWageClaims?.first?.paid == false)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        #expect(try encoder.encode(engine.world) == encoder.encode(replay.world))
+
+        var bans: [FoodWageProfessionProhibition] = [
+            .init(personID: engine.world.people[1].id, profession: .teacher, effectiveDay: 2)
+        ]
+        engine.liftFundableFoodWageProhibitions(&bans)
+        #expect(engine.world.divineBuilderWageClaims?.first?.paid == false)
+        #expect(engine.world.failure == nil)
+    }
+
     private func wageEngine(seed: UInt64 = 981) -> GameEngine {
         var world = World(seed: seed)
         world.minute = 1
@@ -646,7 +674,10 @@ import Testing
         let previous = GridPoint(x: home.x + 1, y: home.y)
         engine.world.people[1].job = seller
         engine.world.people[1].position = previous
-        engine.world.people[1].journey = .init(purpose: .home, points: [previous, home])
+        // A pre-D-595 journey reaches home in the next minute, exercising
+        // delivery and wage-credit settlement immediately after reload.
+        engine.world.people[1].journey = .init(purpose: .home, points: [previous, home],
+                                               walkingMinutesPerHouseWidth: nil)
         engine.world.people[1].carriedResource = .food
         engine.world.people[1].carriedAmount = Balance.foodWage
         let replay = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world)))
