@@ -3,7 +3,7 @@ import Foundation
 public enum VisitorCraftingError: Error, Equatable, Sendable {
     case gameOver, simulationFailed, inventoryUnavailable, actionAlreadyActive
     case workbenchUnavailable, insufficientInput, invalidInventory, invalidAction
-    case invalidProductionRate, arithmeticOverflow, idExhausted
+    case invalidProductionRate, arithmeticOverflow, idExhausted, invalidSkillProgress
 }
 
 extension GameEngine {
@@ -29,7 +29,10 @@ extension GameEngine {
         guard ids.allSatisfy({ $0 > 0 && $0 < world.nextID }), Set(ids).count == ids.count else {
             return .failure(.invalidInventory)
         }
-        guard let output = WorkRules.output(.craft, effectiveSkill: Balance.minimumWorkSkill,
+        // D-633: the visitor's skill is fixed for the entire action;
+        // later gains affect the next action. Building/castle levels: D-577.
+        let visitorSkill = (world.visitorSkillProgress ?? VisitorSkillProgress()).level(product.visitorSkill)
+        guard let output = WorkRules.output(.craft, effectiveSkill: visitorSkill,
                 buildingLevel: world.buildings[matches[0]].level, mainBuildingLevel: world.mainLevel),
               output > 0 else { return .failure(.invalidProductionRate) }
         let matchingInputIndices = inventory.indices.filter { inventory[$0].kind == product.inputKind }
@@ -39,9 +42,11 @@ extension GameEngine {
         let reservedIDs = Set(matchingInputIndices.prefix(Balance.craftingInputPerWorker).map { inventory[$0].id })
         let inputs = inventory.filter { reservedIDs.contains($0.id) }
         world.visitorInventory = inventory.filter { !reservedIDs.contains($0.id) }
-        world.visitorAction = .crafting(.init(buildingID: buildingID, product: product,
+        var action = VisitorCraftingAction(buildingID: buildingID, product: product,
             buildingLevel: world.buildings[matches[0]].level, castleLevel: world.mainLevel,
-            reservedInputs: inputs))
+            reservedInputs: inputs)
+        action.skillLevel = visitorSkill
+        world.visitorAction = .crafting(action)
         visitorActionRunning = true
         return .success(())
     }
@@ -63,7 +68,7 @@ extension GameEngine {
               Set(inventory.map(\.id)).isDisjoint(with: Set(action.reservedInputs.map(\.id))) else {
             return .failure(.invalidInventory)
         }
-        guard let rate = WorkRules.output(.craft, effectiveSkill: Balance.minimumWorkSkill,
+        guard let rate = WorkRules.output(.craft, effectiveSkill: action.skillLevel ?? Balance.minimumWorkSkill,
                 buildingLevel: action.buildingLevel, mainBuildingLevel: action.castleLevel),
               rate > 0 else { return .failure(.invalidProductionRate) }
         let partialProduct = rate.multipliedReportingOverflow(by: action.elapsedWorkMinutes)
@@ -77,11 +82,17 @@ extension GameEngine {
             return .failure(.idExhausted)
         }
         let returnedInput = Array(action.reservedInputs.dropFirst(partialInput))
+        var progress = world.visitorSkillProgress ?? VisitorSkillProgress()
+        guard progress.award(skill: action.product.visitorSkill, items: partialOutput,
+                             xpPerItem: action.product.minimumSkill) else {
+            return .failure(.invalidSkillProgress)
+        }
         let output = (0..<outputCount.partialValue).map {
             VisitorItem(id: world.nextID + ID($0), kind: action.product.itemKind)
         }
         world.nextID += idCount
         world.visitorInventory!.append(contentsOf: returnedInput + output)
+        world.visitorSkillProgress = progress
         world.visitorAction = nil
         visitorActionRunning = false
         return .success(output)
@@ -89,7 +100,7 @@ extension GameEngine {
 
     func advanceVisitorCraftingMinute() {
         guard visitorActionRunning, case .crafting(var action) = world.visitorAction else { return }
-        guard let rate = WorkRules.output(.craft, effectiveSkill: Balance.minimumWorkSkill,
+        guard let rate = WorkRules.output(.craft, effectiveSkill: action.skillLevel ?? Balance.minimumWorkSkill,
                 buildingLevel: action.buildingLevel, mainBuildingLevel: action.castleLevel),
               action.elapsedWorkMinutes >= 0,
               action.elapsedWorkMinutes < Balance.visitorCraftingBatchMinutes,
@@ -106,6 +117,14 @@ extension GameEngine {
                 visitorActionRunning = false
                 return
             }
+            var progress = world.visitorSkillProgress ?? VisitorSkillProgress()
+            guard progress.award(skill: action.product.visitorSkill, items: rate,
+                                 xpPerItem: action.product.minimumSkill) else {
+                world.simulationError = "Invalid visitor skill progress."
+                visitorActionRunning = false
+                return
+            }
+            world.visitorSkillProgress = progress
             action.producedQuantity = total.partialValue
             action.elapsedWorkMinutes = 0
             action.reservedInputs = []

@@ -162,6 +162,7 @@ struct WalkSceneFingerprint: Hashable {
     private let queenIsInside: Bool
     private let workers: [Person]
     private let animals: [Animal]
+    private let huntAnimalTargets: [String]
 
     static func building(snapshot: WorldSnapshot, id: ID, isHouse: Bool, isSchool: Bool,
                          floor: Int, barn: Bool, style: VisualStyle, language: String) -> Self {
@@ -187,7 +188,12 @@ struct WalkSceneFingerprint: Hashable {
             building: building.map(Building.init), house: house.map(House.init),
             school: School(school), coopBirds: birds, market: nil, castle: nil,
             queenIsInside: QueenNavigationDestination.isInside(id, in: snapshot),
-            workers: workers.map(Person.init), animals: animals.map(Animal.init)
+            workers: workers.map(Person.init), animals: animals.map(Animal.init),
+            huntAnimalTargets: snapshot.scavengerHunt?.quests.compactMap {
+                guard $0.targetID == id, !$0.isCompleted,
+                      let key = $0.targetKey, key.hasPrefix("farmAnimal:") else { return nil }
+                return key
+            } ?? []
         )
     }
 
@@ -198,7 +204,7 @@ struct WalkSceneFingerprint: Hashable {
             isNight: isNight(snapshot.dayProgress), season: snapshot.season, isGameOver: snapshot.isGameOver,
             building: nil, house: nil, school: School(nil), coopBirds: [], market: nil,
             castle: Castle(snapshot.castle), queenIsInside: false,
-            workers: workers.map(Person.init), animals: []
+            workers: workers.map(Person.init), animals: [], huntAnimalTargets: []
         )
     }
 
@@ -213,7 +219,7 @@ struct WalkSceneFingerprint: Hashable {
             building: building.map(Building.init), house: nil, school: School(nil), coopBirds: [],
             market: market, castle: nil,
             queenIsInside: QueenNavigationDestination.isInside(id, in: snapshot),
-            workers: workers.map(Person.init), animals: []
+            workers: workers.map(Person.init), animals: [], huntAnimalTargets: []
         )
     }
 

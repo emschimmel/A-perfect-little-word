@@ -153,18 +153,7 @@ struct VillageTables: View {
                                 Text(preferences.text("Vaardigheden")).font(.caption.bold()).foregroundStyle(.secondary)
                                 if worker.skills.isEmpty { Text(detailText("No skills", preferences)).foregroundStyle(.secondary) }
                                 ForEach(expandedSkills.contains(worker.id) ? worker.skills : Array(worker.skills.prefix(3))) { skill in
-                                    HStack(spacing: 5) {
-                                        Image(systemName: skillSymbol(skill.skill))
-                                            .foregroundStyle(.secondary)
-                                            .frame(width: 14)
-                                            .accessibilityHidden(true)
-                                        Text(preferences.text(skill.skill.rawValue))
-                                        Text("\(skill.level)")
-                                            .monospacedDigit()
-                                            .foregroundStyle(.secondary)
-                                    }
-                                    .font(.caption)
-                                    .help(preferences.text(skill.skill.rawValue))
+                                    workerSkillRow(skill, worker: worker)
                                 }
                                 if worker.skills.count > 3 {
                                     Button(expandedSkills.contains(worker.id) ? detailText("Fewer skills", preferences) : "+\(worker.skills.count - 3) \(detailText("More skills", preferences))") {
@@ -392,6 +381,37 @@ struct VillageTables: View {
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.accentColor.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    @ViewBuilder private func workerSkillRow(_ skill: SkillLevel, worker: WorkerView) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 5) {
+                Image(systemName: skillSymbol(skill.skill))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 14)
+                    .accessibilityHidden(true)
+                Text(preferences.text(skill.skill.rawValue))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                Text("\(skill.level)")
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+            if let progress = worker.skillProgress.first(where: { $0.skill == skill.skill }) {
+                let fraction = SkillProgressPresentation.fraction(
+                    currentXP: progress.currentXP,
+                    nextLevelXP: progress.nextLevelXP
+                )
+                ProgressView(value: fraction)
+                    .controlSize(.mini)
+                    .help(progress.nextLevelXP.map { "\(Int(progress.currentXP.rounded())) / \($0) XP" } ?? "\(preferences.text("Level")) \(skill.level)")
+                    .accessibilityLabel(
+                        "\(preferences.text(skill.skill.rawValue)), \(preferences.text("Level")) \(skill.level), \(progress.nextLevelXP.map { "\(Int(progress.currentXP.rounded())) / \($0) XP" } ?? "")"
+                    )
+            }
+        }
+        .font(.caption)
+        .help(preferences.text(skill.skill.rawValue))
     }
 
     private func buildingRow(_ building: BuildingView, farm: Bool) -> some View {

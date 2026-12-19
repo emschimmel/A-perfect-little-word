@@ -1,6 +1,7 @@
 # School and playground
 
-Status: `Decided` (D-87, D-394).
+Status: `Decided` (D-632 replaces D-259's learning progression with skill XP;
+other rules: D-87, D-394).
 
 ## Rules
 - School starts at the start of daylight and ends at **14:15** (D-87).
@@ -14,31 +15,35 @@ Status: `Decided` (D-87, D-394).
   main activity for that day (D-275). Teacher selection: D-387/D-394. The
   visitor-triggered bell exception is described below (D-537/D-544).
 - A teacher without students to teach that day chooses another activity; they
-  receive no teacher food wage or teaching-work skill roll for the day
-  (D-277).
+  receive no teacher food wage or teaching XP for the day (D-277/D-632).
+- A teacher earns 10 XP for a full day actually teaching and proportionally
+  for valid partial teaching work (D-632).
 - People learn only during that window. Playing in the playground does not
   teach skills (D-87). A household studies only when it has enough food;
   otherwise adults gather or produce food (D-414).
 - A student learns one skill per day and cannot work after school on that
   day; errands such as market visits or visiting the chicken coop are
   exceptions (D-257). Children still cannot buy at markets (D-87).
-- At the lowest school and teacher levels, the base rate is one level in the
-  chosen skill per school day (D-258). For a full day, D-259 specifies
-  teacher/school progression at 14:15, before the pencil roll; use the teacher
-  assigned to that student (D-276). Assignment: D-394. See [skills.md](skills.md).
+- Students earn `10 × (40 + t + 2 × (b − 1)) / 40` XP for a full actual lesson
+  day, where `t` is the assigned teacher's actual teaching level (0–40) and
+  `b` is school level (at least 1). Award XP proportionally for valid partial
+  lessons. This replaces D-259's former 40-unit conversion. Apply lesson XP at
+  14:15 before the pencil roll and use each student's assigned teacher (D-276);
+  assignment: D-394. See [skills.md](skills.md).
 - After school, children who attended play in the playground and leave in time
   to reach home for the 18:00 evening meal using existing travel rules. Adults
   do not use the playground (D-87/D-481).
 - Children cannot buy anything at the market (D-87).
 - A teacher can teach without any teaching skill, at a base rate; higher
-  teaching skill makes teaching faster (D-143/D-259).
+  teaching skill increases student lesson XP through the formula above
+  (D-143/D-632).
 - When the community needs its first teacher, a suitable worker volunteers;
   otherwise the queen appoints someone (D-333). Suitability, selection and trigger: D-387.
 - A child's path to accelerated adulthood is reaching level 10 in a skill at
   school. Friendly children may prefer learning several skills to level 9;
   under extremely strict rule the queen favors reaching level 10 in one skill
-  quickly so the child can leave home and produce (D-93). The actual school
-  rate for a full school day is specified in D-259.
+  quickly so the child can leave home and produce (D-93). Skill XP advances
+  levels using the shared threshold and overflow rules in D-632.
 - The teacher is free after 14:15 and may walk around the village or go to the market.
 - Playground is near the school on the map.
 
@@ -72,7 +77,7 @@ verification remains open in the build plan.
   list names the teacher and each pupil with room, floor and current level with
   an arrow to the next level; after school it shows the playground and a
   **demo** badge for the skill practiced that day. Actual learning follows
-  D-259; the badge must not become the engine's rule.
+  D-632; the badge must not become the engine's rule.
 
 ## Closed questions (D-394)
 - Breakfast ends at 06:30 (D-293); travel and an unreachable school follow

@@ -311,6 +311,22 @@ extension GameEngine {
     func startDivineMarketOrder(
         residentID: ID, marketID: ID
     ) -> Result<DivineMarketStart, ResidentWorkInstructionError> {
+        switch prepareDivineMarketOrder(residentID: residentID, marketID: marketID) {
+        case .failure(let error): return .failure(error)
+        case .success(let setup):
+            // Drop preparation's debug scratch frame before advancing into
+            // home arrival and stock pickup.
+            if setup.arrivesImmediately { advanceDivineMarketMinute(onlyResidentID: residentID) }
+            guard world.failure == nil else { return .failure(.simulationFailed) }
+            refreshMarketStalls()
+            return .success(.init(shortage: world.people[setup.index].divineSleeping == true,
+                                  returnedRawInput: setup.raw, returnedNails: setup.nails))
+        }
+    }
+
+    private func prepareDivineMarketOrder(
+        residentID: ID, marketID: ID
+    ) -> Result<(index: Int, arrivesImmediately: Bool, raw: Int, nails: Int), ResidentWorkInstructionError> {
         guard let i = world.people.firstIndex(where: { $0.id == residentID }) else {
             return .failure(.residentNotFound)
         }
@@ -399,11 +415,7 @@ extension GameEngine {
         world.people[i].journey = plan.journey
         world.people[i].visitorReturningHome = nil
         world.people[i].divineSleeping = nil
-        if plan.journey == nil { advanceDivineMarketMinute(onlyResidentID: residentID) }
-        guard world.failure == nil else { return .failure(.simulationFailed) }
-        refreshMarketStalls()
-        return .success(.init(shortage: world.people[i].divineSleeping == true,
-                              returnedRawInput: raw, returnedNails: nails))
+        return .success((i, plan.journey == nil, raw, nails))
     }
 
     /// D-598: plan the first leg to the resident's household. The household's

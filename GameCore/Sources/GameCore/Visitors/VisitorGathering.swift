@@ -2,7 +2,8 @@
 public enum VisitorGatheringError: Error, Equatable, Sendable {
     case gameOver, simulationFailed, inventoryUnavailable, invalidInventory
     case unsupportedKind, objectUnavailable, invalidObjectState, idExhausted, invalidIDState
-    case actionAlreadyActive, actionNotReady, invalidActionDuration
+    case actionAlreadyActive, actionNotReady, invalidActionDuration, invalidSkillProgress
+    case invalidScavengerQuest
 }
 
 extension GameEngine {
@@ -65,8 +66,31 @@ extension GameEngine {
         guard world.gatherables[matches[0]].kind.rawValue == expectedKind.rawValue else {
             return .failure(.objectUnavailable)
         }
-        guard world.nextID > 0,
-              let count = ID(exactly: Balance.visitorGatheringYield),
+        var huntDay = world.scavengerHuntState
+        let questIndices: [Int]
+        if world.scavengerHuntEnabled == true, !WorldCalendar.isNight(minute: world.minute),
+           let day = huntDay, day.day == world.day, day.generationBlockers.isEmpty {
+            questIndices = day.quests.indices.filter {
+                day.quests[$0].kind == .collect && day.quests[$0].itemKind == itemKind &&
+                (day.quests[$0].targetID == nil || day.quests[$0].targetID == objectID) &&
+                !day.quests[$0].isCompleted && day.quests[$0].rewardKind == nil
+            }
+        } else {
+            questIndices = []
+        }
+        guard questIndices.count <= 1 else { return .failure(.invalidScavengerQuest) }
+        if let index = questIndices.first, let quest = huntDay?.quests[index] {
+            guard quest.id > 0, quest.id < world.nextID,
+                  quest.itemKind == itemKind, quest.searchItemID == nil,
+                  !quest.rewardGranted, quest.rewardKind == nil, quest.rewardQuantity == nil else {
+                return .failure(.invalidScavengerQuest)
+            }
+        }
+        let (bonus, bonusOverflow) = Balance.visitorGatheringYield.multipliedReportingOverflow(
+            by: questIndices.isEmpty ? 0 : Balance.scavengerCollectBonusMultiplier)
+        let (total, totalOverflow) = Balance.visitorGatheringYield.addingReportingOverflow(bonus)
+        guard !bonusOverflow, !totalOverflow, world.nextID > 0,
+              let count = ID(exactly: total),
               world.nextID <= ID.max - count else { return .failure(.idExhausted) }
         let inventoryIDs = inventory.map(\.id)
         guard inventoryIDs.allSatisfy({ $0 > 0 && $0 < world.nextID }),
@@ -82,6 +106,10 @@ extension GameEngine {
         existingIDs += world.events.map(\.id) + world.newEvents.map(\.id)
         existingIDs += [world.firstMarketProject?.building.id, world.constructionProject?.building.id,
                         world.deferredConstructionProject?.building.id].compactMap { $0 }
+        if let huntDay {
+            existingIDs += huntDay.quests.map(\.id) + huntDay.searchItems.map(\.id)
+        }
+        existingIDs += (world.scavengerHuntPendingRewards ?? []).flatMap { $0.items.map(\.id) }
         guard existingIDs.allSatisfy({ $0 > 0 && $0 < world.nextID }) else {
             return .failure(.invalidIDState)
         }
@@ -89,13 +117,38 @@ extension GameEngine {
             return .failure(.invalidInventory)
         }
 
+        var progress = world.visitorSkillProgress ?? VisitorSkillProgress()
+        let gatheringSkill: Skill?
+        switch expectedKind {
+        case .tree: gatheringSkill = .woodGathering
+        case .iron: gatheringSkill = .ironGathering
+        case .stone: gatheringSkill = .stoneGathering
+        case .plant, .wildAnimal: gatheringSkill = nil
+        }
+        if let skill = gatheringSkill,
+           !progress.award(skill: skill, items: Balance.visitorGatheringYield,
+                           xpPerItem: Balance.visitorGatheringXPPerItem) {
+            return .failure(.invalidSkillProgress)
+        }
         let items = (0..<Balance.visitorGatheringYield).map {
             VisitorItem(id: world.nextID + ID($0), kind: itemKind)
+        }
+        let reward = (0..<bonus).map {
+            VisitorItem(id: world.nextID + ID(Balance.visitorGatheringYield + $0), kind: itemKind)
+        }
+        if let index = questIndices.first {
+            huntDay?.quests[index].rewardKind = itemKind
+            huntDay?.quests[index].rewardQuantity = bonus
+            let questID = huntDay!.quests[index].id
+            world.scavengerHuntPendingRewards = (world.scavengerHuntPendingRewards ?? []) +
+                [.init(questID: questID, kind: itemKind, quantity: bonus, items: reward)]
         }
         // D-542: visitor gathering does not roll for a chest.
         world.nextID += count
         world.visitorInventory!.append(contentsOf: items)
+        if !questIndices.isEmpty { world.scavengerHuntState = huntDay }
         removeGatherable(at: matches[0])
+        if gatheringSkill != nil { world.visitorSkillProgress = progress }
         world.visitorAction = nil
         visitorActionRunning = false
         return .success(items)

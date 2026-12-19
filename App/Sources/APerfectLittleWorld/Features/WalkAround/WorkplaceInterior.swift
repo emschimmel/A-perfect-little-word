@@ -181,6 +181,19 @@ struct WorkplaceInteriorBuilder {
             if let farmType = building.farmType, barn == dark {
                 for (index, x): (Int, Float) in [-3.0, 0.0, 3.0].enumerated() {
                     let animal = FarmVisuals.animal(farmType, scale: 0.9)
+                    animal.name = "farmAnimal:\(farmType.rawValue):\(index)"
+                    if snapshot.scavengerHunt?.quests.contains(where: {
+                        $0.targetID == id && !$0.isCompleted &&
+                            $0.targetKey == "farmAnimal:\(farmType.rawValue):\(index)"
+                    }) == true {
+                        let label = SCNText(string: "\(index + 1)", extrusionDepth: 0.01)
+                        label.font = NSFont.boldSystemFont(ofSize: 0.35)
+                        label.firstMaterial?.diffuse.contents = NSColor.white
+                        let marker = SCNNode(geometry: label)
+                        marker.position = SCNVector3(0, 1.6, 0)
+                        marker.constraints = [SCNBillboardConstraint()]
+                        animal.addChildNode(marker)
+                    }
                     animal.position = SCNVector3(x, 0, barn ? -2.7 : -0.5 + Float(index % 2))
                     root.addChildNode(animal)
                 }

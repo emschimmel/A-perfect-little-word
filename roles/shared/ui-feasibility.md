@@ -14,6 +14,53 @@ games, exact mid-day save and restoration, or save management. These now belong
 to the app/controller and persistence interfaces; see the build plan for
 current verification status.
 
+## Contract v42 (pending Speurtocht rewards)
+
+The snapshot includes an ordered pending-reward queue even outside daylight or
+when the hunt is disabled. The App presents one popup at a time, then asks
+GameCore to atomically settle that reward. Reload restarts the pending popup;
+interactive verification is still open.
+
+## Contract v41 (partial Speurtocht state)
+
+The snapshot carries a daylight-only projection of saved daily hunt state.
+The setting is available; before sunrise the App installs a practical
+closed-bridge Walk projection and GameCore generates five quests with at least
+three find quests and a seeded mix of find, collect and available do quests. D-641
+removes the formal completeness-proof prerequisite. If projection fails, the
+day reports a blocker and the App retries if its geometry or other projection
+inputs change, including after reload. Five localized shapes, Walk-only clicks and feedback are
+wired; visibility and reach still require running-app checks. Collect, bell,
+telephone call, gift, go-home, specific work instruction, outdoor chicken and
+numbered farm animal rewards follow matching actions. Farm animal slots are
+presentation identities, not individual simulated livestock.
+
+## Contract v40 (worker skill XP)
+
+`WorkerView.skillProgress` supplies each known skill's level, fractional
+`Double` current XP and optional integer next-level threshold in stable skill
+order. Compact Workers-tab bars can divide current XP by the threshold; a nil
+threshold denotes the cap. Earlier snapshots synthesize zero XP, not recovered
+progress. The UI and save/reload behavior still need running-window validation.
+
+## Contract v39 (hunt setting foundation)
+
+The per-game setting can be enabled; the v41 snapshot adds saved daily state.
+A read-only
+`scavengerHuntEligibleFindRewards()` API previews skill-eligible catalog IDs.
+A separate pure helper calculates gathered-resource reward quantities; neither
+API draws, settles rewards or makes quests. The read-only crafted-quantity
+preview uses the current skill and fixed reference level-1 workbench/castle,
+with 240 minutes prorated against the 660-minute batch and rounded down.
+Search placement uses the shared outdoor model and a practical scene
+projection (D-641), not a claim of complete scene coverage.
+
+## Contract v38 (visitor skill XP)
+
+The snapshot exposes six visitor skill levels and current/next-level XP for
+read-only Player settings. A nil next-level value means level 40. The hunt
+setting is exposed in v39. Running-window verification remains open.
+
 ## Contract v36 (household storage)
 
 The house snapshot supplies named household-item quantities and unidentified

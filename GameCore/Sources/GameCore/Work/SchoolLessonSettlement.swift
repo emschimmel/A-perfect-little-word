@@ -204,6 +204,7 @@ extension GameEngine {
             let teacherID = world.people[teacherIndex].id
             let teacherSkill = skill(world.people[teacherIndex], .teaching)
             guard let teacherArrival = arrivalOffset(world.people[teacherIndex], at: school) else { continue }
+            var taughtMinutes = 0.0
             for pupilID in job.pupils.sorted().prefix(Balance.studentsPerTeacher) {
                 guard pupilID != teacherID, !recordedPupils.contains(pupilID),
                       let pupilIndex = world.people.firstIndex(where: { $0.id == pupilID }),
@@ -214,6 +215,7 @@ extension GameEngine {
                       let study = pupilJob.studySkill,
                       let pupilArrival = arrivalOffset(world.people[pupilIndex], at: school) else { continue }
                 let minutes = 1 - max(teacherArrival, pupilArrival)
+                taughtMinutes = max(taughtMinutes, minutes)
                 let divine = job.divineSchool != nil || pupilJob.divineSchool != nil
                 recordedPupils.insert(pupilID)
                 if divine {
@@ -260,11 +262,17 @@ extension GameEngine {
                     recordFarmSettlementWork(teacherIndex, job: job, qualifies: true)
                 }
             }
+            if taughtMinutes > 0 {
+                let fullDay = Double(Balance.schoolEndMinute - Balance.workStartMinute)
+                awardResidentXP(teacherIndex, skill: .teaching,
+                    amount: Balance.residentFullDayXP * taughtMinutes / fullDay)
+                if world.failure != nil { return }
+            }
         }
     }
 
-    /// D-606/D-397: settle all recorded learning for pupils who attended a
-    /// divine lesson, even if an instruction later replaced their job.
+    /// D-632: settle recorded actual learning, including interrupted lessons,
+    /// before the pencil roll. Records retain teacher level and school level.
     func settleDivineSchoolLearning() {
         guard world.minute == Balance.schoolEndMinute else { return }
         for index in world.people.indices.sorted(by: { world.people[$0].id < world.people[$1].id }) {
@@ -273,18 +281,22 @@ extension GameEngine {
             let entries = (person.schoolLessonAttendance ?? []).filter {
                 $0.day == world.day && $0.pupilID == person.id && $0.minutes > 0
             }
-            guard entries.contains(where: { $0.divineLesson == true }) else { continue }
+            guard !entries.isEmpty else { continue }
             var totals: [(skill: Skill, progress: Double)] = []
             for entry in entries {
-                let duration = Double(Balance.schoolEndMinute - Balance.workStartMinute)
-                let bonus = Double(Balance.schoolProgressPerBuildingLevel) *
-                    Double(entry.schoolLevel - Balance.starterLevel)
-                let rate = Double(Balance.schoolProgressPerLevel + entry.teacherSkill) + bonus
-                let amount = rate * entry.minutes / duration
                 guard entry.minutes.isFinite, entry.minutes > 0,
                       entry.teacherSkill >= 0, entry.teacherSkill <= Balance.maximumWorkSkill,
-                      entry.schoolLevel >= Balance.starterLevel,
-                      amount.isFinite, amount >= 0 else {
+                      entry.schoolLevel >= Balance.starterLevel else {
+                    world.simulationError = "Invalid saved divine school participation."
+                    return
+                }
+                let duration = Double(Balance.schoolEndMinute - Balance.workStartMinute)
+                let bonus = Double(Balance.schoolProgressPerBuildingLevel) *
+                    (Double(entry.schoolLevel) - Double(Balance.starterLevel))
+                let rate = Double(Balance.schoolProgressPerLevel) + Double(entry.teacherSkill) + bonus
+                let amount = Balance.residentFullDayXP * rate /
+                    Double(Balance.schoolProgressPerLevel) * entry.minutes / duration
+                guard amount.isFinite, amount >= 0 else {
                     world.simulationError = "Invalid saved divine school participation."
                     return
                 }
@@ -295,12 +307,12 @@ extension GameEngine {
                 }
             }
             for total in totals {
-                let units = total.progress.rounded(.down)
-                guard units.isFinite, units < Double(Int.max) else {
+                guard total.progress.isFinite, total.progress >= 0 else {
                     world.simulationError = "Divine school progress overflow."
                     return
                 }
-                creditSchoolProgress(personIndex: index, skill: total.skill, units: Int(units))
+                awardResidentXP(index, skill: total.skill, amount: total.progress)
+                if world.failure != nil { return }
             }
         }
     }

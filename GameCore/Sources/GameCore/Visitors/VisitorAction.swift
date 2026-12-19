@@ -45,6 +45,8 @@ public struct VisitorCraftingAction: Codable, Equatable, Sendable {
     public let product: VisitorCraftingProduct
     public let buildingLevel: Int
     public let castleLevel: Int
+    /// Nil for a craft started before visitor skill progression was introduced.
+    public var skillLevel: Int? = nil
     public var elapsedWorkMinutes: Int
     public var producedQuantity: Int
     public var reservedInputs: [VisitorItem]

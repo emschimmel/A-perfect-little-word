@@ -43,6 +43,10 @@ extension GameEngine {
 
     func triggerCastleBridge() {
         let now = (world.day - 1) * Balance.minutesPerDay + world.minute
+        let previousState = world.castleBridge.state
+        defer {
+            if world.castleBridge.state != previousState { outdoorWalkPlacementMap = nil }
+        }
         switch world.castleBridge.state {
         case .closed, .closing:
             world.castleBridge.state = .opening
@@ -56,6 +60,10 @@ extension GameEngine {
 
     func advanceCastleBridge() {
         let now = (world.day - 1) * Balance.minutesPerDay + world.minute
+        let previousState = world.castleBridge.state
+        defer {
+            if world.castleBridge.state != previousState { outdoorWalkPlacementMap = nil }
+        }
         switch world.castleBridge.state {
         case .opening where now - world.castleBridge.changedAt >= Balance.bridgeTransitionMinutes:
             world.castleBridge.state = .open

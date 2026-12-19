@@ -221,6 +221,7 @@ extension GameEngine {
         order.creditedOutput = totalEarned
         world.people[i].workedToday = true
         recordDailyProduction(for: i, resource: kind.resource, amount: delta)
+        awardResidentXP(i, skill: kind.skill, amount: Double(delta * Balance.residentItemXP))
     }
 
     private func collectDivineGatheringTarget(_ i: Int, id: ID, job: World.Job) -> Bool {

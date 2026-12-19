@@ -15,6 +15,7 @@ public enum VisitorOrderError: Error, Equatable, Sendable {
     case cannotReachHomeBeforeMidnight
     case interruptionFailed
     case invalidCraftReservation
+    case scavengerRewardUnavailable
 
     /// Stable, non-localised reason for the player feedback required by D-528.
     /// The UI maps it to Dutch/English text and must never show success for a
@@ -63,7 +64,13 @@ extension GameEngine {
         switch stagedVisitorHome(residentID: residentID) {
         case .failure(let error): return .failure(error)
         case .success(let staged):
+            let original = world
             world = staged.world
+            if world.people.contains(where: { $0.id == residentID && !$0.isDead }),
+               case .failure = completeScavengerAction(targetID: residentID, key: "goHome", itemKind: nil) {
+                world = original
+                return .failure(.scavengerRewardUnavailable)
+            }
             return .success(staged.plan)
         }
     }

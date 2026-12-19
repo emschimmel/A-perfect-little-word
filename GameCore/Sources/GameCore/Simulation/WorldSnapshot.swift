@@ -2,7 +2,7 @@
 //  WorldSnapshot.swift
 //  GameCore
 //
-// Engine <-> UI data contract, schemaVersion 36 (roles/shared/data-contract.md).
+// Engine <-> UI data contract, schemaVersion 42 (roles/shared/data-contract.md).
 //
 
 import Foundation
@@ -33,6 +33,28 @@ public struct SkillLevel: Codable, Hashable, Sendable, Identifiable {
     public var skill: Skill
     public var level: Int
     public var id: Skill { skill }
+}
+
+/// Read-only resident progress. At the cap, nextLevelXP is nil.
+public struct SkillProgressView: Codable, Hashable, Sendable, Identifiable {
+    public var skill: Skill
+    public var level: Int
+    public var currentXP: Double
+    public var nextLevelXP: Int?
+    public var id: Skill { skill }
+
+    static func threshold(for level: Int) -> Int? {
+        level >= Balance.maximumWorkSkill ? nil :
+            Balance.residentXPThreshold(level: level)
+    }
+
+    static func legacyViews(_ levels: [SkillLevel]) -> [SkillProgressView] {
+        Skill.allCases.compactMap { skill in
+            guard let item = levels.first(where: { $0.skill == skill }) else { return nil }
+            return SkillProgressView(skill: skill, level: item.level, currentXP: 0,
+                                     nextLevelXP: threshold(for: item.level))
+        }
+    }
 }
 
 public enum ResourceKind: String, Codable, Sendable, CaseIterable {
@@ -154,6 +176,22 @@ public struct WorkerView: Codable, Identifiable, Hashable, Sendable {
     public var isPregnant: Bool? = nil
     /// Language for this immigrant's first 180 days; nil for other residents or after expiry.
     public var conversationLanguage: String? = nil
+    // Missing on old snapshots; the public fallback cannot recover historical XP.
+    var skillProgressStorage: [SkillProgressView]? = nil
+    /// Known skills in Skill.allCases order. Earlier snapshots show zero XP
+    /// because they do not contain the information needed to reconstruct it.
+    public var skillProgress: [SkillProgressView] {
+        skillProgressStorage ?? SkillProgressView.legacyViews(skills)
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, sex, kind, age, isDead, activity, activityText, skills
+        case homeID, homeName, workplaceID, workplaceName, studyingSkill, earnedYesterday
+        case position, destination, route, insideBuildingID, knownObjectCount, hasUmbrella, isTanned
+        case routeProgress, routeStepMinutes, isRouteDelayed, highestSkillLevel, earnedToday
+        case productionToday, dinnerLocation, isPregnant, conversationLanguage
+        case skillProgressStorage = "skillProgress"
+    }
 }
 
 /// A current-state projection, not the last birth decision or a prediction.
@@ -467,7 +505,15 @@ public struct EventPage: Codable, Sendable {
 // MARK: - Snapshot
 
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 36; the incomplete v25 pregnancy fields remain unknown
+    private enum CodingKeys: String, CodingKey {
+        case schemaVersion, villageName, queenGoodMood, immigrationEnabled, generalRiskLevel
+        case day, dayProgress, isPaused, speed, season, roads, squareCells, workers, houses
+        case buildings, castle, queen, markets, school, coops, animals, gatherables
+        case visitorAction, visitorSkills, scavengerHuntEnabled, scavengerHunt
+        case scavengerHuntPendingRewards, resourceTotals, newEvents, latestEventID, isGameOver, savedAt
+    }
+
+    public var schemaVersion: Int       // == 42; the incomplete v25 pregnancy fields remain unknown
     public var villageName: String?
     public var queenGoodMood: Bool?
     public var immigrationEnabled: Bool
@@ -492,6 +538,13 @@ public struct WorldSnapshot: Codable, Sendable {
     public var animals: [AnimalView]    // cats, mice and foraging chickens, sorted by kind then ID
     public var gatherables: [GatherableView] // all existing objects, sorted by ID
     public var visitorAction: VisitorAction? = nil
+    public var visitorSkills: [VisitorSkillView] = VisitorSkillProgress().views
+    public var scavengerHuntEnabled: Bool = false
+    /// Daylight-only projection of the saved hunt state; nil at night, while
+    /// disabled, before sunrise generation, or for pre-v41 snapshots.
+    public var scavengerHunt: ScavengerHuntDayState? = nil
+    /// Ordered earned rewards, including at night or when the hunt is disabled.
+    public var scavengerHuntPendingRewards: [ScavengerHuntPendingReward] = []
     public var resourceTotals: [ResourceAmount]
     public var newEvents: [GameEventView]   // emitted since the previous snapshot
     public var latestEventID: ID
@@ -500,6 +553,42 @@ public struct WorldSnapshot: Codable, Sendable {
 }
 
 extension WorldSnapshot {
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(schemaVersion, forKey: .schemaVersion)
+        try container.encodeIfPresent(villageName, forKey: .villageName)
+        try container.encodeIfPresent(queenGoodMood, forKey: .queenGoodMood)
+        try container.encode(immigrationEnabled, forKey: .immigrationEnabled)
+        try container.encode(generalRiskLevel, forKey: .generalRiskLevel)
+        try container.encode(day, forKey: .day)
+        try container.encode(dayProgress, forKey: .dayProgress)
+        try container.encode(isPaused, forKey: .isPaused)
+        try container.encode(speed, forKey: .speed)
+        try container.encode(season, forKey: .season)
+        try container.encode(roads, forKey: .roads)
+        try container.encode(squareCells, forKey: .squareCells)
+        try container.encode(workers, forKey: .workers)
+        try container.encode(houses, forKey: .houses)
+        try container.encode(buildings, forKey: .buildings)
+        try container.encode(castle, forKey: .castle)
+        try container.encode(queen, forKey: .queen)
+        try container.encode(markets, forKey: .markets)
+        try container.encodeIfPresent(school, forKey: .school)
+        try container.encode(coops, forKey: .coops)
+        try container.encode(animals, forKey: .animals)
+        try container.encode(gatherables, forKey: .gatherables)
+        try container.encodeIfPresent(visitorAction, forKey: .visitorAction)
+        try container.encode(visitorSkills, forKey: .visitorSkills)
+        try container.encode(scavengerHuntEnabled, forKey: .scavengerHuntEnabled)
+        try container.encode(scavengerHunt, forKey: .scavengerHunt)
+        try container.encode(scavengerHuntPendingRewards, forKey: .scavengerHuntPendingRewards)
+        try container.encode(resourceTotals, forKey: .resourceTotals)
+        try container.encode(newEvents, forKey: .newEvents)
+        try container.encode(latestEventID, forKey: .latestEventID)
+        try container.encode(isGameOver, forKey: .isGameOver)
+        try container.encodeIfPresent(savedAt, forKey: .savedAt)
+    }
+
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         schemaVersion = try container.decode(Int.self, forKey: .schemaVersion)
@@ -521,6 +610,10 @@ extension WorldSnapshot {
         roads = try container.decode([GridPoint].self, forKey: .roads)
         squareCells = try container.decode([GridPoint].self, forKey: .squareCells)
         workers = try container.decode([WorkerView].self, forKey: .workers)
+        if schemaVersion >= 40 && workers.contains(where: { $0.skillProgressStorage == nil }) {
+            throw DecodingError.dataCorruptedError(forKey: .workers, in: container,
+                debugDescription: "v40 workers require skillProgress")
+        }
         if schemaVersion == 25 && workers.contains(where: { $0.isPregnant == nil }) {
             throw DecodingError.dataCorruptedError(forKey: .workers, in: container,
                 debugDescription: "v25 workers require isPregnant")
@@ -563,6 +656,31 @@ extension WorldSnapshot {
         visitorAction = schemaVersion >= 29
             ? try container.decodeIfPresent(VisitorAction.self, forKey: .visitorAction)
             : nil
+        if schemaVersion >= 38 {
+            visitorSkills = try container.decode([VisitorSkillView].self, forKey: .visitorSkills)
+        } else if schemaVersion == 37 {
+            let levels = try container.decode([SkillLevel].self, forKey: .visitorSkills)
+            visitorSkills = levels.map {
+                VisitorSkillView(skill: $0.skill, level: $0.level, currentXP: 0,
+                    nextLevelXP: $0.level >= Balance.maximumWorkSkill ? nil : Balance.visitorXPThreshold(level: $0.level))
+            }
+        } else {
+            visitorSkills = VisitorSkillProgress().views
+        }
+        scavengerHuntEnabled = schemaVersion >= 39
+            ? try container.decode(Bool.self, forKey: .scavengerHuntEnabled)
+            : false
+        if schemaVersion >= 41 && !container.contains(.scavengerHunt) {
+            throw DecodingError.keyNotFound(CodingKeys.scavengerHunt,
+                DecodingError.Context(codingPath: container.codingPath,
+                    debugDescription: "v41 snapshots require scavengerHunt (null when unavailable)"))
+        }
+        scavengerHunt = schemaVersion >= 41
+            ? try container.decodeIfPresent(ScavengerHuntDayState.self, forKey: .scavengerHunt)
+            : nil
+        scavengerHuntPendingRewards = schemaVersion >= 42
+            ? try container.decode([ScavengerHuntPendingReward].self, forKey: .scavengerHuntPendingRewards)
+            : []
         resourceTotals = try container.decode([ResourceAmount].self, forKey: .resourceTotals)
         newEvents = try container.decode([GameEventView].self, forKey: .newEvents)
         latestEventID = try container.decode(ID.self, forKey: .latestEventID)

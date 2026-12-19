@@ -72,6 +72,9 @@ public struct World: Codable, Sendable {
         var slipDelayUntil: Int? = nil
         var shoppedToday = false
         var schoolProgress: [SkillProgress] = []
+        // D-632: nil denotes a pre-XP save. School remainder is migrated
+        // lazily and proportionally on the first award to each skill.
+        var skillExperience: [ResidentSkillExperience]? = nil
         var schoolDaysAttended: Int? = 0 // D-420; nil in older saves.
         var adultAbsentSince: Int? = nil
         var wantsOwnHome: Bool? = nil
@@ -103,6 +106,11 @@ public struct World: Codable, Sendable {
     struct SkillProgress: Codable, Sendable {
         var skill: Skill
         var progress: Int
+    }
+
+    struct ResidentSkillExperience: Codable, Sendable {
+        var skill: Skill
+        var xp: Double
     }
 
     struct SchoolLessonAttendance: Codable, Sendable {
@@ -476,6 +484,15 @@ public struct World: Codable, Sendable {
     // Missing in legacy worlds: do not silently infer or overwrite an inventory.
     var visitorInventory: [VisitorItem]? = nil
     var visitorAction: VisitorAction? = nil
+    // D-629: per-save toggle; absent in legacy worlds means disabled.
+    var scavengerHuntEnabled: Bool? = nil
+    // D-627: exact-save daily hunt, including generated definitions,
+    // completion/reward flags and search-object positions. Absent in legacy saves.
+    var scavengerHuntState: ScavengerHuntDayState? = nil
+    // Earned but unpresented rewards survive daily resets and setting changes.
+    var scavengerHuntPendingRewards: [ScavengerHuntPendingReward]? = nil
+    // Missing in legacy worlds: no visitor work has yet been tracked.
+    var visitorSkillProgress: VisitorSkillProgress? = nil
     var marketDay: MarketDay? {
         get { marketDays.flatMap { $0.indices.contains(activeMarketDay ?? 0) ? $0[activeMarketDay ?? 0] : nil } }
         set {
@@ -860,7 +877,8 @@ public struct World: Codable, Sendable {
             earnedToday: earnedToday, productionToday: productionToday,
             dinnerLocation: dinnerLocation,
             conversationLanguage: activeImmigrantLanguage(person.immigrantLanguage,
-                                                           arrivalDay: person.immigrationDay))
+                                                           arrivalDay: person.immigrationDay),
+            skillProgressStorage: person.skillProgressViews)
     }
 
     func activeImmigrantLanguage(_ language: String?, arrivalDay: Int?) -> String? {
@@ -1058,7 +1076,13 @@ public struct World: Codable, Sendable {
             carriageRoute: carriageJourney.map { Array($0.points[max(0, $0.next - 1)...]) },
             carriageRouteProgress: carriageJourney == nil ? nil : carriageRouteTiming.progress,
             carriageRouteStepMinutes: carriageJourney == nil ? nil : carriageRouteTiming.steps)
-        return WorldSnapshot(schemaVersion: 36, villageName: villageName, queenGoodMood: queenGoodMood,
+        let visibleScavengerHunt: ScavengerHuntDayState? = {
+            guard scavengerHuntEnabled == true,
+                  scavengerHuntState?.day == day,
+                  !WorldCalendar.isNight(minute: minute) else { return nil }
+            return scavengerHuntState
+        }()
+        return WorldSnapshot(schemaVersion: 42, villageName: villageName, queenGoodMood: queenGoodMood,
             immigrationEnabled: immigrationNextArrivalDay != nil, generalRiskLevel: generalRiskLevel ?? 0, day: day,
             dayProgress: Double(minute) / Double(Balance.minutesPerDay), isPaused: false, speed: 1,
             season: seasonView, roads: StarterLayout.sorted(Set(roads)), squareCells: StarterLayout.sorted(Set(squareCells)), workers: workerViews, houses: houseViewsWithDailyData, buildings: buildingViews,
@@ -1118,7 +1142,11 @@ public struct World: Codable, Sendable {
                 case .plant: kind = .plant
                 }
                 return GatherableView(id: object.id, kind: kind, position: object.position)
-            }, visitorAction: visitorAction, resourceTotals: ResourceKind.allCases.map { kind in
+            }, visitorAction: visitorAction, visitorSkills: (visitorSkillProgress ?? VisitorSkillProgress()).views,
+            scavengerHuntEnabled: scavengerHuntEnabled ?? false,
+            scavengerHunt: visibleScavengerHunt,
+            scavengerHuntPendingRewards: scavengerHuntPendingRewards ?? [],
+            resourceTotals: ResourceKind.allCases.map { kind in
                 ResourceAmount(resource: kind, amount: resourceTotal(kind))
             }, newEvents: newEvents, latestEventID: events.last?.id ?? 0, isGameOver: gameOver, savedAt: nil)
     }

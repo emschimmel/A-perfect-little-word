@@ -50,7 +50,7 @@ public enum VisitorCommerceError: Error, Equatable, Sendable {
     case gameOver, simulationFailed, inventoryUnavailable, inventoryAlreadyInitialized
     case marketNotFound, marketClosed, visitorPurchaseWindowClosed, offerUnavailable, invalidOffer
     case residentNotFound, residentDead, householdNotFound, residentNotAtHome
-    case itemNotFound, invalidQuantity, arithmeticOverflow
+    case itemNotFound, invalidQuantity, arithmeticOverflow, scavengerRewardUnavailable
 }
 
 extension GameEngine {
@@ -234,10 +234,17 @@ extension GameEngine {
     public func visitorGive(itemIDs: [ID], residentID: ID) -> Result<Void, VisitorCommerceError> {
         guard !itemIDs.isEmpty, Set(itemIDs).count == itemIDs.count else { return .failure(.invalidQuantity) }
         let original = world
+        let giftedKinds = Set((world.visitorInventory ?? []).filter { itemIDs.contains($0.id) }.map(\.kind))
         for itemID in itemIDs {
             if case .failure(let error) = visitorGive(itemID: itemID, residentID: residentID) {
                 world = original
                 return .failure(error)
+            }
+        }
+        for kind in VisitorItemKind.allCases where giftedKinds.contains(kind) {
+            if case .failure = completeScavengerAction(targetID: residentID, key: "gift", itemKind: kind) {
+                world = original
+                return .failure(.scavengerRewardUnavailable)
             }
         }
         return .success(())

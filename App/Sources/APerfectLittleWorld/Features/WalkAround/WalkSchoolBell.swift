@@ -72,6 +72,7 @@ enum WalkSchoolBell {
         let snapshot: () -> WorldSnapshot?
         let isCurrent: () -> Bool
         let release: () -> Void
+        var onRung: () -> Void = {}
     }
 
     /// Time-based boundary for the bell and reaction. It has no engine or
@@ -244,8 +245,12 @@ final class WalkSchoolBellRun {
         SCNTransaction.begin()
         SCNTransaction.disableActions = true
         defer { SCNTransaction.commit() }
+        let wasRinging = animation.phase == .ringing
         let frame = animation.update(snapshot: snapshot, generation: session.generation,
                                      contextIsCurrent: session.isCurrent(), now: now)
+        if wasRinging && animation.phase != .ringing && animation.phase != .cancelled {
+            session.onRung()
+        }
         switch frame {
         case .running(let phase, let progress):
             if phase != .ringing { bell.eulerAngles = bellEuler }

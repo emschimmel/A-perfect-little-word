@@ -1,8 +1,163 @@
 # Engine ↔ UI Data Contract
 
-**Version 35 — active.** Owner: simulation developer. Consumers: front-end
+**Version 42 — active.** Owner: simulation developer. Consumers: front-end
 and persistence. Changes are announced, never made silently; update this file
 and bump the version first.
+
+**v42 change (user clarification 2026-12-19):** `scavengerHuntPendingRewards`
+is an ordered, non-optional queue of earned rewards, independent of the daylight
+quest projection and the setting. Each record contains the quest ID, kind,
+quantity and reserved inventory items. Older snapshots decode it as empty;
+older saved worlds without the field also have an empty queue. A successful
+action records its reward and consumes its search object or ordinary action
+once, but leaves the quest uncompleted and the reward out of the backpack.
+After the two-second popup, the App acknowledges only the queue head; GameCore
+then atomically crosses out that quest (if the original daily list still exists),
+adds the reserved items to the backpack and removes the queue entry. The queue
+survives save/reload, quit, daily reset and disabling the feature; after reload
+the current popup restarts. A repeated or stale acknowledgement has no effect.
+The inventory and queue are saved together in the existing exact World save.
+
+**v41 change (D-627–D-641; partial):**
+`WorldSnapshot.scavengerHunt` is null when the hunt is disabled, at night,
+before that day's sunrise boundary, or for snapshots before v41. Otherwise it
+contains the persisted day's `day`, quest records, search-item records, and
+`generationBlockers`. When a usable placement projection is unavailable the GameCore sunrise
+path creates an empty day with blockers and consumes no RNG. Quest records
+contain identity, kind, display/target references, completion and reward-granted
+state. Search-item records contain identity, localization key, optional outdoor
+position/interior building and collection state.
+
+The saved `World` carries this daily state for exact saves. Earlier snapshots
+decode with `scavengerHunt == nil`; older worlds have no hunt state and their
+setting defaults off. v41 snapshots must contain the `scavengerHunt` key,
+including explicit null when there is no daylight projection. At night the
+snapshot omits the daily list while the exact-saved world retains it. The engine
+now generates five quests with at least three find quests at 07:00 when the App installs a usable
+closed-bridge Walk projection; if installation fails, generation is blocked
+without consuming RNG. When a usable projection is installed later during
+daylight, the blocked generation is retried. D-641 does not require formal
+proof of scene completeness.
+Click completion is typed; v42 changes when its selected reward is granted.
+The App has provisional rendering, Walk hit testing, save and feedback wiring,
+and five localized shape presentations; their placement visibility and
+interactive verification remain open.
+Collect quests identify a resource using `itemKind`; `targetID` can optionally
+specify a source for older states. A successful matching gather records its
+extra reward for v42 settlement. School-bell quests identify the school with
+`targetID` and use `targetKey = "schoolBell"`; the App reports the completed
+ring and the engine records 100 food once. Telephone calls, gifts, go-home
+orders and outdoor chicken interactions use `targetID` and respectively
+`targetKey` values `call`, `gift`, `goHome` and `animal`; gifts also specify
+`itemKind`. A craft-first gift uses the same target key and item kind, with
+`displayKey` set to `hunt.quest.makeAndGive` (D-642); the gift itself settles
+the quest. The App reports completed calls and chicken interactions; gift
+and go-home reward recording are part of the corresponding engine transaction.
+Work instructions use `work:<task>:<workplaceID-or->:<studySkill-or->` as
+`targetKey`, and identify the resident with `targetID`; successful ordered
+outcomes record the reward together with the instruction. Farm presentation
+animals use `farmAnimal:<type>:<slot>` with the farm ID as `targetID`. Slots
+are the three existing rendered farm animals, not simulated individual IDs.
+The transient projection is not saved. Existing saved objects can be collected
+after reload through the normal Walk hit and reach checks.
+
+**v40 change (D-632/D-634):** `WorkerView.skillProgress` is an array of
+`SkillProgressView` values for the worker's known skills, in `Skill.allCases`
+order. Each record has `skill: Skill`, `level: Int`, `currentXP: Double` and
+`nextLevelXP: Int?`. Current XP includes fractional progress and carries over
+when levelling up. The threshold is `10 × max(1, level)`; at level 40,
+`nextLevelXP` is nil and current XP is zero. Level-zero skills already present
+in a save are included. UI can use `currentXP / Double(nextLevelXP)` for
+uncapped bars and display capped skills separately.
+
+The engine saves XP in `World`; a pre-XP world's stored D-259 school remainder
+is projected and migrated as the same fraction of the current level threshold.
+Older *snapshots* do not contain XP: when their `skillProgress` is absent, the
+decoder synthesizes zero-XP entries from their known skill levels. These zeros
+are fallback values, not recovered historical progress. New v40 snapshots
+require the field, including an empty array for workers without skills.
+The mock demonstrates fractional XP. Exact saves and progression still need
+running-window and save/reload verification. In-progress legacy wood craft
+with no product identity cannot reliably award recipe-specific XP; pre-XP
+mid-activity saves cannot reconstruct all earlier work or market offers.
+
+**v39 change (D-629, incomplete):** `WorldSnapshot.scavengerHuntEnabled` is
+the saved-game setting; earlier snapshots and worlds default to false.
+The setting can be enabled or disabled; enabling after sunrise waits until the
+next sunrise. The v41 state projection carries saved daily state.
+
+**Find-reward previews (D-635/D-636; no snapshot-shape change):**
+`GameEngine.scavengerHuntEligibleFindRewards()` returns a typed result containing
+the current visitor-skill-eligible valuable IDs in `VisitorItemKind.allCases`
+order, or `.gameOver`, `.simulationFailed` or `.invalidSkillProgress`. The
+preview does not advance RNG, select or grant an item, determine quantities,
+or assert that a workbench exists. It does not enable the hunt. Selection must
+sample uniformly from this full eligible subset at completion.
+`ScavengerHuntRewardRules.gatheredFindRewardQuantity(for:)` independently
+returns the four-source quantity for food, wood, iron or stone, and nil for a
+crafted item; it neither grants the reward nor calculates crafted quantities.
+`GameEngine.scavengerHuntFindRewardQuantity(for:)` is a read-only typed
+quantity preview. It checks current visitor skill eligibility and uses a
+fixed reference level-1 workbench and level-1 castle (D-636); no workbench or
+materials are required. For crafted items, quantity is
+`floor(batchOutput × 240 / 660)`, using exactly 4 in-game hours against the
+660-minute batch. It does not select or grant rewards.
+
+**Do-quest rule (D-637; no snapshot-shape change, partially implemented):** each quest
+targets one specific action from the existing call, gift, resident instruction,
+school-bell or animal-interaction families. Generate only targets currently
+available, and count only successful completion, not selection or start.
+Bell, call, gift, go-home, work-instruction, outdoor chicken and farm-scene
+animal completions are connected. Target eligibility is sampled at sunrise
+and can change later; this does not remove a quest.
+
+**Search placement architecture (D-638–D-641; no snapshot-shape change):**
+GameCore and App use the same pure outdoor Walk-map/reachability model. D-640
+restricts outdoor Walk starts and hunt placements to the stable outdoor
+component reachable from the village square while the drawbridge is closed;
+the visitor spawns at the nearest valid position in that component to the
+current viewport. Current implementation excludes castle-island and interior
+placements; D-644 permits, but does not require, interior placements. Every
+generated placement is checked against the projection's enumerated starts.
+Pass-through scene geometry can be represented as placement-only exclusions
+without treating it as a movement obstacle. Complete scene coverage and all
+possible starts are not proven; D-641 permits practical placement anyway. The
+`GameEngine.installOutdoorWalkMapForPlacement` API validates an explicitly
+complete geometry/spawn set, and
+`outdoorWalkSafePlacementCandidates` queries placements with clearance and
+routes from every start. `installScavengerHuntPlacementMap` additionally
+requires the closed-bridge/presentation validation and five distinct visible
+types. The App instead installs a practical projection immediately before
+07:00, falling back to the marker's footprint when the standard clearance
+cannot place five. A daily seeded pool of 30 yields up to five potential
+placements; fewer placements or no projection use other existing actions to
+fill the list when possible. Without a projection, action reach is not
+established. Overlarge projection grids are bounded around the village square.
+Geometry is not persisted; actual visibility and reach need live checks.
+
+**v38 change (D-631, visitor XP):** `WorldSnapshot.visitorSkills` contains six
+`VisitorSkillView` records, in wood/iron/stone gathering then wood/iron/stone
+working order. Each has `skill`, `level`, `currentXP` and `nextLevelXP` (nil
+at level 40). The app displays these read-only in Player settings; the engine
+owns progression. Each collected unit grants one gathering XP and each
+produced crafted unit grants XP equal to its recipe's minimum skill. Level 0→1
+needs 10 XP; thereafter level L needs 10 × L XP. Overflow carries, and level 40
+is the cap (D-634).
+Plant gathering has no corresponding visitor skill. Whole craft batches earn
+XP as produced; partial output earns XP at settlement. XP and levels are saved
+in `World`; pre-XP worlds start with zero XP, without retroactive awards.
+Pre-v37 snapshots default to level 1, and v37 skill levels decode with zero XP.
+Already accrued output in a pre-XP craft action is not credited again. A craft
+uses the starting skill level saved with the action; older actions use level 1.
+Skill gains during an action affect only the next workbench action (D-633);
+the same action retains its starting skill until stopped.
+Only the existing three decoration products are currently craftable by visitors.
+This version does **not** implement the Speurtocht toggle, quests, placement,
+completion or rewards.
+
+**v37 change (D-629, superseded progression):** `visitorSkills` previously
+contained six `SkillLevel` values. The unshipped provisional 1% skill-roll
+implementation has been removed; D-631 supersedes it.
 
 **v36 change (D-621):** `HouseView.visitorHouseStock` exposes identified
 visitor-item quantities in stable `VisitorItemKind` order and the count of
@@ -295,8 +450,8 @@ visible in the worker table with a died remark, no job, and non-editable name.
   remain usable; occupied durations of legacy houses without a start timestamp
   stay unavailable until their next known vacancy-to-occupied transition.
 - Newly added snapshot fields are optional so older snapshot JSON can still be
-  decoded. The mock snapshot demonstrates v14; consumers accept schemaVersion
-  14.
+  decoded. The v14 mock demonstrated these fields; the current mock produces
+  schemaVersion 40.
 
 **Sold-out stalls (D-465; no schema shape change):** `MarketStallView` no
 longer identifies a seller once their offered goods are exhausted and they
@@ -545,7 +700,8 @@ public struct WorkerView: Codable, Identifiable, Hashable, Sendable {
     public var isDead: Bool            // D-349: dead villagers stay visible, no job, name not editable
     public var activity: WorkerActivity
     public var activityText: String     // plain words: "Studying iron working" / "Died"
-    public var skills: [SkillLevel]     // only skills above 0, glossary order
+    public var skills: [SkillLevel]     // saved known skills, including possible level 0
+    public var skillProgress: [SkillProgressView] // v40, known skills in Skill.allCases order
     public var homeID: ID?              // nil = homeless
     public var homeName: String?        // convenience for the table
     public var workplaceID: ID?         // nil = none
@@ -661,7 +817,7 @@ public struct GameEventView: Codable, Identifiable, Hashable, Sendable {
 
 ```swift
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 36 for newly produced snapshots
+    public var schemaVersion: Int       // == 40 for newly produced snapshots
     public var queenGoodMood: Bool?     // nil only for legacy snapshots
     public var roads: [GridPoint]        // includes square; sorted y then x
     public var squareCells: [GridPoint] // subset of roads; sorted y then x

@@ -1,0 +1,109 @@
+/// Saved separately from residents (D-629/D-631).
+public struct VisitorSkillProgress: Codable, Sendable {
+    /// Retained for compatibility with the earlier, unshipped roll prototype.
+    public struct Work: Codable, Sendable {
+        public var skill: Skill
+        public var workplaceID: ID?
+    }
+
+    public struct Experience: Codable, Sendable {
+        public var skill: Skill
+        public var amount: Int
+    }
+
+    public var levels: [SkillLevel]
+    public var workDay: Int?
+    public var worked: [Work]
+    /// Nil in earlier saves means no XP was recorded.
+    public var experience: [Experience]? = nil
+
+    public init() {
+        levels = Self.skills.map { SkillLevel(skill: $0, level: Balance.minimumWorkSkill) }
+        workDay = nil
+        worked = []
+    }
+
+    static let skills: [Skill] = [
+        .woodGathering, .ironGathering, .stoneGathering,
+        .woodWorking, .ironWorking, .stoneWorking
+    ]
+
+    func level(_ skill: Skill) -> Int {
+        levels.first(where: { $0.skill == skill })?.level ?? Balance.minimumWorkSkill
+    }
+
+    func xp(_ skill: Skill) -> Int {
+        experience?.first(where: { $0.skill == skill })?.amount ?? 0
+    }
+
+    /// Awards whole item XP and carries the remainder through levels, without
+    /// multiplying unbounded quantities or storing XP beyond the skill cap.
+    mutating func award(skill: Skill, items: Int, xpPerItem: Int) -> Bool {
+        guard Self.skills.contains(skill), items >= 0, xpPerItem > 0,
+              levels.count == Self.skills.count,
+              Set(levels.map(\.skill)).count == Self.skills.count,
+              Set(levels.map(\.skill)) == Set(Self.skills),
+              levels.allSatisfy({ (Balance.minimumWorkSkill...Balance.maximumWorkSkill).contains($0.level) }),
+              let index = levels.firstIndex(where: { $0.skill == skill }) else { return false }
+        var savedXP = experience ?? []
+        guard Set(savedXP.map(\.skill)).count == savedXP.count,
+              savedXP.allSatisfy({ Self.skills.contains($0.skill) && $0.amount >= 0 }),
+              let level = levels.first(where: { $0.skill == skill })?.level else { return false }
+        let current = xp(skill)
+        guard (level == Balance.maximumWorkSkill && current == 0) ||
+              (level < Balance.maximumWorkSkill && current < Balance.visitorXPThreshold(level: level))
+        else { return false }
+        if level == Balance.maximumWorkSkill { return true }
+        let (earned, overflow) = items.multipliedReportingOverflow(by: xpPerItem)
+        guard !overflow else { return false }
+        var remaining = earned
+        var accumulated = current
+        while levels[index].level < Balance.maximumWorkSkill {
+            let needed = Balance.visitorXPThreshold(level: levels[index].level) - accumulated
+            if remaining < needed {
+                accumulated += remaining
+                break
+            }
+            remaining -= needed
+            levels[index].level += 1
+            accumulated = 0
+        }
+        if let xpIndex = savedXP.firstIndex(where: { $0.skill == skill }) {
+            savedXP[xpIndex].amount = accumulated
+        } else {
+            savedXP.append(.init(skill: skill, amount: accumulated))
+        }
+        experience = savedXP
+        return true
+    }
+
+    var views: [VisitorSkillView] {
+        Self.skills.map { skill in
+            let currentLevel = level(skill)
+            return VisitorSkillView(skill: skill, level: currentLevel, currentXP: xp(skill),
+                nextLevelXP: currentLevel >= Balance.maximumWorkSkill
+                    ? nil : Balance.visitorXPThreshold(level: currentLevel))
+        }
+    }
+}
+
+/// Read-only UI projection; nil nextLevelXP denotes the maximum level.
+public struct VisitorSkillView: Codable, Equatable, Sendable, Identifiable {
+    public let skill: Skill
+    public let level: Int
+    public let currentXP: Int
+    public let nextLevelXP: Int?
+    public var id: Skill { skill }
+}
+
+extension VisitorCraftingProduct {
+    var visitorSkill: Skill {
+        switch self {
+        case .woodDecoration: return .woodWorking
+        case .ironDecoration: return .ironWorking
+        case .stoneDecoration: return .stoneWorking
+        }
+    }
+    // The existing visitor crafting API offers only the three decorations.
+    var minimumSkill: Int { Balance.minimumWorkSkill } // D-543/D-631
+}

@@ -1068,6 +1068,8 @@ extension GameEngine {
         let yield = kind.fullDayYield / Balance.objectsPerWorkday
         world.people[i].carriedAmount += yield
         recordDailyProduction(for: i, resource: kind.resource, amount: yield)
+        awardResidentXP(i, skill: kind.skill, amount: Double(yield * Balance.residentItemXP))
+        if world.failure != nil { return }
         if world.rng.nextUnit() < Balance.chestChance {
             var recipient = EventFact(key: "recipient", text: world.main.name, number: nil, entityID: world.main.id)
             if let h = world.houses.firstIndex(where: { $0.id == world.people[i].homeID }) {
@@ -1144,6 +1146,11 @@ extension GameEngine {
                         if let tool = toolKind(for: job.kind) { useTool(i, kind: tool) }
                         if [.craftWood, .craftIron, .craftStone].contains(job.kind) {
                             recordDailyProduction(for: i, resource: .luxury, amount: job.output)
+                            if let xpPerItem = job.craftXPPerItem {
+                                awardResidentXP(i, skill: job.kind.skill,
+                                    amount: Double(job.output) * Double(xpPerItem),
+                                    workplaceID: job.buildingID)
+                            }
                         }
                     }
                 }
@@ -1334,13 +1341,6 @@ extension GameEngine {
                 world.people[index].journey == nil && world.people[index].position == school.position
             }.sorted { world.people[$0].id < world.people[$1].id }
             guard !pupils.isEmpty else { continue }
-            guard let progress = schoolProgressUnits(
-                teacherSkill: job.skill, schoolLevel: school.level,
-                lessonMinutes: Double(Balance.schoolEndMinute - Balance.workStartMinute)
-            ) else {
-                world.simulationError = "Cannot safely calculate school progress."
-                return
-            }
             world.people[teacher].workedToday = true
             recordFarmSettlementWork(teacher, job: job, qualifies: true)
             if world.people[teacher].schoolPencilTarget?.day != world.day {
@@ -1357,51 +1357,13 @@ extension GameEngine {
                 }
                 registerSchoolAttendanceDay(index)
                 if world.failure != nil { return }
-                creditSchoolProgress(personIndex: index, skill: study, units: progress)
             }
         }
     }
 
     func endWorkDay() {
-        for i in world.people.indices.sorted(by: { world.people[$0].id < world.people[$1].id }) {
-            if let settlement = world.people[i].residentFarmSettlement, settlement.skillWorkDay == world.day {
-                if !world.people[i].isDead {
-                    for entry in settlement.skillWork where entry.qualifiesForRoll {
-                        if entry.skill == .trading &&
-                            !world.people[i].skills.contains(where: { $0.skill == .trading }) {
-                            world.people[i].skills.append(SkillLevel(skill: .trading, level: Balance.minimumWorkSkill))
-                        }
-                        guard let levelIndex = world.people[i].skills.firstIndex(where: { $0.skill == entry.skill }) else { continue }
-                        if world.rng.nextUnit() < Balance.workSkillChance &&
-                            world.people[i].skills[levelIndex].level < Balance.maximumWorkSkill {
-                            world.people[i].skills[levelIndex].level += 1
-                            if let kind = entry.lastWorkplaceKind,
-                               [.craftWood, .craftIron, .craftStone, .builder].contains(kind),
-                               let id = entry.lastWorkplaceID {
-                                recordBuildingSkillGain(buildingID: id)
-                            }
-                            emit(.skillLevelUp, severity: .normal, person: world.people[i],
-                                 count: world.people[i].skills[levelIndex].level, skill: entry.skill)
-                        }
-                    }
-                }
-                continue
-            }
-            guard !world.people[i].isDead, world.people[i].workedToday, let job = world.people[i].job else { continue }
-            let targetSkill = world.people[i].collectedKind?.skill ?? job.kind.skill
-            if job.kind == .market && !world.people[i].skills.contains(where: { $0.skill == .trading }) {
-                world.people[i].skills.append(SkillLevel(skill: .trading, level: Balance.minimumWorkSkill))
-            }
-
-            guard let levelIndex = world.people[i].skills.firstIndex(where: { $0.skill == targetSkill }) else { continue }
-            if world.rng.nextUnit() < Balance.workSkillChance && world.people[i].skills[levelIndex].level < Balance.maximumWorkSkill {
-                world.people[i].skills[levelIndex].level += 1
-                if [.craftWood, .craftIron, .craftStone, .builder].contains(job.kind), let id = job.buildingID {
-                    recordBuildingSkillGain(buildingID: id)
-                }
-                emit(.skillLevelUp, severity: .normal, person: world.people[i], count: world.people[i].skills[levelIndex].level, skill: targetSkill)
-            }
-        }
+        // D-632: XP is awarded at the actual work or lesson settlement.
+        // Keep this entry point for older internal clients; there is no roll.
     }
 
     func recordDailyProduction(for personIndex: Int, resource: ResourceKind, amount: Int) {

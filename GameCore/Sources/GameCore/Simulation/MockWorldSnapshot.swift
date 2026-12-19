@@ -2,7 +2,7 @@
 //  MockWorldSnapshot.swift
 //  GameCore
 //
-// Mock snapshot for contract schemaVersion 35; illustrative village data.
+// Mock snapshot for contract schemaVersion 42; illustrative village data.
 //
 
 import Foundation
@@ -19,7 +19,12 @@ public enum MockWorldSnapshot {
                        homeID: home, homeName: homeName, workplaceID: atSchool ? 105 : nil, workplaceName: nil,
                        studyingSkill: study, earnedYesterday: nil, position: nil, destination: nil, route: [],
                        insideBuildingID: atSchool ? 105 : home, knownObjectCount: 0, hasUmbrella: false, isTanned: false,
-                       routeProgress: 0, routeStepMinutes: [], isRouteDelayed: false)
+                       routeProgress: 0, routeStepMinutes: [], isRouteDelayed: false,
+                       skillProgressStorage: SkillProgressView.legacyViews(skills).map {
+                           SkillProgressView(skill: $0.skill, level: $0.level,
+                                             currentXP: $0.nextLevelXP == nil ? 0 : 2.5,
+                                             nextLevelXP: $0.nextLevelXP)
+                       })
         }
 
         let workers = [
@@ -95,7 +100,7 @@ public enum MockWorldSnapshot {
             appearance: wall, carriagePosition: StarterLayout.main)
 
         return WorldSnapshot(
-            schemaVersion: 36, villageName: "Wobbleton", queenGoodMood: true, immigrationEnabled: false,
+            schemaVersion: 42, villageName: "Wobbleton", queenGoodMood: true, immigrationEnabled: false,
             generalRiskLevel: 0, day: 1, dayProgress: 10.0 / 24, isPaused: false, speed: 1,
             season: SeasonView(season: .summer, dayInSeason: 1, weather: .sunny, temperatureCelsius: 20,
                                slipChance: 0, hasSnowCover: false, isPondFrozen: false, hasFallenLeaves: false,
@@ -129,6 +134,7 @@ public enum MockWorldSnapshot {
                 GatherableView(id: 505, kind: .plant, position: GridPoint(x: 8, y: 7)),
             ],
             visitorAction: nil,
+            scavengerHunt: nil,
             resourceTotals: [ResourceAmount(resource: .wood, amount: 30), ResourceAmount(resource: .food, amount: 160)],
             newEvents: [
                 GameEventView(id: 1, day: 1, minuteOfDay: 0, kind: .jobOrStudyAssignment, defaultSeverity: .low,

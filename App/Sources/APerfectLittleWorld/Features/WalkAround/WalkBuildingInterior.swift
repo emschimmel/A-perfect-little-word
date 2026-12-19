@@ -17,6 +17,7 @@ struct WalkBuildingInterior: View {
     let selectResident: (ID, WalkInteriorSceneContext, @escaping () -> Bool) -> Void
     let beginInteraction: () -> (WorldSnapshot, () -> Void)?
     let beginSchoolBell: (ID, WalkSchoolBell.Context) -> WalkSchoolBell.Session?
+    let onFarmAnimal: (ID, FarmType, Int) -> Void
     let visitorInventory: [VisitorItem]?
     let craftingAvailable: Bool
     let startCrafting: (ID, VisitorCraftingProduct) -> Result<Void, WalkCraftingFailure>
@@ -63,7 +64,7 @@ struct WalkBuildingInterior: View {
                               walk.showNotice(AppLocalization.string("Geen vrije plek in dit gebouw.", language: language))
                           },
                           select: select, beginInteraction: beginInteraction,
-                          beginSchoolBell: beginSchoolBell)
+                          beginSchoolBell: beginSchoolBell, onFarmAnimal: onFarmAnimal)
             .overlay(alignment: .bottomLeading) {
                 WalkControls(walk: walk, language: language, zoom: $fieldOfView,
                              exit: exitWalk, leaveBuilding: leaveBuilding)
@@ -226,6 +227,8 @@ struct WalkBuildingInterior: View {
             return AppLocalization.string("De productie overschrijdt de toegestane hoeveelheid.", language: language)
         case .engine(.idExhausted):
             return AppLocalization.string("Er kunnen geen nieuwe voorwerpen meer worden geregistreerd.", language: language)
+        case .engine(.invalidSkillProgress):
+            return AppLocalization.string("De vaardigheidsvoortgang is ongeldig.", language: language)
         }
     }
 
@@ -291,6 +294,7 @@ private struct WalkBuildingScene: NSViewRepresentable {
     let select: (String) -> Void
     let beginInteraction: () -> (WorldSnapshot, () -> Void)?
     let beginSchoolBell: (ID, WalkSchoolBell.Context) -> WalkSchoolBell.Session?
+    let onFarmAnimal: (ID, FarmType, Int) -> Void
 
     func makeNSView(context: Context) -> WalkBuildingSceneView {
         let view = WalkBuildingSceneView()
@@ -305,6 +309,7 @@ private struct WalkBuildingScene: NSViewRepresentable {
         view.unavailable = unavailable
         view.beginInteraction = beginInteraction
         view.beginSchoolBell = beginSchoolBell
+        view.onFarmAnimal = onFarmAnimal
         view.audio = audio
         view.visitorAppearance = appearance
         view.walkPerspective = walk.effectivePerspective
@@ -340,6 +345,7 @@ final class WalkBuildingSceneView: SCNView {
     var unavailable: (() -> Void)?
     var beginInteraction: (() -> (WorldSnapshot, () -> Void)?)?
     var beginSchoolBell: ((ID, WalkSchoolBell.Context) -> WalkSchoolBell.Session?)?
+    var onFarmAnimal: ((ID, FarmType, Int) -> Void)?
     var audio: GameAudio?
     var visitorAppearance = WalkInteractionAppearance(skin: Palette.color("#c98e65"), clothes: Palette.color("#66819e"))
     var walkPerspective: WalkPerspective = .firstPerson
@@ -1098,17 +1104,26 @@ final class WalkBuildingSceneView: SCNView {
            let farm = snapshot.buildings.first(where: { $0.id == context.buildingID && $0.type == .farmAnimals }),
            let type = farm.farmType, let camera = pointOfView {
             var candidate: SCNNode? = hit.node
-            while let node = candidate, node !== root, node.name != "farmAnimal:\(type.rawValue)" {
+            let prefix = "farmAnimal:\(type.rawValue):"
+            while let node = candidate, node !== root, node.name?.hasPrefix(prefix) != true {
                 candidate = node.parent
             }
-            if let animal = candidate, animal !== root {
+            if let animal = candidate, animal !== root,
+               let name = animal.name, let index = Int(name.dropFirst(prefix.count)) {
                 let point = root.convertPosition(hit.worldCoordinates, from: nil)
                 guard hypot(point.x - position.x, point.z - position.z) <= 2.4 else { return }
                 heldKeys.stop()
                 livestockInteraction.begin(horse: animal, camera: camera,
                                            arm: interiorCamera.armForInteraction(),
                                            appearance: visitorAppearance, farmType: type) { [weak self] in
-                    self?.applyCamera()
+                    guard let self else { return }
+                    self.applyCamera()
+                    guard self.inputEnabled, self.scene?.rootNode === root, animal.parent != nil,
+                          self.residentContext?.buildingID == context.buildingID,
+                          self.interactionSnapshot?.buildings.contains(where: {
+                              $0.id == context.buildingID && $0.type == .farmAnimals && $0.farmType == type
+                          }) == true else { return }
+                    self.onFarmAnimal?(context.buildingID, type, index)
                 }
                 switch type {
                 case .pigs: audio?.play(.pig)

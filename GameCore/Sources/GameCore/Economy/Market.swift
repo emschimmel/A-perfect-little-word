@@ -48,6 +48,9 @@ extension World {
         var product: SoldProduct? = nil
         var stall: Int? = nil // D-433: 0..<4 priority (food, wood, stone, iron), 4..<10 free
         var arrivedAt: Double? = nil
+        // Nil identifies a legacy offer; its earlier offered units are not
+        // retroactively credited after loading a pre-XP save.
+        var tradingXPCredited: Bool? = nil
     }
     struct MarketDay: Codable, Sendable {
         var buildingID: ID
@@ -404,7 +407,7 @@ extension GameEngine {
         let namedPrice = named == .nails ? Balance.nailBasePrice : (named == .furniture ? Balance.furnitureBasePrice : Balance.decorationBasePrice)
         let basePrice = resource == .luxury ? (farmItem?.price ?? (named != nil ? namedPrice : (tool == nil ? Balance.brickBasePrice : Balance.toolBasePrice))) : Balance.basicMarketPrice
         let price = (basePrice * (Balance.marketPriceScale + max(0, level - 1)) + Balance.marketPriceScale / 2) / Balance.marketPriceScale
-        return .init(sellerID: world.people[i].id, houseID: world.houses[h].id, resource: resource, remaining: amount, price: price, tool: tool, farmItem: farmItem, product: named)
+        return .init(sellerID: world.people[i].id, houseID: world.houses[h].id, resource: resource, remaining: amount, price: price, tool: tool, farmItem: farmItem, product: named, tradingXPCredited: false)
     }
 
     private func prepareMarketDay(at market: World.Building) {
@@ -461,7 +464,9 @@ extension GameEngine {
         guard var days = world.marketDays else { return }
         for d in days.indices where days[d].dynamicStalls == true {
             guard let market = world.buildings.first(where: { $0.id == days[d].buildingID }) else { continue }
-            var changed = force || !arrivals.isEmpty
+            var changed = force || !arrivals.isEmpty ||
+                ((asOf ?? Double(world.minute)) >= Double(Balance.workStartMinute) &&
+                 days[d].offers.contains { $0.stall != nil && $0.tradingXPCredited == false })
             for o in days[d].offers.indices {
                 let offer = days[d].offers[o]
                 guard let seller = world.people.first(where: { $0.id == offer.sellerID }),
@@ -563,6 +568,12 @@ extension GameEngine {
                     days[d].offers[$0].sellerID < days[d].offers[$1].sellerID
                 }) {
                     if let person = world.people.firstIndex(where: { $0.id == days[d].offers[index].sellerID }) {
+                        if days[d].offers[index].tradingXPCredited == false {
+                            let amount = days[d].offers[index].remaining
+                            days[d].offers[index].tradingXPCredited = true
+                            awardResidentXP(person, skill: .trading,
+                                amount: Double(amount) * Double(Balance.residentItemXP))
+                        }
                         world.people[person].workedToday = true
                         if let buildingIndex = world.buildings.firstIndex(where: { $0.id == days[d].buildingID }) {
                             world.buildings[buildingIndex].marketWorkedDay = world.day

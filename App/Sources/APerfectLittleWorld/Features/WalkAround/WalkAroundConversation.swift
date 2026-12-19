@@ -18,6 +18,7 @@ enum WalkResidentInstructionText {
         case .cannotReachHomeBeforeMidnight: text("De inwoner kan voor middernacht niet thuiskomen.")
         case .interruptionFailed: text("De huidige opdracht kon niet veilig worden onderbroken.")
         case .invalidCraftReservation: text("De gereserveerde grondstoffen voor het ambacht kloppen niet.")
+        case .scavengerRewardUnavailable: text("visitorOrder.scavengerRewardUnavailable")
         }
     }
 }
@@ -789,6 +790,7 @@ struct WalkAroundConversationView: View {
         case .workInstruction(let error):
             let key: String
             switch error {
+            case .scavengerRewardUnavailable: key = "visitorOrder.scavengerRewardUnavailable"
             case .gameOver: key = "Het spel is afgelopen."
             case .simulationFailed: key = "De simulatie is gestopt door een fout."
             case .residentNotFound, .residentDead: key = "De inwoner is niet beschikbaar."

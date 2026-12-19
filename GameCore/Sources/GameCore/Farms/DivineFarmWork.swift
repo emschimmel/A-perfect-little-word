@@ -301,6 +301,7 @@ extension GameEngine {
                 world.buildings[buildingIndex].farmProductionAmount = newProduction
                 order.creditedOutput = earned
                 recordDailyProduction(for: i, resource: .food, amount: delta)
+                awardResidentXP(i, skill: .farming, amount: Double(delta * Balance.residentItemXP))
             }
             world.people[i].workedToday = true
             order.lastWorkDay = world.day

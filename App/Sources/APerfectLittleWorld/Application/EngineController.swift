@@ -98,6 +98,13 @@ final class EngineController: ObservableObject {
     private var speed = 1.0
     private var pendingMinutes = 0.0
     private var lastTick: UInt64?
+    private struct HuntRecoveryAttempt: Equatable {
+        let generation: Int
+        let day: Int
+        let geometry: Data
+        let language: String
+    }
+    private var lastHuntRecoveryAttempt: HuntRecoveryAttempt?
     private var gameSelectionIsPresented = false
     private var gameConfirmationIsPresented = false
     private var clockSuspended: Bool { gameSelectionIsPresented || gameConfirmationIsPresented }
@@ -211,6 +218,141 @@ final class EngineController: ObservableObject {
     var canEditRisk: Bool { canEditGame }
     var canRenameVillage: Bool { canEditGame }
     var canEditImmigration: Bool { canEditGame }
+    var canEditScavengerHunt: Bool { canEditGame }
+
+    func reportOutdoorPlacement(
+        _ projection: Result<(map: OutdoorWalkMap, diagnostics: WalkCollision.PlacementDiagnostics), OutdoorWalkPlacementError>,
+        expectedGeneration: Int
+    ) {
+        // This is a diagnostic projection from the currently displayed scene,
+        // not the closed-bridge sunrise projection. In particular it must not
+        // discard that projection during an ordinary scene refresh.
+        _ = projection
+        _ = expectedGeneration
+    }
+
+    func completeWalkSearchItem(id: ID, expectedGeneration: Int) -> (ScavengerHuntSearchReward, Bool)? {
+        guard expectedGeneration == gameGeneration, canEditGame, !clockSuspended, let engine else { return nil }
+        tick()
+        guard expectedGeneration == gameGeneration, canEditGame, !clockSuspended,
+              snapshot.scavengerHunt?.searchItems.contains(where: {
+                  $0.id == id && !$0.isCollected && $0.buildingID == nil && $0.position != nil
+              }) == true else { return nil }
+        guard case .success(let reward) = engine.completeScavengerHuntSearchItem(id: id) else { return nil }
+        snapshot = engine.snapshot
+        ingest(snapshot.newEvents)
+        publishState()
+        return (reward, saveGame())
+    }
+
+    @discardableResult
+    func settleHuntReward(questID: ID, expectedGeneration: Int) -> Bool {
+        guard expectedGeneration == gameGeneration, let engine,
+              engine.settleScavengerHuntReward(questID: questID) else { return false }
+        snapshot = engine.snapshot
+        publishState()
+        return saveGame()
+    }
+
+    func completeWalkSchoolBell(schoolID: ID, expectedGeneration: Int)
+        -> Result<(ScavengerHuntActionReward, Bool)?, ScavengerHuntSearchCompletionError> {
+        guard expectedGeneration == gameGeneration, canEditGame, !clockSuspended, let engine else {
+            return .failure(.generationUnavailable)
+        }
+
+        tick()
+        guard expectedGeneration == gameGeneration, canEditGame, !clockSuspended else {
+            return .failure(.generationUnavailable)
+        }
+
+        switch engine.completeScavengerSchoolBell(schoolID: schoolID) {
+        case .failure(let error): return .failure(error)
+        case .success(nil): return .success(nil)
+        case .success(let reward?):
+            snapshot = engine.snapshot
+            ingest(snapshot.newEvents)
+            publishState()
+            return .success((reward, saveGame()))
+        }
+    }
+
+    func completeWalkCall(residentID: ID, expectedGeneration: Int)
+        -> Result<(ScavengerHuntActionReward, Bool)?, ScavengerHuntSearchCompletionError> {
+        guard expectedGeneration == gameGeneration, canEditGame, !clockSuspended, let engine else {
+            return .failure(.generationUnavailable)
+        }
+
+        tick()
+        guard expectedGeneration == gameGeneration, canEditGame, !clockSuspended else {
+            return .failure(.generationUnavailable)
+        }
+        switch engine.completeScavengerCall(residentID: residentID) {
+        case .failure(let error): return .failure(error)
+        case .success(nil): return .success(nil)
+        case .success(let reward?):
+            snapshot = engine.snapshot
+            ingest(snapshot.newEvents)
+            publishState()
+            return .success((reward, saveGame()))
+        }
+    }
+
+    func completeWalkAnimal(animalID: ID, expectedGeneration: Int)
+        -> Result<(ScavengerHuntActionReward, Bool)?, ScavengerHuntSearchCompletionError> {
+        guard expectedGeneration == gameGeneration, canEditGame, !clockSuspended, let engine else {
+            return .failure(.generationUnavailable)
+        }
+
+        tick()
+        guard expectedGeneration == gameGeneration, canEditGame, !clockSuspended else {
+            return .failure(.generationUnavailable)
+        }
+        switch engine.completeScavengerAnimal(animalID: animalID) {
+        case .failure(let error): return .failure(error)
+        case .success(nil): return .success(nil)
+        case .success(let reward?):
+            snapshot = engine.snapshot
+            ingest(snapshot.newEvents)
+            publishState()
+            return .success((reward, saveGame()))
+        }
+    }
+
+    func completeWalkFarmAnimal(buildingID: ID, farmType: FarmType, index: Int, expectedGeneration: Int)
+        -> Result<(ScavengerHuntActionReward, Bool)?, ScavengerHuntSearchCompletionError> {
+        guard expectedGeneration == gameGeneration, canEditGame, !clockSuspended, let engine else {
+            return .failure(.generationUnavailable)
+        }
+        tick()
+        guard expectedGeneration == gameGeneration, canEditGame, !clockSuspended else {
+            return .failure(.generationUnavailable)
+        }
+        switch engine.completeScavengerFarmAnimal(buildingID: buildingID, farmType: farmType, index: index) {
+        case .failure(let error): return .failure(error)
+        case .success(nil): return .success(nil)
+        case .success(let reward?):
+            snapshot = engine.snapshot
+            ingest(snapshot.newEvents)
+            publishState()
+            return .success((reward, saveGame()))
+        }
+    }
+
+    @discardableResult
+    func setScavengerHuntEnabled(_ enabled: Bool) -> Bool {
+        guard canEditScavengerHunt || (!enabled && canEditGame), let engine else { return false }
+        if snapshot.scavengerHuntEnabled == enabled { return true }
+        tick()
+        guard canEditScavengerHunt || (!enabled && canEditGame) else { return false }
+        switch engine.setScavengerHuntEnabled(enabled) {
+        case .failure:
+            return false
+        case .success:
+            snapshot = engine.snapshot
+            publishState()
+            return saveGame()
+        }
+    }
 
     @discardableResult
     func setImmigrationEnabled(_ enabled: Bool) -> Bool {
@@ -527,7 +669,7 @@ final class EngineController: ObservableObject {
             return .failure(.contextChanged)
         }
         guard visitorCommerceAvailable, let engine else { return .failure(.unavailable) }
-        switch engine.issueResidentWorkInstruction(residentID: residentID, option: option) {
+        switch engine.issueScavengerResidentWorkInstruction(residentID: residentID, option: option) {
         case .failure(let error):
             return .failure(.workInstruction(error))
         case .success(let result):
@@ -873,13 +1015,53 @@ final class EngineController: ObservableObject {
         gameConfirmationIsPresented = false
         startClock()
     }
+    private func installHuntProjection(on engine: GameEngine) {
+        let scene = SceneBuilder(snapshot: snapshot, style: .lowPoly,
+                                 language: preferences.language).build()
+        let collision = WalkCollision(root: scene.rootNode, bridgeOpen: false)
+        switch collision.placementProjection(snapshot: snapshot) {
+        case .success(let projection):
+            let telephoneAvailable = TelephoneBoothLayout.positions(in: snapshot).contains { booth in
+                projection.diagnostics.possibleStarts.contains {
+                    abs(Double($0.x) - Double(booth.road.x)) <= 1 &&
+                    abs(Double($0.y) - Double(booth.road.y)) <= 1
+                }
+            }
+            _ = engine.installScavengerHuntWalkProjection(
+                projection.map, starts: projection.diagnostics.possibleStarts,
+                presentations: ScavengerSearchPresentationCatalog.presentations,
+                clearance: 0.3, maximumCells: 100_000,
+                telephoneAvailable: telephoneAvailable,
+                fallbackClearance: ScavengerSearchPresentationCatalog.footprintRadius)
+        case .failure:
+            engine.invalidateOutdoorWalkMapForPlacement()
+        }
+    }
+
+    private func recoverBlockedHuntIfNeeded() {
+        guard !clockSuspended, canEditGame, let engine,
+              let geometry = engine.scavengerHuntRecoveryGeometryKey else { return }
+        let attempt = HuntRecoveryAttempt(generation: gameGeneration, day: snapshot.day,
+                                          geometry: geometry, language: preferences.language.rawValue)
+        guard attempt != lastHuntRecoveryAttempt else { return }
+        lastHuntRecoveryAttempt = attempt
+        installHuntProjection(on: engine)
+        guard engine.scavengerHuntRecoveryGeometryKey == nil else { return }
+        snapshot = engine.snapshot
+        ingest(snapshot.newEvents)
+        publishState()
+        _ = saveGame()
+    }
+
     func tick() {
         let now = clockNow()
         defer { lastTick = now }
+        recoverBlockedHuntIfNeeded()
         guard !clockSuspended, let lastTick, now >= lastTick else { return }
         advanceElapsed(Double(now - lastTick) / 1_000_000_000)
     }
     func advanceElapsed(_ seconds: Double) {
+        recoverBlockedHuntIfNeeded()
         guard seconds.isFinite, seconds > 0, !clockSuspended, !paused,
               (saveRoot == nil || activeGameID != nil),
               !snapshot.isGameOver, failure == nil, persistenceIssue == nil else { return }
@@ -900,7 +1082,15 @@ final class EngineController: ObservableObject {
             var remaining = minutes
             while remaining > 0 {
                 let currentMinute = min(1439, Int((snapshot.dayProgress * 1440).rounded()))
-                let chunk = min(remaining, 1440 - currentMinute)
+                var chunk = min(remaining, 1440 - currentMinute)
+                if snapshot.scavengerHuntEnabled && currentMinute < Balance.sunriseMinute {
+                    if currentMinute < Balance.sunriseMinute - 1 {
+                        chunk = min(chunk, Balance.sunriseMinute - 1 - currentMinute)
+                    } else {
+                        installHuntProjection(on: engine)
+                        chunk = 1
+                    }
+                }
                 let oldDay = snapshot.day
                 let previousSnapshot = snapshot
                 snapshot = engine.advance(minutes: chunk)
@@ -912,6 +1102,7 @@ final class EngineController: ObservableObject {
                 }
                 failure = engine.world.failure
                 ingest(snapshot.newEvents)
+                recoverBlockedHuntIfNeeded()
                 remaining -= chunk
                 if persistenceIssue != nil { break }
                 if snapshot.day != oldDay || snapshot.isGameOver {

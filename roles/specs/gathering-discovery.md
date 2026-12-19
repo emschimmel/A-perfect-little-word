@@ -1,6 +1,7 @@
 # Gathering and discovery
 
-Status: `Decided` (D-40, D-62–D-71, D-393).
+Status: `Decided` (D-632 supersedes earlier skill-roll growth; other rules:
+D-40, D-62–D-71, D-393).
 This is a gameplay specification, not an implemented simulation.
 
 ## Confirmed rules
@@ -46,11 +47,11 @@ This is a gameplay specification, not an implemented simulation.
 - Gathering and hunting workplace levels do not increase yield per worker or
   per object; extra worker slots can increase total output (D-78/D-302).
   Relevant tools affect discovery sight rather than yield (D-273/D-304).
-- At the end of a day on which a gatherer collected a specific resource, roll
-  once for the linked skill: 1% chance of one level gained. No collection means
-  no roll. A successful roll at the skill's hard cap of 40 has no effect
-  (D-68/D-70/D-73).
-  This is separate from school learning.
+- Skill XP replaces D-68's ordinary 1% skill roll (D-632). Wood, iron and stone
+  gathering each grant 1 XP to the matching skill per actual resource unit
+  collected. Hunting and farming each grant 1 XP to the matching skill per
+  actual food unit produced. Apply the shared level thresholds, overflow and
+  level-40 cap in [skills.md](skills.md).
 - For each object actually gathered, roll once with saved seeded randomness:
   a 0.5% chance of a chest containing 1,000 coins. Credit a find to the
   finder's current household at collection, repaying housing-tax debt first
@@ -62,7 +63,8 @@ This is a gameplay specification, not an implemented simulation.
 The visitor can select an actual tree, stone, iron deposit or plant and
 perform its corresponding 15-real-second gathering animation. It continues
 while the village clock is paused (D-573). On completion the object is removed
-and the visitor's backpack receives 10 wood, stone, iron or food respectively.
+and the visitor's backpack receives 10 wood, stone, iron or food respectively;
+award 1 XP per resource unit to the matching visitor gathering skill (D-632).
 A cancelled interaction awards nothing; if a resident collects the object
 first, stop and explain it is unavailable. Visitors do not find chests
 (D-538/D-540/D-542). Save/reload preserves the remaining interaction duration;

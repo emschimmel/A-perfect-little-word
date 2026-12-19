@@ -110,6 +110,7 @@ extension GameEngine {
             }
             world.buildings[b].farmProductionAmount = (world.buildings[b].farmProductionAmount ?? 0) + delta
             recordDailyProduction(for: i, resource: .food, amount: delta)
+            awardResidentXP(i, skill: .farming, amount: Double(delta * Balance.residentItemXP))
         }
     }
 

@@ -317,10 +317,18 @@ enum WalkMovement {
     }
 }
 
-/// Conservative presentation-only collision bounds from the actual rendered meshes.
+/// Conservative collision bounds from the actual rendered meshes.
 /// The moat is traversable only along the drawbridge passage (hill path plus
 /// deck). Crossing onto the deck requires the bridge to be fully open.
 struct WalkCollision {
+    /// Diagnostics are not an attestation that the scene is safe for placement.
+    struct PlacementDiagnostics {
+        let possibleStarts: [GridPoint]
+        let bounds: OutdoorWalkRectangle
+        let candidateCellCount: Int
+        let blockers: [String]
+    }
+
     struct Rect {
         var minX: CGFloat
         var maxX: CGFloat
@@ -337,17 +345,7 @@ struct WalkCollision {
     private var overhead: [Rect] = []
     private struct WaterBounds {
         let rect: Rect
-        let elliptical: Bool
-
-        func contains(x: CGFloat, z: CGFloat, margin: CGFloat) -> Bool {
-            guard elliptical else { return rect.contains(x: x, z: z, margin: margin) }
-            let radiusX = (rect.maxX - rect.minX) / 2 + margin
-            let radiusZ = (rect.maxZ - rect.minZ) / 2 + margin
-            guard radiusX > 0, radiusZ > 0 else { return false }
-            let dx = (x - (rect.minX + rect.maxX) / 2) / radiusX
-            let dz = (z - (rect.minZ + rect.maxZ) / 2) / radiusZ
-            return dx * dx + dz * dz <= 1
-        }
+        let isMoat: Bool
     }
     private var water: [WaterBounds] = []
     private var bridgePassage: Rect?
@@ -357,6 +355,13 @@ struct WalkCollision {
     private var castleDoorPassage: Rect?
     private let bridgeOpen: Bool
     private let radius: CGFloat = 0.09
+    private var movementMap: OutdoorWalkMap?
+    private var bridgeEscapeMap: OutdoorWalkMap?
+    private var placementOnlyObstacles: [Rect] = []
+    private var sceneBlockers: Set<String> = []
+    private var invalidGeometry = false
+    // Operational limit, not a game placement radius or quest rule.
+    private static let maximumProjectionCells = 100_000
 
     init(root: SCNNode, bridgeOpen: Bool = false) {
         self.bridgeOpen = bridgeOpen
@@ -367,6 +372,18 @@ struct WalkCollision {
         var collectedBridgeHingeZ: CGFloat?
         var collectedCastleObstacles: [Rect] = []
         var collectedCastleDoorPassage: Rect?
+        var collectedPlacementOnly: [Rect] = []
+        var blockers: Set<String> = [
+            "Outdoor movement and projection have not been compared against validated Walk behavior",
+            "Terrain edges and pond ground opening are not represented in Walk movement",
+            "Bridge closing escape is stateful and is not represented by a single placement map",
+            "Search-item visibility and occlusion against rendered outdoor geometry are not represented"
+        ]
+        var badGeometry = false
+        var foundGround = false
+        var foundPondGroup = false
+        var foundMoat = false
+        var foundDrawbridge = false
 
         func horizontalBounds(_ node: SCNNode) -> Rect? {
             guard node.geometry != nil, let bounds = node.geometry?.boundingBox else { return nil }
@@ -382,11 +399,15 @@ struct WalkCollision {
             return Rect(minX: minX, maxX: maxX, minZ: minZ, maxZ: maxZ)
         }
 
-        func addBounds(_ node: SCNNode, water isWater: Bool = false, castleModel: Bool = false) {
-            guard !WalkFoliage.isPassThrough(node) else { return }
-            guard !SeasonalScenery.isDecoration(node) else { return }
-            guard let bounds = node.geometry?.boundingBox,
-                  let rect = horizontalBounds(node) else { return }
+        func addBounds(_ node: SCNNode, water isWater: Bool = false,
+                       isMoat: Bool = false, castleModel: Bool = false) {
+            guard let geometry = node.geometry else { return }
+            let bounds = geometry.boundingBox
+            guard let rect = horizontalBounds(node),
+                  [rect.minX, rect.maxX, rect.minZ, rect.maxZ].allSatisfy(\.isFinite) else {
+                badGeometry = true
+                return
+            }
             let corners = [bounds.min.x, bounds.max.x].flatMap { x in
                 [bounds.min.y, bounds.max.y].flatMap { y in
                     [bounds.min.z, bounds.max.z].map { z in
@@ -394,15 +415,20 @@ struct WalkCollision {
                     }
                 }
             }
-            guard let minY = corners.map(\.y).min(), let maxY = corners.map(\.y).max() else { return }
+            guard let minY = corners.map(\.y).min(), let maxY = corners.map(\.y).max(),
+                  minY.isFinite, maxY.isFinite else { badGeometry = true; return }
+            if WalkFoliage.isPassThrough(node) || SeasonalScenery.isDecoration(node) {
+                // Preserve Walk pass-through behavior, but never silently treat
+                // visible foliage/effects as clear for object placement.
+                if maxY > 0.13 && minY < 0.45 { collectedPlacementOnly.append(rect) }
+                return
+            }
             if !isWater && maxY > WalkAvatar.height &&
                 minY < WalkAvatar.height + WalkAvatar.jumpHeight {
                 collectedOverhead.append(rect)
             }
             if isWater {
-                let roundedWater = node.geometry is SCNCylinder ||
-                    node.geometry is SCNSphere || node.geometry is SCNCapsule
-                collectedWater.append(WaterBounds(rect: rect, elliptical: roundedWater))
+                collectedWater.append(WaterBounds(rect: rect, isMoat: isMoat))
             } else if maxY > 0.13 && minY < 0.45 {
                 if castleModel { collectedCastleObstacles.append(rect) }
                 else { collectedObstacles.append(rect) }
@@ -412,6 +438,9 @@ struct WalkCollision {
         func visit(_ node: SCNNode, castleModel: Bool = false) {
             // Text, movable figures and effects are not static barriers.
             if node.geometry is SCNText { return }
+            if node.hasActions || !node.animationKeys.isEmpty {
+                blockers.insert("Animated outdoor geometry is not represented over time: \(node.name ?? "<unnamed>")")
+            }
             addBounds(node, castleModel: castleModel)
             for child in node.childNodes { visit(child, castleModel: castleModel) }
         }
@@ -419,12 +448,17 @@ struct WalkCollision {
         for node in root.childNodes {
             let name = node.name ?? ""
             if name == "pondGroup" {
+                foundPondGroup = true
                 if let pond = node.childNode(withName: "pond", recursively: false) {
                     addBounds(pond, water: true)
+                } else {
+                    blockers.insert("Pond water mesh missing")
                 }
             } else if name == "castleMoatWater" {
-                addBounds(node, water: true)
+                foundMoat = true
+                addBounds(node, water: true, isMoat: true)
             } else if name == "drawbridge" {
+                foundDrawbridge = true
                 // The passage is fixed by DrawbridgeGeometry, independent of the
                 // deck's current rotation. The bridge node is a direct child of
                 // the map root at the hinge, `hingeOffset` in front of the castle.
@@ -447,9 +481,46 @@ struct WalkCollision {
             } else if name.hasPrefix("select:") || name.hasPrefix("gatherableID:") ||
                         name.hasPrefix("houseGarden:") || name == "schoolPlayground" ||
                         name == "streetLamp" || name == "villageGarden" ||
-                        name.hasPrefix("walkPark:") || name.hasPrefix("telephoneBooth:") {
+                        name.hasPrefix("walkPark:") || name.hasPrefix("telephoneBooth:") ||
+                        name.hasPrefix("bridgeLever:") || name.hasPrefix("cosmeticSnow") ||
+                        name == "cosmeticSleddingHill" || name == "cosmeticSled" {
                 visit(node)
+                if name == "cosmeticSled" {
+                    blockers.insert("Animated sled movement is not represented over time")
+                }
+            } else if name == "pondReeds" {
+                // Reeds were omitted by the legacy collision collector.
+                visit(node)
+            } else if name.hasPrefix("workerID:") || name.hasPrefix("animalID:") ||
+                        name == "queen" || name == "carriage" {
+                blockers.insert("Moving residents, animals, queen and carriage are not represented over time")
+            } else if name == "ground" || name == "moatGround" || name == "road" ||
+                        name == "square" || name == "castleHill" || name == "castleHillPath" ||
+                        name.hasPrefix("sidewalk") || name.hasPrefix("houseGardenPath:") ||
+                        name == "mapCamera" || name == "weather" || name == "weatherTraces" ||
+                        name == "pondFish" || name == "decorativeMoatCrocodile" ||
+                        name == "cosmeticSkatingTrack" || name == "walkAvatar" ||
+                        name.hasPrefix("scavengerSearchItem:") {
+                // Surfaces, camera, effects and moving decorative figures are
+                // not static ground barriers in the existing Walk behavior.
+                if name == "ground" || name == "moatGround" { foundGround = true }
+                continue
+            } else {
+                // New or unnamed root geometry is not silently certified.
+                blockers.insert("Unclassified outdoor root: \(name.isEmpty ? "<unnamed>" : name)")
             }
+        }
+        if !foundGround {
+            blockers.insert("Rendered outdoor ground surfaces are missing from the scene projection")
+        }
+        if !foundPondGroup {
+            blockers.insert("Pond and its ground opening are missing from the scene projection")
+        }
+        if !foundMoat {
+            blockers.insert("Castle moat water is missing from the scene projection")
+        }
+        if !foundDrawbridge {
+            blockers.insert("Drawbridge geometry and its passage are missing from the scene projection")
         }
         self.obstacles = collectedObstacles
         self.overhead = collectedOverhead
@@ -458,36 +529,183 @@ struct WalkCollision {
         self.bridgeHingeZ = collectedBridgeHingeZ
         self.castleObstacles = collectedCastleObstacles
         self.castleDoorPassage = collectedCastleDoorPassage
+        self.placementOnlyObstacles = collectedPlacementOnly
+        self.sceneBlockers = blockers
+        self.invalidGeometry = badGeometry
+        self.movementMap = makeMovementMap(bridgePassable: bridgeOpen)
+        if !bridgeOpen { self.bridgeEscapeMap = makeMovementMap(bridgePassable: true) }
     }
 
     func allows(x: CGFloat, z: CGFloat, fromX: CGFloat? = nil, fromZ: CGFloat? = nil) -> Bool {
-        guard !obstacles.contains(where: { $0.contains(x: x, z: z, margin: radius) }) else { return false }
-        let isCastleDoor = castleDoorPassage?.contains(x: x, z: z, margin: 0) == true
-        if !isCastleDoor && castleObstacles.contains(where: { $0.contains(x: x, z: z, margin: radius) }) {
-            return false
+        let startX = fromX ?? x, startZ = fromZ ?? z
+        // Retain the existing escape for someone already on a closing deck.
+        // Spawn and placement checks never use this exceptional map.
+        let escaping = fromX != nil && fromZ != nil && !bridgeOpen &&
+            bridgePassage?.contains(x: startX, z: startZ, margin: 0) == true &&
+            bridgeHingeZ.map { startZ >= $0 - 0.001 } == true
+        let map = escaping ? bridgeEscapeMap : movementMap
+        return map?.allowsSegment(fromX: Double(startX), fromY: Double(startZ),
+                                  toX: Double(x), toY: Double(z)) == true
+    }
+
+    /// Returns only a validated map; callers cannot accidentally install the
+    /// partial collision projection as a proof of hunt placement.
+    func placementMap(snapshot: WorldSnapshot) -> Result<OutdoorWalkMap, OutdoorWalkPlacementError> {
+        switch placementProjection(snapshot: snapshot) {
+        case .failure(let error): return .failure(error)
+        case .success(let projection):
+            // Explicitly incomplete until behavioral verification is possible.
+            return projection.map.validatingPlacementInputs(
+                validSpawnPositions: projection.diagnostics.possibleStarts,
+                geometryCompleteness: .incomplete, spawnCompleteness: .complete)
         }
-        let isOnBridgePath = bridgePassage?.contains(x: x, z: z, margin: 0) == true
-        // Small tolerance: the hinge z comes from a Float scene position.
-        if isOnBridgePath, !bridgeOpen, let hingeZ = bridgeHingeZ.map({ $0 - 0.001 }), z >= hingeZ {
-            // Not fully open: nobody may step onto the deck zone, from the bank
-            // or from the hilltop. A visitor already on the deck when it began
-            // closing may move anywhere on the passage, so they are never trapped.
-            let wasOnDeck = bridgePassage?.contains(x: fromX ?? .nan, z: fromZ ?? .nan, margin: 0) == true &&
-                (fromZ ?? -.infinity) >= hingeZ
-            if !wasOnDeck { return false }
+    }
+
+    func placementDiagnostics(snapshot: WorldSnapshot) -> Result<PlacementDiagnostics, OutdoorWalkPlacementError> {
+        placementProjection(snapshot: snapshot).map(\.diagnostics)
+    }
+
+    func placementProjection(snapshot: WorldSnapshot)
+        -> Result<(map: OutdoorWalkMap, diagnostics: PlacementDiagnostics), OutdoorWalkPlacementError> {
+        // Spawn reachability must not depend on the bridge's current state.
+        guard let movementMap = makeMovementMap(bridgePassable: false) else {
+            return .failure(.geometryIncomplete)
         }
-        if water.contains(where: { $0.contains(x: x, z: z, margin: radius) }) {
-            // Off the passage the moat is never walkable; the hilltop part of
-            // the passage is walkable in every bridge state.
-            return isOnBridgePath
+        let roads = snapshot.squareCells + snapshot.roads
+        let anchors = roads + snapshot.houses.map(\.position) + snapshot.buildings.map(\.position) +
+            snapshot.gatherables.map(\.position) + [snapshot.castle.position]
+        guard anchors.allSatisfy({ Int(exactly: Double($0.x)) == $0.x &&
+                                   Int(exactly: Double($0.y)) == $0.y }),
+              let minX = anchors.map(\.x).min(), let maxX = anchors.map(\.x).max(),
+              let minY = anchors.map(\.y).min(), let maxY = anchors.map(\.y).max() else {
+            return .failure(.searchAreaTooLarge)
         }
-        return true
+        var projectedPlacementObstacles: [OutdoorWalkRectangle] = []
+        for rect in placementOnlyObstacles {
+            guard let projected = OutdoorWalkRectangle(minX: Double(rect.minX - radius),
+                                                        maxX: Double(rect.maxX + radius),
+                                                        minY: Double(rect.minZ - radius),
+                                                        maxY: Double(rect.maxZ + radius)) else {
+                return .failure(.geometryIncomplete)
+            }
+            projectedPlacementObstacles.append(projected)
+        }
+        // Use the physical bounds of the collision geometry as well as the
+        // village grid and all starts. The half cell is the actual road tile
+        // edge, not a hunt placement radius.
+        // Include a walkable border around the projected village so routes can
+        // go around obstacles at its edge. This finite grid defines the spawn
+        // algorithm, not a claim that the unbounded terrain ends here.
+        let allObstacles = movementMap.obstacles + projectedPlacementObstacles
+        var lowerX = min(Double(minX), allObstacles.map(\.minX).min() ?? .infinity) - 2
+        var upperX = max(Double(maxX), allObstacles.map(\.maxX).max() ?? -.infinity) + 2
+        var lowerY = min(Double(minY), allObstacles.map(\.minY).min() ?? .infinity) - 2
+        var upperY = max(Double(maxY), allObstacles.map(\.maxY).max() ?? -.infinity) + 2
+        func cellCount() -> Int? {
+            guard let gridMinX = Int(exactly: lowerX.rounded(.up)),
+                  let gridMaxX = Int(exactly: upperX.rounded(.down)),
+                  let gridMinY = Int(exactly: lowerY.rounded(.up)),
+                  let gridMaxY = Int(exactly: upperY.rounded(.down)) else { return nil }
+            let (widthDelta, wo) = gridMaxX.subtractingReportingOverflow(gridMinX)
+            let (heightDelta, ho) = gridMaxY.subtractingReportingOverflow(gridMinY)
+            let (width, wa) = widthDelta.addingReportingOverflow(1)
+            let (height, ha) = heightDelta.addingReportingOverflow(1)
+            let (count, co) = width.multipliedReportingOverflow(by: height)
+            guard !wo, !ho, !wa, !ha, !co, width > 0, height > 0,
+                  count <= Self.maximumProjectionCells else { return nil }
+            return count
+        }
+        var clipped = false
+        if cellCount() == nil {
+            guard let square = snapshot.squareCells.first else { return .failure(.spawnSetIncomplete) }
+            let halfSpan = (sqrt(Double(Self.maximumProjectionCells)).rounded(.down) - 2) / 2
+            lowerX = max(lowerX, Double(square.x) - halfSpan)
+            upperX = min(upperX, Double(square.x) + halfSpan)
+            lowerY = max(lowerY, Double(square.y) - halfSpan)
+            upperY = min(upperY, Double(square.y) + halfSpan)
+            clipped = true
+        }
+        guard let count = cellCount(),
+              let bounds = OutdoorWalkRectangle(minX: lowerX, maxX: upperX, minY: lowerY, maxY: upperY)
+        else { return .failure(.searchAreaTooLarge) }
+        guard let spawnMap = OutdoorWalkMap(bounds: bounds, obstacles: movementMap.obstacles, visitorRadius: 0),
+              let map = OutdoorWalkMap(bounds: bounds, obstacles: movementMap.obstacles, visitorRadius: 0,
+                                       placementObstacles: projectedPlacementObstacles) else {
+            return .failure(.geometryIncomplete)
+        }
+        guard let seed = snapshot.squareCells.first(where: {
+            spawnMap.allowsSegment(fromX: Double($0.x), fromY: Double($0.y),
+                                   toX: Double($0.x), toY: Double($0.y))
+        }) else { return .failure(.spawnSetIncomplete) }
+        // Spawn selection and placement proof use the same grid traversal.
+        let starts: [GridPoint]
+        switch spawnMap.gridComponent(from: seed, maximumVisitedCells: Self.maximumProjectionCells) {
+        case .success(let component): starts = component
+        case .failure(let error): return .failure(error)
+        }
+        var blockers = sceneBlockers
+        if clipped { blockers.insert("Outdoor projection limited to a bounded area around the village square") }
+        let diagnostics = PlacementDiagnostics(possibleStarts: starts, bounds: bounds,
+                                               candidateCellCount: count, blockers: blockers.sorted())
+        return .success((map, diagnostics))
+    }
+
+    private func makeMovementMap(bridgePassable: Bool) -> OutdoorWalkMap? {
+        guard !invalidGeometry else { return nil }
+        // Rectangles are already expanded into visitor-centre space. This
+        // permits the existing narrow castle/bridge passage to be carved after
+        // expansion; a second radius expansion would close it.
+        let limit = 1.0e12
+        guard let bounds = OutdoorWalkRectangle(minX: -limit, maxX: limit,
+                                                minY: -limit, maxY: limit) else { return nil }
+        var result: [OutdoorWalkRectangle] = []
+        func expanded(_ rect: Rect) -> Rect {
+            Rect(minX: rect.minX - radius, maxX: rect.maxX + radius,
+                 minZ: rect.minZ - radius, maxZ: rect.maxZ + radius)
+        }
+        func append(_ rect: Rect) -> Bool {
+            guard let value = OutdoorWalkRectangle(minX: Double(rect.minX), maxX: Double(rect.maxX),
+                                                   minY: Double(rect.minZ), maxY: Double(rect.maxZ)) else {
+                return false
+            }
+            result.append(value)
+            return true
+        }
+        // Closed rectangles touch at the edge; retaining that edge as blocked
+        // is conservative and avoids a crack in the obstruction.
+        func append(_ rect: Rect, except passage: Rect?) -> Bool {
+            guard let passage,
+                  passage.maxX > rect.minX, passage.minX < rect.maxX,
+                  passage.maxZ > rect.minZ, passage.minZ < rect.maxZ else { return append(rect) }
+            let left = max(rect.minX, passage.minX), right = min(rect.maxX, passage.maxX)
+            let bottom = max(rect.minZ, passage.minZ), top = min(rect.maxZ, passage.maxZ)
+            var pieces: [Rect] = []
+            if rect.minX < left { pieces.append(Rect(minX: rect.minX, maxX: left, minZ: rect.minZ, maxZ: rect.maxZ)) }
+            if right < rect.maxX { pieces.append(Rect(minX: right, maxX: rect.maxX, minZ: rect.minZ, maxZ: rect.maxZ)) }
+            if rect.minZ < bottom { pieces.append(Rect(minX: left, maxX: right, minZ: rect.minZ, maxZ: bottom)) }
+            if top < rect.maxZ { pieces.append(Rect(minX: left, maxX: right, minZ: top, maxZ: rect.maxZ)) }
+            return pieces.allSatisfy { append($0) }
+        }
+        guard obstacles.allSatisfy({ append(expanded($0)) }),
+              castleObstacles.allSatisfy({ append(expanded($0), except: castleDoorPassage) }) else { return nil }
+        // Pond bounding rectangles conservatively enclose the elliptical water.
+        // Only the moat, not the pond, has a bridge passage.
+        for item in water {
+            let passage = item.isMoat ? bridgePassage : nil
+            guard append(expanded(item.rect), except: passage) else { return nil }
+        }
+        if !bridgePassable, let passage = bridgePassage, let hinge = bridgeHingeZ {
+            let deck = Rect(minX: passage.minX, maxX: passage.maxX,
+                            minZ: hinge - 0.001, maxZ: passage.maxZ)
+            guard append(deck) else { return nil }
+        }
+        return OutdoorWalkMap(bounds: bounds, obstacles: result, visitorRadius: 0)
     }
 
     /// Conservative swept head clearance for the entire jump, including the
     /// horizontal footprint of the visitor. Movement remains ground-blocked.
-    func allowsJump(x: CGFloat, z: CGFloat) -> Bool {
-        allows(x: x, z: z) &&
+    func allowsJump(x: CGFloat, z: CGFloat, fromX: CGFloat? = nil, fromZ: CGFloat? = nil) -> Bool {
+        allows(x: x, z: z, fromX: fromX, fromZ: fromZ) &&
             !overhead.contains { $0.contains(x: x, z: z, margin: 0.12) }
     }
 

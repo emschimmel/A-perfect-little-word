@@ -1,3 +1,5 @@
+import Foundation
+
 /// Reasons a D-494 player-requested cat could not be added.
 public enum AddCatError: Error, Equatable, Sendable {
     case gameOver
@@ -11,6 +13,9 @@ public enum AddCatError: Error, Equatable, Sendable {
 /// Advances the clock, work and meal subset of the D-397 event order.
 public final class GameEngine {
     public internal(set) var world: World
+    // Transient only; never included in World or a saved game.
+    var outdoorWalkPlacementMap: (map: OutdoorWalkMap, worldState: Data)?
+    var scavengerPlacementProof: ScavengerPlacementProof?
     var visitorActionRunning = false
     var stagingFarmInterruption = false
     var stagingDivineCraftInterruption = false
@@ -170,6 +175,9 @@ public final class GameEngine {
         while remaining > 0 && !world.gameOver && world.failure == nil {
             world.minute += 1
             remaining -= 1
+            if world.minute == Balance.sunriseMinute {
+                resolveScavengerHuntSunrise()
+            }
             advanceVisitorCraftingMinute()
             advanceCastleBridge()
             collectingZeroFractionArrivals = true
@@ -186,6 +194,7 @@ public final class GameEngine {
                 break
             }
             advanceDivineConstructionMinute()
+            advanceOrdinaryBuilderExperience()
             recordSchoolLessonMinute()
             advanceDivineSchoolOrders()
             collectingZeroFractionArrivals = false

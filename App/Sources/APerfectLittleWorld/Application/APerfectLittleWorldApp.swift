@@ -138,6 +138,12 @@ private enum GameStoreRoot {
     @Published var id: UUID?
 }
 
+private struct HuntRewardPresentation {
+    let questID: ID
+    let kind: VisitorItemKind
+    let quantity: Int
+}
+
 struct ContentView: View {
     @ObservedObject var controller: EngineController
     @Binding var confirmNewGame: Bool
@@ -177,10 +183,30 @@ struct ContentView: View {
     @State private var walkSchoolBellID: UUID?
     @State private var showSettings = false
     @State private var showGames = false
+    @State private var showScavengerHunt = false
+    @State private var searchReward: HuntRewardPresentation?
+    @State private var searchRewardToken = UUID()
     @State private var confirmation: InWindowConfirmation?
     @State private var bridgeNotice: String?
 
     private var snapshot: WorldSnapshot { controller.snapshot }
+    private func presentNextHuntReward() {
+        guard searchReward == nil, controller.persistenceError == nil,
+              let pending = snapshot.scavengerHuntPendingRewards.first else { return }
+        let reward = HuntRewardPresentation(questID: pending.questID, kind: pending.kind, quantity: pending.quantity)
+        let generation = controller.gameGeneration
+        searchReward = reward
+        let token = UUID()
+        searchRewardToken = token
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+            guard searchRewardToken == token, generation == controller.gameGeneration else { return }
+            searchReward = nil
+            if controller.settleHuntReward(questID: reward.questID, expectedGeneration: generation) {
+                presentNextHuntReward()
+            }
+        }
+    }
+
     private var telephoneBoothPositions: [TelephoneBoothPosition] {
         telephoneBoothLayout.positions(in: snapshot, generation: controller.gameGeneration)
     }
@@ -315,6 +341,22 @@ struct ContentView: View {
         }
         .padding(20)
         .frame(minWidth: 700, minHeight: 480)
+        .overlay {
+            if let reward = searchReward {
+                VStack(spacing: 8) {
+                    Text(preferences.text("hunt.reward.message")).font(.headline)
+                    HStack {
+                        Image(systemName: WalkScavengerItemIcon.symbol(reward.kind))
+                        Text(AppLocalization.format("hunt.reward.amount", language: preferences.language,
+                            reward.quantity, WalkCommerceText.item(reward.kind, language: preferences.language)))
+                    }
+                }
+                .padding(18)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                .allowsHitTesting(false)
+            }
+        }
         .environment(\.confirmationPresenter, { confirmation = $0 })
         .task {
             controller.startClock()
@@ -328,6 +370,13 @@ struct ContentView: View {
             if !controller.isMock && controller.activeGameID == nil {
                 controller.beginGameSelection(); showGames = true; controller.refreshGames()
             }
+            presentNextHuntReward()
+        }
+        .onChange(of: snapshot.scavengerHuntPendingRewards) { _, _ in
+            presentNextHuntReward()
+        }
+        .onChange(of: controller.persistenceError) { _, error in
+            if error == nil { presentNextHuntReward() }
         }
         .onChange(of: selection) { _, value in
             if value == "__castle__" { showCastle = true; selection = nil }
@@ -371,6 +420,10 @@ struct ContentView: View {
             walkInteractionID = nil
             walkGathering.id = nil
             walkSchoolBellID = nil
+            showScavengerHunt = false
+            searchReward = nil
+            searchRewardToken = UUID()
+            presentNextHuntReward()
             stopFollowing()
             mapZoom = MapSceneView.initialZoom
             mapRotation = 0
@@ -390,7 +443,10 @@ struct ContentView: View {
             if value != .map { exitWalk() }
         }
         .onChange(of: walk.isActive) { _, active in
-            if !active { finishWalkMode() }
+            if !active {
+                showScavengerHunt = false
+                finishWalkMode()
+            }
         }
         .onChange(of: snapshot.isGameOver) { _, isGameOver in
             if isGameOver { exitWalk() }
@@ -504,6 +560,37 @@ struct ContentView: View {
                                                          "The stale gathering action could not be saved."))
                              }
                          },
+                         reportOutdoorPlacement: { projection in
+                             controller.reportOutdoorPlacement(projection, expectedGeneration: mapGeneration)
+                         },
+                         onWalkSearchItem: { id in
+                             guard mapGeneration == controller.gameGeneration, walk.isActive,
+                                   walk.castleRoom == nil, walk.marketID == nil, walk.buildingID == nil,
+                                   !hasPopup, !confirmNewGame, !walkInteractionActive,
+                                   !walkSchoolBellActive, walkGathering.id == nil else { return }
+                             guard let (_, saved) = controller.completeWalkSearchItem(
+                                 id: id, expectedGeneration: mapGeneration) else {
+                                 walk.showNotice(preferences.text("hunt.generationUnavailable"))
+                                 return
+                             }
+                             if !saved {
+                                 walk.showNotice(WalkCommerceText.message(.saveFailed, language: preferences.language))
+                             }
+                         },
+                         onWalkAnimalInteraction: { id in
+                             guard mapGeneration == controller.gameGeneration, walk.isActive,
+                                   walk.castleRoom == nil, walk.marketID == nil, walk.buildingID == nil else { return }
+                             switch controller.completeWalkAnimal(animalID: id, expectedGeneration: mapGeneration) {
+                             case .success(nil): break
+                             case .success(let result?):
+                                 let (_, saved) = result
+                                 if !saved {
+                                     walk.showNotice(WalkCommerceText.message(.saveFailed, language: preferences.language))
+                                 }
+                             case .failure:
+                                 walk.showNotice(preferences.text("hunt.generationUnavailable"))
+                             }
+                         },
                          interiorVisible: walk.castleRoom != nil || walk.marketID != nil || walk.buildingID != nil,
                          telephoneBoothPositions: telephoneBoothPositions,
                          telephoneResidentID: telephoneCall?.activeResidentID(
@@ -595,6 +682,21 @@ struct ContentView: View {
                                          },
                                          beginInteraction: { beginWalkInteraction(buildingID: buildingID) },
                                          beginSchoolBell: beginWalkSchoolBell,
+                                         onFarmAnimal: { id, type, index in
+                                             guard walkGeneration == controller.gameGeneration, walk.isActive,
+                                                   walk.buildingID == id else { return }
+                                             switch controller.completeWalkFarmAnimal(buildingID: id, farmType: type,
+                                                                                      index: index, expectedGeneration: walkGeneration) {
+                                             case .success(nil): break
+                                             case .success(let result?):
+                                                 let (_, saved) = result
+                                                 if !saved {
+                                                     walk.showNotice(WalkCommerceText.message(.saveFailed, language: preferences.language))
+                                                 }
+                                             case .failure:
+                                                 walk.showNotice(preferences.text("hunt.generationUnavailable"))
+                                             }
+                                         },
                                          visitorInventory: controller.visitorInventory,
                                          craftingAvailable: controller.visitorCraftingAvailable,
                                          startCrafting: { id, product in
@@ -624,12 +726,35 @@ struct ContentView: View {
                         .id("\(controller.gameGeneration)-\(buildingID)")
                 }
                 if walk.isActive {
-                    WalkBackpackButton(controller: controller, restoreInputFocus: {
-                        walk.requestInputFocus()
-                    })
-                        .disabled(walkInteractionActive || walkSchoolBellActive)
-                        .padding(10)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    VStack(alignment: .trailing, spacing: 8) {
+                        if snapshot.scavengerHuntEnabled {
+                            if showScavengerHunt {
+                                WalkScavengerHuntPanel(
+                                    hunt: snapshot.scavengerHunt,
+                                    workers: snapshot.workers,
+                                    animals: snapshot.animals,
+                                    coops: snapshot.coops,
+                                    buildings: snapshot.buildings,
+                                    onClose: {
+                                        showScavengerHunt = false
+                                        walk.requestInputFocus()
+                                    })
+                            }
+                            WalkScavengerHuntButton(
+                                openQuestCount: snapshot.scavengerHunt?.quests.filter { !$0.isCompleted }.count ?? 0,
+                                action: {
+                                    showScavengerHunt.toggle()
+                                    if !showScavengerHunt { walk.requestInputFocus() }
+                                })
+                        }
+                        WalkBackpackButton(controller: controller, restoreInputFocus: {
+                            walk.requestInputFocus()
+                        })
+                    }
+                    .frame(width: 220, alignment: .trailing)
+                    .disabled(walkInteractionActive || walkSchoolBellActive)
+                    .padding(10)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                 }
             }
         }
@@ -847,6 +972,17 @@ struct ContentView: View {
                                       isCurrent: isCurrent, release: {
             DispatchQueue.main.async {
                 if walkSchoolBellID == sessionID { walkSchoolBellID = nil }
+            }
+        }, onRung: {
+            switch controller.completeWalkSchoolBell(schoolID: schoolID, expectedGeneration: generation) {
+            case .success(nil): break
+            case .success(let result?):
+                let (_, saved) = result
+                if !saved {
+                    walk.showNotice(WalkCommerceText.message(.saveFailed, language: preferences.language))
+                }
+            case .failure:
+                walk.showNotice(preferences.text("hunt.generationUnavailable"))
             }
         })
     }
@@ -1461,8 +1597,9 @@ struct ContentView: View {
                     else { return nil }
                     return id
                 }
-                return controller.visitorGive(itemIDs: itemIDs, residentID: id,
-                                              expectedGeneration: generation, currentResidentID: activeResident)
+                let result = controller.visitorGive(itemIDs: itemIDs, residentID: id,
+                                                    expectedGeneration: generation, currentResidentID: activeResident)
+                return result
             },
             begin: { id in
                 let valid = {
@@ -1490,6 +1627,20 @@ struct ContentView: View {
                 guard !controller.snapshot.isGameOver, controller.failure == nil,
                       controller.persistenceError == nil else {
                     return .init(clockResumed: false, order: .unavailable)
+                }
+                if walk.isActive, walk.buildingID == nil, walk.marketID == nil, walk.castleRoom == nil,
+                   let telephone,
+                   telephone.canCall(id, in: controller.snapshot, generation: generation) {
+                    switch controller.completeWalkCall(residentID: id, expectedGeneration: generation) {
+                    case .success(nil): break
+                    case .success(let result?):
+                        let (_, saved) = result
+                        if !saved {
+                            walk.showNotice(WalkCommerceText.message(.saveFailed, language: preferences.language))
+                        }
+                    case .failure:
+                        walk.showNotice(preferences.text("hunt.generationUnavailable"))
+                    }
                 }
                 if controller.snapshot.isPaused { controller.togglePause() }
                 let resumed = !controller.snapshot.isPaused
@@ -1614,6 +1765,7 @@ struct ContentView: View {
         case .invalidReservation: text("De gereserveerde grondstoffen voor het ambacht kloppen niet.")
         case .staleOption: text("walk.work.staleOption")
         case .invalidOption: text("walk.work.instructionUnavailable")
+        case .scavengerRewardUnavailable: text("visitorOrder.scavengerRewardUnavailable")
         }
     }
 
@@ -1859,6 +2011,22 @@ struct SettingsSheet: View {
                         .labelsHidden()
                         .help(preferences.text("Speel korte geluidseffecten af bij de schoolbel en dierinteracties."))
                 }
+                GridRow {
+                    Text(preferences.text("hunt.setting.title"))
+                    Toggle(preferences.text("hunt.setting.title"), isOn: Binding(
+                        get: { controller.snapshot.scavengerHuntEnabled },
+                        set: { _ = controller.setScavengerHuntEnabled($0) }
+                    ))
+                    .labelsHidden()
+                    .disabled(!controller.canEditScavengerHunt)
+                }
+                GridRow {
+                    Text(preferences.text(
+                        controller.canEditScavengerHunt ? "hunt.setting.description" : "hunt.setting.blocked"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .gridCellColumns(2)
+                }
             }
         }
     }
@@ -1895,7 +2063,7 @@ struct SettingsSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Text(preferences.text(Section.player.title)).font(.headline)
-                WalkVisitorSettings()
+                WalkVisitorSettings(visitorSkills: controller.snapshot.visitorSkills)
                 LocalDialogueSettingsView()
             }
             .frame(maxWidth: .infinity, alignment: .leading)

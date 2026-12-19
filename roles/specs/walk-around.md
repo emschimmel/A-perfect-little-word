@@ -23,9 +23,12 @@ tracked in `../shared/v1-build-plan.md`.
 
 ## Movement and interiors
 
-- When starting Walk mode, place the visitor at a safe position near the
-  centre of the currently visible map area, not the centre of the entire map.
-  An active saved action still resumes at its saved context (D-574).
+- When starting Walk mode, place the visitor at the nearest safe position to
+  the centre of the currently visible map area, not the centre of the entire
+  map. Outdoor spawn positions are restricted to the stable component reachable
+  from the village square with the drawbridge closed; if the viewport is over a
+  disconnected area, choose the nearest valid position in that component
+  (D-640). An active saved action still resumes at its saved context (D-574).
 - Outdoor movement is free of resident routes, at the resident walking speed
   under D-595;
   buildings and water block movement (D-517). The visitor may move and enter
@@ -48,18 +51,23 @@ tracked in `../shared/v1-build-plan.md`.
 - Selecting a real tree, iron deposit, stone or plant starts the corresponding
   15-second interaction. Completion removes that exact object and gives 10
   matching resources or food; a resident collecting it first makes the
-  interaction unavailable. Cancellation before completion gives nothing.
+  interaction unavailable. Award the visitor 1 XP per resource unit to the
+  matching gathering skill (D-632). Cancellation before completion gives
+  nothing.
   Visitors do not find gathering chests (D-538/D-540/D-542).
 - The gathering timer uses real time, including while the simulation is paused
   (D-573).
 - At a wood, stone or iron workbench, the visitor selects an eligible product;
-  the existing formula applies at skill 1, using the workbench and castle levels
-  recorded when the action starts. Starting requires 10 matching input units
-  in the backpack. Each 660 in-game work minutes consumes 10 matching input
-  units; if fewer than 10 remain at a batch boundary, crafting stops and
-  settles any partial work already accrued. Stop, leaving the building or
-  leaving Walk mode processes work completed so far, rounding input and output
-  down (D-539–D-543/D-577/D-578).
+  the existing formula applies using the visitor's relevant crafting skill
+  level and the workbench and castle levels recorded when the action starts.
+  Freeze that skill level for the whole continuous action: XP level-ups earned
+  during it affect only a later action (D-633). Award XP equal to the recipe's
+  minimum required skill level per produced item (D-631/D-632). Starting
+  requires 10 matching input units in the backpack. Each 660 in-game work
+  minutes consumes 10 matching input units; if fewer than 10 remain at a batch
+  boundary, crafting stops and settles any partial work already accrued. Stop,
+  leaving the building or leaving Walk mode processes work completed so far,
+  rounding input and output down (D-539–D-543/D-577/D-578).
 - Directly controlled visitor actions have no 18:00 work deadline. Crafting
   still waits while the simulation clock is paused and continues without a
   fixed end time until Stop or leaving the building/Walk mode (D-541/D-571).
@@ -157,8 +165,8 @@ tracked in `../shared/v1-build-plan.md`.
 - A teacher or pupil waits for an assigned counterpart who is still travelling
   to the school (D-613).
 - For an order to study, the player selects the skill to be learned (D-605).
-- A partial lesson earns its normal learning progress in proportion to actual
-  lesson time, rounded down to whole progress units (D-606).
+- A partial lesson earns its normal D-632 XP award in proportion to actual
+  lesson time; D-632 supersedes D-606's rounding to whole progress units.
 - Actual partial attendance counts as one school day per calendar day;
   travelling or waiting without a lesson does not count (D-615).
 - A teacher who actually teaches a partial lesson receives the full daily food

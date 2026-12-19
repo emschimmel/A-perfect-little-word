@@ -562,10 +562,15 @@ extension GameEngine {
             }
             recordFarmSettlementWork(i, job: job, qualifies: true)
             world.people[i].job?.divineConstruction = order
+            awardResidentXP(i, skill: .buildingEfficiency,
+                amount: Balance.residentFullDayXP / Double(Balance.residentWorkdayMinutes),
+                workplaceID: building.id)
             // D-601 ends every order as soon as the project has enough
             // credited work. The normal end-of-day settlement still opens
             // the building on the next day (D-284).
-            if units >= required {
+            if (world.constructionProject?.building.id == building.id
+                ? (world.constructionProject?.workUnits ?? units)
+                : (world.firstMarketProject?.workUnits ?? units)) >= required {
                 finishDivineOrdersForCompletedConstruction(projectID: building.id)
                 continue
             }

@@ -82,6 +82,10 @@ extension GameEngine {
                 world.people[i].carriedResource = .luxury
                 world.people[i].carriedAmount = amount
                 recordDailyProduction(for: i, resource: .luxury, amount: newOutput)
+                if let xpPerItem = job.craftXPPerItem {
+                    awardResidentXP(i, skill: job.kind.skill,
+                        amount: Double(newOutput) * Double(xpPerItem), workplaceID: job.buildingID)
+                }
             }
             world.people[i].workedToday = true
             recordFarmSettlementWork(i, job: job, qualifies: true)

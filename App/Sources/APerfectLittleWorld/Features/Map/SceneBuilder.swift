@@ -18,6 +18,23 @@ struct SceneBuilder {
 
     func build() -> SCNScene {
         let root = scene.rootNode
+        // Search objects are snapshot-owned, not newly generated scenery.
+        for item in snapshot.scavengerHunt?.searchItems ?? [] where !item.isCollected && item.buildingID == nil {
+            guard let position = item.position else { continue }
+            let marker = SCNNode()
+            marker.name = "scavengerSearchItem:\(item.id)"
+            marker.position = SCNVector3(CGFloat(position.x), 0, CGFloat(position.y))
+            root.addChildNode(marker)
+            if let presentation = ScavengerSearchPresentationCatalog(rawValue: item.kindKey) {
+                presentation.addGeometry(to: marker)
+            } else {
+                // Preserve visibility of any previously saved unknown kind.
+                let markerGeometry = SCNNode(geometry: SCNSphere(radius: 0.18))
+                markerGeometry.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f8c64b")
+                markerGeometry.position.y = 0.23
+                marker.addChildNode(markerGeometry)
+            }
+        }
         let cells = snapshot.roads + snapshot.houses.map(\.position) + snapshot.buildings.map(\.position) +
             snapshot.gatherables.map(\.position) + [snapshot.castle.position]
         let xs = cells.map(\.x), zs = cells.map(\.y)

@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import GameCore
 import Persistence
 
 /// A visitor colour is either a named preset (kept for saves written before the colour
@@ -141,6 +142,7 @@ extension Preferences.VisitorSkin {
 /// saved immediately through `Preferences` (name like renaming a building, no save button).
 struct WalkVisitorSettings: View {
     @EnvironmentObject private var preferences: Preferences
+    let visitorSkills: [GameCore.VisitorSkillView]
 
     private func text(_ key: String) -> String {
         AppLocalization.string(key, language: preferences.language)
@@ -152,6 +154,18 @@ struct WalkVisitorSettings: View {
             HStack(alignment: .top, spacing: 24) {
                 controls.frame(maxWidth: .infinity, alignment: .leading)
                 preview
+            }
+            if !visitorSkills.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(text("Vaardigheden")).font(.subheadline.weight(.semibold))
+                    LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading),
+                                        GridItem(.flexible(), alignment: .leading)],
+                              alignment: .leading, spacing: 8) {
+                        ForEach(visitorSkills) { skill in
+                            visitorSkillRow(skill)
+                        }
+                    }
+                }
             }
             if let error = preferences.visitorProfileSaveError {
                 Text(error).font(.caption).foregroundStyle(.red)
@@ -227,6 +241,36 @@ struct WalkVisitorSettings: View {
         Binding(get: { Color(nsColor: Palette.color(get())) }, set: { color in
             if let hex = VisitorColorHex.hex(from: color) { set(hex) }
         })
+    }
+
+    private func visitorSkillRow(_ skill: GameCore.VisitorSkillView) -> some View {
+        let isCapped = skill.nextLevelXP == nil
+        let nextLevelXP = max(1, skill.nextLevelXP ?? skill.currentXP)
+        let progress = SkillProgressPresentation.fraction(
+            currentXP: Double(skill.currentXP),
+            nextLevelXP: skill.nextLevelXP
+        )
+        return VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 5) {
+                Text(text(skill.skill.rawValue))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                Spacer(minLength: 2)
+                Text("\(text("Level")) \(skill.level)")
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+            .font(.caption)
+            ProgressView(value: progress)
+                .controlSize(.small)
+            if !isCapped {
+                Text("\(skill.currentXP) / \(nextLevelXP) XP")
+                    .font(.caption2)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private var preview: some View {

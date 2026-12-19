@@ -73,6 +73,9 @@ struct MapScene: NSViewRepresentable {
     var onGatheringUnavailable: () -> Void
     var onGatheringWalkedAway: () -> Void = {}
     var cancelStaleGathering: () -> Void
+    var reportOutdoorPlacement: (Result<(map: OutdoorWalkMap, diagnostics: WalkCollision.PlacementDiagnostics), OutdoorWalkPlacementError>) -> Void
+    var onWalkSearchItem: (ID) -> Void
+    var onWalkAnimalInteraction: (ID) -> Void
     var interiorVisible: Bool
     var telephoneBoothPositions: [TelephoneBoothPosition]? = nil
     var telephoneResidentID: ID? = nil
@@ -102,6 +105,9 @@ struct MapScene: NSViewRepresentable {
         view.onGatheringUnavailable = onGatheringUnavailable
         view.onGatheringWalkedAway = onGatheringWalkedAway
         view.cancelStaleGathering = cancelStaleGathering
+        view.reportOutdoorPlacement = reportOutdoorPlacement
+        view.onWalkSearchItem = onWalkSearchItem
+        view.onWalkAnimalInteraction = onWalkAnimalInteraction
         view.isHidden = interiorVisible
         view.walkAppearance = walkAppearance
         view.setWalkInputEnabled(walkInteractionAllowed)
@@ -138,6 +144,9 @@ struct MapScene: NSViewRepresentable {
         view.onGatheringUnavailable = onGatheringUnavailable
         view.onGatheringWalkedAway = onGatheringWalkedAway
         view.cancelStaleGathering = cancelStaleGathering
+        view.reportOutdoorPlacement = reportOutdoorPlacement
+        view.onWalkSearchItem = onWalkSearchItem
+        view.onWalkAnimalInteraction = onWalkAnimalInteraction
         if interiorVisible != view.isHidden { view.invalidatePendingMotion() }
         if interiorVisible { view.isPlaying = false }
         view.isHidden = interiorVisible
@@ -198,6 +207,9 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     var onGatheringUnavailable: (() -> Void)?
     var onGatheringWalkedAway: (() -> Void)?
     var cancelStaleGathering: (() -> Void)?
+    var reportOutdoorPlacement: ((Result<(map: OutdoorWalkMap, diagnostics: WalkCollision.PlacementDiagnostics), OutdoorWalkPlacementError>) -> Void)?
+    var onWalkSearchItem: ((ID) -> Void)?
+    var onWalkAnimalInteraction: ((ID) -> Void)?
     var walkAppearance = WalkInteractionAppearance(skin: Palette.color("#c98e65"),
                                                    clothes: Palette.color("#66819e"))
     private var releaseInteraction: (() -> Void)?
@@ -322,6 +334,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     private var savedNear: CGFloat = 1
     private let heldKeys = WalkHeldKeys()
     private var walkCollision: WalkCollision?
+    private var outdoorStarts: [GridPoint] = []
     private var walkJumpVersion = 0
     private var walkJumpStart: TimeInterval?
     private var walkJumpTimer: Timer?
@@ -544,8 +557,14 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             pointOfView = camera
             newScene.rootNode.addChildNode(weatherTraces.node)
         }
+        if let root = scene?.rootNode {
+            let collision = WalkCollision(root: root, bridgeOpen: snapshot.castle.bridge == .open)
+            let projection = collision.placementProjection(snapshot: snapshot)
+            outdoorStarts = (try? projection.get().diagnostics.possibleStarts) ?? []
+            reportOutdoorPlacement?(projection)
+            if walking { walkCollision = collision }
+        }
         if walking {
-            walkCollision = WalkCollision(root: scene!.rootNode, bridgeOpen: snapshot.castle.bridge == .open)
             if walkJumpStart != nil && walkCollision?.allowsJump(x: walkPosition.x, z: walkPosition.z) != true {
                 cancelWalkJump()
             }
@@ -1096,6 +1115,21 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             if let root = scene?.rootNode {
                 var target: SCNNode? = hit.node
                 while let node = target, node !== root {
+                    if let name = node.name, name.hasPrefix("scavengerSearchItem:"),
+                       let id = ID(name.dropFirst("scavengerSearchItem:".count)) {
+                        guard WalkGathering.inReach(hit, root: root, visitor: walkPosition) else {
+                            onGatheringTooFar?()
+                            return
+                        }
+                        onWalkSearchItem?(id)
+                        return
+                    }
+                    target = node.parent
+                }
+            }
+            if let root = scene?.rootNode {
+                var target: SCNNode? = hit.node
+                while let node = target, node !== root {
                     if let name = node.name, name.hasPrefix("walkParkBench:") {
                         let hitPosition = root.convertPosition(hit.worldCoordinates, from: nil)
                         guard hypot(hitPosition.x - walkPosition.x, hitPosition.z - walkPosition.z) <= 0.65,
@@ -1230,6 +1264,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         if let hit = hits.first {
             var node: SCNNode? = hit.node
             while let current = node {
+                if current.name?.hasPrefix("scavengerSearchItem:") == true { return }
                 if current.name?.hasPrefix("bridgeLever:") == true {
                     onOpenBridge?()
                     return
@@ -1248,6 +1283,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         for hit in hits {
             var node: SCNNode? = hit.node
             while let current = node {
+                if current.name?.hasPrefix("scavengerSearchItem:") == true { return }
                 if let name = current.name, name.hasPrefix("animalID:"),
                    let id = ID(name.dropFirst("animalID:".count)),
                    interactionSnapshot?.animals.contains(where: { $0.id == id }) == true {
@@ -1400,19 +1436,14 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             // Walk mode follows the visible (possibly panned) map viewport.
             let target = SCNVector3(camera.position.x - cameraOffset.x, 0,
                                     camera.position.z - cameraOffset.z)
-            let candidates = snapshot.squareCells + snapshot.roads
-            let ordered = candidates.sorted {
-                hypot(CGFloat($0.x) - target.x, CGFloat($0.y) - target.z) <
-                hypot(CGFloat($1.x) - target.x, CGFloat($1.y) - target.z)
+            let nearest = outdoorStarts.min {
+                let a = hypot(CGFloat($0.x) - target.x, CGFloat($0.y) - target.z)
+                let b = hypot(CGFloat($1.x) - target.x, CGFloat($1.y) - target.z)
+                if a != b { return a < b }
+                return $0.y == $1.y ? $0.x < $1.x : $0.y < $1.y
             }
-            // Search nearby ground too when every road centre is occupied.
-            let origin = ordered.first
-            let points = ordered.map { (CGFloat($0.x), CGFloat($0.y)) } +
-                (-10...10).flatMap { x in (-10...10).map { z in
-                    (CGFloat((origin?.x ?? 0) + x), CGFloat((origin?.y ?? 0) + z))
-                }}
-            if let point = points.first(where: { walkCollision?.allows(x: $0.0, z: $0.1) == true }) {
-                walkPosition = SCNVector3(point.0, 0.32, point.1)
+            if let point = nearest {
+                walkPosition = SCNVector3(CGFloat(point.x), 0.32, CGFloat(point.y))
             } else {
                 // No safe placement: remain on the map rather than spawning in an obstacle.
                 walking = false
@@ -1543,7 +1574,8 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                 let clear = walkJumpStart == nil
                     ? walkCollision?.allows(x: point.x, z: point.z,
                                             fromX: walkPosition.x, fromZ: walkPosition.z)
-                    : walkCollision?.allowsJump(x: point.x, z: point.z)
+                    : walkCollision?.allowsJump(x: point.x, z: point.z,
+                                                fromX: walkPosition.x, fromZ: walkPosition.z)
                 guard clear == true else { break }
                 walkPosition.x = point.x
                 walkPosition.z = point.z
@@ -1588,10 +1620,17 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             finishWalkInteraction()
             return
         }
+        let target = walkInteraction.target
         switch walkInteraction.update(snapshot: snapshot, root: root, camera: camera, appearance: walkAppearance,
                                       now: ProcessInfo.processInfo.systemUptime) {
         case .running: break
-        case .finished, .cancelled: finishWalkInteraction()
+        case .finished:
+            if walking, walkInputEnabled, !isHidden, case let .animal(id, kind) = target,
+               kind != .cat, kind != .mouse {
+                onWalkAnimalInteraction?(id)
+            }
+            finishWalkInteraction()
+        case .cancelled: finishWalkInteraction()
         }
     }
 

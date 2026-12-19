@@ -66,6 +66,8 @@ enum WalkCommerceText {
                 return text("walk.quantity.invalid")
             case .arithmeticOverflow:
                 return text("De wijziging zou een getallenlimiet overschrijden.")
+            case .scavengerRewardUnavailable:
+                return text("hunt.generationUnavailable")
             }
         }
     }
