@@ -32,19 +32,19 @@ feature-mixed files, and align test organization with source features.
 The existing scavenger-hunt source files are grouped in `Features/ScavengerHunt/`
 in App and `GameCore/ScavengerHunt/` within their existing targets. Marker creation is shared
 through the presentation catalog rather than embedded in the map builder.
-This is a partial refactor, not the broader deduplication or test reorganization.
-The app builds and two existing Walk presentation checks pass. The current
-working tree is 65,312 production-and-test Swift lines versus the 65,241
-baseline; other uncommitted changes are included, so this is not an isolated
-refactor measurement.
+This is a partial refactor, not the broader deduplication. App tests have
+been moved into a source-aligned target, but their repair is not complete.
+Current production and automated-test totals are 68,013 lines versus the
+65,241-line baseline; restored tests and other uncommitted changes are included,
+so this is not an isolated refactor measurement.
 Preserve behavior and existing validation; do not expand unaccepted feature
 tests before running-app acceptance. The pre-refactoring line-count benchmark
 is recorded in [code-structure-baseline.md](code-structure-baseline.md); the
 documentation counts are in [specification-baseline.md](specification-baseline.md).
 The measured [test coverage baseline](test-coverage-baseline.md) distinguishes
-the full App and Persistence runs from a limited GameCore selection. A complete
-GameCore coverage measurement is blocked by a test-process crash; the App run
-also has a failing storage-hinge test.
+the current full App run and historical Persistence run from a limited
+GameCore selection. Full GameCore coverage remains unmeasured; the latest App
+run has 14 failing tests.
 
 Village-name editing: 🟡 The explicit save button is replaced by the
 visitor-name editor's outside-click/Enter save and Escape cancellation;
@@ -1052,10 +1052,11 @@ another.
 - [ ] 🟡 App test reorganization: the active SwiftPM test target is being
   consolidated under `App/Tests/APerfectLittleWorldTests/`, with `Application`
   and `Features/<area>` following the source tree. The 16 restored test files
-  are being included; their old expectations and failures require investigation.
+  are included; their old expectations and failures require investigation.
   The four original standalone checks are preserved separately under
-  `App/Tests/Manual/` and are not part of the automated target. Coverage and
-  code-structure baselines must be remeasured after this work.
+  `App/Tests/Manual/` and are not part of the automated target. The latest
+  run has 219 passing and 14 failing tests; both baselines include interim
+  measurements and must be refreshed when repairs are complete.
 - [ ] 🟡 D-662/D-665: change daily hunt to ten quests with at most 60% find
   quests and six potential hiding places selected from the daily 30;
   include house interiors and random floors, limit finds outside the village
@@ -1090,17 +1091,17 @@ another.
   SceneKit projections with telephone enabled: each produced ten quests and
   at least three finds, including indoor and outdoor objects. This does not
   establish interior reach or six mutually compatible locations.
-- [ ] 🟡 A fresh instrumented App run passed 136 tests in 33 suites; the
-  measurement and its limitations are in `test-coverage-baseline.md`. The 16
-  restored files under `App/Tests/APerfectLittleWorldTests/` are not part of
-  the current App test target, so that run does not verify them.
+- [ ] 🟡 The historical 136-test App measurement predates inclusion of the
+  16 restored files. The current combined run includes them but fails 14 of
+  233 tests; see `test-coverage-baseline.md` for the instrumented measurement.
 - [ ] 🟡 The four previously failing `VisitorOrderTests` used outdated
   expectations: market interruption now retains typed carried property,
   completed crafting cannot still have a reservation, and home orders can
   be previewed at dinner. The targeted suite passed after updating its
   fixtures and assertions; it also checks save/replay of carried market
   property and rejects a completed craft with an unsettled reservation.
-  The full App suite passed (136 tests) and Persistence passed (24 tests).
+  The then-current App suite passed (136 tests) and Persistence passed
+  (24 tests); these are historical, not the current combined App result.
 - [ ] 🟡 Immigration creation now checks ID exhaustion before constructing
   person and workplace IDs, rather than trapping before its existing atomic
   rollback check. Its boundary test checks three near-maximum values. An

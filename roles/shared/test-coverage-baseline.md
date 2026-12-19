@@ -14,7 +14,35 @@ Testbestanden en gekoppelde dependencies zijn niet meegeteld bij de percentages
 van een productiepackage. Percentages zijn per bestand bij elkaar opgeteld,
 gewogen naar het aantal meetbare regels.
 
-## Aanvullende App-meting
+## Huidige App-meting na samenvoeging van tests
+
+De volledige nieuwe `APerfectLittleWorldTests`-target is op 19 december 2026
+met `--enable-code-coverage --no-parallel` uitgevoerd in een afzonderlijke
+buildmap en met geïsoleerde gebruikersinstellingen. **219 van 233 tests
+slaagden; 14 tests faalden met 168 meldingen.** Het proces sloot normaal af;
+het profiel is na de mislukte run handmatig geëxporteerd. De gemeten
+App-productielijndekking is **12.573 / 35.740 regels (35,18%)**, inclusief
+code uitgevoerd door falende tests. De resterende fouten moeten inhoudelijk
+worden onderzocht: onder meer interieurs, camera/volgen, brug en kaart.
+
+| Onderdeel | Gedekte / meetbare regels | Lijndekking |
+|---|---:|---:|
+| Application | 1.218 / 7.731 | 15,75% |
+| Features/Map | 3.917 / 5.392 | 72,64% |
+| Features/ScavengerHunt | 0 / 782 | 0,00% |
+| Features/Telephone | 289 / 299 | 96,66% |
+| Features/WalkAround | 6.877 / 15.034 | 45,74% |
+| Features/WorldViews | 272 / 6.498 | 4,19% |
+| Overige `Features`-bron | 0 / 4 | 0,00% |
+
+De 16 teruggezette bestanden en de eerdere telefoon- en Walk-tests zitten nu
+in de target. Vier standalone checks staan afzonderlijk in `App/Tests/Manual/`;
+zij zijn niet uitgevoerd en tellen niet mee. De hogere dekking is mede het
+gevolg van de grotere testselectie en bewijst geen correcte werking of
+visuele acceptatie. De GameCore- en Persistence-metingen hieronder zijn
+historisch en zijn na deze wijzigingen niet opnieuw uitgevoerd.
+
+## Eerdere aanvullende App-meting
 
 Op 19 december 2026 is de App-suite opnieuw uitgevoerd met
 `--enable-code-coverage --no-parallel` in een afzonderlijke buildmap.
@@ -32,10 +60,10 @@ moment van bouwen; latere wijzigingen zijn niet automatisch inbegrepen.
 | Features/WorldViews | 86 / 6.498 | 1,32% |
 | Overige `Features`-bron | 0 / 4 | 0,00% |
 
-**Belangrijke beperking:** `App/Tests/APerfectLittleWorldTests/` is niet
-opgenomen in het huidige testtarget in `App/Package.swift`. De 16 daar
-herstelde testbestanden zijn dus niet uitgevoerd en dragen niet bij aan deze
-meting. De meting omvat alleen `App/Tests/TelephoneFeatureTests/`; zij zegt
+**Belangrijke beperking:** ten tijde van deze eerdere meting was
+`App/Tests/APerfectLittleWorldTests/` niet opgenomen in het testtarget. De 16
+herstelde testbestanden zijn dus niet uitgevoerd en dragen niet bij aan die
+meting. Die omvatte alleen `App/Tests/TelephoneFeatureTests/`; zij zegt
 niets over het slagen van de herstelde tests. De `ScavengerHunt`-map bevat
 SwiftUI/SceneKit-presentatiecode; deze meting omvat niet de gelijknamige
 GameCore-map.
@@ -46,8 +74,8 @@ per bestand hieronder is daarmee ongewijzigd.
 
 ## Resultaat en betrouwbaarheid
 
-De volgende tabel en uitsplitsingen zijn de eerdere meting, niet de
-aanvullende App-meting hierboven.
+De volgende tabel en uitsplitsingen zijn eerdere metingen, niet de huidige
+App-meting hierboven.
 
 | Package | Uitgevoerde selectie | Gedekte / meetbare regels | Lijndekking | Status |
 |---|---|---:|---:|---|

@@ -1,4 +1,4 @@
-// Standalone checks: App has no SwiftPM test target. Compile alongside
+// Standalone checks outside the App SwiftPM test target. Compile alongside
 // WalkInteraction.swift and the GameCore object files from an isolated build.
 import Foundation
 import AppKit
