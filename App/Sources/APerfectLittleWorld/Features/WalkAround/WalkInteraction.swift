@@ -156,7 +156,11 @@ final class WalkGathering {
 
     static func inReach(_ hit: SCNHitTestResult, root: SCNNode, visitor: SCNVector3) -> Bool {
         let point = root.convertPosition(hit.worldCoordinates, from: nil)
-        return hypot(point.x - visitor.x, point.z - visitor.z) <= 1.2
+        return inReach(point, visitor: visitor)
+    }
+
+    private static func inReach(_ point: SCNVector3, visitor: SCNVector3) -> Bool {
+        hypot(point.x - visitor.x, point.z - visitor.z) <= 1.2
     }
 
     func begin(_ object: GatherableView, remainingMilliseconds: Int,
@@ -169,7 +173,7 @@ final class WalkGathering {
 
     func remainsInReach(visitor: SCNVector3) -> Bool {
         guard let reachAnchor else { return true }
-        return hypot(reachAnchor.x - visitor.x, reachAnchor.z - visitor.z) <= 1.2
+        return Self.inReach(reachAnchor, visitor: visitor)
     }
 
     func remainingMilliseconds(now: TimeInterval) -> Int {

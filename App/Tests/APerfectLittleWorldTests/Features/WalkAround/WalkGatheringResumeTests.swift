@@ -56,6 +56,38 @@ struct WalkGatheringResumeTests {
     }
 
     @Test
+    func gatheringReachUsesHorizontalDistanceInRootCoordinates() throws {
+        let scene = SCNScene()
+        let root = SCNNode()
+        root.position = SCNVector3(10, 0, 20)
+        scene.rootNode.addChildNode(root)
+        let target = SCNNode(geometry: SCNBox(width: 0.2, height: 0.2, length: 0.2, chamferRadius: 0))
+        root.addChildNode(target)
+        let camera = SCNNode()
+        camera.camera = SCNCamera()
+        camera.position = SCNVector3(10, 0, 2)
+        scene.rootNode.addChildNode(camera)
+        let renderer = SCNRenderer(device: nil, options: nil)
+        renderer.scene = scene
+        renderer.pointOfView = camera
+        _ = renderer.snapshot(atTime: 0, with: CGSize(width: 64, height: 64), antialiasingMode: .none)
+        let hit = try #require(scene.rootNode.hitTestWithSegment(
+            from: SCNVector3(10, 2, 20), to: SCNVector3(10, -2, 20), options: nil).first)
+        let anchor = root.convertPosition(hit.worldCoordinates, from: nil)
+        let gathering = WalkGathering()
+        let object = try #require(MockWorldSnapshot.make().gatherables.first { $0.kind == .tree })
+        #expect(gathering.remainsInReach(visitor: SCNVector3(100, 0, 100)))
+        gathering.begin(object, remainingMilliseconds: 10_000, reachAnchor: anchor, now: 0)
+        for (offset, expected) in [(1.19, true), (1.2, true), (1.21, false)] {
+            let visitor = SCNVector3(anchor.x + offset, 100, anchor.z)
+            #expect(WalkGathering.inReach(hit, root: root, visitor: visitor) == expected)
+            #expect(gathering.remainsInReach(visitor: visitor) == expected)
+        }
+        gathering.cancel()
+        #expect(gathering.remainsInReach(visitor: SCNVector3(100, 0, 100)))
+    }
+
+    @Test
     func gatheringToolKeepsVisitorSleeveAndHandUntilCancelled() throws {
         let object = try #require(MockWorldSnapshot.make().gatherables.first { $0.kind == .tree })
         let gathering = WalkGathering()

@@ -31,7 +31,12 @@
     and all 26 Persistence tests pass. Verification with a copied real legacy
     save remains open.
   - 🟡 App gathering and crafting share the identical sleeve and hand geometry;
-    house cat display shares its fallback lookup, and repeated availability
+    accepted outdoor gathering also shares its horizontal reach check between
+    initial selection and continuation, without changing coordinate conversion.
+    A pre-extraction SceneKit test covers the reach boundary, height and a
+    translated root; 11 focused gathering and interaction tests pass.
+    Running-app verification of the refactor remains open.
+    House cat display shares its fallback lookup, and repeated availability
     and yes/no localization keys use shared presentation helpers, including
     the reviewed detail and village tables. Thirteen focused detail and
     event-presentation tests pass in a fresh SwiftPM scratch build; the
