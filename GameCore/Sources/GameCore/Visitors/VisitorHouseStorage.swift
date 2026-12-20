@@ -152,7 +152,7 @@ extension GameEngine {
     public func visitorDepositHouseStock(houseID: ID, itemIDs: [ID]) -> Result<Void, VisitorCommerceError> {
         guard !world.gameOver else { return .failure(.gameOver) }
         guard world.failure == nil else { return .failure(.simulationFailed) }
-        guard !itemIDs.isEmpty, Set(itemIDs).count == itemIDs.count else { return .failure(.invalidQuantity) }
+        guard validVisitorItemSelection(itemIDs) else { return .failure(.invalidQuantity) }
         guard let inventory = world.visitorInventory else { return .failure(.inventoryUnavailable) }
         guard let h = world.houses.firstIndex(where: { $0.id == houseID }) else {
             return .failure(.householdNotFound)

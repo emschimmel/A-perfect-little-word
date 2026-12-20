@@ -3,6 +3,10 @@ func validVisitorItemIDs(_ items: [VisitorItem], nextID: ID) -> Bool {
     return ids.allSatisfy { $0 > 0 && $0 < nextID } && Set(ids).count == ids.count
 }
 
+func validVisitorItemSelection(_ itemIDs: [ID]) -> Bool {
+    !itemIDs.isEmpty && Set(itemIDs).count == itemIDs.count
+}
+
 func visitorGatheringExistingWorldIDs(_ world: World) -> [ID] {
     var ids = [world.main.id]
     ids += world.people.map(\.id) + world.houses.map(\.id) + world.buildings.map(\.id)

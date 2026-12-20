@@ -274,7 +274,7 @@ extension GameEngine {
 
     @discardableResult
     public func visitorGive(itemIDs: [ID], residentID: ID) -> Result<Void, VisitorCommerceError> {
-        guard !itemIDs.isEmpty, Set(itemIDs).count == itemIDs.count else { return .failure(.invalidQuantity) }
+        guard validVisitorItemSelection(itemIDs) else { return .failure(.invalidQuantity) }
         let original = world
         let giftedKinds = Set((world.visitorInventory ?? []).filter { itemIDs.contains($0.id) }.map(\.kind))
         for itemID in itemIDs {

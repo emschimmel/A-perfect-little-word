@@ -6,6 +6,11 @@
   - ✅ Visitor gathering: extracted inventory-ID and existing-world-ID checks
     without changing their order; a characterization test fixes ID-error
     precedence and atomicity against the pre-extraction implementation.
+  - ✅ Accepted visitor gift and house-storage transfers share their nonempty,
+    unique selection check; a pre-extraction characterization records their
+    different game-over/error precedence and atomic rollback. Twenty-three
+    focused visitor tests pass after extraction. Other visitor selection
+    flows remain unchanged.
   - ✅ Resident gathering instructions now reuse the existing identical plan
     application helper. Gathering and crafting share resident, pregnancy and
     household validation; a pre-extraction characterization fixes failure

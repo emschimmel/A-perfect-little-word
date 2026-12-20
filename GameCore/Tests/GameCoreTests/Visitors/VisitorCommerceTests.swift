@@ -83,6 +83,31 @@ private extension JSONEncoder {
         #expect(try JSONEncoder.visitorSorted.encode(engine.world) == before)
     }
 
+    @Test func selectedGiftIDsPreserveValidationOrderAndAtomicity() throws {
+        var world = try marketWorld()
+        let id = world.nextID
+        world.visitorInventory = [.init(id: id, kind: .wood), .init(id: id + 1, kind: .wood)]
+        world.nextID += 2
+        let engine = GameEngine(world: world)
+        let residentID = world.people[2].id
+        let houseID = world.houses[0].id
+
+        engine.world.gameOver = true
+        let gameOverState = try encodedWorld(engine.world)
+        #expect(failure(engine.visitorGive(itemIDs: [], residentID: residentID)) == .invalidQuantity)
+        #expect(failure(engine.visitorGive(itemIDs: [id, id], residentID: residentID)) == .invalidQuantity)
+        #expect(failure(engine.visitorDepositHouseStock(houseID: houseID, itemIDs: [id, id])) == .gameOver)
+        #expect(try encodedWorld(engine.world) == gameOverState)
+
+        engine.world.gameOver = false
+        let before = try encodedWorld(engine.world)
+        #expect(failure(engine.visitorGive(itemIDs: [id, id + 2], residentID: residentID)) == .itemNotFound)
+        #expect(failure(engine.visitorDepositHouseStock(houseID: houseID, itemIDs: [])) == .invalidQuantity)
+        #expect(try encodedWorld(engine.world) == before)
+        try engine.visitorGive(itemIDs: [id, id + 1], residentID: residentID).get()
+        #expect(engine.visitorInventory == [])
+    }
+
     @Test func legacyInventoryRequiresExplicitInitialization() throws {
         let world = try marketWorld()
         let data = try JSONEncoder().encode(world)
