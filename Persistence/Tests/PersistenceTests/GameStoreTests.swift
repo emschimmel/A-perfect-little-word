@@ -20,6 +20,38 @@ import Foundation
         #expect(try GameStore(folder: dir).load() == sample)   // reopen
     }
 
+    @Test func summaryReadsPreserveTypeChecksAndTerminalFlagSemantics() throws {
+        let dir = tmp(); defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try GameStore(folder: dir)
+        try store.save(sample, summary: summary)
+        try store.db.execute("UPDATE game_metadata SET is_game_over = 2 WHERE id = 1")
+        do {
+            try store.makeGameOverBackup()
+            Issue.record("Only the exact terminal flag may be pinned.")
+        } catch StoreError.corrupt(let message) {
+            #expect(message == "Cannot pin a non-terminal game")
+        }
+        try store.save(sample)
+        #expect(try store.db.scalar("SELECT is_game_over FROM game_metadata WHERE id = 1") == .int(1))
+
+        try store.db.execute("UPDATE game_metadata SET population = 'invalid' WHERE id = 1")
+        var changed = sample
+        changed.day += 1
+        do {
+            try store.save(changed)
+            Issue.record("A non-integer population must be rejected.")
+        } catch StoreError.corrupt(let message) {
+            #expect(message == "Missing game summary metadata")
+        }
+        do {
+            try store.makeGameOverBackup()
+            Issue.record("A non-integer population must not be pinned.")
+        } catch StoreError.corrupt(let message) {
+            #expect(message == "Cannot pin a non-terminal game")
+        }
+        #expect(try store.load() == sample)
+    }
+
     @Test func backupsKeepNewestFive() throws {
         let dir = tmp(); defer { try? FileManager.default.removeItem(at: dir) }
         let store = try GameStore(folder: dir)
