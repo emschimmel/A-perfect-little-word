@@ -580,6 +580,16 @@
 "walk.item.bricks" = "Ladrillos";
 "walk.item.fence" = "Valla";
 "walk.item.food" = "Comida";
+"food.kind.milk" = "Leche";
+"food.kind.eggs" = "Huevos";
+"food.kind.chickenLegs" = "Muslos de pollo";
+"food.kind.meat" = "Carne";
+"food.kind.cheese" = "Queso";
+"food.kind.lamb" = "Cordero";
+"food.kind.bread" = "Pan";
+"food.kind.potato" = "Patata";
+"food.kind.corn" = "Mazorca de maíz";
+"food.kind.vegetables" = "Verduras";
 "walk.item.furniture" = "Muebles";
 "walk.item.grindingStone" = "Piedra de moler";
 "walk.item.gun" = "Arma de fuego";

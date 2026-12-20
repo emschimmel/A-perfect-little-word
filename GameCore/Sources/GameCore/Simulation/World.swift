@@ -36,6 +36,7 @@ public struct World: Codable, Sendable {
         var visitorDeferredWork: WorkKind? = nil
         var carriedResource: ResourceKind? = nil
         var carriedAmount = 0
+        var carriedFoodInventory: FoodInventory? = nil
         // Optional for saves made before divine farm interruption accounting.
         var residentFarmSettlement: ResidentFarmSettlement? = nil
         var carriedTools: [ToolKind] = []
@@ -148,6 +149,7 @@ public struct World: Codable, Sendable {
         var name: String
         var position: GridPoint
         var food: Int
+        var foodInventory: FoodInventory? = nil
         var budget: Int
         var housingTaxDebt: Int? = nil
         var level = Balance.starterLevel
@@ -182,6 +184,7 @@ public struct World: Codable, Sendable {
         var appearance: BuildingAppearance? = nil
         var farmType: FarmType? = nil
         var farmStock: Int? = nil
+        var farmFoodInventory: FoodInventory? = nil
         var farmWorkedDay: Int? = nil
         var farmProductionDay: Int? = nil
         var farmProductionAmount: Int? = nil
@@ -371,6 +374,8 @@ public struct World: Codable, Sendable {
     var queenName: String
     var main: Building
     var queenFood = Balance.startFoodMainBuilding
+    var queenFoodInventory: FoodInventory? = nil
+    var foodCompositionRNG: SplitMix64? = nil
     var people: [Person]
     var houses: [House]
     var buildings: [Building]
@@ -983,7 +988,10 @@ public struct World: Codable, Sendable {
                 consecutiveActiveDays: building.consecutiveActiveDays,
                 hasWorkedToday: hasWorkedToday, producedToday: production,
                 farmType: building.farmType,
-                farmStock: building.farmType == nil ? nil : (building.farmStock ?? 0))
+                farmStock: building.farmType == nil ? nil : (building.farmStock ?? 0),
+                farmFoodInventory: building.farmType == nil ? nil :
+                    (building.farmFoodInventory ?? FoodInventory(amounts: (building.farmStock ?? 0) > 0
+                        ? [FoodAmount(kind: building.farmType?.foodKind ?? .bread, quantity: building.farmStock ?? 0)] : [])))
         }
         let seasonView = SeasonView(season: season, dayInSeason: WorldCalendar.dayInSeason(day: day),
             weather: conditions.weather, temperatureCelsius: conditions.temperature, slipChance: conditions.slipChance,
@@ -1097,7 +1105,7 @@ public struct World: Codable, Sendable {
                   !WorldCalendar.isNight(minute: minute) else { return nil }
             return scavengerHuntState
         }()
-        return WorldSnapshot(schemaVersion: 47, villageName: villageName, queenGoodMood: queenGoodMood,
+        return WorldSnapshot(schemaVersion: 48, villageName: villageName, queenGoodMood: queenGoodMood,
             immigrationEnabled: immigrationNextArrivalDay != nil, generalRiskLevel: generalRiskLevel ?? 0, day: day,
             dayProgress: Double(minute) / Double(Balance.minutesPerDay), isPaused: false, speed: 1,
             season: seasonView, roads: StarterLayout.sorted(Set(roads)), squareCells: StarterLayout.sorted(Set(squareCells)), workers: workerViews, houses: houseViewsWithDailyData, buildings: buildingViews,
@@ -1121,7 +1129,7 @@ public struct World: Codable, Sendable {
                         return MarketStallView(index: index,
                             priorityKind: index < Balance.marketPriorityKinds.count ? Balance.marketPriorityKinds[index] : nil,
                             sellerID: offer?.sellerID, item: offer.map { $0.tool?.rawValue ?? $0.farmItem?.rawValue ?? $0.resource.rawValue },
-                            price: offer?.price)
+                            price: offer?.price, foodKind: offer?.foodKind, foodInventory: offer?.foodInventory)
                     })
             }, school: buildings.first { $0.type == .school }.map { school in
                 let schoolID = school.id
@@ -1148,7 +1156,9 @@ public struct World: Codable, Sendable {
                             event.facts.contains { $0.key == "building" && $0.entityID == coop.buildingID }
                     }.count : nil,
                     eggsIncubating: coop.eggs.filter { $0.broodyHenID != nil }.count,
-                    foodStock: coop.foodStock ?? 0)
+                    foodStock: coop.foodStock ?? 0,
+                    foodInventory: coop.foodInventory ?? FoodInventory(amounts: (coop.foodStock ?? 0) > 0
+                        ? [FoodAmount(kind: .chickenLegs, quantity: coop.foodStock ?? 0)] : []))
             }, animals: animalViews(), gatherables: gatherables.sorted { $0.id < $1.id }.map { object in
                 let kind: GatherableKind
                 switch object.kind {

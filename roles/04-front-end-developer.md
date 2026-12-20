@@ -81,6 +81,10 @@ reference for those areas, not a source of new simulation rules.
   broodiness status is above the second column, which contains labelled egg
   counts. Show animal counts and names with appropriate icons, mother names for
   chicks, individual removal, and add controls. A broody status replaces idle.
+- **Food subtypes (D-685):** keep food as the aggregate label in ordinary tabs.
+  Show subtype rows and icons in fridges, market stalls and coop chests, and
+  subtype stock alongside the food total on farms. The fridge ends with a bold
+  aggregate food row; its backpack controls transfer the selected subtype.
 - **Main building and Events:** retain their reviewed presentation, including
   event filtering and navigation. Do not move the jester into the general
   overview. The castle popup shows a role icon before each person or staff group.

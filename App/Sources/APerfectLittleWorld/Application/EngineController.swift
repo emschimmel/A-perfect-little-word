@@ -545,7 +545,8 @@ final class EngineController: ObservableObject {
         engine?.suspendVisitorAction()
     }
 
-    func visitorTransferHouseStock(houseID: ID, kind: VisitorItemKind, quantity: Int, take: Bool,
+    func visitorTransferHouseStock(houseID: ID, kind: VisitorItemKind, quantity: Int,
+                                   foodKind: FoodKind? = nil, take: Bool,
                                    expectedGeneration: Int, contextIsValid: () -> Bool) -> Result<Void, WalkCommerceFailure> {
         guard expectedGeneration == gameGeneration, contextIsValid() else { return .failure(.contextChanged) }
         guard visitorCommerceAvailable, let engine else { return .failure(.unavailable) }
@@ -554,12 +555,15 @@ final class EngineController: ObservableObject {
         guard visitorCommerceAvailable else { return .failure(.unavailable) }
         let result: Result<Void, VisitorCommerceError>
         if take {
-            result = engine.visitorTakeHouseStock(houseID: houseID, kind: kind, quantity: quantity)
+            result = engine.visitorTakeHouseStock(houseID: houseID, kind: kind, quantity: quantity,
+                                                  foodKind: foodKind)
         } else {
             guard quantity > 0, let inventory = engine.visitorInventory else {
                 return .failure(.engine(quantity > 0 ? .inventoryUnavailable : .invalidQuantity))
             }
-            let items = inventory.filter { $0.kind == kind }.prefix(quantity).map(\.id)
+            let items = inventory.filter {
+                $0.kind == kind && (kind != .food || foodKind == nil || $0.foodKind == foodKind)
+            }.prefix(quantity).map(\.id)
             guard items.count == quantity else { return .failure(.engine(.invalidQuantity)) }
             result = engine.visitorDepositHouseStock(houseID: houseID, itemIDs: items)
         }
@@ -583,7 +587,9 @@ final class EngineController: ObservableObject {
             guard quantity > 0, let inventory = engine.visitorInventory else {
                 return .failure(.engine(quantity > 0 ? .inventoryUnavailable : .invalidQuantity))
             }
-            let items = inventory.filter { $0.kind == .food }.prefix(quantity).map(\.id)
+            let items = inventory.filter {
+                $0.kind == .food && ($0.foodKind == .chickenLegs || $0.foodKind == nil)
+            }.prefix(quantity).map(\.id)
             guard items.count == quantity else { return .failure(.engine(.invalidQuantity)) }
             result = engine.visitorDepositCoopFood(coopID: coopID, itemIDs: items)
         }

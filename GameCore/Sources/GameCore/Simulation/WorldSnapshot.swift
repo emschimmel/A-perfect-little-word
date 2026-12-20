@@ -2,7 +2,7 @@
 //  WorldSnapshot.swift
 //  GameCore
 //
-// Engine <-> UI data contract, schemaVersion 47 (roles/shared/data-contract.md).
+// Engine <-> UI data contract, schemaVersion 48 (roles/shared/data-contract.md).
 //
 
 import Foundation
@@ -284,6 +284,7 @@ public struct BuildingView: Codable, Identifiable, Hashable, Sendable {
     /// D-506/D-507: nil for non-farms.
     public var farmType: FarmType? = nil
     public var farmStock: Int? = nil
+    public var farmFoodInventory: FoodInventory? = nil
 }
 
 // MARK: - Queen, castle, jester (D-367...D-376, D-398)
@@ -393,6 +394,8 @@ public struct MarketStallView: Codable, Hashable, Sendable {
     public var sellerID: ID?                // nil: nobody uses the place today
     public var item: String?                // goods offered (a tool or farm item name, else the resource)
     public var price: Int?
+    public var foodKind: FoodKind? = nil
+    public var foodInventory: FoodInventory? = nil
 }
 
 public struct MarketView: Codable, Identifiable, Hashable, Sendable {
@@ -433,6 +436,7 @@ public struct CoopView: Codable, Identifiable, Hashable, Sendable {
     public var eggsLaidToday: Int? = nil // v14
     public var eggsIncubating: Int? = nil // v14: eggs a broody hen sits on
     public var foodStock: Int? = nil // v45: nil in older snapshots
+    public var foodInventory: FoodInventory? = nil
 }
 
 // MARK: - Animals (D-428)
@@ -523,7 +527,7 @@ public struct WorldSnapshot: Codable, Sendable {
         case scavengerHuntPendingRewards, resourceTotals, newEvents, latestEventID, isGameOver, savedAt
     }
 
-    public var schemaVersion: Int       // == 47
+    public var schemaVersion: Int       // == 48
     public var villageName: String?
     public var queenGoodMood: Bool?
     public var immigrationEnabled: Bool

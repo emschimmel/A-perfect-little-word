@@ -91,10 +91,10 @@ bestanden, tests of losse zinnen.
 ### Aantoonbare afwijkingen
 
 1. **D-522 — zwangerschap.** De ontwerpkeuzes zijn vastgelegd in D-646–D-650,
-   D-657, D-677–D-684. Contract- en enginewijzigingen zijn gedeeltelijk aanwezig in v47, maar
+   D-657, D-677–D-684.    Contract- en enginewijzigingen zijn gedeeltelijk aanwezig in v48, maar
    integratie en verificatie zijn nog open. Bronnen: [D-522](../01-game-designer.md),
    [voortgang](v1-build-plan.md), [levenscyclus](../specs/population-lifecycle.md)
-   en [contract v47](data-contract.md).
+   en [contract v48](data-contract.md).
 2. **D-509 — legbezoek en zichtbaar eieren verzamelen.** Timing, broeden,
    nestbezetting, nieuwe hennen, groepsgedrag en de presentatie van
    eten/drinken zijn vastgelegd in D-651–D-661/D-676. De implementatie en
@@ -105,7 +105,7 @@ bestanden, tests of losse zinnen.
    prioriteitsregels en tie-break zijn vastgelegd in D-655. Aansluiting op
    de nestbezoeken, contract en weergave blijven te implementeren en te
    verifiëren. Bronnen: [D-511](../01-game-designer.md), [kippen](../specs/chickens.md)
-   en [contract v47](data-contract.md).
+   en [contract v48](data-contract.md).
 
 Dit is een momentopname van drie aantoonbare groepen, geen volledige
 eis-voor-eis-audit. De eerdere claim dat twee groepen nog door open

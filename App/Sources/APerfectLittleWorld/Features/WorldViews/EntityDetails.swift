@@ -339,7 +339,9 @@ struct EntityDetails: View {
             farmHeaderItem(detailText("Produced today", preferences),
                            DetailPresentation.productionText(building.producedToday, preferences: preferences))
             farmHeaderItem(AppLocalization.string("Voorraad", language: preferences.language),
-                           FarmPresentation.stock(building.farmStock, preferences: preferences))
+                           FarmPresentation.stock(building.farmStock,
+                                                  foodInventory: building.farmFoodInventory,
+                                                  preferences: preferences))
         }
     }
 

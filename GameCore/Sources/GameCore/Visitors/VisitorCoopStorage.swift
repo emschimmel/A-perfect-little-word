@@ -10,16 +10,24 @@ extension GameEngine {
             return .failure(.invalidOffer)
         }
         let stock = world.coops[c].foodStock ?? 0
-        guard stock >= 0 else { return .failure(.invalidOffer) }
+        let foods = world.coops[c].foodInventory ?? FoodInventory(amounts: stock > 0
+            ? [FoodAmount(kind: .chickenLegs, quantity: stock)] : [])
+        guard stock >= 0, foods.isValid, foods.total == stock,
+              foods.amounts.allSatisfy({ $0.kind == .chickenLegs }),
+              foods.quantity(of: .chickenLegs) == stock else { return .failure(.invalidOffer) }
         guard quantity <= stock else { return .failure(.invalidQuantity) }
         guard world.nextID > 0, let count = ID(exactly: quantity),
               world.nextID <= ID.max - count,
               !inventory.count.addingReportingOverflow(quantity).overflow else {
             return .failure(.arithmeticOverflow)
         }
-        let items = (0..<quantity).map { VisitorItem(id: world.nextID + ID($0), kind: .food) }
+        let items = (0..<quantity).map {
+            VisitorItem(id: world.nextID + ID($0), kind: .food, foodKind: .chickenLegs)
+        }
         world.nextID += count
-        world.coops[c].foodStock = stock - quantity
+        guard takeCoopFood(quantity, kind: .chickenLegs, coop: c) else {
+            return .failure(.invalidOffer)
+        }
         world.visitorInventory!.append(contentsOf: items)
         return .success(())
     }
@@ -37,11 +45,14 @@ extension GameEngine {
         let ids = Set(itemIDs)
         let items = inventory.filter { ids.contains($0.id) }
         guard items.count == ids.count else { return .failure(.itemNotFound) }
-        guard items.allSatisfy({ $0.kind == .food }) else { return .failure(.invalidOffer) }
+        guard items.allSatisfy({ $0.kind == .food && ($0.foodKind == .chickenLegs || $0.foodKind == nil) }) else {
+            return .failure(.invalidOffer)
+        }
         let stock = world.coops[c].foodStock ?? 0
         let (updated, overflow) = stock.addingReportingOverflow(items.count)
         guard stock >= 0, !overflow else { return .failure(.arithmeticOverflow) }
-        world.coops[c].foodStock = updated
+        guard addCoopFood(items.count, kind: .chickenLegs, coop: c),
+              world.coops[c].foodStock == updated else { return .failure(.invalidOffer) }
         world.visitorInventory = inventory.filter { !ids.contains($0.id) }
         return .success(())
     }

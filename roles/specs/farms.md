@@ -1,6 +1,6 @@
 # Farms
 
-Status: `Decided` (D-52/D-337–D-341, D-398).
+Status: `Decided` (D-52/D-337–D-341, D-398, D-685).
 
 ## Rules
 - Multiple farms can exist.
@@ -19,6 +19,10 @@ Status: `Decided` (D-52/D-337–D-341, D-398).
   entertainment and does not remove farm food production (D-76/D-89).
 - Farm type determines map visual (field/pasture); all types use the same
   per-farmer food-yield formula without a type multiplier (D-303).
+- Farm output remains ordinary food for every gameplay rule. Its displayed and
+  stored subtype follows the selected type: cows milk, chickens chicken legs,
+  pigs meat, goats cheese, sheep lamb, grain bread, potatoes potato and corn
+  corn (D-685).
 - Poppetjes decide themselves to become farmer / which farm to work (no manual add-farm or manual-care UI control).
 - Each farm shows: production today, stock/inventory, days not cared for, and status.
 - Actual work by a farmer counts as care; assignment or presence without work

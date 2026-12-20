@@ -37,7 +37,7 @@ Purpose: make gameplay manageable by splitting rules into small, element-specifi
 - `population-lifecycle.md` — birth, aging, death, adoption. Decided (D-389)
 - `needs-food-health.md` — food needs, starvation, no-house rules. Decided (D-397/D-398)
 - `economy-money.md` — currency flow, wages, taxes, prices. Decided (D-391)
-- `resources-items.md` — resources/items and storage categories; decided (D-380)
+- `resources-items.md` — resources/items and storage categories; decided (D-380/D-685)
 - `crafted-goods.md` — crafted product catalog, tools and material requirements. Decided (D-396)
 - `gathering-discovery.md` — resource objects, collection, discovery and growth. Decided (D-393)
 - `production-rates.md` — production/crafting/farm rates. Decided (D-396)

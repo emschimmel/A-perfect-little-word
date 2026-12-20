@@ -552,7 +552,7 @@ struct VillageTables: View {
                     }
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         Text("🛖").accessibilityHidden(true)
-                        Text("\(local("Op voorraad", "In stock")): \(FarmPresentation.stock(farm.farmStock, preferences: preferences))")
+                        Text("\(local("Op voorraad", "In stock")): \(FarmPresentation.stock(farm.farmStock, foodInventory: farm.farmFoodInventory, preferences: preferences))")
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }

@@ -15,7 +15,7 @@ editing controls in the HTML mockup are for demonstration; they do not establish
 player-controlled simulation rules.
 
 **Current status: implementation in progress.** The repository has SwiftPM packages
-for `GameCore/` (simulation engine, contract v47), `Persistence/` (local SQLite3)
+for `GameCore/` (simulation engine, contract v48), `Persistence/` (local SQLite3)
 and `App/` (SwiftUI app with a SceneKit map), plus `scripts/build-app.sh`. The
 HTML mockup remains a browser reference/demo and does not persist edits. Risk
 levels follow D-417–D-425 (`roles/specs/risk-level.md`); thematic building names
@@ -126,7 +126,11 @@ Consequences:
 - `swift build` produces the executable and `scripts/build-app.sh` wraps it in
   `A Perfect Little World.app` (Info.plist, ad-hoc `codesign --sign -`). Open it
   with `open`. This was verified with a spike: a SwiftUI window opens without
-  Xcode. Do not attempt to install Xcode.
+  Xcode. Do not attempt to install Xcode. **The agent must not run
+  `scripts/build-app.sh`, create/replace an `.app` bundle, or launch the app
+  unless the user explicitly asks it to.** The user builds and tests the app
+  themselves; do not make a substitute release bundle in `build/`, a temporary
+  directory, or the session folder.
 - No SwiftUI Previews, no asset catalogs and no Interface Builder; use code,
   and put images in the bundle through the build script.
 - Tests use Swift Testing with the extra flags from the README.
@@ -219,8 +223,11 @@ framework/rpath flags (see README). Build and test commands:
 swift test --package-path GameCore
 swift test --package-path Persistence
 swift test --package-path App
-scripts/build-app.sh && open "build/A Perfect Little World.app"
 ```
+
+Package builds and tests may be run for code verification. Building, replacing,
+or opening the packaged `.app` is user-controlled and requires an explicit
+request; report when app-level interactive validation remains for the user.
 
 The HTML mockup can be opened locally in a browser. The UI feasibility report
 also records this Swift typecheck pattern:

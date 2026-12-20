@@ -357,7 +357,10 @@ extension GameEngine {
                 guard let m = world.mice.firstIndex(where: { $0.id == id }),
                       let h = world.houses.firstIndex(where: { $0.id == houseID }) else { continue }
                 if world.houses[h].food >= Balance.mouseFood {
-                    world.houses[h].food -= Balance.mouseFood
+                    guard consumeFood(Balance.mouseFood, fromHouse: h) != nil else {
+                        world.simulationError = "Cannot consume household food for mouse at house \(houseID)."
+                        return
+                    }
                     world.mice[m].searching = false; world.mice[m].ateTonight = true; world.mice[m].missedNights = 0
                     emit(.mouseFoodLoss, severity: .normal, details: [EventFact(key: "mouse", text: nil, number: nil, entityID: id), EventFact(key: "house", text: world.houses[h].name, number: nil, entityID: houseID), EventFact(key: "amount", text: nil, number: Balance.mouseFood, entityID: nil)])
                 } else { search(m) }

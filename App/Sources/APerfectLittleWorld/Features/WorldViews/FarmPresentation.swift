@@ -23,17 +23,22 @@ enum FarmPresentation {
         case .chickens: "🍗"
         case .pigs: "🥩"
         case .goats: "🧀"
-        case .sheep: "🧶"
+        case .sheep: "🥩"
         case .grain: "🍞"
-        case .potatoes: "🍟"
-        case .corn: "🍿"
+        case .potatoes: "🥔"
+        case .corn: "🌽"
         case nil: "🍽️"
         }
     }
 
-    @MainActor static func stock(_ amount: Int?, preferences: Preferences) -> String {
+    @MainActor static func stock(_ amount: Int?, foodInventory: FoodInventory? = nil,
+                                 preferences: Preferences) -> String {
         guard let amount else { return detailText("Not available", preferences) }
-        return "\(amount) \(preferences.text("food"))"
+        let contents = (foodInventory?.amounts ?? []).filter { $0.quantity > 0 }.map {
+            "\(WalkCommerceText.foodIcon($0.kind)) \(WalkCommerceText.food($0.kind, language: preferences.language)) \($0.quantity)"
+        }
+        let total = "\(amount) \(preferences.text("food"))"
+        return contents.isEmpty ? total : "\(contents.joined(separator: " · ")) — \(total)"
     }
 
     static func name(_ type: FarmType, language: Preferences.Language) -> String {

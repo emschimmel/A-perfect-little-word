@@ -25,6 +25,8 @@ lifecycle and excess capacity; D-554 confirms extra-coop limits and removal.
   any hen; select the oldest in each group. Never select roosters. If no hen
   is available, a chick immediately becomes a hen and selection continues
   (D-668).
+- The coop chest continues to hold ordinary food; its displayed subtype is
+  chicken legs, including food from surplus hens (D-685).
 - Workers cannot hunt chickens (D-89).
 - Chickens live in a coop, are group animals and go inside at night (D-49).
   Groups contain at most three animals, except that a hen and all her chicks
@@ -71,6 +73,8 @@ lifecycle and excess capacity; D-554 confirms extra-coop limits and removal.
 - Eggs being brooded by a hen cannot be collected (D-353).
 - Collected eggs are free and only while stock lasts. The queen never collects eggs.
 - Each collected egg adds **5 food points** to the collector's house.
+- Collected eggs enter household stock as the eggs subtype; they remain ordinary
+  food for meals and all other gameplay rules (D-685).
 - A coop has a food-only chest with the same visitor take/deposit interface
   as house storage. At an existing egg-collection visit the resident also
   takes up to 20 available food points to their house (D-670).

@@ -103,7 +103,10 @@ extension GameEngine {
             world.people[i].workedToday = true
             recordFarmSettlementWork(i, job: job, qualifies: true)
             world.buildings[b].farmWorkedDay = world.day
-            world.buildings[b].farmStock = (world.buildings[b].farmStock ?? 0) + delta
+            guard addFarmFood(delta, building: b) else {
+                world.simulationError = "Farm food inventory overflow at building \(world.buildings[b].id)."
+                return
+            }
             if world.buildings[b].farmProductionDay != world.day {
                 world.buildings[b].farmProductionDay = world.day
                 world.buildings[b].farmProductionAmount = 0

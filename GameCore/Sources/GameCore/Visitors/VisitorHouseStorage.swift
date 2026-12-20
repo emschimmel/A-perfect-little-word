@@ -5,6 +5,13 @@ public struct VisitorHouseStock: Codable, Hashable, Sendable {
     }
     public let amounts: [Amount]
     public let unidentifiedGoods: Int
+    public let foodInventory: FoodInventory?
+
+    public init(amounts: [Amount], unidentifiedGoods: Int, foodInventory: FoodInventory? = nil) {
+        self.amounts = amounts
+        self.unidentifiedGoods = unidentifiedGoods
+        self.foodInventory = foodInventory
+    }
 
     public func quantity(of kind: VisitorItemKind) -> Int {
         amounts.first(where: { $0.kind == kind })?.quantity ?? 0
@@ -39,17 +46,20 @@ extension World.House {
         guard remaining >= 0, counts.values.allSatisfy({ $0 >= 0 }) else {
             return nil
         }
+        let foods = (house.foodInventory ?? .distributed(house.food))
+            .reconciled(to: house.food)
+        guard let foods else { return nil }
         return VisitorHouseStock(amounts: VisitorItemKind.allCases.compactMap { kind in
             guard let count = counts[kind], count > 0 else { return nil }
             return .init(kind: kind, quantity: count)
-        }, unidentifiedGoods: remaining)
+        }, unidentifiedGoods: remaining, foodInventory: foods)
     }
 }
 
 extension GameEngine {
     @discardableResult
     public func visitorTakeHouseStock(houseID: ID, kind: VisitorItemKind,
-                                      quantity: Int) -> Result<Void, VisitorCommerceError> {
+                                      quantity: Int, foodKind: FoodKind? = nil) -> Result<Void, VisitorCommerceError> {
         guard quantity > 0 else { return .failure(.invalidQuantity) }
         guard let inventory = world.visitorInventory else { return .failure(.inventoryUnavailable) }
         guard let h = world.houses.firstIndex(where: { $0.id == houseID }) else {
@@ -65,8 +75,24 @@ extension GameEngine {
             return .failure(.arithmeticOverflow)
         }
         var house = world.houses[h]
+        var selectedFoodInventory: FoodInventory?
         switch kind {
-        case .food: house.food -= quantity
+        case .food:
+            guard var foods = houseFoodInventory(at: h) else { return .failure(.invalidOffer) }
+            if let foodKind {
+                guard foods.remove(quantity, of: foodKind) else { return .failure(.invalidQuantity) }
+                selectedFoodInventory = FoodInventory(amounts: quantity > 0
+                    ? [FoodAmount(kind: foodKind, quantity: quantity)] : [])
+            } else {
+                var rng = world.foodCompositionRNG ?? SplitMix64(seed: world.seed ^ 0x464F_4F44_5459_5045)
+                guard let removed = foods.removeRandom(quantity, using: &rng) else {
+                    return .failure(.invalidQuantity)
+                }
+                selectedFoodInventory = removed
+                world.foodCompositionRNG = rng
+            }
+            house.food -= quantity
+            house.foodInventory = foods
         case .wood: house.wood -= quantity
         case .iron: house.iron -= quantity
         case .stone: house.stone -= quantity
@@ -100,7 +126,18 @@ extension GameEngine {
             house.identifiedGoods = items
             house.goods -= quantity
         }
-        let items = (0..<quantity).map { VisitorItem(id: world.nextID + ID($0), kind: kind) }
+        let items: [VisitorItem]
+        if kind == .food, let selectedFoodInventory {
+            var offset = 0
+            items = selectedFoodInventory.amounts.flatMap { amount in
+                (0..<amount.quantity).map { _ in
+                    defer { offset += 1 }
+                    return VisitorItem(id: world.nextID + ID(offset), kind: .food, foodKind: amount.kind)
+                }
+            }
+        } else {
+            items = (0..<quantity).map { VisitorItem(id: world.nextID + ID($0), kind: kind) }
+        }
         world.nextID += count
         world.houses[h] = house
         world.visitorInventory!.append(contentsOf: items)

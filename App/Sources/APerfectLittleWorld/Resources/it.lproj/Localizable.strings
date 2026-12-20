@@ -580,6 +580,16 @@
 "walk.item.bricks" = "Mattoni";
 "walk.item.fence" = "Recinto";
 "walk.item.food" = "Cibo";
+"food.kind.milk" = "Latte";
+"food.kind.eggs" = "Uova";
+"food.kind.chickenLegs" = "Cosce di pollo";
+"food.kind.meat" = "Carne";
+"food.kind.cheese" = "Formaggio";
+"food.kind.lamb" = "Agnello";
+"food.kind.bread" = "Pane";
+"food.kind.potato" = "Patata";
+"food.kind.corn" = "Pannocchia di mais";
+"food.kind.vegetables" = "Verdure";
 "walk.item.furniture" = "Mobili";
 "walk.item.grindingStone" = "Mola";
 "walk.item.gun" = "Fucile";

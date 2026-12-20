@@ -2,6 +2,24 @@ import SwiftUI
 import GameCore
 
 enum WalkCommerceText {
+    static func food(_ kind: FoodKind, language: Preferences.Language) -> String {
+        AppLocalization.string("food.kind.\(kind.rawValue)", language: language)
+    }
+
+    static func foodIcon(_ kind: FoodKind) -> String {
+        switch kind {
+        case .milk: "🥛"
+        case .eggs: "🥚"
+        case .chickenLegs: "🍗"
+        case .meat, .lamb: "🥩"
+        case .cheese: "🧀"
+        case .bread: "🍞"
+        case .potato: "🥔"
+        case .corn: "🌽"
+        case .vegetables: "🥕"
+        }
+    }
+
     static func item(_ kind: VisitorItemKind, language: Preferences.Language) -> String {
         let key: String
         switch kind {
@@ -203,7 +221,12 @@ struct WalkMarketView: View {
 
     private func offerDetails(_ offer: VisitorMarketOffer, displayedDay: Int) -> some View {
         let sellerName = controller.snapshot.workers.first { $0.id == offer.sellerID }?.name ?? "#\(offer.sellerID)"
-        let item = WalkCommerceText.item(offer.item, language: preferences.language)
+        let item: String
+        if offer.item == .food, let foodKind = offer.foodKind {
+            item = "\(WalkCommerceText.foodIcon(foodKind)) \(WalkCommerceText.food(foodKind, language: preferences.language))"
+        } else {
+            item = WalkCommerceText.item(offer.item, language: preferences.language)
+        }
         let count = Int(quantity)
         let validCount = count.map { $0 > 0 && $0 <= offer.remaining } ?? false
         let total = count.flatMap { value -> Int? in
@@ -221,7 +244,15 @@ struct WalkMarketView: View {
                 }
                 Divider()
                 GridRow {
-                    Text(item)
+                    if offer.item == .food, let inventory = offer.foodInventory, !inventory.amounts.isEmpty {
+                        VStack(alignment: .leading, spacing: 2) {
+                            ForEach(inventory.amounts, id: \.kind) { amount in
+                                Text("\(WalkCommerceText.foodIcon(amount.kind)) \(WalkCommerceText.food(amount.kind, language: preferences.language)) × \(amount.quantity)")
+                            }
+                        }
+                    } else {
+                        Text(item)
+                    }
                     Text(sellerName)
                     Text("\(offer.remaining)").monospacedDigit()
                     Text("\(offer.price) \(text("munten"))").monospacedDigit()

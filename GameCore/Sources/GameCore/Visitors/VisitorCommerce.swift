@@ -7,6 +7,13 @@ public enum VisitorItemKind: String, Codable, Hashable, Sendable, CaseIterable {
 public struct VisitorItem: Codable, Equatable, Sendable, Identifiable {
     public let id: ID
     public let kind: VisitorItemKind
+    public let foodKind: FoodKind?
+
+    public init(id: ID, kind: VisitorItemKind, foodKind: FoodKind? = nil) {
+        self.id = id
+        self.kind = kind
+        self.foodKind = kind == .food ? (foodKind ?? .bread) : nil
+    }
 }
 
 extension World.House {
@@ -42,6 +49,8 @@ public struct VisitorMarketOffer: Equatable, Sendable {
     public let stall: Int
     public let sellerID: ID
     public let item: VisitorItemKind
+    public let foodKind: FoodKind?
+    public let foodInventory: FoodInventory?
     public let remaining: Int
     public let price: Int
 }
@@ -110,8 +119,14 @@ extension GameEngine {
             }) else { continue }
             guard offer.price > 0, let kind = visitorItemKind(offer),
                   !offers.contains(where: { $0.stall == stall }) else { return .failure(.invalidOffer) }
+            if offer.resource == .food {
+                guard let foods = offer.foodInventory, foods.isValid,
+                      foods.total == offer.remaining else { return .failure(.invalidOffer) }
+            }
             offers.append(VisitorMarketOffer(marketID: marketID, stall: stall, sellerID: offer.sellerID,
-                                             item: kind, remaining: offer.remaining, price: offer.price))
+                                             item: kind, foodKind: offer.foodKind,
+                                             foodInventory: offer.foodInventory,
+                                             remaining: offer.remaining, price: offer.price))
         }
         return .success(offers.sorted { $0.stall == $1.stall ? $0.sellerID < $1.sellerID : $0.stall < $1.stall })
     }
@@ -164,7 +179,21 @@ extension GameEngine {
            count < 0 || count.addingReportingOverflow(1).overflow {
             return .failure(.arithmeticOverflow)
         }
-        let item = VisitorItem(id: world.nextID, kind: kind)
+        var purchasedFoodKind = offer.foodKind
+        if offer.resource == .food {
+            guard var foods = offer.foodInventory,
+                  foods.total == offer.remaining else { return .failure(.invalidOffer) }
+            var rng = world.foodCompositionRNG ??
+                SplitMix64(seed: world.seed ^ 0x464F_4F44_5459_5045)
+            guard let purchased = foods.removeRandom(1, using: &rng),
+                  let foodKind = purchased.amounts.first?.kind else { return .failure(.invalidOffer) }
+            purchasedFoodKind = foodKind
+            world.foodCompositionRNG = rng
+            world.marketDays![d].offers[o].foodInventory = foods
+            world.marketDays![d].offers[o].foodKind =
+                foods.amounts.count == 1 ? foods.amounts.first?.kind : nil
+        }
+        let item = VisitorItem(id: world.nextID, kind: kind, foodKind: purchasedFoodKind)
         world.nextID += 1
         world.visitorInventory!.append(item)
         world.marketDays![d].offers[o].remaining -= 1

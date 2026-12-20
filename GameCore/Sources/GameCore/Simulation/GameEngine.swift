@@ -67,6 +67,7 @@ public final class GameEngine {
         migrateCastleStable()
         migrateFarmTypes()
         migrateCoopLifecycle()
+        migrateFoodInventories()
         keepBroodingFamiliesInside()
         // Older saves can contain the superseded one-hour D-390 delay.
         let now = (world.day - 1) * Balance.minutesPerDay + world.minute
@@ -513,7 +514,10 @@ public final class GameEngine {
             for index in order {
                 let amount = portion(index)
                 if world.houses[houseIndex].food >= amount {
-                    world.houses[houseIndex].food -= amount
+                    guard consumeFood(amount, fromHouse: houseIndex) != nil else {
+                        world.simulationError = "Cannot consume household food at house \(world.houses[houseIndex].id)."
+                        return
+                    }
                     served.insert(world.people[index].id)
                 }
             }
@@ -614,7 +618,10 @@ public final class GameEngine {
             for index in order {
                 let amount = portion(index)
                 if world.houses[houseIndex].food >= amount {
-                    world.houses[houseIndex].food -= amount
+                    guard consumeFood(amount, fromHouse: houseIndex) != nil else {
+                        world.simulationError = "Cannot consume household food at house \(houseID)."
+                        return
+                    }
                     served.insert(world.people[index].id)
                 }
             }
@@ -638,7 +645,10 @@ public final class GameEngine {
         let portion = world.people[index].kind == .adult
             ? Balance.adultFoodPerDay / Balance.mealsPerDay : Balance.childDinnerFood
         let served = world.houses[house].food >= portion
-        if served { world.houses[house].food -= portion }
+        if served, consumeFood(portion, fromHouse: house) == nil {
+            world.simulationError = "Cannot consume household food at house \(world.houses[house].id)."
+            return
+        }
         world.people[index].visitorDeferredDinnerDay = nil
         reconcileFoodWageCredits()
         applyMealOutcome(index, served: served)

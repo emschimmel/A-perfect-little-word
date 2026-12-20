@@ -31,7 +31,7 @@ De uitgewerkte regels zijn per element losgetrokken naar `roles/specs/`:
 | Bevolking/levensloop | `specs/population-lifecycle.md` | D-15, D-16, D-17, D-37, D-45, D-389 |
 | Behoeften/voedsel/gezondheid | `specs/needs-food-health.md` | D-09, D-39, D-42, D-43 |
 | Economie/geld | `specs/economy-money.md` | ✅ Besloten (D-01, D-02, D-05, D-06, D-44, D-391) |
-| Grondstoffen/items | `specs/resources-items.md` | ✅ Besloten (D-03, D-14, D-47, D-380) |
+| Grondstoffen/items | `specs/resources-items.md` | ✅ Besloten (D-03, D-14, D-47, D-380, D-685) |
 | Craftproducten en gereedschap | `specs/crafted-goods.md` | D-79, D-80, D-81, D-396 |
 | Verzamelen en ontdekken | `specs/gathering-discovery.md` | ✅ Besloten (D-62, D-63, D-65–D-71, D-393) |
 | Productie-snelheden | `specs/production-rates.md` | D-08, D-40, D-41, D-74–D-76, D-396 |
@@ -444,6 +444,7 @@ topic when referring to either. Neither historical decision is renumbered.
 
 | ID | Date | Decision | Replaces |
 |----|------|----------|----------|
+| D-685 | 2026-12-20 | Food remains one gameplay resource and all aggregate rules stay unchanged. Display/storage subtypes are milk (cow farms), eggs (collected eggs), chicken legs (chicken farms and coop chests, including surplus-hen food), meat (pig farms and hunted wild animals), cheese (goat farms), lamb (sheep farms), bread (grain), potato (potatoes), corn (corn farms), and vegetables (gathered plants). Consumption removes random subtype units. Show subtypes only in fridges, market stalls, coop chests and farm stock; all other tabs continue to use “food”. Legacy saves get a deterministic composition using a separately saved RNG stream, so gameplay randomness is unchanged. | User request; supersedes D-380(c) only for food subtype representation. |
 | D-684 | 2026-12-20 | If pregnancy starts while an active divine order is already returning home, cancel any remaining work but let the saved return trip continue and deliver carried goods on arrival. | User clarification of D-679. |
 | D-683 | 2026-12-20 | A coop added during an in-game day may receive collection visits that day; schedule only visit times still in the future. | User clarification of the open D-499 collection question. |
 | D-682 | 2026-12-20 | When multiple hens are waiting for an available nest box, serve the earliest scheduled laying time first; ties go to the lowest hen ID. | User clarification of D-509/D-659. |

@@ -38,7 +38,12 @@ extension GameEngine {
         let amount = person.carriedAmount
         guard amount >= 0 else { return false }
         switch person.carriedResource {
-        case .food: guard add(&house.food, amount) else { return false }
+        case .food:
+            guard var foods = (house.foodInventory ?? .distributed(house.food))
+                    .reconciled(to: house.food),
+                  let carried = carriedFoodInventory(for: i),
+                  foods.add(carried), add(&house.food, amount) else { return false }
+            house.foodInventory = foods
         case .wood: guard add(&house.wood, amount) else { return false }
         case .iron: guard add(&house.iron, amount) else { return false }
         case .stone: guard add(&house.stone, amount) else { return false }
@@ -76,6 +81,7 @@ extension GameEngine {
         world.houses[h] = house
         world.people[i].carriedResource = nil
         world.people[i].carriedAmount = 0
+        world.people[i].carriedFoodInventory = nil
         world.people[i].carriedTools = []
         world.people[i].carriedBricks = 0
         world.people[i].carriedUpgradeWood = nil

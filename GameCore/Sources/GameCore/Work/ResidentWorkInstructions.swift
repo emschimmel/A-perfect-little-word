@@ -226,6 +226,7 @@ extension GameEngine {
         world.people[i].carriedCraftOutputs = (person.carriedCraftOutputs ?? []) + [output]
         world.people[i].carriedResource = nil
         world.people[i].carriedAmount = 0
+        world.people[i].carriedFoodInventory = nil
         world.people[i].workedToday = false
         world.people[i].job = World.Job(kind: job.kind, buildingID: job.buildingID, skill: job.skill)
         return true
@@ -334,9 +335,16 @@ extension GameEngine {
         guard settlement.carriedFood >= 0 else { return false }
         var outputs = person.carriedCraftOutputs ?? []
         if isFarm {
+            let previousFood = settlement.carriedFood
             let (food, overflow) = settlement.carriedFood.addingReportingOverflow(person.carriedAmount)
             guard !overflow else { return false }
+            var foods = (settlement.carriedFoodInventory ?? .distributed(previousFood))
+                .reconciled(to: previousFood)
+            guard let carried = carriedFoodInventory(for: i),
+                  foods?.add(carried) == true,
+                  let reconciledFoods = foods?.reconciled(to: food) else { return false }
             settlement.carriedFood = food
+            settlement.carriedFoodInventory = reconciledFoods
         } else {
             let amount = person.carriedAmount
             if let item = job.productFarmItem {
@@ -369,6 +377,7 @@ extension GameEngine {
         world.people[i].carriedCraftOutputs = outputs.isEmpty ? person.carriedCraftOutputs : outputs
         world.people[i].carriedResource = nil
         world.people[i].carriedAmount = 0
+        world.people[i].carriedFoodInventory = nil
         world.people[i].workedToday = false
         world.people[i].visitorReturningHome = nil
         world.people[i].divineSleeping = nil

@@ -14,6 +14,13 @@ games, exact mid-day save and restoration, or save management. These now belong
 to the app/controller and persistence interfaces; see the build plan for
 current verification status.
 
+## Contract v48 (food subcategories)
+
+Food remains the aggregate resource in gameplay and ordinary tabs. The
+snapshot carries typed stock for fridge, farm, market and coop presentations;
+older snapshots may omit it. The SwiftPM App build passes, while running-app
+verification of each presentation remains open.
+
 ## Contract v47 (chicken nest visits)
 
 The coop interior can use `CoopAnimalView.isLaying`, independently of

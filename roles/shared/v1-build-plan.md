@@ -2,6 +2,14 @@
 
 ## Progress
 
+- 🟡 Food subcategories (D-685): aggregate food rules are unchanged; saved
+  subtype inventories, separate composition randomness, typed transfers and
+  fridge/market/coop/farm presentation are wired in contract v48. Release App
+  build and 25 targeted contract tests pass; Persistence tests pass (24). App
+  tests have four unresolved fridge-hinge assertions, and the full GameCore
+  suite has unresolved failures plus a signal-10 exit whose relationship to this
+  change is unconfirmed. Subtype save/reload and interactive verification
+  remain open.
 - 🟡 Immigration settings (D-674): the snapshot exposes the next planned
   attempt and the enabled setting shows a localized days/hours countdown with
   a blocked-site retry explanation. Build and existing schedule tests pass;
@@ -231,7 +239,7 @@ replaced only after the new bundle has been staged and signed.
   later-born/adopted residents, and show the matching house flag. SwiftPM App
   build passes; running-window verification remains.
 
-- 🟡 D-522 pregnancy implementation is in progress: v47 now carries saved
+- 🟡 D-522 pregnancy implementation is in progress: v48 carries saved
   pregnancy/sex, reserved slots, due births and pregnancy events; the app has
   the house badge and event presentation. Work/study restrictions and active
   order cancellation are implemented, including return-trip delivery (D-684);
@@ -440,7 +448,7 @@ Houses:
   details, including available space, food, queen constraints and conditional
   chance. This is a projection, not the last decision; check both languages
   and changing conditions in the running app.
-- 🟡 D-522: the Houses tab now marks a pregnant resident from v47, with an
+- 🟡 D-522: the Houses tab now marks a pregnant resident from v48, with an
   event icon and localized label. Verify the badge with a real pregnancy,
   localization and the integrated app; engine interaction and acceptance are
   still in progress.

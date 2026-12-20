@@ -580,6 +580,16 @@
 "walk.item.bricks" = "Ziegel";
 "walk.item.fence" = "Zaun";
 "walk.item.food" = "Nahrung";
+"food.kind.milk" = "Milch";
+"food.kind.eggs" = "Eier";
+"food.kind.chickenLegs" = "Hähnchenschenkel";
+"food.kind.meat" = "Fleisch";
+"food.kind.cheese" = "Käse";
+"food.kind.lamb" = "Lammfleisch";
+"food.kind.bread" = "Brot";
+"food.kind.potato" = "Kartoffel";
+"food.kind.corn" = "Maiskolben";
+"food.kind.vegetables" = "Gemüse";
 "walk.item.furniture" = "Möbel";
 "walk.item.grindingStone" = "Schleifstein";
 "walk.item.gun" = "Gewehr";

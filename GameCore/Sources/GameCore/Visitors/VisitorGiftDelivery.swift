@@ -12,7 +12,12 @@ extension GameEngine {
         }
         for gift in gifts {
             switch gift.kind {
-            case .food: guard addOne(&house.food) else { return nil }
+            case .food:
+                guard var foods = (house.foodInventory ?? .distributed(house.food))
+                        .reconciled(to: house.food),
+                      foods.add(1, of: gift.foodKind ?? .bread),
+                      addOne(&house.food) else { return nil }
+                house.foodInventory = foods
             case .wood: guard addOne(&house.wood) else { return nil }
             case .iron: guard addOne(&house.iron) else { return nil }
             case .stone: guard addOne(&house.stone) else { return nil }

@@ -80,6 +80,7 @@ extension World {
         // Optional for compatibility with existing saved worlds.
         var manuallyScheduledDay: Int? = nil
         var foodStock: Int? = nil
+        var foodInventory: FoodInventory? = nil
         var layingPlans: [ChickenLayingPlan]? = nil
         var insideLayingGroups: [ChickenGroup]? = nil
 
@@ -409,12 +410,15 @@ extension GameEngine {
                 continue
             }
             let stock = coop.foodStock ?? 0
-            let (newStock, overflow) = stock.addingReportingOverflow(Balance.coopHenFood)
-            guard stock >= 0, !overflow, world.nextID > 0, world.nextID < ID.max else {
+            guard stock >= 0, !stock.addingReportingOverflow(Balance.coopHenFood).overflow,
+                  world.nextID > 0, world.nextID < ID.max else {
                 world.simulationError = "Cannot record chicken coop food."
                 return
             }
-            world.coops[c].foodStock = newStock
+            guard addCoopFood(Balance.coopHenFood, coop: c) else {
+                world.simulationError = "Cannot record chicken coop food inventory."
+                return
+            }
             world.coops[c].animals.removeAll { $0.id == hen.id }
             world.coops[c].laySchedule.removeAll { $0.id == hen.id }
             world.coops[c].layingPlans?.removeAll { $0.henID == hen.id }
@@ -950,14 +954,27 @@ extension GameEngine {
             return
         }
         let taken = min(coopFood, Balance.coopFoodPerCollection)
-        let (amount, overflow) = (ids.count * Balance.eggFood).addingReportingOverflow(taken)
+        let (eggFood, eggOverflow) = ids.count.multipliedReportingOverflow(by: Balance.eggFood)
+        let (amount, overflow) = eggFood.addingReportingOverflow(taken)
         let (newFood, houseOverflow) = world.houses[home].food.addingReportingOverflow(amount)
-        guard !overflow && !houseOverflow else {
+        let houseFoods = (world.houses[home].foodInventory ?? .distributed(world.houses[home].food))
+            .reconciled(to: world.houses[home].food)
+        let coopFoods = (world.coops[c].foodInventory ?? FoodInventory(amounts: coopFood > 0
+            ? [FoodAmount(kind: .chickenLegs, quantity: coopFood)] : []))
+            .reconciled(to: coopFood, addingMissingAs: .chickenLegs)
+        guard !eggOverflow, !overflow, !houseOverflow,
+              var updatedHouseFoods = houseFoods, var updatedCoopFoods = coopFoods,
+              updatedCoopFoods.amounts.allSatisfy({ $0.kind == .chickenLegs }),
+              updatedCoopFoods.remove(taken, of: .chickenLegs),
+              updatedHouseFoods.add(taken, of: .chickenLegs),
+              updatedHouseFoods.add(eggFood, of: .eggs) else {
             world.simulationError = "Chicken coop collection exceeds food capacity."
             return
         }
         world.houses[home].food = newFood
+        world.houses[home].foodInventory = updatedHouseFoods
         world.coops[c].foodStock = coopFood - taken
+        world.coops[c].foodInventory = updatedCoopFoods
         world.coops[c].eggs.removeAll { ids.contains($0.id) }
         for egg in eggs {
             emit(.coopLifecycle, severity: .low, person: world.people[i], details: coopFacts(c, action: "collected", eggID: egg.id))

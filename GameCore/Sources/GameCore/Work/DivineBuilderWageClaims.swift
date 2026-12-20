@@ -132,12 +132,18 @@ extension GameEngine {
                     for donor in donors where left > 0 {
                         let id = world.houses[donor].id
                         let amount = min(left, stock[id] ?? 0)
-                        world.houses[donor].food -= amount
+                        guard consumeFood(amount, fromHouse: donor) != nil else {
+                            world.simulationError = "Cannot consume household food for a strict builder wage."
+                            return
+                        }
                         stock[id, default: 0] -= amount
                         left -= amount
                     }
                 }
-                world.houses[home].food += Balance.foodWage
+                guard addFood(Balance.foodWage, of: .bread, toHouse: home) else {
+                    world.simulationError = "Cannot add a builder food wage to house \(houseID)."
+                    return
+                }
                 var updatedCredits = world.foodWageCredits ?? []
                 if let c = updatedCredits.firstIndex(where: { $0.houseID == houseID }) {
                     updatedCredits[c].amount += Balance.foodWage

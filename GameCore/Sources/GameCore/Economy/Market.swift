@@ -24,6 +24,7 @@ extension World {
     struct MarketProperty: Codable, Sendable {
         var proceeds: Int
         var goods: [ProductSalesDay.Amount]
+        var foodInventory: FoodInventory? = nil
     }
 
     struct MarketProject: Codable, Sendable {
@@ -46,6 +47,8 @@ extension World {
         var tool: ToolKind? = nil
         var farmItem: FarmItem? = nil
         var product: SoldProduct? = nil
+        var foodKind: FoodKind? = nil
+        var foodInventory: FoodInventory? = nil
         var stall: Int? = nil // D-433: 0..<4 priority (food, wood, stone, iron), 4..<10 free
         var arrivedAt: Double? = nil
         // Nil identifies a legacy offer; its earlier offered units are not
@@ -62,6 +65,7 @@ extension World {
         var opened: Bool? = nil
         var dynamicStalls: Bool? = nil
         var queenFood = 0
+        var queenFoodInventory: FoodInventory? = nil
         var queenWood = 0
         var queenIron = 0
         var queenStone = 0
@@ -98,7 +102,12 @@ extension GameEngine {
         for item in property.goods {
             let n = item.quantity
             switch item.product {
-            case .food: guard add(&house.food, n) else { return false }
+            case .food:
+                guard var foods = (house.foodInventory ?? .distributed(house.food))
+                        .reconciled(to: house.food) else { return false }
+                let delivery = property.foodInventory?.reconciled(to: n) ?? .distributed(n)
+                guard foods.add(delivery), add(&house.food, n) else { return false }
+                house.foodInventory = foods
             case .wood: guard add(&house.wood, n) else { return false }
             case .iron: guard add(&house.iron, n) else { return false }
             case .stone: guard add(&house.stone, n) else { return false }
@@ -383,7 +392,21 @@ extension GameEngine {
         let named: World.SoldProduct? = resource == .luxury && tool == nil && farmItem == nil && world.houses[h].bricks <= reservedBricks
             ? (world.houses[h].nails > 0 ? .nails : world.houses[h].identifiedGoods?.first(where: { $0.quantity > 0 })?.product) : nil
         switch resource {
-        case .food: world.houses[h].food -= amount
+        case .food:
+            guard var foods = houseFoodInventory(at: h) else { return nil }
+            var compositionRNG = world.foodCompositionRNG ??
+                SplitMix64(seed: world.seed ^ 0x464F_4F44_5459_5045)
+            guard let offered = foods.removeRandom(amount, using: &compositionRNG) else { return nil }
+            world.houses[h].food -= amount
+            world.houses[h].foodInventory = foods
+            world.foodCompositionRNG = compositionRNG
+            // The aggregate offer remains unchanged; subtype units travel with it.
+            let foodKind = offered.amounts.count == 1 ? offered.amounts[0].kind : nil
+            let level = max(Balance.minimumWorkSkill, skill(world.people[i], .trading))
+            let price = (Balance.basicMarketPrice * (Balance.marketPriceScale + max(0, level - 1)) + Balance.marketPriceScale / 2) / Balance.marketPriceScale
+            return .init(sellerID: world.people[i].id, houseID: world.houses[h].id,
+                         resource: .food, remaining: amount, price: price,
+                         foodKind: foodKind, foodInventory: offered, tradingXPCredited: false)
         case .wood: world.houses[h].wood -= amount
         case .iron: world.houses[h].iron -= amount
         case .stone: world.houses[h].stone -= amount
@@ -731,6 +754,16 @@ extension GameEngine {
             let previousSales = day.offers.map(\.sold)
             // D-318: every offered unit retains its independent 75% roll.
             for i in units where world.rng.nextUnit() < Balance.queenPurchaseChance {
+                if day.offers[i].resource == .food {
+                    guard let taken = takeMarketFood(1, from: &day.offers[i]),
+                          var queenStock = (day.queenFoodInventory ?? .distributed(day.queenFood))
+                            .reconciled(to: day.queenFood),
+                          queenStock.add(taken) else {
+                        world.simulationError = "Cannot settle market food purchased by the queen."
+                        return
+                    }
+                    day.queenFoodInventory = queenStock
+                }
                 day.offers[i].remaining -= 1
                 day.offers[i].sold += 1
                 day.offers[i].proceeds += day.offers[i].price
@@ -738,7 +771,12 @@ extension GameEngine {
                 world.queenSpent += day.offers[i].price
                 world.queenSpentToday += day.offers[i].price
                 switch day.offers[i].resource {
-                case .food: day.queenFood += 1
+                case .food:
+                    guard !day.queenFood.addingReportingOverflow(1).overflow else {
+                        world.simulationError = "Queen food stock overflow after a market purchase."
+                        return
+                    }
+                    day.queenFood += 1
                 case .wood: day.queenWood += 1
                 case .iron: day.queenIron += 1
                 case .stone: day.queenStone += 1
@@ -789,7 +827,15 @@ extension GameEngine {
         guard let h = world.houses.firstIndex(where: { $0.id == offer.houseID }) else { return false }
         let item = offer
         switch item.resource {
-        case .food: world.houses[h].food += item.remaining
+        case .food:
+            guard let food = item.foodInventory?.reconciled(to: item.remaining) else {
+                world.simulationError = "Cannot restore unsold food inventory for seller \(item.sellerID)."
+                return false
+            }
+            guard addFood(food, toHouse: h) else {
+                world.simulationError = "Cannot return unsold food to household \(item.houseID)."
+                return false
+            }
         case .wood: world.houses[h].wood += item.remaining
         case .iron: world.houses[h].iron += item.remaining
         case .stone: world.houses[h].stone += item.remaining
@@ -801,6 +847,8 @@ extension GameEngine {
         }
         creditHouseholdBudget(houseID: world.houses[h].id, amount: item.proceeds)
         offer.remaining = 0
+        offer.foodInventory = FoodInventory()
+        offer.foodKind = nil
         offer.proceeds = 0
         offer.stall = nil
         return true
@@ -904,7 +952,12 @@ extension GameEngine {
                  (person.journey?.next == 1 && world.routeTimes(person.journey).progress == 0))
             if stillAtHome {
                 switch offer.resource {
-                case .food: world.houses[h].food += offer.remaining
+                case .food:
+                    guard let food = offer.foodInventory?.reconciled(to: offer.remaining),
+                          addFood(food, toHouse: h) else {
+                        world.simulationError = "Cannot return reserved market food to house \(offer.houseID)."
+                        return
+                    }
                 case .wood: world.houses[h].wood += offer.remaining
                 case .iron: world.houses[h].iron += offer.remaining
                 case .stone: world.houses[h].stone += offer.remaining
@@ -926,8 +979,11 @@ extension GameEngine {
                         world.simulationError = "Cannot carry released market food for resident \(person.id): incompatible carried goods"
                         return
                     }
-                    world.people[i].carriedResource = .food
-                    world.people[i].carriedAmount += offer.remaining
+                    guard let foods = offer.foodInventory?.reconciled(to: offer.remaining),
+                          addCarriedFood(foods, to: i) else {
+                        world.simulationError = "Cannot carry released market food for resident \(person.id)."
+                        return
+                    }
                 case .wood: world.people[i].carriedUpgradeWood = (person.carriedUpgradeWood ?? 0) + offer.remaining
                 case .iron: world.people[i].carriedUpgradeIron = (person.carriedUpgradeIron ?? 0) + offer.remaining
                 case .stone: world.people[i].carriedCraftStone = (person.carriedCraftStone ?? 0) + offer.remaining
@@ -944,6 +1000,8 @@ extension GameEngine {
                 }
             }
             days[d].offers[o].remaining = 0
+            days[d].offers[o].foodInventory = FoodInventory()
+            days[d].offers[o].foodKind = nil
             days[d].offers[o].stall = nil
             if let market = world.buildings.first(where: { $0.id == days[d].buildingID }) {
                 recalculateMarketClosing(&days[d], market: market)
@@ -1126,6 +1184,17 @@ extension GameEngine {
         property.proceeds = allProceeds
         settlement.carriedMarketProceeds = nil
         settlement.marketProceedsHouseID = nil
+        let priorFood = property.goods.first(where: { $0.product == .food })?.quantity ?? 0
+        guard var propertyFood = (property.foodInventory ?? .distributed(priorFood))
+                .reconciled(to: priorFood) else { return false }
+        if !reservationAtHome, offer.resource == .food, offer.remaining > 0 {
+            guard let reservedFood = offer.foodInventory?.reconciled(to: offer.remaining),
+                  propertyFood.add(reservedFood) else { return false }
+        }
+        if carrier.carriedResource == .food {
+            guard let carriedFood = carriedFoodInventory(for: i),
+                  propertyFood.add(carriedFood) else { return false }
+        }
         func retain(_ product: World.SoldProduct, _ amount: Int) -> Bool {
             guard amount >= 0 else { return false }
             guard amount > 0 else { return true }
@@ -1160,11 +1229,16 @@ extension GameEngine {
         for item in carrier.carriedFarmItems ?? [] { guard retain(.init(item), 1) else { return false } }
         for item in carrier.carriedProducts ?? [] { guard retain(item.product, item.quantity) else { return false } }
         property.goods.sort { $0.product.rawValue < $1.product.rawValue }
+        guard propertyFood.total == (property.goods.first(where: { $0.product == .food })?.quantity ?? 0) else {
+            return false
+        }
+        property.foodInventory = propertyFood
         world.people[i].residentFarmSettlement = settlement
         world.people[i].carriedMarketProperty =
             property.proceeds == 0 && property.goods.isEmpty ? nil : property
         world.people[i].carriedResource = nil
         world.people[i].carriedAmount = 0
+        world.people[i].carriedFoodInventory = nil
         world.people[i].carriedTools = []
         world.people[i].carriedBricks = 0
         world.people[i].carriedUpgradeWood = nil
@@ -1340,13 +1414,18 @@ extension GameEngine {
             for (index, weight) in zip(tied, weights) {
                 if roll < weight { selected = index; break }; roll -= weight
             }
+            var selectedOffer = day.offers[selected]
+            guard let purchasedFood = takeMarketFood(1, from: &selectedOffer),
+                  addCarriedFood(purchasedFood, to: i) else {
+                world.simulationError = "Cannot settle household market food for resident \(world.people[i].id)."
+                return
+            }
             charge(price)
+            day.offers[selected] = selectedOffer
             day.offers[selected].remaining -= 1
             day.offers[selected].sold += 1
             day.offers[selected].proceeds += price
             recordSellerEarnings(sellerID: day.offers[selected].sellerID, amount: price)
-            world.people[i].carriedResource = .food
-            world.people[i].carriedAmount += 1
             departIfSoldOut(selected)
         }
         if let tool = householdToolDemand(for: world.people[i]),

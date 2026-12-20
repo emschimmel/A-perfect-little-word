@@ -4,6 +4,8 @@ struct ResidentFarmSettlement: Codable, Sendable {
     /// resident. Food remaining in farm stock is not included.
     var carriedFood: Int
 
+    var carriedFoodInventory: FoodInventory? = nil
+
     /// Calendar day to which `skillWork` applies, independent of food transit.
     var skillWorkDay: Int
 
@@ -111,6 +113,14 @@ struct ResidentFarmSettlement: Codable, Sendable {
                     let (amount, overflow) = settlement.carriedFood.addingReportingOverflow(person.carriedAmount)
                     guard !overflow else { return false }
                     settlement.carriedFood = amount
+                    var foods = (settlement.carriedFoodInventory ?? .distributed(amount - person.carriedAmount))
+                        .reconciled(to: amount - person.carriedAmount)
+                    guard let carried = carriedFoodInventory(for: i), foods?.add(carried) == true else {
+                        return false
+                    }
+                    foods = foods?.reconciled(to: amount)
+                    guard let foods else { return false }
+                    settlement.carriedFoodInventory = foods
                 } else if let index = resources.firstIndex(where: { $0.resource == kind.resource }) {
                     let (amount, overflow) = resources[index].amount.addingReportingOverflow(person.carriedAmount)
                     guard !overflow else { return false }
@@ -130,6 +140,7 @@ struct ResidentFarmSettlement: Codable, Sendable {
             world.people[i].residentFarmSettlement = settlement
             world.people[i].carriedResource = nil
             world.people[i].carriedAmount = 0
+            world.people[i].carriedFoodInventory = nil
             world.people[i].workedToday = false
             world.people[i].collectedToday = 0
             world.people[i].collectedKind = nil
@@ -166,7 +177,15 @@ struct ResidentFarmSettlement: Codable, Sendable {
             guard settlement.carriedFood >= 0 else { return false }
             let (food, overflow) = settlement.carriedFood.addingReportingOverflow(person.carriedAmount)
             guard !overflow else { return false }
+            var foods = (settlement.carriedFoodInventory ?? .distributed(settlement.carriedFood))
+                .reconciled(to: settlement.carriedFood)
+            guard let carried = carriedFoodInventory(for: i), foods?.add(carried) == true else {
+                return false
+            }
+            foods = foods?.reconciled(to: food)
+            guard let foods else { return false }
             settlement.carriedFood = food
+            settlement.carriedFoodInventory = foods
             if order.lastWorkDay == world.day ||
                 (order.lastWorkDay == nil && world.workStateDay == world.day && person.workedToday) {
                 settlement.recordWork(day: world.day, skill: .farming, qualifies: true,
@@ -190,6 +209,7 @@ struct ResidentFarmSettlement: Codable, Sendable {
             world.people[i].residentFarmSettlement = settlement
             world.people[i].carriedResource = nil
             world.people[i].carriedAmount = 0
+            world.people[i].carriedFoodInventory = nil
             world.people[i].workedToday = false
             world.people[i].visitorReturningHome = nil
             world.people[i].divineSleeping = nil
@@ -252,7 +272,13 @@ struct ResidentFarmSettlement: Codable, Sendable {
                 creditHouseholdBudget(houseID: world.houses[h].id, amount: proceeds)
                 world.people[i].residentFarmSettlement?.carriedMarketProceeds = nil
             }
-            world.houses[h].food += world.people[i].residentFarmSettlement?.carriedFood ?? 0
+            let amount = world.people[i].residentFarmSettlement?.carriedFood ?? 0
+            let foods = (world.people[i].residentFarmSettlement?.carriedFoodInventory ??
+                .distributed(amount)).reconciled(to: amount)
+            guard let foods, addFood(foods, toHouse: h) else {
+                world.simulationError = "Cannot deliver interrupted food to house \(world.houses[h].id)."
+                return
+            }
             for item in world.people[i].residentFarmSettlement?.carriedResources ?? [] {
                 switch item.resource {
                 case .wood: world.houses[h].wood += item.amount
@@ -262,6 +288,7 @@ struct ResidentFarmSettlement: Codable, Sendable {
                 }
             }
             world.people[i].residentFarmSettlement?.carriedFood = 0
+            world.people[i].residentFarmSettlement?.carriedFoodInventory = FoodInventory()
             world.people[i].residentFarmSettlement?.carriedResources = nil
             world.people[i].residentFarmSettlement?.marketProceedsHouseID = nil
         }

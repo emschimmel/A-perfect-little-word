@@ -2,7 +2,7 @@
 //  MockWorldSnapshot.swift
 //  GameCore
 //
-// Mock snapshot for contract schemaVersion 47; illustrative village data.
+// Mock snapshot for contract schemaVersion 48; illustrative village data.
 //
 
 import Foundation
@@ -49,7 +49,11 @@ public enum MockWorldSnapshot {
                           scenarios: [BirthConsiderationScenario(strictness: .friendly, blockers: [.noSpace], chance: nil)],
                           reservedSlots: 0, eligibleWomen: 1),
                       missingVisitorItemKinds: VisitorItemKind.allCases.filter { $0 != .wood && $0 != .food },
-                      visitorHouseStock: VisitorHouseStock(amounts: [.init(kind: .food, quantity: 30), .init(kind: .wood, quantity: 20)], unidentifiedGoods: 0)),
+                      visitorHouseStock: VisitorHouseStock(amounts: [.init(kind: .food, quantity: 30), .init(kind: .wood, quantity: 20)], unidentifiedGoods: 0,
+                          foodInventory: FoodInventory(amounts: [
+                              .init(kind: .milk, quantity: 10), .init(kind: .eggs, quantity: 10),
+                              .init(kind: .chickenLegs, quantity: 10),
+                          ]))),
             HouseView(id: 2, name: "Huis Berk", level: 1, capacity: 2, residentIDs: [3, 4],
                       residentNames: ["Mo", "Lina"], householdBudget: 90,
                       inventory: [ResourceAmount(resource: .wood, amount: 10), ResourceAmount(resource: .food, amount: 30)],
@@ -59,7 +63,10 @@ public enum MockWorldSnapshot {
                           scenarios: [BirthConsiderationScenario(strictness: .friendly, blockers: [.noAdultWoman, .noSpace], chance: nil)],
                           reservedSlots: 0, eligibleWomen: 0),
                       missingVisitorItemKinds: VisitorItemKind.allCases.filter { $0 != .wood && $0 != .food },
-                      visitorHouseStock: VisitorHouseStock(amounts: [.init(kind: .food, quantity: 30), .init(kind: .wood, quantity: 10)], unidentifiedGoods: 0)),
+                      visitorHouseStock: VisitorHouseStock(amounts: [.init(kind: .food, quantity: 30), .init(kind: .wood, quantity: 10)], unidentifiedGoods: 0,
+                          foodInventory: FoodInventory(amounts: [
+                              .init(kind: .meat, quantity: 20), .init(kind: .vegetables, quantity: 10),
+                          ]))),
         ]
 
         let buildings = [
@@ -74,7 +81,8 @@ public enum MockWorldSnapshot {
                          consecutiveIdleDays: 0, consecutiveActiveDays: 1, hasWorkedToday: true, producedToday: []),
             BuildingView(id: 106, name: "Example Farm", type: .farmPlants, level: 1, status: .idle,
                          assignedWorkerIDs: [], workerCapacity: 1, upgradeProgress: nil, upgradeTargetLevel: nil,
-                         position: GridPoint(x: 8, y: 1), appearance: wall, farmType: .grain, farmStock: 3),
+                         position: GridPoint(x: 8, y: 1), appearance: wall, farmType: .grain, farmStock: 3,
+                         farmFoodInventory: FoodInventory(amounts: [.init(kind: .bread, quantity: 3)])),
             BuildingView(id: 301, name: nil, type: .chickenCoop, level: 1, status: .active,
                          assignedWorkerIDs: [], workerCapacity: 0, upgradeProgress: nil, upgradeTargetLevel: nil,
                          position: StarterLayout.coop, appearance: wall,
@@ -102,7 +110,7 @@ public enum MockWorldSnapshot {
             appearance: wall, carriagePosition: StarterLayout.main)
 
         return WorldSnapshot(
-            schemaVersion: 47, villageName: "Wobbleton", queenGoodMood: true, immigrationEnabled: false,
+            schemaVersion: 48, villageName: "Wobbleton", queenGoodMood: true, immigrationEnabled: false,
             generalRiskLevel: 0, day: 1, dayProgress: 10.0 / 24, isPaused: false, speed: 1,
             season: SeasonView(season: .summer, dayInSeason: 1, weather: .sunny, temperatureCelsius: 20,
                                slipChance: 0, hasSnowCover: false, isPondFrozen: false, hasFallenLeaves: false,
@@ -120,7 +128,8 @@ public enum MockWorldSnapshot {
                 CoopAnimalView(name: "Piep", isRooster: false, isChick: false, motherName: nil, isBroody: false, id: 304, isLaying: false),
                 CoopAnimalView(name: "Veer", isRooster: false, isChick: false, motherName: nil, isBroody: false, id: 305, isLaying: false),
                 CoopAnimalView(name: "Kip", isRooster: false, isChick: false, motherName: nil, isBroody: false, id: 306, isLaying: false),
-            ], eggsUncollected: 0, broodyDaysLeft: 0, eggsLaidToday: 0, eggsIncubating: 0, foodStock: 0)],
+            ], eggsUncollected: 0, broodyDaysLeft: 0, eggsLaidToday: 0, eggsIncubating: 0,
+                foodStock: 0, foodInventory: FoodInventory())],
             animals: [
                 AnimalView(id: 401, name: "Mimi", kind: .cat, position: GridPoint(x: 1, y: 1),
                            route: [], routeProgress: 0, routeStepMinutes: [], homeID: 1),

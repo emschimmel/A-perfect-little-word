@@ -588,6 +588,16 @@
 "walk.item.bricks" = "Bricks";
 "walk.item.fence" = "Fence";
 "walk.item.food" = "Food";
+"food.kind.milk" = "Milk";
+"food.kind.eggs" = "Eggs";
+"food.kind.chickenLegs" = "Chicken legs";
+"food.kind.meat" = "Meat";
+"food.kind.cheese" = "Cheese";
+"food.kind.lamb" = "Lamb";
+"food.kind.bread" = "Bread";
+"food.kind.potato" = "Potato";
+"food.kind.corn" = "Corn cob";
+"food.kind.vegetables" = "Vegetables";
 "walk.item.furniture" = "Furniture";
 "walk.item.grindingStone" = "Grinding stone";
 "walk.item.gun" = "Gun";

@@ -1,8 +1,24 @@
 # Engine ↔ UI Data Contract
 
-**Version 47 — active.** Owner: simulation developer. Consumers: front-end
+**Version 48 — active.** Owner: simulation developer. Consumers: front-end
 and persistence. Changes are announced, never made silently; update this file
 and bump the version first.
+
+**v48 change (D-685):** `FoodKind` is a string enum with cases `milk`, `eggs`,
+`chickenLegs`, `meat`, `cheese`, `lamb`, `bread`, `potato`, `corn` and
+`vegetables`. `FoodAmount` contains one kind and a nonnegative quantity;
+`FoodInventory.amounts` contains unique kinds in `FoodKind.allCases` order.
+These types represent the presentation/storage subtypes of the one gameplay
+resource `food`.
+`VisitorHouseStock.foodInventory`, `BuildingView.farmFoodInventory`,
+`MarketStallView.foodInventory` and `CoopView.foodInventory` expose the
+subtype amounts; market stalls also provide `foodKind` when an offer has one
+kind and `foodKind` is nil for a mixed offer. Each inventory total matches its
+existing aggregate food quantity.
+Older snapshots may omit these optional fields. Saved Worlds retain subtype
+inventories and a separate composition RNG; older Worlds migrate
+deterministically without consuming gameplay randomness. Food consumption and
+all other rules still use the unchanged aggregate food totals.
 
 **v47 change (D-509/D-511/D-651–D-661/D-676/D-681–D-684):**
 `CoopAnimalView.isLaying` is true during a hen's 30-minute nest visit,
@@ -219,6 +235,8 @@ visitor-item quantities in stable `VisitorItemKind` order and the count of
 unidentified goods. Nil means the stock is unavailable or unrepresentable; it
 must not be treated as empty. Older snapshots may omit it. The engine validates
 and performs transfers; the UI does not calculate household stock.
+In v48, its optional `foodInventory` field describes the subtypes of the same
+aggregate food quantity; nil still means unavailable or legacy, not empty.
 
 **v35 change (D-619):** `HouseView.missingVisitorItemKinds` lists, in
 `VisitorItemKind.allCases` order, kinds definitely absent from household stock.
@@ -829,6 +847,7 @@ public struct BuildingView: Codable, Identifiable, Hashable, Sendable {
     public var upgradeTargetLevel: Int? // nil when not upgrading
     public var farmType: FarmType?      // v20; nil for non-farms
     public var farmStock: Int?          // v20; ordinary food, nil for non-farms
+    public var farmFoodInventory: FoodInventory? // v48; food subtypes, nil for non-farms/legacy
 }
 ```
 
@@ -876,7 +895,7 @@ public struct GameEventView: Codable, Identifiable, Hashable, Sendable {
 
 ```swift
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 44 for newly produced snapshots
+    public var schemaVersion: Int       // == 48 for newly produced snapshots
     public var queenGoodMood: Bool?     // nil only for legacy snapshots
     public var roads: [GridPoint]        // includes square; sorted y then x
     public var squareCells: [GridPoint] // subset of roads; sorted y then x

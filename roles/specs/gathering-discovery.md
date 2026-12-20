@@ -83,6 +83,8 @@ Walk mode remains closed after loading and resumes the action when reopened
 
 Hunting and farming remain in the food skill category (D-35), even when their
 map objects are collected using these gathering rules.
+Under D-685, hunted wild animals add meat and gathered plants add vegetables;
+both remain ordinary food for all gameplay rules.
 
 ## Closed questions (D-393)
 - **Available:** discovered by that worker, reachable (D-392) and not yet

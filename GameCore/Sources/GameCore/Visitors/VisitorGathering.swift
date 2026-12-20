@@ -131,10 +131,12 @@ extension GameEngine {
             return .failure(.invalidSkillProgress)
         }
         let items = (0..<Balance.visitorGatheringYield).map {
-            VisitorItem(id: world.nextID + ID($0), kind: itemKind)
+            VisitorItem(id: world.nextID + ID($0), kind: itemKind,
+                        foodKind: expectedKind == .plant ? .vegetables : nil)
         }
         let reward = (0..<bonus).map {
-            VisitorItem(id: world.nextID + ID(Balance.visitorGatheringYield + $0), kind: itemKind)
+            VisitorItem(id: world.nextID + ID(Balance.visitorGatheringYield + $0), kind: itemKind,
+                        foodKind: expectedKind == .plant ? .vegetables : nil)
         }
         if let index = questIndices.first {
             huntDay?.quests[index].rewardKind = itemKind

@@ -168,7 +168,15 @@ extension GameEngine {
                 guard days[i].queenShoppingDone, let arrival = days[i].queenReturn,
                       arrival <= world.minute else { continue }
             }
-            world.queenFood += days[i].queenFood; days[i].queenFood = 0
+            let foodAmount = days[i].queenFood
+            let foods = (days[i].queenFoodInventory ?? .distributed(foodAmount))
+                .reconciled(to: foodAmount)
+            guard let foods, addFood(foods) else {
+                world.simulationError = "Cannot deliver market food to the main building."
+                return
+            }
+            days[i].queenFood = 0
+            days[i].queenFoodInventory = FoodInventory()
             world.queenWood += days[i].queenWood; days[i].queenWood = 0
             world.queenIron += days[i].queenIron; days[i].queenIron = 0
             world.queenStone += days[i].queenStone; days[i].queenStone = 0

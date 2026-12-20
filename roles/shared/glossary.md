@@ -48,6 +48,7 @@ missing, add it here first, then use it everywhere.
 | **Farm** | A building where farmers work to produce food. Not a resource (D-344). |
 | **Inventory** | Stored resources and items; ownership and storage locations follow `specs/resources-items.md`. Capacity for currency/resources is infinite (D-47). |
 | **Resource** | wood, iron, stone, food, luxury goods. **Money** is separate. Farming is not a resource. |
+| **Food subtype** | A descriptive storage/presentation category such as milk or eggs. Subtypes are not separate gameplay resources; gameplay uses the aggregate food amount (D-685). |
 | **Money / coins** | Integer currency. Write `1,240 coins`. Never "many money". |
 | **Wage** | The food payment for eligible teachers and builders; market sales are not wages (D-139/D-140/D-295). |
 | **Price** | Money asked for an item at a market. |

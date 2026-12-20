@@ -18,9 +18,16 @@ extension GameEngine {
               resources.allSatisfy({ $0.amount > 0 && [.wood, .iron, .stone].contains($0.resource) }),
               Set(resources.map(\.resource)).count == resources.count else { return false }
         if kind == .food {
+            let previousFood = saved.carriedFood
             let (amount, overflow) = saved.carriedFood.addingReportingOverflow(person.carriedAmount)
             guard !overflow else { return false }
+            var foods = (saved.carriedFoodInventory ?? .distributed(previousFood))
+                .reconciled(to: previousFood)
+            guard let carried = carriedFoodInventory(for: i),
+                  foods?.add(carried) == true,
+                  let reconciledFoods = foods?.reconciled(to: amount) else { return false }
             saved.carriedFood = amount
+            saved.carriedFoodInventory = reconciledFoods
         } else if let index = resources.firstIndex(where: { $0.resource == kind }) {
             let (amount, overflow) = resources[index].amount.addingReportingOverflow(person.carriedAmount)
             guard !overflow else { return false }
@@ -32,6 +39,7 @@ extension GameEngine {
         world.people[i].residentFarmSettlement = saved
         world.people[i].carriedAmount = 0
         world.people[i].carriedResource = nil
+        world.people[i].carriedFoodInventory = nil
         return true
     }
 

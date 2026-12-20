@@ -66,7 +66,10 @@ extension GameEngine {
     func withdrawQueenFood(_ requested: Int, for use: QueenFoodUse) -> Int {
         let held = use == .other ? morningFoodWageReservation : 0
         let amount = min(max(0, requested), max(0, world.queenFood - held))
-        world.queenFood -= amount
+        if amount > 0, consumeQueenFood(amount) == nil {
+            world.simulationError = "Cannot consume food from the main building."
+            return 0
+        }
         return amount
     }
 
@@ -273,11 +276,15 @@ extension GameEngine {
             world.houses[i].occupiedSince = nil
             if world.houses[i].vacantSince == nil { world.houses[i].vacantSince = now }
             guard let since = world.houses[i].vacantSince, now - since >= Balance.houseVacancyMinutes else { continue }
-            let house = world.houses.remove(at: i)
+            let house = world.houses[i]
+            guard let food = houseFoodInventory(at: i), addFood(food) else {
+                world.simulationError = "Cannot transfer food from collapsing house \(house.id)."
+                return
+            }
+            world.houses.remove(at: i)
             for c in world.cats.indices where world.cats[c].homeID == house.id {
                 world.cats[c].position = house.position
             }
-            world.queenFood += house.food
             world.queenWood += house.wood
             world.queenIron += house.iron
             world.queenStone += house.stone

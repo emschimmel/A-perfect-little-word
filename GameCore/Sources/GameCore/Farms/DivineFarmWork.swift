@@ -283,12 +283,6 @@ extension GameEngine {
                 (minutes / duration) * job.output
             let delta = max(0, earned - order.creditedOutput)
             if delta > 0 {
-                let stock = world.buildings[buildingIndex].farmStock ?? 0
-                let (newStock, stockOverflow) = stock.addingReportingOverflow(delta)
-                guard !stockOverflow else {
-                    world.simulationError = "Divine farm stock overflow at building \(job.buildingID ?? 0)."
-                    continue
-                }
                 let produced = world.buildings[buildingIndex].farmProductionDay == world.day
                     ? (world.buildings[buildingIndex].farmProductionAmount ?? 0) : 0
                 let (newProduction, productionOverflow) = produced.addingReportingOverflow(delta)
@@ -296,7 +290,10 @@ extension GameEngine {
                     world.simulationError = "Divine farm production overflow at building \(job.buildingID ?? 0)."
                     continue
                 }
-                world.buildings[buildingIndex].farmStock = newStock
+                guard addFarmFood(delta, building: buildingIndex) else {
+                    world.simulationError = "Divine farm stock overflow at building \(job.buildingID ?? 0)."
+                    continue
+                }
                 world.buildings[buildingIndex].farmProductionDay = world.day
                 world.buildings[buildingIndex].farmProductionAmount = newProduction
                 order.creditedOutput = earned
@@ -342,6 +339,14 @@ extension GameEngine {
         }
         let buildingIndex = world.buildings.firstIndex(where: { $0.id == job.buildingID })
         let amount = buildingIndex.map { world.buildings[$0].farmStock ?? 0 } ?? 0
+        let farmFood = buildingIndex.flatMap { index -> FoodInventory? in
+            guard let stock = world.buildings[index].farmStock,
+                  let inventory = world.buildings[index].farmFoodInventory else {
+                return amount == 0 ? FoodInventory() : nil
+            }
+            return inventory.reconciled(to: stock, addingMissingAs:
+                world.buildings[index].farmType?.foodKind ?? .bread)
+        } ?? FoodInventory()
         let start = world.people[i].position ?? home.position
         guard amount >= 0, let path = route(start, home.position) else {
             world.simulationError = "Divine farm resident \(world.people[i].id) cannot return home."
@@ -368,9 +373,13 @@ extension GameEngine {
                 return
             }
         }
-        if let buildingIndex { world.buildings[buildingIndex].farmStock = 0 }
-        world.people[i].carriedResource = carried + amount > 0 ? .food : nil
-        world.people[i].carriedAmount = carried + amount
+        if let buildingIndex {
+            guard takeFarmFood(building: buildingIndex) != nil,
+                  addCarriedFood(farmFood, to: i) else {
+                world.simulationError = "Divine farm resident \(world.people[i].id) cannot collect farm food."
+                return
+            }
+        }
         world.people[i].job?.finished = true
         world.people[i].visitorReturningHome = true
         if path.points.count == 1 {

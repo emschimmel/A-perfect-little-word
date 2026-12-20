@@ -211,13 +211,21 @@ extension GameEngine {
             world.simulationError = "Divine gathering output conflicts with resident \(world.people[i].id)'s carried resource."
             return
         }
-        world.people[i].carriedResource = kind.resource
-        let (amount, amountOverflow) = world.people[i].carriedAmount.addingReportingOverflow(delta)
-        guard !amountOverflow else {
-            world.simulationError = "Divine gathering output overflow for resident \(world.people[i].id)."
-            return
+        if kind.resource == .food {
+            let foodKind: FoodKind = kind == .wildAnimal ? .meat : .vegetables
+            guard addCarriedFood(delta, of: foodKind, to: i) else {
+                world.simulationError = "Divine gathering food output overflow for resident \(world.people[i].id)."
+                return
+            }
+        } else {
+            world.people[i].carriedResource = kind.resource
+            let (amount, amountOverflow) = world.people[i].carriedAmount.addingReportingOverflow(delta)
+            guard !amountOverflow else {
+                world.simulationError = "Divine gathering output overflow for resident \(world.people[i].id)."
+                return
+            }
+            world.people[i].carriedAmount = amount
         }
-        world.people[i].carriedAmount = amount
         order.creditedOutput = totalEarned
         world.people[i].workedToday = true
         recordDailyProduction(for: i, resource: kind.resource, amount: delta)

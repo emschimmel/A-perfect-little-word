@@ -588,6 +588,16 @@
 "walk.item.bricks" = "Bakstenen";
 "walk.item.fence" = "Hek";
 "walk.item.food" = "Voedsel";
+"food.kind.milk" = "Melk";
+"food.kind.eggs" = "Eieren";
+"food.kind.chickenLegs" = "Kippenpootjes";
+"food.kind.meat" = "Vlees";
+"food.kind.cheese" = "Kaas";
+"food.kind.lamb" = "Lamsvlees";
+"food.kind.bread" = "Brood";
+"food.kind.potato" = "Aardappel";
+"food.kind.corn" = "Maïskolf";
+"food.kind.vegetables" = "Groente";
 "walk.item.furniture" = "Meubels";
 "walk.item.grindingStone" = "Maalsteen";
 "walk.item.gun" = "Geweer";

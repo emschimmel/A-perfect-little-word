@@ -580,6 +580,16 @@
 "walk.item.bricks" = "Briques";
 "walk.item.fence" = "Clôture";
 "walk.item.food" = "Nourriture";
+"food.kind.milk" = "Lait";
+"food.kind.eggs" = "Œufs";
+"food.kind.chickenLegs" = "Cuisses de poulet";
+"food.kind.meat" = "Viande";
+"food.kind.cheese" = "Fromage";
+"food.kind.lamb" = "Agneau";
+"food.kind.bread" = "Pain";
+"food.kind.potato" = "Pomme de terre";
+"food.kind.corn" = "Épi de maïs";
+"food.kind.vegetables" = "Légumes";
 "walk.item.furniture" = "Meubles";
 "walk.item.grindingStone" = "Meule";
 "walk.item.gun" = "Arme à feu";

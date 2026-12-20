@@ -194,9 +194,18 @@ extension GameEngine {
                 return .failure(.unsupportedInterruption)
             }
             if resource == .food {
+                let previousFood = settlement.carriedFood
                 let (amount, overflow) = settlement.carriedFood.addingReportingOverflow(person.carriedAmount)
                 guard !overflow else { return .failure(.unsupportedInterruption) }
+                var foods = (settlement.carriedFoodInventory ?? .distributed(previousFood))
+                    .reconciled(to: previousFood)
+                guard let carried = staged.carriedFoodInventory(for: index),
+                      foods?.add(carried) == true,
+                      let reconciledFoods = foods?.reconciled(to: amount) else {
+                    return .failure(.unsupportedInterruption)
+                }
                 settlement.carriedFood = amount
+                settlement.carriedFoodInventory = reconciledFoods
             } else if let item = resources.firstIndex(where: { $0.resource == resource }) {
                 let (amount, overflow) = resources[item].amount.addingReportingOverflow(person.carriedAmount)
                 guard !overflow else { return .failure(.unsupportedInterruption) }
@@ -208,6 +217,7 @@ extension GameEngine {
             staged.world.people[index].residentFarmSettlement = settlement
             staged.world.people[index].carriedResource = nil
             staged.world.people[index].carriedAmount = 0
+            staged.world.people[index].carriedFoodInventory = nil
         }
         if let old = person.job, !old.finished {
             if [.craftWood, .craftIron, .craftStone].contains(old.kind), !stagedCraft {

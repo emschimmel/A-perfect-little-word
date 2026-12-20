@@ -1067,7 +1067,15 @@ extension GameEngine {
         if let tool = toolKind(for: job.kind) { useTool(i, kind: tool) }
         world.people[i].carriedResource = kind.resource
         let yield = kind.fullDayYield / Balance.objectsPerWorkday
-        world.people[i].carriedAmount += yield
+        if kind.resource == .food {
+            let foodKind: FoodKind = kind == .wildAnimal ? .meat : .vegetables
+            guard addCarriedFood(yield, of: foodKind, to: i) else {
+                world.simulationError = "Cannot record gathered food for resident \(world.people[i].id)."
+                return
+            }
+        } else {
+            world.people[i].carriedAmount += yield
+        }
         recordDailyProduction(for: i, resource: kind.resource, amount: yield)
         awardResidentXP(i, skill: kind.skill, amount: Double(yield * Balance.residentItemXP))
         if world.failure != nil { return }
@@ -1160,8 +1168,11 @@ extension GameEngine {
                     if job.kind == .farm {
                         if (job.farmElapsedMinutes ?? Double(job.farmWorkMinutes ?? 0)) > 0,
                            let b = world.buildings.firstIndex(where: { $0.id == job.buildingID && $0.position == world.people[i].position }) {
-                            world.people[i].carriedAmount = world.buildings[b].farmStock ?? 0
-                            world.buildings[b].farmStock = 0
+                            guard let foods = takeFarmFood(building: b),
+                                  addCarriedFood(foods, to: i) else {
+                                world.simulationError = "Cannot collect farm food for resident \(world.people[i].id)."
+                                return
+                            }
                         }
                     } else {
                         world.people[i].carriedAmount = job.output
@@ -1483,13 +1494,19 @@ extension GameEngine {
                 for donor in donors {
                     let donorID = world.houses[donor].id
                     let amount = min(left, donorStock[donorID] ?? 0)
-                    world.houses[donor].food -= amount
+                    guard consumeFood(amount, fromHouse: donor) != nil else {
+                        world.simulationError = "Cannot consume household food for a strict food wage."
+                        return
+                    }
                     donorStock[donorID, default: 0] -= amount
                     left -= amount
                 }
             }
             let recipientHouseID = world.houses[home].id
-            world.houses[home].food += Balance.foodWage
+            guard addFood(Balance.foodWage, of: .bread, toHouse: home) else {
+                world.simulationError = "Cannot add a food wage to house \(recipientHouseID)."
+                return
+            }
             var credits = world.foodWageCredits ?? []
             if let credit = credits.firstIndex(where: { $0.houseID == recipientHouseID }) {
                 credits[credit].amount += Balance.foodWage

@@ -580,6 +580,16 @@
 "walk.item.bricks" = "レンガ";
 "walk.item.fence" = "柵";
 "walk.item.food" = "食料";
+"food.kind.milk" = "牛乳";
+"food.kind.eggs" = "卵";
+"food.kind.chickenLegs" = "鶏もも肉";
+"food.kind.meat" = "肉";
+"food.kind.cheese" = "チーズ";
+"food.kind.lamb" = "ラム肉";
+"food.kind.bread" = "パン";
+"food.kind.potato" = "じゃがいも";
+"food.kind.corn" = "トウモロコシ";
+"food.kind.vegetables" = "野菜";
 "walk.item.furniture" = "家具";
 "walk.item.grindingStone" = "砥石";
 "walk.item.gun" = "銃";
