@@ -27,9 +27,11 @@
     to the existing extracted helpers; migration separation already existed
     in the working tree. Legacy saves and game-over backups share summary
     metadata reading while retaining their different terminal-flag semantics
-    and errors; a pre-extraction characterization covers those distinctions,
-    and all 26 Persistence tests pass. Verification with a copied real legacy
-    save remains open.
+    and errors; a pre-extraction characterization covers those distinctions.
+    Latest-backup lookup and recovery share their existing filename filtering
+    and sorting without sharing recovery's database validation; all 26
+    Persistence tests pass. Verification with a copied real legacy save
+    remains open.
   - 🟡 App gathering and crafting share the identical sleeve and hand geometry;
     accepted outdoor gathering also shares its horizontal reach check between
     initial selection and continuation, without changing coordinate conversion.

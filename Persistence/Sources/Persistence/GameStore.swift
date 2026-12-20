@@ -329,8 +329,7 @@ public final class GameStore {
     /// Latest backup, if any, for crash/corruption recovery.
     public func latestBackup() -> URL? {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: backupsURL.path)) ?? []
-        let candidates = names.filter { GameStorePaths.isRecoveryBackupCandidate($0) }
-        return candidates.sorted { GameStorePaths.backupSortKey($0) > GameStorePaths.backupSortKey($1) }
+        return GameStorePaths.recoveryBackupCandidates(names)
             .first.map { backupsURL.appendingPathComponent($0) }
     }
 }

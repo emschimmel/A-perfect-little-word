@@ -27,6 +27,11 @@ enum GameStorePaths {
             && name.hasSuffix(backupExtension)
     }
 
+    static func recoveryBackupCandidates(_ names: [String]) -> [String] {
+        names.filter { isRecoveryBackupCandidate($0) }
+            .sorted { backupSortKey($0) > backupSortKey($1) }
+    }
+
     static func isGameOverBackup(_ name: String) -> Bool {
         name.hasPrefix(gameOverBackupPrefix) && name.hasSuffix(backupExtension)
     }

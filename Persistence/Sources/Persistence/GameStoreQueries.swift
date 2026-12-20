@@ -132,8 +132,7 @@ extension GameStore {
         let primary = GameStorePaths.databaseURL(in: folder)
         let backups = GameStorePaths.backupsURL(in: folder)
         let names = (try? FileManager.default.contentsOfDirectory(atPath: backups.path)) ?? []
-        let candidates = names.filter { GameStorePaths.isRecoveryBackupCandidate($0) }
-            .sorted { GameStorePaths.backupSortKey($0) > GameStorePaths.backupSortKey($1) }
+        let candidates = GameStorePaths.recoveryBackupCandidates(names)
         var selected: URL?
         for name in candidates {
             let candidate = backups.appendingPathComponent(name)
