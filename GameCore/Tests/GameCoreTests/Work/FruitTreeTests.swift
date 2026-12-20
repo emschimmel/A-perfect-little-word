@@ -131,4 +131,61 @@ import Testing
         #expect(tree.treeKind == .apple)
         #expect(tree.bearsFruit == true)
     }
+
+    @Test func instructedResidentCollectsFruitAndNormalArrivalDelivers() throws {
+        var world = World(seed: 815)
+        world.minute = 600
+        let index = try #require(world.gatherables.firstIndex { $0.kind == .tree })
+        let tree = world.gatherables[index]
+        world.gatherables[index].fruitTree = .init(kind: .apple, bearsFruit: true)
+        world.people[0].position = tree.position
+        world.people[0].job = .init(kind: .wood, buildingID: nil, skill: 10,
+                                    divineGathering: .init(cutoff: 700, workStarted: true))
+        let home = try #require(world.people[0].homeID)
+        let engine = GameEngine(world: world)
+        engine.startDivineGatheringUnit(0, now: 600)
+        #expect(!engine.world.gatherables.contains { $0.id == tree.id })
+        #expect(engine.world.people[0].carriedFruit?.quantity(of: .apple) == 5)
+        let h = try #require(engine.world.houses.firstIndex { $0.id == home })
+        let before = engine.world.houses[h].food
+        engine.world.people[0].position = engine.world.houses[h].position
+        engine.arriveHome(0, allowErrand: false)
+        #expect(engine.world.houses[h].food == before + 5)
+        #expect(engine.world.houses[h].foodInventory?.quantity(of: .apple) == 5)
+        #expect(engine.world.people[0].carriedFruit == nil)
+    }
+
+    @Test func fruitDeliveryOverflowDoesNotLoseCargo() throws {
+        var world = World(seed: 816)
+        world.minute = 100
+        let home = try #require(world.people[0].homeID)
+        let h = try #require(world.houses.firstIndex { $0.id == home })
+        world.houses[h].food = Int.max
+        world.houses[h].foodInventory = FoodInventory(amounts: [.init(kind: .bread, quantity: Int.max)])
+        world.people[0].carriedFruit = FoodInventory(amounts: [.init(kind: .pear, quantity: 5)])
+        let engine = GameEngine(world: world)
+        #expect(!engine.handleDeathInventory(0))
+        #expect(engine.world.people[0].carriedFruit?.quantity(of: .pear) == 5)
+        #expect(engine.world.houses[h].food == Int.max)
+    }
+
+    @Test func fruitGiftSurvivesTravelReloadAndDeath() throws {
+        var world = World(seed: 817)
+        world.minute = 100
+        let houseID = try #require(world.people[0].homeID)
+        let h = try #require(world.houses.firstIndex { $0.id == houseID })
+        let fruitID = world.nextID
+        world.nextID += 1
+        world.visitorInventory = [.init(id: fruitID, kind: .food, foodKind: .apple, foodPoints: 5)]
+        world.people[0].position = .init(x: 20, y: 20)
+        let engine = GameEngine(world: world)
+        try engine.visitorGive(itemID: fruitID, residentID: world.people[0].id).get()
+        let loaded = GameEngine(world: try JSONDecoder().decode(
+            World.self, from: JSONEncoder().encode(engine.world)))
+        let before = loaded.world.houses[h].food
+        #expect(loaded.handleDeathInventory(0))
+        #expect(loaded.world.houses[h].food == before + 5)
+        #expect(loaded.world.houses[h].foodInventory?.quantity(of: .apple) == 5)
+        #expect(loaded.world.people[0].carriedVisitorGifts == nil)
+    }
 }

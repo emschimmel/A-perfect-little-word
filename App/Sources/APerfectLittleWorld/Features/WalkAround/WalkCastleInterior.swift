@@ -102,7 +102,7 @@ final class WalkCastleInteriorSceneView: SCNView {
     }
 
     func apply(snapshot: WorldSnapshot, style: VisualStyle, room: CastleRoom, showingStable: Bool = false,
-               showingCourtyard: Bool = false, roomTitle: String, language: Preferences.Language = .en,
+               showingCourtyard: Bool = false, roomTitle: String, language: Preferences.Language = .defaultLanguage,
                commandVersion: Int, command: WalkModeState.Direction, jumpVersion: Int, fieldOfView: Double,
                inputEnabled: Bool, inputFocusVersion: Int = 0) {
         currentJumpVersion = jumpVersion
@@ -569,9 +569,7 @@ struct WalkCastleInteriorLayer: View {
 
     private func leaveCastle() {
         guard snapshot.castle.bridge == .open else {
-            walk.showNotice(AppLocalization.pair(
-                "De ophaalbrug is niet helemaal open.",
-                englishFallback: "The drawbridge is not fully open.", language: language))
+            walk.showNotice(preferences.text("castle.carriage.boardBlockedBridge"))
             return
         }
         walk.leaveCastle()
@@ -606,7 +604,7 @@ struct WalkCastleInteriorLayer: View {
                 } else if place == .stable, let stable = snapshot.castle.stable {
                     let locationKey = stable.keeper.location == .stable
                         ? "castle.stableKeeper.stable" : "castle.stableKeeper.staffQuarters"
-                    let location = AppLocalization.string(locationKey, language: preferences.language)
+                    let location = AppLocalization.string(locationKey, language: language)
                     Text(AppLocalization.format(
                         "castle.stable.summary", language: preferences.language,
                         stable.horses.count, location))
@@ -634,35 +632,20 @@ struct WalkCastleInteriorLayer: View {
     private var carriageExitPopup: some View {
         let moving = WalkCarriageRideState.isMoving(snapshot)
         let queenAboard = WalkCarriageRideState.queenIsAboard(snapshot.castle)
-        let title = AppLocalization.pair(
-            moving
-                ? (queenAboard ? "Je rijdt mee met de koningin." : "De koets is onderweg.")
-                : (queenAboard ? "De koningin reist met je mee." : "De koets staat stil."),
-            englishFallback: moving
-                ? (queenAboard ? "You are travelling with the queen." : "The carriage is travelling.")
-                : (queenAboard ? "The queen is travelling with you." : "The carriage is stationary."),
-            language: language)
-        let detail = AppLocalization.pair(
-            moving ? "Je kunt pas uitstappen op de begin- of eindbestemming. Pauzeren onderweg maakt uitstappen niet mogelijk."
-                   : "Je kunt nu uitstappen.",
-            englishFallback: moving ? "You can leave only at the starting point or destination. Pausing mid-journey does not allow you to leave."
-                                    : "You can leave now.",
-            language: language)
+        let titleKey = moving
+            ? (queenAboard ? "castle.carriage.moving.withQueen" : "castle.carriage.moving.withoutQueen")
+            : (queenAboard ? "castle.carriage.stopped.withQueen" : "castle.carriage.stopped.withoutQueen")
+        let detailKey = moving ? "castle.carriage.detail.moving" : "castle.carriage.detail.stopped"
         return VStack(spacing: 10) {
-            Text(AppLocalization.pair("In de koninklijke koets", englishFallback: "In the royal carriage",
-                                      language: language))
+            Text(AppLocalization.string("castle.carriage.inside", language: language))
                 .font(.headline)
-            Text(title).font(.subheadline)
-            Text(detail).font(.caption).foregroundStyle(.secondary)
+            Text(AppLocalization.string(titleKey, language: language)).font(.subheadline)
+            Text(AppLocalization.string(detailKey, language: language)).font(.caption).foregroundStyle(.secondary)
             if carriageExitBlocked {
-                Text(AppLocalization.pair(
-                    "Er is geen vrije plek naast de koets om uit te stappen.",
-                    englishFallback: "There is no clear space beside the carriage.",
-                    language: language))
+                Text(AppLocalization.string("castle.carriage.noExitSpace", language: language))
                     .font(.caption).foregroundStyle(.red)
             }
-            Button(AppLocalization.pair("Uitstappen", englishFallback: "Leave carriage",
-                                        language: language)) {
+            Button(AppLocalization.string("castle.carriage.leave", language: language)) {
                 guard !WalkCarriageRideState.isMoving(snapshot),
                       snapshot.castle.carriagePosition != nil else { return }
                 if WalkCarriageRideState.isParked(snapshot.castle) {

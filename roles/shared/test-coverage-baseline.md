@@ -46,14 +46,33 @@ slaagde zonder nieuwe coveragemeting; de percentages hieronder blijven dus
 historisch.
 
 Na de werkbankwijzigingen slaagden ook 37 gerichte contract-, werkbank- en
-speurtochtchecks. Tien `FoodWholeItemTests` controleerden de selectiehelpers en
+speurtochtchecks. Twaalf `FoodWholeItemTests` controleerden de selectiehelpers en
 de migratie van oude voedselvoorraden bij laden; selectie van hele artikelen
-is nog niet aangesloten op de gameplay. Twee extra tests voor boerderijvoorraad
-en ongeldige saves zijn toegevoegd maar konden nog niet worden uitgevoerd
-doordat gelijktijdig een Swift-bronbestand werd gewijzigd. De aangepaste
-risicotest controleert zwangerschap vóór geboorte. Deze checks zijn niet met
+is nog niet aangesloten op de gameplay. De aangepaste risicotest controleert
+zwangerschap vóór geboorte. Deze checks zijn niet met
 coverage-instrumentatie uitgevoerd en wijzigen de percentages hieronder niet.
 De afzonderlijke seed-42-boerderijregressie faalt nog.
+
+Een recentere gerichte run na de weg- en fruitintegratie slaagde voor 25 tests
+in vijf suites, waaronder fruit, voedselhelpers, speurtocht en twee maaltijd-/
+risicoregressies. Een aparte selectie voor wegmigratie, routeomleiding en
+bezoekershandel slaagde voor die suites; de bredere run eindigde met een
+processignaal en bevatte mislukte tests bij een inmiddels teruggedraaide
+gedeeltelijke maaltijdintegratie. Geen van deze runs heeft de onderstaande
+coveragepercentages opnieuw gemeten.
+
+Na herstel van herhaalde voedselmigratie slaagden 59 gerichte tests voor
+kippen, handmatige hokken en voedselmigratie, plus drie capaciteitstests.
+Na het beperken van stackgebruik slaagden 121 gerichte kippen-, voedsel- en
+loon-/woningtests, inclusief de eerder crashende overvol-hoktest. Daarnaast
+slaagden 31 bestaande App-interieurtests. De nieuwe verzamelpresentatie wacht
+op visuele acceptatie voordat App-featuretests worden uitgebreid. Een bredere
+bouwplanningsselectie had 15 mislukte verwachtingen in `WorkplaceCapacityTests`;
+de aparte `queenBuildsHouseAtRoadFrontage`-fixture crasht door een nil-project.
+Twee van die capaciteitsgevallen en de bouwfixture falen ook zonder de
+betreffende werkplanner-/bouwrefactor. De 100-dagen-enginecheck faalde op het
+minimumaantal seeds met geboortes; de oorzaak is nog niet vastgesteld. Deze
+runs zijn niet met coverage-instrumentatie uitgevoerd.
 
 De beperkte selectie `VisitorCraftingTests`, `VisitorGiftDeliveryTests` en
 `ContractTests` is op 20 december 2026 met

@@ -51,7 +51,7 @@ struct VillageTables: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(sectionTitle).font(.title2.bold()).foregroundStyle(.indigo)
             if section == .coops {
-                Button(local("+ Nieuw kippenhok", "+ New chicken coop")) {
+                Button(preferences.text("+ Nieuw kippenhok")) {
                     addCoopResult = controller.addChickenCoop()
                 }
                 .disabled(!controller.canAddChickenCoop)
@@ -88,15 +88,14 @@ struct VillageTables: View {
                 }
             }
             if section == .farms && farms.isEmpty {
-                Text(local("Er zijn nog geen boerderijen.", "There are no farms yet.")).foregroundStyle(.secondary)
+                Text(preferences.text("Er zijn nog geen boerderijen.")).foregroundStyle(.secondary)
             }
             if section == .farms {
-                Text(local("Bewoners kiezen zelf of ze boer worden. Werk op de boerderij telt als verzorging.",
-                           "Residents choose whether to become farmers. Work on the farm counts as care."))
+                Text(preferences.text("Bewoners kiezen zelf of ze boer worden. Werk op de boerderij telt als verzorging."))
                     .font(.callout).foregroundStyle(.secondary)
             }
             if section == .coops && snapshot.coops.isEmpty {
-                Text(local("Er zijn geen kippenhokken.", "There are no chicken coops.")).foregroundStyle(.secondary)
+                Text(preferences.text("Er zijn geen kippenhokken.")).foregroundStyle(.secondary)
             }
             GeometryReader { geometry in
               ScrollView(.vertical) {
@@ -140,17 +139,17 @@ struct VillageTables: View {
                                     if let followWorker, !worker.isDead {
                                         Button { followWorker(worker.id) } label: { Image(systemName: "arrow.up.right.square") }
                                             .buttonStyle(.plain)
-                                            .help(local("Volg werker", "Follow worker"))
-                                            .accessibilityLabel(local("Ga naar \(worker.name)", "Go to \(worker.name)"))
+                                            .help(preferences.text("Volg werker"))
+                                            .accessibilityLabel(AppLocalization.format("ui.goToNamed", language: preferences.language, worker.name))
                                     }
                                 }
                                 Text("\(preferences.text("Leeftijd")): \(preferences.text(worker.kind.rawValue))")
                                 Text("\(preferences.text("Activiteit")): \(preferences.text(worker.activity.rawValue))")
                                 if worker.isDead {
                                     if let death = worker.deathTime {
-                                        Text("\(local("Overleden", "Died")): \(preferences.text("Dag")) \(death.day), \(String(format: "%02d:%02d", death.minuteOfDay / 60, death.minuteOfDay % 60))")
+                                        Text("\(preferences.text("Overleden")): \(preferences.text("Dag")) \(death.day), \(String(format: "%02d:%02d", death.minuteOfDay / 60, death.minuteOfDay % 60))")
                                     } else {
-                                        Text("\(local("Overleden", "Died")): \(local("dag en tijd onbekend", "day and time unknown"))")
+                                        Text("\(preferences.text("Overleden")): \(preferences.text("dag en tijd onbekend"))")
                                     }
                                 }
                                 if let skill = worker.studyingSkill {
@@ -205,13 +204,13 @@ struct VillageTables: View {
                             Spacer(minLength: 4)
                             if snapshot.queenGoodMood == true {
                                 Image(systemName: "face.smiling.fill").foregroundStyle(.green)
-                                    .accessibilityLabel(local("Goede stemming", "Good mood"))
+                                    .accessibilityLabel(preferences.text("Goede stemming"))
                             }
                             if let goToQueen {
                                 Button(action: goToQueen) { Image(systemName: "arrow.up.right.square") }
                                     .buttonStyle(.plain)
                                     .disabled(QueenNavigationDestination.resolve(in: snapshot) == nil)
-                                    .help(local("Ga naar de koningin", "Go to the queen"))
+                                    .help(preferences.text("Ga naar de koningin"))
                             }
                         }
                     }
@@ -225,7 +224,7 @@ struct VillageTables: View {
                                 Spacer(minLength: 4)
                                 if let goToJester {
                                     Button(action: goToJester) { Image(systemName: "arrow.up.right.square") }
-                                        .buttonStyle(.plain).help(local("Ga naar de hofnar", "Go to the jester"))
+                                        .buttonStyle(.plain).help(preferences.text("Ga naar de hofnar"))
                                 }
                             }
                         }
@@ -237,13 +236,13 @@ struct VillageTables: View {
                             controller.rename(id: snapshot.castle.id, name: $0, isWorker: false).message
                         }.font(.headline)
                         Button { open("__castle__") } label: { Image(systemName: "arrow.up.right.square") }
-                            .buttonStyle(.plain).help(local("Open kasteel", "Open castle"))
+                            .buttonStyle(.plain).help(preferences.text("Open kasteel"))
                     }
                     LazyVGrid(columns: responsiveColumns, alignment: .leading, spacing: 8) {
                         Text("\(preferences.text("Level")): \(snapshot.castle.level)")
                         Text("\(preferences.text("Uitgegeven")): \(snapshot.queen.moneySpentTotal) \(preferences.text("munten"))")
                         Text("\(preferences.text("Verdiend")): \(snapshot.queen.moneyEarnedTotal) \(preferences.text("munten"))")
-                        Text("\(local("Vandaag uitgegeven", "Spent today")): \(snapshot.queen.spentToday) \(preferences.text("munten"))")
+                        Text("\(preferences.text("Vandaag uitgegeven")): \(snapshot.queen.spentToday) \(preferences.text("munten"))")
                         Text("\(preferences.text("Eten koningin")): \(snapshot.queen.food)")
                     }
                 }
@@ -273,11 +272,11 @@ struct VillageTables: View {
                             if event.kind == .buildingCompleted,
                                let id = event.facts.first(where: { $0.key == "building" })?.entityID {
                                 if snapshot.houses.contains(where: { $0.id == id }) {
-                                    Button(local("Ga naar gebouw", "Go to building")) { open("house:\(id)") }
+                                    Button(preferences.text("Ga naar gebouw")) { open("house:\(id)") }
                                 } else if snapshot.buildings.contains(where: { $0.id == id && $0.status != .underConstruction }) {
-                                    Button(local("Ga naar gebouw", "Go to building")) { open("building:\(id)") }
+                                    Button(preferences.text("Ga naar gebouw")) { open("building:\(id)") }
                                 } else {
-                                    Text(local("Gebouw niet meer beschikbaar", "Building no longer available"))
+                                    Text(preferences.text("Gebouw niet meer beschikbaar"))
                                         .foregroundStyle(.secondary)
                                 }
                             }
@@ -312,22 +311,20 @@ struct VillageTables: View {
     }
 
     private var hideDeceasedToggle: some View {
-        Toggle(local("Verberg overleden personen", "Hide deceased people"), isOn: $hideDeceasedWorkers)
+        Toggle(preferences.text("Verberg overleden personen"), isOn: $hideDeceasedWorkers)
             .toggleStyle(.checkbox)
     }
 
     private var workplaceSortButton: some View {
         workerSortButton(.workplaceType,
-                         title: local("Sorteer op soort werkplek", "Sort by workplace type"),
-                         help: local("Sorteer op gebouwtype; werkers zonder bekend type staan achteraan.",
-                                     "Sort by building type; workers without a known type appear last."))
+                         title: preferences.text("Sorteer op soort werkplek"),
+                         help: preferences.text("Sorteer op gebouwtype; werkers zonder bekend type staan achteraan."))
     }
 
     private var homeSortButton: some View {
         workerSortButton(.homeName,
-                         title: local("Sorteer op huisnaam", "Sort by house name"),
-                         help: local("Sorteer op huisnaam; werkers zonder bekende huisnaam staan achteraan.",
-                                     "Sort by house name; workers without a known house name appear last."))
+                         title: preferences.text("Sorteer op huisnaam"),
+                         help: preferences.text("Sorteer op huisnaam; werkers zonder bekende huisnaam staan achteraan."))
     }
 
     private func workerSortButton(_ sort: WorkerSort, title: String, help: String) -> some View {
@@ -446,7 +443,7 @@ struct VillageTables: View {
                     if !farm {
                         Text("\(preferences.text("Level")): \(building.level)")
                         Text("\(preferences.text("Werkers")): \(building.assignedWorkerIDs.count) / \(building.workerCapacity)")
-                        Text(local("max. 5 op niveau 20", "max. 5 at level 20")).font(.caption).foregroundStyle(.secondary)
+                        Text(preferences.text("max. 5 op niveau 20")).font(.caption).foregroundStyle(.secondary)
                     }
                     if farm {
                         statusBadge(building.status)
@@ -466,8 +463,8 @@ struct VillageTables: View {
                                     if let followWorker, !worker.isDead {
                                         Button { followWorker(id) } label: { Image(systemName: "arrow.up.right.square") }
                                             .buttonStyle(.plain)
-                                            .help(local("Ga naar \(worker.name)", "Go to \(worker.name)"))
-                                            .accessibilityLabel(local("Ga naar \(worker.name)", "Go to \(worker.name)"))
+                                            .help(AppLocalization.format("ui.goToNamed", language: preferences.language, worker.name))
+                                            .accessibilityLabel(AppLocalization.format("ui.goToNamed", language: preferences.language, worker.name))
                                     }
                                 }
                             } else {
@@ -483,8 +480,8 @@ struct VillageTables: View {
                     Text("\(preferences.text("Productie vandaag")): \(DetailPresentation.productionText(building.producedToday, preferences: preferences))")
                     Text("\(preferences.text("Duur")): \(DetailPresentation.durationText(DetailPresentation.duration(building, in: snapshot), preferences: preferences, includeToday: farm))")
                     if farm {
-                        Text("\(local("Op voorraad", "In stock")): \(detailText("Not available", preferences))")
-                        Text("\(local("Volledige dagen zonder werk", "Completed days without work")): \(DetailPresentation.value(building.consecutiveIdleDays, preferences: preferences))")
+                        Text("\(preferences.text("Op voorraad")): \(detailText("Not available", preferences))")
+                        Text("\(preferences.text("Volledige dagen zonder werk")): \(DetailPresentation.value(building.consecutiveIdleDays, preferences: preferences))")
                     }
                 }
             }
@@ -504,8 +501,8 @@ struct VillageTables: View {
     private func buildingNavigation(id: ID) -> some View {
         Button { open("building:\(id)") } label: { Image(systemName: "arrow.up.right.square") }
             .buttonStyle(.plain)
-            .help(local("Open gebouw", "Open building"))
-            .accessibilityLabel(local("Open gebouw", "Open building"))
+            .help(preferences.text("Open gebouw"))
+            .accessibilityLabel(preferences.text("Open gebouw"))
     }
 
     private func farmRow(_ farm: BuildingView, width: CGFloat) -> some View {
@@ -552,12 +549,12 @@ struct VillageTables: View {
                     }
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         Text("🛖").accessibilityHidden(true)
-                        Text("\(local("Op voorraad", "In stock")): \(FarmPresentation.stock(farm.farmStock, foodInventory: farm.farmFoodInventory, preferences: preferences))")
+                        Text("\(preferences.text("Op voorraad")): \(FarmPresentation.stock(farm.farmStock, foodInventory: farm.farmFoodInventory, preferences: preferences))")
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("\(local("Volledige dagen zonder werk", "Completed days without work")): \(DetailPresentation.value(farm.consecutiveIdleDays, preferences: preferences))")
+                    Text("\(preferences.text("Volledige dagen zonder werk")): \(DetailPresentation.value(farm.consecutiveIdleDays, preferences: preferences))")
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -566,15 +563,14 @@ struct VillageTables: View {
 
     private func farmWorkBadge(_ worked: Bool?) -> some View {
         let text = worked.map {
-            $0 ? local("Vandaag verzorgd", "Taken care of today") : local("Vandaag nog niet verzorgd", "Not taken care of today")
+            $0 ? preferences.text("Vandaag verzorgd") : preferences.text("Vandaag nog niet verzorgd")
         } ?? detailText("Not available", preferences)
         let color: Color = worked == true ? .green : .secondary
         return Text(text)
             .padding(.horizontal, 7).padding(.vertical, 3)
             .foregroundStyle(color)
             .background(color.opacity(0.12), in: Capsule())
-            .help(local("Werk vandaag; dit is niet de status van de oogst of dieren.",
-                        "Work today; this is not the status of the crops or animals."))
+            .help(preferences.text("Werk vandaag; dit is niet de status van de oogst of dieren."))
     }
 
     private func buildingCardHeading(name: String, id: ID, status: BuildingStatus?, showWorkersHeading: Bool = false) -> some View {
@@ -621,7 +617,7 @@ struct VillageTables: View {
                         }
                         Button { open("house:\(house.id)") } label: { Image(systemName: "arrow.up.right.square") }
                             .buttonStyle(.plain)
-                            .help(local("Open huis", "Open house"))
+                            .help(preferences.text("Open huis"))
                     }
                     .font(.headline)
                     .padding(.bottom, 10)
@@ -648,8 +644,8 @@ struct VillageTables: View {
                                     if let person, !person.isDead, let followWorker {
                                         Button { followWorker(id) } label: { Image(systemName: "arrow.up.right.square") }
                                             .buttonStyle(.plain)
-                                            .help(local("Ga naar \(person.name)", "Go to \(person.name)"))
-                                            .accessibilityLabel(local("Ga naar \(person.name)", "Go to \(person.name)"))
+                                            .help(AppLocalization.format("ui.goToNamed", language: preferences.language, person.name))
+                                            .accessibilityLabel(AppLocalization.format("ui.goToNamed", language: preferences.language, person.name))
                                     }
                                 }.frame(maxWidth: .infinity, alignment: .leading)
                             }
@@ -686,10 +682,10 @@ struct VillageTables: View {
                         }
                     }
                     HStack(alignment: .top, spacing: 14) {
-                        Label("\(local("Vandaag door bewoners verzameld of geproduceerd", "Collected or produced by residents today")): \(DetailPresentation.productionText(house.collectedToday, preferences: preferences))", systemImage: "shippingbox")
+                        Label("\(preferences.text("Vandaag door bewoners verzameld of geproduceerd")): \(DetailPresentation.productionText(house.collectedToday, preferences: preferences))", systemImage: "shippingbox")
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .help(local("Wat de bewoners vandaag hebben verzameld of geproduceerd; dit is niet de huidige voorraad.", "What residents collected or produced today; this is not the current stock."))
+                            .help(preferences.text("Wat de bewoners vandaag hebben verzameld of geproduceerd; dit is niet de huidige voorraad."))
                         AddCatButton(controller: controller, houseID: house.id,
                                      count: DetailPresentation.catCount(in: house, snapshot: snapshot))
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -723,7 +719,7 @@ struct VillageTables: View {
             HStack(spacing: 6) {
                 Image(systemName: "figure.and.child.holdinghands")
                     .accessibilityHidden(true)
-                Text(local("Kind", "Child"))
+                Text(preferences.text("Kind"))
                     .fontWeight(.semibold)
                 Text(birthSummary(house))
                     .foregroundStyle(.secondary)
@@ -740,23 +736,22 @@ struct VillageTables: View {
 
     private func birthSummary(_ house: HouseView) -> String {
         guard let consideration = house.birthConsideration else {
-            return local("onbekende status", "status unknown")
+            return preferences.text("onbekende status")
         }
         guard let scenario = consideration.scenarios.first else {
-            return local("beoordeling ontbreekt", "assessment unavailable")
+            return preferences.text("beoordeling ontbreekt")
         }
         if scenario.blockers.isEmpty {
             guard let chance = scenario.chance else {
-                return local("kans onbekend", "chance unknown")
+                return preferences.text("kans onbekend")
             }
-            return local("kans \(chance.formatted(.percent.precision(.fractionLength(1)))) per vrouw",
-                         "\(chance.formatted(.percent.precision(.fractionLength(1)))) per woman")
+            return AppLocalization.format("ui.birth.chancePerWoman", language: preferences.language, chance.formatted(.percent.precision(.fractionLength(1))))
         }
         let blockers = scenario.blockers.prefix(2).map {
             birthCompactBlockerText($0, house: house, consideration: consideration)
         }
         let more = scenario.blockers.count > 2
-            ? local(" +\(scenario.blockers.count - 2)", " +\(scenario.blockers.count - 2)")
+            ? " +\(scenario.blockers.count - 2)"
             : ""
         return blockers.joined(separator: " · ") + more
     }
@@ -764,35 +759,27 @@ struct VillageTables: View {
     @ViewBuilder private func birthConsiderationDetails(_ house: HouseView) -> some View {
         if let consideration = house.birthConsideration {
             VStack(alignment: .leading, spacing: 4) {
-                Text(local("Huidige waarden", "Current values"))
+                Text(preferences.text("Huidige waarden"))
                     .fontWeight(.semibold)
-                Text(local("Ruimte: \(house.residentIDs.count)/\(house.capacity) bezet; \(consideration.freeSlots) vrij",
-                          "Space: \(house.residentIDs.count)/\(house.capacity) occupied; \(consideration.freeSlots) free"))
-                Text(local("Volwassen vrouwen: \(consideration.adultWomen); volwassen man: \(consideration.hasAdultMale ? "ja" : "nee")",
-                          "Adult women: \(consideration.adultWomen); adult man: \(consideration.hasAdultMale ? "yes" : "no")"))
-                Text(local("Kinderen in huis: \(consideration.children)",
-                          "Children in house: \(consideration.children)"))
-                Text(local("Voedsel: \(consideration.foodAvailable) aanwezig / \(consideration.foodRequired) nodig",
-                          "Food: \(consideration.foodAvailable) available / \(consideration.foodRequired) required"))
-                    .help(local("Benodigd voedsel is de risicogecorrigeerde dagvoorraad voor alle bewoners en een mogelijk kind.",
-                                "Required food is the risk-adjusted daily amount for all residents and a possible child."))
+                Text(AppLocalization.format("ui.birth.space", language: preferences.language, house.residentIDs.count, house.capacity, consideration.freeSlots))
+                Text(AppLocalization.format("ui.birth.adults", language: preferences.language, consideration.adultWomen, consideration.hasAdultMale ? preferences.text("Yes") : preferences.text("No")))
+                Text(AppLocalization.format("ui.birth.childrenInHouse", language: preferences.language, consideration.children))
+                Text(AppLocalization.format("ui.birth.food", language: preferences.language, consideration.foodAvailable, consideration.foodRequired))
+                    .help(preferences.text("Benodigd voedsel is de risicogecorrigeerde dagvoorraad voor alle bewoners en een mogelijk kind."))
 
                 if consideration.scenarios.isEmpty {
-                    Text(local("Er is geen geboorte-beoordeling beschikbaar.",
-                              "No birth assessment is available."))
+                    Text(preferences.text("Er is geen geboorte-beoordeling beschikbaar."))
                         .foregroundStyle(.secondary)
                 }
                 ForEach(Array(consideration.scenarios.enumerated()), id: \.offset) { _, scenario in
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(local("Koningin: \(preferences.text(scenario.strictness.rawValue))",
-                                  "Queen: \(preferences.text(scenario.strictness.rawValue))"))
+                        Text(AppLocalization.format("ui.birth.queenStrictness", language: preferences.language, preferences.text(scenario.strictness.rawValue)))
                             .fontWeight(.semibold)
                         if scenario.blockers.isEmpty {
                             if let chance = scenario.chance {
-                                Text(local("Voorwaarden kloppen; kans \(chance.formatted(.percent.precision(.fractionLength(1)))) per vrouw die wordt beoordeeld.",
-                                          "Checks pass; \(chance.formatted(.percent.precision(.fractionLength(1)))) chance per woman considered."))
+                                Text(AppLocalization.format("ui.birth.conditionsPass", language: preferences.language, chance.formatted(.percent.precision(.fractionLength(1)))))
                             } else {
-                                Text(local("Kans niet beschikbaar.", "Chance unavailable."))
+                                Text(preferences.text("Kans niet beschikbaar."))
                             }
                         } else {
                             ForEach(scenario.blockers, id: \.self) { blocker in
@@ -802,14 +789,13 @@ struct VillageTables: View {
                     }
                     .fixedSize(horizontal: false, vertical: true)
                 }
-                Text(local("Dit is de huidige stand; de geboortecontrole gebeurt om 00:00. Geld is geen voorwaarde.",
-                          "These are current values; births are checked at 00:00. Money is not a requirement."))
+                Text(preferences.text("Dit is de huidige stand; de geboortecontrole gebeurt om 00:00. Geld is geen voorwaarde."))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .fixedSize(horizontal: false, vertical: true)
         } else {
-            Text(local("Status onbekend voor deze snapshot.", "Status unknown for this snapshot."))
+            Text(preferences.text("Status onbekend voor deze snapshot."))
                 .foregroundStyle(.secondary)
         }
     }
@@ -821,22 +807,19 @@ struct VillageTables: View {
     ) -> String {
         switch blocker {
         case .noAdultWoman:
-            local("0 volwassen vrouwen", "0 adult women")
+            preferences.text("0 volwassen vrouwen")
         case .allWomenPregnant:
-            local("alle volwassen vrouwen zwanger", "all adult women pregnant")
+            preferences.text("alle volwassen vrouwen zwanger")
         case .noSpace:
-            local("ruimte \(house.residentIDs.count)/\(house.capacity)",
-                  "space \(house.residentIDs.count)/\(house.capacity)")
+            AppLocalization.format("ui.birth.spaceShort", language: preferences.language, house.residentIDs.count, house.capacity)
         case .noPartner:
-            local("geen volwassen man", "no adult man")
+            preferences.text("geen volwassen man")
         case .insufficientFood:
-            local("voedsel \(consideration.foodAvailable)/\(consideration.foodRequired)",
-                  "food \(consideration.foodAvailable)/\(consideration.foodRequired)")
+            AppLocalization.format("ui.birth.foodShort", language: preferences.language, consideration.foodAvailable, consideration.foodRequired)
         case .queenChildLimit:
-            local("koningin: kindlimiet (\(consideration.children))",
-                  "queen: child limit (\(consideration.children))")
+            AppLocalization.format("ui.birth.childLimit", language: preferences.language, consideration.children)
         case .queenChildSafety:
-            local("koningin: kindveiligheid", "queen: child safety")
+            preferences.text("koningin: kindveiligheid")
         }
     }
 
@@ -847,25 +830,19 @@ struct VillageTables: View {
     ) -> String {
         switch blocker {
         case .noAdultWoman:
-            local("Er woont geen volwassen vrouw.", "There is no adult woman in this house.")
+            preferences.text("Er woont geen volwassen vrouw.")
         case .allWomenPregnant:
-            local("Alle volwassen vrouwen in dit huis zijn zwanger.",
-                  "All adult women in this house are pregnant.")
+            preferences.text("Alle volwassen vrouwen in dit huis zijn zwanger.")
         case .noSpace:
-            local("Geen vrije plek: \(consideration.freeSlots) vrij; een huis moet eerst ruimte hebben.",
-                  "No free slot: \(consideration.freeSlots) available; the house needs room first.")
+            AppLocalization.format("ui.birth.noFreeSlot", language: preferences.language, consideration.freeSlots)
         case .noPartner:
-            local("Er woont geen volwassen man. Alleen bij extreme strengheid kan een alleenstaande vrouw deze controle passeren.",
-                  "There is no adult man in the house. Only extreme strictness lets a lone woman pass this check.")
+            preferences.text("Er woont geen volwassen man. Alleen bij extreme strengheid kan een alleenstaande vrouw deze controle passeren.")
         case .insufficientFood:
-            local("Te weinig voedsel: \(consideration.foodAvailable) aanwezig, \(consideration.foodRequired) nodig.",
-                  "Not enough food: \(consideration.foodAvailable) available, \(consideration.foodRequired) required.")
+            AppLocalization.format("ui.birth.notEnoughFood", language: preferences.language, consideration.foodAvailable, consideration.foodRequired)
         case .queenChildLimit:
-            local("De koningin blokkeert dit aantal kinderen (\(consideration.children)) bij strengheid \(preferences.text(strictness.rawValue)).",
-                  "The queen blocks this child count (\(consideration.children)) at \(preferences.text(strictness.rawValue)) strictness.")
+            AppLocalization.format("ui.birth.queenBlocks", language: preferences.language, consideration.children, preferences.text(strictness.rawValue))
         case .queenChildSafety:
-            local("De veiligheidscontrole van de koningin blokkeert een kind in deze situatie.",
-                  "The queen's child-safety check blocks a birth in this situation.")
+            preferences.text("De veiligheidscontrole van de koningin blokkeert een kind in deze situatie.")
         }
     }
 
@@ -890,7 +867,7 @@ struct VillageTables: View {
                                     coopBroodinessBadge(isBroody: true)
                                 }
                                 if coop.animals.contains(where: { $0.isLaying == true }) {
-                                    Text(local("Legt een ei", "Laying an egg"))
+                                    Text(preferences.text("Legt een ei"))
                                         .font(.caption.bold())
                                         .foregroundStyle(.orange)
                                 }
@@ -911,8 +888,8 @@ struct VillageTables: View {
                         }
                         .buttonStyle(.plain)
                         .disabled(!controller.canRemoveChickenCoop(id: coop.buildingID))
-                        .help(local("Verwijder dit kippenhok en alle kippen en eieren", "Remove this coop and all its chickens and eggs"))
-                        .accessibilityLabel(local("Verwijder kippenhok", "Remove chicken coop"))
+                        .help(preferences.text("Verwijder dit kippenhok en alle kippen en eieren"))
+                        .accessibilityLabel(preferences.text("Verwijder kippenhok"))
                     }
                     buildingNavigation(id: coop.buildingID).padding(.horizontal, 3)
                 }
@@ -936,17 +913,17 @@ struct VillageTables: View {
                         Text("🧺 \(detailText("Uncollected eggs", preferences)): \(coop.eggsUncollected)")
                         Text("🐣 \(detailText("Eggs incubating", preferences)): \(DetailPresentation.value(coop.eggsIncubating, preferences: preferences))")
                         if coop.animals.contains(where: \.isBroody) {
-                            Text("\(local("Tot volgende uitkomst (dagen)", "Days until next hatch")): \(coop.broodyDaysLeft)")
+                            Text("\(preferences.text("Tot volgende uitkomst (dagen)")): \(coop.broodyDaysLeft)")
                         }
                     }
                     .fixedSize(horizontal: false, vertical: true)
                     .coopCell(widths[1])
                     coopNameGroup(animals: coop.animals.filter { $0.isRooster && !$0.isChick }, coopID: coop.buildingID,
-                                  emptyMessage: local("Geen haan", "No rooster")).coopCell(widths[2])
+                                  emptyMessage: preferences.text("Geen haan")).coopCell(widths[2])
                     coopNameGroup(animals: coop.animals.filter { !$0.isRooster && !$0.isChick }, coopID: coop.buildingID,
-                                  emptyMessage: local("Geen hennen", "No hens")).coopCell(widths[3])
+                                  emptyMessage: preferences.text("Geen hennen")).coopCell(widths[3])
                     coopNameGroup(animals: coop.animals.filter(\.isChick), coopID: coop.buildingID,
-                                  emptyMessage: local("Geen kuikens", "No chicks")).coopCell(widths[4])
+                                  emptyMessage: preferences.text("Geen kuikens")).coopCell(widths[4])
                 }
                 .font(.callout)
                     CoopAddControls(controller: controller, coop: coop) { coopResult = $0 }
@@ -974,26 +951,23 @@ struct VillageTables: View {
         snapshot.buildings.filter { $0.type == .farmPlants || $0.type == .farmAnimals }
     }
 
-    private func local(_ nl: String, _ en: String) -> String {
-        AppLocalization.pair(nl, englishFallback: en, language: preferences.language)
-    }
 
     private func addCoopMessage(_ result: EngineController.AddCoopResult) -> String? {
         switch result {
         case .success: return nil
-        case .unavailable: return local("Kippenhok toevoegen is nu niet beschikbaar.", "Adding a chicken coop is currently unavailable.")
-        case .saveFailed: return local("Het kippenhok is toegevoegd, maar opslaan is mislukt.", "The coop was added, but saving failed.")
-        case .unexpected(let detail): return local("Kippenhok toevoegen mislukt: \(detail)", "Adding a chicken coop failed: \(detail)")
+        case .unavailable: return preferences.text("Kippenhok toevoegen is nu niet beschikbaar.")
+        case .saveFailed: return preferences.text("Het kippenhok is toegevoegd, maar opslaan is mislukt.")
+        case .unexpected(let detail): return AppLocalization.format("ui.coop.addFailed", language: preferences.language, detail)
         case .rejected(let reason):
             switch reason {
-            case .gameOver: return local("Het spel is afgelopen.", "The game is over.")
-            case .simulationFailed: return local("De simulatie heeft een fout.", "The simulation has failed.")
-            case .noSpace: return local("Er is geen plek voor een kippenhok.", "There is no space for a chicken coop.")
-            case .maximumCoopsReached: return local("Er kunnen maximaal vijf extra kippenhokken worden toegevoegd.", "At most five additional chicken coops can be added.")
-            case .starterCoopCannotBeRemoved: return local("Het eerste kippenhok kan niet worden verwijderd.", "The first chicken coop cannot be removed.")
-            case .coopNotFound: return local("Het kippenhok bestaat niet meer.", "The chicken coop no longer exists.")
-            case .idExhausted: return local("Er zijn geen nieuwe ID's beschikbaar.", "No new IDs are available.")
-            case .nameUnavailable: return local("Er zijn geen unieke namen beschikbaar.", "No unique names are available.")
+            case .gameOver: return preferences.text("Het spel is afgelopen.")
+            case .simulationFailed: return preferences.text("De simulatie heeft een fout.")
+            case .noSpace: return preferences.text("Er is geen plek voor een kippenhok.")
+            case .maximumCoopsReached: return preferences.text("Er kunnen maximaal vijf extra kippenhokken worden toegevoegd.")
+            case .starterCoopCannotBeRemoved: return preferences.text("Het eerste kippenhok kan niet worden verwijderd.")
+            case .coopNotFound: return preferences.text("Het kippenhok bestaat niet meer.")
+            case .idExhausted: return preferences.text("Er zijn geen nieuwe ID's beschikbaar.")
+            case .nameUnavailable: return preferences.text("Er zijn geen unieke namen beschikbaar.")
             }
         }
     }
@@ -1001,19 +975,19 @@ struct VillageTables: View {
     private func removeCoopMessage(_ result: EngineController.RemoveCoopResult) -> String? {
         switch result {
         case .success: return nil
-        case .unavailable: return local("Kippenhok verwijderen is nu niet beschikbaar.", "Removing a chicken coop is currently unavailable.")
-        case .saveFailed: return local("Het kippenhok is verwijderd, maar opslaan is mislukt.", "The coop was removed, but saving failed.")
-        case .unexpected(let detail): return local("Kippenhok verwijderen mislukt: \(detail)", "Removing a chicken coop failed: \(detail)")
+        case .unavailable: return preferences.text("Kippenhok verwijderen is nu niet beschikbaar.")
+        case .saveFailed: return preferences.text("Het kippenhok is verwijderd, maar opslaan is mislukt.")
+        case .unexpected(let detail): return AppLocalization.format("ui.coop.removeFailed", language: preferences.language, detail)
         case .rejected(let reason):
             switch reason {
-            case .gameOver: return local("Het spel is afgelopen.", "The game is over.")
-            case .simulationFailed: return local("De simulatie heeft een fout.", "The simulation has failed.")
-            case .noSpace: return local("Er is geen plek voor een kippenhok.", "There is no space for a chicken coop.")
-            case .maximumCoopsReached: return local("Er kunnen maximaal vijf extra kippenhokken worden toegevoegd.", "At most five additional chicken coops can be added.")
-            case .starterCoopCannotBeRemoved: return local("Het eerste kippenhok kan niet worden verwijderd.", "The first chicken coop cannot be removed.")
-            case .coopNotFound: return local("Het kippenhok bestaat niet meer.", "The chicken coop no longer exists.")
-            case .idExhausted: return local("Er zijn geen nieuwe ID's beschikbaar.", "No new IDs are available.")
-            case .nameUnavailable: return local("Er zijn geen unieke namen beschikbaar.", "No unique names are available.")
+            case .gameOver: return preferences.text("Het spel is afgelopen.")
+            case .simulationFailed: return preferences.text("De simulatie heeft een fout.")
+            case .noSpace: return preferences.text("Er is geen plek voor een kippenhok.")
+            case .maximumCoopsReached: return preferences.text("Er kunnen maximaal vijf extra kippenhokken worden toegevoegd.")
+            case .starterCoopCannotBeRemoved: return preferences.text("Het eerste kippenhok kan niet worden verwijderd.")
+            case .coopNotFound: return preferences.text("Het kippenhok bestaat niet meer.")
+            case .idExhausted: return preferences.text("Er zijn geen nieuwe ID's beschikbaar.")
+            case .nameUnavailable: return preferences.text("Er zijn geen unieke namen beschikbaar.")
             }
         }
     }
@@ -1064,8 +1038,8 @@ struct VillageTables: View {
 
     private var sectionTitle: String {
         switch section {
-        case .farms: return local("Boerderijen", "Farms")
-        case .coops: return local("Kippenhokken", "Chicken coops")
+        case .farms: return preferences.text("Boerderijen")
+        case .coops: return preferences.text("Kippenhokken")
         default: return preferences.text(section.rawValue)
         }
     }
@@ -1080,7 +1054,7 @@ struct VillageTables: View {
 
     private func coopBroodinessBadge(isBroody: Bool) -> some View {
         let color: Color = isBroody ? .orange : .secondary
-        return Text(isBroody ? detailText("Broody", preferences) : local("Niet broeds", "Not broody"))
+        return Text(isBroody ? detailText("Broody", preferences) : preferences.text("Niet broeds"))
             .padding(.horizontal, 7).padding(.vertical, 3)
             .foregroundStyle(color)
             .background(color.opacity(0.12), in: Capsule())
@@ -1328,11 +1302,11 @@ struct AddCatButton: View {
                 if let count {
                     Text("\(count) / 5").font(.caption).foregroundStyle(.secondary)
                 }
-                Button(local("Kat toevoegen", "Add cat")) {
+                Button(preferences.text("Kat toevoegen")) {
                     result = controller.addCat(houseID: houseID)
                 }
                 .disabled(!controller.canAddCat(houseID: houseID))
-                .help(local("Voeg gratis een kat toe aan dit huis.", "Add a cat to this house for free."))
+                .help(preferences.text("Voeg gratis een kat toe aan dit huis."))
             }
             .fixedSize(horizontal: true, vertical: false)
             if let result, let message = catMessage(result) {
@@ -1341,28 +1315,25 @@ struct AddCatButton: View {
         }
     }
 
-    private func local(_ nl: String, _ en: String) -> String {
-        AppLocalization.pair(nl, englishFallback: en, language: preferences.language)
-    }
 
     private func catMessage(_ result: EngineController.AddCatResult) -> String? {
         switch result {
         case .success:
             return nil
         case .unavailable:
-            return local("Een kat toevoegen is nu niet beschikbaar.", "Adding a cat is currently unavailable.")
+            return preferences.text("Een kat toevoegen is nu niet beschikbaar.")
         case .saveFailed:
-            return local("De kat is toegevoegd, maar opslaan is mislukt.", "The cat was added, but saving failed.")
+            return preferences.text("De kat is toegevoegd, maar opslaan is mislukt.")
         case .unexpected(let detail):
-            return local("Kat toevoegen mislukt: \(detail)", "Adding a cat failed: \(detail)")
+            return AppLocalization.format("ui.cat.addFailed", language: preferences.language, detail)
         case .rejected(let error):
             switch error {
-            case .gameOver: return local("Het spel is afgelopen.", "The game is over.")
-            case .simulationFailed: return local("De simulatie heeft een fout.", "The simulation has failed.")
-            case .houseNotFound: return local("Het huis bestaat niet meer.", "The house no longer exists.")
-            case .houseFull: return local("Dit huis heeft al het maximale aantal katten.", "This house already has the maximum number of cats.")
-            case .nameUnavailable: return local("Er is geen unieke kattennaam beschikbaar.", "No unique cat name is available.")
-            case .idExhausted: return local("Er zijn geen nieuwe dier-ID's beschikbaar.", "No new animal IDs are available.")
+            case .gameOver: return preferences.text("Het spel is afgelopen.")
+            case .simulationFailed: return preferences.text("De simulatie heeft een fout.")
+            case .houseNotFound: return preferences.text("Het huis bestaat niet meer.")
+            case .houseFull: return preferences.text("Dit huis heeft al het maximale aantal katten.")
+            case .nameUnavailable: return preferences.text("Er is geen unieke kattennaam beschikbaar.")
+            case .idExhausted: return preferences.text("Er zijn geen nieuwe dier-ID's beschikbaar.")
             }
         }
     }
@@ -1386,13 +1357,13 @@ private struct CoopAddControls: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Button(local("Haan toevoegen", "Add rooster")) {
+            Button(preferences.text("Haan toevoegen")) {
                 report(controller.addCoopAnimal(coopID: coop.buildingID, animal: .rooster))
             }.disabled(!controller.canAddCoopAnimal(coopID: coop.buildingID, animal: .rooster))
-            Button(local("Hen toevoegen", "Add hen")) {
+            Button(preferences.text("Hen toevoegen")) {
                 report(controller.addCoopAnimal(coopID: coop.buildingID, animal: .hen))
             }.disabled(!controller.canAddCoopAnimal(coopID: coop.buildingID, animal: .hen))
-            Menu(local("Kuiken toevoegen", "Add chick")) {
+            Menu(preferences.text("Kuiken toevoegen")) {
                 ForEach(Array(mothers.enumerated()), id: \.offset) { _, mother in
                     if let id = mother.id {
                         let name = mothers.filter { $0.name == mother.name }.count > 1 ? "\(mother.name) (#\(id))" : mother.name
@@ -1402,13 +1373,10 @@ private struct CoopAddControls: View {
                     }
                 }
             }.disabled(mothers.isEmpty)
-             .help(local("Kies een aanwezige hen als moeder.", "Choose a present hen as the mother."))
+             .help(preferences.text("Kies een aanwezige hen als moeder."))
         }
     }
 
-    private func local(_ nl: String, _ en: String) -> String {
-        AppLocalization.pair(nl, englishFallback: en, language: preferences.language)
-    }
 }
 
 private struct CoopAnimalName: View {
@@ -1454,22 +1422,19 @@ private struct CoopAnimalName: View {
                 Button {
                     guard let id = animal.id else { return }
                     presentConfirmation?(InWindowConfirmation(
-                        title: local("\(animal.name) verwijderen?", "Remove \(animal.name)?"),
+                        title: AppLocalization.format("ui.removeAnimal.confirm", language: preferences.language, animal.name),
                         message: "",
-                        actionTitle: local("Verwijder", "Remove"), destructive: true,
+                        actionTitle: preferences.text("Verwijder"), destructive: true,
                         action: { report(controller.removeCoopAnimal(coopID: coopID, animalID: id)) }))
                 } label: { Image(systemName: "trash") }
                     .buttonStyle(.plain)
-                    .help(local("Verwijder \(animal.name)", "Remove \(animal.name)"))
-                    .accessibilityLabel(local("Verwijder \(animal.name)", "Remove \(animal.name)"))
+                    .help(AppLocalization.format("ui.removeAnimal.action", language: preferences.language, animal.name))
+                    .accessibilityLabel(AppLocalization.format("ui.removeAnimal.action", language: preferences.language, animal.name))
                     .disabled(animal.id.map { presentConfirmation == nil || !controller.canRemoveCoopAnimal(coopID: coopID, animalID: $0) } ?? true)
             }
         }
     }
 
-    private func local(_ nl: String, _ en: String) -> String {
-        AppLocalization.pair(nl, englishFallback: en, language: preferences.language)
-    }
 }
 
 private struct RoosterIcon: View {
@@ -1519,26 +1484,23 @@ private struct HenIcon: View {
 }
 
 @MainActor private func coopEditMessage(_ result: EngineController.CoopEditResult, preferences: Preferences) -> String? {
-    func local(_ nl: String, _ en: String) -> String {
-        AppLocalization.pair(nl, englishFallback: en, language: preferences.language)
-    }
     switch result {
     case .success: return nil
-    case .unavailable: return local("Kippen aanpassen is nu niet beschikbaar.", "Editing chickens is currently unavailable.")
-    case .saveFailed: return local("Het dier is aangepast, maar opslaan is mislukt.", "The animal was changed, but saving failed.")
-    case .unexpected(let detail): return local("Kippen aanpassen mislukt: \(detail)", "Editing chickens failed: \(detail)")
+    case .unavailable: return preferences.text("Kippen aanpassen is nu niet beschikbaar.")
+    case .saveFailed: return preferences.text("Het dier is aangepast, maar opslaan is mislukt.")
+    case .unexpected(let detail): return AppLocalization.format("ui.coop.editFailed", language: preferences.language, detail)
     case .rejected(let error):
         switch error {
-        case .gameOver: return local("Het spel is afgelopen.", "The game is over.")
-        case .simulationFailed: return local("De simulatie heeft een fout.", "The simulation has failed.")
-        case .coopNotFound: return local("Het kippenhok bestaat niet meer.", "The coop no longer exists.")
-        case .animalNotFound: return local("Het dier bestaat niet meer.", "The animal no longer exists.")
-        case .invalidName: return local("De naam mag niet leeg zijn en mag maximaal 20 tekens bevatten.", "The name cannot be empty or exceed 20 characters.")
-        case .coopFull: return local("Het kippenhok is vol.", "The coop is full.")
-        case .roosterAlreadyPresent: return local("Er is al een haan in dit hok.", "This coop already has a rooster.")
-        case .motherNotFound: return local("De gekozen moederhen is niet meer aanwezig.", "The selected mother hen is no longer present.")
-        case .idExhausted: return local("Er zijn geen nieuwe dier-ID's beschikbaar.", "No new animal IDs are available.")
-        case .nameUnavailable: return local("Er is geen unieke dierennaam beschikbaar.", "No unique animal name is available.")
+        case .gameOver: return preferences.text("Het spel is afgelopen.")
+        case .simulationFailed: return preferences.text("De simulatie heeft een fout.")
+        case .coopNotFound: return preferences.text("Het kippenhok bestaat niet meer.")
+        case .animalNotFound: return preferences.text("Het dier bestaat niet meer.")
+        case .invalidName: return preferences.text("De naam mag niet leeg zijn en mag maximaal 20 tekens bevatten.")
+        case .coopFull: return preferences.text("Het kippenhok is vol.")
+        case .roosterAlreadyPresent: return preferences.text("Er is al een haan in dit hok.")
+        case .motherNotFound: return preferences.text("De gekozen moederhen is niet meer aanwezig.")
+        case .idExhausted: return preferences.text("Er zijn geen nieuwe dier-ID's beschikbaar.")
+        case .nameUnavailable: return preferences.text("Er is geen unieke dierennaam beschikbaar.")
         }
     }
 }

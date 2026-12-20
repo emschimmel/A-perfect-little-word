@@ -175,7 +175,7 @@ struct EntityEditor: View {
                      ("Uitbouw", "Extension"), ("Galerij", "Gallery")]
         }
         let value = names[index]
-        return AppLocalization.pair(value.0, englishFallback: value.1, language: preferences.language)
+        return preferences.text(value.0)
     }
 
     private func skinName(_ index: Int) -> String {
@@ -183,7 +183,7 @@ struct EntityEditor: View {
                      ("Stenen cottage", "Stone cottage"), ("Boshuis", "Woodland house"),
                      ("Bloemenhuis", "Flower house"), ("Landhuis", "Country house")]
         let value = names[index]
-        return AppLocalization.pair(value.0, englishFallback: value.1, language: preferences.language)
+        return preferences.text(value.0)
     }
 
     private func layoutBinding(_ appearance: BuildingAppearance) -> Binding<Int> {
@@ -306,7 +306,9 @@ struct EntityDetails: View {
                                     Text(AppLocalization.string("ui.d6bc17168198", language: preferences.language)).tag(true)
                                 }.pickerStyle(.segmented)
                             }
-                            WorkplaceInteriorScene(snapshot: snapshot, id: building.id, barn: barn, style: style) { barn = $0 }
+                            WorkplaceInteriorScene(snapshot: snapshot, events: controller.events,
+                                                   generation: controller.gameGeneration, id: building.id,
+                                                   barn: barn, style: style) { barn = $0 }
                                 .frame(height: 320).clipShape(RoundedRectangle(cornerRadius: 12))
                         }
                         if building.type == .farmPlants || building.type == .farmAnimals {
@@ -540,12 +542,10 @@ struct EntityDetails: View {
             infoRow(detailText("Uncollected eggs", preferences), "\(coop.eggsUncollected)")
             infoRow(detailText("Eggs incubating", preferences), DetailPresentation.value(coop.eggsIncubating, preferences: preferences))
             if let collection = DetailPresentation.recentEggCollection(for: coop, in: snapshot, preferences: preferences) {
-                infoRow(AppLocalization.pair("Eieren verzamelen", englishFallback: "Egg collection",
-                                             language: preferences.language), collection)
+                infoRow(preferences.text("detail.eggsCollectedBy"), collection)
             }
             if coop.animals.contains(where: \.isBroody) {
-                infoRow(AppLocalization.pair("Tot volgende uitkomst (dagen)", englishFallback: "Days until next hatch",
-                                             language: preferences.language), "\(coop.broodyDaysLeft)")
+                infoRow(preferences.text("detail.daysUntilHatch"), "\(coop.broodyDaysLeft)")
             }
         }
     }
@@ -562,8 +562,7 @@ struct EntityDetails: View {
                         return detailText("Not available", preferences)
                     }
                     let value = position == nil ? ("Binnen", "Inside") : ("Buiten", "Outside")
-                    return AppLocalization.pair(value.0, englishFallback: value.1,
-                                                language: preferences.language)
+                    return preferences.text(value.0)
                 }()
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(detailText(DetailPresentation.animalType(animal), preferences)) \(animal.name) · \(location)")
@@ -678,7 +677,7 @@ struct EntityDetails: View {
         }
     }
 
-    private func yesNo(_ value: Bool) -> String { detailText(value ? "Yes" : "No", preferences) }
+    private func yesNo(_ value: Bool) -> String { DetailPresentation.yesNo(value, preferences: preferences) }
     private func infoRow(_ label: String, _ value: String) -> some View {
         GridRow {
             Text(label).foregroundStyle(.secondary)

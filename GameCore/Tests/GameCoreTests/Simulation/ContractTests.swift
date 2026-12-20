@@ -340,7 +340,8 @@ import Testing
             .init(id: 5, kind: .wildAnimal, position: .init(x: 4, y: -3)),
             .init(id: 30, kind: .stone, position: .init(x: 1, y: 2)),
             .init(id: 20, kind: .iron, position: .init(x: 1, y: 2)),
-            .init(id: 10, kind: .tree, position: .init(x: 0, y: 0)),
+            .init(id: 10, kind: .tree, position: .init(x: 0, y: 0),
+                  fruitTree: .init(kind: .ordinary, bearsFruit: false)),
         ]
         for i in world.people.indices { world.people[i].knownObjects = [] }
         let encoder = JSONEncoder()

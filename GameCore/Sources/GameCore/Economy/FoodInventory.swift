@@ -138,15 +138,13 @@ public struct FoodInventory: Codable, Hashable, Sendable {
         return FoodInventory(amounts: [.init(kind: chosen.kind, quantity: size)])
     }
 
-    func normalizingLegacyWholeItems() -> FoodInventory? {
+    func normalizingLegacyEggs() -> FoodInventory? {
         guard isValid else { return nil }
         var result = self
-        for kind in FoodKind.allCases {
-            let remainder = result.quantity(of: kind) % kind.pointsPerItem
-            guard remainder == 0 ||
-                    (result.remove(remainder, of: kind) && result.add(remainder, of: .bread)) else {
-                return nil
-            }
+        let remainder = result.quantity(of: .eggs) % FoodKind.eggs.pointsPerItem
+        guard remainder == 0 ||
+                (result.remove(remainder, of: .eggs) && result.add(remainder, of: .bread)) else {
+            return nil
         }
         return result
     }

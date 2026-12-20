@@ -508,8 +508,7 @@ struct ContentView: View {
                              walkResidentID = id
                          },
                          onWalkResidentTooFar: {
-                             walk.showNotice(mapText("Loop eerst dichter naar deze inwoner.",
-                                                     "Walk closer to this resident first."))
+                             walk.showNotice(preferences.text("map.walk.nearResident"))
                          },
                          onWalkTelephone: { booth in
                              guard walk.isActive, !hasPopup else { return }
@@ -522,16 +521,13 @@ struct ContentView: View {
                          onWalkCastleEntryFailure: { failure in
                              switch failure {
                              case .bridgeNotOpen:
-                                 walk.showNotice(mapText("De ophaalbrug is niet helemaal open.",
-                                                         "The drawbridge is not fully open."))
+                                 walk.showNotice(preferences.text("map.bridge.notFullyOpen"))
                              case .notAtApproach:
-                                 walk.showNotice(mapText("Ga naar het begin van de ophaalbrug.",
-                                                         "Go to the near end of the drawbridge."))
+                                 walk.showNotice(preferences.text("map.bridge.goToNearEnd"))
                              }
                          },
                          onWalkEntranceFailure: {
-                             walk.showNotice(mapText("Loop dichterbij en klik op de ingang.",
-                                                     "Walk closer and click the entrance."))
+                             walk.showNotice(preferences.text("map.walk.clickEntrance"))
                          },
                          onOpenBridge: openBridgeFromLever,
                          onWalkModeChange: { active in
@@ -543,8 +539,7 @@ struct ContentView: View {
                          beginWalkSchoolBell: beginWalkSchoolBell,
                          beginWalkGathering: beginWalkGathering,
                          onGatheringTooFar: {
-                             walk.showNotice(mapText("Loop eerst dichter naar deze grondstof.",
-                                                     "Walk closer to this resource first."))
+                             walk.showNotice(preferences.text("map.walk.nearResource"))
                          },
                          onGatheringUnavailable: {
                              let generation = controller.gameGeneration
@@ -552,8 +547,7 @@ struct ContentView: View {
                                  guard generation == controller.gameGeneration, walk.isActive,
                                        walk.castleRoom == nil, walk.marketID == nil,
                                        walk.buildingID == nil, !hasPopup else { return }
-                                 walk.showNotice(mapText("Deze grondstof is niet meer beschikbaar.",
-                                                         "This resource is no longer available."))
+                                 walk.showNotice(preferences.text("map.resource.unavailable"))
                              }
                          },
                          onGatheringWalkedAway: {
@@ -564,8 +558,7 @@ struct ContentView: View {
                          cancelStaleGathering: {
                              guard mapGeneration == controller.gameGeneration else { return }
                              if !controller.cancelVisitorGathering(expectedGeneration: mapGeneration) {
-                                 walk.showNotice(mapText("De verouderde verzamelactie kon niet worden opgeslagen.",
-                                                         "The stale gathering action could not be saved."))
+                                 walk.showNotice(preferences.text("map.gather.staleNotSaved"))
                              }
                          },
                          reportOutdoorPlacement: { projection in
@@ -783,7 +776,7 @@ struct ContentView: View {
               !walkInteractionActive, !walkSchoolBellActive, walkGathering.id == nil,
               !snapshot.isGameOver, controller.failure == nil, controller.persistenceError == nil else { return nil }
         guard controller.visitorCommerceAvailable else {
-            walk.showNotice(mapText("Verzamelen is nu niet beschikbaar.", "Gathering is unavailable right now."))
+            walk.showNotice(preferences.text("map.gather.unavailable"))
             return nil
         }
         let generation = controller.gameGeneration
@@ -808,8 +801,7 @@ struct ContentView: View {
            action.objectID != object.id || action.kind != object.kind {
             guard controller.cancelVisitorGathering(expectedGeneration: generation) else {
                 walkGathering.id = nil
-                walk.showNotice(mapText("De verzamelactie kon niet worden opgeslagen.",
-                                        "The gathering cancellation could not be saved."))
+                walk.showNotice(preferences.text("map.gather.cancelNotSaved"))
                 return nil
             }
         }
@@ -830,8 +822,7 @@ struct ContentView: View {
         case nil:
             guard controller.visitorInventory != nil else {
                 walkGathering.id = nil
-                walk.showNotice(mapText("Deze opslag heeft nog geen bezoekersrugzak. Maak die eerst aan bij een marktkraam.",
-                                        "This save has no visitor backpack yet. Create one at a market stall first."))
+                walk.showNotice(preferences.text("map.gather.noBackpack"))
                 return nil
             }
             switch controller.beginVisitorGathering(
@@ -841,8 +832,7 @@ struct ContentView: View {
                 remainingMilliseconds = Balance.visitorGatheringDurationMilliseconds
             case .failure(let failure):
                 walkGathering.id = nil
-                walk.showNotice(mapText("Verzamelen starten is mislukt: \(failure).",
-                                        "Could not start gathering: \(failure)."))
+                walk.showNotice(AppLocalization.format("map.gather.startFailed", language: preferences.language, String(describing: failure)))
                 return nil
             }
         }
@@ -853,8 +843,7 @@ struct ContentView: View {
                 let registered = controller.registerGatheringClock(
                     token: interactionID, generation: generation, object: object, remaining: remaining)
                 if !registered {
-                    walk.showNotice(mapText("De verzameltijd kon niet worden bijgehouden.",
-                                            "The gathering timer could not be tracked."))
+                    walk.showNotice(preferences.text("map.gather.timerNotTracked"))
                 }
                 return registered
             },
@@ -864,8 +853,7 @@ struct ContentView: View {
                     remainingMilliseconds: remaining, expectedGeneration: generation,
                     contextIsValid: { currentSnapshot() != nil })
                 if !saved, gathering.id == interactionID, controller.gameGeneration == generation {
-                    walk.showNotice(mapText("De voortgang van het verzamelen kon niet worden opgeslagen.",
-                                            "Gathering progress could not be saved."))
+                    walk.showNotice(preferences.text("map.gather.progressNotSaved"))
                 }
                 return saved
             },
@@ -893,17 +881,15 @@ struct ContentView: View {
                     let message: String
                     switch failure {
                     case .saveFailed:
-                        message = mapText("Verzameld, maar opslaan is mislukt. Herhaal deze actie niet.",
-                                          "Gathered, but saving failed. Do not repeat this action.")
+                        message = preferences.text("map.gather.savedFailed")
                     case .engine(.inventoryUnavailable):
-                        message = mapText("De bezoekersrugzak is niet beschikbaar.", "The visitor backpack is unavailable.")
+                        message = preferences.text("map.gather.backpackUnavailable")
                     case .contextChanged:
-                        message = mapText("De situatie is veranderd; er is niets verzameld.",
-                                          "The situation changed; nothing was gathered.")
+                        message = preferences.text("map.gather.situationChanged")
                     case .unavailable:
-                        message = mapText("Verzamelen is nu niet beschikbaar.", "Gathering is unavailable right now.")
+                        message = preferences.text("map.gather.unavailable")
                     case .engine(let error):
-                        message = mapText("Verzamelen is mislukt: \(error).", "Gathering failed: \(error).")
+                        message = AppLocalization.format("map.gather.failed", language: preferences.language, String(describing: error))
                     }
                     walk.showNotice(message)
                     return .cancelled
@@ -912,8 +898,7 @@ struct ContentView: View {
             cancel: {
                 if gathering.id == interactionID {
                     if !controller.cancelVisitorGathering(expectedGeneration: generation) {
-                        walk.showNotice(mapText("De verzamelactie kon niet worden opgeslagen.",
-                                                "The gathering cancellation could not be saved."))
+                        walk.showNotice(preferences.text("map.gather.cancelNotSaved"))
                     }
                     gathering.id = nil
                 }
@@ -1033,8 +1018,7 @@ struct ContentView: View {
         guard !hasPopup, !walkInteractionActive else { return }
         bridgeNotice = nil
         if snapshot.castle.bridge == .open {
-            let message = mapText("Handmatig sluiten is nog niet beschikbaar: brugbezetting kan nog niet worden gecontroleerd.",
-                                  "Manual closing is not available yet: bridge occupancy cannot yet be checked.")
+            let message = preferences.text("map.bridge.manualCloseUnavailable")
             if walk.isActive { walk.showNotice(message) } else { bridgeNotice = message }
             return
         }
@@ -1043,19 +1027,15 @@ struct ContentView: View {
             break
         case .unavailable:
             if walk.isActive {
-                walk.showNotice(mapText("De ophaalbrug kan nu niet worden geopend.",
-                                        "The drawbridge cannot be opened now."))
+                walk.showNotice(preferences.text("map.bridge.cannotOpen"))
             } else {
-                bridgeNotice = mapText("De ophaalbrug kan nu niet worden geopend.",
-                                       "The drawbridge cannot be opened now.")
+                bridgeNotice = preferences.text("map.bridge.cannotOpen")
             }
         case .saveFailed:
             if walk.isActive {
-                walk.showNotice(mapText("De brug opent, maar opslaan is mislukt.",
-                                        "The bridge is opening, but saving failed."))
+                walk.showNotice(preferences.text("map.bridge.openSaveFailed"))
             } else {
-                bridgeNotice = mapText("De brug opent, maar opslaan is mislukt.",
-                                       "The bridge is opening, but saving failed.")
+                bridgeNotice = preferences.text("map.bridge.openSaveFailed")
             }
         }
     }
@@ -1064,8 +1044,7 @@ struct ContentView: View {
         guard walk.isActive else { return }
         if id == snapshot.castle.id {
             guard snapshot.castle.bridge == .open else {
-                walk.showNotice(mapText("De ophaalbrug is niet helemaal open.",
-                                        "The drawbridge is not fully open."))
+                walk.showNotice(preferences.text("map.bridge.notFullyOpen"))
                 return
             }
             walk.enterCastle()
@@ -1353,13 +1332,10 @@ struct ContentView: View {
         }
     }
 
-    private func mapText(_ dutch: String, _ english: String) -> String {
-        AppLocalization.pair(dutch, englishFallback: english, language: preferences.language)
-    }
 
     private var villageStockStrip: some View {
         HStack(alignment: .center, spacing: 10) {
-            Text(mapText("Dorpsvoorraad", "Village stock"))
+            Text(preferences.text("map.villageStock"))
                 .font(.caption.bold())
                 .foregroundStyle(.secondary)
             ScrollView(.horizontal) {
@@ -1426,19 +1402,18 @@ struct ContentView: View {
     private var mapControls: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                Text(mapText("Zoom", "Zoom")).font(.caption)
+                Text(preferences.text("map.zoom")).font(.caption)
                 Slider(value: Binding(
                     get: { MapSceneView.sliderValue(for: mapZoom) },
                     set: { mapZoom = MapSceneView.zoomScale(for: $0) }
                 ), in: 0...1)
                 .frame(width: 120)
-                .accessibilityLabel(mapText("Kaartzoom", "Map zoom"))
+                .accessibilityLabel(preferences.text("map.mapZoom"))
                 .accessibilityValue(String(format: "%.1f×", MapSceneView.initialZoom / mapZoom))
                 Toggle("Street view", isOn: $mapLowAngle)
                     .toggleStyle(.button)
-                    .help(mapText("Kijk laag over de kaart; sleep horizontaal om te draaien.",
-                                  "Look across the map; drag horizontally to turn."))
-                Button(mapText("Rondlopen", "Walk around")) {
+                    .help(preferences.text("map.control.lowAngleHint"))
+                Button(preferences.text("map.walkAround")) {
                     stopFollowing()
                     controller.setSpeed(1)
                     walkGeneration = controller.gameGeneration
@@ -1454,15 +1429,15 @@ struct ContentView: View {
                     }
                 }
                 .disabled(snapshot.isGameOver)
-                mapButton("rotate.left", mapText("Draai linksom (10% van een ronde)", "Rotate counterclockwise (10% of a turn)")) {
+                mapButton("rotate.left", preferences.text("map.rotate.left")) {
                     mapRotation = (mapRotation - 2 * .pi / 10).truncatingRemainder(dividingBy: 2 * .pi)
                 }
 
-                mapButton("rotate.right", mapText("Draai rechtsom (10% van een ronde)", "Rotate clockwise (10% of a turn)")) {
+                mapButton("rotate.right", preferences.text("map.rotate.right")) {
                     mapRotation = (mapRotation + 2 * .pi / 10).truncatingRemainder(dividingBy: 2 * .pi)
                 }
 
-                mapButton("arrow.counterclockwise", mapText("Herstel kaart", "Reset map")) {
+                mapButton("arrow.counterclockwise", preferences.text("map.reset")) {
                     stopFollowing()
                     mapZoom = MapSceneView.initialZoom
                     mapRotation = 0
@@ -1471,10 +1446,8 @@ struct ContentView: View {
                 }
             }
             Text(mapLowAngle
-                 ? mapText("Sleep om te draaien · Shift-sleep of pijltjes om te bewegen",
-                           "Drag to turn · Shift-drag or arrow keys to pan")
-                 : mapText("Sleep of gebruik pijltjes om te bewegen · knijp om te zoomen",
-                           "Drag or use arrow keys to pan · pinch to zoom"))
+                 ? preferences.text("map.hint.rotatePan")
+                 : preferences.text("map.hint.panZoom"))
                 .font(.caption).foregroundStyle(.secondary)
         }
         .padding(8)
@@ -1514,8 +1487,7 @@ struct ContentView: View {
         case .success:
             break
         case .failure(let failure):
-            walk.showNotice(mapText("Ambachtelijke actie stoppen is mislukt: \(failure).",
-                                    "Could not stop crafting: \(failure)."))
+            walk.showNotice(AppLocalization.format("map.craft.stopFailed", language: preferences.language, String(describing: failure)))
         }
     }
 
@@ -1523,15 +1495,12 @@ struct ContentView: View {
         let available = telephoneCall?.isAvailable(in: snapshot, generation: controller.gameGeneration) == true
         let adults = available ? TelephoneBoothLayout.callableAdults(in: snapshot) : []
         return VStack(alignment: .leading, spacing: 12) {
-            Text(mapText("Telefooncel", "Telephone booth")).font(.title2.bold())
-            Text(mapText("Kies een levende volwassen inwoner om te bellen.",
-                         "Choose a living adult resident to call."))
+            Text(preferences.text("map.phone.booth")).font(.title2.bold())
+            Text(preferences.text("map.phone.chooseAdult"))
             if !available {
-                Text(mapText("Deze telefooncel is niet meer beschikbaar.",
-                             "This telephone booth is no longer available."))
+                Text(preferences.text("map.phone.unavailable"))
             } else if adults.isEmpty {
-                Text(mapText("Er zijn geen volwassenen om te bellen.",
-                             "There are no adults to call."))
+                Text(preferences.text("map.phone.noAdults"))
             } else {
                 List(adults) { worker in
                     Button {
@@ -1539,8 +1508,7 @@ struct ContentView: View {
                                                      generation: controller.gameGeneration) == true else {
                             choosingTelephoneResident = false
                             telephoneCall = nil
-                            walk.showNotice(mapText("De telefooncel of inwoner is niet meer beschikbaar.",
-                                                    "The telephone booth or resident is no longer available."))
+                            walk.showNotice(preferences.text("map.phone.orResidentUnavailable"))
                             return
                         }
                         guard let call = telephoneCall else { return }
@@ -1558,7 +1526,7 @@ struct ContentView: View {
                 .listStyle(.plain)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            Button(mapText("Sluit", "Close")) {
+            Button(preferences.text("map.close")) {
                 choosingTelephoneResident = false
                 telephoneCall = nil
             }
@@ -1887,33 +1855,18 @@ private struct QueenStrictnessSlider: View {
     }
 
     private func explanation(_ level: QueenStrictness) -> String {
-        let nl: String
-        let en: String
+        let key: String
         switch level {
-        case .friendly:
-            nl = "Bewoners maken hun eigen keuzes."
-            en = "Residents make their own decisions."
-        case .lessEasy:
-            nl = "De koningin kan werk en leren van volwassenen bepalen."
-            en = "The queen can override jobs and adult learning."
-        case .medium:
-            nl = "Ook bouwbeslissingen en de kinderwens kunnen worden beïnvloed."
-            en = "She can also influence building decisions and the desire for children."
-        case .moreStrict:
-            nl = "Ook gelden beperkingen voor kinderen per huis en bepaalt zij aankopen van basisgoederen."
-            en = "She also limits additional children per house and controls basic purchases."
-        case .strict:
-            nl = "Ook bepaalt zij wat kinderen leren."
-            en = "She also decides what children learn."
-        case .veryStrict:
-            nl = "Ook kan zij kinderen verplaatsen en luxe aankopen bepalen."
-            en = "She can also relocate children and control luxury purchases."
-        case .extremelyStrict:
-            nl = "Zij kan geboortes afdwingen en bij gebrek aan geschikte plaats een kind laten doden."
-            en = "She can force births and have a child killed when no suitable placement is available."
+        case .friendly: key = "strictness.explanation.friendly"
+        case .lessEasy: key = "strictness.explanation.lessEasy"
+        case .medium: key = "strictness.explanation.medium"
+        case .moreStrict: key = "strictness.explanation.moreStrict"
+        case .strict: key = "strictness.explanation.strict"
+        case .veryStrict: key = "strictness.explanation.veryStrict"
+        case .extremelyStrict: key = "strictness.explanation.extremelyStrict"
         }
         let cumulative = AppLocalization.string(" Lagere niveaus blijven gelden.", language: preferences.language)
-        return AppLocalization.pair(nl, englishFallback: en, language: preferences.language)
+        return preferences.text(key)
             + (level == .friendly ? "" : cumulative)
     }
 }

@@ -13,6 +13,45 @@ enum GridRoute {
         let distance: Double
     }
 
+    private struct Queue {
+        private var entries: [Entry] = []
+        var isEmpty: Bool { entries.isEmpty }
+
+        private func precedes(_ a: Entry, _ b: Entry) -> Bool {
+            if a.distance != b.distance { return a.distance < b.distance }
+            if a.point.y != b.point.y { return a.point.y < b.point.y }
+            return a.point.x < b.point.x
+        }
+
+        mutating func insert(_ entry: Entry) {
+            entries.append(entry)
+            var i = entries.count - 1
+            while i > 0 {
+                let parent = (i - 1) / 2
+                guard precedes(entries[i], entries[parent]) else { break }
+                entries.swapAt(i, parent)
+                i = parent
+            }
+        }
+
+        mutating func removeFirst() -> Entry {
+            if entries.count == 1 { return entries.removeLast() }
+            let first = entries[0]
+            entries[0] = entries.removeLast()
+            var i = 0
+            while true {
+                let left = i * 2 + 1
+                guard left < entries.count else { break }
+                let right = left + 1
+                let child = right < entries.count && precedes(entries[right], entries[left]) ? right : left
+                guard precedes(entries[child], entries[i]) else { break }
+                entries.swapAt(child, i)
+                i = child
+            }
+            return first
+        }
+    }
+
     /// Connects explicit road cells using the D-392 eight-direction grid.
     static func roadCells(from start: GridPoint, to end: GridPoint,
                           roads: Set<GridPoint>, blocked: Set<GridPoint> = []) -> [GridPoint]? {
@@ -22,14 +61,10 @@ enum GridRoute {
         var previous: [GridPoint: GridPoint] = [:]
         let directions = [(-1, -1), (0, -1), (1, -1), (-1, 0),
                           (1, 0), (-1, 1), (0, 1), (1, 1)]
-        var pending = [Entry(point: start, distance: 0)]
+        var pending = Queue()
+        pending.insert(Entry(point: start, distance: 0))
         while !pending.isEmpty {
-            pending.sort {
-                if $0.distance != $1.distance { return $0.distance > $1.distance }
-                if $0.point.y != $1.point.y { return $0.point.y > $1.point.y }
-                return $0.point.x > $1.point.x
-            }
-            let entry = pending.removeLast()
+            let entry = pending.removeFirst()
             let current = entry.point
             guard entry.distance == distances[current] else { continue }
             if current == end { break }
@@ -51,7 +86,7 @@ enum GridRoute {
                 guard candidate < (distances[next] ?? .infinity) else { continue }
                 distances[next] = candidate
                 previous[next] = current
-                pending.append(Entry(point: next, distance: candidate))
+                pending.insert(Entry(point: next, distance: candidate))
             }
         }
         guard distances[end] != nil else { return nil }
@@ -135,16 +170,12 @@ enum GridRoute {
         let rangeY = (minY - 1)...(maxY + 1)
         var distance: [GridPoint: Double] = [start: 0]
         var previous: [GridPoint: GridPoint] = [:]
-        var pending = [Entry(point: start, distance: 0)]
+        var pending = Queue()
+        pending.insert(Entry(point: start, distance: 0))
         let directions = [(-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1)]
         while !pending.isEmpty {
             // Stable coordinate ordering makes equal-length paths reproducible.
-            pending.sort {
-                if $0.distance != $1.distance { return $0.distance > $1.distance }
-                if $0.point.y != $1.point.y { return $0.point.y > $1.point.y }
-                return $0.point.x > $1.point.x
-            }
-            let current = pending.removeLast()
+            let current = pending.removeFirst()
             guard current.distance == distance[current.point] else { continue }
             if current.point == end { break }
             for (dx, dy) in directions {
@@ -158,7 +189,7 @@ enum GridRoute {
                 if candidate < (distance[next] ?? .infinity) {
                     distance[next] = candidate
                     previous[next] = current.point
-                    pending.append(Entry(point: next, distance: candidate))
+                    pending.insert(Entry(point: next, distance: candidate))
                 }
             }
         }

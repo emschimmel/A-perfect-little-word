@@ -46,13 +46,16 @@ import Testing
 
     @Test func legacyEggRemainderBecomesBreadWithoutChangingTotal() throws {
         let legacy = FoodInventory(amounts: [
-            .init(kind: .eggs, quantity: 13), .init(kind: .bread, quantity: 2)
+            .init(kind: .eggs, quantity: 13), .init(kind: .bread, quantity: 2),
+            .init(kind: .apple, quantity: 5), .init(kind: .pear, quantity: 10)
         ])
 
-        let normalized = try #require(legacy.normalizingLegacyWholeItems())
+        let normalized = try #require(legacy.normalizingLegacyEggs())
 
         #expect(normalized.quantity(of: .eggs) == 10)
         #expect(normalized.quantity(of: .bread) == 5)
+        #expect(normalized.quantity(of: .apple) == 5)
+        #expect(normalized.quantity(of: .pear) == 10)
         #expect(normalized.total == legacy.total)
         #expect(legacy.quantity(of: .eggs) == 13)
     }
@@ -96,6 +99,7 @@ import Testing
         let gameplayRNG = engine.world.rng
         let compositionRNG = engine.world.foodCompositionRNG
 
+        engine.world.foodWholeItemMigrationVersion = nil
         engine.migrateFoodInventories()
 
         #expect(engine.world.failure == nil)
@@ -142,6 +146,7 @@ import Testing
             .init(sellerID: person.id, houseID: home, resource: .food, remaining: 13,
                   price: 2, foodKind: .eggs, foodInventory: legacy)
         ], queenArrival: nil, queenReturn: nil, queenFood: 13, queenFoodInventory: legacy)]
+        engine.world.foodWholeItemMigrationVersion = nil
         let rng = engine.world.rng
         let saved = try JSONEncoder().encode(engine.world)
 
@@ -176,6 +181,7 @@ import Testing
             .init(kind: .eggs, quantity: 7), .init(kind: .chickenLegs, quantity: 5)
         ])
         world.buildings.append(farm)
+        world.foodWholeItemMigrationVersion = nil
         let rng = world.rng
         let data = try JSONEncoder().encode(world)
 
@@ -232,6 +238,8 @@ import Testing
                 #expect(food.isValid)
                 #expect(food.total == quantity)
                 #expect(food.quantity(of: .eggs) % 5 == 0)
+                #expect(food.quantity(of: .apple) == 0)
+                #expect(food.quantity(of: .pear) == 0)
             }
         }
         let maximum = FoodInventory.distributed(Int.max)

@@ -797,13 +797,18 @@ extension GameEngine {
                 if chickenNestRouteBlocked != blocked {
                     chickenNestRouteBlocked = blocked
                     chickenNestRoutes.removeAll()
+                    chickenNestUnreachable.removeAll()
                 }
                 let key = ChickenNestRouteKey(start: groups[i].position, end: coopPosition)
                 let route: GridRoute.Route
                 if let cached = chickenNestRoutes[key] {
                     route = cached
                 } else {
-                    guard let found = animalRoute(key.start, key.end, prefersHouses: false) else { continue }
+                    guard !chickenNestUnreachable.contains(key) else { continue }
+                    guard let found = animalRoute(key.start, key.end, prefersHouses: false) else {
+                        chickenNestUnreachable.insert(key)
+                        continue
+                    }
                     chickenNestRoutes[key] = found
                     route = found
                 }

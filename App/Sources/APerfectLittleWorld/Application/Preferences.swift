@@ -8,11 +8,13 @@ final class Preferences: ObservableObject {
     struct Language: Hashable, Identifiable {
         let rawValue: String
         var id: String { rawValue }
-        var isDutch: Bool { rawValue.split(separator: "-").first == "nl" }
 
-        static let nl = Language("nl")
-        static let en = Language("en")
         static var allCases: [Language] { AppLocalization.availableLanguages }
+
+        /// Default language for code paths without an explicit language; derived from bundled locales.
+        static var defaultLanguage: Language {
+            allCases.first { $0.rawValue == "en" } ?? allCases.first ?? Language("en")
+        }
 
         init(_ rawValue: String) {
             self.rawValue = rawValue
@@ -22,6 +24,7 @@ final class Preferences: ObservableObject {
             let value = AppLocalization.string("language.name", language: self)
             return value == "language.name" ? rawValue : value
         }
+
     }
     enum VisitorSex: String, CaseIterable { case female, male }
     enum VisitorSkin: String, CaseIterable { case light, medium, dark }
@@ -62,7 +65,11 @@ final class Preferences: ObservableObject {
         didSet { defaults.set(localDialogueModel, forKey: "localDialogueModel") }
     }
     @Published var localDialogueDiagnostic = ""
-    var nameLanguage: NameLanguage { language.isDutch ? .dutch : .english }
+    /// Generated-name vocabulary comes from the locale file (D-426), not a language check.
+    var nameLanguage: NameLanguage {
+        let value = AppLocalization.string("names.generation.language", language: language)
+        return value == "dutch" ? .dutch : .english
+    }
     var visitorProfile: Persistence.VisitorProfile {
         Persistence.VisitorProfile(name: visitorName, sex: visitorSex.rawValue,
                                    skin: visitorSkin.rawValue, hair: visitorHair.rawValue,
@@ -82,7 +89,7 @@ final class Preferences: ObservableObject {
         language = savedLanguage ?? preferredLanguage
             ?? availableLanguages.first { $0.rawValue == "en" }
             ?? availableLanguages.first
-            ?? .en
+            ?? Language("en")
         soundsEnabled = defaults.object(forKey: "soundsEnabled") as? Bool ?? true
         let savedVisitorSex = VisitorSex(rawValue: defaults.string(forKey: "visitorSex") ?? "") ?? .female
         let savedVisitorName = defaults.string(forKey: "visitorName") ?? ""
@@ -343,6 +350,7 @@ final class Preferences: ObservableObject {
         if localized == key, key.contains(where: \.isWhitespace) { return key }
         return localized == key ? humanize(key) : localized
     }
+
 }
 
 private func humanize(_ value: String) -> String {

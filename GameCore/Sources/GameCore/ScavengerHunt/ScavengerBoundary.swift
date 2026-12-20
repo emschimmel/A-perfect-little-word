@@ -58,6 +58,7 @@ extension GameEngine {
 
         let unavailable = pending.filter { day.searchItems[$0].position == nil }
         if !unavailable.isEmpty, let proof = currentScavengerPlacementProof() {
+            let reachable = Set(proof.candidates)
             if let attempted = scavengerBoundaryLastAttempt,
                attempted.worldState == proof.worldState, attempted.day == day {
                 if changed { world.scavengerHuntState = day }
@@ -82,9 +83,12 @@ extension GameEngine {
                 }
                 if outdoors <= 1 {
                     for house in world.houses.sorted(by: { $0.id < $1.id }) {
-                        guard proof.starts.contains(where: {
-                            abs(Double($0.x) - Double(house.position.x)) <= 1 &&
-                                abs(Double($0.y) - Double(house.position.y)) <= 1
+                        guard (-1...1).contains(where: { dy in
+                            (-1...1).contains(where: { dx in
+                                let (x, ox) = house.position.x.addingReportingOverflow(dx)
+                                let (y, oy) = house.position.y.addingReportingOverflow(dy)
+                                return !ox && !oy && reachable.contains(GridPoint(x: x, y: y))
+                            })
                         }) else { continue }
                         let floorCount = Balance.houseCapacity(level: house.level) > 3 ? 3 : 2
                         for floor in 0..<floorCount {

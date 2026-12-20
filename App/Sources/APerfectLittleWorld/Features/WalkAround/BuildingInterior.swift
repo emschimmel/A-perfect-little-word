@@ -105,9 +105,14 @@ struct InteriorSceneContainer: NSViewRepresentable {
     let key: String
     let resetVersion: Int
     let build: () -> SCNScene
+    var onUpdate: ((InteriorSceneView, Coordinator) -> Void)? = nil
     let onSelect: (String) -> Void
 
-    final class Coordinator { var key = ""; var resetVersion = 0 }
+    final class Coordinator {
+        var key = ""
+        var resetVersion = 0
+        let eggCollections = CoopCollectionPresentation()
+    }
     func makeCoordinator() -> Coordinator { Coordinator() }
     func makeNSView(context: Context) -> InteriorSceneView {
         let view = InteriorSceneView()
@@ -131,6 +136,7 @@ struct InteriorSceneContainer: NSViewRepresentable {
             view.scene = scene
             view.pointOfView = camera
         }
+        onUpdate?(view, context.coordinator)
         if resetVersion != context.coordinator.resetVersion {
             context.coordinator.resetVersion = resetVersion
             view.resetCamera()
@@ -460,7 +466,7 @@ struct BuildingInteriorBuilder {
         [Float(-0.95), 0, 0.95].map { (x: $0, z: Float(z)) }
     }
 
-    func build(classroomTitle: (String) -> String = { $0 }, language: Preferences.Language = .en) -> SCNScene {
+    func build(classroomTitle: (String) -> String = { $0 }, language: Preferences.Language = .defaultLanguage) -> SCNScene {
         let scene = SCNScene(), root = scene.rootNode
         _ = Palette.configureLighting(scene: scene, snapshot: snapshot, style: style)
         if floor == -1 {

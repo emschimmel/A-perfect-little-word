@@ -4,7 +4,7 @@ import Testing
 @Suite struct RoadWideningLayoutTests {
     @Test func eachOldSegmentHasAFullWidthParallelLane() throws {
         let world = World(seed: 42)
-        let original = Set(world.roads)
+        let original = StarterLayout.roadCells
         let widened = try #require(RoadWideningLayout.widened(
             roads: original, water: StarterLayout.waterCells, castle: world.main.position))
         #expect(original.isSubset(of: widened))
@@ -15,10 +15,14 @@ import Testing
                 let q = GridPoint(x: p.x + dx, y: p.y + dy)
                 guard original.contains(q) else { continue }
                 let sides = dx == 1 ? [(0, -1), (0, 1)] : [(-1, 0), (1, 0)]
-                #expect(sides.contains { sx, sy in
-                    widened.contains(GridPoint(x: p.x + sx, y: p.y + sy)) &&
-                    widened.contains(GridPoint(x: q.x + sx, y: q.y + sy))
-                })
+                func lane(_ side: (Int, Int), _ distance: Int) -> Bool {
+                    let (sx, sy) = side
+                    return widened.contains(GridPoint(x: p.x + sx * distance, y: p.y + sy * distance)) &&
+                        widened.contains(GridPoint(x: q.x + sx * distance, y: q.y + sy * distance))
+                }
+                #expect((lane(sides[0], 1) && lane(sides[1], 1)) ||
+                        (lane(sides[0], 1) && lane(sides[0], 2)) ||
+                        (lane(sides[1], 1) && lane(sides[1], 2)))
             }
         }
     }

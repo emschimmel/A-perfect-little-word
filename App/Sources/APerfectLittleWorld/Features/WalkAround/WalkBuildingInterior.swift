@@ -52,7 +52,8 @@ struct WalkBuildingInterior: View {
     }
 
     var body: some View {
-        WalkBuildingScene(snapshot: snapshot, buildingID: buildingID, isHouse: isHouse,
+        WalkBuildingScene(snapshot: snapshot, events: controller.events, generation: generation,
+                          buildingID: buildingID, isHouse: isHouse,
                           isSchool: isSchool, floor: floor, barn: barn, style: style,
                           fieldOfView: fieldOfView, inputEnabled: inputEnabled && storage == nil, language: language,
                           audio: preferences.audio,
@@ -138,7 +139,7 @@ struct WalkBuildingInterior: View {
                 Text(collection)
             }
             if coop.animals.contains(where: \.isBroody) {
-                Text("\(AppLocalization.pair("Tot volgende uitkomst (dagen)", englishFallback: "Days until next hatch", language: language)): \(coop.broodyDaysLeft)")
+                Text("\(AppLocalization.string("walk.coop.daysUntilHatch", language: language)): \(coop.broodyDaysLeft)")
             }
             let birdStates = coop.animals.compactMap { animal -> String? in
                 let states = DetailPresentation.coopAnimalStates(animal, preferences: preferences)
@@ -175,8 +176,7 @@ struct WalkBuildingInterior: View {
                     currentCraft.elapsedWorkMinutes, currentCraft.durationMinutes ?? Balance.visitorCraftingBatchMinutes))
                     .font(.caption)
                     .monospacedDigit()
-                Button(AppLocalization.pair("Stop (materiaal gaat verloren)", englishFallback: "Stop (materials are lost)",
-                                            language: language)) {
+                Button(AppLocalization.string("walk.crafting.stopLoseMaterials", language: language)) {
                     switch stopCrafting() {
                     case .success:
                         craftingMessage = nil
@@ -187,7 +187,7 @@ struct WalkBuildingInterior: View {
             } else {
                 let choices = VisitorCraftingProduct.allCases.filter { $0.buildingType == product.buildingType }
                 let selected = selectedCraftProduct.flatMap { choices.contains($0) ? $0 : nil } ?? product
-                Picker(AppLocalization.pair("Voorwerp", englishFallback: "Item", language: language),
+                Picker(AppLocalization.string("walk.crafting.item", language: language),
                        selection: Binding(
                         get: { selected },
                         set: { selectedCraftProduct = $0; craftingMessage = nil }
@@ -196,27 +196,20 @@ struct WalkBuildingInterior: View {
                         Text(craftProductName(choice, language: language)).tag(choice)
                     }
                 }
-                Text(AppLocalization.pair("Benodigd vaardigheidsniveau: \(selected.minimumSkill)",
-                                          englishFallback: "Required skill level: \(selected.minimumSkill)",
-                                          language: language)).font(.caption)
+                Text(AppLocalization.format("walk.crafting.requiredSkill", language: language, selected.minimumSkill)).font(.caption)
                 let inputKind = selected.inputKind
                 let inputCount = visitorInventory?.filter { $0.kind == inputKind }.count ?? 0
                 let nailCount = visitorInventory?.filter { $0.kind == .nails }.count ?? 0
                 let quote = controller.visitorCraftingQuote(buildingID: buildingID, product: selected)
                 if let quote {
-                    Text(AppLocalization.pair(
-                        "Maak \(craftProductName(selected, language: language)); nodig: \(quote.requiredInput) \(craftInputName(selected, language: language)).",
-                        englishFallback: "Make \(craftProductName(selected, language: language)); requires \(quote.requiredInput) \(craftInputName(selected, language: language)).",
-                        language: language)).font(.caption)
+                    Text(AppLocalization.format(
+                        "walk.crafting.makeNeeds", language: language,
+                        craftProductName(selected, language: language), quote.requiredInput, craftInputName(selected, language: language))).font(.caption)
                     if quote.requiredNails > 0 {
-                        Text(AppLocalization.pair("Daarnaast nodig: \(quote.requiredNails) spijker.",
-                                                  englishFallback: "Also required: \(quote.requiredNails) nail.",
-                                                  language: language)).font(.caption)
+                        Text(AppLocalization.format("walk.crafting.alsoNeedNail", language: language, quote.requiredNails)).font(.caption)
                     }
                 } else {
-                    Text(AppLocalization.pair("Dit voorwerp kan nu niet worden gemaakt.",
-                                              englishFallback: "This item cannot be crafted now.",
-                                              language: language)).font(.caption)
+                    Text(AppLocalization.string("walk.crafting.cannotCraftNow", language: language)).font(.caption)
                 }
                 if visitorInventory != nil, let quote,
                    inputCount < quote.requiredInput || nailCount < quote.requiredNails {
@@ -276,7 +269,7 @@ struct WalkBuildingInterior: View {
         case .engine(.workbenchUnavailable):
             return AppLocalization.string("Deze werkbank is niet beschikbaar.", language: language)
         case .engine(.insufficientInput):
-            return AppLocalization.pair("Niet genoeg materiaal.", englishFallback: "Not enough material.", language: language)
+            return AppLocalization.string("walk.crafting.notEnoughMaterial", language: language)
         case .engine(.invalidInventory):
             return AppLocalization.string("De inhoud van de rugzak is ongeldig.", language: language)
         case .engine(.invalidAction):
@@ -350,6 +343,8 @@ struct WalkBuildingInterior: View {
 
 private struct WalkBuildingScene: NSViewRepresentable {
     let snapshot: WorldSnapshot
+    let events: [GameEventView]
+    let generation: Int
     let buildingID: ID
     let isHouse: Bool
     let isSchool: Bool
@@ -389,7 +384,8 @@ private struct WalkBuildingScene: NSViewRepresentable {
         view.visitorAppearance = appearance
         view.walkPerspective = walk.effectivePerspective
         view.visitorLook = walk.avatarLook
-        view.apply(snapshot: snapshot, buildingID: buildingID, isHouse: isHouse,
+        view.apply(snapshot: snapshot, events: events, generation: generation,
+                   buildingID: buildingID, isHouse: isHouse,
                    isSchool: isSchool, floor: floor, barn: barn, style: style,
                    fieldOfView: fieldOfView, inputEnabled: inputEnabled, language: language,
                    craftingPresentationAvailable: craftingPresentationAvailable,
@@ -446,6 +442,7 @@ final class WalkBuildingSceneView: SCNView {
     private let interaction = WalkInteraction()
     private let livestockInteraction = WalkStablePetting()
     private let craftingPresentation = WalkCraftingPresentation()
+    private let eggCollections = CoopCollectionPresentation()
     private var craftingPresentationAvailable = true
     private var interactionTimer: Timer?
     private var schoolBellRun: WalkSchoolBellRun?
@@ -465,7 +462,8 @@ final class WalkBuildingSceneView: SCNView {
         WalkInputFocus.afterAttachment(self) { $0.inputEnabled && $0.scene != nil }
     }
 
-    func apply(snapshot: WorldSnapshot, buildingID: ID, isHouse: Bool, isSchool: Bool,
+    func apply(snapshot: WorldSnapshot, events: [GameEventView] = [], generation: Int = 0,
+               buildingID: ID, isHouse: Bool, isSchool: Bool,
                floor: Int, barn: Bool, style: VisualStyle, fieldOfView: Double,
                inputEnabled: Bool, language: Preferences.Language, craftingPresentationAvailable: Bool = true,
                classroomTitle: (String) -> String,
@@ -649,6 +647,11 @@ final class WalkBuildingSceneView: SCNView {
         }
         scene?.isPaused = snapshot.isPaused || (isSchool && snapshot.isGameOver)
         let type = snapshot.buildings.first(where: { $0.id == buildingID })?.type
+        if let root = scene?.rootNode {
+            let builder = WorkplaceInteriorBuilder(snapshot: snapshot, id: buildingID, barn: barn, style: style)
+            eggCollections.update(root: root, snapshot: snapshot, events: events, generation: generation,
+                                  buildingID: buildingID, builder: builder)
+        }
         let indoors = (isHouse || isSchool) ? floor >= 0 :
             (type != .farmPlants && (type != .farmAnimals || barn))
         windowVillage.update(view: self, snapshot: snapshot, buildingID: buildingID,

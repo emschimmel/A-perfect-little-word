@@ -92,6 +92,7 @@ final class EngineController: ObservableObject {
         let rng: RNG
         let villageName: String
         let events: [GameEventView]
+        let roadWideningVersion: Int?
     }
 
     private var paused = false
@@ -142,7 +143,7 @@ final class EngineController: ObservableObject {
                     _ = createGame(seed: seed, saveCurrent: false)
                 }
             } catch {
-                persistenceIssue = localizedError("Opslaan of laden mislukt", "Save or load failed", error)
+                persistenceIssue = localizedError("storage.saveOrLoadFailed", error)
             }
         }
         ingest(snapshot.newEvents)
@@ -155,7 +156,7 @@ final class EngineController: ObservableObject {
                 do {
                     try append(event, to: store)
                 } catch {
-                    persistenceIssue = localizedError("Gebeurtenis opslaan mislukt", "Saving an event failed", error)
+                    persistenceIssue = localizedError("storage.saveEventFailed", error)
                     break
                 }
             }
@@ -1175,27 +1176,22 @@ final class EngineController: ObservableObject {
         publishState()
     }
     private struct ControllerIssue {
-        let dutch: String
-        let english: String
+        let key: String
         let error: Error?
 
         func text(language: Preferences.Language) -> String {
-            let prefix = AppLocalization.pair(dutch, englishFallback: english, language: language)
+            let prefix = AppLocalization.string(key, language: language)
             guard let error else { return prefix }
             let detail: String
             if let store = error as? StoreError {
                 switch store {
                 case .corrupt:
-                    detail = AppLocalization.pair("Het opgeslagen spel of de back-up is ongeldig.",
-                                                  englishFallback: "The saved game or backup is invalid.",
-                                                  language: language)
+                    detail = AppLocalization.string("storage.corrupt", language: language)
                 case .newerSchema(let version):
                     detail = AppLocalization.format("storage.newerSchema",
                                                     language: language, version)
                 case .noSave:
-                    detail = AppLocalization.pair("Geen opgeslagen spel gevonden.",
-                                                  englishFallback: "No saved game was found.",
-                                                  language: language)
+                    detail = AppLocalization.string("storage.noSave", language: language)
                 case .invalidGameID(let id):
                     detail = AppLocalization.format("storage.invalidGameID",
                                                     language: language, id)
@@ -1204,26 +1200,17 @@ final class EngineController: ObservableObject {
                                                     language: language, id)
                 }
             } else if error is CreationError {
-                detail = AppLocalization.pair(
-                    "Er kon geen andere dorpsnaam worden gekozen. Probeer opnieuw.",
-                    englishFallback: "A different village name could not be chosen. Please try again.",
-                    language: language)
+                detail = AppLocalization.string("storage.noUniqueGeneratedName", language: language)
             } else if error is DecodingError {
-                detail = AppLocalization.pair(
-                    "De opgeslagen gegevens kunnen niet worden gelezen.",
-                    englishFallback: "The saved data could not be read.",
-                    language: language)
+                detail = AppLocalization.string("storage.unreadable", language: language)
             } else {
-                detail = AppLocalization.pair(
-                    "Controleer de opslaglocatie en toegangsrechten.",
-                    englishFallback: "Check the save location and permissions.",
-                    language: language)
+                detail = AppLocalization.string("storage.checkLocation", language: language)
             }
             return "\(prefix): \(detail)"
         }
     }
-    private func localizedError(_ dutch: String, _ english: String, _ error: Error? = nil) -> ControllerIssue {
-        ControllerIssue(dutch: dutch, english: english, error: error)
+    private func localizedError(_ key: String, _ error: Error? = nil) -> ControllerIssue {
+        ControllerIssue(key: key, error: error)
     }
 
     @discardableResult
@@ -1236,8 +1223,7 @@ final class EngineController: ObservableObject {
             preferences.visitorProfileSaveDidSucceed()
             return true
         } catch {
-            visitorProfileIssue = localizedError("Bezoekersprofiel opslaan mislukt",
-                                                 "Saving the visitor profile failed", error)
+            visitorProfileIssue = localizedError("storage.saveVisitorProfileFailed", error)
             return false
         }
     }
@@ -1304,7 +1290,7 @@ final class EngineController: ObservableObject {
             refreshGames()
             return true
         } catch {
-            persistenceIssue = localizedError("Opslaan mislukt", "Saving failed", error)
+            persistenceIssue = localizedError("storage.saveFailed", error)
             return false
         }
     }
@@ -1349,7 +1335,7 @@ final class EngineController: ObservableObject {
             events.append(contentsOf: loaded)
             eventCursor = page.nextCursor
             hasMoreEvents = eventCursor != nil
-        } catch { persistenceIssue = localizedError("Gebeurtenissen laden mislukt", "Loading events failed", error) }
+        } catch { persistenceIssue = localizedError("storage.loadEventsFailed", error) }
     }
 
     func refreshGames() {
@@ -1383,12 +1369,12 @@ final class EngineController: ObservableObject {
                 let placeholders = listed.filter { !ids.contains($0.id) && invalidFolders.contains($0.id) }
                 listed = refreshed + placeholders
                 if !invalidFolders.isEmpty {
-                    selectionIssue = localizedError("Spellen laden mislukt", "Loading saved games failed",
+                    selectionIssue = localizedError("storage.loadGamesFailed",
                                                     StoreError.corrupt(invalidFolders.sorted().joined(separator: ", ")))
                 }
             }
             games = listed.sorted { $0.lastPlayedAt > $1.lastPlayedAt }
-        } catch { selectionIssue = localizedError("Spellen laden mislukt", "Loading saved games failed", error) }
+        } catch { selectionIssue = localizedError("storage.loadGamesFailed", error) }
     }
 
     @discardableResult
@@ -1425,6 +1411,10 @@ final class EngineController: ObservableObject {
             }
             let world = try JSONDecoder().decode(World.self, from: saved.worldJSON)
             let metadata = try JSONDecoder().decode(WorldMetadata.self, from: saved.worldJSON)
+            let nextEngine = GameEngine(world: world)
+            if nextEngine.world.failure?.hasPrefix("Road widening migration") == true {
+                throw StoreError.corrupt("Road widening migration could not preserve this village.")
+            }
             guard saved.speed.isFinite, (1...60).contains(saved.speed), saved.speed.rounded() == saved.speed,
                   saved.pendingMinutes.isFinite,
                   (0..<1).contains(saved.pendingMinutes) else { throw StoreError.corrupt("Invalid clock settings") }
@@ -1442,6 +1432,9 @@ final class EngineController: ObservableObject {
             let firstEvents = firstPage.events.compactMap { try? JSONDecoder().decode(GameEventView.self, from: $0.facts) }
                 .filter { authoritative[$0.id] == $0 && firstIDs.insert($0.id).inserted }
             let details = summary(for: world.snapshot(), name: metadata.villageName)
+            if metadata.roadWideningVersion == nil {
+                _ = try nextStore.makeBackup(for: saved, summary: details)
+            }
             try nextStore.refreshSummary(for: saved, summary: details)
             var terminalBackupExists = false
             if details.isGameOver {
@@ -1451,7 +1444,7 @@ final class EngineController: ObservableObject {
                     terminalBackupExists = true
                 }
             }
-            engine = GameEngine(world: world); store = nextStore; activeGameID = id
+            engine = nextEngine; store = nextStore; activeGameID = id
             preferences.applyVisitorProfile(visitorProfile, gameID: id)
             completedDayBackupPending = false
             snapshot = engine!.snapshot
@@ -1464,7 +1457,7 @@ final class EngineController: ObservableObject {
             publishState(); gameGeneration += 1; startClock(); refreshGames()
             return persistenceIssue == nil
         } catch {
-            selectionIssue = localizedError("Spel laden mislukt", "Loading the game failed", error)
+            selectionIssue = localizedError("storage.loadGameFailed", error)
             failedGameID = id; recoveryAvailable = true
             return false
         }
@@ -1510,7 +1503,7 @@ final class EngineController: ObservableObject {
             return true
         } catch {
             if let created { try? GameStore.deleteGame(id: created.id, from: root) }
-            let issue = localizedError("Nieuw spel mislukt", "Creating a new game failed", error)
+            let issue = localizedError("storage.createGameFailed", error)
             selectionIssue = issue
             creationIssue = issue
             return false
@@ -1527,7 +1520,7 @@ final class EngineController: ObservableObject {
             if deletingActive { store = nil; engine = nil; activeGameID = nil; events = []; notifications = []; queuedNotifications = []; hasMoreEvents = false }
             refreshGames(); return true
         }
-        catch { selectionIssue = localizedError("Verwijderen mislukt", "Deleting the game failed", error); return false }
+        catch { selectionIssue = localizedError("storage.deleteGameFailed", error); return false }
     }
 
     func recoverGame(id: String) -> Bool {
@@ -1570,7 +1563,7 @@ final class EngineController: ObservableObject {
         } catch {
             if let staging { try? GameStore.deleteGame(id: staging.id, from: root) }
             if let destination { try? GameStore.deleteGame(id: destination.id, from: root) }
-            selectionIssue = localizedError("Herstellen mislukt", "Recovering the game failed", error)
+            selectionIssue = localizedError("storage.recoverGameFailed", error)
             return false
         }
     }

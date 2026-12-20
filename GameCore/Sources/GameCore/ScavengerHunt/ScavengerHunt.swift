@@ -261,11 +261,15 @@ extension GameEngine {
         var workOrders = initialWorkOrders
         let idLimitedFindCount = Int(min(ID(count), ID.max - world.nextID - ID(count)))
         var rng = world.rng
+        let reachable = Set(proof?.candidates ?? [])
         func nearStart(_ position: GridPoint) -> Bool {
-            guard let proof else { return true }
-            return proof.starts.contains {
-                abs(Double($0.x) - Double(position.x)) <= 1 &&
-                abs(Double($0.y) - Double(position.y)) <= 1
+            guard proof != nil else { return true }
+            return (-1...1).contains { dy in
+                (-1...1).contains { dx in
+                    let (x, ox) = position.x.addingReportingOverflow(dx)
+                    let (y, oy) = position.y.addingReportingOverflow(dy)
+                    return !ox && !oy && reachable.contains(GridPoint(x: x, y: y))
+                }
             }
         }
         let village = world.roads + world.houses.map(\.position) +

@@ -41,8 +41,7 @@ enum WalkCommerceText {
         case .woodDecoration: key = "walk.item.woodDecoration"
         case .ironDecoration: key = "walk.item.ironDecoration"
         case .stoneDecoration: key = "walk.item.stoneDecoration"
-        case .wool:
-            return AppLocalization.pair("Wol", englishFallback: "Wool", language: language)
+        case .wool: key = "walk.item.wool"
         }
         return AppLocalization.string(key, language: language)
     }
@@ -231,27 +230,41 @@ struct WalkMarketView: View {
         } else {
             item = WalkCommerceText.item(offer.item, language: preferences.language)
         }
+        let foods = offer.item == .food ? (offer.foodInventory?.amounts ?? []) : []
+        func points(_ kind: FoodKind) -> Int {
+            switch kind {
+            case .eggs, .apple, .pear: return 5
+            default: return 1
+            }
+        }
+        let maxItems = foods.isEmpty ? offer.remaining :
+            foods.reduce(0) { $0 + $1.quantity / points($1.kind) }
+        let sizes = Set(foods.map { points($0.kind) })
+        let unitPoints = sizes.count == 1 ? sizes.first : nil
         let count = Int(quantity)
-        let validCount = count.map { $0 > 0 && $0 <= offer.remaining } ?? false
+        let validCount = count.map { $0 > 0 && $0 <= maxItems } ?? false
         let total = count.flatMap { value -> Int? in
-            guard value > 0, value <= offer.remaining else { return nil }
-            let result = offer.price.multipliedReportingOverflow(by: value)
+            guard value > 0, value <= maxItems, let unit = unitPoints ?? (foods.isEmpty ? 1 : nil) else { return nil }
+            let (foodPoints, overflow) = value.multipliedReportingOverflow(by: unit)
+            guard !overflow else { return nil }
+            let result = offer.price.multipliedReportingOverflow(by: foodPoints)
             return result.overflow ? nil : result.partialValue
         }
+        let variableTotal = validCount && !foods.isEmpty && sizes.count > 1
         return VStack(alignment: .leading, spacing: 12) {
             Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 8) {
                 GridRow {
                     Text(text("Voorwerp")).bold()
                     Text(text("Verkoper")).bold()
                     Text(text("Op voorraad")).bold()
-                    Text(text("Prijs per stuk")).bold()
+                    Text(text(offer.item == .food ? "food.pricePerPoint" : "Prijs per stuk")).bold()
                 }
                 Divider()
                 GridRow {
                     if offer.item == .food, let inventory = offer.foodInventory, !inventory.amounts.isEmpty {
                         VStack(alignment: .leading, spacing: 2) {
                             ForEach(inventory.amounts, id: \.kind) { amount in
-                                Text("\(WalkCommerceText.foodIcon(amount.kind)) \(WalkCommerceText.food(amount.kind, language: preferences.language)) × \(amount.quantity)")
+                                Text("\(WalkCommerceText.foodIcon(amount.kind)) \(WalkCommerceText.food(amount.kind, language: preferences.language)) × \(amount.quantity / points(amount.kind)) (\(amount.quantity))")
                             }
                         }
                     } else {
@@ -262,10 +275,12 @@ struct WalkMarketView: View {
                     Text("\(offer.price) \(text("munten"))").monospacedDigit()
                 }
             }
-            WalkQuantityPicker(value: $quantity, maximum: offer.remaining, language: preferences.language)
+            WalkQuantityPicker(value: $quantity, maximum: maxItems, language: preferences.language)
             if let total {
                 Text("\(text("walk.quantity.total")): \(total) \(text("munten"))")
                     .monospacedDigit()
+            } else if variableTotal {
+                Text(text("food.totalVaries")).font(.caption)
             } else {
                 Text(text(validCount ? "De wijziging zou een getallenlimiet overschrijden." : "walk.quantity.invalid"))
                     .font(.caption).foregroundStyle(.red)
@@ -280,7 +295,7 @@ struct WalkMarketView: View {
                 if case .success = result { quantity = "1" }
             }
             .buttonStyle(.borderedProminent)
-            .disabled(controller.visitorInventory == nil || total == nil)
+            .disabled(controller.visitorInventory == nil || (total == nil && !variableTotal))
         }
     }
 
@@ -349,6 +364,20 @@ struct WalkBackpackButton: View {
                                 Text(WalkCommerceText.item(kind, language: preferences.language))
                                 Spacer()
                                 Text("\(count)").monospacedDigit()
+                            }
+                            if kind == .food {
+                                ForEach(FoodKind.allCases, id: \.self) { food in
+                                    let items = inventory.filter { $0.kind == .food && ($0.foodKind ?? .bread) == food }
+                                    if !items.isEmpty {
+                                        HStack {
+                                            Text("\(WalkCommerceText.foodIcon(food)) \(WalkCommerceText.food(food, language: preferences.language))")
+                                            Spacer()
+                                            Text("\(items.count) (\(items.reduce(0) { $0 + ($1.foodPoints ?? 1) }))")
+                                                .monospacedDigit()
+                                        }
+                                        .font(.caption)
+                                    }
+                                }
                             }
                         }
                     }

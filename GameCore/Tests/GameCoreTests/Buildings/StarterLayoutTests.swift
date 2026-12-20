@@ -20,11 +20,13 @@ import Testing
 
     @Test func starterAnchorsAndBuildingsAreDistinct() {
         let world = World(seed: 42)
+        let sameSeed = World(seed: 42)
         #expect(world.main.position == StarterLayout.main)
-        #expect(world.houses.map(\.position) == StarterLayout.houses)
-        #expect(world.buildings.first { $0.type == .huntingOffice }?.position == StarterLayout.huntingOffice)
+        #expect(world.houses.map(\.position) == sameSeed.houses.map(\.position))
+        #expect(world.buildings.map(\.position) == sameSeed.buildings.map(\.position))
         let positions = [world.main.position] + world.houses.map(\.position) + world.buildings.map(\.position)
         #expect(Set(positions).count == positions.count)
+        #expect(Set(positions).isDisjoint(with: Set(world.roads)))
     }
 
     private func adjacent(_ a: GridPoint, _ b: GridPoint) -> Bool {

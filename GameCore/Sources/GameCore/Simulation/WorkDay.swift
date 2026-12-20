@@ -1,12 +1,37 @@
 import Foundation
 
+struct WorldRouteKey: Hashable {
+    let start: GridPoint
+    let end: GridPoint
+}
+
 extension GameEngine {
     var blockedCells: Set<GridPoint> {
         StarterLayout.waterCells.union([world.main.position] + world.houses.map(\.position) + world.buildings.map(\.position))
     }
 
     func route(_ start: GridPoint, _ end: GridPoint) -> GridRoute.Route? {
-        GridRoute.find(from: start, to: end, blocked: blockedCells, roads: Set(world.roads))
+        let blocked = blockedCells
+        let roads = Set(world.roads)
+        if cachedRouteBlocked != blocked || cachedRouteRoads != roads {
+            cachedRouteBlocked = blocked
+            cachedRouteRoads = roads
+            cachedRoutes.removeAll()
+            cachedUnreachableRoutes.removeAll()
+        }
+        let key = WorldRouteKey(start: start, end: end)
+        if let result = cachedRoutes[key] { return result }
+        if cachedUnreachableRoutes.contains(key) { return nil }
+        if cachedRoutes.count + cachedUnreachableRoutes.count >= 1_024 {
+            cachedRoutes.removeAll()
+            cachedUnreachableRoutes.removeAll()
+        }
+        guard let result = GridRoute.find(from: start, to: end, blocked: blocked, roads: roads) else {
+            cachedUnreachableRoutes.insert(key)
+            return nil
+        }
+        cachedRoutes[key] = result
+        return result
     }
 
     func skill(_ person: World.Person, _ skill: Skill) -> Int {
@@ -167,9 +192,13 @@ extension GameEngine {
     func assignJobs(forecast: Bool = false, preChoiceChecked: Bool = false) {
         if !forecast && !preChoiceChecked && world.strictness == .extremelyStrict {
             resolveKnownFoodWageShortages()
-            assignJobs(preChoiceChecked: true)
+            assignJobsAfterPreChoice(forecast: false, preChoiceChecked: true)
             return
         }
+        assignJobsAfterPreChoice(forecast: forecast, preChoiceChecked: preChoiceChecked)
+    }
+
+    private func assignJobsAfterPreChoice(forecast: Bool, preChoiceChecked: Bool) {
         if !forecast {
             world.blockedWorkplaceChoicesDay = world.day
             world.blockedWorkplaceChoices = []
@@ -1061,7 +1090,7 @@ extension GameEngine {
         guard let objectIndex = world.gatherables.firstIndex(where: { $0.id == id }),
               let job = world.people[i].job, let kind = job.kind.objectKind,
               world.gatherables[objectIndex].kind == kind else { return }
-        guard carryFruit(from: world.gatherables[objectIndex].fruitTree, by: i) else {
+        guard carryFruit(from: kind == .tree ? world.gatherables[objectIndex].fruitTree : nil, by: i) else {
             world.simulationError = "Cannot record gathered fruit for resident \(world.people[i].id)."
             return
         }

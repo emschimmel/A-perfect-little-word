@@ -89,7 +89,7 @@ extension GameEngine {
         let (bonus, bonusOverflow) = Balance.visitorGatheringYield.multipliedReportingOverflow(
             by: questIndices.isEmpty ? 0 : Balance.scavengerCollectBonusMultiplier)
         let (total, totalOverflow) = Balance.visitorGatheringYield.addingReportingOverflow(bonus)
-        let fruitKind = world.gatherables[matches[0]].fruitTree?.foodKind
+        let fruitKind = expectedKind == .tree ? world.gatherables[matches[0]].fruitTree?.foodKind : nil
         let (allocated, allocatedOverflow) = total.addingReportingOverflow(fruitKind == nil ? 0 : 1)
         guard !bonusOverflow, !totalOverflow, !allocatedOverflow, world.nextID > 0,
               let count = ID(exactly: allocated),

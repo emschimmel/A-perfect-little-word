@@ -3,54 +3,7 @@ import GameCore
 
 @MainActor
 func detailText(_ key: String, _ preferences: Preferences) -> String {
-    let strings: [String: (String, String)] = [
-        "Unavailable values": ("— betekent dat gegevens niet beschikbaar zijn in de huidige snapshot.", "— means data is unavailable in the current snapshot."),
-        "Not available": ("Niet beschikbaar", "Not available"),
-        "No skills": ("Geen vaardigheden", "No skills"),
-        "No residents": ("Geen bewoners", "No residents"),
-        "No stock": ("Geen voorraad", "No stock"),
-        "No animals": ("Geen dieren", "No animals"),
-        "No workers": ("Geen werkers", "No workers"),
-        "No home": ("Geen huis", "No home"),
-        "No workplace": ("Geen werkplek", "No workplace"),
-        "Age in levels": ("Leeftijd (vaardigheidsniveau)", "Age (skill level)"),
-        "Study target": ("Studiedoel", "Study target"),
-        "Earned yesterday": ("Gisteren verdiend", "Earned yesterday"),
-        "Earned today": ("Vandaag verdiend", "Earned today"),
-        "Collected today": ("Vandaag verzameld", "Collected today"),
-        "Produced today": ("Vandaag geproduceerd", "Produced today"),
-        "Cat names": ("Katten", "Cat names"),
-        "Eggs laid today": ("Vandaag gelegde eieren", "Eggs laid today"),
-        "Eggs incubating": ("Eieren in broed", "Eggs incubating"),
-        "Tax per day": ("Belasting per dag", "Tax per day"),
-        "Starvation warning": ("Hongerwaarschuwing", "Starvation warning"),
-        "Yes": ("Ja", "Yes"), "No": ("Nee", "No"),
-        "Upgrade progress": ("Voortgang verbetering", "Upgrade progress"),
-        "Upgrade target": ("Doelniveau", "Target level"),
-        "Assigned workers": ("Toegewezen werkers", "Assigned workers"),
-        "Unused days": ("Dagen ongebruikt", "Days unused"),
-        "Days empty": ("dagen leeg", "days empty"),
-        "Days occupied": ("dagen bewoond", "days occupied"),
-        "Complete days in use": ("volledige dagen in gebruik", "complete days in use"),
-        "Today": ("vandaag", "today"),
-        "Not applicable": ("Niet van toepassing", "Not applicable"),
-        "Duration unavailable": ("Duur niet beschikbaar", "Duration unavailable"),
-        "School session": ("School geopend", "School in session"),
-        "Teachers": ("Leraren", "Teachers"), "Pupils": ("Leerlingen", "Pupils"),
-        "Playground": ("Speeltuin", "Playground"),
-        "Market open": ("Markt geopend", "Market open"),
-        "Prices": ("Prijzen", "Prices"),
-        "Animals": ("Dieren", "Animals"), "Rooster": ("Haan", "Rooster"),
-        "Hen": ("Hen", "Hen"), "Chick": ("Kuiken", "Chick"),
-        "Mother": ("Moeder", "Mother"), "Broody": ("Broeds", "Broody"),
-        "Uncollected eggs": ("Niet opgehaalde eieren", "Uncollected eggs"),
-        "Broody days left": ("Resterende broeddagen", "Broody days left"),
-        "No prices": ("Geen prijzen", "No prices"),
-        "More skills": ("Meer vaardigheden", "More skills"),
-        "Fewer skills": ("Minder vaardigheden", "Fewer skills")
-    ]
-    guard let value = strings[key] else { return preferences.text(key) }
-    return AppLocalization.pair(value.0, englishFallback: value.1, language: preferences.language)
+    DetailPresentation.text(key, preferences)
 }
 
 enum DetailPresentation {
@@ -63,25 +16,34 @@ enum DetailPresentation {
         case unavailable
     }
 
+    /// Localized detail label via locale keys (all supported languages).
+    @MainActor static func text(_ key: String, _ preferences: Preferences) -> String {
+        preferences.text(key)
+    }
+
+    @MainActor static func unavailable(_ preferences: Preferences) -> String {
+        text("Not available", preferences)
+    }
+
+    @MainActor static func yesNo(_ value: Bool, preferences: Preferences) -> String {
+        text(value ? "Yes" : "No", preferences)
+    }
+
     /// Laying and brooding are independent; older snapshots may not know laying state.
     @MainActor static func coopAnimalStates(_ animal: CoopAnimalView, preferences: Preferences) -> [String] {
         guard !animal.isRooster && !animal.isChick else { return [] }
         var states: [String] = []
-        if animal.isBroody { states.append(detailText("Broody", preferences)) }
+        if animal.isBroody { states.append(text("Broody", preferences)) }
         if let nestBox = animal.nestBox {
-            states.append(AppLocalization.pair("Nestkast \(nestBox + 1)", englishFallback: "Nest box \(nestBox + 1)",
-                                               language: preferences.language))
+            states.append(AppLocalization.format("detail.nestBox", language: preferences.language, nestBox + 1))
         }
         if let eggCount = animal.broodyEggCount, eggCount > 0 {
-            states.append(AppLocalization.pair("\(eggCount) broedeieren", englishFallback: "\(eggCount) incubating eggs",
-                                               language: preferences.language))
+            states.append(AppLocalization.format("detail.incubatingEggs", language: preferences.language, eggCount))
         }
         if animal.isLaying == true {
-            states.append(AppLocalization.pair("Legt een ei", englishFallback: "Laying an egg",
-                                               language: preferences.language))
+            states.append(preferences.text("detail.layingEgg"))
         } else if animal.isLaying == nil {
-            states.append(AppLocalization.pair("Legstatus onbekend", englishFallback: "Laying status unknown",
-                                               language: preferences.language))
+            states.append(preferences.text("detail.layingStatusUnknown"))
         }
         return states
     }
@@ -99,9 +61,7 @@ enum DetailPresentation {
         let count = collections.filter { event in
             event.facts.contains { $0.key == "subject" && $0.entityID == collector.entityID }
         }.count
-        return AppLocalization.pair("\(count) eieren verzameld door \(name)",
-                                    englishFallback: "\(count) eggs collected by \(name)",
-                                    language: preferences.language)
+        return AppLocalization.format("detail.eggsCollectedByPerson", language: preferences.language, count, name)
     }
 
     static func workerNames(_ ids: [ID], in snapshot: WorldSnapshot) -> [String] {
@@ -114,7 +74,7 @@ enum DetailPresentation {
     }
 
     @MainActor static func value(_ value: Int?, preferences: Preferences) -> String {
-        value.map(String.init) ?? detailText("Not available", preferences)
+        value.map(String.init) ?? text("Not available", preferences)
     }
 
     @MainActor static func workplace(_ worker: WorkerView, in snapshot: WorldSnapshot, preferences: Preferences) -> String? {
@@ -167,24 +127,24 @@ enum DetailPresentation {
     @MainActor static func durationText(_ duration: Duration, preferences: Preferences, includeToday: Bool = true) -> String {
         switch duration {
         case .empty(let days):
-            return "\(days) \(detailText("Days empty", preferences))"
+            return "\(days) \(text("Days empty", preferences))"
         case .occupied(let days):
-            return "\(days) \(detailText("Days occupied", preferences))"
+            return "\(days) \(text("Days occupied", preferences))"
         case .idle(let days):
-            return "\(days) \(detailText("Days unused", preferences))"
+            return "\(days) \(text("Days unused", preferences))"
         case .active(let completeDays, let today):
-            let prefix = completeDays.map(String.init) ?? detailText("Not available", preferences)
-            let completed = "\(prefix) \(detailText("Complete days in use", preferences))"
-            return today && includeToday ? "\(completed) + \(detailText("Today", preferences))" : completed
+            let prefix = completeDays.map(String.init) ?? text("Not available", preferences)
+            let completed = "\(prefix) \(text("Complete days in use", preferences))"
+            return today && includeToday ? "\(completed) + \(text("Today", preferences))" : completed
         case .notApplicable:
-            return detailText("Not applicable", preferences)
+            return text("Not applicable", preferences)
         case .unavailable:
-            return detailText("Not available", preferences)
+            return text("Not available", preferences)
         }
     }
 
     @MainActor static func productionText(_ amounts: [ResourceAmount]?, preferences: Preferences) -> String {
-        guard let amounts else { return detailText("Not available", preferences) }
+        guard let amounts else { return text("Not available", preferences) }
         guard !amounts.isEmpty else { return "0" }
         return amounts.map { "\(preferences.text($0.resource.rawValue)): \($0.amount)" }.joined(separator: ", ")
     }

@@ -13,7 +13,7 @@ struct SceneBuilder {
     let snapshot: WorldSnapshot
     let style: VisualStyle
     var telephoneBoothPositions: [TelephoneBoothPosition]? = nil
-    var language: Preferences.Language = .en
+    var language: Preferences.Language = .defaultLanguage
     private let scene = SCNScene()
 
     func build() -> SCNScene {
@@ -485,7 +485,7 @@ struct SceneBuilder {
 
         let width = CGFloat(PedestrianRouteProjection.sidewalkWidth)
         let offset = CGFloat(PedestrianRouteProjection.sidewalkOffset)
-        let capInset = 0.5 - offset + width / 2
+        let capInset: CGFloat = 0
 
         var strips: [Strip] = []
         for cell in cells.sorted(by: { $0.y == $1.y ? $0.x < $1.x : $0.y < $1.y }) {
@@ -536,6 +536,14 @@ struct SceneBuilder {
                 : SCNVector3(fixed, y, (start + end) / 2)
             node.eulerAngles.x = -.pi / 2
             root.addChildNode(node)
+        }
+
+        let vergeWidth = CGFloat(0.5 - PedestrianRouteProjection.sidewalkWidth)
+        for strip in strips {
+            let fixed = strip.fixed + CGFloat(strip.side) * (width / 2 + vergeWidth / 2)
+            addPlane("roadVerge", horizontal: strip.horizontal, fixed: fixed,
+                     start: strip.start, end: strip.end, thickness: vergeWidth,
+                     y: 0.026, color: snapshot.season.hasSnowCover ? "#e1e7e5" : "#7ca36a")
         }
 
         for strip in horizontal {

@@ -18,6 +18,11 @@ public final class GameEngine {
     // Transient route memoization; keyed by the current building/obstacle layout.
     var chickenNestRouteBlocked: Set<GridPoint>?
     var chickenNestRoutes: [ChickenNestRouteKey: GridRoute.Route] = [:]
+    var chickenNestUnreachable: Set<ChickenNestRouteKey> = []
+    var cachedRouteBlocked: Set<GridPoint>?
+    var cachedRouteRoads: Set<GridPoint>?
+    var cachedRoutes: [WorldRouteKey: GridRoute.Route] = [:]
+    var cachedUnreachableRoutes: Set<WorldRouteKey> = []
     var scavengerPlacementProof: ScavengerPlacementProof?
     var scavengerBoundaryLastAttempt: (worldState: Data, day: ScavengerHuntDayState)?
     var visitorActionRunning = false
@@ -51,6 +56,14 @@ public final class GameEngine {
 
     public init(world: World) {
         self.world = world
+        if self.world.roadWideningVersion == nil {
+            if var migrated = RoadWideningMigration.prepare(self.world) {
+                migrated.roadWideningVersion = 1
+                self.world = migrated
+            } else {
+                self.world.simulationError = "Road widening migration could not preserve the saved village and journeys."
+            }
+        }
         if self.world.schoolLessonTrackingStartedDay == nil {
             if self.world.minute > Balance.workStartMinute {
                 let (nextDay, overflow) = self.world.day.addingReportingOverflow(1)
@@ -254,107 +267,11 @@ public final class GameEngine {
                 if world.failure != nil || world.gameOver { break }
             }
             if world.minute == Balance.minutesPerDay {
-                world.minute = Balance.minutesPerDay - 1
-                let unpaidWageForecast = forecastUnpaidWages(for: world.day + 1)
-                endWorkDay()
-                let completedProductStock = world.productSalesToday?.day == world.day
-                    ? World.ProductStockDay(day: world.day, amounts: productStocks()) : nil
-                let pending = (world.marketDays ?? []).compactMap { day -> World.MarketDay? in
-                    let offers = day.offers.filter { offer in
-                        world.people.contains {
-                            $0.id == offer.sellerID && !$0.isDead && $0.job?.kind == .market &&
-                                (($0.job?.finished == true && $0.journey?.purpose == .home) ||
-                                 ($0.job?.divineMarket != nil && $0.job?.finished == false))
-                        }
-                    }
-                    guard !offers.isEmpty else { return nil }
-                    return World.MarketDay(buildingID: day.buildingID, closeMinute: 0,
-                                           offers: offers, queenArrival: nil, queenReturn: nil,
-                                           queenShoppingDone: true)
-                }
-                finishMarketDay()
-                if !pending.isEmpty { world.marketDays = pending }
-                finishFirstMarketWork()
-                finishBuildingUseDay()
-                finishFarmCareDay()
-                finishConstructionDay()
-                world.queenSpentToday = 0
-                world.productSalesYesterday = world.productSalesToday?.day == world.day ? world.productSalesToday : nil
-                world.productStockYesterday = completedProductStock
-                world.productSalesToday = .init(day: world.day + 1, amounts: [])
-                world.day += 1
-                world.minute = 0
-                let newDay = world.day
-                world.divineBuilderWageClaims?.removeAll { $0.paid && $0.workDay < newDay }
-                world.morningFoodWagePlan = nil
-                updateVacantHouses()
-                world.dailyDataDay = world.day
-                for i in world.people.indices {
-                    world.people[i].earnedYesterday = world.people[i].earnedToday
-                    world.people[i].earnedToday = 0
-                    world.people[i].productionToday = []
-                    world.people[i].schoolAttendedToday = false
-                    if world.people[i].residentFarmSettlement != nil {
-                        world.people[i].workedToday = false
-                        world.people[i].collectedToday = 0
-                        world.people[i].collectedKind = nil
-                    }
-                }
-                expireTools()
-                replenishObjects()
-                startCoopDay()
-                resolveChildMoves()
-                resolveFamilyMoves()
-                resolveAdultMoves()
-                evaluateChildInterventions()
+                finishDayAndStartNext()
                 if world.failure != nil { break }
-                resolveChildMoves()
-                updateChildSafety(resolveAdoption: true)
-                if world.failure != nil { break }
-                if !world.gameOver, world.failure == nil,
-                   world.immigrationNextArrivalDay == world.day {
-                    switch completeScheduledImmigrationArrival() {
-                    case .success:
-                        break
-                    case .failure(.noBuildingSite) where world.day < Int.max:
-                        world.immigrationNextArrivalDay = world.day + 1
-                    case .failure(let error):
-                        world.simulationError = "Immigration could not be completed: \(error)"
-                    }
-                }
-                if !world.gameOver, world.failure == nil { checkBirths(); evaluateChildInterventions() }
-                if !world.gameOver, world.failure == nil { assessHousingTaxIfNeeded(forecast: unpaidWageForecast) }
-                if world.failure != nil { break }
-                scheduleFirstMarketIfNeeded()
             } else if world.minute == Balance.breakfastMinute {
-                meal(isBreakfast: true, queenAlreadyFed: true)
+                startBreakfastAndWork()
                 if world.failure != nil { break }
-                if !world.gameOver {
-                    for i in world.people.indices where world.people[i].divineSleeping == true &&
-                        world.people[i].position == nil && world.people[i].journey == nil {
-                        world.people[i].divineSleeping = nil
-                    }
-                    prepareFirstMarket()
-                    assignJobs()
-                    // Orders spanning breakfast already occupy market places.
-                    // Replan unstarted ordinary assignments before departure.
-                    let orderedMarkets = world.people.filter {
-                        !$0.isDead && $0.job?.finished == false && $0.job?.divineMarket != nil &&
-                            $0.job?.buildingID != nil
-                    }.sorted { $0.id < $1.id }.compactMap { person in
-                        person.job?.buildingID.map { (person.id, $0) }
-                    }
-                    for (residentID, marketID) in orderedMarkets {
-                        switch stagedSameDayReplanning(afterOrderBy: residentID, at: marketID) {
-                        case .success(let replanned): world = replanned
-                        case .failure(let gap):
-                            world.simulationError = "Cannot replan morning market assignments: \(gap)"
-                        }
-                        if world.failure != nil { break }
-                    }
-                    if world.failure != nil { break }
-                    planMorningFoodWages()
-                }
             } else if world.minute == departureMinute {
                 startJourneys()
                 reconcileFoodWageCredits()
@@ -413,6 +330,109 @@ public final class GameEngine {
         }
         reconcileScavengerBoundary()
         return snapshot
+    }
+
+    private func startBreakfastAndWork() {
+        meal(isBreakfast: true, queenAlreadyFed: true)
+        guard world.failure == nil, !world.gameOver else { return }
+        for i in world.people.indices where world.people[i].divineSleeping == true &&
+            world.people[i].position == nil && world.people[i].journey == nil {
+            world.people[i].divineSleeping = nil
+        }
+        prepareFirstMarket()
+        assignJobs()
+        // Orders spanning breakfast already occupy market places.
+        // Replan unstarted ordinary assignments before departure.
+        let orderedMarkets = world.people.filter {
+            !$0.isDead && $0.job?.finished == false && $0.job?.divineMarket != nil &&
+                $0.job?.buildingID != nil
+        }.sorted { $0.id < $1.id }.compactMap { person in
+            person.job?.buildingID.map { (person.id, $0) }
+        }
+        for (residentID, marketID) in orderedMarkets {
+            switch stagedSameDayReplanning(afterOrderBy: residentID, at: marketID) {
+            case .success(let replanned): world = replanned
+            case .failure(let gap):
+                world.simulationError = "Cannot replan morning market assignments: \(gap)"
+            }
+            if world.failure != nil { return }
+        }
+        planMorningFoodWages()
+    }
+
+    private func finishDayAndStartNext() {
+        world.minute = Balance.minutesPerDay - 1
+        let unpaidWageForecast = forecastUnpaidWages(for: world.day + 1)
+        endWorkDay()
+        let completedProductStock = world.productSalesToday?.day == world.day
+            ? World.ProductStockDay(day: world.day, amounts: productStocks()) : nil
+        let pending = (world.marketDays ?? []).compactMap { day -> World.MarketDay? in
+            let offers = day.offers.filter { offer in
+                world.people.contains {
+                    $0.id == offer.sellerID && !$0.isDead && $0.job?.kind == .market &&
+                        (($0.job?.finished == true && $0.journey?.purpose == .home) ||
+                         ($0.job?.divineMarket != nil && $0.job?.finished == false))
+                }
+            }
+            guard !offers.isEmpty else { return nil }
+            return World.MarketDay(buildingID: day.buildingID, closeMinute: 0,
+                                   offers: offers, queenArrival: nil, queenReturn: nil,
+                                   queenShoppingDone: true)
+        }
+        finishMarketDay()
+        if !pending.isEmpty { world.marketDays = pending }
+        finishFirstMarketWork()
+        finishBuildingUseDay()
+        finishFarmCareDay()
+        finishConstructionDay()
+        world.queenSpentToday = 0
+        world.productSalesYesterday = world.productSalesToday?.day == world.day ? world.productSalesToday : nil
+        world.productStockYesterday = completedProductStock
+        world.productSalesToday = .init(day: world.day + 1, amounts: [])
+        world.day += 1
+        world.minute = 0
+        let newDay = world.day
+        world.divineBuilderWageClaims?.removeAll { $0.paid && $0.workDay < newDay }
+        world.morningFoodWagePlan = nil
+        updateVacantHouses()
+        world.dailyDataDay = world.day
+        for i in world.people.indices {
+            world.people[i].earnedYesterday = world.people[i].earnedToday
+            world.people[i].earnedToday = 0
+            world.people[i].productionToday = []
+            world.people[i].schoolAttendedToday = false
+            if world.people[i].residentFarmSettlement != nil {
+                world.people[i].workedToday = false
+                world.people[i].collectedToday = 0
+                world.people[i].collectedKind = nil
+            }
+        }
+        expireTools()
+        replenishObjects()
+        startCoopDay()
+        resolveChildMoves()
+        resolveFamilyMoves()
+        resolveAdultMoves()
+        evaluateChildInterventions()
+        guard world.failure == nil else { return }
+        resolveChildMoves()
+        updateChildSafety(resolveAdoption: true)
+        guard world.failure == nil else { return }
+        if !world.gameOver, world.failure == nil,
+           world.immigrationNextArrivalDay == world.day {
+            switch completeScheduledImmigrationArrival() {
+            case .success:
+                break
+            case .failure(.noBuildingSite) where world.day < Int.max:
+                world.immigrationNextArrivalDay = world.day + 1
+            case .failure(let error):
+                world.simulationError = "Immigration could not be completed: \(error)"
+            }
+        }
+        if !world.gameOver, world.failure == nil { checkBirths(); evaluateChildInterventions() }
+        if !world.gameOver, world.failure == nil { assessHousingTaxIfNeeded(forecast: unpaidWageForecast) }
+        guard world.failure == nil else { return }
+        scheduleFirstMarketIfNeeded()
     }
 
     func delayedBySlip(_ person: World.Person) -> Bool {

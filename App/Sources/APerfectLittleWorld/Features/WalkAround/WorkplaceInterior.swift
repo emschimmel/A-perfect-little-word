@@ -56,7 +56,8 @@ struct WorkplaceInteriorPopup: View {
                         }.pickerStyle(.segmented).frame(width: 220)
                     }
                 }.font(.caption)
-                WorkplaceInteriorScene(snapshot: snapshot, id: id, barn: barn, style: style) { barn = $0 }
+                WorkplaceInteriorScene(snapshot: snapshot, events: controller.events,
+                                       generation: controller.gameGeneration, id: id, barn: barn, style: style) { barn = $0 }
                     .frame(minHeight: 320).clipShape(RoundedRectangle(cornerRadius: 12))
                 if building.type == .farmAnimals {
                     Text(text("Animals are illustrative; individual livestock is not tracked in the snapshot."))
@@ -76,7 +77,7 @@ struct WorkplaceInteriorPopup: View {
                                 Text(collection)
                             }
                             if coop.animals.contains(where: \.isBroody) {
-                                Text("\(AppLocalization.pair("Tot volgende uitkomst (dagen)", englishFallback: "Days until next hatch", language: preferences.language)): \(coop.broodyDaysLeft)")
+                                Text("\(preferences.text("walk.coop.daysUntilHatch")): \(coop.broodyDaysLeft)")
                             }
                             ForEach(Array(coop.animals.enumerated()), id: \.offset) { _, animal in
                                 let kind = animal.isChick ? text("Chick") : (animal.isRooster ? text("Rooster") : text("Hen"))
@@ -102,6 +103,8 @@ struct WorkplaceInteriorPopup: View {
 
 struct WorkplaceInteriorScene: View {
     let snapshot: WorldSnapshot
+    let events: [GameEventView]
+    let generation: Int
     let id: ID
     let barn: Bool
     let style: VisualStyle
@@ -111,8 +114,10 @@ struct WorkplaceInteriorScene: View {
     @Environment(\.popupDismiss) private var popupDismiss
     @State private var resetVersion = 0
 
-    init(snapshot: WorldSnapshot, id: ID, barn: Bool, style: VisualStyle, onBarn: @escaping (Bool) -> Void) {
-        self.snapshot = snapshot; self.id = id; self.barn = barn; self.style = style; self.onBarn = onBarn
+    init(snapshot: WorldSnapshot, events: [GameEventView], generation: Int, id: ID, barn: Bool,
+         style: VisualStyle, onBarn: @escaping (Bool) -> Void) {
+        self.snapshot = snapshot; self.events = events; self.generation = generation
+        self.id = id; self.barn = barn; self.style = style; self.onBarn = onBarn
     }
 
     var body: some View {
@@ -120,7 +125,12 @@ struct WorkplaceInteriorScene: View {
         let _ = encoder.outputFormatting = .sortedKeys
         let key = "\(id):\(barn):\(style.rawValue):" + ((try? encoder.encode(snapshot).base64EncodedString()) ?? "")
         let builder = WorkplaceInteriorBuilder(snapshot: snapshot, id: id, barn: barn, style: style)
-        InteriorSceneContainer(key: key, resetVersion: resetVersion, build: { builder.build() }) { value in
+        InteriorSceneContainer(key: key, resetVersion: resetVersion, build: { builder.build() },
+                               onUpdate: { view, coordinator in
+            guard let root = view.scene?.rootNode else { return }
+            coordinator.eggCollections.update(root: root, snapshot: snapshot, events: events,
+                                               generation: generation, buildingID: id, builder: builder)
+        }) { value in
             if value == "exit" {
                 if let popupDismiss { popupDismiss() } else { dismiss() }
                 return
@@ -957,7 +967,8 @@ struct WorkplaceInteriorBuilder {
             box(trough, "troughLeg", 0.13, 0.23, 0.13, offset, -0.23, 0, "#80583d")
         }
     }
-    private func figure(_ root: SCNNode, person: WorkerView, index: Int, farmer: Bool) {
+    @discardableResult
+    func figure(_ root: SCNNode, person: WorkerView, index: Int, farmer: Bool) -> SCNNode {
         let group = SCNNode(); group.name = "occupant:\(person.id)"; group.position = SCNVector3(Float(index % 8) * 0.7 - 2.5, 0, 1.5 + Float(index / 8) * 0.6); root.addChildNode(group)
         let scale = WorkerFigureAppearance.interiorAdultScale * WorkerFigureAppearance.childScale(for: person)
         group.scale = SCNVector3(scale, scale, scale)
@@ -1002,6 +1013,7 @@ struct WorkplaceInteriorBuilder {
             box(group, "eye", 0.045, 0.05, 0.025, x, 0.93, 0.2, "#41352d")
         }
         box(group, "smile", 0.1, 0.025, 0.025, 0, 0.84, 0.216, "#ad7065")
+        return group
     }
     private func birdFigure(_ root: SCNNode, bird: CoopAnimalView, position: SCNVector3, sitting: Bool, trough: CoopTrough?) {
         guard let id = bird.id else { return }

@@ -75,9 +75,11 @@ enum StreetLampLayout {
 
 enum PedestrianRouteProjection {
     static let sidewalkWidth = 0.39
-    static let roadwayWidth = (1 - 2 * sidewalkWidth) * 2
-    static let roadSurfaceWidth = roadwayWidth + 2 * sidewalkWidth
-    static let sidewalkOffset = roadwayWidth / 2 + sidewalkWidth / 2
+    // Three grid cells reserve two widths of carriageway, two unchanged
+    // sidewalks and a narrow verge at each outside edge.
+    static let roadwayWidth = 2.0
+    static let roadSurfaceWidth = 1.0
+    static let sidewalkOffset = sidewalkWidth / 2
 
     static func positions(route: [GridPoint], roads: Set<GridPoint>,
                           fixtures: Set<SidewalkLocation>) -> [WorkerRouteInterpolator.Position] {

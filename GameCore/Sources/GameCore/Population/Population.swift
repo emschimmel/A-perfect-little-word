@@ -17,6 +17,7 @@ extension World {
     }
 
     func birthInputs(for home: House) -> BirthInputs {
+        // TODO(design): D-80 furniture effects need numeric birth/risk rules.
         let residents = people.filter { !$0.isDead && $0.homeID == home.id }
         let adults = residents.filter { $0.kind == .adult }
         let required = residents.reduce(Balance.childFoodPerDay) {

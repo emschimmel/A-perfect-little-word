@@ -19,13 +19,6 @@ enum AppLocalization {
         return fallback
     }
 
-    static func pair(_ dutchKey: String, englishFallback: String,
-                     language: Preferences.Language) -> String {
-        let localized = string(dutchKey, language: language)
-        // Dutch keys are the Dutch text: an unchanged value is correct for Dutch.
-        if language.isDutch { return localized }
-        return localized == dutchKey ? englishFallback : localized
-    }
 
     static func format(_ key: String, language: Preferences.Language, _ arguments: CVarArg...) -> String {
         let format = string(key, language: language)

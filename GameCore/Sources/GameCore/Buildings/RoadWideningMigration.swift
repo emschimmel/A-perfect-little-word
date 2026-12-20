@@ -27,6 +27,11 @@ enum RoadWideningMigration {
         }
         actorCells.formUnion(original.cats.map(\.position))
         actorCells.formUnion(original.mice.map(\.position))
+        let animalJourneys = original.cats.compactMap(\.journey) + original.mice.compactMap(\.journey) +
+            original.coops.flatMap { ($0.foragingGroups ?? []).compactMap(\.nestJourney) }
+        for journey in animalJourneys where journey.next > 0 && journey.next < journey.points.count {
+            actorCells.formUnion([journey.points[journey.next - 1], journey.points[journey.next]])
+        }
         for coop in original.coops {
             actorCells.formUnion((coop.foragingGroups ?? []).map(\.position))
             actorCells.formUnion((coop.insideLayingGroups ?? []).map(\.position))
@@ -106,15 +111,138 @@ enum RoadWideningMigration {
             result.people[i].journey = redirected.journey
         }
 
-        // Queen, animal and chicken journeys must be handled before this copy
-        // can be returned. Until then, refuse rather than save a partial layout.
-        guard original.queenMarketTrip?.journey == nil,
-              original.queenVisitTrip?.journey == nil,
-              original.queenVisitTrip?.returnJourney == nil,
-              original.cats.allSatisfy({ $0.journey == nil }),
-              original.mice.allSatisfy({ $0.journey == nil }),
-              original.coops.allSatisfy({ ($0.foragingGroups ?? []).allSatisfy { $0.nestJourney == nil } }) else {
-            return nil
+        func animal(_ old: World.AnimalJourney, destination: GridPoint,
+                    speed: Double) -> (GridPoint, World.AnimalJourney)? {
+            let times = zip(old.points, old.points.dropFirst()).enumerated().map { index, pair -> Double in
+                if let saved = old.stepMinutes, saved.count == old.points.count - 1 {
+                    return saved[index]
+                }
+                let (a, b) = pair
+                return (a.x != b.x && a.y != b.y ? sqrt(2.0) : 1) * old.pace * speed
+            }
+            let equivalent = World.Journey(purpose: .target, points: old.points,
+                next: old.next, remainingOnEdge: old.remaining, stepMinutes: times,
+                walkingMinutesPerHouseWidth: old.walkingMinutesPerHouseWidth)
+            guard let redirected = RoadWideningJourney.redirect(
+                equivalent, in: original, to: destination, blocked: blocked, roads: []) else { return nil }
+            let j = redirected.journey
+            return (redirected.position, World.AnimalJourney(points: j.points, next: j.next,
+                remaining: j.remainingOnEdge, stepMinutes: j.stepMinutes,
+                walkingMinutesPerHouseWidth: j.walkingMinutesPerHouseWidth))
+        }
+        for i in result.cats.indices {
+            guard let old = original.cats[i].journey else {
+                if let p = relocated[original.cats[i].position] { result.cats[i].position = p }
+                continue
+            }
+            guard let end = old.points.last, let new = animal(old, destination: relocated[end] ?? end, speed: 1) else {
+                return nil
+            }
+            result.cats[i].position = new.0
+            result.cats[i].journey = new.1
+        }
+        for i in result.mice.indices {
+            guard let old = original.mice[i].journey else {
+                if let p = relocated[original.mice[i].position] { result.mice[i].position = p }
+                continue
+            }
+            guard let end = old.points.last,
+                  let new = animal(old, destination: original.mice[i].targetID.flatMap({ positionsByID[$0] }) ??
+                                   relocated[end] ?? end, speed: Balance.mouseSpeedFactor) else { return nil }
+            result.mice[i].position = new.0
+            result.mice[i].journey = new.1
+        }
+        for i in result.coops.indices {
+            guard var groups = result.coops[i].foragingGroups else { continue }
+            for j in groups.indices {
+                if let old = groups[j].nestJourney {
+                    guard let end = old.points.last,
+                          let new = animal(old, destination: positionsByID[result.coops[i].buildingID] ??
+                                           relocated[end] ?? end, speed: 1) else { return nil }
+                    groups[j].position = new.0
+                    groups[j].nestJourney = new.1
+                } else if let p = relocated[groups[j].position] {
+                    groups[j].position = p
+                    groups[j].movedFrom = nil
+                }
+            }
+            result.coops[i].foragingGroups = groups
+        }
+        func redirectQueen(_ journey: World.Journey, target: GridPoint?,
+                           carriage: Bool) -> RoadWideningJourney.Result? {
+            guard let oldEnd = journey.points.last else { return nil }
+            let roadSet = roads.union([result.main.position])
+            let carriageBlocked = blocked.subtracting([result.main.position])
+            let destination = target ?? relocated[oldEnd] ?? oldEnd
+            if carriage && destination != result.main.position && target != nil {
+                let candidates = roadSet.filter {
+                    abs(Double($0.x) - Double(destination.x)) +
+                        abs(Double($0.y) - Double(destination.y)) == 1 &&
+                        !carriageBlocked.contains($0)
+                }.sorted {
+                        let a = hypot(Double($0.x) - Double(oldEnd.x), Double($0.y) - Double(oldEnd.y))
+                        let b = hypot(Double($1.x) - Double(oldEnd.x), Double($1.y) - Double(oldEnd.y))
+                        return a == b ? ($0.y == $1.y ? $0.x < $1.x : $0.y < $1.y) : a < b
+                }
+                for candidate in candidates {
+                    if let redirected = RoadWideningJourney.redirect(journey, in: original, to: candidate,
+                            blocked: carriageBlocked, roads: roadSet, roadOnly: true) {
+                        return redirected
+                    }
+                }
+                return nil
+            }
+            return RoadWideningJourney.redirect(journey, in: original, to: destination,
+                blocked: carriage ? carriageBlocked : blocked,
+                roads: carriage ? roadSet : roads, roadOnly: carriage)
+        }
+        if var trip = result.queenMarketTrip, let old = trip.journey {
+            let target = trip.phase == .returning ? result.main.position :
+                trip.marketID.flatMap { positionsByID[$0] }
+            guard let redirected = redirectQueen(old, target: target, carriage: trip.usesCarriage == true) else {
+                return nil
+            }
+            trip.position = redirected.position
+            trip.journey = redirected.journey
+            result.queenMarketTrip = trip
+        }
+        if var trip = result.queenVisitTrip {
+            if let old = trip.journey {
+                let target = trip.phase == .returning ? result.main.position :
+                    trip.buildingID.flatMap { positionsByID[$0] }
+                guard let redirected = redirectQueen(old, target: target, carriage: trip.usesCarriage == true) else {
+                    return nil
+                }
+                trip.position = redirected.position
+                trip.journey = redirected.journey
+            }
+            if let old = trip.returnJourney {
+                if trip.usesCarriage == true && trip.phase != .returning {
+                    let start = trip.journey?.points.last ?? trip.position
+                    let roadSet = roads.union([result.main.position])
+                    let carriageBlocked = blocked.subtracting([result.main.position])
+                    guard old.points.count > 1,
+                          let path = GridRoute.roadCells(from: start, to: result.main.position,
+                                                         roads: roadSet, blocked: carriageBlocked),
+                          path.count > 1, old.next == 1, old.remainingOnEdge == 0 else {
+                        return nil
+                    }
+                    let duration = (0..<(old.points.count - 1)).reduce(0.0) {
+                        $0 + original.journeyStepMinutes(old, at: $1)
+                    }
+                    guard duration.isFinite, duration > 0 else { return nil }
+                    let steps = Array(repeating: duration / Double(path.count - 1), count: path.count - 1)
+                    trip.returnJourney = World.Journey(purpose: old.purpose, points: path,
+                        targetID: old.targetID, stepMinutes: steps,
+                        walkingMinutesPerHouseWidth: old.walkingMinutesPerHouseWidth)
+                    if trip.phase == .visiting { trip.position = start }
+                } else {
+                    guard let redirected = redirectQueen(old, target: result.main.position,
+                                                         carriage: trip.usesCarriage == true) else { return nil }
+                    trip.returnJourney = redirected.journey
+                }
+            }
+            result.queenVisitTrip = trip
         }
         return result
     }

@@ -18,12 +18,24 @@ enum RoadWideningLayout {
             for (dx, dy) in [(1, 0), (0, 1)] {
                 guard let q = offset(p, dx, dy), roads.contains(q) else { continue }
                 let sides = dx == 1 ? [(0, -1), (0, 1)] : [(1, 0), (-1, 0)]
-                for (sx, sy) in sides {
-                    guard let a = offset(p, sx, sy), let b = offset(q, sx, sy) else { return nil }
-                    // The castle approach and the fixed water feature are
-                    // protected; widen on the available side at those cells.
-                    if !protected.contains(a) { result.insert(a) }
-                    if !protected.contains(b) { result.insert(b) }
+                func lane(_ side: (Int, Int), _ distance: Int) -> [GridPoint]? {
+                    let (sx, sy) = side
+                    guard let a = offset(p, sx * distance, sy * distance),
+                          let b = offset(q, sx * distance, sy * distance),
+                          !protected.contains(a), !protected.contains(b) else { return nil }
+                    return [a, b]
+                }
+                if let left = lane(sides[0], 1), let right = lane(sides[1], 1) {
+                    result.formUnion(left)
+                    result.formUnion(right)
+                } else if let inner = lane(sides[0], 1), let outer = lane(sides[0], 2) {
+                    result.formUnion(inner)
+                    result.formUnion(outer)
+                } else if let inner = lane(sides[1], 1), let outer = lane(sides[1], 2) {
+                    result.formUnion(inner)
+                    result.formUnion(outer)
+                } else {
+                    return nil
                 }
             }
         }

@@ -34,9 +34,7 @@ struct NotificationStack: View {
                         .accessibilityLabel(AppLocalization.format(
                             "notifications.stack.accessibility", language: preferences.language,
                             preferences.text(first.kind.rawValue), events.count,
-                            AppLocalization.pair(expanded ? "inklappen" : "uitklappen",
-                                                 englishFallback: expanded ? "collapse" : "expand",
-                                                 language: preferences.language)))
+                            preferences.text(expanded ? "ui.collapse" : "ui.expand")))
                     } else {
                         Text(preferences.text(first.kind.rawValue))
                             .font(.caption.bold())

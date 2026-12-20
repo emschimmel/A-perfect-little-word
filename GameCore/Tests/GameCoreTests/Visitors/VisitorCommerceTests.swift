@@ -175,4 +175,29 @@ private extension JSONEncoder {
         #expect(engine.world.marketDays?[1].offers[0].remaining == 0)
         #expect(engine.world.people[1].journey?.purpose == .home)
     }
+
+    @Test func visitorBuysFruitAsOneFivePointItem() throws {
+        var world = try marketWorld()
+        let market = try #require(world.marketDays?.first?.buildingID)
+        let seller = world.people[0].id
+        let home = try #require(world.people[0].homeID)
+        world.marketDays?[0].offers = [
+            .init(sellerID: seller, houseID: home, resource: .food,
+                  remaining: 5, price: 2, stall: 0)
+        ]
+        world.marketDays?[0].offers[0].foodInventory =
+            FoodInventory(amounts: [.init(kind: .apple, quantity: 5)])
+        world.marketDays?[0].offers[0].foodKind = .apple
+        let engine = GameEngine(world: world)
+        let item = try engine.visitorBuy(marketID: market, stall: 0, sellerID: seller,
+                                         expectedItem: .food, expectedPrice: 2).get()
+        #expect(item.foodKind == .apple)
+        #expect(item.foodPoints == 5)
+        #expect(engine.world.allMarketOffers.first?.remaining == 0)
+        #expect(engine.world.allMarketOffers.first?.sold == 5)
+        #expect(engine.world.allMarketOffers.first?.proceeds == 10)
+        let restored = GameEngine(world: try JSONDecoder().decode(
+            World.self, from: JSONEncoder().encode(engine.world)))
+        #expect(restored.visitorInventory?.first == item)
+    }
 }

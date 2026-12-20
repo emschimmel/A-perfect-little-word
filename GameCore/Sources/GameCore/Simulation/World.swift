@@ -384,11 +384,16 @@ public struct World: Codable, Sendable {
     var queenFood = Balance.startFoodMainBuilding
     var queenFoodInventory: FoodInventory? = nil
     var foodCompositionRNG: SplitMix64? = nil
+    // Missing in saves made before the whole-egg inventory migration.
+    var foodWholeItemMigrationVersion: Int? = nil
     var people: [Person]
     var houses: [House]
     var buildings: [Building]
     var gatherables: [Gatherable]
     var roads = StarterLayout.sorted(StarterLayout.roadCells)
+    // Missing in pre-D-671 worlds. Set only after the entire layout and
+    // every affected journey have been migrated successfully.
+    var roadWideningVersion: Int? = nil
     var squareCells = StarterLayout.sorted(StarterLayout.squareCells)
     var coops: [Coop] = []
     var coopScheduledDay = 0
@@ -626,6 +631,7 @@ public struct World: Codable, Sendable {
         self.language = language
         self.rng = random
         self.fruitTreeRNG = treeRNG
+        self.foodWholeItemMigrationVersion = 1
         self.villageName = villageName
         self.queenName = queenName
         self.main = main
@@ -665,6 +671,12 @@ public struct World: Codable, Sendable {
             keeperID: allocateID())
         self.rng = random
         self.nextID = id
+        if var widened = RoadWideningMigration.prepare(self) {
+            widened.roadWideningVersion = 1
+            self = widened
+        } else {
+            self.simulationError = "Road widening migration could not create the starter village."
+        }
     }
 
     /// Finds a free road-frontage site for a new house or workplace (D-406).

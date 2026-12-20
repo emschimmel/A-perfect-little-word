@@ -1076,8 +1076,8 @@ struct WalkControls: View {
 
     @State private var waveAngle = 0.0
 
-    private func label(_ nl: String, _ en: String) -> String {
-        AppLocalization.pair(nl, englishFallback: en, language: language)
+    private func label(_ key: String) -> String {
+        AppLocalization.string(key, language: language)
     }
     private var indoors: Bool {
         walk.castleRoom != nil || walk.marketID != nil || walk.buildingID != nil
@@ -1143,24 +1143,24 @@ struct WalkControls: View {
                             if let direction = WalkModeState.movementPadRows[row][column] {
                                 switch direction {
                                 case .left:
-                                    button("arrow.turn.up.left", label("Draai links", "Turn left"),
+                                    button("arrow.turn.up.left", label("walk.control.turnLeft"),
                                            tooltip("walk.control.turnLeft.tooltip"), direction)
                                 case .forward:
-                                    button("arrow.up", label("Vooruit", "Forward"),
+                                    button("arrow.up", label("walk.control.forward"),
                                            tooltip("walk.control.forward.tooltip"), direction)
                                 case .backward:
-                                    button("arrow.down", label("Achteruit", "Backward"),
+                                    button("arrow.down", label("walk.control.backward"),
                                            tooltip("walk.control.backward.tooltip"), direction)
                                 case .right:
-                                    button("arrow.turn.up.right", label("Draai rechts", "Turn right"),
+                                    button("arrow.turn.up.right", label("walk.control.turnRight"),
                                            tooltip("walk.control.turnRight.tooltip"), direction)
                                 }
                             } else if row == 1 && column == 0 {
-                                iconButton("figure.jumprope", label("Spring", "Jump"),
+                                iconButton("figure.jumprope", label("walk.control.jump"),
                                            tooltip("walk.control.jump.tooltip")) { walk.jump() }
                                     .disabled(!WalkFeatureAvailability.jump)
                             } else if row == 1 && column == 2 {
-                                iconButton("hand.wave.fill", label("Zwaai", "Wave"),
+                                iconButton("hand.wave.fill", label("walk.control.wave"),
                                            tooltip("walk.control.wave.tooltip")) { waveHand() }
                                     .rotationEffect(.degrees(waveAngle))
                             } else {
@@ -1172,15 +1172,15 @@ struct WalkControls: View {
             }
             .frame(width: movementPadWidth, alignment: .leading)
             HStack(spacing: spacing) {
-                iconButton("map.fill", label("Terug naar kaart", "Back to map"),
+                iconButton("map.fill", label("walk.control.backToMap"),
                            tooltip("walk.control.backToMap.tooltip"), action: exit)
-                iconButton("leaf.fill", label("Naar buiten", "Go outside"),
+                iconButton("leaf.fill", label("walk.control.goOutside"),
                            tooltip("walk.control.goOutside.tooltip"), action: leaveBuilding)
                     .disabled(!indoors || walk.castleRoom != nil)
                 iconButton(walk.effectivePerspective == .thirdPerson ? "video.fill" : "video",
                            walk.effectivePerspective == .thirdPerson
-                               ? label("Eerste persoon", "First person")
-                               : label("Derde persoon", "Third person"),
+                               ? label("walk.control.firstPerson")
+                               : label("walk.control.thirdPerson"),
                            tooltip("walk.control.perspective.tooltip")) {
                     walk.togglePerspective()
                 }
@@ -1189,10 +1189,10 @@ struct WalkControls: View {
             .frame(width: movementPadWidth, alignment: .leading)
             .frame(width: controlContentWidth, alignment: .leading)
             VStack(alignment: .leading, spacing: 2) {
-                Text(label("Zoom", "Zoom")).font(.caption)
+                Text(label("walk.control.zoom")).font(.caption)
                 Slider(value: $zoom, in: 35...85)
                     .frame(width: controlContentWidth)
-                    .accessibilityLabel(label("Gezichtsveld", "Field of view"))
+                    .accessibilityLabel(label("walk.control.fieldOfView"))
             }
             .frame(width: controlContentWidth, alignment: .leading)
             if let notice = walk.notice {

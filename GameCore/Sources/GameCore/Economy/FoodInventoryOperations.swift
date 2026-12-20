@@ -84,14 +84,17 @@ extension GameEngine {
                         food.amounts.count == 1 ? food.amounts.first?.kind : nil
                 }
                 let day = marketDays[dayIndex]
-                guard let queenInventory = migratedFoodInventory(
-                    day.queenFoodInventory, total: day.queenFood,
-                    location: "market-day queen stock"
-                ) else { return }
-                marketDays[dayIndex].queenFoodInventory = queenInventory
+                if day.queenFood != 0 || day.queenFoodInventory != nil {
+                    guard let queenInventory = migratedFoodInventory(
+                        day.queenFoodInventory, total: day.queenFood,
+                        location: "market-day queen stock"
+                    ) else { return }
+                    marketDays[dayIndex].queenFoodInventory = queenInventory
+                }
             }
             world.marketDays = marketDays
         }
+        world.foodWholeItemMigrationVersion = 1
     }
 
     private func migratedFoodInventory(
@@ -113,7 +116,9 @@ extension GameEngine {
         } else {
             candidate = .distributed(total, offset: offset)
         }
-        guard let normalized = candidate?.normalizingLegacyWholeItems() else {
+        let migrated = world.foodWholeItemMigrationVersion == nil
+            ? candidate?.normalizingLegacyEggs() : candidate
+        guard let normalized = migrated else {
             world.simulationError = "Invalid food inventory in \(location)."
             return nil
         }

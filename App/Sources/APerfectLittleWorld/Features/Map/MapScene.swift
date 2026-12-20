@@ -396,7 +396,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         mapMinimumZoom * pow(mapMaximumZoom / mapMinimumZoom, 1 - min(1, max(0, slider)))
     }
 
-    func update(snapshot: WorldSnapshot, style: VisualStyle, language: Preferences.Language = .en,
+    func update(snapshot: WorldSnapshot, style: VisualStyle, language: Preferences.Language = .defaultLanguage,
                 telephoneBoothPositions: [TelephoneBoothPosition]? = nil,
                 telephoneResidentID: ID? = nil) {
         let previousSeason = interactionSnapshot?.season.season

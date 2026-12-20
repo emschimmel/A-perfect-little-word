@@ -566,7 +566,7 @@ struct CastleInteriorBuilder {
     let style: VisualStyle
     let room: CastleRoom
     var roomTitle: String? = nil
-    var language: Preferences.Language = .en
+    var language: Preferences.Language = .defaultLanguage
     var showsIllustrativeStaff = true
     var showingStable = false
     var showingCourtyard = false
@@ -673,7 +673,7 @@ struct CastleInteriorBuilder {
         } else {
             decorate(root, dark: dark)
         }
-        roomSign(root, title: roomTitle ?? CastleRooms.title(place, language: .en))
+        roomSign(root, title: roomTitle ?? CastleRooms.title(place, language: .defaultLanguage))
         for link in links {
             guard let anchor = CastleRooms.portalAnchor(from: place, to: link.target) else { continue }
             navigation(root, anchor: anchor, link: link)

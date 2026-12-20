@@ -214,13 +214,14 @@ struct WalkHouseStorageView: View {
                                                           expectedGeneration: generation, contextIsValid: contextIsValid)
         }
 
-        private func foodItemPoints(_ kind: FoodKind) -> Int {
-            switch kind {
-            case .eggs, .apple, .pear: return 5
-            default: return 1
-            }
-        }
         handleTransfer(result)
+    }
+
+    private func foodItemPoints(_ kind: FoodKind) -> Int {
+        switch kind {
+        case .eggs, .apple, .pear: return 5
+        default: return 1
+        }
     }
 
     private func handleTransfer(_ result: Result<Void, WalkCommerceFailure>) {

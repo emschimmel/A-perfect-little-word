@@ -28,9 +28,14 @@
   movement, persistence and scavenger checks pass; running-app acceptance
   remains open.
   Atomic whole-item meal/transfer selection has engine helpers and focused
-  tests but is not yet wired into production food flows. The existing
+  tests but are not yet wired into production meals or market flows. An
+  attempted meal-only integration was rolled back: point-based market sales
+  can still split items and cause the meal selector to stop the simulation.
+  Complete meal, transfer and trading integration together. The existing
   aggregate-stock load migration now converts incomplete egg points to
-  bread without changing totals or random streams; backpack and carried
+  bread without changing totals or random streams. A saved migration marker
+  prevents repeating that conversion after subsequent point-based consumption;
+  focused save/reload regressions pass. Backpack and carried
   visitor-gift migration and end-to-end whole-item handling remain open.
   Contract v54 adds fruit-tree kind and fixed bearing state, a separate saved
   RNG, deterministic ID-ordered migration, map fruit and apple/pear food kinds.
@@ -38,16 +43,18 @@
   delivers it on arrival or death; visitors receive a whole five-point item,
   which can be deposited or retrieved from a house. New visitor food items store
   their point value; older items retain their previous one-point value.
-  Focused tests are written but not yet run: the previous compilation was
-  interrupted by a concurrent source edit and the roads batch is still active.
-  Running-app acceptance and complete whole-item integration remain open.
+  Focused fruit, visitor commerce, household storage and contract checks pass
+  (45 tests in five suites), including normal arrival, death, overflow, market
+  purchase and reload. The SwiftPM App executable builds; no app bundle was
+  built. Running-app
+  acceptance and complete whole-item integration remain open.
   Complete whole-item food handling, product subcategories, telephone selection
   and their save migration remain unimplemented.
   Running-app acceptance is open.
 - 🟡 Food subcategories (D-685): aggregate food rules are unchanged; saved
   subtype inventories, separate composition randomness, typed transfers and
   fridge/market/coop/farm presentation use the v48 food fields retained in
-  active contract v53. An earlier full App suite passed 238 tests, and the
+  active contract v54. An earlier full App suite passed 238 tests, and the
   Persistence suite passed 25 tests; these full suites have not been rerun
   after the workbench changes. Subtype save/reload and interactive verification
   remain open; known full GameCore failures are not established as regressions
@@ -67,7 +74,8 @@
 - ✅ Scavenger hunt (D-625–D-645, D-662–D-667, D-672–D-673, D-675): the user
   tested and accepted the complete feature in the running app. No additional
   manual verification is requested. Seeded sunrise/save restoration and
-  find-reward queuing/settlement regressions pass. App presentation coverage
+  find-reward queuing/settlement regressions pass again after the road/fruit
+  integration, without changing the accepted feature. App presentation coverage
   under `App/Tests/APerfectLittleWorldTests/Features/ScavengerHunt/` now checks
   the 30-item localized catalog and outdoor/interior search-object visibility.
 - 🟡 Walk school bell: the map bell's cup, rim and clapper animate together;
@@ -75,13 +83,13 @@
   completion as the ground-floor bell. The app builds and existing bell tests
   pass; running-app verification of both exterior bells, the teacher reaction
   and quest reward remains open.
-- 🟡 Road widening (D-671/D-686): a standalone, not yet integrated resident
-  journey rerouting helper preserves continuous position and remaining travel
-  time, including reversal of a blocked next cell. Three focused tests passed;
-  a later rerun was blocked by a concurrently locked SwiftPM build database.
-  The helper is not a migration.
-  Widening, moving map objects, integrating safe saved-village migration for
-  all journey types, App rendering and end-to-end verification remain open.
+- 🟡 Road widening (D-671/D-686): new villages and saved-world loading use the
+  widened layout and relocate affected objects. Journey migration and App
+  rendering are connected; targeted layout, resident, animal, carriage and
+  migration checks pass, and the SwiftPM App executable builds. Failed
+  migration leaves the original geometry uncommitted. Broader old-save and
+  journey coverage, junction geometry, backup ordering and interactive
+  verification remain open. Walk frame performance has not been measured.
 - 🟡 Walk-mode performance: spawn placement is now projected when entering Walk
   rather than at every scene refresh. While walking, snapshot updates now
   retain the SceneKit scene when only movement, route progress, clock ticks,
@@ -136,9 +144,14 @@
   initial saves and occupied nest boxes (D-651–D-656/D-658–D-661/D-676), plus
   egg collection presentation. GameCore now projects assigned nests, visit
   timing, per-hen incubation counts and collection events in contract v49; coop
-  interiors and detail views show the actual collector and count. A 3D villager
-  animation of egg collection is not implemented. Legacy v47/v48 snapshots
-  still decode; interactive acceptance remains open.
+  interiors and detail views show the actual collector and count. Both coop
+  interiors now replay collection events observed while open as a 3D collector
+  and eggs, driven by the snapshot clock; this is presentation only and does
+  not delay the engine's instantaneous transfer. Events are not replayed on
+  opening an old screen. Legacy v47/v48 snapshots still decode. The overfull-coop
+  save/reload continuation and focused chicken regressions pass after reducing
+  day-loop and strict job-planning stack use. Interactive acceptance and
+  post-acceptance collector-presentation tests remain open.
 - 🟡 Workbench state across tab switches: crafting and the open workbench
   remain active when leaving the Map tab, progress continues while the tab is
   hidden, and completed items are saved immediately. Running-app verification
@@ -342,8 +355,16 @@ replaced only after the new bundle has been staged and signed.
 
 ### Centralized localization
 
+- 🟡 All user-facing App text now uses locale keys: the `pair(...)` helpers,
+  `isDutch`, `Preferences.Language.nl/en` and `mapText` were removed from
+  production code. Generated-name vocabulary (D-426) comes from the
+  `names.generation.language` key, and the default language is derived from the
+  bundled locales. All 225 identifier keys and 171 Dutch-literal keys used in
+  code exist in all seven `.lproj` files. The App builds; localization,
+  preferences, detail-presentation and scavenger-presentation suites pass.
+  Visual acceptance of every language in the running app remains with the user.
 - 🟡 Verify all seven languages in the running app. Each `.lproj` has the
-  complete 597-key catalog; keys and placeholders match, and the App builds.
+  complete key catalog; keys and placeholders match, and the App builds.
 - 🟡 The immigration toggle was moved above the queen-strictness slider as
   requested; verify its position and behavior in game settings.
 - 🟡 App packaging accepts a distinct output path and stages/signs the new
@@ -606,8 +627,9 @@ chicken coop:
   drinking phases as presentation-only behaviour, with no fixed simulation
   duration or timing (D-510/D-676); inspect the transitions in the app.
 - 🟡 The user confirms an egg is visible in a nest box; no collector was seen.
-  Recessed coop food and water troughs are ready for inspection. Egg
-  collection may change live stock while inspecting movement.
+  Recessed coop food and water troughs and the new event-driven collector
+  presentation are ready for inspection. Egg collection changes live stock
+  immediately; the subsequent short visual replay does not change stock.
 - 🟡 Broody hens and their chicks now stay inside throughout incubation,
   including after loading an older save. Nest rendering still needs a running
   window check. D-509 laying visits, daytime group following and visible egg
