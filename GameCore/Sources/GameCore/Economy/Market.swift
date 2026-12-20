@@ -222,7 +222,7 @@ extension GameEngine {
 
     // D-417/D-462: use the agreed risk balance to plan ahead for births.
     func householdWantsUpgrade(_ house: World.House) -> Bool {
-        let count = world.people.filter { !$0.isDead && $0.homeID == house.id }.count
+        let count = world.occupiedHouseSlots(house.id)
         guard count > 0 else { return false }
         let earlySlots = Int(world.riskEffect(for: house) * Balance.riskUpgradeEarlySlotsPerLevel)
         return count + earlySlots >= Balance.houseCapacity(level: house.level)

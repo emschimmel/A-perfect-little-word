@@ -45,14 +45,12 @@ struct WalkSceneFingerprint: Hashable {
         let homeID: ID?
         let workplaceID: ID?
         let studyingSkill: String?
-        let position: GridPoint?
-        let destination: GridPoint?
-        let routeIsEmpty: Bool
+        let atBuildingPosition: Bool
         let insideBuildingID: ID?
         let isTanned: Bool
         let dinnerLocation: String?
 
-        init(_ value: WorkerView) {
+        init(_ value: WorkerView, buildingPosition: GridPoint?) {
             id = value.id
             name = value.name
             sex = value.sex.rawValue
@@ -64,9 +62,9 @@ struct WalkSceneFingerprint: Hashable {
             homeID = value.homeID
             workplaceID = value.workplaceID
             studyingSkill = value.studyingSkill?.rawValue
-            position = value.position
-            destination = value.destination
-            routeIsEmpty = value.route.isEmpty
+            atBuildingPosition = buildingPosition.map {
+                value.position == $0 && value.route.isEmpty
+            } ?? false
             insideBuildingID = value.insideBuildingID
             isTanned = value.isTanned
             dinnerLocation = value.dinnerLocation?.rawValue
@@ -77,14 +75,14 @@ struct WalkSceneFingerprint: Hashable {
         let id: ID
         let name: String?
         let kind: String
-        let position: GridPoint?
+        let isOutside: Bool
         let homeID: ID?
 
         init(_ value: AnimalView) {
             id = value.id
             name = value.name
             kind = value.kind.rawValue
-            position = value.position
+            isOutside = value.position != nil
             homeID = value.homeID
         }
     }
@@ -179,9 +177,10 @@ struct WalkSceneFingerprint: Hashable {
         }
         let coop = snapshot.coops.first { $0.buildingID == id }
         let birds = coop?.animals.map {
-            "\($0.id ?? 0):\($0.name):\($0.isRooster):\($0.isChick):\($0.motherName ?? ""):\($0.isBroody)"
+            "\($0.id ?? 0):\($0.name):\($0.isRooster):\($0.isChick):\($0.motherName ?? ""):\($0.isBroody):\($0.isLaying ?? false)"
         } ?? []
         let animals = snapshot.animals.filter { $0.homeID == id || (building?.type == .chickenCoop && $0.position == nil) }
+        let buildingPosition = building?.position
         return Self(
             context: .building(id: id, isHouse: isHouse, isSchool: isSchool, floor: floor, barn: barn),
             style: style.rawValue, language: language, isNight: isNight(snapshot.dayProgress),
@@ -189,7 +188,8 @@ struct WalkSceneFingerprint: Hashable {
             building: building.map(Building.init), house: house.map(House.init),
             school: School(school), coopBirds: birds, market: nil, castle: nil,
             queenIsInside: QueenNavigationDestination.isInside(id, in: snapshot),
-            workers: workers.map(Person.init), animals: animals.map(Animal.init),
+            workers: workers.map { Person($0, buildingPosition: buildingPosition) },
+            animals: animals.map(Animal.init),
             huntAnimalTargets: snapshot.scavengerHunt?.quests.compactMap {
                 guard $0.targetID == id, !$0.isCompleted,
                       let key = $0.targetKey, key.hasPrefix("farmAnimal:") else { return nil }
@@ -210,7 +210,8 @@ struct WalkSceneFingerprint: Hashable {
             isNight: isNight(snapshot.dayProgress), season: snapshot.season, isGameOver: snapshot.isGameOver,
             building: nil, house: nil, school: School(nil), coopBirds: [], market: nil,
             castle: Castle(snapshot.castle), queenIsInside: false,
-            workers: workers.map(Person.init), animals: [], huntAnimalTargets: [], huntSearchItems: []
+            workers: workers.map { Person($0, buildingPosition: nil) },
+            animals: [], huntAnimalTargets: [], huntSearchItems: []
         )
     }
 
@@ -225,7 +226,8 @@ struct WalkSceneFingerprint: Hashable {
             building: building.map(Building.init), house: nil, school: School(nil), coopBirds: [],
             market: market, castle: nil,
             queenIsInside: QueenNavigationDestination.isInside(id, in: snapshot),
-            workers: workers.map(Person.init), animals: [], huntAnimalTargets: [], huntSearchItems: []
+            workers: workers.map { Person($0, buildingPosition: building?.position) },
+            animals: [], huntAnimalTargets: [], huntSearchItems: []
         )
     }
 

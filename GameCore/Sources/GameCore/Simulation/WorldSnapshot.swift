@@ -2,7 +2,7 @@
 //  WorldSnapshot.swift
 //  GameCore
 //
-// Engine <-> UI data contract, schemaVersion 43 (roles/shared/data-contract.md).
+// Engine <-> UI data contract, schemaVersion 47 (roles/shared/data-contract.md).
 //
 
 import Foundation
@@ -134,6 +134,11 @@ public enum DinnerLocation: String, Codable, Sendable {
     case diningRoom, garden
 }
 
+public struct ResidentDeathTime: Codable, Hashable, Sendable {
+    public var day: Int
+    public var minuteOfDay: Int
+}
+
 public struct WorkerView: Codable, Identifiable, Hashable, Sendable {
     public var id: ID
     public var name: String
@@ -172,10 +177,12 @@ public struct WorkerView: Codable, Identifiable, Hashable, Sendable {
     public var productionToday: [ResourceAmount]? = nil
     /// Non-nil only for a fed resident currently at home during dinner.
     public var dinnerLocation: DinnerLocation? = nil
-    /// Legacy v25 field; current snapshots leave it unknown pending complete D-522 support.
+    /// False for residents not currently pregnant; nil in older snapshots.
     public var isPregnant: Bool? = nil
     /// Language for this immigrant's first 180 days; nil for other residents or after expiry.
     public var conversationLanguage: String? = nil
+    /// Recorded death event time, or nil if unavailable or the resident is alive.
+    public var deathTime: ResidentDeathTime? = nil
     // Missing on old snapshots; the public fallback cannot recover historical XP.
     var skillProgressStorage: [SkillProgressView]? = nil
     /// Known skills in Skill.allCases order. Earlier snapshots show zero XP
@@ -189,7 +196,7 @@ public struct WorkerView: Codable, Identifiable, Hashable, Sendable {
         case homeID, homeName, workplaceID, workplaceName, studyingSkill, earnedYesterday
         case position, destination, route, insideBuildingID, knownObjectCount, hasUmbrella, isTanned
         case routeProgress, routeStepMinutes, isRouteDelayed, highestSkillLevel, earnedToday
-        case productionToday, dinnerLocation, isPregnant, conversationLanguage
+        case productionToday, dinnerLocation, isPregnant, conversationLanguage, deathTime
         case skillProgressStorage = "skillProgress"
     }
 }
@@ -205,9 +212,9 @@ public struct BirthConsideration: Codable, Hashable, Sendable {
     public var riskEffect: Double
     /// Possible strictness outcomes if the existing checks reach a queen decision.
     public var scenarios: [BirthConsiderationScenario]
-    /// Legacy v25 field; meaning/enforcement remains undecided/incomplete.
+    /// Unborn babies occupying slots; nil in older snapshots.
     public var reservedSlots: Int? = nil
-    /// Legacy v25 field; meaning remains undecided.
+    /// Adult women not currently pregnant, before household eligibility checks.
     public var eligibleWomen: Int? = nil
 }
 
@@ -413,6 +420,8 @@ public struct CoopAnimalView: Codable, Hashable, Sendable {
     public var motherName: String?
     public var isBroody: Bool
     public var id: ID? = nil            // v14
+    /// True during a full nest visit, including when also broody; nil in older snapshots.
+    public var isLaying: Bool? = nil
 }
 
 public struct CoopView: Codable, Identifiable, Hashable, Sendable {
@@ -423,6 +432,7 @@ public struct CoopView: Codable, Identifiable, Hashable, Sendable {
     public var broodyDaysLeft: Int
     public var eggsLaidToday: Int? = nil // v14
     public var eggsIncubating: Int? = nil // v14: eggs a broody hen sits on
+    public var foodStock: Int? = nil // v45: nil in older snapshots
 }
 
 // MARK: - Animals (D-428)
@@ -463,7 +473,7 @@ public enum EventKind: String, Codable, Sendable, CaseIterable {
     case constructionAbandoned, marketOpened, gatheringChest, mouseFoodLoss
     case catCatchesMouse, mouseAppearsOrDies, buildingWorkStarted, marketTrade
     case jobOrStudyAssignment, catAssignedOrRehomed, coopLifecycle
-    case slippedOnIce, immigrationArrival
+    case slippedOnIce, immigrationArrival, pregnancyStarted
 }
 
 public enum EventSeverity: String, Codable, Sendable, CaseIterable, Comparable {
@@ -506,14 +516,14 @@ public struct EventPage: Codable, Sendable {
 
 public struct WorldSnapshot: Codable, Sendable {
     private enum CodingKeys: String, CodingKey {
-        case schemaVersion, villageName, queenGoodMood, immigrationEnabled, generalRiskLevel
+        case schemaVersion, villageName, queenGoodMood, immigrationEnabled, immigrationNextArrivalDay, generalRiskLevel
         case day, dayProgress, isPaused, speed, season, roads, squareCells, workers, houses
         case buildings, castle, queen, markets, school, coops, animals, gatherables
         case visitorAction, visitorSkills, scavengerHuntEnabled, scavengerHunt
         case scavengerHuntPendingRewards, resourceTotals, newEvents, latestEventID, isGameOver, savedAt
     }
 
-    public var schemaVersion: Int       // == 43; the incomplete v25 pregnancy fields remain unknown
+    public var schemaVersion: Int       // == 47
     public var villageName: String?
     public var queenGoodMood: Bool?
     public var immigrationEnabled: Bool
@@ -550,6 +560,8 @@ public struct WorldSnapshot: Codable, Sendable {
     public var latestEventID: ID
     public var isGameOver: Bool
     public var savedAt: Date?
+    /// Next scheduled attempt, nil when disabled or unavailable in an old snapshot.
+    public var immigrationNextArrivalDay: Int? = nil
 }
 
 extension WorldSnapshot {
@@ -559,6 +571,7 @@ extension WorldSnapshot {
         try container.encodeIfPresent(villageName, forKey: .villageName)
         try container.encodeIfPresent(queenGoodMood, forKey: .queenGoodMood)
         try container.encode(immigrationEnabled, forKey: .immigrationEnabled)
+        try container.encode(immigrationNextArrivalDay, forKey: .immigrationNextArrivalDay)
         try container.encode(generalRiskLevel, forKey: .generalRiskLevel)
         try container.encode(day, forKey: .day)
         try container.encode(dayProgress, forKey: .dayProgress)
@@ -601,6 +614,15 @@ extension WorldSnapshot {
         immigrationEnabled = schemaVersion >= 28
             ? try container.decode(Bool.self, forKey: .immigrationEnabled)
             : false
+        if schemaVersion >= 45 {
+            immigrationNextArrivalDay = try container.decodeIfPresent(Int.self, forKey: .immigrationNextArrivalDay)
+            if immigrationEnabled != (immigrationNextArrivalDay != nil) {
+                throw DecodingError.dataCorruptedError(forKey: .immigrationNextArrivalDay, in: container,
+                    debugDescription: "v45 immigration schedule must match its enabled state")
+            }
+        } else {
+            immigrationNextArrivalDay = nil
+        }
         generalRiskLevel = try container.decode(Int.self, forKey: .generalRiskLevel)
         day = try container.decode(Int.self, forKey: .day)
         dayProgress = try container.decode(Double.self, forKey: .dayProgress)
@@ -614,7 +636,7 @@ extension WorldSnapshot {
             throw DecodingError.dataCorruptedError(forKey: .workers, in: container,
                 debugDescription: "v40 workers require skillProgress")
         }
-        if schemaVersion == 25 && workers.contains(where: { $0.isPregnant == nil }) {
+        if (schemaVersion == 25 || schemaVersion >= 46) && workers.contains(where: { $0.isPregnant == nil }) {
             throw DecodingError.dataCorruptedError(forKey: .workers, in: container,
                 debugDescription: "v25 workers require isPregnant")
         }
@@ -627,7 +649,7 @@ extension WorldSnapshot {
             throw DecodingError.dataCorruptedError(forKey: .houses, in: container,
                 debugDescription: "v24 houses require birthConsideration")
         }
-        if schemaVersion == 25 && houses.contains(where: {
+        if (schemaVersion == 25 || schemaVersion >= 46) && houses.contains(where: {
             $0.birthConsideration?.reservedSlots == nil || $0.birthConsideration?.eligibleWomen == nil
         }) {
             throw DecodingError.dataCorruptedError(forKey: .houses, in: container,
@@ -647,6 +669,14 @@ extension WorldSnapshot {
         markets = try container.decode([MarketView].self, forKey: .markets)
         school = try container.decodeIfPresent(SchoolView.self, forKey: .school)
         coops = try container.decode([CoopView].self, forKey: .coops)
+        if schemaVersion >= 45 && coops.contains(where: { $0.foodStock == nil }) {
+            throw DecodingError.dataCorruptedError(forKey: .coops, in: container,
+                debugDescription: "v45 coops require foodStock")
+        }
+        if schemaVersion >= 47 && coops.contains(where: { $0.animals.contains { $0.isLaying == nil } }) {
+            throw DecodingError.dataCorruptedError(forKey: .coops, in: container,
+                debugDescription: "v47 coop animals require isLaying")
+        }
         animals = try container.decode([AnimalView].self, forKey: .animals)
         if schemaVersion < 17 {
             gatherables = try container.decodeIfPresent([GatherableView].self, forKey: .gatherables) ?? []

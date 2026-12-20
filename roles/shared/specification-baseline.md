@@ -83,41 +83,38 @@ bestanden, tests of losse zinnen.
 
 | Status | Aantal eisgroepen |
 |---|---:|
-| Aantoonbaar niet volledig uitgevoerd, tot nu toe gevonden | **3** |
-| Daarvan geblokkeerd door nog open ontwerpdetails | 2 |
-| Daarvan mede afhankelijk van een ontbrekende implementatie | 1 |
+| Aantoonbaar niet volledig uitgevoerd in deze inventarisatie | **3** |
+| Daarvan nog geblokkeerd door open ontwerpdetails | 0 |
+| Daarvan waarvoor implementatie, integratie of verificatie resteert | 3 |
 | Totaal aantal niet-uitgevoerde eisen in het hele project | **onbekend** |
 
 ### Aantoonbare afwijkingen
 
-1. **D-522 — zwangerschap, geblokkeerd op ontwerpdetails.** Een zwangerschap
-   moet een dag duren, een woonplaats reserveren, verhuizing en overlijden
-   afhandelen, werken beperken en zichtbaar zijn. `checkBirths()` maakt nu
-   direct een kind aan. De gedeeltelijke opslagvelden implementeren dit
-   gedrag niet. Bronnen: [D-522](../01-game-designer.md),
-   [voortgang](v1-build-plan.md), `GameCore/Sources/GameCore/Population/Population.swift`
-   (`checkBirths`) en [contract v25](data-contract.md).
-   Vervolg: eerst de open vragen bij D-522 beantwoorden, daarna simulatie,
-   opslag, snapshot en weergave samen afmaken en controleren.
-2. **D-509 — legbezoek en zichtbaar eieren verzamelen, geblokkeerd op
-   ontwerpdetails.** Het nestbezoek van de leggende hen, het overdag volgen
-   van haar groep en het zichtbaar verzamelen door een inwoner zijn niet
-   afgemaakt. Bronnen: [D-509 en open vragen](../01-game-designer.md),
-   [kippen](../specs/chickens.md) en [voortgang](v1-build-plan.md).
-   Vervolg: de vastgelegde vragen over timing en broeden beslissen en
-   vervolgens het gedrag en de weergave uitvoeren en controleren.
+1. **D-522 — zwangerschap.** De ontwerpkeuzes zijn vastgelegd in D-646–D-650,
+   D-657, D-677–D-684. Contract- en enginewijzigingen zijn gedeeltelijk aanwezig in v47, maar
+   integratie en verificatie zijn nog open. Bronnen: [D-522](../01-game-designer.md),
+   [voortgang](v1-build-plan.md), [levenscyclus](../specs/population-lifecycle.md)
+   en [contract v47](data-contract.md).
+2. **D-509 — legbezoek en zichtbaar eieren verzamelen.** Timing, broeden,
+   nestbezetting, nieuwe hennen, groepsgedrag en de presentatie van
+   eten/drinken zijn vastgelegd in D-651–D-661/D-676. De implementatie en
+   interactieve verificatie blijven open. Bronnen:
+   [D-509](../01-game-designer.md), [kippen](../specs/chickens.md)
+   en [voortgang](v1-build-plan.md).
 3. **D-511 — voorrang van een leggende hen als groepsleider.** De
-   groepsleider wordt wel weergegeven, maar de voorrang voor een hen die
-   wil leggen ontbreekt zolang het legbezoek ontbreekt. Bronnen:
-   [D-511](../01-game-designer.md), [kippen](../specs/chickens.md) en
-   [contract v21](data-contract.md). Vervolg: legstatus aansluiten op de
-   groepsleider en het volgen en de overgang na het leggen controleren.
+   prioriteitsregels en tie-break zijn vastgelegd in D-655. Aansluiting op
+   de nestbezoeken, contract en weergave blijven te implementeren en te
+   verifiëren. Bronnen: [D-511](../01-game-designer.md), [kippen](../specs/chickens.md)
+   en [contract v47](data-contract.md).
 
-Daarnaast noemt het bouwplan openstaand eet- en drinkgedrag van kippen
-(D-510); de specificatie vermeldt daarbij nog onbesliste timing. Dit is niet
-als extra vaststaande afwijking geteld. De specificatie-index noemt de
-speurtocht nog volledig ongebouwd, hoewel onderdelen bestaan; die
-achterhaalde status is evenmin als ontbrekende functionaliteit geteld.
+Dit is een momentopname van drie aantoonbare groepen, geen volledige
+eis-voor-eis-audit. De eerdere claim dat twee groepen nog door open
+ontwerpdetails waren geblokkeerd is achterhaald; de huidige voortgang staat in
+het [bouwplan](v1-build-plan.md).
+
+De specificatie-index noemt de speurtocht nog volledig ongebouwd, hoewel
+onderdelen bestaan; die achterhaalde status is evenmin als ontbrekende
+functionaliteit geteld.
 
 **Beperking:** dit is nog geen volledige eis-voor-eis-audit van de 34
 gameplaydocumenten, het beslislog en het datacontract. Ook zijn onderdelen

@@ -11,8 +11,13 @@ if [ "$#" -gt 1 ]; then
   exit 2
 fi
 
-swift build -c release --package-path App
-BIN_DIR="$(swift build -c release --package-path App --show-bin-path)"
+if [ -n "${SWIFT_BUILD_SCRATCH_PATH:-}" ]; then
+  swift build -c release --package-path App --scratch-path "$SWIFT_BUILD_SCRATCH_PATH"
+  BIN_DIR="$(swift build -c release --package-path App --scratch-path "$SWIFT_BUILD_SCRATCH_PATH" --show-bin-path)"
+else
+  swift build -c release --package-path App
+  BIN_DIR="$(swift build -c release --package-path App --show-bin-path)"
+fi
 BIN="$BIN_DIR/$EXE"
 RESOURCES="$BIN_DIR/App_APerfectLittleWorld.bundle"
 [ -d "$RESOURCES" ] || { echo "Missing SwiftPM resource bundle: $RESOURCES" >&2; exit 1; }

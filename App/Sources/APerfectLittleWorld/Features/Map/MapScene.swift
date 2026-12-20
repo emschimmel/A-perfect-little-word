@@ -334,7 +334,6 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     private var savedNear: CGFloat = 1
     private let heldKeys = WalkHeldKeys()
     private var walkCollision: WalkCollision?
-    private var outdoorStarts: [GridPoint] = []
     private var walkJumpVersion = 0
     private var walkJumpStart: TimeInterval?
     private var walkJumpTimer: Timer?
@@ -557,12 +556,8 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             pointOfView = camera
             newScene.rootNode.addChildNode(weatherTraces.node)
         }
-        if let root = scene?.rootNode {
-            let collision = WalkCollision(root: root, bridgeOpen: snapshot.castle.bridge == .open)
-            let projection = collision.placementProjection(snapshot: snapshot)
-            outdoorStarts = (try? projection.get().diagnostics.possibleStarts) ?? []
-            reportOutdoorPlacement?(projection)
-            if walking { walkCollision = collision }
+        if walking, let root = scene?.rootNode {
+            walkCollision = WalkCollision(root: root, bridgeOpen: snapshot.castle.bridge == .open)
         }
         if walking {
             if walkJumpStart != nil && walkCollision?.allowsJump(x: walkPosition.x, z: walkPosition.z) != true {
@@ -1431,7 +1426,11 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             walking = true
             followID = nil
             isFollowingQueen = false
-            walkCollision = WalkCollision(root: root, bridgeOpen: snapshot.castle.bridge == .open)
+            let collision = WalkCollision(root: root, bridgeOpen: snapshot.castle.bridge == .open)
+            walkCollision = collision
+            let projection = collision.placementProjection(snapshot: snapshot)
+            reportOutdoorPlacement?(projection)
+            let outdoorStarts = (try? projection.get().diagnostics.possibleStarts) ?? []
             // Spawn against the camera's current ground target, so entering
             // Walk mode follows the visible (possibly panned) map viewport.
             let target = SCNVector3(camera.position.x - cameraOffset.x, 0,

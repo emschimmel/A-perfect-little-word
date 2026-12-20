@@ -109,13 +109,12 @@ import Testing
         e.startCoopDay()
         #expect(!e.world.coops[0].eggs.contains { $0.id == egg })
         #expect(e.world.coops[0].animals.contains { $0.kind == .chick && $0.motherID == hen.id })
-        #expect(e.world.coops[0].animals.count == Balance.coopAnimalCapacity + 1)
+        #expect(e.world.coops[0].animals.count == Balance.coopAnimalCapacity)
+        #expect(e.world.coops[0].foodStock == Balance.coopHenFood)
+        try rejectAdd(e, coop: coop, animal: .hen, error: .coopFull)
         let removed = try #require(e.world.coops[0].animals.last)
         try e.removeCoopAnimal(coopID: coop, animalID: removed.id)
-        #expect(e.world.coops[0].animals.count == Balance.coopAnimalCapacity)
-        try rejectAdd(e, coop: coop, animal: .hen, error: .coopFull)
-        let next = try #require(e.world.coops[0].animals.last)
-        try e.removeCoopAnimal(coopID: coop, animalID: next.id)
+        #expect(e.world.coops[0].animals.count == Balance.coopAnimalCapacity - 1)
         #expect(e.canAddCoopAnimal(coopID: coop, animal: .hen))
     }
 
@@ -178,7 +177,8 @@ import Testing
         // Add another orphan without introducing hens.
         let id = e.world.nextID
         e.world.nextID += 1
-        e.world.coops[0].animals.append(.init(id: id, name: "Orphan", kind: .chick, motherID: mother.id))
+        e.world.coops[0].animals.append(.init(id: id, name: "Orphan", kind: .chick, motherID: mother.id,
+                                               birthDay: e.world.day, birthMinute: e.world.minute))
         e.beginChickenForaging()
         let groups = try #require(e.world.coops[0].foragingGroups)
         let chickIDs = Set(e.world.coops[0].animals.filter { $0.kind == .chick }.map(\.id))
@@ -197,7 +197,8 @@ import Testing
             for _ in 0..<Balance.coopAnimalCapacity {
                 let id = e.world.nextID
                 e.world.nextID += 1
-                e.world.coops[0].animals.append(.init(id: id, name: "Chick", kind: .chick, motherID: -1))
+                e.world.coops[0].animals.append(.init(id: id, name: "Chick", kind: .chick, motherID: -1,
+                                                       birthDay: e.world.day, birthMinute: e.world.minute))
             }
             let original = try encoded(e.world)
             let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: original))
@@ -256,7 +257,8 @@ import Testing
         for _ in 0..<Balance.coopAnimalCapacity {
             let id = e.world.nextID
             e.world.nextID += 1
-            e.world.coops[0].animals.append(.init(id: id, name: "Chick", kind: .chick))
+            e.world.coops[0].animals.append(.init(id: id, name: "Chick", kind: .chick,
+                                                   birthDay: e.world.day, birthMinute: e.world.minute))
         }
         let houses = e.world.houses.sorted { $0.id < $1.id }
         let first = try #require(e.world.coops[0].animals.first)

@@ -10,6 +10,11 @@ final class WalkWindowVillage {
     private static let windowMask = 4
     private var fingerprint: Int?
     private weak var installedRoot: SCNNode?
+    private var exterior: SCNNode?
+
+    func invalidate() {
+        installedRoot = nil
+    }
 
     private static let technique: SCNTechnique? = SCNTechnique(dictionary: [
         "sequence": ["windows", "village", "interior"],
@@ -44,6 +49,7 @@ final class WalkWindowVillage {
             view.technique = nil
             fingerprint = nil
             installedRoot = nil
+            exterior = nil
             return
         }
         guard let technique = Self.technique else {
@@ -52,12 +58,9 @@ final class WalkWindowVillage {
             return
         }
         let root = scene.rootNode
-        if installedRoot !== root {
-            fingerprint = nil
-        }
         let next = Self.fingerprint(snapshot, buildingID: buildingID, floor: floor, style: style,
                                     language: language)
-        if fingerprint != next {
+        if fingerprint != next || exterior == nil {
             let map = SceneBuilder(snapshot: snapshot, style: style, language: language).build()
             let hostName = isHouse ? "select:house:\(buildingID)" : "select:building:\(buildingID)"
             guard let host = map.rootNode.childNode(withName: hostName, recursively: false) else {
@@ -68,38 +71,43 @@ final class WalkWindowVillage {
             let origin = host.position
             let facing = host.eulerAngles.y
             host.removeFromParentNode()
-            let exterior = SCNNode()
-            exterior.name = Self.nodeName
-            exterior.eulerAngles.y = -facing
+            let replacement = SCNNode()
+            replacement.name = Self.nodeName
+            replacement.eulerAngles.y = -facing
             let scale = 1.58 / WalkAvatar.eyeHeight
-            exterior.scale = SCNVector3(scale, scale, scale)
-            exterior.position.y = -CGFloat(max(0, floor)) * 4
+            replacement.scale = SCNVector3(scale, scale, scale)
+            replacement.position.y = -CGFloat(max(0, floor)) * 4
             let offset = SCNNode()
             offset.position = SCNVector3(-origin.x, 0, -origin.z)
-            exterior.addChildNode(offset)
+            replacement.addChildNode(offset)
             for node in map.rootNode.childNodes where node.camera == nil && node.light == nil && node.name != "weather" {
                 node.removeFromParentNode()
                 node.categoryBitMask = Self.villageMask
                 node.enumerateChildNodes { child, _ in child.categoryBitMask = Self.villageMask }
                 offset.addChildNode(node)
             }
-            root.childNode(withName: Self.nodeName, recursively: false)?.removeFromParentNode()
-            root.addChildNode(exterior)
-            if installedRoot !== root {
-                for node in root.childNodes {
-                    let name = node.name ?? ""
-                    guard name.hasPrefix("window:") || name == "window" || name == "walkWindow",
-                          let geometry = node.geometry?.copy() as? SCNGeometry else { continue }
-                    node.geometry = geometry
-                    for material in geometry.materials { material.colorBufferWriteMask = [] }
-                    node.categoryBitMask = Self.windowMask
-                    for outline in node.childNodes where outline.renderingOrder == -1 {
-                        outline.removeFromParentNode()
-                    }
-                }
-                installedRoot = root
-            }
+            exterior = replacement
             fingerprint = next
+        }
+        if let exterior, exterior.parent !== root {
+            root.childNode(withName: Self.nodeName, recursively: false)?.removeFromParentNode()
+            exterior.removeFromParentNode()
+            root.addChildNode(exterior)
+        }
+        updateActors(root: root, snapshot: snapshot)
+        if installedRoot !== root {
+            for node in root.childNodes {
+                let name = node.name ?? ""
+                guard name.hasPrefix("window:") || name == "window" || name == "walkWindow",
+                      let geometry = node.geometry?.copy() as? SCNGeometry else { continue }
+                node.geometry = geometry
+                for material in geometry.materials { material.colorBufferWriteMask = [] }
+                node.categoryBitMask = Self.windowMask
+                for outline in node.childNodes where outline.renderingOrder == -1 {
+                    outline.removeFromParentNode()
+                }
+            }
+            installedRoot = root
         }
         view.pointOfView?.camera?.zFar = 5000
         view.technique = technique
@@ -113,7 +121,7 @@ final class WalkWindowVillage {
         hash.combine(style.rawValue)
         hash.combine(language.rawValue)
         hash.combine(snapshot.season)
-        hash.combine(Int(snapshot.dayProgress * 48))
+        hash.combine(snapshot.dayProgress < 7.0 / 24 || snapshot.dayProgress >= 19.0 / 24)
         hash.combine(snapshot.roads)
         hash.combine(snapshot.squareCells)
         for house in snapshot.houses {
@@ -125,7 +133,9 @@ final class WalkWindowVillage {
             hash.combine(building.appearance); hash.combine(building.farmType); hash.combine(building.name)
         }
         for worker in snapshot.workers {
-            hash.combine(worker.id); hash.combine(worker.position); hash.combine(worker.isDead)
+            hash.combine(worker.id)
+            hash.combine(worker.position != nil || worker.dinnerLocation == .garden)
+            hash.combine(worker.isDead)
             hash.combine(worker.kind); hash.combine(worker.sex); hash.combine(worker.isTanned)
             hash.combine(worker.homeID); hash.combine(worker.dinnerLocation)
             hash.combine(worker.activity); hash.combine(worker.hasUmbrella)
@@ -134,12 +144,12 @@ final class WalkWindowVillage {
         hash.combine(snapshot.castle.name)
         hash.combine(snapshot.castle.appearance)
         hash.combine(snapshot.castle.bridge)
-        hash.combine(snapshot.castle.queenPosition)
-        hash.combine(snapshot.castle.carriagePosition)
+        hash.combine(snapshot.castle.queenPosition != nil)
+        hash.combine(RoyalCarriageVisual.mapPosition(for: snapshot.castle) != nil)
         hash.combine(snapshot.school)
         hash.combine(snapshot.coops)
         for animal in snapshot.animals {
-            hash.combine(animal.id); hash.combine(animal.kind); hash.combine(animal.position)
+            hash.combine(animal.id); hash.combine(animal.kind); hash.combine(animal.position != nil)
             hash.combine(animal.homeID); hash.combine(animal.chickenGroupLeaderID)
         }
         hash.combine(snapshot.gatherables)
@@ -150,5 +160,55 @@ final class WalkWindowVillage {
             hash.combine(item.isCollected)
         }
         return hash.finalize()
+    }
+
+    private func updateActors(root: SCNNode, snapshot: WorldSnapshot) {
+        for worker in snapshot.workers {
+            guard let carrier = root.childNode(withName: "workerID:\(worker.id)", recursively: true) else {
+                continue
+            }
+            let position: GridPoint?
+            if let workerPosition = worker.position {
+                position = workerPosition
+            } else if worker.dinnerLocation == .garden,
+                      let house = snapshot.houses.first(where: { $0.id == worker.homeID }) {
+                position = house.position
+            } else {
+                position = nil
+            }
+            guard !worker.isDead, let position else {
+                carrier.isHidden = true
+                continue
+            }
+            carrier.isHidden = false
+            carrier.position = SCNVector3(Float(position.x), 0, Float(position.y))
+        }
+        for animal in snapshot.animals {
+            guard let carrier = root.childNode(withName: "animalID:\(animal.id)", recursively: true) else {
+                continue
+            }
+            guard let position = animal.position else {
+                carrier.isHidden = true
+                continue
+            }
+            carrier.isHidden = false
+            carrier.position = SCNVector3(Float(position.x), 0, Float(position.y))
+        }
+        if let queen = root.childNode(withName: "queen", recursively: true) {
+            if let position = snapshot.castle.queenPosition {
+                queen.isHidden = false
+                queen.position = SCNVector3(Float(position.x), 0, Float(position.y))
+            } else {
+                queen.isHidden = true
+            }
+        }
+        if let carriage = root.childNode(withName: "carriage", recursively: true) {
+            if let position = RoyalCarriageVisual.mapPosition(for: snapshot.castle) {
+                carriage.isHidden = false
+                carriage.position = SCNVector3(Float(position.x), 0, Float(position.y))
+            } else {
+                carriage.isHidden = true
+            }
+        }
     }
 }

@@ -1,8 +1,54 @@
 # Engine ↔ UI Data Contract
 
-**Version 43 — active.** Owner: simulation developer. Consumers: front-end
+**Version 47 — active.** Owner: simulation developer. Consumers: front-end
 and persistence. Changes are announced, never made silently; update this file
 and bump the version first.
+
+**v47 change (D-509/D-511/D-651–D-661/D-676/D-681–D-684):**
+`CoopAnimalView.isLaying` is true during a hen's 30-minute nest visit,
+including when she is broody. It is supplied for every animal in v47
+snapshots; older snapshots may omit it and decode it as nil. The exact-saved
+World stores laying plans, visit starts, nest boxes, broody box assignments,
+travelling and indoor groups, and group leaders. Older World JSON without
+these optional fields remains decodable. Nest sharing and waiting use the
+decided stable priorities; a new coop can receive future collection visits
+on its creation day. Feeding and drinking are presentation-only.
+
+**v46 change (D-522/D-646–D-650/D-657; partial):** Current snapshots
+provide `WorkerView.isPregnant`, `BirthConsideration.reservedSlots`, and
+`BirthConsideration.eligibleWomen`. Earlier snapshots may omit them and
+decode them as nil. The first is false for living non-pregnant and deceased
+residents; the others count living pregnant residents and all living,
+non-pregnant adult women before household eligibility checks, respectively.
+`freeSlots` excludes reserved places. The structured
+`EventKind.pregnancyStarted` has normal default severity and records the
+mother and house through the usual event facts. `World.Person.pregnancyBabySex`
+is optional saved state selected at pregnancy start; old worlds without it
+decode as nil. No valid legacy pregnancies exist. Pregnancy interaction
+with work orders already active at midnight uses existing go-home settlement
+where supported. If an order is already returning home, its remaining work is
+cancelled and its existing return trip delivers carried goods on arrival
+(D-679/D-684).
+
+**v45 change (D-670/D-674):** `CoopView.foodStock` is the integer food
+available in the coop chest; current snapshots provide it, while snapshots
+before v45 may have nil. `WorldSnapshot.immigrationNextArrivalDay` is the
+scheduled attempt's in-game day when immigration is enabled and nil when it is
+disabled. Older snapshots leave the day unknown. A blocked site can postpone an
+attempt, so the setting displays a planned time, not a guaranteed arrival.
+The save remains the existing World, including its immigration schedule and
+coop stock.
+
+**v44 change (worker death display, user request 2026-12-19):**
+`WorkerView.deathTime` is an optional `ResidentDeathTime` containing the
+recorded event's `day` and `minuteOfDay` (0..<1440). It is nil for living
+residents and when a deceased resident has no identifiable recorded death
+event. The engine projects the existing `villagerDeath` event by subject ID
+from the saved World history; it does not guess missing times or add a new
+source of truth. This also recovers known event times from older saves.
+Earlier snapshot JSON without the field decodes as nil. The workers tab shows
+the recorded day and time, or unknown, and offers an initially-off session
+toggle to hide deceased residents; sorting and simulation are unaffected.
 
 **v43 change (D-662; partial):** `ScavengerSearchItemState.floor` is optional.
 An item inside a house has its house ID in `buildingID`, a nonnegative `floor`,
@@ -292,12 +338,11 @@ deterministic and does not use randomness.
 
 **v25 pregnancy draft warning:** An incomplete producer previously emitted v25
 without the required `BirthConsideration.reservedSlots` and `eligibleWomen`
-fields, so its snapshots did not round-trip. The active producer leaves
+fields, so its snapshots did not round-trip. Producers before v46 left
 those fields and `WorkerView.isPregnant` unknown. The decoder retains support
 for complete v25-shaped snapshots and rejects incomplete v25 pregnancy payloads;
-saved-world pregnancy data is preserved. Pregnancy, reservation, birth timing
-and work restrictions are not implemented end to end. `BirthBlocker.allWomenPregnant`
-is present in the enum but does not imply a functioning pregnancy rule.
+saved-world pregnancy data is preserved. See v46 for current behavior and
+remaining work.
 
 **v24 change (birth consideration, user request):** Each `HouseView` has
 `birthConsideration: BirthConsideration?`, non-nil on every newly generated
@@ -460,7 +505,7 @@ visible in the worker table with a died remark, no job, and non-editable name.
   stay unavailable until their next known vacancy-to-occupied transition.
 - Newly added snapshot fields are optional so older snapshot JSON can still be
   decoded. The v14 mock demonstrated these fields; the current mock produces
-  schemaVersion 40.
+  schemaVersion 44.
 
 **Sold-out stalls (D-465; no schema shape change):** `MarketStallView` no
 longer identifies a seller once their offered goods are exhausted and they
@@ -707,6 +752,7 @@ public struct WorkerView: Codable, Identifiable, Hashable, Sendable {
     public var kind: WorkerKind
     public var age: Int?               // child: highest skill level (D-343); adult age not decided
     public var isDead: Bool            // D-349: dead villagers stay visible, no job, name not editable
+    public var deathTime: ResidentDeathTime? // recorded event day/time, nil when unknown or alive
     public var activity: WorkerActivity
     public var activityText: String     // plain words: "Studying iron working" / "Died"
     public var skills: [SkillLevel]     // saved known skills, including possible level 0
@@ -722,6 +768,10 @@ public struct WorkerView: Codable, Identifiable, Hashable, Sendable {
 
 public enum DinnerLocation: String, Codable, Sendable {
     case diningRoom, garden
+}
+public struct ResidentDeathTime: Codable, Hashable, Sendable {
+    public var day: Int
+    public var minuteOfDay: Int
 }
 ```
 
@@ -826,7 +876,7 @@ public struct GameEventView: Codable, Identifiable, Hashable, Sendable {
 
 ```swift
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 40 for newly produced snapshots
+    public var schemaVersion: Int       // == 44 for newly produced snapshots
     public var queenGoodMood: Bool?     // nil only for legacy snapshots
     public var roads: [GridPoint]        // includes square; sorted y then x
     public var squareCells: [GridPoint] // subset of roads; sorted y then x

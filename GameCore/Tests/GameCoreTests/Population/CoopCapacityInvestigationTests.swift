@@ -49,9 +49,9 @@ import Testing
             let started = try #require(broodingDay)
             let mother = try #require(broodyHen)
             #expect(hatchingDay == started + Balance.broodDays)
-            #expect(engine.world.coops[0].animals.count == total + 1)
+            #expect(engine.world.coops[0].animals.count == min(total + 1, Balance.coopAnimalCapacity))
             #expect(engine.world.coops[0].animals.contains { $0.kind == .chick && $0.motherID == mother })
-            #expect(engine.snapshot.coops[0].animals.count == total + 1)
+            #expect(engine.snapshot.coops[0].animals.count == min(total + 1, Balance.coopAnimalCapacity))
         }
     }
 
@@ -65,7 +65,7 @@ import Testing
         for c in world.coops.indices {
             // New coops are scheduled on creation; this fixture represents a later save.
             world.coops[c].manuallyScheduledDay = nil
-            try fill(&world, coop: c, total: Balance.coopAnimalCapacity + c * 3)
+            try fill(&world, coop: c, total: Balance.coopAnimalCapacity)
             let hens = world.coops[c].animals.filter { $0.kind == .hen }.sorted { $0.id < $1.id }
             var ids: [ID] = []
             for i in 0..<2 {
@@ -89,7 +89,8 @@ import Testing
         #expect(try encoded(first.world) == encoded(second.world))
         #expect(try encoded(first.snapshot) == encoded(second.snapshot))
         for c in first.world.coops.indices {
-            #expect(first.world.coops[c].animals.count == Balance.coopAnimalCapacity + c * 3 + 2)
+            #expect(first.world.coops[c].animals.count == Balance.coopAnimalCapacity)
+            #expect(first.world.coops[c].foodStock == 2 * Balance.coopHenFood)
             #expect(first.snapshot.coops[c].animals.count == first.world.coops[c].animals.count)
             for i in eggIDs[c].indices {
                 #expect(!first.world.coops[c].eggs.contains { $0.id == eggIDs[c][i] })
@@ -163,7 +164,7 @@ import Testing
         uninterrupted.advance(minutes: 1)
         restored.advance(minutes: 1)
         #expect(restored.world.day == world.day + 1)
-        #expect(restored.world.coops[0].animals.count == Balance.coopAnimalCapacity + 3)
+        #expect(restored.world.coops[0].animals.count == Balance.coopAnimalCapacity)
         #expect(!restored.world.coops[0].eggs.contains { $0.id == eggID })
         #expect(restored.world.coops[0].animals.contains { $0.kind == .chick && $0.motherID == hens[0].id })
         #expect(try encoded(restored.world) == encoded(uninterrupted.world))
@@ -180,7 +181,8 @@ import Testing
             let coopID = world.coops[0].buildingID
             let hen = try #require(world.coops[0].animals.first { $0.kind == .hen })
             let addition: CoopAnimalAddition = kind == 0 ? .rooster : (kind == 1 ? .hen : .chick(motherID: hen.id))
-            for count in stride(from: Balance.coopAnimalCapacity + 1, through: Balance.coopAnimalCapacity, by: -1) {
+            #expect(engine.world.coops[0].foodStock == Balance.coopHenFood)
+            for count in stride(from: Balance.coopAnimalCapacity, through: Balance.coopAnimalCapacity, by: -1) {
                 #expect(engine.world.coops[0].animals.count == count)
                 let before = try encoded(engine.world)
                 #expect(!engine.canAddCoopAnimal(coopID: coopID, animal: addition))

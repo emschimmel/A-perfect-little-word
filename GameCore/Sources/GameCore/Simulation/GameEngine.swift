@@ -15,6 +15,9 @@ public final class GameEngine {
     public internal(set) var world: World
     // Transient only; never included in World or a saved game.
     var outdoorWalkPlacementMap: (map: OutdoorWalkMap, worldState: Data)?
+    // Transient route memoization; keyed by the current building/obstacle layout.
+    var chickenNestRouteBlocked: Set<GridPoint>?
+    var chickenNestRoutes: [ChickenNestRouteKey: GridRoute.Route] = [:]
     var scavengerPlacementProof: ScavengerPlacementProof?
     var scavengerBoundaryLastAttempt: (worldState: Data, day: ScavengerHuntDayState)?
     var visitorActionRunning = false
@@ -63,6 +66,7 @@ public final class GameEngine {
         validateJourneyPaces()
         migrateCastleStable()
         migrateFarmTypes()
+        migrateCoopLifecycle()
         keepBroodingFamiliesInside()
         // Older saves can contain the superseded one-hour D-390 delay.
         let now = (world.day - 1) * Balance.minutesPerDay + world.minute
@@ -177,7 +181,11 @@ public final class GameEngine {
     public func advance(minutes: Int) -> WorldSnapshot {
         guard minutes > 0, !world.gameOver, world.failure == nil else { return snapshot }
         world.newEvents = []
-        if world.coopScheduledDay != world.day { startCoopDay() }
+        if world.coopScheduledDay != world.day {
+            startCoopDay()
+            beginChickenNestVisitsAtCurrentTime()
+        }
+        else { migrateChickenNestSchedulesIfNeeded() }
         updateVacantHouses()
         var remaining = minutes
         while remaining > 0 && !world.gameOver && world.failure == nil {
@@ -545,6 +553,8 @@ public final class GameEngine {
         if person.missedMeals >= Balance.fatalMissedMeals {
             guard handleDeathInventory(index) else { return }
             world.people[index].isDead = true
+            world.people[index].pregnancyDueDay = nil
+            world.people[index].pregnancyBabySex = nil
             settleMarketReservationOnDeath(for: world.people[index].id)
             emit(.villagerDeath, severity: .critical, person: person, cause: "starvation")
             if world.people.allSatisfy(\.isDead) {

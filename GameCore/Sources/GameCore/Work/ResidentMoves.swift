@@ -8,14 +8,14 @@ extension GameEngine {
             guard let source = world.houses.first(where: { $0.id == sourceID }),
                   world.riskEffect(for: source) > 0 else { continue }
             let residents = world.people.filter { !$0.isDead && $0.homeID == sourceID }
-            guard residents.count >= Balance.houseCapacity(level: source.level),
+            guard freeSlots(homeID: sourceID) <= 0,
                   residents.contains(where: { $0.kind == .adult && $0.sex == .female }),
                   let child = residents.filter({ $0.kind == .child && !moved.contains($0.id) }).min(by: { $0.id < $1.id }) else { continue }
             // D-37: unlike a queen transfer, a family transfer cannot abandon a child.
             let destinations = world.houses.sorted { $0.id < $1.id }.filter { house in
                 guard house.id != sourceID, house.id != child.familyTransferFromHomeID else { return false }
                 let people = world.people.filter { !$0.isDead && $0.homeID == house.id }
-                return people.count < Balance.houseCapacity(level: house.level) &&
+                return freeSlots(homeID: house.id) > 0 &&
                     people.contains { $0.kind == .adult }
             }
             let enforcesLimit = world.strictness == .moreStrict || world.strictness == .strict
@@ -57,7 +57,7 @@ extension GameEngine {
             let destinations = world.houses.indices.filter { h in
                 guard world.houses[h].id != sourceID else { return false }
                 guard adultMayMove(world.people[i], to: world.houses[h].id) else { return false }
-                return world.people.filter { !$0.isDead && $0.homeID == world.houses[h].id }.count < Balance.houseCapacity(level: world.houses[h].level)
+                return freeSlots(homeID: world.houses[h].id) >= (world.people[i].pregnancyDueDay == nil ? 1 : 2)
             }.sorted { a, b in
                 func atRisk(_ h: Int) -> Bool {
                     let residents = world.people.filter { !$0.isDead && $0.homeID == world.houses[h].id }
@@ -81,7 +81,7 @@ extension GameEngine {
             let destResidents = world.people.filter { !$0.isDead && $0.homeID == world.houses[destination].id }
             let rescue = destResidents.contains { $0.kind == .child && $0.queenTransferred == true } && !destResidents.contains { $0.kind == .adult }
             let capacity = Balance.houseCapacity(level: world.houses[source].level)
-            let overCapacity = remaining.count + 1 > capacity
+            let overCapacity = world.occupiedHouseSlots(sourceID) > capacity
             // D-416: new adults look for a home; D-37 and D-397 still apply.
             // TODO(design): D-407 leaves other family expansion choices open.
             guard rescue || overCapacity || world.people[i].wantsOwnHome == true else { continue }

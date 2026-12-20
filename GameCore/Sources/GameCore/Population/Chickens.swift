@@ -1,5 +1,10 @@
 import Foundation
 
+struct ChickenNestRouteKey: Hashable {
+    let start: GridPoint
+    let end: GridPoint
+}
+
 /// A manual addition specifies a mother only for a chick.
 public enum CoopAnimalAddition: Equatable, Sendable {
     case rooster
@@ -39,12 +44,17 @@ extension World {
         var name: String
         var kind: Kind
         var motherID: ID? = nil
+        var birthDay: Int? = nil
+        var birthMinute: Int? = nil
+        var layRollThroughDay: Int? = nil
+        var broodyNestBox: Int? = nil
     }
     struct Egg: Codable, Sendable {
         var id: ID
         var motherID: ID
         var broodyHenID: ID? = nil
         var hatchDay: Int? = nil
+        var blockedByHenID: ID? = nil
     }
     struct ChickenGroup: Codable, Sendable {
         var animalIDs: [ID]
@@ -53,6 +63,10 @@ extension World {
         var movedAtMinute: Int? = nil
         /// D-595 display pace of the latest move; absent for moves saved before D-595 (D-392 pace).
         var movedPace: Double? = nil
+        var leaderID: ID? = nil
+        var nestJourney: AnimalJourney? = nil
+        var nestTargetHenID: ID? = nil
+        var nestTargetDueMinute: Int? = nil
     }
     struct Coop: Codable, Sendable {
         var buildingID: ID
@@ -65,6 +79,9 @@ extension World {
         // A newly added coop may already be scheduled before the first tick.
         // Optional for compatibility with existing saved worlds.
         var manuallyScheduledDay: Int? = nil
+        var foodStock: Int? = nil
+        var layingPlans: [ChickenLayingPlan]? = nil
+        var insideLayingGroups: [ChickenGroup]? = nil
 
         var broodingFamilyIDs: Set<ID> {
             let hens = Set(eggs.compactMap(\.broodyHenID))
@@ -76,6 +93,12 @@ extension World {
     struct ChickenSchedule: Codable, Sendable {
         var id: ID
         var minute: Int
+    }
+    struct ChickenLayingPlan: Codable, Sendable {
+        var henID: ID
+        var dueMinute: Int
+        var visitStart: Int? = nil
+        var nestBox: Int? = nil
     }
 }
 
@@ -111,17 +134,18 @@ extension GameEngine {
             world.buildings.append(building)
             world.coops.append(.init(buildingID: id, animals: []))
             let c = world.coops.count - 1
+            prepareChickenLaying(c)
             for index in 0...Balance.extraCoopStarterHens {
                 let birdID = world.nextID
                 guard let birdName = generateChickenName(sex: index == 0 ? .male : .female, animalStream: birdID) else {
                     throw ChickenCoopActionError.nameUnavailable
                 }
                 world.nextID += 1
-                world.coops[c].animals.append(.init(id: birdID, name: birdName, kind: index == 0 ? .rooster : .hen))
+                world.coops[c].animals.append(.init(id: birdID, name: birdName, kind: index == 0 ? .rooster : .hen,
+                                                     birthDay: world.day, birthMinute: world.minute))
                 if index != 0 { scheduleManualHen(coopIndex: c, id: birdID) }
             }
-            // TODO(design): confirm whether a mid-day new coop should receive
-            // today's collection rolls, retaining only future visit times.
+            // D-683: a new coop may receive today's visit, but only in the future.
             scheduleCoopCollections(c, futureOnly: true)
             world.coops[c].manuallyScheduledDay = world.day
             refreshManualCoopGroups(c)
@@ -197,7 +221,7 @@ extension GameEngine {
 
     private func coopAdditionCandidate(coopID: ID, animal: CoopAnimalAddition) throws -> (Int, String) {
         let c = try coopActionIndex(coopID)
-        // D-521: the limit applies only to player additions, not natural growth.
+        // Manual additions require an available place; natural excess is reconciled separately.
         guard world.coops[c].animals.count < Balance.coopAnimalCapacity else { throw CoopAnimalActionError.coopFull }
         switch animal {
         case .rooster:
@@ -236,6 +260,7 @@ extension GameEngine {
     @discardableResult
     public func addCoopAnimal(coopID: ID, animal: CoopAnimalAddition) throws -> ID {
         let (c, name) = try coopAdditionCandidate(coopID: coopID, animal: animal)
+        prepareChickenLaying(c)
         let id = world.nextID
         let kind: World.Chicken.Kind
         let motherID: ID?
@@ -244,10 +269,11 @@ extension GameEngine {
         case .hen: kind = .hen; motherID = nil
         case .chick(let mother): kind = .chick; motherID = mother
         }
-        world.coops[c].animals.append(.init(id: id, name: name, kind: kind, motherID: motherID))
+        world.coops[c].animals.append(.init(id: id, name: name, kind: kind, motherID: motherID,
+                                             birthDay: world.day, birthMinute: world.minute))
         world.nextID += 1
         // D-497: use the existing daily roll, keeping only a future laying time.
-        if kind == .hen && (world.coopScheduledDay == world.day || world.coops[c].manuallyScheduledDay == world.day) {
+        if kind == .hen {
             scheduleManualHen(coopIndex: c, id: id)
         }
         refreshManualCoopGroups(c)
@@ -260,6 +286,7 @@ extension GameEngine {
         let (c, bird) = try coopRemovalCandidate(coopID: coopID, animalID: animalID)
         world.coops[c].animals.removeAll { $0.id == animalID }
         world.coops[c].laySchedule.removeAll { $0.id == animalID }
+        world.coops[c].layingPlans?.removeAll { $0.henID == animalID }
         for i in world.coops[c].eggs.indices where world.coops[c].eggs[i].broodyHenID == animalID {
             world.coops[c].eggs[i].broodyHenID = nil
             world.coops[c].eggs[i].hatchDay = nil
@@ -288,11 +315,117 @@ extension GameEngine {
     }
 
     private func refreshManualCoopGroups(_ c: Int) {
-        world.coops[c].foragingGroups = []
+        let livingIDs = Set(world.coops[c].animals.map(\.id))
+        func cleaned(_ original: [World.ChickenGroup]) -> [World.ChickenGroup] {
+            original.compactMap { originalGroup in
+                var group = originalGroup
+                group.animalIDs.removeAll { !livingIDs.contains($0) }
+                guard !group.animalIDs.isEmpty else { return nil }
+                if let target = group.nestTargetHenID, !livingIDs.contains(target) {
+                    group.nestTargetHenID = nil
+                    group.nestTargetDueMinute = nil
+                    group.nestJourney = nil
+                }
+                if let leader = group.leaderID, !livingIDs.contains(leader) {
+                    group.leaderID = group.nestTargetHenID
+                }
+                return group
+            }
+        }
+        world.coops[c].insideLayingGroups = cleaned(world.coops[c].insideLayingGroups ?? [])
+        world.coops[c].foragingGroups = cleaned(world.coops[c].foragingGroups ?? [])
+            .filter { $0.nestJourney != nil }
         world.coops[c].nextForagingMoveMinute = nil
         if world.minute >= Balance.sunriseMinute && world.minute < Balance.sunsetMinute {
             beginChickenForaging(coopIndex: c)
         }
+    }
+
+    func migrateCoopLifecycle() {
+        for c in world.coops.indices {
+            for i in world.coops[c].animals.indices where world.coops[c].animals[i].kind == .chick {
+                if world.coops[c].animals[i].birthDay == nil && world.coops[c].animals[i].birthMinute == nil {
+                    world.coops[c].animals[i].birthDay = world.day
+                    world.coops[c].animals[i].birthMinute = world.minute
+                }
+            }
+            reconcileCoopCapacity(c)
+            if world.failure != nil { return }
+        }
+    }
+
+    private func matureChicks(_ c: Int) {
+        var changed = false
+        for i in world.coops[c].animals.indices where world.coops[c].animals[i].kind == .chick {
+            guard let day = world.coops[c].animals[i].birthDay,
+                  let minute = world.coops[c].animals[i].birthMinute,
+                  day > 0, day <= world.day, (0..<Balance.minutesPerDay).contains(minute) else {
+                world.simulationError = "Invalid chick birth time."
+                return
+            }
+            let elapsedDays = world.day - day
+            if elapsedDays > Balance.chickMaturityDays ||
+                (elapsedDays == Balance.chickMaturityDays && world.minute >= minute) {
+                let id = world.coops[c].animals[i].id
+                world.coops[c].animals[i].kind = .hen
+                if world.coopScheduledDay == world.day || world.coops[c].manuallyScheduledDay == world.day {
+                    scheduleManualHen(coopIndex: c, id: id)
+                }
+                changed = true
+            }
+        }
+        if changed { refreshManualCoopGroups(c) }
+    }
+
+    private func reconcileCoopCapacity(_ c: Int) {
+        var changed = false
+        while world.coops[c].animals.count > Balance.coopAnimalCapacity {
+            let coop = world.coops[c]
+            func older(_ left: World.Chicken, _ right: World.Chicken) -> Bool {
+                let leftDay = left.birthDay ?? Int.min
+                let rightDay = right.birthDay ?? Int.min
+                if leftDay != rightDay { return leftDay < rightDay }
+                let leftMinute = left.birthMinute ?? 0
+                let rightMinute = right.birthMinute ?? 0
+                return leftMinute == rightMinute ? left.id < right.id : leftMinute < rightMinute
+            }
+            let broody = Set(coop.eggs.compactMap(\.broodyHenID))
+            let mothers = Set(coop.animals.filter { $0.kind == .chick }.compactMap(\.motherID))
+            func rank(_ hen: World.Chicken) -> Int {
+                if broody.contains(hen.id) { return 2 }
+                return mothers.contains(hen.id) ? 1 : 0
+            }
+            let hens = coop.animals.filter { $0.kind == .hen }.sorted {
+                rank($0) == rank($1) ? older($0, $1) : rank($0) < rank($1)
+            }
+            guard let hen = hens.first else {
+                guard let chick = coop.animals.filter({ $0.kind == .chick }).sorted(by: older).first,
+                      let index = world.coops[c].animals.firstIndex(where: { $0.id == chick.id }) else {
+                    world.simulationError = "Chicken coop overflow cannot be resolved."
+                    return
+                }
+                world.coops[c].animals[index].kind = .hen
+                changed = true
+                continue
+            }
+            let stock = coop.foodStock ?? 0
+            let (newStock, overflow) = stock.addingReportingOverflow(Balance.coopHenFood)
+            guard stock >= 0, !overflow, world.nextID > 0, world.nextID < ID.max else {
+                world.simulationError = "Cannot record chicken coop food."
+                return
+            }
+            world.coops[c].foodStock = newStock
+            world.coops[c].animals.removeAll { $0.id == hen.id }
+            world.coops[c].laySchedule.removeAll { $0.id == hen.id }
+            world.coops[c].layingPlans?.removeAll { $0.henID == hen.id }
+            for i in world.coops[c].eggs.indices where world.coops[c].eggs[i].broodyHenID == hen.id {
+                world.coops[c].eggs[i].broodyHenID = nil
+                world.coops[c].eggs[i].hatchDay = nil
+            }
+            emitCoopAnimalAction(c, action: "convertedToFood", bird: hen)
+            changed = true
+        }
+        if changed { refreshManualCoopGroups(c) }
     }
 
     func coopFacts(_ c: Int, action: String, eggID: ID, animalID: ID? = nil, animalName: String? = nil) -> [EventFact] {
@@ -304,28 +437,36 @@ extension GameEngine {
     }
 
     func startCoopDay() {
+        for c in world.coops.indices { prepareChickenLaying(c) }
         world.coopScheduledDay = world.day
         for c in world.coops.indices {
+            matureChicks(c)
+            guard world.failure == nil else { return }
             if world.coops[c].manuallyScheduledDay == world.day { continue }
             let hatched = world.coops[c].eggs.filter { ($0.hatchDay ?? Int.max) <= world.day }.sorted { $0.id < $1.id }
             for egg in hatched {
                 guard let henID = egg.broodyHenID else { continue }
                 guard let name = generateChickName(animalStream: egg.id) else { world.simulationError = "No unique generated name available"; return }
                 let chickID = world.nextID
-                world.coops[c].animals.append(.init(id: chickID, name: name, kind: .chick, motherID: henID))
+                world.coops[c].animals.append(.init(id: chickID, name: name, kind: .chick, motherID: henID,
+                                                     birthDay: world.day, birthMinute: world.minute))
                 world.nextID += 1
                 world.coops[c].eggs.removeAll { $0.id == egg.id }
                 emit(.coopLifecycle, severity: .low, details: coopFacts(c, action: "hatched", eggID: egg.id, animalID: chickID, animalName: name))
             }
-            world.coops[c].laySchedule = []
+            reconcileCoopCapacity(c)
+            guard world.failure == nil else { return }
+            prepareChickenLaying(c)
             let hens = world.coops[c].animals.filter { $0.kind == .hen }.sorted { $0.id < $1.id }
             for hen in hens {
+                rollChickenLaying(c, henID: hen.id, day: world.day, manual: false)
+                rollChickenLaying(c, henID: hen.id, day: world.day + 1, manual: false)
                 var stream = animalRNG(hen.id, 7)
+                // Preserve the established brooding stream's initial laying draw.
                 if stream.nextUnit() < Balance.eggLayChance {
-                    let minute = Int.random(in: 0..<Balance.minutesPerDay, using: &stream)
-                    world.coops[c].laySchedule.append(.init(id: hen.id, minute: minute))
+                    _ = Int.random(in: 0..<Balance.minutesPerDay, using: &stream)
                 }
-                let candidates = world.coops[c].eggs.filter { $0.broodyHenID == nil && $0.motherID != hen.id }.sorted { $0.id < $1.id }
+                let candidates = world.coops[c].eggs.filter { $0.broodyHenID == nil && $0.blockedByHenID == nil && $0.motherID != hen.id }.sorted { $0.id < $1.id }
                 if !world.coops[c].eggs.contains(where: { $0.broodyHenID == hen.id }),
                    !candidates.isEmpty, stream.nextUnit() < Balance.broodyChance {
                     let egg = candidates[Int.random(in: candidates.indices, using: &stream)]
@@ -337,14 +478,14 @@ extension GameEngine {
                 }
             }
             scheduleCoopCollections(c, futureOnly: false)
-            layScheduledEggs(c)
         }
         keepBroodingFamiliesInside()
     }
 
     func keepBroodingFamiliesInside() {
         for c in world.coops.indices {
-            let inside = world.coops[c].broodingFamilyIDs
+            let inside = world.coops[c].broodingFamilyIDs.union(
+                (world.coops[c].insideLayingGroups ?? []).flatMap(\.animalIDs))
             guard !inside.isEmpty, var groups = world.coops[c].foragingGroups else { continue }
             for i in groups.indices {
                 groups[i].animalIDs.removeAll { inside.contains($0) }
@@ -356,11 +497,10 @@ extension GameEngine {
     }
 
     private func scheduleManualHen(coopIndex c: Int, id: ID) {
-        var stream = animalRNG(id, 7)
-        if stream.nextUnit() < Balance.eggLayChance {
-            let minute = Int.random(in: 0..<Balance.minutesPerDay, using: &stream)
-            if minute > world.minute { world.coops[c].laySchedule.append(.init(id: id, minute: minute)) }
-        }
+        prepareChickenLaying(c)
+        rollChickenLaying(c, henID: id, day: world.day, manual: true)
+        rollChickenLaying(c, henID: id, day: world.day + 1, manual: false)
+        advanceChickenNests(c, advanceTravel: false)
     }
 
     private func scheduleCoopCollections(_ c: Int, futureOnly: Bool) {
@@ -387,10 +527,14 @@ extension GameEngine {
     }
 
     private func beginChickenForaging(coopIndex c: Int, houses: [World.House]) {
-            let inside = world.coops[c].broodingFamilyIDs
+            let travelling = (world.coops[c].foragingGroups ?? []).filter { $0.nestJourney != nil }
+            let inside = world.coops[c].broodingFamilyIDs.union(
+                (world.coops[c].insideLayingGroups ?? []).flatMap(\.animalIDs))
+                .union((world.coops[c].layingPlans ?? []).filter { $0.visitStart != nil }.map(\.henID))
+                .union(travelling.flatMap(\.animalIDs))
             let animals = world.coops[c].animals.filter { !inside.contains($0.id) }.sorted { $0.id < $1.id }
             guard !animals.isEmpty else {
-                world.coops[c].foragingGroups = []; world.coops[c].nextForagingMoveMinute = nil; return
+                world.coops[c].foragingGroups = travelling; world.coops[c].nextForagingMoveMinute = nil; return
             }
             guard let coopPosition = world.buildings.first(where: { $0.id == world.coops[c].buildingID })?.position else {
                 world.coops[c].foragingGroups = []; world.coops[c].nextForagingMoveMinute = nil; return
@@ -475,7 +619,10 @@ extension GameEngine {
                     groups.append(.init(animalIDs: [bird.id], position: point))
                 }
             }
-            world.coops[c].foragingGroups = groups
+            for i in groups.indices {
+                groups[i].leaderID = ordinaryChickenLeader(c, group: groups[i])
+            }
+            world.coops[c].foragingGroups = travelling + groups
             scheduleChickenMove(c)
     }
 
@@ -518,7 +665,9 @@ extension GameEngine {
     }
 
     func moveForagingGroup(_ c: Int) {
-        guard let groups = world.coops[c].foragingGroups, !groups.isEmpty else { return }
+        guard let all = world.coops[c].foragingGroups else { return }
+        let groups = all.filter { $0.nestJourney == nil }
+        guard !groups.isEmpty else { return }
         var stream = animalRNG(world.coops[c].buildingID, 12)
         let group = groups[Int.random(in: groups.indices, using: &stream)]
         guard let member = group.animalIDs.first else { return }
@@ -529,21 +678,225 @@ extension GameEngine {
         }
     }
 
-    private func layScheduledEggs(_ c: Int) {
-        let minute = world.minute
-        let laying = world.coops[c].laySchedule.filter { $0.minute == minute }.sorted { $0.id < $1.id }
-        world.coops[c].laySchedule.removeAll { $0.minute == minute }
-        for entry in laying {
-            let eggID = world.nextID
-            world.coops[c].eggs.append(.init(id: eggID, motherID: entry.id))
-            world.nextID += 1
-            let hen = world.coops[c].animals.first { $0.id == entry.id }
-            emit(.coopLifecycle, severity: .low, details: coopFacts(c, action: "laid", eggID: eggID, animalID: entry.id, animalName: hen?.name))
+    private var chickenNow: Int {
+        (world.day - 1) * Balance.minutesPerDay + world.minute
+    }
+
+    /// Migrate the already-rolled schedule without drawing a replacement roll.
+    private func prepareChickenLaying(_ c: Int) {
+        guard world.coops[c].layingPlans == nil else { return }
+        world.coops[c].layingPlans = []
+        world.coops[c].insideLayingGroups = []
+        if world.coopScheduledDay == world.day || world.coops[c].manuallyScheduledDay == world.day {
+            for entry in world.coops[c].laySchedule where entry.minute >= world.minute {
+                let due = (world.day - 1) * Balance.minutesPerDay + entry.minute
+                let earliest = chickenNow + Balance.chickenNestVisitMinutes
+                world.coops[c].layingPlans?.append(.init(henID: entry.id,
+                    dueMinute: max(due, earliest)))
+            }
+            for i in world.coops[c].animals.indices where world.coops[c].animals[i].kind == .hen {
+                world.coops[c].animals[i].layRollThroughDay = world.day
+            }
+        }
+        world.coops[c].laySchedule = []
+    }
+
+    /// Roll the next day in advance, allowing its earliest visits to start today.
+    private func rollChickenLaying(_ c: Int, henID: ID, day: Int, manual: Bool) {
+        guard let index = world.coops[c].animals.firstIndex(where: { $0.id == henID && $0.kind == .hen }),
+              (world.coops[c].animals[index].layRollThroughDay ?? 0) < day else { return }
+        world.coops[c].animals[index].layRollThroughDay = day
+        guard world.rng.nextUnit() < Balance.eggLayChance else { return }
+        let minute = Int.random(in: 0..<Balance.minutesPerDay, using: &world.rng)
+        if manual && day == world.day && minute < world.minute { return }
+        let due = (day - 1) * Balance.minutesPerDay + minute
+        let earliest = chickenNow + Balance.chickenNestVisitMinutes
+        world.coops[c].layingPlans?.append(.init(henID: henID,
+            dueMinute: max(due, earliest)))
+    }
+
+    private func ordinaryChickenLeader(_ c: Int, group: World.ChickenGroup) -> ID? {
+        let birds = world.coops[c].animals.filter { group.animalIDs.contains($0.id) }.sorted { $0.id < $1.id }
+        if let rooster = birds.first(where: { $0.kind == .rooster }) { return rooster.id }
+        let hens = birds.filter { $0.kind == .hen }
+        if !hens.isEmpty { return hens[Int.random(in: hens.indices, using: &world.rng)].id }
+        return birds.first(where: { $0.kind == .chick })?.id
+    }
+
+    /// Assign persistent boxes to broody hens. Sharing is allowed when full.
+    private func assignBroodyNests(_ c: Int) {
+        let broodyIDs = Set(world.coops[c].eggs.compactMap(\.broodyHenID))
+        for i in world.coops[c].animals.indices.sorted(by: { world.coops[c].animals[$0].id < world.coops[c].animals[$1].id }) {
+            let id = world.coops[c].animals[i].id
+            if !broodyIDs.contains(id) {
+                world.coops[c].animals[i].broodyNestBox = nil
+                continue
+            }
+            guard world.coops[c].animals[i].broodyNestBox == nil else { continue }
+            if let box = world.coops[c].layingPlans?.first(where: { $0.henID == id && $0.visitStart != nil })?.nestBox {
+                world.coops[c].animals[i].broodyNestBox = box
+                continue
+            }
+            let used = Set(world.coops[c].animals.compactMap(\.broodyNestBox) +
+                (world.coops[c].layingPlans ?? []).compactMap(\.nestBox))
+            world.coops[c].animals[i].broodyNestBox =
+                (0..<Balance.chickenNestBoxes).first(where: { !used.contains($0) }) ?? 0
         }
     }
 
+    private func advanceChickenNests(_ c: Int, advanceTravel: Bool = true) {
+        prepareChickenLaying(c)
+        assignBroodyNests(c)
+        let now = chickenNow
+        // A newly laid egg under a broody hen remains unavailable until she leaves.
+        for i in world.coops[c].eggs.indices {
+            if let hen = world.coops[c].eggs[i].blockedByHenID,
+               !world.coops[c].eggs.contains(where: { $0.broodyHenID == hen }) {
+                world.coops[c].eggs[i].blockedByHenID = nil
+            }
+        }
+        var groups = world.coops[c].foragingGroups ?? []
+        var inside = world.coops[c].insideLayingGroups ?? []
+        var arrivals: [Int] = []
+        for i in groups.indices where advanceTravel && groups[i].nestJourney != nil {
+            var group = groups[i]
+            var position = group.position
+            var journey = group.nestJourney
+            let arrived = animalAdvance(position: &position, journey: &journey, speed: 1)
+            group.position = position
+            group.nestJourney = journey
+            groups[i] = group
+            if arrived {
+                arrivals.append(i)
+            }
+        }
+        for i in arrivals.reversed() {
+            let group = groups.remove(at: i)
+            inside.append(group)
+        }
+        arrivals = []
+        if let coopPosition = world.buildings.first(where: { $0.id == world.coops[c].buildingID })?.position {
+            for i in groups.indices where groups[i].nestJourney == nil {
+                let plans = (world.coops[c].layingPlans ?? []).filter {
+                    $0.visitStart == nil && groups[i].animalIDs.contains($0.henID)
+                }
+                guard !plans.isEmpty else { continue }
+                let blocked = blockedCells
+                if chickenNestRouteBlocked != blocked {
+                    chickenNestRouteBlocked = blocked
+                    chickenNestRoutes.removeAll()
+                }
+                let key = ChickenNestRouteKey(start: groups[i].position, end: coopPosition)
+                let route: GridRoute.Route
+                if let cached = chickenNestRoutes[key] {
+                    route = cached
+                } else {
+                    guard let found = animalRoute(key.start, key.end, prefersHouses: false) else { continue }
+                    chickenNestRoutes[key] = found
+                    route = found
+                }
+                let due = plans.filter {
+                    now + Int(ceil(route.minutes)) >= $0.dueMinute - Balance.chickenNestVisitMinutes
+                }
+                guard let earliest = due.map(\.dueMinute).min() else { continue }
+                let tied = due.filter { $0.dueMinute == earliest }.sorted { $0.henID < $1.henID }
+                let chosen = tied[Int.random(in: tied.indices, using: &world.rng)].henID
+                groups[i].leaderID = chosen
+                groups[i].nestTargetHenID = chosen
+                groups[i].nestTargetDueMinute = earliest
+                groups[i].nestJourney = .init(points: route.points)
+                if route.points.count <= 1 { arrivals.append(i) }
+            }
+            for i in arrivals.sorted().reversed() {
+                var group = groups.remove(at: i)
+                group.nestJourney = nil
+                inside.append(group)
+            }
+        }
+        world.coops[c].foragingGroups = groups
+        world.coops[c].insideLayingGroups = inside
+
+        // D-682: waiting hens are served by due time, then stable hen ID.
+        let planned = (world.coops[c].layingPlans ?? []).filter { $0.visitStart == nil }
+            .sorted { $0.dueMinute == $1.dueMinute ? $0.henID < $1.henID : $0.dueMinute < $1.dueMinute }
+        for plan in planned where now >= plan.dueMinute - Balance.chickenNestVisitMinutes {
+            guard !(world.coops[c].layingPlans ?? []).contains(where: { $0.henID == plan.henID && $0.visitStart != nil }),
+                  !(world.coops[c].foragingGroups ?? []).contains(where: { $0.animalIDs.contains(plan.henID) }),
+                  let p = world.coops[c].layingPlans?.firstIndex(where: { $0.henID == plan.henID && $0.dueMinute == plan.dueMinute && $0.visitStart == nil }),
+                  let bird = world.coops[c].animals.first(where: { $0.id == plan.henID }) else { continue }
+            let used = Set(world.coops[c].animals.compactMap(\.broodyNestBox) +
+                (world.coops[c].layingPlans ?? []).compactMap(\.nestBox))
+            guard let box = bird.broodyNestBox ??
+                (0..<Balance.chickenNestBoxes).first(where: { !used.contains($0) }) else { continue }
+            world.coops[c].layingPlans?[p].nestBox = box
+            world.coops[c].layingPlans?[p].visitStart = now
+        }
+
+        let completed = (world.coops[c].layingPlans ?? []).filter {
+            $0.visitStart.map { now - $0 >= Balance.chickenNestVisitMinutes } == true
+        }.sorted { $0.dueMinute == $1.dueMinute ? $0.henID < $1.henID : $0.dueMinute < $1.dueMinute }
+        for plan in completed {
+            guard let hen = world.coops[c].animals.first(where: { $0.id == plan.henID }) else { continue }
+            let eggID = world.nextID
+            let broody = world.coops[c].eggs.contains { $0.broodyHenID == hen.id }
+            world.coops[c].eggs.append(.init(id: eggID, motherID: hen.id, blockedByHenID: broody ? hen.id : nil))
+            world.nextID += 1
+            world.coops[c].layingPlans?.removeAll {
+                $0.henID == plan.henID && $0.dueMinute == plan.dueMinute && $0.visitStart == plan.visitStart
+            }
+            emit(.coopLifecycle, severity: .low, details: coopFacts(c, action: "laid", eggID: eggID, animalID: hen.id, animalName: hen.name))
+        }
+        // Release a daytime group only after every hen in its group has left her visit.
+        var kept: [World.ChickenGroup] = []
+        for var group in world.coops[c].insideLayingGroups ?? [] {
+            let waiting = (world.coops[c].layingPlans ?? []).contains {
+                group.animalIDs.contains($0.henID) &&
+                    (now >= $0.dueMinute - Balance.chickenNestVisitMinutes ||
+                     ($0.henID == group.nestTargetHenID && $0.dueMinute == group.nestTargetDueMinute))
+            }
+            if waiting { kept.append(group); continue }
+            let stay = world.coops[c].broodingFamilyIDs
+            group.animalIDs.removeAll { stay.contains($0) }
+            guard !group.animalIDs.isEmpty else { continue }
+            group.nestTargetHenID = nil
+            group.nestTargetDueMinute = nil
+            group.leaderID = ordinaryChickenLeader(c, group: group)
+            if world.minute >= Balance.sunriseMinute && world.minute < Balance.sunsetMinute {
+                world.coops[c].foragingGroups?.append(group)
+            }
+        }
+        world.coops[c].insideLayingGroups = kept
+    }
+
+    func migrateChickenNestSchedulesIfNeeded() {
+        for c in world.coops.indices where world.coops[c].layingPlans == nil {
+            prepareChickenLaying(c)
+            for hen in world.coops[c].animals.filter({ $0.kind == .hen }).sorted(by: { $0.id < $1.id }) {
+                rollChickenLaying(c, henID: hen.id, day: world.day, manual: false)
+                rollChickenLaying(c, henID: hen.id, day: world.day + 1, manual: false)
+            }
+            advanceChickenNests(c, advanceTravel: false)
+        }
+    }
+
+    func beginChickenNestVisitsAtCurrentTime() {
+        for c in world.coops.indices { advanceChickenNests(c, advanceTravel: false) }
+    }
+
     func advanceCoops() {
+        for c in world.coops.indices {
+            matureChicks(c)
+            guard world.failure == nil else { return }
+        }
         keepBroodingFamiliesInside()
+        for c in world.coops.indices {
+            prepareChickenLaying(c)
+            for hen in world.coops[c].animals.filter({ $0.kind == .hen }).sorted(by: { $0.id < $1.id }) {
+                rollChickenLaying(c, henID: hen.id, day: world.day, manual: false)
+                rollChickenLaying(c, henID: hen.id, day: world.day + 1, manual: false)
+            }
+            advanceChickenNests(c)
+        }
         if world.minute == Balance.sunriseMinute { beginChickenForaging() }
         if world.minute > Balance.sunriseMinute && world.minute < Balance.sunsetMinute {
             for c in world.coops.indices where !(world.coops[c].foragingGroups ?? []).isEmpty {
@@ -555,10 +908,12 @@ extension GameEngine {
             }
         }
         if world.minute == Balance.sunsetMinute {
-            for c in world.coops.indices { world.coops[c].foragingGroups = []; world.coops[c].nextForagingMoveMinute = nil }
+            for c in world.coops.indices {
+                world.coops[c].foragingGroups?.removeAll { $0.nestJourney == nil }
+                world.coops[c].nextForagingMoveMinute = nil
+            }
         }
         for c in world.coops.indices {
-            layScheduledEggs(c)
             let due = world.coops[c].collections.filter { $0.minute <= world.minute }
                 .sorted { $0.minute == $1.minute ? $0.id < $1.id : $0.minute < $1.minute }
             for visit in due {
@@ -587,9 +942,22 @@ extension GameEngine {
     func collectEggs(_ i: Int, coopID: ID) {
         guard let c = world.coops.firstIndex(where: { $0.buildingID == coopID }),
               let home = world.houses.firstIndex(where: { $0.id == world.people[i].homeID }) else { return }
-        let eggs = world.coops[c].eggs.filter { $0.broodyHenID == nil }.sorted { $0.id < $1.id }.prefix(Balance.eggsPerCollection)
+        let eggs = world.coops[c].eggs.filter { $0.broodyHenID == nil && $0.blockedByHenID == nil }.sorted { $0.id < $1.id }.prefix(Balance.eggsPerCollection)
         let ids = Set(eggs.map(\.id))
-        world.houses[home].food += ids.count * Balance.eggFood
+        let coopFood = world.coops[c].foodStock ?? 0
+        guard coopFood >= 0 else {
+            world.simulationError = "Invalid chicken coop food stock."
+            return
+        }
+        let taken = min(coopFood, Balance.coopFoodPerCollection)
+        let (amount, overflow) = (ids.count * Balance.eggFood).addingReportingOverflow(taken)
+        let (newFood, houseOverflow) = world.houses[home].food.addingReportingOverflow(amount)
+        guard !overflow && !houseOverflow else {
+            world.simulationError = "Chicken coop collection exceeds food capacity."
+            return
+        }
+        world.houses[home].food = newFood
+        world.coops[c].foodStock = coopFood - taken
         world.coops[c].eggs.removeAll { ids.contains($0.id) }
         for egg in eggs {
             emit(.coopLifecycle, severity: .low, person: world.people[i], details: coopFacts(c, action: "collected", eggID: egg.id))

@@ -218,8 +218,13 @@ public enum Balance {
     static let chickenFamilyProximity = 1 // D-55/D-409/D-427 Q24
     static let chickenMoveMaxInterval = 120 // D-410/D-427 Q23
     static let chickenForageRadius = 3 // D-59/D-427 Q24
-    static let coopAnimalCapacity = 15 // D-521: manual additions only
+    static let coopAnimalCapacity = 15 // D-668
+    static let chickMaturityDays = 7 // D-669
+    static let coopHenFood = 20 // D-668
+    static let coopFoodPerCollection = 20 // D-670
     static let eggLayChance = 0.33
+    static let chickenNestVisitMinutes = 30 // D-509/D-651
+    static let chickenNestBoxes = 4 // D-509/D-659
     static let broodyChance = 0.10
     static let broodDays = 3
     static let eggsPerCollection = 4

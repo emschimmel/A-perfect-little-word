@@ -1,6 +1,6 @@
 # Speurtocht (scavenger hunt)
 
-Status: `Decided` (D-625–D-645, D-662–D-667). D-665 replaces D-645's five
+Status: `Decided` (D-625–D-645, D-662–D-667, D-672–D-673, D-675). D-665 replaces D-645's five
 potential placements with six selected from the daily 30 candidates. D-662–D-667
 are partially implemented: generation targets ten quests with at most six
 finds, including provisional house-floor locations, and the controls share a
@@ -125,14 +125,20 @@ Examples shown in the panel:
 
 ## Search-item rules
 
-- Search items must be large enough to see.
+- Search items must be large enough to see. Use varied, funny, recognisable
+  objects, for example a mushroom, a monkey with sunglasses and a garden
+  gnome, rather than dull geometric shapes (D-673). Select the day's objects
+  using saved seeded randomness from a collection of 30 different objects
+  (D-675). Existing saved item keys remain valid.
 - Search items must not be something that already exists elsewhere in the game
   in a confusing way.
 - Outdoor search placements use the stable village component reachable from
   the village square with the drawbridge closed; castle-island placements
-  remain excluded (D-640). Use house interiors and random floors as well as
-  outdoor locations (D-662). The implementation includes provisional house
-  locations; their reachability in all house scenes is not yet established.
+  remain excluded (D-640). Use accessible interiors across building types,
+  including workplaces, gathering offices, school, chicken coops, castle and
+  farms, as well as houses, random floors and outdoor locations (D-662/D-672).
+  The implementation currently includes only provisional house interiors;
+  reachability in all applicable scenes is not yet established.
 - At most 50% of find quests may be outside the village. The village boundary
   is the existing wildlife rectangle around roads and building positions
   (D-663); house interiors count as inside. The limit also applies when the

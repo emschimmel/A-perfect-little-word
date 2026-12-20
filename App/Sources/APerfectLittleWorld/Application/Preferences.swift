@@ -311,8 +311,9 @@ final class Preferences: ObservableObject {
         switch kind {
         case .gameOver, .villagerDeath: return .critical
         case .queenIntervention, .starvationWarning, .childAtRisk, .buildingCollapse, .homelessness: return .high
-        case .birth, .adulthood, .adoption, .move, .starvationRecovery, .skillLevelUp,
-             .buildingCompleted, .buildingUpgradeCompleted, .constructionAbandoned, .marketOpened,
+        case .birth, .pregnancyStarted, .adulthood, .adoption, .move,
+             .starvationRecovery, .skillLevelUp, .buildingCompleted, .buildingUpgradeCompleted,
+             .constructionAbandoned, .marketOpened,
              .immigrationArrival,
              .gatheringChest, .mouseFoodLoss, .slippedOnIce: return .normal
         default: return .low

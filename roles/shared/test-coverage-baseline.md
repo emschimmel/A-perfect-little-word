@@ -18,20 +18,17 @@ gewogen naar het aantal meetbare regels.
 
 De volledige nieuwe `APerfectLittleWorldTests`-target is op 19 december 2026
 met `--enable-code-coverage --no-parallel` uitgevoerd in een afzonderlijke
-buildmap en met geïsoleerde gebruikersinstellingen. **219 van 233 tests
-slaagden; 14 tests faalden met 168 meldingen.** Het proces sloot normaal af;
-het profiel is na de mislukte run handmatig geëxporteerd. De gemeten
-App-productielijndekking is **12.573 / 35.740 regels (35,18%)**, inclusief
-code uitgevoerd door falende tests. De resterende fouten moeten inhoudelijk
-worden onderzocht: onder meer interieurs, camera/volgen, brug en kaart.
+buildmap en met geïsoleerde gebruikersinstellingen. **Alle 233 tests in
+49 suites slaagden.** De gemeten App-productielijndekking is
+**12.757 / 35.740 regels (35,69%)**.
 
 | Onderdeel | Gedekte / meetbare regels | Lijndekking |
 |---|---:|---:|
 | Application | 1.218 / 7.731 | 15,75% |
-| Features/Map | 3.917 / 5.392 | 72,64% |
+| Features/Map | 4.091 / 5.392 | 75,87% |
 | Features/ScavengerHunt | 0 / 782 | 0,00% |
 | Features/Telephone | 289 / 299 | 96,66% |
-| Features/WalkAround | 6.877 / 15.034 | 45,74% |
+| Features/WalkAround | 6.887 / 15.034 | 45,81% |
 | Features/WorldViews | 272 / 6.498 | 4,19% |
 | Overige `Features`-bron | 0 / 4 | 0,00% |
 

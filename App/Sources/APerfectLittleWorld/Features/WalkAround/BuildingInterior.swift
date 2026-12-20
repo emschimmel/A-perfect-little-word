@@ -694,20 +694,8 @@ struct BuildingInteriorBuilder {
             box(fridgeHinge, "fridge", 0.75, 1.85, 0.1, 0.375, 0.925, 0, "#e5eeec")
             box(fridgeHinge, "fridgeHandle", 0.08, 0.38, 0.08, 0.64, 1.15, 0.09, "#91a5a4")
             box(fridgeHinge, "fridgeDivider", 0.7, 0.035, 0.035, 0.375, 1.3, 0.07, "#abbcba")
-            let chest = SCNNode(); chest.name = "select:houseStorage:chest"
-            chest.position = SCNVector3(-5.58, 0, 3.05); chest.eulerAngles.y = .pi / 2
-            root.addChildNode(chest)
-            box(chest, "chestBase", 0.9, 0.62, 0.64, 0, 0.31, 0, "#a87545")
-            for x: Float in [-0.32, 0.32] {
-                box(chest, "chestBand", 0.07, 0.62, 0.66, x, 0.31, 0, "#765239")
-            }
-            let lid = SCNNode(); lid.name = "houseChestHinge"
-            lid.position = SCNVector3(0, 0.62, -0.32); chest.addChildNode(lid)
-            box(lid, "chestLid", 0.94, 0.16, 0.68, 0, 0.08, 0.32, "#bb8953")
-            for x: Float in [-0.32, 0.32] {
-                box(lid, "chestLidBand", 0.07, 0.17, 0.7, x, 0.08, 0.32, "#765239")
-            }
-            box(lid, "chestClasp", 0.12, 0.18, 0.05, 0, 0.01, 0.67, "#d5b35e")
+            WalkStorageChest.add(to: root, name: "select:houseStorage:chest",
+                                 position: SCNVector3(-5.58, 0, 3.05), rotation: .pi / 2)
             for dx: Float in [-0.18, 0.18] {
                 let burner = SCNNode(geometry: SCNCylinder(radius: 0.12, height: 0.025))
                 burner.name = "stoveBurner"; burner.position = SCNVector3(-3.2 + dx, 1.03, -2.7)
@@ -715,14 +703,19 @@ struct BuildingInteriorBuilder {
             }
             box(root, "diningTable", 2.1, 0.18, 1.1, 0, 0.8, -2.1, "#a97952")
             box(root, "tableRunner", 0.55, 0.025, 1.0, 0, 0.91, -2.1, "#f2ddc7")
-            for x: Float in [-0.65, 0.65] {
-                let plate = SCNNode(geometry: SCNCylinder(radius: 0.2, height: 0.03))
-                plate.name = "diningPlate"; plate.position = SCNVector3(x, 0.91, -2.1)
-                plate.geometry?.firstMaterial?.diffuse.contents = Palette.color("#fff9ed"); root.addChildNode(plate)
+            for x: Float in [-0.65, 0, 0.65] {
+                for z: Float in [-2.45, -1.75] {
+                    let plate = SCNNode(geometry: SCNCylinder(radius: 0.16, height: 0.03))
+                    plate.name = "diningPlate"; plate.position = SCNVector3(x, 0.91, z)
+                    plate.geometry?.firstMaterial?.diffuse.contents = Palette.color("#fff9ed")
+                    root.addChildNode(plate)
+                }
             }
             for x: Float in [-0.8, 0.8] { box(root, "tableLeg", 0.14, 0.8, 0.14, x, 0.4, -2.1, "#936944") }
-            for x: Float in [-0.8, 0.8] {
-                for z: Float in [-3.1, -1.1] { box(root, "diningChair", 0.45, 0.4, 0.45, x, 0.2, z, "#c8a879") }
+            for x: Float in [-0.65, 0, 0.65] {
+                for z: Float in [-3.05, -1.15] {
+                    box(root, "diningChair", 0.45, 0.4, 0.45, x, 0.2, z, "#c8a879")
+                }
             }
             box(root, "sofa", 0.8, 0.6, 2.3, 5.15, 0.35, -1.4, "#a8b7d4")
             box(root, "sofaBack", 0.2, 0.6, 2.3, 5.45, 0.75, -1.4, "#8d9fbd")
@@ -763,6 +756,7 @@ struct BuildingInteriorBuilder {
                 if isBaby {
                     box(root, "cribMattress", 1.05, 0.3, 1.55, x, 0.4, -2, "#fff8ed")
                     box(root, "cribBlanket", 0.9, 0.12, 0.85, x, 0.61, -1.75, accent)
+                    box(root, "pillow", 0.65, 0.1, 0.32, x, 0.6, -2.47, "#fff8ed")
                     for dx: Float in [-0.57, 0.57] {
                         box(root, "cribRail", 0.1, 0.8, 1.65, x + dx, 0.65, -2, "#d9b794")
                     }
@@ -1059,13 +1053,15 @@ struct BuildingInteriorBuilder {
     }
     private func figure(_ root: SCNNode, person: WorkerView, index: Int) {
         let group = SCNNode(); group.name = "occupant:\(person.id):\(person.activity.rawValue)"
+        let scale = WorkerFigureAppearance.interiorAdultScale * WorkerFigureAppearance.childScale(for: person)
         if !isSchool && person.dinnerLocation != nil {
-            let x = Float(index / 2) * 0.6
-            let side: Float = index.isMultiple(of: 2) ? -1 : 1
+            let seat = index % 6
+            let side: Float = seat < 3 ? -1 : 1
             if person.dinnerLocation == .garden {
+                let x = Float(index / 2) * 0.6
                 group.position = SCNVector3(-4.4 + x, 0.5, side * 0.95)
             } else {
-                let diningX = Float((index / 2) % 4) * 0.6 - 0.9
+                let diningX: Float = [-0.65, 0, 0.65][seat % 3]
                 group.position = SCNVector3(diningX, 0.4, -2.1 + side * 0.95)
             }
             group.eulerAngles.y = side < 0 ? 0 : .pi
@@ -1080,7 +1076,22 @@ struct BuildingInteriorBuilder {
                 let room = floor == 1 ? slot : slot - 2
                 let bedX = Float(room * 4 - 4)
                 let positionInBed = bedroomExample(slot).firstIndex(where: { $0.id == person.id }) ?? 0
-                group.position = SCNVector3(bedX + (slot == 0 ? (positionInBed == 0 ? -0.35 : 0.35) : 0), 0.8, -2)
+                let offset: Float = slot == 0 ? (positionInBed == 0 ? -0.47 : 0.47) : 0
+                let pillowX: Float = bedX + offset
+                let pillow = root.childNodes.first { node in
+                    node.name == "pillow" && abs(Float(node.position.x) - pillowX) < 0.01
+                }
+                if let pillow {
+                    // The head is a radius-0.22 sphere at local y=0.9.
+                    // Rotate the figure lengthwise, face up, then place the
+                    // bottom of the scaled head on the actual pillow surface.
+                    group.eulerAngles.x = -.pi / 2
+                    let pillowTop = Float(pillow.position.y) + Float(pillow.boundingBox.max.y)
+                    group.position = SCNVector3(pillowX, pillowTop + 0.22 * scale,
+                        Float(pillow.position.z) + 0.9 * scale)
+                } else {
+                    group.position = SCNVector3(Float(index % 5) * 0.65 - 1.3, 0, 1)
+                }
             } else {
                 // No represented bed (e.g. a visitor or incomplete snapshot).
                 group.position = SCNVector3(Float(index % 5) * 0.65 - 1.3, 0, 1)
@@ -1093,7 +1104,6 @@ struct BuildingInteriorBuilder {
             group.position = SCNVector3(x, 0, min(1.0, Float(index / 8) * 0.25 + 0.5 + step))
             if !isSchool { group.eulerAngles.y = cos(phase) >= 0 ? 0 : .pi }
         }
-        let scale = WorkerFigureAppearance.interiorAdultScale * WorkerFigureAppearance.childScale(for: person)
         group.scale = SCNVector3(scale, scale, scale)
         root.addChildNode(group)
         if person.id == focusedPersonID {
@@ -1145,7 +1155,6 @@ struct BuildingInteriorBuilder {
             eye.geometry?.firstMaterial?.diffuse.contents = Palette.color("#44342f"); group.addChildNode(eye)
         }
         box(group, "smile", 0.1, 0.025, 0.025, 0, 0.84, 0.216, "#ad7065")
-        if showsSleeping(person) { group.eulerAngles.z = .pi / 2 }
         if isSchool && floor == -1 && person.activity == .playing {
             // Cosmetic movement in place: the snapshot says the child is
             // playing here, but does not say which equipment they are using.

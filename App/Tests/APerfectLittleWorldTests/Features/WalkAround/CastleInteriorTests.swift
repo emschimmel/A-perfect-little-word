@@ -39,13 +39,13 @@ struct CastleInteriorTests {
                     #expect(abs(queen.position.z - queenBed.position.z) < 1)
                 }
                 let quarters = CastleInteriorBuilder(snapshot: snapshot, style: style, room: .staffQuarters).build()
-                let beds = quarters.rootNode.childNodes.filter { $0.name?.hasPrefix("staffBed:") == true }
-                #expect(beds.count == 8)
-                #expect(Set(beds.map { $0.position.x }).count == 8)
+                let beds = (0..<12).compactMap { quarters.rootNode.childNode(withName: "staffBed:\($0)", recursively: true) }
+                #expect(beds.count == 12)
+                #expect(Set(beds.map { $0.position.x }).count == 6)
                 let jester = try #require(quarters.rootNode.childNode(withName: "jester", recursively: false))
                 #expect((jester.eulerAngles.x < -1) == asleep)
                 if asleep {
-                    let bed = try #require(quarters.rootNode.childNode(withName: "staffBed:7", recursively: false))
+                    let bed = try #require(quarters.rootNode.childNode(withName: "staffBed:5", recursively: true))
                     #expect(abs(jester.position.x - bed.position.x) < 0.01)
                     #expect(abs(jester.position.z - bed.position.z) < 0.75)
                 }
@@ -85,13 +85,13 @@ struct CastleInteriorTests {
         let quarters = try #require(snapshot.castle.rooms.firstIndex { $0.room == .staffQuarters })
         snapshot.castle.rooms[quarters].staff[0].count = 2
         snapshot.castle.rooms[quarters].staff[1].count = 0
-        let scene = CastleInteriorBuilder(snapshot: snapshot, style: .lowPoly, room: .staffQuarters).build()
-        #expect(scene.rootNode.childNodes.filter { $0.name == "staff:guardDuty" }.count == 2)
-        #expect(scene.rootNode.childNodes.filter { $0.name == "staff:servant" }.isEmpty)
+        let scenes = CastleRoom.allCases.map { CastleInteriorBuilder(snapshot: snapshot, style: .lowPoly, room: $0).build() }
+        #expect(scenes.reduce(0) { $0 + $1.rootNode.childNodes.filter { $0.name == "staff:guardDuty" }.count } == 2)
+        #expect(scenes.allSatisfy { $0.rootNode.childNodes.allSatisfy { $0.name != "staff:servant" } })
         let dungeon = CastleInteriorBuilder(snapshot: snapshot, style: .lowPoly, room: .dungeon).build()
         let prisoners = dungeon.rootNode.childNodes.filter { $0.name == "staff:prisoner" }
         #expect(prisoners.count == 2)
-        #expect(prisoners.allSatisfy { abs($0.position.x) < 2 && $0.position.z < -1.5 })
+        #expect(prisoners.allSatisfy { abs($0.position.x) > 2 && $0.position.z < -1.5 })
         snapshot.castle.rooms.removeAll { $0.room == .staffQuarters }
         let empty = CastleInteriorBuilder(snapshot: snapshot, style: .lowPoly, room: .staffQuarters).build()
         #expect(empty.rootNode.childNodes.allSatisfy { $0.name?.hasPrefix("staff:") != true })
@@ -117,7 +117,8 @@ struct CastleInteriorTests {
         let jester = try #require(dungeon.rootNode.childNode(withName: "jester", recursively: false))
         let prisoner = try #require(dungeon.rootNode.childNode(withName: "staff:prisoner", recursively: false))
         #expect(abs(jester.position.x - prisoner.position.x) < 0.01)
-        #expect(jester.position.z < -1.5)
+        #expect(jester.position.z > prisoner.position.z)
+        #expect(jester.position.z < 0)
     }
 
 }

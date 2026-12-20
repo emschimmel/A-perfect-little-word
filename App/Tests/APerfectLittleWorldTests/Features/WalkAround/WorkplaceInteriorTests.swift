@@ -41,10 +41,10 @@ struct WorkplaceInteriorTests {
         var snapshot = MockWorldSnapshot.make()
         let id = snapshot.buildings[0].id
         let cases: [(BuildingType, String)] = [
-            (.woodGathererOffice, "officeTool:woodGathererOffice"), (.ironGathererOffice, "officeTool:ironGathererOffice"),
-            (.stoneGathererOffice, "officeTool:stoneGathererOffice"), (.huntingOffice, "officeTool:huntingOffice"),
-            (.woodWorker, "chairInProgress"), (.stoneMasonry, "kiln"), (.forge, "anvil"),
-            (.farmPlants, "cropRow"), (.farmAnimals, "barnExterior"), (.chickenCoop, "nest:3")
+            (.woodGathererOffice, "axeHead"), (.ironGathererOffice, "ironOre"),
+            (.stoneGathererOffice, "pickaxeHead"), (.huntingOffice, "bow"),
+            (.woodWorker, "chairSeat"), (.stoneMasonry, "kilnBody"), (.forge, "anvilFace"),
+            (.farmPlants, "cropRow"), (.farmAnimals, "barnExterior"), (.chickenCoop, "nestBase:3")
         ]
         for (type, feature) in cases {
             snapshot.buildings[0].type = type
@@ -56,8 +56,8 @@ struct WorkplaceInteriorTests {
         }
         snapshot.buildings[0].type = .farmAnimals
         let barn = WorkplaceInteriorBuilder(snapshot: snapshot, id: id, barn: true, style: .lowPoly).build()
-        #expect(barn.rootNode.childNode(withName: "stableDivider", recursively: true) != nil)
-        #expect(barn.rootNode.childNode(withName: "feedTrough", recursively: true) != nil)
+        #expect(barn.rootNode.childNode(withName: "stableDividerRail", recursively: true) != nil)
+        #expect(barn.rootNode.childNode(withName: "stableFeedTrough", recursively: true) != nil)
         #expect(barn.rootNode.childNode(withName: "select:barn:outside", recursively: true) != nil)
         let pasture = WorkplaceInteriorBuilder(snapshot: snapshot, id: id, barn: false, style: .lowPoly).build()
         #expect(pasture.rootNode.childNode(withName: "select:barn:inside", recursively: true) != nil)
@@ -74,7 +74,8 @@ struct WorkplaceInteriorTests {
         #expect(snapshot.animals.allSatisfy { !expected.contains("bird:\($0.id)") })
         let night = WorkplaceInteriorBuilder(snapshot: snapshot, id: id, barn: false, style: .lowPoly).build()
         #expect(night.rootNode.childNodes.compactMap(\.name).filter { $0.hasPrefix("bird:") } == expected)
-        #expect(night.rootNode.childNode(withName: "roosterComb", recursively: true) != nil)
+        let roosterFigure = try #require(night.rootNode.childNode(withName: "bird:\(roosterID)", recursively: false))
+        #expect(roosterFigure.childNodes.filter { $0.name == "comb" }.count == 3)
 
         var bird = try #require(snapshot.animals.first)
         bird.id = roosterID; bird.kind = .rooster; bird.position = building.position

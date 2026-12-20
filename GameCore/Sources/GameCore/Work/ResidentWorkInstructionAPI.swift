@@ -195,6 +195,7 @@ extension GameEngine {
             return .failure(.residentNotFound)
         }
         guard !person.isDead else { return .failure(.residentDead) }
+        guard person.pregnancyDueDay == nil else { return .success([]) }
         guard world.houses.contains(where: { $0.id == person.homeID }) else {
             return .failure(.householdNotFound)
         }
@@ -244,6 +245,7 @@ extension GameEngine {
         option: ResidentWorkInstructionOption
     ) -> Result<ResidentWorkInstructionResult, ResidentWorkInstructionError> {
         let currentPerson = world.people.first(where: { $0.id == residentID })
+        guard currentPerson?.pregnancyDueDay == nil else { return .failure(.unsupportedTask) }
         let currentJob = currentPerson?.job
         if currentPerson?.journey?.purpose == .shopping || currentPerson?.journey?.purpose == .eggs {
             let staged = makeResidentWorkStage()

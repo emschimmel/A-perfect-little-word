@@ -225,14 +225,16 @@ struct WorkplaceInteriorBuilder {
                 guard let id = $0.id, id != 0 else { return false }
                 return !outsideIDs.contains(id)
             }
-            let broodyHens = birds.filter { $0.isBroody && !$0.isChick && !$0.isRooster }
+            let nestingHens = birds.filter {
+                ($0.isBroody || $0.isLaying == true) && !$0.isChick && !$0.isRooster
+            }
             let perchingAdults = birds.filter { !$0.isChick && !$0.isBroody }
             var nestIndex = 0, perchIndex = 0, chickIndex = 0, floorIndex = 0
             for bird in birds {
                 let position: SCNVector3
                 let sitting: Bool
                 var trough: CoopTrough?
-                if bird.isBroody && !bird.isChick && !bird.isRooster {
+                if (bird.isBroody || bird.isLaying == true) && !bird.isChick && !bird.isRooster {
                     position = SCNVector3(-4.25 + Float(nestIndex % 4) * 1.65, 0.43 + Float(nestIndex / 4) * 0.32, -3.0)
                     nestIndex += 1
                     sitting = true
@@ -241,7 +243,8 @@ struct WorkplaceInteriorBuilder {
                     // mother when the snapshot identifies her unambiguously.
                     let mothers = coop.animals.filter { !$0.isChick && !$0.isRooster && $0.name == bird.motherName }
                     if mothers.count == 1, let motherID = mothers[0].id,
-                       let motherNest = broodyHens.firstIndex(where: { $0.id == motherID }) {
+                       let motherNest = nestingHens.firstIndex(where: { $0.id == motherID }),
+                       mothers[0].isBroody || (!dark && mothers[0].isLaying == true) {
                         position = SCNVector3(-4.25 + Float(motherNest % 4) * 1.65 + Float(chickIndex % 3 - 1) * 0.36, 0, -2.0 + Float(chickIndex / 3) * 0.38)
                     } else if dark, mothers.count == 1, let motherID = mothers[0].id,
                               let motherPerch = perchingAdults.firstIndex(where: { $0.id == motherID }) {
@@ -257,8 +260,8 @@ struct WorkplaceInteriorBuilder {
                     perchIndex += 1
                     sitting = false
                 } else {
-                    // This is only a cosmetic pose for birds already inside.
-                    // D-510's feeding intervals and transitions are not decided.
+                    // This is only a cosmetic pose; D-510 defines no fixed
+                    // simulation duration for feeding intervals or transitions.
                     if floorIndex % 3 != 2 && floorIndex / 3 < 3 {
                         let troughX: Float = floorIndex.isMultiple(of: 2) ? -2 : 2
                         let slot = (floorIndex / 3) % 3
@@ -734,6 +737,8 @@ struct WorkplaceInteriorBuilder {
         }
     }
     private func chickenCoop(_ root: SCNNode) {
+        WalkStorageChest.add(to: root, name: "select:coopStorage:chest",
+                             position: SCNVector3(-5.35, 0, 2.8), rotation: .pi / 2)
         for i in 0..<100 {
             let x = Float((i * 37) % 114) / 10 - 5.7
             let z = Float((i * 53) % 76) / 10 - 3.8

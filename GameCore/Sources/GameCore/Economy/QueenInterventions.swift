@@ -85,7 +85,7 @@ extension GameEngine {
             guard house.id != home.id else { return false }
             let residents = world.people.filter { !$0.isDead && $0.homeID == house.id }
             let incoming = world.pendingChildMoves.filter { $0.destinationID == house.id }.count
-            return residents.count + incoming < Balance.houseCapacity(level: house.level) &&
+            return world.occupiedHouseSlots(house.id) + incoming < Balance.houseCapacity(level: house.level) &&
                 residents.filter { $0.kind == .child }.count + incoming < Balance.strictChildLimit
         }.sorted { a, b in
             if a.food != b.food { return a.food > b.food }
@@ -109,7 +109,7 @@ extension GameEngine {
         for move in moves {
             guard let i = world.people.firstIndex(where: { $0.id == move.childID && !$0.isDead && $0.kind == .child }),
                   let house = world.houses.first(where: { $0.id == move.destinationID }),
-                  world.people.filter({ !$0.isDead && $0.homeID == house.id }).count < Balance.houseCapacity(level: house.level),
+                  world.occupiedHouseSlots(house.id) < Balance.houseCapacity(level: house.level),
                   world.people.filter({ !$0.isDead && $0.homeID == house.id && $0.kind == .child }).count < Balance.strictChildLimit else { continue }
             world.people[i].homeID = house.id
             world.people[i].adultAbsentSince = nil
@@ -136,7 +136,7 @@ extension GameEngine {
                 let i = tied[Int.random(in: tied.indices, using: &world.rng)]
                 let eligible = world.houses.indices.filter { index in
                     let id = world.houses[index].id
-                    let occupants = world.people.filter { !$0.isDead && $0.homeID == id }.count
+                    let occupants = world.occupiedHouseSlots(id)
                     let kids = world.people.filter { !$0.isDead && $0.homeID == id && $0.kind == .child }.count
                     let incoming = world.pendingChildMoves.filter { $0.destinationID == id }.count
                     return id != homeID && occupants + incoming < Balance.houseCapacity(level: world.houses[index].level) && kids + incoming < Balance.strictChildLimit
@@ -171,6 +171,8 @@ extension GameEngine {
                     }
                     world = staged.world
                     world.people[i].isDead = true
+                    world.people[i].pregnancyDueDay = nil
+                    world.people[i].pregnancyBabySex = nil
                     settleMarketReservationOnDeath(for: world.people[i].id)
                     emit(.queenIntervention, severity: .high, person: world.people[i], details: [EventFact(key: "action", text: "death", number: penalty, entityID: nil)])
                     emit(.villagerDeath, severity: .critical, person: world.people[i], cause: "queen intervention")

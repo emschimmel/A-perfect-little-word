@@ -53,7 +53,12 @@ extension GameEngine {
 
     /// D-596. Stage on a disposable engine copy; the caller commits only after
     /// the replacement order or home route has also been validated.
-    func interruptDivineCraft(residentIndex i: Int, allowIndependentCargo: Bool = false) -> DivineCraftInterruptionSettlement? {
+    func interruptDivineCraft(
+        residentIndex i: Int,
+        allowIndependentCargo: Bool = false,
+        allowHomewardJourney: Bool = false,
+        allowAtHome: Bool = false
+    ) -> DivineCraftInterruptionSettlement? {
         guard world.people.indices.contains(i),
               let job = world.people[i].job,
               let order = job.divineCraft,
@@ -92,16 +97,21 @@ extension GameEngine {
             order.completedUnits.multipliedReportingOverflow(by: duration)
         guard !completedOverflow else { return nil }
         if let journey = person.journey {
-            guard journey.purpose == .workplace,
+            guard journey.purpose == .workplace ||
+                    (allowHomewardJourney && journey.purpose == .home),
                   journey.next >= 1, journey.next < journey.points.count,
                   journey.points[journey.next - 1] == person.position,
                   journey.remainingOnEdge.isFinite, journey.remainingOnEdge >= 0,
                   let duration = world.routeTimes(journey).steps.first, duration.isFinite,
                   duration > 0, journey.remainingOnEdge <= duration else { return nil }
         } else {
-            guard let buildingID = job.buildingID,
-                  let building = world.buildings.first(where: { $0.id == buildingID }),
-                  person.position == building.position else { return nil }
+            if allowAtHome {
+                guard person.position == nil else { return nil }
+            } else {
+                guard let buildingID = job.buildingID,
+                      let building = world.buildings.first(where: { $0.id == buildingID }),
+                      person.position == building.position else { return nil }
+            }
         }
         let partialMinutes = order.minutesRemaining > 0
             ? duration - order.minutesRemaining
@@ -303,6 +313,7 @@ extension GameEngine {
         guard let i = world.people.firstIndex(where: { $0.id == residentID }) else { return .failure(.residentNotFound) }
         let person = world.people[i]
         guard !person.isDead else { return .failure(.residentDead) }
+        guard person.pregnancyDueDay == nil else { return .failure(.ineligible) }
         guard let h = world.houses.firstIndex(where: { $0.id == person.homeID }) else { return .failure(.householdNotFound) }
         let level = skill(person, kind.skill)
         guard level >= 0 else { return .failure(.insufficientSkill) }

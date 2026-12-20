@@ -635,6 +635,7 @@ extension GameEngine {
         guard let i = world.people.firstIndex(where: { $0.id == residentID }) else { return .failure(.residentNotFound) }
         let person = world.people[i]
         guard !person.isDead else { return .failure(.residentDead) }
+        guard person.pregnancyDueDay == nil else { return .failure(.ineligible) }
         guard let h = world.houses.firstIndex(where: { $0.id == person.homeID }) else { return .failure(.householdNotFound) }
         guard divineOrder || (world.minute >= Balance.workStartMinute &&
                               world.minute < Balance.dinnerMinute) else {

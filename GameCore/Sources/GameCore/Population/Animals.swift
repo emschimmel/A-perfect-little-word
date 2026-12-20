@@ -142,7 +142,7 @@ extension GameEngine {
         return id
     }
 
-    private func animalAdvance(position: inout GridPoint, journey: inout World.AnimalJourney?, speed: Double) -> Bool {
+    func animalAdvance(position: inout GridPoint, journey: inout World.AnimalJourney?, speed: Double) -> Bool {
         guard var j = journey else { return false }
         var left = 1.0
         while j.next < j.points.count && left > 0 {

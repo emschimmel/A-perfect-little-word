@@ -65,7 +65,7 @@ struct BuildingInteriorTests {
                         #expect(sign.position.x == board.position.x)
                         #expect(label.string as? String == preferences.text(skill?.rawValue ?? "Leeshoek"))
                     }
-                    #expect(scene.rootNode.childNode(withName: "schoolStyleDoor", recursively: true) != nil)
+                    #expect((scene.rootNode.childNode(withName: "doorPane", recursively: true) != nil) == (floor == 0))
                     #expect((scene.rootNode.childNode(withName: "select:floor:\(floor + 1)", recursively: true) != nil) == (floor < 3))
                     #expect(scene.rootNode.childNode(withName: "select:floor:\(floor - 1)", recursively: true) != nil)
                     #expect(scene.rootNode.childNode(withName: "mapCamera", recursively: false)?.camera?.usesOrthographicProjection == true)
@@ -73,10 +73,10 @@ struct BuildingInteriorTests {
             }
             for floor in 0..<3 {
                 let scene = BuildingInteriorBuilder(snapshot: snapshot, id: 1, isSchool: false, floor: floor, style: style).build()
-                #expect(!scene.rootNode.childNodes.contains { $0.name?.hasPrefix("classroomSign:") == true })
+                #expect(scene.rootNode.childNodes.filter { $0.name?.hasPrefix("classroomSign:") == true }.count == 3)
                 #expect((scene.rootNode.childNode(withName: "select:floor:\(floor + 1)", recursively: true) != nil) == (floor < 2))
-                #expect(scene.rootNode.childNode(withName: "schoolStyleDoor", recursively: true) != nil)
-                #expect((scene.rootNode.childNode(withName: "bath", recursively: true) != nil) == (floor == 1))
+                #expect((scene.rootNode.childNode(withName: "doorPane", recursively: true) != nil) == (floor == 0))
+                #expect((scene.rootNode.childNode(withName: "bathBase", recursively: true) != nil) == (floor == 1))
             }
         }
     }
@@ -91,7 +91,7 @@ struct BuildingInteriorTests {
         let school = BuildingInteriorBuilder(snapshot: snapshot, id: 105, isSchool: true, floor: -1, style: .lowPoly)
         let scene = school.build()
         #expect(!scene.rootNode.childNodes.contains { $0.name?.hasPrefix("classroomSign:") == true })
-        for name in ["swing", "slide", "seesaw", "select:floor:0"] {
+        for name in ["walkYard:swing:105", "walkYard:slide:105", "walkYard:seesaw:105", "select:floor:0"] {
             #expect(scene.rootNode.childNode(withName: name, recursively: true) != nil)
         }
         #expect(scene.rootNode.childNode(withName: "occupant:\(snapshot.workers[child].id):playing", recursively: true) != nil)
@@ -104,7 +104,7 @@ struct BuildingInteriorTests {
         let houseID = snapshot.houses[0].id
         snapshot.houses[0].residentIDs.append(snapshot.workers[child].id)
         let garden = BuildingInteriorBuilder(snapshot: snapshot, id: houseID, isSchool: false, floor: -1, style: .lowPoly)
-        for name in ["barbecue", "gardenTable", "swing", "slide", "sandbox", "select:floor:0"] {
+        for name in ["barbecue", "gardenTable", "walkYard:swing:\(houseID)", "walkYard:slide:\(houseID)", "sandbox", "select:floor:0"] {
             #expect(garden.build().rootNode.childNode(withName: name, recursively: true) != nil)
         }
         #expect(garden.listedPeople.contains { $0.id == snapshot.workers[child].id })
@@ -196,7 +196,7 @@ struct BuildingInteriorTests {
         for capacity in 4...6 {
             snapshot.houses[0].capacity = capacity
             let scene = BuildingInteriorBuilder(snapshot: snapshot, id: id, isSchool: false, floor: 2, style: .lowPoly).build()
-            #expect(scene.rootNode.childNodes.filter { $0.name == "bed" }.count == capacity - 3)
+            #expect(scene.rootNode.childNodes.filter { $0.name == "singleBed" || $0.name == "cribMattress" }.count == capacity - 3)
         }
     }
 }

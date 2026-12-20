@@ -85,6 +85,7 @@ struct QueenNavigationTests {
 
         snapshot.castle.queenPosition = nil
         snapshot.castle.queenTargetBuildingID = snapshot.houses[0].id
+        snapshot.castle.carriagePosition = nil
         view.update(snapshot: snapshot, style: .lowPoly)
         view.setQueenFollow(true, snapshot: snapshot)
         let indoorCamera = try #require(view.pointOfView)

@@ -120,6 +120,10 @@ extension Preferences {
 }
 
 extension Preferences.VisitorSex {
+    /// The saved profile has no separate hair-length setting. Match the
+    /// existing visitor portrait's presentation of the saved sex.
+    var portraitHasLongHair: Bool { self == .female }
+
     func label(_ language: Preferences.Language) -> String {
         switch self {
         case .female: AppLocalization.string("Vrouw", language: language)
@@ -280,7 +284,7 @@ struct WalkVisitorSettings: View {
             FacePortrait(skin: Color(nsColor: appearance.skin),
                          hair: Color(nsColor: Palette.color(preferences.visitorHair.hex)),
                          clothes: Color(nsColor: appearance.clothes),
-                         longHair: preferences.visitorSex == .female, width: 170)
+                         longHair: preferences.visitorSex.portraitHasLongHair, width: 170)
             Text("\(preferences.visitorName) · \(preferences.visitorSex.label(preferences.language))")
                 .font(.caption).foregroundStyle(.secondary)
         }

@@ -14,6 +14,33 @@ games, exact mid-day save and restoration, or save management. These now belong
 to the app/controller and persistence interfaces; see the build plan for
 current verification status.
 
+## Contract v47 (chicken nest visits)
+
+The coop interior can use `CoopAnimalView.isLaying`, independently of
+`isBroody`. Older snapshots leave laying status unknown. Engine and snapshot
+integration are in progress; interactive verification and presentation of
+group movement remain required.
+
+## Contract v46 (partial pregnancy)
+
+The existing pregnancy and reservation fields now carry values, and
+`pregnancyStarted` is a distinct event. Older snapshots can leave these
+fields unknown. Active order cancellation uses existing settlement behavior;
+edge cases and running-app verification remain open.
+
+## Contract v45 (coop food and immigration schedule)
+
+The coop food chest and immigration countdown use engine-projected values.
+Older snapshots may omit them; no arrival time is invented for older data.
+Running-app verification remains open.
+
+## Contract v44 (worker death time)
+
+The workers tab can display the recorded death day and time from the snapshot,
+or unknown when no event is available, and locally hide deceased workers without
+changing the World. The control and seven-language labels still require
+running-window acceptance; no App feature tests have been added.
+
 ## Contract v43 (partial house search items)
 
 The house ID, floor and local position can be shown and clicked in an interior

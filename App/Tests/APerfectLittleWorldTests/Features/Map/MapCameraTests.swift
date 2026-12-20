@@ -124,6 +124,7 @@ struct MapCameraTests {
         #expect(abs(try #require(view.pointOfView).position.z - CGFloat(position.y) + 18) < 0.001)
         snapshot.castle.queenPosition = nil
         snapshot.castle.queenTargetBuildingID = snapshot.houses[0].id
+        snapshot.castle.carriagePosition = nil
         view.update(snapshot: snapshot, style: .lowPoly)
         view.setQueenFollow(true, snapshot: snapshot)
         #expect(abs(try #require(view.pointOfView).position.x - CGFloat(snapshot.houses[0].position.x) - 25) < 0.001)

@@ -47,7 +47,7 @@ enum WalkSchoolBell {
             guard let buildingID else { return nil }
             id = buildingID
         case let .interior(interiorID, floor):
-            guard floor == 0 else { return nil }
+            guard floor == 0 || floor == -1 else { return nil }
             id = interiorID
         }
         guard snapshot.buildings.contains(where: { $0.id == id && $0.type == .school }) else { return nil }
@@ -330,12 +330,12 @@ final class WalkSchoolBellRun {
             let outside = school?.convertPosition(SCNVector3(0.3, 0, 1.2), to: root) ??
                 SCNVector3(bellPoint.x, 0, bellPoint.z + 0.34)
             actorGoal = SCNVector3(outside.x, 0, outside.z)
-        case .interior:
+        case .interior(_, let floor):
             if actorWasCreated {
-                actorStart = SCNVector3(0, 0, 0.7)
+                actorStart = floor == -1 ? SCNVector3(0, 0, -3.3) : SCNVector3(0, 0, 0.7)
                 figure.position = actorStart
             }
-            actorGoal = SCNVector3(bellPoint.x, 0, bellPoint.z - 0.68)
+            actorGoal = SCNVector3(bellPoint.x, 0, bellPoint.z + (floor == -1 ? 0.68 : -0.68))
         }
     }
 

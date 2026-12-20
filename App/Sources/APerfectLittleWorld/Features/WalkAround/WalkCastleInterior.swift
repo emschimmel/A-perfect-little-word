@@ -546,83 +546,6 @@ struct WalkInteriorBounds {
     }
 }
 
-/// Shows real snapshot occupancy without assigning workers to a castle room.
-struct WalkCastleOccupants: View {
-    let snapshot: WorldSnapshot
-    let room: CastleRoom
-    let language: Preferences.Language
-    let selectResident: (ID) -> Void
-
-    private var workersInsideCastle: [WorkerView] {
-        snapshot.workers
-            .filter { $0.insideBuildingID == snapshot.castle.id && $0.position == nil && !$0.isDead }
-            .sorted { $0.id < $1.id }
-    }
-
-    private var queenIsHere: Bool {
-        snapshot.castle.queenPosition == nil &&
-        (snapshot.castle.queenTargetBuildingID == nil ||
-         snapshot.castle.queenTargetBuildingID == snapshot.castle.id) &&
-        snapshot.castle.queenRoom == room
-    }
-
-    private var jesterIsHere: Bool {
-        snapshot.castle.jester?.room == room
-    }
-
-    private func text(_ key: String) -> String {
-        AppLocalization.string(key, language: language)
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(text("Inwoners binnen"))
-                .font(.headline)
-            if workersInsideCastle.isEmpty && !queenIsHere && !jesterIsHere {
-                Text(text("Niemand aanwezig volgens de huidige momentopname."))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            if queenIsHere {
-                Label(snapshot.queen.name + " · " + text("in deze kamer"),
-                      systemImage: "crown.fill")
-                    .font(.caption)
-            }
-            if jesterIsHere {
-                Label(text("Hofnar · in deze kamer"),
-                      systemImage: "theatermasks.fill")
-                    .font(.caption)
-            }
-            if CastleStaffPresentation.groomPlace(snapshot: snapshot) == .room(room) {
-                Label(text("Paardenverzorger · illustratief"),
-                      systemImage: "figure.equestrian.sports")
-                    .font(.caption)
-            }
-            if !workersInsideCastle.isEmpty {
-                Text(text("Kamer onbekend in snapshot"))
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                ForEach(workersInsideCastle) { worker in
-                    Button {
-                        selectResident(worker.id)
-                    } label: {
-                        HStack(spacing: 6) {
-                            Text(worker.name).bold()
-                            Text(worker.activityText).foregroundStyle(.secondary)
-                        }
-                        .font(.caption)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("\(worker.name), \(worker.activityText)")
-                }
-            }
-        }
-        .padding(10)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
-        .frame(maxWidth: 250, alignment: .leading)
-    }
-}
-
 struct WalkCastleInteriorLayer: View {
     let snapshot: WorldSnapshot
     let style: VisualStyle
@@ -696,9 +619,6 @@ struct WalkCastleInteriorLayer: View {
                 } else if place == .courtyard {
                     Text(AppLocalization.string("Binnenhof", language: language)).font(.headline)
                         .padding(10).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
-                } else {
-                    WalkCastleOccupants(snapshot: snapshot, room: room, language: language,
-                                        selectResident: selectResident)
                 }
             }
             .padding(12)

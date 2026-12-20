@@ -128,8 +128,21 @@ final class WalkCarriageRideSceneView: SCNView {
         cameraNode.position = SCNVector3(0, 1.48, 0.08)
         cameraNode.look(at: SCNVector3(0, 1.25, -2))
         rideScene.rootNode.addChildNode(cameraNode)
-        scene = rideScene
-        pointOfView = cameraNode
+        SCNTransaction.begin()
+        SCNTransaction.disableActions = true
+        if let currentScene = scene, let currentCamera = pointOfView {
+            for child in currentScene.rootNode.childNodes where child !== currentCamera {
+                child.removeFromParentNode()
+            }
+            for child in rideScene.rootNode.childNodes where child !== cameraNode {
+                currentScene.rootNode.addChildNode(child)
+            }
+            currentScene.background.contents = rideScene.background.contents
+        } else {
+            scene = rideScene
+            pointOfView = cameraNode
+        }
+        SCNTransaction.commit()
         scene?.isPaused = snapshot.isPaused || snapshot.isGameOver
         self.visitorAppearance = visitorAppearance
         self.visitorLook = visitorLook

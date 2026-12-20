@@ -41,7 +41,8 @@ extension GameEngine {
     func advanceDivineSchoolOrders() {
         let indices = world.people.indices.sorted { world.people[$0].id < world.people[$1].id }
         for i in indices {
-            guard !world.people[i].isDead, let job = world.people[i].job,
+            guard !world.people[i].isDead, world.people[i].pregnancyDueDay == nil,
+                  let job = world.people[i].job,
                   let order = job.divineSchool, !job.finished else { continue }
             guard let school = world.buildings.first(where: {
                 $0.id == job.buildingID && $0.type == .school
@@ -73,7 +74,8 @@ extension GameEngine {
                   world.people[i].journey == nil,
                   world.people[i].position == school.position else { continue }
             func available(_ person: World.Person) -> Bool {
-                guard !person.isDead, let other = person.job, !other.finished,
+                guard !person.isDead, person.pregnancyDueDay == nil,
+                      let other = person.job, !other.finished,
                       other.buildingID == school.id else { return false }
                 return (person.journey == nil && person.position == school.position) ||
                     (person.journey?.purpose == .workplace && person.journey?.points.last == school.position)
@@ -189,7 +191,8 @@ extension GameEngine {
         }
         let teachers = world.people.indices.filter { index in
             let person = world.people[index]
-            guard !person.isDead, let job = person.job, job.kind == .teacher,
+            guard !person.isDead, person.pregnancyDueDay == nil,
+                  let job = person.job, job.kind == .teacher,
                   !job.finished,
                   let school = world.buildings.first(where: { $0.id == job.buildingID && $0.type == .school })
             else { return false }
@@ -209,6 +212,7 @@ extension GameEngine {
                 guard pupilID != teacherID, !recordedPupils.contains(pupilID),
                       let pupilIndex = world.people.firstIndex(where: { $0.id == pupilID }),
                       !world.people[pupilIndex].isDead,
+                      world.people[pupilIndex].pregnancyDueDay == nil,
                       let pupilJob = world.people[pupilIndex].job,
                       pupilJob.kind == .student, !pupilJob.finished,
                       pupilJob.buildingID == school.id,

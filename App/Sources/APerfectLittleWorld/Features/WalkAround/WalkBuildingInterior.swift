@@ -56,7 +56,7 @@ struct WalkBuildingInterior: View {
                           fieldOfView: fieldOfView, inputEnabled: inputEnabled && storage == nil, language: language,
                           audio: preferences.audio,
                           appearance: preferences.walkInteractionAppearance,
-                          storageIsFood: storage?.isFood,
+                          storageIsFood: storage?.opensFridge,
                           craftingPresentationAvailable: craftingAvailable,
                           classroomTitle: { preferences.text($0) }, walk: walk,
                           unavailable: {
@@ -248,6 +248,10 @@ struct WalkBuildingInterior: View {
             guard isHouse, floor == 0, storage == nil,
                   let (_, release) = beginInteraction() else { return }
             storage = WalkHouseStorageSession(isFood: value.hasSuffix("fridge"), release: release)
+        } else if value == "coopStorage:chest" {
+            guard building?.type == .chickenCoop, storage == nil,
+                  let (_, release) = beginInteraction() else { return }
+            storage = WalkHouseStorageSession(isFood: true, isCoop: true, release: release)
         } else if value == "workbench" {
             workbenchSelected = true
             craftingMessage = nil
@@ -491,7 +495,8 @@ final class WalkBuildingSceneView: SCNView {
             }
             addExteriorPortalTargets(to: newScene.rootNode, isHouse: isHouse, isSchool: isSchool,
                                      floor: floor, barn: barn, type: type)
-            guard let camera = newScene.rootNode.childNode(withName: "mapCamera", recursively: false) else { return }
+            guard let newCamera = newScene.rootNode.childNode(withName: "mapCamera", recursively: false) else { return }
+            let camera = pointOfView ?? newCamera
             obstacles = movementObstacles(in: newScene.rootNode)
             if let seat, (seat.node(in: newScene.rootNode) == nil || seat.occupied(in: newScene.rootNode)) {
                 standUp()
@@ -555,13 +560,27 @@ final class WalkBuildingSceneView: SCNView {
                 if let bell,
                    schoolBellRun.rebind(schoolID: buildingID,
                                         context: .interior(buildingID: buildingID, floor: floor),
-                                        root: newScene.rootNode, bell: bell) {
+                                        root: scene?.rootNode ?? newScene.rootNode, bell: bell) {
                 } else {
                     finishSchoolBell()
                 }
             }
-            scene = newScene
-            pointOfView = camera
+            SCNTransaction.begin()
+            SCNTransaction.disableActions = true
+            windowVillage.invalidate()
+            if let currentScene = scene, camera !== newCamera {
+                for child in currentScene.rootNode.childNodes where child !== camera {
+                    child.removeFromParentNode()
+                }
+                for child in newScene.rootNode.childNodes where child !== newCamera {
+                    currentScene.rootNode.addChildNode(child)
+                }
+                currentScene.background.contents = newScene.background.contents
+            } else {
+                scene = newScene
+                pointOfView = camera
+            }
+            SCNTransaction.commit()
             sceneFingerprint = fingerprint
             if firstScene {
                 lastCommandVersion = commandVersion

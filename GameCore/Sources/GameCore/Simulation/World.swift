@@ -81,6 +81,7 @@ public struct World: Codable, Sendable {
         var queenTransferred: Bool? = nil
         var familyTransferFromHomeID: ID? = nil // D-418: prevent immediate transfer loops.
         var pregnancyDueDay: Int? = nil // D-522; absent in older saves.
+        var pregnancyBabySex: Sex? = nil // D-646; absent when not pregnant or in older saves.
         var immigrantSibling: ImmigrantSiblingLink? = nil
         var immigrantLanguage: String? = nil
         var immigrationDay: Int? = nil
@@ -635,7 +636,8 @@ public struct World: Codable, Sendable {
         self.firstMarketBuilt = true
         var birds: [Chicken] = []
         for index in 0...Balance.coopStarterHens {
-            birds.append(Chicken(id: allocateID(), name: name(sex: index == 0 ? .male : .female), kind: index == 0 ? .rooster : .hen))
+            birds.append(Chicken(id: allocateID(), name: name(sex: index == 0 ? .male : .female),
+                                 kind: index == 0 ? .rooster : .hen, birthDay: day, birthMinute: minute))
         }
         self.coops = [Coop(buildingID: coop.id, animals: birds)]
         self.cats = houses.map { house in
@@ -761,7 +763,9 @@ public struct World: Codable, Sendable {
                 let hens = members.filter { $0.kind == .hen }
                 let chicks = members.filter { $0.kind == .chick }
                 let leader: ID?
-                if let rooster = roosters.first {
+                if let saved = group.leaderID, group.animalIDs.contains(saved) {
+                    leader = saved
+                } else if let rooster = roosters.first {
                     leader = rooster.id
                 } else if !hens.isEmpty {
                     let groupKey = UInt64(bitPattern: group.animalIDs.min() ?? coop.buildingID)
@@ -771,7 +775,10 @@ public struct World: Codable, Sendable {
                 }
                 let kind: AnimalKind = bird.kind == .rooster ? .rooster : (bird.kind == .hen ? .hen : .chick)
                 var route: [GridPoint] = [], progress = 0.0, steps: [Double] = []
-                if let from = group.movedFrom, let at = group.movedAtMinute, from != group.position {
+                if group.nestJourney != nil {
+                    let journey = timing(group.nestJourney, speed: 1)
+                    route = journey.route; progress = journey.progress; steps = journey.steps
+                } else if let from = group.movedFrom, let at = group.movedAtMinute, from != group.position {
                     // D-428 display only; D-595 slows the walk of a move made under the current rules.
                     let step = (from.x != group.position.x && from.y != group.position.y ? 2.0.squareRoot() : 1.0) *
                         (group.movedPace ?? Balance.legacyWalkingMinutesPerHouseWidth)
@@ -806,7 +813,7 @@ public struct World: Codable, Sendable {
             person.job?.finished == false && person.position == school.position && person.journey == nil
     }
 
-    func workerView(_ person: Person, weather: Weather) -> WorkerView {
+    func workerView(_ person: Person, weather: Weather, deathTime: ResidentDeathTime? = nil) -> WorkerView {
         let home = houses.first { $0.id == person.homeID }
         let age: Int? = person.kind == .child ? person.skills.map(\.level).max() ?? 0 : nil
         let activity: WorkerActivity
@@ -876,8 +883,10 @@ public struct World: Codable, Sendable {
             isRouteDelayed: isDelayed, highestSkillLevel: highestSkillLevel,
             earnedToday: earnedToday, productionToday: productionToday,
             dinnerLocation: dinnerLocation,
+            isPregnant: !person.isDead && person.pregnancyDueDay != nil,
             conversationLanguage: activeImmigrantLanguage(person.immigrantLanguage,
                                                            arrivalDay: person.immigrationDay),
+            deathTime: person.isDead ? deathTime : nil,
             skillProgressStorage: person.skillProgressViews)
     }
 
@@ -922,9 +931,15 @@ public struct World: Codable, Sendable {
             view.visitorHouseStock = house.visitorStock
             return view
         }.sorted { $0.name == $1.name ? $0.id < $1.id : $0.name < $1.name }
+        var deathTimes: [ID: ResidentDeathTime] = [:]
+        for event in events where event.kind == .villagerDeath {
+            guard let id = event.facts.first(where: { $0.key == "subject" })?.entityID,
+                  deathTimes[id] == nil else { continue }
+            deathTimes[id] = ResidentDeathTime(day: event.day, minuteOfDay: event.minuteOfDay)
+        }
         var workerViews: [WorkerView] = []
         for person in people {
-            workerViews.append(workerView(person, weather: conditions.weather))
+            workerViews.append(workerView(person, weather: conditions.weather, deathTime: deathTimes[person.id]))
         }
         workerViews.sort { $0.name == $1.name ? $0.id < $1.id : $0.name < $1.name }
         let houseViewsWithDailyData: [HouseView] = houseViews.map { house -> HouseView in
@@ -1082,7 +1097,7 @@ public struct World: Codable, Sendable {
                   !WorldCalendar.isNight(minute: minute) else { return nil }
             return scavengerHuntState
         }()
-        return WorldSnapshot(schemaVersion: 43, villageName: villageName, queenGoodMood: queenGoodMood,
+        return WorldSnapshot(schemaVersion: 47, villageName: villageName, queenGoodMood: queenGoodMood,
             immigrationEnabled: immigrationNextArrivalDay != nil, generalRiskLevel: generalRiskLevel ?? 0, day: day,
             dayProgress: Double(minute) / Double(Balance.minutesPerDay), isPaused: false, speed: 1,
             season: seasonView, roads: StarterLayout.sorted(Set(roads)), squareCells: StarterLayout.sorted(Set(squareCells)), workers: workerViews, houses: houseViewsWithDailyData, buildings: buildingViews,
@@ -1123,7 +1138,8 @@ public struct World: Codable, Sendable {
                             isChick: bird.kind == .chick,
                             motherName: coop.animals.first { $0.id == bird.motherID }?.name,
                             isBroody: coop.eggs.contains { $0.broodyHenID == bird.id },
-                            id: bird.id)
+                            id: bird.id,
+                            isLaying: (coop.layingPlans ?? []).contains { $0.henID == bird.id && $0.visitStart != nil })
                     }, eggsUncollected: coop.eggs.count,
                     broodyDaysLeft: coop.eggs.compactMap { $0.hatchDay }.map { max(0, $0 - day) }.min() ?? 0,
                     eggsLaidToday: dailyDataDay == day ? events.filter { event in
@@ -1131,7 +1147,8 @@ public struct World: Codable, Sendable {
                             event.facts.contains { $0.key == "action" && $0.text == "laid" } &&
                             event.facts.contains { $0.key == "building" && $0.entityID == coop.buildingID }
                     }.count : nil,
-                    eggsIncubating: coop.eggs.filter { $0.broodyHenID != nil }.count)
+                    eggsIncubating: coop.eggs.filter { $0.broodyHenID != nil }.count,
+                    foodStock: coop.foodStock ?? 0)
             }, animals: animalViews(), gatherables: gatherables.sorted { $0.id < $1.id }.map { object in
                 let kind: GatherableKind
                 switch object.kind {
@@ -1148,7 +1165,8 @@ public struct World: Codable, Sendable {
             scavengerHuntPendingRewards: scavengerHuntPendingRewards ?? [],
             resourceTotals: ResourceKind.allCases.map { kind in
                 ResourceAmount(resource: kind, amount: resourceTotal(kind))
-            }, newEvents: newEvents, latestEventID: events.last?.id ?? 0, isGameOver: gameOver, savedAt: nil)
+            }, newEvents: newEvents, latestEventID: events.last?.id ?? 0, isGameOver: gameOver, savedAt: nil,
+            immigrationNextArrivalDay: immigrationNextArrivalDay)
     }
 
     private func resourceTotal(_ kind: ResourceKind) -> Int {

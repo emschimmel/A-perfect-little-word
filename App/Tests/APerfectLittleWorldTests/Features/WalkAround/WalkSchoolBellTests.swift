@@ -68,7 +68,7 @@ struct WalkSchoolBellTests {
         }
         #expect(interior(0) == 105)
         #expect(interior(1) == nil)
-        #expect(interior(-1) == nil)
+        #expect(interior(-2) == nil)
         #expect(interior(0, 101) == nil)
         #expect(interior(0, 105, SCNNode()) == nil)
     }

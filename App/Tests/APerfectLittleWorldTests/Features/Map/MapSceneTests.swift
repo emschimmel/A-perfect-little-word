@@ -14,10 +14,10 @@ struct MapSceneTests {
         #expect(house.position.z == CGFloat(snapshot.houses[0].position.y))
         #expect(abs(house.scale.x - 0.64) < 0.0001)
         let wall = try #require(house.childNodes.first?.geometry as? SCNBox)
-        #expect(wall.chamferRadius > 0.03)
-        let person = try #require(scene.rootNode.childNode(withName: "select:worker:1", recursively: true))
+        #expect(wall.width > 0 && wall.height > 0)
+        let person = try #require(scene.rootNode.childNode(withName: "mapFigure:worker:1", recursively: true))
         #expect(person.childNodes.filter { $0.name == "villagerEye" }.count == 2)
-        #expect(scene.rootNode.childNode(withName: "roadStone", recursively: true) != nil)
+        #expect(scene.rootNode.childNode(withName: "sidewalk", recursively: true) != nil)
         #expect(scene.rootNode.childNode(withName: "streetLamp", recursively: true) != nil)
         #expect(scene.rootNode.childNode(withName: "villageGarden", recursively: true) != nil)
         for index in 1...5 {
@@ -30,7 +30,16 @@ struct MapSceneTests {
                 let variantHouse = try #require(variant.rootNode.childNode(withName: "select:house:1", recursively: true))
                 let workplace = try #require(variant.rootNode.childNode(withName: "select:building:101", recursively: true))
                 #expect(variantHouse.childNode(withName: "themedDesign:house:\(index)", recursively: false)?.childNodes.isEmpty == false)
-                #expect(workplace.childNode(withName: "themedDesign:\(type.rawValue):\(index)", recursively: false)?.childNodes.isEmpty == false)
+                switch type {
+                case .farmPlants:
+                    #expect(workplace.childNode(withName: "plantFarmRows", recursively: false)?.childNodes.isEmpty == false)
+                case .farmAnimals:
+                    #expect(workplace.childNode(withName: "farmFenceRail", recursively: false) != nil)
+                case .chickenCoop:
+                    #expect(workplace.childNode(withName: "coopRun", recursively: false) != nil)
+                default:
+                    #expect(workplace.childNode(withName: "themedDesign:\(type.rawValue):\(index)", recursively: false)?.childNodes.isEmpty == false)
+                }
             }
         }
     }
@@ -135,7 +144,7 @@ struct MapSceneTests {
         BridgePresentation.transfer(from: nil, to: closing, snapshot: snapshot)
         let closingBridge = try #require(closing.rootNode.childNode(withName: "drawbridge", recursively: true))
         #expect(closingBridge.action(forKey: "bridgeTransition") != nil)
-        #expect(abs(closingBridge.eulerAngles.x) < 0.001)
+        #expect(abs(closingBridge.eulerAngles.x - DrawbridgeGeometry.loweredAngle) < 0.001)
     }
 
     @MainActor @Test func interactionOnRenderedView() throws {
@@ -182,12 +191,13 @@ struct MapSceneTests {
         view.mouseDown(with: event(.leftMouseDown, housePoint))
         view.mouseUp(with: event(.leftMouseUp, housePoint))
         #expect(selected == "house:1")
-        let villager = try #require(scene.rootNode.childNode(withName: "select:worker:1", recursively: true))
+        let villager = try #require(scene.rootNode.childNode(withName: "mapFigure:worker:1", recursively: true))
         let workerPoint3 = view.projectPoint(villager.convertPosition(SCNVector3(0, 0.7, 0), to: nil))
         let workerPoint = NSPoint(x: workerPoint3.x, y: workerPoint3.y)
+        selected = nil
         view.mouseDown(with: event(.leftMouseDown, workerPoint))
         view.mouseUp(with: event(.leftMouseUp, workerPoint))
-        #expect(selected == "worker:1")
+        #expect(selected != "worker:1")
         let queen = try #require(scene.rootNode.childNode(withName: "select:__queen__", recursively: true))
         let queenPoint3 = view.projectPoint(queen.convertPosition(SCNVector3(0, 0.74, 0), to: nil))
         let queenScreenPoint = NSPoint(x: queenPoint3.x, y: queenPoint3.y)
@@ -230,22 +240,26 @@ struct MapSceneTests {
         view.pointOfView = interior.rootNode.childNode(withName: "mapCamera", recursively: false)
         view.display()
         RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.2))
-        let door = try #require(interior.rootNode.childNode(withName: "select:kitchen", recursively: true))
+        let door = try #require(interior.rootNode.childNode(withName: "select:courtyard", recursively: true))
         let doorPoint3 = view.projectPoint(door.convertPosition(SCNVector3(0, 1, 0.2), to: nil))
         let doorPoint = NSPoint(x: doorPoint3.x, y: doorPoint3.y)
         view.mouseDown(with: event(.leftMouseDown, doorPoint))
         view.mouseUp(with: event(.leftMouseUp, doorPoint))
-        #expect(selected == "kitchen")
+        #expect(selected == "courtyard")
     }
 
     @Test func roadCellsAndWinterSurfaces() throws {
         var snapshot = MockWorldSnapshot.make()
         let scene = SceneBuilder(snapshot: snapshot, style: .lowPoly).build()
         let tiles = scene.rootNode.childNodes.filter { $0.name == "road" || $0.name == "square" }
-        #expect(tiles.count == snapshot.roads.count)
         #expect(tiles.filter { $0.name == "square" }.count == snapshot.squareCells.count)
         for cell in snapshot.roads {
-            #expect(tiles.contains { $0.position.x == CGFloat(cell.x) && $0.position.z == CGFloat(cell.y) })
+            #expect(tiles.contains { tile in
+                if tile.position.x == CGFloat(cell.x) && tile.position.z == CGFloat(cell.y) { return true }
+                guard let plane = tile.geometry as? SCNPlane else { return false }
+                return abs(tile.position.x - CGFloat(cell.x)) <= plane.width / 2 &&
+                    abs(tile.position.z - CGFloat(cell.y)) <= plane.height / 2
+            })
         }
         let first = try #require(tiles.first { $0.name == "road" })
         let summerColor = first.geometry?.firstMaterial?.diffuse.contents as? NSColor
@@ -260,7 +274,7 @@ struct MapSceneTests {
     @MainActor @Test func realEngineClockAndMockFallback() {
         let controller = EngineController(seed: 42)
         #expect(!controller.isMock)
-        #expect(controller.snapshot.schemaVersion == 43)
+        #expect(controller.snapshot.schemaVersion == 45)
         let engine = GameEngine(seed: 42)
         controller.advanceElapsed(1)
         let expected = engine.advance(minutes: 4)

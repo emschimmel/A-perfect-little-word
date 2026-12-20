@@ -20,7 +20,7 @@ extension GameEngine {
         // TODO(design): do not risk the starter family before it has room
         // for a child; apply food risk once expansion is possible.
         let expanded = occupants.contains { $0.kind == .child } ||
-            occupants.count < Balance.houseCapacity(level: house.level)
+            world.occupiedHouseSlots(house.id) < Balance.houseCapacity(level: house.level)
         let risk = expanded ? world.riskEffect(for: house) : 0
         let buildFoodThreshold = Int(ceil(Double(needed) * max(0, 1 - risk * Balance.riskBuildFoodTolerancePerLevel)))
         let needsUpgradeWood = (upgradeShortfall(house)?.wood ?? 0) > 0 &&

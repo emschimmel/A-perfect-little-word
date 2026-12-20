@@ -162,7 +162,8 @@ private final class WalkMarketSceneView: SCNView {
             let firstScene = sceneFingerprint == nil
             let newScene = MarketInteriorBuilder(snapshot: snapshot, id: marketID, style: style).build()
             addBoundary(to: newScene.rootNode)
-            guard let camera = newScene.rootNode.childNode(withName: "mapCamera", recursively: false) else { return }
+            guard let newCamera = newScene.rootNode.childNode(withName: "mapCamera", recursively: false) else { return }
+            let camera = pointOfView ?? newCamera
             obstacles = WalkInteriorBounds.obstacles(in: newScene.rootNode)
             // The queen can occupy the market's initial visitor position, and
             // snapshot updates can add an obstacle at the current position.
@@ -176,8 +177,21 @@ private final class WalkMarketSceneView: SCNView {
             camera.position = position
             camera.eulerAngles = SCNVector3(pitch, yaw, 0)
             camera.camera?.fieldOfView = CGFloat(min(85, max(35, fieldOfView)))
-            scene = newScene
-            pointOfView = camera
+            SCNTransaction.begin()
+            SCNTransaction.disableActions = true
+            if let currentScene = scene, camera !== newCamera {
+                for child in currentScene.rootNode.childNodes where child !== camera {
+                    child.removeFromParentNode()
+                }
+                for child in newScene.rootNode.childNodes where child !== newCamera {
+                    currentScene.rootNode.addChildNode(child)
+                }
+                currentScene.background.contents = newScene.background.contents
+            } else {
+                scene = newScene
+                pointOfView = camera
+            }
+            SCNTransaction.commit()
             sceneFingerprint = fingerprint
             if firstScene {
                 lastCommandVersion = commandVersion

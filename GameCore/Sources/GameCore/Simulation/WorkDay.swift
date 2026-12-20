@@ -65,20 +65,21 @@ extension GameEngine {
         // calibrated margin of the best available builder. At zero, retain ID order.
         // D-427 Q10: the margin is one skill level per effective risk step.
         let bestBuildSkill = world.people.filter {
-            !$0.isDead && $0.kind == .adult && !returningMarketSeller($0) && !returningVisitorOrder($0) && !hasDivineWork($0)
+            !$0.isDead && $0.pregnancyDueDay == nil && $0.kind == .adult && !returningMarketSeller($0) && !returningVisitorOrder($0) && !hasDivineWork($0)
         }
             .map { skill($0, .buildingEfficiency) }.max() ?? 0
         func riskyBuilderRank(_ person: World.Person) -> Int {
             guard let home = world.houses.first(where: { $0.id == person.homeID }) else { return 1 }
             let risk = world.riskEffect(for: home)
             let level = skill(person, .buildingEfficiency)
-            guard risk > 0, !person.isDead, person.kind == .adult,
+            guard risk > 0, !person.isDead, person.pregnancyDueDay == nil, person.kind == .adult,
                   level >= Balance.minimumWorkSkill,
                   Double(bestBuildSkill - level) <= risk * Balance.riskBuildSkillMarginPerLevel else { return 1 }
             return 0
         }
+        // D-678: pregnancy excludes both work and study.
         return world.people.indices.filter {
-            !returningMarketSeller(world.people[$0]) && !returningVisitorOrder(world.people[$0]) &&
+            world.people[$0].pregnancyDueDay == nil && !returningMarketSeller(world.people[$0]) && !returningVisitorOrder(world.people[$0]) &&
                 !hasDivineWork(world.people[$0]) &&
                 world.people[$0].divineSleeping != true
         }.sorted { lhs, rhs in
@@ -223,7 +224,7 @@ extension GameEngine {
                       skill(person, .buildingEfficiency) >= Balance.minimumWorkSkill else { continue }
                 let costs = projectMaterials(level: Balance.starterLevel, skill: skill(person, .buildingEfficiency))
                 let canStartNew = newHouseCanFreeSlot() && world.houses.allSatisfy { house in
-                    world.people.filter { !$0.isDead && $0.homeID == house.id }.count >= Balance.houseCapacity(level: house.level)
+                    world.occupiedHouseSlots(house.id) >= Balance.houseCapacity(level: house.level)
                 } && world.queenWood >= costs.0 && world.queenIron >= costs.1 && world.queenStone >= costs.2
                 let target = home.level + 1
                 let upgrade = houseUpgradeMaterials(level: target, skill: skill(person, .buildingEfficiency))
@@ -259,7 +260,7 @@ extension GameEngine {
                   person.divineSleeping != true, !returningMarketSeller(person), !returningVisitorOrder(person), person.id != priorityBuilderID,
                   !(foodShortage && (skill(person, .hunting) >= Balance.minimumWorkSkill || skill(person, .farming) >= Balance.minimumWorkSkill)),
                   world.buildings.contains(where: { $0.type == .market && $0.unusedDays == 0 }),
-                  !person.isDead, person.kind == .adult,
+                  !person.isDead, person.pregnancyDueDay == nil, person.kind == .adult,
                   let house = world.houses.first(where: { $0.id == person.homeID }),
                   householdHasLearningFood(house),
                   schools.contains(where: { canReachSchool(person, $0) }),
@@ -288,7 +289,7 @@ extension GameEngine {
         // farming before brickmaking; lowest ID breaks the tie.
         let foodCandidates = world.people.filter { person in
             guard !hasDivineWork(person),
-                  person.divineSleeping != true, !returningMarketSeller(person), !returningVisitorOrder(person), person.id != priorityBuilderID, !person.isDead, person.kind == .adult,
+                  person.divineSleeping != true, !returningMarketSeller(person), !returningVisitorOrder(person), person.id != priorityBuilderID, !person.isDead, person.pregnancyDueDay == nil, person.kind == .adult,
                   world.buildings.contains(where: { $0.type == .market && $0.unusedDays == 0 }),
                   let house = world.houses.first(where: { $0.id == person.homeID }),
                   householdHasLearningFood(house),
@@ -303,7 +304,7 @@ extension GameEngine {
         // School orders waiting through breakfast retain their school places.
         // The ordinary scheduler currently assigns the first school only.
         let orderedStudents = world.people.filter { person in
-            !person.isDead && person.job?.kind == .student &&
+            !person.isDead && person.pregnancyDueDay == nil && person.job?.kind == .student &&
                 person.job?.finished == false && person.job?.buildingID == school?.id &&
                 person.job?.divineSchool.map { $0.firstSchoolDay <= world.day } == true
         }.sorted {
@@ -311,14 +312,14 @@ extension GameEngine {
             return $0.id < $1.id
         }.map(\.id)
         let orderedTeacher = world.people.filter { person in
-            !person.isDead && person.job?.kind == .teacher &&
+            !person.isDead && person.pregnancyDueDay == nil && person.job?.kind == .teacher &&
                 person.job?.finished == false && person.job?.buildingID == school?.id &&
                 person.job?.divineSchool.map { $0.firstSchoolDay <= world.day } == true
         }.sorted { $0.id < $1.id }.first?.id
         func chooseTeacher(_ learners: [ID]) -> ID? {
             children.isEmpty && learners.isEmpty && orderedStudents.isEmpty ? nil : world.people.filter { person in
             guard !hasDivineWork(person),
-                  person.divineSleeping != true, !returningMarketSeller(person), !returningVisitorOrder(person), person.id != priorityBuilderID, !person.isDead, person.kind == .adult, !learners.contains(person.id),
+                  person.divineSleeping != true, !returningMarketSeller(person), !returningVisitorOrder(person), person.id != priorityBuilderID, !person.isDead, person.pregnancyDueDay == nil, person.kind == .adult, !learners.contains(person.id),
                   !isFoodWageProfessionProhibited(prohibitions, personID: person.id, kind: .teacher), let school,
                   let house = world.houses.first(where: { $0.id == person.homeID }),
                   let trip = route(house.position, school.position),
@@ -360,7 +361,7 @@ extension GameEngine {
         }
         var classes: [SchoolClass] = []
         let orderedTeachers = world.people.filter {
-            !$0.isDead && $0.job?.kind == .teacher && $0.job?.finished == false &&
+            !$0.isDead && $0.pregnancyDueDay == nil && $0.job?.kind == .teacher && $0.job?.finished == false &&
                 $0.job?.divineSchool.map { $0.firstSchoolDay <= world.day } == true
         }.sorted { $0.id < $1.id }
         for teacher in orderedTeachers {
@@ -378,7 +379,7 @@ extension GameEngine {
         // D-394: fixed school orders reserve their places; other pupils are
         // assigned children first, then adults, in ID order.
         let orderedAll = world.people.filter {
-            !$0.isDead && $0.job?.kind == .student && $0.job?.finished == false &&
+            !$0.isDead && $0.pregnancyDueDay == nil && $0.job?.kind == .student && $0.job?.finished == false &&
                 $0.job?.divineSchool.map { $0.firstSchoolDay <= world.day } == true
         }.sorted {
             if $0.kind != $1.kind { return $0.kind == .child }
@@ -409,7 +410,7 @@ extension GameEngine {
                       !classes.contains(where: { $0.pupils.contains(id) }) && pupilFits(id, candidateSchool)
                   }) {
                 let selected = world.people.filter { person in
-                    guard !person.isDead, person.kind == .adult, !hasDivineWork(person),
+                    guard !person.isDead, person.pregnancyDueDay == nil, person.kind == .adult, !hasDivineWork(person),
                           person.divineSleeping != true, !returningMarketSeller(person),
                           !returningVisitorOrder(person), person.id != priorityBuilderID,
                           !queue.contains(person.id), !classes.contains(where: { $0.teacher == person.id }),
@@ -445,7 +446,7 @@ extension GameEngine {
                 guard marketOfferResource(h) != nil, let market = closestMarket(to: world.houses[h].position) else { continue }
                 let eligible = world.people.filter { person in
                     guard !hasDivineWork(person),
-                          person.divineSleeping != true, !returningMarketSeller(person), !returningVisitorOrder(person), person.id != priorityBuilderID, !person.isDead, person.kind == .adult, person.homeID == world.houses[h].id,
+                          person.divineSleeping != true, !returningMarketSeller(person), !returningVisitorOrder(person), person.id != priorityBuilderID, !person.isDead, person.pregnancyDueDay == nil, person.kind == .adult, person.homeID == world.houses[h].id,
                           !(skill(person, .stoneWorking) >= Balance.brickCraftMinimumSkill &&
                             (upgradeShortfall(world.houses[h])?.bricks ?? 0) > 0 &&
                             world.houses[h].stone >= Balance.craftingInputPerWorker &&

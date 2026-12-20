@@ -4,7 +4,7 @@ import Testing
 
 @Suite struct ContractTests {
     @Test func mockSnapshotHasCurrentSchemaVersion() {
-        #expect(MockWorldSnapshot.make().schemaVersion == 43)
+        #expect(MockWorldSnapshot.make().schemaVersion == 47)
     }
 
     @Test func householdMissingKindsReflectKnownStock() throws {
@@ -86,10 +86,10 @@ import Testing
         #expect(decoded.buildings == snapshot.buildings)
         #expect(decoded.houses == snapshot.houses)
         #expect(decoded.animals == snapshot.animals)
-        #expect(decoded.workers.allSatisfy { $0.isPregnant == nil })
+        #expect(decoded.workers.allSatisfy { $0.isPregnant == false })
         #expect(decoded.houses.allSatisfy {
-            $0.birthConsideration?.reservedSlots == nil &&
-                $0.birthConsideration?.eligibleWomen == nil
+            $0.birthConsideration?.reservedSlots == 0 &&
+                $0.birthConsideration?.eligibleWomen != nil
         })
     }
 
@@ -111,7 +111,10 @@ import Testing
         encoder.outputFormatting = .sortedKeys
         var oldJSON = try #require(JSONSerialization.jsonObject(with: encoder.encode(world)) as? [String: Any])
         var people = try #require(oldJSON["people"] as? [[String: Any]])
-        for i in people.indices { people[i].removeValue(forKey: "pregnancyDueDay") }
+        for i in people.indices {
+            people[i].removeValue(forKey: "pregnancyDueDay")
+            people[i].removeValue(forKey: "pregnancyBabySex")
+        }
         oldJSON["people"] = people
         let oldWorld = try JSONDecoder().decode(World.self, from: JSONSerialization.data(withJSONObject: oldJSON))
         #expect(oldWorld.people.allSatisfy { $0.pregnancyDueDay == nil })
@@ -119,26 +122,26 @@ import Testing
         _ = oldWorld.snapshot()
         #expect(try encoder.encode(oldWorld) == before)
 
-        // Preserve the saved value, but do not claim pregnancy snapshot semantics
-        // while lifecycle and reservation behavior remain incomplete.
+        // The sex is chosen at pregnancy start and survives exact saves.
         world.people[index].pregnancyDueDay = world.day + Balance.pregnancyDays
+        world.people[index].pregnancyBabySex = .female
         let saved = try encoder.encode(world)
         var restored = try JSONDecoder().decode(World.self, from: saved)
         #expect(restored.people[index].pregnancyDueDay == world.people[index].pregnancyDueDay)
         let snapshot = restored.snapshot()
-        #expect(snapshot.schemaVersion == 43)
+        #expect(snapshot.schemaVersion == 47)
         let pregnantHouse = try #require(snapshot.houses.first { $0.id == restored.people[index].homeID })
-        #expect(pregnantHouse.birthConsideration?.reservedSlots == nil)
-        #expect(pregnantHouse.birthConsideration?.eligibleWomen == nil)
-        #expect(snapshot.workers.first { $0.id == restored.people[index].id }?.isPregnant == nil)
+        #expect(pregnantHouse.birthConsideration?.reservedSlots == 1)
+        #expect(pregnantHouse.birthConsideration?.eligibleWomen == 0)
+        #expect(snapshot.workers.first { $0.id == restored.people[index].id }?.isPregnant == true)
         let snapshotData = try encoder.encode(snapshot)
         let snapshotJSON = try #require(JSONSerialization.jsonObject(with: snapshotData) as? [String: Any])
         let encodedWorkers = try #require(snapshotJSON["workers"] as? [[String: Any]])
-        #expect(encodedWorkers.allSatisfy { $0["isPregnant"] == nil })
+        #expect(encodedWorkers.allSatisfy { $0["isPregnant"] != nil })
         let encodedHouses = try #require(snapshotJSON["houses"] as? [[String: Any]])
         #expect(encodedHouses.allSatisfy { house in
             guard let consideration = house["birthConsideration"] as? [String: Any] else { return false }
-            return consideration["reservedSlots"] == nil && consideration["eligibleWomen"] == nil
+            return consideration["reservedSlots"] != nil && consideration["eligibleWomen"] != nil
         })
         let decodedSnapshot = try JSONDecoder().decode(WorldSnapshot.self, from: snapshotData)
         #expect(decodedSnapshot.houses == snapshot.houses)
@@ -147,8 +150,8 @@ import Testing
 
         restored.people[index].isDead = true
         let afterDeath = try #require(restored.snapshot().houses.first { $0.id == restored.people[index].homeID })
-        #expect(afterDeath.birthConsideration?.reservedSlots == nil)
-        #expect(afterDeath.birthConsideration?.eligibleWomen == nil)
+        #expect(afterDeath.birthConsideration?.reservedSlots == 0)
+        #expect(afterDeath.birthConsideration?.eligibleWomen == 0)
     }
 
     @Test func previouslyAcceptedV25SnapshotShapeStillDecodes() throws {

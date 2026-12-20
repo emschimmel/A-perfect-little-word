@@ -96,7 +96,7 @@ extension GameEngine {
     // and ordinary market trades remain the sources of those materials.
     func newHouseMaterialShortfall() -> (wood: Int, iron: Int, stone: Int)? {
         guard housingDemand(), newHouseCanFreeSlot(), world.houses.allSatisfy({ house in
-            world.people.filter { !$0.isDead && $0.homeID == house.id }.count >= Balance.houseCapacity(level: house.level)
+            world.occupiedHouseSlots(house.id) >= Balance.houseCapacity(level: house.level)
         }) else { return nil }
         let best = world.people.filter { !$0.isDead && $0.kind == .adult }.map { skill($0, .buildingEfficiency) }.max() ?? 0
         guard best >= Balance.minimumWorkSkill else { return nil }
@@ -216,7 +216,7 @@ extension GameEngine {
         // acquisition of missing materials. Equal times favor upgrading.
         if world.riskEffect(for: home) > 0,
            world.houses.allSatisfy({ house in
-               world.people.filter { !$0.isDead && $0.homeID == house.id }.count >= Balance.houseCapacity(level: house.level)
+               world.occupiedHouseSlots(house.id) >= Balance.houseCapacity(level: house.level)
            }) {
             let estimates = housingCompletionEstimates(home: home, builder: worker)
             if estimates.newHouse < estimates.upgrade {
@@ -272,7 +272,7 @@ extension GameEngine {
             }
         }
         let full = !world.houses.isEmpty && world.houses.allSatisfy { house in
-            world.people.filter { !$0.isDead && $0.homeID == house.id }.count >= Balance.houseCapacity(level: house.level)
+            world.occupiedHouseSlots(house.id) >= Balance.houseCapacity(level: house.level)
         }
         if full, newHouseCanFreeSlot(), let position = world.newBuildingPosition(), reachable(position) {
             let costs = projectMaterials(level: Balance.starterLevel, skill: level)

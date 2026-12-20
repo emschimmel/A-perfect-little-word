@@ -953,7 +953,7 @@ struct ContentView: View {
             guard section == .map, walk.castleRoom == nil, walk.marketID == nil,
                   walk.buildingID == nil else { return nil }
         case let .interior(buildingID, floor):
-            guard floor == 0, buildingID == schoolID, walk.buildingID == buildingID,
+            guard (floor == 0 || floor == -1), buildingID == schoolID, walk.buildingID == buildingID,
                   walk.castleRoom == nil, walk.marketID == nil else { return nil }
         }
 
@@ -970,7 +970,7 @@ struct ContentView: View {
                 return section == .map && walk.castleRoom == nil && walk.marketID == nil &&
                     walk.buildingID == nil
             case let .interior(buildingID, floor):
-                return floor == 0 && buildingID == schoolID && walk.buildingID == buildingID &&
+                return (floor == 0 || floor == -1) && buildingID == schoolID && walk.buildingID == buildingID &&
                     walk.castleRoom == nil && walk.marketID == nil
             }
         }
@@ -2054,6 +2054,16 @@ struct SettingsSheet: View {
             .disabled(!controller.canEditImmigration)
             Text(preferences.text("Immigration brings a family every 30–45 in-game days."))
                 .font(.caption).foregroundStyle(.secondary)
+            if controller.snapshot.immigrationEnabled,
+               let nextDay = controller.snapshot.immigrationNextArrivalDay,
+               nextDay >= controller.snapshot.day, controller.snapshot.day > 0 {
+                let difference = nextDay - controller.snapshot.day
+                let remainingHours = Int(ceil((1 - min(1, max(0, controller.snapshot.dayProgress))) * 24))
+                let days = difference == 0 ? 0 : difference - (remainingHours == 24 ? 0 : 1)
+                let hours = difference == 0 || remainingHours == 24 ? 0 : remainingHours
+                Text(AppLocalization.format("immigration.nextArrival", language: preferences.language, days, hours))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             QueenStrictnessSlider(controller: controller)
             Text(preferences.text("General risk"))
             RiskSlider(value: controller.snapshot.generalRiskLevel, label: preferences.text("General risk"), enabled: controller.canEditRisk) {

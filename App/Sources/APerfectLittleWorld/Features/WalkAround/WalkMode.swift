@@ -125,7 +125,7 @@ final class WalkModeState: ObservableObject {
     var avatarLook: WalkAvatar.Look {
         let hair = Preferences.VisitorHair(rawValue: defaults.string(forKey: "visitorHair") ?? "") ?? .brown
         let sex = Preferences.VisitorSex(rawValue: defaults.string(forKey: "visitorSex") ?? "") ?? .female
-        return WalkAvatar.Look(hair: Palette.color(hair.hex), longHair: sex == .female)
+        return WalkAvatar.Look(hair: Palette.color(hair.hex), longHair: sex.portraitHasLongHair)
     }
 
     func jump() {
@@ -832,14 +832,23 @@ enum WalkAvatar {
         }
         root.addChildNode(torso)
         root.addChildNode(part(SCNSphere(radius: 0.05), appearance.skin, 0, height - 0.05, 0))
-        root.addChildNode(part(SCNSphere(radius: 0.054), look.hair, 0, height - 0.054, 0.01))
+        // The camera follows from behind (+z). Keep the face visible at the
+        // front and make the portrait's long hair reach down over the back.
+        let cap = part(SCNBox(width: 0.101, height: 0.032, length: 0.096, chamferRadius: 0.015),
+                       look.hair, 0, 0.344, 0.003)
+        cap.name = "walkAvatarHairCap"
+        root.addChildNode(cap)
         if look.longHair {
             for side: CGFloat in [-1, 1] {
-                root.addChildNode(part(SCNBox(width: 0.022, height: 0.105, length: 0.03, chamferRadius: 0.008),
-                                       look.hair, side * 0.042, 0.292, 0.022))
+                let lock = part(SCNBox(width: 0.025, height: 0.13, length: 0.047, chamferRadius: 0.01),
+                                look.hair, side * 0.044, 0.278, 0.018)
+                lock.name = "walkAvatarHairSide"
+                root.addChildNode(lock)
             }
-            root.addChildNode(part(SCNBox(width: 0.075, height: 0.075, length: 0.025, chamferRadius: 0.008),
-                                   look.hair, 0, 0.287, 0.047))
+            let back = part(SCNBox(width: 0.105, height: 0.17, length: 0.028, chamferRadius: 0.012),
+                            look.hair, 0, 0.258, 0.047)
+            back.name = "walkAvatarHairBack"
+            root.addChildNode(back)
         }
         for x in [-0.02, 0.02] as [CGFloat] {
             root.addChildNode(part(SCNSphere(radius: 0.007), NSColor.black, x, height - 0.045, -0.047))

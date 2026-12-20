@@ -23,6 +23,7 @@ Severity is a user-adjustable **per-type presentation preference**.
 | Adulthood | A child becomes an adult | Normal |
 | Adoption | An adoption completes | Normal |
 | Move | A villager changes house or is housed again | Normal |
+| Pregnancy started | A resident starts a pregnancy | Normal |
 | Starvation recovery | A complete meal ends a villager's run of missed meals | Normal |
 | Skill level-up | A skill actually increases, with skill and new level | Normal |
 | Building completed | A new building is completed | Normal |

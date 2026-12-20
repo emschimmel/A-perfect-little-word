@@ -42,6 +42,7 @@ struct VillageTables: View {
     @State private var expandedSkills: Set<ID> = []
     @State private var expandedBirthConsiderations: Set<ID> = []
     @State private var workerSort: WorkerSort?
+    @State private var hideDeceasedWorkers = false
     @State private var coopResult: EngineController.CoopEditResult?
     @State private var addCoopResult: EngineController.AddCoopResult?
     @State private var removeCoopResult: EngineController.RemoveCoopResult?
@@ -145,6 +146,13 @@ struct VillageTables: View {
                                 }
                                 Text("\(preferences.text("Leeftijd")): \(preferences.text(worker.kind.rawValue))")
                                 Text("\(preferences.text("Activiteit")): \(preferences.text(worker.activity.rawValue))")
+                                if worker.isDead {
+                                    if let death = worker.deathTime {
+                                        Text("\(local("Overleden", "Died")): \(preferences.text("Dag")) \(death.day), \(String(format: "%02d:%02d", death.minuteOfDay / 60, death.minuteOfDay % 60))")
+                                    } else {
+                                        Text("\(local("Overleden", "Died")): \(local("dag en tijd onbekend", "day and time unknown"))")
+                                    }
+                                }
                                 if let skill = worker.studyingSkill {
                                     Text("\(detailText("Study target", preferences)): \(preferences.text(skill.rawValue))")
                                 }
@@ -298,9 +306,14 @@ struct VillageTables: View {
 
     private var workerSortControls: some View {
         ViewThatFits(in: .horizontal) {
-            HStack { workplaceSortButton; homeSortButton }
-            VStack(alignment: .leading) { workplaceSortButton; homeSortButton }
+            HStack { workplaceSortButton; homeSortButton; hideDeceasedToggle }
+            VStack(alignment: .leading) { workplaceSortButton; homeSortButton; hideDeceasedToggle }
         }
+    }
+
+    private var hideDeceasedToggle: some View {
+        Toggle(local("Verberg overleden personen", "Hide deceased people"), isOn: $hideDeceasedWorkers)
+            .toggleStyle(.checkbox)
     }
 
     private var workplaceSortButton: some View {
@@ -332,7 +345,8 @@ struct VillageTables: View {
     }
 
     private var sortedWorkers: [WorkerView] {
-        guard let workerSort else { return snapshot.workers }
+        let workers = hideDeceasedWorkers ? snapshot.workers.filter { !$0.isDead } : snapshot.workers
+        guard let workerSort else { return workers }
         let locale = Locale(identifier: preferences.language.rawValue)
         let houses = Dictionary(snapshot.houses.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
         let buildings = Dictionary(snapshot.buildings.map { ($0.id, $0.type) }, uniquingKeysWith: { first, _ in first })
@@ -358,8 +372,8 @@ struct VillageTables: View {
             }
         }
 
-        let keys = Dictionary(snapshot.workers.map { ($0.id, key($0)) }, uniquingKeysWith: { first, _ in first })
-        return snapshot.workers.sorted { left, right in
+        let keys = Dictionary(workers.map { ($0.id, key($0)) }, uniquingKeysWith: { first, _ in first })
+        return workers.sorted { left, right in
             let leftKey = keys[left.id] ?? nil
             let rightKey = keys[right.id] ?? nil
             switch (leftKey, rightKey) {
@@ -625,6 +639,11 @@ struct VillageTables: View {
                                     else { Image(systemName: "person.fill").foregroundStyle(.secondary) }
                                     Text(person?.name ?? (index < house.residentNames.count ? house.residentNames[index] : "—"))
                                         .fixedSize(horizontal: false, vertical: true)
+                                    if person?.isPregnant == true {
+                                        Text(preferences.text("Pregnant"))
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
                                     Spacer(minLength: 4)
                                     if let person, !person.isDead, let followWorker {
                                         Button { followWorker(id) } label: { Image(systemName: "arrow.up.right.square") }
@@ -804,7 +823,7 @@ struct VillageTables: View {
         case .noAdultWoman:
             local("0 volwassen vrouwen", "0 adult women")
         case .allWomenPregnant:
-            local("zwangerschap onbekend", "pregnancy status unknown")
+            local("alle volwassen vrouwen zwanger", "all adult women pregnant")
         case .noSpace:
             local("ruimte \(house.residentIDs.count)/\(house.capacity)",
                   "space \(house.residentIDs.count)/\(house.capacity)")
@@ -830,7 +849,8 @@ struct VillageTables: View {
         case .noAdultWoman:
             local("Er woont geen volwassen vrouw.", "There is no adult woman in this house.")
         case .allWomenPregnant:
-            local("Zwangerschap is niet beschikbaar in deze versie.", "Pregnancy is not implemented in this version.")
+            local("Alle volwassen vrouwen in dit huis zijn zwanger.",
+                  "All adult women in this house are pregnant.")
         case .noSpace:
             local("Geen vrije plek: \(consideration.freeSlots) vrij; een huis moet eerst ruimte hebben.",
                   "No free slot: \(consideration.freeSlots) available; the house needs room first.")

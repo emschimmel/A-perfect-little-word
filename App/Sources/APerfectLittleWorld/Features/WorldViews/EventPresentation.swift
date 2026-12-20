@@ -14,6 +14,7 @@ enum EventPresentation {
         case .buildingCollapse, .constructionAbandoned: "🏚️"
         case .homelessness, .move: "🏠"
         case .birth: "👶"
+        case .pregnancyStarted: "🤰"
         case .adulthood: "🧑"
         case .adoption: "🤝"
         case .skillLevelUp, .jobOrStudyAssignment: "📚"

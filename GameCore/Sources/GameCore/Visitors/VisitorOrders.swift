@@ -83,6 +83,7 @@ extension GameEngine {
         guard let initial = world.people.first(where: { $0.id == residentID }) else {
             return .failure(.residentNotFound)
         }
+
         guard !world.gameOver else { return .failure(.gameOver) }
         guard world.failure == nil else { return .failure(.simulationFailed) }
         guard !initial.isDead else { return .failure(.residentDead) }
@@ -201,6 +202,77 @@ extension GameEngine {
                 returnedNails: returnedNails
             )
             return .success((resultPlan, staged.world))
+        }
+    }
+
+    /// D-679 uses the existing atomic settlement without a scavenger reward.
+    func cancelPregnantResidentOrder(_ residentID: ID) -> Bool {
+        guard let person = world.people.first(where: { $0.id == residentID }),
+              let job = person.job, !job.finished else { return true }
+        let isDivine = job.divineCraft != nil || job.divineGathering != nil ||
+            job.divineFarm != nil || job.divineMarket != nil ||
+            job.divineConstruction != nil || job.divineSchool != nil
+        guard isDivine else { return true }
+        let isReturningHome = person.journey?.purpose == .home
+        let isAlreadyHome = person.homeID != nil && person.position == nil && person.journey == nil
+        if isReturningHome || isAlreadyHome {
+            guard let index = world.people.firstIndex(where: { $0.id == residentID }) else {
+                world.simulationError = "Cannot find an active work order at pregnancy start."
+                return false
+            }
+            let staged = GameEngine(world: world)
+            staged.world = world
+            staged.world.people[index].visitorReturningHome = nil
+            if staged.world.people[index].job?.divineCraft != nil,
+               staged.interruptDivineCraft(
+                   residentIndex: index, allowIndependentCargo: true,
+                   allowHomewardJourney: isReturningHome, allowAtHome: isAlreadyHome
+               ) == nil {
+                world.simulationError = "Cannot safely settle an active craft order at pregnancy start."
+                return false
+            }
+            if staged.world.people[index].job?.divineMarket != nil,
+               staged.world.allMarketOffers.contains(where: { $0.sellerID == residentID }),
+               !staged.stageMarketWorkInterruption(residentID: residentID) {
+                world.simulationError = "Cannot safely settle an active market order at pregnancy start."
+                return false
+            }
+            guard let stagedIndex = staged.world.people.firstIndex(where: { $0.id == residentID }) else {
+                world.simulationError = "Cannot find an active work order at pregnancy start."
+                return false
+            }
+            staged.world.people[stagedIndex].job?.divineCraft = nil
+            staged.world.people[stagedIndex].job?.divineGathering = nil
+            staged.world.people[stagedIndex].job?.divineFarm = nil
+            staged.world.people[stagedIndex].job?.divineMarket = nil
+            staged.world.people[stagedIndex].job?.divineConstruction = nil
+            staged.world.people[stagedIndex].job?.divineSchool = nil
+            staged.world.people[stagedIndex].job?.finished = true
+            staged.world.people[stagedIndex].visitorReturningHome = isReturningHome ? true : nil
+            if isAlreadyHome {
+                guard let home = staged.world.houses.first(where: {
+                    $0.id == staged.world.people[stagedIndex].homeID
+                }) else {
+                    world.simulationError = "Cannot find household for an active work order at pregnancy start."
+                    return false
+                }
+                staged.world.people[stagedIndex].position = home.position
+                staged.arriveHome(stagedIndex, allowErrand: false)
+                guard staged.world.failure == nil else {
+                    world.simulationError = staged.world.failure ?? "Cannot settle goods at pregnancy start."
+                    return false
+                }
+            }
+            world = staged.world
+            return true
+        }
+        switch stagedVisitorHome(residentID: residentID) {
+        case .success(let result):
+            world = result.world
+            return true
+        case .failure:
+            world.simulationError = "Cannot safely cancel an active work order at pregnancy start."
+            return false
         }
     }
 

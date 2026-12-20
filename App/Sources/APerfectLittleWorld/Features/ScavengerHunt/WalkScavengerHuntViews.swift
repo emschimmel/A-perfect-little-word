@@ -293,107 +293,11 @@ enum WalkScavengerItemIcon {
     }
 }
 
-/// Miniatures of the SceneKit search geometries and their colours.
+/// Icons match the saved search-item presentations.
 private struct WalkSearchShapeIcon: View {
     let shape: ScavengerSearchPresentationCatalog
 
     var body: some View {
-        ZStack {
-            switch shape {
-            case .redCone:
-                WalkSearchCone()
-                    .fill(Color(nsColor: Palette.color("#da2946")))
-                    .frame(width: 17, height: 19)
-            case .blueCube:
-                ZStack {
-                    WalkSearchCubeFace(face: 0).fill(Color(nsColor: Palette.color("#5596f0")))
-                    WalkSearchCubeFace(face: 1).fill(Color(nsColor: Palette.color("#286cdd")))
-                    WalkSearchCubeFace(face: 2).fill(Color(nsColor: Palette.color("#174ca7")))
-                }
-                .frame(width: 18, height: 18)
-            case .greenPyramid:
-                WalkSearchTriangle()
-                    .fill(Color(nsColor: Palette.color("#27a45f")))
-                    .frame(width: 19, height: 18)
-                    .overlay {
-                        WalkSearchPyramidFacet().fill(.black.opacity(0.22))
-                            .frame(width: 19, height: 18)
-                    }
-            case .purpleRing:
-                Circle().stroke(Color(nsColor: Palette.color("#a438c4")), lineWidth: 4)
-                    .frame(width: 15, height: 15)
-            case .goldSphere:
-                Circle().fill(Color(nsColor: Palette.color("#edaa12")))
-                    .frame(width: 17, height: 17)
-                    .overlay(alignment: .topLeading) {
-                        Circle().fill(.white.opacity(0.55)).frame(width: 5, height: 5).offset(x: 3, y: 3)
-                    }
-            case .orangeCapsule:
-                Capsule().fill(Color(nsColor: Palette.color("#e56619")))
-                    .frame(width: 12, height: 19)
-            }
-        }
-    }
-}
-
-private struct WalkSearchCone: Shape {
-    func path(in rect: CGRect) -> Path {
-        Path { path in
-            path.move(to: CGPoint(x: rect.midX, y: rect.minY))
-            path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY * 0.82))
-            path.addQuadCurve(to: CGPoint(x: rect.minX, y: rect.maxY * 0.82),
-                              control: CGPoint(x: rect.midX, y: rect.maxY * 1.18))
-            path.closeSubpath()
-        }
-    }
-}
-
-private struct WalkSearchTriangle: Shape {
-    func path(in rect: CGRect) -> Path {
-        Path { path in
-            path.move(to: CGPoint(x: rect.midX, y: rect.minY))
-            path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
-            path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
-            path.closeSubpath()
-        }
-    }
-}
-
-private struct WalkSearchPyramidFacet: Shape {
-    func path(in rect: CGRect) -> Path {
-        Path { path in
-            path.move(to: CGPoint(x: rect.midX, y: rect.minY))
-            path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
-            path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY * 0.86))
-            path.closeSubpath()
-        }
-    }
-}
-
-private struct WalkSearchCubeFace: Shape {
-    let face: Int
-
-    func path(in rect: CGRect) -> Path {
-        let points: [CGPoint]
-        switch face {
-        case 0:
-            points = [CGPoint(x: 0.5, y: 0), CGPoint(x: 1, y: 0.25),
-                      CGPoint(x: 0.5, y: 0.5), CGPoint(x: 0, y: 0.25)]
-        case 1:
-            points = [CGPoint(x: 0, y: 0.25), CGPoint(x: 0.5, y: 0.5),
-                      CGPoint(x: 0.5, y: 1), CGPoint(x: 0, y: 0.75)]
-        default:
-            points = [CGPoint(x: 0.5, y: 0.5), CGPoint(x: 1, y: 0.25),
-                      CGPoint(x: 1, y: 0.75), CGPoint(x: 0.5, y: 1)]
-        }
-        return Path { path in
-            path.move(to: CGPoint(x: rect.minX + points[0].x * rect.width,
-                                  y: rect.minY + points[0].y * rect.height))
-            for point in points.dropFirst() {
-                path.addLine(to: CGPoint(x: rect.minX + point.x * rect.width,
-                                         y: rect.minY + point.y * rect.height))
-            }
-            path.closeSubpath()
-        }
+        Text(shape.icon).font(.system(size: 17))
     }
 }

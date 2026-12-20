@@ -18,7 +18,11 @@ Define what the map represents and which map behaviors are visual vs gameplay.
 - The 3D map and simulation use this layout. The HTML mockup stays unchanged.
   Road-to-road travel takes 0.75 times normal travel time (D-370/D-392).
 - D-545: new games have longer roads and side streets; existing saved villages
-  retain their saved road layout. Road additions must not cover occupied cells.
+  retain their saved road layout except for the widening required by D-671.
+  Road additions must not cover occupied cells.
+- D-671: the carriageway is two standard house-widths wide and sidewalks keep
+  their existing width. Existing saved villages are also widened, moving
+  buildings and other map objects as necessary.
 - D-553: show exactly `ceil(number of houses / 5)` parks. Do not fill every
   available map place with a park; park placement is presentation-only.
 - D-558: retain streetlights for illumination, with one lamp per three

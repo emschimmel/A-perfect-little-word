@@ -2,15 +2,70 @@
 
 ## Progress
 
-- ⬜ D-522 pregnancy: implement saved pregnancy and sex, reserved housing
+- 🟡 Immigration settings (D-674): the snapshot exposes the next planned
+  attempt and the enabled setting shows a localized days/hours countdown with
+  a blocked-site retry explanation. Build and existing schedule tests pass;
+  running-app verification remains open.
+- 🟡 Scavenger-hunt variety (D-673/D-675): 30 models and localized descriptions
+  are supplied to the existing seeded selection, retaining the original saved
+  item keys. The app builds and catalog/translation counts match; recognition,
+  size and interaction need running-app verification.
+- ⬜ Scavenger-hunt hiding places (D-672): accessible locations in all
+  applicable building types, including the castle, remain to be implemented
+  and verified.
+- 🟡 Walk school bell: the map bell's cup, rim and clapper animate together;
+  the schoolyard bell on floor -1 now accepts the same interaction and hunt
+  completion as the ground-floor bell. The app builds and existing bell tests
+  pass; running-app verification of both exterior bells, the teacher reaction
+  and quest reward remains open.
+- ⬜ Road widening (D-671): make the carriageway two house-widths wide without
+  widening sidewalks, including safe migration of existing villages and all
+  affected positions and routes. Implementation and verification remain open.
+- 🟡 Walk-mode performance: spawn placement is now projected when entering Walk
+  rather than at every scene refresh. Interior window views now reuse the
+  unchanged exterior during interior-only refreshes. The app builds and
+  existing interior tests pass; outdoor full-scene rebuilds, performance
+  measurement and live verification remain open.
+- 🟡 Walk interiors flashing to the map-style view: retain the active camera
+  during house, school, workplace, market and carriage scene refreshes; the
+  castle already retains its camera. The app builds; live verification remains
+  open for all affected views.
+- 🟡 Walk school: investigate the carriage appearing inside the school; fix
+  and live verification remain open.
+- 🟡 Walk castle: removed the inaccurate room-occupants overlay; the app builds.
+  Live verification remains open.
+- 🟡 Workers tab: recorded death day/time or unknown and a session toggle to
+  hide deceased residents use contract v44. Focused engine checks and the app
+  build pass; live acceptance and a death-specific SQLite round trip remain open.
+- 🟡 Walk visitor long hair: the figure uses the avatar's saved hair appearance;
+  an isolated app build succeeded. Live comparison, changing appearance while
+  walking and reload verification remain open.
+- 🟡 Sleeping residents: aligned figures and pillows in the shared house scene
+  for map and Walk; geometry and an isolated app build were checked. Live
+  inspection in both views remains open.
+- 🟢 Accepted skill presentation: focused App progress-display tests and
+  GameCore skill, gathering, crafting and work-rule tests passed.
+- 🟡 Coop roof: adjusted the triangular gable to meet the walls and roof; an
+  isolated app build succeeded. Live Walk inspection and the separately reported
+  house-sign geometry remain open.
+
+- 🟡 Coop food chest and lifecycle (D-668–D-670): engine lifecycle, migration,
+  resident and visitor transfers, contract v45 and shared chest presentation
+  are implemented. Focused lifecycle, migration and existing capacity tests
+  pass; a coop-specific SQLite round trip, edge cases and interactive Walk
+  verification remain open.
+
+- 🟡 D-522 pregnancy: implement saved pregnancy and sex, reserved housing
   capacity, birth and work restrictions, permitted errands, the pregnancy
-  event/notification and house display (D-646–D-650/D-657). Existing saves,
-  the data contract, localization and interactive acceptance remain open.
-- ⬜ D-509/D-511 chicken laying: implement scheduled nest visits, group
+  event/notification and house display (D-646–D-650/D-657/D-677–D-684).
+  Existing-save decoding, active-order cancellation, contract/UI integration
+  and interactive acceptance remain open.
+- 🟡 D-509/D-511 chicken laying: implement scheduled nest visits, group
   following and laying-hen leadership, including brooding, manual additions and
-  initial saves and occupied nest boxes (D-651–D-656/D-658/D-659), plus
-  visible egg collection. Persistence, snapshot/scene
-  integration and interactive acceptance remain open.
+  initial saves and occupied nest boxes (D-651–D-656/D-658–D-661/D-676), plus
+  visible egg collection. GameCore implementation is in progress; contract,
+  persistence compatibility, snapshot/scene integration and interactive
+  acceptance remain open.
 
 - 🟡 Specification compliance inventory: the preliminary
   [specification baseline](specification-baseline.md) records three evidenced
@@ -33,8 +88,8 @@ The existing scavenger-hunt source files are grouped in `Features/ScavengerHunt/
 in App and `GameCore/ScavengerHunt/` within their existing targets. Marker creation is shared
 through the presentation catalog rather than embedded in the map builder.
 This is a partial refactor, not the broader deduplication. App tests have
-been moved into a source-aligned target, but their repair is not complete.
-Current production and automated-test totals are 68,013 lines versus the
+been moved into a source-aligned target and the combined suite passes.
+Current production and automated-test totals are 68,031 lines versus the
 65,241-line baseline; restored tests and other uncommitted changes are included,
 so this is not an isolated refactor measurement.
 Preserve behavior and existing validation; do not expand unaccepted feature
@@ -43,8 +98,7 @@ is recorded in [code-structure-baseline.md](code-structure-baseline.md); the
 documentation counts are in [specification-baseline.md](specification-baseline.md).
 The measured [test coverage baseline](test-coverage-baseline.md) distinguishes
 the current full App run and historical Persistence run from a limited
-GameCore selection. Full GameCore coverage remains unmeasured; the latest App
-run has 14 failing tests.
+GameCore selection. Full GameCore coverage remains unmeasured; the latest App run passed 233 tests.
 
 Village-name editing: 🟡 The explicit save button is replaced by the
 visitor-name editor's outside-click/Enter save and Escape cancellation;
@@ -177,14 +231,13 @@ replaced only after the new bundle has been staged and signed.
   later-born/adopted residents, and show the matching house flag. SwiftPM App
   build passes; running-window verification remains.
 
-- ⚠️ D-522 pregnancy implementation is incomplete: partial model and draft v25
-  fields do not yet implement pregnancy, reserved housing, birth or work
-  restrictions. The UI handles `BirthBlocker.allWomenPregnant`, but this
-  does not implement pregnancy. The engine and mock now emit v24, leaving
-  the incomplete v25 pregnancy fields unknown; complete v25-shaped snapshots
-  still decode, while incomplete ones remain invalid. Focused contract
-  round-trip checks pass. Complete and test the engine, contract, mock and UI
-  together before shipping pregnancy; do not put existing saves at risk.
+- 🟡 D-522 pregnancy implementation is in progress: v47 now carries saved
+  pregnancy/sex, reserved slots, due births and pregnancy events; the app has
+  the house badge and event presentation. Work/study restrictions and active
+  order cancellation are implemented, including return-trip delivery (D-684);
+  integrated build and running-app verification remain open.
+  Existing saves have no valid active pregnancies (D-677); verify legacy
+  decoding and the integrated build before running-app acceptance.
 - ⬜ Verify cat and coop actions through the running app and save/reload.
 - 🟡 Queen work-choice fixtures now isolate the intended pre-market scoring;
   their prior failure was triggered by D-502's starter market enabling an adult
@@ -387,10 +440,10 @@ Houses:
   details, including available space, food, queen constraints and conditional
   chance. This is a projection, not the last decision; check both languages
   and changing conditions in the running app.
-- ⚠️ D-522: show pregnancy beside the mother's name. The one-day timing and
-  reservation interactions are decided, but implementation is incomplete:
-  births are still immediate and no complete reservation or pregnancy work
-  restriction exists. Do not display an invented pregnancy in the meantime.
+- 🟡 D-522: the Houses tab now marks a pregnant resident from v47, with an
+  event icon and localized label. Verify the badge with a real pregnancy,
+  localization and the integrated app; engine interaction and acceptance are
+  still in progress.
 - 🟡 the bedrooms need to be decorated in the style of the person sleeping there. There also need to be labels for whos room it is. (Name labels no longer start with “Example”; actual room and bed assignments are not in the snapshot, so a separate note explains the illustrative layout.)
 - 🟡 Child rooms use the snapshot's skill-based age: below 5 shows a crib and baby toys; from 5 shows a bed, desk and older-child toys. Colours and posters follow the child's sex. Room assignments remain illustrative; check both ages and sexes in the running app.
 - 🟡 the behaviour of persons inside the house is well documented with a lot of examples, as shown in the mock. USE IT (Occupants and sleep poses use snapshot activity; room placement is explicitly illustrative. Other documented interactions and visual verification remain.)
@@ -401,6 +454,12 @@ Houses:
 - 🟡 A resident was reported standing inside the kitchen–dining room wall in
   Walk mode. Illustrative idle and dining positions now stay clear of the
   partitions; verify their placement in the running app.
+- 🟡 Dining table seating: add six permanent chairs and assign one distinct
+  seat per diner, independent of current house capacity; running-app
+  verification remains open.
+- 🟡 Walk-mode performance: avoid rebuilding full SceneKit interiors and window
+  maps for routine resident/animal movement; build and running-app performance
+  verification remain open.
 - 🟡 Walk interior windows: house, school and workplace windows and their
   wall openings have been lowered to door-top height. The house garden door
   remains glass and now shows the corresponding garden scene from the current
@@ -459,22 +518,21 @@ chicken coop:
   movement trail with separation. Check moving groups, turns, density and
   flickering in the running app; a trail is available only after movement,
   and separation in dense groups is not guaranteed. Laying-hen priority
-  depends on the still-unimplemented D-509 visit.
+  depends on the D-509 visit implementation in progress.
 - 🟡 Chickens actually inside can peck at an illustrative feed trough, dip
   and lift their heads at the water trough, or make small hops with wing flaps;
   inspect movement, pause and speed in the app. Focused scene tests cover
   indoor presence, broody families and the two trough poses.
-  Successful jumps onto objects remain open. Show them
-  eating inside before sleep and eating and drinking together after waking,
-  before going outside, for half an in-game hour each. Feeding and drinking are
-  presentation-only (D-510); the intervals and transitions remain open.
+  Successful jumps onto objects remain open. Show the decided feeding and
+  drinking phases as presentation-only behaviour, with no fixed simulation
+  duration or timing (D-510/D-676); inspect the transitions in the app.
 - 🟡 The user confirms an egg is visible in a nest box; no collector was seen.
   Recessed coop food and water troughs are ready for inspection. Egg
   collection may change live stock while inspecting movement.
 - 🟡 Broody hens and their chicks now stay inside throughout incubation,
   including after loading an older save. Nest rendering still needs a running
   window check. D-509 laying visits, daytime group following and visible egg
-  collection remain unimplemented.
+  collection are being integrated and need an end-to-end running-window check.
 - 🟡 Popup egg counts and animal list now omit irrelevant worker fields and
   show each identifiable bird's inside/outside location; inspect the popup and
   its day/night scenes before acceptance. Building and egg tables are stacked
@@ -491,8 +549,9 @@ Farms:
 - ⬜ Investigate delayed first farm (after day 30) and first child-enabling
   house upgrade at maximum household risk (day 53); reproduce, identify
   prerequisites and report any balance decision needed. The current seed-42
-  default-settings regression builds a farm within 30 days; this does not
-  establish what happened in the reported game or at maximum risk. In a safe
+  default-settings regression fails: a house collapses and no farm is built
+  within 30 days. This does not establish what happened in the reported game
+  or at maximum risk. In a safe
   day-8 copy of Pickle Vale, the queen has 13 wood, 20 iron and no stone;
   a level-1 farm costs 10 wood, 5 iron and 5 stone at the residents' building
   skill. The missing queen-owned stone blocks payment at that moment, but does
@@ -1052,11 +1111,11 @@ another.
 - [ ] 🟡 App test reorganization: the active SwiftPM test target is being
   consolidated under `App/Tests/APerfectLittleWorldTests/`, with `Application`
   and `Features/<area>` following the source tree. The 16 restored test files
-  are included; their old expectations and failures require investigation.
+  are included and their outdated fixtures and expectations were updated.
   The four original standalone checks are preserved separately under
-  `App/Tests/Manual/` and are not part of the automated target. The latest
-  run has 219 passing and 14 failing tests; both baselines include interim
-  measurements and must be refreshed when repairs are complete.
+  `App/Tests/Manual/` and are not part of the automated target; their current
+  executability remains unverified. The combined automated suite passes
+  233 tests; both baselines include the current measurement.
 - [ ] 🟡 D-662/D-665: change daily hunt to ten quests with at most 60% find
   quests and six potential hiding places selected from the daily 30;
   include house interiors and random floors, limit finds outside the village
@@ -1092,7 +1151,7 @@ another.
   at least three finds, including indoor and outdoor objects. This does not
   establish interior reach or six mutually compatible locations.
 - [ ] 🟡 The historical 136-test App measurement predates inclusion of the
-  16 restored files. The current combined run includes them but fails 14 of
+  16 restored files. The current combined run includes them and passes all
   233 tests; see `test-coverage-baseline.md` for the instrumented measurement.
 - [ ] 🟡 The four previously failing `VisitorOrderTests` used outdated
   expectations: market interruption now retains typed carried property,

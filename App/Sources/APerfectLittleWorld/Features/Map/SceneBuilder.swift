@@ -964,15 +964,16 @@ struct SceneBuilder {
             group.addChildNode(bellTarget)
             let bellShape = SCNCone(topRadius: 0.055, bottomRadius: 0.14, height: 0.19)
             bellShape.firstMaterial?.diffuse.contents = Palette.color("#e9c977")
-            let bell = SCNNode(geometry: bellShape)
+            let bell = SCNNode()
             bell.name = "schoolExteriorBell"
             bell.position = SCNVector3(0.46, 0.92, 0.67)
             bellTarget.addChildNode(bell)
-            cylinder(bellTarget, 0.14, 0.035, 0.46, 0.82, 0.67, Palette.color("#b78736"))
+            bell.addChildNode(SCNNode(geometry: bellShape))
+            cylinder(bell, 0.14, 0.035, 0, -0.10, 0, Palette.color("#b78736"))
             let clapper = SCNNode(geometry: SCNSphere(radius: 0.035))
             clapper.geometry?.firstMaterial?.diffuse.contents = Palette.color("#80583d")
-            clapper.position = SCNVector3(0.46, 0.785, 0.67)
-            bellTarget.addChildNode(clapper)
+            clapper.position = SCNVector3(0, -0.135, 0)
+            bell.addChildNode(clapper)
             box(bellTarget, 0.045, 0.16, 0.05, 0.46, 1.06, 0.60, Palette.color("#80583d"))
             box(bellTarget, 0.19, 0.04, 0.16, 0.46, 1.045, 0.64, Palette.color("#80583d"))
         } else if appearance.roofColorHex != nil {
@@ -1350,20 +1351,36 @@ struct SceneBuilder {
                               height: 1.05, bottom: 0.59, windowWidth: 0.32,
                               windowHeight: 0.26, centersBySide: [[-0.4], [0], [-0.3, 0.3], [0]],
                               windowColor: windowColor, finish: .wood)
+        // SCNPyramid starts at y = 0 (unlike the centred roof boxes), and
+        // narrows in depth as well as width. Use a constant-depth gable whose
+        // upper edges follow the undersides of the two actual roof panels.
+        let roofAngle: CGFloat = 0.62
+        let roofCenterX: CGFloat = 0.3, roofCenterY: CGFloat = 1.25
+        let roofThickness: CGFloat = 0.11, halfWallWidth: CGFloat = 1.18 / 2
+        let roofSlope = tan(roofAngle)
+        let gablePeak = roofCenterY + roofCenterX * roofSlope
+            - roofThickness / (2 * cos(roofAngle)) + 0.005
+        let gableBase = gablePeak - halfWallWidth * roofSlope
+        let gableHeight = gablePeak - gableBase
+        let gablePath = NSBezierPath()
+        gablePath.move(to: NSPoint(x: -halfWallWidth, y: -gableHeight / 2))
+        gablePath.line(to: NSPoint(x: 0, y: gableHeight / 2))
+        gablePath.line(to: NSPoint(x: halfWallWidth, y: -gableHeight / 2))
+        gablePath.close()
         for z: Float in [-0.45, 0.45] {
-            let gable = SCNPyramid(width: 1.18, height: 0.46, length: 0.16)
+            let gable = SCNShape(path: gablePath, extrusionDepth: 0.16)
             gable.firstMaterial?.diffuse.contents = wall
             let wallPiece = SCNNode(geometry: gable)
             wallPiece.name = "coopGableWall"
-            wallPiece.position = SCNVector3(0, 1.28, z)
+            wallPiece.position = SCNVector3(0, gableBase + gableHeight / 2, CGFloat(z))
             group.addChildNode(wallPiece)
         }
         box(group, 1.08, 0.045, 0.96, 0, 0.045, 0, floor)
         if let roofColor {
-            let leftRoof = box(group, 0.82, 0.11, 1.28, -0.3, 1.25, 0, roofColor)
-            leftRoof.eulerAngles.z = 0.62
-            let rightRoof = box(group, 0.82, 0.11, 1.28, 0.3, 1.25, 0, roofColor)
-            rightRoof.eulerAngles.z = -0.62
+            let leftRoof = box(group, 0.82, roofThickness, 1.28, -Float(roofCenterX), Float(roofCenterY), 0, roofColor)
+            leftRoof.eulerAngles.z = roofAngle
+            let rightRoof = box(group, 0.82, roofThickness, 1.28, Float(roofCenterX), Float(roofCenterY), 0, roofColor)
+            rightRoof.eulerAngles.z = -roofAngle
             // The chamfered slopes leave a slit at their meeting edge.
             let ridge = SCNNode(geometry: SCNBox(width: 0.16, height: 0.08, length: 1.28, chamferRadius: 0))
             ridge.geometry?.firstMaterial?.diffuse.contents = roofColor

@@ -77,13 +77,13 @@ Standalone App checks are counted separately.
 | Package / area | Source lines | Automated test lines | Standalone check lines |
 |---|---:|---:|---:|
 | App / Application | 4,637 | 945 | 27 |
-| App / Features/Map | 5,209 | 1,544 | 107 |
+| App / Features/Map | 5,209 | 1,561 | 107 |
 | App / Features/ScavengerHunt | 463 | 0 | 0 |
 | App / Features/Telephone | 276 | 440 | 85 |
-| App / Features/WalkAround | 12,179 | 3,546 | 283 |
+| App / Features/WalkAround | 12,179 | 3,547 | 283 |
 | App / Features/WorldViews | 2,975 | 236 | 0 |
 | App / other Features | 6 | 0 | 0 |
-| **App total** | **25,745** | **6,711** | **502** |
+| **App total** | **25,745** | **6,729** | **502** |
 | GameCore / Buildings | 909 | 1,314 | 0 |
 | GameCore / Economy | 2,847 | 3,785 | 0 |
 | GameCore / Farms | 823 | 377 | 0 |
@@ -94,14 +94,14 @@ Standalone App checks are counted separately.
 | GameCore / Work | 6,491 | 916 | 0 |
 | **GameCore total** | **21,133** | **13,000** | **0** |
 | **Persistence total** | **860** | **564** | **0** |
-| **All packages** | **47,738** | **20,275** | **502** |
+| **All packages** | **47,738** | **20,293** | **502** |
 
-Production plus automated tests total **68,013**, an increase of 2,772
+Production plus automated tests total **68,031**, an increase of 2,790
 against the original 65,241-line benchmark. This includes the 16 restored
 App test files newly included in the test target, other uncommitted work and
 new features; it is not an isolated measure of deduplication. Including the
-standalone checks gives **68,515** lines. The automated App suite currently
-has failing tests; the standalone checks were not run.
+standalone checks gives **68,533** lines. The automated App suite passed;
+the standalone checks were not run.
 
 Count `App/Tests/Manual` separately; those files are not in the SwiftPM test
 target.

@@ -47,10 +47,15 @@ Define birth, aging, adulthood, death, and adoption.
   separate money minimum or birth charge (D-34/D-327/D-328).
 - Determine the baby's sex with saved seeded randomness at the start of
   pregnancy, not at birth (D-646). D-522 implementation remains incomplete.
+- No valid existing save contains an active pregnancy; apply these rules to
+  pregnancies started after implementation, with no legacy sex inference or
+  pregnancy migration (D-677).
 - Count slots reserved for unborn babies as occupied when planning house
   construction and upgrades (D-647).
-- Pregnant residents may perform existing household errands, although they
-  cannot work during pregnancy (D-522/D-648).
+- Pregnancy prevents work and studying. Existing household errands remain
+  permitted, and any active divine work order is cancelled when pregnancy
+  starts, with carried goods handled through existing cancellation and
+  settlement rules (D-522/D-648/D-678/D-679).
 - Record pregnancy start in local event history and show a side notification
   according to the existing notification settings; its default severity is
   normal, like a birth (D-649/D-650/D-657).

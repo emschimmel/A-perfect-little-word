@@ -2,7 +2,7 @@
 //  MockWorldSnapshot.swift
 //  GameCore
 //
-// Mock snapshot for contract schemaVersion 43; illustrative village data.
+// Mock snapshot for contract schemaVersion 47; illustrative village data.
 //
 
 import Foundation
@@ -19,7 +19,7 @@ public enum MockWorldSnapshot {
                        homeID: home, homeName: homeName, workplaceID: atSchool ? 105 : nil, workplaceName: nil,
                        studyingSkill: study, earnedYesterday: nil, position: nil, destination: nil, route: [],
                        insideBuildingID: atSchool ? 105 : home, knownObjectCount: 0, hasUmbrella: false, isTanned: false,
-                       routeProgress: 0, routeStepMinutes: [], isRouteDelayed: false,
+                       routeProgress: 0, routeStepMinutes: [], isRouteDelayed: false, isPregnant: false,
                        skillProgressStorage: SkillProgressView.legacyViews(skills).map {
                            SkillProgressView(skill: $0.skill, level: $0.level,
                                              currentXP: $0.nextLevelXP == nil ? 0 : 2.5,
@@ -46,7 +46,8 @@ public enum MockWorldSnapshot {
                       catNames: ["Mimi"], catCount: 1, occupiedDays: 0, emptyDays: nil,
                       collectedToday: [ResourceAmount(resource: .wood, amount: 10)],
                       birthConsideration: BirthConsideration(freeSlots: 0, adultWomen: 1, hasAdultMale: true, children: 0, foodAvailable: 30, foodRequired: 25, riskEffect: 0,
-                          scenarios: [BirthConsiderationScenario(strictness: .friendly, blockers: [.noSpace], chance: nil)]),
+                          scenarios: [BirthConsiderationScenario(strictness: .friendly, blockers: [.noSpace], chance: nil)],
+                          reservedSlots: 0, eligibleWomen: 1),
                       missingVisitorItemKinds: VisitorItemKind.allCases.filter { $0 != .wood && $0 != .food },
                       visitorHouseStock: VisitorHouseStock(amounts: [.init(kind: .food, quantity: 30), .init(kind: .wood, quantity: 20)], unidentifiedGoods: 0)),
             HouseView(id: 2, name: "Huis Berk", level: 1, capacity: 2, residentIDs: [3, 4],
@@ -55,7 +56,8 @@ public enum MockWorldSnapshot {
                       taxPerDay: 0, isStarving: false, riskLevel: 0, effectiveRisk: 0, position: StarterLayout.houses[1], appearance: wall,
                       catNames: [], catCount: 0, occupiedDays: 0, emptyDays: nil, collectedToday: [],
                       birthConsideration: BirthConsideration(freeSlots: 0, adultWomen: 0, hasAdultMale: true, children: 1, foodAvailable: 30, foodRequired: 20, riskEffect: 0,
-                          scenarios: [BirthConsiderationScenario(strictness: .friendly, blockers: [.noAdultWoman, .noSpace], chance: nil)]),
+                          scenarios: [BirthConsiderationScenario(strictness: .friendly, blockers: [.noAdultWoman, .noSpace], chance: nil)],
+                          reservedSlots: 0, eligibleWomen: 0),
                       missingVisitorItemKinds: VisitorItemKind.allCases.filter { $0 != .wood && $0 != .food },
                       visitorHouseStock: VisitorHouseStock(amounts: [.init(kind: .food, quantity: 30), .init(kind: .wood, quantity: 10)], unidentifiedGoods: 0)),
         ]
@@ -100,7 +102,7 @@ public enum MockWorldSnapshot {
             appearance: wall, carriagePosition: StarterLayout.main)
 
         return WorldSnapshot(
-            schemaVersion: 43, villageName: "Wobbleton", queenGoodMood: true, immigrationEnabled: false,
+            schemaVersion: 47, villageName: "Wobbleton", queenGoodMood: true, immigrationEnabled: false,
             generalRiskLevel: 0, day: 1, dayProgress: 10.0 / 24, isPaused: false, speed: 1,
             season: SeasonView(season: .summer, dayInSeason: 1, weather: .sunny, temperatureCelsius: 20,
                                slipChance: 0, hasSnowCover: false, isPondFrozen: false, hasFallenLeaves: false,
@@ -113,12 +115,12 @@ public enum MockWorldSnapshot {
             markets: [],
             school: SchoolView(buildingID: 105, teacherIDs: [2], pupilIDs: [4], isInSession: true, playgroundIDs: []),
             coops: [CoopView(id: 301, buildingID: 301, animals: [
-                CoopAnimalView(name: "Karel", isRooster: true, isChick: false, motherName: nil, isBroody: false, id: 302),
-                CoopAnimalView(name: "Tok", isRooster: false, isChick: false, motherName: nil, isBroody: false, id: 303),
-                CoopAnimalView(name: "Piep", isRooster: false, isChick: false, motherName: nil, isBroody: false, id: 304),
-                CoopAnimalView(name: "Veer", isRooster: false, isChick: false, motherName: nil, isBroody: false, id: 305),
-                CoopAnimalView(name: "Kip", isRooster: false, isChick: false, motherName: nil, isBroody: false, id: 306),
-            ], eggsUncollected: 0, broodyDaysLeft: 0, eggsLaidToday: 0, eggsIncubating: 0)],
+                CoopAnimalView(name: "Karel", isRooster: true, isChick: false, motherName: nil, isBroody: false, id: 302, isLaying: false),
+                CoopAnimalView(name: "Tok", isRooster: false, isChick: false, motherName: nil, isBroody: false, id: 303, isLaying: false),
+                CoopAnimalView(name: "Piep", isRooster: false, isChick: false, motherName: nil, isBroody: false, id: 304, isLaying: false),
+                CoopAnimalView(name: "Veer", isRooster: false, isChick: false, motherName: nil, isBroody: false, id: 305, isLaying: false),
+                CoopAnimalView(name: "Kip", isRooster: false, isChick: false, motherName: nil, isBroody: false, id: 306, isLaying: false),
+            ], eggsUncollected: 0, broodyDaysLeft: 0, eggsLaidToday: 0, eggsIncubating: 0, foodStock: 0)],
             animals: [
                 AnimalView(id: 401, name: "Mimi", kind: .cat, position: GridPoint(x: 1, y: 1),
                            route: [], routeProgress: 0, routeStepMinutes: [], homeID: 1),
