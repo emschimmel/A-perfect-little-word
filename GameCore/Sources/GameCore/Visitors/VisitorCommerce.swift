@@ -188,7 +188,7 @@ extension GameEngine {
         }
         let (price, priceOverflow) = offer.price.multipliedReportingOverflow(by: purchasedPoints)
         // One ID for the item and one for the trade event; reject instead of wrapping.
-        guard world.nextID > 0, world.nextID <= ID.max - 2,
+        guard visitorIDRangeAvailable(nextID: world.nextID, count: 2),
               !priceOverflow, !offer.sold.addingReportingOverflow(purchasedPoints).overflow,
               !offer.proceeds.addingReportingOverflow(price).overflow,
               world.people[seller].earnedToday.map({ $0 >= 0 && !$0.addingReportingOverflow(price).overflow }) ?? true

@@ -47,7 +47,7 @@ extension GameEngine {
     /// During school hours an assigned counterpart who is still travelling is
     /// retained; without one, D-603 uses the ordinary staged fallback.
     func advanceDivineSchoolOrders() {
-        let indices = world.people.indices.sorted { world.people[$0].id < world.people[$1].id }
+        let indices = sortedDivineWorkResidentIndices(world)
         for i in indices {
             guard !world.people[i].isDead, world.people[i].pregnancyDueDay == nil,
                   let job = world.people[i].job,
@@ -60,20 +60,7 @@ extension GameEngine {
             }
             if var journey = world.people[i].journey {
                 guard journey.purpose == .workplace, !delayedBySlip(world.people[i]) else { continue }
-                var time = 1.0
-                while journey.next < journey.points.count && time > 0 {
-                    if journey.remainingOnEdge == 0 {
-                        journey.remainingOnEdge = world.journeyStepMinutes(journey, at: journey.next - 1)
-                    }
-                    let step = min(time, journey.remainingOnEdge)
-                    time -= step
-                    journey.remainingOnEdge -= step
-                    if journey.remainingOnEdge < 1e-10 {
-                        journey.remainingOnEdge = 0
-                        world.people[i].position = journey.points[journey.next]
-                        journey.next += 1
-                    }
-                }
+                advanceDivineWorkJourney(i, journey: &journey)
                 world.people[i].journey = journey.next >= journey.points.count ? nil : journey
             }
             guard world.day >= order.firstSchoolDay,

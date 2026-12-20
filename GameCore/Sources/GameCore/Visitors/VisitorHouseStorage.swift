@@ -69,8 +69,8 @@ extension GameEngine {
         guard world.failure == nil else { return .failure(.simulationFailed) }
         guard let stock = world.houses[h].visitorStock else { return .failure(.invalidOffer) }
         guard quantity <= stock.quantity(of: kind) else { return .failure(.invalidQuantity) }
-        guard world.nextID > 0, let count = ID(exactly: quantity),
-              world.nextID <= ID.max - count,
+        guard let count = ID(exactly: quantity),
+              visitorIDRangeAvailable(nextID: world.nextID, count: count),
               !inventory.count.addingReportingOverflow(quantity).overflow else {
             return .failure(.arithmeticOverflow)
         }

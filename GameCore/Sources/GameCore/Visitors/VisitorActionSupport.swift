@@ -7,6 +7,10 @@ func validVisitorItemSelection(_ itemIDs: [ID]) -> Bool {
     !itemIDs.isEmpty && Set(itemIDs).count == itemIDs.count
 }
 
+func visitorIDRangeAvailable(nextID: ID, count: ID) -> Bool {
+    nextID > 0 && nextID <= ID.max - count
+}
+
 func visitorGatheringExistingWorldIDs(_ world: World) -> [ID] {
     var ids = [world.main.id]
     ids += world.people.map(\.id) + world.houses.map(\.id) + world.buildings.map(\.id)

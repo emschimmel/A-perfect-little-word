@@ -11,6 +11,11 @@
     different game-over/error precedence and atomic rollback. Twenty-three
     focused visitor tests pass after extraction. Other visitor selection
     flows remain unchanged.
+  - 🟡 Accepted gathering, market purchase and house withdrawal share their
+    identical available-ID-range check; item construction, event allocation,
+    overflow errors and mutation order remain local. Pre-extraction tests
+    cover the one-ID and two-ID boundary and withdrawal error precedence;
+    36 focused visitor, fruit and scavenger tests pass after extraction.
   - ✅ Resident gathering instructions now reuse the existing identical plan
     application helper. Gathering and crafting share resident, pregnancy and
     household validation; a pre-extraction characterization fixes failure
@@ -22,7 +27,13 @@
     work-start and late-arrival state update is now shared within that flow;
     five focused tests pass after extraction, but its separate arrival branch
     remains without dedicated boundary coverage.
-    Other divine flows and their domain-specific behavior remain unchanged.
+    The accepted school-order travel now also uses that ordering and journey
+    step; pre-extraction tests cover multi-edge progress, blocked travel,
+    returning home and JSON reload. Seven focused school and divine tests pass.
+    School attendance and settlement remain local; other divine flows remain
+    unchanged. The broader WorkDay suite
+    has six failing tests (12 issues); the same failures reproduce with the
+    original school travel loop.
   - 🟡 Persistence timestamp, paths and selected row accessors are now wired
     to the existing extracted helpers; migration separation already existed
     in the working tree. Legacy saves and game-over backups share summary
@@ -125,9 +136,11 @@
   after the workbench changes. Subtype save/reload and interactive verification
   remain open; known full GameCore failures are not established as regressions
   from this change.
-- ✅ Work-day regression checks: three outdated test assumptions were updated
+- ⚠️ Work-day regression checks: three outdated test assumptions were updated
   for D-632 XP, valid legacy school progress and seeded job choice. All 13
-  `WorkDayTests` pass. The separate 100-day farm soak also completes for all
+  `WorkDayTests` passed previously; the current run has six failing tests
+  with 12 issues, also reproducible before the school travel extraction.
+  The separate 100-day farm soak also completed previously for all
   four seeds after the work-minute stack reduction; all four runs ended with
   no farms, so this is not sustained-farm-production coverage.
 - ✅ Risk regression: the existing low-food birth check now expects pregnancy

@@ -91,9 +91,9 @@ extension GameEngine {
         let (total, totalOverflow) = Balance.visitorGatheringYield.addingReportingOverflow(bonus)
         let fruitKind = expectedKind == .tree ? world.gatherables[matches[0]].fruitTree?.foodKind : nil
         let (allocated, allocatedOverflow) = total.addingReportingOverflow(fruitKind == nil ? 0 : 1)
-        guard !bonusOverflow, !totalOverflow, !allocatedOverflow, world.nextID > 0,
+        guard !bonusOverflow, !totalOverflow, !allocatedOverflow,
               let count = ID(exactly: allocated),
-              world.nextID <= ID.max - count else { return .failure(.idExhausted) }
+              visitorIDRangeAvailable(nextID: world.nextID, count: count) else { return .failure(.idExhausted) }
         guard validVisitorItemIDs(inventory, nextID: world.nextID) else {
             return .failure(.invalidInventory)
         }

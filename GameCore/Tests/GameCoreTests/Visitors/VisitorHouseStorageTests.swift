@@ -44,6 +44,24 @@ struct VisitorHouseStorageTests {
         #expect(try encoder.encode(engine.world) == before)
     }
 
+    @Test func houseWithdrawalIDLimitAndValidationOrderAreStable() throws {
+        let engine = GameEngine(world: World(seed: 42))
+        let houseID = engine.world.houses[0].id
+        engine.world.houses[0].wood = 2
+        engine.world.visitorInventory = []
+        engine.world.nextID = ID.max
+        let before = try encodedWorld(engine.world)
+        #expect(failure(engine.visitorTakeHouseStock(houseID: houseID, kind: .wood, quantity: 3)) == .invalidQuantity)
+        #expect(failure(engine.visitorTakeHouseStock(houseID: houseID, kind: .wood, quantity: 1)) == .arithmeticOverflow)
+        #expect(try encodedWorld(engine.world) == before)
+
+        engine.world.nextID = ID.max - 1
+        try engine.visitorTakeHouseStock(houseID: houseID, kind: .wood, quantity: 1).get()
+        #expect(engine.world.nextID == ID.max)
+        #expect(engine.visitorInventory?.map(\.id) == [ID.max - 1])
+        #expect(engine.world.houses[0].wood == 1)
+    }
+
     @Test func unidentifiedGoodsRemainUnidentified() throws {
         var world = World(seed: 42)
         world.houses[0].goods = 3

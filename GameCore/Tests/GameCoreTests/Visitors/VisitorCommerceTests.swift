@@ -139,6 +139,24 @@ private extension JSONEncoder {
         #expect(try JSONEncoder.visitorSorted.encode(engine.world) == invalid)
     }
 
+    @Test func marketPurchaseReservesItemAndEventIDsAtLimit() throws {
+        let engine = GameEngine(world: try marketWorld())
+        let market = try #require(engine.world.marketDays?.first?.buildingID)
+        let seller = engine.world.people[0].id
+        engine.world.nextID = ID.max - 1
+        let before = try encodedWorld(engine.world)
+        #expect(engine.visitorBuy(marketID: market, stall: 0, sellerID: seller,
+                                  expectedItem: .wood, expectedPrice: 11) == .failure(.arithmeticOverflow))
+        #expect(try encodedWorld(engine.world) == before)
+
+        engine.world.nextID = ID.max - 2
+        let item = try engine.visitorBuy(marketID: market, stall: 0, sellerID: seller,
+                                         expectedItem: .wood, expectedPrice: 11).get()
+        #expect(item.id == ID.max - 2)
+        #expect(engine.world.events.last?.id == ID.max - 1)
+        #expect(engine.world.nextID == ID.max)
+    }
+
     @Test(arguments: VisitorItemKind.allCases.filter { $0 != .wool })
     func purchasesAndGiftsEveryNamedKind(kind: VisitorItemKind) throws {
         var world = try marketWorld()
