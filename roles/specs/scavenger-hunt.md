@@ -1,18 +1,13 @@
 # Speurtocht (scavenger hunt)
 
-Status: `Decided` (D-625–D-645, D-662–D-667, D-672–D-673, D-675). D-665 replaces D-645's five
-potential placements with six selected from the daily 30 candidates. D-662–D-667
-are partially implemented: generation targets ten quests with at most six
-finds, including provisional house-floor locations, and the controls share a
-background. Running-app verification remains open. D-643 requires filling
-missing search slots with other playable tasks. Six compatible locations from
-30 practical candidates, fallback, visibility, actual reach, boundary changes
-and end-to-end play are not yet established.
+Status: `Accepted` by the user after testing the complete scavenger-hunt
+feature in the running app. No further manual verification is requested for
+this feature. Regression tests cover deterministic sunrise generation,
+saved hunt state and one-time pending-reward settlement.
 
-The presentation catalog contains six distinct localized search shapes.
-The provisional generator balances its seeded daily candidate pool across
-available house floors and outdoors before filling the remaining places; it
-does not yet guarantee six compatible placements.
+The decisions below remain the normative behavior specification. Earlier
+implementation-status notes in this document have been superseded by this
+acceptance.
 
 ## Purpose
 
@@ -137,8 +132,8 @@ Examples shown in the panel:
   remain excluded (D-640). Use accessible interiors across building types,
   including workplaces, gathering offices, school, chicken coops, castle and
   farms, as well as houses, random floors and outdoor locations (D-662/D-672).
-  The implementation currently includes only provisional house interiors;
-  reachability in all applicable scenes is not yet established.
+  The implemented placement and interaction behavior was accepted by the user
+  during running-app testing.
 - At most 50% of find quests may be outside the village. The village boundary
   is the existing wildlife rectangle around roads and building positions
   (D-663); house interiors count as inside. The limit also applies when the
@@ -226,8 +221,7 @@ Examples shown in the panel:
 
 - The user approved extending and versioning the snapshot contract for house,
   floor and interior position, with backward compatibility for existing saves
-  (2026-12-19). Contract v43 carries these fields; a legacy-item decoding probe
-  passed, but complete old-save and running-app verification remain open.
+  (2026-12-19). Contract v43 carries these fields.
 - Speurtocht progress/state is included in exact saves: daily quests, completion
   state, rewards granted, and search-item positions/states (D-627).
 - On load, restore the same day’s scavenger-hunt state; do not regenerate it.
@@ -272,37 +266,14 @@ Examples shown in the panel:
   changes the workday baseline or explicitly proposes changing the fixed
   4-hour rule.
 
-## Remaining data-contract / app-state work
+## Implementation and acceptance
 
-The per-game setting is represented in v39 and resident/visitor skill progress
-in v40. Find, collect and school-bell quests are wired; the remaining do-action
-families and live verification remain:
-
-- The per-saved-game toggle is represented in the contract (v39) and available.
-- `visitorSkills` and the visitor's starting crafting-skill snapshot are
-  represented in v38; six-skill XP/display and the action-start freeze follow
-  D-629/D-631/D-633.
-- Resident per-skill XP/progress is represented in v40 under D-632/D-634.
-- A shared pure outdoor Walk-map/reachability model exists. D-640 narrows Walk
-  starts and search placements to the village-square-connected outdoor
-  component with the bridge closed. The App/GameCore integration still needs
-  matching complete geometry and every valid start within that component.
-- The practical projection checks candidate clearance and routes from its
-  enumerated starts. It does not prove complete scene geometry or every
-  possible start (D-641); visibility and Walk collection need live checks.
-- Per-day scavenger-hunt state is persisted in `World`; v41 snapshots expose a
-  daylight-only projection with the day, quest completion/reward flags,
-  search-item state and generation blockers. Without a usable projection,
-  sunrise selects existing non-search actions instead; their physical reach
-  has not been verified without the projection. If insufficient actions or an
-  invalid allocator prevent generation, a blocked day is still recorded.
-- GameCore generates a seeded mix of find, resource-collect, school-bell, call,
-  gift, resident-order and animal quests and records pending rewards. The App
-  installs a practical projection, renders localized find shapes, and wires
-  supported actions, save and feedback. Practical placement, action availability
-  and all interactions still require running-app validation.
-- v42 exposes the persisted reward queue separately from the daylight list;
-  earlier snapshots decode it as empty. Running-app verification remains open.
+The feature is implemented across the per-game setting, visitor skills,
+daylight quests, search-item placement and interaction, action completion,
+reward queue, localization, snapshots and persistence. The user has tested and
+accepted the complete feature in the running app. Automated regressions cover
+seeded sunrise generation, exact-save restoration and idempotent reward
+settlement; see `roles/shared/v1-build-plan.md`.
 
 ## Sources
 

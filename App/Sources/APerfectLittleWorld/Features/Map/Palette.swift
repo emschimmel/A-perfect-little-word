@@ -27,26 +27,52 @@ enum Palette {
     }
 
     static func configureLighting(scene: SCNScene, snapshot: WorldSnapshot, style: VisualStyle) -> Double {
+        let lighting = lightingValues(snapshot)
+        scene.background.contents = lighting.sky
+        let ambient = SCNLight(); ambient.type = .ambient
+        ambient.color = lighting.ambientColor
+        ambient.intensity = 360 + 280 * lighting.sunlight
+        let ambientNode = SCNNode(); ambientNode.name = "mapAmbientLight"
+        ambientNode.light = ambient; scene.rootNode.addChildNode(ambientNode)
+        let sun = SCNLight(); sun.type = .directional
+        sun.color = lighting.sunColor
+        sun.intensity = lighting.sunlight * (lighting.overcast ? 420 : 850)
+        sun.castsShadow = style == .realistic
+        sun.shadowMode = .deferred; sun.shadowRadius = 4; sun.shadowSampleCount = 8
+        let sunNode = SCNNode(); sunNode.name = "mapSunLight"; sunNode.light = sun
+        sunNode.eulerAngles = SCNVector3(-Float.pi / 3, Float(lighting.progress * 2 * .pi), 0)
+        scene.rootNode.addChildNode(sunNode)
+        return lighting.sunlight
+    }
+
+    static func updateLighting(scene: SCNScene, snapshot: WorldSnapshot, style: VisualStyle) {
+        let lighting = lightingValues(snapshot)
+        scene.background.contents = lighting.sky
+        guard let ambient = scene.rootNode.childNode(withName: "mapAmbientLight", recursively: false)?.light,
+              let sunNode = scene.rootNode.childNode(withName: "mapSunLight", recursively: false),
+              let sun = sunNode.light else { return }
+        ambient.color = lighting.ambientColor
+        ambient.intensity = 360 + 280 * lighting.sunlight
+        sun.color = lighting.sunColor
+        sun.intensity = lighting.sunlight * (lighting.overcast ? 420 : 850)
+        sun.castsShadow = style == .realistic
+        sunNode.eulerAngles = SCNVector3(-Float.pi / 3, Float(lighting.progress * 2 * .pi), 0)
+    }
+
+    private static func lightingValues(_ snapshot: WorldSnapshot) ->
+        (progress: Double, sunlight: Double, overcast: Bool, sky: NSColor,
+         ambientColor: NSColor, sunColor: NSColor) {
         let progress = min(1, max(0, snapshot.dayProgress))
         let hour = progress * 24
         let ramp = max(0, min(1, min((hour - 7) * 4, (19 - hour) * 4)))
         let sunlight = ramp * (0.55 + 0.45 * max(0, sin((hour - 7) * .pi / 12)))
         let overcast = snapshot.season.weather == .rain || snapshot.season.weather == .storm
-        let sky = sunlight > 0 ? (overcast ? "#a5bac4" : (snapshot.season.weather == .heatwave ? "#f4d8ac" : "#d9edfb")) : "#1c2943"
-        scene.background.contents = color(sky)
-        let ambient = SCNLight(); ambient.type = .ambient
-        ambient.color = color(sunlight > 0 ? "#fff3dc" : "#7184ad")
-        ambient.intensity = 360 + 280 * sunlight
-        let ambientNode = SCNNode(); ambientNode.light = ambient; scene.rootNode.addChildNode(ambientNode)
-        let sun = SCNLight(); sun.type = .directional
-        sun.color = color(overcast ? "#b4c5d3" : "#fff3d4")
-        sun.intensity = sunlight * (overcast ? 420 : 850)
-        sun.castsShadow = style == .realistic
-        sun.shadowMode = .deferred; sun.shadowRadius = 4; sun.shadowSampleCount = 8
-        let sunNode = SCNNode(); sunNode.light = sun
-        sunNode.eulerAngles = SCNVector3(-Float.pi / 3, Float(progress * 2 * .pi), 0)
-        scene.rootNode.addChildNode(sunNode)
-        return sunlight
+        let sky = sunlight > 0
+            ? color(overcast ? "#a5bac4" : (snapshot.season.weather == .heatwave ? "#f4d8ac" : "#d9edfb"))
+            : color("#1c2943")
+        return (progress, sunlight, overcast, sky,
+                color(sunlight > 0 ? "#fff3dc" : "#7184ad"),
+                color(overcast ? "#b4c5d3" : "#fff3d4"))
     }
 
     static func apply(style: VisualStyle, weather: Weather, to scene: SCNScene) {

@@ -14,13 +14,12 @@
   attempt and the enabled setting shows a localized days/hours countdown with
   a blocked-site retry explanation. Build and existing schedule tests pass;
   running-app verification remains open.
-- 🟡 Scavenger-hunt variety (D-673/D-675): 30 models and localized descriptions
-  are supplied to the existing seeded selection, retaining the original saved
-  item keys. The app builds and catalog/translation counts match; recognition,
-  size and interaction need running-app verification.
-- ⬜ Scavenger-hunt hiding places (D-672): accessible locations in all
-  applicable building types, including the castle, remain to be implemented
-  and verified.
+- ✅ Scavenger hunt (D-625–D-645, D-662–D-667, D-672–D-673, D-675): the user
+  tested and accepted the complete feature in the running app. No additional
+  manual verification is requested. Seeded sunrise/save restoration and
+  find-reward queuing/settlement regressions pass. App presentation coverage
+  under `App/Tests/APerfectLittleWorldTests/Features/ScavengerHunt/` now checks
+  the 30-item localized catalog and outdoor/interior search-object visibility.
 - 🟡 Walk school bell: the map bell's cup, rim and clapper animate together;
   the schoolyard bell on floor -1 now accepts the same interaction and hunt
   completion as the ground-floor bell. The app builds and existing bell tests
@@ -30,10 +29,12 @@
   widening sidewalks, including safe migration of existing villages and all
   affected positions and routes. Implementation and verification remain open.
 - 🟡 Walk-mode performance: spawn placement is now projected when entering Walk
-  rather than at every scene refresh. Interior window views now reuse the
-  unchanged exterior during interior-only refreshes. The app builds and
-  existing interior tests pass; outdoor full-scene rebuilds, performance
-  measurement and live verification remain open.
+  rather than at every scene refresh. While walking, snapshot updates now
+  retain the SceneKit scene when only movement, route progress, clock ticks,
+  visitor countdowns or resource totals change, while recalculating and applying
+  motion data each update. Interior window views also reuse the unchanged
+  exterior during interior-only refreshes. The App Swift package builds;
+  performance measurement and user-run verification remain open.
 - 🟡 Walk interiors flashing to the map-style view: retain the active camera
   during house, school, workplace, market and carriage scene refreshes; the
   castle already retains its camera. The app builds; live verification remains
@@ -132,8 +133,8 @@ checklist has 48 remaining items: 39 partly built or awaiting verification and
 | Walk mode — animal/playground interactions | 3/8 | 38% |
 | Walk mode — integration and acceptance | 2/9 | 22% |
 | **Walk mode total** | **50/98** | **51%** |
-| Scavenger hunt and skill XP | 2/6 | 33% |
-| **Overall** | **68/130** | **52%** |
+| Scavenger hunt and skill XP | 6/6 | 100% |
+| **Overall** | **72/130** | **55%** |
 
 Largest remaining work: finish supported resident work orders and safe
 interruptions; make indoor navigation reliable (doors, stairs, collision and
@@ -1116,51 +1117,27 @@ another.
 
 ### Speurtocht and skill XP (D-625–D-645)
 
-- [ ] 🟡 App test reorganization: the active SwiftPM test target is being
+Status: accepted by the user after testing the complete scavenger-hunt feature
+in the running app. The older implementation log below records historical
+work and blockers; its open/unverified status statements are superseded by this
+acceptance. Targeted GameCore lifecycle and App presentation regression tests
+pass.
+
+- [x] ✅ App test reorganization: the active SwiftPM test target is
   consolidated under `App/Tests/APerfectLittleWorldTests/`, with `Application`
   and `Features/<area>` following the source tree. The 16 restored test files
   are included and their outdated fixtures and expectations were updated.
   The four original standalone checks are preserved separately under
   `App/Tests/Manual/` and are not part of the automated target; their current
   executability remains unverified. The combined automated suite passes
-  233 tests; both baselines include the current measurement.
-- [ ] 🟡 D-662/D-665: change daily hunt to ten quests with at most 60% find
-  quests and six potential hiding places selected from the daily 30;
-  include house interiors and random floors, limit finds outside the village
-  and simultaneously visible in the forward Walk view, and visually combine
-  the hunt panel and backpack/hunt buttons. The village boundary follows the
-  existing wildlife-visibility rectangle (D-663); placement, not dynamic
-  hiding, must enforce the viewpoint limit (D-664). Recheck the outdoor
-  percentage when the boundary changes; relocate objects inside, or keep
-  their quests while temporarily unavailable if no valid location exists
-  (D-666/D-667). One shared background now encloses the hunt panel and both
-  controls; the application builds, but running-app verification of this
-  change remains open. Provisional generation targets ten quests with at most
-  six finds and includes house-floor positions; it does not yet satisfy all
-  placement and changing-boundary requirements.
-- [ ] 🟡 Contract v43 adds an optional house floor and local interior position;
-  interior rendering and reachable clicks feed the existing reward queue.
-  Generation includes house floors; complete older-save compatibility and
-  running-app verification remain open.
-- [ ] ⬜ Implement and verify the 30-candidate/six-location selection, the
-  quest-type and changing-village-boundary limits, safe relocation, and the
-  placement-only two-object visibility limit for every Walk view. Existing
-  outdoor clearance and route checks do not prove that visibility limit.
-- [ ] 🟡 The generation-time work-order previews were moved out of the larger
-  daily selection frame after a debug stack overflow. A 30-seed synthetic
-  telephone-enabled probe and one real starter-map projection then completed.
-  The starter layout can still provide fewer than six compatible locations;
-  boundary-change handling, full reach and live play remain open.
-- [ ] 🟡 Daily candidate selection now includes randomly ordered house-floor
-  groups and the outdoor group before filling the remaining places, rather
-  than letting numerous outdoor cells crowd house floors out of the daily 30.
-  A temporary probe covered 100 synthetic starter seeds and ten actual starter
-  SceneKit projections with telephone enabled: each produced ten quests and
-  at least three finds, including indoor and outdoor objects. This does not
-  establish interior reach or six mutually compatible locations.
-- [ ] 🟡 The historical 136-test App measurement predates inclusion of the
+  238 tests in 51 suites; both baselines include the current measurement.
+- [x] ✅ D-662–D-667: quest composition, indoor/outdoor hiding placement,
+  changing-boundary handling, visibility constraints and panel behavior were
+  tested and accepted by the user in the running app.
+- [x] ✅ The historical 136-test App measurement predates inclusion of the
   16 restored files. The current combined run includes them and passes all
-  233 tests; see `test-coverage-baseline.md` for the instrumented measurement.
+  238 tests in 51 suites; see `test-coverage-baseline.md` for the instrumented
+  measurement.
 - [ ] 🟡 The four previously failing `VisitorOrderTests` used outdated
   expectations: market interruption now retains typed carried property,
   completed crafting cannot still have a reservation, and home orders can
@@ -1187,117 +1164,30 @@ another.
   remains in progress rather than a farm appearing by day 30. The simulation
   does not fail or end; the cause of the food and construction outcome still
   needs investigation against the decisions, not a weakened assertion.
-- [ ] 🟡 Six distinct search shapes and their seven localizations are available
-  for the six-find mix, but the current selection may find fewer than six
-  compatible locations. The app builds and all localization files parse; the new
-  shape has not been visually verified.
-
-- [ ] 🟡 Walk hunt sidebar: the hunt and backpack controls now share their
-  width and appearance; the open hunt panel fills the available map height
-  above them. Daylight before the first generated day shows the next-sunrise
-  message rather than the night-only message. The app builds; running-app visual
-  verification remains open.
-
-- [ ] 🟡 Implement D-643–D-645/D-665: provide and measure at least 30 distinct,
-  practical candidate hiding places, select 30 daily and choose six, and fill
-  search-location shortages with other playable daily tasks. The actual
-  starter SceneKit projection returned 400, 401 and 399 candidate grid
-  positions for seeds 0, 42 and 100. Daily generation now selects a seeded,
-  group-balanced pool of up to 30 and up to six compatible placements. Temporary probes
-  covered zero, one, two, three and five placements and all five rewards
-  without a projection. With no projection, action reach is not established;
-  fallback can repeat the school bell if other actions are insufficient.
-  The potential locations are selected independently of the configurable
-  daily quest count.
-  Other layouts, visibility, actual reach and running-app play remain unverified.
+- [x] ✅ Search-object variety/localization, hunt sidebar and D-643–D-645/D-665
+  quest and placement behavior were tested and accepted by the user in the
+  running app.
 
 - [x] ✅ Close the implementation-catalog TODOs and record the confirmed
   reward-pool, reward-quantity and do-action rules in the spec and decision log
   (D-635–D-637).
-- [ ] 🟡 Resident and visitor XP progression, v40 progress snapshots and
-  read-only find-reward previews are implemented. v41 persists a daily hunt
-  state and exposes it in daylight snapshots. GameCore targets ten quests
-  with normally at least three and at most six find quests and a seeded mix of find, resource-collect,
-  school-bell, call, gift, go-home, work, outdoor chicken and numbered farm-animal quests. It grants each reward once. Generation uses a
-  practical closed-bridge Walk projection installed just before sunrise;
-  D-641 removes the formal completeness-proof prerequisite. A failed projection
-  now falls back to existing non-search actions. The App has a restricted
-  spawn selector; truly nearest starts and complete geometry remain unproven. Shared
-  candidate search now uses a single bounded component search when possible;
-  bridge-state transitions no longer discard closed-bridge hunt proof.
-  Daily selection currently permits one outdoor item and one per house floor;
-  this conservative strategy can yield fewer than six compatible positions.
-  When placements are insufficient, eligible non-search actions fill the
-  remaining slots where possible. Search descriptions must also have distinct localization keys.
-  Search-object rendering, Walk hit testing, save and feedback are provisionally
-  connected. Five distinct search-object shapes and their seven-language quest
-  labels are installed for generation. The shared map separates walk-through scenery from placement
-  exclusions, so foliage need not invalidate walk starts. Visibility/occlusion,
-  complete geometry and interactive validation remain open. The App's restricted
-  spawn grid is now enumerated by the same bounded GameCore component traversal
-  used for placement routes. A temporary probe checked traversal against routes,
-  ordering and fail-closed limits; this does not prove the finite grid is complete.
-  The projection refreshes before 07:00 even across multi-minute ticks;
-  a sunrise blocked on missing projection is retried during daylight when the
-  App can install a new practical projection, including after reload and while
-  paused. A shortage of both placements and available fallback actions, or an
-  invalid ID allocator, can still block generation. The
-  resident/visitor XP threshold formulas and both UI progress fractions now use
-  shared helpers. The focused pencil-skill test and App release build pass.
-  The existing App suite reported 135 passing tests and one storage-hinge test
-  failing with eight assertions; no feature tests were added. Full and filtered
-  GameCore test attempts still have variable failures; a baseline copy also
-  failed, including one unconfirmed skill-level mismatch. An isolated probe
-  covered five seeds, a 60× day boundary, save/reload and one-time find reward.
-  Running-app verification remains open.
-- [ ] 🟡 Visitor and resident skill progress bars with numeric levels are wired
-  into Player settings and the Workers tab. The General-settings toggle is
-  present and can be enabled. The snapshot-driven Walk button and panel are wired. Quest
-  completion/reward settlement exists for find, gather, school-bell, call, gift,
-  go-home, work, outdoor chicken and numbered farm-animal quests.
-  The App has object rendering, Walk-only clicks, reward saving and localized
-  feedback. An isolated probe covered generation, successful gather, actual
-  bell animation completion, one-time rewards and controller save/reload.
-  Existing gathering and school-bell regression suites pass. Temporary probes
-  cover the new target selection, call/gift/home settlements and save/reload.
-  Farm-scene animal numbers identify presentation slots, not simulated livestock.
-  Temporary optimized-build probes covered 80 sunrise seeds, exact work and farm
-  targets, one-time rewards and reload. The reproduced debug stack overflow in
-  work-order dispatch and sunrise previews was addressed by splitting large
-  stack frames; focused constrained-stack probes passed, but the separate
-  MarketTests crash and running-app verification remain open (see above).
-  The existing VisitorOrderTests suite reports four failing tests (nine issues);
-  several failures also occur in its unchanged preview path and need investigation.
+- [x] ✅ Per-day quests, visitor skills and reward previews, presentation and
+  placement projection, exact-save state and reward delivery were accepted by
+  the user as part of the complete feature.
+- [x] ✅ Quest actions, progression and skill displays, Walk controls,
+  object rendering, interaction and earned-order reward delivery were accepted
+  by the user as part of the complete feature.
 - [x] ✅ Add localized catalog entries for the setting, quest/button labels,
   daylight message, supported action text, completion feedback and reward
-  quantity in all seven bundled languages. The setting and blocked-state labels
-  are wired; running-app verification remains.
-- [ ] 🟡 Verify exact save/reload, next-sunrise behavior and deterministic daily
-  generation without overwriting existing saves. An isolated probe covered
-  save/reload and a high-speed next sunrise; broader checks remain.
-- [ ] 🟡 Reward popups use the earned item's icon and an exact-save FIFO queue;
-  after each popup the quest is crossed out and the reward reaches the backpack.
-  Quest icons identify their targets. Daily generation avoids repeating the
-  visible search labels when an eligible alternative exists; identical labels
-  remain possible when no alternative exists or a blocked day replaced history.
-  Craft-first gift quests use the existing decoration recipes and practical
-  workbench, skill and material/source availability (D-642); giving the item
-  completes the quest. The practical placement retries using the search
-  marker's footprint if the standard clearance cannot fit five; insufficient
-  additional actions or an invalid ID allocator can still block generation.
-  Temporary probes cover
-  deterministic generation with three, four and five positions and shortages.
-  Separate temporary probes exercised gathering, making and giving a missing
-  decoration, reload and one-time settlement, plus the crafting daylight
-  boundary. These do not validate actual travel or the running App.
-  A temporary seed-42 probe covered blocked sunrise, insufficient placements,
-  save/reload recovery, deterministic generation and seven daily transitions;
-  it used a synthetic map, not the App's SceneKit projection. The integrated
-  release app bundle builds and 33 existing crafting, gift-delivery and
-  contract checks pass. A separate
-  temporary engine probe covered FIFO rewards, delayed backpack delivery,
-  save/reload, duplicate acknowledgements, daily reset and disabling the hunt.
-  Live validation of the queue, icon layout and recovery remains open.
-- [ ] ⬜ Build and manually check day/night, toggle timing, all quest types,
-  reward delivery, map interactions and narrow/wide layouts; add tests and QA
-  scenarios after running-window validation.
+  quantity in all seven bundled languages; accepted in the running app.
+- [x] ✅ Exact save/reload, next-sunrise behavior and daily generation were
+  accepted by the user; deterministic generation and saved-state restoration
+  also have targeted regression coverage.
+- [x] ✅ Earned-order reward popups, quest completion indicators, backpack
+  delivery, eligible reward selection and craft-first gifts were accepted by
+  the user in the running app.
+- [x] ✅ The user tested and accepted day/night, toggle timing, quest types,
+  reward delivery, map interactions and layouts in the running app.
+- [x] ✅ `ScavengerHuntRegressionTests` cover seeded sunrise generation,
+  exact-save restoration, find-reward queuing and idempotent settlement; both
+  tests pass.

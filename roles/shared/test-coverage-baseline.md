@@ -1,9 +1,8 @@
 # Testcoveragebenchmark
 
-Meting op 19 december 2026 met Apple Swift 6.3.3 en Command Line Tools, op de
-werkboom inclusief niet-gecommitte wijzigingen. De tests zijn gebouwd in
-afzonderlijke tijdelijke buildmappen; er zijn geen bestaande spelstanden
-gebruikt.
+Meting op 20 december 2026 met Apple Swift 6.3.3 en Command Line Tools, op de
+werkboom inclusief niet-gecommitte wijzigingen. De huidige App-run gebruikte
+de SwiftPM-buildmap; er is geen `.app`-bundel gebouwd of gestart.
 
 Dit is **lijndekking van uitvoerbare, geïnstrumenteerde Swift-regels** volgens
 LLVM: hoeveel van die regels ten minste één keer is uitgevoerd. Het is geen
@@ -14,32 +13,31 @@ Testbestanden en gekoppelde dependencies zijn niet meegeteld bij de percentages
 van een productiepackage. Percentages zijn per bestand bij elkaar opgeteld,
 gewogen naar het aantal meetbare regels.
 
-## Huidige App-meting na samenvoeging van tests
+## Huidige App-meting
 
-De volledige nieuwe `APerfectLittleWorldTests`-target is op 19 december 2026
-met `--enable-code-coverage --no-parallel` uitgevoerd in een afzonderlijke
-buildmap en met geïsoleerde gebruikersinstellingen. **Alle 233 tests in
-49 suites slaagden.** De gemeten App-productielijndekking is
-**12.757 / 35.740 regels (35,69%)**.
+De volledige `APerfectLittleWorldTests`-target is op 20 december 2026 met
+`--enable-code-coverage --no-parallel` uitgevoerd. De volledige suite is
+opnieuw uitgevoerd ter bevestiging: **alle 238 tests in 51 suites slaagden**.
+De gemeten App-productielijndekking is **13.189 / 36.498 regels (36,14%)**.
 
 | Onderdeel | Gedekte / meetbare regels | Lijndekking |
 |---|---:|---:|
-| Application | 1.218 / 7.731 | 15,75% |
-| Features/Map | 4.091 / 5.392 | 75,87% |
-| Features/ScavengerHunt | 0 / 782 | 0,00% |
+| Application | 1.226 / 7.803 | 15,71% |
+| Features/Map | 4.131 / 5.488 | 75,27% |
+| Features/ScavengerHunt | 257 / 869 | 29,57% |
 | Features/Telephone | 289 / 299 | 96,66% |
-| Features/WalkAround | 6.887 / 15.034 | 45,81% |
-| Features/WorldViews | 272 / 6.498 | 4,19% |
-| Overige `Features`-bron | 0 / 4 | 0,00% |
+| Features/WalkAround | 7.010 / 15.433 | 45,42% |
+| Features/WorldViews | 272 / 6.602 | 4,12% |
+| Overige `Features`-bron | 4 / 4 | 100,00% |
 
-De 16 teruggezette bestanden en de eerdere telefoon- en Walk-tests zitten nu
-in de target. Vier standalone checks staan afzonderlijk in `App/Tests/Manual/`;
-zij zijn niet uitgevoerd en tellen niet mee. De hogere dekking is mede het
-gevolg van de grotere testselectie en bewijst geen correcte werking of
-visuele acceptatie. De GameCore- en Persistence-metingen hieronder zijn
-historisch en zijn na deze wijzigingen niet opnieuw uitgevoerd.
+De drie nieuwe speurtochtpresentatietests controleren de catalogus en de
+buiten- en interieurpresentatie. Vier standalone checks staan afzonderlijk in
+`App/Tests/Manual/`; zij zijn niet uitgevoerd en tellen niet mee. De hogere
+dekking is mede het gevolg van de grotere testselectie en bewijst geen correcte
+werking of visuele acceptatie. De GameCore- en Persistence-metingen hieronder
+zijn historisch en zijn na deze wijzigingen niet opnieuw uitgevoerd.
 
-## Eerdere aanvullende App-meting
+## Eerdere App-metingen
 
 Op 19 december 2026 is de App-suite opnieuw uitgevoerd met
 `--enable-code-coverage --no-parallel` in een afzonderlijke buildmap.

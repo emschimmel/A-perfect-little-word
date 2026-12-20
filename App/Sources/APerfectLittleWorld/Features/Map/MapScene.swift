@@ -364,20 +364,10 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         weatherTraces.configure(snapshot: snapshot)
         let boothPositions = telephoneBoothPositions ?? TelephoneBoothLayout.positions(in: snapshot)
         interactionTelephoneBooths = boothPositions
-        let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
-        // The real-time gathering clock is saved every second, but it does not
-        // change map geometry. Excluding only that countdown from the scene
-        // fingerprint prevents an otherwise unnecessary full-scene rebuild
-        // during the paused-game interaction.
-        var sceneSnapshot = snapshot
-        if case .gathering(var action) = sceneSnapshot.visitorAction {
-            action.remainingMilliseconds = 0
-            sceneSnapshot.visitorAction = .gathering(action)
-        }
-        let data = try? encoder.encode(sceneSnapshot)
-        guard data != lastData || style != lastStyle || language != lastLanguage ||
-                boothPositions != lastTelephoneBoothPositions ||
-                telephoneResidentID != lastTelephoneResidentID || scene == nil else { return }
+        let data = mapSceneFingerprintData(snapshot)
+        let shouldRebuildScene = data != lastData || style != lastStyle || language != lastLanguage ||
+            boothPositions != lastTelephoneBoothPositions ||
+            telephoneResidentID != lastTelephoneResidentID || scene == nil
         castleBuildingID = snapshot.castle.id
         castleBridge = snapshot.castle.bridge
         castleMapPosition = snapshot.castle.position
@@ -386,27 +376,36 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         lastLanguage = language
         lastTelephoneBoothPositions = boothPositions
         lastTelephoneResidentID = telephoneResidentID
-        let newScene = SceneBuilder(snapshot: snapshot, style: style,
-                                    telephoneBoothPositions: boothPositions, language: language).build()
-        let phonePose = TelephonePhonePresentation.install(in: newScene.rootNode, snapshot: snapshot,
-                                                          residentID: telephoneResidentID)
         let currentScene = scene
         let previousCamera = pointOfView
-        if let schoolBellRun {
-            let root = currentScene?.rootNode ?? newScene.rootNode
+        let newScene: SCNScene
+        if shouldRebuildScene {
+            newScene = SceneBuilder(snapshot: snapshot, style: style,
+                                    telephoneBoothPositions: boothPositions, language: language).build()
+        } else if let currentScene {
+            newScene = currentScene
+        } else {
+            return
+        }
+        let phonePose = shouldRebuildScene
+            ? TelephonePhonePresentation.install(in: newScene.rootNode, snapshot: snapshot,
+                                                 residentID: telephoneResidentID)
+            : nil
+        if shouldRebuildScene, let schoolBellRun {
             let school = newScene.rootNode.childNode(
                 withName: "select:building:\(schoolBellRun.schoolID)", recursively: false)
             let bell = school?.childNode(withName: "schoolExteriorBell", recursively: true)
             if let bell,
                schoolBellRun.rebind(schoolID: schoolBellRun.schoolID,
-                                    context: .exterior, root: root, bell: bell) {
+                                    context: .exterior, root: currentScene?.rootNode ?? newScene.rootNode,
+                                    bell: bell) {
             } else {
                 finishWalkSchoolBell()
             }
         }
         SCNTransaction.begin()
         SCNTransaction.disableActions = true
-        if sameStyle, previousSeason == .autumn, snapshot.season.season == .autumn,
+        if shouldRebuildScene, sameStyle, previousSeason == .autumn, snapshot.season.season == .autumn,
            let previousRoot = currentScene?.rootNode {
             for marker in newScene.rootNode.childNodes where marker.name?.hasPrefix("gatherableID:") == true {
                 guard let name = marker.name,
@@ -422,7 +421,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         }
         // Snapshots arrive frequently. Keep existing precipitation alive instead of
         // restarting the particle system before its particles reach the ground.
-        if lastWeather == snapshot.season.weather,
+        if shouldRebuildScene, lastWeather == snapshot.season.weather,
            let previous = currentScene?.rootNode.childNode(withName: "weather", recursively: false),
            let replacement = newScene.rootNode.childNode(withName: "weather", recursively: false) {
             previous.removeFromParentNode()
@@ -434,19 +433,21 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             lastPondSwimmers == snapshot.season.hasPondSwimmers &&
             lastPondCastlePosition == snapshot.castle.position &&
             currentScene?.rootNode.childNode(withName: "pondGroup", recursively: false) != nil
-        lastWeather = snapshot.season.weather
-        lastPondFrozen = snapshot.season.isPondFrozen
-        lastPondSwimmers = snapshot.season.hasPondSwimmers
-        lastPondCastlePosition = snapshot.castle.position
-        let camera = newScene.rootNode.childNode(withName: "mapCamera", recursively: false)
-        isMap = true
-        minimumZoom = Self.mapMinimumZoom
-        if initialTarget == nil, let camera {
-            initialTarget = SCNVector3(camera.position.x - 18, 0, camera.position.z - 25)
-        }
-        if let oldCamera = pointOfView, let camera {
-            camera.position = oldCamera.position
-            camera.camera?.orthographicScale = oldCamera.camera?.orthographicScale ?? 9
+        if shouldRebuildScene {
+            lastWeather = snapshot.season.weather
+            lastPondFrozen = snapshot.season.isPondFrozen
+            lastPondSwimmers = snapshot.season.hasPondSwimmers
+            lastPondCastlePosition = snapshot.castle.position
+            let camera = newScene.rootNode.childNode(withName: "mapCamera", recursively: false)
+            isMap = true
+            minimumZoom = Self.mapMinimumZoom
+            if initialTarget == nil, let camera {
+                initialTarget = SCNVector3(camera.position.x - 18, 0, camera.position.z - 25)
+            }
+            if let oldCamera = pointOfView, let camera {
+                camera.position = oldCamera.position
+                camera.camera?.orthographicScale = oldCamera.camera?.orthographicScale ?? 9
+            }
         }
         let sidewalkRoads = Set(snapshot.roads)
         let booths = Set(interactionTelephoneBooths)
@@ -538,23 +539,31 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         puddleStomps = puddleStomps.filter { newMotions[$0.key] != nil && childNames.contains($0.key) }
         visitedPuddles = visitedPuddles.filter { newMotions[$0.key] != nil && childNames.contains($0.key) }
         snowballThrows = snowballThrows.filter { newMotions[$0.key] != nil && childNames.contains($0.key) }
-        BridgePresentation.transfer(from: currentScene, to: newScene, snapshot: snapshot)
-        if let currentScene, let previousCamera {
-            for child in currentScene.rootNode.childNodes
-                where child !== previousCamera && !(keepPond && child.name == "pondGroup") {
-                child.removeFromParentNode()
+        if shouldRebuildScene {
+            BridgePresentation.transfer(from: currentScene, to: newScene, snapshot: snapshot)
+            let camera = newScene.rootNode.childNode(withName: "mapCamera", recursively: false)
+            if let currentScene, let previousCamera {
+                for child in currentScene.rootNode.childNodes
+                    where child !== previousCamera && !(keepPond && child.name == "pondGroup") {
+                    child.removeFromParentNode()
+                }
+                for child in newScene.rootNode.childNodes
+                    where child !== camera && !(keepPond && child.name == "pondGroup") {
+                    currentScene.rootNode.addChildNode(child)
+                }
+                currentScene.background.contents = newScene.background.contents
+                currentScene.isPaused = newScene.isPaused
+                currentScene.rootNode.addChildNode(weatherTraces.node)
+            } else {
+                scene = newScene
+                pointOfView = camera
+                newScene.rootNode.addChildNode(weatherTraces.node)
             }
-            for child in newScene.rootNode.childNodes
-                where child !== camera && !(keepPond && child.name == "pondGroup") {
-                currentScene.rootNode.addChildNode(child)
-            }
-            currentScene.background.contents = newScene.background.contents
-            currentScene.isPaused = newScene.isPaused
-            currentScene.rootNode.addChildNode(weatherTraces.node)
         } else {
-            scene = newScene
-            pointOfView = camera
-            newScene.rootNode.addChildNode(weatherTraces.node)
+            currentScene?.isPaused = snapshot.isPaused
+            if let currentScene {
+                Palette.updateLighting(scene: currentScene, snapshot: snapshot, style: style)
+            }
         }
         if walking, let root = scene?.rootNode {
             walkCollision = WalkCollision(root: root, bridgeOpen: snapshot.castle.bridge == .open)
@@ -584,7 +593,57 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         motionLock.unlock()
         updatePositions(newMotions, at: 0)
         SCNTransaction.commit()
-        setTelephonePose(phonePose)
+        if shouldRebuildScene { setTelephonePose(phonePose) }
+    }
+
+    private func mapSceneFingerprintData(_ snapshot: WorldSnapshot) -> Data? {
+        var sceneSnapshot = snapshot
+        if case .gathering(var action) = sceneSnapshot.visitorAction {
+            action.remainingMilliseconds = 0
+            sceneSnapshot.visitorAction = .gathering(action)
+        }
+        if walking {
+            let isNight = snapshot.dayProgress < 7.0 / 24 || snapshot.dayProgress >= 19.0 / 24
+            sceneSnapshot.dayProgress = isNight ? 0.9 : 0.5
+            sceneSnapshot.isPaused = false
+            sceneSnapshot.newEvents = []
+            sceneSnapshot.latestEventID = 0
+            sceneSnapshot.savedAt = nil
+            sceneSnapshot.resourceTotals = []
+            sceneSnapshot.scavengerHuntPendingRewards = []
+            normalizeMotion(&sceneSnapshot.castle.queenPosition)
+            sceneSnapshot.castle.queenRoute = nil
+            sceneSnapshot.castle.queenRouteProgress = nil
+            sceneSnapshot.castle.queenRouteStepMinutes = nil
+            normalizeMotion(&sceneSnapshot.castle.carriagePosition)
+            sceneSnapshot.castle.carriageRoute = nil
+            sceneSnapshot.castle.carriageRouteProgress = nil
+            sceneSnapshot.castle.carriageRouteStepMinutes = nil
+            for index in sceneSnapshot.workers.indices {
+                normalizeMotion(&sceneSnapshot.workers[index].position)
+                sceneSnapshot.workers[index].destination = nil
+                sceneSnapshot.workers[index].route = []
+                sceneSnapshot.workers[index].routeProgress = 0
+                sceneSnapshot.workers[index].routeStepMinutes = []
+                sceneSnapshot.workers[index].isRouteDelayed = false
+            }
+            for index in sceneSnapshot.animals.indices {
+                normalizeMotion(&sceneSnapshot.animals[index].position)
+                sceneSnapshot.animals[index].route = []
+                sceneSnapshot.animals[index].routeProgress = 0
+                sceneSnapshot.animals[index].routeStepMinutes = []
+            }
+        }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        return try? encoder.encode(sceneSnapshot)
+    }
+
+    private func normalizeMotion(_ position: inout GridPoint?) {
+        guard var point = position else { return }
+        point.x = 0
+        point.y = 0
+        position = point
     }
 
     private func setTelephonePose(_ pose: SCNNode?) {
