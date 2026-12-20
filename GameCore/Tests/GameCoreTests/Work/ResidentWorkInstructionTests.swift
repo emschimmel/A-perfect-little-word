@@ -20,9 +20,7 @@ import Testing
     }
 
     private func encoded(_ world: World) throws -> Data {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = .sortedKeys
-        return try encoder.encode(world)
+        try encodedWorld(world)
     }
 
     @Test func gatheringOrderRunsAndRestoresExactly() throws {
@@ -34,11 +32,139 @@ import Testing
         #expect(try encoded(engine.world) == before)
         #expect(try engine.visitorGatheringWork(residentID: id, task: .wood).get() == plan)
         #expect(engine.snapshot.workers.first { $0.id == id }?.activity == .gatheringWood)
-        let replay = GameEngine(world: try JSONDecoder().decode(World.self, from: encoded(engine.world)))
+        let replay = GameEngine(world: try roundTrippedWorld(engine.world))
         engine.advance(minutes: Balance.dinnerMinute - engine.world.minute)
         replay.advance(minutes: Balance.dinnerMinute - replay.world.minute)
         #expect(engine.world.houses.first { $0.id == homeID }!.wood > 0)
         #expect(try encoded(engine.world) == encoded(replay.world))
+    }
+
+    @Test func gatheringAndCraftPreviewPreserveResidentValidationOrder() throws {
+        let world = fixture()
+        let residentID = world.people[0].id
+        let engine = GameEngine(world: world)
+
+        func check(_ expected: ResidentGatheringInstructionError, id: ID) throws {
+            let before = try encoded(engine.world)
+            #expect(engine.visitorGatheringWorkPreview(residentID: id, task: .wood) == .failure(expected))
+            if case .failure(let error) = engine.visitorCraftInstructionPreview(residentID: id, task: .wood) {
+                #expect(error == expected)
+            } else {
+                Issue.record("Craft preview should reject invalid resident state.")
+            }
+            #expect(try encoded(engine.world) == before)
+        }
+
+        engine.world.gameOver = true
+        engine.world.simulationError = "fixture"
+        try check(.gameOver, id: -1)
+        engine.world.gameOver = false
+        try check(.simulationFailed, id: -1)
+        engine.world.simulationError = nil
+        try check(.residentNotFound, id: -1)
+        engine.world.people[0].isDead = true
+        engine.world.people[0].pregnancyDueDay = engine.world.day + 1
+        engine.world.people[0].homeID = nil
+        try check(.residentDead, id: residentID)
+        engine.world.people[0].isDead = false
+        try check(.ineligible, id: residentID)
+        engine.world.people[0].pregnancyDueDay = nil
+        try check(.householdNotFound, id: residentID)
+    }
+
+    @Test func divineGatheringResolvesCompetingResidentsInIDOrder() throws {
+        var world = fixture()
+        let tree = try #require(world.gatherables.first { $0.kind == .tree })
+        world.gatherables.removeAll { $0.kind == .tree && $0.id != tree.id }
+        world.people.swapAt(0, 1)
+        let firstID = min(world.people[0].id, world.people[1].id)
+        for index in 0...1 {
+            world.people[index].position = tree.position
+            world.people[index].job = .init(
+                kind: .wood, buildingID: nil, skill: 10,
+                divineGathering: .init(cutoff: 700))
+        }
+        let engine = GameEngine(world: world)
+        engine.advanceDivineGatheringMinute()
+        let first = try #require(engine.world.people.first { $0.id == firstID })
+        let second = try #require(engine.world.people.first { $0.id != firstID && $0.job?.kind == .wood })
+        #expect(first.collectedToday == 1)
+        #expect(second.collectedToday == 0)
+        #expect(second.job?.finished == true)
+        #expect(second.divineSleeping == true)
+    }
+
+    @Test(arguments: [false, true])
+    func divineGatheringAtCutoffUsesOnlyAvailableLateUnit(lateUnit: Bool) throws {
+        var world = fixture()
+        let tree = try #require(world.gatherables.first { $0.kind == .tree })
+        world.gatherables.removeAll { $0.kind == .tree && $0.id != tree.id }
+        world.people[0].position = tree.position
+        world.people[0].job = .init(
+            kind: .wood, buildingID: nil, skill: 10,
+            divineGathering: .init(cutoff: 600, lateArrivalUnitAvailable: lateUnit))
+        let engine = GameEngine(world: world)
+        engine.advanceDivineGatheringMinute()
+        #expect(engine.world.people[0].collectedToday == (lateUnit ? 1 : 0))
+        #expect(engine.world.gatherables.contains { $0.id == tree.id } == !lateUnit)
+        #expect(engine.world.people[0].job?.finished == true)
+        #expect(engine.world.people[0].job?.divineGathering == nil)
+    }
+
+    @Test(arguments: [false, true])
+    func divineCraftFinishesUnitAtCutoffOrMaterialShortage(shortage: Bool) throws {
+        var world = fixture()
+        let houseIndex = try #require(world.houses.firstIndex { $0.id == world.people[0].homeID })
+        let location = world.houses[houseIndex].position
+        let workplaceID = world.nextID
+        world.nextID += 1
+        world.buildings.append(.init(id: workplaceID, name: "Workshop",
+                                     type: .woodWorker, position: location))
+        world.houses[houseIndex].wood = 0
+        world.people[0].position = location
+        world.people[0].job = .init(
+            kind: .craftWood, buildingID: workplaceID, skill: 10, output: 10,
+            reservedCraftInput: 1,
+            divineCraft: .init(cutoff: shortage ? 601 : 600, minutesRemaining: 1))
+        let engine = GameEngine(world: world)
+        engine.advanceDivineCraftMinute()
+        #expect(engine.world.failure == nil)
+        #expect(engine.world.people[0].job?.finished == true)
+        #expect(engine.world.people[0].job?.divineCraft == nil)
+        #expect(engine.world.people[0].job?.reservedCraftInput == nil)
+        #expect(engine.world.people[0].divineSleeping == (shortage ? true : nil))
+    }
+
+    @Test(arguments: [false, true])
+    func divineWorkJourneyRetainsPartialEdgeProgressAcrossReload(crafting: Bool) throws {
+        var world = fixture()
+        let house = try #require(world.houses.first { $0.id == world.people[0].homeID })
+        let start = house.position
+        let end = GridPoint(x: start.x + 1, y: start.y)
+        world.people[0].position = start
+        world.people[0].journey = .init(purpose: .workplace, points: [start, end], remainingOnEdge: 3)
+        if crafting {
+            world.people[0].job = .init(kind: .craftWood, buildingID: nil, skill: 10,
+                                        divineCraft: .init(cutoff: 700))
+        } else {
+            world.people[0].job = .init(kind: .wood, buildingID: nil, skill: 10,
+                                        divineGathering: .init(cutoff: 700))
+        }
+        let engine = GameEngine(world: world)
+        if crafting { engine.advanceDivineCraftMinute() } else { engine.advanceDivineGatheringMinute() }
+        #expect(engine.world.people[0].position == start)
+        #expect(engine.world.people[0].journey?.next == 1)
+        #expect(engine.world.people[0].journey?.remainingOnEdge == 2)
+        let reloaded = GameEngine(world: try roundTrippedWorld(engine.world))
+        if crafting {
+            engine.advanceDivineCraftMinute()
+            reloaded.advanceDivineCraftMinute()
+        } else {
+            engine.advanceDivineGatheringMinute()
+            reloaded.advanceDivineGatheringMinute()
+        }
+        #expect(engine.world.people[0].journey?.remainingOnEdge == 1)
+        #expect(try encoded(engine.world) == encoded(reloaded.world))
     }
 
     @Test func lateGatheringOrderIsSavedAndAppliedAfterNextMorningAutonomy() throws {
@@ -141,7 +267,7 @@ import Testing
         #expect(Array(journey.points.prefix(2)) == [next, start])
         #expect(abs(journey.remainingOnEdge - (duration - 0.5)) < 0.00001)
         #expect(engine.world.houses.first { $0.id == house.id }?.iron == house.iron + 10)
-        let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: encoded(engine.world)))
+        let restored = GameEngine(world: try roundTrippedWorld(engine.world))
         engine.advance(minutes: 50)
         restored.advance(minutes: 50)
         #expect(try encoded(engine.world) == encoded(restored.world))
@@ -177,7 +303,7 @@ import Testing
         #expect(engine.world.people[0].job?.kind == .wood)
         #expect(engine.world.gatherables.contains { $0.id == oldTarget.id })
 
-        let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: encoded(engine.world)))
+        let restored = GameEngine(world: try roundTrippedWorld(engine.world))
         engine.advance(minutes: Balance.dinnerMinute - engine.world.minute)
         restored.advance(minutes: Balance.dinnerMinute - restored.world.minute)
         #expect(engine.world.houses.first { $0.id == house.id }!.wood > house.wood)

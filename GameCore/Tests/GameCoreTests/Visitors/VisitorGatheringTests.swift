@@ -4,9 +4,7 @@ import Testing
 
 @Suite struct VisitorGatheringTests {
     private func encoded(_ world: World) throws -> Data {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = .sortedKeys
-        return try encoder.encode(world)
+        try encodedWorld(world)
     }
 
     private func begin(_ engine: GameEngine, objectID: ID, kind: GatherableKind) -> Bool {
@@ -153,6 +151,31 @@ import Testing
         #expect(engine.world.nextID == ID.max)
     }
 
+    @Test func gatheringIDValidationPreservesErrorPrecedence() throws {
+        var world = World(seed: 12)
+        world.minute = 100
+        let object = try #require(world.gatherables.first { $0.kind == .iron })
+        let engine = GameEngine(world: world)
+        #expect(begin(engine, objectID: object.id, kind: .iron))
+        #expect(engine.updateVisitorGathering(remainingMilliseconds: 0))
+        engine.world.visitorInventory = [.init(id: 0, kind: .wood)]
+
+        engine.world.nextID = 0
+        let exhausted = try encoded(engine.world)
+        #expect(engine.visitorGather(objectID: object.id, expectedKind: .iron) == .failure(.idExhausted))
+        #expect(try encoded(engine.world) == exhausted)
+
+        engine.world.nextID = object.id
+        let invalidInventory = try encoded(engine.world)
+        #expect(engine.visitorGather(objectID: object.id, expectedKind: .iron) == .failure(.invalidInventory))
+        #expect(try encoded(engine.world) == invalidInventory)
+
+        engine.world.visitorInventory = []
+        let invalidWorld = try encoded(engine.world)
+        #expect(engine.visitorGather(objectID: object.id, expectedKind: .iron) == .failure(.invalidIDState))
+        #expect(try encoded(engine.world) == invalidWorld)
+    }
+
     @Test func residentAndVisitorCannotBothCollectTarget() throws {
         var world = World(seed: 42)
         world.minute = Balance.workStartMinute
@@ -204,7 +227,7 @@ import Testing
         let engine = GameEngine(world: world)
         _ = try completeGathering(engine, objectID: object.id, kind: .plant).get()
         let count = engine.world.gatherables.filter { $0.kind == .plant }.count
-        let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: encoded(engine.world)))
+        let restored = GameEngine(world: try roundTrippedWorld(engine.world))
         engine.world.minute = Balance.minutesPerDay - 1
         restored.world.minute = Balance.minutesPerDay - 1
         engine.advance(minutes: 1)

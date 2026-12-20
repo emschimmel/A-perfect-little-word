@@ -33,7 +33,7 @@ enum FarmPresentation {
 
     @MainActor static func stock(_ amount: Int?, foodInventory: FoodInventory? = nil,
                                  preferences: Preferences) -> String {
-        guard let amount else { return detailText("Not available", preferences) }
+        guard let amount else { return DetailPresentation.unavailable(preferences) }
         let contents = (foodInventory?.amounts ?? []).filter { $0.quantity > 0 }.map {
             "\(WalkCommerceText.foodIcon($0.kind)) \(WalkCommerceText.food($0.kind, language: preferences.language)) \($0.quantity)"
         }
@@ -67,7 +67,7 @@ struct FarmTypePicker: View {
                 selected: building.farmType,
                 language: preferences.language,
                 enabled: controller.canRenameVillage && building.farmType != nil,
-                unavailable: detailText("Not available", preferences),
+                unavailable: DetailPresentation.unavailable(preferences),
                 accessibilityLabel: preferences.text("Type")
             ) { type in
                 let result = controller.setFarmType(buildingID: building.id, type: type)

@@ -94,28 +94,17 @@ extension GameEngine {
         guard !bonusOverflow, !totalOverflow, !allocatedOverflow, world.nextID > 0,
               let count = ID(exactly: allocated),
               world.nextID <= ID.max - count else { return .failure(.idExhausted) }
-        let inventoryIDs = inventory.map(\.id)
-        guard inventoryIDs.allSatisfy({ $0 > 0 && $0 < world.nextID }),
-              Set(inventoryIDs).count == inventoryIDs.count else { return .failure(.invalidInventory) }
+        guard validVisitorItemIDs(inventory, nextID: world.nextID) else {
+            return .failure(.invalidInventory)
+        }
 
         // The global allocator must not reuse live IDs, including carried gifts
         // and events. Removed IDs rely on the world's monotonic nextID invariant.
-        var existingIDs = [world.main.id]
-        existingIDs += world.people.map(\.id) + world.houses.map(\.id) + world.buildings.map(\.id)
-        existingIDs += world.gatherables.map(\.id) + world.cats.map(\.id) + world.mice.map(\.id)
-        existingIDs += world.coops.flatMap { $0.animals.map(\.id) + $0.eggs.map(\.id) }
-        existingIDs += world.people.flatMap { ($0.carriedVisitorGifts ?? []).map(\.id) }
-        existingIDs += world.events.map(\.id) + world.newEvents.map(\.id)
-        existingIDs += [world.firstMarketProject?.building.id, world.constructionProject?.building.id,
-                        world.deferredConstructionProject?.building.id].compactMap { $0 }
-        if let huntDay {
-            existingIDs += huntDay.quests.map(\.id) + huntDay.searchItems.map(\.id)
-        }
-        existingIDs += (world.scavengerHuntPendingRewards ?? []).flatMap { $0.items.map(\.id) }
+        let existingIDs = visitorGatheringExistingWorldIDs(world)
         guard existingIDs.allSatisfy({ $0 > 0 && $0 < world.nextID }) else {
             return .failure(.invalidIDState)
         }
-        guard Set(existingIDs).isDisjoint(with: inventoryIDs) else {
+        guard Set(existingIDs).isDisjoint(with: inventory.map(\.id)) else {
             return .failure(.invalidInventory)
         }
 

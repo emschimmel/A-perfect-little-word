@@ -310,11 +310,12 @@ extension GameEngine {
         guard !world.gameOver else { return .failure(.gameOver) }
         guard world.failure == nil else { return .failure(.simulationFailed) }
         guard let task = ResidentCraftInstruction(kind: kind) else { return .failure(.ineligible) }
-        guard let i = world.people.firstIndex(where: { $0.id == residentID }) else { return .failure(.residentNotFound) }
-        let person = world.people[i]
-        guard !person.isDead else { return .failure(.residentDead) }
-        guard person.pregnancyDueDay == nil else { return .failure(.ineligible) }
-        guard let h = world.houses.firstIndex(where: { $0.id == person.homeID }) else { return .failure(.householdNotFound) }
+        let context: (index: Int, person: World.Person, houseIndex: Int)
+        switch residentInstructionContext(residentID: residentID) {
+        case .failure(let error): return .failure(error)
+        case .success(let value): context = value
+        }
+        let i = context.index, person = context.person, h = context.houseIndex
         let level = skill(person, kind.skill)
         guard level >= 0 else { return .failure(.insufficientSkill) }
         let old = person.job

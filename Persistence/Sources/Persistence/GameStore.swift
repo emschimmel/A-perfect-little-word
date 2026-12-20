@@ -28,8 +28,8 @@ public final class GameStore {
 
     public let folder: URL
     var db: SQLiteDatabase
-    var databaseURL: URL { folder.appendingPathComponent("game.sqlite") }
-    var backupsURL: URL { folder.appendingPathComponent("backups") }
+    var databaseURL: URL { GameStorePaths.databaseURL(in: folder) }
+    var backupsURL: URL { GameStorePaths.backupsURL(in: folder) }
 
     /// Default root: `~/Library/Application Support/A Perfect Little World/games`.
     public static func defaultRoot() -> URL {
@@ -38,13 +38,7 @@ public final class GameStore {
     }
 
     static func timestamp(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(secondsFromGMT: 0)
-        formatter.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
-        let whole = floor(date.timeIntervalSince1970)
-        let micros = Int((date.timeIntervalSince1970 - whole) * 1_000_000)
-        return formatter.string(from: Date(timeIntervalSince1970: whole)) + String(format: ".%06dZ", micros)
+        SaveTimestamp.string(from: date)
     }
 
     /// Reads only save metadata, including SQLite's WAL, without opening games for writing.
@@ -53,13 +47,13 @@ public final class GameStore {
         let folders = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isDirectoryKey])
         var latest: (URL, Date)?
         for folder in folders.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
-            let url = folder.appendingPathComponent("game.sqlite")
+            let url = GameStorePaths.databaseURL(in: folder)
             guard FileManager.default.fileExists(atPath: url.path) else { continue }
             let db = try SQLiteDatabase(path: url.path, readOnly: true)
-            guard case .text(let stamp)? = try db.query("SELECT saved_at FROM game WHERE id = 1").first?.first else { continue }
-            let fraction = ISO8601DateFormatter(); fraction.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-            let date = fraction.date(from: stamp) ?? ISO8601DateFormatter().date(from: stamp)
-            guard let date else { throw StoreError.corrupt("Invalid save timestamp in \(folder.lastPathComponent)") }
+            guard let stamp = SQLiteRow.string(try db.scalar("SELECT saved_at FROM game WHERE id = 1")) else { continue }
+            guard let date = SaveTimestamp.date(from: stamp) else {
+                throw StoreError.corrupt("Invalid save timestamp in \(folder.lastPathComponent)")
+            }
             if latest == nil || date > latest!.1 { latest = (folder, date) }
         }
         return latest?.0
@@ -68,17 +62,17 @@ public final class GameStore {
     public init(folder: URL, backupBeforeMigration: Bool = false) throws {
         self.folder = folder
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let path = folder.appendingPathComponent("game.sqlite").path
+        let path = GameStorePaths.databaseURL(in: folder).path
         let existed = FileManager.default.fileExists(atPath: path)
         do {
             db = try SQLiteDatabase(path: path)
-            if existed, case .text(let r)? = try db.query("PRAGMA quick_check").first?.first, r != "ok" {
+            if existed, let r = SQLiteRow.string(try db.scalar("PRAGMA quick_check")), r != "ok" {
                 throw StoreError.corrupt(r)
             }
             if existed && backupBeforeMigration {
                 let hasVersion = try db.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'schema_version'").first != nil
                 let version: Int64
-                if hasVersion, case .int(let value)? = try db.query("SELECT version FROM schema_version").first?.first {
+                if hasVersion, let value = SQLiteRow.int64(try db.scalar("SELECT version FROM schema_version")) {
                     version = value
                 } else {
                     version = 0
@@ -93,117 +87,6 @@ public final class GameStore {
         } catch {
             throw StoreError.corrupt("\(error)")
         }
-    }
-
-    private func migrate() throws {
-        try db.execute("CREATE TABLE IF NOT EXISTS schema_version(version INTEGER NOT NULL)")
-        var current = 0
-        if case .int(let v)? = try db.query("SELECT version FROM schema_version").first?.first { current = Int(v) }
-        if current > Self.schemaVersion { throw StoreError.newerSchema(current) }
-        if current == Self.schemaVersion {
-            try db.transaction {
-                try ensureV2Schema()
-                try ensureV3Schema()
-                try ensureGameMetadata()
-                try ensureV4Schema()
-            }
-            return
-        }
-        try db.transaction {
-            if current < 1 {
-                try db.execute("""
-                CREATE TABLE game(
-                  id INTEGER PRIMARY KEY CHECK (id = 1),
-                  day INTEGER NOT NULL, minute_of_day INTEGER NOT NULL,
-                  rng_seed INTEGER NOT NULL, rng_state INTEGER NOT NULL,
-                  is_paused INTEGER NOT NULL, speed REAL NOT NULL,
-                  world_json BLOB NOT NULL, saved_at TEXT NOT NULL)
-                """)
-            }
-            try ensureV2Schema()
-            if current < 3 { try ensureV3Schema() }
-            try ensureGameMetadata()
-            if current < 4 { try ensureV4Schema() }
-            try db.execute("UPDATE game_metadata SET day = COALESCE((SELECT day FROM game WHERE id = 1), 1), last_played_at = COALESCE((SELECT saved_at FROM game WHERE id = 1), last_played_at) WHERE id = 1")
-            try db.execute("DELETE FROM schema_version")
-            try db.execute("INSERT INTO schema_version(version) VALUES (?)", [.int(Int64(Self.schemaVersion))])
-        }
-    }
-
-    private func ensureV2Schema() throws {
-        let columns = try db.query("PRAGMA table_info(game)").compactMap { row -> String? in
-            guard row.count > 1, case .text(let name) = row[1] else { return nil }
-            return name
-        }
-        if !columns.contains("pending_minutes") {
-            try db.execute("ALTER TABLE game ADD COLUMN pending_minutes REAL NOT NULL DEFAULT 0")
-        }
-        try db.execute("""
-        CREATE TABLE IF NOT EXISTS game_metadata(
-          id INTEGER PRIMARY KEY CHECK (id = 1), game_id TEXT NOT NULL,
-          name TEXT NOT NULL, created_at TEXT NOT NULL, last_played_at TEXT NOT NULL)
-        """)
-        try db.execute("""
-        CREATE TABLE IF NOT EXISTS events(
-          id INTEGER PRIMARY KEY AUTOINCREMENT, day INTEGER NOT NULL,
-          minute_of_day INTEGER NOT NULL CHECK (minute_of_day >= 0 AND minute_of_day < 1440),
-          type TEXT NOT NULL, severity TEXT NOT NULL, text TEXT NOT NULL,
-          facts BLOB NOT NULL DEFAULT X'', created_at TEXT NOT NULL)
-        """)
-        try db.execute("""
-        CREATE TABLE IF NOT EXISTS event_subjects(
-          event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
-          subject_id INTEGER NOT NULL, PRIMARY KEY(event_id, subject_id))
-        """)
-        try db.execute("CREATE INDEX IF NOT EXISTS events_page_idx ON events(day DESC, minute_of_day DESC, id DESC)")
-        try db.execute("CREATE INDEX IF NOT EXISTS event_subjects_subject_idx ON event_subjects(subject_id, event_id)")
-        try db.execute("CREATE TRIGGER IF NOT EXISTS events_no_update BEFORE UPDATE ON events BEGIN SELECT RAISE(ABORT, 'events are append-only'); END")
-        try db.execute("CREATE TRIGGER IF NOT EXISTS events_no_delete BEFORE DELETE ON events BEGIN SELECT RAISE(ABORT, 'events are append-only'); END")
-        try db.execute("CREATE TRIGGER IF NOT EXISTS event_subjects_no_update BEFORE UPDATE ON event_subjects BEGIN SELECT RAISE(ABORT, 'events are append-only'); END")
-        try db.execute("CREATE TRIGGER IF NOT EXISTS event_subjects_no_delete BEFORE DELETE ON event_subjects BEGIN SELECT RAISE(ABORT, 'events are append-only'); END")
-    }
-
-    private func ensureV3Schema() throws {
-        let columns = try db.query("PRAGMA table_info(game_metadata)").compactMap { row -> String? in
-            guard row.count > 1, case .text(let name) = row[1] else { return nil }
-            return name
-        }
-        let additions: [(String, String)] = [
-            ("village_name", "TEXT NOT NULL DEFAULT ''"),
-            ("day", "INTEGER NOT NULL DEFAULT 1"),
-            ("population", "INTEGER NOT NULL DEFAULT 0"),
-            ("season", "TEXT NOT NULL DEFAULT ''"),
-            ("is_game_over", "INTEGER NOT NULL DEFAULT 0")
-        ]
-        for (name, definition) in additions where !columns.contains(name) {
-            try db.execute("ALTER TABLE game_metadata ADD COLUMN \(name) \(definition)")
-        }
-        try db.execute("UPDATE game_metadata SET village_name = name WHERE village_name = ''")
-    }
-
-    /// Visitor presentation settings belong to this saved game. A legacy save
-    /// gets the same defaults as a newly created game without changing world_json.
-    private func ensureV4Schema() throws {
-        try db.execute("""
-        CREATE TABLE IF NOT EXISTS visitor_profile(
-          id INTEGER PRIMARY KEY CHECK (id = 1),
-          name TEXT NOT NULL, sex TEXT NOT NULL, skin TEXT NOT NULL,
-          hair TEXT NOT NULL, clothes TEXT NOT NULL)
-        """)
-        try db.execute("""
-        INSERT OR IGNORE INTO visitor_profile(id, name, sex, skin, hair, clothes)
-        VALUES (1, ?, ?, ?, ?, ?)
-        """, [.text(VisitorProfile.defaults.name), .text(VisitorProfile.defaults.sex),
-              .text(VisitorProfile.defaults.skin), .text(VisitorProfile.defaults.hair),
-              .text(VisitorProfile.defaults.clothes)])
-    }
-
-    private func ensureGameMetadata(name: String? = nil, now: Date = Date()) throws {
-        let gameID = folder.lastPathComponent
-        try db.execute("""
-        INSERT OR IGNORE INTO game_metadata(id, game_id, name, village_name, day, population, season, is_game_over, created_at, last_played_at)
-        VALUES (1, ?, ?, ?, 1, 0, '', 0, ?, ?)
-        """, [.text(gameID), .text(name ?? gameID), .text(name ?? gameID), .text(Self.timestamp(now)), .text(Self.timestamp(now))])
     }
 
     /// Exact save and full lightweight-index refresh in one transaction (D-211).
@@ -232,8 +115,8 @@ public final class GameStore {
     /// Existing name, population, season and game-over state are preserved; day/time still update.
     public func save(_ g: SavedGame, now: Date = Date()) throws {
         guard let row = try db.query("SELECT village_name, population, season, is_game_over FROM game_metadata WHERE id = 1").first,
-              row.count == 4, case .text(let villageName) = row[0], case .int(let population) = row[1],
-              case .text(let season) = row[2], case .int(let isGameOver) = row[3] else {
+              row.count == 4, let villageName = row.string(at: 0), let population = row.int64(at: 1),
+              let season = row.string(at: 2), let isGameOver = row.int64(at: 3) else {
             throw StoreError.corrupt("Missing game summary metadata")
         }
         try save(g, summary: GameSummaryData(villageName: villageName, population: Int(population),
@@ -245,9 +128,9 @@ public final class GameStore {
     public func visitorProfile() throws -> VisitorProfile {
         guard let row = try db.query("SELECT name, sex, skin, hair, clothes FROM visitor_profile WHERE id = 1").first,
               row.count == 5,
-              case .text(let name) = row[0], case .text(let sex) = row[1],
-              case .text(let skin) = row[2], case .text(let hair) = row[3],
-              case .text(let clothes) = row[4] else {
+              let name = row.string(at: 0), let sex = row.string(at: 1),
+              let skin = row.string(at: 2), let hair = row.string(at: 3),
+              let clothes = row.string(at: 4) else {
             throw StoreError.corrupt("Missing or invalid visitor profile")
         }
         return VisitorProfile(name: name, sex: sex, skin: skin, hair: hair, clothes: clothes)
@@ -301,9 +184,9 @@ public final class GameStore {
 
     private static func readSave(from database: SQLiteDatabase) throws -> SavedGame {
         guard let r = try database.query("SELECT day, minute_of_day, rng_seed, rng_state, is_paused, speed, world_json, pending_minutes FROM game WHERE id = 1").first,
-              case .int(let day) = r[0], case .int(let minute) = r[1], case .int(let seed) = r[2],
-              case .int(let state) = r[3], case .int(let paused) = r[4], case .real(let speed) = r[5],
-              case .blob(let world) = r[6], case .real(let pending) = r[7]
+              let day = r.int64(at: 0), let minute = r.int64(at: 1), let seed = r.int64(at: 2),
+              let state = r.int64(at: 3), let paused = r.int64(at: 4), let speed = r.double(at: 5),
+              let world = r.data(at: 6), let pending = r.double(at: 7)
         else { throw StoreError.noSave }
         return SavedGame(day: Int(day), minuteOfDay: Int(minute), rngSeed: UInt64(bitPattern: seed),
                          rngState: UInt64(bitPattern: state), isPaused: paused != 0, speed: speed, worldJSON: world, pendingMinutes: pending)
@@ -328,7 +211,7 @@ public final class GameStore {
 
     private func rotateCompletedDayBackups() throws {
         let all = try FileManager.default.contentsOfDirectory(atPath: backupsURL.path)
-            .filter { $0.hasPrefix("game-") && !$0.hasPrefix("game-over-") && $0.hasSuffix(".sqlite") }.sorted()
+            .filter { GameStorePaths.isCompletedDayBackup($0) }.sorted()
         for old in all.dropLast(Self.maxBackups) {
             try FileManager.default.removeItem(at: backupsURL.appendingPathComponent(old))
         }
@@ -338,8 +221,8 @@ public final class GameStore {
     @discardableResult
     public func makeGameOverBackup(now: Date = Date()) throws -> URL {
         guard let row = try db.query("SELECT village_name, population, season, is_game_over FROM game_metadata WHERE id = 1").first,
-              row.count == 4, case .text(let name) = row[0], case .int(let population) = row[1],
-              case .text(let season) = row[2], case .int(1) = row[3] else {
+              row.count == 4, let name = row.string(at: 0), let population = row.int64(at: 1),
+              let season = row.string(at: 2), row.int64(at: 3) == 1 else {
             throw StoreError.corrupt("Cannot pin a non-terminal game")
         }
         return try makeGameOverBackup(for: loadCurrentSave(),
@@ -352,7 +235,7 @@ public final class GameStore {
         var terminal = summary
         terminal.isGameOver = true
         let names = try FileManager.default.contentsOfDirectory(atPath: backupsURL.path)
-            .filter { $0.hasPrefix("game-over-") && $0.hasSuffix(".sqlite") }
+            .filter { GameStorePaths.isGameOverBackup($0) }
         for name in names {
             if try Self.backupMatches(backupsURL.appendingPathComponent(name), saved: saved, summary: terminal) { return true }
         }
@@ -383,7 +266,7 @@ public final class GameStore {
     private static func backupMatches(_ url: URL, saved: SavedGame, summary: GameSummaryData) throws -> Bool {
         let backup = try SQLiteDatabase(path: url.path, readOnly: true, immutable: true)
         guard try backup.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'schema_version'").first != nil,
-              case .int(let version)? = try backup.query("SELECT version FROM schema_version").first?.first else {
+              let version = SQLiteRow.int64(try backup.scalar("SELECT version FROM schema_version")) else {
             throw StoreError.corrupt("Invalid game-over backup schema")
         }
         if version < 3 { return false }
@@ -410,12 +293,7 @@ public final class GameStore {
         let result = try db.query("PRAGMA wal_checkpoint(TRUNCATE)")
         guard case .int(0)? = result.first?.first else { throw StoreError.corrupt("Could not checkpoint database for backup") }
         try FileManager.default.createDirectory(at: backupsURL, withIntermediateDirectories: true)
-        let formatter = DateFormatter(); formatter.dateFormat = "yyyyMMdd-HHmmss"; formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(secondsFromGMT: 0)
-        let seconds = floor(now.timeIntervalSince1970)
-        let micros = Int((now.timeIntervalSince1970 - seconds) * 1_000_000)
-        let stamp = formatter.string(from: Date(timeIntervalSince1970: seconds)) + String(format: "-%06d", micros)
-        let target = backupsURL.appendingPathComponent("\(prefix)-\(stamp)-\(UUID().uuidString).sqlite")
+        let target = backupsURL.appendingPathComponent(GameStorePaths.backupFileName(prefix: prefix, now: now))
         let staging = backupsURL.appendingPathComponent(".backup-\(UUID().uuidString)")
         do {
             try FileManager.default.copyItem(at: databaseURL, to: staging)
@@ -433,7 +311,7 @@ public final class GameStore {
     /// Moves a corrupt database aside as `game.corrupt-<stamp>` (never deleted) so the
     /// newest backup can be restored by the caller.
     public static func quarantineCorrupt(folder: URL, now: Date = Date()) throws {
-        let src = folder.appendingPathComponent("game.sqlite")
+        let src = GameStorePaths.databaseURL(in: folder)
         let dst = folder.appendingPathComponent("game.corrupt-\(Int(now.timeIntervalSince1970))")
         try FileManager.default.moveItem(at: src, to: dst)
         for ext in ["-wal", "-shm", "-journal"] {
@@ -445,7 +323,8 @@ public final class GameStore {
     /// Latest backup, if any, for crash/corruption recovery.
     public func latestBackup() -> URL? {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: backupsURL.path)) ?? []
-        let candidates = names.filter { ($0.hasPrefix("game-") || $0.hasPrefix("migration-")) && $0.hasSuffix(".sqlite") }
-        return candidates.sorted { backupSortKey($0) > backupSortKey($1) }.first.map { backupsURL.appendingPathComponent($0) }
+        let candidates = names.filter { GameStorePaths.isRecoveryBackupCandidate($0) }
+        return candidates.sorted { GameStorePaths.backupSortKey($0) > GameStorePaths.backupSortKey($1) }
+            .first.map { backupsURL.appendingPathComponent($0) }
     }
 }

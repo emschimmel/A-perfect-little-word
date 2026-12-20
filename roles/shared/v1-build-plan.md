@@ -2,6 +2,54 @@
 
 ## Progress
 
+- 🟡 Behavior-neutral cross-package refactor:
+  - ✅ Visitor gathering: extracted inventory-ID and existing-world-ID checks
+    without changing their order; a characterization test fixes ID-error
+    precedence and atomicity against the pre-extraction implementation.
+  - ✅ Resident gathering instructions now reuse the existing identical plan
+    application helper. Gathering and crafting share resident, pregnancy and
+    household validation; a pre-extraction characterization fixes failure
+    ordering and preview atomicity. Focused interruption and preview checks pass.
+  - 🟡 Divine gathering and craft share the identical ID ordering, absolute
+    minute calculation and journey step. Focused checks cover competing
+    gatherers, the gathering cutoff and late unit, craft cutoff and shortage,
+    and partial journey progress across reload. Other divine flows and their
+    domain-specific behavior remain unchanged.
+  - 🟡 Persistence timestamp, paths and selected row accessors are now wired
+    to the existing extracted helpers; migration separation already existed
+    in the working tree. All 25 Persistence tests pass. Verification with a
+    copied real legacy save remains open.
+  - 🟡 App gathering and crafting share the identical sleeve and hand geometry;
+    house cat display shares its fallback lookup, and repeated availability
+    and yes/no localization keys use shared presentation helpers, including
+    the reviewed detail and village tables. Thirteen focused detail and
+    event-presentation tests pass in a fresh SwiftPM scratch build; the
+    ordinary build graph omitted newly added GameCore helper files.
+    Running-app visual verification remains open.
+  - ⚠️ Full App run: 240 tests, four failures. The same three previously
+    reported road/square rendering tests still fail. The house-storage hinge
+    test also failed in the full run but passed when rerun alone; its
+    full-suite instability is not resolved.
+  - ⬜ Share visitor crafting validation and allocation only after the relevant
+    current crafting behavior is accepted and its failure cases are covered.
+  - ⬜ Extract further resident instruction and divine-work helpers after
+    their respective ordering, cutoff, shortage and settlement cases are
+    accepted or covered; preserve domain-specific decisions.
+  - ⬜ Extract further App presentation and localization duplication only for
+    flows with adequate coverage or running-app acceptance.
+  - 🟡 Visitor and resident characterization suites share sorted-key world
+    encoding and JSON round trips. Consider further fixtures and broader
+    abstractions only after relevant behavior is validated; no contract or
+    save-format change.
+  - ⚠️ Full `ResidentWorkInstructionTests`: 23 tests, three failing tests
+    with seven issues, covering a late order, workplace capacity and
+    interruption/skill assumptions. The late-order failure occurs before
+    the JSON round trip and also reproduces with its original decoding code.
+    Resolve the existing discrepancies before using these tests to justify
+    further instruction-flow refactoring. Three focused instruction and
+    journey tests pass with a 512 KiB process stack limit; this does not
+    establish the stack size used by Swift Testing's worker threads.
+
 - 🟡 Bycatch and crafted-item subcategories (D-687–D-712): existing visitor
   craft products use fixed single-item duration and material
   reservation, with old continuous actions settled on load (contract v50).
@@ -89,7 +137,9 @@
   migration checks pass, and the SwiftPM App executable builds. Failed
   migration leaves the original geometry uncommitted. Broader old-save and
   journey coverage, junction geometry, backup ordering and interactive
-  verification remain open. Walk frame performance has not been measured.
+  verification remain open. The latest full App test run reports failures in
+  three road/square rendering tests; their cause remains to be investigated.
+  Walk frame performance has not been measured.
 - 🟡 Walk-mode performance: spawn placement is now projected when entering Walk
   rather than at every scene refresh. While walking, snapshot updates now
   retain the SceneKit scene when only movement, route progress, clock ticks,
@@ -133,6 +183,11 @@
   are implemented. Focused lifecycle, migration and existing capacity tests
   pass; a coop-specific SQLite round trip, edge cases and interactive Walk
   verification remain open.
+
+- 🟡 Persistence migration refactor: removed the duplicate old migration
+  implementation so `GameStoreMigration.swift` is the single implementation.
+  All 25 Persistence tests and the SwiftPM App build pass; verification against
+  a copied real legacy save remains open.
 
 - 🟡 D-522 pregnancy: implement saved pregnancy and sex, reserved housing
   capacity, birth and work restrictions, permitted errands, the pregnancy
@@ -188,8 +243,9 @@ is recorded in [code-structure-baseline.md](code-structure-baseline.md); the
 documentation counts are in [specification-baseline.md](specification-baseline.md).
 The measured [test coverage baseline](test-coverage-baseline.md) records the
 current full App and Persistence runs and a limited GameCore selection. Full
-GameCore coverage remains unmeasured; the latest App run passed 238 tests in
-51 suites with 35.96% line coverage before the Walk-window cleanup.
+GameCore coverage remains unmeasured for the full suite. The latest full App
+run executed 238 tests in 51 suites with 35.79% line coverage, but three road
+rendering tests failed; the earlier 35.96% App run passed before later changes.
 
 Village-name editing: 🟡 The explicit save button is replaced by the
 visitor-name editor's outside-click/Enter save and Escape cancellation;

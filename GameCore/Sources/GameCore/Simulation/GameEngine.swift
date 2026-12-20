@@ -267,11 +267,9 @@ public final class GameEngine {
                 if world.failure != nil || world.gameOver { break }
             }
             if world.minute == Balance.minutesPerDay {
-                finishDayAndStartNext()
-                if world.failure != nil { break }
+                if !finishDayAndStartNext() { break }
             } else if world.minute == Balance.breakfastMinute {
-                startBreakfastAndWork()
-                if world.failure != nil { break }
+                if !startBreakfastAndWork() { break }
             } else if world.minute == departureMinute {
                 startJourneys()
                 reconcileFoodWageCredits()
@@ -332,9 +330,10 @@ public final class GameEngine {
         return snapshot
     }
 
-    private func startBreakfastAndWork() {
+    private func startBreakfastAndWork() -> Bool {
         meal(isBreakfast: true, queenAlreadyFed: true)
-        guard world.failure == nil, !world.gameOver else { return }
+        guard world.failure == nil else { return false }
+        guard !world.gameOver else { return true }
         for i in world.people.indices where world.people[i].divineSleeping == true &&
             world.people[i].position == nil && world.people[i].journey == nil {
             world.people[i].divineSleeping = nil
@@ -355,12 +354,14 @@ public final class GameEngine {
             case .failure(let gap):
                 world.simulationError = "Cannot replan morning market assignments: \(gap)"
             }
-            if world.failure != nil { return }
+            if world.failure != nil { return false }
         }
+        guard world.failure == nil else { return false }
         planMorningFoodWages()
+        return true
     }
 
-    private func finishDayAndStartNext() {
+    private func finishDayAndStartNext() -> Bool {
         world.minute = Balance.minutesPerDay - 1
         let unpaidWageForecast = forecastUnpaidWages(for: world.day + 1)
         endWorkDay()
@@ -414,10 +415,10 @@ public final class GameEngine {
         resolveFamilyMoves()
         resolveAdultMoves()
         evaluateChildInterventions()
-        guard world.failure == nil else { return }
+        guard world.failure == nil else { return false }
         resolveChildMoves()
         updateChildSafety(resolveAdoption: true)
-        guard world.failure == nil else { return }
+        guard world.failure == nil else { return false }
         if !world.gameOver, world.failure == nil,
            world.immigrationNextArrivalDay == world.day {
             switch completeScheduledImmigrationArrival() {
@@ -431,8 +432,9 @@ public final class GameEngine {
         }
         if !world.gameOver, world.failure == nil { checkBirths(); evaluateChildInterventions() }
         if !world.gameOver, world.failure == nil { assessHousingTaxIfNeeded(forecast: unpaidWageForecast) }
-        guard world.failure == nil else { return }
+        guard world.failure == nil else { return false }
         scheduleFirstMarketIfNeeded()
+        return true
     }
 
     func delayedBySlip(_ person: World.Person) -> Bool {

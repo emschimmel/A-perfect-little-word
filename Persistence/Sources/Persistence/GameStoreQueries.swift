@@ -12,7 +12,7 @@ extension GameStore {
             try db.execute("INSERT INTO events(day, minute_of_day, type, severity, text, facts, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
                            [.int(Int64(event.day)), .int(Int64(event.minuteOfDay)), .text(event.type),
                             .text(event.severity), .text(event.text), .blob(event.facts), .text(Self.timestamp(event.createdAt))])
-            guard case .int(let id)? = try db.query("SELECT last_insert_rowid()").first?.first else {
+            guard let id = SQLiteRow.int64(try db.scalar("SELECT last_insert_rowid()")) else {
                 throw StoreError.corrupt("Could not read inserted event ID")
             }
             inserted.id = id
@@ -55,10 +55,10 @@ extension GameStore {
     }
 
     private func decodeEvent(_ row: [SQLValue]) throws -> StoredEvent {
-        guard row.count == 8, case .int(let id) = row[0], case .int(let day) = row[1],
-              case .int(let minute) = row[2], case .text(let type) = row[3], case .text(let severity) = row[4],
-              case .text(let text) = row[5], case .blob(let facts) = row[6], case .text(let stamp) = row[7],
-              let date = parseStoreTimestamp(stamp) else { throw StoreError.corrupt("Invalid event row") }
+        guard row.count == 8, let id = row.int64(at: 0), let day = row.int64(at: 1),
+              let minute = row.int64(at: 2), let type = row.string(at: 3), let severity = row.string(at: 4),
+              let text = row.string(at: 5), let facts = row.data(at: 6), let stamp = row.string(at: 7),
+              let date = SaveTimestamp.date(from: stamp) else { throw StoreError.corrupt("Invalid event row") }
         return StoredEvent(id: id, day: Int(day), minuteOfDay: Int(minute), type: type,
                            severity: severity, text: text, facts: facts, createdAt: date)
     }
@@ -95,17 +95,18 @@ extension GameStore {
         let children = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isDirectoryKey])
         var games: [GameSummary] = []
         for folder in children where (try? folder.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
-            let databaseURL = folder.appendingPathComponent("game.sqlite")
+            let databaseURL = GameStorePaths.databaseURL(in: folder)
             guard FileManager.default.fileExists(atPath: databaseURL.path) else { continue }
             let database = try? SQLiteDatabase(path: databaseURL.path, readOnly: true)
             guard let database,
                   let row = (try? database.query("SELECT game_id, village_name, created_at, last_played_at, day, population, season, is_game_over FROM game_metadata WHERE id = 1"))?.first,
                   row.count == 8,
-                  case .text(let id) = row[0], case .text(let name) = row[1],
-                  case .text(let createdText) = row[2], case .text(let playedText) = row[3],
-                  case .int(let day) = row[4], case .int(let population) = row[5],
-                  case .text(let season) = row[6], case .int(let isGameOver) = row[7],
-                  let createdAt = parseStoreTimestamp(createdText), let lastPlayedAt = parseStoreTimestamp(playedText) else { continue }
+                  let id = row.string(at: 0), let name = row.string(at: 1),
+                  let createdText = row.string(at: 2), let playedText = row.string(at: 3),
+                  let day = row.int64(at: 4), let population = row.int64(at: 5),
+                  let season = row.string(at: 6), let isGameOver = row.int64(at: 7),
+                  let createdAt = SaveTimestamp.date(from: createdText),
+                  let lastPlayedAt = SaveTimestamp.date(from: playedText) else { continue }
             games.append(GameSummary(id: id, name: name, createdAt: createdAt, lastPlayedAt: lastPlayedAt,
                                      day: Int(day), population: Int(population), season: season, isGameOver: isGameOver != 0))
         }
@@ -120,7 +121,7 @@ extension GameStore {
         let standardizedRoot = root.standardizedFileURL
         let target = standardizedRoot.appendingPathComponent(id, isDirectory: true).standardizedFileURL
         guard target.deletingLastPathComponent().path == standardizedRoot.path else { throw StoreError.invalidGameID(id) }
-        guard FileManager.default.fileExists(atPath: target.appendingPathComponent("game.sqlite").path) else {
+        guard FileManager.default.fileExists(atPath: GameStorePaths.databaseURL(in: target).path) else {
             throw StoreError.gameNotFound(id)
         }
         try FileManager.default.removeItem(at: target)
@@ -128,11 +129,11 @@ extension GameStore {
 
     /// Quarantines a broken primary file and restores the newest valid backup, if one exists.
     public static func recoverCorruptGame(in folder: URL, now: Date = Date()) throws -> RecoveryResult {
-        let primary = folder.appendingPathComponent("game.sqlite")
-        let backups = folder.appendingPathComponent("backups")
+        let primary = GameStorePaths.databaseURL(in: folder)
+        let backups = GameStorePaths.backupsURL(in: folder)
         let names = (try? FileManager.default.contentsOfDirectory(atPath: backups.path)) ?? []
-        let candidates = names.filter { ($0.hasPrefix("game-") || $0.hasPrefix("migration-")) && $0.hasSuffix(".sqlite") }
-            .sorted { backupSortKey($0) > backupSortKey($1) }
+        let candidates = names.filter { GameStorePaths.isRecoveryBackupCandidate($0) }
+            .sorted { GameStorePaths.backupSortKey($0) > GameStorePaths.backupSortKey($1) }
         var selected: URL?
         for name in candidates {
             let candidate = backups.appendingPathComponent(name)
@@ -174,16 +175,4 @@ extension GameStore {
         }
         return destination
     }
-}
-
-func backupSortKey(_ name: String) -> String {
-    if name.hasPrefix("game-over-") { return String(name.dropFirst("game-over-".count)) }
-    if name.hasPrefix("migration-") { return String(name.dropFirst("migration-".count)) }
-    return String(name.dropFirst("game-".count))
-}
-
-private func parseStoreTimestamp(_ value: String) -> Date? {
-    let formatter = ISO8601DateFormatter()
-    formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-    return formatter.date(from: value) ?? ISO8601DateFormatter().date(from: value)
 }

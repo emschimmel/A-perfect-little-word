@@ -468,7 +468,7 @@ struct VillageTables: View {
                                     }
                                 }
                             } else {
-                                Text("\(detailText("Not available", preferences)) (#\(id))")
+                                Text("\(DetailPresentation.unavailable(preferences)) (#\(id))")
                                     .foregroundStyle(.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
@@ -480,7 +480,7 @@ struct VillageTables: View {
                     Text("\(preferences.text("Productie vandaag")): \(DetailPresentation.productionText(building.producedToday, preferences: preferences))")
                     Text("\(preferences.text("Duur")): \(DetailPresentation.durationText(DetailPresentation.duration(building, in: snapshot), preferences: preferences, includeToday: farm))")
                     if farm {
-                        Text("\(preferences.text("Op voorraad")): \(detailText("Not available", preferences))")
+                        Text("\(preferences.text("Op voorraad")): \(DetailPresentation.unavailable(preferences))")
                         Text("\(preferences.text("Volledige dagen zonder werk")): \(DetailPresentation.value(building.consecutiveIdleDays, preferences: preferences))")
                     }
                 }
@@ -564,7 +564,7 @@ struct VillageTables: View {
     private func farmWorkBadge(_ worked: Bool?) -> some View {
         let text = worked.map {
             $0 ? preferences.text("Vandaag verzorgd") : preferences.text("Vandaag nog niet verzorgd")
-        } ?? detailText("Not available", preferences)
+        } ?? DetailPresentation.unavailable(preferences)
         let color: Color = worked == true ? .green : .secondary
         return Text(text)
             .padding(.horizontal, 7).padding(.vertical, 3)
@@ -594,7 +594,7 @@ struct VillageTables: View {
                 if let status {
                     statusBadge(status)
                 } else {
-                    Text(detailText("Not available", preferences)).foregroundStyle(.secondary)
+                    Text(DetailPresentation.unavailable(preferences)).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 4)
                 buildingNavigation(id: id)
@@ -762,7 +762,7 @@ struct VillageTables: View {
                 Text(preferences.text("Huidige waarden"))
                     .fontWeight(.semibold)
                 Text(AppLocalization.format("ui.birth.space", language: preferences.language, house.residentIDs.count, house.capacity, consideration.freeSlots))
-                Text(AppLocalization.format("ui.birth.adults", language: preferences.language, consideration.adultWomen, consideration.hasAdultMale ? preferences.text("Yes") : preferences.text("No")))
+                Text(AppLocalization.format("ui.birth.adults", language: preferences.language, consideration.adultWomen, DetailPresentation.yesNo(consideration.hasAdultMale, preferences: preferences)))
                 Text(AppLocalization.format("ui.birth.childrenInHouse", language: preferences.language, consideration.children))
                 Text(AppLocalization.format("ui.birth.food", language: preferences.language, consideration.foodAvailable, consideration.foodRequired))
                     .help(preferences.text("Benodigd voedsel is de risicogecorrigeerde dagvoorraad voor alle bewoners en een mogelijk kind."))
@@ -1223,7 +1223,7 @@ private struct HouseholdCats: View {
                         } else if let count = DetailPresentation.catCount(in: house, snapshot: snapshot), count == 0 {
                             Text(AppLocalization.string("Geen katten", language: preferences.language)).foregroundStyle(.secondary)
                         } else {
-                            Text(detailText("Not available", preferences)).foregroundStyle(.secondary)
+                            Text(DetailPresentation.unavailable(preferences)).foregroundStyle(.secondary)
                         }
                     }
                     ForEach(cats) { cat in

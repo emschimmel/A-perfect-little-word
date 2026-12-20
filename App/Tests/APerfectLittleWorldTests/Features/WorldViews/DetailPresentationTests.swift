@@ -75,6 +75,25 @@ struct DetailPresentationTests {
         #expect(DetailPresentation.durationText(.notApplicable, preferences: preferences) == "Not applicable")
     }
 
+    @Test func catNamesPreserveKnownValuesAndUnknownHomeData() throws {
+        var snapshot = MockWorldSnapshot.make()
+        var house = try #require(snapshot.houses.first)
+        house.catNames = nil
+        snapshot.animals = []
+        #expect(DetailPresentation.catNames(in: house, snapshot: snapshot) == [])
+
+        let json = """
+        {"id":1,"name":"Mino","kind":"cat","position":null,"route":[],"routeProgress":0,"routeStepMinutes":[],"homeID":null}
+        """
+        snapshot.animals = [try JSONDecoder().decode(AnimalView.self, from: Data(json.utf8))]
+        #expect(DetailPresentation.catNames(in: house, snapshot: snapshot) == nil)
+        house.catNames = ["Pip"]
+        #expect(DetailPresentation.catNames(in: house, snapshot: snapshot) == ["Pip"])
+        house.catNames = nil
+        snapshot.animals[0].homeID = house.id
+        #expect(DetailPresentation.catNames(in: house, snapshot: snapshot) == ["Mino"])
+    }
+
     @Test func catCountsDistinguishKnownZeroFromMissingHomeData() throws {
         var snapshot = MockWorldSnapshot.make()
         var house = try #require(snapshot.houses.first)

@@ -60,14 +60,7 @@ final class WalkCraftingPresentation {
                            appearance: WalkInteractionAppearance) -> SCNNode {
         let group = SCNNode()
         group.name = "visitorCraftingHands"
-        let sleeve = SCNNode(geometry: SCNBox(width: 0.075, height: 0.075, length: 0.25, chamferRadius: 0.02))
-        sleeve.position = SCNVector3(0.13, -0.16, -0.25)
-        sleeve.geometry?.firstMaterial?.diffuse.contents = appearance.clothes
-        group.addChildNode(sleeve)
-        let hand = SCNNode(geometry: SCNSphere(radius: 0.045))
-        hand.position = SCNVector3(0.13, -0.12, -0.39)
-        hand.geometry?.firstMaterial?.diffuse.contents = appearance.skin
-        group.addChildNode(hand)
+        SceneKitPresentationSupport.addVisitorHand(to: group, appearance: appearance)
         let handle = SCNNode(geometry: SCNBox(width: 0.035, height: 0.28, length: 0.035, chamferRadius: 0.01))
         handle.position = SCNVector3(0.13, 0.01, -0.39)
         handle.geometry?.firstMaterial?.diffuse.contents = Palette.color("#805b39")

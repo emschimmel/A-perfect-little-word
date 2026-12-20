@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import GameCore
+import SceneKit
 import Testing
 @testable import APerfectLittleWorld
 
@@ -52,6 +53,32 @@ struct WalkGatheringResumeTests {
         #expect(gathering.remainingMilliseconds(now: 102) == 4_250)
         #expect(gathering.remainingMilliseconds(now: 107) == 0)
         gathering.cancel()
+    }
+
+    @Test
+    func gatheringToolKeepsVisitorSleeveAndHandUntilCancelled() throws {
+        let object = try #require(MockWorldSnapshot.make().gatherables.first { $0.kind == .tree })
+        let gathering = WalkGathering()
+        let camera = SCNNode()
+        gathering.begin(object, remainingMilliseconds: 10_000, now: 100)
+        #expect(!gathering.animate(camera: camera, appearance: .init(skin: .brown, clothes: .blue), now: 100))
+        let tool = try #require(camera.childNode(withName: "visitorGatheringTool", recursively: false))
+        let sleeve = try #require(tool.childNodes.first)
+        let hand = try #require(tool.childNodes.dropFirst().first)
+        let box = try #require(sleeve.geometry as? SCNBox)
+        #expect(box.width == 0.075 && box.height == 0.075 && box.length == 0.25)
+        #expect(abs(sleeve.position.x - 0.13) < 0.00001)
+        #expect(abs(sleeve.position.y + 0.16) < 0.00001)
+        #expect(abs(sleeve.position.z + 0.25) < 0.00001)
+        #expect(sleeve.geometry?.firstMaterial?.diffuse.contents as? NSColor == .blue)
+        let sphere = try #require(hand.geometry as? SCNSphere)
+        #expect(sphere.radius == 0.045)
+        #expect(abs(hand.position.x - 0.13) < 0.00001)
+        #expect(abs(hand.position.y + 0.12) < 0.00001)
+        #expect(abs(hand.position.z + 0.39) < 0.00001)
+        #expect(hand.geometry?.firstMaterial?.diffuse.contents as? NSColor == .brown)
+        gathering.cancel()
+        #expect(tool.parent == nil)
     }
 
     @Test

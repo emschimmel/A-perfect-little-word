@@ -4,8 +4,8 @@ extension GameEngine {
     /// Advances only resident gathering orders. Ordinary gathering remains in
     /// `advanceWorkMinute` unchanged.
     func advanceDivineGatheringMinute() {
-        let now = (world.day - 1) * Balance.minutesPerDay + world.minute
-        let indices = world.people.indices.sorted { world.people[$0].id < world.people[$1].id }
+        let now = divineWorkMinuteIndex(world)
+        let indices = sortedDivineWorkResidentIndices(world)
         for i in indices {
             guard !world.people[i].isDead,
                   let job = world.people[i].job,
@@ -23,7 +23,7 @@ extension GameEngine {
             }
 
             if var journey = world.people[i].journey {
-                advanceDivineGatheringJourney(i, journey: &journey)
+                advanceDivineWorkJourney(i, journey: &journey)
                 guard journey.next >= journey.points.count else {
                     world.people[i].journey = journey
                     continue
@@ -111,24 +111,6 @@ extension GameEngine {
             order.workStarted = true
             world.people[i].job?.divineGathering = order
             startDivineGatheringUnit(i, now: now)
-        }
-    }
-
-    private func advanceDivineGatheringJourney(_ i: Int, journey: inout World.Journey) {
-        var time = 1.0
-        while journey.next < journey.points.count && time > 0 {
-            let to = journey.points[journey.next]
-            if journey.remainingOnEdge == 0 {
-                journey.remainingOnEdge = world.journeyStepMinutes(journey, at: journey.next - 1)
-            }
-            let step = min(time, journey.remainingOnEdge)
-            time -= step
-            journey.remainingOnEdge -= step
-            if journey.remainingOnEdge < 1e-10 {
-                journey.remainingOnEdge = 0
-                world.people[i].position = to
-                journey.next += 1
-            }
         }
     }
 

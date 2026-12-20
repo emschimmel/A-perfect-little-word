@@ -360,7 +360,7 @@ struct EntityDetails: View {
                 Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 7) {
                     infoRow(AppLocalization.string("Gebouwstatus", language: preferences.language), preferences.text(building.status.rawValue))
                     infoRow(AppLocalization.string("Werk vandaag", language: preferences.language),
-                            building.hasWorkedToday.map(yesNo) ?? detailText("Not available", preferences))
+                            building.hasWorkedToday.map(yesNo) ?? DetailPresentation.unavailable(preferences))
                     infoRow(AppLocalization.string("Volledige dagen zonder werk", language: preferences.language),
                             DetailPresentation.value(building.consecutiveIdleDays, preferences: preferences))
                     infoRow(preferences.text("Werkers"), "\(building.assignedWorkerIDs.count) / \(building.workerCapacity)")
@@ -400,7 +400,7 @@ struct EntityDetails: View {
         LabeledContent(preferences.text("Geslacht"), value: preferences.text(worker.sex.rawValue))
         LabeledContent(preferences.text("Leeftijd"), value: preferences.text(worker.kind.rawValue))
         LabeledContent(detailText("Age in levels", preferences),
-                       value: worker.kind == .child ? DetailPresentation.value(worker.age, preferences: preferences) : detailText("Not available", preferences))
+                       value: worker.kind == .child ? DetailPresentation.value(worker.age, preferences: preferences) : DetailPresentation.unavailable(preferences))
         LabeledContent(preferences.text("Activiteit"), value: preferences.text(worker.activity.rawValue))
         if let skill = worker.studyingSkill {
             LabeledContent(detailText("Study target", preferences), value: preferences.text(skill.rawValue))
@@ -455,7 +455,7 @@ struct EntityDetails: View {
             } else {
                 GridRow {
                     Text("#\(residentID)")
-                    Text(detailText("Not available", preferences)).gridCellColumns(2)
+                    Text(DetailPresentation.unavailable(preferences)).gridCellColumns(2)
                 }
             }
         }
@@ -470,7 +470,7 @@ struct EntityDetails: View {
             infoRow(detailText("Tax per day", preferences), "\(house.taxPerDay)")
             infoRow(detailText("Starvation warning", preferences), yesNo(house.isStarving))
             infoRow(preferences.text("Katten"), DetailPresentation.value(DetailPresentation.catCount(in: house, snapshot: snapshot), preferences: preferences))
-            infoRow(detailText("Cat names", preferences), DetailPresentation.catNames(in: house, snapshot: snapshot)?.joined(separator: ", ") ?? detailText("Not available", preferences))
+            infoRow(detailText("Cat names", preferences), DetailPresentation.catNames(in: house, snapshot: snapshot)?.joined(separator: ", ") ?? DetailPresentation.unavailable(preferences))
             GridRow {
                 Text("")
                 AddCatButton(controller: controller, houseID: house.id)
@@ -559,7 +559,7 @@ struct EntityDetails: View {
                 let position = animal.id.flatMap { id in snapshot.animals.first { $0.id == id }?.position }
                 let location: String = {
                     guard let id = animal.id, id != 0, snapshot.schemaVersion >= 14 else {
-                        return detailText("Not available", preferences)
+                        return DetailPresentation.unavailable(preferences)
                     }
                     let value = position == nil ? ("Binnen", "Inside") : ("Buiten", "Outside")
                     return preferences.text(value.0)
@@ -697,7 +697,7 @@ struct EntityDetails: View {
                 return building.name ?? preferences.text(building.type.rawValue)
             }
         }
-        return detailText("Not available", preferences)
+        return DetailPresentation.unavailable(preferences)
     }
     private func list(_ values: [String], empty: String) -> String { values.isEmpty ? detailText(empty, preferences) : values.joined(separator: ", ") }
     private func names(_ ids: [ID], empty: String) -> String { list(DetailPresentation.workerNames(ids, in: snapshot), empty: empty) }

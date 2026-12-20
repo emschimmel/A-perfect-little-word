@@ -528,19 +528,7 @@ extension GameEngine {
         switch residentGatheringPlan(residentID: residentID, task: task) {
         case .failure(let error): return .failure(error)
         case .success(let plan):
-            let i = plan.personIndex, h = plan.houseIndex
-            if let old = world.people[i].job, !old.finished {
-                switch old.kind {
-                case .craftWood: world.houses[h].wood += plan.publicPlan.returnedRawInput
-                case .craftIron: world.houses[h].iron += plan.publicPlan.returnedRawInput
-                case .craftStone: world.houses[h].stone += plan.publicPlan.returnedRawInput
-                default: break
-                }
-                world.houses[h].nails += plan.publicPlan.returnedNails
-            }
-            world.people[i].job = plan.job
-            world.people[i].position = plan.start
-            world.people[i].journey = plan.journey
+            applyGatheringPlan(plan)
             return .success(plan.publicPlan)
         }
     }
@@ -641,11 +629,12 @@ extension GameEngine {
     ) -> Result<ResidentGatheringPlan, ResidentGatheringInstructionError> {
         guard !world.gameOver else { return .failure(.gameOver) }
         guard world.failure == nil else { return .failure(.simulationFailed) }
-        guard let i = world.people.firstIndex(where: { $0.id == residentID }) else { return .failure(.residentNotFound) }
-        let person = world.people[i]
-        guard !person.isDead else { return .failure(.residentDead) }
-        guard person.pregnancyDueDay == nil else { return .failure(.ineligible) }
-        guard let h = world.houses.firstIndex(where: { $0.id == person.homeID }) else { return .failure(.householdNotFound) }
+        let context: (index: Int, person: World.Person, houseIndex: Int)
+        switch residentInstructionContext(residentID: residentID) {
+        case .failure(let error): return .failure(error)
+        case .success(let value): context = value
+        }
+        let i = context.index, person = context.person, h = context.houseIndex
         guard divineOrder || (world.minute >= Balance.workStartMinute &&
                               world.minute < Balance.dinnerMinute) else {
             return .failure(.outsideSupportedTime)

@@ -22,11 +22,11 @@ enum DetailPresentation {
     }
 
     @MainActor static func unavailable(_ preferences: Preferences) -> String {
-        text("Not available", preferences)
+        text(LocalizationKeys.unavailable, preferences)
     }
 
     @MainActor static func yesNo(_ value: Bool, preferences: Preferences) -> String {
-        text(value ? "Yes" : "No", preferences)
+        text(value ? LocalizationKeys.yes : LocalizationKeys.no, preferences)
     }
 
     /// Laying and brooding are independent; older snapshots may not know laying state.
@@ -74,7 +74,7 @@ enum DetailPresentation {
     }
 
     @MainActor static func value(_ value: Int?, preferences: Preferences) -> String {
-        value.map(String.init) ?? text("Not available", preferences)
+        value.map(String.init) ?? unavailable(preferences)
     }
 
     @MainActor static func workplace(_ worker: WorkerView, in snapshot: WorldSnapshot, preferences: Preferences) -> String? {
@@ -88,16 +88,18 @@ enum DetailPresentation {
 
     static func catCount(in house: HouseView, snapshot: WorldSnapshot) -> Int? {
         if let count = house.catCount { return count }
-        let cats = snapshot.animals.filter { $0.kind == .cat }
-        guard cats.allSatisfy({ $0.homeID != nil }) else { return nil }
-        return cats.filter { $0.homeID == house.id }.count
+        return cats(in: house, snapshot: snapshot)?.count
     }
 
     static func catNames(in house: HouseView, snapshot: WorldSnapshot) -> [String]? {
         if let names = house.catNames { return names }
+        return cats(in: house, snapshot: snapshot)?.compactMap(\.name)
+    }
+
+    private static func cats(in house: HouseView, snapshot: WorldSnapshot) -> [AnimalView]? {
         let cats = snapshot.animals.filter { $0.kind == .cat }
         guard cats.allSatisfy({ $0.homeID != nil }) else { return nil }
-        return cats.filter { $0.homeID == house.id }.compactMap(\.name)
+        return cats.filter { $0.homeID == house.id }
     }
 
     static func duration(_ house: HouseView) -> Duration {
@@ -133,18 +135,18 @@ enum DetailPresentation {
         case .idle(let days):
             return "\(days) \(text("Days unused", preferences))"
         case .active(let completeDays, let today):
-            let prefix = completeDays.map(String.init) ?? text("Not available", preferences)
+            let prefix = completeDays.map(String.init) ?? unavailable(preferences)
             let completed = "\(prefix) \(text("Complete days in use", preferences))"
             return today && includeToday ? "\(completed) + \(text("Today", preferences))" : completed
         case .notApplicable:
             return text("Not applicable", preferences)
         case .unavailable:
-            return text("Not available", preferences)
+            return unavailable(preferences)
         }
     }
 
     @MainActor static func productionText(_ amounts: [ResourceAmount]?, preferences: Preferences) -> String {
-        guard let amounts else { return text("Not available", preferences) }
+        guard let amounts else { return unavailable(preferences) }
         guard !amounts.isEmpty else { return "0" }
         return amounts.map { "\(preferences.text($0.resource.rawValue)): \($0.amount)" }.joined(separator: ", ")
     }
