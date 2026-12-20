@@ -151,12 +151,7 @@ private func scavengerDailyCandidates(from shuffled: [ScavengerLocation], limit:
 extension GameEngine {
     /// The allocator must be ahead of every live ID involved in these actions.
     private func scavengerAllocatorIsValid() -> Bool {
-        var ids = [world.main.id]
-        ids += world.people.map(\.id) + world.houses.map(\.id) + world.buildings.map(\.id)
-        ids += world.gatherables.map(\.id) + world.cats.map(\.id) + world.mice.map(\.id)
-        ids += world.coops.flatMap { $0.animals.map(\.id) + $0.eggs.map(\.id) }
-        ids += world.people.flatMap { ($0.carriedVisitorGifts ?? []).map(\.id) }
-        ids += world.events.map(\.id) + world.newEvents.map(\.id)
+        var ids = sharedVisitorWorldIDs(world)
         ids += (world.visitorInventory ?? []).map(\.id)
         ids += (world.scavengerHuntPendingRewards ?? []).flatMap { $0.items.map(\.id) }
         if case .crafting(let action) = world.visitorAction {
@@ -719,8 +714,8 @@ extension GameEngine {
               let reward = pending.first, reward.questID == questID,
               let inventory = world.visitorInventory,
               reward.quantity > 0, reward.items.count == reward.quantity,
-              reward.items.allSatisfy({ $0.kind == reward.kind && $0.id > 0 && $0.id < world.nextID }),
-              Set(reward.items.map(\.id)).count == reward.items.count,
+              reward.items.allSatisfy({ $0.kind == reward.kind }),
+              validVisitorItemIDs(reward.items, nextID: world.nextID),
               Set(inventory.map(\.id)).isDisjoint(with: reward.items.map(\.id)) else { return false }
         pending.removeFirst()
         if var day = world.scavengerHuntState,

@@ -16,6 +16,16 @@
     overflow errors and mutation order remain local. Pre-extraction tests
     cover the one-ID and two-ID boundary and withdrawal error precedence;
     36 focused visitor, fruit and scavenger tests pass after extraction.
+  - 🟡 Accepted scavenger reward settlement shares the visitor item-ID check;
+    reward type, queue ordering and inventory disjointness remain local.
+    A pre-extraction characterization covers invalid and duplicate reward IDs,
+    wrong item types, inventory collisions and atomic rejection; 24 focused
+    scavenger and visitor tests pass after extraction.
+  - 🟡 Gathering and scavenger allocation share their identical common world-ID
+    collection; scavenger-specific stable, inventory and reserved crafting
+    IDs remain separately checked. Pre-extraction tests cover invalid IDs
+    from common and scavenger-only sources and atomic rejection; 42 focused
+    visitor, fruit and scavenger tests pass after extraction.
   - ✅ Resident gathering instructions now reuse the existing identical plan
     application helper. Gathering and crafting share resident, pregnancy and
     household validation; a pre-extraction characterization fixes failure

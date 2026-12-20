@@ -85,4 +85,70 @@ import Testing
         #expect(restored.world.scavengerHuntState?.quests.first?.isCompleted == true)
         #expect(restored.world.scavengerHuntState?.quests.first?.rewardGranted == true)
     }
+
+    @Test func invalidPendingRewardIDsNeverPartiallySettle() throws {
+        let engine = GameEngine(seed: 6_723)
+        let id = engine.world.nextID
+        let questID = id + 2
+        engine.world.nextID += 3
+        let variants: [([VisitorItem], [VisitorItem])] = [
+            ([.init(id: id, kind: .wood), .init(id: id, kind: .wood)], []),
+            ([.init(id: 0, kind: .wood), .init(id: id + 1, kind: .wood)], []),
+            ([.init(id: id, kind: .wood), .init(id: id + 3, kind: .wood)], []),
+            ([.init(id: id, kind: .wood), .init(id: id + 1, kind: .stone)], []),
+            ([.init(id: id, kind: .wood), .init(id: id + 1, kind: .wood)],
+             [.init(id: id, kind: .food)])
+        ]
+        for (items, inventory) in variants {
+            engine.world.visitorInventory = inventory
+            engine.world.scavengerHuntPendingRewards = [
+                .init(questID: questID, kind: .wood, quantity: 2, items: items)
+            ]
+            let before = try encodedWorld(engine.world)
+            #expect(!engine.settleScavengerHuntReward(questID: questID))
+            #expect(try encodedWorld(engine.world) == before)
+        }
+    }
+
+    @Test(arguments: ["gatherable", "horse", "reserved", "pending", "inventory"])
+    func actionRewardRejectsInvalidIDsWithoutChangingWorld(source: String) throws {
+        let engine = GameEngine(seed: 6_724)
+        let questID = engine.world.nextID
+        engine.world.nextID += 1
+        engine.world.minute = Balance.sunriseMinute
+        engine.world.scavengerHuntEnabled = true
+        engine.world.visitorInventory = []
+        engine.world.scavengerHuntState = .init(
+            day: engine.world.day,
+            quests: [.init(id: questID, kind: .doAction, displayKey: "test",
+                           targetID: 1, targetKey: "test", itemKind: nil,
+                           searchItemID: nil, isCompleted: false, rewardGranted: false,
+                           rewardKind: nil, rewardQuantity: nil)],
+            searchItems: [], generationBlockers: [])
+        let invalidID = engine.world.nextID
+        switch source {
+        case "gatherable":
+            engine.world.gatherables[0].id = invalidID
+        case "horse":
+            engine.world.castleStable?.horseIDs[0] = invalidID
+        case "reserved":
+            engine.world.visitorAction = .crafting(.init(
+                buildingID: 1, product: .woodDecoration, buildingLevel: 1, castleLevel: 1,
+                reservedInputs: [.init(id: invalidID, kind: .wood)]))
+        case "pending":
+            engine.world.scavengerHuntPendingRewards = [
+                .init(questID: questID, kind: .wood, quantity: 1,
+                      items: [.init(id: invalidID, kind: .wood)])
+            ]
+        case "inventory":
+            engine.world.visitorInventory = [.init(id: invalidID, kind: .wood)]
+        default:
+            Issue.record("Unexpected ID source")
+            return
+        }
+        let before = try encodedWorld(engine.world)
+        #expect(engine.completeScavengerAction(targetID: 1, key: "test", itemKind: nil)
+                == .failure(.invalidInventory))
+        #expect(try encodedWorld(engine.world) == before)
+    }
 }

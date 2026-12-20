@@ -11,13 +11,18 @@ func visitorIDRangeAvailable(nextID: ID, count: ID) -> Bool {
     nextID > 0 && nextID <= ID.max - count
 }
 
-func visitorGatheringExistingWorldIDs(_ world: World) -> [ID] {
+func sharedVisitorWorldIDs(_ world: World) -> [ID] {
     var ids = [world.main.id]
     ids += world.people.map(\.id) + world.houses.map(\.id) + world.buildings.map(\.id)
     ids += world.gatherables.map(\.id) + world.cats.map(\.id) + world.mice.map(\.id)
     ids += world.coops.flatMap { $0.animals.map(\.id) + $0.eggs.map(\.id) }
     ids += world.people.flatMap { ($0.carriedVisitorGifts ?? []).map(\.id) }
     ids += world.events.map(\.id) + world.newEvents.map(\.id)
+    return ids
+}
+
+func visitorGatheringExistingWorldIDs(_ world: World) -> [ID] {
+    var ids = sharedVisitorWorldIDs(world)
     ids += [world.firstMarketProject?.building.id, world.constructionProject?.building.id,
             world.deferredConstructionProject?.building.id].compactMap { $0 }
     if let huntDay = world.scavengerHuntState {
