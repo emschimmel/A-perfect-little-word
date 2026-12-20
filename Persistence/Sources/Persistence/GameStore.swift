@@ -114,13 +114,20 @@ public final class GameStore {
     /// Backward-compatible save for callers not yet passing index metadata.
     /// Existing name, population, season and game-over state are preserved; day/time still update.
     public func save(_ g: SavedGame, now: Date = Date()) throws {
+        guard let metadata = try readSummaryMetadata() else {
+            throw StoreError.corrupt("Missing game summary metadata")
+        }
+        try save(g, summary: GameSummaryData(villageName: metadata.name, population: Int(metadata.population),
+                                             season: metadata.season, isGameOver: metadata.isGameOver != 0), now: now)
+    }
+
+    private func readSummaryMetadata() throws -> (name: String, population: Int64, season: String, isGameOver: Int64)? {
         guard let row = try db.query("SELECT village_name, population, season, is_game_over FROM game_metadata WHERE id = 1").first,
               row.count == 4, let villageName = row.string(at: 0), let population = row.int64(at: 1),
               let season = row.string(at: 2), let isGameOver = row.int64(at: 3) else {
-            throw StoreError.corrupt("Missing game summary metadata")
+            return nil
         }
-        try save(g, summary: GameSummaryData(villageName: villageName, population: Int(population),
-                                             season: season, isGameOver: isGameOver != 0), now: now)
+        return (villageName, population, season, isGameOver)
     }
 
     /// Returns this game's visitor profile. Migrations initialize legacy games
@@ -220,13 +227,12 @@ public final class GameStore {
     /// Creates a pinned game-over copy which is not removed by completed-day backup rotation.
     @discardableResult
     public func makeGameOverBackup(now: Date = Date()) throws -> URL {
-        guard let row = try db.query("SELECT village_name, population, season, is_game_over FROM game_metadata WHERE id = 1").first,
-              row.count == 4, let name = row.string(at: 0), let population = row.int64(at: 1),
-              let season = row.string(at: 2), row.int64(at: 3) == 1 else {
+        guard let metadata = try readSummaryMetadata(), metadata.isGameOver == 1 else {
             throw StoreError.corrupt("Cannot pin a non-terminal game")
         }
         return try makeGameOverBackup(for: loadCurrentSave(),
-            summary: GameSummaryData(villageName: name, population: Int(population), season: season, isGameOver: true), now: now)
+            summary: GameSummaryData(villageName: metadata.name, population: Int(metadata.population),
+                                     season: metadata.season, isGameOver: true), now: now)
     }
 
     /// Only a pinned copy of this exact terminal state counts as its backup.

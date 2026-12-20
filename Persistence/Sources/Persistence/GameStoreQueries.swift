@@ -65,7 +65,7 @@ extension GameStore {
 
     private func subjectIDs(for eventID: Int64) throws -> [Int64] {
         try db.query("SELECT subject_id FROM event_subjects WHERE event_id = ? ORDER BY subject_id", [.int(eventID)])
-            .compactMap { row in if case .int(let id) = row.first { return id }; return nil }
+            .compactMap { $0.int64(at: 0) }
     }
 
     /// Creates a fresh game store and its index metadata without changing existing games.

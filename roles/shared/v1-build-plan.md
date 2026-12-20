@@ -22,8 +22,10 @@
     domain-specific behavior remain unchanged.
   - 🟡 Persistence timestamp, paths and selected row accessors are now wired
     to the existing extracted helpers; migration separation already existed
-    in the working tree. All 25 Persistence tests pass. Verification with a
-    copied real legacy save remains open.
+    in the working tree. Legacy saves and game-over backups share summary
+    metadata reading while retaining their different terminal-flag semantics
+    and errors; a pre-extraction characterization covers those distinctions.
+    Verification with a copied real legacy save remains open.
   - 🟡 App gathering and crafting share the identical sleeve and hand geometry;
     house cat display shares its fallback lookup, and repeated availability
     and yes/no localization keys use shared presentation helpers, including
