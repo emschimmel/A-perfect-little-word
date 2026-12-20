@@ -476,6 +476,13 @@ final class EngineController: ObservableObject {
 
     var visitorCraftingAvailable: Bool { visitorCommerceAvailable }
 
+    func visitorCraftingQuote(buildingID: ID, product: VisitorCraftingProduct) -> VisitorCraftingQuote? {
+        guard visitorCraftingAvailable, let engine,
+              case .success(let quote) = engine.visitorCraftingQuote(buildingID: buildingID, product: product)
+        else { return nil }
+        return quote
+    }
+
     func startVisitorCrafting(buildingID: ID, product: VisitorCraftingProduct,
                               expectedGeneration: Int, currentBuildingID: () -> ID?)
         -> Result<Void, WalkCraftingFailure> {
@@ -1127,6 +1134,11 @@ final class EngineController: ObservableObject {
                 let oldDay = snapshot.day
                 let previousSnapshot = snapshot
                 snapshot = engine.advance(minutes: chunk)
+                let craftWasRunning = previousSnapshot.visitorAction.map { action in
+                    if case .crafting = action { return true }
+                    return false
+                } ?? false
+                let craftCompleted = craftWasRunning && snapshot.visitorAction == nil
                 for _ in SchoolBellSchedule.crossings(from: previousSnapshot, to: snapshot) {
                     preferences.audio.play(.schoolBell)
                 }
@@ -1138,7 +1150,7 @@ final class EngineController: ObservableObject {
                 recoverBlockedHuntIfNeeded()
                 remaining -= chunk
                 if persistenceIssue != nil { break }
-                if snapshot.day != oldDay || snapshot.isGameOver {
+                if snapshot.day != oldDay || snapshot.isGameOver || craftCompleted {
                     if !saveGame(completedDay: snapshot.day != oldDay) { break }
                 }
                 if snapshot.isGameOver || failure != nil { break }

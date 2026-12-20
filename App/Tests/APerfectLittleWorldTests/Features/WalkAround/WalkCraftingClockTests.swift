@@ -46,22 +46,22 @@ struct WalkCraftingClockTests {
     }
 
     @Test
-    func stopSettlesElapsedTimeAndPersistsOutput() throws {
+    func stopConsumesReservedInputWithoutOutput() throws {
         try withWorkshop { controller, clock, buildingID, root in
             let generation = controller.gameGeneration
             try controller.startVisitorCrafting(buildingID: buildingID, product: .woodDecoration,
                                                 expectedGeneration: generation,
                                                 currentBuildingID: { buildingID }).get()
-            clock.advance(66)
+            clock.advance(5)
             let output = try controller.stopVisitorCrafting(expectedGeneration: generation).get()
-            #expect(output.count == 4)
+            #expect(output.isEmpty)
             #expect(controller.snapshot.visitorAction == nil)
-            #expect(controller.visitorInventory?.filter { $0.kind == .wood }.count == 6)
+            #expect(controller.visitorInventory?.filter { $0.kind == .wood }.count == 9)
             let gameID = try #require(controller.activeGameID)
             let saved = try GameStore(folder: root.appendingPathComponent(gameID)).load()
             let world = try JSONDecoder().decode(World.self, from: saved.worldJSON)
             #expect(world.snapshot().visitorAction == nil)
-            #expect(GameEngine(world: world).visitorInventory?.filter { $0.kind == .woodDecoration }.count == 4)
+            #expect(GameEngine(world: world).visitorInventory?.filter { $0.kind == .woodDecoration }.isEmpty == true)
         }
     }
 
@@ -72,32 +72,32 @@ struct WalkCraftingClockTests {
             try controller.startVisitorCrafting(buildingID: buildingID, product: .woodDecoration,
                                                 expectedGeneration: generation,
                                                 currentBuildingID: { buildingID }).get()
-            clock.advance(10)
+            clock.advance(5)
             controller.suspendVisitorAction()
             guard case .crafting(let suspended) = controller.snapshot.visitorAction else {
                 Issue.record("Craft action disappeared before suspension")
                 return
             }
-            #expect(suspended.elapsedWorkMinutes == 48)
+            #expect(suspended.elapsedWorkMinutes == 24)
             clock.advance(10)
             controller.resumeVisitorAction(expectedGeneration: generation, currentBuildingID: { buildingID })
             guard case .crafting(let resumed) = controller.snapshot.visitorAction else {
                 Issue.record("Craft action disappeared before resume")
                 return
             }
-            #expect(resumed.elapsedWorkMinutes == 48)
-            clock.advance(10)
+            #expect(resumed.elapsedWorkMinutes == 24)
+            clock.advance(5)
             controller.tick()
             guard case .crafting(let progressed) = controller.snapshot.visitorAction else {
                 Issue.record("Craft action disappeared after resume")
                 return
             }
-            #expect(progressed.elapsedWorkMinutes == 96)
+            #expect(progressed.elapsedWorkMinutes == 48)
         }
     }
 
     @Test
-    func automaticBatchSettlementDuringStopReturnsActualOutput() throws {
+    func automaticItemSettlementDuringStopReturnsActualOutput() throws {
         try withWorkshop { controller, clock, buildingID, root in
             let generation = controller.gameGeneration
             try controller.startVisitorCrafting(buildingID: buildingID, product: .woodDecoration,
@@ -105,14 +105,14 @@ struct WalkCraftingClockTests {
                                                 currentBuildingID: { buildingID }).get()
             clock.advance(138)
             let output = try controller.stopVisitorCrafting(expectedGeneration: generation).get()
-            #expect(output.count == 10)
+            #expect(output.count == 1)
             #expect(controller.snapshot.visitorAction == nil)
-            #expect(controller.visitorInventory?.filter { $0.kind == .woodDecoration }.count == 10)
+            #expect(controller.visitorInventory?.filter { $0.kind == .woodDecoration }.count == 1)
             let gameID = try #require(controller.activeGameID)
             let saved = try GameStore(folder: root.appendingPathComponent(gameID)).load()
             let world = try JSONDecoder().decode(World.self, from: saved.worldJSON)
             #expect(world.snapshot().visitorAction == nil)
-            #expect(GameEngine(world: world).visitorInventory?.filter { $0.kind == .woodDecoration }.count == 10)
+            #expect(GameEngine(world: world).visitorInventory?.filter { $0.kind == .woodDecoration }.count == 1)
         }
     }
 
@@ -123,18 +123,18 @@ struct WalkCraftingClockTests {
             try controller.startVisitorCrafting(buildingID: buildingID, product: .woodDecoration,
                                                 expectedGeneration: generation,
                                                 currentBuildingID: { buildingID }).get()
-            clock.advance(10)
+            clock.advance(5)
             controller.togglePause()
             clock.advance(30)
             controller.resumeVisitorAction(expectedGeneration: generation, currentBuildingID: { buildingID })
             controller.togglePause()
-            clock.advance(10)
+            clock.advance(5)
             controller.tick()
             guard case .crafting(let action) = controller.snapshot.visitorAction else {
                 Issue.record("Craft action disappeared after pause")
                 return
             }
-            #expect(action.elapsedWorkMinutes == 96)
+            #expect(action.elapsedWorkMinutes == 48)
         }
     }
 
@@ -145,7 +145,7 @@ struct WalkCraftingClockTests {
             try controller.startVisitorCrafting(buildingID: buildingID, product: .woodDecoration,
                                                 expectedGeneration: generation,
                                                 currentBuildingID: { buildingID }).get()
-            clock.advance(10)
+            clock.advance(5)
             controller.suspendVisitorAction()
             #expect(controller.saveGame())
             let gameID = try #require(controller.activeGameID)
@@ -163,20 +163,20 @@ struct WalkCraftingClockTests {
                 Issue.record("Saved craft action disappeared")
                 return
             }
-            #expect(stillSuspended.elapsedWorkMinutes == 48)
+            #expect(stillSuspended.elapsedWorkMinutes == 24)
             controller.resumeVisitorAction(expectedGeneration: controller.gameGeneration, currentBuildingID: { buildingID })
             guard case .crafting(let action) = controller.snapshot.visitorAction else {
                 Issue.record("Saved craft action disappeared")
                 return
             }
-            #expect(action.elapsedWorkMinutes == 48)
-            clock.advance(10)
+            #expect(action.elapsedWorkMinutes == 24)
+            clock.advance(5)
             controller.tick()
             guard case .crafting(let progressed) = controller.snapshot.visitorAction else {
                 Issue.record("Saved craft action did not resume")
                 return
             }
-            #expect(progressed.elapsedWorkMinutes == 96)
+            #expect(progressed.elapsedWorkMinutes == 48)
         }
     }
 }

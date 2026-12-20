@@ -228,6 +228,48 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     private var castleBridge: DrawbridgeState = .closed
     private var castleMapPosition: GridPoint?
     private var lastData: Data?
+    // Only the fields consumed by SceneBuilder's outdoor presentation belong
+    // here. Moving positions and simulation-only counters still update below,
+    // without forcing the entire scene to be reconstructed every minute.
+    private struct WalkSceneKey: Equatable {
+        struct House: Equatable {
+            let id: ID; let name: String; let position: GridPoint
+            let appearance: BuildingAppearance; let immigrantLanguage: String?
+        }
+        struct Building: Equatable {
+            let id: ID; let name: String?; let position: GridPoint
+            let appearance: BuildingAppearance; let type: BuildingType; let farmType: FarmType?
+        }
+        struct Worker: Equatable {
+            let id: ID; let sex: Sex; let kind: WorkerKind; let age: Int?
+            let isDead: Bool; let isOutdoors: Bool; let homeID: ID?
+            let insideBuildingID: ID?; let dinnerLocation: DinnerLocation?
+            let hasUmbrella: Bool; let isTanned: Bool
+            let activity: WorkerActivity; let hasMovingRoute: Bool
+        }
+        struct Animal: Equatable {
+            let id: ID; let kind: AnimalKind; let isOutdoors: Bool
+        }
+        struct Coop: Equatable {
+            let buildingID: ID; let animals: [CoopAnimalView]
+        }
+        let roads: [GridPoint]; let squareCells: [GridPoint]
+        let houses: [House]; let buildings: [Building]; let workers: [Worker]
+        let animals: [Animal]; let coops: [Coop]; let gatherables: [GatherableView]
+        let searchItems: [ScavengerSearchItemState]; let schoolID: ID?
+        let season: SeasonView; let isNight: Bool; let usesNightLights: Bool; let speed: Double
+        let castleID: ID; let castleName: String; let castlePosition: GridPoint
+        let castleAppearance: BuildingAppearance; let bridge: DrawbridgeState
+        let queenOutdoors: Bool; let carriageOutdoors: Bool
+    }
+    private var lastWalkSceneKey: WalkSceneKey?
+    private var lastFingerprintWasWalking: Bool?
+    private struct LampLayoutKey: Equatable {
+        let roads: [GridPoint]; let squareCells: [GridPoint]
+        let houseCount: Int; let buildingCount: Int
+    }
+    private var lastLampLayoutKey: LampLayoutKey?
+    private var lampPositions: [SidewalkLocation] = []
     private var lastStyle: VisualStyle?
     private var lastLanguage: Preferences.Language?
     private var lastTelephoneBoothPositions: [TelephoneBoothPosition]?
@@ -364,15 +406,26 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         weatherTraces.configure(snapshot: snapshot)
         let boothPositions = telephoneBoothPositions ?? TelephoneBoothLayout.positions(in: snapshot)
         interactionTelephoneBooths = boothPositions
-        let data = mapSceneFingerprintData(snapshot)
-        let shouldRebuildScene = data != lastData || style != lastStyle || language != lastLanguage ||
+        let fingerprintChanged: Bool
+        if walking {
+            let key = walkSceneKey(snapshot)
+            fingerprintChanged = lastFingerprintWasWalking != true || key != lastWalkSceneKey
+            lastWalkSceneKey = key
+        } else {
+            let data = mapSceneFingerprintData(snapshot)
+            fingerprintChanged = lastFingerprintWasWalking != false || data != lastData
+            lastData = data
+        }
+        lastFingerprintWasWalking = walking
+        let shouldRebuildScene = fingerprintChanged || style != lastStyle || language != lastLanguage ||
             boothPositions != lastTelephoneBoothPositions ||
             telephoneResidentID != lastTelephoneResidentID || scene == nil
+        let bridgePassabilityChanged = (castleBridge == .open) != (snapshot.castle.bridge == .open)
         castleBuildingID = snapshot.castle.id
         castleBridge = snapshot.castle.bridge
         castleMapPosition = snapshot.castle.position
         let sameStyle = style == lastStyle
-        lastData = data; lastStyle = style
+        lastStyle = style
         lastLanguage = language
         lastTelephoneBoothPositions = boothPositions
         lastTelephoneResidentID = telephoneResidentID
@@ -451,7 +504,13 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         }
         let sidewalkRoads = Set(snapshot.roads)
         let booths = Set(interactionTelephoneBooths)
-        let sidewalkFixtures = booths.union(StreetLampLayout.positions(in: snapshot))
+        let lampKey = LampLayoutKey(roads: snapshot.roads, squareCells: snapshot.squareCells,
+                                    houseCount: snapshot.houses.count, buildingCount: snapshot.buildings.count)
+        if lampKey != lastLampLayoutKey {
+            lampPositions = StreetLampLayout.positions(in: snapshot)
+            lastLampLayoutKey = lampKey
+        }
+        let sidewalkFixtures = booths.union(lampPositions)
         let queenMotion: [(String, RouteMotion)] = snapshot.castle.queenPosition.map { position in
             [("queen", RouteMotion(position: position, route: snapshot.castle.queenRoute ?? [],
                 progress: snapshot.castle.queenRouteProgress ?? 0, stepMinutes: snapshot.castle.queenRouteStepMinutes ?? [],
@@ -565,7 +624,8 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                 Palette.updateLighting(scene: currentScene, snapshot: snapshot, style: style)
             }
         }
-        if walking, let root = scene?.rootNode {
+        if walking, (shouldRebuildScene || bridgePassabilityChanged || walkCollision == nil),
+           let root = scene?.rootNode {
             walkCollision = WalkCollision(root: root, bridgeOpen: snapshot.castle.bridge == .open)
         }
         if walking {
@@ -596,54 +656,50 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         if shouldRebuildScene { setTelephonePose(phonePose) }
     }
 
+    private func walkSceneKey(_ snapshot: WorldSnapshot) -> WalkSceneKey {
+        WalkSceneKey(
+            roads: snapshot.roads, squareCells: snapshot.squareCells,
+            houses: snapshot.houses.map {
+                .init(id: $0.id, name: $0.name, position: $0.position,
+                      appearance: $0.appearance, immigrantLanguage: $0.immigrantLanguage)
+            },
+            buildings: snapshot.buildings.map {
+                .init(id: $0.id, name: $0.name, position: $0.position,
+                      appearance: $0.appearance, type: $0.type, farmType: $0.farmType)
+            },
+            workers: snapshot.workers.map {
+                .init(id: $0.id, sex: $0.sex, kind: $0.kind, age: $0.age,
+                      isDead: $0.isDead, isOutdoors: $0.position != nil, homeID: $0.homeID,
+                      insideBuildingID: $0.insideBuildingID, dinnerLocation: $0.dinnerLocation,
+                      hasUmbrella: $0.hasUmbrella, isTanned: $0.isTanned,
+                      activity: $0.activity, hasMovingRoute: $0.route.count > 1)
+            },
+            animals: snapshot.animals.map { .init(id: $0.id, kind: $0.kind, isOutdoors: $0.position != nil) },
+            coops: snapshot.coops.map { .init(buildingID: $0.buildingID, animals: $0.animals) },
+            gatherables: snapshot.gatherables,
+            searchItems: (snapshot.scavengerHunt?.searchItems ?? []).filter {
+                !$0.isCollected && $0.buildingID == nil && $0.position != nil
+            },
+            schoolID: snapshot.school?.buildingID,
+            season: snapshot.season,
+            isNight: snapshot.dayProgress < 7.0 / 24 || snapshot.dayProgress >= 19.0 / 24,
+            usesNightLights: Palette.usesNightLights(snapshot),
+            speed: snapshot.speed,
+            castleID: snapshot.castle.id, castleName: snapshot.castle.name,
+            castlePosition: snapshot.castle.position, castleAppearance: snapshot.castle.appearance,
+            bridge: snapshot.castle.bridge, queenOutdoors: snapshot.castle.queenPosition != nil,
+            carriageOutdoors: RoyalCarriageVisual.mapPosition(for: snapshot.castle) != nil)
+    }
+
     private func mapSceneFingerprintData(_ snapshot: WorldSnapshot) -> Data? {
         var sceneSnapshot = snapshot
         if case .gathering(var action) = sceneSnapshot.visitorAction {
             action.remainingMilliseconds = 0
             sceneSnapshot.visitorAction = .gathering(action)
         }
-        if walking {
-            let isNight = snapshot.dayProgress < 7.0 / 24 || snapshot.dayProgress >= 19.0 / 24
-            sceneSnapshot.dayProgress = isNight ? 0.9 : 0.5
-            sceneSnapshot.isPaused = false
-            sceneSnapshot.newEvents = []
-            sceneSnapshot.latestEventID = 0
-            sceneSnapshot.savedAt = nil
-            sceneSnapshot.resourceTotals = []
-            sceneSnapshot.scavengerHuntPendingRewards = []
-            normalizeMotion(&sceneSnapshot.castle.queenPosition)
-            sceneSnapshot.castle.queenRoute = nil
-            sceneSnapshot.castle.queenRouteProgress = nil
-            sceneSnapshot.castle.queenRouteStepMinutes = nil
-            normalizeMotion(&sceneSnapshot.castle.carriagePosition)
-            sceneSnapshot.castle.carriageRoute = nil
-            sceneSnapshot.castle.carriageRouteProgress = nil
-            sceneSnapshot.castle.carriageRouteStepMinutes = nil
-            for index in sceneSnapshot.workers.indices {
-                normalizeMotion(&sceneSnapshot.workers[index].position)
-                sceneSnapshot.workers[index].destination = nil
-                sceneSnapshot.workers[index].route = []
-                sceneSnapshot.workers[index].routeProgress = 0
-                sceneSnapshot.workers[index].routeStepMinutes = []
-                sceneSnapshot.workers[index].isRouteDelayed = false
-            }
-            for index in sceneSnapshot.animals.indices {
-                normalizeMotion(&sceneSnapshot.animals[index].position)
-                sceneSnapshot.animals[index].route = []
-                sceneSnapshot.animals[index].routeProgress = 0
-                sceneSnapshot.animals[index].routeStepMinutes = []
-            }
-        }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         return try? encoder.encode(sceneSnapshot)
-    }
-
-    private func normalizeMotion(_ position: inout GridPoint?) {
-        guard var point = position else { return }
-        point.x = 0
-        point.y = 0
-        position = point
     }
 
     private func setTelephonePose(_ pose: SCNNode?) {

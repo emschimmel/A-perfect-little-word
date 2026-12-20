@@ -710,8 +710,13 @@ extension GameEngine {
         guard let index = world.coops[c].animals.firstIndex(where: { $0.id == henID && $0.kind == .hen }),
               (world.coops[c].animals[index].layRollThroughDay ?? 0) < day else { return }
         world.coops[c].animals[index].layRollThroughDay = day
-        guard world.rng.nextUnit() < Balance.eggLayChance else { return }
-        let minute = Int.random(in: 0..<Balance.minutesPerDay, using: &world.rng)
+        // D-427's animal timing stream keeps chicken schedules independent of
+        // unrelated resident/economy draws. Future days are keyed to midnight;
+        // a current-day roll is keyed to the exact time it is first needed.
+        let rollMinute = day == world.day ? world.minute : 0
+        var stream = animalRNG(henID, 7, day: day, minute: rollMinute)
+        guard stream.nextUnit() < Balance.eggLayChance else { return }
+        let minute = Int.random(in: 0..<Balance.minutesPerDay, using: &stream)
         if manual && day == world.day && minute < world.minute { return }
         let due = (day - 1) * Balance.minutesPerDay + minute
         let earliest = chickenNow + Balance.chickenNestVisitMinutes
@@ -723,7 +728,10 @@ extension GameEngine {
         let birds = world.coops[c].animals.filter { group.animalIDs.contains($0.id) }.sorted { $0.id < $1.id }
         if let rooster = birds.first(where: { $0.kind == .rooster }) { return rooster.id }
         let hens = birds.filter { $0.kind == .hen }
-        if !hens.isEmpty { return hens[Int.random(in: hens.indices, using: &world.rng)].id }
+        if !hens.isEmpty {
+            var stream = animalRNG(group.animalIDs.first ?? world.coops[c].buildingID, 13)
+            return hens[Int.random(in: hens.indices, using: &stream)].id
+        }
         return birds.first(where: { $0.kind == .chick })?.id
     }
 
@@ -804,7 +812,8 @@ extension GameEngine {
                 }
                 guard let earliest = due.map(\.dueMinute).min() else { continue }
                 let tied = due.filter { $0.dueMinute == earliest }.sorted { $0.henID < $1.henID }
-                let chosen = tied[Int.random(in: tied.indices, using: &world.rng)].henID
+                var stream = animalRNG(groups[i].animalIDs.first ?? world.coops[c].buildingID, 14)
+                let chosen = tied[Int.random(in: tied.indices, using: &stream)].henID
                 groups[i].leaderID = chosen
                 groups[i].nestTargetHenID = chosen
                 groups[i].nestTargetDueMinute = earliest

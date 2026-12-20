@@ -3,6 +3,8 @@
 Meting op 20 december 2026 met Apple Swift 6.3.3 en Command Line Tools, op de
 werkboom inclusief niet-gecommitte wijzigingen. De huidige App-run gebruikte
 de SwiftPM-buildmap; er is geen `.app`-bundel gebouwd of gestart.
+Sinds deze meting zijn onder meer werkbankcode en tests gewijzigd; de huidige
+lijndekking is niet opnieuw gemeten.
 
 Dit is **lijndekking van uitvoerbare, geïnstrumenteerde Swift-regels** volgens
 LLVM: hoeveel van die regels ten minste één keer is uitgevoerd. Het is geen
@@ -13,29 +15,67 @@ Testbestanden en gekoppelde dependencies zijn niet meegeteld bij de percentages
 van een productiepackage. Percentages zijn per bestand bij elkaar opgeteld,
 gewogen naar het aantal meetbare regels.
 
-## Huidige App-meting
+## Laatste volledige App-meting
 
 De volledige `APerfectLittleWorldTests`-target is op 20 december 2026 met
 `--enable-code-coverage --no-parallel` uitgevoerd. De volledige suite is
 opnieuw uitgevoerd ter bevestiging: **alle 238 tests in 51 suites slaagden**.
-De gemeten App-productielijndekking is **13.189 / 36.498 regels (36,14%)**.
+De gemeten App-productielijndekking is **13.278 / 36.925 regels (35,96%)**.
+Deze meting dateert van vóór de daaropvolgende Walk-window-opruiming.
 
 | Onderdeel | Gedekte / meetbare regels | Lijndekking |
 |---|---:|---:|
-| Application | 1.226 / 7.803 | 15,71% |
-| Features/Map | 4.131 / 5.488 | 75,27% |
+| Application | 1.235 / 7.823 | 15,79% |
+| Features/Map | 4.147 / 5.533 | 74,95% |
 | Features/ScavengerHunt | 257 / 869 | 29,57% |
 | Features/Telephone | 289 / 299 | 96,66% |
-| Features/WalkAround | 7.010 / 15.433 | 45,42% |
-| Features/WorldViews | 272 / 6.602 | 4,12% |
+| Features/WalkAround | 7.074 / 15.617 | 45,30% |
+| Features/WorldViews | 272 / 6.780 | 4,01% |
 | Overige `Features`-bron | 4 / 4 | 100,00% |
 
 De drie nieuwe speurtochtpresentatietests controleren de catalogus en de
 buiten- en interieurpresentatie. Vier standalone checks staan afzonderlijk in
 `App/Tests/Manual/`; zij zijn niet uitgevoerd en tellen niet mee. De hogere
 dekking is mede het gevolg van de grotere testselectie en bewijst geen correcte
-werking of visuele acceptatie. De GameCore- en Persistence-metingen hieronder
-zijn historisch en zijn na deze wijzigingen niet opnieuw uitgevoerd.
+werking of visuele acceptatie.
+
+## Huidige GameCore-meting
+
+De latere uitvoering van alle 13 `WorkDayTests` en de 100-dagen-boerderijsoak
+slaagde zonder nieuwe coveragemeting; de percentages hieronder blijven dus
+historisch.
+
+Na de werkbankwijzigingen slaagden ook 37 gerichte contract-, werkbank- en
+speurtochtchecks. Tien `FoodWholeItemTests` controleerden de selectiehelpers en
+de migratie van oude voedselvoorraden bij laden; selectie van hele artikelen
+is nog niet aangesloten op de gameplay. Twee extra tests voor boerderijvoorraad
+en ongeldige saves zijn toegevoegd maar konden nog niet worden uitgevoerd
+doordat gelijktijdig een Swift-bronbestand werd gewijzigd. De aangepaste
+risicotest controleert zwangerschap vóór geboorte. Deze checks zijn niet met
+coverage-instrumentatie uitgevoerd en wijzigen de percentages hieronder niet.
+De afzonderlijke seed-42-boerderijregressie faalt nog.
+
+De beperkte selectie `VisitorCraftingTests`, `VisitorGiftDeliveryTests` en
+`ContractTests` is op 20 december 2026 met
+`--enable-code-coverage --no-parallel` uitgevoerd: **35 tests in 4 suites
+slaagden**. De gemeten dekking is **9.807 / 25.729 regels (38,12%)**; dit is
+geen coverage van de volledige GameCore-suite.
+
+| Onderdeel | Gedekte / meetbare regels | Lijndekking |
+|---|---:|---:|
+| Buildings | 499 / 904 | 55,20% |
+| Economy | 2.497 / 4.470 | 55,86% |
+| Farms | 139 / 981 | 14,17% |
+| Population | 1.201 / 2.893 | 41,51% |
+| ScavengerHunt | 7 / 1.083 | 0,65% |
+| Simulation | 4.218 / 5.846 | 72,15% |
+| Visitors | 440 / 2.040 | 21,57% |
+| Work | 806 / 7.512 | 10,73% |
+
+## Huidige Persistence-meting
+
+De volledige Persistence-suite slaagde op 20 december 2026: **25 tests in 1
+suite**. De gemeten dekking bleef **695 / 764 regels (90,97%)**.
 
 ## Eerdere App-metingen
 
@@ -63,14 +103,10 @@ niets over het slagen van de herstelde tests. De `ScavengerHunt`-map bevat
 SwiftUI/SceneKit-presentatiecode; deze meting omvat niet de gelijknamige
 GameCore-map.
 
-Een afzonderlijke herhaalde meting van Persistence met dezelfde opties liet
-**24 geslaagde tests** en **695 / 764 regels (90,97%)** zien. De uitsplitsing
-per bestand hieronder is daarmee ongewijzigd.
-
 ## Resultaat en betrouwbaarheid
 
-De volgende tabel en uitsplitsingen zijn eerdere metingen, niet de huidige
-App-meting hierboven.
+De volgende tabel bevat historische metingen; de actuele App-, GameCore- en
+Persistence-resultaten staan hierboven.
 
 | Package | Uitgevoerde selectie | Gedekte / meetbare regels | Lijndekking | Status |
 |---|---|---:|---:|---|
@@ -86,7 +122,7 @@ waaronder schema 36 verwacht tegenover 42, en werk-/schoolverwachtingen.
 Daarom is **volledige GameCore-coverage onbekend**. Het selectiepercentage
 mag niet worden voorgesteld als de coverage van alle GameCore-tests.
 
-## App per huidige bronmap
+## Oudere App-meting per bronmap
 
 | Onderdeel | Gedekte / meetbare regels | Lijndekking |
 |---|---:|---:|
@@ -101,7 +137,7 @@ De falende App-test was
 `WalkHouseStorageConfirmedTests.houseHingesFollowStoragePresentationWhileRunningOrPaused`:
 de koelkastdeur voldeed in beide pauzestanden niet aan de verwachte hoek.
 
-## GameCore per huidige bronmap — uitsluitend de genoemde selectie
+## Eerdere GameCore-meting — uitsluitend de toenmalige selectie
 
 | Onderdeel | Gedekte / meetbare regels | Lijndekking |
 |---|---:|---:|
@@ -113,7 +149,7 @@ de koelkastdeur voldeed in beide pauzestanden niet aan de verwachte hoek.
 | Visitors | 422 / 2.613 | 16,15% |
 | Work | 970 / 7.453 | 13,01% |
 
-## Persistence per bronbestand
+## Persistence per bronbestand — huidige meting
 
 | Bestand | Gedekte / meetbare regels | Lijndekking |
 |---|---:|---:|

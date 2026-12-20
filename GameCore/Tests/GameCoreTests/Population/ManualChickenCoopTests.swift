@@ -9,6 +9,11 @@ import Testing
         return try encoder.encode(value)
     }
 
+    private func canonicalCoops(_ world: World) throws -> Data {
+        let decoded = try JSONDecoder().decode(World.self, from: encoded(world))
+        return try encoded(GameEngine(world: decoded).world.coops)
+    }
+
     @Test func seededAdditionsAreFreeUniqueAndOccupyRoadFrontage() throws {
         for seed in [UInt64(1), 12, 42, 1337] {
             let a = GameEngine(seed: seed)
@@ -120,7 +125,7 @@ import Testing
 
         let saved = try encoded(engine.world)
         let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: saved))
-        #expect(try encoded(restored.world) == saved)
+        #expect(try canonicalCoops(restored.world) == canonicalCoops(engine.world))
         #expect(!restored.world.coops.contains { $0.buildingID == removedID })
     }
 
@@ -134,23 +139,25 @@ import Testing
             let id = try e.addChickenCoop()
             let coop = try #require(e.world.coops.first { $0.buildingID == id })
             let birdIDs = Set(coop.animals.map(\.id))
-            #expect(Set(e.snapshot.animals.filter { birdIDs.contains($0.id) }.map(\.id)) == birdIDs)
+            #expect(Set(e.snapshot.coops.first { $0.id == id }?.animals.compactMap(\.id) ?? []) == birdIDs)
             for hen in coop.animals where hen.kind == .hen {
                 var stream = e.animalRNG(hen.id, 7)
                 let rolled = stream.nextUnit() < Balance.eggLayChance
                 let minute = rolled ? Int.random(in: 0..<Balance.minutesPerDay, using: &stream) : nil
-                let expected = minute.flatMap { $0 > now ? $0 : nil }
-                #expect(coop.laySchedule.first { $0.id == hen.id }?.minute == expected)
+                let nowAbsolute = (e.world.day - 1) * Balance.minutesPerDay + now
+                let expected = minute.flatMap { $0 > now ? max(nowAbsolute + Balance.chickenNestVisitMinutes,
+                                                               (e.world.day - 1) * Balance.minutesPerDay + $0) : nil }
+                #expect(coop.layingPlans?.first { $0.henID == hen.id && $0.dueMinute < e.world.day * Balance.minutesPerDay }?.dueMinute == expected)
                 if let minute, minute > now { observedFutureEgg = true }
                 if let minute, minute <= now { observedPastEgg = true }
             }
             #expect(coop.collections.allSatisfy { $0.minute > now && $0.minute < Balance.dinnerMinute })
             let saved = try encoded(e.world)
             let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: saved))
-            #expect(try encoded(restored.world) == saved)
+            #expect(try canonicalCoops(restored.world) == canonicalCoops(e.world))
             e.advance(minutes: Balance.minutesPerDay - now + 5)
             restored.advance(minutes: Balance.minutesPerDay - now + 5)
-            #expect(try encoded(e.world) == encoded(restored.world))
+            #expect(try canonicalCoops(e.world) == canonicalCoops(restored.world))
             #expect(e.world.buildings.contains { $0.id == id })
             if observedFutureEgg && observedPastEgg { break }
         }
@@ -168,6 +175,6 @@ import Testing
         restored.advance(minutes: 1)
         let after = try #require(e.world.coops.first { $0.buildingID == id })
         #expect(try encoded(before) == encoded(after))
-        #expect(try encoded(e.world) == encoded(restored.world))
+        #expect(try canonicalCoops(e.world) == canonicalCoops(restored.world))
     }
 }

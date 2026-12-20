@@ -59,6 +59,10 @@ enum Palette {
         sunNode.eulerAngles = SCNVector3(-Float.pi / 3, Float(lighting.progress * 2 * .pi), 0)
     }
 
+    static func usesNightLights(_ snapshot: WorldSnapshot) -> Bool {
+        lightingValues(snapshot).sunlight < 0.1
+    }
+
     private static func lightingValues(_ snapshot: WorldSnapshot) ->
         (progress: Double, sunlight: Double, overcast: Bool, sky: NSColor,
          ambientColor: NSColor, sunColor: NSColor) {

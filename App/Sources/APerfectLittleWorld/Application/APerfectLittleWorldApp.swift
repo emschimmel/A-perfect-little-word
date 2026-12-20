@@ -211,6 +211,11 @@ struct ContentView: View {
         telephoneBoothLayout.positions(in: snapshot, generation: controller.gameGeneration)
     }
     private var walkInteractionActive: Bool { walkInteractionID != nil }
+    private var shouldPreserveWalkForCrafting: Bool {
+        guard walk.isActive, let buildingID = walk.buildingID, !walkInteractionActive,
+              case .crafting(let action) = controller.snapshot.visitorAction else { return false }
+        return action.buildingID == buildingID
+    }
     private var walkSchoolBellActive: Bool { walkSchoolBellID != nil }
     private var hasBasePopup: Bool {
         showDetails || showWorkerDestination || showCastle || showQueen ||
@@ -440,7 +445,7 @@ struct ContentView: View {
             showGames = false
         }
         .onChange(of: section) { _, value in
-            if value != .map { exitWalk() }
+            if value != .map && !shouldPreserveWalkForCrafting { exitWalk() }
         }
         .onChange(of: walk.isActive) { _, active in
             if !active {
@@ -1488,7 +1493,9 @@ struct ContentView: View {
         clearWalkResidentSelection()
         choosingTelephoneResident = false
         guard generation == controller.gameGeneration else { return }
-        stopVisitorCraftingIfNeeded(expectedGeneration: generation)
+        if case .crafting = controller.snapshot.visitorAction {
+            return
+        }
         controller.suspendVisitorAction()
     }
 

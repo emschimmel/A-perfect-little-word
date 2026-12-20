@@ -674,6 +674,7 @@ struct WalkAroundConversationView: View {
         case .woodDecoration: "leaf.fill"
         case .ironDecoration: "gearshape.fill"
         case .stoneDecoration: "mountain.2.fill"
+        case .wool: "circle.grid.3x3.fill"
         }
     }
 

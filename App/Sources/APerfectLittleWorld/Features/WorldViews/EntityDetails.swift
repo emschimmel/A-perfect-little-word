@@ -539,8 +539,13 @@ struct EntityDetails: View {
             infoRow(detailText("Eggs laid today", preferences), DetailPresentation.value(coop.eggsLaidToday, preferences: preferences))
             infoRow(detailText("Uncollected eggs", preferences), "\(coop.eggsUncollected)")
             infoRow(detailText("Eggs incubating", preferences), DetailPresentation.value(coop.eggsIncubating, preferences: preferences))
+            if let collection = DetailPresentation.recentEggCollection(for: coop, in: snapshot, preferences: preferences) {
+                infoRow(AppLocalization.pair("Eieren verzamelen", englishFallback: "Egg collection",
+                                             language: preferences.language), collection)
+            }
             if coop.animals.contains(where: \.isBroody) {
-                infoRow(detailText("Broody days left", preferences), "\(coop.broodyDaysLeft)")
+                infoRow(AppLocalization.pair("Tot volgende uitkomst (dagen)", englishFallback: "Days until next hatch",
+                                             language: preferences.language), "\(coop.broodyDaysLeft)")
             }
         }
     }
@@ -562,8 +567,8 @@ struct EntityDetails: View {
                 }()
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(detailText(DetailPresentation.animalType(animal), preferences)) \(animal.name) · \(location)")
-                    if animal.isBroody {
-                        Text(detailText("Broody", preferences)).font(.caption).foregroundStyle(.secondary)
+                    ForEach(DetailPresentation.coopAnimalStates(animal, preferences: preferences), id: \.self) { state in
+                        Text(state).font(.caption).foregroundStyle(.secondary)
                     }
                     if let mother = animal.motherName {
                         Text("\(detailText("Mother", preferences)): \(mother)").font(.caption).foregroundStyle(.secondary)

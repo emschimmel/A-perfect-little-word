@@ -277,6 +277,13 @@ extension GameEngine {
             if world.houses[i].vacantSince == nil { world.houses[i].vacantSince = now }
             guard let since = world.houses[i].vacantSince, now - since >= Balance.houseVacancyMinutes else { continue }
             let house = world.houses[i]
+            let wool = house.wool ?? 0
+            let queenWool = world.queenWool ?? 0
+            let (combinedWool, woolOverflow) = queenWool.addingReportingOverflow(wool)
+            guard wool >= 0, queenWool >= 0, !woolOverflow else {
+                world.simulationError = "Cannot transfer wool from collapsing house \(house.id)."
+                return
+            }
             guard let food = houseFoodInventory(at: i), addFood(food) else {
                 world.simulationError = "Cannot transfer food from collapsing house \(house.id)."
                 return
@@ -289,6 +296,7 @@ extension GameEngine {
             world.queenIron += house.iron
             world.queenStone += house.stone
             world.queenGoods += house.goods
+            world.queenWool = combinedWool
             for item in house.identifiedGoods ?? [] {
                 adjustProducts(&world.queenIdentifiedGoods, product: item.product, amount: item.quantity)
             }

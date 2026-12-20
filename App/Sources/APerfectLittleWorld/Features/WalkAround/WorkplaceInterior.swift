@@ -72,11 +72,18 @@ struct WorkplaceInteriorPopup: View {
                     VStack(alignment: .leading, spacing: 4) {
                         if let coop {
                             Text("\(text("Laid today")): \(coop.eggsLaidToday.map(String.init) ?? "—") · \(text("Uncollected")): \(coop.eggsUncollected) · \(text("Incubating")): \(coop.eggsIncubating.map(String.init) ?? "—")")
+                            if let collection = DetailPresentation.recentEggCollection(for: coop, in: snapshot, preferences: preferences) {
+                                Text(collection)
+                            }
+                            if coop.animals.contains(where: \.isBroody) {
+                                Text("\(AppLocalization.pair("Tot volgende uitkomst (dagen)", englishFallback: "Days until next hatch", language: preferences.language)): \(coop.broodyDaysLeft)")
+                            }
                             ForEach(Array(coop.animals.enumerated()), id: \.offset) { _, animal in
                                 let kind = animal.isChick ? text("Chick") : (animal.isRooster ? text("Rooster") : text("Hen"))
                                 let outside = animal.id.flatMap { birdID in snapshot.animals.first { $0.id == birdID && $0.position != nil } } != nil
                                 let location = snapshot.schemaVersion < 11 || animal.id == nil || animal.id == 0 ? text("Location unknown") : (outside ? text("Outside") : text("Inside"))
-                                Text("\(kind) \(animal.name) · \(location)" + (animal.isBroody ? " · " + text("Broody") : ""))
+                                let states = DetailPresentation.coopAnimalStates(animal, preferences: preferences)
+                                Text((["\(kind) \(animal.name)", location] + states).joined(separator: " · "))
                             }
                         } else {
                             let assigned = Set(building.assignedWorkerIDs)
@@ -228,24 +235,37 @@ struct WorkplaceInteriorBuilder {
             let nestingHens = birds.filter {
                 ($0.isBroody || $0.isLaying == true) && !$0.isChick && !$0.isRooster
             }
-            let perchingAdults = birds.filter { !$0.isChick && !$0.isBroody }
-            var nestIndex = 0, perchIndex = 0, chickIndex = 0, floorIndex = 0
+            let perchingAdults = birds.filter { !$0.isChick && !$0.isBroody && $0.isLaying != true }
+            var perchIndex = 0, chickIndex = 0, floorIndex = 0
+            func nestSlot(for bird: CoopAnimalView) -> Int {
+                if let assigned = bird.nestBox, (0..<4).contains(assigned) { return assigned }
+                return (nestingHens.firstIndex { $0.id == bird.id } ?? 0) % 4
+            }
+            func nestOffset(for bird: CoopAnimalView) -> Float {
+                let sameNest = nestingHens.filter { nestSlot(for: $0) == nestSlot(for: bird) }
+                    .sorted { ($0.id ?? 0) < ($1.id ?? 0) }
+                let occupant = sameNest.firstIndex { $0.id == bird.id } ?? 0
+                return Float(occupant % 3 - 1) * 0.22
+            }
             for bird in birds {
                 let position: SCNVector3
                 let sitting: Bool
                 var trough: CoopTrough?
                 if (bird.isBroody || bird.isLaying == true) && !bird.isChick && !bird.isRooster {
-                    position = SCNVector3(-4.25 + Float(nestIndex % 4) * 1.65, 0.43 + Float(nestIndex / 4) * 0.32, -3.0)
-                    nestIndex += 1
+                    let nest = nestSlot(for: bird)
+                    position = SCNVector3(-4.25 + Float(nest) * 1.65 + nestOffset(for: bird),
+                                          0.43, -3.0)
                     sitting = true
                 } else if bird.isChick {
                     // Names need not be unique, so only place a chick by a broody
                     // mother when the snapshot identifies her unambiguously.
                     let mothers = coop.animals.filter { !$0.isChick && !$0.isRooster && $0.name == bird.motherName }
                     if mothers.count == 1, let motherID = mothers[0].id,
-                       let motherNest = nestingHens.firstIndex(where: { $0.id == motherID }),
+                       nestingHens.contains(where: { $0.id == motherID }),
                        mothers[0].isBroody || (!dark && mothers[0].isLaying == true) {
-                        position = SCNVector3(-4.25 + Float(motherNest % 4) * 1.65 + Float(chickIndex % 3 - 1) * 0.36, 0, -2.0 + Float(chickIndex / 3) * 0.38)
+                        position = SCNVector3(-4.25 + Float(nestSlot(for: mothers[0])) * 1.65 +
+                                              nestOffset(for: mothers[0]) + Float(chickIndex % 3 - 1) * 0.36,
+                                              0, -2.0 + Float(chickIndex / 3) * 0.38)
                     } else if dark, mothers.count == 1, let motherID = mothers[0].id,
                               let motherPerch = perchingAdults.firstIndex(where: { $0.id == motherID }) {
                         position = SCNVector3(-4.45 + Float(motherPerch % 8) * 1.27 + Float(chickIndex % 3 - 1) * 0.3,
@@ -763,16 +783,29 @@ struct WorkplaceInteriorBuilder {
                 egg.position = SCNVector3(nestX + offset, 0.45, -2.9)
                 root.addChildNode(egg)
             }
-            let broodyCount = coop.animals.filter { $0.isBroody && !$0.isChick && !$0.isRooster }.count
-            if broodyCount > 0 {
-                for i in 0..<min(incubating, 12) {
+            let outsideIDs = Set(snapshot.animals.compactMap { $0.position == nil ? nil : $0.id })
+            let nestingHens = coop.animals.filter {
+                guard let birdID = $0.id, birdID != 0, !outsideIDs.contains(birdID) else { return false }
+                return ($0.isBroody || $0.isLaying == true) && !$0.isChick && !$0.isRooster
+            }
+            func nestSlot(for bird: CoopAnimalView) -> Int {
+                if let assigned = bird.nestBox, (0..<4).contains(assigned) { return assigned }
+                return (nestingHens.firstIndex { $0.id == bird.id } ?? 0) % 4
+            }
+            var displayedIncubating = 0
+            for hen in nestingHens.filter(\.isBroody).sorted(by: { ($0.id ?? 0) < ($1.id ?? 0) }) {
+                let eggCount = min(max(0, hen.broodyEggCount ?? 0), 12 - displayedIncubating)
+                for i in 0..<eggCount {
                     let egg = SCNNode(geometry: SCNSphere(radius: 0.1))
                     egg.name = "incubatingEgg"; egg.geometry?.firstMaterial?.diffuse.contents = Palette.color("#fff4d8")
                     egg.scale = SCNVector3(0.8, 1.1, 0.8)
-                    let nest = i % min(broodyCount, 4)
-                    egg.position = SCNVector3(-4.48 + Float(nest) * 1.65 + Float(i / min(broodyCount, 4)) * 0.16, 0.45, -2.9)
+                    let nest = nestSlot(for: hen)
+                    egg.position = SCNVector3(-4.48 + Float(nest) * 1.65 + Float(i % 3 - 1) * 0.12,
+                                               0.45, -2.9)
                     root.addChildNode(egg)
                 }
+                displayedIncubating += eggCount
+                if displayedIncubating >= 12 { break }
             }
         }
         for y: Float in [1.4, 2.2] { box(root, "roost", 10.1, 0.14, 0.16, 0, y, -0.75, "#795339") }

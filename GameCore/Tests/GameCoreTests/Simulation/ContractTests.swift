@@ -4,7 +4,7 @@ import Testing
 
 @Suite struct ContractTests {
     @Test func mockSnapshotHasCurrentSchemaVersion() {
-        #expect(MockWorldSnapshot.make().schemaVersion == 48)
+        #expect(MockWorldSnapshot.make().schemaVersion == 54)
     }
 
     @Test func householdMissingKindsReflectKnownStock() throws {
@@ -93,6 +93,60 @@ import Testing
         })
     }
 
+    @Test func v49CoopProjectionCarriesAssignedNestAndIncubationState() throws {
+        var world = World(seed: 812)
+        let coopIndex = 0
+        let hen = try #require(world.coops[coopIndex].animals.first { $0.kind == .hen })
+        let henIndex = try #require(world.coops[coopIndex].animals.firstIndex { $0.id == hen.id })
+        let now = (world.day - 1) * Balance.minutesPerDay + world.minute
+        world.coops[coopIndex].animals[henIndex].broodyNestBox = 2
+        world.coops[coopIndex].layingPlans = [
+            .init(henID: hen.id, dueMinute: now + Balance.chickenNestVisitMinutes,
+                  visitStart: now, nestBox: 2)
+        ]
+        world.coops[coopIndex].eggs = [
+            .init(id: world.nextID, motherID: hen.id, broodyHenID: hen.id,
+                  hatchDay: world.day + Balance.broodDays)
+        ]
+        let coop = try #require(world.snapshot().coops.first { $0.buildingID == world.coops[coopIndex].buildingID })
+        let view = try #require(coop.animals.first { $0.id == hen.id })
+        #expect(view.isLaying == true)
+        #expect(view.isBroody)
+        #expect(view.nestBox == 2)
+        #expect(view.layingDueMinute == now + Balance.chickenNestVisitMinutes)
+        #expect(view.layingVisitStartMinute == now)
+        #expect(view.broodyEggCount == 1)
+
+        let snapshot = world.snapshot()
+        let decoded = try JSONDecoder().decode(WorldSnapshot.self, from: JSONEncoder().encode(snapshot))
+        #expect(decoded.coops == snapshot.coops)
+    }
+
+    @Test func v48CoopSnapshotsDecodeWithoutV49NestDetails() throws {
+        var object = try #require(
+            JSONSerialization.jsonObject(with: JSONEncoder().encode(MockWorldSnapshot.make())) as? [String: Any])
+        object["schemaVersion"] = 48
+        var coops = try #require(object["coops"] as? [[String: Any]])
+        for coopIndex in coops.indices {
+            var coop = coops[coopIndex]
+            var animals = try #require(coop["animals"] as? [[String: Any]])
+            for animalIndex in animals.indices {
+                animals[animalIndex].removeValue(forKey: "nestBox")
+                animals[animalIndex].removeValue(forKey: "layingDueMinute")
+                animals[animalIndex].removeValue(forKey: "layingVisitStartMinute")
+                animals[animalIndex].removeValue(forKey: "broodyEggCount")
+            }
+            coop["animals"] = animals
+            coops[coopIndex] = coop
+        }
+        object["coops"] = coops
+        let decoded = try JSONDecoder().decode(WorldSnapshot.self, from: JSONSerialization.data(withJSONObject: object))
+        #expect(decoded.coops.flatMap(\.animals).allSatisfy {
+            $0.nestBox == nil && $0.layingDueMinute == nil &&
+                $0.layingVisitStartMinute == nil && $0.broodyEggCount == nil
+        })
+    }
+
     @Test func dinnerLocationsRoundTripWithoutPuttingDinnerInTheMorningMock() throws {
         let mock = MockWorldSnapshot.make()
         var worker = try #require(mock.workers.first { $0.homeID != nil && $0.insideBuildingID == $0.homeID })
@@ -129,7 +183,7 @@ import Testing
         var restored = try JSONDecoder().decode(World.self, from: saved)
         #expect(restored.people[index].pregnancyDueDay == world.people[index].pregnancyDueDay)
         let snapshot = restored.snapshot()
-        #expect(snapshot.schemaVersion == 48)
+        #expect(snapshot.schemaVersion == 54)
         let pregnantHouse = try #require(snapshot.houses.first { $0.id == restored.people[index].homeID })
         #expect(pregnantHouse.birthConsideration?.reservedSlots == 1)
         #expect(pregnantHouse.birthConsideration?.eligibleWomen == 0)

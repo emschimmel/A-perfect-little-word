@@ -598,6 +598,8 @@
 "food.kind.potato" = "Aardappel";
 "food.kind.corn" = "Maïskolf";
 "food.kind.vegetables" = "Groente";
+"food.kind.apple" = "Appel";
+"food.kind.pear" = "Peer";
 "walk.item.furniture" = "Meubels";
 "walk.item.grindingStone" = "Maalsteen";
 "walk.item.gun" = "Geweer";

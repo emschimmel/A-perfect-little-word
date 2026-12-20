@@ -339,14 +339,6 @@ extension GameEngine {
         }
         let buildingIndex = world.buildings.firstIndex(where: { $0.id == job.buildingID })
         let amount = buildingIndex.map { world.buildings[$0].farmStock ?? 0 } ?? 0
-        let farmFood = buildingIndex.flatMap { index -> FoodInventory? in
-            guard let stock = world.buildings[index].farmStock,
-                  let inventory = world.buildings[index].farmFoodInventory else {
-                return amount == 0 ? FoodInventory() : nil
-            }
-            return inventory.reconciled(to: stock, addingMissingAs:
-                world.buildings[index].farmType?.foodKind ?? .bread)
-        } ?? FoodInventory()
         let start = world.people[i].position ?? home.position
         guard amount >= 0, let path = route(start, home.position) else {
             world.simulationError = "Divine farm resident \(world.people[i].id) cannot return home."
@@ -374,8 +366,7 @@ extension GameEngine {
             }
         }
         if let buildingIndex {
-            guard takeFarmFood(building: buildingIndex) != nil,
-                  addCarriedFood(farmFood, to: i) else {
+            guard collectFarmProduce(building: buildingIndex, person: i) else {
                 world.simulationError = "Divine farm resident \(world.people[i].id) cannot collect farm food."
                 return
             }

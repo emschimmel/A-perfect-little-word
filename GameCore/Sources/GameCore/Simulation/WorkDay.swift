@@ -962,9 +962,11 @@ extension GameEngine {
         }
         // A seller may have moved during a return trip. Convert the old offer
         // to carried property before handling arrival at the old destination.
+        let sellerID = world.people[i].id
+        let sellerHomeID = world.people[i].homeID
         let movedSeller = world.people[i].job?.kind == .market &&
            world.allMarketOffers.contains(where: {
-               $0.sellerID == world.people[i].id && $0.houseID != world.people[i].homeID
+               $0.sellerID == sellerID && $0.houseID != sellerHomeID
            })
         if movedSeller {
             guard stageMarketWorkInterruption(residentID: world.people[i].id) else {
@@ -1059,6 +1061,10 @@ extension GameEngine {
         guard let objectIndex = world.gatherables.firstIndex(where: { $0.id == id }),
               let job = world.people[i].job, let kind = job.kind.objectKind,
               world.gatherables[objectIndex].kind == kind else { return }
+        guard carryFruit(from: world.gatherables[objectIndex].fruitTree, by: i) else {
+            world.simulationError = "Cannot record gathered fruit for resident \(world.people[i].id)."
+            return
+        }
         removeGatherable(at: objectIndex)
         world.people[i].collectedToday += 1
         world.people[i].collectedKind = kind
@@ -1089,9 +1095,11 @@ extension GameEngine {
         }
     }
 
-    func advanceWorkMinute(
-        returnsOnly: Bool = false, divineMarketArrivals: [(ID, Double)] = []
-    ) {
+    private func prepareWorkMinute(
+        returnsOnly: Bool, divineMarketArrivals: [(ID, Double)]
+    ) -> (arrivals: [(Int, ID)], shoppers: [(index: Int, elapsed: Double)],
+          sellerArrivals: [(ID, Double)], eggCollectors: [(index: Int, coop: ID, elapsed: Double)],
+          dinnerArrivals: [(index: Int, elapsed: Double)])? {
         var arrivals: [(Int, ID)] = []
         var shoppers: [(index: Int, elapsed: Double)] = []
         var sellerArrivals: [(ID, Double)] = divineMarketArrivals
@@ -1100,17 +1108,17 @@ extension GameEngine {
         var dinnerArrivals: [(index: Int, elapsed: Double)] = []
         if world.minute == Balance.schoolEndMinute {
             completeSchool()
-            if world.failure != nil { return }
+            if world.failure != nil { return nil }
             settleDivineSchoolLearning()
-            if world.failure != nil { return }
+            if world.failure != nil { return nil }
             settleSchoolPencils()
-            if world.failure != nil { return }
+            if world.failure != nil { return nil }
             // D-617: school-end arrivals (fraction 0) are collected and settled
             // with the minute's other fraction-0 arrivals.
             collectingZeroFractionArrivals = true
             finishDivineSchoolOrders()
             collectingZeroFractionArrivals = false
-            if world.failure != nil { pendingZeroFractionArrivals = []; return }
+            if world.failure != nil { pendingZeroFractionArrivals = []; return nil }
             // Settled below with every other arrival of this minute (D-617).
         }
         for i in world.people.indices.sorted(by: { world.people[$0].id < world.people[$1].id }) {
@@ -1168,10 +1176,9 @@ extension GameEngine {
                     if job.kind == .farm {
                         if (job.farmElapsedMinutes ?? Double(job.farmWorkMinutes ?? 0)) > 0,
                            let b = world.buildings.firstIndex(where: { $0.id == job.buildingID && $0.position == world.people[i].position }) {
-                            guard let foods = takeFarmFood(building: b),
-                                  addCarriedFood(foods, to: i) else {
+                            guard collectFarmProduce(building: b, person: i) else {
                                 world.simulationError = "Cannot collect farm food for resident \(world.people[i].id)."
-                                return
+                                return nil
                             }
                         }
                     } else {
@@ -1234,9 +1241,22 @@ extension GameEngine {
                     }
                 case .exploration: break
                 }
-                if world.failure != nil { return }
+                if world.failure != nil { return nil }
             } else { world.people[i].journey = journey }
         }
+        return (arrivals, shoppers, sellerArrivals, eggCollectors, dinnerArrivals)
+    }
+
+    func advanceWorkMinute(
+        returnsOnly: Bool = false, divineMarketArrivals: [(ID, Double)] = []
+    ) {
+        guard let events = prepareWorkMinute(returnsOnly: returnsOnly,
+                                             divineMarketArrivals: divineMarketArrivals) else { return }
+        let arrivals = events.arrivals
+        let shoppers = events.shoppers
+        let sellerArrivals = events.sellerArrivals
+        let eggCollectors = events.eggCollectors
+        let dinnerArrivals = events.dinnerArrivals
         var allArrivals = dinnerArrivals
         // D-617: direct fraction-0 arrivals of the divine loops and the school
         // end join the ordinary arrivals; equal fraction 0 forms one group.
@@ -1425,7 +1445,8 @@ extension GameEngine {
                     world.resourceOrdinal += 1
                 } while occupied.contains(position)
                 occupied.insert(position)
-                world.gatherables.append(World.Gatherable(id: world.nextID, kind: kind, position: position))
+                let tree = kind == .tree ? drawFruitTree() : nil
+                world.gatherables.append(World.Gatherable(id: world.nextID, kind: kind, position: position, fruitTree: tree))
                 world.nextID += 1
             }
         }

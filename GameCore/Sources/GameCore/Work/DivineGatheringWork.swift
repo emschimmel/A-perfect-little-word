@@ -236,6 +236,10 @@ extension GameEngine {
         guard let index = world.gatherables.firstIndex(where: { $0.id == id }),
               let kind = job.kind.objectKind,
               world.gatherables[index].kind == kind else { return false }
+        guard carryFruit(from: world.gatherables[index].fruitTree, by: i) else {
+            world.simulationError = "Cannot record gathered fruit for resident \(world.people[i].id)."
+            return false
+        }
         removeGatherable(at: index)
         world.people[i].collectedToday += 1
         world.people[i].collectedKind = kind

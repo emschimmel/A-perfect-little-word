@@ -89,8 +89,10 @@ extension GameEngine {
         let (bonus, bonusOverflow) = Balance.visitorGatheringYield.multipliedReportingOverflow(
             by: questIndices.isEmpty ? 0 : Balance.scavengerCollectBonusMultiplier)
         let (total, totalOverflow) = Balance.visitorGatheringYield.addingReportingOverflow(bonus)
-        guard !bonusOverflow, !totalOverflow, world.nextID > 0,
-              let count = ID(exactly: total),
+        let fruitKind = world.gatherables[matches[0]].fruitTree?.foodKind
+        let (allocated, allocatedOverflow) = total.addingReportingOverflow(fruitKind == nil ? 0 : 1)
+        guard !bonusOverflow, !totalOverflow, !allocatedOverflow, world.nextID > 0,
+              let count = ID(exactly: allocated),
               world.nextID <= ID.max - count else { return .failure(.idExhausted) }
         let inventoryIDs = inventory.map(\.id)
         guard inventoryIDs.allSatisfy({ $0 > 0 && $0 < world.nextID }),
@@ -130,9 +132,13 @@ extension GameEngine {
                            xpPerItem: Balance.visitorGatheringXPPerItem) {
             return .failure(.invalidSkillProgress)
         }
-        let items = (0..<Balance.visitorGatheringYield).map {
+        var items = (0..<Balance.visitorGatheringYield).map {
             VisitorItem(id: world.nextID + ID($0), kind: itemKind,
                         foodKind: expectedKind == .plant ? .vegetables : nil)
+        }
+        if let fruitKind {
+            items.append(VisitorItem(id: world.nextID + ID(total), kind: .food, foodKind: fruitKind,
+                                     foodPoints: Balance.fruitFoodPoints))
         }
         let reward = (0..<bonus).map {
             VisitorItem(id: world.nextID + ID(Balance.visitorGatheringYield + $0), kind: itemKind,

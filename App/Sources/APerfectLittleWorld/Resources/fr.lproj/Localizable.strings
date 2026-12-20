@@ -590,6 +590,8 @@
 "food.kind.potato" = "Pomme de terre";
 "food.kind.corn" = "Épi de maïs";
 "food.kind.vegetables" = "Légumes";
+"food.kind.apple" = "Pomme";
+"food.kind.pear" = "Poire";
 "walk.item.furniture" = "Meubles";
 "walk.item.grindingStone" = "Meule";
 "walk.item.gun" = "Arme à feu";

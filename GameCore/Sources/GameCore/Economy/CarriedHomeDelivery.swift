@@ -63,12 +63,23 @@ extension GameEngine {
             }
         case nil: guard amount == 0 else { return false }
         }
+        if let fruit = person.carriedFruit {
+            guard fruit.isValid,
+                  fruit.amounts.allSatisfy({ [.apple, .pear].contains($0.kind) &&
+                      $0.quantity % Balance.fruitFoodPoints == 0 }),
+                  var foods = (house.foodInventory ?? .distributed(house.food)).reconciled(to: house.food),
+                  foods.add(fruit), add(&house.food, fruit.total) else { return false }
+            house.foodInventory = foods
+        }
         guard add(&house.bricks, person.carriedBricks),
               add(&house.wood, person.carriedUpgradeWood ?? 0),
               add(&house.iron, person.carriedUpgradeIron ?? 0),
               add(&house.stone, person.carriedCraftStone ?? 0),
               !house.tools.count.addingReportingOverflow(person.carriedTools.count).overflow
         else { return false }
+        var wool = house.wool ?? 0
+        guard add(&wool, person.carriedWool ?? 0) else { return false }
+        house.wool = wool
         house.tools.append(contentsOf: person.carriedTools)
         var items = house.farmItems ?? []
         let carriedItems = person.carriedFarmItems ?? []
@@ -82,6 +93,8 @@ extension GameEngine {
         world.people[i].carriedResource = nil
         world.people[i].carriedAmount = 0
         world.people[i].carriedFoodInventory = nil
+        world.people[i].carriedWool = nil
+        world.people[i].carriedFruit = nil
         world.people[i].carriedTools = []
         world.people[i].carriedBricks = 0
         world.people[i].carriedUpgradeWood = nil

@@ -76,33 +76,34 @@ Standalone App checks are counted separately.
 
 | Package / area | Source lines | Automated test lines | Standalone check lines |
 |---|---:|---:|---:|
-| App / Application | 4,678 | 945 | 27 |
-| App / Features/Map | 5,310 | 1,561 | 107 |
+| App / Application | 4,690 | 945 | 27 |
+| App / Features/Map | 5,370 | 1,561 | 107 |
 | App / Features/ScavengerHunt | 602 | 98 | 0 |
 | App / Features/Telephone | 276 | 440 | 85 |
-| App / Features/WalkAround | 12,379 | 3,547 | 283 |
-| App / Features/WorldViews | 3,003 | 236 | 0 |
+| App / Features/WalkAround | 12,478 | 3,547 | 283 |
+| App / Features/WorldViews | 3,067 | 236 | 0 |
 | App / other Features | 6 | 0 | 0 |
 | App / test-target root | 0 | 20 | 0 |
-| **App total** | **26,254** | **6,847** | **502** |
+| **App total** | **26,489** | **6,847** | **502** |
 | GameCore / Buildings | 909 | 1,314 | 0 |
 | GameCore / Economy | 3,401 | 3,785 | 0 |
 | GameCore / Farms | 862 | 377 | 0 |
-| GameCore / Population | 2,454 | 3,460 | 0 |
+| GameCore / Population | 2,470 | 3,636 | 0 |
 | GameCore / ScavengerHunt | 992 | 0 | 0 |
-| GameCore / Simulation | 5,229 | 2,535 | 0 |
+| GameCore / Simulation | 5,256 | 2,589 | 0 |
 | GameCore / Visitors | 2,134 | 968 | 0 |
 | GameCore / Work | 6,550 | 916 | 0 |
-| **GameCore total** | **22,531** | **13,355** | **0** |
-| **Persistence total** | **860** | **564** | **0** |
-| **All packages** | **49,645** | **20,766** | **502** |
+| **GameCore total** | **22,574** | **13,585** | **0** |
+| **Persistence total** | **860** | **628** | **0** |
+| **All packages** | **49,923** | **21,060** | **502** |
 
-Production plus automated tests total **70,411**, an increase of 5,170
-against the original 65,241-line benchmark and 2,380 against the preceding
+Production plus automated tests total **70,983**, an increase of 5,742
+against the original 65,241-line benchmark and 572 against the preceding
 working-tree measurement. This includes new features, tests and other
 uncommitted work; it is not an isolated measure of deduplication. Including the
-standalone checks gives **70,913** lines. All 238 automated App tests passed;
-the standalone checks were not run.
+standalone checks gives **71,485** lines. Before the subsequent Walk-window
+cleanup, all 238 automated App tests passed; 25 Persistence tests and the
+selected 35 GameCore tests passed. The standalone checks were not run.
 
 Count `App/Tests/Manual` separately; those files are not in the SwiftPM test
 target.

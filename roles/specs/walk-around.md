@@ -106,6 +106,10 @@ tracked in `../shared/v1-build-plan.md`.
   household lacks and the visitor carries, including crafted goods. No request
   is made without a known eligible kind. Each successful gift adds a separate
   thank-you to the conversation transcript (D-619).
+- For telephone requests, a food or crafted subtype may be requested when
+  that subtype is absent even if another subtype of its main category is
+  present. The visitor must carry it (D-687/D-708). This extension is not yet
+  implemented.
 - A visitor-directed return home may cross days. A deferred dinner is served
   on arrival, or counted as missed before the next scheduled meal if the
   resident has not arrived (D-616).

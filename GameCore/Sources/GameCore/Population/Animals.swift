@@ -14,6 +14,9 @@ extension World {
         var points: [GridPoint]
         var next = 1
         var remaining = 0.0
+        // D-686: a migrated route retains its remaining duration even if its
+        // new path has a different length. Missing for ordinary/older routes.
+        var stepMinutes: [Double]? = nil
         /// D-595: adult pace fixed when this route started; absent in saves
         /// from before D-595, so such a route finishes at the D-392 pace.
         var walkingMinutesPerHouseWidth: Double? = Balance.walkingMinutesPerHouseWidth
@@ -150,7 +153,13 @@ extension GameEngine {
             if j.remaining == 0 {
                 let length = from.x != to.x && from.y != to.y ? sqrt(2.0) : 1.0
                 // D-428: animals get no speed gain on roads.
-                j.remaining = length * j.pace * speed
+                let edge = j.next - 1
+                if let times = j.stepMinutes, times.count == j.points.count - 1,
+                   times[edge].isFinite, times[edge] > 0 {
+                    j.remaining = times[edge]
+                } else {
+                    j.remaining = length * j.pace * speed
+                }
             }
             let step = min(left, j.remaining)
             left -= step; j.remaining -= step

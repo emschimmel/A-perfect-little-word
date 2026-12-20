@@ -23,7 +23,7 @@ extension World.House {
         let house = self
         var counts: [VisitorItemKind: Int] = [
             .food: house.food, .wood: house.wood, .iron: house.iron, .stone: house.stone,
-            .bricks: house.bricks, .nails: house.nails
+            .bricks: house.bricks, .nails: house.nails, .wool: house.wool ?? 0
         ]
         for tool in house.tools {
             guard let kind = VisitorItemKind(rawValue: tool.rawValue) else { continue }
@@ -80,12 +80,13 @@ extension GameEngine {
         case .food:
             guard var foods = houseFoodInventory(at: h) else { return .failure(.invalidOffer) }
             if let foodKind {
-                guard foods.remove(quantity, of: foodKind) else { return .failure(.invalidQuantity) }
+                guard quantity % foodKind.pointsPerItem == 0,
+                      foods.remove(quantity, of: foodKind) else { return .failure(.invalidQuantity) }
                 selectedFoodInventory = FoodInventory(amounts: quantity > 0
                     ? [FoodAmount(kind: foodKind, quantity: quantity)] : [])
             } else {
                 var rng = world.foodCompositionRNG ?? SplitMix64(seed: world.seed ^ 0x464F_4F44_5459_5045)
-                guard let removed = foods.removeRandom(quantity, using: &rng) else {
+                guard let removed = foods.transferWholeItems(quantity, using: &rng) else {
                     return .failure(.invalidQuantity)
                 }
                 selectedFoodInventory = removed
@@ -98,6 +99,7 @@ extension GameEngine {
         case .stone: house.stone -= quantity
         case .bricks: house.bricks -= quantity
         case .nails: house.nails -= quantity
+        case .wool: house.wool = (house.wool ?? 0) - quantity
         case .shovel, .pencil, .pickaxe, .gun:
             var left = quantity
             house.tools.removeAll { item in
@@ -130,9 +132,11 @@ extension GameEngine {
         if kind == .food, let selectedFoodInventory {
             var offset = 0
             items = selectedFoodInventory.amounts.flatMap { amount in
-                (0..<amount.quantity).map { _ in
+                let points = amount.kind.pointsPerItem
+                return (0..<(amount.quantity / points)).map { _ in
                     defer { offset += 1 }
-                    return VisitorItem(id: world.nextID + ID(offset), kind: .food, foodKind: amount.kind)
+                    return VisitorItem(id: world.nextID + ID(offset), kind: .food, foodKind: amount.kind,
+                                       foodPoints: points)
                 }
             }
         } else {

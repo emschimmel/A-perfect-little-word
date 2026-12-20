@@ -348,10 +348,10 @@ extension GameEngine {
                 guard !kinds.contains(product.itemKind),
                       skills.level(product.visitorSkill) >= product.minimumSkill,
                       world.mainLevel >= Balance.starterLevel else { return false }
+                if product.inputKind == .wood,
+                   skills.level(product.visitorSkill) > Balance.woodworkingNailThreshold,
+                   !kinds.contains(.nails) { return false }
                 let inputCount = inventory.lazy.filter { $0.kind == product.inputKind }.count
-                let canGatherInput = resources.contains(product.inputKind) &&
-                    inputCount + Balance.visitorGatheringYield >= Balance.craftingInputPerWorker
-                guard inputCount >= Balance.craftingInputPerWorker || canGatherInput else { return false }
                 let daylightRemaining = Balance.sunsetMinute - world.minute
                 return world.buildings.contains { building in
                     guard building.type == product.buildingType, nearStart(building.position),
@@ -360,6 +360,11 @@ extension GameEngine {
                                                       mainBuildingLevel: world.mainLevel),
                           rate > 0 else { return false }
                     let craftMinutes = (Balance.visitorCraftingBatchMinutes - 1) / rate + 1
+                    let required = (Balance.craftingInputPerWorker * craftMinutes +
+                                    Balance.visitorCraftingBatchMinutes - 1) / Balance.visitorCraftingBatchMinutes
+                    guard inputCount >= required ||
+                            (resources.contains(product.inputKind) &&
+                             inputCount + Balance.visitorGatheringYield >= required) else { return false }
                     // Gathering uses real time even when paused (D-573);
                     // settlement must occur before sunset, not at sunset.
                     return craftMinutes < daylightRemaining

@@ -14,6 +14,44 @@ games, exact mid-day save and restoration, or save management. These now belong
 to the app/controller and persistence interfaces; see the build plan for
 current verification status.
 
+## Contract v54 (fruit trees)
+
+Gatherable trees expose their persistent kind and bearing state; the map can
+render fruit independently of season. Apple and pear food items are identified
+in the snapshot. Running-app verification remains open.
+
+## Contract v53 (woodworking nails)
+
+The workbench quote and material guidance include the nail required above
+woodworking level 20; a saved older action keeps its original reservation.
+Running-app verification remains open.
+
+## Contract v52 (established workbench products)
+
+The workbench offers the existing products appropriate to its building, with
+their required skill levels. It shows the chosen item while crafting. Specific
+new subcategories and interactive acceptance remain open.
+
+## Contract v51 (wool inventory)
+
+Sheep-farm wool is carried to the household and appears in the house chest
+and visitor backpack. Wool remains separate from the ordinary resource tabs.
+Running-app verification remains open.
+
+## Contract v50 (single-item workbench actions)
+
+The existing visitor decoration products show a fixed one-item duration and
+material quote; completing an item stops the action. Additional product
+subcategories and interactive acceptance remain open.
+
+## Contract v49 (coop nest and egg presentation)
+
+The coop snapshot now exposes assigned nest boxes, laying-visit timing and
+per-hen incubation counts. Coop interiors use those assignments; the detail
+views show the real collector from the current update's lifecycle events.
+These changes use existing simulation state and do not add gameplay rules.
+The running app still needs interactive verification.
+
 ## Contract v48 (food subcategories)
 
 Food remains the aggregate resource in gameplay and ordinary tabs. The

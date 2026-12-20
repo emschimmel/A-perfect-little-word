@@ -99,11 +99,22 @@ public struct VisitorSkillView: Codable, Equatable, Sendable, Identifiable {
 extension VisitorCraftingProduct {
     var visitorSkill: Skill {
         switch self {
-        case .woodDecoration: return .woodWorking
-        case .ironDecoration: return .ironWorking
-        case .stoneDecoration: return .stoneWorking
+        case .woodDecoration, .furniture, .fence: return .woodWorking
+        case .ironDecoration, .nails, .shovel, .pencil, .pickaxe, .gun: return .ironWorking
+        case .stoneDecoration, .bricks, .grindingStone: return .stoneWorking
         }
     }
-    // The existing visitor crafting API offers only the three decorations.
-    var minimumSkill: Int { Balance.minimumWorkSkill } // D-543/D-631
+    public var minimumSkill: Int {
+        switch self {
+        case .woodDecoration, .ironDecoration, .stoneDecoration: return Balance.minimumWorkSkill
+        case .furniture: return Balance.furnitureMinimumSkill
+        case .fence: return Balance.fenceCraftMinimumSkill
+        case .nails: return Balance.nailsMinimumSkill
+        case .shovel, .pencil: return Balance.shovelPencilMinimumSkill
+        case .pickaxe: return Balance.pickaxeMinimumSkill
+        case .gun: return Balance.gunMinimumSkill
+        case .bricks: return Balance.brickCraftMinimumSkill
+        case .grindingStone: return Balance.grindingStoneCraftMinimumSkill
+        }
+    }
 }

@@ -2270,6 +2270,18 @@ struct SceneBuilder {
                 // Map trees now come only from the engine's gatherable list;
                 // no second decorative tree scatter can mask or duplicate them.
                 tree(model, x: 0, z: 0, index: index)
+                if object.bearsFruit == true, let kind = object.treeKind, kind != .ordinary {
+                    let color = Palette.color(kind == .apple ? "#e44537" : "#d4c83c")
+                    for (x, y, z): (Float, Float, Float) in [
+                        (-0.3, 1.65, 0.3), (0.3, 1.8, 0.25), (0, 1.55, -0.32)
+                    ] {
+                        let fruit = SCNNode(geometry: SCNSphere(radius: 0.095))
+                        fruit.name = "gatherableFruit"
+                        fruit.geometry?.firstMaterial?.diffuse.contents = color
+                        fruit.position = SCNVector3(x, y, z)
+                        model.addChildNode(fruit)
+                    }
+                }
             case .stone:
                 let stone = Palette.color("#aaa9a1")
                 for (offset, size): ((Float, Float, Float), CGFloat) in [

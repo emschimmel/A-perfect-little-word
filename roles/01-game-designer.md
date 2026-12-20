@@ -416,13 +416,17 @@ to the decisions is checked:
 - D-427 Q25 orphan-chick grouping is decided in D-496.
 - ❓ Housing-priority calibration: the existing values remain in place. Animal
   route weight is decided in D-474; the risk-level balance is confirmed by D-462.
+- ❓ D-80 furniture effects: the decisions require furniture to increase a
+  woman's willingness to have a child and her accepted food/money risk, but
+  do not specify the numerical effect or how it combines with the fixed
+  D-462 risk balance. The engine does not currently implement these effects;
+  preserve existing behavior until the designer decides.
 - Extra chicken coops: decided in D-499.
 - ❓ Whether manually removing a cat creates a dedicated event in the local
   history; the current event catalog specifies assignment, not removal.
-- ❓ Whether a coop added during an in-game day receives that day's egg
-  collection rolls. The implementation currently retains only future visits;
- The implementation currently retains only future visits;
-  confirm this edge case.
+- D-687–D-712 specify the next bycatch and item-subcategory iteration.
+  Implementation, save migration and verification are tracked in the build
+  plan; preserve current behavior until the complete affected flows are ready.
 - The full-coop brooding conflict is resolved by D-521.
 - Walk-around divine craft interruption accounting is decided in D-596;
   implementation and verification are tracked in the build plan.
@@ -444,6 +448,33 @@ topic when referring to either. Neither historical decision is renumbered.
 
 | ID | Date | Decision | Replaces |
 |----|------|----------|----------|
+| D-712 | 2026-12-20 | Use the existing seeded food-composition selection for meals, but select and remove eggs, apples and pears as whole five-point items. When an item supplies more than the remaining meal requirement, discard the excess. Keep their transfers, market offers and backpack operations whole, and show counts of pieces alongside food-point totals. | User clarification and delegated remaining detail of D-687/D-696/D-698. |
+| D-711 | 2026-12-20 | For one visitor-crafted item, derive duration from the existing 660-minute production period divided by its fixed-at-start output rate, rounded up to whole minutes; at most one item is produced. Reserve the corresponding 10/660 material per minute, rounded up, at the start; consume that reservation on completion or interruption. Existing skill, building and castle levels continue to determine rate and eligibility. | User clarification and delegated remaining detail of D-699/D-700/D-703/D-705. |
+| D-710 | 2026-12-20 | Assign legacy crafted-goods subcategories deterministically, using a separate saved RNG stream or a stable ordering without consuming gameplay randomness. Never reinterpret an existing item as a different effect-bearing category. | User clarification and delegated remaining detail of D-706. |
+| D-709 | 2026-12-20 | Map wooden chairs, tables, cupboards and beds to the existing furniture category and its effects. Wooden planks, stone fireplaces, countertops and fountains, and iron buckets and bathtubs are decorative subcategories for now. Existing bricks, nails, tools, fences and grinding stones keep their established categories and effects. | User examples and delegated remaining detail of D-687/D-700–D-702. |
+| D-708 | 2026-12-20 | For phone gift requests, a household can lack a particular food or crafted subtype even when it has other subtypes of the same main category. Retain the existing rule that the visitor must carry the requested item; choose among eligible missing subtypes using the existing request-selection mechanism. | User delegated the remaining detail of D-687. |
+| D-707 | 2026-12-20 | Each new tree independently has a 10% chance of being an apple tree and a 10% chance of being a pear tree; actual proportions may differ in small populations. | User clarification of D-688. |
+| D-706 | 2026-12-20 | On loading older stock without a specific crafted subtype, assign suitable subcategories while preserving the total stock and all existing item effects. | User clarification of D-687. |
+| D-705 | 2026-12-20 | If a new single-item visitor workbench action is interrupted before completion, all reserved materials are consumed and no item is produced. | User clarification of D-687/D-703. |
+| D-704 | 2026-12-20 | On loading an existing game with an active old-style visitor workbench action, settle it using the old rules before applying the new crafting behavior. | User clarification of D-687/D-699. |
+| D-703 | 2026-12-20 | The raw material needed for one visitor workbench item follows the existing production formula, rounded up to whole material units. | User clarification of D-699; interruption is decided in D-705. |
+| D-702 | 2026-12-20 | New crafted items for which no gameplay effect is already defined have no additional gameplay effect for now. | User clarification of D-687/D-701. |
+| D-701 | 2026-12-20 | The implementer may add suitable crafted-product subcategories alongside the user's examples and the existing catalogue. | User clarification of D-687; effects and examples are decided in D-702/D-709. |
+| D-700 | 2026-12-20 | The existing crafting-skill thresholds also apply to the new specific workbench products, such as furniture and tools. | User clarification of D-687/D-699; product-to-category mappings are decided in D-709. |
+| D-699 | 2026-12-20 | The visitor's time to make one workbench item follows the existing production formula and can therefore vary; the action stops after that item is complete. | User clarification of D-687; accounting and interruption are decided in D-703–D-705/D-711. |
+| D-698 | 2026-12-20 | Eggs, apples and pears are also transferred, gifted and traded only as whole items. | User clarification of D-687/D-689. |
+| D-697 | 2026-12-20 | When loading existing food stock with egg points not divisible by five, retain the whole eggs and convert the remainder to bread, preserving total food. | User chose conversion to another food type; bread follows the existing reconciliation default. |
+| D-696 | 2026-12-20 | When a meal needs only 1–4 more food points and uses an egg, apple or pear, consume one whole item; the unused points are lost. | User clarification of D-687/D-689. |
+| D-695 | 2026-12-20 | The farmer brings sheep-farm wool home, like the farm's food. | User clarification of D-693/D-694. |
+| D-694 | 2026-12-20 | A sheep farm produces one unit of wool per 10 food points of actual sheep-farm output. Track any remainder per farm across days and farm-type changes; a collapsed farm loses its remainder. | User delegated the wool-yield choice; delivery is decided in D-695. |
+| D-693 | 2026-12-20 | Wool bycatch arises during production on a sheep farm. | User clarification of D-687; yield and delivery are decided in D-694/D-695. |
+| D-692 | 2026-12-20 | Independently of season, each apple or pear tree has a 60% chance of bearing fruit. Determine and save this when the tree appears; it remains unchanged for that tree's lifetime. Use a separate saved RNG stream so this presentation/bycatch addition does not perturb existing gameplay randomness; migrate existing trees deterministically. | User chose season-independent fruit and delegated the probability choice. |
+| D-691 | 2026-12-20 | A fruit-bearing tree yields one apple or one pear, according to its tree type, when felled. | User clarification of D-690. |
+| D-690 | 2026-12-20 | Felling an apple or pear tree bearing fruit always yields fruit as bycatch. | User clarification of D-687–D-689; quantity is decided in D-691. |
+| D-689 | 2026-12-20 | A pear is worth 5 food points and is consumed as a whole item, like an apple. | User clarification of D-688. |
+| D-688 | 2026-12-20 | Ten percent of trees are apple trees and ten percent are pear trees. | User clarification of D-687; pear food value is decided in D-689. |
+| D-687 | 2026-12-20 | Some trees are apple trees; felling a tree with apples can additionally yield apples worth 5 food points each. Eggs and apples are consumed in units of 5 food points; other food types are not subject to that unit size. A refrigerator shows item counts. Sheep have wool as bycatch, held only in inventory for now; it may later be used for furniture. House chests show crafted-goods subcategories while tabs keep their main categories. Examples are wooden chairs, tables, cupboards, beds and planks; stone fireplaces, countertops, fountains and bricks; and iron buckets, bathtubs, tools and nails. Telephone requests name a subcategory when applicable and sensible, otherwise the main category. A visitor selects a workbench product subtype and stops crafting when the item is complete, usually after about one in-game hour. | User request; extends D-685 and supersedes continuous visitor crafting in D-574/D-578 where incompatible. The remaining choices above are not yet decided. |
+| D-686 | 2026-12-20 | During the D-671 saved-village widening migration, immediately redirect any affected in-progress journey to its valid destination in the widened layout, preserving the journey's remaining travel time. Do not teleport the traveller or add delay. | User clarification of D-671 migration behavior. |
 | D-685 | 2026-12-20 | Food remains one gameplay resource and all aggregate rules stay unchanged. Display/storage subtypes are milk (cow farms), eggs (collected eggs), chicken legs (chicken farms and coop chests, including surplus-hen food), meat (pig farms and hunted wild animals), cheese (goat farms), lamb (sheep farms), bread (grain), potato (potatoes), corn (corn farms), and vegetables (gathered plants). Consumption removes random subtype units. Show subtypes only in fridges, market stalls, coop chests and farm stock; all other tabs continue to use “food”. Legacy saves get a deterministic composition using a separately saved RNG stream, so gameplay randomness is unchanged. | User request; supersedes D-380(c) only for food subtype representation. |
 | D-684 | 2026-12-20 | If pregnancy starts while an active divine order is already returning home, cancel any remaining work but let the saved return trip continue and deliver carried goods on arrival. | User clarification of D-679. |
 | D-683 | 2026-12-20 | A coop added during an in-game day may receive collection visits that day; schedule only visit times still in the future. | User clarification of the open D-499 collection question. |

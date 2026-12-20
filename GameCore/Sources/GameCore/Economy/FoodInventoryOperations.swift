@@ -105,17 +105,19 @@ extension GameEngine {
             world.simulationError = "Negative food total in \(location)."
             return nil
         }
+        let candidate: FoodInventory?
         if let stored {
-            guard let reconciled = stored.reconciled(to: total, addingMissingAs: missingKind ?? .bread) else {
-                world.simulationError = "Invalid food inventory in \(location)."
-                return nil
-            }
-            return reconciled
+            candidate = stored.reconciled(to: total, addingMissingAs: missingKind ?? .bread)
+        } else if let missingKind {
+            candidate = FoodInventory(amounts: total > 0 ? [FoodAmount(kind: missingKind, quantity: total)] : [])
+        } else {
+            candidate = .distributed(total, offset: offset)
         }
-        if let missingKind {
-            return FoodInventory(amounts: total > 0 ? [FoodAmount(kind: missingKind, quantity: total)] : [])
+        guard let normalized = candidate?.normalizingLegacyWholeItems() else {
+            world.simulationError = "Invalid food inventory in \(location)."
+            return nil
         }
-        return .distributed(total, offset: offset)
+        return normalized
     }
 
     private func carriedFoodKind(for person: World.Person) -> FoodKind? {
@@ -256,23 +258,47 @@ extension GameEngine {
     func addFarmFood(_ amount: Int, building index: Int) -> Bool {
         guard amount >= 0, world.buildings.indices.contains(index),
               let current = world.buildings[index].farmStock else { return false }
+        let building = world.buildings[index]
+        let oldRemainder = building.farmWoolRemainder ?? 0
+        let oldWool = building.farmWool ?? 0
+        guard oldWool >= 0, (0..<Balance.sheepFoodPerWool).contains(oldRemainder) else { return false }
+        var wool = oldWool
+        var remainder = oldRemainder
+        if building.farmType == .sheep {
+            let (total, overflow) = oldRemainder.addingReportingOverflow(amount)
+            guard !overflow else { return false }
+            let (newWool, woolOverflow) = oldWool.addingReportingOverflow(total / Balance.sheepFoodPerWool)
+            guard !woolOverflow else { return false }
+            wool = newWool
+            remainder = total % Balance.sheepFoodPerWool
+        }
         let kind = world.buildings[index].farmType?.foodKind ?? .bread
         var stock = inventory(world.buildings[index].farmFoodInventory, total: current, fallback: kind) ?? FoodInventory()
         guard !current.addingReportingOverflow(amount).overflow,
               stock.add(amount, of: kind) else { return false }
         world.buildings[index].farmStock = current + amount
         world.buildings[index].farmFoodInventory = stock
+        world.buildings[index].farmWool = wool
+        world.buildings[index].farmWoolRemainder = remainder
         return true
     }
 
-    func takeFarmFood(building index: Int) -> FoodInventory? {
+    func collectFarmProduce(building index: Int, person: Int) -> Bool {
         guard world.buildings.indices.contains(index),
+              world.people.indices.contains(person),
               let amount = world.buildings[index].farmStock,
               let stock = inventory(world.buildings[index].farmFoodInventory, total: amount,
-                                    fallback: world.buildings[index].farmType?.foodKind ?? .bread) else { return nil }
+                                    fallback: world.buildings[index].farmType?.foodKind ?? .bread) else { return false }
+        let wool = world.buildings[index].farmWool ?? 0
+        let carried = world.people[person].carriedWool ?? 0
+        guard wool >= 0, carried >= 0 else { return false }
+        let (totalWool, overflow) = carried.addingReportingOverflow(wool)
+        guard !overflow, addCarriedFood(stock, to: person) else { return false }
         world.buildings[index].farmStock = 0
         world.buildings[index].farmFoodInventory = FoodInventory()
-        return stock
+        world.buildings[index].farmWool = 0
+        world.people[person].carriedWool = totalWool
+        return true
     }
 
     @discardableResult

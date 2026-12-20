@@ -590,6 +590,8 @@
 "food.kind.potato" = "Kartoffel";
 "food.kind.corn" = "Maiskolben";
 "food.kind.vegetables" = "Gemüse";
+"food.kind.apple" = "Apfel";
+"food.kind.pear" = "Birne";
 "walk.item.furniture" = "Möbel";
 "walk.item.grindingStone" = "Schleifstein";
 "walk.item.gun" = "Gewehr";

@@ -1,8 +1,55 @@
 # Engine ↔ UI Data Contract
 
-**Version 48 — active.** Owner: simulation developer. Consumers: front-end
+**Version 54 — active.** Owner: simulation developer. Consumers: front-end
 and persistence. Changes are announced, never made silently; update this file
 and bump the version first.
+
+**v54 change (D-687–D-692/D-707/D-712, partial):** `GatherableView.treeKind`
+and `bearsFruit` expose the saved fruit-tree attributes; both are optional for
+older snapshots and non-trees. `FoodKind.apple` and `.pear` represent whole
+five-point fruit. `VisitorItem.foodPoints` records the point value of newly
+created food items; an absent value preserves one point for old saved items.
+Fruit-tree RNG and carried fruit are saved independently of gameplay RNG.
+Complete whole-item integration in all food flows remains open.
+
+**v53 change (D-298/D-705):** New visitor wood crafts above woodworking level
+20 reserve one nail as well as wood. `VisitorCraftingQuote.requiredNails` exposes
+that requirement; `VisitorCraftingAction.requiresNail` records whether a
+new action reserved it. Nil on an already saved single-item action preserves
+its original reservation and completion rules. Interrupting a new action
+consumes both reserved inputs.
+
+**v52 change (D-699/D-700/D-711, partial):** The saved
+`VisitorCraftingProduct` additionally identifies furniture, fence, nails,
+shovel, pencil, pickaxe, gun, bricks and grinding stone. The workbench offers
+the established products for its building type and enforces their existing
+skill thresholds. New actions still produce a single existing-category item;
+the new specific subcategories and their migration are not implemented.
+
+**v51 change (D-693–D-695):** `VisitorItemKind.wool` identifies wool in a
+visitor backpack and in `VisitorHouseStock`. It is inventory-only, not a
+tradeable luxury resource or a phone-request category. Sheep-farm output and
+its remainder, stock, transit and household storage are saved in the World;
+older saves decode the absent fields as zero. Other bycatch and whole-food
+changes are not included in v51.
+
+**v50 change (D-699/D-704/D-705/D-711, partial):** A new
+`VisitorCraftingAction.durationMinutes` holds the fixed duration of a
+single-item action. Visitor crafting quotes expose duration and reserved raw
+material. Old continuous actions are settled under the old rules on load.
+The existing three decoration products use single-item completion; the new
+product subcategories are not implemented yet.
+
+**v49 change (D-509/D-511/D-651–D-661/D-676/D-681–D-684):** Each
+`CoopAnimalView` exposes its zero-based `nestBox` when assigned,
+`layingDueMinute` and `layingVisitStartMinute` as absolute in-game minutes,
+and `broodyEggCount` for eggs incubating under that hen. The last field is
+provided for every animal in v49; older snapshots decode it as nil. These
+fields project existing saved nest plans and egg assignments; they do not
+change simulation rules. The coop interior uses the assigned nest and egg
+counts, and recent collection events identify the actual villager and number
+of eggs collected in the current snapshot update. The UI displays this event
+as text; a 3D villager collection animation is not part of v49.
 
 **v48 change (D-685):** `FoodKind` is a string enum with cases `milk`, `eggs`,
 `chickenLegs`, `meat`, `cheese`, `lamb`, `bread`, `potato`, `corn` and
@@ -895,7 +942,7 @@ public struct GameEventView: Codable, Identifiable, Hashable, Sendable {
 
 ```swift
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 48 for newly produced snapshots
+    public var schemaVersion: Int       // == 54 for newly produced snapshots
     public var queenGoodMood: Bool?     // nil only for legacy snapshots
     public var roads: [GridPoint]        // includes square; sorted y then x
     public var squareCells: [GridPoint] // subset of roads; sorted y then x

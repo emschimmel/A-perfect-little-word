@@ -2,7 +2,7 @@
 //  WorldSnapshot.swift
 //  GameCore
 //
-// Engine <-> UI data contract, schemaVersion 48 (roles/shared/data-contract.md).
+// Engine <-> UI data contract, schemaVersion 54 (roles/shared/data-contract.md).
 //
 
 import Foundation
@@ -425,6 +425,14 @@ public struct CoopAnimalView: Codable, Hashable, Sendable {
     public var id: ID? = nil            // v14
     /// True during a full nest visit, including when also broody; nil in older snapshots.
     public var isLaying: Bool? = nil
+    /// Zero-based physical nest assignment; nil when the hen has no assigned nest.
+    public var nestBox: Int? = nil
+    /// Absolute in-game minute for the scheduled visit; nil without a plan.
+    public var layingDueMinute: Int? = nil
+    /// Absolute in-game minute when the current 30-minute visit began.
+    public var layingVisitStartMinute: Int? = nil
+    /// Eggs currently incubating under this hen; nil in snapshots before v49.
+    public var broodyEggCount: Int? = nil
 }
 
 public struct CoopView: Codable, Identifiable, Hashable, Sendable {
@@ -462,10 +470,16 @@ public enum GatherableKind: String, Codable, Hashable, Sendable, CaseIterable {
     case tree, iron, stone, wildAnimal, plant
 }
 
+public enum FruitTreeKind: String, Codable, Hashable, Sendable {
+    case ordinary, apple, pear
+}
+
 public struct GatherableView: Codable, Identifiable, Hashable, Sendable {
     public var id: ID
     public var kind: GatherableKind
     public var position: GridPoint
+    public var treeKind: FruitTreeKind? = nil
+    public var bearsFruit: Bool? = nil
 }
 
 // MARK: - Events (D-204...D-209)
@@ -527,7 +541,7 @@ public struct WorldSnapshot: Codable, Sendable {
         case scavengerHuntPendingRewards, resourceTotals, newEvents, latestEventID, isGameOver, savedAt
     }
 
-    public var schemaVersion: Int       // == 48
+    public var schemaVersion: Int       // == 54
     public var villageName: String?
     public var queenGoodMood: Bool?
     public var immigrationEnabled: Bool
@@ -680,6 +694,20 @@ extension WorldSnapshot {
         if schemaVersion >= 47 && coops.contains(where: { $0.animals.contains { $0.isLaying == nil } }) {
             throw DecodingError.dataCorruptedError(forKey: .coops, in: container,
                 debugDescription: "v47 coop animals require isLaying")
+        }
+        if schemaVersion >= 49 && coops.contains(where: { coop in
+            coop.animals.contains { animal in
+                guard let broodyEggCount = animal.broodyEggCount, broodyEggCount >= 0 else { return true }
+                if let nestBox = animal.nestBox, !(0..<Balance.chickenNestBoxes).contains(nestBox) { return true }
+                if animal.isLaying == true {
+                    guard animal.nestBox != nil, let started = animal.layingVisitStartMinute,
+                          let due = animal.layingDueMinute, due >= started else { return true }
+                }
+                return false
+            }
+        }) {
+            throw DecodingError.dataCorruptedError(forKey: .coops, in: container,
+                debugDescription: "v49 coop animals require valid nest and incubation data")
         }
         animals = try container.decode([AnimalView].self, forKey: .animals)
         if schemaVersion < 17 {

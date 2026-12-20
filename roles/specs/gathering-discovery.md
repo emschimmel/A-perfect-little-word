@@ -5,6 +5,14 @@ D-40, D-62–D-71, D-393).
 This is a gameplay specification, not an implemented simulation.
 
 ## Confirmed rules
+- D-687–D-692/D-707 introduce independent 10% chances for each new tree to
+  be an apple tree or a pear tree; actual proportions can differ.
+  Felling a fruit-bearing tree always yields one apple or pear, worth 5 food
+  points. Independently of season, fruit trees have a 60% chance of bearing
+  fruit, determined and saved when they appear for their lifetime; use a
+  separate saved RNG stream and deterministic migration. The engine saves and
+  projects these attributes, and carries fruit from resident and visitor
+  felling; focused verification and running-app acceptance remain open.
 - The initial world has four gatherable objects of each kind: trees, wild
   animals, stones, iron and plants (D-62).
 - A working hunter/gatherer collects two visible objects of the relevant kind

@@ -30,7 +30,9 @@ extension GameEngine {
         }
         settleDivineCraftOnDeath(i)
         let person = world.people[i]
-        let hasCarriedItems = person.carriedAmount > 0 || (person.residentFarmSettlement?.carriedFood ?? 0) != 0 ||
+        let hasCarriedItems = person.carriedAmount > 0 || (person.carriedWool ?? 0) != 0 ||
+            person.carriedFruit != nil ||
+            (person.residentFarmSettlement?.carriedFood ?? 0) != 0 ||
             (person.residentFarmSettlement?.carriedMarketProceeds ?? 0) != 0 ||
             !(person.residentFarmSettlement?.carriedResources ?? []).isEmpty || !person.carriedTools.isEmpty ||
             person.carriedBricks > 0 || (person.carriedUpgradeWood ?? 0) > 0 ||

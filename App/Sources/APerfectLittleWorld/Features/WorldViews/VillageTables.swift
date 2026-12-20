@@ -884,8 +884,17 @@ struct VillageTables: View {
                     .font(.headline)
                     .coopCell(widths[0])
                     Group {
-                        if coop.animals.contains(where: \.isBroody) {
-                            coopBroodinessBadge(isBroody: true)
+                        if coop.animals.contains(where: { $0.isBroody || $0.isLaying == true }) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                if coop.animals.contains(where: \.isBroody) {
+                                    coopBroodinessBadge(isBroody: true)
+                                }
+                                if coop.animals.contains(where: { $0.isLaying == true }) {
+                                    Text(local("Legt een ei", "Laying an egg"))
+                                        .font(.caption.bold())
+                                        .foregroundStyle(.orange)
+                                }
+                            }
                         } else if let building, building.status == .upgrading || building.status == .underConstruction {
                             statusBadge(building.status)
                         } else {
@@ -926,6 +935,9 @@ struct VillageTables: View {
                         Text("🥚 \(detailText("Eggs laid today", preferences)): \(DetailPresentation.value(coop.eggsLaidToday, preferences: preferences))")
                         Text("🧺 \(detailText("Uncollected eggs", preferences)): \(coop.eggsUncollected)")
                         Text("🐣 \(detailText("Eggs incubating", preferences)): \(DetailPresentation.value(coop.eggsIncubating, preferences: preferences))")
+                        if coop.animals.contains(where: \.isBroody) {
+                            Text("\(local("Tot volgende uitkomst (dagen)", "Days until next hatch")): \(coop.broodyDaysLeft)")
+                        }
                     }
                     .fixedSize(horizontal: false, vertical: true)
                     .coopCell(widths[1])
@@ -1427,6 +1439,12 @@ private struct CoopAnimalName: View {
                 }
                 if animal.isChick {
                     Text("\(detailText("Mother", preferences)): \(animal.motherName ?? "—")")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                ForEach(DetailPresentation.coopAnimalStates(animal, preferences: preferences), id: \.self) { state in
+                    Text(state)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)

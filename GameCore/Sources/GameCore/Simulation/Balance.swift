@@ -43,6 +43,10 @@ public enum Balance {
     static let gathererDailyYield = 20
     static let huntedAnimalFood = 20
     static let gatheredPlantFood = 10
+    static let appleTreeChance = 0.10 // D-707
+    static let pearTreeChance = 0.10 // D-707
+    static let fruitTreeBearingChance = 0.60 // D-692
+    static let fruitFoodPoints = 5 // D-687/D-689/D-691
     static let visitorGatheringYield = 10 // D-538/D-540, per completed object
     static let scavengerCollectBonusMultiplier = 2 // D-625: twice the collected amount extra.
     static let scavengerGatheredRewardSources = 4 // D-626/D-627: four collected source objects.
@@ -78,6 +82,7 @@ public enum Balance {
     static let craftingProductionMultiplier = 5.0
     static let mainBuildingBonusDivisor = 100.0
     static let craftingInputPerWorker = 10
+    static let sheepFoodPerWool = 10 // D-694
     static let residentCraftTaskMinutes = 60 // D-584: resident work orders, excluding travel.
     public static let visitorCraftingBatchMinutes = 660 // D-578: 07:00–18:00
     static var residentWorkdayMinutes: Int { dinnerMinute - workStartMinute } // D-87

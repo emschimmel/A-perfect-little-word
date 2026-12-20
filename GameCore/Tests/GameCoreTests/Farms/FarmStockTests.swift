@@ -31,6 +31,96 @@ import Testing
         #expect(b.world.buildings.last?.farmType == farm.farmType)
     }
 
+    @Test func sheepWoolAccumulatesAcrossReloadAndFarmTypeChanges() throws {
+        let engine = fixture()
+        let farmID = try #require(engine.world.buildings.last?.id)
+        #expect(engine.setFarmType(buildingID: farmID, type: .sheep))
+        let index = try #require(engine.world.buildings.firstIndex { $0.id == farmID })
+        #expect(engine.addFarmFood(7, building: index))
+        #expect(engine.world.buildings[index].farmWool == 0)
+        #expect(engine.world.buildings[index].farmWoolRemainder == 7)
+        #expect(engine.setFarmType(buildingID: farmID, type: .cows))
+        #expect(engine.addFarmFood(15, building: index))
+        #expect(engine.world.buildings[index].farmWoolRemainder == 7)
+        let restored = GameEngine(world: try JSONDecoder().decode(
+            World.self, from: JSONEncoder().encode(engine.world)))
+        #expect(restored.setFarmType(buildingID: farmID, type: .sheep))
+        #expect(restored.addFarmFood(15, building: index))
+        #expect(restored.world.buildings[index].farmWool == 2)
+        #expect(restored.world.buildings[index].farmWoolRemainder == 2)
+        #expect(restored.world.buildings[index].farmStock == 37)
+    }
+
+    @Test func sheepWoolTravelsAndIsStoredExactlyOnceAfterReload() throws {
+        let engine = fixture()
+        let farmID = try #require(engine.world.buildings.last?.id)
+        #expect(engine.setFarmType(buildingID: farmID, type: .sheep))
+        for minute in 1...10 {
+            engine.world.minute = Balance.workStartMinute + minute
+            engine.advanceFarmWorkMinute()
+        }
+        #expect(engine.world.buildings.last?.farmWool == 2)
+        engine.advanceWorkMinute()
+        #expect(engine.world.buildings.last?.farmWool == 0)
+        #expect(engine.world.people[0].carriedWool == 2)
+        let restored = GameEngine(world: try JSONDecoder().decode(
+            World.self, from: JSONEncoder().encode(engine.world)))
+        let houseID = try #require(restored.world.people[0].homeID)
+        let houseIndex = try #require(restored.world.houses.firstIndex { $0.id == houseID })
+        restored.world.people[0].position = restored.world.houses[houseIndex].position
+        restored.world.people[0].journey = nil
+        restored.arriveHome(0, allowErrand: false)
+        #expect(restored.world.failure == nil)
+        #expect(restored.world.houses[houseIndex].wool == 2)
+        #expect(restored.world.people[0].carriedWool == nil)
+        #expect(restored.snapshot.houses.first { $0.id == houseID }?.visitorHouseStock?.quantity(of: .wool) == 2)
+        let reloaded = GameEngine(world: try JSONDecoder().decode(
+            World.self, from: JSONEncoder().encode(restored.world)))
+        #expect(reloaded.world.houses[houseIndex].wool == 2)
+    }
+
+    @Test func woolOverflowDoesNotPartiallyProduceFood() throws {
+        let engine = fixture()
+        let farmID = try #require(engine.world.buildings.last?.id)
+        #expect(engine.setFarmType(buildingID: farmID, type: .sheep))
+        let index = try #require(engine.world.buildings.firstIndex { $0.id == farmID })
+        engine.world.buildings[index].farmWool = Int.max
+        engine.world.buildings[index].farmWoolRemainder = 9
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let before = try encoder.encode(engine.world.buildings[index])
+        #expect(!engine.addFarmFood(1, building: index))
+        #expect(try encoder.encode(engine.world.buildings[index]) == before)
+    }
+
+    @Test func carriedWoolIsDeliveredOnceOnDeath() throws {
+        let engine = fixture()
+        let houseID = try #require(engine.world.people[0].homeID)
+        let house = try #require(engine.world.houses.firstIndex { $0.id == houseID })
+        engine.world.people[0].carriedWool = 3
+        #expect(engine.handleDeathInventory(0))
+        #expect(engine.world.houses[house].wool == 3)
+        #expect(engine.world.people[0].carriedWool == nil)
+        let restored = GameEngine(world: try JSONDecoder().decode(
+            World.self, from: JSONEncoder().encode(engine.world)))
+        #expect(restored.handleDeathInventory(0))
+        #expect(restored.world.houses[house].wool == 3)
+    }
+
+    @Test func woolCollectionOverflowLeavesFarmAndCarrierUnchanged() throws {
+        let engine = fixture()
+        let farmID = try #require(engine.world.buildings.last?.id)
+        let index = try #require(engine.world.buildings.firstIndex { $0.id == farmID })
+        #expect(engine.setFarmType(buildingID: farmID, type: .sheep))
+        #expect(engine.addFarmFood(10, building: index))
+        engine.world.people[0].carriedWool = Int.max
+        #expect(!engine.collectFarmProduce(building: index, person: 0))
+        #expect(engine.world.buildings[index].farmStock == 10)
+        #expect(engine.world.buildings[index].farmWool == 1)
+        #expect(engine.world.people[0].carriedWool == Int.max)
+        #expect(engine.world.people[0].carriedAmount == 0)
+    }
+
     @Test func simultaneousProgressSaveChangeAndCollection() throws {
         let engine = fixture()
         let farmID = try #require(engine.world.buildings.last?.id)

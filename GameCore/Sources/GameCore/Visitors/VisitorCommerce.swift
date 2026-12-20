@@ -1,18 +1,20 @@
 /// A purchased unit has an ID allocated from the world's existing ID stream.
 public enum VisitorItemKind: String, Codable, Hashable, Sendable, CaseIterable {
     case food, wood, iron, stone, bricks, nails, shovel, pencil, pickaxe, gun
-    case fence, grindingStone, furniture, woodDecoration, ironDecoration, stoneDecoration
+    case fence, grindingStone, furniture, woodDecoration, ironDecoration, stoneDecoration, wool
 }
 
 public struct VisitorItem: Codable, Equatable, Sendable, Identifiable {
     public let id: ID
     public let kind: VisitorItemKind
     public let foodKind: FoodKind?
+    public let foodPoints: Int?
 
-    public init(id: ID, kind: VisitorItemKind, foodKind: FoodKind? = nil) {
+    public init(id: ID, kind: VisitorItemKind, foodKind: FoodKind? = nil, foodPoints: Int? = nil) {
         self.id = id
         self.kind = kind
         self.foodKind = kind == .food ? (foodKind ?? .bread) : nil
+        self.foodPoints = kind == .food ? foodPoints : nil
     }
 }
 
@@ -30,6 +32,7 @@ extension World.House {
             case .wood: return wood == 0
             case .iron: return iron == 0
             case .stone: return stone == 0
+            case .wool: return false
             case .bricks: return bricks == 0
             case .nails: return nails == 0
             case .shovel, .pencil, .pickaxe, .gun:
@@ -163,15 +166,32 @@ extension GameEngine {
               let seller = world.people.firstIndex(where: { $0.id == sellerID }) else {
             return .failure(.offerUnavailable)
         }
-        if offer.remaining == 1 {
+        var purchasedFoodKind = offer.foodKind
+        var purchasedPoints = 1
+        var updatedFoods: FoodInventory?
+        var updatedFoodRNG: SplitMix64?
+        if offer.resource == .food {
+            guard var foods = offer.foodInventory, foods.total == offer.remaining else {
+                return .failure(.invalidOffer)
+            }
+            var rng = world.foodCompositionRNG ?? SplitMix64(seed: world.seed ^ 0x464F_4F44_5459_5045)
+            guard let purchased = foods.takeRandomWholeItem(maximumPoints: offer.remaining, using: &rng),
+                  let food = purchased.amounts.first else { return .failure(.invalidOffer) }
+            purchasedFoodKind = food.kind
+            purchasedPoints = food.quantity
+            updatedFoods = foods
+            updatedFoodRNG = rng
+        }
+        if offer.remaining == purchasedPoints {
             guard let home = world.houses.first(where: { $0.id == offer.houseID }),
                   route(market.position, home.position) != nil else { return .failure(.invalidOffer) }
         }
+        let (price, priceOverflow) = offer.price.multipliedReportingOverflow(by: purchasedPoints)
         // One ID for the item and one for the trade event; reject instead of wrapping.
         guard world.nextID > 0, world.nextID <= ID.max - 2,
-              !offer.sold.addingReportingOverflow(1).overflow,
-              !offer.proceeds.addingReportingOverflow(offer.price).overflow,
-              world.people[seller].earnedToday.map({ $0 >= 0 && !$0.addingReportingOverflow(offer.price).overflow }) ?? true
+              !priceOverflow, !offer.sold.addingReportingOverflow(purchasedPoints).overflow,
+              !offer.proceeds.addingReportingOverflow(price).overflow,
+              world.people[seller].earnedToday.map({ $0 >= 0 && !$0.addingReportingOverflow(price).overflow }) ?? true
         else { return .failure(.arithmeticOverflow) }
         if let sales = world.productSalesToday, sales.day == world.day,
            let product = product(of: offer),
@@ -179,28 +199,21 @@ extension GameEngine {
            count < 0 || count.addingReportingOverflow(1).overflow {
             return .failure(.arithmeticOverflow)
         }
-        var purchasedFoodKind = offer.foodKind
-        if offer.resource == .food {
-            guard var foods = offer.foodInventory,
-                  foods.total == offer.remaining else { return .failure(.invalidOffer) }
-            var rng = world.foodCompositionRNG ??
-                SplitMix64(seed: world.seed ^ 0x464F_4F44_5459_5045)
-            guard let purchased = foods.removeRandom(1, using: &rng),
-                  let foodKind = purchased.amounts.first?.kind else { return .failure(.invalidOffer) }
-            purchasedFoodKind = foodKind
-            world.foodCompositionRNG = rng
+        if let foods = updatedFoods {
+            world.foodCompositionRNG = updatedFoodRNG
             world.marketDays![d].offers[o].foodInventory = foods
             world.marketDays![d].offers[o].foodKind =
                 foods.amounts.count == 1 ? foods.amounts.first?.kind : nil
         }
-        let item = VisitorItem(id: world.nextID, kind: kind, foodKind: purchasedFoodKind)
+        let item = VisitorItem(id: world.nextID, kind: kind, foodKind: purchasedFoodKind,
+                               foodPoints: kind == .food ? purchasedPoints : nil)
         world.nextID += 1
         world.visitorInventory!.append(item)
-        world.marketDays![d].offers[o].remaining -= 1
-        world.marketDays![d].offers[o].sold += 1
-        world.marketDays![d].offers[o].proceeds += offer.price
-        recordSellerEarnings(sellerID: sellerID, amount: offer.price)
-        emitTrade(offer, quantity: 1, buyer: nil, market: market, visitorBuyer: true)
+        world.marketDays![d].offers[o].remaining -= purchasedPoints
+        world.marketDays![d].offers[o].sold += purchasedPoints
+        world.marketDays![d].offers[o].proceeds += price
+        recordSellerEarnings(sellerID: sellerID, amount: price)
+        emitTrade(offer, quantity: purchasedPoints, buyer: nil, market: market, visitorBuyer: true)
         let selected = world.activeMarketDay
         world.activeMarketDay = d
         departSoldOutSellers()

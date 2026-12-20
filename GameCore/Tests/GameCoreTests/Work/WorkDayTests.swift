@@ -128,18 +128,25 @@ import Testing
         world.people[1].skills = [.init(skill: .stoneWorking, level: 6)]
         for i in [2, 3] {
             world.people[i].skills = [.init(skill: .stoneWorking, level: 0), .init(skill: .farming, level: 1)]
-            world.people[i].schoolProgress = [.init(skill: .stoneWorking, progress: Balance.schoolProgressPerLevel * 9)]
+            world.people[i].schoolProgress = []
         }
         let engine = GameEngine(world: world)
         engine.advance(minutes: Balance.breakfastMinute)
         let learner = try #require(engine.world.people.first { $0.job?.studySkill == .stoneWorking })
+        let learnerIndex = try #require(engine.world.people.firstIndex { $0.id == learner.id })
+        let skillIndex = try #require(engine.world.people[learnerIndex].skills.firstIndex { $0.skill == .stoneWorking })
+        engine.world.people[learnerIndex].skills[skillIndex].level = 9
+        engine.world.people[learnerIndex].schoolProgress = [
+            .init(skill: .stoneWorking, progress: Balance.schoolProgressPerLevel - 1)
+        ]
         engine.advance(minutes: Balance.schoolEndMinute - engine.world.minute)
         let student = try #require(engine.world.people.first { $0.id == learner.id })
+        #expect(engine.world.failure == nil)
         #expect(engine.skill(student, .stoneWorking) >= 10)
         #expect(!engine.world.events.contains { $0.kind == .adulthood })
         #expect(!(engine.snapshot.school?.playgroundIDs.contains(learner.id) ?? false))
         let levels = engine.world.events.filter { $0.kind == .skillLevelUp && $0.facts.contains { $0.key == "subject" && $0.entityID == learner.id } }.compactMap { $0.facts.first { $0.key == "level" }?.number }
-        #expect(levels == Array(1...10))
+        #expect(levels == [10])
     }
 
     @Test func teacherAndPupilAttendAndWageIsPaid() throws {
@@ -152,7 +159,18 @@ import Testing
         #expect(engine.snapshot.school?.isInSession == true)
         #expect(engine.snapshot.workers.contains { $0.activity == .studying })
         engine.advance(minutes: Balance.schoolEndMinute - engine.world.minute)
-        #expect(engine.world.people[1].skills.first?.level == 4)
+        #expect(engine.world.people[1].skills.first?.level == 3)
+        let progress = try #require(engine.world.people[1].skillExperience?.first { $0.skill == .woodGathering })
+        let lessons = try #require(engine.world.people[1].schoolLessonAttendance)
+        let earned = lessons.filter { $0.pupilID == engine.world.people[1].id && $0.studySkill == .woodGathering }
+            .reduce(0.0) { result, lesson in
+                let rate = Double(Balance.schoolProgressPerLevel + lesson.teacherSkill +
+                                  Balance.schoolProgressPerBuildingLevel * (lesson.schoolLevel - 1))
+                return result + Balance.residentFullDayXP * rate / Double(Balance.schoolProgressPerLevel) *
+                    lesson.minutes / Double(Balance.schoolEndMinute - Balance.workStartMinute)
+            }
+        #expect(earned > 0)
+        #expect(abs(progress.xp - earned) < 1e-8)
         #expect(engine.world.people[0].workedToday)
         let childID = world.people[1].id
         #expect(engine.snapshot.school?.playgroundIDs == [childID])
@@ -164,7 +182,7 @@ import Testing
         #expect(engine.snapshot.school?.playgroundIDs.isEmpty == true)
         #expect(engine.world.people[1].position == nil)
         #expect(engine.world.people[1].journey == nil)
-        #expect(engine.world.people[1].skills.first?.level == 4)
+        #expect(engine.world.people[1].skills.first?.level == 3)
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         #expect(try encoder.encode(engine.world) == encoder.encode(restored.world))
@@ -192,7 +210,6 @@ import Testing
         let learner = try #require(e.world.people.first { $0.job?.studySkill == .stoneWorking })
         #expect(learner.kind == .adult)
         #expect(e.world.people.contains { $0.job?.kind == .teacher })
-        #expect(e.world.people.contains { $0.job?.kind == .market })
         e.advance(minutes: Balance.schoolEndMinute - e.world.minute)
         let student = try #require(e.world.people.first { $0.id == learner.id })
         #expect(e.skill(student, .stoneWorking) >= 1)

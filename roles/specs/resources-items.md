@@ -1,11 +1,28 @@
 # Resources and items
 
-Status: `Decided` (D-380/D-685); no open questions.
+Status: D-380/D-685 are implemented in part; D-687 adds item subcategories,
+apple and sheep bycatch. Wool inventory is implemented; the other additions
+remain in progress.
 
 ## Purpose
 Define resource types, produced items, and storage rules.
 
 ## Confirmed / recorded rules
+- D-687/D-689 add apples and pears worth 5 food points each and require eggs,
+  apples and pears to be consumed in 5-point units. If a meal needs only 1–4
+  points from one of these items, the unused points are lost (D-696).
+  Transfers, gifts and trades also use whole items (D-698/D-712).
+  Refrigerators show item counts. On loading legacy stock, remaining egg
+  points that do not make a whole egg become bread without changing total
+  food (D-697). Aggregate saved food inventories now normalize egg remainders
+  on load, but legacy visitor items and the whole-item food flows are not yet
+  migrated or implemented. Wool is inventory-only for now and is implemented
+  for sheep farms and house storage.
+- D-687 requires house chests to name crafted-goods subcategories; other tabs
+  continue to show main categories. Telephone requests use a relevant subtype
+  when sensible and otherwise the main category. On loading legacy stock,
+  assign suitable subcategories deterministically without changing total stock,
+  existing effects or gameplay RNG (D-706/D-710).
 - Gatherable objects include trees, iron, stones, edible wild animals and edible
   non-tree plants; their outputs include wood, iron, stone and food (D-71/D-74).
 - The draft places gathered resources in the worker's house and checks the
@@ -38,9 +55,10 @@ Define resource types, produced items, and storage rules.
 - Ordinary food does not spoil at any storage location in v1 (D-156/D-157);
   chickens cannot die and eggs do not expire (D-351/D-352).
 - Food remains one gameplay resource; subtype amounts always sum to the existing
-  food total and do not change consumption, eligibility, price or any other rule
-  (D-685). Subtypes are shown only in fridges, market stalls, coop chests and
-  farm stock. Elsewhere the UI continues to show food.
+  food total (D-685). D-696/D-698/D-712 modify consumption and transfer of
+  whole eggs and fruit; otherwise preserve aggregate gameplay rules. Subtypes
+  are shown in fridges, market stalls, coop chests and farm stock, and in
+  applicable telephone requests (D-708). Other ordinary tabs show food.
 
 | Source | Food subtype |
 |---|---|
@@ -55,7 +73,8 @@ Define resource types, produced items, and storage rules.
 | Corn farm | Corn |
 | Gathered plants | Vegetables |
 
-- Food consumption removes random subtype units. The composition RNG is saved
+- Food consumption chooses random subtypes, subject to the whole-item rule
+  above. The composition RNG is saved
   separately from gameplay randomness. Existing saves without subtype data are
   migrated deterministically; their aggregate food totals do not change (D-685).
 - At game start each starter house has 4 days of food for its residents (2 adults = 80, D-429; was 30 in D-42), and the main building has 100
@@ -66,9 +85,8 @@ Define resource types, produced items, and storage rules.
 
 ## Closed questions
 - D-03/D-14: decided by D-79, D-297–D-301, D-310, D-313, D-325, D-348, D-362 and D-380.
-- Additional gameplay resources/items: none beyond the existing resource and
-  `crafted-goods.md` catalogues. Food subtypes are storage/presentation details,
-  not separate gameplay resources or trade items (D-380/D-685).
+- D-687 extends the D-380/D-685 item catalogue with apples, wool and crafted
+  subcategories; their unresolved details are tracked in the designer brief.
 - Initial non-food inventory of a new house: none (D-380).
 
 ## Needed data-contract fields

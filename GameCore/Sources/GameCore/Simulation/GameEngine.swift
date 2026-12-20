@@ -64,10 +64,12 @@ public final class GameEngine {
             }
         }
         validateJourneyPaces()
+        migrateFruitTrees()
         migrateCastleStable()
         migrateFarmTypes()
         migrateCoopLifecycle()
         migrateFoodInventories()
+        settleLegacyVisitorCraftingOnLoad()
         keepBroodingFamiliesInside()
         // Older saves can contain the superseded one-hour D-390 delay.
         let now = (world.day - 1) * Balance.minutesPerDay + world.minute

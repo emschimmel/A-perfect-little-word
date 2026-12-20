@@ -13,16 +13,26 @@ extension GameEngine {
         for gift in gifts {
             switch gift.kind {
             case .food:
+                let kind = gift.foodKind ?? .bread
+                let points = gift.foodPoints ?? 1
+                guard points == 1 || (points == kind.pointsPerItem && points > 1),
+                      (kind != .apple && kind != .pear) || points == Balance.fruitFoodPoints else { return nil }
                 guard var foods = (house.foodInventory ?? .distributed(house.food))
                         .reconciled(to: house.food),
-                      foods.add(1, of: gift.foodKind ?? .bread),
-                      addOne(&house.food) else { return nil }
+                      foods.add(points, of: kind), house.food >= 0 else { return nil }
+                let (total, overflow) = house.food.addingReportingOverflow(points)
+                guard !overflow else { return nil }
+                house.food = total
                 house.foodInventory = foods
             case .wood: guard addOne(&house.wood) else { return nil }
             case .iron: guard addOne(&house.iron) else { return nil }
             case .stone: guard addOne(&house.stone) else { return nil }
             case .bricks: guard addOne(&house.bricks) else { return nil }
             case .nails: guard addOne(&house.nails) else { return nil }
+            case .wool:
+                var wool = house.wool ?? 0
+                guard addOne(&wool) else { return nil }
+                house.wool = wool
             case .shovel, .pencil, .pickaxe, .gun:
                 guard let tool = World.ToolKind(rawValue: gift.kind.rawValue),
                       !house.tools.count.addingReportingOverflow(1).overflow else { return nil }

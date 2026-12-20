@@ -37,6 +37,8 @@ public struct World: Codable, Sendable {
         var carriedResource: ResourceKind? = nil
         var carriedAmount = 0
         var carriedFoodInventory: FoodInventory? = nil
+        var carriedWool: Int? = nil
+        var carriedFruit: FoodInventory? = nil
         // Optional for saves made before divine farm interruption accounting.
         var residentFarmSettlement: ResidentFarmSettlement? = nil
         var carriedTools: [ToolKind] = []
@@ -158,6 +160,7 @@ public struct World: Codable, Sendable {
         var stone = 0
         var goods = 0
         var identifiedGoods: [ProductSalesDay.Amount]? = nil
+        var wool: Int? = nil
         var nails = 0
         var bricks = 0
         var farmItems: [FarmItem]? = nil
@@ -185,6 +188,8 @@ public struct World: Codable, Sendable {
         var farmType: FarmType? = nil
         var farmStock: Int? = nil
         var farmFoodInventory: FoodInventory? = nil
+        var farmWool: Int? = nil
+        var farmWoolRemainder: Int? = nil
         var farmWorkedDay: Int? = nil
         var farmProductionDay: Int? = nil
         var farmProductionAmount: Int? = nil
@@ -356,10 +361,13 @@ public struct World: Codable, Sendable {
         var id: ID
         var kind: WorkRules.ObjectKind
         var position: GridPoint
+        // Absent in older saves and for non-tree objects.
+        var fruitTree: FruitTree? = nil
     }
 
     var seed: UInt64
     var rng: SplitMix64
+    var fruitTreeRNG: SplitMix64? = nil
     var day = 1
     var minute = 0
     // Missing in saves from before per-minute school tracking. A migration
@@ -424,6 +432,7 @@ public struct World: Codable, Sendable {
     var queenIron = 0
     var queenStone = 0
     var queenGoods = 0
+    var queenWool: Int? = nil
     var queenIdentifiedGoods: [ProductSalesDay.Amount]? = nil
     var queenNails = 0
     struct QueenMarketTrip: Codable, Sendable {
@@ -598,6 +607,7 @@ public struct World: Codable, Sendable {
         }
         var ordinal = 0
         var gatherables: [Gatherable] = []
+        var treeRNG = FruitTree.initialRNG(seed: seed)
         var objectOccupied = StarterLayout.roadCells.union(StarterLayout.waterCells)
             .union([main.position, StarterLayout.coop] + houses.map(\.position) + buildings.map(\.position))
         for kind in [WorkRules.ObjectKind.tree, .wildAnimal, .stone, .iron, .plant] {
@@ -608,12 +618,14 @@ public struct World: Codable, Sendable {
                     ordinal += 1
                 } while objectOccupied.contains(position)
                 objectOccupied.insert(position)
-                gatherables.append(Gatherable(id: allocateID(), kind: kind, position: position))
+                let tree = kind == .tree ? FruitTree.draw(using: &treeRNG) : nil
+                gatherables.append(Gatherable(id: allocateID(), kind: kind, position: position, fruitTree: tree))
             }
         }
         self.seed = seed
         self.language = language
         self.rng = random
+        self.fruitTreeRNG = treeRNG
         self.villageName = villageName
         self.queenName = queenName
         self.main = main
@@ -745,8 +757,12 @@ public struct World: Codable, Sendable {
         func timing(_ journey: AnimalJourney?, speed: Double) -> (route: [GridPoint], progress: Double, steps: [Double]) {
             guard let journey, journey.next >= 1, journey.next < journey.points.count else { return ([], 0, []) }
             let points = Array(journey.points[(journey.next - 1)...])
-            let steps = zip(points, points.dropFirst()).map { a, b -> Double in
-                (a.x != b.x && a.y != b.y ? 2.0.squareRoot() : 1.0) * journey.pace * speed
+            let steps = zip(points, points.dropFirst()).enumerated().map { index, pair -> Double in
+                let (a, b) = pair
+                let edge = journey.next - 1 + index
+                if let saved = journey.stepMinutes, saved.count == journey.points.count - 1,
+                   saved[edge].isFinite, saved[edge] > 0 { return saved[edge] }
+                return (a.x != b.x && a.y != b.y ? 2.0.squareRoot() : 1.0) * journey.pace * speed
             }
             let progress = journey.remaining > 0 ? min(max(1 - journey.remaining / steps[0], 0), 0.999999) : 0
             return (points, progress, steps)
@@ -1105,7 +1121,7 @@ public struct World: Codable, Sendable {
                   !WorldCalendar.isNight(minute: minute) else { return nil }
             return scavengerHuntState
         }()
-        return WorldSnapshot(schemaVersion: 48, villageName: villageName, queenGoodMood: queenGoodMood,
+        return WorldSnapshot(schemaVersion: 54, villageName: villageName, queenGoodMood: queenGoodMood,
             immigrationEnabled: immigrationNextArrivalDay != nil, generalRiskLevel: generalRiskLevel ?? 0, day: day,
             dayProgress: Double(minute) / Double(Balance.minutesPerDay), isPaused: false, speed: 1,
             season: seasonView, roads: StarterLayout.sorted(Set(roads)), squareCells: StarterLayout.sorted(Set(squareCells)), workers: workerViews, houses: houseViewsWithDailyData, buildings: buildingViews,
@@ -1142,12 +1158,17 @@ public struct World: Codable, Sendable {
             }, coops: coops.map { coop in
                 CoopView(id: coop.buildingID, buildingID: coop.buildingID,
                     animals: coop.animals.map { bird in
-                        CoopAnimalView(name: bird.name, isRooster: bird.kind == .rooster,
+                        let layingPlan = (coop.layingPlans ?? []).first { $0.henID == bird.id }
+                        return CoopAnimalView(name: bird.name, isRooster: bird.kind == .rooster,
                             isChick: bird.kind == .chick,
                             motherName: coop.animals.first { $0.id == bird.motherID }?.name,
                             isBroody: coop.eggs.contains { $0.broodyHenID == bird.id },
                             id: bird.id,
-                            isLaying: (coop.layingPlans ?? []).contains { $0.henID == bird.id && $0.visitStart != nil })
+                            isLaying: layingPlan?.visitStart != nil,
+                            nestBox: layingPlan?.nestBox ?? bird.broodyNestBox,
+                            layingDueMinute: layingPlan?.dueMinute,
+                            layingVisitStartMinute: layingPlan?.visitStart,
+                            broodyEggCount: coop.eggs.filter { $0.broodyHenID == bird.id }.count)
                     }, eggsUncollected: coop.eggs.count,
                     broodyDaysLeft: coop.eggs.compactMap { $0.hatchDay }.map { max(0, $0 - day) }.min() ?? 0,
                     eggsLaidToday: dailyDataDay == day ? events.filter { event in
@@ -1168,7 +1189,9 @@ public struct World: Codable, Sendable {
                 case .wildAnimal: kind = .wildAnimal
                 case .plant: kind = .plant
                 }
-                return GatherableView(id: object.id, kind: kind, position: object.position)
+                return GatherableView(id: object.id, kind: kind, position: object.position,
+                                      treeKind: object.fruitTree.flatMap { FruitTreeKind(rawValue: $0.kind.rawValue) },
+                                      bearsFruit: object.fruitTree?.bearsFruit)
             }, visitorAction: visitorAction, visitorSkills: (visitorSkillProgress ?? VisitorSkillProgress()).views,
             scavengerHuntEnabled: scavengerHuntEnabled ?? false,
             scavengerHunt: visibleScavengerHunt,

@@ -598,6 +598,8 @@
 "food.kind.potato" = "Potato";
 "food.kind.corn" = "Corn cob";
 "food.kind.vegetables" = "Vegetables";
+"food.kind.apple" = "Apple";
+"food.kind.pear" = "Pear";
 "walk.item.furniture" = "Furniture";
 "walk.item.grindingStone" = "Grinding stone";
 "walk.item.gun" = "Gun";

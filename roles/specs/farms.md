@@ -3,6 +3,11 @@
 Status: `Decided` (D-52/D-337–D-341, D-398, D-685).
 
 ## Rules
+- D-687/D-693/D-694 add one wool per 10 food points of sheep-farm output,
+  stored only in inventory for now. The per-farm remainder carries across
+  days and type changes and is lost on collapse; the farmer brings wool home
+  like farm food (D-695). Production, saved remainder, transport and household
+  storage are implemented; running-app verification remains open.
 - Multiple farms can exist.
 - The original starting-building list contains no farm; farms are built later
   when the applicable construction conditions are met (draft).

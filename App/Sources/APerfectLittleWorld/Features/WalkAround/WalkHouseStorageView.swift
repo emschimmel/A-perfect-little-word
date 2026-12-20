@@ -101,7 +101,7 @@ struct WalkHouseStorageView: View {
                                         HStack {
                                             Text("\(WalkCommerceText.foodIcon(kind)) \(WalkCommerceText.food(kind, language: preferences.language))")
                                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                            Text("\(foodInventory.quantity(of: kind))")
+                                            Text("\(foodInventory.quantity(of: kind) / foodItemPoints(kind)) (\(foodInventory.quantity(of: kind)))")
                                                 .frame(width: 80, alignment: .trailing)
                                             Text("\(count)").frame(width: 80, alignment: .trailing)
                                         }
@@ -114,7 +114,7 @@ struct WalkHouseStorageView: View {
                                 HStack {
                                     Text(text("food")).fontWeight(.bold).frame(maxWidth: .infinity, alignment: .leading)
                                     Text("\(stock.quantity(.food))").fontWeight(.bold).frame(width: 80, alignment: .trailing)
-                                    Text("\(backpack.filter { $0.kind == .food }.count)")
+                                    Text("\(backpack.filter { $0.kind == .food }.reduce(0) { $0 + ($1.foodPoints ?? 1) })")
                                         .fontWeight(.bold).frame(width: 80, alignment: .trailing)
                                 }.padding(6)
                             } else {
@@ -147,7 +147,7 @@ struct WalkHouseStorageView: View {
                     }
                     if session.isFood,
                        let foodKind = selectedFood.flatMap({ foodKinds.contains($0) ? $0 : nil }) ?? foodKinds.first {
-                        let atHome = foodInventory.quantity(of: foodKind)
+                        let atHome = foodInventory.quantity(of: foodKind) / foodItemPoints(foodKind)
                         let carried = backpack.filter { $0.kind == .food && $0.foodKind == foodKind }.count
                         let maximum = max(atHome, carried)
                         Text("\(WalkCommerceText.foodIcon(foodKind)) \(WalkCommerceText.food(foodKind, language: preferences.language))")
@@ -207,9 +207,18 @@ struct WalkHouseStorageView: View {
             result = controller.visitorTransferCoopFood(coopID: houseID, quantity: amount, take: take,
                                                         expectedGeneration: generation, contextIsValid: contextIsValid)
         } else {
-            result = controller.visitorTransferHouseStock(houseID: houseID, kind: .food, quantity: amount,
+            let (points, overflow) = amount.multipliedReportingOverflow(by: take ? foodItemPoints(foodKind) : 1)
+            guard !overflow else { return }
+            result = controller.visitorTransferHouseStock(houseID: houseID, kind: .food, quantity: points,
                                                           foodKind: foodKind, take: take,
                                                           expectedGeneration: generation, contextIsValid: contextIsValid)
+        }
+
+        private func foodItemPoints(_ kind: FoodKind) -> Int {
+            switch kind {
+            case .eggs, .apple, .pear: return 5
+            default: return 1
+            }
         }
         handleTransfer(result)
     }

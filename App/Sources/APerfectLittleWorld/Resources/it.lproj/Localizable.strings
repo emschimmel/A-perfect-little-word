@@ -590,6 +590,8 @@
 "food.kind.potato" = "Patata";
 "food.kind.corn" = "Pannocchia di mais";
 "food.kind.vegetables" = "Verdure";
+"food.kind.apple" = "Mela";
+"food.kind.pear" = "Pera";
 "walk.item.furniture" = "Mobili";
 "walk.item.grindingStone" = "Mola";
 "walk.item.gun" = "Fucile";

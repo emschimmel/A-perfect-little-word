@@ -561,4 +561,68 @@ import Foundation
         #expect(FileManager.default.fileExists(atPath: dir.appendingPathComponent("game.sqlite").path))
     }
 
+    @Test func v48WorldPayloadRoundTripsFoodAndLifecycleStateUnchanged() throws {
+        let dir = tmp(); defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try GameStore(folder: dir)
+
+        // World is intentionally opaque to Persistence. These current Codable field names
+        // exercise the v48 subtype inventories, their independent RNG, pregnancy, and
+        // in-progress chicken state without coupling this package to GameCore.
+        let worldJSON = Data(#"""
+        {
+          "foodCompositionRNG":{"state":123456789},
+          "queenFood":100,
+          "queenFoodInventory":{"amounts":[
+            {"kind":"eggs","quantity":4},{"kind":"chickenLegs","quantity":6}
+          ]},
+          "people":[{"id":44,"pregnancyDueDay":43,"pregnancyBabySex":"female"}],
+          "houses":[{"id":3,"food":24,"foodInventory":{"amounts":[
+            {"kind":"eggs","quantity":4},{"kind":"chickenLegs","quantity":20}
+          ]}}],
+          "buildings":[{"id":8,"farmStock":7,"farmFoodInventory":{"amounts":[
+            {"kind":"bread","quantity":7}
+          ]}}],
+          "coops":[{
+            "buildingID":9,
+            "animals":[
+              {"id":81,"name":"Hen","kind":"hen","birthDay":20,"layRollThroughDay":42,"broodyNestBox":2},
+              {"id":82,"name":"Chick","kind":"chick","motherID":81,"birthDay":40,"birthMinute":300}
+            ],
+            "eggs":[{"id":91,"motherID":81,"broodyHenID":81,"hatchDay":44}],
+            "foodStock":6,
+            "foodInventory":{"amounts":[{"kind":"chickenLegs","quantity":6}]},
+            "layingPlans":[{"henID":81,"dueMinute":720,"visitStart":690,"nestBox":2}],
+            "insideLayingGroups":[{"animalIDs":[81],"position":{"x":4,"y":5},"leaderID":81}]
+          }]
+        }
+        """#.utf8)
+        let saved = SavedGame(day: 42, minuteOfDay: 700, rngSeed: 11, rngState: 22,
+                              isPaused: false, speed: 2, worldJSON: worldJSON)
+
+        try store.save(saved, summary: summary)
+        let reopened = try GameStore(folder: dir)
+        let loaded = try reopened.load()
+        #expect(loaded == saved)
+        #expect(try reopened.db.query("SELECT version FROM schema_version").first?.first ==
+                .int(Int64(GameStore.schemaVersion)))
+
+        let payload = try #require(JSONSerialization.jsonObject(with: loaded.worldJSON) as? [String: Any])
+        #expect((payload["foodCompositionRNG"] as? [String: Any])?["state"] as? Int == 123456789)
+        let queenFood = try #require(payload["queenFoodInventory"] as? [String: Any])
+        let queenAmounts = try #require(queenFood["amounts"] as? [[String: Any]])
+        #expect(queenAmounts.map { $0["kind"] as? String } == ["eggs", "chickenLegs"])
+        #expect(queenAmounts.map { $0["quantity"] as? Int } == [4, 6])
+
+        let person = try #require((payload["people"] as? [[String: Any]])?.first)
+        #expect(person["pregnancyDueDay"] as? Int == 43)
+        #expect(person["pregnancyBabySex"] as? String == "female")
+        let coop = try #require((payload["coops"] as? [[String: Any]])?.first)
+        let egg = try #require((coop["eggs"] as? [[String: Any]])?.first)
+        #expect(egg["hatchDay"] as? Int == 44)
+        let layingPlan = try #require((coop["layingPlans"] as? [[String: Any]])?.first)
+        #expect(layingPlan["visitStart"] as? Int == 690)
+        #expect(layingPlan["nestBox"] as? Int == 2)
+    }
+
+
 }

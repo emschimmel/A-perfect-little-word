@@ -22,7 +22,10 @@ Define what the map represents and which map behaviors are visual vs gameplay.
   Road additions must not cover occupied cells.
 - D-671: the carriageway is two standard house-widths wide and sidewalks keep
   their existing width. Existing saved villages are also widened, moving
-  buildings and other map objects as necessary.
+  buildings and other map objects as necessary. Under D-686, immediately
+  redirect affected in-progress journeys to their valid destination in the
+  widened layout while preserving remaining travel time; do not teleport the
+  traveller or add delay.
 - D-553: show exactly `ceil(number of houses / 5)` parks. Do not fill every
   available map place with a park; park placement is presentation-only.
 - D-558: retain streetlights for illumination, with one lamp per three

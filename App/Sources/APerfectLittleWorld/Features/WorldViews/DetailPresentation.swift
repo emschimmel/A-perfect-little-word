@@ -63,6 +63,47 @@ enum DetailPresentation {
         case unavailable
     }
 
+    /// Laying and brooding are independent; older snapshots may not know laying state.
+    @MainActor static func coopAnimalStates(_ animal: CoopAnimalView, preferences: Preferences) -> [String] {
+        guard !animal.isRooster && !animal.isChick else { return [] }
+        var states: [String] = []
+        if animal.isBroody { states.append(detailText("Broody", preferences)) }
+        if let nestBox = animal.nestBox {
+            states.append(AppLocalization.pair("Nestkast \(nestBox + 1)", englishFallback: "Nest box \(nestBox + 1)",
+                                               language: preferences.language))
+        }
+        if let eggCount = animal.broodyEggCount, eggCount > 0 {
+            states.append(AppLocalization.pair("\(eggCount) broedeieren", englishFallback: "\(eggCount) incubating eggs",
+                                               language: preferences.language))
+        }
+        if animal.isLaying == true {
+            states.append(AppLocalization.pair("Legt een ei", englishFallback: "Laying an egg",
+                                               language: preferences.language))
+        } else if animal.isLaying == nil {
+            states.append(AppLocalization.pair("Legstatus onbekend", englishFallback: "Laying status unknown",
+                                               language: preferences.language))
+        }
+        return states
+    }
+
+    @MainActor static func recentEggCollection(for coop: CoopView, in snapshot: WorldSnapshot,
+                                                preferences: Preferences) -> String? {
+        let collections = snapshot.newEvents.filter { event in
+            event.kind == .coopLifecycle &&
+                event.facts.contains { $0.key == "action" && $0.text == "collected" } &&
+                event.facts.contains { $0.key == "building" && $0.entityID == coop.buildingID }
+        }
+        guard let latest = collections.last,
+              let collector = latest.facts.first(where: { $0.key == "subject" }),
+              let name = collector.text else { return nil }
+        let count = collections.filter { event in
+            event.facts.contains { $0.key == "subject" && $0.entityID == collector.entityID }
+        }.count
+        return AppLocalization.pair("\(count) eieren verzameld door \(name)",
+                                    englishFallback: "\(count) eggs collected by \(name)",
+                                    language: preferences.language)
+    }
+
     static func workerNames(_ ids: [ID], in snapshot: WorldSnapshot) -> [String] {
         let workers = Dictionary(snapshot.workers.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
         return ids.map { workers[$0] ?? "#\($0)" }

@@ -72,10 +72,12 @@ final class WalkModeState: ObservableObject {
                 isRidingCarriage = false
                 carriageCourtyardApproach = nil
                 carriageCourtyardReturn = nil
+                workbenchSelected = false
                 notice = nil
             }
         }
     }
+    @Published var workbenchSelected = false
     @Published var commandVersion = 0
     @Published var jumpVersion = 0
     @Published private(set) var inputFocusVersion = 0
@@ -215,10 +217,12 @@ final class WalkModeState: ObservableObject {
     func enterBuilding(_ id: ID) {
         guard isActive else { return }
         notice = nil
+        workbenchSelected = false
         buildingID = id
     }
 
     func leaveBuilding() {
+        workbenchSelected = false
         buildingID = nil
     }
 

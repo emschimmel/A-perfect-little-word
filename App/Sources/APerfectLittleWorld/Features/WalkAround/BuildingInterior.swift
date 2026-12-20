@@ -455,6 +455,10 @@ struct BuildingInteriorBuilder {
         CGFloat(index * 4 - 4) + (index == 2 ? -0.2 : 0.9)
     }
     private static let backWindowCenters: [Float] = [-4, -1.3, 4]
+    // Shared by chair geometry and diner placement; independent of house capacity.
+    private static let diningSeats: [(x: Float, z: Float)] = [-3.05, -1.15].flatMap { z in
+        [Float(-0.95), 0, 0.95].map { (x: $0, z: Float(z)) }
+    }
 
     func build(classroomTitle: (String) -> String = { $0 }, language: Preferences.Language = .en) -> SCNScene {
         let scene = SCNScene(), root = scene.rootNode
@@ -465,7 +469,9 @@ struct BuildingInteriorBuilder {
                 for (index, person) in playgroundPeople.enumerated() { figure(root, person: person, index: index) }
             } else {
                 let diners = occupants.filter { $0.dinnerLocation == .garden }.sorted { $0.id < $1.id }
-                for (index, person) in diners.enumerated() { figure(root, person: person, index: index) }
+                for (index, person) in diners.enumerated() {
+                    figure(root, person: person, index: index, diningIndex: index)
+                }
             }
             camera(root)
             scene.isPaused = snapshot.isPaused || (isSchool && snapshot.isGameOver)
@@ -504,8 +510,10 @@ struct BuildingInteriorBuilder {
             }
         }
         let visible = occupants.filter { person in displayFloor(for: person) == floor && !playgroundPeople.contains(where: { $0.id == person.id }) }
+        let diners = visible.filter { $0.dinnerLocation == .diningRoom }.sorted { $0.id < $1.id }
         for (index, person) in visible.enumerated() {
-            figure(root, person: person, index: index)
+            figure(root, person: person, index: index,
+                   diningIndex: diners.firstIndex(where: { $0.id == person.id }))
         }
         if floor == 0 && QueenNavigationDestination.isInside(id, in: snapshot) {
             Self.addVisitingQueen(to: root)
@@ -591,13 +599,13 @@ struct BuildingInteriorBuilder {
                 box(root, "gardenBackFenceRail", 11.4, 0.1, 0.1, 0, y, 3.75, "#d0ad7d")
             }
             box(root, "patio", 4.3, 0.04, 3.2, -3.5, 0.03, 0, "#e5d7c0")
-            box(root, "gardenTable", 1.7, 0.15, 1, -3.8, 0.8, 0, "#a97952")
-            for x: Float in [-4.45, -3.15] {
+            box(root, "gardenTable", 2.8, 0.15, 1, -3.8, 0.8, 0, "#a97952")
+            for x: Float in [-4.9, -2.7] {
                 for z: Float in [-0.35, 0.35] { box(root, "tableLeg", 0.1, 0.75, 0.1, x, 0.4, z, "#936944") }
             }
             for z: Float in [-1, 1] {
-                box(root, "gardenBench", 1.8, 0.14, 0.45, -3.8, 0.48, z, "#c49b71")
-                for x: Float in [-4.45, -3.15] { box(root, "benchLeg", 0.1, 0.45, 0.1, x, 0.24, z, "#936944") }
+                box(root, "gardenBench", 2.8, 0.14, 0.45, -3.8, 0.48, z, "#c49b71")
+                for x: Float in [-4.9, -2.7] { box(root, "benchLeg", 0.1, 0.45, 0.1, x, 0.24, z, "#936944") }
             }
             box(root, "barbecue", 0.9, 0.5, 0.7, -1.6, 0.75, -1, "#44494b")
             box(root, "barbecueGrill", 0.95, 0.07, 0.75, -1.6, 1.02, -1, "#707779")
@@ -606,10 +614,12 @@ struct BuildingInteriorBuilder {
                 box(root, "barbecueGrillBar", 0.8, 0.035, 0.035, -1.6, 1.07, z, "#d5d9d4")
             }
             box(root, "gardenTableCloth", 1.2, 0.025, 0.65, -3.8, 0.89, 0, "#f7e9d4")
-            for x: Float in [-4.15, -3.45] {
-                let plate = SCNNode(geometry: SCNCylinder(radius: 0.19, height: 0.03))
-                plate.name = "gardenPlate"; plate.position = SCNVector3(x, 0.92, 0)
-                plate.geometry?.firstMaterial?.diffuse.contents = Palette.color("#fff9eb"); root.addChildNode(plate)
+            for x: Float in [-4.75, -3.8, -2.85] {
+                for z: Float in [-0.3, 0.3] {
+                    let plate = SCNNode(geometry: SCNCylinder(radius: 0.16, height: 0.03))
+                    plate.name = "gardenPlate"; plate.position = SCNVector3(x, 0.92, z)
+                    plate.geometry?.firstMaterial?.diffuse.contents = Palette.color("#fff9eb"); root.addChildNode(plate)
+                }
             }
             for (index, x) in [Float(-5), -4, -3, -2, 2, 3, 4, 5].enumerated() {
                 let bloom = SCNNode(geometry: SCNSphere(radius: 0.13))
@@ -701,9 +711,9 @@ struct BuildingInteriorBuilder {
                 burner.name = "stoveBurner"; burner.position = SCNVector3(-3.2 + dx, 1.03, -2.7)
                 burner.geometry?.firstMaterial?.diffuse.contents = Palette.color("#333b3d"); root.addChildNode(burner)
             }
-            box(root, "diningTable", 2.1, 0.18, 1.1, 0, 0.8, -2.1, "#a97952")
+            box(root, "diningTable", 2.8, 0.18, 1.1, 0, 0.8, -2.1, "#a97952")
             box(root, "tableRunner", 0.55, 0.025, 1.0, 0, 0.91, -2.1, "#f2ddc7")
-            for x: Float in [-0.65, 0, 0.65] {
+            for x: Float in [-0.95, 0, 0.95] {
                 for z: Float in [-2.45, -1.75] {
                     let plate = SCNNode(geometry: SCNCylinder(radius: 0.16, height: 0.03))
                     plate.name = "diningPlate"; plate.position = SCNVector3(x, 0.91, z)
@@ -711,11 +721,9 @@ struct BuildingInteriorBuilder {
                     root.addChildNode(plate)
                 }
             }
-            for x: Float in [-0.8, 0.8] { box(root, "tableLeg", 0.14, 0.8, 0.14, x, 0.4, -2.1, "#936944") }
-            for x: Float in [-0.65, 0, 0.65] {
-                for z: Float in [-3.05, -1.15] {
-                    box(root, "diningChair", 0.45, 0.4, 0.45, x, 0.2, z, "#c8a879")
-                }
+            for x: Float in [-1.15, 1.15] { box(root, "tableLeg", 0.14, 0.8, 0.14, x, 0.4, -2.1, "#936944") }
+            for seat in Self.diningSeats {
+                box(root, "diningChair", 0.45, 0.4, 0.45, seat.x, 0.2, seat.z, "#c8a879")
             }
             box(root, "sofa", 0.8, 0.6, 2.3, 5.15, 0.35, -1.4, "#a8b7d4")
             box(root, "sofaBack", 0.2, 0.6, 2.3, 5.45, 0.75, -1.4, "#8d9fbd")
@@ -1051,18 +1059,21 @@ struct BuildingInteriorBuilder {
         glyph.position = SCNVector3(-0.2, 1.0, 0.8)
         group.addChildNode(glyph)
     }
-    private func figure(_ root: SCNNode, person: WorkerView, index: Int) {
+    private func figure(_ root: SCNNode, person: WorkerView, index: Int, diningIndex: Int? = nil) {
         let group = SCNNode(); group.name = "occupant:\(person.id):\(person.activity.rawValue)"
         let scale = WorkerFigureAppearance.interiorAdultScale * WorkerFigureAppearance.childScale(for: person)
-        if !isSchool && person.dinnerLocation != nil {
-            let seat = index % 6
-            let side: Float = seat < 3 ? -1 : 1
-            if person.dinnerLocation == .garden {
-                let x = Float(index / 2) * 0.6
-                group.position = SCNVector3(-4.4 + x, 0.5, side * 0.95)
+        var seatedHeight: Float?
+        if !isSchool, let diningIndex, diningIndex < Self.diningSeats.count,
+           let location = person.dinnerLocation {
+            let side: Float = diningIndex < 3 ? -1 : 1
+            if location == .garden {
+                let x = -4.75 + Float(diningIndex % 3) * 0.95
+                group.position = SCNVector3(x, 0.55, side)
+                seatedHeight = 0.55
             } else {
-                let diningX: Float = [-0.65, 0, 0.65][seat % 3]
-                group.position = SCNVector3(diningX, 0.4, -2.1 + side * 0.95)
+                let seat = Self.diningSeats[diningIndex]
+                group.position = SCNVector3(seat.x, 0.4, seat.z)
+                seatedHeight = 0.4
             }
             group.eulerAngles.y = side < 0 ? 0 : .pi
         } else if isSchool, floor >= 0, person.activity == .studying, let skill = person.studyingSkill,
@@ -1133,7 +1144,14 @@ struct BuildingInteriorBuilder {
             hand.geometry?.firstMaterial?.diffuse.contents = Palette.color(skin); arm.addChildNode(hand)
         }
         for x: Float in [-0.11, 0.11] {
-            box(group, "leg", 0.14, 0.25, 0.17, x, 0.12, 0, "#665d70")
+            if let seatedHeight {
+                box(group, "leg", 0.14, 0.14, 0.38, x, 0.04, 0.18, "#665d70")
+                let shinHeight = seatedHeight / scale + 0.04
+                box(group, "leg", 0.14, CGFloat(shinHeight), 0.14,
+                    x, 0.04 - shinHeight / 2, 0.34, "#665d70")
+            } else {
+                box(group, "leg", 0.14, 0.25, 0.17, x, 0.12, 0, "#665d70")
+            }
         }
         let head = SCNNode(geometry: SCNSphere(radius: 0.22)); head.geometry?.firstMaterial?.diffuse.contents = Palette.color(skin)
         head.position = SCNVector3(0, 0.9, 0); group.addChildNode(head)

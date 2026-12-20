@@ -49,12 +49,17 @@ final class WalkWindowVillage {
             view.technique = nil
             fingerprint = nil
             installedRoot = nil
+            exterior?.removeFromParentNode()
             exterior = nil
             return
         }
         guard let technique = Self.technique else {
             NSLog("Walk window village: SceneKit window technique could not be created")
             view.technique = nil
+            exterior?.removeFromParentNode()
+            exterior = nil
+            fingerprint = nil
+            installedRoot = nil
             return
         }
         let root = scene.rootNode
@@ -65,7 +70,11 @@ final class WalkWindowVillage {
             let hostName = isHouse ? "select:house:\(buildingID)" : "select:building:\(buildingID)"
             guard let host = map.rootNode.childNode(withName: hostName, recursively: false) else {
                 NSLog("Walk window village: building %@ is absent from the map", hostName)
-                if installedRoot !== root { view.technique = nil }
+                exterior?.removeFromParentNode()
+                exterior = nil
+                fingerprint = nil
+                installedRoot = nil
+                view.technique = nil
                 return
             }
             let origin = host.position
@@ -94,7 +103,7 @@ final class WalkWindowVillage {
             exterior.removeFromParentNode()
             root.addChildNode(exterior)
         }
-        updateActors(root: root, snapshot: snapshot)
+        if let exterior { updateActors(root: exterior, snapshot: snapshot) }
         if installedRoot !== root {
             for node in root.childNodes {
                 let name = node.name ?? ""

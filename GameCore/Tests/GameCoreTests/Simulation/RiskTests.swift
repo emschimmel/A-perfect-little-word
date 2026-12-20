@@ -48,7 +48,7 @@ import Testing
         #expect(try encoder.encode(a.snapshot) == encoder.encode(b.snapshot))
     }
 
-    @Test func riskAllowsBirthWithSmallerReserveAndPrefersLowerSkillBuilder() {
+    @Test func riskAllowsPregnancyWithSmallerReserveAndPrefersLowerSkillBuilder() throws {
         var world = World(seed: 42)
         world.houses[0].level = 3
         world.houses[0].food = 5
@@ -57,14 +57,21 @@ import Testing
         let baseline = GameEngine(world: world)
         for _ in 0..<20 { baseline.checkBirths() }
         #expect(baseline.world.people.count == 4)
+        #expect(baseline.world.people.allSatisfy { $0.pregnancyDueDay == nil })
         let risky = GameEngine(world: world)
         #expect(risky.setGeneralRisk(6))
         #expect(risky.setHouseholdRisk(houseID: world.houses[0].id, 6))
         let order = risky.jobAssignmentOrder().map { risky.world.people[$0].id }
         #expect(order.first == world.people[1].id)
         for _ in 0..<20 { risky.checkBirths() }
-        #expect(risky.world.people.count > 4)
+        let mother = try #require(risky.world.people.first {
+            $0.homeID == world.houses[0].id && $0.pregnancyDueDay != nil
+        })
+        #expect(risky.world.people.count == 4)
         #expect(risky.world.houses[0].food == 5)
+        risky.world.day = try #require(mother.pregnancyDueDay)
+        risky.checkBirths()
+        #expect(risky.world.people.contains { $0.kind == .child && $0.homeID == world.houses[0].id })
     }
 
     @Test func nonzeroRiskIsDeterministicAcrossSaveRestore() throws {

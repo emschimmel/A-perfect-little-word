@@ -63,16 +63,42 @@ before per-worker rounding, and nails are counted against the final output
 
 ## Walk-mode visitor crafting (D-539–D-541/D-543)
 
-At a wood, stone or iron crafting workbench the visitor chooses an eligible
-product and works until Stop or the visitor leaves the building or Walk mode.
-The visitor uses the existing production formula at skill 1, including the
-workbench and castle levels recorded when the action starts; current skill
-thresholds permit only the matching decoration (D-577). Starting requires 10
-units of the relevant input in the backpack; otherwise explain what must be
-gathered. Each 660 in-game work minutes consumes 10 matching input units. If
-fewer than 10 remain at a batch boundary, crafting stops and settles any
-partial work already accrued. On stopping, input consumption and backpack
-output are proportional to work time and rounded down to whole units (D-578).
+**Pending D-687:** the visitor selects a product subtype and crafting stops when
+that item is complete. Its duration follows the existing production formula
+and can vary (D-699); existing skill thresholds still apply (D-700). Raw
+material cost for one item follows that formula, rounded up (D-703). Duration
+is 660 minutes divided by the fixed-at-start daily output, rounded up to whole
+minutes; reserve `ceil(10 × duration / 660)` raw units at the start (D-711).
+An interrupted new action consumes its reserved materials and yields no item
+(D-705). On load, settle an existing old-style action according to the old
+rules (D-704). The following describes the current implementation and older
+rules where not superseded; it does not implement D-687.
+
+D-701 permits suitable additional product subcategories. New products without
+an existing specified gameplay effect have no additional effect for now
+(D-702). Chairs, tables, cupboards and beds retain the existing furniture
+effect; planks, fireplaces, countertops, fountains, buckets and bathtubs are
+decorative. Existing bricks, nails, tools, fences and grinding stones retain
+their established effects (D-709).
+
+The internal subtype catalogue maps these ten products to their established
+category and skill threshold. Its deterministic legacy-allocation helper
+preserves each known category and quantity without gameplay randomness, but is
+not yet connected to production, saved stock or migration. Unknown legacy goods
+must remain unknown rather than being assigned an effect-bearing category.
+The existing engine has no D-80 furniture counter or household effects yet.
+
+The current workbench selector offers the existing products in the table for
+the matching building, with the established skill thresholds. Furniture still
+uses the existing aggregate category: the newly requested specific products
+and their inventory migration are not implemented. The visitor uses the
+existing production formula at the visitor's starting skill, workbench and
+castle levels. A new action reserves the D-711 amount and completes one item;
+stopping early consumes the reservation without producing an item.
+A wood craft above skill 20 also reserves one nail; older single-item saves
+retain their original reservation.
+A pre-D-711 saved action is instead settled under its previous continuous
+batch rules on load (D-704).
 A paused game pauses production (D-541). Direct visitor crafting while actively
 controlled in Walk mode has no 18:00 deadline; resident work orders remain
 subject to normal eligibility (D-571). Saving preserves the selected product

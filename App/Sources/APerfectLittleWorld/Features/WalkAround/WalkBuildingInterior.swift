@@ -28,13 +28,14 @@ struct WalkBuildingInterior: View {
     @State private var floor = 0
     @State private var barn = false
     @State private var craftingMessage: String?
-    @State private var workbenchSelected = false
+    @State private var selectedCraftProduct: VisitorCraftingProduct?
     @State private var storage: WalkHouseStorageSession?
     @State private var sceneLifetime = WalkInteriorSceneLifetime()
     @EnvironmentObject private var preferences: Preferences
 
     private var isHouse: Bool { snapshot.houses.contains { $0.id == buildingID } }
     private var building: BuildingView? { snapshot.buildings.first { $0.id == buildingID } }
+    private var coop: CoopView? { snapshot.coops.first { $0.buildingID == buildingID } }
     private var isSchool: Bool { building?.type == .school }
     private var craftProduct: VisitorCraftingProduct? {
         switch building?.type {
@@ -71,9 +72,16 @@ struct WalkBuildingInterior: View {
                     .disabled(interactionActive)
                     .padding(10)
             }
+            .overlay(alignment: .topTrailing) {
+                if let coop {
+                    coopStatus(coop)
+                        .padding(10)
+                        .allowsHitTesting(false)
+                }
+            }
             .overlay(alignment: .center) {
                 // Same place as the outdoor gathering progress popup.
-                if let craftProduct, workbenchSelected || currentCraft != nil {
+                if let craftProduct, walk.workbenchSelected || currentCraft != nil {
                     craftingPanel(for: craftProduct)
                         .disabled(!inputEnabled || interactionActive)
                 }
@@ -99,8 +107,12 @@ struct WalkBuildingInterior: View {
                 }
                 if case .crafting(let action) = snapshot.visitorAction,
                    action.buildingID == buildingID {
+                    selectedCraftProduct = action.product
                     resumeCrafting()
                 }
+            }
+            .onChange(of: currentCraft?.product) { _, product in
+                if let product { selectedCraftProduct = product }
             }
             .onChange(of: snapshot.isGameOver) { _, isGameOver in
                 if isGameOver { walk.isActive = false }
@@ -108,10 +120,6 @@ struct WalkBuildingInterior: View {
             .onDisappear {
                 sceneLifetime.isCurrent = false
                 closeStorage()
-                if case .crafting(let action) = snapshot.visitorAction,
-                   action.buildingID == buildingID {
-                    _ = stopCrafting()
-                }
             }
     }
 
@@ -119,6 +127,31 @@ struct WalkBuildingInterior: View {
         storage?.finish()
         storage = nil
         walk.requestInputFocus()
+    }
+
+    private func coopStatus(_ coop: CoopView) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text("\(detailText("Eggs laid today", preferences)): \(DetailPresentation.value(coop.eggsLaidToday, preferences: preferences))")
+            Text("\(detailText("Uncollected eggs", preferences)): \(coop.eggsUncollected)")
+            Text("\(detailText("Eggs incubating", preferences)): \(DetailPresentation.value(coop.eggsIncubating, preferences: preferences))")
+            if let collection = DetailPresentation.recentEggCollection(for: coop, in: snapshot, preferences: preferences) {
+                Text(collection)
+            }
+            if coop.animals.contains(where: \.isBroody) {
+                Text("\(AppLocalization.pair("Tot volgende uitkomst (dagen)", englishFallback: "Days until next hatch", language: language)): \(coop.broodyDaysLeft)")
+            }
+            let birdStates = coop.animals.compactMap { animal -> String? in
+                let states = DetailPresentation.coopAnimalStates(animal, preferences: preferences)
+                return states.isEmpty ? nil : "\(animal.name): \(states.joined(separator: " · "))"
+            }
+            if !birdStates.isEmpty {
+                Text(birdStates.joined(separator: "\n")).lineLimit(5)
+            }
+        }
+        .font(.caption)
+        .padding(8)
+        .frame(maxWidth: 250, alignment: .leading)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
     }
 
     @ViewBuilder
@@ -129,18 +162,21 @@ struct WalkBuildingInterior: View {
                 Spacer()
                 if currentCraft == nil {
                     Button(AppLocalization.string("Sluiten", language: language)) {
-                        workbenchSelected = false
+                        walk.workbenchSelected = false
                         craftingMessage = nil
                     }
                 }
             }
             if let currentCraft {
+                Text(craftProductName(currentCraft.product, language: language))
+                    .font(.caption)
                 Text(AppLocalization.format(
                     "walk.crafting.progress", language: language,
-                    currentCraft.elapsedWorkMinutes, Balance.visitorCraftingBatchMinutes))
+                    currentCraft.elapsedWorkMinutes, currentCraft.durationMinutes ?? Balance.visitorCraftingBatchMinutes))
                     .font(.caption)
                     .monospacedDigit()
-                Button(AppLocalization.string("Stop en ontvang deelopbrengst", language: language)) {
+                Button(AppLocalization.pair("Stop (materiaal gaat verloren)", englishFallback: "Stop (materials are lost)",
+                                            language: language)) {
                     switch stopCrafting() {
                     case .success:
                         craftingMessage = nil
@@ -149,27 +185,55 @@ struct WalkBuildingInterior: View {
                     }
                 }
             } else {
-                let inputKind = product.inputKind
+                let choices = VisitorCraftingProduct.allCases.filter { $0.buildingType == product.buildingType }
+                let selected = selectedCraftProduct.flatMap { choices.contains($0) ? $0 : nil } ?? product
+                Picker(AppLocalization.pair("Voorwerp", englishFallback: "Item", language: language),
+                       selection: Binding(
+                        get: { selected },
+                        set: { selectedCraftProduct = $0; craftingMessage = nil }
+                       )) {
+                    ForEach(choices, id: \.self) { choice in
+                        Text(craftProductName(choice, language: language)).tag(choice)
+                    }
+                }
+                Text(AppLocalization.pair("Benodigd vaardigheidsniveau: \(selected.minimumSkill)",
+                                          englishFallback: "Required skill level: \(selected.minimumSkill)",
+                                          language: language)).font(.caption)
+                let inputKind = selected.inputKind
                 let inputCount = visitorInventory?.filter { $0.kind == inputKind }.count ?? 0
-                Text(AppLocalization.format(
-                    "walk.crafting.unavailable", language: language,
-                    craftProductName(product, language: language),
-                    craftInputName(product, language: language)))
-                    .font(.caption)
-                if visitorInventory != nil && inputCount < 10 {
+                let nailCount = visitorInventory?.filter { $0.kind == .nails }.count ?? 0
+                let quote = controller.visitorCraftingQuote(buildingID: buildingID, product: selected)
+                if let quote {
+                    Text(AppLocalization.pair(
+                        "Maak \(craftProductName(selected, language: language)); nodig: \(quote.requiredInput) \(craftInputName(selected, language: language)).",
+                        englishFallback: "Make \(craftProductName(selected, language: language)); requires \(quote.requiredInput) \(craftInputName(selected, language: language)).",
+                        language: language)).font(.caption)
+                    if quote.requiredNails > 0 {
+                        Text(AppLocalization.pair("Daarnaast nodig: \(quote.requiredNails) spijker.",
+                                                  englishFallback: "Also required: \(quote.requiredNails) nail.",
+                                                  language: language)).font(.caption)
+                    }
+                } else {
+                    Text(AppLocalization.pair("Dit voorwerp kan nu niet worden gemaakt.",
+                                              englishFallback: "This item cannot be crafted now.",
+                                              language: language)).font(.caption)
+                }
+                if visitorInventory != nil, let quote,
+                   inputCount < quote.requiredInput || nailCount < quote.requiredNails {
                     Text(AppLocalization.string("Verzamel eerst voldoende materiaal.", language: language))
                         .font(.caption)
                 }
                 Button(AppLocalization.format(
                     "walk.crafting.start", language: language, inputCount)) {
-                    switch startCrafting(buildingID, product) {
+                    switch startCrafting(buildingID, selected) {
                     case .success:
                         craftingMessage = nil
                     case .failure(let failure):
                         craftingMessage = craftFailureText(failure)
                     }
                 }
-                .disabled(!craftingAvailable || inputCount < 10)
+                .disabled(!craftingAvailable || quote == nil ||
+                          inputCount < (quote?.requiredInput ?? 0) || nailCount < (quote?.requiredNails ?? 0))
             }
             if let craftingMessage {
                 Text(craftingMessage).font(.caption).foregroundStyle(.red)
@@ -181,11 +245,7 @@ struct WalkBuildingInterior: View {
     }
 
     private func craftProductName(_ product: VisitorCraftingProduct, language: Preferences.Language) -> String {
-        switch product {
-        case .woodDecoration: AppLocalization.string("houten decoraties", language: language)
-        case .ironDecoration: AppLocalization.string("ijzeren decoraties", language: language)
-        case .stoneDecoration: AppLocalization.string("stenen decoraties", language: language)
-        }
+        WalkCommerceText.item(product.itemKind, language: language)
     }
 
     private func craftInputName(_ product: VisitorCraftingProduct, language: Preferences.Language) -> String {
@@ -216,7 +276,7 @@ struct WalkBuildingInterior: View {
         case .engine(.workbenchUnavailable):
             return AppLocalization.string("Deze werkbank is niet beschikbaar.", language: language)
         case .engine(.insufficientInput):
-            return AppLocalization.string("Niet genoeg materiaal; er zijn 10 stuks nodig.", language: language)
+            return AppLocalization.pair("Niet genoeg materiaal.", englishFallback: "Not enough material.", language: language)
         case .engine(.invalidInventory):
             return AppLocalization.string("De inhoud van de rugzak is ongeldig.", language: language)
         case .engine(.invalidAction):
@@ -253,10 +313,10 @@ struct WalkBuildingInterior: View {
                   let (_, release) = beginInteraction() else { return }
             storage = WalkHouseStorageSession(isFood: true, isCoop: true, release: release)
         } else if value == "workbench" {
-            workbenchSelected = true
+            walk.workbenchSelected = true
             craftingMessage = nil
         } else if value == "workbench:leave" {
-            workbenchSelected = false
+            walk.workbenchSelected = false
             craftingMessage = nil
         } else if value == "exit" {
             leaveBuilding()

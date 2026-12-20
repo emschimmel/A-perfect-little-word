@@ -2,14 +2,64 @@
 
 ## Progress
 
+- 🟡 Bycatch and crafted-item subcategories (D-687–D-712): existing visitor
+  craft products use fixed single-item duration and material
+  reservation, with old continuous actions settled on load (contract v50).
+  Stored action duration, material reservation and inventory IDs are checked
+  before stopping or advancing. Targeted visitor and scavenger tests and App
+  workbench-clock/presentation tests pass.
+  Contract v52 adds a workbench selector for the established furniture, fence,
+  nails, tools, bricks and grinding stone, applying their skill thresholds.
+  Focused engine checks cover each product's skill gate, completion, reload,
+  house deposit and retrieval; the App package builds. Their exact new furniture
+  and decoration subcategories and interactive acceptance are not built/verified.
+  Contract v53 includes the nail reserved for visitor wood crafts above
+  skill 20; old active single-item actions retain their original reservation.
+  Focused nail and scavenger regressions pass; interactive acceptance remains open.
+  The engine now has an internal catalogue for the ten requested crafted
+  subtypes and a tested, category-preserving deterministic legacy allocation
+  helper. Neither is connected to saved stock, crafting, markets, house chests
+  or telephone requests; no product migration or contract change has occurred.
+  The existing engine does not yet implement the D-80 furniture counter or
+  its household effects. The numerical birth/risk effects require a designer
+  decision; see the open implementation choices in the designer brief.
+  Sheep-farm wool production, stored remainder, transport and house/backpack
+  storage are implemented in contract v51. Focused wool, visitor inventory,
+  movement, persistence and scavenger checks pass; running-app acceptance
+  remains open.
+  Atomic whole-item meal/transfer selection has engine helpers and focused
+  tests but is not yet wired into production food flows. The existing
+  aggregate-stock load migration now converts incomplete egg points to
+  bread without changing totals or random streams; backpack and carried
+  visitor-gift migration and end-to-end whole-item handling remain open.
+  Contract v54 adds fruit-tree kind and fixed bearing state, a separate saved
+  RNG, deterministic ID-ordered migration, map fruit and apple/pear food kinds.
+  Resident ordinary/divine gathering carries fruit separately from wood and
+  delivers it on arrival or death; visitors receive a whole five-point item,
+  which can be deposited or retrieved from a house. New visitor food items store
+  their point value; older items retain their previous one-point value.
+  Focused tests are written but not yet run: the previous compilation was
+  interrupted by a concurrent source edit and the roads batch is still active.
+  Running-app acceptance and complete whole-item integration remain open.
+  Complete whole-item food handling, product subcategories, telephone selection
+  and their save migration remain unimplemented.
+  Running-app acceptance is open.
 - 🟡 Food subcategories (D-685): aggregate food rules are unchanged; saved
   subtype inventories, separate composition randomness, typed transfers and
-  fridge/market/coop/farm presentation are wired in contract v48. Release App
-  build and 25 targeted contract tests pass; Persistence tests pass (24). App
-  tests have four unresolved fridge-hinge assertions, and the full GameCore
-  suite has unresolved failures plus a signal-10 exit whose relationship to this
-  change is unconfirmed. Subtype save/reload and interactive verification
-  remain open.
+  fridge/market/coop/farm presentation use the v48 food fields retained in
+  active contract v53. An earlier full App suite passed 238 tests, and the
+  Persistence suite passed 25 tests; these full suites have not been rerun
+  after the workbench changes. Subtype save/reload and interactive verification
+  remain open; known full GameCore failures are not established as regressions
+  from this change.
+- ✅ Work-day regression checks: three outdated test assumptions were updated
+  for D-632 XP, valid legacy school progress and seeded job choice. All 13
+  `WorkDayTests` pass. The separate 100-day farm soak also completes for all
+  four seeds after the work-minute stack reduction; all four runs ended with
+  no farms, so this is not sustained-farm-production coverage.
+- ✅ Risk regression: the existing low-food birth check now expects pregnancy
+  first and birth on its due day (D-522), rather than an immediate child.
+  The focused risk check passes; this does not establish full-suite coverage.
 - 🟡 Immigration settings (D-674): the snapshot exposes the next planned
   attempt and the enabled setting shows a localized days/hours countdown with
   a blocked-site retry explanation. Build and existing schedule tests pass;
@@ -25,22 +75,34 @@
   completion as the ground-floor bell. The app builds and existing bell tests
   pass; running-app verification of both exterior bells, the teacher reaction
   and quest reward remains open.
-- ⬜ Road widening (D-671): make the carriageway two house-widths wide without
-  widening sidewalks, including safe migration of existing villages and all
-  affected positions and routes. Implementation and verification remain open.
+- 🟡 Road widening (D-671/D-686): a standalone, not yet integrated resident
+  journey rerouting helper preserves continuous position and remaining travel
+  time, including reversal of a blocked next cell. Three focused tests passed;
+  a later rerun was blocked by a concurrently locked SwiftPM build database.
+  The helper is not a migration.
+  Widening, moving map objects, integrating safe saved-village migration for
+  all journey types, App rendering and end-to-end verification remain open.
 - 🟡 Walk-mode performance: spawn placement is now projected when entering Walk
   rather than at every scene refresh. While walking, snapshot updates now
   retain the SceneKit scene when only movement, route progress, clock ticks,
   visitor countdowns or resource totals change, while recalculating and applying
-  motion data each update. Interior window views also reuse the unchanged
-  exterior during interior-only refreshes. The App Swift package builds;
-  performance measurement and user-run verification remain open.
+  motion data each update. Streetlamp positions are cached and collision
+  geometry is rebuilt only when the scene or bridge passability changes.
+  Interior window views also reuse the unchanged exterior during interior-only
+  refreshes. Forty-one existing map/animation tests pass; the previous
+  fridge-hinge failure report was not reproduced by the latest full App run
+  (238 tests in 51 suites). Performance measurement and user-run verification
+  remain open.
 - 🟡 Walk interiors flashing to the map-style view: retain the active camera
   during house, school, workplace, market and carriage scene refreshes; the
   castle already retains its camera. The app builds; live verification remains
   open for all affected views.
-- 🟡 Walk school: investigate the carriage appearing inside the school; fix
-  and live verification remain open.
+- 🟡 Walk school: the window-village layer is now removed when leaving an
+  interior or when its rendering setup fails, instead of leaving the map and
+  carriage attached without their window mask. Exterior actor updates are
+  restricted to that layer so they cannot move an interior queen. The App
+  Swift package builds; running-app verification of the reported carriage
+  appearance remains open.
 - 🟡 Walk castle: removed the inaccurate room-occupants overlay; the app builds.
   Live verification remains open.
 - 🟡 Workers tab: recorded death day/time or unknown and a session toggle to
@@ -69,12 +131,18 @@
   event/notification and house display (D-646–D-650/D-657/D-677–D-684).
   Existing-save decoding, active-order cancellation, contract/UI integration
   and interactive acceptance remain open.
-- 🟡 D-509/D-511 chicken laying: implement scheduled nest visits, group
+- 🟡 D-509/D-511 chicken laying: scheduled nest visits, group
   following and laying-hen leadership, including brooding, manual additions and
   initial saves and occupied nest boxes (D-651–D-656/D-658–D-661/D-676), plus
-  visible egg collection. GameCore implementation is in progress; contract,
-  persistence compatibility, snapshot/scene integration and interactive
-  acceptance remain open.
+  egg collection presentation. GameCore now projects assigned nests, visit
+  timing, per-hen incubation counts and collection events in contract v49; coop
+  interiors and detail views show the actual collector and count. A 3D villager
+  animation of egg collection is not implemented. Legacy v47/v48 snapshots
+  still decode; interactive acceptance remains open.
+- 🟡 Workbench state across tab switches: crafting and the open workbench
+  remain active when leaving the Map tab, progress continues while the tab is
+  hidden, and completed items are saved immediately. Running-app verification
+  of the updated single-item action remains open.
 
 - 🟡 Specification compliance inventory: the preliminary
   [specification baseline](specification-baseline.md) records three evidenced
@@ -98,16 +166,17 @@ in App and `GameCore/ScavengerHunt/` within their existing targets. Marker creat
 through the presentation catalog rather than embedded in the map builder.
 This is a partial refactor, not the broader deduplication. App tests have
 been moved into a source-aligned target and the combined suite passes.
-Current production and automated-test totals are 68,031 lines versus the
+Current production and automated-test totals are 70,983 lines versus the
 65,241-line baseline; restored tests and other uncommitted changes are included,
 so this is not an isolated refactor measurement.
 Preserve behavior and existing validation; do not expand unaccepted feature
 tests before running-app acceptance. The pre-refactoring line-count benchmark
 is recorded in [code-structure-baseline.md](code-structure-baseline.md); the
 documentation counts are in [specification-baseline.md](specification-baseline.md).
-The measured [test coverage baseline](test-coverage-baseline.md) distinguishes
-the current full App run and historical Persistence run from a limited
-GameCore selection. Full GameCore coverage remains unmeasured; the latest App run passed 233 tests.
+The measured [test coverage baseline](test-coverage-baseline.md) records the
+current full App and Persistence runs and a limited GameCore selection. Full
+GameCore coverage remains unmeasured; the latest App run passed 238 tests in
+51 suites with 35.96% line coverage before the Walk-window cleanup.
 
 Village-name editing: 🟡 The explicit save button is replaced by the
 visitor-name editor's outside-click/Enter save and Escape cancellation;
@@ -240,7 +309,7 @@ replaced only after the new bundle has been staged and signed.
   later-born/adopted residents, and show the matching house flag. SwiftPM App
   build passes; running-window verification remains.
 
-- 🟡 D-522 pregnancy implementation is in progress: v48 carries saved
+- 🟡 D-522 pregnancy implementation is in progress: v49 carries saved
   pregnancy/sex, reserved slots, due births and pregnancy events; the app has
   the house badge and event presentation. Work/study restrictions and active
   order cancellation are implemented, including return-trip delivery (D-684);
@@ -449,7 +518,7 @@ Houses:
   details, including available space, food, queen constraints and conditional
   chance. This is a projection, not the last decision; check both languages
   and changing conditions in the running app.
-- 🟡 D-522: the Houses tab now marks a pregnant resident from v48, with an
+- 🟡 D-522: the Houses tab now marks a pregnant resident from v49, with an
   event icon and localized label. Verify the badge with a real pregnancy,
   localization and the integrated app; engine interaction and acceptance are
   still in progress.
@@ -463,12 +532,13 @@ Houses:
 - 🟡 A resident was reported standing inside the kitchen–dining room wall in
   Walk mode. Illustrative idle and dining positions now stay clear of the
   partitions; verify their placement in the running app.
-- 🟡 Dining table seating: add six permanent chairs and assign one distinct
-  seat per diner, independent of current house capacity; running-app
-  verification remains open.
-- 🟡 Walk-mode performance: avoid rebuilding full SceneKit interiors and window
-  maps for routine resident/animal movement; build and running-app performance
-  verification remain open.
+- 🟡 Dining table seating: the house dining table now has six permanent chairs
+  independent of house capacity; diners are assigned distinct positions and
+  seated poses. The App package builds; running-app verification remains open.
+- 🟡 Walk-mode performance: routine simulation updates retain the existing
+  SceneKit scene; motion/lighting still update, streetlamps are cached, and
+  collision geometry changes only when scene/passability changes. Focused
+  map/animation tests pass; running-app performance verification remains open.
 - 🟡 Walk interior windows: house, school and workplace windows and their
   wall openings have been lowered to door-top height. The house garden door
   remains glass and now shows the corresponding garden scene from the current
@@ -560,7 +630,17 @@ Farms:
   prerequisites and report any balance decision needed. The current seed-42
   default-settings regression fails: a house collapses and no farm is built
   within 30 days. This does not establish what happened in the reported game
-  or at maximum risk. In a safe
+  or at maximum risk. In a fresh default-risk seed-42 run, an existing-house
+  upgrade has started by the start of day 3, completed by day 4, and another
+  has started by day 5. The second project is abandoned and needs a restart
+  payment by day 8; it targets the other, still existing house and continues
+  to await payment through the start of day 31. Two residents of the first
+  house subsequently die after missed meals; their vacant house has collapsed
+  by day 12.
+  D-386 does not permit cancelling
+  projects, so no change of priorities has been made from this observation.
+  The test's assumption that both starter houses remain is also violated by
+  that collapse. In a safe
   day-8 copy of Pickle Vale, the queen has 13 wood, 20 iron and no stone;
   a level-1 farm costs 10 wood, 5 iron and 5 stone at the residents' building
   skill. The missing queen-owned stone blocks payment at that moment, but does

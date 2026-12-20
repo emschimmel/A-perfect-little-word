@@ -114,7 +114,7 @@ private extension JSONEncoder {
         #expect(try JSONEncoder.visitorSorted.encode(engine.world) == invalid)
     }
 
-    @Test(arguments: VisitorItemKind.allCases)
+    @Test(arguments: VisitorItemKind.allCases.filter { $0 != .wool })
     func purchasesAndGiftsEveryNamedKind(kind: VisitorItemKind) throws {
         var world = try marketWorld()
         let market = try #require(world.marketDays?.first?.buildingID)
@@ -142,6 +142,7 @@ private extension JSONEncoder {
         case .stone: #expect(house.stone == world.houses[h].stone + 1)
         case .bricks: #expect(house.bricks == world.houses[h].bricks + 1)
         case .nails: #expect(house.nails == world.houses[h].nails + 1)
+        case .wool: Issue.record("Wool is inventory-only, not a market item.")
         case .shovel, .pencil, .pickaxe, .gun: #expect(house.tools.last?.rawValue == kind.rawValue)
         case .fence, .grindingStone: #expect(house.farmItems?.last?.rawValue == kind.rawValue)
         case .furniture, .woodDecoration, .ironDecoration, .stoneDecoration:

@@ -138,7 +138,10 @@ extension GameEngine {
             }
             world.people[motherIndex].pregnancyDueDay = world.day + Balance.pregnancyDays
             world.people[motherIndex].pregnancyBabySex = sex
-            emit(.pregnancyStarted, severity: .normal, person: mother)
+            emit(.pregnancyStarted, severity: .normal, person: mother, details: [
+                EventFact(key: "mother", text: mother.name, number: nil, entityID: mother.id),
+                EventFact(key: "house", text: home.name, number: nil, entityID: home.id)
+            ])
             guard cancelPregnantResidentOrder(mother.id) else { return }
         }
     }
@@ -224,8 +227,12 @@ extension GameEngine {
     /// Animal movement, timing and naming use their own stream derived from
     /// (seed, day, minute, entity id), so they never consume the shared world RNG.
     func animalRNG(_ id: ID, _ salt: UInt64) -> SplitMix64 {
+        animalRNG(id, salt, day: world.day, minute: world.minute)
+    }
+
+    func animalRNG(_ id: ID, _ salt: UInt64, day: Int, minute: Int) -> SplitMix64 {
         SplitMix64.derived(seed: world.seed ^ (salt &* 0xA24B_AED4_963E_E407),
-                           (world.day - 1) * Balance.minutesPerDay + world.minute, Int(truncatingIfNeeded: id))
+                           (day - 1) * Balance.minutesPerDay + minute, Int(truncatingIfNeeded: id))
     }
 
     func usedNames() -> Set<String> {

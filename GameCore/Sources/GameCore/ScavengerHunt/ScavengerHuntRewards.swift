@@ -28,7 +28,7 @@ extension VisitorItemKind {
     /// use the D-79 catalog; this does not assert a workbench is available.
     fileprivate var scavengerCraftRequirement: (skill: Skill, level: Int)? {
         switch self {
-        case .food, .wood, .iron, .stone: return nil
+        case .food, .wood, .iron, .stone, .wool: return nil
         case .bricks: return (.stoneWorking, Balance.brickCraftMinimumSkill)
         case .nails: return (.ironWorking, Balance.nailsMinimumSkill)
         case .shovel, .pencil: return (.ironWorking, Balance.shovelPencilMinimumSkill)
@@ -64,6 +64,7 @@ extension GameEngine {
         guard world.failure == nil else { return .failure(.simulationFailed) }
         guard let progress = validatedScavengerVisitorProgress() else { return .failure(.invalidSkillProgress) }
         return .success(VisitorItemKind.allCases.filter { item in
+            guard item != .wool else { return false }
             guard let requirement = item.scavengerCraftRequirement else { return true }
             return progress.level(requirement.skill) >= requirement.level
         })

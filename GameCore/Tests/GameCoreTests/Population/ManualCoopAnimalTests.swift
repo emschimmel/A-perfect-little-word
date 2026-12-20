@@ -406,19 +406,32 @@ import Testing
             let succeeds = stream.nextUnit() < Balance.eggLayChance
             let drawn = succeeds ? Int.random(in: 0..<Balance.minutesPerDay, using: &stream) : nil
             let hen = try e.addCoopAnimal(coopID: coop, animal: .hen)
-            let scheduled = e.world.coops[0].laySchedule.filter { $0.id == hen }
-            if let drawn, drawn > e.world.minute {
+            let dayStart = (e.world.day - 1) * Balance.minutesPerDay
+            let nowAbsolute = dayStart + e.world.minute
+            let scheduled = e.world.coops[0].layingPlans?.filter {
+                $0.henID == hen && $0.dueMinute < dayStart + Balance.minutesPerDay
+            } ?? []
+            if let drawn, drawn >= e.world.minute {
                 testedFuture = true
-                #expect(scheduled.count == 1 && scheduled.first?.minute == drawn)
+                let expectedDue = max(dayStart + drawn, nowAbsolute + Balance.chickenNestVisitMinutes)
+                #expect(scheduled.count == 1 && scheduled.first?.dueMinute == expectedDue)
                 // Exact save/load preserves the pending scheduled egg.
                 let saved = try encoded(e.world)
                 let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: saved))
                 #expect(try encoded(restored.world) == saved)
-                e.world.minute = drawn
-                restored.world.minute = drawn
-                e.advanceCoops()
-                restored.advanceCoops()
-                #expect(e.world.coops[0].eggs.contains { $0.motherID == hen })
+                for item in [e, restored] {
+                    let coopPosition = try #require(item.world.buildings.first { $0.id == coop }?.position)
+                    item.world.coops[0].foragingGroups = []
+                    item.world.coops[0].insideLayingGroups = [
+                        .init(animalIDs: [hen], position: coopPosition)
+                    ]
+                    item.world.minute = expectedDue - Balance.chickenNestVisitMinutes -
+                        (item.world.day - 1) * Balance.minutesPerDay
+                    item.advanceCoops()
+                    item.world.minute = expectedDue - (item.world.day - 1) * Balance.minutesPerDay
+                    item.advanceCoops()
+                    #expect(item.world.coops[0].eggs.contains { $0.motherID == hen })
+                }
                 #expect(try encoded(e.world) == encoded(restored.world))
             } else {
                 if succeeds { testedPast = true } else { testedFailedRoll = true }

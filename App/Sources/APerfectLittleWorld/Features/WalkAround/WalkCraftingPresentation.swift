@@ -75,7 +75,7 @@ final class WalkCraftingPresentation {
         let head = SCNNode(geometry: SCNBox(width: 0.19, height: 0.07, length: 0.07, chamferRadius: 0.01))
         head.position = SCNVector3(0.13, 0.16, -0.39)
         head.geometry?.firstMaterial?.diffuse.contents = Palette.color(
-            product == .woodDecoration ? "#795138" : "#89979b")
+            product.inputKind == .wood ? "#795138" : "#89979b")
         group.addChildNode(head)
         let swing = SCNAction.sequence([
             .rotateTo(x: 0, y: 0, z: 0.35, duration: 0.3),

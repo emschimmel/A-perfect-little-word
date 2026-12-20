@@ -2,28 +2,38 @@ import Foundation
 
 public enum VisitorCraftingProduct: String, Codable, Equatable, Sendable, CaseIterable {
     case woodDecoration, ironDecoration, stoneDecoration
+    case furniture, fence, nails, shovel, pencil, pickaxe, gun, bricks, grindingStone
 
     public var itemKind: VisitorItemKind {
         switch self {
-        case .woodDecoration: return .woodDecoration
-        case .ironDecoration: return .ironDecoration
-        case .stoneDecoration: return .stoneDecoration
+        case .woodDecoration: .woodDecoration
+        case .ironDecoration: .ironDecoration
+        case .stoneDecoration: .stoneDecoration
+        case .furniture: .furniture
+        case .fence: .fence
+        case .nails: .nails
+        case .shovel: .shovel
+        case .pencil: .pencil
+        case .pickaxe: .pickaxe
+        case .gun: .gun
+        case .bricks: .bricks
+        case .grindingStone: .grindingStone
         }
     }
 
     public var inputKind: VisitorItemKind {
         switch self {
-        case .woodDecoration: return .wood
-        case .ironDecoration: return .iron
-        case .stoneDecoration: return .stone
+        case .woodDecoration, .furniture, .fence: return .wood
+        case .ironDecoration, .nails, .shovel, .pencil, .pickaxe, .gun: return .iron
+        case .stoneDecoration, .bricks, .grindingStone: return .stone
         }
     }
 
     public var buildingType: BuildingType {
         switch self {
-        case .woodDecoration: return .woodWorker
-        case .ironDecoration: return .forge
-        case .stoneDecoration: return .stoneMasonry
+        case .woodDecoration, .furniture, .fence: return .woodWorker
+        case .ironDecoration, .nails, .shovel, .pencil, .pickaxe, .gun: return .forge
+        case .stoneDecoration, .bricks, .grindingStone: return .stoneMasonry
         }
     }
 }
@@ -50,6 +60,10 @@ public struct VisitorCraftingAction: Codable, Equatable, Sendable {
     public var elapsedWorkMinutes: Int
     public var producedQuantity: Int
     public var reservedInputs: [VisitorItem]
+    /// Nil identifies a continuous action saved before D-711.
+    public var durationMinutes: Int? = nil
+    /// Nil identifies a single-item action started before nail tracking.
+    public var requiresNail: Bool? = nil
 
     public init(buildingID: ID, product: VisitorCraftingProduct, buildingLevel: Int,
                 castleLevel: Int, elapsedWorkMinutes: Int = 0, producedQuantity: Int = 0,

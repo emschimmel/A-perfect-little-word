@@ -320,13 +320,20 @@ import Testing
         #expect(try encoder.encode(engine.world) == encoder.encode(replay.world))
     }
 
-    @Test func layingAtMidnightOccursOnlyOnce() {
+    @Test func layingAtMidnightRequiresAFullNestVisitAndOccursOnlyOnce() {
         var w = World(seed: 35)
         w.minute = 0
         let hen = w.coops[0].animals.first { $0.kind == .hen }!
         w.coops[0].laySchedule = [.init(id: hen.id, minute: 0)]
+        w.coopScheduledDay = w.day
         let engine = GameEngine(world: w)
         engine.advanceCoops()
+        engine.advanceCoops()
+        #expect(engine.world.coops[0].eggs.isEmpty)
+        engine.world.minute = Balance.chickenNestVisitMinutes - 1
+        engine.advanceCoops()
+        #expect(engine.world.coops[0].eggs.isEmpty)
+        engine.world.minute = Balance.chickenNestVisitMinutes
         engine.advanceCoops()
         #expect(engine.world.coops[0].eggs.count == 1)
         #expect(engine.world.coops[0].laySchedule.isEmpty)

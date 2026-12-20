@@ -17,6 +17,8 @@ enum WalkCommerceText {
         case .potato: "🥔"
         case .corn: "🌽"
         case .vegetables: "🥕"
+        case .apple: "🍎"
+        case .pear: "🍐"
         }
     }
 
@@ -39,6 +41,8 @@ enum WalkCommerceText {
         case .woodDecoration: key = "walk.item.woodDecoration"
         case .ironDecoration: key = "walk.item.ironDecoration"
         case .stoneDecoration: key = "walk.item.stoneDecoration"
+        case .wool:
+            return AppLocalization.pair("Wol", englishFallback: "Wool", language: language)
         }
         return AppLocalization.string(key, language: language)
     }
