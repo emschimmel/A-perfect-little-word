@@ -38,12 +38,10 @@ extension GameEngine {
                     }
                     // D-587: a resident whose arrival is delayed beyond the
                     // cutoff may still start and complete one gathering unit.
-                    guard now < order.cutoff || order.lateArrivalUnitAvailable else {
+                    guard beginDivineGatheringWork(&order, now: now) else {
                         finishDivineGathering(i, shortage: false)
                         continue
                     }
-                    if now >= order.cutoff { order.lateArrivalUnitAvailable = false }
-                    order.workStarted = true
                     world.people[i].job?.divineGathering = order
                     startDivineGatheringUnit(i, now: now)
                 case .target:
@@ -103,15 +101,20 @@ extension GameEngine {
                 finishDivineGathering(i, shortage: false)
                 continue
             }
-            guard now < order.cutoff || order.lateArrivalUnitAvailable else {
+            guard beginDivineGatheringWork(&order, now: now) else {
                 finishDivineGathering(i, shortage: false)
                 continue
             }
-            if now >= order.cutoff { order.lateArrivalUnitAvailable = false }
-            order.workStarted = true
             world.people[i].job?.divineGathering = order
             startDivineGatheringUnit(i, now: now)
         }
+    }
+
+    private func beginDivineGatheringWork(_ order: inout World.DivineGathering, now: Int) -> Bool {
+        guard now < order.cutoff || order.lateArrivalUnitAvailable else { return false }
+        if now >= order.cutoff { order.lateArrivalUnitAvailable = false }
+        order.workStarted = true
+        return true
     }
 
     func startDivineGatheringUnit(_ i: Int, now: Int) {
