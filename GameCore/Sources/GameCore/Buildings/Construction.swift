@@ -311,6 +311,7 @@ extension GameEngine {
     private func prepareAccessibilityProject(
         builderLevel: Int, reachable: (GridPoint) -> Bool
     ) -> World.ConstructionProject? {
+        guard world.deferredConstructionProject == nil else { return nil }
         let travelWindow = Balance.workStartMinute -
             (Balance.earliestHouseholdBreakfastMinute + Balance.householdBreakfastDuration)
         func canReach(_ home: GridPoint, _ destination: GridPoint, school: Bool) -> Bool {
@@ -344,15 +345,15 @@ extension GameEngine {
                         person: person, house: home, economicRescue: false)
                     func candidates(limitTravel: Bool) -> [AutonomousWorkSelection.Candidate] {
                         autonomousWorkCandidates(
-                            person: person, houseIndex: index, isSeller: false,
+                            person: person, houseIndex: index,
+                            isSeller: marketOfferResource(index) != nil,
                             hungry: conditions.hungry, decisionStrictness: { world.strictness },
                             fullTaskFeasible: { _, building in
                                 guard let building else { return true }
                                 if limitTravel {
                                     return canReach(home.position, building.position, school: false)
                                 }
-                                guard let back = route(building.position, home.position) else { return false }
-                                return Balance.workStartMinute + Int(ceil(back.minutes)) <= Balance.dinnerMinute
+                                return true
                             }, isBlocked: { _, _ in false }
                         ).0
                     }

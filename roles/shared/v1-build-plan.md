@@ -16,7 +16,12 @@
   project finish before starting an additional school or workplace; D-722
   locates it as close as possible to the first household concerned. D-723
   preserves existing food, housing and work priorities.
-  Implementation and remaining construction details remain open. Nora's iron office is also more than
+  GameCore now considers an additional school or workplace after existing
+  construction priorities, using a reachable road-frontage site nearest the
+  first affected household; early household planning and breakfast remain
+  unimplemented. Temporary probes exercised school and workplace demand and
+  active-project precedence; App builds. Interactive verification and
+  regression tests remain open. Nora's iron office is also more than
   30 minutes from her house even on an unobstructed all-road route, so the
   ordinary work candidate rejects it. The level-3 high-risk
   house has no bricks for its next builder upgrade. These observations do not

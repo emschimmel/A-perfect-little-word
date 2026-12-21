@@ -69,16 +69,16 @@ extension GameEngine {
             !world.houses.indices.contains { marketOfferResource($0)?.0 == .food }
     }
 
-    private func returningMarketSeller(_ person: World.Person) -> Bool {
+    func returningMarketSeller(_ person: World.Person) -> Bool {
         person.job?.kind == .market && person.job?.finished == true &&
             person.journey?.purpose == .home
     }
 
-    private func returningVisitorOrder(_ person: World.Person) -> Bool {
+    func returningVisitorOrder(_ person: World.Person) -> Bool {
         person.visitorReturningHome == true && person.journey?.purpose == .home
     }
 
-    private func hasDivineWork(_ person: World.Person) -> Bool {
+    func hasDivineWork(_ person: World.Person) -> Bool {
         person.job?.divineCraft != nil || person.job?.divineGathering != nil ||
             person.job?.divineFarm != nil || person.job?.divineMarket != nil ||
             (person.job?.divineSchool != nil && person.job?.finished != true) ||

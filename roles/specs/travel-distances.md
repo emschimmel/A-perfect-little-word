@@ -68,7 +68,8 @@ specifications; this document does not resolve their open questions (see D-392 f
 - **School and workplaces:** a household may eat earlier together under D-719
   to make the destination reachable. If the 05:30 limit still prevents
   reaching a needed destination, residents seek an appropriate additional
-  building. Implementation and construction details remain open.
+  building. Additional-building selection is implemented; earlier household
+  planning and breakfast remain open.
 - **Market:** the seller travels there and back, buyers and the queen
   previously used the same speed, travel counts in the D-355 closing time, and
   a party that cannot arrive in time skips that day. D-550 supersedes the
