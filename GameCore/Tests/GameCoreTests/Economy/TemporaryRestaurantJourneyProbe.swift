@@ -83,4 +83,53 @@ import Testing
         #expect(e.world.restaurantStocks?.first?.contributions.first?.phase == .toRestaurant)
         #expect(e.world.houses[0].food == 50)
     }
+
+    @Test func guestBusReturnAfterDinnerSurvivesReload() throws {
+        let e = GameEngine(seed: 42)
+        var third = e.world.houses[0]
+        third.id = e.world.nextID
+        e.world.nextID += 1
+        e.world.houses.append(third)
+        let roads = [1, 51, 101].map { GridPoint(x: $0, y: 40) }
+        for i in 0..<3 { e.world.houses[i].position = GridPoint(x: roads[i].x, y: 41) }
+        e.world.buildings.removeAll()
+        let restaurantID = e.world.nextID
+        e.world.nextID += 1
+        let restaurant = GridPoint(x: 1, y: 39)
+        e.world.buildings.append(.init(id: restaurantID, name: "R", type: .restaurant, position: restaurant))
+        e.world.roads = (0...101).map { GridPoint(x: $0, y: 40) }
+        e.world.busService = .init(station: GridPoint(x: 0, y: 40),
+            stationRoad: GridPoint(x: 0, y: 40),
+            stops: zip(e.world.houses.prefix(3), roads).map {
+                .init(buildingID: $0.0.id, road: $0.1, offsetX: 0, offsetY: 1)
+            })
+        e.world.people[2].homeID = third.id
+        e.world.people[2].position = restaurant
+        e.world.people[2].job = nil
+        var booking = World.RestaurantBreakfastPlan.Booking(houseID: third.id, personIDs: [e.world.people[2].id])
+        booking.phase = .eaten
+        e.world.restaurantBreakfastPlan = .init(day: e.world.day, restaurantID: restaurantID,
+            employeeIDs: [], contributions: [], bookings: [booking])
+        e.world.minute = Balance.dinnerMinute + 1
+        #expect(e.residentBusPlan(from: restaurant, to: e.world.houses[2].position) != nil)
+        e.advance(minutes: 1)
+        #expect(e.world.people[2].residentBusTrip != nil)
+        while e.world.minute < Balance.minutesPerDay - 1 &&
+                e.world.people[2].residentBusTrip?.phase != .riding {
+            e.advance(minutes: 1)
+        }
+        #expect(e.world.people[2].residentBusTrip?.phase == .riding)
+        let replay = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(e.world)))
+        for engine in [e, replay] {
+            while engine.world.minute < Balance.minutesPerDay - 1 && engine.world.people[2].position != nil {
+                engine.advance(minutes: 1)
+            }
+            #expect(engine.world.people[2].position == nil)
+            #expect(engine.world.people[2].residentBusTrip == nil)
+            #expect(engine.world.failure == nil)
+        }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        #expect(try encoder.encode(e.world) == encoder.encode(replay.world))
+    }
 }

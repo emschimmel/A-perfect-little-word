@@ -192,6 +192,12 @@ extension GameEngine {
         return (newTime, upgradeTime)
     }
 
+    private enum HousingConstructionChoice {
+        case project(World.ConstructionProject)
+        case blocked
+        case continueToVillage
+    }
+
     func prepareConstruction(for worker: World.Person, housingOnly: Bool = false) -> World.ConstructionProject? {
         guard let home = world.houses.first(where: { $0.id == worker.homeID }),
               world.firstMarketProject == nil || housingPriority(for: home) >= Balance.housingMaximumPriorityFraction else { return nil }
@@ -215,6 +221,21 @@ extension GameEngine {
         }
         let level = skill(worker, .buildingEfficiency)
         guard level >= Balance.minimumWorkSkill else { return nil }
+        switch prepareHousingConstruction(home: home, worker: worker, level: level, reachable: reachable) {
+        case .project(let project): return project
+        case .blocked: return nil
+        case .continueToVillage: break
+        }
+        if housingOnly { return nil }
+        // D-423/D-425: prerequisites remain eligible; reserve other projects
+        // only when a new house can create a usable slot.
+        if world.firstMarketProject != nil { return nil }
+        return prepareVillageConstruction(level: level, reachable: reachable)
+    }
+
+    private func prepareHousingConstruction(
+        home: World.House, worker: World.Person, level: Int, reachable: (GridPoint) -> Bool
+    ) -> HousingConstructionChoice {
         // D-418: compare time to an actual extra slot, including estimated
         // acquisition of missing materials. Equal times favor upgrading.
         if world.riskEffect(for: home) > 0,
@@ -232,11 +253,11 @@ extension GameEngine {
                     if payProject(project) {
                         world.nextID += 1; world.constructionProject = project
                         emit(.buildingWorkStarted, severity: .low, details: buildingFacts(building) + [EventFact(key: "targetLevel", text: nil, number: project.targetLevel, entityID: nil)])
-                        return project
+                        return .project(project)
                     }
                 }
                 // Do not spend scarce housing materials on a slower project.
-                if housingPriority(for: home) >= Balance.housingPriorityFraction { return nil }
+                if housingPriority(for: home) >= Balance.housingPriorityFraction { return .blocked }
             }
         }
         // D-415: an affordable household upgrade comes before new village projects.
@@ -244,12 +265,12 @@ extension GameEngine {
             let target = home.level + 1, costs = houseUpgradeMaterials(level: target, skill: level)
             let building = World.Building(id: home.id, name: home.name, type: .house, position: home.position, level: home.level)
             let project = World.ConstructionProject(building: building, isNew: false, targetLevel: target, payerHouseID: home.id, wood: costs.0, iron: costs.1, masonry: costs.2)
-            if payProject(project) { world.constructionProject = project; emit(.buildingWorkStarted, severity: .low, details: buildingFacts(project.building) + [EventFact(key: "targetLevel", text: nil, number: project.targetLevel, entityID: nil)]); return project }
+            if payProject(project) { world.constructionProject = project; emit(.buildingWorkStarted, severity: .low, details: buildingFacts(project.building) + [EventFact(key: "targetLevel", text: nil, number: project.targetLevel, entityID: nil)]); return .project(project) }
         }
-        if housingOnly { return nil }
-        // D-423/D-425: prerequisites remain eligible; reserve other projects
-        // only when a new house can create a usable slot.
-        if world.firstMarketProject != nil { return nil }
+        return .continueToVillage
+    }
+
+    private func prepareVillageConstruction(level: Int, reachable: (GridPoint) -> Bool) -> World.ConstructionProject? {
         // D-432: the last market never collapses; another is built when offers
         // exceed the markets' total sale places; D-434 assigns sellers to markets.
         if (!housingDemand() || !newHouseCanFreeSlot()), world.firstMarketBuilt, !world.buildings.contains(where: { $0.type == .market }) || marketPlacesShort(),
