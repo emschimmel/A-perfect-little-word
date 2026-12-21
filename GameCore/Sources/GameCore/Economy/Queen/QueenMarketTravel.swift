@@ -186,7 +186,7 @@ extension GameEngine {
                 if item.product == .nails { world.queenNails += item.quantity }
                 else {
                     world.queenGoods += item.quantity
-                    adjustProducts(&world.queenIdentifiedGoods, product: item.product, amount: item.quantity)
+                    adjustProducts(&world.queenIdentifiedGoods, product: item.product, amount: item.quantity, subtype: item.subtype)
                 }
             }
             days[i].queenProducts = []

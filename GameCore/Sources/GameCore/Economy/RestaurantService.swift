@@ -1,11 +1,9 @@
 extension GameEngine {
-    private func restaurantEmployeesPresent(_ stock: World.RestaurantStock, building: World.Building) -> Bool {
-        stock.employeeIDs.contains { id in
-            world.people.contains {
-                $0.id == id && !$0.isDead && $0.job?.kind == .restaurant &&
-                    $0.job?.buildingID == building.id && $0.job?.finished == false &&
-                    $0.position == building.position && $0.journey == nil && $0.residentBusTrip == nil
-            }
+    private func restaurantEmployeesPresent(building: World.Building) -> Bool {
+        world.people.contains {
+            !$0.isDead && $0.kind == .adult && $0.job?.kind == .restaurant &&
+                $0.job?.buildingID == building.id && $0.job?.finished == false &&
+                $0.position == building.position && $0.journey == nil && $0.residentBusTrip == nil
         }
     }
 
@@ -18,7 +16,7 @@ extension GameEngine {
             let stock = stocks[index]
             guard stock.day == world.day, stock.openedDay != world.day,
                   let building = world.buildings.first(where: { $0.id == stock.restaurantID && $0.type == .restaurant }),
-                  restaurantEmployeesPresent(stock, building: building) else { continue }
+                  restaurantEmployeesPresent(building: building) else { continue }
             var rng = world.foodCompositionRNG ?? SplitMix64(seed: world.seed ^ 0x464F_4F44_5459_5045)
             if restaurantFoodAfterMeal(stock.contributions.filter { $0.phase == .atRestaurant }, using: &rng) != nil {
                 stocks[index].openedDay = world.day
@@ -41,7 +39,7 @@ extension GameEngine {
                     $0.position == building.position && $0.journey == nil && $0.residentBusTrip == nil
             } }
             let stock = (world.restaurantStocks ?? []).first { $0.restaurantID == building.id && $0.day == world.day }
-            let attended = stock.map { restaurantEmployeesPresent($0, building: building) } ?? false
+            let attended = stock != nil && restaurantEmployeesPresent(building: building)
             guard present, attended, let end = booking.endsMinute else {
                 finishRestaurantDinner(&plan, index: index, succeeded: false)
                 if world.failure != nil || world.gameOver { return }
@@ -66,8 +64,7 @@ extension GameEngine {
             world.restaurantBreakfastPlan = plan
             return
         }
-        // D-724: one clock hour, independent of other game durations.
-        let duration = Balance.minutesPerDay / 24
+        let duration = Balance.restaurantDinnerDurationMinutes // D-724
         let (end, overflow) = world.minute.addingReportingOverflow(duration)
         guard !overflow, end <= Balance.restaurantCloseMinute else {
             world.restaurantBreakfastPlan = plan

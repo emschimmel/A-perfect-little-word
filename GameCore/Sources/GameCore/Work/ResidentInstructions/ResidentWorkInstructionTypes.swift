@@ -112,6 +112,7 @@ public enum ResidentWorkInstructionError: Error, Equatable, Sendable {
 
 public enum ResidentWorkInstructionOutcome: String, Codable, Sendable {
     case ordered
+    case queuedUntilBusStop
     case sentHomeForMaterialShortage
     case residentDied
 }

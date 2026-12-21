@@ -202,7 +202,8 @@ extension GameEngine {
                     visitorActionRunning = false
                     return
                 }
-                inventory.append(VisitorItem(id: world.nextID, kind: action.product.itemKind))
+                inventory.append(VisitorItem(id: world.nextID, kind: action.product.itemKind,
+                                             craftedSubtype: action.product.craftedSubtype))
                 world.nextID += 1
                 world.visitorInventory = inventory
                 world.visitorSkillProgress = progress

@@ -63,8 +63,13 @@ enum TelephoneBoothLayout {
         let squares = Set(snapshot.squareCells)
         let occupied = Set(snapshot.houses.map(\.position) + snapshot.buildings.map(\.position) +
                            snapshot.gatherables.map(\.position) +
-                           [snapshot.castle.position])
+                           snapshot.squareCells + snapshot.squareFootpaths +
+                           snapshot.castleClearance +
+                           [snapshot.castle.position]).union(BusStationLayout.footprint(in: snapshot))
         let lamps = Set(StreetLampLayout.positions(in: snapshot))
+        let busStops = Set((snapshot.busService?.stops ?? []).map {
+            SidewalkLocation(road: $0.road, offsetX: $0.offsetX, offsetY: $0.offsetY)
+        })
         let ordered = roads.sorted {
             let a = priority($0), b = priority($1)
             if a != b { return a < b }
@@ -81,6 +86,7 @@ enum TelephoneBoothLayout {
                 adjacent.y += y
                 if !roads.contains(adjacent) && !occupied.contains(adjacent) &&
                     !lamps.contains(.init(road: road, offsetX: x, offsetY: y)) &&
+                    !busStops.contains(.init(road: road, offsetX: x, offsetY: y)) &&
                     avoidsFixedScenery(road: road, dx: x, dy: y, castle: snapshot.castle.position) {
                     return TelephoneBoothPosition(road: road, offsetX: x, offsetY: y)
                 }

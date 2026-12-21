@@ -416,7 +416,7 @@ import Testing
         w.people[3].skills = [SkillLevel(skill: .farming, level: 1)]
         w.gatherables = []
         let engine = GameEngine(world: w)
-        engine.advance(minutes: Balance.workStartMinute + 20)
+        engine.advance(minutes: Balance.workStartMinute + 40)
         let offer = try #require(engine.world.marketDay?.offers.first)
         #expect(offer.sold > 0)
         #expect(engine.world.queenSpent == 0)
@@ -573,9 +573,9 @@ import Testing
         #expect(sale.proceeds == original.price * 2)
         let close = try #require(engine.world.marketDay?.closeMinute)
         engine.advance(minutes: close - engine.world.minute)
-        #expect(engine.world.marketDay?.offers.first?.remaining == 0)
-        #expect(engine.world.marketDay?.offers.first?.proceeds == sale.proceeds)
-        #expect(engine.world.people[0].carriedAmount == sale.remaining)
+        #expect(engine.world.marketDay?.offers.isEmpty == true)
+        #expect(engine.world.people[0].carriedMarketProperty?.proceeds == sale.proceeds)
+        #expect(engine.world.people[0].carriedMarketProperty?.goods.first { $0.product == .food }?.quantity == sale.remaining)
         #expect(engine.world.people[0].journey?.purpose == .home)
         #expect(engine.world.houses[0].food == sellerFood)
         #expect(engine.world.houses[0].budget == sellerBudget)
@@ -584,7 +584,7 @@ import Testing
         replay.advance(minutes: Balance.dinnerMinute - 1 - close)
         #expect(engine.world.houses[0].food == sellerFood + sale.remaining)
         #expect(engine.world.houses[0].budget == sellerBudget + sale.proceeds)
-        #expect(engine.world.marketDay?.offers.first?.proceeds == 0)
+        #expect(engine.world.people[0].carriedMarketProperty == nil)
         #expect(replay.world.houses[0].food == engine.world.houses[0].food)
         #expect(replay.world.houses[0].budget == engine.world.houses[0].budget)
     }
@@ -610,7 +610,7 @@ import Testing
         e.world.people[0].slipDelayUntil = 602
         e.advance(minutes: 1)
         #expect(e.world.people[0].journey?.points.prefix(2) == [next, home])
-        #expect(e.world.people[0].carriedUpgradeWood == 8)
+        #expect(e.world.people[0].carriedMarketProperty?.goods.first { $0.product == .wood }?.quantity == 8)
         #expect(e.world.marketDay?.closeMinute == 600)
         #expect(e.world.houses[0].wood == w.houses[0].wood)
         e.advance(minutes: 4)
@@ -635,7 +635,7 @@ import Testing
         #expect(e.route(home, market.position) == nil)
         e.advance(minutes: 1)
         #expect(e.world.houses[0].food == w.houses[0].food)
-        #expect(e.world.marketDay?.offers.first?.remaining == 0)
+        #expect(e.world.marketDay?.offers.isEmpty == true)
         #expect(e.world.marketDay?.closeMinute == Balance.departureMinute)
         #expect(e.world.people[0].job?.kind == .market)
         #expect(e.world.people[0].job?.finished == true)
@@ -664,8 +664,8 @@ import Testing
         #expect(e.world.marketDay?.closeMinute == 600)
         #expect(e.world.people[0].journey?.purpose == .home)
         #expect(e.world.people[2].journey?.purpose == .home)
-        #expect(e.world.people[0].carriedUpgradeWood == 8)
-        #expect(e.world.people[2].carriedUpgradeIron == 3)
+        #expect(e.world.people[0].carriedMarketProperty?.goods.first { $0.product == .wood }?.quantity == 8)
+        #expect(e.world.people[2].carriedMarketProperty?.goods.first { $0.product == .iron }?.quantity == 3)
         e.advance(minutes: 40)
         #expect(e.world.houses[0].wood == w.houses[0].wood + 8)
         #expect(e.world.houses[1].iron == w.houses[1].iron + 3)
@@ -687,15 +687,18 @@ import Testing
         let e = GameEngine(world: w)
         e.world.people[0].slipDelayUntil = Balance.dinnerMinute + 1
         e.advance(minutes: 1)
-        #expect(e.world.people[0].carriedUpgradeWood == 8)
-        #expect(e.world.marketDay?.offers.first?.proceeds == 10)
+        #expect(e.world.people[0].carriedMarketProperty?.goods.first { $0.product == .wood }?.quantity == 8)
+        #expect(e.world.people[0].carriedMarketProperty?.proceeds == 10)
         e.advance(minutes: 1)
+        #expect(!e.world.people[0].isDead)
+        #expect(e.world.people[0].visitorDeferredDinnerDay == w.day)
+        e.advance(minutes: 50)
         #expect(e.world.people[0].isDead)
         #expect(e.world.houses[0].wood == w.houses[0].wood + 8)
         #expect(e.world.houses[0].budget == w.houses[0].budget + 6)
         #expect(e.world.houses[0].housingTaxDebt == 0)
         #expect(e.world.queenEarned == w.queenEarned + 4)
-        #expect(e.world.marketDay?.offers.first?.proceeds == 0)
+        #expect(e.world.people[0].carriedMarketProperty == nil)
         e.advance(minutes: 1)
         #expect(e.world.houses[0].wood == w.houses[0].wood + 8)
         #expect(e.world.houses[0].budget == w.houses[0].budget + 6)
@@ -731,7 +734,7 @@ import Testing
         w.minute = Balance.minutesPerDay - 1
         w.people[0].position = market.position
         w.people[0].job = .init(kind: .market, buildingID: market.id, skill: 1, finished: true)
-        w.people[0].journey = .init(purpose: .home, points: points, walkingMinutesPerHouseWidth: nil) // pre-D-595 journey: minutes per edge as saved
+        w.people[0].journey = .init(purpose: .home, points: points, stepMinutes: Array(repeating: 1, count: points.count - 1), walkingMinutesPerHouseWidth: nil)
         w.people[0].carriedUpgradeWood = 8
         w.marketDay = .init(buildingID: market.id, closeMinute: 1000, offers: [
             .init(sellerID: w.people[0].id, houseID: w.houses[0].id, resource: .wood,
@@ -794,7 +797,7 @@ import Testing
         #expect(e.world.people[0].isDead)
         #expect(e.world.houses[0].wood == w.houses[0].wood + 8)
         #expect(e.world.houses[0].budget == beforeBudget + max(0, 10 - debt))
-        #expect(e.world.allMarketOffers.first?.proceeds == 0)
+        #expect(!e.world.allMarketOffers.contains { $0.sellerID == w.people[0].id })
         #expect(replay.world.houses[0].wood == e.world.houses[0].wood)
         #expect(replay.world.houses[0].budget == e.world.houses[0].budget)
     }
@@ -810,7 +813,7 @@ import Testing
         w.minute = Balance.minutesPerDay - 1
         w.people[0].position = market.position
         w.people[0].job = .init(kind: .market, buildingID: market.id, skill: 1, finished: true)
-        w.people[0].journey = .init(purpose: .home, points: points, walkingMinutesPerHouseWidth: nil) // pre-D-595 journey: minutes per edge as saved
+        w.people[0].journey = .init(purpose: .home, points: points, stepMinutes: Array(repeating: 1, count: points.count - 1), walkingMinutesPerHouseWidth: nil)
         w.people[0].carriedUpgradeWood = 8
         w.marketDay = .init(buildingID: market.id, closeMinute: 1000, offers: [
             .init(sellerID: w.people[0].id, houseID: w.houses[0].id, resource: .wood,
@@ -864,6 +867,173 @@ import Testing
         #expect(e.world.people[0].position == nil)
         #expect(replay.world.houses[0].wood == e.world.houses[0].wood)
         #expect(replay.world.houses[0].budget == e.world.houses[0].budget)
+    }
+
+    @Test func closedMarketPropertyKeepsItsHouseholdAfterMoveAndReload() throws {
+        var w = fixture()
+        let market = try #require(w.buildings.first { $0.type == .market })
+        w.minute = 599
+        w.people[0].position = market.position
+        w.people[0].job = .init(kind: .market, buildingID: market.id, skill: 1)
+        w.marketDay = .init(buildingID: market.id, closeMinute: 600, offers: [
+            .init(sellerID: w.people[0].id, houseID: w.houses[0].id, resource: .wood,
+                  remaining: 8, sold: 1, proceeds: 10, price: 10)
+        ])
+        let engine = GameEngine(world: w)
+        engine.advance(minutes: 1)
+        #expect(engine.world.people[0].carriedMarketProperty?.houseID == w.houses[0].id)
+        engine.world.people[0].homeID = w.houses[1].id
+        let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world)))
+        for game in [engine, restored] {
+            game.advance(minutes: 120)
+            #expect(game.world.failure == nil)
+            #expect(game.world.houses[0].wood == w.houses[0].wood + 8)
+            #expect(game.world.houses[0].budget == w.houses[0].budget + 10)
+            #expect(game.world.houses[1].wood == w.houses[1].wood)
+            #expect(game.world.people[0].marketPropertyBundles.isEmpty)
+        }
+    }
+
+    @Test func legacyMarketPropertyRecordsHouseholdOnLoad() throws {
+        var w = fixture()
+        let market = try #require(w.buildings.first { $0.type == .market })
+        w.minute = 600
+        w.people[0].position = market.position
+        w.people[0].job = .init(kind: .market, buildingID: market.id, skill: 1, finished: true)
+        w.people[0].journey = .init(purpose: .home, points: [market.position, w.houses[0].position])
+        w.people[0].carriedMarketProperty = .init(
+            proceeds: 7, goods: [.init(product: .wood, quantity: 2)])
+        let legacy = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(w))
+        let engine = GameEngine(world: legacy)
+        #expect(engine.world.people[0].carriedMarketProperty?.houseID == w.houses[0].id)
+        engine.world.people[0].homeID = w.houses[1].id
+        engine.advance(minutes: 120)
+        #expect(engine.world.failure == nil)
+        #expect(engine.world.houses[0].wood == w.houses[0].wood + 2)
+        #expect(engine.world.houses[0].budget == w.houses[0].budget + 7)
+        #expect(engine.world.houses[1].wood == w.houses[1].wood)
+    }
+
+    @Test func carriedMarketPropertyKeepsDifferentHouseholdOwners() throws {
+        var w = fixture()
+        let market = try #require(w.buildings.first { $0.type == .market })
+        w.minute = 599
+        w.people[0].homeID = w.houses[1].id
+        w.people[0].position = market.position
+        w.people[0].job = .init(kind: .market, buildingID: market.id, skill: 1)
+        w.people[0].carriedMarketProperty = .init(
+            proceeds: 7, goods: [.init(product: .wood, quantity: 2)], houseID: w.houses[0].id)
+        w.marketDay = .init(buildingID: market.id, closeMinute: 600, offers: [
+            .init(sellerID: w.people[0].id, houseID: w.houses[1].id, resource: .luxury,
+                  remaining: 1, proceeds: 10, price: 10, product: .furniture,
+                  productSubtype: .bed, craftedInventory: [.init(product: .furniture, quantity: 1, subtype: .bed)])
+        ])
+        let engine = GameEngine(world: w)
+        engine.advance(minutes: 1)
+        #expect(engine.world.people[0].marketPropertyBundles.count == 2)
+        let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world)))
+        for game in [engine, restored] {
+            game.advance(minutes: 120)
+            #expect(game.world.failure == nil)
+            #expect(game.world.houses[0].wood == w.houses[0].wood + 2)
+            #expect(game.world.houses[0].budget == w.houses[0].budget + 7)
+            #expect(game.world.houses[1].budget == w.houses[1].budget + 10)
+            #expect(game.world.houses[1].identifiedGoods?.contains {
+                $0.product == .furniture && $0.subtype == .bed && $0.quantity == 1
+            } == true)
+            #expect(game.world.people[0].marketPropertyBundles.isEmpty)
+        }
+    }
+
+    @Test func marketPropertyOfCollapsedHouseGoesToQueen() throws {
+        var w = fixture()
+        let market = try #require(w.buildings.first { $0.type == .market })
+        w.minute = 599
+        let originalHouse = w.houses[0].id
+        w.people[0].homeID = w.houses[1].id
+        w.people[0].position = market.position
+        w.people[0].job = .init(kind: .market, buildingID: market.id, skill: 1, finished: true)
+        w.people[0].journey = .init(purpose: .home, points: [market.position, w.houses[1].position])
+        w.people[0].carriedMarketProperty = .init(
+            proceeds: 7, goods: [.init(product: .furniture, quantity: 1, subtype: .bed)],
+            houseID: originalHouse)
+        w.houses.removeAll { $0.id == originalHouse }
+        w.people[1].homeID = w.houses[0].id
+        let engine = GameEngine(world: w)
+        let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world)))
+        for game in [engine, restored] {
+            game.advance(minutes: 120)
+            #expect(game.world.failure == nil)
+            #expect(game.world.queenEarned == w.queenEarned + 7)
+            #expect(game.world.queenGoods == w.queenGoods + 1)
+            #expect(game.world.queenIdentifiedGoods?.contains {
+                $0.product == .furniture && $0.subtype == .bed && $0.quantity == 1
+            } == true)
+            #expect(game.world.people[0].marketPropertyBundles.isEmpty)
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func collapsingHouseTransfersMarketPropertyImmediately(sellerReturning: Bool) throws {
+        var w = fixture()
+        let market = try #require(w.buildings.first { $0.type == .market })
+        w.day = 20
+        w.minute = 600
+        let original = w.houses[0]
+        w.houses[0].vacantSince = (w.day - 1) * Balance.minutesPerDay + w.minute - Balance.houseVacancyMinutes
+        for i in w.people.indices { w.people[i].homeID = w.houses[1].id }
+        w.people[0].position = market.position
+        w.people[0].job = .init(kind: .market, buildingID: market.id, skill: 1, finished: sellerReturning)
+        if sellerReturning {
+            w.people[0].journey = .init(purpose: .home, points: [market.position, w.houses[1].position])
+        }
+        w.people[0].carriedUpgradeWood = 8
+        w.marketDay = .init(buildingID: market.id, closeMinute: 599, offers: [
+            .init(sellerID: w.people[0].id, houseID: original.id, resource: .wood,
+                  remaining: sellerReturning ? 0 : 3, sold: 1, proceeds: 10, price: 10)
+        ])
+        w.people[1].carriedMarketProperty = .init(
+            proceeds: 7, goods: [.init(product: .furniture, quantity: 1, subtype: .bed)],
+            houseID: original.id)
+        let engine = GameEngine(world: w)
+        let replay = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world)))
+        for game in [engine, replay] {
+            let queenBudget = game.world.queenEarned
+            let queenWood = game.world.queenWood
+            let queenGoods = game.world.queenGoods
+            game.updateVacantHouses()
+            #expect(game.world.failure == nil)
+            #expect(!game.world.houses.contains { $0.id == original.id })
+            #expect(game.world.queenEarned == queenBudget + original.budget + 17)
+            #expect(game.world.queenWood == queenWood + original.wood + 8 + (sellerReturning ? 0 : 3))
+            #expect(game.world.queenGoods == queenGoods + original.goods + 1)
+            #expect(game.world.queenIdentifiedGoods?.contains {
+                $0.product == .furniture && $0.subtype == .bed && $0.quantity == 1
+            } == true)
+            #expect(game.world.people[0].journey?.purpose == .home)
+            #expect(game.world.people[0].job?.finished == true)
+            #expect(game.world.people[0].marketPropertyBundles.isEmpty)
+            #expect(game.world.people[1].marketPropertyBundles.isEmpty)
+        }
+    }
+
+    @Test func collapsingHouseMarketTransferIsAtomicOnOverflow() {
+        var w = fixture()
+        w.day = 20
+        w.minute = 600
+        let original = w.houses[0].id
+        w.houses[0].vacantSince = (w.day - 1) * Balance.minutesPerDay + w.minute - Balance.houseVacancyMinutes
+        for i in w.people.indices { w.people[i].homeID = w.houses[1].id }
+        w.people[0].carriedMarketProperty = .init(
+            proceeds: 7, goods: [.init(product: .wood, quantity: 1)], houseID: original)
+        let engine = GameEngine(world: w)
+        engine.world.queenWood = Int.max
+        engine.updateVacantHouses()
+        #expect(engine.world.failure != nil)
+        #expect(engine.world.houses.contains { $0.id == original })
+        #expect(engine.world.queenWood == Int.max)
+        #expect(engine.world.queenEarned == w.queenEarned)
+        #expect(engine.world.people[0].carriedMarketProperty?.proceeds == 7)
     }
 
     @Test func deathAfterMovingTransfersMarketGoodsToOriginalHousehold() throws {
@@ -926,8 +1096,7 @@ import Testing
         #expect(e.world.people[0].isDead)
         #expect(e.world.houses[0].wood == w.houses[0].wood + 8)
         #expect(e.world.houses[0].budget == w.houses[0].budget + 10)
-        #expect(e.world.marketDay?.offers.first?.remaining == 0)
-        #expect(e.world.marketDay?.offers.first?.proceeds == 0)
+        #expect(e.world.marketDay?.offers.isEmpty == true)
         #expect(e.world.marketDay?.closeMinute == Balance.dinnerMinute)
         e.advance(minutes: 1)
         #expect(e.world.houses[0].wood == w.houses[0].wood + 8)
@@ -1161,6 +1330,7 @@ import Testing
             w.people[2].job = .init(kind: .market, buildingID: second.id, skill: 1)
             let engine = GameEngine(world: w)
             engine.prepareMarketDay()
+            engine.planQueenMarketDay()
             let selected = try #require(engine.world.queenMarketTrip?.marketID)
             choices.insert(selected)
             let restored = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world))
@@ -1334,7 +1504,7 @@ import Testing
     }
 
     @Test func firstMarketStartsNextDayAndOpensFollowingDay() throws {
-        var world = World(seed: 777)
+        var world = World(seed: 781)
         world.buildings.removeAll { $0.type == .market }
         world.firstMarketBuilt = false
         world.gatherables = []
@@ -1348,6 +1518,9 @@ import Testing
         engine.advance(minutes: 1)
         #expect(engine.world.firstMarketProject != nil)
         let site = try #require(engine.world.firstMarketProject?.building.position)
+        #expect(engine.world.people.contains {
+            $0.job?.kind == .builder && $0.job?.buildingID == engine.world.firstMarketProject?.building.id
+        })
         #expect(engine.world.roads.contains { abs($0.x - site.x) + abs($0.y - site.y) == 1 })
         #expect(!engine.world.roads.contains(site))
         #expect(engine.world.queenSpent == Balance.firstMarketCost)

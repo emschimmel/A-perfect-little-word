@@ -27,6 +27,20 @@ extension GameEngine {
         return true
     }
 
+    /// Renames a meadow horse (D-720). Cosmetic only.
+    @discardableResult
+    public func renameMeadowHorse(id: ID, name: String) -> Bool {
+        guard validName(name), var meadows = world.meadows else { return false }
+        for meadowIndex in meadows.indices {
+            guard let horseIndex = meadows[meadowIndex].horseIDs.firstIndex(of: id),
+                  meadows[meadowIndex].horseNames.indices.contains(horseIndex) else { continue }
+            meadows[meadowIndex].horseNames[horseIndex] = name
+            world.meadows = meadows
+            return true
+        }
+        return false
+    }
+
     /// Renames a house, workplace, or the main building (D-58/D-64/D-224).
     @discardableResult
     public func renameBuilding(id: ID, name: String) -> Bool {

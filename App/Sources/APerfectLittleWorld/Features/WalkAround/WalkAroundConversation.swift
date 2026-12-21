@@ -45,6 +45,7 @@ struct WalkAroundConversationBackend {
         case notRequested
         case applied
         case workOrdered
+        case queuedUntilBusStop
         case residentDied
         case materialShortage(ResidentWorkInstructionHomeState)
         case deferredUntilTomorrow
@@ -65,6 +66,7 @@ struct WalkAroundConversationBackend {
             case .notRequested: return nil
             case .applied: return AppLocalization.string("walk.order.applied", language: language)
             case .workOrdered: return AppLocalization.string("walk.work.issued", language: language)
+            case .queuedUntilBusStop: return AppLocalization.string("walk.order.busQueued", language: language)
             case .residentDied: return AppLocalization.string("walk.work.residentDied", language: language)
             case .materialShortage(let homeState):
                 let stateKey: String
@@ -267,6 +269,7 @@ final class WalkAroundConversationSession: ObservableObject {
                         switch request {
                         case .item(let kind): name = WalkCommerceText.item(kind, language: replyLanguage)
                         case .food(let kind): name = WalkCommerceText.food(kind, language: replyLanguage)
+                        case .crafted(let subtype): name = WalkCommerceText.crafted(subtype, language: replyLanguage)
                         }
                         transcript.append(.residentMessage(AppLocalization.format(
                             "walk.gift.request", language: replyLanguage, resident.name, name)))
@@ -330,6 +333,7 @@ struct WalkAroundConversationView: View {
     @State private var speechTask: Task<Void, Never>?
     @State private var giftKind: VisitorItemKind?
     @State private var giftFood: FoodKind?
+    @State private var giftSubtype: CraftedProductSubtype?
     @State private var giftQuantity = "1"
     @State private var giftError: String?
     private let dismiss: () -> Void
@@ -577,9 +581,25 @@ struct WalkAroundConversationView: View {
                                         Button {
                                             giftKind = kind
                                             giftFood = food
+                                            giftSubtype = nil
                                             giftQuantity = "1"
                                         } label: {
                                             Label("\(WalkCommerceText.food(food, language: session.language)) × \(count)",
+                                                  systemImage: giftSymbol(kind))
+                                        }
+                                    }
+                                }
+                            } else if items.contains(where: { $0.craftedSubtype != nil }) {
+                                ForEach(CraftedProductSubtype.allCases.filter { $0.itemKind == kind }, id: \.self) { subtype in
+                                    let count = items.filter { $0.craftedSubtype == subtype }.count
+                                    if count > 0 {
+                                        Button {
+                                            giftKind = kind
+                                            giftFood = nil
+                                            giftSubtype = subtype
+                                            giftQuantity = "1"
+                                        } label: {
+                                            Label("\(WalkCommerceText.crafted(subtype, language: session.language)) × \(count)",
                                                   systemImage: giftSymbol(kind))
                                         }
                                     }
@@ -588,6 +608,7 @@ struct WalkAroundConversationView: View {
                                 Button {
                                     giftKind = kind
                                     giftFood = nil
+                                    giftSubtype = nil
                                     giftQuantity = "1"
                                 } label: {
                                     Label("\(WalkCommerceText.item(kind, language: session.language)) × \(items.count)",
@@ -606,9 +627,13 @@ struct WalkAroundConversationView: View {
             }
 
             if let giftKind, let choices = giftChoices[giftKind] {
-                let items = choices.filter { giftKind != .food || ($0.foodKind ?? .bread) == giftFood }
+                let items = choices.filter {
+                    (giftKind != .food || ($0.foodKind ?? .bread) == giftFood) &&
+                        (giftSubtype == nil || $0.craftedSubtype == giftSubtype)
+                }
                 if !items.isEmpty {
                     Text(giftFood.map { WalkCommerceText.food($0, language: session.language) }
+                         ?? giftSubtype.map { WalkCommerceText.crafted($0, language: session.language) }
                          ?? WalkCommerceText.item(giftKind, language: session.language))
                         .font(.subheadline)
                     WalkQuantityPicker(value: $giftQuantity, maximum: items.count, language: session.language)
@@ -723,6 +748,8 @@ struct WalkAroundConversationView: View {
                     Text(text("Instructie uitgevoerd."))
                 case .workOrdered:
                     Text(text("walk.work.issued"))
+                case .queuedUntilBusStop:
+                    Text(text("walk.order.busQueued"))
                 case .residentDied:
                     Text(text("walk.work.residentDied"))
                 case .materialShortage(let homeState):

@@ -9,6 +9,18 @@ public enum WorldCalendar {
         (max(day, 1) - 1) % Balance.daysPerSeason + 1
     }
 
+    /// D-726 (seasonal feast): the whole last day of each season is a feast.
+    public static func isFeastDay(day: Int) -> Bool {
+        dayInSeason(day: day) == Balance.daysPerSeason
+    }
+
+    /// D-726 (seasonal feast): ordinary businesses, including markets and
+    /// restaurants, are closed. Temporary feast stalls are not businesses
+    /// covered by this predicate.
+    public static func ordinaryBusinessesClosedForFeast(day: Int) -> Bool {
+        isFeastDay(day: day)
+    }
+
     public static func isNight(minute: Int) -> Bool {
         minute < Balance.sunriseMinute || minute >= Balance.sunsetMinute
     }

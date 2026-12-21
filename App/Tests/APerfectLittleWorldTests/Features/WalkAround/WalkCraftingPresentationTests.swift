@@ -127,6 +127,8 @@ struct WalkCraftingPresentationTests {
             update()
             #expect(camera.childNode(withName: "visitorCraftingHands", recursively: false) != nil)
         }
+        snapshot.visitorAction = .crafting(.init(buildingID: 101, product: .stoneDecoration,
+                                                buildingLevel: 1, castleLevel: 1, reservedInputs: []))
         snapshot.buildings[index].type = .forge
         update()
         #expect(camera.childNode(withName: "visitorCraftingHands", recursively: false) == nil)

@@ -88,6 +88,9 @@ enum BuildingNames {
         .market: ["Barter Starter", "Haggle Hall", "The Coin Carnival", "Bargain Bonanza",
                   "Penny Pincher Plaza", "Trade Parade", "The Greedy Goose", "Swap Shop Circus",
                   "Cash and Carry On", "Shopaholic Square", "Fiddle and Deal", "Hoard Board Market"],
+        .restaurant: ["The Hungry Hobbit", "Belly Laugh Bistro", "Soup Oops Saloon", "Gobble Goblin Grill",
+                      "The Tasty Tumble", "Munchy Manor", "Yum Yum Yurt", "The Saucy Spoon",
+                      "Nibble Nook", "Grub Club", "The Stew Pew", "Snack Attack Shack"],
     ]
 
     static let dutch: [BuildingType: [String]] = [
@@ -133,5 +136,8 @@ enum BuildingNames {
         .market: ["Ruil Ruil Hal", "Pingel Plein", "Het Muntenfeest", "Koopjes Kermis",
                   "Duiten Dolhuis", "Handel Wandel", "De Gierige Gans", "Ruilwinkel Circus",
                   "Contant Kassa Kar", "Snuffel Plein", "Klets en Koop", "Schaarse Schatten"],
+        .restaurant: ["De Hongerige Hobbit", "Bolle Buik Bistro", "Soep Slurp Salon", "Smikkel Smul Grill",
+                      "De Smakelijke Tuimel", "Munch Paleis", "Jammie Jurt", "De Slodderlepel",
+                      "Hap Hap Hoek", "Smul Club", "De Stoofpot Stoep", "Snack Aanval Shack"],
     ]
 }

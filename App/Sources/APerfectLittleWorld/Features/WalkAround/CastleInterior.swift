@@ -779,6 +779,21 @@ struct CastleInteriorBuilder {
         }
         return SCNVector3(Float(index % 8) * 1.25 - 4.375, 0, 0.2 + Float(index / 8) * 0.6)
     }
+
+    /// Restaurant kitchens reuse the castle furnishings and three illustrative
+    /// cooks. They are scene decoration, not residents or production state.
+    func addIllustrativeRestaurantKitchen(to root: SCNNode) {
+        guard room == .kitchen else { return }
+        decorate(root, dark: false)
+        for index in 0..<3 {
+            let position = staffPosition(index: index, role: .chef)
+            let cook = figure(root, x: Float(position.x), z: Float(position.z),
+                              clothes: "#eee9dc", crown: false)
+            cook.name = "staff:\(StaffRole.chef.rawValue)"
+            decorateStaff(cook, role: .chef, index: index)
+        }
+    }
+
     private func decorateStaff(_ person: SCNNode, role: StaffRole, index: Int) {
         switch role {
         case .chef:
@@ -1112,7 +1127,7 @@ struct CastleInteriorBuilder {
                horseView.location == .stable {
                 let horse = RoyalCarriageVisual.makeHorse()
                 horse.name = "stableHorse:\(horseView.id)"
-                horse.scale = SCNVector3(3, 3, 3)
+                horse.scale = SCNVector3(1, 1, 1)
                 horse.position = SCNVector3(0, 0, 0.25)
                 stall.addChildNode(horse)
             }

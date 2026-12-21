@@ -3,14 +3,21 @@ public struct VisitorHouseStock: Codable, Hashable, Sendable {
         public let kind: VisitorItemKind
         public let quantity: Int
     }
+    public struct CraftedAmount: Codable, Hashable, Sendable {
+        public let subtype: CraftedProductSubtype
+        public let quantity: Int
+    }
     public let amounts: [Amount]
     public let unidentifiedGoods: Int
     public let foodInventory: FoodInventory?
+    public let craftedAmounts: [CraftedAmount]?
 
-    public init(amounts: [Amount], unidentifiedGoods: Int, foodInventory: FoodInventory? = nil) {
+    public init(amounts: [Amount], unidentifiedGoods: Int, foodInventory: FoodInventory? = nil,
+                craftedAmounts: [CraftedAmount]? = nil) {
         self.amounts = amounts
         self.unidentifiedGoods = unidentifiedGoods
         self.foodInventory = foodInventory
+        self.craftedAmounts = craftedAmounts
     }
 
     public func quantity(of kind: VisitorItemKind) -> Int {
@@ -49,17 +56,22 @@ extension World.House {
         let foods = (house.foodInventory ?? .distributed(house.food))
             .reconciled(to: house.food)
         guard let foods else { return nil }
+        let craftedAmounts = CraftedProductSubtype.allCases.compactMap { subtype -> VisitorHouseStock.CraftedAmount? in
+            let count = (house.identifiedGoods ?? []).filter { $0.subtype == subtype }.reduce(0) { $0 + $1.quantity }
+            return count > 0 ? .init(subtype: subtype, quantity: count) : nil
+        }
         return VisitorHouseStock(amounts: VisitorItemKind.allCases.compactMap { kind in
             guard let count = counts[kind], count > 0 else { return nil }
             return .init(kind: kind, quantity: count)
-        }, unidentifiedGoods: remaining, foodInventory: foods)
+        }, unidentifiedGoods: remaining, foodInventory: foods, craftedAmounts: craftedAmounts)
     }
 }
 
 extension GameEngine {
     @discardableResult
     public func visitorTakeHouseStock(houseID: ID, kind: VisitorItemKind,
-                                      quantity: Int, foodKind: FoodKind? = nil) -> Result<Void, VisitorCommerceError> {
+                                      quantity: Int, foodKind: FoodKind? = nil,
+                                      craftedSubtype: CraftedProductSubtype? = nil) -> Result<Void, VisitorCommerceError> {
         guard quantity > 0 else { return .failure(.invalidQuantity) }
         guard let inventory = world.visitorInventory else { return .failure(.inventoryUnavailable) }
         guard let h = world.houses.firstIndex(where: { $0.id == houseID }) else {
@@ -72,6 +84,7 @@ extension GameEngine {
         var house = world.houses[h]
         var selectedFoodInventory: FoodInventory?
         var updatedCompositionRNG: SplitMix64?
+        var selectedSubtypes: [CraftedProductSubtype?] = []
         switch kind {
         case .food:
             guard var foods = houseFoodInventory(at: h) else { return .failure(.invalidOffer) }
@@ -113,13 +126,17 @@ extension GameEngine {
             }
             house.farmItems = items
         case .furniture, .woodDecoration, .ironDecoration, .stoneDecoration:
+            guard craftedSubtype == nil || craftedSubtype?.itemKind == kind else { return .failure(.invalidQuantity) }
             var left = quantity
             var items = house.identifiedGoods ?? []
-            for index in items.indices where items[index].product.rawValue == kind.rawValue && left > 0 {
+            for index in items.indices where items[index].product.rawValue == kind.rawValue && left > 0 &&
+                (craftedSubtype == nil || items[index].subtype == craftedSubtype) {
                 let taken = min(left, items[index].quantity)
                 items[index].quantity -= taken
                 left -= taken
+                selectedSubtypes.append(contentsOf: repeatElement(items[index].subtype, count: taken))
             }
+            guard left == 0 else { return .failure(.invalidQuantity) }
             items.removeAll { $0.quantity == 0 }
             house.identifiedGoods = items
             house.goods -= quantity
@@ -144,7 +161,10 @@ extension GameEngine {
                 }
             }
         } else {
-            items = (0..<quantity).map { VisitorItem(id: world.nextID + ID($0), kind: kind) }
+            items = (0..<quantity).map {
+                VisitorItem(id: world.nextID + ID($0), kind: kind,
+                            craftedSubtype: selectedSubtypes.isEmpty ? nil : selectedSubtypes[$0])
+            }
         }
         world.nextID += count
         world.houses[h] = house

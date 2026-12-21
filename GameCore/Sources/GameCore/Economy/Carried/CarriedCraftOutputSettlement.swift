@@ -42,13 +42,14 @@ extension GameEngine {
                     let (goods, goodsOverflow) = house.goods.addingReportingOverflow(amount)
                     guard !goodsOverflow else { return false }
                     var identified = house.identifiedGoods ?? []
-                    if let index = identified.firstIndex(where: { $0.product == product }) {
+                    let subtype = CraftedProductSubtype.defaultSubtype(for: product)
+                    if let index = identified.firstIndex(where: { $0.product == product && $0.subtype == subtype }) {
                         let (quantity, quantityOverflow) =
                             identified[index].quantity.addingReportingOverflow(amount)
                         guard !quantityOverflow else { return false }
                         identified[index].quantity = quantity
                     } else {
-                        identified.append(.init(product: product, quantity: amount))
+                        identified.append(.init(product: product, quantity: amount, subtype: subtype))
                     }
                     house.goods = goods
                     house.identifiedGoods = identified

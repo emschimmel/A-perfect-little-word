@@ -25,9 +25,12 @@ other rules: D-87, D-394).
 - People learn only during that window. Playing in the playground does not
   teach skills (D-87). A household studies only when it has enough food;
   otherwise adults gather or produce food (D-414).
-- A student learns one skill per day and cannot work after school on that
-  day; errands such as market visits or visiting the chicken coop are
-  exceptions (D-257). Children still cannot buy at markets (D-87).
+- A student learns one skill per day. D-257 excludes work after school, while
+  the recorded [restaurant proposal](restaurants.md) allows eligible adult
+  students to work there afterward. Errands remain possible; children cannot
+  work or buy at markets (D-77/D-87).
+- Cooking is a school subject (D-733); automatic child study choices can include
+  an unknown Cooking skill at level zero (D-735).
 - Students earn `10 × (40 + t + 2 × (b − 1)) / 40` XP for a full actual lesson
   day, where `t` is the assigned teacher's actual teaching level (0–40) and
   `b` is school level (at least 1). Award XP proportionally for valid partial

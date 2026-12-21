@@ -7,7 +7,7 @@ Version 1 is an autonomous simulation with a village map and tables.
 
 **Status: implementation in progress.** The SwiftPM packages `GameCore/`,
 `Persistence/` and `App/` contain the simulation engine, local SQLite3 persistence
-and a SwiftUI/SceneKit app. The active engine↔UI contract is v54; risk levels
+and a SwiftUI/SceneKit app. The active engine↔UI contract is v60; risk levels
 follow D-417–D-425 ([spec](roles/specs/risk-level.md)) and thematic building names follow
 D-426. Current verification and outstanding work are in the
 [build plan](roles/shared/v1-build-plan.md). The
@@ -68,6 +68,14 @@ to the designer, not sub-agents; agents must implement only decided rules.
 - A **private** git remote for sharing source (decision D-26). Never make it
   public. Before the first push, confirm the remote's visibility is private; if
   it shows Public, stop and ask.
+
+## Player descriptions
+
+The [v1.0.0 overview](releases/v1.0.0/README.md) and
+[player guide](releases/v1.0.0/Speluitleg.md) describe the intended game,
+including horses, bus travel, restaurants and a seasonal feast. These features
+are at different stages of development; the
+[build plan](roles/shared/v1-build-plan.md) tracks implementation and validation.
 
 ## Documents
 

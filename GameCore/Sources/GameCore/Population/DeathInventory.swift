@@ -38,7 +38,7 @@ extension GameEngine {
             person.carriedBricks > 0 || (person.carriedUpgradeWood ?? 0) > 0 ||
             (person.carriedUpgradeIron ?? 0) > 0 || (person.carriedCraftStone ?? 0) > 0 ||
             !(person.carriedFarmItems ?? []).isEmpty || !(person.carriedProducts ?? []).isEmpty ||
-            person.carriedMarketProperty != nil ||
+            !person.marketPropertyBundles.isEmpty ||
             !(person.carriedCraftOutputs ?? []).isEmpty ||
             !(person.carriedVisitorGifts ?? []).isEmpty
         guard hasCarriedItems else { return }

@@ -14,6 +14,7 @@ private func skillSymbol(_ skill: Skill) -> String {
     case .farming: "leaf.fill"
     case .trading: "cart.fill"
     case .teaching: "book.fill"
+    case .cooking: "fork.knife"
     }
 }
 
@@ -145,6 +146,10 @@ struct VillageTables: View {
                                 }
                                 Text("\(preferences.text("Leeftijd")): \(preferences.text(worker.kind.rawValue))")
                                 Text("\(preferences.text("Activiteit")): \(preferences.text(worker.activity.rawValue))")
+                                if DetailPresentation.isAboardBus(worker, in: snapshot) {
+                                    Label(preferences.text("bus.resident.aboard"), systemImage: "bus.fill")
+                                        .foregroundStyle(.secondary)
+                                }
                                 if worker.isDead {
                                     if let death = worker.deathTime {
                                         Text("\(preferences.text("Overleden")): \(preferences.text("Dag")) \(death.day), \(String(format: "%02d:%02d", death.minuteOfDay / 60, death.minuteOfDay % 60))")
@@ -1035,6 +1040,7 @@ struct VillageTables: View {
         case .stoneGathererOffice: "mountain.2"
         case .huntingOffice: "scope"
         case .market: "storefront"
+        case .restaurant: "fork.knife"
         }
     }
 

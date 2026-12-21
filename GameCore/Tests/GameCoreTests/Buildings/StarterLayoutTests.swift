@@ -37,13 +37,13 @@ import Testing
         let world = World(seed: 42)
         let roads = Set(world.roads), square = Set(world.squareCells)
         let positions = [world.main.position] + world.houses.map(\.position) + world.buildings.map(\.position)
-        #expect(!square.isEmpty && square.isSubset(of: roads))
+        #expect(!square.isEmpty && square.isDisjoint(with: roads))
         #expect(roads.isDisjoint(with: Set(positions)))
         #expect(roads.isDisjoint(with: StarterLayout.waterCells))
         for position in positions {
             #expect(roads.contains { adjacent(position, $0) })
         }
-        var connected: Set<GridPoint> = [world.squareCells[0]]
+        var connected: Set<GridPoint> = [world.roads[0]]
         var changed = true
         while changed {
             let next = roads.filter { p in connected.contains { adjacent(p, $0) } }
@@ -63,11 +63,11 @@ import Testing
             let roads = Set(world.roads)
             let occupied = Set(world.gatherables.map(\.position) + world.houses.map(\.position) +
                                world.buildings.map(\.position) + [world.main.position])
-            #expect(StarterLayout.roadCells.isSubset(of: roads))
+            #expect(roads.isDisjoint(with: Set(world.squareCells)))
             #expect(roads.count > StarterLayout.roadCells.count)
             #expect(roads.isDisjoint(with: occupied))
             #expect(roads.isDisjoint(with: StarterLayout.waterCells))
-            var connected = StarterLayout.roadCells
+            var connected: Set<GridPoint> = [world.roads[0]]
             while true {
                 let next = roads.filter { point in connected.contains { adjacent(point, $0) } }
                 let count = connected.count
@@ -96,13 +96,7 @@ import Testing
     @Test func newRoadsAppearInSnapshotsAndSurviveSaveRoundTrip() throws {
         for seed in [UInt64(1), 12, 42, 1337] {
             let world = World(seed: seed)
-            let westAccess = GridPoint(x: 3, y: 1)
-            let eastAccess = GridPoint(x: 5, y: 1)
-            let occupied = Set(world.gatherables.map(\.position) + world.houses.map(\.position) +
-                               world.buildings.map(\.position) + [world.main.position])
-            for point in [westAccess, eastAccess] where !occupied.contains(point) {
-                #expect(world.roads.contains(point))
-            }
+            #expect(world.roads.contains { adjacent(world.main.position, $0) })
             #expect(world.snapshot().roads == world.roads)
             let restored = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(world))
             #expect(restored.snapshot().roads == world.roads)

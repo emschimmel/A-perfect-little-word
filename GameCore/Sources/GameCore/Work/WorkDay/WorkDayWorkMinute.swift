@@ -12,6 +12,11 @@ extension GameEngine {
         var eggCollectors: [(index: Int, coop: ID, elapsed: Double)] = []
         // All home arrivals of this minute: (index, arrival fraction), D-617.
         var dinnerArrivals: [(index: Int, elapsed: Double)] = []
+        startRestaurantGuestJourneys()
+        let diningIDs: Set<ID> = {
+            guard let plan = world.restaurantBreakfastPlan, plan.day == world.day else { return [] }
+            return Set(plan.bookings.filter { $0.phase == .dining }.flatMap(\.personIDs))
+        }()
         if world.minute == Balance.schoolEndMinute {
             completeSchool()
             if world.failure != nil { return nil }
@@ -28,6 +33,24 @@ extension GameEngine {
             // Settled below with every other arrival of this minute (D-617).
         }
         for i in world.people.indices.sorted(by: { world.people[$0].id < world.people[$1].id }) {
+            // D-724: an active restaurant session owns its guests until the
+            // service ends or cancels that session.
+            if diningIDs.contains(world.people[i].id) { continue }
+            if !world.people[i].isDead, isRestaurantGuestJourney(world.people[i]) {
+                if let elapsed = advanceRestaurantGuestJourney(i) {
+                    dinnerArrivals.append((i, elapsed))
+                }
+                if world.failure != nil { return nil }
+                continue
+            }
+            // The bus round and this seller's original trip are suspended
+            // together on the feast, including approach and walking phases.
+            if WorldCalendar.ordinaryBusinessesClosedForFeast(day: world.day),
+               world.people[i].job?.kind == .market,
+               (world.people[i].residentBusTrip != nil ||
+                (world.people[i].job?.finished == true &&
+                 world.people[i].visitorReturningHome == true &&
+                 world.people[i].journey?.purpose == .workplace)) { continue }
             if world.people[i].job?.divineCraft != nil || world.people[i].job?.divineGathering != nil ||
                 (world.people[i].job?.divineFarm != nil && world.people[i].job?.finished != true) ||
                 (world.people[i].job?.divineMarket != nil && world.people[i].job?.finished != true) ||
@@ -35,8 +58,30 @@ extension GameEngine {
                 (world.people[i].job?.divineConstruction != nil && world.people[i].job?.finished != true) {
                 continue
             }
-            if returnsOnly && !returningMarketSeller(world.people[i]) && !returningVisitorOrder(world.people[i]) { continue }
-            guard !world.people[i].isDead, let job = world.people[i].job, !job.finished || world.people[i].journey != nil else { continue }
+            if returnsOnly && !returningMarketSeller(world.people[i]) && !returningVisitorOrder(world.people[i]) &&
+                world.people[i].residentBusTrip == nil && world.people[i].job?.kind != .restaurant { continue }
+            guard !world.people[i].isDead, let job = world.people[i].job,
+                  !job.finished || world.people[i].journey != nil || world.people[i].residentBusTrip != nil else { continue }
+            // D-724: restaurant opens 16:00; start worker travel in time.
+            if !job.finished, job.kind == .restaurant, world.people[i].journey == nil,
+               world.people[i].residentBusTrip == nil,
+               let building = world.buildings.first(where: { $0.id == job.buildingID && $0.type == .restaurant }),
+               let home = world.houses.first(where: { $0.id == world.people[i].homeID }) {
+                if world.people[i].position == nil { world.people[i].position = home.position }
+                if world.people[i].position == home.position {
+                    if let outMinutes = residentTravelMinutes(from: home.position, to: building.position),
+                       outMinutes.isFinite, outMinutes < Double(Int.max) {
+                        let departMinute = 16 * 60 - Int(ceil(outMinutes))
+                        if world.minute >= max(Balance.workStartMinute, departMinute) {
+                            startRestaurantWorkerJourney(i, building: building)
+                        }
+                    }
+                }
+            }
+            guard let travelBudget = advanceResidentBusTravel(i) else {
+                if world.failure != nil { return nil }
+                continue
+            }
             if world.people[i].journey != nil && delayedBySlip(world.people[i]) { continue }
             if world.minute >= Balance.schoolEndMinute, job.kind == .student,
                world.people[i].kind == .child, world.people[i].schoolAttendedToday == true,
@@ -45,10 +90,11 @@ extension GameEngine {
                world.people[i].position == school.position,
                let home = world.houses.first(where: { $0.id == world.people[i].homeID }) {
                 // D-481: play until the latest departure using the current route.
-                let back = route(school.position, home.position)
-                world.people[i].job?.returnMinute = back.map {
-                    max(Balance.schoolEndMinute, Balance.dinnerMinute - Int(ceil($0.minutes)))
-                } ?? Balance.schoolEndMinute
+                let returnMinute = residentLatestDeparture(
+                    from: school.position, to: home.position,
+                    earliest: Balance.schoolEndMinute, by: Balance.dinnerMinute
+                ) ?? Balance.schoolEndMinute
+                world.people[i].job?.returnMinute = returnMinute
             }
             if !job.finished, world.minute >= Balance.workStartMinute, world.people[i].journey == nil,
                let tool = toolKind(for: job.kind), tool != .pencil,
@@ -77,7 +123,7 @@ extension GameEngine {
                         }
                     }
                 }
-                if job.kind != .teacher && job.kind != .student && job.kind != .builder && job.kind != .market {
+                if job.kind != .teacher && job.kind != .student && job.kind != .builder && job.kind != .market && job.kind != .restaurant {
                     world.people[i].carriedResource = job.kind == .farm ? .food : .luxury
                     if job.kind == .farm {
                         if (job.farmElapsedMinutes ?? Double(job.farmWorkMinutes ?? 0)) > 0,
@@ -93,12 +139,19 @@ extension GameEngine {
                     world.people[i].job?.reservedCraftInput = nil
                     world.people[i].job?.reservedNails = nil
                 }
-                send(i, to: home.position, purpose: .home)
+                if job.kind == .restaurant {
+                    startRestaurantWorkerReturn(i, home: home)
+                    // The newly created bus approach starts on the next
+                    // minute, rather than being mistaken for a home arrival.
+                    if world.people[i].residentBusTrip?.phase == .approaching { continue }
+                } else {
+                    send(i, to: home.position, purpose: .home)
+                }
             }
             if !job.finished && world.minute >= Balance.workStartMinute, job.kind.objectKind != nil,
                world.people[i].journey == nil { chooseObject(i) }
             guard var journey = world.people[i].journey else { continue }
-            var time = 1.0
+            var time = travelBudget
             while journey.next < journey.points.count && time > 0 {
                 let to = journey.points[journey.next]
                 if journey.remainingOnEdge == 0 {
@@ -117,6 +170,9 @@ extension GameEngine {
             }
             if journey.next >= journey.points.count {
                 world.people[i].journey = nil
+                if world.people[i].residentBusTrip?.phase == .walking {
+                    world.people[i].residentBusTrip = nil
+                }
                 switch journey.purpose {
                 case .home:
                     dinnerArrivals.append((i, 1 - time))
@@ -127,6 +183,18 @@ extension GameEngine {
                     // D-612: a traveller whose place was taken by a divine
                     // order chooses another normal task instead.
                     if job.kind != .market && resolveWorkplaceArrival(i) { continue }
+                    if job.kind == .restaurant, let buildingID = job.buildingID,
+                       (world.restaurantStocks ?? []).contains(where: {
+                           $0.restaurantID == buildingID && $0.contributions.contains {
+                               $0.carrierID == world.people[i].id && $0.phase == .toRestaurant
+                           }
+                       }) {
+                        if case .failure(let error) = completeRestaurantFoodDelivery(
+                            restaurantID: buildingID, carrierID: world.people[i].id) {
+                            world.simulationError = "Cannot deliver restaurant food: \(error)"
+                            return nil
+                        }
+                    }
                     if job.visitorCraftOrder == true {
                         // Travel delays must never count as crafting time.
                         let completion = world.minute + Balance.residentCraftTaskMinutes
@@ -142,7 +210,7 @@ extension GameEngine {
                             }
                         }
                     }
-                    if job.kind == .market {
+                    if job.kind == .market && !job.finished {
                         sellerArrivals.append((world.people[i].id, Double(world.minute) + 1 - time))
                     }
                 case .exploration: break

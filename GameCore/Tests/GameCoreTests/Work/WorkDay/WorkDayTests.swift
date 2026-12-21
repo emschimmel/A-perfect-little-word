@@ -151,9 +151,15 @@ import Testing
 
     @Test func teacherAndPupilAttendAndWageIsPaid() throws {
         var world = World(seed: 77)
-        for i in world.houses.indices { world.houses[i].food = 30 } // fixture: independent of the D-429 start food
+        for i in world.houses.indices {
+            world.houses[i].food = 30
+            world.houses[i].foodInventory = FoodInventory(amounts: [.init(kind: .bread, quantity: 30)])
+        }
+        world.queenFoodInventory = FoodInventory(amounts: [.init(kind: .bread, quantity: world.queenFood)])
         world.people[1].kind = .child
-        world.people[1].skills = [SkillLevel(skill: .woodGathering, level: 3)]
+        // Keep this existing wood-learning check focused under D-735.
+        world.people[1].skills = [SkillLevel(skill: .woodGathering, level: 3),
+                                  SkillLevel(skill: .cooking, level: 4)]
         let engine = GameEngine(world: world)
         engine.advance(minutes: Balance.workStartMinute + 5)
         #expect(engine.snapshot.school?.isInSession == true)
@@ -251,6 +257,8 @@ import Testing
         w.people[1].skills = [.init(skill: .stoneWorking, level: 6)]
         w.people[2].skills = [.init(skill: .hunting, level: 10), .init(skill: .teaching, level: 10)]
         w.people[3].skills = []
+        // Keep this learning-priority fixture within the current walking window.
+        w.houses[1].position = GridPoint(x: 3, y: -1)
         let e = GameEngine(world: w)
         e.assignJobs()
         #expect(e.world.people[2...3].contains { $0.job?.studySkill == .stoneWorking })
@@ -267,6 +275,7 @@ import Testing
             w.people[0].skills = [.init(skill: .teaching, level: 10), .init(skill: .stoneWorking, level: 6), .init(skill: .farming, level: 1)]
             w.people[1].skills = [.init(skill: .stoneWorking, level: 6)]
             w.people[2].skills = [.init(skill: .farming, level: 1)]; w.people[3].skills = []
+            w.houses[1].position = GridPoint(x: 3, y: -1)
             let a = GameEngine(world: w)
             let b = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(w)))
             a.assignJobs(); b.assignJobs()
@@ -284,6 +293,8 @@ import Testing
         w.people[0].skills = [.init(skill: .woodGathering, level: 1), .init(skill: .buildingEfficiency, level: 5)]
         w.people[0].skills.append(.init(skill: .farming, level: 1))
         w.queenWood = 100; w.queenIron = 100; w.queenStone = 100
+        // The gathering office must be reachable for this work-priority check.
+        w.houses[0].position = GridPoint(x: 6, y: -1)
         let e = GameEngine(world: w)
         e.assignJobs()
         #expect(e.world.people[0].job?.kind == .wood)

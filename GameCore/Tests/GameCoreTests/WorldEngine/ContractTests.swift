@@ -4,7 +4,7 @@ import Testing
 
 @Suite struct ContractTests {
     @Test func mockSnapshotHasCurrentSchemaVersion() {
-        #expect(MockWorldSnapshot.make().schemaVersion == 54)
+        #expect(MockWorldSnapshot.make().schemaVersion == 62)
     }
 
     @Test func householdMissingKindsReflectKnownStock() throws {
@@ -71,6 +71,20 @@ import Testing
         let data = try JSONEncoder().encode(snapshot)
         let decoded = try JSONDecoder().decode(WorldSnapshot.self, from: data)
         #expect(decoded.workers == snapshot.workers)
+        #expect(decoded.houses[0].visitorHouseStock?.craftedAmounts ==
+                snapshot.houses[0].visitorHouseStock?.craftedAmounts)
+        var old = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        old["schemaVersion"] = 55
+        var houses = try #require(old["houses"] as? [[String: Any]])
+        for index in houses.indices {
+            if var stock = houses[index]["visitorHouseStock"] as? [String: Any] {
+                stock.removeValue(forKey: "craftedAmounts")
+                houses[index]["visitorHouseStock"] = stock
+            }
+        }
+        old["houses"] = houses
+        let legacy = try JSONDecoder().decode(WorldSnapshot.self, from: JSONSerialization.data(withJSONObject: old))
+        #expect(legacy.houses.allSatisfy { $0.visitorHouseStock?.craftedAmounts == nil })
         // The mock is at 10:00 during school, outside the dinner window.
         #expect(decoded.workers.allSatisfy { $0.dinnerLocation == nil })
         #expect(decoded.castle == snapshot.castle)
@@ -183,7 +197,7 @@ import Testing
         var restored = try JSONDecoder().decode(World.self, from: saved)
         #expect(restored.people[index].pregnancyDueDay == world.people[index].pregnancyDueDay)
         let snapshot = restored.snapshot()
-        #expect(snapshot.schemaVersion == 54)
+        #expect(snapshot.schemaVersion == 62)
         let pregnantHouse = try #require(snapshot.houses.first { $0.id == restored.people[index].homeID })
         #expect(pregnantHouse.birthConsideration?.reservedSlots == 1)
         #expect(pregnantHouse.birthConsideration?.eligibleWomen == 0)
@@ -387,7 +401,7 @@ import Testing
         #expect(pupil.insideBuildingID == school.buildingID)
         #expect(teacher.activity == .teaching)
         #expect(pupil.activity == .studying)
-        #expect(pupil.studyingSkill == .woodGathering)
+        #expect(pupil.studyingSkill == .cooking)
     }
 
     @Test func legacySnapshotWithoutGatherablesDecodesAsEmpty() throws {

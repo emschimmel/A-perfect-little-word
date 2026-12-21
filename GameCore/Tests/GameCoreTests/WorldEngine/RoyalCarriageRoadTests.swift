@@ -14,15 +14,15 @@ import Testing
             point(0, -1), point(0, 1), point(2, -1), point(2, 1)
         ]
         let path = try #require(GridRoute.roadCells(from: start, to: end, roads: roads))
-        #expect(path == [start, point(1, -1), end])
+        #expect(path == [start, point(0, -1), point(1, -1), point(2, -1), end])
         #expect(path.allSatisfy { roads.contains($0) })
-        #expect(abs(GridRoute.roadDistance(of: path) - 2 * sqrt(2.0)) < 0.0001)
+        #expect(abs(GridRoute.roadDistance(of: path) - 4) < 0.0001)
         #expect(GridRoute.roadCells(from: start, to: end, roads: Set(roads.reversed())) == path)
     }
 
     @Test func rejectsMissingOrDisconnectedRoadEndpoints() {
         let a = point(0, 0), b = point(1, 1)
-        #expect(GridRoute.roadCells(from: a, to: b, roads: [a, b]) == [a, b])
+        #expect(GridRoute.roadCells(from: a, to: b, roads: [a, b]) == nil)
         #expect(GridRoute.roadCells(from: a, to: b, roads: [a, b],
                                    blocked: [point(1, 0)]) == nil)
         #expect(GridRoute.roadCells(from: a, to: a, roads: []) == nil)
@@ -54,7 +54,7 @@ import Testing
         let plan = try #require(GridRoute.CarriageRoadPlan.make(
             from: start, to: end, roads: roads, blocked: [], formerTravelMinutes: 2.5
         ))
-        #expect(plan.points == [start, point(1, 1), end])
+        #expect(plan.points == [start, point(0, 1), point(1, 1), point(2, 1), end])
         #expect(plan.totalMinutes == 2.5)
         let restored = try JSONDecoder().decode(GridRoute.CarriageRoadPlan.self, from: JSONEncoder().encode(plan))
         #expect(restored == plan)

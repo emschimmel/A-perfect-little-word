@@ -7,7 +7,10 @@ extension GameEngine {
             old.offers = day.offers.filter { offer in
                 world.people.contains {
                     $0.id == offer.sellerID &&
-                        (returningMarketSeller($0) || $0.job?.divineMarket != nil)
+                        (returningMarketSeller($0) ||
+                         ($0.job?.kind == .market && $0.job?.finished == true &&
+                          ($0.visitorReturningHome == true ||
+                           $0.residentBusTrip?.purpose == .home)) || $0.job?.divineMarket != nil)
                 }
             }
             return old
@@ -56,6 +59,7 @@ extension GameEngine {
         world.marketDays?.sort { $0.buildingID < $1.buildingID }
         planQueenMarketDay()
         for i in world.people.indices where world.people[i].job != nil && !world.people[i].isDead &&
+            world.people[i].residentBusTrip == nil &&
             !(world.people[i].job?.kind == .market && world.people[i].job?.finished == true) &&
             !returningVisitorOrder(world.people[i]) && world.people[i].job?.divineCraft == nil &&
             world.people[i].job?.divineGathering == nil && world.people[i].job?.divineFarm == nil &&
@@ -64,6 +68,8 @@ extension GameEngine {
             !(world.people[i].job?.divineConstruction != nil && world.people[i].job?.finished != true) {
             guard let home = world.houses.first(where: { $0.id == world.people[i].homeID }) else { continue }
             world.people[i].position = home.position
+            // D-724: restaurant opens 16:00; workers leave later.
+            if world.people[i].job?.kind == .restaurant { continue }
             if let id = world.people[i].job?.buildingID,
                let building = world.buildings.first(where: { $0.id == id }) ?? (world.firstMarketProject?.building.id == id ? world.firstMarketProject?.building : nil) ?? (world.constructionProject?.building.id == id ? world.constructionProject?.building : nil) {
                 send(i, to: building.position, purpose: .workplace)
@@ -72,7 +78,23 @@ extension GameEngine {
     }
 
     func send(_ i: Int, to destination: GridPoint, purpose: World.Journey.Purpose, target: ID? = nil) {
-        guard let start = world.people[i].position, let path = route(start, destination) else { return }
+        guard let start = world.people[i].position else { return }
+        if (purpose == .workplace || purpose == .home), world.people[i].residentBusTrip == nil,
+           let plan = residentBusPlan(from: start, to: destination) {
+            let absoluteDeadline = Double(world.minute) + plan.boardingDeadline
+            let daysUntilBoarding = Int(absoluteDeadline / Double(Balance.minutesPerDay))
+            world.people[i].residentBusTrip = .init(
+                originStopID: plan.originStopID,
+                destinationStopID: plan.destinationStopID,
+                destination: destination,
+                phase: .approaching,
+                purpose: purpose,
+                boardingDay: world.day + daysUntilBoarding,
+                boardingMinute: absoluteDeadline - Double(daysUntilBoarding * Balance.minutesPerDay))
+            world.people[i].journey = World.Journey(purpose: purpose, points: plan.approach.points, targetID: target)
+            return
+        }
+        guard let path = route(start, destination) else { return }
         world.people[i].journey = World.Journey(purpose: purpose, points: path.points, targetID: target)
     }
 
@@ -190,7 +212,10 @@ extension GameEngine {
                 return person.position == nil && person.journey == nil && !person.isDead &&
                     person.visitorDeferredDinnerDay != nil
             }
-            staged.serveSimultaneousDeferredDinners(atHome)
+            // Movement for the whole minute is already calculated; later
+            // arrivals must not be eligible cooks for an earlier meal.
+            let laterArrivals = Set(ordered[end...].map { staged.world.people[$0.index].id })
+            staged.serveSimultaneousDeferredDinners(atHome, excludingCookingResidents: laterArrivals)
             guard staged.world.failure == nil else {
                 world.simulationError = staged.world.failure
                 return
@@ -279,12 +304,30 @@ extension GameEngine {
         // elsewhere were already converted above (movedSeller).
         if let home = world.houses.first(where: { $0.id == person.homeID }),
            let position = person.position, position != home.position {
-            guard let path = route(position, home.position) else {
+            guard route(position, home.position) != nil ||
+                    residentBusPlan(from: position, to: home.position) != nil else {
                 world.simulationError = "Resident cannot continue to the current home: home unreachable."
                 return
             }
-            world.people[i].journey = World.Journey(purpose: .home, points: path.points)
+            send(i, to: home.position, purpose: .home)
             return
+        }
+        // D-725: the owner's leftovers are delivered only on physical arrival.
+        // TODO(design): recovery when a carrier moves away from the owner
+        // household, dies, or cannot complete this journey.
+        if let stock = (world.restaurantStocks ?? []).first(where: { stock in
+            stock.contributions.contains { contribution in
+                contribution.carrierID == person.id &&
+                    (contribution.phase == .toHome || contribution.phase == .toRestaurant) &&
+                    world.houses.contains { $0.id == contribution.houseID &&
+                        (person.position == nil || person.position == $0.position) }
+            }
+        }) {
+            if case .failure(let error) = completeRestaurantFoodReturn(
+                restaurantID: stock.restaurantID, carrierID: person.id) {
+                world.simulationError = "Cannot return restaurant food: \(error)"
+                return
+            }
         }
         let offerHouse = person.job?.kind == .market ? world.allMarketOffers.first {
             $0.sellerID == person.id && $0.houseID != person.homeID

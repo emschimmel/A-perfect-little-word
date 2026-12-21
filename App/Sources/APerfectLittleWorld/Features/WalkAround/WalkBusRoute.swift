@@ -10,7 +10,8 @@ struct WalkBusRoute: View {
     let close: () -> Void
 
     private func name(_ id: ID) -> String {
-        snapshot.houses.first(where: { $0.id == id })?.name ??
+        if id == 0 { return preferences.text("Busstation") }
+        return snapshot.houses.first(where: { $0.id == id })?.name ??
             snapshot.buildings.first(where: { $0.id == id })?.name ??
             "\(preferences.text("walk.bus.stop")) \(id)"
     }
@@ -20,6 +21,7 @@ struct WalkBusRoute: View {
         points.append(contentsOf: snapshot.houses.map(\.position))
         points.append(contentsOf: snapshot.buildings.map(\.position))
         points.append(snapshot.castle.position)
+        if let station = snapshot.busService?.station { points.append(station) }
         return points
     }
 
@@ -96,12 +98,13 @@ struct WalkBusRoute: View {
                     ForEach(preview.stops) { stop in
                         let p = point(stop.road)
                         let isOrigin = stop.buildingID == originID
+                        let isStation = stop.buildingID == 0
                         let label = name(stop.buildingID)
                         VStack(spacing: 2) {
                             Button { choose(stop.buildingID) } label: {
                                 ZStack {
                                     Circle()
-                                        .fill(isOrigin ? Color.orange : Color(red: 0.22, green: 0.47, blue: 0.86))
+                                        .fill(isOrigin ? Color.orange : (isStation ? Color(red: 0.35, green: 0.60, blue: 0.40) : Color(red: 0.22, green: 0.47, blue: 0.86)))
                                         .frame(width: max(16, scale * 0.8), height: max(16, scale * 0.8))
                                     Circle()
                                         .stroke(Color.white, lineWidth: 2)
@@ -109,6 +112,10 @@ struct WalkBusRoute: View {
                                     if isOrigin {
                                         Image(systemName: "figure.stand")
                                             .font(.system(size: max(8, scale * 0.35), weight: .bold))
+                                            .foregroundStyle(.white)
+                                    } else if isStation {
+                                        Image(systemName: "bus.fill")
+                                            .font(.system(size: max(7, scale * 0.30), weight: .bold))
                                             .foregroundStyle(.white)
                                     }
                                 }

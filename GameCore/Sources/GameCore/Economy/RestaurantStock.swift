@@ -1,13 +1,15 @@
 /// Explicit integration hooks for D-724/D-725 (restaurants).
 /// The caller coordinates staff, customers, travel and table occupancy.
-struct RestaurantFoodContribution {
+struct RestaurantFoodContribution: Codable, Sendable {
     var houseID: ID
     var amount: Int
+    // Chosen by breakfast coordination, not inferred from dictionary order.
+    var carrierID: ID? = nil
 }
 
 enum RestaurantStockError: Error, Equatable {
     case gameOver, simulationFailed, unavailable, invalidPlan, insufficientFood
-    case insufficientMoney, invalidStock, overflow
+    case insufficientMoney, invalidStock, overflow, ambiguousFoodAllocation
 }
 
 extension GameEngine {
@@ -35,6 +37,9 @@ extension GameEngine {
               !contributions.isEmpty,
               Set(contributions.map(\.houseID)).count == contributions.count,
               contributions.allSatisfy({ $0.amount > 0 }) else { return .failure(.invalidPlan) }
+        guard !(world.restaurantStocks ?? []).contains(where: {
+            !Set($0.employeeIDs).isDisjoint(with: employeeIDs)
+        }) else { return .failure(.unavailable) }
         var employeeHomes = Set<ID>()
         for id in employeeIDs {
             guard let person = world.people.first(where: { $0.id == id }),
@@ -47,6 +52,16 @@ extension GameEngine {
         }
         guard contributions.allSatisfy({ employeeHomes.contains($0.houseID) }) else {
             return .failure(.invalidPlan)
+        }
+        for contribution in contributions {
+            guard let carrierID = contribution.carrierID, employeeIDs.contains(carrierID),
+                  let person = world.people.first(where: { $0.id == carrierID }),
+                  person.homeID == contribution.houseID, person.journey == nil,
+                  person.residentBusTrip == nil,
+                  let home = world.houses.first(where: { $0.id == contribution.houseID }),
+                  person.position == nil || person.position == home.position else {
+                return .failure(.invalidPlan)
+            }
         }
         let (required, overflow) = tablesToSupply.multipliedReportingOverflow(by: Balance.restaurantFoodPerHousehold)
         guard !overflow else { return .failure(.overflow) }
@@ -70,17 +85,18 @@ extension GameEngine {
                   let food = staged.consumeExactFood(contribution.amount, fromHouse: index) else {
                 return .failure(.insufficientFood)
             }
-            reserved.append(.init(houseID: contribution.houseID, food: food))
+            reserved.append(.init(houseID: contribution.houseID, food: food,
+                                  carrierID: contribution.carrierID, phase: .reservedAtHome))
         }
         // Check the same whole-item allocation used by settlement for every
         // planned household before committing stock or food-composition RNG.
         var preview = reserved
         var previewRNG = staged.world.foodCompositionRNG ?? SplitMix64(seed: staged.world.seed ^ 0x464F_4F44_5459_5045)
         for _ in 0..<tablesToSupply {
-            guard let next = restaurantFoodAfterMeal(preview, using: &previewRNG) else {
-                return .failure(.insufficientFood)
+            switch restaurantFoodAllocationAfterMeal(preview, using: &previewRNG) {
+            case .success(let next): preview = next
+            case .failure(let error): return .failure(error)
             }
-            preview = next
         }
         var stocks = staged.world.restaurantStocks ?? []
         stocks.append(.init(day: world.day, restaurantID: restaurantID,
@@ -91,10 +107,10 @@ extension GameEngine {
     }
 
     /// Atomically consume one household's 200 food and split its payment.
-    /// Caller must first establish actual presence, choice, operating hours,
-    /// available table and the number of paying household members.
+    /// The caller must establish the breakfast choice, a physical table and
+    /// a one-hour stay. This hook verifies presence and settles only once.
     func settleRestaurantMeal(
-        restaurantID: ID, houseID: ID, personCount: Int
+        restaurantID: ID, houseID: ID, guestIDs: [ID], finishing: Bool = false
     ) -> Result<Void, RestaurantStockError> {
         guard !world.gameOver else { return .failure(.gameOver) }
         guard world.failure == nil else { return .failure(.simulationFailed) }
@@ -105,24 +121,47 @@ extension GameEngine {
             return .failure(.unavailable)
         }
         let stock = stocks[stockIndex]
-        guard personCount > 0, !stock.employeeIDs.isEmpty,
+        guard !guestIDs.isEmpty, Set(guestIDs).count == guestIDs.count,
+              !stock.employeeIDs.isEmpty,
               Set(stock.employeeIDs).count == stock.employeeIDs.count,
               Set(stock.contributions.map(\.houseID)).count == stock.contributions.count,
               stock.contributions.allSatisfy({ $0.food.isValid &&
                   $0.food.amounts.allSatisfy { $0.quantity % $0.kind.pointsPerItem == 0 } }) else {
             return .failure(.invalidStock)
         }
-        let (price, overflow) = personCount.multipliedReportingOverflow(by: Balance.restaurantMealPricePerPerson)
+        guard let building = world.buildings.first(where: { $0.id == restaurantID && $0.type == .restaurant }) else {
+            return .failure(.unavailable)
+        }
+        guard !WorldCalendar.ordinaryBusinessesClosedForFeast(day: world.day),
+              world.minute >= Balance.restaurantOpenMinute,
+              (world.minute < Balance.restaurantCloseMinute ||
+                  (finishing && world.minute == Balance.restaurantCloseMinute)),
+              !(stock.servedHouseIDs ?? []).contains(houseID),
+              guestIDs.allSatisfy({ id in
+                  guard let person = world.people.first(where: { $0.id == id }) else { return false }
+                  return !person.isDead && person.homeID == houseID &&
+                      (person.kind == .adult || person.kind == .child) &&
+                      person.position == building.position && person.journey == nil &&
+                      person.residentBusTrip == nil &&
+                      !(person.job?.kind == .restaurant && person.job?.finished == false)
+              }) else { return .failure(.unavailable) }
+        let presentEmployees = world.people.filter { person in
+            !person.isDead && person.kind == .adult && person.job?.kind == .restaurant &&
+                person.job?.buildingID == restaurantID && person.job?.finished == false &&
+                person.position == building.position && person.journey == nil && person.residentBusTrip == nil
+        }.map(\.id).sorted()
+        guard !presentEmployees.isEmpty else { return .failure(.unavailable) }
+        let (price, overflow) = guestIDs.count.multipliedReportingOverflow(by: Balance.restaurantMealPricePerPerson)
         guard !overflow else { return .failure(.overflow) }
         guard world.houses[buyer].budget >= price else { return .failure(.insufficientMoney) }
 
         let staged = GameEngine(projecting: world)
         staged.world.houses[buyer].budget -= price
-        let share = price / stock.employeeIDs.count
-        let remainder = price % stock.employeeIDs.count
+        let share = price / presentEmployees.count
+        let remainder = price % presentEmployees.count
         // User clarification: distribute indivisible coins deterministically.
         // Lowest worker IDs receive the remaining single coins.
-        for (offset, id) in stock.employeeIDs.sorted().enumerated() {
+        for (offset, id) in presentEmployees.enumerated() {
             guard let person = staged.world.people.first(where: { $0.id == id }),
                   !person.isDead, let home = person.homeID,
                   let index = staged.world.houses.firstIndex(where: { $0.id == home }) else {
@@ -135,10 +174,19 @@ extension GameEngine {
         }
 
         var rng = staged.world.foodCompositionRNG ?? SplitMix64(seed: staged.world.seed ^ 0x464F_4F44_5459_5045)
-        guard let updated = restaurantFoodAfterMeal(stock.contributions, using: &rng) else {
-            return .failure(.insufficientFood)
+        let delivered = stock.contributions.filter { $0.phase == .atRestaurant }
+        let updated: [World.RestaurantStock.Contribution]
+        switch restaurantFoodAllocationAfterMeal(delivered, using: &rng) {
+        case .success(let result): updated = result
+        case .failure(let error): return .failure(error)
         }
-        stocks[stockIndex].contributions = updated
+        for contribution in updated {
+            guard let index = stocks[stockIndex].contributions.firstIndex(where: { $0.houseID == contribution.houseID }) else {
+                return .failure(.invalidStock)
+            }
+            stocks[stockIndex].contributions[index] = contribution
+        }
+        stocks[stockIndex].servedHouseIDs = ((stocks[stockIndex].servedHouseIDs ?? []) + [houseID]).sorted()
         staged.world.restaurantStocks = stocks
         staged.world.foodCompositionRNG = rng
         world = staged.world
@@ -147,45 +195,56 @@ extension GameEngine {
 
     /// Simulate one exact 200-point meal without touching the world. The
     /// caller commits the returned inventory and RNG together, or neither.
-    private func restaurantFoodAfterMeal(
+    func restaurantFoodAfterMeal(
         _ contributions: [World.RestaurantStock.Contribution], using rng: inout SplitMix64
     ) -> [World.RestaurantStock.Contribution]? {
+        try? restaurantFoodAllocationAfterMeal(contributions, using: &rng).get()
+    }
+
+    private func restaurantFoodAllocationAfterMeal(
+        _ contributions: [World.RestaurantStock.Contribution], using rng: inout SplitMix64
+    ) -> Result<[World.RestaurantStock.Contribution], RestaurantStockError> {
         guard contributions.allSatisfy({ $0.food.isValid &&
-            $0.food.amounts.allSatisfy { $0.quantity % $0.kind.pointsPerItem == 0 } }) else { return nil }
-        // Find an exact whole-item allocation across households. Stable house-ID
-        // order avoids dictionary order and does not invent food.
-        // TODO(design): how should consumption be shared between contributors?
+            $0.food.amounts.allSatisfy { $0.quantity % $0.kind.pointsPerItem == 0 } }),
+              Set(contributions.map(\.houseID)).count == contributions.count else {
+            return .failure(.invalidStock)
+        }
+        // TODO(design): how should consumption be shared between contributing
+        // households when more than one whole-item allocation is possible?
+        // Sort only for deterministic traversal and RNG use, never priority.
         let ordered = contributions.sorted { $0.houseID < $1.houseID }
         let required = Balance.restaurantFoodPerHousehold
-        var possible = Array(repeating: Array(repeating: false, count: required + 1), count: ordered.count + 1)
-        possible[ordered.count][0] = true
+        // Count distinct household-amount vectors, capped at two.
+        var ways = Array(repeating: Array(repeating: 0, count: required + 1), count: ordered.count + 1)
+        ways[ordered.count][0] = 1
         for index in ordered.indices.reversed() {
             for target in 0...required {
-                possible[index][target] = (0...min(target, ordered[index].food.total)).contains {
-                    ordered[index].food.canTransferWholeItems($0) && possible[index + 1][target - $0]
+                for amount in 0...min(target, ordered[index].food.total)
+                    where ordered[index].food.canTransferWholeItems(amount) {
+                    ways[index][target] = min(2, ways[index][target] + ways[index + 1][target - amount])
+                    if ways[index][target] == 2 { break }
                 }
             }
         }
-        guard possible[0][required] else { return nil }
+        guard ways[0][required] != 0 else { return .failure(.insufficientFood) }
+        guard ways[0][required] == 1 else { return .failure(.ambiguousFoodAllocation) }
         var remaining = required
         var updated = ordered
         var nextRNG = rng
         for index in ordered.indices where remaining > 0 {
-            guard let amount = (0...min(remaining, ordered[index].food.total)).reversed().first(where: {
-                ordered[index].food.canTransferWholeItems($0) && possible[index + 1][remaining - $0]
+            guard let amount = (0...min(remaining, ordered[index].food.total)).first(where: {
+                ordered[index].food.canTransferWholeItems($0) && ways[index + 1][remaining - $0] > 0
             }), updated[index].food.transferWholeItems(amount, using: &nextRNG) != nil else {
-                return nil
+                return .failure(.invalidStock)
             }
             remaining -= amount
         }
         rng = nextRNG
-        return updated
+        return .success(updated)
     }
 
-    /// Return all leftovers, or leave every stock untouched if a household no
-    /// longer can receive it. A collapsed household's property goes to the
-    /// queen (D-331/D-389); collapse should transfer it immediately via the
-    /// hook below rather than waiting for this fallback.
+    /// Cancel stock still reserved at home. Transported and legacy stock
+    /// cannot be returned without a known physical location and carrier.
     func returnRestaurantFood(restaurantID: ID) -> Result<Void, RestaurantStockError> {
         guard !world.gameOver else { return .failure(.gameOver) }
         guard world.failure == nil else { return .failure(.simulationFailed) }
@@ -195,6 +254,10 @@ extension GameEngine {
         }
         let staged = GameEngine(projecting: world)
         for contribution in stocks[stockIndex].contributions.sorted(by: { $0.houseID < $1.houseID }) {
+            // A reservation still at home can be released without a journey.
+            // Unknown old-save or transported stock needs an explicit Work
+            // arrival hook; never teleport it back.
+            guard contribution.phase == .reservedAtHome else { return .failure(.unavailable) }
             let delivered: Bool
             if let index = staged.world.houses.firstIndex(where: { $0.id == contribution.houseID }) {
                 delivered = staged.addFood(contribution.food, toHouse: index)

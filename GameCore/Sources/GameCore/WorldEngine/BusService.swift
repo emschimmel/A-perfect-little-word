@@ -32,10 +32,14 @@ extension World {
 
     func busServiceView() -> BusServiceView? {
         guard let service = busService else { return nil }
-        let stops = service.stops.map {
+        var stops = service.stops.map {
             BusStopView(buildingID: $0.buildingID, road: $0.road,
                         offsetX: $0.offsetX, offsetY: $0.offsetY)
         }
+        // Bus station is also a stop/destination.
+        let dx = service.station.x - service.stationRoad.x
+        let dy = service.station.y - service.stationRoad.y
+        stops.append(BusStopView(buildingID: 0, road: service.stationRoad, offsetX: dx, offsetY: dy, isStation: true))
         var position = service.station
         var route: [GridPoint] = []
         var steps: [Double] = []
@@ -71,6 +75,11 @@ extension GameEngine {
         occupied.formUnion([world.main.position] + world.houses.map(\.position) +
                            world.buildings.map(\.position) + world.gatherables.map(\.position))
         occupied.formUnion((world.meadows ?? []).map(\.position))
+        occupied.formUnion(world.squareCells)
+        occupied.formUnion(world.squareFootpaths ?? [])
+        if world.squareFootpaths != nil {
+            occupied.formUnion(StarterLayout.castleBuffer(around: world.main.position))
+        }
         occupied.formUnion(world.people.compactMap(\.position))
         for journey in world.people.compactMap(\.journey) { occupied.formUnion(journey.points) }
         occupied.formUnion(world.cats.map(\.position))
@@ -117,7 +126,15 @@ extension GameEngine {
             for (dx, dy) in [(0, -1), (1, 0), (0, 1), (-1, 0)] {
                 guard let station = busOffset(road, dx, dy),
                       let left = busOffset(station, -dy, dx),
-                      let right = busOffset(station, dy, -dx) else { continue }
+                      let right = busOffset(station, dy, -dx),
+                      let behind = busOffset(road, -dx, -dy),
+                      roads.contains(behind) else { continue }
+                let hasParallelLane = [-1, 1].contains { side in
+                    guard let parallel = busOffset(road, -dy * side, dx * side),
+                          let parallelBehind = busOffset(behind, -dy * side, dx * side) else { return false }
+                    return roads.contains(parallel) && roads.contains(parallelBehind)
+                }
+                guard hasParallelLane else { continue }
                 let footprint: Set<GridPoint> = [station, left, right]
                 guard footprint.isDisjoint(with: roads), footprint.isDisjoint(with: occupied) else { continue }
                 let overlapsScenery = footprint.contains {
@@ -139,25 +156,32 @@ extension GameEngine {
         -> (world: World, station: GridPoint, road: GridPoint)? {
         let ordered = StarterLayout.sorted(roads)
         let limit = occupied.count + roads.count + 3
-        let protected = StarterLayout.waterCells.union([world.main.position])
+        var protected = StarterLayout.waterCells.union([world.main.position])
             .union((world.meadows ?? []).map(\.position))
+        if let paths = world.squareFootpaths {
+            protected.formUnion(world.squareCells)
+            protected.formUnion(paths)
+            protected.formUnion(StarterLayout.castleBuffer(around: world.main.position).subtracting(roads))
+        }
         for origin in ordered {
             for (dx, dy) in [(0, -1), (1, 0), (0, 1), (-1, 0)] {
-                var extended = roads
-                for distance in 1...limit {
-                    guard let center = busOffset(origin, dx * distance, dy * distance),
-                          let left = busOffset(center, -dy, dx),
-                          let right = busOffset(center, dy, -dx) else { break }
-                    let added: Set<GridPoint> = [center, left, right]
-                    guard added.isDisjoint(with: protected) else { break }
-                    extended.formUnion(added)
-                    if let site = busStationCandidate(roads: extended, occupied: occupied) {
-                        let service = World.BusService(station: site.station,
-                                                       stationRoad: site.road, stops: [])
-                        guard let migrated = RoadWideningMigration.prepare(
-                            world, expandedRoads: extended,
-                            reserved: service.stationFootprint.union((world.meadows ?? []).map(\.position))) else { continue }
-                        return (migrated, site.station, site.road)
+                for side in [-1, 1] {
+                    var extended = roads
+                    for distance in 1...limit {
+                        guard let center = busOffset(origin, dx * distance, dy * distance),
+                              let parallel = busOffset(center, -dy * side, dx * side) else { break }
+                        let added: Set<GridPoint> = [center, parallel]
+                        guard added.isDisjoint(with: protected),
+                              !RoadWideningLayout.addsPavedBlock(roads: extended, added: added) else { break }
+                        extended.formUnion(added)
+                        if let site = busStationCandidate(roads: extended, occupied: occupied) {
+                            let service = World.BusService(station: site.station,
+                                                           stationRoad: site.road, stops: [])
+                            guard let migrated = RoadWideningMigration.prepare(
+                                world, expandedRoads: extended,
+                                reserved: service.stationFootprint.union((world.meadows ?? []).map(\.position))) else { continue }
+                            return (migrated, site.station, site.road)
+                        }
                     }
                 }
             }
@@ -268,9 +292,11 @@ extension GameEngine {
         service.stops.removeAll { !ids.contains($0.buildingID) && !activeIDs.contains($0.buildingID) }
         let existing = Set(service.stops.map(\.buildingID))
         let roads = Set(world.roads)
+        let reachable = BusRoute.reachableRoads(from: service.station,
+            roads: roads.union([service.station]), blocked: blockedCells)
         for (id, position) in targets.sorted(by: { $0.0 < $1.0 }) where !existing.contains(id) {
             var candidates: [World.BusService.Stop] = []
-            for road in world.roads where !world.squareCells.contains(road) {
+            for road in world.roads where reachable.contains(road) && !world.squareCells.contains(road) {
                 let sceneryX = Double(road.x) - Double(world.main.position.x)
                 let sceneryY = Double(road.y) - Double(world.main.position.y)
                 guard !((abs(sceneryX + 12) <= 3.7 && abs(sceneryY - 12) <= 2.4) ||
@@ -315,29 +341,10 @@ extension GameEngine {
         synchronizeBusStops()
         guard world.failure == nil, var service = world.busService else { return }
         if WorldCalendar.isFeastDay(day: world.day) {
-            // D-726: no bus runs on feast day.
-            service.phase = .parked
-            service.legs = []
-            service.legIndex = 0
-            service.edgeIndex = 0
-            service.edgeElapsed = 0
-            service.waitRemaining = 0
-            world.busService = service
-            for i in world.people.indices {
-                guard let trip = world.people[i].residentBusTrip else { continue }
-                let destination = trip.destination
-                world.people[i].residentBusTrip = nil
-                if world.people[i].position == nil {
-                    if let home = world.houses.first(where: { $0.id == world.people[i].homeID }) {
-                        world.people[i].position = home.position
-                    }
-                }
-                if let position = world.people[i].position, position != destination {
-                    if let path = route(position, destination) {
-                        world.people[i].journey = World.Journey(purpose: trip.purpose, points: path.points)
-                    }
-                }
-            }
+            // D-726: no bus runs on feast day. Preserve the active round and
+            // passengers rather than teleporting them or losing queued orders.
+            // TODO(design): should a round still in progress at midnight
+            // finish before the feast, or remain suspended until it ends?
             return
         }
         if service.phase == .parked {
@@ -395,6 +402,11 @@ extension GameEngine {
             }
             if service.edgeIndex == leg.points.count - 1 {
                 if leg.destinationBuildingID == nil {
+                    // Drop off visitors/passengers destined for station.
+                    let stationStop = World.BusService.Stop(buildingID: 0, road: service.stationRoad,
+                        offsetX: service.station.x - service.stationRoad.x,
+                        offsetY: service.station.y - service.stationRoad.y)
+                    visitorBusArrived(at: stationStop, laterStops: [])
                     service.phase = .parked
                     service.legs = []
                     service.legIndex = 0

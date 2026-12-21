@@ -1,3 +1,5 @@
+import Foundation
+
 /// A deliberately restricted subset of walk-around orders. Unsupported situations
 /// are rejected without changing the world; they are not D-530 alternatives.
 public enum VisitorOrderError: Error, Equatable, Sendable {
@@ -40,6 +42,7 @@ public struct VisitorOrderPlan: Equatable, Sendable {
     /// Unfinished craft reservations returned to the resident's household.
     public let returnedRawInput: Int
     public let returnedNails: Int
+    public var queuedUntilBusStop: Bool = false
 }
 
 extension GameEngine {
@@ -47,7 +50,11 @@ extension GameEngine {
     /// state change). Lets the conversation UI disable the control and explain
     /// why (`VisitorOrderError.reasonKey`, D-528).
     public func visitorSendResidentHomePreview(residentID: ID) -> Result<VisitorOrderPlan, VisitorOrderError> {
-        stagedVisitorHome(residentID: residentID).map { $0.plan }
+        if let person = world.people.first(where: { $0.id == residentID }),
+           person.residentBusTrip?.phase == .riding {
+            return queuedBusHomePlan(residentID: residentID)
+        }
+        return stagedVisitorHome(residentID: residentID).map { $0.plan }
     }
 
     /// Apply only after the conversation closes and time resumes (D-531).
@@ -61,6 +68,27 @@ extension GameEngine {
     /// physical arrival. Returns a typed error without mutation otherwise.
     @discardableResult
     public func visitorSendResidentHome(residentID: ID) -> Result<VisitorOrderPlan, VisitorOrderError> {
+        if let index = world.people.firstIndex(where: { $0.id == residentID }),
+           let trip = world.people[index].residentBusTrip {
+            if trip.phase == .riding {
+                switch queuedBusHomePlan(residentID: residentID) {
+                case .failure(let error): return .failure(error)
+                case .success(let plan):
+                    world.people[index].residentBusTrip?.pendingInstruction = .home
+                    world.people[index].residentBusTrip?.pendingSkipStopID = currentBusStopID()
+                    return .success(plan)
+                }
+            }
+            let staged = GameEngine(projecting: world)
+            staged.world.people[index].residentBusTrip = nil
+            let result = staged.visitorSendResidentHome(residentID: residentID)
+            guard case .success = result, staged.world.failure == nil else {
+                if case .failure = result { return result }
+                return .failure(.simulationFailed)
+            }
+            world = staged.world
+            return result
+        }
         switch stagedVisitorHome(residentID: residentID) {
         case .failure(let error): return .failure(error)
         case .success(let staged):
@@ -71,7 +99,31 @@ extension GameEngine {
                 world = original
                 return .failure(.scavengerRewardUnavailable)
             }
+
             return .success(staged.plan)
+        }
+    }
+
+    private func queuedBusHomePlan(residentID: ID) -> Result<VisitorOrderPlan, VisitorOrderError> {
+        guard !world.gameOver else { return .failure(.gameOver) }
+        guard world.failure == nil else { return .failure(.simulationFailed) }
+        guard let index = world.people.firstIndex(where: { $0.id == residentID }) else {
+            return .failure(.residentNotFound)
+        }
+        guard !world.people[index].isDead else { return .failure(.residentDead) }
+        guard let stop = nextResidentBusStop(), stop.minutes.isFinite,
+              stop.minutes >= 0, stop.minutes < Double(Balance.minutesPerDay - world.minute) else {
+            return .failure(.locationUnavailable)
+        }
+        let staged = GameEngine(projecting: world)
+        staged.world.people[index].position = stop.point
+        staged.world.people[index].residentBusTrip = nil
+        staged.world.people[index].journey = nil
+        staged.world.minute += Int(ceil(stop.minutes))
+        return staged.stagedVisitorHome(residentID: residentID).map {
+            var plan = $0.plan
+            plan.queuedUntilBusStop = true
+            return plan
         }
     }
 
@@ -415,8 +467,8 @@ extension GameEngine {
     func canReleaseVisitorMarketOffer(_ offer: World.MarketOffer, person: World.Person, home: World.House) -> Bool {
         let amount = offer.remaining
         guard amount > 0 else { return true }
-        func fits(_ current: Int) -> Bool {
-            current >= 0 && !current.addingReportingOverflow(amount).overflow
+        func fits(_ current: Int, adding quantity: Int? = nil) -> Bool {
+            current >= 0 && !current.addingReportingOverflow(quantity ?? amount).overflow
         }
         let atHome = (person.position == nil || person.position == home.position) &&
             (person.journey == nil ||
@@ -431,7 +483,11 @@ extension GameEngine {
                 if offer.tool != nil || offer.farmItem != nil { return true }
                 if let product = offer.product {
                     if product == .nails { return fits(home.nails) }
-                    return fits(home.goods) && fits(home.identifiedGoods?.first(where: { $0.product == product })?.quantity ?? 0)
+                    guard fits(home.goods), let stock = offer.craftedStock() else { return false }
+                    return stock.allSatisfy { item in
+                        fits(home.identifiedGoods?.first(where: { $0.key == item.key })?.quantity ?? 0,
+                             adding: item.quantity)
+                    }
                 }
                 return fits(home.bricks)
             }
@@ -445,7 +501,14 @@ extension GameEngine {
         case .luxury:
             if offer.tool != nil || offer.farmItem != nil { return true }
             if let product = offer.product {
-                return fits(person.carriedProducts?.first(where: { $0.product == product })?.quantity ?? 0)
+                guard CraftedProductSubtype.defaultSubtype(for: product) != nil else {
+                    return fits(person.carriedProducts?.first(where: { $0.product == product })?.quantity ?? 0)
+                }
+                guard let stock = offer.craftedStock() else { return false }
+                return stock.allSatisfy { item in
+                    fits(person.carriedProducts?.first(where: { $0.key == item.key })?.quantity ?? 0,
+                         adding: item.quantity)
+                }
             }
             return fits(person.carriedBricks)
         }

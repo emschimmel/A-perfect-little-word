@@ -128,6 +128,18 @@ extension GameEngine {
     }
 
     func provisionalWagePlan(for day: Int) -> GameEngine {
+        let planner = makeProvisionalWagePlanner(for: day)
+        planner.world.minute = 0
+        planner.assignJobs(forecast: true)
+        // Assignment can reserve resources on the copy; the wage forecast
+        // must use actual stock available before midnight, not those reserves.
+        planner.world.houses = world.houses
+        planner.world.queenFood = world.queenFood
+        planner.world.queenFoodInventory = world.queenFoodInventory
+        return planner
+    }
+
+    private func makeProvisionalWagePlanner(for day: Int) -> GameEngine {
         var estimate = world
         estimate.day = day
         estimate.minute = 1
@@ -142,15 +154,7 @@ extension GameEngine {
                 estimate.productStockYesterday = nil
             }
         }
-        let planner = GameEngine(world: estimate)
-        planner.world.minute = 0
-        planner.assignJobs(forecast: true)
-        // Assignment can reserve resources on the copy; the wage forecast
-        // must use actual stock available before midnight, not those reserves.
-        planner.world.houses = world.houses
-        planner.world.queenFood = world.queenFood
-        planner.world.queenFoodInventory = world.queenFoodInventory
-        return planner
+        return GameEngine(world: estimate)
     }
 
     func unpaidWagesForPlannedJobs() -> Set<ID> {
@@ -248,18 +252,61 @@ extension GameEngine {
             world.houses[i].occupiedSince = nil
             if world.houses[i].vacantSince == nil { world.houses[i].vacantSince = now }
             guard let since = world.houses[i].vacantSince, now - since >= Balance.houseVacancyMinutes else { continue }
-            let house = world.houses[i]
+            let staged = GameEngine(projecting: world)
+            guard staged.transferCollapsingHouseMarketProperty(id) else {
+                world.simulationError = "Cannot transfer market property from collapsing house \(id)."
+                return
+            }
+            // D-331: reserved restaurant food remains this household's
+            // property; transfer it in the same all-or-nothing transaction.
+            guard staged.transferCollapsingHouseRestaurantFood(id) else {
+                world.simulationError = staged.world.failure ??
+                    "Cannot transfer restaurant food from collapsing house \(id)."
+                return
+            }
+            let house = staged.world.houses[i]
             let wool = house.wool ?? 0
-            let queenWool = world.queenWool ?? 0
+            let queenWool = staged.world.queenWool ?? 0
             let (combinedWool, woolOverflow) = queenWool.addingReportingOverflow(wool)
             guard wool >= 0, queenWool >= 0, !woolOverflow else {
                 world.simulationError = "Cannot transfer wool from collapsing house \(house.id)."
                 return
             }
-            guard let food = houseFoodInventory(at: i), addFood(food) else {
+            guard let food = staged.houseFoodInventory(at: i), staged.addFood(food) else {
                 world.simulationError = "Cannot transfer food from collapsing house \(house.id)."
                 return
             }
+            let transfers = [
+                (staged.world.queenWood, house.wood), (staged.world.queenIron, house.iron),
+                (staged.world.queenStone, house.stone), (staged.world.queenGoods, house.goods),
+                (staged.world.queenNails, house.nails), (staged.world.queenBricks, house.bricks),
+                (staged.world.queenFences, (house.farmItems ?? []).filter { $0 == .fence }.count),
+                (staged.world.queenGrindingStones, (house.farmItems ?? []).filter { $0 == .grindingStone }.count),
+                (staged.world.queenEarned, house.budget), (staged.world.queenTools.count, house.tools.count)
+            ]
+            guard transfers.allSatisfy({ $0.0 >= 0 && $0.1 >= 0 && !$0.0.addingReportingOverflow($0.1).overflow }) else {
+                world.simulationError = "Cannot transfer property from collapsing house \(house.id)."
+                return
+            }
+            var identified = staged.world.queenIdentifiedGoods ?? []
+            for item in house.identifiedGoods ?? [] {
+                guard item.quantity > 0 else {
+                    world.simulationError = "Invalid crafted property from collapsing house \(house.id)."
+                    return
+                }
+                if let index = identified.firstIndex(where: { $0.key == item.key }) {
+                    let (quantity, overflow) = identified[index].quantity.addingReportingOverflow(item.quantity)
+                    guard identified[index].quantity >= 0, !overflow else {
+                        world.simulationError = "Cannot transfer crafted property from collapsing house \(house.id)."
+                        return
+                    }
+                    identified[index].quantity = quantity
+                } else {
+                    identified.append(item)
+                }
+            }
+            if !(house.identifiedGoods ?? []).isEmpty { staged.world.queenIdentifiedGoods = identified }
+            world = staged.world
             world.houses.remove(at: i)
             for c in world.cats.indices where world.cats[c].homeID == house.id {
                 world.cats[c].position = house.position
@@ -269,9 +316,6 @@ extension GameEngine {
             world.queenStone += house.stone
             world.queenGoods += house.goods
             world.queenWool = combinedWool
-            for item in house.identifiedGoods ?? [] {
-                adjustProducts(&world.queenIdentifiedGoods, product: item.product, amount: item.quantity)
-            }
             world.queenNails += house.nails
             world.queenBricks += house.bricks
             world.queenFences += (house.farmItems ?? []).filter { $0 == .fence }.count

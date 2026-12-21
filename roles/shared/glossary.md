@@ -41,7 +41,7 @@ missing, add it here first, then use it everywhere.
 
 | Term | Meaning |
 |------|---------|
-| **Skill** | One of the 11 abilities (wood/iron/stone working, building efficiency, wood/iron/stone gathering, hunting, farming, trading, teaching). Categories: crafting (wood/iron/stone working), gathering (wood/iron/stone gathering), food (hunting, farming), support (teaching, trading, building efficiency) (D-350). "Farming" is a skill learned at school, not a resource (D-344). |
+| **Skill** | One of 12 resident abilities: wood/iron/stone working, building efficiency, wood/iron/stone gathering, hunting, farming, trading, teaching and cooking. D-733 adds cooking to the original 11 (D-350). "Farming" is a skill learned at school, not a resource (D-344). |
 | **Skill level** | Integer level for one skill; hard maximum 40 (D-73). Written `Wood 10`. |
 | **Adulthood threshold** | Level 10 in any one skill makes a child an adult; adults can work with skill level 1 (D-77/D-343). |
 | **Activity** | What a worker does during one day: gathering, crafting, building, studying, teaching, trading, hunting, farming (working at a farm), eating, idle. |
@@ -74,7 +74,8 @@ missing, add it here first, then use it everywhere.
 - Dates: `Day <n>`; never a real calendar date in game text.
 - Skill categories: crafting (wood, iron, stone working), gathering (wood, iron,
   stone gathering), food (hunting, farming), support (building efficiency,
-  trading, teaching) (D-350).
+  trading, teaching) (D-350). Cooking was added separately in D-733; no
+  category assignment is specified there.
 - Money and resource amounts are integers; never show negative values.
 - Percentages only in the UI, never stored in the database.
 - Code identifiers in English; UI labels may be short ("Build", "Wood") but must

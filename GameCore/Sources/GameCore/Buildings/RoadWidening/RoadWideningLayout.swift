@@ -3,6 +3,31 @@ import Foundation
 /// Deterministic two-cell road footprint. Saved roads remain part of the
 /// footprint; each of their horizontal/vertical segments gets a parallel lane.
 enum RoadWideningLayout {
+    static func addsPavedBlock(roads: Set<GridPoint>, added: Set<GridPoint>) -> Bool {
+        let all = roads.union(added)
+        for point in added.subtracting(roads) {
+            for dx in -2...0 {
+                for dy in -2...0 {
+                    let (originX, ox) = point.x.addingReportingOverflow(dx)
+                    let (originY, oy) = point.y.addingReportingOverflow(dy)
+                    guard !ox, !oy else { continue }
+                    var full = true
+                    for x in 0...2 {
+                        for y in 0...2 {
+                            let (px, pxOverflow) = originX.addingReportingOverflow(x)
+                            let (py, pyOverflow) = originY.addingReportingOverflow(y)
+                            if pxOverflow || pyOverflow || !all.contains(GridPoint(x: px, y: py)) {
+                                full = false
+                            }
+                        }
+                    }
+                    if full { return true }
+                }
+            }
+        }
+        return false
+    }
+
     static func widened(roads: Set<GridPoint>, water: Set<GridPoint>,
                         castle: GridPoint) -> Set<GridPoint>? {
         let protected = water.union([castle])

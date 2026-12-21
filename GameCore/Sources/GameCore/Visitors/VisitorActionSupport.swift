@@ -5,19 +5,24 @@ enum VisitorCommonPreconditionError: Error {
 
     var gatheringError: VisitorGatheringError {
         switch self {
-        case .gameOver: return .gameOver
-        case .simulationFailed: return .simulationFailed
-        case .inventoryUnavailable: return .inventoryUnavailable
+        case .gameOver: .gameOver
+        case .simulationFailed: .simulationFailed
+        case .inventoryUnavailable: .inventoryUnavailable
         }
     }
 
     var craftingError: VisitorCraftingError {
         switch self {
-        case .gameOver: return .gameOver
-        case .simulationFailed: return .simulationFailed
-        case .inventoryUnavailable: return .inventoryUnavailable
+        case .gameOver: .gameOver
+        case .simulationFailed: .simulationFailed
+        case .inventoryUnavailable: .inventoryUnavailable
         }
     }
+}
+
+func requireActiveGameAndInventory(_ world: World) -> Result<[VisitorItem], VisitorCommonPreconditionError> {
+    if let issue = validateActiveGameAndInventory(world) { return .failure(issue) }
+    return .success(world.visitorInventory!)
 }
 
 func validateActiveGameAndInventory(_ world: World) -> VisitorCommonPreconditionError? {
@@ -25,11 +30,6 @@ func validateActiveGameAndInventory(_ world: World) -> VisitorCommonPrecondition
     if world.failure != nil { return .simulationFailed }
     if world.visitorInventory == nil { return .inventoryUnavailable }
     return nil
-}
-
-func requireActiveGameAndInventory(_ world: World) -> Result<[VisitorItem], VisitorCommonPreconditionError> {
-    if let issue = validateActiveGameAndInventory(world) { return .failure(issue) }
-    return .success(world.visitorInventory!)
 }
 
 func validateInventoryIDs(_ inventory: [VisitorItem], nextID: ID) -> Bool {
@@ -68,6 +68,22 @@ func validateUniqueExistingID<T>(_ id: ID, in elements: [T], label: (T) -> ID) -
     return .success(matches[0])
 }
 
+func collectExistingWorldIDs(_ world: World) -> [ID] {
+    var ids = [world.main.id]
+    ids += world.people.map(\.id) + world.houses.map(\.id) + world.buildings.map(\.id)
+    ids += world.gatherables.map(\.id) + world.cats.map(\.id) + world.mice.map(\.id)
+    ids += world.coops.flatMap { $0.animals.map(\.id) + $0.eggs.map(\.id) }
+    ids += world.people.flatMap { ($0.carriedVisitorGifts ?? []).map(\.id) }
+    ids += world.events.map(\.id) + world.newEvents.map(\.id)
+    ids += [world.firstMarketProject?.building.id, world.constructionProject?.building.id,
+            world.deferredConstructionProject?.building.id].compactMap { $0 }
+    if let huntDay = world.scavengerHuntState {
+        ids += huntDay.quests.map(\.id) + huntDay.searchItems.map(\.id)
+    }
+    ids += (world.scavengerHuntPendingRewards ?? []).flatMap { $0.items.map(\.id) }
+    return ids
+}
+
 func sharedVisitorWorldIDs(_ world: World) -> [ID] {
     var ids = [world.main.id]
     ids += world.people.map(\.id) + world.houses.map(\.id) + world.buildings.map(\.id)
@@ -75,17 +91,6 @@ func sharedVisitorWorldIDs(_ world: World) -> [ID] {
     ids += world.coops.flatMap { $0.animals.map(\.id) + $0.eggs.map(\.id) }
     ids += world.people.flatMap { ($0.carriedVisitorGifts ?? []).map(\.id) }
     ids += world.events.map(\.id) + world.newEvents.map(\.id)
-    return ids
-}
-
-func collectExistingWorldIDs(_ world: World) -> [ID] {
-    var ids = sharedVisitorWorldIDs(world)
-    ids += [world.firstMarketProject?.building.id, world.constructionProject?.building.id,
-            world.deferredConstructionProject?.building.id].compactMap { $0 }
-    if let huntDay = world.scavengerHuntState {
-        ids += huntDay.quests.map(\.id) + huntDay.searchItems.map(\.id)
-    }
-    ids += (world.scavengerHuntPendingRewards ?? []).flatMap { $0.items.map(\.id) }
     return ids
 }
 

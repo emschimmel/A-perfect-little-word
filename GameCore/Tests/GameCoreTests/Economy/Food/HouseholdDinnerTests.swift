@@ -9,7 +9,10 @@ import Testing
         world.minute = Balance.dinnerMinute - 1
         world.buildings = []
         world.gatherables = []
-        for i in world.houses.indices { world.houses[i].food = 100 }
+        for i in world.houses.indices {
+            world.houses[i].food = 100
+            world.houses[i].foodInventory = FoodInventory(amounts: [.init(kind: .bread, quantity: 100)])
+        }
         return GameEngine(world: world)
     }
 

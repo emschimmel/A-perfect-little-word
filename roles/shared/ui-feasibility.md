@@ -14,6 +14,52 @@ games, exact mid-day save and restoration, or save management. These now belong
 to the app/controller and persistence interfaces; see the build plan for
 current verification status.
 
+## Contract v62 (square and access paths)
+
+New villages expose the square and pedestrian paths separately from vehicle
+roads, and identify the castle-clearance cells reserved from decorations.
+SceneKit renders the square and narrow paths without turning them into asphalt.
+Older snapshots decode with no paths or clearance; square growth is unfinished.
+The existing restaurant-dinner projection is also consumed by terrace
+presentation. Restaurant service and actual attendance are not yet verified.
+
+## Contract v60 (resident bus passengers)
+
+The bus snapshot lists resident passenger IDs, and onboard residents are not
+drawn outdoors or inside a building. SceneKit shows a limited number of seated
+figures through the windows. Older snapshots have no passenger list.
+
+## Contract v59 (cooking school skill)
+
+The App must handle `Skill.cooking` in exhaustive skill-symbol and school
+classroom presentation switches, and localize `cooking` for every supported
+language. Existing skill and school displays can then show its level and XP.
+App integration and running-app verification remain open.
+
+## Contract v58 (visitor bus action)
+
+The saved visitor action supports waiting, riding and arrival. Walk Around
+exposes stop selection, the route, waiting and restored travel; running-app
+verification remains open. Resident travel is partially connected separately
+and still needs end-to-end verification.
+
+## Contract v57 (bus presentation)
+
+The snapshot provides a saved station, stops and bus route/timing for the map.
+Passenger use and Walk Around interaction were added in later contract
+versions; running-app visual verification remains open.
+
+## Contract v56 (crafted subcategories)
+
+The workbench, house chest, backpack, market and gift controls can display
+specific crafted items while retaining their existing economy categories.
+Running-app verification remains open.
+
+## Contract v55 (meadows)
+
+The snapshot exposes decorative meadows and horses. Running-app verification
+remains open.
+
 ## Contract v54 (fruit trees)
 
 Gatherable trees expose their persistent kind and bearing state; the map can

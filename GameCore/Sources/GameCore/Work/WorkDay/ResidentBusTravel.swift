@@ -16,10 +16,61 @@ extension World {
         var pendingSkipStopID: ID? = nil
         var boardingDay: Int
         var boardingMinute: Double
+
+        init(originStopID: ID, destinationStopID: ID, destination: GridPoint,
+             phase: Phase, purpose: World.Journey.Purpose = .workplace,
+             pendingInstruction: PendingInstruction? = nil, pendingSkipStopID: ID? = nil,
+             boardingDay: Int, boardingMinute: Double) {
+            self.originStopID = originStopID
+            self.destinationStopID = destinationStopID
+            self.destination = destination
+            self.phase = phase
+            self.purpose = purpose
+            self.pendingInstruction = pendingInstruction
+            self.pendingSkipStopID = pendingSkipStopID
+            self.boardingDay = boardingDay
+            self.boardingMinute = boardingMinute
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case originStopID, destinationStopID, destination, phase, purpose
+            case pendingInstruction, pendingSkipStopID, boardingDay, boardingMinute
+        }
+
+        init(from decoder: Decoder) throws {
+            let values = try decoder.container(keyedBy: CodingKeys.self)
+            originStopID = try values.decode(ID.self, forKey: .originStopID)
+            destinationStopID = try values.decode(ID.self, forKey: .destinationStopID)
+            destination = try values.decode(GridPoint.self, forKey: .destination)
+            phase = try values.decode(Phase.self, forKey: .phase)
+            purpose = try values.decodeIfPresent(World.Journey.Purpose.self, forKey: .purpose) ?? .workplace
+            pendingInstruction = try values.decodeIfPresent(PendingInstruction.self, forKey: .pendingInstruction)
+            pendingSkipStopID = try values.decodeIfPresent(ID.self, forKey: .pendingSkipStopID)
+            boardingDay = try values.decode(Int.self, forKey: .boardingDay)
+            boardingMinute = try values.decode(Double.self, forKey: .boardingMinute)
+        }
     }
 }
 
 extension GameEngine {
+    /// Duration from the requested future departure, not from the current
+    /// clock. When walking exists, the bus must be strictly faster (D-728).
+    func residentTravelMinutes(from start: GridPoint, to destination: GridPoint,
+                               startingAfter delay: Double = 0) -> Double? {
+        let walking = route(start, destination)
+        return residentBusPlan(from: start, to: destination, startingAfter: delay)?
+            .totalMinutes ?? walking?.minutes
+    }
+
+    /// An already-passed clock time cannot be forecast using today's bus
+    /// state (e.g. a next-day wage projection). Keep the walking-only result.
+    func residentTravelMinutes(from start: GridPoint, to destination: GridPoint,
+                               departingAt minute: Int) -> Double? {
+        guard minute >= world.minute else { return route(start, destination)?.minutes }
+        return residentTravelMinutes(from: start, to: destination,
+                                     startingAfter: Double(minute - world.minute))
+    }
+
     struct ResidentBusPlan {
         let originStopID: ID
         let destinationStopID: ID
@@ -35,30 +86,28 @@ extension GameEngine {
         let laterStops: Set<ID>
     }
 
-    /// Find a complete bus trip strictly faster than walking. Forecasting only
-    /// reads the saved active round; subsequent rounds use the same route
-    /// planner and hourly departure rule as the service.
-    func residentBusPlan(from start: GridPoint, to destination: GridPoint,
-                         startingAfter delay: Double = 0) -> ResidentBusPlan? {
-        guard delay.isFinite, delay >= 0, let service = world.busService,
-              !WorldCalendar.isFeastDay(day: world.day),
-              let walking = route(start, destination), walking.minutes > 0 else { return nil }
-        let live = Set(world.houses.map(\.id) +
-            world.buildings.filter { $0.type == .school }.map(\.id))
-        let stops = service.stops.filter { live.contains($0.buildingID) }
-        guard stops.count >= 3 else { return nil }
-        let stopByID = Dictionary(uniqueKeysWithValues: stops.map { ($0.buildingID, $0) })
-        let horizon = delay + walking.minutes
-        var visits: [(id: ID, arrival: Double, departure: Double)] = []
+    private struct ResidentBusVisit {
+        let id: ID
+        let arrival: Double
+        let departure: Double
+    }
+
+    /// Simulate only the remaining current-day service, never an unbounded
+    /// number of future rounds or a speculative next-day/feast schedule.
+    private func residentBusVisits(service: World.BusService,
+                                   stops: [World.BusService.Stop],
+                                   horizon: Double) -> [ResidentBusVisit]? {
+        var visits: [ResidentBusVisit] = []
         var elapsed = 0.0
         if service.phase != .parked {
             guard service.legs.indices.contains(service.legIndex) else { return nil }
             if service.phase == .waiting,
                let id = service.legs[service.legIndex].destinationBuildingID {
-                visits.append((id, 0, service.waitRemaining))
+                visits.append(.init(id: id, arrival: 0, departure: service.waitRemaining))
                 elapsed = service.waitRemaining
             }
             for index in service.legIndex..<service.legs.count {
+                if elapsed >= horizon { break }
                 let leg = service.legs[index]
                 if index == service.legIndex {
                     if service.phase == .waiting { continue }
@@ -72,36 +121,54 @@ extension GameEngine {
                 }
                 if let id = leg.destinationBuildingID {
                     let end = elapsed + Double(Balance.busStopWaitMinutes)
-                    visits.append((id, elapsed, end))
+                    visits.append(.init(id: id, arrival: elapsed, departure: end))
                     elapsed = end
                 }
             }
         }
-        let roads = Set(world.roads).union([service.station])
-        guard let nextRound = try? BusRoute.plan(
+        let nextRound = try? BusRoute.plan(
             station: service.station,
             stops: stops.map { .init(buildingID: $0.buildingID, road: $0.road) },
-            roads: roads, blocked: blockedCells
-        ) else { return nil }
-        while elapsed < horizon {
+            roads: Set(world.roads).union([service.station]), blocked: blockedCells
+        )
+        while elapsed < horizon, let nextRound {
             elapsed = ceil(elapsed)
             let absolute = Double(world.minute) + elapsed
-            var departure = ceil(absolute / 60) * 60
-            let maxDeparture = Double(world.minute) + 60
-            if departure - Double(world.minute) > 60 { departure = max(absolute, maxDeparture) }
-            elapsed += max(0, departure - absolute)
+            elapsed += max(0, ceil(absolute / 60) * 60 - absolute)
             guard elapsed < horizon else { break }
             let before = elapsed
             for leg in nextRound {
+                if elapsed >= horizon { break }
                 elapsed += leg.travelMinutes
                 if let id = leg.destinationBuildingID {
                     let end = elapsed + Double(Balance.busStopWaitMinutes)
-                    visits.append((id, elapsed, end))
+                    visits.append(.init(id: id, arrival: elapsed, departure: end))
                     elapsed = end
                 }
             }
             guard elapsed > before else { break }
         }
+        return visits
+    }
+
+    /// Find a complete bus trip, strictly faster than walking when a walking
+    /// route exists. Forecasting is confined to the current day; subsequent
+    /// rounds use the service's route planner and hourly departure rule.
+    func residentBusPlan(from start: GridPoint, to destination: GridPoint,
+                         startingAfter delay: Double = 0) -> ResidentBusPlan? {
+        guard delay.isFinite, delay >= 0, let service = world.busService,
+              !WorldCalendar.isFeastDay(day: world.day),
+              Double(world.minute) + delay < Double(Balance.minutesPerDay) else { return nil }
+        let walking = route(start, destination)
+        if let walking, walking.minutes <= Double(Balance.busStopWaitMinutes) { return nil }
+        let live = Set(world.houses.map(\.id) +
+            world.buildings.filter { $0.type == .school }.map(\.id))
+        let stops = service.stops.filter { live.contains($0.buildingID) }
+        guard stops.count >= 3 else { return nil }
+        let stopByID = Dictionary(uniqueKeysWithValues: stops.map { ($0.buildingID, $0) })
+        let dayHorizon = Double(Balance.minutesPerDay) - Double(world.minute)
+        let horizon = min(dayHorizon, walking.map { delay + $0.minutes } ?? dayHorizon)
+        guard let visits = residentBusVisits(service: service, stops: stops, horizon: horizon) else { return nil }
 
         var best: ResidentBusPlan?
         for (originIndex, origin) in visits.enumerated() {
@@ -110,16 +177,79 @@ extension GameEngine {
             guard ready <= origin.departure else { continue }
             let boarding = max(origin.arrival, ready)
             guard boarding < horizon, originIndex + 2 < visits.count else { continue }
+            var seen: Set<ID> = []
+            if stopByID[visits[originIndex + 1].id] != nil {
+                seen.insert(visits[originIndex + 1].id)
+            }
             for destinationIndex in (originIndex + 2)..<visits.count {
                 let visit = visits[destinationIndex]
-                guard visit.arrival >= boarding, let endStop = stopByID[visit.id],
+                guard stopByID[visit.id] != nil, seen.insert(visit.id).inserted else { continue }
+                guard visit.id != origin.id, visit.arrival >= boarding, let endStop = stopByID[visit.id],
                       let lastWalk = route(endStop.road, destination) else { continue }
+                // Riders alight at the first visit to the destination. Do not
+                // forecast a later visit to disguise an earlier one-stop ride.
+                // Do not forecast a later day's service from today's stop list:
+                // a feast or changes to the route can invalidate that round.
+                guard Double(world.minute) + visit.arrival + lastWalk.minutes <
+                    Double(Balance.minutesPerDay) else { continue }
                 let total = visit.arrival + lastWalk.minutes - delay
-                guard total < walking.minutes else { continue }
+                if let walking, total >= walking.minutes { continue }
                 if let current = best, total >= current.totalMinutes { continue }
                 best = .init(originStopID: origin.id, destinationStopID: visit.id,
                              approach: approach, totalMinutes: total,
                              boardingDeadline: origin.departure)
+            }
+        }
+        return best
+    }
+
+    /// Latest whole-minute departure that reaches a known deadline. Walking
+    /// remains a safe baseline; the bus is considered at the actual departure
+    /// time, not at the earlier assignment time.
+    func residentLatestDeparture(from start: GridPoint, to destination: GridPoint,
+                                 earliest: Int, by deadline: Int,
+                                 notAfter latest: Int? = nil) -> Int? {
+        let upper = min(latest ?? deadline, deadline)
+        guard earliest <= upper else { return nil }
+        let earliestDeparture = world.minute <= deadline ? max(earliest, world.minute) : earliest
+        let walking = route(start, destination)
+        var best: Int?
+        if let walking, walking.minutes.isFinite, walking.minutes >= 0,
+           walking.minutes <= Double(deadline - earliestDeparture) {
+            let departure = min(upper, deadline - Int(ceil(walking.minutes)))
+            if departure >= earliestDeparture { best = departure }
+        }
+        if best == upper { return best }
+        guard world.minute <= deadline, deadline < Balance.minutesPerDay,
+              !WorldCalendar.isFeastDay(day: world.day),
+              let service = world.busService else { return best }
+        let live = Set(world.houses.map(\.id) +
+            world.buildings.filter { $0.type == .school }.map(\.id))
+        let stops = service.stops.filter { live.contains($0.buildingID) }
+        guard stops.count >= 3 else { return best }
+        let stopByID = Dictionary(uniqueKeysWithValues: stops.map { ($0.buildingID, $0) })
+        guard let visits = residentBusVisits(service: service, stops: stops,
+                    horizon: Double(deadline - world.minute)) else { return best }
+        for (originIndex, origin) in visits.enumerated() where originIndex + 2 < visits.count {
+            guard let stop = stopByID[origin.id], let approach = route(start, stop.road) else { continue }
+            let lastDeparture = min(Double(upper),
+                floor(origin.departure - approach.minutes) + Double(world.minute))
+            guard lastDeparture.isFinite, lastDeparture >= Double(max(earliest, world.minute)),
+                  lastDeparture <= Double(deadline) else { continue }
+            let departure = Int(lastDeparture)
+            var seen: Set<ID> = []
+            if stopByID[visits[originIndex + 1].id] != nil {
+                seen.insert(visits[originIndex + 1].id)
+            }
+            for destinationIndex in (originIndex + 2)..<visits.count {
+                let visit = visits[destinationIndex]
+                guard seen.insert(visit.id).inserted, visit.id != origin.id, let endStop = stopByID[visit.id],
+                      let lastWalk = route(endStop.road, destination),
+                      Double(world.minute) + visit.arrival + lastWalk.minutes <= Double(deadline)
+                else { continue }
+                let total = Double(world.minute) + visit.arrival + lastWalk.minutes - Double(departure)
+                if let walking, total >= walking.minutes { continue }
+                if best == nil || departure > best! { best = departure }
             }
         }
         return best
@@ -130,17 +260,23 @@ extension GameEngine {
     func advanceResidentBusTravel(_ i: Int) -> Double? {
         guard var trip = world.people[i].residentBusTrip else { return 1 }
         if trip.phase == .walking { return 1 }
+        var boardingOffset: Double?
         let live = Set(world.houses.map(\.id) +
             world.buildings.filter { $0.type == .school }.map(\.id))
         if trip.phase != .riding &&
             (!live.contains(trip.originStopID) || !live.contains(trip.destinationStopID)) {
-            guard resumeResidentBusJourneyOnFoot(i, destination: trip.destination) else { return nil }
-            return 1
+            if resumeResidentBusJourneyOnFoot(i, destination: trip.destination) { return 1 }
+            if trip.phase == .waiting {
+                replanMissedResidentBus(i)
+                return nil
+            }
+            // Finish the physical approach before replanning; never jump off
+            // an edge merely because a stop disappeared.
         }
         if trip.phase == .approaching {
             guard !delayedBySlip(world.people[i]) else { return nil }
             guard var journey = world.people[i].journey,
-                  journey.purpose == .workplace, journey.next > 0,
+                  journey.purpose == trip.purpose, journey.next > 0,
                   journey.next <= journey.points.count else {
                 world.simulationError = "Invalid resident bus approach journey."
                 return nil
@@ -170,30 +306,44 @@ extension GameEngine {
             world.people[i].journey = nil
             trip.phase = .waiting
             world.people[i].residentBusTrip = trip
+            // D-730/D-732/D-738: an approaching passenger must not board
+            // a removed stop retained solely for the current bus round.
+            if !live.contains(trip.originStopID) || !live.contains(trip.destinationStopID) {
+                if resumeResidentBusJourneyOnFoot(i, destination: trip.destination) { return budget }
+                replanMissedResidentBus(i)
+                return nil
+            }
             let arrival = 1 - budget
-            if residentBusStopWindows.contains(where: {
-                $0.stop.buildingID == trip.originStopID &&
+            if let window = residentBusStopWindows.first(where: {
+                isPlannedResidentBoardingWindow($0, trip: trip) &&
                     max(arrival, $0.start) <= $0.end
             }) {
                 trip.phase = .riding
                 world.people[i].residentBusTrip = trip
+                boardingOffset = max(arrival, window.start)
             } else if missedResidentBus(trip) {
-                guard resumeResidentBusJourneyOnFoot(i, destination: trip.destination) else { return nil }
-                return budget
+                if resumeResidentBusJourneyOnFoot(i, destination: trip.destination) { return budget }
+                replanMissedResidentBus(i)
+                return nil
+            } else {
+                return nil
             }
-            return nil
         }
         if trip.phase == .waiting {
-            if residentBusStopWindows.contains(where: { $0.stop.buildingID == trip.originStopID }) {
+            if let window = residentBusStopWindows.first(where: { isPlannedResidentBoardingWindow($0, trip: trip) }) {
                 trip.phase = .riding
                 world.people[i].residentBusTrip = trip
+                boardingOffset = window.start
             } else if missedResidentBus(trip) {
-                guard resumeResidentBusJourneyOnFoot(i, destination: trip.destination) else { return nil }
-                return 0
+                if resumeResidentBusJourneyOnFoot(i, destination: trip.destination) { return 0 }
+                replanMissedResidentBus(i)
+                return nil
+            } else {
+                return nil
             }
-            return nil
         }
         guard let stop = residentBusStopWindows.first(where: {
+            if let boardingOffset, $0.start < boardingOffset { return false }
             if trip.pendingInstruction != nil && $0.stop.buildingID != trip.pendingSkipStopID {
                 return true
             }
@@ -232,8 +382,19 @@ extension GameEngine {
                 return nil
             }
             emit(.busInstructionFailed, severity: .normal, person: world.people[i])
+            trip.pendingInstruction = nil
+            trip.pendingSkipStopID = nil
+            world.people[i].residentBusTrip = trip
         }
-        guard resumeResidentBusJourneyOnFoot(i, destination: trip.destination) else { return nil }
+        guard resumeResidentBusJourneyOnFoot(i, destination: trip.destination) else {
+            // The passenger has physically alighted. Keep the destination and
+            // retry planning from this stop if walking is impossible.
+            trip.originStopID = stop.stop.buildingID
+            trip.phase = .waiting
+            world.people[i].journey = nil
+            world.people[i].residentBusTrip = trip
+            return nil
+        }
         world.people[i].residentBusTrip?.pendingInstruction = nil
         world.people[i].residentBusTrip?.pendingSkipStopID = nil
         return max(0, 1 - stop.start)
@@ -248,6 +409,43 @@ extension GameEngine {
     private func missedResidentBus(_ trip: World.ResidentBusTrip) -> Bool {
         world.day > trip.boardingDay ||
             (world.day == trip.boardingDay && Double(world.minute) >= trip.boardingMinute)
+    }
+
+    /// Retry after a missed round. A plan may not fit in the remaining day;
+    /// retaining the waiting trip lets the next minute/day try again.
+    // TODO(design): decide how to resolve a wait if no future round or route
+    // ever becomes available; do not discard the passenger or their property.
+    private func replanMissedResidentBus(_ i: Int) {
+        guard !WorldCalendar.isFeastDay(day: world.day),
+              var trip = world.people[i].residentBusTrip,
+              trip.phase == .waiting, let position = world.people[i].position,
+              let plan = residentBusPlan(from: position, to: trip.destination) else { return }
+        let deadline = Double(world.minute) + plan.boardingDeadline
+        trip.originStopID = plan.originStopID
+        trip.destinationStopID = plan.destinationStopID
+        trip.boardingDay = world.day + Int(deadline / Double(Balance.minutesPerDay))
+        trip.boardingMinute = deadline.truncatingRemainder(dividingBy: Double(Balance.minutesPerDay))
+        if plan.approach.points.count <= 1 {
+            trip.phase = .waiting
+            world.people[i].journey = nil
+        } else {
+            trip.phase = .approaching
+            world.people[i].journey = .init(purpose: trip.purpose, points: plan.approach.points)
+        }
+        world.people[i].residentBusTrip = trip
+    }
+
+    private func isPlannedResidentBoardingWindow(_ window: ResidentBusStopWindow,
+                                                  trip: World.ResidentBusTrip) -> Bool {
+        guard window.stop.buildingID == trip.originStopID else { return false }
+        let dayOffset = Double(trip.boardingDay) - Double(world.day)
+        let deadline = dayOffset * Double(Balance.minutesPerDay) + trip.boardingMinute
+        let minuteStart = Double(world.minute) - 1
+        // A stop can be visited in an earlier round before the selected one.
+        // Boarding then could turn a planned multi-stop ride into a one-stop
+        // ride, contrary to D-728.
+        return minuteStart + window.end > deadline - Double(Balance.busStopWaitMinutes) &&
+            minuteStart + window.start <= deadline
     }
 
     func nextResidentBusStop() -> (point: GridPoint, minutes: Double)? {
@@ -297,7 +495,6 @@ extension GameEngine {
             return journey.points[journey.next]
         }
         guard let path = route(next ?? position, destination) else {
-            world.simulationError = "Bus passenger cannot continue to the destination on foot."
             return false
         }
         var points = path.points

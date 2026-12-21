@@ -1,8 +1,67 @@
 # Engine ↔ UI Data Contract
 
-**Version 54 — active.** Owner: simulation developer. Consumers: front-end
+**Version 62 — active.** Owner: simulation developer. Consumers: front-end
 and persistence. Changes are announced, never made silently; update this file
 and bump the version first.
+
+**v62 change (D-740/D-742/D-743):** `squareFootpaths` lists reserved
+pedestrian access cells, and `castleClearance` lists cells reserved around the
+castle excluding its approach road, both in y/x order. New village squares and paths are
+separate from vehicle roads; older snapshots may still contain square cells
+in `roads` and decode with no footpaths or clearance cells. This describes the starter layout
+only; square growth and relocation remain unfinished.
+
+The current snapshot also exposes the existing partial restaurant projection:
+`BuildingType.restaurant`, `WorkerActivity.restaurant`, and
+`restaurantDinners` with `restaurantID`, `houseID`, `personIDs` and `terrace`.
+An absent `restaurantDinners` decodes as an empty list. These fields do not
+establish that restaurant travel, attendance, food transport or service is
+complete. Saved restaurant food contributions are included once in the
+village food total; their reservation and service flow remain unconnected.
+
+**v60 change (D-728/D-738, in progress):** `BusServiceView.passengerIDs`
+lists living resident IDs currently aboard, sorted by ID. An aboard worker has
+no map position or `insideBuildingID`; the bus carries their visible figure.
+Older snapshots may omit passenger IDs. Resident bus interruption and complete
+travel integration are still in progress.
+
+**v59 change (D-733/D-735):**
+`Skill.cooking` adds Cooking to the v1 resident skills, overriding D-266's
+eleven-skill limit. It uses existing school assignment, lesson XP, pencil and
+level-cap rules. Older saved worlds and snapshots need no added skill entry:
+the existing missing-skill handling applies. The visitor's six skills and the
+immigrant starting-skill draw are unchanged. A school instruction can introduce
+Cooking; automatic child assignment also considers unknown Cooking at level zero
+under the existing D-427 study ordering and strictness rules. This contract
+change did not decide restaurant behavior or home-cooking XP; the latter was
+subsequently decided in D-736.
+
+**v58 change (D-727/D-730–D-732, partial):** `VisitorAction.bus` records a
+visitor's origin, destination, outdoor position and waiting, riding, arrival
+or removed-stop phase. It is persisted with the world. Walk Around exposes
+the route and visitor action; autonomous resident bus journeys remain open.
+
+**v57 change (D-721, bus proposal; D-725/D-726, bus; D-729, partial):**
+`WorldSnapshot.busService` projects the saved station, individual house and
+school stops and the bus's current route, progress and stop wait. The field is
+explicitly present but may be null if the service is unavailable; snapshots
+before v57 decode a missing field as nil. Passenger journeys and Walk Around
+boarding were outside this initial slice; see v58/v60 and the build plan for
+later work. Existing saves receive a station and stops in
+GameCore; App makes a backup before persisting the migrated world.
+
+**v56 change (D-687/D-699–D-706/D-708–D-711):** `CraftedProductSubtype`
+identifies chairs, tables, cupboards, beds, planks, fireplaces, countertops,
+fountains, buckets and bathtubs. `VisitorItem.craftedSubtype` and
+`VisitorHouseStock.craftedAmounts` expose their identities and counts; absent
+fields decode as unknown in older snapshots. The engine migrates saved,
+category-identified stock deterministically without changing categories or
+consuming gameplay randomness. Unidentified legacy goods remain unidentified.
+The visitor workbench, chest, market and phone gift requests use these identities;
+ordinary economy categories and their effects remain unchanged.
+
+**v55 change (D-719/D-720, meadows):** `WorldSnapshot.meadows` exposes cosmetic meadows
+and their horses; pre-v55 snapshots decode the absent field as an empty list.
 
 **v54 change (D-687–D-692/D-707/D-712, partial):** `GatherableView.treeKind`
 and `bearsFruit` expose the saved fruit-tree attributes; both are optional for
@@ -684,7 +743,7 @@ requires a separate migration.
 
 **v6 change (D-406):** `WorldSnapshot.roads: [GridPoint]` and
 `squareCells: [GridPoint]` expose the engine's grid road surface and central
-square. Square cells are also included in roads; each array contains distinct
+square. Through v61 square cells are also included in roads; each array contains distinct
 cells in ascending y, then ascending x order. Positions share the D-392 grid
 (one house-width per cell, y downwards). Both arrays describe the current
 world, not presentation-only mockup paths. Consumers must read the v6 fields;
@@ -948,10 +1007,12 @@ public struct GameEventView: Codable, Identifiable, Hashable, Sendable {
 
 ```swift
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 54 for newly produced snapshots
+    public var schemaVersion: Int       // == 62 for newly produced snapshots
     public var queenGoodMood: Bool?     // nil only for legacy snapshots
     public var roads: [GridPoint]        // includes square; sorted y then x
-    public var squareCells: [GridPoint] // subset of roads; sorted y then x
+    public var squareCells: [GridPoint] // sorted y then x
+    public var squareFootpaths: [GridPoint] // reserved pedestrian access cells; sorted y then x
+    public var castleClearance: [GridPoint] // reserved castle buffer, excluding roads; sorted y then x
     public var day: Int                 // starts at 1
     public var dayProgress: Double      // 0...1 within the current day
     public var isPaused: Bool
@@ -964,6 +1025,8 @@ public struct WorldSnapshot: Codable, Sendable {
     // `market` is a computed convenience (markets.first), not encoded
     public var animals: [AnimalView]    // v11; cats, mice, foraging chickens
     public var gatherables: [GatherableView] // v17; all kinds, ordered by ID
+    public var busService: BusServiceView? // v57; nil for legacy/unavailable service
+    public var restaurantDinners: [RestaurantDinnerView] // partial; absent decodes as []
     public var resourceTotals: [ResourceAmount] // whole village, glossary order
     public var events: [GameEventView]  // newest first, max 200
     public var isGameOver: Bool         // per D-18

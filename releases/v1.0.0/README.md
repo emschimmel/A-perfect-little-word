@@ -1,8 +1,8 @@
 # A Perfect Little World — versie 1.0.0
 
-Een goede overzichtsbeschrijving van hoe het spel werkt en wat je als speler kunt doen in versie 1.0.0.
+Een overzicht van hoe het spel werkt en wat je als speler kunt doen in versie 1.0.0.
 
-> **Status:** deze beschrijving is gebaseerd op de bevestigde specs en beslissingen (decision log) voor v1.0.0. De actuele implementatie- en verificatiestatus staat in `roles/shared/v1-build-plan.md`. Waar de mockup afwijkt van de beslissingen, gelden de beslissingen.
+> **Status:** dit document beschrijft de beoogde versie 1.0.0. Niet alles is al gebouwd of in de app gecontroleerd; met name bewonersreizen met de bus, restaurants en het seizoensfeest zijn nog in ontwikkeling. De actuele voortgang staat in het [bouwplan](../../roles/shared/v1-build-plan.md).
 
 ## Wat voor spel is dit?
 
@@ -21,15 +21,19 @@ Het spel werkt lokaal en offline. Er zijn geen netwerkcalls, geen accounts en ge
 
 De dag heeft een vast ritme:
 
-- **06:00–06:30** — ontbijt thuis voor bewoners (volwassenen eten 5, kinderen 2).
-- **06:30** — bewoners vertrekken naar werk of school (ook vóór zonsopgang).
+- **06:00–06:30** — ontbijt thuis voor bewoners (volwassenen eten 5, kinderen 2). Als iemand eerder moet vertrekken om op tijd te zijn, ontbijt het hele huishouden eerder, maar niet vóór 05:30.
+- **06:30** — normaal vertrek naar werk of school (ook vóór zonsopgang); wie eerder moet vertrekken, gaat na het vervroegde ontbijt op weg.
 - **07:00** — zonsopgang; school begint. De koningin wordt wakker en ontbijt tot 07:30.
 - **09:00** — de koningin kan (als het uitkomt) maximaal één bezoek per dag aan een huis, school of andere werkplek overwegen.
 - **Tot 14:15** — schooltijd; daarna mogen schoolkinderen op het schoolplein spelen (zonder erbij te leren).
-- **18:00–18:30** — avondeten thuis (volwassenen eten 5, kinderen 3). Voedsel-lonen worden om 18:00 uitbetaald vóór het avondeten.
-- **19:00** — zonsondergang; bewoners gaan naar huis en kippen gaan de ren in.
-- **Nacht** — iedereen is binnen met licht aan; de kaart wordt donkerder/schemerig.
+- **18:00–18:30** — normaal avondeten thuis (volwassenen eten 5, kinderen 3). Een huishouden kan ook in een restaurant eten. Voedsel-lonen worden om 18:00 uitbetaald vóór het avondeten.
+- **19:00** — zonsondergang; de kaart wordt donkerder en kippen gaan de ren in.
+- **Nacht** — licht brandt in de huizen en het dorp wordt donkerder.
 - **22:00–07:00** — de koningin slaapt.
+
+Voor werk en school kiezen bewoners de bus alleen als de hele reis, inclusief
+lopen en wachten, sneller is dan helemaal lopen. Voor een rit van één halte
+lopen ze liever. Bij elk huis en elke school hoort een eigen bushalte.
 
 ### Het startdorp
 
@@ -70,6 +74,7 @@ Startvoorraden: elk starthuis heeft eten voor 4 dagen voor zijn bewoners (2 volw
 - **Eten per dag (basis):** volwassene 10, kind 5, koningin 20.
 - Voedsel wordt per huishouden gedeeld. Dorpsbewoners krijgen alleen complete porties; bij tekort krijgt de persoon met de langste reeks gemiste maaltijden eerst. De koningin kan bij haar maaltijd ook een kleinere beschikbare hoeveelheid eten.
 - Gehaald, gekocht of geproduceerd voedsel moet naar huis/voorraad worden gebracht voordat het beschikbaar is voor een maaltijd. Voedsel dat precies om 18:00 aankomt, telt nog mee voor het avondeten.
+- Een huishouden kan samen in een restaurant eten als er plaats is en het genoeg geld heeft. Een maaltijd kost 50 munten per persoon; restaurantmedewerkers eten die avond gratis.
 - Gewoon voedsel bederft niet in v1.
 
 - Geld wordt als **huishoudbudget** gedeeld. Kinderen kunnen niet op de markt kopen.
@@ -82,7 +87,7 @@ Startvoorraden: elk starthuis heeft eten voor 4 dagen voor zijn bewoners (2 volw
 ### Werk, vaardigheden en productie
 
 - Het dorp is in v1 autonoom: bewoners kiezen zelf werk op basis van behoeften, tenzij de koningin op een strengere instelling ingrijpt.
-- Werk wordt **één keer per dag** gekozen (geen half-daagse baanwissel). Reizen, etenstijden en de 18:00-deadline spelen mee.
+- Bewoners kiezen hun gewone werk voor de dag. Na werk of school kunnen ze ook in een restaurant werken als ze aan de vereisten voldoen. Reizen en etenstijden spelen mee.
 - Prioriteit is grofweg: eerst overleven, dan huishouden, dan dorpsbehoeften (zoals onderwijs). Bij strengere koningin-instellingen neemt de koningin meer beslissingen over.
 
 **Vaardigheden en werktypes (voorbeelden uit de regels):**
@@ -92,6 +97,7 @@ Startvoorraden: elk starthuis heeft eten voor 4 dagen voor zijn bewoners (2 volw
 - Boerderijwerk: gewassen/dieren verzorgen op boerderijen.
 - Bouwen: gebouwen/uitbreidingen.
 - Onderwijs: lesgeven/leren op school.
+- Koken: thuis een avondmaaltijd bereiden of, vanaf kookvaardigheid level 10, in een restaurant werken.
 
 **Belangrijke regels:**
 
@@ -103,12 +109,13 @@ Startvoorraden: elk starthuis heeft eten voor 4 dagen voor zijn bewoners (2 volw
 
 ### Gebouwen
 
-Gebouwtypes in het spel zijn onder andere: hoofgebouw, huizen, school, verzamelkantoren, ambachtelijke werkplekken, markten, boerderijen, kippenhokken en het kasteel.
+Gebouwtypes in het spel zijn onder andere: hoofgebouw, huizen, school, verzamelkantoren, ambachtelijke werkplekken, markten, boerderijen, restaurants, kippenhokken en het kasteel.
 
 - **Hoofgebouw:** stort nooit in. Level geeft een dorpsbrede bonus van 1% per level boven 1 op boerderij- en hout/steen/ijzer-ambachtsoutput.
 - **Huizen:** residentie (geen werkplek). Capaciteit hangt af van level (1–2: 2 bewoners, oplopend tot 6 op level 10). Maximaal huislevel is 10. Een huis stort alleen in als het 2 dagen leeg staat (niemand woont er). Een huis met alleen een kind telt niet als leeg.
 - **School:** bestaat vanaf start en stort niet in door gebrek aan gebruik.
 - **Markt:** verhandelen gebeurt via markten. De laatst overgebleven markt stort niet in door gebrek aan gebruik; extra markten kunnen na 2 ongebruikte dagen instorten. Een markt heeft maximaal 10 verkoopplaatsen.
+- **Restaurant:** kan worden gebouwd zodra een bewoner kookvaardigheid level 10 bereikt. Het is normaal open van 16:00 tot 22:00 en biedt ruimte aan huishoudens die samen uit eten gaan.
 - **Werkplekken/markten:** tellen als gebruikt op dagen dat er echt gewerkt wordt. Na 2 dagen zonder echt werk kunnen ze (met de bekende uitzonderingen) instorten.
 - **Kippenhokken:** worden niet door werkers verzorgd en vallen niet onder de normale leeg/ongebruikt-instortregels.
 
@@ -127,6 +134,7 @@ Nieuwe bouwwerken/upgrades volgen de bouwregels uit de specs (kosten in material
 - School loopt van zonsopgang tot **14:15**.
 - Na schooltijd mogen schoolkinderen spelen; spelen leert geen skill.
 - Elk kind is school-leeftijd. Toewijzing/leren volgt de autonome regels en eventuele koningin-invloed.
+- Koken is een van de vaardigheden die kinderen op school kunnen leren.
 - Als er behoefte is aan een eerste leraar, kan een geschikte vrijwilliger dit doen; anders wijst de koningin iemand aan.
 
 ### De koningin en striktheid
@@ -204,6 +212,8 @@ Wat je als bezoeker kunt doen:
 - Tijdens pauze rondlopen en gebouwen ingaan; sim-werk dat spel-tijd nodig heeft wacht wel op hervatten.
 - Op een stoel/bank/stoel-meubel gaan zitten (waar ondersteund). Met Spatie sta je op van een bank of spring je (afhankelijk van context).
 - Op de geparkeerde koets klikken om in te stappen en mee te rijden met de koningin; uitstappen kan via de popup als de koets stilstaat.
+- Bij een bushalte de route en aankomsttijd bekijken, een bestemming kiezen en op de bus wachten. Wie wegloopt voordat de bus komt, stapt niet in.
+- In een weiland een paard aaien, borstelen of berijden. Tijdens het rijden kun je geen gebouwen ingaan; na het afstappen wacht het paard even en loopt het terug naar zijn weiland.
 
 **Speurtocht (optioneel, Walk-modus):**
 
@@ -240,8 +250,10 @@ Wat je als bezoeker kunt doen:
 - **Kippen/kippenhok:** kippen leveren eieren volgens de kippenregels. Kippen kunnen niet sterven en eieren bederven niet. Kippenhokken hebben geen werker en vallen niet onder de normale leeg/ongebruikt-instortregel.
 - **Muizen:** ’s nachts zoekt een muis een huis met genoeg voedsel en eet daar voedsel. Na twee gemiste nachten op rij sterft een muis.
 - **Katten:** katten zijn onderdeel van het dorpsleven (met eigen gedrag rond muizen/huishouden volgens specs).
+- **Paarden:** in weilanden met stallen leven paarden die losstaan van de paarden van de koningin en de boerderijdieren.
 - **Wilde dieren/vis:** wilde dieren en vissen bestaan in de wereldregels; vissen zijn decoratief en worden niet bejaagd door werkers.
 - **Seizoenen en weer:** seizoenen duren 20 dagen (start in zomer). Weer wisselt in blokken en beïnvloedt sfeer/visuals (temperatuur, regen, sneeuw, hittegolf; sneeuw alleen in winter, hittegolf alleen in zomer). Seizoens/weer-effecten zijn zichtbaar op de kaart.
+- **Seizoensfeest:** op de laatste dag van elk seizoen is er een feest met versieringen, muziek en kraampjes met eten en spullen op het plein en zo nodig in de straten. Gewone werkplekken en restaurants zijn gesloten en de bus rijdt niet; de mensen achter de feestkraampjes werken wel. Bewoners kunnen bij een eetkraam eten of thuis.
 
 ### Kasteel en gebouwen aanpassen
 

@@ -19,6 +19,10 @@ complete feast is playable.
 
 - Seasons are 20 days starting in summer (`seasons.md` D-397/D-398). "Last day at end of season" means the season's last day.
 - Regular market/restaurants/businesses closed; feast stalls are a separate temporary setup on the square.
+- D-742 calls for a square starting at 6 × 6 house-widths, increasing each
+  dimension by one house-width after every 10 additional houses and never
+  shrinking, with buildings around it, pedestrian paths leading to it, and
+  the road behind the buildings.
 - Restaurant owners sell food at food stalls (links to `restaurants.md`).
 
 ## Open points to decide before implementation

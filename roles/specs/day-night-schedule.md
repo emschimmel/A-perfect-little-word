@@ -5,12 +5,17 @@ Status: `Decided` (D-87/D-166/D-184/D-186/D-215, D-392, D-397).
 ## Rules
 - One in-game day takes 5 real minutes at 1× and runs from 00:00 to the next
   00:00; 24 in-game hours progress linearly (D-215).
-- Residents ordinarily eat at home 06:00–06:30 and 18:00–18:30; they leave
-  after breakfast and must be back by the evening meal (D-166/D-167/D-293).
+- Residents ordinarily eat at home 06:00–06:30 and 18:00–18:30; under the
+  baseline they leave after breakfast and return for the evening meal
+  (D-166/D-167/D-293).
   D-719 allows a household to eat breakfast earlier together, not before
   05:30, for travel to school or work. Only households needing earlier
   departure plan work or school earlier; other households retain their normal
   planning time (D-720). Implementation remains open.
+- The recorded [restaurant proposal](restaurants.md) adds evening dining out
+  and restaurant work after school or other daytime work. The recorded
+  [feast proposal](feast.md) closes ordinary businesses and the bus and allows
+  eating at stalls or at home. See the build plan for implementation status.
 - The queen wakes at 07:00 and eats breakfast until 07:30; she cannot leave for
   a market before 07:30 (D-438/D-439/D-443).
 - Sun rises at **07:00** (D-184).
@@ -23,10 +28,12 @@ Status: `Decided` (D-87/D-166/D-184/D-186/D-215, D-392, D-397).
   availability and existing move rules.
 - School runs from daylight start until 14:15; school-age children may play
   afterwards without learning (D-87/D-184).
-- Food wages are paid at 18:00 before household dinner (D-306). Work is chosen
-  once per day; teacher school hours and errands are unchanged (D-307).
-- Just before sunset: villagers go home; chickens go into the coop.
-- Night: everyone is inside their house with lights on; map is dim/dusky.
+- Food wages are paid at 18:00 before household dinner (D-306). D-307's
+  once-per-day work choice is the baseline; the restaurant proposal records
+  an additional evening-work exception.
+- Just before sunset, villagers normally go home and chickens go into the
+  coop. The restaurant and feast proposals above include evening activities.
+- At night the map is dim/dusky and occupied houses show light.
 - Warm light is visibly shown through the actual house windows at night.
 - When inside at night, villagers are shown sitting in front of the window (visual).
 - The HTML mockup changes map lighting and day/night visuals automatically with

@@ -15,20 +15,23 @@ Status: `Decided`; assignment and economy dependencies decided (D-387, D-391, D-
   per day. Its provider depends on queen strictness (D-139/D-140; see
   [economy-money.md](economy-money.md)).
 - Workers earn coins by selling their goods at markets, not through additional
-  coin wages (D-295); sales require an existing market.
+  coin wages (D-295); sales require an existing market. The recorded
+  restaurant proposal also divides meal payments among restaurant employees.
 - Without the necessary crafting inputs, a craftsperson chooses another
   activity, such as gathering or study (D-260). A teacher without students
   also chooses another activity and receives no teaching wage or work roll
   that day (D-277).
-- A student learns one skill per day and does not work after school that day;
-  errands remain possible (D-257). A builder works on one building per day
+- A student learns one skill per day. D-257 excludes work after school, but
+  the recorded [restaurant proposal](restaurants.md) allows eligible adults
+  to work there after school. Errands remain possible. A builder works on one building per day
   (D-263). Skill growth is specified in [skills.md](skills.md).
 - If a workplace cannot be reached in time, a worker seeks a closer workplace
   in the same field, other work or a move (D-294), subject to existing
   eligibility and availability rules.
 
 ## Closed dependencies
-- No additional professions or workplace mappings in v1 (D-396).
+- D-396 originally excluded additional professions; the recorded
+  [restaurant proposal](restaurants.md) adds restaurant work.
 - Assignment, priorities and first-teacher selection: D-387.
 - Goods ownership, settlement and food payment: D-388/D-391.
 

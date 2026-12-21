@@ -14,6 +14,7 @@ extension World {
         var job: Job? = nil
         var journey: Journey? = nil
         var position: GridPoint? = nil
+        var residentBusTrip: ResidentBusTrip? = nil
         // D-531: suppress the automatic shopping errand on arrival after an
         // explicitly requested home journey. Optional for older saved worlds.
         var visitorReturningHome: Bool? = nil
@@ -44,6 +45,14 @@ extension World {
         // D-364: interrupted market property stays with the resident,
         // independently of the current job. Absent in older saved worlds.
         var carriedMarketProperty: MarketProperty? = nil
+        var additionalMarketProperties: [MarketProperty]? = nil
+        var marketPropertyBundles: [MarketProperty] {
+            get { (carriedMarketProperty.map { [$0] } ?? []) + (additionalMarketProperties ?? []) }
+            set {
+                carriedMarketProperty = newValue.first
+                additionalMarketProperties = newValue.count > 1 ? Array(newValue.dropFirst()) : nil
+            }
+        }
         // D-596: earned output from a replaced divine craft remains separately
         // typed in transit, so a later job cannot reinterpret it on arrival.
         // Optional for saves written before interrupted-craft output tracking.

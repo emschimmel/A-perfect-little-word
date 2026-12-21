@@ -2,6 +2,19 @@
 
 ## Settings and navigation inspection
 
+- For D-744, inspect new villages and growing road networks for asphalt wider
+  than two standard house-widths, including junctions and bus parking. Check
+  sidewalks and vehicle clearance separately. Do not remove saved games;
+  compatibility with old layouts is not required for this correction.
+- For D-742/D-743, start a new village and inspect the six-by-six square,
+  buildings, access paths, ring road and castle buffer. Check the bus route
+  stays off the square and paths. Square growth and safe relocation are not
+  yet implemented.
+- For D-733/D-735/D-736, check children can learn Cooking at school, and check
+  that one adult present earns 1 Cooking XP for a served household dinner.
+  Exercise a later returning resident, simultaneous arrivals, no food, no
+  adult present, and save/reload; a later meal earns XP again, while a shared
+  simultaneous meal earns it once. These scenarios await running-app validation.
 - For the Speurtocht, enable it and check ten daylight quests, normally at
   least three distinct search targets and at most 60% search quests, daily
   replacement and the night message (D-662).
@@ -135,6 +148,23 @@ bugs that another role can fix without guessing.
 
 ## Walk-around checks
 
+- Start Walk in a new and an existing village with square-corner lamps; confirm
+  it stays active, starts outside obstacles, and can walk to the square. Check
+  again with the drawbridge closed and after reopening the saved game.
+
+- For D-671/D-739, check road widths and junctions in new and existing villages.
+  Follow bus and carriage through straight roads, turns and stops: they must fit
+  alongside one another and stay completely off sidewalks and their fixtures.
+- For D-740/D-741, confirm the bus avoids the square and that a missing detour
+  gains a connected road without losing a saved journey or its passengers.
+- For D-742/D-743, check a growing feast square, buildings around it, pedestrian
+  paths and the road behind them. Check five empty tiles between castle and
+  nearest village building or square, with only the carriage access road
+  crossing that space, including after loading an existing game.
+- Check that the bus is fully on its paved station bay, the shelter remains
+  clear of it, and its driver and actual seated passengers are visible through
+  the windows. Check again in motion and after save/reload.
+
 - For the visual seasonal surprises, inspect spring wildflowers, moving autumn
   leaves, footprints behind moving residents on snowy roads and rain/storm
   puddles on the map and in outdoor Walk mode. Check that traces fade after
@@ -163,6 +193,14 @@ bugs that another role can fix without guessing.
   including resources and crafted items; no eligible item or an unknown legacy
   product must not produce a false request. Check both reply languages, exact
   transfers, pending work instructions and save/reload.
+  For D-687/D-708–D-711, craft each subtype at its matching workbench and
+  check that one item completes and stops the action. Deposit and retrieve
+  different furniture and decorations from a house chest; verify the exact
+  subtype in the backpack and after reload. With a chair at home and a table
+  in the backpack, confirm a phone request can name the missing table. Trade
+  or interrupt an offer containing multiple subtypes and verify no stock or
+  identity is lost. Load an older game and check totals and category effects
+  remain unchanged. Interactive acceptance remains open.
   An invalid quantity disables the button; closing without giving must not
   transfer the selection. Failures must not produce thanks or partial gifts.
   The user confirms gifts reach the selected household and leave the backpack
@@ -499,7 +537,13 @@ Statuses: ⬜ not run · ✅ pass · ❌ fail · ⚠️ blocked by a design deci
 | T-149 | Market funding, offers and base prices | The first market exists at game start (D-502); additional markets use normal construction funding. A seller chooses available household goods (D-316). Food, raw wood, iron and stone each use base 10 coins per unit before trading-skill adjustment (D-267/D-317). | ⬜ |
 | T-150 | Builder materials on completion or idle reset | The queen funds new buildings and workplace upgrades; the household funds house upgrades (D-385/D-386). On skill-gain or furniture automatic completion retain consumed materials and charge no extras; after two idle days lose progress without refund and require materials again on restart (D-322). | ⬜ |
 | T-151 | Market priority places | Verify each market has at most 10 places: priority for food, wood, stone and iron plus 6 free. A matching-kind seller has precedence for its place while present; when absent, an unclaimed priority place can go to the first other seller without a place. Check first-come allocation and that the engine does not use a guessed distance/ID tie-break (D-432/D-433). | ⬜ |
-| T-151a | Market reservations and interruption | Check an unreachable seller, an overdue outbound seller, normal closing with multiple sellers, death before and after release, and save/reload. Follow a late return after dinner, across midnight and morning assignment; test death and a midnight move while carrying the original household's goods. Unsold goods stay at home or travel with the seller; proceeds settle once at home or on death, after tax debt. Recalculate closing without switching the daily job (D-307/D-354/D-363/D-364/D-427). | ✅ — `MarketTests` cover departure, interruption, closing, death, midnight, move, debt and reload. |
+| T-151a | Market reservations and interruption | Check an unreachable seller, an overdue outbound seller, normal closing with multiple sellers, death before and after release, and save/reload. Follow a late return after dinner, across midnight and morning assignment; test death and a midnight move while carrying the original household's goods. Unsold goods stay at home or travel with the seller; proceeds settle once at home or on death, after tax debt. Check that the original household retains ownership after a move and that its property transfers to the queen on collapse (D-331/D-724). Recalculate closing without switching the daily job (D-307/D-354/D-363/D-364/D-427). | 🟡 Automated `MarketTests` cover departure, interruption, closing, death, midnight, move, debt, collapse and reload; running-app checks remain open. |
+| T-151b | Bus station and service | Check one connected station and a separate stop for every house and school, including existing saves and villages needing a road extension. Check road-only rounds, twice walking speed, 24 game minutes at each stop, pause and speed, a round exceeding one hour, and save/reload during travel and waiting. Verify a removed house stop remains in the current round, and residents compare the entire bus journey including waiting with walking (bus proposal D-721; D-725–D-729, bus). | 🟡 Station, stops and service implemented; temporary probes cover service, reload and a crowded-village extension with an active journey. Resident bus travel is partially connected; its targeted and running-app checks remain open. |
+| T-151c | Walk bus passenger | Click a nearby stop, inspect the road route, choose a destination, and check the countdown, pause, a step cancelling the wait, boarding, visible passenger and automatic disembark. Save and reload during waiting and riding. Remove the origin or destination while waiting, or remove a destination after boarding on either side of its current-round visit (D-727/D-729–D-732). Exercise unavailable stops, game switching and save errors. | 🟡 Visitor action and UI connected; temporary probes cover timing, reload and removed destination. Running-app checks remain open. |
+| T-151d | Cooking in school | In a new and an existing save, check automatic school selection can introduce Cooking for a child who does not yet know it, and that a directed school lesson uses the same skill and XP rules as other subjects. Check the classroom, skill table, all supported languages and reload (D-733/D-735). | 🟡 Skill and school presentation in progress; interactive verification remains open. Restaurants and home-cooking experience are separate work. |
+| T-151e | Resident bus journeys and instructions | Exercise work, school, late restaurant and return-home departures against walking and arrival deadlines. Check waiting, boarding, every stop, disembarking, a missed bus, origin/destination removal while waiting or riding, and stop retention for the current round. Queue a valid and an invalid telephone instruction while aboard; check next-stop execution or notification and walking fallback, with no orphaned passenger or pending instruction. Save and reload during each phase (D-728–D-732/D-734/D-737/D-738). | ⬜ |
+| T-151f | Restaurant service | Check construction, upgrades and workers; shifts from school or other jobs and closure on feast days. Follow food from employees' homes to service and back, including insufficient stock; check breakfast choice, affordability, full tables and multiple restaurants. Verify one household per table, capacity breakpoints, the one-hour meal, deterministic 50-coins-per-person payment and return home. Inspect the kitchen, three decorative cooks, terrace/floors, save/reload and supported languages (D-724/D-725, restaurants). | ⬜ |
+| T-151g | Seasonal feast | On the final day of a season check ordinary workplaces, markets and restaurants are closed and no bus runs. Exercise goods and food stalls, insufficient money or food, overflow into streets, individual meals and home fallback. Inspect the queen, jester, festivities and music at and outside 07:00–22:00; save/reload through active transactions and check no duplicated money or stock (D-726, feast). | ⬜ |
 | T-151 | Competing gatherers | The first to arrive collects a contested object; resolve simultaneous arrivals with saved seeded randomness and collect each object at most once (D-324). Test deterministic save/reload. | ⬜ |
 | T-152 | Household storage | Resources and crafted goods are stored in households, without a separate shared warehouse. Preserve queen stock, coop food, market offers and items in transit under their existing rules (D-325). | ⬜ |
 | T-153 | Birth chance | An eligible couple has a seeded 10% chance each in-game day, subject to existing household and queen rules. Require one day's food including the prospective child, no separate money minimum, and no extra food or coin cost for birth. No cooldown: retry from the next day if eligible (D-326–D-329). Check reproducibility across save/reload. | ⬜ |

@@ -54,7 +54,9 @@ private extension World {
                     current = predecessor
                 }
                 var extendedRoads = roads
-                extendedRoads.formUnion(extensionCells)
+                let added = Set(extensionCells)
+                guard !RoadWideningLayout.addsPavedBlock(roads: roads, added: added) else { continue }
+                extendedRoads.formUnion(added)
                 return ImmigrantSite(position: position, roads: extendedRoads)
             }
 
@@ -123,7 +125,9 @@ extension GameEngine {
 
         var names: [String] = []
         var people: [World.Person] = []
-        let skills = Skill.allCases
+        // Keep the existing immigrant skill draw unchanged; cooking currently
+        // has no corresponding immigrant workplace.
+        let skills = Skill.allCases.filter { $0 != .cooking }
         let houseID = world.nextID
         for (index, member) in family.enumerated() {
             guard let name = PersonNames.pick(sex: member.sex, used: used, rng: &rng) else {
@@ -174,6 +178,12 @@ extension GameEngine {
         var occupied = StarterLayout.waterCells.union(
             [world.main.position] + world.houses.map(\.position) + world.buildings.map(\.position) +
                 world.gatherables.map(\.position))
+        occupied.formUnion(world.squareCells)
+        occupied.formUnion(world.squareFootpaths ?? [])
+        if world.squareFootpaths != nil {
+            occupied.formUnion(StarterLayout.castleBuffer(around: world.main.position))
+        }
+        if let service = world.busService { occupied.formUnion(service.stationFootprint) }
         if let project = world.firstMarketProject { occupied.insert(project.building.position) }
         if let project = world.constructionProject, project.isNew { occupied.insert(project.building.position) }
         if let project = world.deferredConstructionProject, project.isNew { occupied.insert(project.building.position) }
@@ -310,7 +320,7 @@ extension GameEngine {
         case .farming: return .farmPlants
         case .trading: return .market
         case .teaching: return .school
-        case .buildingEfficiency: return nil
+        case .buildingEfficiency, .cooking: return nil
         }
     }
 }

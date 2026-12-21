@@ -79,10 +79,12 @@ extension GameEngine {
                 if let fullTaskFeasible {
                     guard fullTaskFeasible(kind, building) else { continue }
                 } else if let building {
-                    guard let outward = route(house.position, building.position),
-                          outward.minutes <= Double(Balance.workStartMinute - departureMinute),
-                          let back = route(building.position, house.position),
-                          Balance.workStartMinute + Int(ceil(back.minutes)) <= Balance.dinnerMinute else { continue }
+                    guard let outward = residentTravelMinutes(from: house.position, to: building.position,
+                                                               departingAt: departureMinute),
+                          outward <= Double(Balance.workStartMinute - departureMinute),
+                          residentLatestDeparture(from: building.position, to: house.position,
+                              earliest: Balance.workStartMinute, by: Balance.dinnerMinute) != nil
+                    else { continue }
                 }
                 if kind == .market && marketOfferResource(houseIndex) == nil { continue }
                 if kind == .craftWood {
@@ -133,9 +135,10 @@ extension GameEngine {
             guard let building = chosen.building,
                   let output = WorkRules.output(chosen.kind == .farm ? .farm : .craft,
                       effectiveSkill: chosen.level, buildingLevel: building.level, mainBuildingLevel: world.mainLevel),
-                  let returnRoute = route(building.position, house.position) else { return nil }
+                  let returnMinute = residentLatestDeparture(from: building.position, to: house.position,
+                      earliest: Balance.workStartMinute, by: Balance.dinnerMinute) else { return nil }
             job.output = output
-            job.returnMinute = Balance.dinnerMinute - Int(ceil(returnRoute.minutes))
+            job.returnMinute = returnMinute
             guard job.returnMinute >= Balance.workStartMinute else { return nil }
             switch chosen.kind {
             case .craftWood:

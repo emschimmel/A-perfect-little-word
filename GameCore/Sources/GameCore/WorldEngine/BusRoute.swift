@@ -22,6 +22,39 @@ enum BusRoute {
         case unreachableStation
     }
 
+    /// The station's road component, using the same D-560 diagonal flank
+    /// checks as GridRoute. Stop placement must not select a blocked or
+    /// disconnected road and later claim that the bus can visit it.
+    static func reachableRoads(from station: GridPoint, roads: Set<GridPoint>,
+                               blocked: Set<GridPoint>) -> Set<GridPoint> {
+        guard roads.contains(station), !blocked.contains(station) else { return [] }
+        let directions = [(-1, -1), (0, -1), (1, -1), (-1, 0),
+                          (1, 0), (-1, 1), (0, 1), (1, 1)]
+        var reached: Set<GridPoint> = [station]
+        var queue = [station]
+        var index = 0
+        while index < queue.count {
+            let current = queue[index]
+            index += 1
+            for (dx, dy) in directions {
+                let (x, ox) = current.x.addingReportingOverflow(dx)
+                let (y, oy) = current.y.addingReportingOverflow(dy)
+                guard !ox, !oy else { continue }
+                let next = GridPoint(x: x, y: y)
+                guard roads.contains(next), !blocked.contains(next), !reached.contains(next) else { continue }
+                if dx != 0 && dy != 0 {
+                    let horizontal = GridPoint(x: x, y: current.y)
+                    let vertical = GridPoint(x: current.x, y: y)
+                    guard roads.contains(horizontal), roads.contains(vertical),
+                          !blocked.contains(horizontal), !blocked.contains(vertical) else { continue }
+                }
+                reached.insert(next)
+                queue.append(next)
+            }
+        }
+        return reached
+    }
+
     static func plan(station: GridPoint, stops: [Stop], roads: Set<GridPoint>,
                      blocked: Set<GridPoint>) throws -> [Leg] {
         guard roads.contains(station), !blocked.contains(station) else {

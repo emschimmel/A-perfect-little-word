@@ -7,7 +7,7 @@ import Foundation
 /// work got no place. The village then upgrades or builds, whichever gives an
 /// extra place soonest.
 enum WorkplaceGroup: String, Codable, Sendable, CaseIterable {
-    case wood, iron, stone, hunting, woodCraft, forge, masonry, farm
+    case wood, iron, stone, hunting, woodCraft, forge, masonry, farm, restaurant
 
     var buildingTypes: [BuildingType] {
         switch self {
@@ -19,6 +19,7 @@ enum WorkplaceGroup: String, Codable, Sendable, CaseIterable {
         case .forge: return [.forge]
         case .masonry: return [.stoneMasonry]
         case .farm: return [.farmPlants, .farmAnimals]
+        case .restaurant: return [.restaurant]
         }
     }
 
@@ -32,6 +33,7 @@ enum WorkplaceGroup: String, Codable, Sendable, CaseIterable {
         case .forge: return [.craftIron]
         case .masonry: return [.craftStone]
         case .farm: return [.farm]
+        case .restaurant: return [.restaurant]
         }
     }
 
@@ -123,6 +125,7 @@ extension GameEngine {
         case .woodCraft: products = [.woodDecoration, .furniture, .fence]
         case .forge: products = [.ironDecoration, .nails, .shovel, .pencil, .pickaxe, .gun]
         case .masonry: products = [.stoneDecoration, .bricks, .grindingStone]
+        case .restaurant: products = []
         }
         if products.contains(where: { productDeficit($0).map { $0 > 0 } == true }) { return true }
         switch group {
@@ -140,6 +143,8 @@ extension GameEngine {
             return world.people.contains { !$0.isDead && demandedTool(for: $0) != nil } || woodCraftNeedsNails()
         case .masonry:
             return farmItemDemand(.grindingStone) || world.houses.contains { (upgradeShortfall($0)?.bricks ?? 0) > 0 }
+        case .restaurant:
+            return false
         }
     }
 
@@ -169,7 +174,10 @@ extension GameEngine {
 
     /// Needing groups in the same seed-rotated order the former missing-type build used.
     func workplaceGroupsInOrder(_ groups: Set<WorkplaceGroup>) -> [WorkplaceGroup] {
-        let all = WorkplaceGroup.allCases
+        // Adding a restaurant must not change the existing seeded order on
+        // days when no restaurant project is requested.
+        let all = groups.contains(.restaurant) ? WorkplaceGroup.allCases :
+            WorkplaceGroup.allCases.filter { $0 != .restaurant }
         let offset = Int(world.seed % UInt64(all.count))
         return (Array(all[offset...]) + Array(all[..<offset])).filter { groups.contains($0) }
     }

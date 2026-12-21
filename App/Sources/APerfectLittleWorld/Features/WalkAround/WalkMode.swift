@@ -41,6 +41,24 @@ enum WalkPerspectiveStore {
 
 /// Transient visitor controls. This is not a resident or a saved simulation entity.
 @MainActor
+struct MeadowHorseMenu: Identifiable, Equatable {
+    let id: ID
+    let name: String
+}
+
+enum MeadowHorseAction: String, Equatable {
+    case pet
+    case brush
+    case ride
+    case dismount
+}
+
+struct MountedHorseState {
+    let horseID: ID
+    let name: String
+    let homePosition: SCNVector3
+}
+
 final class WalkModeState: ObservableObject {
     enum Direction: Equatable {
         case forward, backward, left, right
@@ -73,6 +91,9 @@ final class WalkModeState: ObservableObject {
                 carriageCourtyardApproach = nil
                 carriageCourtyardReturn = nil
                 workbenchSelected = false
+                meadowHorseMenu = nil
+                meadowHorseAction = nil
+                mountedHorse = nil
                 notice = nil
             }
         }
@@ -140,6 +161,9 @@ final class WalkModeState: ObservableObject {
     @Published private(set) var marketID: ID?
     @Published private(set) var buildingID: ID?
     @Published var notice: String?
+    @Published var meadowHorseMenu: MeadowHorseMenu? = nil
+    @Published var meadowHorseAction: (id: ID, action: MeadowHorseAction)? = nil
+    @Published var mountedHorse: MountedHorseState? = nil
     var command: Direction = .forward
 
     func move(_ direction: Direction) {
@@ -302,13 +326,14 @@ enum WalkMovement {
 
     static func positions(fromX: CGFloat, fromZ: CGFloat, yaw: CGFloat,
                           direction: WalkModeState.Direction,
-                          elapsedSeconds: TimeInterval, indoors: Bool = false) -> [SCNVector3] {
+                          elapsedSeconds: TimeInterval, indoors: Bool = false,
+                          speedMultiplier: CGFloat = 1) -> [SCNVector3] {
         guard direction == .forward || direction == .backward,
               elapsedSeconds.isFinite, elapsedSeconds > 0 else { return [] }
 
         let realSecondsPerGameMinute = Balance.realSecondsPerDay / Double(Balance.minutesPerDay)
         let distance = CGFloat(elapsedSeconds / realSecondsPerGameMinute / Balance.walkingMinutesPerHouseWidth)
-            * (indoors ? indoorSpeedMultiplier : 1)
+            * (indoors ? indoorSpeedMultiplier : 1) * speedMultiplier
         guard distance.isFinite, distance > 0 else { return [] }
         let signedDistance = direction == .forward ? distance : -distance
         let sampleCount = max(1, Int(ceil(distance / collisionSampleDistance)))
@@ -485,7 +510,10 @@ struct WalkCollision {
             } else if name.hasPrefix("select:") || name.hasPrefix("gatherableID:") ||
                         name.hasPrefix("houseGarden:") || name == "schoolPlayground" ||
                         name == "streetLamp" || name == "villageGarden" ||
-                        name.hasPrefix("walkPark:") || name.hasPrefix("telephoneBooth:") ||
+                        name.hasPrefix("walkPark:") || name.hasPrefix("walkMeadow:") ||
+                        name.hasPrefix("walkMeadowHorse:") || name.hasPrefix("walkMeadowStable:") ||
+                        name.hasPrefix("telephoneBooth:") ||
+                        name == "busStation" || name.hasPrefix("busStop:") ||
                         name.hasPrefix("bridgeLever:") || name.hasPrefix("cosmeticSnow") ||
                         name == "cosmeticSleddingHill" || name == "cosmeticSled" {
                 visit(node)
@@ -495,6 +523,9 @@ struct WalkCollision {
             } else if name == "pondReeds" {
                 // Reeds were omitted by the legacy collision collector.
                 visit(node)
+            } else if name == "bus" {
+                visit(node)
+                blockers.insert("Moving bus is not represented over time")
             } else if name.hasPrefix("workerID:") || name.hasPrefix("animalID:") ||
                         name == "queen" || name == "carriage" {
                 blockers.insert("Moving residents, animals, queen and carriage are not represented over time")
@@ -575,7 +606,7 @@ struct WalkCollision {
         guard let movementMap = makeMovementMap(bridgePassable: false) else {
             return .failure(.geometryIncomplete)
         }
-        let roads = snapshot.squareCells + snapshot.roads
+        let roads = snapshot.squareCells + snapshot.squareFootpaths + snapshot.roads
         let anchors = roads + snapshot.houses.map(\.position) + snapshot.buildings.map(\.position) +
             snapshot.gatherables.map(\.position) + [snapshot.castle.position]
         guard anchors.allSatisfy({ Int(exactly: Double($0.x)) == $0.x &&
@@ -637,10 +668,34 @@ struct WalkCollision {
                                        placementObstacles: projectedPlacementObstacles) else {
             return .failure(.geometryIncomplete)
         }
-        guard let seed = snapshot.squareCells.first(where: {
-            spawnMap.allowsSegment(fromX: Double($0.x), fromY: Double($0.y),
-                                   toX: Double($0.x), toY: Double($0.y))
-        }) else { return .failure(.spawnSetIncomplete) }
+        let squareAnchors = snapshot.squareCells.flatMap { cell in
+            [-0.25, 0.0, 0.25].flatMap { dx in
+                [-0.25, 0.0, 0.25].map { dy in
+                    (x: Double(cell.x) + dx, y: Double(cell.y) + dy)
+                }
+            }
+        }.filter { point in
+            spawnMap.allowsSegment(fromX: point.x, fromY: point.y,
+                                   toX: point.x, toY: point.y)
+        }
+        guard !squareAnchors.isEmpty else { return .failure(.spawnSetIncomplete) }
+        let orderedRoads = Set(roads).map { point in
+            (point: point, distance: squareAnchors.reduce(Double.infinity) { nearest, anchor in
+                min(nearest, hypot(Double(point.x) - anchor.x, Double(point.y) - anchor.y))
+            })
+        }.sorted { lhs, rhs in
+            if lhs.distance != rhs.distance { return lhs.distance < rhs.distance }
+            return lhs.point.y == rhs.point.y
+                ? lhs.point.x < rhs.point.x : lhs.point.y < rhs.point.y
+        }
+        // A lamp can obstruct every integer square centre without blocking the
+        // square itself. Require a clear segment from the square to the seed.
+        guard let seed = orderedRoads.first(where: { candidate in
+            squareAnchors.contains {
+                spawnMap.allowsSegment(fromX: $0.x, fromY: $0.y,
+                                       toX: Double(candidate.point.x), toY: Double(candidate.point.y))
+            }
+        })?.point else { return .failure(.spawnSetIncomplete) }
         // Spawn selection and placement proof use the same grid traversal.
         let starts: [GridPoint]
         switch spawnMap.gridComponent(from: seed, maximumVisitedCells: Self.maximumProjectionCells) {
@@ -995,10 +1050,10 @@ final class WalkPausedGait {
 enum WalkJump {
     static let duration: TimeInterval = 0.5
 
-    static func offset(elapsed: TimeInterval) -> CGFloat {
+    static func offset(elapsed: TimeInterval, heightMultiplier: CGFloat = 1) -> CGFloat {
         guard elapsed >= 0, elapsed < duration else { return 0 }
         let u = CGFloat(elapsed / duration)
-        return WalkAvatar.jumpHeight * 4 * u * (1 - u)
+        return WalkAvatar.jumpHeight * heightMultiplier * 4 * u * (1 - u)
     }
 }
 

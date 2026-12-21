@@ -21,6 +21,11 @@ final class WalkHouseStorageSession {
 }
 
 struct WalkHouseStorageView: View {
+    private struct StockItem: Hashable {
+        let kind: VisitorItemKind
+        let subtype: CraftedProductSubtype?
+    }
+
     @ObservedObject var controller: EngineController
     let houseID: ID
     let generation: Int
@@ -28,7 +33,7 @@ struct WalkHouseStorageView: View {
     let contextIsValid: () -> Bool
     let dismiss: () -> Void
     @EnvironmentObject private var preferences: Preferences
-    @State private var selected: VisitorItemKind?
+    @State private var selected: StockItem?
     @State private var selectedFood: FoodKind?
     @State private var quantity = "1"
     @State private var error: String?
@@ -72,9 +77,17 @@ struct WalkHouseStorageView: View {
                     PopupCloseButton(action: dismiss)
                 }
                 if let stock {
-                    let kinds = VisitorItemKind.allCases.filter { kind in
-                        !session.isFood && (kind == .food) == session.isFood &&
-                            (stock.quantity(kind) > 0 || backpack.contains(where: { $0.kind == kind }))
+                    let kinds = VisitorItemKind.allCases.flatMap { kind -> [StockItem] in
+                        guard !session.isFood && kind != .food else { return [] }
+                        let subtypes = CraftedProductSubtype.allCases.filter { $0.itemKind == kind }
+                        if !subtypes.isEmpty, let amounts = houseStock?.craftedAmounts {
+                            return subtypes.filter { subtype in
+                                amounts.contains { $0.subtype == subtype && $0.quantity > 0 } ||
+                                    backpack.contains { $0.craftedSubtype == subtype }
+                            }.map { StockItem(kind: kind, subtype: $0) }
+                        }
+                        return stock.quantity(kind) > 0 || backpack.contains(where: { $0.kind == kind })
+                            ? [StockItem(kind: kind, subtype: nil)] : []
                     }
                     HStack {
                         Text(text("walk.storage.item")).frame(maxWidth: .infinity, alignment: .leading)
@@ -119,22 +132,22 @@ struct WalkHouseStorageView: View {
                                         .fontWeight(.bold).frame(width: 80, alignment: .trailing)
                                 }.padding(6)
                             } else {
-                                ForEach(kinds, id: \.self) { kind in
-                                    let count = backpack.filter { $0.kind == kind }.count
+                                ForEach(kinds, id: \.self) { item in
+                                    let count = backpack.filter { matches($0, item: item) }.count
                                     Button {
-                                        selected = kind
+                                        selected = item
                                         quantity = "1"
                                         error = nil
                                     } label: {
                                         HStack {
-                                            Text(WalkCommerceText.item(kind, language: preferences.language))
+                                            Text(itemName(item))
                                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                            Text("\(stock.quantity(kind))")
+                                            Text("\(quantityAtHouse(item, stock: houseStock))")
                                                 .frame(width: 80, alignment: .trailing)
                                             Text("\(count)").frame(width: 80, alignment: .trailing)
                                         }
                                         .padding(6)
-                                        .background(selected == kind ? Color.accentColor.opacity(0.2) : Color.clear,
+                                        .background(selected == item ? Color.accentColor.opacity(0.2) : Color.clear,
                                                     in: RoundedRectangle(cornerRadius: 5))
                                         .contentShape(Rectangle())
                                     }.buttonStyle(.plain)
@@ -162,17 +175,17 @@ struct WalkHouseStorageView: View {
                                 .disabled(saveFailed || amount < 1 || amount > carried)
                         }
                     } else if !session.isFood,
-                              let kind = selected.flatMap({ kinds.contains($0) ? $0 : nil }) ?? kinds.first {
-                        let atHome = stock.quantity(kind)
-                        let carried = backpack.filter { $0.kind == kind }.count
+                              let item = selected.flatMap({ kinds.contains($0) ? $0 : nil }) ?? kinds.first {
+                        let atHome = quantityAtHouse(item, stock: houseStock)
+                        let carried = backpack.filter { matches($0, item: item) }.count
                         let maximum = max(atHome, carried)
-                        Text(WalkCommerceText.item(kind, language: preferences.language)).font(.headline)
+                        Text(itemName(item)).font(.headline)
                         WalkQuantityPicker(value: $quantity, maximum: maximum, language: preferences.language)
                         let amount = Int(quantity) ?? 0
                         HStack {
-                            Button(text("walk.storage.take")) { transfer(kind, amount: amount, take: true) }
+                            Button(text("walk.storage.take")) { transfer(item, amount: amount, take: true) }
                                 .disabled(saveFailed || amount < 1 || amount > atHome || controller.visitorInventory == nil)
-                            Button(text("walk.storage.deposit")) { transfer(kind, amount: amount, take: false) }
+                            Button(text("walk.storage.deposit")) { transfer(item, amount: amount, take: false) }
                                 .disabled(saveFailed || amount < 1 || amount > carried)
                         }
                     }
@@ -193,11 +206,28 @@ struct WalkHouseStorageView: View {
         }
     }
 
-    private func transfer(_ kind: VisitorItemKind, amount: Int, take: Bool) {
+    private func itemName(_ item: StockItem) -> String {
+        item.subtype.map { WalkCommerceText.crafted($0, language: preferences.language) }
+            ?? WalkCommerceText.item(item.kind, language: preferences.language)
+    }
+
+    private func quantityAtHouse(_ item: StockItem, stock: VisitorHouseStock?) -> Int {
+        if let subtype = item.subtype {
+            return stock?.craftedAmounts?.first(where: { $0.subtype == subtype })?.quantity ?? 0
+        }
+        return stock?.quantity(of: item.kind) ?? 0
+    }
+
+    private func matches(_ item: VisitorItem, item selection: StockItem) -> Bool {
+        item.kind == selection.kind && (selection.subtype == nil || item.craftedSubtype == selection.subtype)
+    }
+
+    private func transfer(_ item: StockItem, amount: Int, take: Bool) {
         let result = session.isCoop
             ? controller.visitorTransferCoopFood(coopID: houseID, quantity: amount, take: take,
                                                  expectedGeneration: generation, contextIsValid: contextIsValid)
-            : controller.visitorTransferHouseStock(houseID: houseID, kind: kind, quantity: amount, take: take,
+            : controller.visitorTransferHouseStock(houseID: houseID, kind: item.kind, quantity: amount,
+                                                   craftedSubtype: item.subtype, take: take,
                                                    expectedGeneration: generation, contextIsValid: contextIsValid)
         handleTransfer(result)
     }

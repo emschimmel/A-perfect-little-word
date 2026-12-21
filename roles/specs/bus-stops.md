@@ -17,6 +17,9 @@ below remain proposals.
 - Bus speed is 2x walking speed.
 - At every stop the bus waits five real seconds at normal speed, or 24 in-game
   minutes. Pause and speed affect this wait through game time (D-725).
+- The bus stays on the carriageway, off sidewalks and their fixtures (D-739).
+  It goes around the village square, not across it (D-740). If no suitable
+  route exists, add a connecting road (D-741).
 - If a round lasts past the next departure, after returning to the station the
   bus waits until the next whole in-game hour before departing again (D-725).
 - If a house and its stop disappear during a round, the bus still visits that

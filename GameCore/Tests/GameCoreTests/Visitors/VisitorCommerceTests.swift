@@ -17,8 +17,9 @@ import Testing
         let receiverHome = try #require(original.houses.first { $0.id == receiver.homeID })
         let engine = GameEngine(world: original)
         let rng = engine.world.rng
+        let nextID = engine.world.nextID
         let first = try engine.visitorBuy(marketID: market, stall: 0, sellerID: seller, expectedItem: .wood, expectedPrice: 11).get()
-        #expect(first.id == original.nextID)
+        #expect(first.id == nextID)
         #expect(first.kind == .wood)
         #expect(engine.world.rng == rng)
         #expect(try engine.visitorMarketOffers(marketID: market).get().first?.remaining == 1)

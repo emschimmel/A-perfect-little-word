@@ -2,7 +2,7 @@
 //  MockWorldSnapshot.swift
 //  GameCore
 //
-// Mock snapshot for contract schemaVersion 48; illustrative village data.
+// Mock snapshot for contract schemaVersion 62; illustrative village data.
 //
 
 import Foundation
@@ -35,7 +35,7 @@ public enum MockWorldSnapshot {
             worker(3, "Mo", .male, .adult, .hunting, "Hunting", home: 2, homeName: "Huis Berk",
                    skills: [SkillLevel(skill: .hunting, level: 10)]),
             worker(4, "Lina", .female, .child, .studying, "Studying wood gathering", home: 2, homeName: "Huis Berk",
-                   skills: [SkillLevel(skill: .woodGathering, level: 2)], atSchool: true, study: .woodGathering),
+                   skills: [SkillLevel(skill: .woodGathering, level: 2), SkillLevel(skill: .cooking, level: 1)], atSchool: true, study: .cooking),
         ]
 
         let houses = [
@@ -49,11 +49,11 @@ public enum MockWorldSnapshot {
                           scenarios: [BirthConsiderationScenario(strictness: .friendly, blockers: [.noSpace], chance: nil)],
                           reservedSlots: 0, eligibleWomen: 1),
                       missingVisitorItemKinds: VisitorItemKind.allCases.filter { $0 != .wood && $0 != .food && $0 != .wool },
-                      visitorHouseStock: VisitorHouseStock(amounts: [.init(kind: .food, quantity: 30), .init(kind: .wood, quantity: 20)], unidentifiedGoods: 0,
+                      visitorHouseStock: VisitorHouseStock(amounts: [.init(kind: .food, quantity: 30), .init(kind: .wood, quantity: 20), .init(kind: .furniture, quantity: 2)], unidentifiedGoods: 0,
                           foodInventory: FoodInventory(amounts: [
                               .init(kind: .milk, quantity: 10), .init(kind: .eggs, quantity: 10),
                               .init(kind: .chickenLegs, quantity: 10),
-                          ]))),
+                          ]), craftedAmounts: [.init(subtype: .chair, quantity: 1), .init(subtype: .table, quantity: 1)])),
             HouseView(id: 2, name: "Huis Berk", level: 1, capacity: 2, residentIDs: [3, 4],
                       residentNames: ["Mo", "Lina"], householdBudget: 90,
                       inventory: [ResourceAmount(resource: .wood, amount: 10), ResourceAmount(resource: .food, amount: 30)],
@@ -66,7 +66,7 @@ public enum MockWorldSnapshot {
                       visitorHouseStock: VisitorHouseStock(amounts: [.init(kind: .food, quantity: 30), .init(kind: .wood, quantity: 10)], unidentifiedGoods: 0,
                           foodInventory: FoodInventory(amounts: [
                               .init(kind: .meat, quantity: 20), .init(kind: .vegetables, quantity: 10),
-                          ]))),
+                          ]), craftedAmounts: [])),
         ]
 
         let buildings = [
@@ -81,7 +81,7 @@ public enum MockWorldSnapshot {
                          consecutiveIdleDays: 0, consecutiveActiveDays: 1, hasWorkedToday: true, producedToday: []),
             BuildingView(id: 106, name: "Example Farm", type: .farmPlants, level: 1, status: .idle,
                          assignedWorkerIDs: [], workerCapacity: 1, upgradeProgress: nil, upgradeTargetLevel: nil,
-                         position: GridPoint(x: 8, y: 1), appearance: wall, farmType: .grain, farmStock: 3,
+                         position: StarterLayout.stoneOffice, appearance: wall, farmType: .grain, farmStock: 3,
                          farmFoodInventory: FoodInventory(amounts: [.init(kind: .bread, quantity: 3)])),
             BuildingView(id: 301, name: nil, type: .chickenCoop, level: 1, status: .active,
                          assignedWorkerIDs: [], workerCapacity: 0, upgradeProgress: nil, upgradeTargetLevel: nil,
@@ -109,14 +109,14 @@ public enum MockWorldSnapshot {
                 location: .stable, bedroomRoom: .staffQuarters)),
             appearance: wall, carriagePosition: StarterLayout.main)
 
-        return WorldSnapshot(
-            schemaVersion: 54, villageName: "Wobbleton", queenGoodMood: true, immigrationEnabled: false,
+        var snapshot = WorldSnapshot(
+            schemaVersion: 62, villageName: "Wobbleton", queenGoodMood: true, immigrationEnabled: false,
             generalRiskLevel: 0, day: 1, dayProgress: 10.0 / 24, isPaused: false, speed: 1,
             season: SeasonView(season: .summer, dayInSeason: 1, weather: .sunny, temperatureCelsius: 20,
                                slipChance: 0, hasSnowCover: false, isPondFrozen: false, hasFallenLeaves: false,
                                hasBirdNests: false, hasPondSwimmers: true, babyAnimalBoost: false),
-            roads: StarterLayout.sorted(StarterLayout.roadCells),
-            squareCells: StarterLayout.sorted(StarterLayout.squareCells),
+            roads: StarterLayout.sorted(StarterLayout.starterRoads),
+            squareCells: StarterLayout.sorted(StarterLayout.starterSquareCells),
             workers: workers, houses: houses, buildings: buildings, castle: castle,
             queen: QueenView(name: "Koningin", mainBuildingLevel: 1, moneySpentTotal: 0, moneyEarnedTotal: 0,
                              spentToday: 0, food: 100, strictness: .friendly),
@@ -134,16 +134,24 @@ public enum MockWorldSnapshot {
                 AnimalView(id: 401, name: "Mimi", kind: .cat, position: GridPoint(x: 1, y: 1),
                            route: [], routeProgress: 0, routeStepMinutes: [], homeID: 1),
                 AnimalView(id: 402, name: nil, kind: .mouse, position: GridPoint(x: 3, y: 3), route: [], routeProgress: 0, routeStepMinutes: []),
-                AnimalView(id: 302, name: "Karel", kind: .rooster, position: GridPoint(x: 4, y: 3), route: [], routeProgress: 0, routeStepMinutes: [], chickenGroupLeaderID: 302),
-                AnimalView(id: 303, name: "Tok", kind: .hen, position: GridPoint(x: 4, y: 3), route: [], routeProgress: 0, routeStepMinutes: [], chickenGroupLeaderID: 302),
+                AnimalView(id: 302, name: "Karel", kind: .rooster, position: StarterLayout.coop, route: [], routeProgress: 0, routeStepMinutes: [], chickenGroupLeaderID: 302),
+                AnimalView(id: 303, name: "Tok", kind: .hen, position: StarterLayout.coop, route: [], routeProgress: 0, routeStepMinutes: [], chickenGroupLeaderID: 302),
             ],
             gatherables: [
                 GatherableView(id: 501, kind: .tree, position: GridPoint(x: -8, y: -7), treeKind: .apple, bearsFruit: true),
                 GatherableView(id: 502, kind: .iron, position: GridPoint(x: 8, y: -7)),
                 GatherableView(id: 503, kind: .stone, position: GridPoint(x: 9, y: -6)),
                 GatherableView(id: 504, kind: .wildAnimal, position: GridPoint(x: -9, y: 7)),
-                GatherableView(id: 505, kind: .plant, position: GridPoint(x: 8, y: 7)),
+                GatherableView(id: 505, kind: .plant, position: GridPoint(x: 25, y: 7)),
             ],
+            busService: BusServiceView(station: GridPoint(x: 19, y: 19),
+                stationRoad: GridPoint(x: 18, y: 19),
+                stops: [
+                    BusStopView(buildingID: 1, road: GridPoint(x: 10, y: 10), offsetX: 0, offsetY: 1),
+                    BusStopView(buildingID: 2, road: GridPoint(x: 15, y: 10), offsetX: 0, offsetY: 1),
+                    BusStopView(buildingID: 105, road: GridPoint(x: 8, y: 12), offsetX: 1, offsetY: 0)
+                ], position: GridPoint(x: 19, y: 19), route: [], routeProgress: 0,
+                routeStepMinutes: [], waitingMinutes: 0, passengerIDs: []),
             visitorAction: nil,
             scavengerHunt: nil,
             resourceTotals: [ResourceAmount(resource: .wood, amount: 30), ResourceAmount(resource: .food, amount: 160)],
@@ -156,5 +164,9 @@ public enum MockWorldSnapshot {
                                       EventFact(key: "buildingType", text: BuildingType.farmPlants.rawValue, number: nil, entityID: nil)]),
             ],
             latestEventID: 2, isGameOver: false, savedAt: nil)
+        snapshot.squareFootpaths = StarterLayout.sorted(StarterLayout.starterFootpaths)
+        snapshot.castleClearance = StarterLayout.sorted(
+            StarterLayout.castleBuffer(around: StarterLayout.main).subtracting(StarterLayout.starterRoads))
+        return snapshot
     }
 }

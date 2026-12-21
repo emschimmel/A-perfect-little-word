@@ -3,6 +3,12 @@ import Foundation
 public enum VisitorCraftingProduct: String, Codable, Equatable, Sendable, CaseIterable {
     case woodDecoration, ironDecoration, stoneDecoration
     case furniture, fence, nails, shovel, pencil, pickaxe, gun, bricks, grindingStone
+    case chair, table, cupboard, bed, planks, fireplace, countertop, fountain, bucket, bathtub
+
+    public var craftedSubtype: CraftedProductSubtype? {
+        CraftedProductSubtype(rawValue: rawValue) ??
+            World.SoldProduct(rawValue: itemKind.rawValue).flatMap { CraftedProductSubtype.defaultSubtype(for: $0) }
+    }
 
     public var itemKind: VisitorItemKind {
         switch self {
@@ -18,22 +24,26 @@ public enum VisitorCraftingProduct: String, Codable, Equatable, Sendable, CaseIt
         case .gun: .gun
         case .bricks: .bricks
         case .grindingStone: .grindingStone
+        case .chair, .table, .cupboard, .bed: .furniture
+        case .planks: .woodDecoration
+        case .fireplace, .countertop, .fountain: .stoneDecoration
+        case .bucket, .bathtub: .ironDecoration
         }
     }
 
     public var inputKind: VisitorItemKind {
         switch self {
-        case .woodDecoration, .furniture, .fence: return .wood
-        case .ironDecoration, .nails, .shovel, .pencil, .pickaxe, .gun: return .iron
-        case .stoneDecoration, .bricks, .grindingStone: return .stone
+        case .woodDecoration, .furniture, .fence, .chair, .table, .cupboard, .bed, .planks: return .wood
+        case .ironDecoration, .nails, .shovel, .pencil, .pickaxe, .gun, .bucket, .bathtub: return .iron
+        case .stoneDecoration, .bricks, .grindingStone, .fireplace, .countertop, .fountain: return .stone
         }
     }
 
     public var buildingType: BuildingType {
         switch self {
-        case .woodDecoration, .furniture, .fence: return .woodWorker
-        case .ironDecoration, .nails, .shovel, .pencil, .pickaxe, .gun: return .forge
-        case .stoneDecoration, .bricks, .grindingStone: return .stoneMasonry
+        case .woodDecoration, .furniture, .fence, .chair, .table, .cupboard, .bed, .planks: return .woodWorker
+        case .ironDecoration, .nails, .shovel, .pencil, .pickaxe, .gun, .bucket, .bathtub: return .forge
+        case .stoneDecoration, .bricks, .grindingStone, .fireplace, .countertop, .fountain: return .stoneMasonry
         }
     }
 }
@@ -78,7 +88,24 @@ public struct VisitorCraftingAction: Codable, Equatable, Sendable {
     }
 }
 
+public struct VisitorBusAction: Codable, Equatable, Sendable {
+    public enum Phase: String, Codable, Sendable {
+        case waiting, riding, arrived, destinationRemoved, originRemoved
+    }
+
+    public let originStopID: ID
+    public let destinationStopID: ID
+    public let originX: Double
+    public let originZ: Double
+    public var phase: Phase
+    public var arrivalStopID: ID? = nil
+    public var arrivalRoad: GridPoint? = nil
+    public var arrivalOffsetX: Int? = nil
+    public var arrivalOffsetY: Int? = nil
+}
+
 public enum VisitorAction: Codable, Equatable, Sendable {
     case gathering(VisitorGatheringAction)
     case crafting(VisitorCraftingAction)
+    case bus(VisitorBusAction)
 }

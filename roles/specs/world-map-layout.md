@@ -14,7 +14,19 @@ Define what the map represents and which map behaviors are visual vs gameplay.
   outward roads. Every house stands directly beside a road; new houses and
   other new buildings are placed along existing roads. The engine's discrete
   placement uses free orthogonally adjacent road cells; road and square cells
-  themselves remain unobstructed. Square cells are road surface.
+  themselves remain unobstructed. Contract v62 represents the square and
+  pedestrian access separately from vehicle roads for new villages; older
+  layouts may still include square cells in their saved roads.
+- D-742 clarifies the layout: start with a square of 6 × 6 standard house-widths
+  for the seasonal feast. After every 10 additional houses, increase each
+  dimension by one house-width (6 × 6 becomes 7 × 7); it does not shrink if
+  houses disappear. Safely relocate buildings that block expansion. Place
+  buildings around the square, route the road behind them, and provide
+  pedestrian paths to it. Avoid a large expanse of asphalt; the earlier
+  road-to-square wording does not imply a road crossing.
+- D-743: keep at least five empty tiles between the castle and the nearest
+  village building or square, without surrounding the castle with asphalt.
+  One access road for the carriage may cross that space.
 - The 3D map and simulation use this layout. The HTML mockup stays unchanged.
   Road-to-road travel takes 0.75 times normal travel time (D-370/D-392).
 - D-545: new games have longer roads and side streets; existing saved villages
@@ -26,6 +38,11 @@ Define what the map represents and which map behaviors are visual vs gameplay.
   redirect affected in-progress journeys to their valid destination in the
   widened layout while preserving remaining travel time; do not teleport the
   traveller or add delay.
+- D-739: the bus and carriage fit alongside each other on the carriageway;
+  neither vehicle enters the sidewalk or its fixtures.
+- D-744: prioritise removing asphalt wider than two standard house-widths.
+  Leave the square work for later. Existing-save compatibility is not required
+  for this correction; saved games are not to be deleted.
 - D-553: show exactly `ceil(number of houses / 5)` parks. Do not fill every
   available map place with a park; park placement is presentation-only.
 - D-558: retain streetlights for illumination, with one lamp per three
@@ -83,7 +100,8 @@ Define what the map represents and which map behaviors are visual vs gameplay.
 
 ## Needed data-contract fields
 - Built building list/positions (engine-placed new buildings, D-381).
-- Contract v6 supplies road cells and square cells as sorted grid arrays (D-406).
+- Contract v62 supplies roads, square cells and pedestrian access cells as
+  sorted grid arrays; old snapshots can still have square cells in roads.
 - Optional entity positions/states for richer simulation-driven map.
 
 ## Sources

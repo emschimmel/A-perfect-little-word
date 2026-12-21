@@ -46,6 +46,13 @@ Purpose: make gameplay manageable by splitting rules into small, element-specifi
 - `chickens.md` — coops, hens, roosters, chicks and egg rules. Decided (D-395)
 - `cats-and-mice.md` — decided cat and mouse behavior and shared travel dependencies
 - `animals-wildlife.md` — wild animals and fish; links to animal-specific specs. Decided (D-397/D-398)
+- `meadows.md` — meadows and horse interaction (D-720, meadows); riding
+  accepted for implementation (D-723, horse riding).
+- `bus-stops.md` — bus service and visitor boarding proposals (D-721/D-722,
+  bus); clarified by D-725–D-732 and D-734/D-737/D-738.
+- `restaurants.md` — recorded restaurant proposal (D-724/D-725, restaurants)
+  and confirmed Cooking skill (D-733/D-735/D-736).
+- `feast.md` — recorded end-of-season feast proposal (D-726, feast).
 - `market.md` — buying/selling visibility and rules. Decided (D-388)
 - `school-playground.md` — school hours, playground after school. Decided (D-394/D-481)
 - `events-log.md` — decided event catalog, localization, settings and notifications

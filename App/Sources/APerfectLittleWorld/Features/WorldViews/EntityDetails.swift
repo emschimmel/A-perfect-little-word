@@ -402,6 +402,10 @@ struct EntityDetails: View {
         LabeledContent(detailText("Age in levels", preferences),
                        value: worker.kind == .child ? DetailPresentation.value(worker.age, preferences: preferences) : DetailPresentation.unavailable(preferences))
         LabeledContent(preferences.text("Activiteit"), value: preferences.text(worker.activity.rawValue))
+        if DetailPresentation.isAboardBus(worker, in: snapshot) {
+            Label(preferences.text("bus.resident.aboard"), systemImage: "bus.fill")
+                .foregroundStyle(.secondary)
+        }
         if let skill = worker.studyingSkill {
             LabeledContent(detailText("Study target", preferences), value: preferences.text(skill.rawValue))
         }

@@ -64,7 +64,7 @@ public struct World: Codable, Sendable {
     }
 
     enum WorkKind: String, Codable, Sendable {
-        case wood, iron, stone, hunting, plant, farm, craftWood, craftIron, craftStone, teacher, student, builder, market, errand
+        case wood, iron, stone, hunting, plant, farm, craftWood, craftIron, craftStone, teacher, student, builder, market, errand, restaurant
         var skill: Skill {
             switch self {
             case .wood: return .woodGathering
@@ -79,6 +79,7 @@ public struct World: Codable, Sendable {
             case .builder: return .buildingEfficiency
             case .market: return .trading
             case .errand: return .trading
+            case .restaurant: return .cooking
             }
         }
         var objectKind: WorkRules.ObjectKind? {
@@ -107,6 +108,7 @@ public struct World: Codable, Sendable {
             case .builder: return .building
             case .market: return .trading
             case .errand: return .buyingFood
+            case .restaurant: return .restaurant
             }
         }
     }
@@ -250,6 +252,7 @@ public struct World: Codable, Sendable {
     var queenFood = Balance.startFoodMainBuilding
     var queenFoodInventory: FoodInventory? = nil
     var foodCompositionRNG: SplitMix64? = nil
+    var homeCookingRNG: SplitMix64? = nil
     // Missing in saves made before the whole-egg inventory migration.
     var foodWholeItemMigrationVersion: Int? = nil
     var people: [Person]
@@ -261,6 +264,7 @@ public struct World: Codable, Sendable {
     // every affected journey have been migrated successfully.
     var roadWideningVersion: Int? = nil
     var squareCells = StarterLayout.sorted(StarterLayout.squareCells)
+    var squareFootpaths: [GridPoint]? = nil
     var coops: [Coop] = []
     var coopScheduledDay = 0
     var cats: [Cat] = []
@@ -297,6 +301,21 @@ public struct World: Codable, Sendable {
     var foodWageProhibitions: [FoodWageProfessionProhibition]? = nil
     var morningFoodWagePlan: MorningFoodWagePlan? = nil
     var queenDinnerPaidDay: Int? = nil
+    struct RestaurantDinner: Codable, Sendable {
+        var restaurantID: ID
+        var houseID: ID
+        var personIDs: [ID]
+        var terrace: Bool
+        var day: Int
+        var endsMinute: Int
+    }
+    var restaurantDinners: [RestaurantDinner]? = nil
+    // D-725 (restaurants): absent in old saves; stock remains owned by its
+    // originating household until consumed or returned.
+    var restaurantStocks: [RestaurantStock]? = nil
+    // Breakfast plans do not move or reserve stock until Work starts pickup.
+    // Optional for saves from before restaurant planning.
+    var restaurantBreakfastPlan: RestaurantBreakfastPlan? = nil
     var queenSpent = 0
     var queenSpentToday = 0
     var queenWood = 0
@@ -363,6 +382,10 @@ public struct World: Codable, Sendable {
     }
     // Missing in legacy saves; GameEngine allocates stable IDs without drawing RNG.
     var castleStable: CastleStableState? = nil
+    // D-720: cosmetic meadows; added once for existing saves.
+    var meadows: [Meadow]? = nil
+    // Missing in saves made before the bus service was introduced.
+    var busService: BusService? = nil
     // D-434: every market trades; one MarketDay per market. `marketDay` is the
     // day selected by `activeMarketDay` (default: the first) for single-market logic.
     var marketDays: [MarketDay]? = nil
@@ -479,7 +502,9 @@ public struct World: Codable, Sendable {
         var ordinal = 0
         var gatherables: [Gatherable] = []
         var treeRNG = FruitTree.initialRNG(seed: seed)
-        var objectOccupied = StarterLayout.roadCells.union(StarterLayout.waterCells)
+        var objectOccupied = StarterLayout.starterRoads.union(StarterLayout.starterSquareCells)
+            .union(StarterLayout.starterFootpaths).union(StarterLayout.waterCells)
+            .union(StarterLayout.castleBuffer(around: main.position))
             .union([main.position, StarterLayout.coop] + houses.map(\.position) + buildings.map(\.position))
         for kind in [WorkRules.ObjectKind.tree, .wildAnimal, .stone, .iron, .plant] {
             for _ in 0..<Balance.initialObjectsPerKind {
@@ -512,14 +537,19 @@ public struct World: Codable, Sendable {
         let coopPosition = StarterLayout.coop
         let coop = Building(id: allocateID(), name: buildingName(.chickenCoop), type: .chickenCoop, position: coopPosition)
         self.buildings.append(coop)
-        let occupied = StarterLayout.waterCells.union([main.position] + houses.map(\.position) +
+        let occupied = StarterLayout.waterCells.union(StarterLayout.starterSquareCells)
+            .union(StarterLayout.starterFootpaths).union([main.position] + houses.map(\.position) +
             self.buildings.map(\.position) + gatherables.map(\.position))
-        self.roads = StarterLayout.sorted(StarterLayout.extendedRoads(avoiding: occupied))
-        guard let marketPosition = StarterLayout.buildingPosition(
-            seed: seed, roads: Set(self.roads), occupied: occupied
-        ) else {
+        self.roads = StarterLayout.sorted(StarterLayout.starterRoads)
+        self.squareCells = StarterLayout.sorted(StarterLayout.starterSquareCells)
+        self.squareFootpaths = StarterLayout.sorted(StarterLayout.starterFootpaths)
+        let marketPositions = StarterLayout.buildingPositions(roads: Set(self.roads), occupied: occupied)
+            .filter { max(abs(Double($0.x) - Double(main.position.x)),
+                          abs(Double($0.y) - Double(main.position.y))) >= 6 }
+        guard !marketPositions.isEmpty else {
             preconditionFailure("Starter village has no available market position")
         }
+        let marketPosition = marketPositions[Int(seed % UInt64(marketPositions.count))]
         self.buildings.append(Building(id: allocateID(), name: buildingName(.market),
                                        type: .market, position: marketPosition))
         self.firstMarketBuilt = true
@@ -537,11 +567,11 @@ public struct World: Codable, Sendable {
             keeperID: allocateID())
         self.rng = random
         self.nextID = id
-        if var widened = RoadWideningMigration.prepare(self) {
-            widened.roadWideningVersion = 1
-            self = widened
+        if var laidOut = RoadWideningMigration.prepare(self, expandedRoads: Set(self.roads)) {
+            laidOut.roadWideningVersion = 1
+            self = laidOut
         } else {
-            self.simulationError = "Road widening migration could not create the starter village."
+            self.simulationError = "Road layout could not create the starter village."
         }
     }
 
@@ -555,10 +585,42 @@ public struct World: Codable, Sendable {
 
     func newBuildingPositions() -> [GridPoint] {
         var occupied = StarterLayout.waterCells.union([main.position] + houses.map(\.position) + buildings.map(\.position) + gatherables.map(\.position))
+        occupied.formUnion(squareCells)
+        occupied.formUnion(squareFootpaths ?? [])
+        if let service = busService { occupied.formUnion(service.stationFootprint) }
         if let project = firstMarketProject { occupied.insert(project.building.position) }
         if let project = constructionProject, project.isNew { occupied.insert(project.building.position) }
         if let project = deferredConstructionProject, project.isNew { occupied.insert(project.building.position) }
-        return StarterLayout.buildingPositions(roads: Set(roads), occupied: occupied)
+        for building in buildings where building.type == .restaurant {
+            if let terrace = restaurantTerracePosition(for: building, occupied: occupied) {
+                occupied.insert(terrace)
+            }
+        }
+        return StarterLayout.buildingPositions(roads: Set(roads), occupied: occupied).filter {
+            squareFootpaths == nil ||
+                max(abs(Double($0.x) - Double(main.position.x)),
+                    abs(Double($0.y) - Double(main.position.y))) >= 6
+        }
+    }
+
+    /// Reserved/used terrace tile next to a restaurant (D-724: terrace after level 10, extra floor later).
+    func restaurantTerracePosition(for building: Building, occupied: Set<GridPoint>? = nil) -> GridPoint? {
+        // D-725: the terrace is available after level 10. The third table's
+        // location at level 10 remains unresolved.
+        guard building.type == .restaurant, building.level > 10 else { return nil }
+        var blocked = occupied ?? StarterLayout.waterCells.union([main.position] + houses.map(\.position) + buildings.map(\.position) + gatherables.map(\.position))
+        blocked.formUnion(roads)
+        blocked.formUnion(squareCells)
+        blocked.formUnion(squareFootpaths ?? [])
+        if let service = busService { blocked.formUnion(service.stationFootprint) }
+        let deltas = [(0, 1), (1, 0), (-1, 0), (0, -1)]
+        let candidates = deltas.map { dx, dy -> GridPoint in
+            var p = building.position
+            p.x += dx
+            p.y += dy
+            return p
+        }
+        return candidates.first(where: { !blocked.contains($0) })
     }
 
     /// Minutes per remaining route step and the walked fraction of the first step (derived, not saved).
@@ -740,7 +802,15 @@ public struct World: Codable, Sendable {
         let isInsideWorkplace = person.journey == nil && person.position != nil &&
             person.position == workplace?.position &&
             ![BuildingType.farmPlants, .farmAnimals, .market].contains(where: { $0 == workplace?.type })
-        let isOutdoors = person.position != nil && !person.isDead && !isInsideWorkplace
+        let isOnBus = person.residentBusTrip?.phase == .riding
+        let diningRestaurant = (restaurantDinners ?? []).first { dinner in
+            !person.isDead && dinner.day == day && dinner.endsMinute > minute && dinner.personIDs.contains(person.id) &&
+                person.journey == nil && person.residentBusTrip == nil &&
+                buildings.contains { $0.id == dinner.restaurantID && $0.type == .restaurant &&
+                    $0.position == person.position }
+        }?.restaurantID
+        let isOutdoors = person.position != nil && !person.isDead && !isInsideWorkplace &&
+            diningRestaurant == nil && !isOnBus
         let routeTiming = person.isDead ? (progress: 0.0, steps: [Double]()) : routeTimes(person.journey)
         let homeID: ID? = person.isDead ? nil : home?.id
         let destination: GridPoint? = person.isDead ? nil : person.journey?.points.last
@@ -752,7 +822,8 @@ public struct World: Codable, Sendable {
         } else {
             route = []
         }
-        let insideBuildingID: ID? = isOutdoors ? nil : (isInsideWorkplace ? workplace?.id : homeID)
+        let insideBuildingID: ID? = isOutdoors || isOnBus ? nil :
+            (diningRestaurant ?? (isInsideWorkplace ? workplace?.id : homeID))
         let now = (day - 1) * Balance.minutesPerDay + minute
         let isDelayed = routeTiming.steps.isEmpty ? false : (person.slipDelayUntil.map { now < $0 } ?? false)
         let activityText = person.isDead ? "Died" : (activity == .idle ? "Idle" : activity.rawValue)
@@ -1005,7 +1076,13 @@ public struct World: Codable, Sendable {
                   !WorldCalendar.isNight(minute: minute) else { return nil }
             return scavengerHuntState
         }()
-        return WorldSnapshot(schemaVersion: 54, villageName: villageName, queenGoodMood: queenGoodMood,
+        let meadowViews = (meadows ?? []).map {
+            MeadowView(id: $0.id, name: $0.name, position: $0.position, horseIDs: $0.horseIDs, horseNames: $0.horseNames)
+        }
+        let restaurantDinnerViews = (restaurantDinners ?? []).filter { $0.day == day && $0.endsMinute > minute }.map {
+            RestaurantDinnerView(restaurantID: $0.restaurantID, houseID: $0.houseID, personIDs: $0.personIDs, terrace: $0.terrace)
+        }
+        var result = WorldSnapshot(schemaVersion: 62, villageName: villageName, queenGoodMood: queenGoodMood,
             immigrationEnabled: immigrationNextArrivalDay != nil, generalRiskLevel: generalRiskLevel ?? 0, day: day,
             dayProgress: Double(minute) / Double(Balance.minutesPerDay), isPaused: false, speed: 1,
             season: seasonView, roads: StarterLayout.sorted(Set(roads)), squareCells: StarterLayout.sorted(Set(squareCells)), workers: workerViews, houses: houseViewsWithDailyData, buildings: buildingViews,
@@ -1013,19 +1090,30 @@ public struct World: Codable, Sendable {
                 moneySpentTotal: queenSpent, moneyEarnedTotal: queenEarned, spentToday: queenSpentToday, food: queenFood, strictness: strictness),
             markets: buildings.filter { $0.type == .market }.sorted { $0.id < $1.id }.map { market in
                 // Offers belong to the market day of this building (D-434).
-                let day = (marketDays ?? []).first { $0.buildingID == market.id }
-                let presentSeller = day?.offers.contains { offer in
-                    offer.remaining > 0 && (day?.dynamicStalls != true || offer.stall != nil) && people.contains {
-                        $0.id == offer.sellerID && !$0.isDead && $0.position == market.position &&
-                            $0.journey == nil && $0.job?.finished == false
+                // D-726: preserve reservations in state, but do not expose
+                // ordinary offers or stalls while the market is closed.
+                let marketDay = WorldCalendar.ordinaryBusinessesClosedForFeast(day: day)
+                    ? nil : (marketDays ?? []).first { $0.buildingID == market.id }
+                let visibleOffers = (marketDay?.offers ?? []).filter { offer in
+                    !people.contains {
+                        $0.id == offer.sellerID && $0.job?.kind == .market &&
+                            $0.job?.finished == true && $0.visitorReturningHome == true
                     }
-                } ?? false
-                return MarketView(id: market.id, buildingID: market.id, prices: day?.offers.map {
+                }
+                let presentSeller = visibleOffers.contains { offer in
+                    offer.remaining > 0 && (marketDay?.dynamicStalls != true || offer.stall != nil) && people.contains {
+                        $0.id == offer.sellerID && !$0.isDead && $0.position == market.position &&
+                            $0.journey == nil && $0.residentBusTrip == nil &&
+                            $0.job?.kind == .market && $0.job?.buildingID == market.id &&
+                            $0.job?.finished == false
+                    }
+                }
+                return MarketView(id: market.id, buildingID: market.id, prices: visibleOffers.map {
                     ItemPrice(item: $0.resource.rawValue, price: $0.price)
-                } ?? [], workerIDs: day?.offers.map(\.sellerID) ?? [],
-                    isOpen: presentSeller && minute >= Balance.workStartMinute && minute < (day?.closeMinute ?? 0), unusedDays: market.unusedDays,
+                }, workerIDs: visibleOffers.map(\.sellerID),
+                    isOpen: presentSeller && minute >= Balance.workStartMinute && minute < (marketDay?.closeMinute ?? 0), unusedDays: market.unusedDays,
                     stalls: (0..<Balance.marketOfferSlots).map { index in
-                        let offer = day?.offers.first { $0.stall == index && $0.remaining > 0 }
+                        let offer = visibleOffers.first { $0.stall == index && $0.remaining > 0 }
                         return MarketStallView(index: index,
                             priorityKind: index < Balance.marketPriorityKinds.count ? Balance.marketPriorityKinds[index] : nil,
                             sellerID: offer?.sellerID, item: offer.map { $0.tool?.rawValue ?? $0.farmItem?.rawValue ?? $0.resource.rawValue },
@@ -1076,7 +1164,8 @@ public struct World: Codable, Sendable {
                 return GatherableView(id: object.id, kind: kind, position: object.position,
                                       treeKind: object.fruitTree.flatMap { FruitTreeKind(rawValue: $0.kind.rawValue) },
                                       bearsFruit: object.fruitTree?.bearsFruit)
-            }, visitorAction: visitorAction, visitorSkills: (visitorSkillProgress ?? VisitorSkillProgress()).views,
+            }, meadows: meadowViews, busService: busServiceView(),
+            visitorAction: visitorAction, visitorSkills: (visitorSkillProgress ?? VisitorSkillProgress()).views,
             scavengerHuntEnabled: scavengerHuntEnabled ?? false,
             scavengerHunt: visibleScavengerHunt,
             scavengerHuntPendingRewards: scavengerHuntPendingRewards ?? [],
@@ -1084,6 +1173,13 @@ public struct World: Codable, Sendable {
                 ResourceAmount(resource: kind, amount: resourceTotal(kind))
             }, newEvents: newEvents, latestEventID: events.last?.id ?? 0, isGameOver: gameOver, savedAt: nil,
             immigrationNextArrivalDay: immigrationNextArrivalDay)
+        result.restaurantDinners = restaurantDinnerViews
+        result.squareFootpaths = StarterLayout.sorted(Set(squareFootpaths ?? []))
+        if squareFootpaths != nil {
+            result.castleClearance = StarterLayout.sorted(
+                StarterLayout.castleBuffer(around: main.position).subtracting(roads))
+        }
+        return result
     }
 
     private func resourceTotal(_ kind: ResourceKind) -> Int {
@@ -1101,7 +1197,7 @@ public struct World: Codable, Sendable {
         }
         for person in people {
             if person.carriedResource == kind { total += person.carriedAmount }
-            for item in person.carriedMarketProperty?.goods ?? [] {
+            for item in person.marketPropertyBundles.flatMap(\.goods) {
                 let resource: ResourceKind
                 switch item.product {
                 case .food: resource = .food
@@ -1133,7 +1229,13 @@ public struct World: Codable, Sendable {
             }
         }
         switch kind {
-        case .food: total += queenFood + houses.reduce(0) { $0 + $1.food } + buildings.reduce(0) { $0 + ($1.farmStock ?? 0) }
+        case .food:
+            total += queenFood + houses.reduce(0) { $0 + $1.food } + buildings.reduce(0) { $0 + ($1.farmStock ?? 0) }
+            // D-725 (restaurants): these items were withdrawn from household
+            // inventory, so count each saved contribution exactly once.
+            for stock in restaurantStocks ?? [] {
+                for contribution in stock.contributions { total += contribution.food.total }
+            }
         case .wood: total += queenWood + houses.reduce(0) { $0 + $1.wood }
         case .iron: total += queenIron + houses.reduce(0) { $0 + $1.iron }
         case .stone: total += queenStone + houses.reduce(0) { $0 + $1.stone }

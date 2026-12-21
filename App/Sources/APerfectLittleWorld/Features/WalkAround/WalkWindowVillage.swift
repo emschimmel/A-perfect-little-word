@@ -134,6 +134,8 @@ final class WalkWindowVillage {
         hash.combine(snapshot.dayProgress < 7.0 / 24 || snapshot.dayProgress >= 19.0 / 24)
         hash.combine(snapshot.roads)
         hash.combine(snapshot.squareCells)
+        hash.combine(snapshot.squareFootpaths)
+        hash.combine(snapshot.castleClearance)
         for house in snapshot.houses {
             hash.combine(house.id); hash.combine(house.position); hash.combine(house.appearance)
             hash.combine(house.immigrantLanguage); hash.combine(house.name)

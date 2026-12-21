@@ -17,6 +17,11 @@ enum WalkGatheringFailure: Error {
     case saveFailed
 }
 
+enum WalkBusFailure: Error {
+    case unavailable, contextChanged, saveFailed
+    case engine(VisitorBusError)
+}
+
 enum WalkCraftingFailure: Error {
     case contextChanged
     case unavailable
@@ -88,11 +93,13 @@ final class EngineController: ObservableObject {
 
     private struct WorldMetadata: Decodable {
         struct RNG: Decodable { let state: UInt64 }
+        struct BusMetadata: Decodable {}
         let seed: UInt64
         let rng: RNG
         let villageName: String
         let events: [GameEventView]
         let roadWideningVersion: Int?
+        let busService: BusMetadata?
     }
 
     private var paused = false
@@ -392,6 +399,44 @@ final class EngineController: ObservableObject {
         canEditGame && !clockSuspended && saveRoot != nil && store != nil && activeGameID != nil
     }
 
+    func visitorBusPreview(originStopID: ID) -> Result<VisitorBusPreview, VisitorBusError> {
+        guard let engine else { return .failure(.serviceUnavailable) }
+        return engine.visitorBusPreview(originStopID: originStopID)
+    }
+
+    func beginVisitorBusWait(originStopID: ID, destinationStopID: ID,
+                             x: Double, z: Double, expectedGeneration: Int)
+        -> Result<Void, WalkBusFailure> {
+        guard expectedGeneration == gameGeneration else { return .failure(.contextChanged) }
+        guard visitorCommerceAvailable, let engine else { return .failure(.unavailable) }
+        tick()
+        guard expectedGeneration == gameGeneration, visitorCommerceAvailable else { return .failure(.contextChanged) }
+        if case .failure(let error) = engine.beginVisitorBusWait(originStopID: originStopID,
+            destinationStopID: destinationStopID, originX: x, originZ: z) { return .failure(.engine(error)) }
+        snapshot = engine.snapshot
+        publishState()
+        if !saveGame() { return .failure(.saveFailed) }
+        return .success(())
+    }
+
+    func cancelVisitorBusWait(expectedGeneration: Int) -> Bool {
+        guard expectedGeneration == gameGeneration, visitorCommerceAvailable, let engine else { return false }
+        tick()
+        guard expectedGeneration == gameGeneration, visitorCommerceAvailable,
+              case .success = engine.cancelVisitorBusWait() else { return false }
+        snapshot = engine.snapshot
+        publishState()
+        return saveGame()
+    }
+
+    func acknowledgeVisitorBusEnd(expectedGeneration: Int) -> VisitorBusAction? {
+        guard expectedGeneration == gameGeneration, visitorCommerceAvailable, let engine,
+              case .success(let action) = engine.acknowledgeVisitorBusEnd() else { return nil }
+        snapshot = engine.snapshot
+        publishState()
+        return saveGame() ? action : nil
+    }
+
     func beginVisitorGathering(objectID: ID, kind: GatherableKind, expectedGeneration: Int,
                                contextIsValid: () -> Bool) -> Result<Void, WalkGatheringFailure> {
         guard expectedGeneration == gameGeneration, contextIsValid() else { return .failure(.contextChanged) }
@@ -560,7 +605,7 @@ final class EngineController: ObservableObject {
     }
 
     func visitorTransferHouseStock(houseID: ID, kind: VisitorItemKind, quantity: Int,
-                                   foodKind: FoodKind? = nil, take: Bool,
+                                   foodKind: FoodKind? = nil, craftedSubtype: CraftedProductSubtype? = nil, take: Bool,
                                    expectedGeneration: Int, contextIsValid: () -> Bool) -> Result<Void, WalkCommerceFailure> {
         guard expectedGeneration == gameGeneration, contextIsValid() else { return .failure(.contextChanged) }
         guard visitorCommerceAvailable, let engine else { return .failure(.unavailable) }
@@ -570,13 +615,14 @@ final class EngineController: ObservableObject {
         let result: Result<Void, VisitorCommerceError>
         if take {
             result = engine.visitorTakeHouseStock(houseID: houseID, kind: kind, quantity: quantity,
-                                                  foodKind: foodKind)
+                                                  foodKind: foodKind, craftedSubtype: craftedSubtype)
         } else {
             guard quantity > 0, let inventory = engine.visitorInventory else {
                 return .failure(.engine(quantity > 0 ? .inventoryUnavailable : .invalidQuantity))
             }
             let items = inventory.filter {
-                $0.kind == kind && (kind != .food || foodKind == nil || ($0.foodKind ?? .bread) == foodKind)
+                $0.kind == kind && (kind != .food || foodKind == nil || ($0.foodKind ?? .bread) == foodKind) &&
+                    (craftedSubtype == nil || $0.craftedSubtype == craftedSubtype)
             }.prefix(quantity).map(\.id)
             guard items.count == quantity else { return .failure(.engine(.invalidQuantity)) }
             result = engine.visitorDepositHouseStock(houseID: houseID, itemIDs: items)
@@ -655,7 +701,8 @@ final class EngineController: ObservableObject {
             guard offers.contains(offer) else { return .failure(.engine(.offerUnavailable)) }
         }
         switch engine.visitorBuy(marketID: marketID, stall: offer.stall, sellerID: offer.sellerID,
-                                 expectedItem: offer.item, expectedPrice: offer.price, quantity: quantity) {
+                                 expectedItem: offer.item, expectedPrice: offer.price, quantity: quantity,
+                                 expectedSubtype: offer.craftedSubtype) {
         case .failure(let error): return .failure(.engine(error))
         case .success: return finishVisitorCommerceMutation()
         }
@@ -851,6 +898,18 @@ final class EngineController: ObservableObject {
         tick()
         guard canEditGame else { return .unavailable }
         guard engine.renameQueen(name: name) else { return .rejected }
+        snapshot = engine.snapshot
+        publishState()
+        return saveGame() ? .success : .unavailable
+    }
+
+    func renameMeadowHorse(id: ID, name: String) -> EditResult {
+        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .emptyName }
+        guard name.count <= 20 else { return .nameTooLong }
+        guard canEditGame, let engine else { return .unavailable }
+        tick()
+        guard canEditGame else { return .unavailable }
+        guard engine.renameMeadowHorse(id: id, name: name) else { return .rejected }
         snapshot = engine.snapshot
         publishState()
         return saveGame() ? .success : .unavailable
@@ -1146,6 +1205,14 @@ final class EngineController: ObservableObject {
                     return false
                 } ?? false
                 let craftCompleted = craftWasRunning && snapshot.visitorAction == nil
+                let oldBusPhase: VisitorBusAction.Phase? = {
+                    if case .bus(let action) = previousSnapshot.visitorAction { return action.phase }
+                    return nil
+                }()
+                let newBusPhase: VisitorBusAction.Phase? = {
+                    if case .bus(let action) = snapshot.visitorAction { return action.phase }
+                    return nil
+                }()
                 for _ in SchoolBellSchedule.crossings(from: previousSnapshot, to: snapshot) {
                     preferences.audio.play(.schoolBell)
                 }
@@ -1157,7 +1224,7 @@ final class EngineController: ObservableObject {
                 recoverBlockedHuntIfNeeded()
                 remaining -= chunk
                 if persistenceIssue != nil { break }
-                if snapshot.day != oldDay || snapshot.isGameOver || craftCompleted {
+                if snapshot.day != oldDay || snapshot.isGameOver || craftCompleted || oldBusPhase != newBusPhase {
                     if !saveGame(completedDay: snapshot.day != oldDay) { break }
                 }
                 if snapshot.isGameOver || failure != nil { break }
@@ -1421,6 +1488,9 @@ final class EngineController: ObservableObject {
             if nextEngine.world.failure?.hasPrefix("Road widening migration") == true {
                 throw StoreError.corrupt("Road widening migration could not preserve this village.")
             }
+            if let error = nextEngine.world.failure, error.hasPrefix("Bus ") {
+                throw StoreError.corrupt(error)
+            }
             guard saved.speed.isFinite, (1...60).contains(saved.speed), saved.speed.rounded() == saved.speed,
                   saved.pendingMinutes.isFinite,
                   (0..<1).contains(saved.pendingMinutes) else { throw StoreError.corrupt("Invalid clock settings") }
@@ -1438,7 +1508,7 @@ final class EngineController: ObservableObject {
             let firstEvents = firstPage.events.compactMap { try? JSONDecoder().decode(GameEventView.self, from: $0.facts) }
                 .filter { authoritative[$0.id] == $0 && firstIDs.insert($0.id).inserted }
             let details = summary(for: world.snapshot(), name: metadata.villageName)
-            if metadata.roadWideningVersion == nil {
+            if metadata.roadWideningVersion == nil || metadata.busService == nil {
                 _ = try nextStore.makeBackup(for: saved, summary: details)
             }
             try nextStore.refreshSummary(for: saved, summary: details)

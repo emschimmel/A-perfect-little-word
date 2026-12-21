@@ -17,22 +17,25 @@ extension World.SoldProduct {
 }
 
 extension GameEngine {
-    func adjustProducts(_ amounts: inout [World.ProductSalesDay.Amount]?, product: World.SoldProduct, amount: Int) {
+    func adjustProducts(_ amounts: inout [World.ProductSalesDay.Amount]?, product: World.SoldProduct,
+                        amount: Int, subtype: CraftedProductSubtype? = nil) {
         var values = amounts ?? []
-        if let index = values.firstIndex(where: { $0.product == product }) {
+        let subtype = subtype ?? CraftedProductSubtype.defaultSubtype(for: product)
+        if let index = values.firstIndex(where: { $0.product == product && $0.subtype == subtype }) {
             values[index].quantity += amount
             if values[index].quantity == 0 { values.remove(at: index) }
         } else if amount > 0 {
-            values.append(.init(product: product, quantity: amount))
+            values.append(.init(product: product, quantity: amount, subtype: subtype))
         }
         amounts = values
     }
 
-    func addNamedProductToHouse(_ house: Int, product: World.SoldProduct, amount: Int) {
+    func addNamedProductToHouse(_ house: Int, product: World.SoldProduct, amount: Int,
+                                subtype: CraftedProductSubtype? = nil) {
         if product == .nails { world.houses[house].nails += amount }
         else {
             world.houses[house].goods += amount
-            adjustProducts(&world.houses[house].identifiedGoods, product: product, amount: amount)
+            adjustProducts(&world.houses[house].identifiedGoods, product: product, amount: amount, subtype: subtype)
         }
     }
 
@@ -64,7 +67,7 @@ extension GameEngine {
             identified(house.identifiedGoods)
         }
         for person in world.people {
-            identified(person.carriedMarketProperty?.goods)
+            for property in person.marketPropertyBundles { identified(property.goods) }
             add(.food, person.residentFarmSettlement?.carriedFood ?? 0)
             for item in person.residentFarmSettlement?.carriedResources ?? [] {
                 switch item.resource {

@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import SceneKit
 import GameCore
 import Persistence
 
@@ -144,6 +145,12 @@ private struct HuntRewardPresentation {
     let quantity: Int
 }
 
+private struct WalkBusSelection {
+    let stopID: ID
+    let position: SCNVector3
+    let generation: Int
+}
+
 struct ContentView: View {
     @ObservedObject var controller: EngineController
     @Binding var confirmNewGame: Bool
@@ -177,6 +184,7 @@ struct ContentView: View {
     @State private var walkConversationResidentID: ID?
     @State private var telephoneCall: TelephoneCallContext?
     @State private var choosingTelephoneResident = false
+    @State private var walkBusSelection: WalkBusSelection?
     @State private var telephoneBoothLayout = TelephoneBoothLayout.Cache()
     @State private var walkInteractionID: UUID?
     @StateObject private var walkGathering = WalkGatheringState()
@@ -219,9 +227,14 @@ struct ContentView: View {
     private var walkSchoolBellActive: Bool { walkSchoolBellID != nil }
     private var hasBasePopup: Bool {
         showDetails || showWorkerDestination || showCastle || showQueen ||
-            showQueenDestination || showGames || showSettings || walkResidentID != nil || choosingTelephoneResident
+            showQueenDestination || showGames || showSettings || walkResidentID != nil || choosingTelephoneResident ||
+            walk.meadowHorseMenu != nil || walkBusSelection != nil
     }
     private var hasPopup: Bool { hasBasePopup || confirmation != nil }
+    private var busRideLocked: Bool {
+        guard case .bus(let action) = snapshot.visitorAction else { return false }
+        return action.phase != .waiting
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -249,7 +262,7 @@ struct ContentView: View {
                                 .background(section == item ? Color.accentColor.opacity(0.18) : Color.clear)
                         }
                         .buttonStyle(.plain)
-                        .disabled(walkResidentID != nil || choosingTelephoneResident)
+                        .disabled(walkResidentID != nil || choosingTelephoneResident || busRideLocked)
                         .accessibilityAddTraits(section == item ? .isSelected : [])
                     }
                 }
@@ -376,6 +389,7 @@ struct ContentView: View {
                 controller.beginGameSelection(); showGames = true; controller.refreshGames()
             }
             presentNextHuntReward()
+            resumeSavedBusWalk()
         }
         .onChange(of: snapshot.scavengerHuntPendingRewards) { _, _ in
             presentNextHuntReward()
@@ -425,6 +439,7 @@ struct ContentView: View {
             walkInteractionID = nil
             walkGathering.id = nil
             walkSchoolBellID = nil
+            walkBusSelection = nil
             showScavengerHunt = false
             searchReward = nil
             searchRewardToken = UUID()
@@ -443,6 +458,7 @@ struct ContentView: View {
             pendingWorkerID = nil
             pendingQueenNavigation = false
             showGames = false
+            resumeSavedBusWalk()
         }
         .onChange(of: section) { _, value in
             if value != .map && !shouldPreserveWalkForCrafting { exitWalk() }
@@ -517,6 +533,35 @@ struct ContentView: View {
                                 layoutCache: telephoneBoothLayout)
                              choosingTelephoneResident = true
                          },
+                         onWalkBusStop: { id, position in
+                             guard walk.isActive, !hasPopup, !walkInteractionActive,
+                                   !walkSchoolBellActive, walkGathering.id == nil,
+                                   walk.mountedHorse == nil, snapshot.visitorAction == nil else { return }
+                             walkBusSelection = WalkBusSelection(stopID: id, position: position,
+                                                                 generation: controller.gameGeneration)
+                         },
+                         onWalkBusStep: {
+                             guard case .bus(let action) = controller.snapshot.visitorAction,
+                                   action.phase == .waiting else { return !busRideLocked }
+                             return controller.cancelVisitorBusWait(expectedGeneration: mapGeneration)
+                         },
+                         onWalkBusEnd: { phase in
+                             guard mapGeneration == controller.gameGeneration else { return false }
+                             guard let completed = controller.acknowledgeVisitorBusEnd(expectedGeneration: mapGeneration) else {
+                                 walk.showNotice(preferences.text("walk.bus.unavailable"))
+                                 return false
+                             }
+                             if phase == .originRemoved || phase == .destinationRemoved {
+                                 walk.showNotice(preferences.text("walk.bus.removed"))
+                             } else if phase == .arrived {
+                                 let elsewhere = completed.arrivalStopID.map { $0 != completed.destinationStopID } ?? false
+                                 walk.showNotice(preferences.text(elsewhere ? "walk.bus.arrivedElsewhere" : "walk.bus.arrived"))
+                             }
+                             return true
+                         },
+                         onWalkBusExitFailure: {
+                             walk.showNotice(preferences.text("walk.bus.exitUnavailable"))
+                         },
                          onWalkBuilding: openWalkBuilding,
                          onWalkCastleEntryFailure: { failure in
                              switch failure {
@@ -534,7 +579,7 @@ struct ContentView: View {
                              if !active { finishWalkMode(expectedGeneration: mapGeneration) }
                          },
                          walkInteractionAllowed: walk.isActive && walk.castleRoom == nil &&
-                             walk.marketID == nil && walk.buildingID == nil && !hasPopup,
+                             walk.marketID == nil && walk.buildingID == nil && !hasPopup && !busRideLocked,
                          beginWalkInteraction: { beginWalkInteraction(buildingID: nil) },
                          beginWalkSchoolBell: beginWalkSchoolBell,
                          beginWalkGathering: beginWalkGathering,
@@ -601,17 +646,37 @@ struct ContentView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 16))
                     .overlay(alignment: .bottomLeading) {
                         Group {
-                            if walk.isActive {
+                            if walk.isActive && !busRideLocked {
                                 WalkControls(walk: walk, language: preferences.language,
                                              zoom: $walkFieldOfView, exit: exitWalk,
                                              leaveBuilding: walk.leaveCastle)
-                            } else {
+                            } else if !walk.isActive {
                                 mapControls
                             }
                         }.padding(10)
                     }
                     .overlay(alignment: .center) {
-                        if walk.isActive, walkGathering.id != nil,
+                        if walk.isActive, case .bus(let action) = snapshot.visitorAction,
+                           action.phase == .waiting {
+                            if case .success(let preview) = controller.visitorBusPreview(originStopID: action.originStopID) {
+                                Text(AppLocalization.format("walk.bus.wait", language: preferences.language,
+                                    Int64(ceil(preview.arrivalMinutes))))
+                                    .padding(12)
+                                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+                                    .allowsHitTesting(false)
+                            } else {
+                                Text(preferences.text("walk.bus.unavailable"))
+                                    .padding(12)
+                                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+                                    .allowsHitTesting(false)
+                            }
+                        } else if walk.isActive, case .bus(let action) = snapshot.visitorAction,
+                                  action.phase == .riding {
+                            Text(preferences.text("walk.bus.riding"))
+                                .padding(12)
+                                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+                                .allowsHitTesting(false)
+                        } else if walk.isActive, walkGathering.id != nil,
                            case .gathering(let action) = snapshot.visitorAction {
                             let titleKey: String = {
                                 switch action.kind {
@@ -628,6 +693,19 @@ struct ContentView: View {
                                 durationMilliseconds: Balance.visitorGatheringDurationMilliseconds
                             )
                             .id(action.objectID)
+                        } else if walk.isActive, let menu = walk.meadowHorseMenu {
+                            MeadowHorseMenuCard(menu: menu, preferences: preferences, walk: walk, controller: controller)
+                        } else if walk.isActive, let mounted = walk.mountedHorse {
+                            VStack(spacing: 12) {
+                                Text(mounted.name).font(.headline)
+                                Button(preferences.text("walk.meadow.dismount")) {
+                                    walk.notice = preferences.text("walk.meadow.dismounted")
+                                    walk.meadowHorseAction = (id: mounted.horseID, action: .dismount)
+                                }
+                            }
+                            .padding(20)
+                            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+                            .shadow(radius: 10)
                         }
                     }
                 if let id = followWorkerID {
@@ -816,7 +894,7 @@ struct ContentView: View {
         switch controller.snapshot.visitorAction {
         case .gathering(let action):
             remainingMilliseconds = action.remainingMilliseconds
-        case .crafting:
+        case .crafting, .bus:
             walkGathering.id = nil
             return nil
         case nil:
@@ -1221,6 +1299,26 @@ struct ContentView: View {
         if showSettings {
             SettingsSheet(controller: controller, style: $visualStyle,
                           gameSelectionAlreadyPresented: showGames)
+        } else if let selection = walkBusSelection {
+            if case .success(let preview) = controller.visitorBusPreview(originStopID: selection.stopID) {
+                WalkBusRoute(preview: preview, snapshot: snapshot, originID: selection.stopID,
+                             preferences: preferences, choose: { destination in
+                    guard selection.generation == controller.gameGeneration, walk.isActive else {
+                        walkBusSelection = nil
+                        return
+                    }
+                    let result = controller.beginVisitorBusWait(originStopID: selection.stopID,
+                        destinationStopID: destination, x: Double(selection.position.x),
+                        z: Double(selection.position.z), expectedGeneration: selection.generation)
+                    walkBusSelection = nil
+                    if case .failure = result { walk.showNotice(preferences.text("walk.bus.unavailable")) }
+                }, close: { walkBusSelection = nil })
+            } else {
+                VStack {
+                    Text(preferences.text("walk.bus.unavailable"))
+                    Button(preferences.text("map.close")) { walkBusSelection = nil }
+                }
+            }
         } else if choosingTelephoneResident {
             telephoneResidentPicker
         } else if let id = walkResidentID {
@@ -1300,6 +1398,7 @@ struct ContentView: View {
 
     private func dismissPopup() {
         if confirmation != nil { cancelConfirmation() }
+        else if walkBusSelection != nil { walkBusSelection = nil }
         else if walkResidentID != nil { clearWalkResidentSelection() }
         else if choosingTelephoneResident { choosingTelephoneResident = false; telephoneCall = nil }
         else if showSettings, showGames || controller.isMock || controller.activeGameID != nil { showSettings = false }
@@ -1459,12 +1558,20 @@ struct ContentView: View {
         walk.isActive = false
     }
 
+    private func resumeSavedBusWalk() {
+        guard case .bus = controller.snapshot.visitorAction, !controller.snapshot.isGameOver else { return }
+        section = .map
+        walkGeneration = controller.gameGeneration
+        walk.isActive = true
+    }
+
     private func finishWalkMode(expectedGeneration: Int? = nil) {
         guard let generation = walkGeneration,
               expectedGeneration == nil || expectedGeneration == generation else { return }
         walkGeneration = nil
         clearWalkResidentSelection()
         choosingTelephoneResident = false
+        walkBusSelection = nil
         guard generation == controller.gameGeneration else { return }
         if case .crafting = controller.snapshot.visitorAction {
             return
@@ -1660,6 +1767,7 @@ struct ContentView: View {
         case .success(let outcome):
             switch outcome.outcome {
             case .ordered: return .workOrdered
+            case .queuedUntilBusStop: return .queuedUntilBusStop
             case .sentHomeForMaterialShortage: return .materialShortage(outcome.homeState)
             case .residentDied: return .residentDied
             }
@@ -1674,7 +1782,8 @@ struct ContentView: View {
         language: Preferences.Language
     ) -> WalkAroundConversationBackend.OrderResult {
         switch result {
-        case .success:
+        case .success(let plan):
+            if plan.queuedUntilBusStop { return .queuedUntilBusStop }
             if controller.snapshot.workers.first(where: { $0.id == residentID })?.isDead == true {
                 return .residentDied
             }
@@ -2079,5 +2188,61 @@ struct SettingsSheet: View {
                 }
             }
         }
+    }
+}
+
+private struct MeadowHorseMenuCard: View {
+    let menu: MeadowHorseMenu
+    @ObservedObject var preferences: Preferences
+    @ObservedObject var walk: WalkModeState
+    @ObservedObject var controller: EngineController
+    @State private var draft: String = ""
+
+    var body: some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 8) {
+                TextField(preferences.text("walk.meadow.name"), text: $draft)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 180)
+                Button(preferences.text("walk.meadow.save")) {
+                    let name = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let result = controller.renameMeadowHorse(id: menu.id, name: name)
+                    if case .success = result {
+                        walk.meadowHorseMenu = MeadowHorseMenu(id: menu.id, name: name)
+                    }
+                }
+            }
+            .onAppear { draft = menu.name }
+            HStack(spacing: 12) {
+                Button(preferences.text("walk.meadow.pet")) {
+                    let name = draft.isEmpty ? menu.name : draft
+                    walk.notice = String(format: preferences.text("walk.meadow.petted"), name)
+                    walk.meadowHorseAction = (id: menu.id, action: .pet)
+                    walk.meadowHorseMenu = nil
+                }
+                Button(preferences.text("walk.meadow.brush")) {
+                    let name = draft.isEmpty ? menu.name : draft
+                    walk.notice = String(format: preferences.text("walk.meadow.brushed"), name)
+                    walk.meadowHorseAction = (id: menu.id, action: .brush)
+                    walk.meadowHorseMenu = nil
+                }
+                if walk.mountedHorse == nil {
+                    Button(preferences.text("walk.meadow.ride")) {
+                        let name = draft.isEmpty ? menu.name : draft
+                        walk.notice = String(format: preferences.text("walk.meadow.mounted"), name)
+                        walk.meadowHorseAction = (id: menu.id, action: .ride)
+                        walk.meadowHorseMenu = nil
+                    }
+                }
+            }
+            Button(preferences.text("map.close")) {
+                walk.meadowHorseMenu = nil
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.secondary)
+        }
+        .padding(20)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+        .shadow(radius: 10)
     }
 }

@@ -11,14 +11,16 @@ extension GameEngine {
             value = next
             return true
         }
-        func addProduct(_ product: World.SoldProduct, _ amount: Int) -> Bool {
+        func addProduct(_ product: World.SoldProduct, _ amount: Int,
+                        subtype suppliedSubtype: CraftedProductSubtype? = nil) -> Bool {
             if product == .nails { return add(&house.nails, amount) }
             guard add(&house.goods, amount) else { return false }
+            let subtype = suppliedSubtype ?? CraftedProductSubtype.defaultSubtype(for: product)
             var identified = house.identifiedGoods ?? []
-            if let index = identified.firstIndex(where: { $0.product == product }) {
+            if let index = identified.firstIndex(where: { $0.product == product && $0.subtype == subtype }) {
                 guard add(&identified[index].quantity, amount) else { return false }
             } else if amount > 0 {
-                identified.append(.init(product: product, quantity: amount))
+                identified.append(.init(product: product, quantity: amount, subtype: subtype))
             }
             house.identifiedGoods = identified
             return true
@@ -87,7 +89,7 @@ extension GameEngine {
         items.append(contentsOf: carriedItems)
         house.farmItems = items
         for item in person.carriedProducts ?? [] {
-            guard item.quantity > 0, addProduct(item.product, item.quantity) else { return false }
+            guard item.quantity > 0, addProduct(item.product, item.quantity, subtype: item.subtype) else { return false }
         }
         world.houses[h] = house
         world.people[i].carriedResource = nil

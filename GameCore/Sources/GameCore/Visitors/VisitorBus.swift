@@ -20,7 +20,8 @@ extension GameEngine {
 
     func validateVisitorBusAction() {
         guard case .bus(let action) = world.visitorAction else { return }
-        let validID = { (id: ID) in id > 0 && id < self.world.nextID }
+        let isStationStop = { (id: ID) in id == 0 && self.world.busService != nil }
+        let validID = { (id: ID) in (id > 0 && id < self.world.nextID) || isStationStop(id) }
         let validArrival: Bool
         if action.phase == .arrived, let id = action.arrivalStopID,
            let dx = action.arrivalOffsetX, let dy = action.arrivalOffsetY {
@@ -46,13 +47,18 @@ extension GameEngine {
         guard world.failure == nil else { return .failure(.simulationFailed) }
         guard let service = world.busService else { return .failure(.serviceUnavailable) }
         let live = liveBusStopIDs()
-        let stops = service.stops.filter { live.contains($0.buildingID) }
+        var stops = service.stops.filter { live.contains($0.buildingID) }
+        // Station is also a stop/destination.
+        let stationStop = World.BusService.Stop(buildingID: 0, road: service.stationRoad,
+            offsetX: service.station.x - service.stationRoad.x,
+            offsetY: service.station.y - service.stationRoad.y)
+        stops.append(stationStop)
         guard stops.contains(where: { $0.buildingID == originStopID }) else {
             return .failure(.stopUnavailable)
         }
         func planNextRound() throws -> [BusRoute.Leg] {
             try BusRoute.plan(station: service.station,
-                stops: stops.map { .init(buildingID: $0.buildingID, road: $0.road) },
+                stops: stops.filter { $0.buildingID != 0 }.map { .init(buildingID: $0.buildingID, road: $0.road) },
                 roads: Set(world.roads).union([service.station]), blocked: blockedCells)
         }
         let parkedRound: [BusRoute.Leg]?
@@ -68,11 +74,13 @@ extension GameEngine {
         }
         let views = stops.map {
             BusStopView(buildingID: $0.buildingID, road: $0.road,
-                        offsetX: $0.offsetX, offsetY: $0.offsetY)
+                        offsetX: $0.offsetX, offsetY: $0.offsetY,
+                        isStation: $0.buildingID == 0)
         }
         func result(_ minutes: Double) -> Result<VisitorBusPreview, VisitorBusError> {
             .success(.init(stops: views, route: route, arrivalMinutes: minutes))
         }
+        if originStopID == 0 && service.phase == .parked { return result(0) }
         var elapsed = 0.0
         if service.phase != .parked {
             guard service.legs.indices.contains(service.legIndex) else {
@@ -99,15 +107,14 @@ extension GameEngine {
                 } else {
                     elapsed += leg.travelMinutes
                 }
-                if leg.destinationBuildingID == originStopID { return result(elapsed) }
+                if leg.destinationBuildingID == originStopID ||
+                    (originStopID == 0 && leg.destinationBuildingID == nil) { return result(elapsed) }
                 if leg.destinationBuildingID != nil { elapsed += Double(Balance.busStopWaitMinutes) }
             }
         }
         elapsed = ceil(elapsed)
         let atStationMinute = Double(world.minute) + elapsed
-        var departure = ceil(atStationMinute / 60) * 60
-        let maxDeparture = Double(world.minute) + 60
-        if departure - Double(world.minute) > 60 { departure = max(atStationMinute, maxDeparture) }
+        let departure = ceil(atStationMinute / 60) * 60
         elapsed += max(0, departure - atStationMinute)
         let nextRound: [BusRoute.Leg]
         if let parkedRound { nextRound = parkedRound }
@@ -137,15 +144,17 @@ extension GameEngine {
         guard originX.isFinite, originZ.isFinite else { return .failure(.invalidPosition) }
         guard let service = world.busService else { return .failure(.serviceUnavailable) }
         guard originStopID != destinationStopID else { return .failure(.sameStop) }
-        let live = liveBusStopIDs()
+        let live = liveBusStopIDs().union([0]) // 0 = bus station
+        let stopExists = { (id: ID) -> Bool in
+            id == 0 || service.stops.contains(where: { $0.buildingID == id })
+        }
         guard live.contains(originStopID), live.contains(destinationStopID),
-              service.stops.contains(where: { $0.buildingID == originStopID }),
-              service.stops.contains(where: { $0.buildingID == destinationStopID }) else {
+              stopExists(originStopID), stopExists(destinationStopID) else {
             return .failure(.stopUnavailable)
         }
-        let atOrigin = service.phase == .waiting &&
-            service.legs.indices.contains(service.legIndex) &&
-            service.legs[service.legIndex].destinationBuildingID == originStopID
+        let atOrigin = (originStopID == 0 && service.phase == .parked) ||
+            (service.phase == .waiting && service.legs.indices.contains(service.legIndex) &&
+             service.legs[service.legIndex].destinationBuildingID == originStopID)
         world.visitorAction = .bus(.init(originStopID: originStopID,
             destinationStopID: destinationStopID, originX: originX, originZ: originZ,
             phase: atOrigin ? .riding : .waiting))
@@ -173,7 +182,7 @@ extension GameEngine {
 
     func reconcileVisitorBusDestination() {
         guard case .bus(var action) = world.visitorAction, action.phase == .waiting else { return }
-        let live = liveBusStopIDs()
+        let live = liveBusStopIDs().union([0])
         if !live.contains(action.destinationStopID) {
             action.phase = .destinationRemoved
         } else if !live.contains(action.originStopID) {
@@ -193,7 +202,8 @@ extension GameEngine {
         case .riding where action.destinationStopID == stopID:
             action.phase = .arrived
             action.arrivalStopID = stopID
-        case .riding where !liveBusStopIDs().contains(action.destinationStopID) &&
+        case .riding where action.destinationStopID != 0 &&
+            !liveBusStopIDs().contains(action.destinationStopID) &&
             !laterStops.contains(action.destinationStopID):
             action.phase = .arrived
             action.arrivalStopID = stopID

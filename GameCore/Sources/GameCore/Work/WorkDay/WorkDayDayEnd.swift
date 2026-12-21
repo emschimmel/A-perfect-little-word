@@ -41,6 +41,12 @@ extension GameEngine {
 
     func replenishObjects() {
         var occupied = blockedCells.union(world.roads).union(world.gatherables.map(\.position))
+        occupied.formUnion(world.squareCells)
+        occupied.formUnion(world.squareFootpaths ?? [])
+        if world.squareFootpaths != nil {
+            occupied.formUnion(StarterLayout.castleBuffer(around: world.main.position))
+        }
+        if let service = world.busService { occupied.formUnion(service.stationFootprint) }
         if let project = world.constructionProject, project.isNew { occupied.insert(project.building.position) }
         if let project = world.deferredConstructionProject, project.isNew { occupied.insert(project.building.position) }
         for kind in WorkRules.ObjectKind.allCases {

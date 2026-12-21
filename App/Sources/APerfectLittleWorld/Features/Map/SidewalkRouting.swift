@@ -9,6 +9,20 @@ struct SidewalkLocation: Hashable {
 
 typealias TelephoneBoothPosition = SidewalkLocation
 
+enum BusStationLayout {
+    static func footprint(in snapshot: WorldSnapshot) -> Set<GridPoint> {
+        guard let bus = snapshot.busService else { return [] }
+        let dx = bus.station.x - bus.stationRoad.x
+        let dy = bus.station.y - bus.stationRoad.y
+        return Set((-1...1).map { offset in
+            var cell = bus.station
+            cell.x -= dy * offset
+            cell.y += dx * offset
+            return cell
+        })
+    }
+}
+
 enum StreetLampLayout {
     private static let sides = [(0, -1), (1, 0), (0, 1), (-1, 0)]
 
@@ -16,7 +30,12 @@ enum StreetLampLayout {
         let requested = (snapshot.houses.count + snapshot.buildings.count + 2) / 3
         let roads = Set(snapshot.roads)
         let squares = Set(snapshot.squareCells)
-        let squareLamps = squareCornerLamps(in: squares.intersection(roads))
+        let clearance = Set(snapshot.castleClearance)
+        let stationFootprint = BusStationLayout.footprint(in: snapshot)
+        let busStops = Set((snapshot.busService?.stops ?? []).map {
+            SidewalkLocation(road: $0.road, offsetX: $0.offsetX, offsetY: $0.offsetY)
+        })
+        let squareLamps = squareCornerLamps(in: squares)
         let candidates = snapshot.roads
             .sorted { $0.y == $1.y ? $0.x < $1.x : $0.y < $1.y }
             .filter { !squares.contains($0) }
@@ -25,7 +44,9 @@ enum StreetLampLayout {
                     var adjacent = road
                     adjacent.x += dx
                     adjacent.y += dy
-                    return roads.contains(adjacent) ? nil : SidewalkLocation(road: road, offsetX: dx, offsetY: dy)
+                    let location = SidewalkLocation(road: road, offsetX: dx, offsetY: dy)
+                    return roads.contains(adjacent) || clearance.contains(adjacent) || stationFootprint.contains(adjacent) ||
+                        busStops.contains(location) ? nil : location
                 }
             }
 
@@ -74,12 +95,10 @@ enum StreetLampLayout {
 }
 
 enum PedestrianRouteProjection {
-    static let sidewalkWidth = 0.39
-    // Three grid cells reserve two widths of carriageway, two unchanged
-    // sidewalks and a narrow verge at each outside edge.
+    static let sidewalkWidth = 0.22
     static let roadwayWidth = 2.0
     static let roadSurfaceWidth = 1.0
-    static let sidewalkOffset = sidewalkWidth / 2
+    static let sidewalkOffset = (1 - sidewalkWidth) / 2
 
     static func positions(route: [GridPoint], roads: Set<GridPoint>,
                           fixtures: Set<SidewalkLocation>) -> [WorkerRouteInterpolator.Position] {

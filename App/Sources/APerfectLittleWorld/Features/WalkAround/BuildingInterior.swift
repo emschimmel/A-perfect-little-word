@@ -455,7 +455,7 @@ struct BuildingInteriorBuilder {
         [.woodWorking, .ironWorking, .stoneWorking],
         [.buildingEfficiency, .woodGathering, .ironGathering],
         [.stoneGathering, .hunting, .farming],
-        [.trading, .teaching, nil]
+        [.trading, .teaching, .cooking]
     ]
     static func roomDoorCenter(_ index: Int) -> CGFloat {
         CGFloat(index * 4 - 4) + (index == 2 ? -0.2 : 0.9)
@@ -572,14 +572,42 @@ struct BuildingInteriorBuilder {
         }
         box(root, "backWall", CGFloat(6 - left), 4, 0.2, (left + 6) / 2, 2, -4, color)
     }
-    private func exterior(_ root: SCNNode) {
-        box(root, "exteriorGround", 12, 0.3, 8, 0, -0.15, 0, "#9fc886")
-        box(root, "exteriorFacade", 12, 4, 0.3, 0, 2, -4, isSchool ? "#f4effb" : "#f4e3ce")
-        let dark = snapshot.dayProgress < 7.0 / 24 || snapshot.dayProgress >= 19.0 / 24
-        for x in Self.backWindowCenters {
-            let window = box(root, "exteriorWindow", 1.25, 1, 0.1, x, 1.5, -3.8, dark ? "#ffd889" : "#b9e3f5")
-            if dark { window.geometry?.firstMaterial?.emission.contents = Palette.color("#9c6722") }
+    private func exteriorFloors() -> Int {
+        if isSchool { return 4 }
+        if let house = snapshot.houses.first(where: { $0.id == id }) {
+            return house.capacity > 2 ? 3 : 2
         }
+        if let building = snapshot.buildings.first(where: { $0.id == id }) {
+            if building.type == .restaurant { return building.level >= 20 ? 2 : 1 }
+            let level = building.level
+            switch level {
+            case ...1: return 1
+            case 2...3: return 2
+            default: return 3
+            }
+        }
+        return 2
+    }
+
+    private func exterior(_ root: SCNNode) {
+        let floors = exteriorFloors()
+        let facadeHeight = max(4.0, CGFloat(floors) * 2.0)
+        box(root, "exteriorGround", 12, 0.3, 8, 0, -0.15, 0, "#9fc886")
+        box(root, "exteriorFacade", 12, facadeHeight, 0.3, 0, Float(facadeHeight / 2), -4, isSchool ? "#f4effb" : "#f4e3ce")
+        let dark = snapshot.dayProgress < 7.0 / 24 || snapshot.dayProgress >= 19.0 / 24
+        let doorLevel: Int = 0
+        for floorIndex in 0..<floors {
+            let y: Float = 1.5 + Float(floorIndex) * 2.0
+            for (index, x) in Self.backWindowCenters.enumerated() {
+                if floorIndex == doorLevel && abs(x) < 1.0 { continue }
+                let window = box(root, "exteriorWindow:\(floorIndex):\(index)", 1.25, 1, 0.1, x, y, -3.8, dark ? "#ffd889" : "#b9e3f5")
+                if dark { window.geometry?.firstMaterial?.emission.contents = Palette.color("#9c6722") }
+            }
+        }
+        // Simple roof silhouette.
+        let roofY = Float(facadeHeight)
+        box(root, "exteriorRoof", 12.4, 0.25, 0.5, 0, roofY + 0.12, -3.95, isSchool ? "#8a7a9a" : "#a86a54")
+        box(root, "exteriorRoofTop", 10.5, 0.2, 0.35, 0, roofY + 0.35, -4.0, isSchool ? "#7a6a8a" : "#965a46")
         exteriorDoor(root, target: 0, x: 0, z: -3.8)
         if isSchool {
             schoolBell(root, x: 4.8, z: -3.7)
@@ -995,6 +1023,15 @@ struct BuildingInteriorBuilder {
             part("teachingBook", 0.6, 0.08, 0.38, 0, 0.92, 0, "#927cb8")
             part("teachingPage", 0.53, 0.03, 0.33, 0, 0.98, 0, "#fff5db")
             part("teachingPointer", 0.55, 0.04, 0.04, 0, 1.02, 0, "#a97d50")
+        case .cooking:
+            part("cookingBoard", 0.65, 0.06, 0.42, 0, 0.92, 0, "#c59a69")
+            part("cookingPot", 0.35, 0.22, 0.35, 0, 1.06, 0, "#7b8994")
+            part("cookingSpoon", 0.07, 0.35, 0.07, 0.13, 1.28, 0, "#b48655")
+            part("readingShelf", 1.0, 1.0, 0.35, -1.2, 0.5, -1.4, "#b88962")
+            for i in 0..<4 {
+                part("readingShelfBook", 0.15, 0.35, 0.2, -1.53 + Float(i) * 0.2, 0.75, -1.19,
+                     i.isMultiple(of: 2) ? "#779bc5" : "#c77f70")
+            }
         case nil:
             part("readingBook", 0.55, 0.12, 0.4, 0, 0.94, 0, "#7f99ce")
             part("readingPages", 0.5, 0.04, 0.35, 0, 1.02, 0, "#fff5db")

@@ -2,6 +2,10 @@ import SwiftUI
 import GameCore
 
 enum WalkCommerceText {
+    static func crafted(_ subtype: CraftedProductSubtype, language: Preferences.Language) -> String {
+        AppLocalization.string("walk.crafted.\(subtype.rawValue)", language: language)
+    }
+
     static func food(_ kind: FoodKind, language: Preferences.Language) -> String {
         AppLocalization.string("food.kind.\(kind.rawValue)", language: language)
     }
@@ -228,7 +232,8 @@ struct WalkMarketView: View {
         if offer.item == .food, let foodKind = offer.foodKind {
             item = "\(WalkCommerceText.foodIcon(foodKind)) \(WalkCommerceText.food(foodKind, language: preferences.language))"
         } else {
-            item = WalkCommerceText.item(offer.item, language: preferences.language)
+            item = offer.craftedSubtype.map { WalkCommerceText.crafted($0, language: preferences.language) }
+                ?? WalkCommerceText.item(offer.item, language: preferences.language)
         }
         let foods = offer.item == .food ? (offer.foodInventory?.amounts ?? []) : []
         func points(_ kind: FoodKind) -> Int {
@@ -374,6 +379,18 @@ struct WalkBackpackButton: View {
                                             Spacer()
                                             Text("\(items.count) (\(items.reduce(0) { $0 + ($1.foodPoints ?? 1) }))")
                                                 .monospacedDigit()
+                                        }
+                                        .font(.caption)
+                                    }
+                                }
+                            } else {
+                                ForEach(CraftedProductSubtype.allCases.filter { $0.itemKind == kind }, id: \.self) { subtype in
+                                    let count = inventory.filter { $0.craftedSubtype == subtype }.count
+                                    if count > 0 {
+                                        HStack {
+                                            Text(WalkCommerceText.crafted(subtype, language: preferences.language))
+                                            Spacer()
+                                            Text("\(count)").monospacedDigit()
                                         }
                                         .font(.caption)
                                     }

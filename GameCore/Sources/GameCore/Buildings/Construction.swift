@@ -161,9 +161,10 @@ extension GameEngine {
         let costs = projectMaterials(level: Balance.starterLevel, skill: level)
         var newTime = Double.infinity
         if newHouseCanFreeSlot(), let position = world.newBuildingPosition(),
-           let outward = route(home.position, position), let back = route(position, home.position),
-           outward.minutes <= Double(Balance.workStartMinute - departureMinute),
-           Balance.workStartMinute + Int(ceil(back.minutes)) <= Balance.dinnerMinute {
+           let outward = residentTravelMinutes(from: home.position, to: position, departingAt: departureMinute),
+           outward <= Double(Balance.workStartMinute - departureMinute),
+           residentLatestDeparture(from: position, to: home.position,
+                                   earliest: Balance.workStartMinute, by: Balance.dinnerMinute) != nil {
             let wait = max(estimatedSupplyDays(max(0, costs.0 - world.queenWood), resource: .wood, excluding: nil),
                            estimatedSupplyDays(max(0, costs.1 - world.queenIron), resource: .iron, excluding: nil),
                            estimatedSupplyDays(max(0, costs.2 - world.queenStone), resource: .stone, excluding: nil))
@@ -195,9 +196,11 @@ extension GameEngine {
         guard let home = world.houses.first(where: { $0.id == worker.homeID }),
               world.firstMarketProject == nil || housingPriority(for: home) >= Balance.housingMaximumPriorityFraction else { return nil }
         func reachable(_ position: GridPoint) -> Bool {
-            guard let outward = route(home.position, position), let back = route(position, home.position) else { return false }
-            return outward.minutes <= Double(Balance.workStartMinute - departureMinute) &&
-                Balance.workStartMinute + Int(ceil(back.minutes)) <= Balance.dinnerMinute
+            guard let outward = residentTravelMinutes(from: home.position, to: position,
+                                                      departingAt: departureMinute),
+                  outward <= Double(Balance.workStartMinute - departureMinute) else { return false }
+            return residentLatestDeparture(from: position, to: home.position,
+                                           earliest: Balance.workStartMinute, by: Balance.dinnerMinute) != nil
         }
         if let project = world.constructionProject {
             guard project.building.type == .house || (project.isNew && project.building.type == .stoneMasonry) || !housingDemand() || !newHouseCanFreeSlot() else { return nil }
@@ -289,7 +292,12 @@ extension GameEngine {
         let missing = Set(WorkplaceGroup.allCases.filter {
             workplaceBuildings($0).isEmpty && workplaceProductShortage($0)
         })
-        let needed = WorkplaceCapacity.needed(world.workplaceDemandStreaks ?? []).union(missing)
+        var needed = WorkplaceCapacity.needed(world.workplaceDemandStreaks ?? []).union(missing)
+        // D-724: restaurant can be built when someone reaches Cooking level 10.
+        let canCookRestaurant = world.people.contains { !$0.isDead && $0.kind == .adult && skill($0, .cooking) >= Balance.restaurantMinimumCookingLevel }
+        if canCookRestaurant && workplaceBuildings(.restaurant).isEmpty {
+            needed.insert(.restaurant)
+        }
         // D-427 Q7/D-449–D-452: additional capacity requires sustained need.
         for group in workplaceGroupsInOrder(needed) {
             if let project = prepareCapacityProject(group, builderLevel: level, reachable: reachable) { return project }
@@ -298,7 +306,7 @@ extension GameEngine {
             return project
         }
         // D-427 Q6: otherwise upgrade the lowest-level workplace first.
-        for building in world.buildings.sorted(by: { ($0.level, $0.id) < ($1.level, $1.id) }) where [.woodGathererOffice, .ironGathererOffice, .stoneGathererOffice, .huntingOffice, .woodWorker, .forge, .stoneMasonry, .farmPlants, .farmAnimals].contains(building.type) && building.level < Balance.maximumProductionBuildingLevel {
+        for building in world.buildings.sorted(by: { ($0.level, $0.id) < ($1.level, $1.id) }) where [.woodGathererOffice, .ironGathererOffice, .stoneGathererOffice, .huntingOffice, .woodWorker, .forge, .stoneMasonry, .farmPlants, .farmAnimals, .restaurant].contains(building.type) && building.level < Balance.maximumProductionBuildingLevel {
             guard reachable(building.position) else { continue }
             let target = building.level + 1, costs = projectMaterials(level: target, skill: level)
             var project = World.ConstructionProject(building: building, isNew: false, targetLevel: target, payerHouseID: nil, wood: costs.0, iron: costs.1, masonry: costs.2)
@@ -312,22 +320,25 @@ extension GameEngine {
         builderLevel: Int, reachable: (GridPoint) -> Bool
     ) -> World.ConstructionProject? {
         guard world.deferredConstructionProject == nil else { return nil }
+        let costs = projectMaterials(level: Balance.starterLevel, skill: builderLevel)
+        guard world.queenWood >= costs.0, world.queenIron >= costs.1,
+              world.queenStone >= costs.2 else { return nil }
         let travelWindow = Balance.workStartMinute -
             (Balance.earliestHouseholdBreakfastMinute + Balance.householdBreakfastDuration)
         func canReach(_ home: GridPoint, _ destination: GridPoint, school: Bool) -> Bool {
-            guard let outward = route(home, destination), let back = route(destination, home) else {
-                return false
-            }
+            let departure = Balance.earliestHouseholdBreakfastMinute + Balance.householdBreakfastDuration
+            guard let outward = residentTravelMinutes(from: home, to: destination, departingAt: departure),
+                  outward <= Double(travelWindow) else { return false }
             let finish = school ? Balance.schoolEndMinute : Balance.workStartMinute
-            return outward.minutes <= Double(travelWindow) &&
-                finish + Int(ceil(back.minutes)) <= Balance.dinnerMinute
+            return residentLatestDeparture(from: destination, to: home,
+                                           earliest: finish, by: Balance.dinnerMinute) != nil
         }
 
         var demand: (home: World.House, building: World.Building)?
         for home in world.houses.sorted(by: { $0.id < $1.id }) {
             let residents = world.people.filter {
                 !$0.isDead && $0.homeID == home.id && $0.pregnancyDueDay == nil &&
-                    !hasDivineWork($0) && $0.divineSleeping != true &&
+                    !hasOngoingSpecialWork($0) && $0.divineSleeping != true &&
                     !returningMarketSeller($0) && !returningVisitorOrder($0)
             }.sorted { $0.id < $1.id }
             for person in residents {
@@ -385,9 +396,7 @@ extension GameEngine {
         let ties = sites.filter { $0.1 == nearest }.map(\.0)
         let position = ties[Int(world.seed % UInt64(ties.count))]
         guard reachable(position) else { return nil }
-        let costs = projectMaterials(level: Balance.starterLevel, skill: builderLevel)
-        guard world.queenWood >= costs.0, world.queenIron >= costs.1, world.queenStone >= costs.2,
-              let name = generateBuildingName(demand.building.type) else { return nil }
+        guard let name = generateBuildingName(demand.building.type) else { return nil }
         var building = World.Building(id: world.nextID, name: name,
                                       type: demand.building.type, position: position)
         if [.farmPlants, .farmAnimals].contains(building.type) {

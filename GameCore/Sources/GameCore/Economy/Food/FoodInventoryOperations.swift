@@ -58,7 +58,9 @@ extension GameEngine {
                 settlement.carriedFoodInventory = inventory
                 world.people[index].residentFarmSettlement = settlement
             }
-            if var property = person.carriedMarketProperty {
+            var properties = person.marketPropertyBundles
+            for propertyIndex in properties.indices {
+                var property = properties[propertyIndex]
                 let food = property.goods.first(where: { $0.product == .food })?.quantity ?? 0
                 if food > 0 {
                     guard let inventory = migratedFoodInventory(
@@ -66,9 +68,10 @@ extension GameEngine {
                         offset: Int(truncatingIfNeeded: person.id), location: "market property for resident \(person.id)"
                     ) else { return }
                     property.foodInventory = inventory
-                    world.people[index].carriedMarketProperty = property
                 }
+                properties[propertyIndex] = property
             }
+            world.people[index].marketPropertyBundles = properties
         }
         if var marketDays = world.marketDays {
             for dayIndex in marketDays.indices {

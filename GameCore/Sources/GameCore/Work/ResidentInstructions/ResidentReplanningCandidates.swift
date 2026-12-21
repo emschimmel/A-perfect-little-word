@@ -375,9 +375,10 @@ extension GameEngine {
     private func replanFullTaskFeasible(_ site: GridPoint?, home: GridPoint, from: GridPoint? = nil, start: Int) -> Bool {
         guard start <= Balance.workStartMinute else { return false }
         guard let site else { return true }
-        guard let out = route(from ?? home, site), let back = route(site, home) else { return false }
-        return Double(start) + out.minutes <= Double(Balance.workStartMinute) &&
-            Balance.workStartMinute + Int(ceil(back.minutes)) <= Balance.dinnerMinute
+        guard let outward = residentTravelMinutes(from: from ?? home, to: site, departingAt: start),
+              Double(start) + outward <= Double(Balance.workStartMinute) else { return false }
+        return residentLatestDeparture(from: site, to: home,
+            earliest: Balance.workStartMinute, by: Balance.dinnerMinute) != nil
     }
 
     /// Reconstructs the morning D-387/D-405/D-434 seller designation for this
@@ -669,8 +670,9 @@ extension GameEngine {
         guard world.queenMarketTrip?.day == world.day else { return nil }
         guard let marketID = world.people[i].job?.buildingID,
               let market = world.buildings.first(where: { $0.id == marketID && $0.type == .market }),
-              let home = world.houses.first(where: { $0.id == world.people[i].homeID }),
-              let back = route(market.position, home.position) else { return .routeUnavailable }
+              let home = world.houses.first(where: { $0.id == world.people[i].homeID }) else {
+            return .routeUnavailable
+        }
         func prepared(_ offer: World.MarketOffer) -> Bool {
             world.people.contains {
                 $0.id == offer.sellerID && !$0.isDead && $0.job?.kind == .market &&
@@ -682,12 +684,27 @@ extension GameEngine {
                 .flatMap { seller in world.houses.first { $0.id == seller.homeID } }
                 .flatMap { route($0.position, market.position)?.minutes } ?? .infinity
         }
+        let priorOffers = (world.marketDays ?? []).first(where: { $0.buildingID == marketID })?.offers
+            .filter { offer in
+                offer.remaining > 0 && world.people.contains {
+                    $0.id == offer.sellerID && !$0.isDead &&
+                        $0.job?.kind == .market && $0.job?.finished == false
+                }
+            } ?? []
+        let priorHomes = priorOffers.compactMap { offer in
+            world.people.first(where: { $0.id == offer.sellerID }).flatMap { seller in
+                world.houses.first(where: { $0.id == seller.homeID })?.position
+            }
+        }
+        guard priorHomes.count == priorOffers.count,
+              let ownClose = marketCommonReturnDeparture(from: market.position,
+                  homes: priorHomes + [home.position], earliest: max(world.minute, Balance.workStartMinute))
+        else { return .routeUnavailable }
         guard let offer = reserveMarketOffer(for: i) else {
             world.people[i].job = nil
             return nil
         }
         var days = world.marketDays ?? []
-        let ownClose = Balance.dinnerMinute - Int(ceil(back.minutes))
         let d: Int
         if let existing = days.firstIndex(where: { $0.buildingID == marketID }) {
             d = existing

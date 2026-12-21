@@ -9,11 +9,14 @@ Define daily needs, starvation, and death conditions.
 - Base food rates (D-39/D-43): adult eats 10 food/day, child eats 5 food/day, queen eats 20 food/day.
 - There are morning and evening meals (D-158). Adults eat 5 at each meal and
   the queen eats 10 at each; children eat 2 in the morning and 3 in the evening
-  to keep whole units (D-159). Meals are at home from 06:00–06:30 and
-  18:00–18:30 (D-164/D-166/D-293); the queen instead eats breakfast at 07:00
-  after waking (D-439). Residents leave after the morning meal and
-  return in time for the evening meal; they do not carry meals to eat on the way.
-  Restaurants are a possible later-version idea, not v1 scope.
+  to keep whole units (D-159). The baseline is meals at home from 06:00–06:30
+  and 18:00–18:30 (D-164/D-166/D-293); households needing an earlier
+  departure eat breakfast together earlier, not before 05:30 (D-719, early
+  breakfast). The queen eats breakfast at 07:00 (D-439).
+  The recorded [restaurant proposal](restaurants.md) adds household dining
+  out and a free meal for restaurant workers; the recorded
+  [feast proposal](feast.md) adds food stalls and flexible meals that day.
+  These exceptions must not be presented as complete until implemented.
 - Gathered food must be brought home first. Distant tasks can be chosen only
   when return by 18:00 is guaranteed; activities and travel cannot overrun
   this deadline (D-167). Travel: D-392.

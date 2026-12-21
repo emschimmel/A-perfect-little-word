@@ -1,6 +1,16 @@
 import Foundation
 
 extension GameEngine {
+    func migrateMarketPropertyOwnership() {
+        for i in world.people.indices {
+            var properties = world.people[i].marketPropertyBundles
+            for index in properties.indices where properties[index].houseID == nil {
+                properties[index].houseID = world.people[i].homeID
+            }
+            world.people[i].marketPropertyBundles = properties
+        }
+    }
+
     func releaseMarketReservation(for i: Int, asOf: Double? = nil) {
         guard world.people.indices.contains(i), var days = world.marketDays else { return }
         let person = world.people[i]
@@ -8,6 +18,16 @@ extension GameEngine {
             guard let o = days[d].offers.firstIndex(where: { $0.sellerID == person.id }),
                   days[d].offers[o].remaining > 0 else { continue }
             let offer = days[d].offers[o]
+            let craftedStock: [World.ProductSalesDay.Amount]?
+            if let product = offer.product, CraftedProductSubtype.defaultSubtype(for: product) != nil {
+                guard let stock = offer.craftedStock() else {
+                    world.simulationError = "Cannot release invalid crafted market inventory."
+                    return
+                }
+                craftedStock = stock
+            } else {
+                craftedStock = nil
+            }
             guard let h = world.houses.firstIndex(where: { $0.id == offer.houseID }) else {
                 world.simulationError = "Cannot release market reservation for resident \(person.id): household not found"
                 return
@@ -33,7 +53,13 @@ extension GameEngine {
                     } else if let item = offer.farmItem {
                         world.houses[h].farmItems = (world.houses[h].farmItems ?? []) + Array(repeating: item, count: offer.remaining)
                     } else if let product = offer.product {
-                        addNamedProductToHouse(h, product: product, amount: offer.remaining)
+                        if let craftedStock {
+                            for item in craftedStock {
+                                addNamedProductToHouse(h, product: product, amount: item.quantity, subtype: item.subtype)
+                            }
+                        } else {
+                            addNamedProductToHouse(h, product: product, amount: offer.remaining)
+                        }
                     } else {
                         world.houses[h].bricks += offer.remaining
                     }
@@ -59,13 +85,22 @@ extension GameEngine {
                     } else if let item = offer.farmItem {
                         world.people[i].carriedFarmItems = (person.carriedFarmItems ?? []) + Array(repeating: item, count: offer.remaining)
                     } else if let product = offer.product {
-                        adjustProducts(&world.people[i].carriedProducts, product: product, amount: offer.remaining)
+                        if let craftedStock {
+                            for item in craftedStock {
+                                adjustProducts(&world.people[i].carriedProducts, product: product,
+                                               amount: item.quantity, subtype: item.subtype)
+                            }
+                        } else {
+                            adjustProducts(&world.people[i].carriedProducts, product: product, amount: offer.remaining)
+                        }
                     } else {
                         world.people[i].carriedBricks += offer.remaining
                     }
                 }
             }
             days[d].offers[o].remaining = 0
+            days[d].offers[o].craftedInventory = nil
+            days[d].offers[o].productSubtype = nil
             days[d].offers[o].foodInventory = FoodInventory()
             days[d].offers[o].foodKind = nil
             days[d].offers[o].stall = nil
@@ -215,7 +250,8 @@ extension GameEngine {
         guard settlement.carriedFood >= 0,
               (settlement.carriedMarketProceeds ?? 0) >= 0 else { return false }
         let actuallyOffered = (person.workedToday && world.workStateDay == world.day) ||
-            (world.minute >= Balance.workStartMinute && !job.finished &&
+            (!WorldCalendar.ordinaryBusinessesClosedForFeast(day: world.day) &&
+             world.minute >= Balance.workStartMinute && !job.finished &&
              offer.stall != nil && offer.remaining > 0 && person.journey == nil &&
              world.buildings.contains { $0.id == days[d].buildingID && $0.position == person.position })
         if actuallyOffered {
@@ -239,13 +275,30 @@ extension GameEngine {
         world.marketDays = updatedDays
 
         let carrier = world.people[i]
-        var property = carrier.carriedMarketProperty ?? .init(proceeds: 0, goods: [])
+        var properties = carrier.marketPropertyBundles
+        for index in properties.indices where properties[index].houseID == nil {
+            properties[index].houseID = carrier.homeID
+        }
+        let legacyProceeds = settlement.carriedMarketProceeds ?? 0
+        let legacyHouse = settlement.marketProceedsHouseID ?? carrier.homeID ?? offer.houseID
+        if legacyProceeds > 0 && legacyHouse != offer.houseID {
+            if let index = properties.firstIndex(where: { $0.houseID == legacyHouse }) {
+                let (total, overflow) = properties[index].proceeds.addingReportingOverflow(legacyProceeds)
+                guard !overflow else { return false }
+                properties[index].proceeds = total
+            } else {
+                properties.append(.init(proceeds: legacyProceeds, goods: [], houseID: legacyHouse))
+            }
+        }
+        let propertyIndex = properties.firstIndex { $0.houseID == offer.houseID }
+        var property = propertyIndex.map { properties[$0] } ??
+            .init(proceeds: 0, goods: [], houseID: offer.houseID)
         guard property.proceeds >= 0, property.goods.allSatisfy({ $0.quantity > 0 }),
-              Set(property.goods.map(\.product)).count == property.goods.count else { return false }
+              Set(property.goods.map(\.key)).count == property.goods.count else { return false }
         let (proceeds, overflow) = property.proceeds.addingReportingOverflow(offer.proceeds)
         guard !overflow else { return false }
         let (allProceeds, legacyOverflow) =
-            proceeds.addingReportingOverflow(settlement.carriedMarketProceeds ?? 0)
+            proceeds.addingReportingOverflow(legacyHouse == offer.houseID ? legacyProceeds : 0)
         guard !legacyOverflow else { return false }
         property.proceeds = allProceeds
         settlement.carriedMarketProceeds = nil
@@ -261,20 +314,29 @@ extension GameEngine {
             guard let carriedFood = carriedFoodInventory(for: i),
                   propertyFood.add(carriedFood) else { return false }
         }
-        func retain(_ product: World.SoldProduct, _ amount: Int) -> Bool {
+        func retain(_ product: World.SoldProduct, _ amount: Int,
+                    subtype: CraftedProductSubtype? = nil) -> Bool {
             guard amount >= 0 else { return false }
             guard amount > 0 else { return true }
-            if let index = property.goods.firstIndex(where: { $0.product == product }) {
+            if let index = property.goods.firstIndex(where: { $0.product == product && $0.subtype == subtype }) {
                 let (quantity, overflow) = property.goods[index].quantity.addingReportingOverflow(amount)
                 guard !overflow else { return false }
                 property.goods[index].quantity = quantity
             } else {
-                property.goods.append(.init(product: product, quantity: amount))
+                property.goods.append(.init(product: product, quantity: amount, subtype: subtype))
             }
             return true
         }
         if !reservationAtHome, offer.remaining > 0 {
-            guard let product = product(of: offer), retain(product, offer.remaining) else { return false }
+            guard let product = product(of: offer) else { return false }
+            if CraftedProductSubtype.defaultSubtype(for: product) != nil {
+                guard let stock = offer.craftedStock() else { return false }
+                for item in stock {
+                    guard retain(product, item.quantity, subtype: item.subtype) else { return false }
+                }
+            } else {
+                guard retain(product, offer.remaining) else { return false }
+            }
         }
         if let kind = carrier.carriedResource {
             let product: World.SoldProduct
@@ -293,15 +355,23 @@ extension GameEngine {
               retain(.bricks, carrier.carriedBricks) else { return false }
         for tool in carrier.carriedTools { guard retain(.init(tool), 1) else { return false } }
         for item in carrier.carriedFarmItems ?? [] { guard retain(.init(item), 1) else { return false } }
-        for item in carrier.carriedProducts ?? [] { guard retain(item.product, item.quantity) else { return false } }
+        for item in carrier.carriedProducts ?? [] { guard retain(item.product, item.quantity, subtype: item.subtype) else { return false } }
         property.goods.sort { $0.product.rawValue < $1.product.rawValue }
         guard propertyFood.total == (property.goods.first(where: { $0.product == .food })?.quantity ?? 0) else {
             return false
         }
         property.foodInventory = propertyFood
         world.people[i].residentFarmSettlement = settlement
-        world.people[i].carriedMarketProperty =
-            property.proceeds == 0 && property.goods.isEmpty ? nil : property
+        if let propertyIndex {
+            if property.proceeds == 0 && property.goods.isEmpty {
+                properties.remove(at: propertyIndex)
+            } else {
+                properties[propertyIndex] = property
+            }
+        } else if property.proceeds != 0 || !property.goods.isEmpty {
+            properties.append(property)
+        }
+        world.people[i].marketPropertyBundles = properties
         world.people[i].carriedResource = nil
         world.people[i].carriedAmount = 0
         world.people[i].carriedFoodInventory = nil
@@ -351,6 +421,7 @@ extension GameEngine {
     }
 
     func beginFoodErrand(_ i: Int) {
+        guard !WorldCalendar.ordinaryBusinessesClosedForFeast(day: world.day) else { return }
         selectMarketDay(for: i)
         guard let day = world.marketDay, let market = world.buildings.first(where: { $0.id == day.buildingID }),
               let h = world.houses.firstIndex(where: { $0.id == world.people[i].homeID }),
@@ -390,6 +461,12 @@ extension GameEngine {
     }
 
     func buyFood(_ i: Int, returnHome: Bool = true, marketTime: Double? = nil) {
+        if WorldCalendar.ordinaryBusinessesClosedForFeast(day: world.day) {
+            if returnHome, let home = world.houses.first(where: { $0.id == world.people[i].homeID }) {
+                send(i, to: home.position, purpose: .home)
+            }
+            return
+        }
         selectMarketDay(for: i)
         guard var day = world.marketDay, let market = world.buildings.first(where: { $0.id == day.buildingID }),
               let h = world.houses.firstIndex(where: { $0.id == world.people[i].homeID }) else { return }

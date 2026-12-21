@@ -66,6 +66,15 @@ public enum Balance {
     static let residentXPPerLevel = 10 // D-632; level 0 also costs 10 XP.
     static let residentItemXP = 1 // D-632 per actual gathered or produced unit.
     static let residentFullDayXP = 10.0 // D-632 building, teaching and lesson base.
+    static let homeDinnerCookingXP = 1.0 // D-736 per prepared household dinner.
+    static let restaurantMinimumCookingLevel = 10 // D-724: build/work threshold.
+    static let restaurantMealPricePerPerson = 50 // D-724.
+    static let restaurantFoodPerHousehold = 200 // D-724.
+    static let restaurantDinnerDurationMinutes = 60 // D-724 (restaurants).
+    static let feastMealPricePerPerson = 50 // D-726 (seasonal feast).
+    static let restaurantOpenMinute = 16 * 60
+    static let restaurantCloseMinute = 22 * 60
+    static func restaurantTables(level: Int) -> Int { 1 + [5, 10, 15, 20].filter { level >= $0 }.count } // D-725
     static let residentXPRoundingTolerance = 1e-9 // D-632: accumulated fractional work precision.
     public static let visitorGatheringDurationMilliseconds = 15_000 // D-538/D-573
     static let adulthoodSkillLevel = 10 // D-343
@@ -245,6 +254,9 @@ public enum Balance {
     /// D-595 adult pace for every route started under the current rules.
     public static let walkingMinutesPerHouseWidth = legacyWalkingMinutesPerHouseWidth * movementSlowdownFactor
     static let roadTravelMultiplier = 0.75
+    // Bus-stop proposal D-721; D-725 converts five real seconds at 1x to game time.
+    static let busSpeedRelativeToWalking = 2.0
+    static let busStopWaitMinutes = 24
 
     // Assignment priorities (D-387)
     static let workerSurvivalScore = 3

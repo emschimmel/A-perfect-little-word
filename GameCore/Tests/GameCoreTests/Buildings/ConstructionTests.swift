@@ -218,13 +218,13 @@ import Testing
         #expect(e.world.constructionProject == nil)
     }
 
-    @Test func queenBuildsHouseAtRoadFrontage() {
+    @Test func queenBuildsHouseAtRoadFrontage() throws {
         var w = World(seed: 12)
         w.queenWood = 10; w.queenIron = 5; w.queenStone = 5
         addAdultSeekingHome(&w)
         let e = GameEngine(world: w)
         #expect(e.setGeneralRisk(6)); #expect(e.setHouseholdRisk(houseID: w.houses[0].id, 6))
-        let p = e.prepareConstruction(for: e.world.people[0])!
+        let p = try #require(e.prepareConstruction(for: e.world.people[0]))
         #expect(p.isNew && p.building.type == .house)
         #expect(e.world.queenSpent == 10)
         let pos = p.building.position

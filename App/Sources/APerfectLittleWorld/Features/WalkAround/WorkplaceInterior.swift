@@ -191,6 +191,7 @@ struct WorkplaceInteriorBuilder {
         switch building.type {
         case .woodGathererOffice, .ironGathererOffice, .stoneGathererOffice, .huntingOffice: office(root, type: building.type)
         case .woodWorker, .stoneMasonry, .forge: workshop(root, type: building.type)
+        case .restaurant: restaurant(root, level: building.level)
         case .chickenCoop: chickenCoop(root)
         case .farmPlants: field(root, farmType: building.farmType)
         case .farmAnimals:
@@ -371,6 +372,56 @@ struct WorkplaceInteriorBuilder {
         box(door, "doorHandle", 0.1, 0.1, 0.1, 0.4, 0.85, 0.14, "#f4d79a")
         DoorSign.add(to: door, destination: .exit, height: 2.32)
     }
+
+    private func restaurant(_ root: SCNNode, level: Int) {
+        // A walk-through opening separates the kitchen from the dining area.
+        // The translucent partition keeps it visible in the overview popup.
+        box(root, "restaurantKitchenFloor", 11.6, 0.025, 3.1, 0, 0.015, -2.35, "#d8d1c4")
+        for (x, width): (Float, CGFloat) in [(-4.8, 2.4), (2, 8)] {
+            let wall = box(root, "restaurantKitchenPartition", width, 2.4, 0.12,
+                           x, 1.2, -0.8, "#e4d7c4")
+            wall.geometry?.firstMaterial?.transparency = 0.35
+        }
+        CastleInteriorBuilder(snapshot: snapshot, style: style, room: .kitchen,
+                              showsIllustrativeStaff: false)
+            .addIllustrativeRestaurantKitchen(to: root)
+
+        // Keep the central entrance and the opening at x = -2.8 clear.
+        // These are furnishings only; no guests are assigned to a table.
+        if level >= 1 { restaurantTable(root, x: 4.6) }
+        if level >= 5 { restaurantTable(root, x: -4.6) }
+    }
+
+    private func restaurantTable(_ root: SCNNode, x: Float) {
+        let table = SCNNode()
+        table.name = "restaurantDiningTable"
+        table.position = SCNVector3(x, 0, 1.55)
+        root.addChildNode(table)
+        box(table, "restaurantTabletop", 1.7, 0.16, 0.95, 0, 0.8, 0, "#a97952")
+        box(table, "restaurantTableRunner", 0.4, 0.02, 0.9, 0, 0.89, 0, "#f2ddc7")
+        for dx: Float in [-0.68, 0.68] {
+            for dz: Float in [-0.32, 0.32] {
+                box(table, "restaurantTableLeg", 0.12, 0.72, 0.12, dx, 0.36, dz, "#80583d")
+            }
+        }
+        for dx: Float in [-0.55, 0, 0.55] {
+            for side: Float in [-1, 1] {
+                let z = side * 0.95
+                cylinder(table, "restaurantPlaceSetting", 0.13, 0.025,
+                         dx, 0.895, side * 0.28, "#fff9ed")
+                box(table, "restaurantChairSeat", 0.43, 0.1, 0.43, dx, 0.44, z, "#c8a879")
+                box(table, "restaurantChairBack", 0.43, 0.48, 0.08, dx, 0.72,
+                    z + side * 0.19, "#a97952")
+                for legX: Float in [-0.16, 0.16] {
+                    for legZ: Float in [-0.16, 0.16] {
+                        box(table, "restaurantChairLeg", 0.07, 0.4, 0.07,
+                            dx + legX, 0.2, z + legZ, "#80583d")
+                    }
+                }
+            }
+        }
+    }
+
     private func office(_ root: SCNNode, type: BuildingType) {
         box(root, "desk", 2.2, 0.2, 1, -2, 0.8, -2, "#ad805b")
         for x: Float in [-2.8, -1.2] { box(root, "deskLeg", 0.15, 0.8, 0.15, x, 0.4, -2, "#80583d") }

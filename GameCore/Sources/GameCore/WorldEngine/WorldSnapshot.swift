@@ -2,7 +2,7 @@
 //  WorldSnapshot.swift
 //  GameCore
 //
-// Engine <-> UI data contract, schemaVersion 54 (roles/shared/data-contract.md).
+// Engine <-> UI data contract, schemaVersion 62 (roles/shared/data-contract.md).
 //
 
 import Foundation
@@ -21,12 +21,16 @@ public enum WorkerActivity: String, Codable, Sendable {
     case studying, teaching, playing
     case trading, hunting, farming, collectingEggs
     case buyingFood, sleeping, idle, dead
+    case restaurant
 }
 
 public enum Skill: String, Codable, Sendable, CaseIterable {
     case woodWorking, ironWorking, stoneWorking, buildingEfficiency
     case woodGathering, ironGathering, stoneGathering
     case hunting, farming, trading, teaching
+    // D-733: resident and school skill.
+    // TODO(design): restaurants are separate open work.
+    case cooking
 }
 
 public struct SkillLevel: Codable, Hashable, Sendable, Identifiable {
@@ -77,6 +81,7 @@ public enum BuildingType: String, Codable, Sendable, CaseIterable {
     case farmPlants, farmAnimals, chickenCoop
     case woodGathererOffice, ironGathererOffice, stoneGathererOffice, huntingOffice
     case market
+    case restaurant
 }
 
 public enum FarmType: String, Codable, Hashable, Sendable, CaseIterable {
@@ -155,7 +160,7 @@ public struct WorkerView: Codable, Identifiable, Hashable, Sendable {
     public var workplaceName: String?
     public var studyingSkill: Skill?
     public var earnedYesterday: Int?
-    public var position: GridPoint?     // nil = inside a building (D-392)
+    public var position: GridPoint?     // nil indoors or aboard the bus (v60)
     public var destination: GridPoint?  // current target
     public var route: [GridPoint]        // current grid cell, then remaining cells; empty when stationary
     public var insideBuildingID: ID?
@@ -482,6 +487,36 @@ public struct GatherableView: Codable, Identifiable, Hashable, Sendable {
     public var bearsFruit: Bool? = nil
 }
 
+public struct MeadowView: Codable, Identifiable, Hashable, Sendable {
+    public var id: ID
+    public var name: String
+    public var position: GridPoint
+    public var horseIDs: [ID]
+    public var horseNames: [String]
+}
+
+public struct BusStopView: Codable, Identifiable, Hashable, Sendable {
+    public var id: ID { buildingID }
+    public var buildingID: ID
+    public var road: GridPoint
+    public var offsetX: Int
+    public var offsetY: Int
+    public var isStation: Bool = false
+}
+
+public struct BusServiceView: Codable, Hashable, Sendable {
+    public var station: GridPoint
+    public var stationRoad: GridPoint
+    public var stops: [BusStopView]
+    public var position: GridPoint
+    public var route: [GridPoint]
+    public var routeProgress: Double
+    public var routeStepMinutes: [Double]
+    public var waitingMinutes: Double
+    /// Resident IDs currently aboard; nil in snapshots before v60.
+    public var passengerIDs: [ID]? = nil
+}
+
 // MARK: - Events (D-204...D-209)
 
 public enum EventKind: String, Codable, Sendable, CaseIterable {
@@ -491,7 +526,7 @@ public enum EventKind: String, Codable, Sendable, CaseIterable {
     case constructionAbandoned, marketOpened, gatheringChest, mouseFoodLoss
     case catCatchesMouse, mouseAppearsOrDies, buildingWorkStarted, marketTrade
     case jobOrStudyAssignment, catAssignedOrRehomed, coopLifecycle
-    case slippedOnIce, immigrationArrival, pregnancyStarted
+    case slippedOnIce, immigrationArrival, pregnancyStarted, busInstructionFailed
 }
 
 public enum EventSeverity: String, Codable, Sendable, CaseIterable, Comparable {
@@ -530,18 +565,26 @@ public struct EventPage: Codable, Sendable {
     public var hasMore: Bool
 }
 
+public struct RestaurantDinnerView: Codable, Hashable, Sendable {
+    public var restaurantID: ID
+    public var houseID: ID
+    public var personIDs: [ID]
+    public var terrace: Bool
+}
+
 // MARK: - Snapshot
 
 public struct WorldSnapshot: Codable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, villageName, queenGoodMood, immigrationEnabled, immigrationNextArrivalDay, generalRiskLevel
-        case day, dayProgress, isPaused, speed, season, roads, squareCells, workers, houses
-        case buildings, castle, queen, markets, school, coops, animals, gatherables
+        case day, dayProgress, isPaused, speed, season, roads, squareCells, squareFootpaths, castleClearance, workers, houses
+        case buildings, castle, queen, markets, school, coops, animals, gatherables, meadows, busService
         case visitorAction, visitorSkills, scavengerHuntEnabled, scavengerHunt
         case scavengerHuntPendingRewards, resourceTotals, newEvents, latestEventID, isGameOver, savedAt
+        case restaurantDinners
     }
 
-    public var schemaVersion: Int       // == 54
+    public var schemaVersion: Int       // == 62
     public var villageName: String?
     public var queenGoodMood: Bool?
     public var immigrationEnabled: Bool
@@ -551,9 +594,11 @@ public struct WorldSnapshot: Codable, Sendable {
     public var isPaused: Bool
     public var speed: Double
     public var season: SeasonView
-    /// Road surface includes square cells; both arrays are sorted by y, then x.
+    /// Arrays are sorted by y, then x. Older snapshots may include square cells in roads.
     public var roads: [GridPoint]
     public var squareCells: [GridPoint]
+    public var squareFootpaths: [GridPoint] = []
+    public var castleClearance: [GridPoint] = []
     public var workers: [WorkerView]
     public var houses: [HouseView]
     public var buildings: [BuildingView]
@@ -565,6 +610,9 @@ public struct WorldSnapshot: Codable, Sendable {
     public var coops: [CoopView]
     public var animals: [AnimalView]    // cats, mice and foraging chickens, sorted by kind then ID
     public var gatherables: [GatherableView] // all existing objects, sorted by ID
+    public var meadows: [MeadowView] = [] // D-720
+    public var busService: BusServiceView? = nil
+    public var restaurantDinners: [RestaurantDinnerView] = []
     public var visitorAction: VisitorAction? = nil
     public var visitorSkills: [VisitorSkillView] = VisitorSkillProgress().views
     public var scavengerHuntEnabled: Bool = false
@@ -598,6 +646,8 @@ extension WorldSnapshot {
         try container.encode(season, forKey: .season)
         try container.encode(roads, forKey: .roads)
         try container.encode(squareCells, forKey: .squareCells)
+        try container.encode(squareFootpaths, forKey: .squareFootpaths)
+        try container.encode(castleClearance, forKey: .castleClearance)
         try container.encode(workers, forKey: .workers)
         try container.encode(houses, forKey: .houses)
         try container.encode(buildings, forKey: .buildings)
@@ -608,6 +658,9 @@ extension WorldSnapshot {
         try container.encode(coops, forKey: .coops)
         try container.encode(animals, forKey: .animals)
         try container.encode(gatherables, forKey: .gatherables)
+        try container.encode(meadows, forKey: .meadows)
+        try container.encode(busService, forKey: .busService)
+        try container.encode(restaurantDinners, forKey: .restaurantDinners)
         try container.encodeIfPresent(visitorAction, forKey: .visitorAction)
         try container.encode(visitorSkills, forKey: .visitorSkills)
         try container.encode(scavengerHuntEnabled, forKey: .scavengerHuntEnabled)
@@ -649,6 +702,10 @@ extension WorldSnapshot {
         season = try container.decode(SeasonView.self, forKey: .season)
         roads = try container.decode([GridPoint].self, forKey: .roads)
         squareCells = try container.decode([GridPoint].self, forKey: .squareCells)
+        squareFootpaths = schemaVersion >= 62
+            ? try container.decode([GridPoint].self, forKey: .squareFootpaths) : []
+        castleClearance = schemaVersion >= 62
+            ? try container.decode([GridPoint].self, forKey: .castleClearance) : []
         workers = try container.decode([WorkerView].self, forKey: .workers)
         if schemaVersion >= 40 && workers.contains(where: { $0.skillProgressStorage == nil }) {
             throw DecodingError.dataCorruptedError(forKey: .workers, in: container,
@@ -715,6 +772,22 @@ extension WorldSnapshot {
         } else {
             gatherables = try container.decode([GatherableView].self, forKey: .gatherables)
         }
+        if schemaVersion >= 55 {
+            meadows = try container.decode([MeadowView].self, forKey: .meadows)
+        } else {
+            meadows = try container.decodeIfPresent([MeadowView].self, forKey: .meadows) ?? []
+        }
+        if schemaVersion >= 57 && !container.contains(.busService) {
+            throw DecodingError.keyNotFound(CodingKeys.busService,
+                DecodingError.Context(codingPath: container.codingPath,
+                    debugDescription: "v57 snapshots require busService (null when unavailable)"))
+        }
+        busService = try container.decodeIfPresent(BusServiceView.self, forKey: .busService)
+        if schemaVersion >= 60, let busService, busService.passengerIDs == nil {
+            throw DecodingError.dataCorruptedError(forKey: .busService, in: container,
+                debugDescription: "v60 bus service requires resident passenger IDs")
+        }
+        restaurantDinners = try container.decodeIfPresent([RestaurantDinnerView].self, forKey: .restaurantDinners) ?? []
         visitorAction = schemaVersion >= 29
             ? try container.decodeIfPresent(VisitorAction.self, forKey: .visitorAction)
             : nil

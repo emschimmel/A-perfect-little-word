@@ -6,17 +6,19 @@ import Testing
     private func legacyWorld(seed: UInt64) -> World {
         var world = World(seed: seed)
         world.roads = StarterLayout.sorted(StarterLayout.roadCells)
+        world.squareCells = StarterLayout.sorted(StarterLayout.squareCells)
+        world.squareFootpaths = nil
         for i in world.houses.indices {
-            world.houses[i].position = StarterLayout.houses[i]
+            world.houses[i].position = [GridPoint(x: 2, y: 2), GridPoint(x: 7, y: 2)][i]
         }
         for i in world.buildings.indices {
             switch world.buildings[i].type {
-            case .school: world.buildings[i].position = StarterLayout.school
-            case .woodGathererOffice: world.buildings[i].position = StarterLayout.woodOffice
-            case .ironGathererOffice: world.buildings[i].position = StarterLayout.ironOffice
-            case .stoneGathererOffice: world.buildings[i].position = StarterLayout.stoneOffice
-            case .huntingOffice: world.buildings[i].position = StarterLayout.huntingOffice
-            case .chickenCoop: world.buildings[i].position = StarterLayout.coop
+            case .school: world.buildings[i].position = GridPoint(x: 3, y: 4)
+            case .woodGathererOffice: world.buildings[i].position = GridPoint(x: 6, y: 4)
+            case .ironGathererOffice: world.buildings[i].position = GridPoint(x: 3, y: 6)
+            case .stoneGathererOffice: world.buildings[i].position = GridPoint(x: 5, y: 6)
+            case .huntingOffice: world.buildings[i].position = GridPoint(x: 9, y: 2)
+            case .chickenCoop: world.buildings[i].position = GridPoint(x: 5, y: 5)
             default: break
             }
         }

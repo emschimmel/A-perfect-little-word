@@ -7,7 +7,7 @@ Status: `Decided` (D-632 defines skill XP; D-396 closes tools and ordering).
   level. As soon as any skill reaches level 10, the child becomes an adult.
   Only adults may work; an adult can work in a profession at skill level 1
   (D-77/D-343). The former "level 5 for building" threshold does not apply.
-- All 11 resident skills use accumulating XP. The visitor uses the same
+- All 12 resident skills, including Cooking (D-733), use accumulating XP. The visitor uses the same
   progression for exactly their six gathering/crafting skills (D-629/D-632).
   Skills cap at 40. Level 0→1 requires 10 XP; thereafter, advancing from level
   L to L+1 requires `10 × L` XP. Carry overflow across level-ups. XP cannot raise a
@@ -20,6 +20,9 @@ Status: `Decided` (D-632 defines skill XP; D-396 closes tools and ordering).
   - Trading: 1 XP per offered sale unit, whether sold or unsold.
   - Building efficiency and teaching: 10 XP per full day actually doing that
     work; award proportionally for valid partial work.
+  - Cooking at home: one randomly selected adult present earns 1 XP per
+    prepared evening meal, including a later meal for a returning resident
+    (D-736); no adult present means no Cooking XP.
   Only work actually performed earns activity XP; buying does not earn trading
   XP. If a teacher has no students, they do not teach and receive no teaching
   XP or teacher food wage (D-277). These XP awards replace the ordinary 1%
@@ -54,8 +57,9 @@ Status: `Decided` (D-632 defines skill XP; D-396 closes tools and ordering).
   most likely directs focus to one skill reaching level 10 (D-93).
 - Learning is limited to the school window, from daylight until 14:15;
   playground activity does not teach skills (D-87). Students learn one skill
-  per day and do not work after school on that day; errands such as market
-  visits or visiting the chicken coop are exceptions (D-257).
+  per day. D-257 excludes work after school, while the recorded restaurant
+  proposal explicitly allows an eligible adult student to work there after
+  school; see [restaurants.md](restaurants.md). Children cannot work.
 - Students earn `10 × (40 + t + 2 × (b − 1)) / 40` XP for a full actual lesson
   day, where `t` is the assigned teacher's actual teaching skill (0–40) and
   `b` is school level (at least 1). For a valid partial lesson, award this
@@ -101,10 +105,11 @@ Status: `Decided` (D-632 defines skill XP; D-396 closes tools and ordering).
   maximum level, the teacher gives students priority and takes one last.
   Apply the same distribution principle to other workplace tools (D-254);
   allocation: D-396.
-- The 11 listed skills are wood/iron/stone working (crafting); wood/iron/stone
+- The original 11 skills are wood/iron/stone working (crafting); wood/iron/stone
   gathering (gathering); hunting and farming (food); teaching, trading and
-  building efficiency (support) (D-350, replaces D-35 categories). v1 adds no
-  other skills (D-266).
+  building efficiency (support) (D-350, replaces D-35 categories). D-733 adds
+  Cooking as a twelfth resident skill and school subject, superseding D-266's
+  eleven-skill limit; D-735 permits choosing it at level zero.
 
 ## UI rules
 - Worker table shows skills; when there are more skills than shown, `+N meer` is clickable and expands to show the rest.

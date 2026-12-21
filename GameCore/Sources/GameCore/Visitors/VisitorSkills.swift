@@ -99,15 +99,16 @@ public struct VisitorSkillView: Codable, Equatable, Sendable, Identifiable {
 extension VisitorCraftingProduct {
     var visitorSkill: Skill {
         switch self {
-        case .woodDecoration, .furniture, .fence: return .woodWorking
-        case .ironDecoration, .nails, .shovel, .pencil, .pickaxe, .gun: return .ironWorking
-        case .stoneDecoration, .bricks, .grindingStone: return .stoneWorking
+        case .woodDecoration, .furniture, .fence, .chair, .table, .cupboard, .bed, .planks: return .woodWorking
+        case .ironDecoration, .nails, .shovel, .pencil, .pickaxe, .gun, .bucket, .bathtub: return .ironWorking
+        case .stoneDecoration, .bricks, .grindingStone, .fireplace, .countertop, .fountain: return .stoneWorking
         }
     }
     public var minimumSkill: Int {
         switch self {
-        case .woodDecoration, .ironDecoration, .stoneDecoration: return Balance.minimumWorkSkill
-        case .furniture: return Balance.furnitureMinimumSkill
+        case .woodDecoration, .ironDecoration, .stoneDecoration, .planks, .fireplace, .countertop,
+             .fountain, .bucket, .bathtub: return Balance.minimumWorkSkill
+        case .furniture, .chair, .table, .cupboard, .bed: return Balance.furnitureMinimumSkill
         case .fence: return Balance.fenceCraftMinimumSkill
         case .nails: return Balance.nailsMinimumSkill
         case .shovel, .pencil: return Balance.shovelPencilMinimumSkill

@@ -9,18 +9,23 @@ public struct VisitorItem: Codable, Equatable, Sendable, Identifiable {
     public let kind: VisitorItemKind
     public let foodKind: FoodKind?
     public let foodPoints: Int?
+    public let craftedSubtype: CraftedProductSubtype?
 
-    public init(id: ID, kind: VisitorItemKind, foodKind: FoodKind? = nil, foodPoints: Int? = nil) {
+    public init(id: ID, kind: VisitorItemKind, foodKind: FoodKind? = nil, foodPoints: Int? = nil,
+                craftedSubtype: CraftedProductSubtype? = nil) {
         self.id = id
         self.kind = kind
         self.foodKind = kind == .food ? (foodKind ?? .bread) : nil
         self.foodPoints = kind == .food ? foodPoints : nil
+        self.craftedSubtype = craftedSubtype ?? World.SoldProduct(rawValue: kind.rawValue)
+            .flatMap { CraftedProductSubtype.defaultSubtype(for: $0) }
     }
 }
 
 public enum VisitorGiftRequest: Hashable, Sendable {
     case item(VisitorItemKind)
     case food(FoodKind)
+    case crafted(CraftedProductSubtype)
 }
 
 extension World.House {
@@ -57,6 +62,7 @@ public struct VisitorMarketOffer: Equatable, Sendable {
     public let stall: Int
     public let sellerID: ID
     public let item: VisitorItemKind
+    public let craftedSubtype: CraftedProductSubtype?
     public let foodKind: FoodKind?
     public let foodInventory: FoodInventory?
     public let remaining: Int
@@ -88,9 +94,19 @@ extension GameEngine {
         }
         guard let food = houseFoodInventory(at: h) else { return .failure(.invalidOffer) }
         let carried = Set(inventory.map(\.kind))
-        var requests = world.houses[h].missingVisitorItemKinds
-            .filter { $0 != .food && carried.contains($0) }
+        let house = world.houses[h]
+        let craftedKinds = Set(CraftedProductSubtype.allCases.map(\.itemKind))
+        var requests = house.missingVisitorItemKinds
+            .filter { $0 != .food && carried.contains($0) && !craftedKinds.contains($0) }
             .map { VisitorGiftRequest.item($0) }
+        guard let stock = house.visitorStock else { return .failure(.invalidOffer) }
+        if stock.unidentifiedGoods == 0 {
+            let carriedSubtypes = Set(inventory.compactMap(\.craftedSubtype))
+            let ownedSubtypes = Set((stock.craftedAmounts ?? []).filter { $0.quantity > 0 }.map(\.subtype))
+            requests.append(contentsOf: CraftedProductSubtype.allCases.filter {
+                carriedSubtypes.contains($0) && !ownedSubtypes.contains($0)
+            }.map { .crafted($0) })
+        }
         let carriedFood = Set(inventory.filter { $0.kind == .food }.map { $0.foodKind ?? .bread })
         requests.append(contentsOf: FoodKind.allCases.filter {
             carriedFood.contains($0) && food.quantity(of: $0) == 0
@@ -131,7 +147,8 @@ extension GameEngine {
         guard let market = world.buildings.first(where: { $0.id == marketID && $0.type == .market }) else {
             return .failure(.marketNotFound)
         }
-        guard let day = (world.marketDays ?? []).first(where: { $0.buildingID == marketID }),
+        guard !WorldCalendar.ordinaryBusinessesClosedForFeast(day: world.day),
+              let day = (world.marketDays ?? []).first(where: { $0.buildingID == marketID }),
               world.minute >= Balance.workStartMinute, world.minute < day.closeMinute else {
             return .failure(.marketClosed)
         }
@@ -146,7 +163,7 @@ extension GameEngine {
             }
             guard offer.remaining > 0, world.people.contains(where: {
                 $0.id == offer.sellerID && !$0.isDead && $0.position == market.position &&
-                $0.journey == nil && $0.job?.kind == .market &&
+                $0.journey == nil && $0.residentBusTrip == nil && $0.job?.kind == .market &&
                 $0.job?.buildingID == marketID && $0.job?.finished == false
             }) else { continue }
             guard offer.price > 0, let kind = visitorItemKind(offer),
@@ -155,10 +172,17 @@ extension GameEngine {
                 guard let foods = offer.foodInventory, foods.isValid,
                       foods.total == offer.remaining else { return .failure(.invalidOffer) }
             }
+            let crafted: World.ProductSalesDay.Amount?
+            if let product = offer.product, CraftedProductSubtype.defaultSubtype(for: product) != nil {
+                guard let stock = offer.craftedStock(), let first = stock.first else { return .failure(.invalidOffer) }
+                crafted = first
+            } else {
+                crafted = nil
+            }
             offers.append(VisitorMarketOffer(marketID: marketID, stall: stall, sellerID: offer.sellerID,
-                                             item: kind, foodKind: offer.foodKind,
+                                             item: kind, craftedSubtype: crafted?.subtype, foodKind: offer.foodKind,
                                              foodInventory: offer.foodInventory,
-                                             remaining: offer.remaining, price: offer.price))
+                                             remaining: crafted?.quantity ?? offer.remaining, price: offer.price))
         }
         return .success(offers.sorted { $0.stall == $1.stall ? $0.sellerID < $1.sellerID : $0.stall < $1.stall })
     }
@@ -167,14 +191,16 @@ extension GameEngine {
     /// visitor's interaction location; the engine does not model visitor movement.
     @discardableResult
     public func visitorBuy(marketID: ID, stall: Int, sellerID: ID,
-                           expectedItem: VisitorItemKind, expectedPrice: Int) -> Result<VisitorItem, VisitorCommerceError> {
+                           expectedItem: VisitorItemKind, expectedPrice: Int,
+                           expectedSubtype: CraftedProductSubtype? = nil) -> Result<VisitorItem, VisitorCommerceError> {
         guard !world.gameOver else { return .failure(.gameOver) }
         guard world.failure == nil else { return .failure(.simulationFailed) }
         guard world.visitorInventory != nil else { return .failure(.inventoryUnavailable) }
         guard let market = world.buildings.first(where: { $0.id == marketID && $0.type == .market }) else {
             return .failure(.marketNotFound)
         }
-        guard let d = world.marketDays?.firstIndex(where: { $0.buildingID == marketID }),
+        guard !WorldCalendar.ordinaryBusinessesClosedForFeast(day: world.day),
+              let d = world.marketDays?.firstIndex(where: { $0.buildingID == marketID }),
               let day = world.marketDays?[d], world.minute >= Balance.workStartMinute,
               world.minute < day.closeMinute else { return .failure(.marketClosed) }
         guard world.minute <= day.closeMinute - Balance.queenShoppingBeforeClose else {
@@ -191,7 +217,10 @@ extension GameEngine {
         guard case .success(let available) = visitorMarketOffers(marketID: marketID) else {
             return .failure(.invalidOffer)
         }
-        guard available.contains(where: { $0.stall == stall && $0.sellerID == sellerID }),
+        guard available.contains(where: {
+            $0.stall == stall && $0.sellerID == sellerID &&
+                (expectedSubtype == nil || $0.craftedSubtype == expectedSubtype)
+        }),
               let seller = world.people.firstIndex(where: { $0.id == sellerID }) else {
             return .failure(.offerUnavailable)
         }
@@ -234,8 +263,19 @@ extension GameEngine {
             world.marketDays![d].offers[o].foodKind =
                 foods.amounts.count == 1 ? foods.amounts.first?.kind : nil
         }
+        var updatedOffer = offer
+        let purchasedSubtype: CraftedProductSubtype?
+        if let product = offer.product, CraftedProductSubtype.defaultSubtype(for: product) != nil {
+            guard let subtype = updatedOffer.takeCraftedUnit() else { return .failure(.invalidOffer) }
+            purchasedSubtype = subtype
+        } else {
+            purchasedSubtype = nil
+        }
+        world.marketDays![d].offers[o].craftedInventory = updatedOffer.craftedInventory
+        world.marketDays![d].offers[o].productSubtype = updatedOffer.productSubtype
         let item = VisitorItem(id: world.nextID, kind: kind, foodKind: purchasedFoodKind,
-                               foodPoints: kind == .food ? purchasedPoints : nil)
+                               foodPoints: kind == .food ? purchasedPoints : nil,
+                               craftedSubtype: purchasedSubtype)
         world.nextID += 1
         world.visitorInventory!.append(item)
         world.marketDays![d].offers[o].remaining -= purchasedPoints
@@ -254,20 +294,22 @@ extension GameEngine {
     @discardableResult
     public func visitorBuy(marketID: ID, stall: Int, sellerID: ID,
                            expectedItem: VisitorItemKind, expectedPrice: Int,
-                           quantity: Int) -> Result<[VisitorItem], VisitorCommerceError> {
+                           quantity: Int, expectedSubtype: CraftedProductSubtype? = nil) -> Result<[VisitorItem], VisitorCommerceError> {
         guard quantity > 0 else { return .failure(.invalidQuantity) }
         switch visitorMarketOffers(marketID: marketID) {
         case .failure(let error): return .failure(error)
         case .success(let offers):
             guard let offer = offers.first(where: { $0.stall == stall && $0.sellerID == sellerID }),
                   offer.item == expectedItem, offer.price == expectedPrice,
+                  expectedSubtype == nil || offer.craftedSubtype == expectedSubtype,
                   quantity <= offer.remaining else { return .failure(.offerUnavailable) }
         }
         let original = world
         var purchased: [VisitorItem] = []
         for _ in 0..<quantity {
             switch visitorBuy(marketID: marketID, stall: stall, sellerID: sellerID,
-                              expectedItem: expectedItem, expectedPrice: expectedPrice) {
+                              expectedItem: expectedItem, expectedPrice: expectedPrice,
+                              expectedSubtype: expectedSubtype) {
             case .success(let item): purchased.append(item)
             case .failure(let error):
                 world = original

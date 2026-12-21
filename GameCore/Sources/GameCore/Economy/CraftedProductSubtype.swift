@@ -1,5 +1,5 @@
 /// Specific products retain their existing economy category and effects.
-enum CraftedProductSubtype: String, Codable, CaseIterable, Sendable {
+public enum CraftedProductSubtype: String, Codable, CaseIterable, Hashable, Sendable {
     case chair, table, cupboard, bed, planks
     case fireplace, countertop, fountain
     case bucket, bathtub
@@ -15,6 +15,20 @@ enum CraftedProductSubtype: String, Codable, CaseIterable, Sendable {
 
     var minimumSkill: Int {
         category == .furniture ? Balance.furnitureMinimumSkill : Balance.minimumWorkSkill
+    }
+
+    static func defaultSubtype(for category: World.SoldProduct) -> Self? {
+        allCases.first { $0.category == category }
+    }
+
+    public var itemKind: VisitorItemKind {
+        switch category {
+        case .furniture: .furniture
+        case .woodDecoration: .woodDecoration
+        case .ironDecoration: .ironDecoration
+        case .stoneDecoration: .stoneDecoration
+        default: preconditionFailure("Invalid crafted subtype category")
+        }
     }
 
     struct Amount: Equatable, Sendable {

@@ -92,6 +92,11 @@ extension GameEngine {
         for building in world.buildings { occupied.insert(building.position) }
         for gatherable in world.gatherables { occupied.insert(gatherable.position) }
         for road in world.roads { occupied.insert(road) }
+        occupied.formUnion(world.squareCells)
+        occupied.formUnion(world.squareFootpaths ?? [])
+        if world.squareFootpaths != nil {
+            occupied.formUnion(StarterLayout.castleBuffer(around: world.main.position))
+        }
         return occupied
     }
 

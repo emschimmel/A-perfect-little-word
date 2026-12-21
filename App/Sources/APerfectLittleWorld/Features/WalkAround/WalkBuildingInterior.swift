@@ -185,8 +185,11 @@ struct WalkBuildingInterior: View {
                     }
                 }
             } else {
-                let choices = VisitorCraftingProduct.allCases.filter { $0.buildingType == product.buildingType }
-                let selected = selectedCraftProduct.flatMap { choices.contains($0) ? $0 : nil } ?? product
+                let choices = VisitorCraftingProduct.allCases.filter {
+                    $0.buildingType == product.buildingType &&
+                        ![.woodDecoration, .ironDecoration, .stoneDecoration, .furniture].contains($0)
+                }
+                let selected = selectedCraftProduct.flatMap { choices.contains($0) ? $0 : nil } ?? choices.first ?? product
                 Picker(AppLocalization.string("walk.crafting.item", language: language),
                        selection: Binding(
                         get: { selected },
@@ -238,7 +241,8 @@ struct WalkBuildingInterior: View {
     }
 
     private func craftProductName(_ product: VisitorCraftingProduct, language: Preferences.Language) -> String {
-        WalkCommerceText.item(product.itemKind, language: language)
+        product.craftedSubtype.map { WalkCommerceText.crafted($0, language: language) }
+            ?? WalkCommerceText.item(product.itemKind, language: language)
     }
 
     private func craftInputName(_ product: VisitorCraftingProduct, language: Preferences.Language) -> String {
@@ -648,6 +652,15 @@ final class WalkBuildingSceneView: SCNView {
         SceneKitPresentationSupport.setPaused(snapshot.isPaused || (isSchool && snapshot.isGameOver), on: scene)
         let type = snapshot.buildings.first(where: { $0.id == buildingID })?.type
         if let root = scene?.rootNode {
+            if type == .restaurant {
+                root.enumerateChildNodes { node, _ in
+                    guard node.name == "staff:\(StaffRole.chef.rawValue)" else { return }
+                    node.childNode(withName: "arm:1", recursively: false)?
+                        .action(forKey: "chefStir")?.speed = CGFloat(snapshot.speed)
+                    node.childNode(withName: "arm:-1", recursively: false)?
+                        .action(forKey: "chefWork")?.speed = CGFloat(snapshot.speed)
+                }
+            }
             let builder = WorkplaceInteriorBuilder(snapshot: snapshot, id: buildingID, barn: barn, style: style)
             eggCollections.update(root: root, snapshot: snapshot, events: events, generation: generation,
                                   buildingID: buildingID, builder: builder)

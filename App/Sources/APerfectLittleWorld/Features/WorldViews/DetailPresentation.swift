@@ -74,6 +74,10 @@ enum DetailPresentation {
         return ids.map { workers[$0] ?? "#\($0)" }
     }
 
+    static func isAboardBus(_ worker: WorkerView, in snapshot: WorldSnapshot) -> Bool {
+        snapshot.busService?.passengerIDs?.contains(worker.id) == true
+    }
+
     static func home(_ worker: WorkerView, in snapshot: WorldSnapshot) -> String? {
         worker.homeName ?? snapshot.houses.first(where: { $0.id == worker.homeID })?.name
     }

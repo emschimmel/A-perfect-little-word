@@ -2,6 +2,212 @@
 
 ## Progress
 
+- 🟡 Current integration pass: bus planning, restaurant service and feast
+  implementation are being continued in parallel. Bus planning and feast closure
+  have partial implementation; restaurant service and feast stalls are not complete.
+  GameCore and App SwiftPM builds pass after integration. Running-app
+  verification remains open; the categorized items below give the limitations.
+  The Persistence package's 27 existing tests pass. Temporary bus probes
+  included a saved-state round trip, but do not establish old-save migration
+  safety for every layout.
+
+- 🟡 App presentation: bus passengers and restaurant terrace guests use
+  snapshot data; placeholder feast stalls without simulation state were
+  removed. Feast decorations are currently disabled because no active-feast
+  state is projected; display from 07:00–22:00 remains open. The SwiftPM
+  build passes, but running-app verification, real feast stalls, music and
+  detailed boarding phases remain open.
+
+- 🟡 Restaurant stock and service: saved, household-owned contributions and
+  atomic stock, payment, transport and return helpers have been added.
+  Breakfast planning and timed dinner sessions are called from the daily loop;
+  Work still needs to connect physical carrier and guest journeys and returns,
+  so restaurant service is not yet end-to-end. Saved restaurant stock is included once in world food
+  totals and transferred to the queen on house collapse. Temporary stock,
+  save/reload and collapse/rollback probes and two housing checks passed.
+  Complete breakfast coordination, physical transport, actual service, returns and app
+  validation remain open. The level-10 third table conflicts with two tables
+  per room and a terrace only after level 10; its placement needs clarification.
+
+- 🟡 Feast closure: the season calendar provides a shared feast predicate;
+  first-market project start and the ordinary free restaurant-worker dinner
+  are guarded on feast days. Ordinary market trading is blocked; sleeping
+  sellers and bus passengers cannot sell or occupy stalls. Existing
+  sellers are sent home with their property. A seller in a suspended bus
+  retains the journey and market reservation; ordinary work is marked
+  finished. Divine market orders are preserved pending a decision. Temporary
+  feast and save/reload probes and targeted checks passed. Earlier market
+  checks failed on travel timing and enclosed-school bus stop migration; a
+  later market check still failed on the seller's home position. Migration
+  for enclosed stops is not fully verified. Temporary stalls, purchases, flexible meals, attendance,
+  music and running-app verification remain open; feast stalls need saved
+  state and day-loop/snapshot integration. The combined GameCore test
+  run terminated with signal 10. Isolated 100-day soaks for seeds 1, 12, 42
+  and 1337 also terminated with signal 10; a debugger locates thread-stack exhaustion while the
+  next-day wage forecast enters job assignment and construction placement.
+  Debug builds reserved approximately 88 KiB in `advance` and 49 KiB in
+  `finishDayAndStartNext` before the forecast. Extracting creation of the
+  provisional wage planner reduces the assignment caller's debug frame from
+  about 9.6 KiB to 352 bytes. The minute loop was split without changing its
+  event order; three focused housing/forecast checks passed and the 100-day
+  soak completed without SIGBUS on a source copy including that split. The
+  soak still failed its birth expectation, and two seeds reached game over
+  before day 100. Final verification must use the settled integration.
+  A broader housing check on that copy aborted with a Swift exclusivity
+  conflict between bus departure planning and `prepareWorkMinute`; the
+  corrected focused check passes on a source copy.
+  This is not a successful 100-day verification.
+  An isolated feast-stall and meal-purchase model now records supplied
+  assignments and applies the D-726 price of 50 coins, but it is not wired to
+  saved World state, attendance, meal outcomes or the snapshot. Food sourcing,
+  portions and proceeds remain undecided; this is not yet a playable feast.
+
+- 🟡 Restaurant presentation: a kitchen with three decorative castle-style
+  cooks and up to two downstairs dining tables have been added to the
+  workplace interior. Upper-floor layout and running-app verification remain
+  open. The SwiftPM App build and one existing persistence integration check
+  passed after engine integration. An earlier App test run reported six
+  failing scenarios, including existing road and square checks.
+
+- 🟡 Walk start regression: square-corner lamps obstructed all four integer
+  square centres, so the placement projection returned `spawnSetIncomplete`
+  and Walk immediately returned to the map. The projection now finds a clear
+  road cell with a collision-free connection to the square, and logs failures.
+  The user confirms that Walk works again in the running app. After the later
+  sidewalk-position change, the placement checks still find safe starts; the
+  regression checks now use the current square bounds. Interactive validation
+  of the new layout remains open.
+
+- 🟡 Bus appearance and parking: the user reports an implausible bus, invisible
+  driver and passengers, and parking partly in grass. The body now has window
+  openings and transparent glass, with occupants at window height. The station
+  parking surface is road-coloured, its shelter is outside the parking bay,
+  and the bus rests at road height. A scene probe checks the parked geometry;
+  running-app verification remains open. Keeping the moving bus entirely on
+  the carriageway remains unresolved with the road-layout work below.
+
+- 🔴 Highest priority, excessive road width (D-744): new villages now use
+  two-cell starter streets instead of widening all nearby streets together.
+  Bus-station road extensions and immigration additions reject new filled
+  3×3 road blocks. New bus stations are placed at a two-lane road end, with
+  their paved parking aligned to the lanes. Sidewalks are positioned at road
+  edges instead of road-cell centres. A 3×3 check alone does not prove the requested width
+  limit for every shape, junction or bus parking surface; rendering, sidewalks,
+  vehicle clearance and long-term growth still need correction and validation.
+  Existing saves are not deleted or migrated for this correction. D-671/D-739
+  retain a two-house-width carriageway plus sidewalks; D-744 no longer requires
+  compatibility with old saves for this correction. The current widened
+  layout in older saves merges closely spaced streets; a starter-village probe
+  showed a continuous eleven-cell-wide paved block. D-739 also requires the bus and
+  carriage to stay entirely off sidewalks and their fixtures. Road geometry,
+  vehicle paths remain open; no saved roads have been changed. A starter-village probe confirms that an existing
+  bus route in the old layout crosses the light-coloured village square.
+  New villages have a connected ring road separated from the square, so the
+  grid-planned bus route goes around it. Full vehicle clearance at turns and
+  the D-741 connecting-road behavior for other layouts remain open.
+  A temporary GameCore probe found a grid detour for 100 starter seeds, but
+  did not establish vehicle clearance or existing-save safety.
+  The current `RoadVisualTests` run reports failures in
+  road-area, sidewalk-position and sidewalk-width expectations; neither the road rendering nor
+  its regression checks are yet verified. A temporary 100-seed check found no
+  filled 3×3 road blocks or engine failures during the first 120 minutes.
+  The starter-layout checks now reflect the separated square and connected
+  roads. Vehicle routes cannot cut diagonally across missing road cells.
+
+- 🟡 D-742 village centre: new villages start with a 6 × 6 square, buildings
+  around it, four footpaths and a two-cell road behind the buildings. Square
+  and paths are separate from vehicle roads in contract v62. Growth after
+  every 10 additional houses, safely relocating obstructions, and running-app
+  verification remain open. Temporary checks cover 100 new seeds, bus routing,
+  snapshot/save round trips, one simulated day and Walk placement. No existing
+  save is relaid out.
+
+- 🟡 D-743 castle spacing: new villages place the square and buildings beyond
+  the five-tile buffer, with one carriage approach through it. New building,
+  immigration, meadow, gatherable and bus-extension placement reserve that
+  buffer. Existing saves are not relaid out; running-app verification remains
+  open.
+
+- ✅ Release v1.0.0 player descriptions: integrated horses, bus travel,
+  restaurants and the proposed seasonal feast into the relevant sections of
+  `releases/v1.0.0/README.md` and `Speluitleg.md`. Both distinguish the intended
+  game from features still in development. The player guide now uses
+  accessible examples for animals, horse riding, the bus and the queen's
+  carriage; it identifies restaurants and the feast as unfinished.
+
+- ✅ Documentation consistency: updated the main README, glossary and
+  relevant gameplay specs for Cooking, the recorded restaurant and feast
+  proposals, horse riding and bus status. The duplicated D-719–D-726 decision
+  IDs are documented by topic; their existing identifiers remain in place.
+
+- 🟡 Bus stops: D-725 (bus)
+  confirms a separate stop for every house and school, a 24-game-minute stop
+  wait, and the next whole-hour departure after an overlong round. D-726
+  requires road extension when an existing save has no suitable connected
+  station site; migration must preserve its existing journeys. GameCore now
+  saves the station, individual stops and nearest-next road service, including
+  movement, 24-minute stop waits and the next hourly departure. Old saves are
+  backed up before the migrated state is saved; a temporary probe checked a crowded-village road
+  extension and preservation of an active journey. The map shows the station,
+  stops and moving bus. Contract v58 adds a saved visitor bus action. Walk Around
+  now has a stop picker, route, countdown, boarding and disembarkation;
+  running-app verification and autonomous resident travel remain open. D-727
+  requires waiting and destination to survive reload, and D-728
+  compares the complete walk/wait/bus time with walking. D-729 keeps a removed
+  house stop through the active round. D-730 cancels the player's wait if the
+  chosen destination stop disappears; D-731 handles a removed destination
+  after boarding, and D-732 cancels a wait at a removed origin. Running-app
+  checks have not been performed. D-737 specifies cancellation, notification
+  and continuation on foot if a queued telephone work instruction is no longer
+  executable at the next stop. D-738 applies the player's stop-removal rules
+  to residents. Existing breakfast and 100-day birth assertions also fail
+  without the bus service; they are not resolved here.
+  Resident route planning, saved journey state, queued-instruction handling and
+  v60 passenger presentation are partially implemented. `send()` selects a
+  `residentBusPlan` for workplace journeys when it is faster than walking and
+  sets the approaching bus trip; school reachability in job assignment accepts
+  a bus plan as fallback when no walking route fits. Existing bus-travel code
+  already handles missed buses, removed stops, waiting/riding/walking phases,
+  queued instruction cancellation with `busInstructionFailed` notification and
+  save/load via Codable fields. The recorded D-726 feast proposal also parks
+  the bus service (no bus runs). GameCore and App SwiftPM builds were reported
+  passing after these changes. Subsequent temporary probes exercised bus
+  planning and a saved-state round trip, but running-app verification is open.
+  Work/school assignment has additional bus-aware outward and return planning;
+  construction and accessibility checks now also consider bus trips and
+  return deadlines. The same three existing construction checks fail, with
+  four issues, before and after that change on a source copy; no new
+  end-to-end construction bus journey has yet been verified.
+  Market closing and selection have additional bus-aware planning. The
+  market suite still reported four failing tests and a SIGBUS in the
+  midnight/save-load case; its latest changes need independent verification.
+  Complete assignment
+  timing, D-729-D-732/D-738 edge cases, contract/passenger presentation checks
+  and app validation remain open.
+  A subsequent integration pass extends travel planning and preserves saved
+  trips on feast days, but suspends an active bus and its passengers for that
+  entire day; the correct boundary behavior remains a designer decision. If a
+  bus is missed and walking is impossible, the traveller retains their trip
+  and retries planning; actual boarding on a later round remains unverified.
+  A temporary probe confirmed a failed queued home instruction is cleared even
+  when the original destination has no walking route.
+  Removed-stop and station boarding/disembarkation changes passed temporary
+  probes, but have not been accepted in the running app.
+
+- 🟡 Cooking skill: D-733/D-735 add Cooking to contract v59 and let
+  children learn it automatically, including from an unknown starting skill,
+  or through a school instruction. Existing school XP and skill limits apply.
+  The school classroom, skill icon and seven translations are implemented;
+  D-736 adds 1 XP for a randomly selected adult present at each served home
+  dinner, including later meals for returning residents; simultaneous arrivals
+  share a meal. A temporary probe checked XP, save/reload and deferred meals;
+  the existing household dinner checks and App SwiftPM build pass. Running-app
+  validation remains open. Restaurants are separate     work. Four school/workday checks now pass after making their food and
+  reachable-location fixtures explicit and avoiding unaffordable accessibility
+  searches. The full WorkDayTests suite still has three failing scenarios;
+  four ConstructionTests scenarios also fail, and small-stack behavior when
+  construction is affordable remains unresolved.
+
 - 🟡 Investigate the reported long-running game's farming workplace, frequent
   resting and slow childhood, and households not starting upgrades despite
   high risk and apparent resources. A copy of Mopperwijk at day 71 08:12
@@ -173,15 +379,30 @@
   Contract v52 adds a workbench selector for the established furniture, fence,
   nails, tools, bricks and grinding stone, applying their skill thresholds.
   Focused engine checks cover each product's skill gate, completion, reload,
-  house deposit and retrieval; the App package builds. Their exact new furniture
-  and decoration subcategories and interactive acceptance are not built/verified.
+  house deposit and retrieval; the App package builds.
   Contract v53 includes the nail reserved for visitor wood crafts above
   skill 20; old active single-item actions retain their original reservation.
   Focused nail and scavenger regressions pass; interactive acceptance remains open.
-  The engine now has an internal catalogue for the ten requested crafted
-  subtypes and a tested, category-preserving deterministic legacy allocation
-  helper. Neither is connected to saved stock, crafting, markets, house chests
-  or telephone requests; no product migration or contract change has occurred.
+  Contract v56 connects ten crafted subtypes to visitor production, household
+  storage, mixed market offers, transport, gifts and phone requests. Existing
+  category-identified stock migrates deterministically without changing
+  category effects or drawing gameplay randomness; unclassified goods remain
+  unknown. The workbench, chest, backpack, market and gift UI show subtype names
+  in the seven supported languages. The App package builds. Temporary probes
+  checked all ten products, reload, legacy allocation, mixed-stock market sales,
+  interruption, return and queen shopping; focused engine and App regressions
+  pass. Interactive acceptance in the packaged app remains open.
+  Market and visitor-commerce regressions pass and cover the clarified original-house
+  ownership after a move (D-724), multiple owners, collapse, death and reload;
+  a departing seller also retains the market job. Old carried-property saves
+  without an owner ID use the carrier's household at load; an earlier move
+  cannot be reconstructed if it was not recorded. The focused GameCore
+  selection passes 121 tests; all 27 Persistence tests and 14 App
+  persistence-integration tests pass. The
+  related resident-work instruction suite still has three failing tests
+  (seven assertions), also recorded in the existing baseline below.
+  The broader `ResidentMovesTests` suite has one failing adulthood/move test
+  (four assertions); its cause has not been investigated in this task.
   The existing engine does not yet implement the D-80 furniture counter or
   its household effects. The numerical birth/risk effects require a designer
   decision; see the open implementation choices in the designer brief.
@@ -210,8 +431,6 @@
   purchase and reload. The SwiftPM App executable builds; no app bundle was
   built. Running-app
   acceptance remains open.
-  Crafted-product subcategories, their telephone selection and save migration
-  remain unimplemented.
   Running-app acceptance is open.
 - 🟡 Food subcategories (D-685): aggregate food rules are unchanged; saved
   subtype inventories, separate composition randomness, typed transfers and

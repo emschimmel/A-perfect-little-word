@@ -97,6 +97,30 @@ extension GameEngine {
         residentID: ID,
         option: ResidentWorkInstructionOption
     ) -> Result<ResidentWorkInstructionResult, ResidentWorkInstructionError> {
+        if let index = world.people.firstIndex(where: { $0.id == residentID }),
+           let trip = world.people[index].residentBusTrip {
+            if trip.phase == .riding {
+                switch residentWorkInstructionOptions(residentID: residentID) {
+                case .failure(let error): return .failure(error)
+                case .success(let options):
+                    guard options.contains(option) else { return .failure(.staleOption) }
+                }
+                world.people[index].residentBusTrip?.pendingInstruction = .work(option)
+                world.people[index].residentBusTrip?.pendingSkipStopID = currentBusStopID()
+                return .success(.init(residentID: residentID, task: option.task,
+                    workplaceID: option.workplaceID, outcome: .queuedUntilBusStop,
+                    homeState: .notReturning, returnedRawInput: 0, returnedNails: 0))
+            }
+            let staged = GameEngine(projecting: world)
+            staged.world.people[index].residentBusTrip = nil
+            let result = staged.issueResidentWorkInstruction(residentID: residentID, option: option)
+            guard case .success = result, staged.world.failure == nil else {
+                if case .failure = result { return result }
+                return .failure(.simulationFailed)
+            }
+            world = staged.world
+            return result
+        }
         let currentPerson = world.people.first(where: { $0.id == residentID })
         guard currentPerson?.pregnancyDueDay == nil else { return .failure(.unsupportedTask) }
         let currentJob = currentPerson?.job

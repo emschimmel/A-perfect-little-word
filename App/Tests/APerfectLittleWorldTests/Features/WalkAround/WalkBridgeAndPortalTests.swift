@@ -5,6 +5,36 @@ import GameCore
 @testable import APerfectLittleWorld
 
 struct WalkBridgeAndPortalTests {
+    @Test @MainActor
+    func starterVillageHasWalkStart() throws {
+        let snapshot = GameEngine(seed: 12).snapshot
+        let root = SceneBuilder(snapshot: snapshot, style: .lowPoly).build().rootNode
+        let collision = WalkCollision(root: root)
+        let projection = try collision.placementProjection(snapshot: snapshot).get()
+        #expect(!projection.diagnostics.possibleStarts.isEmpty)
+        #expect(projection.diagnostics.possibleStarts.allSatisfy {
+            collision.allows(x: CGFloat($0.x), z: CGFloat($0.y))
+        })
+    }
+
+    @Test @MainActor
+    func blockedSquareDoesNotProvideUnsafeWalkStarts() throws {
+        let snapshot = GameEngine(seed: 12).snapshot
+        let root = SceneBuilder(snapshot: snapshot, style: .lowPoly).build().rootNode
+        let minX = try #require(snapshot.squareCells.map(\.x).min())
+        let maxX = try #require(snapshot.squareCells.map(\.x).max())
+        let minY = try #require(snapshot.squareCells.map(\.y).min())
+        let maxY = try #require(snapshot.squareCells.map(\.y).max())
+        let obstruction = SCNNode(geometry: SCNBox(width: CGFloat(maxX - minX + 2), height: 1,
+                                                   length: CGFloat(maxY - minY + 2), chamferRadius: 0))
+        obstruction.name = "select:blockedSquare"
+        obstruction.position = SCNVector3(CGFloat(minX + maxX) / 2, 0.5, CGFloat(minY + maxY) / 2)
+        root.addChildNode(obstruction)
+        let projection = WalkCollision(root: root).placementProjection(snapshot: snapshot)
+        if case .failure(.spawnSetIncomplete) = projection { return }
+        Issue.record("A fully blocked square must not produce Walk starts")
+    }
+
     private func point(x: Int, y: Int) throws -> GridPoint {
         try JSONDecoder().decode(GridPoint.self, from: Data("{\"x\":\(x),\"y\":\(y)}".utf8))
     }

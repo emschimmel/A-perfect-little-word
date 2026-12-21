@@ -125,6 +125,11 @@ Status: `Decided` (D-51, D-388), related D-04/D-33
   arrival; if the carrier dies in transit they transfer without loss to that
   carrier's household stock, and if only interrupted the carrier keeps them
   (D-364).
+- Market goods and proceeds remain the original household's property if their
+  carrier moves before settlement, including on death (D-724). On collapse the
+  household's property transfers to the queen (D-331). Older carried-property
+  saves without an ownership ID are attributed to the carrier's household at
+  load; an earlier move cannot be reconstructed if it was not recorded.
 - Sellers may offer different quantities; market place limits and priority
   assignment follow D-432/D-433. Price uses D-267/D-361.
 - Buyer choice: prefer lowest D-267 price; on a price tie use saved seeded RNG

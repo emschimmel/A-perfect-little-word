@@ -11,9 +11,46 @@ extension GameEngine {
     }
 
     private func assignJobsAfterPreChoice(forecast: Bool, preChoiceChecked: Bool) {
+        func pendingMarketReturn(_ person: World.Person) -> Bool {
+            person.job?.kind == .market && person.job?.finished == true &&
+                person.visitorReturningHome == true
+        }
+        func hasOngoingSpecialWork(_ person: World.Person) -> Bool {
+            self.hasOngoingSpecialWork(person) || pendingMarketReturn(person)
+        }
         if !forecast {
             world.blockedWorkplaceChoicesDay = world.day
             world.blockedWorkplaceChoices = []
+        }
+        // D-726: feast day (last day of season) - businesses closed, everyone free
+        // except future feast-stall workers (not yet implemented).
+        if WorldCalendar.isFeastDay(day: world.day) {
+            if !forecast {
+                for i in world.people.indices {
+                    guard !world.people[i].isDead else { continue }
+                    // A finished seller may still be carrying an offer or
+                    // waiting for an interrupted bus trip to continue.
+                    if world.people[i].job?.kind == .market,
+                       world.people[i].job?.finished == true,
+                       (world.people[i].residentBusTrip != nil ||
+                        world.people[i].journey?.purpose == .home ||
+                        world.people[i].visitorReturningHome == true) {
+                        continue
+                    }
+                    // Preserve ongoing divine/visitor orders? keep minimal: clear ordinary jobs.
+                    if world.people[i].job?.divineCraft == nil,
+                       world.people[i].job?.divineGathering == nil,
+                       world.people[i].job?.divineFarm == nil,
+                       world.people[i].job?.divineMarket == nil,
+                       world.people[i].job?.divineSchool == nil,
+                       world.people[i].job?.divineConstruction == nil,
+                       world.people[i].job?.visitorCraftOrder != true,
+                       world.people[i].job?.visitorGatheringOrder != true {
+                        world.people[i].job = nil
+                    }
+                }
+            }
+            return
         }
         func decisionStrictness() -> QueenStrictness {
             forecast ? world.strictness : queenDecisionStrictness()
@@ -26,17 +63,22 @@ extension GameEngine {
         if !(world.marketDays ?? []).contains(where: { day in
             day.offers.contains { offer in world.people.contains {
                 $0.id == offer.sellerID &&
-                    (returningMarketSeller($0) || ($0.job?.divineMarket != nil && $0.job?.finished == false))
+                    (returningMarketSeller($0) ||
+                     ($0.job?.kind == .market && $0.job?.finished == true &&
+                      ($0.visitorReturningHome == true || $0.residentBusTrip?.purpose == .home)) ||
+                     ($0.job?.divineMarket != nil && $0.job?.finished == false))
             } }
         }) { world.marketDay = nil }
         let schools = world.buildings.filter { $0.type == .school }.sorted { $0.id < $1.id }
         let school = schools.first
         func canReachSchool(_ person: World.Person, _ school: World.Building) -> Bool {
-            guard let house = world.houses.first(where: { $0.id == person.homeID }),
-                  let outward = route(house.position, school.position),
-                  let back = route(school.position, house.position) else { return false }
-            return outward.minutes <= Double(Balance.workStartMinute - departureMinute) &&
-                Balance.schoolEndMinute + Int(ceil(back.minutes)) <= Balance.dinnerMinute
+            guard let house = world.houses.first(where: { $0.id == person.homeID }) else { return false }
+            guard let outward = residentTravelMinutes(from: house.position, to: school.position,
+                    departingAt: departureMinute),
+                  let back = residentTravelMinutes(from: school.position, to: house.position,
+                    departingAt: Balance.schoolEndMinute) else { return false }
+            return outward <= Double(Balance.workStartMinute - departureMinute) &&
+                Balance.schoolEndMinute + Int(ceil(back)) <= Balance.dinnerMinute
         }
         // D-421: a maximum-risk housing project takes a builder before
         // ordinary jobs, including selling and teaching. Avoid starting any
@@ -56,7 +98,7 @@ extension GameEngine {
             world.constructionProject = nil
         }
         if housingDemand(), world.constructionProject == nil || world.constructionProject?.building.type == .house {
-            for i in jobAssignmentOrder() {
+            for i in jobAssignmentOrder().filter({ !pendingMarketReturn(world.people[$0]) }) {
                 let person = world.people[i]
                 guard !person.isDead, person.kind == .adult,
                       !isFoodWageProfessionProhibited(prohibitions, personID: person.id, kind: .builder),
@@ -87,7 +129,7 @@ extension GameEngine {
         }
         if !forecast { world.priorityBuilderRecord = .init(day: world.day, personID: priorityBuilderID) }
         let children = world.people.filter { person in
-            guard !person.isDead, !hasDivineWork(person),
+            guard !person.isDead, !hasOngoingSpecialWork(person),
                   person.divineSleeping != true, person.kind == .child,
                   let house = world.houses.first(where: { $0.id == person.homeID }),
                   householdHasLearningFood(house) else { return false }
@@ -97,7 +139,7 @@ extension GameEngine {
         // saved random generator and a stable candidate order.
         let foodShortage = villageFoodShortage()
         let brickCandidates = world.people.filter { person in
-            guard !hasDivineWork(person),
+            guard !hasOngoingSpecialWork(person),
                   person.divineSleeping != true, !returningMarketSeller(person), !returningVisitorOrder(person), person.id != priorityBuilderID,
                   !(foodShortage && (skill(person, .hunting) >= Balance.minimumWorkSkill || skill(person, .farming) >= Balance.minimumWorkSkill)),
                   world.buildings.contains(where: { $0.type == .market && $0.unusedDays == 0 }),
@@ -129,7 +171,7 @@ extension GameEngine {
         // TODO(design): one adult from a household without food skills studies
         // farming before brickmaking; lowest ID breaks the tie.
         let foodCandidates = world.people.filter { person in
-            guard !hasDivineWork(person),
+            guard !hasOngoingSpecialWork(person),
                   person.divineSleeping != true, !returningMarketSeller(person), !returningVisitorOrder(person), person.id != priorityBuilderID, !person.isDead, person.pregnancyDueDay == nil, person.kind == .adult,
                   world.buildings.contains(where: { $0.type == .market && $0.unusedDays == 0 }),
                   let house = world.houses.first(where: { $0.id == person.homeID }),
@@ -159,17 +201,19 @@ extension GameEngine {
         }.sorted { $0.id < $1.id }.first?.id
         func chooseTeacher(_ learners: [ID]) -> ID? {
             children.isEmpty && learners.isEmpty && orderedStudents.isEmpty ? nil : world.people.filter { person in
-            guard !hasDivineWork(person),
+            guard !hasOngoingSpecialWork(person),
                   person.divineSleeping != true, !returningMarketSeller(person), !returningVisitorOrder(person), person.id != priorityBuilderID, !person.isDead, person.pregnancyDueDay == nil, person.kind == .adult, !learners.contains(person.id),
                   !isFoodWageProfessionProhibited(prohibitions, personID: person.id, kind: .teacher), let school,
-                  let house = world.houses.first(where: { $0.id == person.homeID }),
-                  let trip = route(house.position, school.position),
-                  let back = route(school.position, house.position) else { return false }
+                  let house = world.houses.first(where: { $0.id == person.homeID }) else { return false }
+            guard let outMinutes = residentTravelMinutes(from: house.position, to: school.position,
+                    departingAt: departureMinute),
+                  let backMinutes = residentTravelMinutes(from: school.position, to: house.position,
+                    departingAt: Balance.schoolEndMinute) else { return false }
             let canGatherFood = (skill(person, .farming) >= Balance.minimumWorkSkill && world.gatherables.filter { $0.kind == .plant }.count >= Balance.objectsPerWorkday) ||
                 (skill(person, .hunting) >= Balance.minimumWorkSkill && world.gatherables.filter { $0.kind == .wildAnimal }.count >= Balance.objectsPerWorkday)
             if (!householdHasLearningFood(house) || foodShortage) && canGatherFood { return false }
-            return trip.minutes <= Double(Balance.workStartMinute - departureMinute) &&
-                Balance.schoolEndMinute + Int(ceil(back.minutes)) <= Balance.dinnerMinute
+            return outMinutes <= Double(Balance.workStartMinute - departureMinute) &&
+                Balance.schoolEndMinute + Int(ceil(backMinutes)) <= Balance.dinnerMinute
         }.sorted {
             let a = skill($0, .teaching), b = skill($1, .teaching)
             return a == b ? $0.id < $1.id : a > b
@@ -178,16 +222,20 @@ extension GameEngine {
         var teacherID = orderedTeacher ?? chooseTeacher(learners)
         // D-387: don't close the only market by assigning every potential
         // seller to D-412 schooling. Other study choices are unchanged.
+        func canCommuteToMarket(home: GridPoint, market: GridPoint) -> Bool {
+            guard let outward = residentTravelMinutes(from: home, to: market,
+                    departingAt: departureMinute),
+                  outward <= Double(Balance.workStartMinute - departureMinute) else { return false }
+            return marketCommonReturnDeparture(from: market, homes: [home],
+                earliest: Balance.workStartMinute) != nil
+        }
         if !learners.isEmpty, world.buildings.contains(where: { $0.type == .market }) {
             let sellerAvailable = world.people.contains { person in
-                guard !hasDivineWork(person),
+                guard !hasOngoingSpecialWork(person),
                       person.divineSleeping != true, !returningMarketSeller(person), !returningVisitorOrder(person), !person.isDead, person.kind == .adult, person.id != priorityBuilderID, person.id != teacherID,
                       !learners.contains(person.id), let h = world.houses.firstIndex(where: { $0.id == person.homeID }),
-                      marketOfferResource(h) != nil, let market = closestMarket(to: world.houses[h].position),
-                      let out = route(world.houses[h].position, market.position),
-                      let back = route(market.position, world.houses[h].position) else { return false }
-                return out.minutes <= Double(Balance.workStartMinute - departureMinute) &&
-                    Balance.workStartMinute + Int(ceil(back.minutes)) <= Balance.dinnerMinute
+                      marketOfferResource(h) != nil, let market = closestMarket(to: world.houses[h].position) else { return false }
+                return canCommuteToMarket(home: world.houses[h].position, market: market.position)
             }
             if !sellerAvailable {
                 brickLearners = []
@@ -251,7 +299,7 @@ extension GameEngine {
                       !classes.contains(where: { $0.pupils.contains(id) }) && pupilFits(id, candidateSchool)
                   }) {
                 let selected = world.people.filter { person in
-                    guard !person.isDead, person.pregnancyDueDay == nil, person.kind == .adult, !hasDivineWork(person),
+                    guard !person.isDead, person.pregnancyDueDay == nil, person.kind == .adult, !hasOngoingSpecialWork(person),
                           person.divineSleeping != true, !returningMarketSeller(person),
                           !returningVisitorOrder(person), person.id != priorityBuilderID,
                           !queue.contains(person.id), !classes.contains(where: { $0.teacher == person.id }),
@@ -281,22 +329,20 @@ extension GameEngine {
         // TODO(design): one seller per household; favor a worker without food
         // skills so the household can still produce food (D-405).
         var sellerIDs = Set<ID>()
+        var sellerHomesByMarket: [ID: [GridPoint]] = [:]
         if world.buildings.contains(where: { $0.type == .market }) {
             for h in world.houses.indices.sorted(by: { world.houses[$0].id < world.houses[$1].id }) {
                 // D-434: a seller goes to the market closest to their home.
                 guard marketOfferResource(h) != nil, let market = closestMarket(to: world.houses[h].position) else { continue }
                 let eligible = world.people.filter { person in
-                    guard !hasDivineWork(person),
+                    guard !hasOngoingSpecialWork(person),
                           person.divineSleeping != true, !returningMarketSeller(person), !returningVisitorOrder(person), person.id != priorityBuilderID, !person.isDead, person.pregnancyDueDay == nil, person.kind == .adult, person.homeID == world.houses[h].id,
                           !(skill(person, .stoneWorking) >= Balance.brickCraftMinimumSkill &&
                             (upgradeShortfall(world.houses[h])?.bricks ?? 0) > 0 &&
                             world.houses[h].stone >= Balance.craftingInputPerWorker &&
                             world.buildings.contains(where: { $0.type == .stoneMasonry })),
-                          !schoolTeacherIDs.contains(person.id), !pupils.contains(person.id),
-                          let out = route(world.houses[h].position, market.position),
-                          let back = route(market.position, world.houses[h].position) else { return false }
-                    return out.minutes <= Double(Balance.workStartMinute - departureMinute) &&
-                        Balance.workStartMinute + Int(ceil(back.minutes)) <= Balance.dinnerMinute
+                          !schoolTeacherIDs.contains(person.id), !pupils.contains(person.id) else { return false }
+                    return canCommuteToMarket(home: world.houses[h].position, market: market.position)
                 }.sorted {
                     let a = max(skill($0, .hunting), skill($0, .farming))
                     let b = max(skill($1, .hunting), skill($1, .farming))
@@ -323,27 +369,29 @@ extension GameEngine {
                     if house.food < foodNeed || foodShortage, !foodForSale, canProduceFood { continue }
                     // D-415: gather wood for this household's upgrade first.
                     let otherSeller = world.people.contains { other in
-                        guard !hasDivineWork(other), !returningMarketSeller(other), !returningVisitorOrder(other), !other.isDead, other.kind == .adult, other.homeID != house.id,
+                        guard !hasOngoingSpecialWork(other), !returningMarketSeller(other), !returningVisitorOrder(other), !other.isDead, other.kind == .adult, other.homeID != house.id,
                               !schoolTeacherIDs.contains(other.id), !pupils.contains(other.id),
                               let h = world.houses.firstIndex(where: { $0.id == other.homeID }),
                               marketOfferResource(h) != nil,
-                              let market = closestMarket(to: world.houses[h].position),
-                              let out = route(world.houses[h].position, market.position),
-                              let back = route(market.position, world.houses[h].position) else { return false }
-                        return out.minutes <= Double(Balance.workStartMinute - departureMinute) &&
-                            Balance.workStartMinute + Int(ceil(back.minutes)) <= Balance.dinnerMinute
+                              let market = closestMarket(to: world.houses[h].position) else { return false }
+                        return canCommuteToMarket(home: world.houses[h].position, market: market.position)
                     }
                     if house.food >= foodNeed, otherSeller,
                        !(world.houses.contains { !householdHasLearningFood($0) } && marketOfferResource(h)?.0 == .food),
                        skill(seller, .woodGathering) >= Balance.minimumWorkSkill,
                        (upgradeShortfall(house)?.wood ?? 0) > 0,
                        world.gatherables.filter({ $0.kind == .tree }).count >= Balance.objectsPerWorkday { continue }
+                    let homes = (sellerHomesByMarket[market.id] ?? []) + [house.position]
+                    guard marketCommonReturnDeparture(from: market.position, homes: homes,
+                        earliest: Balance.workStartMinute) != nil else { continue }
+                    sellerHomesByMarket[market.id] = homes
                     sellerIDs.insert(seller.id)
                 }
             }
         }
         for i in world.people.indices {
-            if returningMarketSeller(world.people[i]) || returningVisitorOrder(world.people[i]) ||
+            if world.people[i].residentBusTrip != nil || pendingMarketReturn(world.people[i]) ||
+                returningMarketSeller(world.people[i]) || returningVisitorOrder(world.people[i]) ||
                 world.people[i].job?.divineCraft != nil || world.people[i].job?.divineGathering != nil ||
                 world.people[i].job?.divineFarm != nil || world.people[i].job?.divineMarket != nil ||
                 (world.people[i].job?.divineSchool != nil && world.people[i].job?.finished != true) ||
@@ -367,36 +415,46 @@ extension GameEngine {
             world.people[i].shoppedToday = false
         }
         var rescueDecisions: [ID: Bool] = [:]
-        for i in jobAssignmentOrder() {
+        for i in jobAssignmentOrder().filter({ !pendingMarketReturn(world.people[$0]) }) {
             guard !world.people[i].isDead,
                   let houseIndex = world.houses.firstIndex(where: { $0.id == world.people[i].homeID }) else { continue }
             let person = world.people[i], house = world.houses[houseIndex]
             var earlyJob: World.Job?
-            if person.id == priorityBuilderID, let project = world.constructionProject,
-               let back = route(project.building.position, house.position) {
-                var job = World.Job(kind: .builder, buildingID: project.building.id, skill: skill(person, .buildingEfficiency))
-                job.returnMinute = Balance.dinnerMinute - Int(ceil(back.minutes))
-                earlyJob = job
+            if person.id == priorityBuilderID, let project = world.constructionProject {
+                if let returnMinute = residentLatestDeparture(
+                    from: project.building.position, to: house.position,
+                    earliest: Balance.workStartMinute, by: Balance.dinnerMinute
+                ) {
+                    var job = World.Job(kind: .builder, buildingID: project.building.id, skill: skill(person, .buildingEfficiency))
+                    job.returnMinute = returnMinute
+                    earlyJob = job
+                }
             }
             if person.kind == .child {
                 if let group = classes.first(where: { $0.pupils.contains(person.id) }),
                    let school = schools.first(where: { $0.id == group.school }) {
                     var student = World.Job(kind: .student, buildingID: school.id, skill: 0)
                     let accelerated = (world.acceleratedChildIDs ?? []).contains(person.id)
-                    let orderedSkills = person.skills.sorted {
+                    // D-735: unknown cooking is a level-zero study candidate,
+                    // without creating a skill or changing saved progress.
+                    var studyCandidates = person.skills
+                    if !studyCandidates.contains(where: { $0.skill == .cooking }) {
+                        studyCandidates.append(.init(skill: .cooking, level: 0))
+                    }
+                    let orderedSkills = studyCandidates.sorted {
                         $0.level == $1.level ? $0.skill.rawValue < $1.skill.rawValue : $0.level < $1.level
                     }
                     let hasStudyChoice = orderedSkills.first?.skill != orderedSkills.last?.skill
                     let accelerating = accelerated ||
                         (world.strictness == .extremelyStrict && hasStudyChoice && decisionStrictness() == .extremelyStrict)
-                    // D-427 Q21: friendly children spread their studies across
-                    // known skills; directed children focus on their highest skill.
-                    let chosenSkills = person.skills.sorted {
+                    // D-427 Q21: friendly children spread their studies;
+                    // directed children focus on their highest skill.
+                    let chosenSkills = studyCandidates.sorted {
                         if $0.level == $1.level { return $0.skill.rawValue < $1.skill.rawValue }
                         return accelerating ? $0.level > $1.level : $0.level < $1.level
                     }
                     student.studySkill = chosenSkills.first?.skill ?? .woodGathering
-                    if accelerating, let directed = student.studySkill, let ordinary = person.skills.sorted(by: {
+                    if accelerating, let directed = student.studySkill, let ordinary = studyCandidates.sorted(by: {
                         $0.level == $1.level ? $0.skill.rawValue < $1.skill.rawValue : $0.level < $1.level
                     }).first?.skill, directed != ordinary {
                         emit(.queenIntervention, severity: .high, person: person, skill: directed,
@@ -440,26 +498,36 @@ extension GameEngine {
             // D-387/D-414: reserve food-producing adults for a hungry village
             // when another reachable adult can build the first market.
             let anotherMarketBuilder = world.people.contains { other in
-                guard other.id != person.id, !hasDivineWork(other), !other.isDead, other.kind == .adult,
+                guard other.id != person.id, !hasOngoingSpecialWork(other), !other.isDead, other.kind == .adult,
                       !isFoodWageProfessionProhibited(prohibitions, personID: other.id, kind: .builder),
                       !schoolTeacherIDs.contains(other.id), !pupils.contains(other.id),
                       skill(other, .buildingEfficiency) >= Balance.minimumWorkSkill,
                       let otherHome = world.houses.first(where: { $0.id == other.homeID }),
-                      householdHasLearningFood(otherHome), let site = world.firstMarketProject?.building.position,
-                      let out = route(otherHome.position, site), let back = route(site, otherHome.position) else { return false }
-                return out.minutes <= Double(Balance.workStartMinute - departureMinute) &&
-                    Balance.workStartMinute + Int(ceil(back.minutes)) <= Balance.dinnerMinute
+                      householdHasLearningFood(otherHome), let site = world.firstMarketProject?.building.position else { return false }
+                guard let outMinutes = residentTravelMinutes(from: otherHome.position, to: site,
+                        departingAt: departureMinute),
+                      residentLatestDeparture(from: site, to: otherHome.position,
+                          earliest: Balance.workStartMinute, by: Balance.dinnerMinute) != nil
+                else { return false }
+                return outMinutes <= Double(Balance.workStartMinute - departureMinute)
             }
             let protectFoodProducer = world.houses.contains { !householdHasLearningFood($0) } &&
                 (skill(person, .hunting) >= Balance.minimumWorkSkill || skill(person, .farming) >= Balance.minimumWorkSkill) && anotherMarketBuilder
+            let firstMarketProject = world.firstMarketProject
+            let firstMarketCommute: (out: Double, returnMinute: Int)? = {
+                guard let project = firstMarketProject else { return nil }
+                if let outward = residentTravelMinutes(from: house.position, to: project.building.position,
+                        departingAt: departureMinute),
+                   let returnMinute = residentLatestDeparture(from: project.building.position, to: house.position,
+                       earliest: Balance.workStartMinute, by: Balance.dinnerMinute) { return (outward, returnMinute) }
+                return nil
+            }()
             if earlyJob == nil, !isFoodWageProfessionProhibited(prohibitions, personID: person.id, kind: .builder),
-               !avoidBuilding, !canCraftBricks, !protectFoodProducer, let project = world.firstMarketProject,
+               !avoidBuilding, !canCraftBricks, !protectFoodProducer, let project = firstMarketProject,
                !world.people.contains(where: { $0.job?.kind == .builder && $0.job?.buildingID == project.building.id }),
                skill(person, .buildingEfficiency) >= Balance.minimumWorkSkill,
-               let outward = route(house.position, project.building.position),
-               let back = route(project.building.position, house.position),
-               outward.minutes <= Double(Balance.workStartMinute - departureMinute),
-               Balance.workStartMinute + Int(ceil(back.minutes)) <= Balance.dinnerMinute {
+               let commute = firstMarketCommute,
+               commute.out <= Double(Balance.workStartMinute - departureMinute) {
                 if project.needsRestartPayment {
                     world.queenSpent += Balance.firstMarketCost
                     world.queenSpentToday += Balance.firstMarketCost
@@ -468,22 +536,27 @@ extension GameEngine {
                     emit(.buildingWorkStarted, severity: .low, details: buildingFacts(project.building))
                 }
                 var job = World.Job(kind: .builder, buildingID: project.building.id, skill: skill(person, .buildingEfficiency))
-                job.returnMinute = Balance.dinnerMinute - Int(ceil(back.minutes))
+                job.returnMinute = commute.returnMinute
                 earlyJob = job
                 preferenceRNG = world.rng
             }
             if earlyJob == nil, !isFoodWageProfessionProhibited(prohibitions, personID: person.id, kind: .builder),
                !avoidBuilding, !canCraftBricks, !protectFoodProducer, (!needsUpgradeWood || world.constructionProject != nil),
                !world.people.contains(where: { $0.job?.kind == .builder && $0.job?.buildingID == world.constructionProject?.building.id }),
-               let project = prepareConstruction(for: person),
-               let outward = route(house.position, project.building.position),
-               let back = route(project.building.position, house.position),
-               outward.minutes <= Double(Balance.workStartMinute - departureMinute),
-               Balance.workStartMinute + Int(ceil(back.minutes)) <= Balance.dinnerMinute {
-                var job = World.Job(kind: .builder, buildingID: project.building.id, skill: skill(person, .buildingEfficiency))
-                job.returnMinute = Balance.dinnerMinute - Int(ceil(back.minutes))
-                earlyJob = job
-                preferenceRNG = world.rng
+               let project = prepareConstruction(for: person) {
+                let commute: (out: Double, returnMinute: Int)? = {
+                    if let outward = residentTravelMinutes(from: house.position, to: project.building.position,
+                            departingAt: departureMinute),
+                       let returnMinute = residentLatestDeparture(from: project.building.position, to: house.position,
+                           earliest: Balance.workStartMinute, by: Balance.dinnerMinute) { return (outward, returnMinute) }
+                    return nil
+                }()
+                if let commute, commute.out <= Double(Balance.workStartMinute - departureMinute) {
+                    var job = World.Job(kind: .builder, buildingID: project.building.id, skill: skill(person, .buildingEfficiency))
+                    job.returnMinute = commute.returnMinute
+                    earlyJob = job
+                    preferenceRNG = world.rng
+                }
             }
             let (candidates, workDecision) = autonomousWorkCandidates(
                 person: person, houseIndex: houseIndex, isSeller: sellerIDs.contains(person.id),
@@ -533,6 +606,7 @@ extension GameEngine {
                 world.people[teacher].job?.pupils = group.pupils
             }
         }
+        assignRestaurantJobs()
         for i in world.people.indices.sorted(by: { world.people[$0].id < world.people[$1].id }) {
             guard !world.people[i].isDead else { continue }
             selectIronCraftTool(i)
@@ -546,6 +620,123 @@ extension GameEngine {
                     facts.append(EventFact(key: "building", text: building.name, number: nil, entityID: id))
                 }
                 emit(.jobOrStudyAssignment, severity: .low, person: person, skill: job.studySkill, details: facts)
+            }
+        }
+    }
+
+    func assignAfterSchoolRestaurantJobs() {
+        // D-724: after school/worked or learned in school during day can work in restaurant after school.
+        guard !WorldCalendar.isFeastDay(day: world.day) else { return }
+        let restaurants = world.buildings.filter { $0.type == .restaurant }.sorted { $0.id < $1.id }
+        guard !restaurants.isEmpty else { return }
+        let restaurantWorkerFood = world.people.filter { !$0.isDead && $0.kind == .adult && skill($0, .cooking) >= Balance.restaurantMinimumCookingLevel }
+            .compactMap { person in world.houses.first(where: { $0.id == person.homeID })?.id }
+            .reduce(into: Set<ID>()) { $0.insert($1) }
+            .compactMap { houseID in world.houses.first(where: { $0.id == houseID })?.food }
+            .reduce(0, +)
+        guard restaurantWorkerFood >= 200 else { return }
+        for restaurant in restaurants {
+            let capacity = Balance.workerCapacity(level: restaurant.level)
+            let already = world.people.filter { !$0.isDead && $0.job?.kind == .restaurant && $0.job?.buildingID == restaurant.id }.count
+            var slots = max(0, capacity - already)
+            guard slots > 0 else { continue }
+            let candidates = world.people.indices.filter { i in
+                let person = world.people[i]
+                guard !person.isDead, person.kind == .adult, person.pregnancyDueDay == nil else { return false }
+                guard person.residentBusTrip == nil, person.journey == nil else { return false }
+                guard person.divineSleeping != true else { return false }
+                guard person.job?.divineCraft == nil, person.job?.divineGathering == nil,
+                      person.job?.divineFarm == nil, person.job?.divineMarket == nil,
+                      (person.job?.divineSchool == nil || person.job?.finished == true),
+                      (person.job?.divineConstruction == nil || person.job?.finished == true) else { return false }
+                guard skill(person, .cooking) >= Balance.restaurantMinimumCookingLevel else { return false }
+                // free now, or just finished school/teaching (job still present but school ended)
+                let schoolJob = person.job?.kind == .student || person.job?.kind == .teacher
+                let free = person.job == nil || (schoolJob && world.minute >= Balance.schoolEndMinute)
+                guard free else { return false }
+                guard let house = world.houses.first(where: { $0.id == person.homeID }) else { return false }
+                let start = person.position ?? house.position
+                // TODO(design): define restaurant return journeys that cross
+                // midnight, including a following feast day.
+                guard let outMinutes = residentTravelMinutes(from: start, to: restaurant.position),
+                      outMinutes.isFinite, outMinutes >= 0,
+                      outMinutes < Double(Int.max - world.minute),
+                      residentTravelMinutes(from: restaurant.position, to: house.position,
+                          departingAt: Balance.restaurantCloseMinute) != nil else { return false }
+                let arrival = world.minute + Int(ceil(outMinutes))
+                return arrival < Balance.restaurantCloseMinute
+            }.sorted { i, j in
+                let a = skill(world.people[i], .cooking)
+                let b = skill(world.people[j], .cooking)
+                return a == b ? world.people[i].id < world.people[j].id : a > b
+            }
+            for i in candidates {
+                guard slots > 0 else { break }
+                let person = world.people[i]
+                var job = World.Job(kind: .restaurant, buildingID: restaurant.id, skill: skill(person, .cooking))
+                // D-724: the shift ends at closing, not early enough to be home by closing.
+                job.returnMinute = Balance.restaurantCloseMinute
+                world.people[i].job = job
+                if world.people[i].position != restaurant.position {
+                    if world.people[i].position == nil {
+                        // Start from home/school context if known; fallback to house.
+                        world.people[i].position = world.houses.first(where: { $0.id == world.people[i].homeID })?.position
+                    }
+                    if world.people[i].position != nil {
+                        startRestaurantWorkerJourney(i, building: restaurant)
+                    }
+                }
+                slots -= 1
+            }
+        }
+    }
+
+    private func assignRestaurantJobs() {
+        // D-726: restaurants closed on feast day (last day of season).
+        guard !WorldCalendar.isFeastDay(day: world.day) else { return }
+        let restaurants = world.buildings.filter { $0.type == .restaurant }.sorted { $0.id < $1.id }
+        guard !restaurants.isEmpty else { return }
+        // D-725: not open if workers brought too little food stock.
+        let restaurantWorkerFood = world.people.filter { !$0.isDead && $0.kind == .adult && skill($0, .cooking) >= Balance.restaurantMinimumCookingLevel }
+            .compactMap { person in world.houses.first(where: { $0.id == person.homeID })?.id }
+            .reduce(into: Set<ID>()) { $0.insert($1) }
+            .compactMap { houseID in world.houses.first(where: { $0.id == houseID })?.food }
+            .reduce(0, +)
+        guard restaurantWorkerFood >= 200 else { return }
+        for restaurant in restaurants {
+            let capacity = Balance.workerCapacity(level: restaurant.level)
+            let already = world.people.filter { !$0.isDead && $0.job?.kind == .restaurant && $0.job?.buildingID == restaurant.id }.count
+            var slots = max(0, capacity - already)
+            guard slots > 0 else { continue }
+            let candidates = world.people.indices.filter { i in
+                let person = world.people[i]
+                guard !person.isDead, person.kind == .adult, person.pregnancyDueDay == nil else { return false }
+                guard person.job == nil else { return false }
+                guard person.divineSleeping != true, !hasOngoingSpecialWork(person) else { return false }
+                guard skill(person, .cooking) >= Balance.restaurantMinimumCookingLevel else { return false }
+                guard let house = world.houses.first(where: { $0.id == person.homeID }) else { return false }
+                guard let outMinutes = residentTravelMinutes(from: house.position, to: restaurant.position,
+                        departingAt: Balance.restaurantOpenMinute),
+                      outMinutes.isFinite, outMinutes >= 0,
+                      outMinutes < Double(Int.max - Balance.restaurantOpenMinute),
+                      residentTravelMinutes(from: restaurant.position, to: house.position,
+                          departingAt: Balance.restaurantCloseMinute) != nil else { return false }
+                // Restaurant open 16:00-22:00 (D-724). Simple day assignment for now.
+                let arrival = Balance.restaurantOpenMinute + Int(ceil(outMinutes))
+                return arrival < Balance.restaurantCloseMinute
+            }.sorted { i, j in
+                let a = skill(world.people[i], .cooking)
+                let b = skill(world.people[j], .cooking)
+                return a == b ? world.people[i].id < world.people[j].id : a > b
+            }
+            for i in candidates {
+                guard slots > 0 else { break }
+                let person = world.people[i]
+                var job = World.Job(kind: .restaurant, buildingID: restaurant.id, skill: skill(person, .cooking))
+                // D-724: the shift ends at closing; the journey follows it.
+                job.returnMinute = Balance.restaurantCloseMinute
+                world.people[i].job = job
+                slots -= 1
             }
         }
     }

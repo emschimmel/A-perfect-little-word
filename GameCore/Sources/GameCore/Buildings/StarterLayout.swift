@@ -9,13 +9,13 @@ enum StarterLayout {
     }
 
     static let main = GridPoint(x: 4, y: 0)
-    static let houses = [GridPoint(x: 2, y: 2), GridPoint(x: 7, y: 2)]
-    static let school = GridPoint(x: 3, y: 4)
-    static let woodOffice = GridPoint(x: 6, y: 4)
-    static let ironOffice = GridPoint(x: 3, y: 6)
-    static let stoneOffice = GridPoint(x: 5, y: 6)
-    static let huntingOffice = GridPoint(x: 9, y: 2)
-    static let coop = GridPoint(x: 5, y: 5)
+    static let houses = [GridPoint(x: 10, y: 11), GridPoint(x: 15, y: 11)]
+    static let school = GridPoint(x: 9, y: 12)
+    static let woodOffice = GridPoint(x: 16, y: 12)
+    static let ironOffice = GridPoint(x: 9, y: 16)
+    static let stoneOffice = GridPoint(x: 16, y: 16)
+    static let huntingOffice = GridPoint(x: 10, y: 18)
+    static let coop = GridPoint(x: 15, y: 18)
 
     static let squareCells: Set<GridPoint> = [
         GridPoint(x: 4, y: 3), GridPoint(x: 5, y: 3),
@@ -27,6 +27,33 @@ enum StarterLayout {
         .union((0...3).map { GridPoint(x: $0, y: 3) })
         .union((6...9).map { GridPoint(x: $0, y: 3) })
         .union((5...8).map { GridPoint(x: 4, y: $0) })
+
+    static let starterSquareCells: Set<GridPoint> = Set((12...17).flatMap { y in
+        (10...15).map { x in GridPoint(x: x, y: y) }
+    })
+
+    static let starterFootpaths: Set<GridPoint> = [
+        GridPoint(x: 12, y: 11), GridPoint(x: 16, y: 14),
+        GridPoint(x: 12, y: 18), GridPoint(x: 9, y: 14)
+    ]
+
+    /// Two-cell streets run behind the buildings surrounding the square.
+    static let starterRoads: Set<GridPoint> = {
+        var roads: Set<GridPoint> = []
+        for y in 1...10 {
+            for x in 4...5 { roads.insert(GridPoint(x: x, y: y)) }
+        }
+        for y in 9...20 {
+            for x in [7, 8, 17, 18] { roads.insert(GridPoint(x: x, y: y)) }
+        }
+        for y in [9, 10] {
+            for x in 4...18 { roads.insert(GridPoint(x: x, y: y)) }
+        }
+        for y in [19, 20] {
+            for x in 7...18 { roads.insert(GridPoint(x: x, y: y)) }
+        }
+        return roads
+    }()
 
     static func extendedRoads(avoiding occupied: Set<GridPoint>) -> Set<GridPoint> {
         let candidates = Set((-3 ... -1).map { GridPoint(x: $0, y: 3) })
@@ -59,6 +86,18 @@ enum StarterLayout {
 
     static func sorted(_ cells: Set<GridPoint>) -> [GridPoint] {
         cells.sorted { $0.y == $1.y ? $0.x < $1.x : $0.y < $1.y }
+    }
+
+    static func castleBuffer(around castle: GridPoint) -> Set<GridPoint> {
+        var result: Set<GridPoint> = []
+        for dx in -5...5 {
+            for dy in -5...5 {
+                let (x, ox) = castle.x.addingReportingOverflow(dx)
+                let (y, oy) = castle.y.addingReportingOverflow(dy)
+                if !ox && !oy { result.insert(GridPoint(x: x, y: y)) }
+            }
+        }
+        return result
     }
 
     /// Free orthogonal road-frontage cells (D-406).

@@ -50,6 +50,7 @@ extension GameEngine {
         case .craftStone: return [.stoneMasonry]
         case .teacher, .student: return [.school]
         case .market: return [.market]
+        case .restaurant: return [.restaurant]
         case .plant, .builder, .errand: return []
         }
     }
@@ -78,8 +79,9 @@ extension GameEngine {
         person.visitorReturningHome == true && person.journey?.purpose == .home
     }
 
-    func hasDivineWork(_ person: World.Person) -> Bool {
-        person.job?.divineCraft != nil || person.job?.divineGathering != nil ||
+    func hasOngoingSpecialWork(_ person: World.Person) -> Bool {
+        person.residentBusTrip != nil ||
+            person.job?.divineCraft != nil || person.job?.divineGathering != nil ||
             person.job?.divineFarm != nil || person.job?.divineMarket != nil ||
             (person.job?.divineSchool != nil && person.job?.finished != true) ||
             (person.job?.divineConstruction != nil && person.job?.finished != true)
@@ -90,7 +92,7 @@ extension GameEngine {
         // calibrated margin of the best available builder. At zero, retain ID order.
         // D-427 Q10: the margin is one skill level per effective risk step.
         let bestBuildSkill = world.people.filter {
-            !$0.isDead && $0.pregnancyDueDay == nil && $0.kind == .adult && !returningMarketSeller($0) && !returningVisitorOrder($0) && !hasDivineWork($0)
+            !$0.isDead && $0.pregnancyDueDay == nil && $0.kind == .adult && !returningMarketSeller($0) && !returningVisitorOrder($0) && !hasOngoingSpecialWork($0)
         }
             .map { skill($0, .buildingEfficiency) }.max() ?? 0
         func riskyBuilderRank(_ person: World.Person) -> Int {
@@ -105,7 +107,7 @@ extension GameEngine {
         // D-678: pregnancy excludes both work and study.
         return world.people.indices.filter {
             world.people[$0].pregnancyDueDay == nil && !returningMarketSeller(world.people[$0]) && !returningVisitorOrder(world.people[$0]) &&
-                !hasDivineWork(world.people[$0]) &&
+                !hasOngoingSpecialWork(world.people[$0]) &&
                 world.people[$0].divineSleeping != true
         }.sorted { lhs, rhs in
             let a = world.people[lhs], b = world.people[rhs]

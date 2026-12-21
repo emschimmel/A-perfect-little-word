@@ -78,9 +78,11 @@ enum GridRoute {
                 if diagonal {
                     let (horizontalX, horizontalOverflow) = current.x.addingReportingOverflow(dx)
                     let (verticalY, verticalOverflow) = current.y.addingReportingOverflow(dy)
+                    let horizontal = GridPoint(x: horizontalX, y: current.y)
+                    let vertical = GridPoint(x: current.x, y: verticalY)
                     guard !horizontalOverflow, !verticalOverflow,
-                          !blocked.contains(GridPoint(x: horizontalX, y: current.y)),
-                          !blocked.contains(GridPoint(x: current.x, y: verticalY)) else { continue }
+                          roads.contains(horizontal), roads.contains(vertical),
+                          !blocked.contains(horizontal), !blocked.contains(vertical) else { continue }
                 }
                 let candidate = entry.distance + (diagonal ? sqrt(2.0) : 1.0)
                 guard candidate < (distances[next] ?? .infinity) else { continue }

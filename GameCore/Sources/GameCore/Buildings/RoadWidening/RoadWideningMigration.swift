@@ -3,15 +3,31 @@ import Foundation
 /// Builds the widened layout on a copy. Nothing is committed until every
 /// affected saved journey and object has a valid replacement.
 enum RoadWideningMigration {
-    static func prepare(_ original: World) -> World? {
+    static func prepare(_ original: World, expandedRoads: Set<GridPoint>? = nil,
+                        reserved: Set<GridPoint> = []) -> World? {
         var result = original
         let water = StarterLayout.waterCells
-        guard let roads = RoadWideningLayout.widened(roads: Set(original.roads),
-                                                      water: water, castle: original.main.position) else {
-            return nil
+        let roads: Set<GridPoint>
+        if let expandedRoads {
+            guard Set(original.roads).isSubset(of: expandedRoads),
+                  expandedRoads.isDisjoint(with: water.union([original.main.position])),
+                  expandedRoads.isDisjoint(with: reserved) else { return nil }
+            if let paths = original.squareFootpaths {
+                guard expandedRoads.isDisjoint(with: Set(original.squareCells).union(paths)) else { return nil }
+            }
+            roads = expandedRoads
+        } else {
+            guard let widened = RoadWideningLayout.widened(roads: Set(original.roads),
+                water: water, castle: original.main.position) else { return nil }
+            roads = widened
         }
         result.roads = StarterLayout.sorted(roads)
-        var occupied = water.union(roads).union([original.main.position])
+        var occupied = water.union(roads).union([original.main.position]).union(reserved)
+        occupied.formUnion(original.squareCells)
+        occupied.formUnion(original.squareFootpaths ?? [])
+        if original.squareFootpaths != nil {
+            occupied.formUnion(StarterLayout.castleBuffer(around: original.main.position))
+        }
         occupied.formUnion(original.houses.map(\.position))
         occupied.formUnion(original.buildings.map(\.position))
         occupied.formUnion(original.gatherables.map(\.position))

@@ -8,8 +8,14 @@ extension World {
 
     struct ProductSalesDay: Codable, Sendable, Equatable {
         struct Amount: Codable, Sendable, Equatable {
+            struct Key: Hashable {
+                let product: SoldProduct
+                let subtype: CraftedProductSubtype?
+            }
             var product: SoldProduct
             var quantity: Int
+            var subtype: CraftedProductSubtype? = nil
+            var key: Key { .init(product: product, subtype: subtype) }
         }
 
         var day: Int
@@ -25,6 +31,7 @@ extension World {
         var proceeds: Int
         var goods: [ProductSalesDay.Amount]
         var foodInventory: FoodInventory? = nil
+        var houseID: ID? = nil
     }
 
     struct MarketProject: Codable, Sendable {
@@ -47,6 +54,8 @@ extension World {
         var tool: ToolKind? = nil
         var farmItem: FarmItem? = nil
         var product: SoldProduct? = nil
+        var productSubtype: CraftedProductSubtype? = nil
+        var craftedInventory: [ProductSalesDay.Amount]? = nil
         var foodKind: FoodKind? = nil
         var foodInventory: FoodInventory? = nil
         var stall: Int? = nil // D-433: 0..<4 priority (food, wood, stone, iron), 4..<10 free
@@ -54,6 +63,34 @@ extension World {
         // Nil identifies a legacy offer; its earlier offered units are not
         // retroactively credited after loading a pre-XP save.
         var tradingXPCredited: Bool? = nil
+
+        func craftedStock() -> [ProductSalesDay.Amount]? {
+            guard let product, CraftedProductSubtype.defaultSubtype(for: product) != nil,
+                  remaining >= 0 else { return nil }
+            let stock = craftedInventory ?? (remaining == 0 ? [] : [
+                .init(product: product, quantity: remaining,
+                      subtype: productSubtype ?? CraftedProductSubtype.defaultSubtype(for: product))
+            ])
+            var total = 0
+            for item in stock {
+                guard item.product == product, item.quantity > 0,
+                      item.subtype?.category == product else { return nil }
+                let (next, overflow) = total.addingReportingOverflow(item.quantity)
+                guard !overflow else { return nil }
+                total = next
+            }
+            guard total == remaining, Set(stock.map(\.key)).count == stock.count else { return nil }
+            return stock
+        }
+
+        mutating func takeCraftedUnit() -> CraftedProductSubtype? {
+            guard var stock = craftedStock(), !stock.isEmpty, let subtype = stock[0].subtype else { return nil }
+            stock[0].quantity -= 1
+            if stock[0].quantity == 0 { stock.removeFirst() }
+            craftedInventory = stock
+            productSubtype = stock.first?.subtype
+            return subtype
+        }
     }
     struct MarketDay: Codable, Sendable {
         var buildingID: ID

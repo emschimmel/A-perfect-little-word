@@ -130,7 +130,7 @@ import Testing
                 if let skill = person.skills.first?.skill { observed.insert(skill) }
             }
         }
-        #expect(observed == Set(Skill.allCases))
+        #expect(observed == Set(Skill.allCases.filter { $0 != .cooking }))
         let original = configured(GameEngine(seed: 1337))
         _ = try original.createImmigrantFamily().get()
         let restored = configured(GameEngine(world: try JSONDecoder().decode(World.self, from: bytes(original.world))))

@@ -42,12 +42,14 @@ extension GameEngine {
                 house.farmItems = (house.farmItems ?? []) + [item]
             case .furniture, .woodDecoration, .ironDecoration, .stoneDecoration:
                 guard let product = World.SoldProduct(rawValue: gift.kind.rawValue),
+                      gift.craftedSubtype == nil || gift.craftedSubtype?.itemKind == gift.kind,
                       addOne(&house.goods) else { return nil }
+                let subtype = gift.craftedSubtype ?? CraftedProductSubtype.defaultSubtype(for: product)
                 var amounts = house.identifiedGoods ?? []
-                if let index = amounts.firstIndex(where: { $0.product == product }) {
+                if let index = amounts.firstIndex(where: { $0.product == product && $0.subtype == subtype }) {
                     guard addOne(&amounts[index].quantity) else { return nil }
                 } else {
-                    amounts.append(.init(product: product, quantity: 1))
+                    amounts.append(.init(product: product, quantity: 1, subtype: subtype))
                 }
                 house.identifiedGoods = amounts
             }
