@@ -1,0 +1,86 @@
+import Foundation
+
+extension World {
+    struct Person: Codable, Sendable {
+        var id: ID
+        var name: String
+        var sex: Sex
+        var kind: WorkerKind
+        var homeID: ID?
+        var skills: [SkillLevel]
+        var missedMeals = 0
+        var isDead = false
+        var knownObjects: [ID] = []
+        var job: Job? = nil
+        var journey: Journey? = nil
+        var position: GridPoint? = nil
+        // D-531: suppress the automatic shopping errand on arrival after an
+        // explicitly requested home journey. Optional for older saved worlds.
+        var visitorReturningHome: Bool? = nil
+        // D-586: after an input shortage remain home until breakfast.
+        // Optional for worlds saved before divine work orders.
+        var divineSleeping: Bool? = nil
+        // D-569: a replaced building order must not lose its earned food wage.
+        var divineBuilderWageDay: Int? = nil
+        // D-531: an interrupted resident may need a deferred evening meal;
+        // nil in older saves.
+        var visitorDeferredDinnerDay: Int? = nil
+        // D-571: a late visitor work instruction waits for the next morning.
+        var visitorDeferredWork: WorkKind? = nil
+        var carriedResource: ResourceKind? = nil
+        var carriedAmount = 0
+        var carriedFoodInventory: FoodInventory? = nil
+        var carriedWool: Int? = nil
+        var carriedFruit: FoodInventory? = nil
+        // Optional for saves made before divine farm interruption accounting.
+        var residentFarmSettlement: ResidentFarmSettlement? = nil
+        var carriedTools: [ToolKind] = []
+        var carriedBricks = 0
+        var carriedUpgradeWood: Int? = nil
+        var carriedUpgradeIron: Int? = nil
+        var carriedCraftStone: Int? = nil
+        var carriedFarmItems: [FarmItem]? = nil
+        var carriedProducts: [ProductSalesDay.Amount]? = nil
+        // D-364: interrupted market property stays with the resident,
+        // independently of the current job. Absent in older saved worlds.
+        var carriedMarketProperty: MarketProperty? = nil
+        // D-596: earned output from a replaced divine craft remains separately
+        // typed in transit, so a later job cannot reinterpret it on arrival.
+        // Optional for saves written before interrupted-craft output tracking.
+        var carriedCraftOutputs: [CarriedCraftOutput]? = nil
+        // D-364: visitor gifts remain separately typed and identified in transit.
+        // Missing in older worlds means there were no tracked carried gifts.
+        var carriedVisitorGifts: [VisitorItem]? = nil
+        var collectedToday = 0
+        var collectedKind: WorkRules.ObjectKind? = nil
+        var workedToday = false
+        var earnedToday: Int? = 0
+        var earnedYesterday: Int? = nil
+        var productionToday: [ResourceAmount]? = []
+        var schoolAttendedToday: Bool? = false
+        // Actual matched school participation. Kept independently of the
+        // current job so an interruption or save cannot erase the lesson.
+        // Missing in older saves.
+        var schoolLessonAttendance: [SchoolLessonAttendance]? = nil
+        // D-614: last actual lesson, independent of the current assignment.
+        var schoolPencilTarget: SchoolPencilTarget? = nil
+        var toolAllocationDay: Int? = nil
+        var slipDelayUntil: Int? = nil
+        var shoppedToday = false
+        var schoolProgress: [SkillProgress] = []
+        // D-632: nil denotes a pre-XP save. School remainder is migrated
+        // lazily and proportionally on the first award to each skill.
+        var skillExperience: [ResidentSkillExperience]? = nil
+        var schoolDaysAttended: Int? = 0 // D-420; nil in older saves.
+        var adultAbsentSince: Int? = nil
+        var wantsOwnHome: Bool? = nil
+        var queenTransferred: Bool? = nil
+        var familyTransferFromHomeID: ID? = nil // D-418: prevent immediate transfer loops.
+        var pregnancyDueDay: Int? = nil // D-522; absent in older saves.
+        var pregnancyBabySex: Sex? = nil // D-646; absent when not pregnant or in older saves.
+        var immigrantSibling: ImmigrantSiblingLink? = nil
+        var immigrantLanguage: String? = nil
+        var immigrationDay: Int? = nil
+        var tools: [Tool] = []
+    }
+}
