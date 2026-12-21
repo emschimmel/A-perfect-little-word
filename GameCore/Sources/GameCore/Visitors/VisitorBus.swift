@@ -1,0 +1,210 @@
+import Foundation
+
+public enum VisitorBusError: Error, Equatable, Sendable {
+    case gameOver, simulationFailed, actionAlreadyActive
+    case serviceUnavailable, stopUnavailable, sameStop, invalidPosition
+    case actionNotWaiting, actionNotFinished
+}
+
+public struct VisitorBusPreview: Sendable {
+    public let stops: [BusStopView]
+    public let route: [GridPoint]
+    public let arrivalMinutes: Double
+}
+
+extension GameEngine {
+    private func liveBusStopIDs() -> Set<ID> {
+        Set(world.houses.map(\.id) +
+            world.buildings.filter { $0.type == .school }.map(\.id))
+    }
+
+    func validateVisitorBusAction() {
+        guard case .bus(let action) = world.visitorAction else { return }
+        let validID = { (id: ID) in id > 0 && id < self.world.nextID }
+        let validArrival: Bool
+        if action.phase == .arrived, let id = action.arrivalStopID,
+           let dx = action.arrivalOffsetX, let dy = action.arrivalOffsetY {
+            validArrival = action.arrivalRoad != nil && validID(id) &&
+                [(0, -1), (1, 0), (0, 1), (-1, 0)].contains { $0 == (dx, dy) }
+        } else {
+            validArrival = action.phase != .arrived && action.arrivalStopID == nil &&
+                action.arrivalRoad == nil && action.arrivalOffsetX == nil && action.arrivalOffsetY == nil
+        }
+        guard world.busService != nil, validID(action.originStopID),
+              validID(action.destinationStopID), action.originStopID != action.destinationStopID,
+              action.originX.isFinite, action.originZ.isFinite,
+              validArrival else {
+            world.simulationError = "Saved visitor bus action is invalid."
+            return
+        }
+    }
+
+    /// Preview uses a copy of the active round and, if necessary, the next
+    /// complete round. It does not change the bus or consume random state.
+    public func visitorBusPreview(originStopID: ID) -> Result<VisitorBusPreview, VisitorBusError> {
+        guard !world.gameOver else { return .failure(.gameOver) }
+        guard world.failure == nil else { return .failure(.simulationFailed) }
+        guard let service = world.busService else { return .failure(.serviceUnavailable) }
+        let live = liveBusStopIDs()
+        let stops = service.stops.filter { live.contains($0.buildingID) }
+        guard stops.contains(where: { $0.buildingID == originStopID }) else {
+            return .failure(.stopUnavailable)
+        }
+        func planNextRound() throws -> [BusRoute.Leg] {
+            try BusRoute.plan(station: service.station,
+                stops: stops.map { .init(buildingID: $0.buildingID, road: $0.road) },
+                roads: Set(world.roads).union([service.station]), blocked: blockedCells)
+        }
+        let parkedRound: [BusRoute.Leg]?
+        if service.phase == .parked {
+            do { parkedRound = try planNextRound() }
+            catch { return .failure(.serviceUnavailable) }
+        } else {
+            parkedRound = nil
+        }
+        let displayedLegs = parkedRound ?? service.legs
+        var route = displayedLegs.reduce(into: [GridPoint]()) { points, leg in
+            points.append(contentsOf: points.last == leg.points.first ? leg.points.dropFirst() : leg.points[...])
+        }
+        let views = stops.map {
+            BusStopView(buildingID: $0.buildingID, road: $0.road,
+                        offsetX: $0.offsetX, offsetY: $0.offsetY)
+        }
+        func result(_ minutes: Double) -> Result<VisitorBusPreview, VisitorBusError> {
+            .success(.init(stops: views, route: route, arrivalMinutes: minutes))
+        }
+        var elapsed = 0.0
+        if service.phase != .parked {
+            guard service.legs.indices.contains(service.legIndex) else {
+                return .failure(.serviceUnavailable)
+            }
+            if service.phase == .waiting {
+                if service.legs[service.legIndex].destinationBuildingID == originStopID {
+                    return result(0)
+                }
+                elapsed = service.waitRemaining
+            }
+            for index in service.legIndex..<service.legs.count {
+                let leg = service.legs[index]
+                if index == service.legIndex {
+                    if service.phase == .waiting { continue }
+                    guard leg.points.indices.contains(service.edgeIndex) else {
+                        return .failure(.serviceUnavailable)
+                    }
+                    let remainingPoints = leg.points[service.edgeIndex...]
+                    let remaining = GridRoute.roadDistance(of: Array(remainingPoints)) *
+                        Balance.walkingMinutesPerHouseWidth * Balance.roadTravelMultiplier /
+                        Balance.busSpeedRelativeToWalking
+                    elapsed += max(0, remaining - service.edgeElapsed)
+                } else {
+                    elapsed += leg.travelMinutes
+                }
+                if leg.destinationBuildingID == originStopID { return result(elapsed) }
+                if leg.destinationBuildingID != nil { elapsed += Double(Balance.busStopWaitMinutes) }
+            }
+        }
+        elapsed = ceil(elapsed)
+        let atStationMinute = Double(world.minute) + elapsed
+        var departure = ceil(atStationMinute / 60) * 60
+        let maxDeparture = Double(world.minute) + 60
+        if departure - Double(world.minute) > 60 { departure = max(atStationMinute, maxDeparture) }
+        elapsed += max(0, departure - atStationMinute)
+        let nextRound: [BusRoute.Leg]
+        if let parkedRound { nextRound = parkedRound }
+        else {
+            do { nextRound = try planNextRound() }
+            catch { return .failure(.serviceUnavailable) }
+            for leg in nextRound {
+                route.append(contentsOf: route.last == leg.points.first ? leg.points.dropFirst() : leg.points[...])
+            }
+        }
+        for leg in nextRound {
+            elapsed += leg.travelMinutes
+            if leg.destinationBuildingID == originStopID { return result(elapsed) }
+            if leg.destinationBuildingID != nil { elapsed += Double(Balance.busStopWaitMinutes) }
+        }
+        return .failure(.stopUnavailable)
+    }
+
+    /// Begin waiting at a stop. The caller supplies the visitor's outdoor
+    /// position so a saved wait can restore the same location.
+    public func beginVisitorBusWait(originStopID: ID, destinationStopID: ID,
+                                    originX: Double, originZ: Double)
+        -> Result<Void, VisitorBusError> {
+        guard !world.gameOver else { return .failure(.gameOver) }
+        guard world.failure == nil else { return .failure(.simulationFailed) }
+        guard world.visitorAction == nil else { return .failure(.actionAlreadyActive) }
+        guard originX.isFinite, originZ.isFinite else { return .failure(.invalidPosition) }
+        guard let service = world.busService else { return .failure(.serviceUnavailable) }
+        guard originStopID != destinationStopID else { return .failure(.sameStop) }
+        let live = liveBusStopIDs()
+        guard live.contains(originStopID), live.contains(destinationStopID),
+              service.stops.contains(where: { $0.buildingID == originStopID }),
+              service.stops.contains(where: { $0.buildingID == destinationStopID }) else {
+            return .failure(.stopUnavailable)
+        }
+        let atOrigin = service.phase == .waiting &&
+            service.legs.indices.contains(service.legIndex) &&
+            service.legs[service.legIndex].destinationBuildingID == originStopID
+        world.visitorAction = .bus(.init(originStopID: originStopID,
+            destinationStopID: destinationStopID, originX: originX, originZ: originZ,
+            phase: atOrigin ? .riding : .waiting))
+        return .success(())
+    }
+
+    @discardableResult
+    public func cancelVisitorBusWait() -> Result<Void, VisitorBusError> {
+        guard case .bus(let action) = world.visitorAction,
+              action.phase == .waiting else { return .failure(.actionNotWaiting) }
+        world.visitorAction = nil
+        return .success(())
+    }
+
+    @discardableResult
+    public func acknowledgeVisitorBusEnd() -> Result<VisitorBusAction, VisitorBusError> {
+        guard case .bus(let action) = world.visitorAction,
+              action.phase == .arrived || action.phase == .destinationRemoved ||
+                action.phase == .originRemoved else {
+            return .failure(.actionNotFinished)
+        }
+        world.visitorAction = nil
+        return .success(action)
+    }
+
+    func reconcileVisitorBusDestination() {
+        guard case .bus(var action) = world.visitorAction, action.phase == .waiting else { return }
+        let live = liveBusStopIDs()
+        if !live.contains(action.destinationStopID) {
+            action.phase = .destinationRemoved
+        } else if !live.contains(action.originStopID) {
+            action.phase = .originRemoved
+        } else {
+            return
+        }
+        world.visitorAction = .bus(action)
+    }
+
+    func visitorBusArrived(at stop: World.BusService.Stop, laterStops: Set<ID>) {
+        guard case .bus(var action) = world.visitorAction else { return }
+        let stopID = stop.buildingID
+        switch action.phase {
+        case .waiting where action.originStopID == stopID:
+            action.phase = .riding
+        case .riding where action.destinationStopID == stopID:
+            action.phase = .arrived
+            action.arrivalStopID = stopID
+        case .riding where !liveBusStopIDs().contains(action.destinationStopID) &&
+            !laterStops.contains(action.destinationStopID):
+            action.phase = .arrived
+            action.arrivalStopID = stopID
+        default:
+            return
+        }
+        if action.phase == .arrived {
+            action.arrivalRoad = stop.road
+            action.arrivalOffsetX = stop.offsetX
+            action.arrivalOffsetY = stop.offsetY
+        }
+        world.visitorAction = .bus(action)
+    }
+}

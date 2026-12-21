@@ -1,0 +1,432 @@
+import Foundation
+
+extension World {
+    struct BusService: Codable, Sendable {
+        struct Stop: Codable, Equatable, Sendable {
+            var buildingID: ID
+            var road: GridPoint
+            var offsetX: Int
+            var offsetY: Int
+        }
+
+        enum Phase: String, Codable, Sendable { case parked, travelling, waiting }
+
+        var station: GridPoint
+        var stationRoad: GridPoint
+        var stops: [Stop]
+        var phase: Phase = .parked
+        var legs: [BusRoute.Leg] = []
+        var legIndex = 0
+        var edgeIndex = 0
+        var edgeElapsed = 0.0
+        var waitRemaining = 0.0
+
+        var stationFootprint: Set<GridPoint> {
+            let dx = station.x - stationRoad.x
+            let dy = station.y - stationRoad.y
+            return Set((-1...1).map {
+                GridPoint(x: station.x - dy * $0, y: station.y + dx * $0)
+            })
+        }
+    }
+
+    func busServiceView() -> BusServiceView? {
+        guard let service = busService else { return nil }
+        let stops = service.stops.map {
+            BusStopView(buildingID: $0.buildingID, road: $0.road,
+                        offsetX: $0.offsetX, offsetY: $0.offsetY)
+        }
+        var position = service.station
+        var route: [GridPoint] = []
+        var steps: [Double] = []
+        var progress = 0.0
+        if service.legs.indices.contains(service.legIndex) {
+            let leg = service.legs[service.legIndex]
+            if leg.points.indices.contains(service.edgeIndex) {
+                position = leg.points[service.edgeIndex]
+                if service.phase == .travelling {
+                    route = Array(leg.points[service.edgeIndex...])
+                    steps = zip(route, route.dropFirst()).map { a, b in
+                        let distance = a.x != b.x && a.y != b.y ? sqrt(2.0) : 1.0
+                        return distance * Balance.walkingMinutesPerHouseWidth *
+                            Balance.roadTravelMultiplier / Balance.busSpeedRelativeToWalking
+                    }
+                    if let first = steps.first {
+                        progress = min(max(service.edgeElapsed / first, 0), 1)
+                    }
+                }
+            }
+        }
+        return BusServiceView(station: service.station, stationRoad: service.stationRoad,
+            stops: stops, position: position, route: route, routeProgress: progress,
+            routeStepMinutes: steps, waitingMinutes: service.waitRemaining,
+            passengerIDs: people.filter { !$0.isDead && $0.residentBusTrip?.phase == .riding }
+                .map(\.id).sorted())
+    }
+}
+
+extension GameEngine {
+    private func busOccupiedCells() -> Set<GridPoint> {
+        var occupied = StarterLayout.waterCells
+        occupied.formUnion([world.main.position] + world.houses.map(\.position) +
+                           world.buildings.map(\.position) + world.gatherables.map(\.position))
+        occupied.formUnion((world.meadows ?? []).map(\.position))
+        occupied.formUnion(world.people.compactMap(\.position))
+        for journey in world.people.compactMap(\.journey) { occupied.formUnion(journey.points) }
+        occupied.formUnion(world.cats.map(\.position))
+        occupied.formUnion(world.mice.map(\.position))
+        let animalJourneys = world.cats.compactMap(\.journey) + world.mice.compactMap(\.journey) +
+            world.coops.flatMap { ($0.foragingGroups ?? []).compactMap(\.nestJourney) }
+        for journey in animalJourneys { occupied.formUnion(journey.points) }
+        for coop in world.coops {
+            occupied.formUnion((coop.foragingGroups ?? []).map(\.position))
+            occupied.formUnion((coop.insideLayingGroups ?? []).map(\.position))
+        }
+        for trip in [world.queenMarketTrip?.journey, world.queenVisitTrip?.journey].compactMap({ $0 }) {
+            occupied.formUnion(trip.points)
+        }
+        if let journey = world.queenVisitTrip?.returnJourney { occupied.formUnion(journey.points) }
+        if let position = world.queenMarketTrip?.position { occupied.insert(position) }
+        if let position = world.queenVisitTrip?.position { occupied.insert(position) }
+        if let hunt = world.scavengerHuntState {
+            occupied.formUnion(hunt.searchItems.compactMap { $0.buildingID == nil ? $0.position : nil })
+        }
+        if let project = world.firstMarketProject { occupied.insert(project.building.position) }
+        if let project = world.constructionProject, project.isNew { occupied.insert(project.building.position) }
+        if let project = world.deferredConstructionProject, project.isNew { occupied.insert(project.building.position) }
+        return occupied
+    }
+
+    private func busOffset(_ point: GridPoint, _ dx: Int, _ dy: Int) -> GridPoint? {
+        let (x, ox) = point.x.addingReportingOverflow(dx)
+        let (y, oy) = point.y.addingReportingOverflow(dy)
+        return ox || oy ? nil : GridPoint(x: x, y: y)
+    }
+
+    private func busStationCandidate(roads: Set<GridPoint>, occupied: Set<GridPoint>)
+        -> (station: GridPoint, road: GridPoint)? {
+        let sorted = roads.sorted {
+            let a = hypot(Double($0.x) - Double(world.main.position.x),
+                          Double($0.y) - Double(world.main.position.y))
+            let b = hypot(Double($1.x) - Double(world.main.position.x),
+                          Double($1.y) - Double(world.main.position.y))
+            if a != b { return a > b }
+            return $0.y == $1.y ? $0.x < $1.x : $0.y < $1.y
+        }
+        for road in sorted {
+            for (dx, dy) in [(0, -1), (1, 0), (0, 1), (-1, 0)] {
+                guard let station = busOffset(road, dx, dy),
+                      let left = busOffset(station, -dy, dx),
+                      let right = busOffset(station, dy, -dx) else { continue }
+                let footprint: Set<GridPoint> = [station, left, right]
+                guard footprint.isDisjoint(with: roads), footprint.isDisjoint(with: occupied) else { continue }
+                let overlapsScenery = footprint.contains {
+                    let x = Double($0.x) - Double(world.main.position.x)
+                    let y = Double($0.y) - Double(world.main.position.y)
+                    return (abs(x + 12) <= 3.7 && abs(y - 12) <= 2.4) ||
+                        (abs(x - 10) <= 2.0 && abs(y - 7) <= 1.8)
+                }
+                guard !overlapsScenery else { continue }
+                return (station, road)
+            }
+        }
+        return nil
+    }
+
+    /// Stage a widened spur and relocate affected objects using the existing
+    /// saved-journey migration; the caller commits only the successful copy.
+    private func busRoadExtension(roads: Set<GridPoint>, occupied: Set<GridPoint>)
+        -> (world: World, station: GridPoint, road: GridPoint)? {
+        let ordered = StarterLayout.sorted(roads)
+        let limit = occupied.count + roads.count + 3
+        let protected = StarterLayout.waterCells.union([world.main.position])
+            .union((world.meadows ?? []).map(\.position))
+        for origin in ordered {
+            for (dx, dy) in [(0, -1), (1, 0), (0, 1), (-1, 0)] {
+                var extended = roads
+                for distance in 1...limit {
+                    guard let center = busOffset(origin, dx * distance, dy * distance),
+                          let left = busOffset(center, -dy, dx),
+                          let right = busOffset(center, dy, -dx) else { break }
+                    let added: Set<GridPoint> = [center, left, right]
+                    guard added.isDisjoint(with: protected) else { break }
+                    extended.formUnion(added)
+                    if let site = busStationCandidate(roads: extended, occupied: occupied) {
+                        let service = World.BusService(station: site.station,
+                                                       stationRoad: site.road, stops: [])
+                        guard let migrated = RoadWideningMigration.prepare(
+                            world, expandedRoads: extended,
+                            reserved: service.stationFootprint.union((world.meadows ?? []).map(\.position))) else { continue }
+                        return (migrated, site.station, site.road)
+                    }
+                }
+            }
+        }
+        return nil
+    }
+
+    func migrateBusService() {
+        guard world.failure == nil else { return }
+        if let saved = world.busService {
+            if !validBusService(saved) { world.simulationError = "Bus service save state is invalid." }
+            return
+        }
+        let original = world
+        let occupied = busOccupiedCells()
+        var roads = Set(world.roads)
+        let site: (station: GridPoint, road: GridPoint)
+        if let existing = busStationCandidate(roads: roads, occupied: occupied) {
+            site = existing
+        } else if let extended = busRoadExtension(roads: roads, occupied: occupied) {
+            world = extended.world
+            roads = Set(world.roads)
+            site = (extended.station, extended.road)
+        } else {
+            world.simulationError = "Bus station migration could not find a safe connected site."
+            return
+        }
+        world.roads = StarterLayout.sorted(roads)
+        world.busService = .init(station: site.station, stationRoad: site.road, stops: [])
+        synchronizeBusStops()
+        if let error = world.failure {
+            world = original
+            world.simulationError = error
+            return
+        }
+        guard let service = world.busService else {
+            world = original
+            world.simulationError = "Bus station migration did not produce a service."
+            return
+        }
+        do {
+            _ = try BusRoute.plan(station: service.station,
+                stops: service.stops.map { .init(buildingID: $0.buildingID, road: $0.road) },
+                roads: roads.union([service.station]), blocked: blockedCells)
+        } catch {
+            world = original
+            world.simulationError = "Bus station migration could not connect all stops: \(error)"
+        }
+    }
+
+    private func validBusService(_ service: World.BusService) -> Bool {
+        let (dx, ox) = service.station.x.subtractingReportingOverflow(service.stationRoad.x)
+        let (dy, oy) = service.station.y.subtractingReportingOverflow(service.stationRoad.y)
+        guard !ox, !oy, [(0, -1), (1, 0), (0, 1), (-1, 0)].contains(where: { $0 == (dx, dy) }),
+              busOffset(service.station, -dy, dx) != nil,
+              busOffset(service.station, dy, -dx) != nil,
+              world.roads.contains(service.stationRoad), !world.roads.contains(service.station),
+              service.edgeElapsed.isFinite, service.edgeElapsed >= 0,
+              service.waitRemaining.isFinite, service.waitRemaining >= 0,
+              service.waitRemaining <= Double(Balance.busStopWaitMinutes),
+              Set(service.stops.map(\.buildingID)).count == service.stops.count else { return false }
+        for stop in service.stops {
+            guard world.roads.contains(stop.road),
+                  [(0, -1), (1, 0), (0, 1), (-1, 0)].contains(where: {
+                      $0 == (stop.offsetX, stop.offsetY)
+                  }) else { return false }
+        }
+        if service.phase == .parked {
+            return service.legs.isEmpty && service.waitRemaining == 0
+        }
+        guard service.legs.indices.contains(service.legIndex),
+              service.legs.first?.points.first == service.station,
+              service.legs.last?.points.last == service.station,
+              service.legs.last?.destinationBuildingID == nil else { return false }
+        for (index, leg) in service.legs.enumerated() {
+            guard !leg.points.isEmpty, leg.travelMinutes.isFinite, leg.travelMinutes >= 0,
+                  (index == service.legs.count - 1) == (leg.destinationBuildingID == nil) else { return false }
+            if index > 0 && service.legs[index - 1].points.last != leg.points.first { return false }
+            for (a, b) in zip(leg.points, leg.points.dropFirst()) {
+                let (x, xOverflow) = b.x.subtractingReportingOverflow(a.x)
+                let (y, yOverflow) = b.y.subtractingReportingOverflow(a.y)
+                guard !xOverflow, !yOverflow, (-1...1).contains(x), (-1...1).contains(y),
+                      x != 0 || y != 0 else { return false }
+            }
+        }
+        let points = service.legs[service.legIndex].points
+        guard points.indices.contains(service.edgeIndex) else { return false }
+        if service.phase == .waiting {
+            return service.edgeIndex == points.count - 1 &&
+                service.edgeElapsed == 0 && service.waitRemaining > 0
+        }
+        guard service.waitRemaining == 0 else { return false }
+        if service.edgeIndex == points.count - 1 { return service.edgeElapsed == 0 }
+        let a = points[service.edgeIndex], b = points[service.edgeIndex + 1]
+        let distance = a.x != b.x && a.y != b.y ? sqrt(2.0) : 1.0
+        let step = distance * Balance.walkingMinutesPerHouseWidth *
+            Balance.roadTravelMultiplier / Balance.busSpeedRelativeToWalking
+        return service.edgeElapsed < step
+    }
+
+    private func synchronizeBusStops() {
+        guard var service = world.busService else { return }
+        let targets = world.houses.map { ($0.id, $0.position) } +
+            world.buildings.filter { $0.type == .school }.map { ($0.id, $0.position) }
+        let ids = Set(targets.map(\.0))
+        let activeIDs = service.phase == .parked ? Set<ID>() :
+            Set(service.legs.compactMap(\.destinationBuildingID))
+        service.stops.removeAll { !ids.contains($0.buildingID) && !activeIDs.contains($0.buildingID) }
+        let existing = Set(service.stops.map(\.buildingID))
+        let roads = Set(world.roads)
+        for (id, position) in targets.sorted(by: { $0.0 < $1.0 }) where !existing.contains(id) {
+            var candidates: [World.BusService.Stop] = []
+            for road in world.roads where !world.squareCells.contains(road) {
+                let sceneryX = Double(road.x) - Double(world.main.position.x)
+                let sceneryY = Double(road.y) - Double(world.main.position.y)
+                guard !((abs(sceneryX + 12) <= 3.7 && abs(sceneryY - 12) <= 2.4) ||
+                        (abs(sceneryX - 10) <= 2.0 && abs(sceneryY - 7) <= 1.8)) else { continue }
+                for (dx, dy) in [(0, -1), (1, 0), (0, 1), (-1, 0)] {
+                    guard let adjacent = busOffset(road, dx, dy), !roads.contains(adjacent),
+                          !StarterLayout.waterCells.contains(adjacent),
+                          !service.stationFootprint.contains(adjacent) else { continue }
+                    let candidate = World.BusService.Stop(buildingID: id, road: road,
+                                                          offsetX: dx, offsetY: dy)
+                    guard !service.stops.contains(where: {
+                        $0.road == road && $0.offsetX == dx && $0.offsetY == dy
+                    }) else { continue }
+                    candidates.append(candidate)
+                }
+            }
+            candidates.sort {
+                let a = hypot(Double($0.road.x) - Double(position.x),
+                              Double($0.road.y) - Double(position.y))
+                let b = hypot(Double($1.road.x) - Double(position.x),
+                              Double($1.road.y) - Double(position.y))
+                if a != b { return a < b }
+                if $0.road.y != $1.road.y { return $0.road.y < $1.road.y }
+                if $0.road.x != $1.road.x { return $0.road.x < $1.road.x }
+                if $0.offsetY != $1.offsetY { return $0.offsetY < $1.offsetY }
+                return $0.offsetX < $1.offsetX
+            }
+            guard let stop = candidates.first else {
+                world.simulationError = "Bus stop placement failed for building \(id)."
+                return
+            }
+            service.stops.append(stop)
+        }
+        service.stops.sort { $0.buildingID < $1.buildingID }
+        world.busService = service
+    }
+
+    func advanceBusMinute() {
+        residentBusStopWindows = []
+        guard world.busService != nil else { return }
+        reconcileVisitorBusDestination()
+        synchronizeBusStops()
+        guard world.failure == nil, var service = world.busService else { return }
+        if WorldCalendar.isFeastDay(day: world.day) {
+            // D-726: no bus runs on feast day.
+            service.phase = .parked
+            service.legs = []
+            service.legIndex = 0
+            service.edgeIndex = 0
+            service.edgeElapsed = 0
+            service.waitRemaining = 0
+            world.busService = service
+            for i in world.people.indices {
+                guard let trip = world.people[i].residentBusTrip else { continue }
+                let destination = trip.destination
+                world.people[i].residentBusTrip = nil
+                if world.people[i].position == nil {
+                    if let home = world.houses.first(where: { $0.id == world.people[i].homeID }) {
+                        world.people[i].position = home.position
+                    }
+                }
+                if let position = world.people[i].position, position != destination {
+                    if let path = route(position, destination) {
+                        world.people[i].journey = World.Journey(purpose: trip.purpose, points: path.points)
+                    }
+                }
+            }
+            return
+        }
+        if service.phase == .parked {
+            guard world.minute % 60 == 0 else { world.busService = service; return }
+            let roads = Set(world.roads).union([service.station])
+            let blocked = blockedCells
+            do {
+                service.legs = try BusRoute.plan(station: service.station,
+                    stops: service.stops.map { .init(buildingID: $0.buildingID, road: $0.road) },
+                    roads: roads, blocked: blocked)
+            } catch {
+                world.simulationError = "Bus route planning failed: \(error)"
+                return
+            }
+            service.phase = .travelling
+            service.legIndex = 0
+            service.edgeIndex = 0
+            service.edgeElapsed = 0
+        }
+
+        var budget = 1.0
+        while service.phase != .parked {
+            guard service.legs.indices.contains(service.legIndex) else {
+                world.simulationError = "Invalid saved bus route."
+                return
+            }
+            if service.phase == .waiting {
+                guard budget > 0 else { break }
+                guard let id = service.legs[service.legIndex].destinationBuildingID,
+                      let stop = service.stops.first(where: { $0.buildingID == id }) else {
+                    world.simulationError = "Waiting bus has no valid stop."
+                    return
+                }
+                let start = 1 - budget
+                let spent = min(budget, service.waitRemaining)
+                budget -= spent
+                service.waitRemaining -= spent
+                residentBusStopWindows.append(.init(
+                    stop: stop, start: start, end: 1 - budget,
+                    laterStops: Set(service.legs.dropFirst(service.legIndex + 1)
+                        .compactMap(\.destinationBuildingID))))
+                if service.waitRemaining <= 0 {
+                    service.legIndex += 1
+                    service.edgeIndex = 0
+                    service.edgeElapsed = 0
+                    service.phase = .travelling
+                }
+                continue
+            }
+            let leg = service.legs[service.legIndex]
+            guard !leg.points.isEmpty, service.edgeIndex >= 0,
+                  service.edgeIndex < leg.points.count else {
+                world.simulationError = "Invalid saved bus route position."
+                return
+            }
+            if service.edgeIndex == leg.points.count - 1 {
+                if leg.destinationBuildingID == nil {
+                    service.phase = .parked
+                    service.legs = []
+                    service.legIndex = 0
+                } else {
+                    if let stopID = leg.destinationBuildingID {
+                        guard let stop = service.stops.first(where: { $0.buildingID == stopID }) else {
+                            world.simulationError = "Active bus route references a missing stop."
+                            return
+                        }
+                        let later = Set(service.legs.dropFirst(service.legIndex + 1)
+                            .compactMap(\.destinationBuildingID))
+                        visitorBusArrived(at: stop, laterStops: later)
+                    }
+                    service.phase = .waiting
+                    service.waitRemaining = Double(Balance.busStopWaitMinutes)
+                }
+                continue
+            }
+            guard budget > 0 else { break }
+            let a = leg.points[service.edgeIndex]
+            let b = leg.points[service.edgeIndex + 1]
+            let distance = a.x != b.x && a.y != b.y ? sqrt(2.0) : 1.0
+            let step = distance * Balance.walkingMinutesPerHouseWidth *
+                Balance.roadTravelMultiplier / Balance.busSpeedRelativeToWalking
+            let spent = min(budget, step - service.edgeElapsed)
+            budget -= spent
+            service.edgeElapsed += spent
+            if service.edgeElapsed >= step {
+                service.edgeIndex += 1
+                service.edgeElapsed = 0
+            }
+        }
+        world.busService = service
+    }
+}
