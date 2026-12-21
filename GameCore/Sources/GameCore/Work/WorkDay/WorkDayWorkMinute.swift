@@ -1,0 +1,302 @@
+import Foundation
+
+extension GameEngine {
+    private func prepareWorkMinute(
+        returnsOnly: Bool, divineMarketArrivals: [(ID, Double)]
+    ) -> (arrivals: [(Int, ID)], shoppers: [(index: Int, elapsed: Double)],
+          sellerArrivals: [(ID, Double)], eggCollectors: [(index: Int, coop: ID, elapsed: Double)],
+          dinnerArrivals: [(index: Int, elapsed: Double)])? {
+        var arrivals: [(Int, ID)] = []
+        var shoppers: [(index: Int, elapsed: Double)] = []
+        var sellerArrivals: [(ID, Double)] = divineMarketArrivals
+        var eggCollectors: [(index: Int, coop: ID, elapsed: Double)] = []
+        // All home arrivals of this minute: (index, arrival fraction), D-617.
+        var dinnerArrivals: [(index: Int, elapsed: Double)] = []
+        if world.minute == Balance.schoolEndMinute {
+            completeSchool()
+            if world.failure != nil { return nil }
+            settleDivineSchoolLearning()
+            if world.failure != nil { return nil }
+            settleSchoolPencils()
+            if world.failure != nil { return nil }
+            // D-617: school-end arrivals (fraction 0) are collected and settled
+            // with the minute's other fraction-0 arrivals.
+            collectingZeroFractionArrivals = true
+            finishDivineSchoolOrders()
+            collectingZeroFractionArrivals = false
+            if world.failure != nil { pendingZeroFractionArrivals = []; return nil }
+            // Settled below with every other arrival of this minute (D-617).
+        }
+        for i in world.people.indices.sorted(by: { world.people[$0].id < world.people[$1].id }) {
+            if world.people[i].job?.divineCraft != nil || world.people[i].job?.divineGathering != nil ||
+                (world.people[i].job?.divineFarm != nil && world.people[i].job?.finished != true) ||
+                (world.people[i].job?.divineMarket != nil && world.people[i].job?.finished != true) ||
+                (world.people[i].job?.divineSchool != nil && world.people[i].job?.finished != true) ||
+                (world.people[i].job?.divineConstruction != nil && world.people[i].job?.finished != true) {
+                continue
+            }
+            if returnsOnly && !returningMarketSeller(world.people[i]) && !returningVisitorOrder(world.people[i]) { continue }
+            guard !world.people[i].isDead, let job = world.people[i].job, !job.finished || world.people[i].journey != nil else { continue }
+            if world.people[i].journey != nil && delayedBySlip(world.people[i]) { continue }
+            if world.minute >= Balance.schoolEndMinute, job.kind == .student,
+               world.people[i].kind == .child, world.people[i].schoolAttendedToday == true,
+               world.people[i].journey == nil,
+               let school = world.buildings.first(where: { $0.id == job.buildingID && $0.type == .school }),
+               world.people[i].position == school.position,
+               let home = world.houses.first(where: { $0.id == world.people[i].homeID }) {
+                // D-481: play until the latest departure using the current route.
+                let back = route(school.position, home.position)
+                world.people[i].job?.returnMinute = back.map {
+                    max(Balance.schoolEndMinute, Balance.dinnerMinute - Int(ceil($0.minutes)))
+                } ?? Balance.schoolEndMinute
+            }
+            if !job.finished, world.minute >= Balance.workStartMinute, world.people[i].journey == nil,
+               let tool = toolKind(for: job.kind), tool != .pencil,
+               (job.kind.objectKind != nil || world.buildings.contains(where: { $0.id == job.buildingID && $0.position == world.people[i].position })) {
+                useTool(i, kind: tool)
+            }
+            if !job.finished && world.minute >= Balance.workStartMinute, job.kind.objectKind == nil,
+               world.minute >= (world.people[i].job?.returnMinute ?? job.returnMinute),
+               (job.visitorCraftOrder != true || world.buildings.contains {
+                   $0.id == job.buildingID && $0.position == world.people[i].position
+               }),
+               let home = world.houses.first(where: { $0.id == world.people[i].homeID }), world.people[i].journey == nil {
+                if job.kind != .teacher && job.kind != .student {
+                    if job.kind != .farm && job.kind != .market &&
+                        (job.kind != .builder || world.people[i].position == world.firstMarketProject?.building.position || world.people[i].position == world.constructionProject?.building.position) {
+                        world.people[i].workedToday = true
+                        recordFarmSettlementWork(i, job: job, qualifies: true)
+                        if let tool = toolKind(for: job.kind) { useTool(i, kind: tool) }
+                        if [.craftWood, .craftIron, .craftStone].contains(job.kind) {
+                            recordDailyProduction(for: i, resource: .luxury, amount: job.output)
+                            if let xpPerItem = job.craftXPPerItem {
+                                awardResidentXP(i, skill: job.kind.skill,
+                                    amount: Double(job.output) * Double(xpPerItem),
+                                    workplaceID: job.buildingID)
+                            }
+                        }
+                    }
+                }
+                if job.kind != .teacher && job.kind != .student && job.kind != .builder && job.kind != .market {
+                    world.people[i].carriedResource = job.kind == .farm ? .food : .luxury
+                    if job.kind == .farm {
+                        if (job.farmElapsedMinutes ?? Double(job.farmWorkMinutes ?? 0)) > 0,
+                           let b = world.buildings.firstIndex(where: { $0.id == job.buildingID && $0.position == world.people[i].position }) {
+                            guard collectFarmProduce(building: b, person: i) else {
+                                world.simulationError = "Cannot collect farm food for resident \(world.people[i].id)."
+                                return nil
+                            }
+                        }
+                    } else {
+                        world.people[i].carriedAmount = job.output
+                    }
+                    world.people[i].job?.reservedCraftInput = nil
+                    world.people[i].job?.reservedNails = nil
+                }
+                send(i, to: home.position, purpose: .home)
+            }
+            if !job.finished && world.minute >= Balance.workStartMinute, job.kind.objectKind != nil,
+               world.people[i].journey == nil { chooseObject(i) }
+            guard var journey = world.people[i].journey else { continue }
+            var time = 1.0
+            while journey.next < journey.points.count && time > 0 {
+                let to = journey.points[journey.next]
+                if journey.remainingOnEdge == 0 {
+                    // D-595: the journey's own pace (pre-D-595 journeys finish at D-392 pace).
+                    journey.remainingOnEdge = world.journeyStepMinutes(journey, at: journey.next - 1)
+                }
+                let step = min(time, journey.remainingOnEdge)
+                time -= step
+                journey.remainingOnEdge -= step
+                if journey.remainingOnEdge < 1e-10 {
+                    journey.remainingOnEdge = 0
+                    world.people[i].position = to
+                    journey.next += 1
+                    discover(i)
+                }
+            }
+            if journey.next >= journey.points.count {
+                world.people[i].journey = nil
+                switch journey.purpose {
+                case .home:
+                    dinnerArrivals.append((i, 1 - time))
+                case .target: if let id = journey.targetID { arrivals.append((i, id)) }
+                case .shopping: shoppers.append((i, 1 - time))
+                case .eggs: if let coopID = journey.targetID { eggCollectors.append((i, coopID, 1 - time)) }
+                case .workplace:
+                    // D-612: a traveller whose place was taken by a divine
+                    // order chooses another normal task instead.
+                    if job.kind != .market && resolveWorkplaceArrival(i) { continue }
+                    if job.visitorCraftOrder == true {
+                        // Travel delays must never count as crafting time.
+                        let completion = world.minute + Balance.residentCraftTaskMinutes
+                        let home = world.houses.first { $0.id == world.people[i].homeID }
+                        let back = home.flatMap { route(world.people[i].position ?? $0.position, $0.position) }
+                        if let back, completion + Int(ceil(back.minutes)) <= Balance.dinnerMinute {
+                            world.people[i].job?.returnMinute = completion
+                        } else {
+                            // Refund the unfinished craft through the existing
+                            // interruption path; no partial output is credited.
+                            if case .failure(let error) = visitorSendResidentHome(residentID: world.people[i].id) {
+                                world.simulationError = "Cannot safely interrupt delayed resident craft: \(error)"
+                            }
+                        }
+                    }
+                    if job.kind == .market {
+                        sellerArrivals.append((world.people[i].id, Double(world.minute) + 1 - time))
+                    }
+                case .exploration: break
+                }
+                if world.failure != nil { return nil }
+            } else { world.people[i].journey = journey }
+        }
+        return (arrivals, shoppers, sellerArrivals, eggCollectors, dinnerArrivals)
+    }
+
+    func advanceWorkMinute(
+        returnsOnly: Bool = false, divineMarketArrivals: [(ID, Double)] = []
+    ) {
+        guard let events = prepareWorkMinute(returnsOnly: returnsOnly,
+                                             divineMarketArrivals: divineMarketArrivals) else { return }
+        let arrivals = events.arrivals
+        let shoppers = events.shoppers
+        let sellerArrivals = events.sellerArrivals
+        let eggCollectors = events.eggCollectors
+        let dinnerArrivals = events.dinnerArrivals
+        var allArrivals = dinnerArrivals
+        // D-617: direct fraction-0 arrivals of the divine loops and the school
+        // end join the ordinary arrivals; equal fraction 0 forms one group.
+        let zeroFractionIDs = pendingZeroFractionArrivals
+        pendingZeroFractionArrivals = []
+        for id in zeroFractionIDs {
+            guard let index = world.people.firstIndex(where: { $0.id == id }) else {
+                world.simulationError = "Home arrival resident \(id) is missing."
+                return
+            }
+            allArrivals.append((index, 0.0))
+        }
+        var pickupIDs = Set<ID>()
+        for pickup in pendingMarketPickups {
+            guard let index = world.people.firstIndex(where: { $0.id == pickup.id }) else {
+                world.simulationError = "Market pickup resident \(pickup.id) is missing."
+                return
+            }
+            allArrivals.append((index, pickup.elapsed))
+            pickupIDs.insert(pickup.id)
+        }
+        pendingMarketPickups = []
+        settleHomeArrivals(allArrivals, allowErrand: !returnsOnly, pickups: pickupIDs)
+        if world.failure != nil || world.gameOver { return }
+        if returnsOnly { return }
+        if !sellerArrivals.isEmpty {
+            refreshMarketStalls(arrivals: sellerArrivals, asOf: Double(world.minute))
+        }
+        for coopID in Set(eggCollectors.map(\.coop)).sorted() {
+            let ordered = eggCollectors.filter { $0.coop == coopID }.sorted {
+                $0.elapsed == $1.elapsed ? world.people[$0.index].id < world.people[$1.index].id : $0.elapsed < $1.elapsed
+            }
+            var first = 0
+            while first < ordered.count {
+                var end = first + 1
+                while end < ordered.count && ordered[end].elapsed - ordered[first].elapsed < 1e-9 { end += 1 }
+                var tied = ordered[first..<end].map(\.index)
+                if tied.count > 1 { tied.shuffle(using: &world.rng) }
+                for i in tied { collectEggs(i, coopID: coopID) }
+                first = end
+            }
+        }
+        var marketArrivals = shoppers.map { (index: $0.index, elapsed: $0.elapsed, seller: false) }
+        for (id, time) in sellerArrivals {
+            if let i = world.people.firstIndex(where: { $0.id == id }) {
+                marketArrivals.append((i, time - Double(world.minute), true))
+            }
+        }
+        marketArrivals.sort {
+            $0.elapsed == $1.elapsed ? world.people[$0.index].id < world.people[$1.index].id : $0.elapsed < $1.elapsed
+        }
+        var first = 0
+        while first < marketArrivals.count {
+            var end = first + 1
+            while end < marketArrivals.count && marketArrivals[end].elapsed - marketArrivals[first].elapsed < 1e-9 { end += 1 }
+            let marketTime = Double(world.minute) + marketArrivals[first].elapsed
+            refreshMarketStalls(asOf: marketTime)
+            // Market places are allocated in the existing chronological stall
+            // order, not in the order in which the journey loop visited IDs.
+            for event in marketArrivals[first..<end] where event.seller {
+                _ = resolveWorkplaceArrival(event.index, marketTime: marketTime)
+                if world.failure != nil { return }
+            }
+            let arrivedMarkets = Set(marketArrivals[first..<end].compactMap { event in
+                event.seller && world.people[event.index].job?.kind == .market
+                    ? world.people[event.index].job?.buildingID : nil
+            })
+            for marketID in arrivedMarkets.sorted() {
+                buyForWaitingMarketSellers(at: marketID, before: marketTime)
+            }
+            var tied = Array(marketArrivals[first..<end])
+            if tied.count > 1 { tied.shuffle(using: &world.rng) }
+            for event in tied {
+                let i = event.index
+                if event.seller && world.people[i].job?.kind != .market { continue }
+                if selectMarketDay(for: i), let day = world.marketDay,
+                   marketTime >= Double(Balance.workStartMinute),
+                   marketTime <= Double(day.closeMinute - Balance.queenShoppingBeforeClose),
+                   !world.people[i].isDead, world.people[i].job?.finished == false || !event.seller {
+                    buyFood(i, returnHome: !event.seller, marketTime: marketTime)
+                } else if !event.seller, let home = world.houses.first(where: { $0.id == world.people[i].homeID }) {
+                    send(i, to: home.position, purpose: .home)
+                }
+            }
+            first = end
+        }
+        refreshMarketStalls(arrivals: sellerArrivals, force: false)
+        // D-324: arrivals in the same simulated minute contest randomly.
+        for id in Set(arrivals.map { $0.1 }).sorted() {
+            var contenders = arrivals.filter { $0.1 == id }.map { $0.0 }
+            contenders.shuffle(using: &world.rng)
+            if let winner = contenders.first { collect(winner, id: id) }
+        }
+        for i in world.people.indices where world.people[i].collectedToday >= Balance.objectsPerWorkday && world.people[i].journey == nil && world.people[i].position != nil {
+            if let home = world.houses.first(where: { $0.id == world.people[i].homeID }) {
+                send(i, to: home.position, purpose: .home)
+            }
+        }
+    }
+
+    private func completeSchool() {
+        let teachers = world.people.indices.sorted { world.people[$0].id < world.people[$1].id }
+        var credited = Set<ID>()
+        for teacher in teachers {
+            guard !world.people[teacher].isDead, let job = world.people[teacher].job,
+                  job.kind == .teacher, !job.finished, job.divineSchool == nil,
+                  let school = world.buildings.first(where: { $0.id == job.buildingID && $0.type == .school }),
+                  world.people[teacher].journey == nil,
+                  world.people[teacher].position == school.position else { continue }
+            let pupils = world.people.indices.filter { index in
+                !world.people[index].isDead && job.pupils.contains(world.people[index].id) &&
+                world.people[index].job?.kind == .student && world.people[index].job?.finished == false &&
+                world.people[index].job?.buildingID == school.id &&
+                world.people[index].journey == nil && world.people[index].position == school.position
+            }.sorted { world.people[$0].id < world.people[$1].id }
+            guard !pupils.isEmpty else { continue }
+            world.people[teacher].workedToday = true
+            recordFarmSettlementWork(teacher, job: job, qualifies: true)
+            if world.people[teacher].schoolPencilTarget?.day != world.day {
+                world.people[teacher].schoolPencilTarget = .init(day: world.day, skill: .teaching)
+            }
+            for index in pupils.prefix(Balance.studentsPerTeacher) {
+                guard credited.insert(world.people[index].id).inserted,
+                      let study = world.people[index].job?.studySkill else { continue }
+                if world.people[index].schoolLessonAttendance?.contains(where: {
+                    $0.day == world.day && $0.pupilID == world.people[index].id && $0.divineLesson == true
+                }) == true { continue }
+                if world.people[index].schoolPencilTarget?.day != world.day {
+                    world.people[index].schoolPencilTarget = .init(day: world.day, skill: study)
+                }
+                registerSchoolAttendanceDay(index)
+                if world.failure != nil { return }
+            }
+        }
+    }
+
+}
