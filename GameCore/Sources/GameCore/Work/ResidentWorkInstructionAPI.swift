@@ -220,6 +220,20 @@ extension GameEngine {
                                          workplaceID: site.projectID, workplaceName: building.name,
                                          workplaceType: building.type, workplacePosition: building.position))
                 }
+                if world.constructionProject == nil, world.firstMarketProject == nil,
+                   world.deferredConstructionProject == nil {
+                    for house in world.houses.sorted(by: { $0.id < $1.id }) {
+                        guard house.level < Balance.maximumHouseLevel else { continue }
+                        let target = house.level + 1
+                        let costs = houseUpgradeMaterials(level: target, skill: max(Balance.minimumWorkSkill, level))
+                        guard house.budget >= target * Balance.constructionCoinsPerLevel,
+                              house.wood >= costs.0, house.iron >= costs.1,
+                              house.bricks >= costs.2 else { continue }
+                        options.append(.init(task: .builder, skillLevel: level,
+                                             workplaceID: house.id, workplaceName: house.name,
+                                             workplaceType: .house, workplacePosition: house.position))
+                    }
+                }
                 continue
             }
             guard let buildingTypes = task.workplaceTypes else {
@@ -440,9 +454,32 @@ extension GameEngine {
                 guard options.contains(option), let projectID = option.workplaceID else {
                     return .failure(.staleOption)
                 }
-                switch executeDivineConstructionOrder(residentID: residentID, projectID: projectID) {
+                let staged = makeResidentWorkStage()
+                if staged.world.constructionProject == nil, staged.world.firstMarketProject == nil,
+                   staged.world.deferredConstructionProject == nil,
+                   let house = staged.world.houses.first(where: { $0.id == projectID }),
+                   let person = staged.world.people.first(where: { $0.id == residentID }) {
+                    let target = house.level + 1
+                    let level = max(Balance.minimumWorkSkill, staged.skill(person, .buildingEfficiency))
+                    let costs = staged.houseUpgradeMaterials(level: target, skill: level)
+                    let building = World.Building(id: house.id, name: house.name, type: .house,
+                                                  position: house.position, level: house.level)
+                    let project = World.ConstructionProject(
+                        building: building, isNew: false, targetLevel: target,
+                        payerHouseID: house.id, wood: costs.0, iron: costs.1, masonry: costs.2)
+                    let coins = target * Balance.constructionCoinsPerLevel
+                    guard !staged.world.queenEarned.addingReportingOverflow(coins).overflow else {
+                        return .failure(.simulationFailed)
+                    }
+                    guard staged.payProject(project) else { return .failure(.staleOption) }
+                    staged.world.constructionProject = project
+                    staged.emit(.buildingWorkStarted, severity: .low, details: staged.buildingFacts(building) +
+                                [EventFact(key: "targetLevel", text: nil, number: target, entityID: nil)])
+                }
+                switch staged.executeDivineConstructionOrder(residentID: residentID, projectID: projectID) {
                 case .failure(let error): return .failure(error)
                 case .success(let value):
+                    adoptResidentWorkStage(staged)
                     let person = world.people.first { $0.id == residentID }
                     let died = person?.isDead == true
                     let homeState: ResidentWorkInstructionHomeState = died || !value.shortage ? .notReturning :

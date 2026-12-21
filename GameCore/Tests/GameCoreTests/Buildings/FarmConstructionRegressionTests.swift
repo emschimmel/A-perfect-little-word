@@ -17,9 +17,9 @@ import Testing
     }
 
     @Test func fullStarterHousesDoNotCauseUnusableNewHouse() throws {
-        // D-595: seed 23 keeps seed 7's group order (seed % 8) with a new-building
-        // site within 30 walking minutes of house 0; seed 7's site (9,0) is not.
-        let engine = GameEngine(seed: 23)
+        // Regression: full starter houses must not trigger an unusable new house;
+        // when farm products are short, a farm project is selected instead.
+        let engine = GameEngine(seed: 6)
         engine.world.queenWood = 100
         engine.world.queenIron = 100
         engine.world.queenStone = 100

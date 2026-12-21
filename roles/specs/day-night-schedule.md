@@ -5,15 +5,19 @@ Status: `Decided` (D-87/D-166/D-184/D-186/D-215, D-392, D-397).
 ## Rules
 - One in-game day takes 5 real minutes at 1× and runs from 00:00 to the next
   00:00; 24 in-game hours progress linearly (D-215).
-- In v1 residents eat at home 06:00–06:30 and 18:00–18:30; they leave after
-  breakfast and must be back by the evening meal (D-166/D-167/D-293).
+- Residents ordinarily eat at home 06:00–06:30 and 18:00–18:30; they leave
+  after breakfast and must be back by the evening meal (D-166/D-167/D-293).
+  D-719 allows a household to eat breakfast earlier together, not before
+  05:30, for travel to school or work. Only households needing earlier
+  departure plan work or school earlier; other households retain their normal
+  planning time (D-720). Implementation remains open.
 - The queen wakes at 07:00 and eats breakfast until 07:30; she cannot leave for
   a market before 07:30 (D-438/D-439/D-443).
 - Sun rises at **07:00** (D-184).
 - Sun sets at **19:00** (D-186); mice search for food between sunset and
   sunrise at 07:00.
-- After breakfast at 06:30: villagers may travel to work/school before sunrise
-  at 07:00 (D-293); school starts at sunrise (D-87/D-184).
+- After breakfast villagers may travel to work/school before sunrise at 07:00
+  (D-293/D-719); school starts at sunrise (D-87/D-184).
 - A worker unable to reach a chosen workplace on time seeks alternative work,
   a closer workplace in the same field or a move (D-294), subject to
   availability and existing move rules.

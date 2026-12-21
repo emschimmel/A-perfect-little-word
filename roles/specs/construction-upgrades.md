@@ -24,6 +24,12 @@ Define how buildings are built/upgraded, costs, duration, and level limits.
   not required to do so and may choose a different job the next day
   (D-85/D-346). Two idle days still lose upgrade progress; paid materials
   remain consumed and restarting requires payment again (D-322).
+- An additional school or workplace needed because a destination remains
+  unreachable despite earlier breakfast waits until the active construction
+  project is finished (D-721). Place it as close as possible to the first
+  household concerned, subject to the other placement rules (D-722).
+  Keep the existing food, housing and work priorities; after those, school and
+  workplace demand are equal (D-723).
 - Builder-led construction and upgrades targeting level `N` use base
   `min(N, 15)` workdays, `10N` wood, `5N` iron and `5N` stone for initial
   construction or bricks for upgrades; initial construction targets level 1
@@ -76,7 +82,8 @@ Define how buildings are built/upgraded, costs, duration, and level limits.
 - Each builder-led farm upgrade consumes one fence at target level 13+ and
   one additional grinding stone at 15+; these fixed items are not reduced by
   builder skill (D-313).
-- A furniture-driven house upgrade needs no builder time or extra materials.
+- An automatic luxury-driven house upgrade needs no builder time or extra
+  materials (D-314/D-717).
   If it completes an ongoing builder upgrade of that same house, complete
   once and clear work progress (D-314); already paid materials remain consumed
   (D-322).
@@ -96,7 +103,8 @@ Define how buildings are built/upgraded, costs, duration, and level limits.
 - Coins: the queen pays 10 coins x target level for a new building (level 1)
   or a workplace upgrade, plus the D-310 materials. Houses: D-385.
 - The engine starts projects for the queen automatically in a fixed order,
-  seeded by the world seed. There is no player project selection in v1.
+  seeded by the world seed. D-716 permits a resident instruction to start an
+  affordable house upgrade when no other construction project is active.
 - Farms have no extra prerequisites (D-340); placement follows D-381.
 
 ## Needed data-contract fields

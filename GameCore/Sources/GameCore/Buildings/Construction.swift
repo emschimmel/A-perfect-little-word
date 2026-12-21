@@ -294,6 +294,9 @@ extension GameEngine {
         for group in workplaceGroupsInOrder(needed) {
             if let project = prepareCapacityProject(group, builderLevel: level, reachable: reachable) { return project }
         }
+        if let project = prepareAccessibilityProject(builderLevel: level, reachable: reachable) {
+            return project
+        }
         // D-427 Q6: otherwise upgrade the lowest-level workplace first.
         for building in world.buildings.sorted(by: { ($0.level, $0.id) < ($1.level, $1.id) }) where [.woodGathererOffice, .ironGathererOffice, .stoneGathererOffice, .huntingOffice, .woodWorker, .forge, .stoneMasonry, .farmPlants, .farmAnimals].contains(building.type) && building.level < Balance.maximumProductionBuildingLevel {
             guard reachable(building.position) else { continue }
@@ -303,6 +306,102 @@ extension GameEngine {
             if payProject(project) { world.constructionProject = project; emit(.buildingWorkStarted, severity: .low, details: buildingFacts(project.building) + [EventFact(key: "targetLevel", text: nil, number: project.targetLevel, entityID: nil)]); return project }
         }
         return nil
+    }
+
+    private func prepareAccessibilityProject(
+        builderLevel: Int, reachable: (GridPoint) -> Bool
+    ) -> World.ConstructionProject? {
+        let travelWindow = Balance.workStartMinute -
+            (Balance.earliestHouseholdBreakfastMinute + Balance.householdBreakfastDuration)
+        func canReach(_ home: GridPoint, _ destination: GridPoint, school: Bool) -> Bool {
+            guard let outward = route(home, destination), let back = route(destination, home) else {
+                return false
+            }
+            let finish = school ? Balance.schoolEndMinute : Balance.workStartMinute
+            return outward.minutes <= Double(travelWindow) &&
+                finish + Int(ceil(back.minutes)) <= Balance.dinnerMinute
+        }
+
+        var demand: (home: World.House, building: World.Building)?
+        for home in world.houses.sorted(by: { $0.id < $1.id }) {
+            let residents = world.people.filter {
+                !$0.isDead && $0.homeID == home.id && $0.pregnancyDueDay == nil &&
+                    !hasDivineWork($0) && $0.divineSleeping != true &&
+                    !returningMarketSeller($0) && !returningVisitorOrder($0)
+            }.sorted { $0.id < $1.id }
+            for person in residents {
+                if person.kind == .child, householdHasLearningFood(home) {
+                    let schools = world.buildings.filter { $0.type == .school }.sorted { $0.id < $1.id }
+                    if let school = schools.first, !schools.contains(where: {
+                        canReach(home.position, $0.position, school: true)
+                    }) {
+                        demand = (home, school)
+                        break
+                    }
+                } else if person.kind == .adult,
+                          let index = world.houses.firstIndex(where: { $0.id == home.id }) {
+                    let conditions = autonomousHouseholdConditions(
+                        person: person, house: home, economicRescue: false)
+                    func candidates(limitTravel: Bool) -> [AutonomousWorkSelection.Candidate] {
+                        autonomousWorkCandidates(
+                            person: person, houseIndex: index, isSeller: false,
+                            hungry: conditions.hungry, decisionStrictness: { world.strictness },
+                            fullTaskFeasible: { _, building in
+                                guard let building else { return true }
+                                if limitTravel {
+                                    return canReach(home.position, building.position, school: false)
+                                }
+                                guard let back = route(building.position, home.position) else { return false }
+                                return Balance.workStartMinute + Int(ceil(back.minutes)) <= Balance.dinnerMinute
+                            }, isBlocked: { _, _ in false }
+                        ).0
+                    }
+                    guard candidates(limitTravel: true).isEmpty else { continue }
+                    let choices = candidates(limitTravel: false)
+                    var rng = world.rng
+                    let priorities = AutonomousWorkSelection.Priorities(
+                        materials: nil, protectFoodProducer: false, hungry: conditions.hungry,
+                        needsUpgradeWood: conditions.needsUpgradeWood,
+                        canCraftBricks: conditions.canCraftBricks)
+                    if let selected = AutonomousWorkSelection.choose(choices, priorities: priorities, rng: &rng),
+                       let building = selected.building {
+                        demand = (home, building)
+                        break
+                    }
+                }
+            }
+            if demand != nil { break }
+        }
+        guard let demand else { return nil }
+        let sites = world.newBuildingPositions().compactMap { position -> (GridPoint, Double)? in
+            guard let outward = route(demand.home.position, position),
+                  canReach(demand.home.position, position, school: demand.building.type == .school) else {
+                return nil
+            }
+            return (position, outward.minutes)
+        }
+        guard let nearest = sites.map(\.1).min() else { return nil }
+        let ties = sites.filter { $0.1 == nearest }.map(\.0)
+        let position = ties[Int(world.seed % UInt64(ties.count))]
+        guard reachable(position) else { return nil }
+        let costs = projectMaterials(level: Balance.starterLevel, skill: builderLevel)
+        guard world.queenWood >= costs.0, world.queenIron >= costs.1, world.queenStone >= costs.2,
+              let name = generateBuildingName(demand.building.type) else { return nil }
+        var building = World.Building(id: world.nextID, name: name,
+                                      type: demand.building.type, position: position)
+        if [.farmPlants, .farmAnimals].contains(building.type) {
+            building.farmType = demand.building.farmType
+            building.farmStock = 0
+        }
+        let project = World.ConstructionProject(
+            building: building, isNew: true, targetLevel: Balance.starterLevel,
+            payerHouseID: nil, wood: costs.0, iron: costs.1, masonry: costs.2)
+        guard payProject(project) else { return nil }
+        world.nextID += 1
+        world.constructionProject = project
+        emit(.buildingWorkStarted, severity: .low, details: buildingFacts(building) +
+             [EventFact(key: "targetLevel", text: nil, number: project.targetLevel, entityID: nil)])
+        return project
     }
 
     func finishConstructionDay() {

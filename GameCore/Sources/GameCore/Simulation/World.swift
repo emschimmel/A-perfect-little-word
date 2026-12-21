@@ -682,11 +682,17 @@ public struct World: Codable, Sendable {
     /// Finds a free road-frontage site for a new house or workplace (D-406).
     /// Construction is responsible for reserving this site before starting work.
     func newBuildingPosition() -> GridPoint? {
+        let positions = newBuildingPositions()
+        guard !positions.isEmpty else { return nil }
+        return positions[Int(seed % UInt64(positions.count))]
+    }
+
+    func newBuildingPositions() -> [GridPoint] {
         var occupied = StarterLayout.waterCells.union([main.position] + houses.map(\.position) + buildings.map(\.position) + gatherables.map(\.position))
         if let project = firstMarketProject { occupied.insert(project.building.position) }
         if let project = constructionProject, project.isNew { occupied.insert(project.building.position) }
         if let project = deferredConstructionProject, project.isNew { occupied.insert(project.building.position) }
-        return StarterLayout.buildingPosition(seed: seed, roads: Set(roads), occupied: occupied)
+        return StarterLayout.buildingPositions(roads: Set(roads), occupied: occupied)
     }
 
     /// Minutes per remaining route step and the walked fraction of the first step (derived, not saved).

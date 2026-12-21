@@ -172,6 +172,12 @@ import Testing
         engine.finishFarmCareDay()
         #expect(engine.world.buildings.last?.unusedDays == 1)
         let before = try #require(engine.snapshot.resourceTotals.first { $0.resource == .food }?.amount)
+        for day in 2..<Balance.farmUnusedDaysBeforeCollapse {
+            engine.world.day += 1
+            engine.finishFarmCareDay()
+            #expect(engine.world.buildings.contains { $0.id == id })
+            #expect(engine.world.buildings.last?.unusedDays == day)
+        }
         engine.world.day += 1
         engine.finishFarmCareDay()
         #expect(!engine.world.buildings.contains { $0.id == id })
@@ -373,7 +379,7 @@ import Testing
     func collapseCancelsOnlyMatchingUpgradeAndKeepsPaidMaterialsSpent(active: Bool) throws {
         let engine = fixture()
         let farmIndex = engine.world.buildings.count - 1
-        engine.world.buildings[farmIndex].unusedDays = 1
+        engine.world.buildings[farmIndex].unusedDays = Balance.farmUnusedDaysBeforeCollapse - 1
         engine.world.buildings[farmIndex].farmStock = 9
         engine.world.queenWood = 100
         engine.world.queenIron = 100

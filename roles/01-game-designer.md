@@ -413,6 +413,11 @@ to the decisions is checked:
 - ❓ Movement and activities: adult move selection beyond D-427 Q11 and
   study-skill tie selection. Chicken timing and group movement are decided in
   D-474–D-479.
+- ❓ Accessibility and breakfast: D-719 requires households to bring
+  breakfast forward together and residents to seek appropriate new buildings
+  when the 05:30 limit still makes a destination unreachable. The precise
+  construction demand, priority and site-selection interactions remain open;
+  implementation must not infer them from the mockup.
 - D-427 Q25 orphan-chick grouping is decided in D-496.
 - ❓ Housing-priority calibration: the existing values remain in place. Animal
   route weight is decided in D-474; the risk-level balance is confirmed by D-462.
@@ -448,6 +453,15 @@ topic when referring to either. Neither historical decision is renumbered.
 
 | ID | Date | Decision | Replaces |
 |----|------|----------|----------|
+| D-723 | 2026-12-21 | For additional schools and workplaces needed under D-719, retain the existing food, housing and work priorities; after those priorities, treat school and workplace demand equally. | User choice; clarifies D-719 and D-721. |
+| D-722 | 2026-12-21 | Place an additional school or workplace needed under D-719 as close as possible to the first household concerned. | User choice; other applicable placement rules remain in force. |
+| D-721 | 2026-12-21 | If an additional school or workplace is needed because a destination remains unreachable despite earlier breakfast, finish the currently active construction project before starting that additional building. | User clarification of D-719; does not change other construction priorities. |
+| D-720 | 2026-12-21 | Only households that need an earlier departure plan their work or school earlier; other households retain their normal planning time. | User clarification of D-719. |
+| D-719 | 2026-12-21 | Each household eats breakfast together. If a member must leave earlier to reach school or work on time, the whole household moves its breakfast earlier, but not before 05:30. If this still cannot make a needed destination reachable, residents must collectively seek the appropriate additional buildings instead of simply continuing to rest. | User clarification; supersedes D-715's individual early breakfast and changes D-293/D-392/D-595 where applicable. |
+| D-717 | 2026-12-21 | Seven newly added luxury items in a house trigger one automatic house-level upgrade. All luxury item categories count, not just furniture, and the threshold is per house, not per resident. Carry surplus additions toward the next upgrade: nine additions give one upgrade and two toward the next. Items removed before they contribute to an upgrade no longer count. | User choice; replaces D-80's furniture-only threshold and counter reset; the house level cap remains. |
+| D-718 | 2026-12-21 | Buildings that can collapse from disuse/vacancy collapse after **10 days** (not 2). This applies to all such building types: market unused-days collapse, farm unused-days collapse, and house vacancy collapse (no residents living in it). The last remaining market still never collapses from disuse (D-432). | User choice; supersedes the 2-day value in D-31/D-36/D-281/D-282/D-283/D-341 where applicable. |
+| D-716 | 2026-12-21 | A resident construction instruction may start a new house upgrade when the household can pay its existing costs. If another construction project is already active, the new house upgrade cannot be selected until that project is complete. | User choice; extends D-586 and supersedes D-386's no-player-project-selection restriction for this case. |
+| D-715 | 2026-12-21 | Children and teachers who cannot otherwise reach school by 07:00 leave home earlier so they arrive on time. If they must leave before the 06:00 breakfast, they eat breakfast earlier before leaving. | User choice; changes the D-293/D-392 school departure constraint retained by D-595. |
 | D-714 | 2026-12-21 | If a 15-point food wage cannot be assembled exactly from eligible whole food items without using protected previous wages, pay using whole items worth more than 15 points instead. | User choice; clarifies D-309 and D-698/D-712. |
 | D-713 | 2026-12-21 | On loading existing food stock with apple or pear points not divisible by five, retain the whole items and convert the remainder to bread, preserving total food. Apply this alongside the existing egg migration without consuming gameplay randomness. | User choice; extends D-697 to fruit. |
 | D-712 | 2026-12-20 | Use the existing seeded food-composition selection for meals, but select and remove eggs, apples and pears as whole five-point items. When an item supplies more than the remaining meal requirement, discard the excess. Keep their transfers, market offers and backpack operations whole, and show counts of pieces alongside food-point totals. | User clarification and delegated remaining detail of D-687/D-696/D-698. |

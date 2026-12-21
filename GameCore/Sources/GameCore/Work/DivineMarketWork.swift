@@ -97,13 +97,15 @@ extension GameEngine {
     /// Advances a saved order independently of the ordinary daytime loop.
     @discardableResult
     func advanceDivineMarketMinute(onlyResidentID: ID? = nil) -> [(ID, Double)] {
-        let now = (world.day - 1) * Balance.minutesPerDay + world.minute
-        let indices = world.people.indices.sorted { world.people[$0].id < world.people[$1].id }
+        let now = currentMinuteIndex(world)
+        let indices = sortedResidentIndices(world)
         var sellerArrivals: [(ID, Double)] = []
         for i in indices {
             if let onlyResidentID, world.people[i].id != onlyResidentID { continue }
-            guard !world.people[i].isDead, let job = world.people[i].job,
-                  !job.finished, var order = job.divineMarket else { continue }
+            let person = world.people[i]
+            guard isResidentActiveForDivineWork(person),
+                  let job = person.job,
+                  var order = job.divineMarket else { continue }
             var arrivalTime = Double(world.minute)
             var arrivalFraction = 0.0
             if var journey = world.people[i].journey {
@@ -122,7 +124,7 @@ extension GameEngine {
                         journey.next += 1
                     }
                 }
-                if journey.next < journey.points.count {
+                if !hasArrived(journey) {
                     world.people[i].journey = journey
                     continue
                 }

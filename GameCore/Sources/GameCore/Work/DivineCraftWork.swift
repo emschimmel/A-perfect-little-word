@@ -4,15 +4,17 @@ extension GameEngine {
     /// Advance supported divine crafts separately from the ordinary workday:
     /// their journey and work can cross both the daily work window and midnight.
     func advanceDivineCraftMinute() {
-        let now = divineWorkMinuteIndex(world)
-        let indices = sortedDivineWorkResidentIndices(world)
+        let now = currentMinuteIndex(world)
+        let indices = sortedResidentIndices(world)
         for i in indices {
-            guard !world.people[i].isDead, let job = world.people[i].job,
-                  var order = job.divineCraft, !job.finished else { continue }
+            let person = world.people[i]
+            guard isResidentActiveForDivineWork(person),
+                  let job = person.job,
+                  var order = job.divineCraft else { continue }
             if var journey = world.people[i].journey {
                 if delayedBySlip(world.people[i]) { continue }
-                advanceDivineWorkJourney(i, journey: &journey)
-                if journey.next < journey.points.count {
+                stepJourneyMinute(i, journey: &journey)
+                if !hasArrived(journey) {
                     world.people[i].journey = journey
                     continue
                 }

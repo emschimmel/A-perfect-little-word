@@ -54,10 +54,11 @@ project selection/cancellation lives in `construction-upgrades.md`.
   residents, including the child and any incoming adopting adult
   (D-45/D-109/D-110).
 - House names are renameable (D-53 proposed).
-- When residents add at least five furniture items per current resident, the
-  house gains one level and the counter resets, subject to the level-10 house
-  maximum. At level 10 discard the upgrade counter and stop counting; the
-  furniture remains and other D-80 effects are unchanged (D-292). A woman's
+- Seven newly added luxury items of any category give the house one level,
+  subject to the level-10 maximum. Carry surplus additions toward the next
+  level; items removed before contributing to an upgrade no longer count
+  (D-717). At level 10 discard the upgrade counter and stop counting; the
+  items remain and other D-80 effects are unchanged (D-292). A woman's
   willingness to have another child and tolerance for
   food/money risk increase (D-80).
 - House table columns: name, level, resident capacity, inventory, household
@@ -68,7 +69,8 @@ project selection/cancellation lives in `construction-upgrades.md`.
 - Spending: no household spending limit; no property outside household stock in v1.
 - House upgrade cost: the household pays 10 coins x the new level plus the D-310 materials; upgrades to levels 2 and 3 need wood only (D-520). Existing committed project requirements remain fixed.
 - Moves: the queen assigns an available house; the move takes effect at 00:00. Adoption follows D-45/D-109/D-110 without extra steps.
-- Furniture belongs to the house and stays when residents move; the upgrade counter counts only furniture in the house and resets to 0 at each level (D-292).
+- Furniture belongs to the house and stays when residents move. D-717 replaces
+  the furniture-only upgrade threshold and counter-reset rule.
 - Birth chance and risk tolerance (D-80) are evaluated at the daily check using current furniture and residents.
 - Construction project selection and cancellation: see `construction-upgrades.md`.
 

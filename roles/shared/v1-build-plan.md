@@ -2,6 +2,34 @@
 
 ## Progress
 
+- 🟡 Investigate the reported long-running game's farming workplace, frequent
+  resting and slow childhood, and households not starting upgrades despite
+  high risk and apparent resources. A copy of Mopperwijk at day 71 08:12
+  shows Odin gathering plants, which displays as farming but has no workplace.
+  Daan's house has 17 food for a household needing 25 per day, below the
+  D-414 school threshold. Zora's school is more than 30 minutes from home
+  even on an unobstructed all-road route at the D-595 speed, so the existing
+  morning eligibility check excludes her. D-719 now specifies earlier
+  household-wide breakfasts no earlier than 05:30, plus seeking appropriate
+  new buildings if destinations remain unreachable. D-720 limits early
+  work/school planning to the affected households; D-721 lets an active
+  project finish before starting an additional school or workplace; D-722
+  locates it as close as possible to the first household concerned. D-723
+  preserves existing food, housing and work priorities.
+  Implementation and remaining construction details remain open. Nora's iron office is also more than
+  30 minutes from her house even on an unobstructed all-road route, so the
+  ordinary work candidate rejects it. The level-3 high-risk
+  house has no bricks for its next builder upgrade. These observations do not
+  establish every earlier or other-game cause.
+- 🟡 D-716: a resident construction instruction can now start an affordable
+  house upgrade when no other project is active. A local probe checked option
+  preview, payment, contention and world encode/decode; the existing order
+  validation check passes. Running-app confirmation and regression tests remain.
+- ⬜ Implement D-717's seven-luxury-item house upgrades and its project
+  interaction. Carry surplus additions forward and stop counting items removed
+  before contributing to an upgrade. Numerical D-80 birth/risk effects remain
+  undecided. Existing saves and acquisition/removal need careful handling.
+
 - 🟡 Houses tab crash: corrected the adult-women count passed to the localized
   birth-details text, whose translations expect a string rather than an integer.
   Ten focused presentation tests pass, including the count in all supported
@@ -185,7 +213,9 @@
   fridge/market/coop/farm presentation use the v48 food fields retained in
   active contract v54. Fridge selection and deposits now consistently treat
   older backpack food without a subtype as bread; the coop chest only offers
-  chicken legs, matching its transfer rules, including legacy untyped food.
+  chicken legs. Its display and deposit selection now also treat legacy
+  untyped food as bread instead of chicken legs, and the engine rejects such
+  deposits rather than converting them. Running-app confirmation is open.
   The three existing focused App storage tests pass; running-app verification
   of these corrections remains open.
   Food-specific gift requests now select a carried subtype absent from the

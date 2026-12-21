@@ -116,7 +116,7 @@ public enum Balance {
     static let foodDemandDays = 1 // D-427 Q19
     static let gatheringMinutesPerObject = 0 // D-427 Q19
 
-    static let houseVacancyMinutes = 2 * minutesPerDay // D-281/D-282
+    static let houseVacancyMinutes = 10 * minutesPerDay // D-718 (was 2 days; D-281/D-282)
     static let maximumHouseLevel = 10 // D-46
     static let woodOnlyHouseUpgradeMaximumLevel = 3 // D-520
     static let automaticUpgradeGains = 5 // D-72/D-250
@@ -178,8 +178,8 @@ public enum Balance {
     static let firstMarketCost = 10 // D-404
     static let firstMarketWorkUnits = 100 // D-311
     static let builderBaseWorkUnits = 100 // D-268
-    static let marketUnusedDaysBeforeCollapse = 2 // D-31/D-283
-    static let farmUnusedDaysBeforeCollapse = 2 // D-341/D-283
+    static let marketUnusedDaysBeforeCollapse = 10 // D-718 (was 2; D-31/D-283)
+    static let farmUnusedDaysBeforeCollapse = 10 // D-718 (was 2; D-341/D-283)
     static let marketOfferSlots = 10 // D-432: sale places per market
     static let marketPriorityKinds: [ResourceKind] = [.food, .wood, .stone, .iron] // D-433: one priority place each
     static let marketFoodReserveDays = 2 // D-408
@@ -256,6 +256,8 @@ public enum Balance {
 
     // Meal timing and portions (D-158, D-159, D-164, D-293)
     public static let breakfastMinute = 6 * 60
+    static let earliestHouseholdBreakfastMinute = 5 * 60 + 30 // D-719
+    static let householdBreakfastDuration = 30 // D-166
     public static let dinnerMinute = 18 * 60
     public static let dinnerEndMinute = dinnerMinute + 30 // D-166
     // User decision 2026-12-11; no D-number recorded: frost excludes garden dining.

@@ -45,7 +45,7 @@ extension GameEngine {
         let ids = Set(itemIDs)
         let items = inventory.filter { ids.contains($0.id) }
         guard items.count == ids.count else { return .failure(.itemNotFound) }
-        guard items.allSatisfy({ $0.kind == .food && ($0.foodKind == .chickenLegs || $0.foodKind == nil) }) else {
+        guard items.allSatisfy({ $0.kind == .food && $0.foodKind == .chickenLegs }) else {
             return .failure(.invalidOffer)
         }
         let stock = world.coops[c].foodStock ?? 0

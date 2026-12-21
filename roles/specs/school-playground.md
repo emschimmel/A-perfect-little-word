@@ -8,6 +8,10 @@ other rules: D-87, D-394).
 - Students stay for the full 07:00–14:15 school day and do not leave early;
   school closes in time for them to get home for the 18:00 meal. Another
   school can be built when the village becomes too large (D-269); an extra school is built per D-394 and placed per D-381; travel: D-392.
+- A household with a child or teacher needing an earlier school departure eats
+  breakfast together earlier, no earlier than 05:30 (D-719). If the school is
+  still unreachable, residents seek an appropriate additional building.
+  Implementation remains open.
 - Teacher slots follow D-312: one at levels 1–5, two at 6–10, three at
   11–15, four at 16–19 and five at 20 or higher. Each working teacher can
   teach at most ten assigned students simultaneously. Assignment: D-394.
@@ -80,8 +84,8 @@ verification remains open in the build plan.
   D-632; the badge must not become the engine's rule.
 
 ## Closed questions (D-394)
-- Breakfast ends at 06:30 (D-293); travel and an unreachable school follow
-  D-392 (the child stays home that day, event logged).
+- Ordinary breakfast ends at 06:30 (D-293); households needing an earlier
+  school departure follow D-719.
 - Every child (no skill at level 10) is school-age; adults learn only under
   the normal adult learning rules.
 - Each morning students are assigned in ID order, children first, then adults

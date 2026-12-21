@@ -227,7 +227,7 @@ struct WalkHouseStorageView: View {
 
     private func matchesFood(_ item: VisitorItem, kind: FoodKind) -> Bool {
         guard item.kind == .food else { return false }
-        return (item.foodKind ?? (session.isCoop ? .chickenLegs : .bread)) == kind
+        return (item.foodKind ?? .bread) == kind
     }
 
     private func handleTransfer(_ result: Result<Void, WalkCommerceFailure>) {

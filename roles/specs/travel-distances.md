@@ -15,8 +15,10 @@ specifications; this document does not resolve their open questions (see D-392 f
 - One standard house-width is the fixed world-space width of a level-1 house;
   upgrades and camera zoom do not change it (D-200). Screen pixels and the
   current zoom are not a substitute for world distance.
-- Breakfast is at home from 06:00 to 06:30; residents may then travel to work
-  or school before sunrise at 07:00 (D-293). The school day runs 07:00–14:15,
+- Breakfast is ordinarily at home from 06:00 to 06:30 (D-293). If a
+  household member needs an earlier departure to reach school or work, that
+  household eats together earlier, no earlier than 05:30 (D-719). Residents
+  leave after breakfast; the school day runs 07:00–14:15,
   with time to return home for the 18:00 meal (D-87/D-184/D-269).
 - Gathered food is available at home only after physical delivery. Distant
   locations may be chosen only if a safe return home by 18:00 is guaranteed;
@@ -63,9 +65,10 @@ specifications; this document does not resolve their open questions (see D-392 f
   the way, the worker walks straight home.
 - **Alternatives (D-294):** closer workplace in the same field, then another
   job, then a move (D-387); otherwise the worker learns or stays home.
-- **School:** children walk within the 06:30-07:00 rule; if school is
-  unreachable or too far the child stays home that day without learning and
-  an event is logged.
+- **School and workplaces:** a household may eat earlier together under D-719
+  to make the destination reachable. If the 05:30 limit still prevents
+  reaching a needed destination, residents seek an appropriate additional
+  building. Implementation and construction details remain open.
 - **Market:** the seller travels there and back, buyers and the queen
   previously used the same speed, travel counts in the D-355 closing time, and
   a party that cannot arrive in time skips that day. D-550 supersedes the

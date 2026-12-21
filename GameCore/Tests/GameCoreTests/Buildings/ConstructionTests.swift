@@ -303,17 +303,26 @@ import Testing
         e.finishConstructionDay()
         #expect(e.world.buildings.contains { $0.id == p.building.id })
     }
-    @Test func idleProgressIsLostAndRequiresRepayment() {
-        var w = World(seed: 12)
-        w.queenWood = 20; w.queenIron = 10; w.queenStone = 10
+    @Test func idleProgressIsLostAndRequiresRepayment() throws {
+        var w = World(seed: 8)
+        w.queenWood = 20; w.queenIron = 10; w.queenBricks = 10
         let e = GameEngine(world: w)
-        _ = e.prepareConstruction(for: e.world.people[0])!
+        let home = e.world.houses[0]
+        let building = World.Building(id: home.id, name: home.name, type: .house,
+                                      position: home.position, level: home.level)
+        let project = World.ConstructionProject(building: building, isNew: false,
+                                                targetLevel: home.level + 1, payerHouseID: nil,
+                                                wood: 5, iron: 2, masonry: 2)
+        e.world.constructionProject = project
+        let cost = project.targetLevel * Balance.constructionCoinsPerLevel
         e.world.constructionProject?.workUnits = 50
         e.finishConstructionDay(); e.finishConstructionDay()
         #expect(e.world.constructionProject?.needsRestartPayment == true)
         #expect(e.world.constructionProject?.workUnits == 0)
-        _ = e.prepareConstruction(for: e.world.people[0])
-        #expect(e.world.queenSpent == 20)
+        let spentBefore = e.world.queenSpent
+        let restarted = e.prepareConstruction(for: e.world.people[0])
+        #expect(restarted != nil)
+        #expect(e.world.queenSpent == spentBefore + cost)
         #expect(e.world.constructionProject?.needsRestartPayment == false)
     }
     @Test func householdUpgradeBeforeMarketReconstruction() throws {

@@ -296,7 +296,7 @@ extension GameEngine {
         }
         if workers.isEmpty && project.divineWorkedDay != world.day {
             project.idleDays += 1
-            if project.idleDays >= Balance.marketUnusedDaysBeforeCollapse && !project.needsRestartPayment {
+            if project.idleDays >= Balance.constructionIdleDays && !project.needsRestartPayment {
                 project.workUnits = 0
                 project.needsRestartPayment = true
                 emit(.constructionAbandoned, severity: .normal, details: buildingFacts(project.building))

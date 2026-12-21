@@ -234,8 +234,8 @@ extension GameEngine {
     /// A farm work unit is the existing full farm workday (07:00–18:00), and
     /// the ordinary D-76 per-worker output is credited proportionally.
     func advanceDivineFarmMinute() {
-        let now = (world.day - 1) * Balance.minutesPerDay + world.minute
-        for i in world.people.indices.sorted(by: { world.people[$0].id < world.people[$1].id }) {
+        let now = currentMinuteIndex(world)
+        for i in sortedResidentIndices(world) {
             guard !world.people[i].isDead,
                   let job = world.people[i].job,
                   var order = job.divineFarm else { continue }
@@ -244,8 +244,8 @@ extension GameEngine {
                 guard journey.purpose == .workplace else { continue }
                 guard !delayedBySlip(world.people[i]) else { continue }
                 var moving = journey
-                advanceFarmOrderJourney(i, journey: &moving)
-                guard moving.next >= moving.points.count else {
+                stepJourneyMinute(i, journey: &moving)
+                guard hasArrived(moving) else {
                     world.people[i].journey = moving
                     continue
                 }
@@ -313,23 +313,6 @@ extension GameEngine {
         }
     }
 
-    private func advanceFarmOrderJourney(_ i: Int, journey: inout World.Journey) {
-        var time = 1.0
-        while journey.next < journey.points.count && time > 0 {
-            let to = journey.points[journey.next]
-            if journey.remainingOnEdge == 0 {
-                journey.remainingOnEdge = world.journeyStepMinutes(journey, at: journey.next - 1)
-            }
-            let step = min(time, journey.remainingOnEdge)
-            time -= step
-            journey.remainingOnEdge -= step
-            if journey.remainingOnEdge < 1e-10 {
-                journey.remainingOnEdge = 0
-                world.people[i].position = to
-                journey.next += 1
-            }
-        }
-    }
 
     private func finishDivineFarmOrder(_ i: Int) {
         guard world.people.indices.contains(i),

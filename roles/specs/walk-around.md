@@ -148,6 +148,9 @@ tracked in `../shared/v1-build-plan.md`.
   household's sale stock at home and then travels to the market (D-598).
 - A construction site's builder capacity follows the workplace capacity table
   for its target level (D-599).
+- A construction instruction can start a house upgrade when its household can
+  pay and no other construction project is active (D-716). Running-app
+  verification remains open.
 - A divine builder with skill level 0 uses level 1 as the minimum input for
   the construction-progress calculation (D-600).
 - When the construction project completes, an active divine builder stops

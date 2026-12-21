@@ -4,12 +4,12 @@ extension GameEngine {
     /// Advances only resident gathering orders. Ordinary gathering remains in
     /// `advanceWorkMinute` unchanged.
     func advanceDivineGatheringMinute() {
-        let now = divineWorkMinuteIndex(world)
-        let indices = sortedDivineWorkResidentIndices(world)
+        let now = currentMinuteIndex(world)
+        let indices = sortedResidentIndices(world)
         for i in indices {
-            guard !world.people[i].isDead,
-                  let job = world.people[i].job,
-                  !job.finished,
+            let person = world.people[i]
+            guard isResidentActiveForDivineWork(person),
+                  let job = person.job,
                   var order = job.divineGathering else { continue }
 
             if world.people[i].journey != nil && delayedBySlip(world.people[i]) { continue }
@@ -23,8 +23,8 @@ extension GameEngine {
             }
 
             if var journey = world.people[i].journey {
-                advanceDivineWorkJourney(i, journey: &journey)
-                guard journey.next >= journey.points.count else {
+                stepJourneyMinute(i, journey: &journey)
+                guard hasArrived(journey) else {
                     world.people[i].journey = journey
                     continue
                 }
@@ -89,9 +89,7 @@ extension GameEngine {
                 // objects remains ordered work, not a return to the workplace.
                 atWorkplace = true
             } else if let buildingID = job.buildingID {
-                atWorkplace = world.buildings.contains {
-                    $0.id == buildingID && $0.position == position
-                }
+                atWorkplace = isAtBuilding(world, person: world.people[i], buildingID: buildingID)
             } else {
                 // Plant gathering has no workplace; work starts from the
                 // resident's current position.

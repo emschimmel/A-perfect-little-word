@@ -500,7 +500,7 @@ import Testing
     @Test func lastMarketNeverCollapsesButExtraMarketDoes() throws {
         var w = fixture()
         for i in w.people.indices { w.people[i].skills = [] }
-        for i in w.houses.indices { w.houses[i].food = 0 }
+        for i in w.houses.indices { w.houses[i].food = 10_000 }
         let first = try #require(w.buildings.first { $0.type == .market })
         let position = try #require(w.newBuildingPosition())
         w.buildings.append(.init(id: w.nextID, name: "Spare Bazaar", type: .market, position: position))
@@ -508,6 +508,10 @@ import Testing
         let engine = GameEngine(world: w)
         engine.advance(minutes: Balance.minutesPerDay)
         #expect(engine.world.buildings.filter { $0.type == .market }.count == 2)
+        for _ in 2..<Balance.marketUnusedDaysBeforeCollapse {
+            engine.advance(minutes: Balance.minutesPerDay)
+            #expect(engine.world.buildings.filter { $0.type == .market }.count == 2)
+        }
         engine.advance(minutes: Balance.minutesPerDay)
         // D-432: only one of the two unused markets collapses; the last stays.
         #expect(engine.world.buildings.filter { $0.type == .market }.count == 1)
@@ -515,7 +519,7 @@ import Testing
             event.kind == .buildingCollapse &&
             event.facts.contains { $0.key == "buildingType" && $0.text == BuildingType.market.rawValue }
         })
-        engine.advance(minutes: 3 * Balance.minutesPerDay)
+        engine.advance(minutes: Balance.marketUnusedDaysBeforeCollapse * Balance.minutesPerDay)
         #expect(engine.world.buildings.filter { $0.type == .market }.count == 1)
         _ = first
     }

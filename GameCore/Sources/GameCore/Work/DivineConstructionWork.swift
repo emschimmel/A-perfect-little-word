@@ -460,10 +460,12 @@ extension GameEngine {
     }
 
     func advanceDivineConstructionMinute() {
-        let now = (world.day - 1) * Balance.minutesPerDay + world.minute
-        for i in world.people.indices.sorted(by: { world.people[$0].id < world.people[$1].id }) {
-            guard !world.people[i].isDead, let job = world.people[i].job,
-                  var order = job.divineConstruction, !job.finished else { continue }
+        let now = currentMinuteIndex(world)
+        for i in sortedResidentIndices(world) {
+            let person = world.people[i]
+            guard isResidentActiveForDivineWork(person),
+                  let job = person.job,
+                  var order = job.divineConstruction else { continue }
             let project = world.constructionProject.flatMap { $0.building.id == job.buildingID ? $0 : nil }
             let firstMarket = world.firstMarketProject.flatMap { $0.building.id == job.buildingID ? $0 : nil }
             guard let building = project?.building ?? firstMarket?.building else {
@@ -479,21 +481,8 @@ extension GameEngine {
             }
             if var journey = world.people[i].journey {
                 guard journey.purpose == .workplace, !delayedBySlip(world.people[i]) else { continue }
-                var time = 1.0
-                while journey.next < journey.points.count && time > 0 {
-                    if journey.remainingOnEdge == 0 {
-                        journey.remainingOnEdge = world.journeyStepMinutes(journey, at: journey.next - 1)
-                    }
-                    let step = min(time, journey.remainingOnEdge)
-                    time -= step
-                    journey.remainingOnEdge -= step
-                    if journey.remainingOnEdge < 1e-10 {
-                        journey.remainingOnEdge = 0
-                        world.people[i].position = journey.points[journey.next]
-                        journey.next += 1
-                    }
-                }
-                if journey.next < journey.points.count {
+                stepJourneyMinute(i, journey: &journey)
+                if !hasArrived(journey) {
                     world.people[i].journey = journey
                     continue
                 }
@@ -583,7 +572,7 @@ extension GameEngine {
     /// D-601: completion ends all orders for this project immediately,
     /// including builders still travelling and work units not yet complete.
     func finishDivineOrdersForCompletedConstruction(projectID: ID) {
-        for i in world.people.indices.sorted(by: { world.people[$0].id < world.people[$1].id }) {
+        for i in sortedResidentIndices(world) {
             guard !world.people[i].isDead, world.people[i].job?.buildingID == projectID,
                   world.people[i].job?.divineConstruction != nil,
                   world.people[i].job?.finished != true else { continue }

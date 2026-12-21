@@ -61,8 +61,8 @@ enum StarterLayout {
         cells.sorted { $0.y == $1.y ? $0.x < $1.x : $0.y < $1.y }
     }
 
-    /// Deterministic free orthogonal road-frontage cell (D-381/D-406).
-    static func buildingPosition(seed: UInt64, roads: Set<GridPoint>, occupied: Set<GridPoint>) -> GridPoint? {
+    /// Free orthogonal road-frontage cells (D-406).
+    static func buildingPositions(roads: Set<GridPoint>, occupied: Set<GridPoint>) -> [GridPoint] {
         let directions = [(0, -1), (-1, 0), (1, 0), (0, 1)]
         var candidates = Set<GridPoint>()
         for road in roads {
@@ -74,7 +74,12 @@ enum StarterLayout {
                 if !roads.contains(point) && !occupied.contains(point) { candidates.insert(point) }
             }
         }
-        let ordered = sorted(candidates)
+        return sorted(candidates)
+    }
+
+    /// Deterministic free orthogonal road-frontage cell (D-381/D-406).
+    static func buildingPosition(seed: UInt64, roads: Set<GridPoint>, occupied: Set<GridPoint>) -> GridPoint? {
+        let ordered = buildingPositions(roads: roads, occupied: occupied)
         guard !ordered.isEmpty else { return nil }
         return ordered[Int(seed % UInt64(ordered.count))]
     }

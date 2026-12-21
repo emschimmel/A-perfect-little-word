@@ -602,7 +602,7 @@ final class EngineController: ObservableObject {
                 return .failure(.engine(quantity > 0 ? .inventoryUnavailable : .invalidQuantity))
             }
             let items = inventory.filter {
-                $0.kind == .food && ($0.foodKind == .chickenLegs || $0.foodKind == nil)
+                $0.kind == .food && $0.foodKind == .chickenLegs
             }.prefix(quantity).map(\.id)
             guard items.count == quantity else { return .failure(.engine(.invalidQuantity)) }
             result = engine.visitorDepositCoopFood(coopID: coopID, itemIDs: items)

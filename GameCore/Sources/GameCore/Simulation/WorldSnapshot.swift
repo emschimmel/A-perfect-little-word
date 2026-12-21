@@ -404,7 +404,7 @@ public struct MarketView: Codable, Identifiable, Hashable, Sendable {
     public var prices: [ItemPrice]
     public var workerIDs: [ID]
     public var isOpen: Bool
-    public var unusedDays: Int          // collapses after 2 (D-31); never for the last market (D-432)
+    public var unusedDays: Int          // collapses after 10 unused days (D-718; D-31/D-432)
     public var stalls: [MarketStallView] // v12: always 10, ordered by `index`
 }
 
