@@ -2,6 +2,11 @@
 
 ## Progress
 
+- 🟡 Houses tab crash: corrected the adult-women count passed to the localized
+  birth-details text, whose translations expect a string rather than an integer.
+  Ten focused presentation tests pass, including the count in all supported
+  languages; running-app confirmation remains open.
+
 - 🟡 Behavior-neutral cross-package refactor:
   - ✅ Visitor gathering: extracted inventory-ID and existing-world-ID checks
     without changing their order; a characterization test fixes ID-error
@@ -44,13 +49,16 @@
     unchanged. The broader WorkDay suite
     has six failing tests (12 issues); the same failures reproduce with the
     original school travel loop.
-  - 🟡 Persistence timestamp, paths and selected row accessors are now wired
-    to the existing extracted helpers; migration separation already existed
-    in the working tree. Legacy saves and game-over backups share summary
-    metadata reading while retaining their different terminal-flag semantics
-    and errors; a pre-extraction characterization covers those distinctions.
+  - 🟡 Persistence timestamp, paths and row accessors are now wired to the
+    extracted helpers; migration separation already existed in the working
+    tree. All backup prefix literals use `GameStorePaths.backupPrefix(for:)`,
+    and the remaining checkpoint/recovery row parsing uses `SQLiteRow`
+    typed accessors without changing schema, save format or transaction
+    behaviour. Legacy saves and game-over backups share summary metadata
+    reading while retaining their different terminal-flag semantics and
+    errors; a pre-extraction characterization covers those distinctions.
     Latest-backup lookup and recovery share their existing filename filtering
-    and sorting without sharing recovery's database validation; all 26
+    and sorting without sharing recovery's database validation; all 27
     Persistence tests pass. Verification with a copied real legacy save
     remains open.
   - 🟡 App gathering and crafting share the identical sleeve and hand geometry;
@@ -65,21 +73,55 @@
     event-presentation tests pass in a fresh SwiftPM scratch build; the
     ordinary build graph omitted newly added GameCore helper files.
     Running-app visual verification remains open.
-  - ⚠️ Full App run: 240 tests, four failures. The same three previously
-    reported road/square rendering tests still fail. The house-storage hinge
-    test also failed in the full run but passed when rerun alone; its
-    full-suite instability is not resolved.
+  - 🟡 SceneKit presentation deduplication: `SceneKitPresentationSupport` now
+    centralizes node removal, node/scene pause, the identity-based node
+    replacement used by crafting hands, and local bounds/camera-distance
+    checks. `WalkPresentationState` holds small Equatable rebuild inputs for
+    crafting, carriage, window-village and coop replay presentations next to
+    the existing `WalkSceneFingerprint`; map and interior controllers use the
+    shared pause helper. No gameplay rules moved. SwiftPM App build and focused
+    SceneKit, crafting, carriage, coop, map and interior suites pass;
+    running-app visual regression remains user-validated.
+  - ✅ Full App run: 245 tests in 52 suites pass in two consecutive runs.
+    Road presentation tests now sample the current 0.39-wide sidewalks
+    (`sidewalkOffset`) instead of the pre-widening 0.435 edge, and the square
+    depth test expects no road/square overlap now that `roadSurfaceWidth` is
+    1.0 while still checking the depth ordering. The house-storage hinge
+    animation now applies its final model angles synchronously in an implicit
+    0.35 s SceneKit transaction instead of driving them from a timer/task, so
+    it cannot be starved under a concurrent test suite; the running-app visual
+    check of the door motion remains user-validated.
   - ⬜ Share visitor crafting validation and allocation only after the relevant
     current crafting behavior is accepted and its failure cases are covered.
-  - ⬜ Extract further resident instruction and divine-work helpers after
-    their respective ordering, cutoff, shortage and settlement cases are
-    accepted or covered; preserve domain-specific decisions.
+  - 🟡 Resident instruction APIs (preview/execute): added
+    `ResidentInstructionSupport.residentInstructionPreviewCopy()` and
+    `residentWorkInstructionPerson(_:)` (resident-not-found/dead lookup for the
+    `ResidentWorkInstructionError` domain) without changing pregnancy/household
+    ordering or domain-specific mappings. Craft preview now uses the shared
+    preview copy; options/direct issue share the resident+dead guard only.
+    `ResidentWorkInstructionTests` gained a characterization for
+    options/direct validation order (including the existing pregnancy-before-
+    death order in direct issue) before extraction; that test passes. Known
+    pre-existing `ResidentWorkInstructionTests` failures remain unchanged
+    (3 tests, 7 issues). Further divine-work/resident instruction extraction
+    stays blocked on those accepted cases.
   - ⬜ Extract further App presentation and localization duplication only for
     flows with adequate coverage or running-app acceptance.
-  - 🟡 Visitor and resident characterization suites share sorted-key world
-    encoding and JSON round trips. Consider further fixtures and broader
-    abstractions only after relevant behavior is validated; no contract or
-    save-format change.
+  - ✅ GameCore test helpers: `Support/DeterminismAssertions.swift` now owns
+    sorted-key JSON (`sortedJSON`, `encodedWorld`, `encodedSnapshot`,
+    `roundTrippedWorld`) and the `expectWorldRoundTripPreservesState` and
+    `expectSameSeedRunsMatch` assertions. `Support/WorldFixtures.swift` holds
+    the shared interrupted-home and market visitor worlds. Three tests in the
+    new `Support/DeterminismCharacterizationTests.swift` were added and passed
+    before extraction; they fix sorted-key byte stability, encode/decode/
+    encode round trips, same-seed/same-state continuation and visitor error
+    precedence with atomic rejection. Duplicate inline encoders in visitor
+    order/commerce, `QaTestsSoak`, `QaTestsRound2/3` and `D595MovementTests`
+    now call the shared helpers. Focused verification: 65 tests in 11 suites,
+    with the same three pre-existing QA failures as before extraction (two
+    30-day `day == 31` expectations and one birth-search seed); the new suite
+    passes 3/3. No contract or save-format change. Other one-off local
+    encoders and broader abstractions remain out of scope.
   - ⚠️ Full `ResidentWorkInstructionTests`: 23 tests, three failing tests
     with seven issues, covering a late order, workplace capacity and
     interruption/skill assumptions. The late-order failure occurs before
@@ -114,16 +156,16 @@
   storage are implemented in contract v51. Focused wool, visitor inventory,
   movement, persistence and scavenger checks pass; running-app acceptance
   remains open.
-  Atomic whole-item meal/transfer selection has engine helpers and focused
-  tests but are not yet wired into production meals or market flows. An
-  attempted meal-only integration was rolled back: point-based market sales
-  can still split items and cause the meal selector to stop the simulation.
-  Complete meal, transfer and trading integration together. The existing
-  aggregate-stock load migration now converts incomplete egg points to
-  bread without changing totals or random streams. A saved migration marker
-  prevents repeating that conversion after subsequent point-based consumption;
-  focused save/reload regressions pass. Backpack and carried
-  visitor-gift migration and end-to-end whole-item handling remain open.
+  Whole-item meal/transfer selection is wired into production meals, wages
+  and markets. The existing aggregate-stock load migration converts incomplete egg, apple and pear
+  points to bread without changing totals or random streams (D-697/D-713).
+  The conversion remains idempotent on each load. A temporary save/reload check covered household,
+  queen and carried stocks, randomness and repeated loads; existing focused
+  food, fruit and storage tests pass. Legacy one-point visitor items are now
+  grouped into whole items by kind in the backpack, carried gifts and pending
+  rewards; any remainder becomes bread and total points are preserved.
+  Temporary save/reload verification covers backpack, carried gifts and pending
+  rewards; 38 focused existing tests and the App package build pass.
   Contract v54 adds fruit-tree kind and fixed bearing state, a separate saved
   RNG, deterministic ID-ordered migration, map fruit and apple/pear food kinds.
   Resident ordinary/divine gathering carries fruit separately from wood and
@@ -134,18 +176,45 @@
   (45 tests in five suites), including normal arrival, death, overflow, market
   purchase and reload. The SwiftPM App executable builds; no app bundle was
   built. Running-app
-  acceptance and complete whole-item integration remain open.
-  Complete whole-item food handling, product subcategories, telephone selection
-  and their save migration remain unimplemented.
+  acceptance remains open.
+  Crafted-product subcategories, their telephone selection and save migration
+  remain unimplemented.
   Running-app acceptance is open.
 - 🟡 Food subcategories (D-685): aggregate food rules are unchanged; saved
   subtype inventories, separate composition randomness, typed transfers and
   fridge/market/coop/farm presentation use the v48 food fields retained in
-  active contract v54. An earlier full App suite passed 238 tests, and the
+  active contract v54. Fridge selection and deposits now consistently treat
+  older backpack food without a subtype as bread; the coop chest only offers
+  chicken legs, matching its transfer rules, including legacy untyped food.
+  The three existing focused App storage tests pass; running-app verification
+  of these corrections remains open.
+  Food-specific gift requests now select a carried subtype absent from the
+  household, and the gift menu selects that subtype. A fresh App scratch build
+  and 16 existing telephone, instruction and storage tests pass; interactive
+  acceptance remains open.
+  Fridge withdrawal now allocates one inventory ID per item rather than per
+  food point, and commits composition randomness only after allocation
+  succeeds. A temporary boundary check covered explicit and random egg
+  selection, ID exhaustion, atomic failure, deposit and save/reload; 42
+  existing focused GameCore tests passed at that point.
+  The ordinary farms tab now shows only aggregate food stock; the farm detail
+  retains its subtype breakdown. The App package builds; interactive
+  confirmation is open.
+  D-713 migration is implemented for aggregate and visitor food stocks.
+  D-714 settlement, both wage routes and their forecasts now use whole-item
+  allocation without spending protected previous wages. Household and queen
+  meals discard unused points; mice still eat exactly five points. Market
+  reservation, household and queen purchases use whole items and point-based
+  prices. Temporary checks exercised exact wages, multiple donors, protected
+  stock, failed-payment atomicity, market surplus, affordable purchases,
+  queen purchase rolls and save/reload. The App package builds. The focused
+  food, visitor, fruit and wage suites and a market scenario pass 65 tests;
+  a broader run had the same 44 existing
+  market issues and the two previously recorded 30-day soak issues.
+  An earlier full App suite passed 238 tests, and the
   Persistence suite passed 25 tests; these full suites have not been rerun
-  after the workbench changes. Subtype save/reload and interactive verification
-  remain open; known full GameCore failures are not established as regressions
-  from this change.
+  after the workbench changes. Running-app verification remains open; the known
+  market and soak failures still require separate investigation.
 - ⚠️ Work-day regression checks: three outdated test assumptions were updated
   for D-632 XP, valid legacy school progress and seeded job choice. All 13
   `WorkDayTests` passed previously; the current run has six failing tests
@@ -167,6 +236,9 @@
   integration, without changing the accepted feature. App presentation coverage
   under `App/Tests/APerfectLittleWorldTests/Features/ScavengerHunt/` now checks
   the 30-item localized catalog and outdoor/interior search-object visibility.
+- 🟡 Farm-animal hunt targets no longer display floating numbered markers;
+  their existing interaction and quest target identities remain unchanged.
+  Running-app visual verification remains open.
 - 🟡 Walk school bell: the map bell's cup, rim and clapper animate together;
   the schoolyard bell on floor -1 now accepts the same interaction and hunt
   completion as the ground-floor bell. The app builds and existing bell tests

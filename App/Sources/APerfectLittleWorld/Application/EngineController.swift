@@ -553,6 +553,12 @@ final class EngineController: ObservableObject {
         engine?.suspendVisitorAction()
     }
 
+    func visitorGiftRequests(residentID: ID, expectedGeneration: Int) -> Result<[VisitorGiftRequest], WalkCommerceFailure> {
+        guard expectedGeneration == gameGeneration else { return .failure(.contextChanged) }
+        guard visitorCommerceAvailable, let engine else { return .failure(.unavailable) }
+        return engine.visitorGiftRequests(residentID: residentID).mapError { .engine($0) }
+    }
+
     func visitorTransferHouseStock(houseID: ID, kind: VisitorItemKind, quantity: Int,
                                    foodKind: FoodKind? = nil, take: Bool,
                                    expectedGeneration: Int, contextIsValid: () -> Bool) -> Result<Void, WalkCommerceFailure> {
@@ -570,7 +576,7 @@ final class EngineController: ObservableObject {
                 return .failure(.engine(quantity > 0 ? .inventoryUnavailable : .invalidQuantity))
             }
             let items = inventory.filter {
-                $0.kind == kind && (kind != .food || foodKind == nil || $0.foodKind == foodKind)
+                $0.kind == kind && (kind != .food || foodKind == nil || ($0.foodKind ?? .bread) == foodKind)
             }.prefix(quantity).map(\.id)
             guard items.count == quantity else { return .failure(.engine(.invalidQuantity)) }
             result = engine.visitorDepositHouseStock(houseID: houseID, itemIDs: items)

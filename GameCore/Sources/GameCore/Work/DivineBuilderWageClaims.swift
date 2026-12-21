@@ -107,50 +107,10 @@ extension GameEngine {
                         return
                     }
                 }
-                if world.strictness != .extremelyStrict {
-                    guard world.queenFood >= Balance.foodWage else { break }
-                    withdrawQueenFood(Balance.foodWage, for: .wage)
-                } else {
-                    let eligible = world.houses.indices.filter { world.houses[$0].id != houseID }
-                        .sorted { world.houses[$0].id < world.houses[$1].id }
-                    var stock = Dictionary(uniqueKeysWithValues: eligible.map { index in
-                        let house = world.houses[index]
-                        let credited = credits.first(where: { $0.houseID == house.id })?.amount ?? 0
-                        return (house.id, max(0, house.food - credited))
-                    })
-                    let available = eligible.reduce(0) { total, index in
-                        total + min(Balance.foodWage - total, stock[world.houses[index].id] ?? 0)
-                    }
-                    guard available >= Balance.foodWage else { break }
-                    let ranks = Set(eligible.map { stock[world.houses[$0].id] ?? 0 }).sorted(by: >)
-                    let donors = ranks.flatMap { rank -> [Int] in
-                        var tied = eligible.filter { stock[world.houses[$0].id] == rank }
-                        tied.shuffle(using: &world.rng)
-                        return tied
-                    }
-                    var left = Balance.foodWage
-                    for donor in donors where left > 0 {
-                        let id = world.houses[donor].id
-                        let amount = min(left, stock[id] ?? 0)
-                        guard consumeFood(amount, fromHouse: donor) != nil else {
-                            world.simulationError = "Cannot consume household food for a strict builder wage."
-                            return
-                        }
-                        stock[id, default: 0] -= amount
-                        left -= amount
-                    }
+                guard transferFoodWage(toHouse: home) != nil else {
+                    if world.failure != nil { return }
+                    break
                 }
-                guard addFood(Balance.foodWage, of: .bread, toHouse: home) else {
-                    world.simulationError = "Cannot add a builder food wage to house \(houseID)."
-                    return
-                }
-                var updatedCredits = world.foodWageCredits ?? []
-                if let c = updatedCredits.firstIndex(where: { $0.houseID == houseID }) {
-                    updatedCredits[c].amount += Balance.foodWage
-                } else {
-                    updatedCredits.append(.init(houseID: houseID, amount: Balance.foodWage))
-                }
-                world.foodWageCredits = updatedCredits
                 if let claim {
                     if let index = world.divineBuilderWageClaims?.firstIndex(where: {
                         $0.personID == personID && $0.workDay == claim.workDay && !$0.paid

@@ -611,7 +611,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                     currentScene.rootNode.addChildNode(child)
                 }
                 currentScene.background.contents = newScene.background.contents
-                currentScene.isPaused = newScene.isPaused
+                SceneKitPresentationSupport.setPaused(newScene.isPaused, on: currentScene)
                 currentScene.rootNode.addChildNode(weatherTraces.node)
             } else {
                 scene = newScene
@@ -619,7 +619,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                 newScene.rootNode.addChildNode(weatherTraces.node)
             }
         } else {
-            currentScene?.isPaused = snapshot.isPaused
+            SceneKitPresentationSupport.setPaused(snapshot.isPaused, on: currentScene)
             if let currentScene {
                 Palette.updateLighting(scene: currentScene, snapshot: snapshot, style: style)
             }

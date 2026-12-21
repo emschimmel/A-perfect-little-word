@@ -192,7 +192,14 @@ extension GameEngine {
             if missing.iron > 0, h.iron > 0 { return (.iron, h.iron) }
             if missing.stone > 0, h.stone > 0 { return (.stone, h.stone) }
         }
-        if h.food > reserve { return (.food, h.food - reserve) }
+        if h.food > reserve {
+            guard let stock = houseFoodInventory(at: house),
+                  let amount = stock.maximumWholeTransfer(upTo: h.food - reserve) else {
+                world.simulationError = "Invalid household food offered for sale at house \(h.id)."
+                return nil
+            }
+            if amount > 0 { return (.food, amount) }
+        }
         // TODO(design): Reserve one tool per eligible household member before
         // selling; choose the first surplus kind in catalogue order.
         for tool in World.ToolKind.allCases {
@@ -396,7 +403,7 @@ extension GameEngine {
             guard var foods = houseFoodInventory(at: h) else { return nil }
             var compositionRNG = world.foodCompositionRNG ??
                 SplitMix64(seed: world.seed ^ 0x464F_4F44_5459_5045)
-            guard let offered = foods.removeRandom(amount, using: &compositionRNG) else { return nil }
+            guard let offered = foods.transferWholeItems(amount, using: &compositionRNG) else { return nil }
             world.houses[h].food -= amount
             world.houses[h].foodInventory = foods
             world.foodCompositionRNG = compositionRNG
@@ -730,53 +737,78 @@ extension GameEngine {
            let home = route(market.position, world.main.position),
            world.minute + Int(ceil(home.minutes)) + Balance.bridgeTransitionMinutes <= Balance.dinnerMinute {
             day.queenShoppingDone = true
-            var units: [Int] = []
+            var units: [(offer: Int, food: FoodKind?)] = []
             for i in day.offers.indices where sellerPresent(day.offers[i], market: market) {
-                units.append(contentsOf: repeatElement(i, count: day.offers[i].remaining))
+                if day.offers[i].resource == .food {
+                    guard let stock = day.offers[i].foodInventory, stock.isValid,
+                          stock.total == day.offers[i].remaining,
+                          stock.amounts.allSatisfy({ $0.quantity % $0.kind.pointsPerItem == 0 }) else {
+                        world.simulationError = "Invalid market food offered to the queen."
+                        return
+                    }
+                    for amount in stock.amounts {
+                        units.append(contentsOf: repeatElement((offer: i, food: Optional(amount.kind)),
+                                                              count: amount.quantity / amount.kind.pointsPerItem))
+                    }
+                } else {
+                    units.append(contentsOf: repeatElement((offer: i, food: Optional<FoodKind>.none),
+                                                          count: day.offers[i].remaining))
+                }
             }
             units.shuffle(using: &world.rng)
             if queenPrioritizesMarketFood {
-                units = units.filter { day.offers[$0].resource == .food } + units.filter { day.offers[$0].resource != .food }
+                units = units.filter { day.offers[$0.offer].resource == .food } + units.filter { day.offers[$0.offer].resource != .food }
             }
             if maximumHousingPriority(), let missing = newHouseMaterialShortfall() {
                 // Stable partition after the seeded shuffle: residents have
                 // already bought, and the queen buys needed inputs first.
-                units = units.filter { i in
-                    (day.offers[i].resource == .wood && missing.wood > 0) ||
+                units = units.filter { unit in
+                    let i = unit.offer
+                    return (day.offers[i].resource == .wood && missing.wood > 0) ||
                     (day.offers[i].resource == .iron && missing.iron > 0) ||
                     (day.offers[i].resource == .stone && missing.stone > 0)
-                } + units.filter { i in
-                    !((day.offers[i].resource == .wood && missing.wood > 0) ||
+                } + units.filter { unit in
+                    let i = unit.offer
+                    return !((day.offers[i].resource == .wood && missing.wood > 0) ||
                       (day.offers[i].resource == .iron && missing.iron > 0) ||
                       (day.offers[i].resource == .stone && missing.stone > 0))
                 }
             }
             let previousSales = day.offers.map(\.sold)
             // D-318: every offered unit retains its independent 75% roll.
-            for i in units where world.rng.nextUnit() < Balance.queenPurchaseChance {
-                if day.offers[i].resource == .food {
-                    guard let taken = takeMarketFood(1, from: &day.offers[i]),
+            for unit in units where world.rng.nextUnit() < Balance.queenPurchaseChance {
+                let i = unit.offer
+                let quantity = unit.food?.pointsPerItem ?? 1
+                let (price, overflow) = day.offers[i].price.multipliedReportingOverflow(by: quantity)
+                guard !overflow, !day.offers[i].sold.addingReportingOverflow(quantity).overflow,
+                      !day.offers[i].proceeds.addingReportingOverflow(price).overflow,
+                      !world.queenSpent.addingReportingOverflow(price).overflow,
+                      !world.queenSpentToday.addingReportingOverflow(price).overflow else {
+                    world.simulationError = "Market purchase overflow for the queen."
+                    return
+                }
+                if let kind = unit.food {
+                    guard var stock = day.offers[i].foodInventory, stock.remove(quantity, of: kind),
                           var queenStock = (day.queenFoodInventory ?? .distributed(day.queenFood))
                             .reconciled(to: day.queenFood),
-                          queenStock.add(taken) else {
+                          !day.queenFood.addingReportingOverflow(quantity).overflow,
+                          queenStock.add(quantity, of: kind) else {
                         world.simulationError = "Cannot settle market food purchased by the queen."
                         return
                     }
+                    day.offers[i].foodInventory = stock
+                    day.offers[i].foodKind = stock.amounts.count == 1 ? stock.amounts.first?.kind : nil
                     day.queenFoodInventory = queenStock
                 }
-                day.offers[i].remaining -= 1
-                day.offers[i].sold += 1
-                day.offers[i].proceeds += day.offers[i].price
-                recordSellerEarnings(sellerID: day.offers[i].sellerID, amount: day.offers[i].price)
-                world.queenSpent += day.offers[i].price
-                world.queenSpentToday += day.offers[i].price
+                day.offers[i].remaining -= quantity
+                day.offers[i].sold += quantity
+                day.offers[i].proceeds += price
+                recordSellerEarnings(sellerID: day.offers[i].sellerID, amount: price)
+                world.queenSpent += price
+                world.queenSpentToday += price
                 switch day.offers[i].resource {
                 case .food:
-                    guard !day.queenFood.addingReportingOverflow(1).overflow else {
-                        world.simulationError = "Queen food stock overflow after a market purchase."
-                        return
-                    }
-                    day.queenFood += 1
+                    day.queenFood += quantity
                 case .wood: day.queenWood += 1
                 case .iron: day.queenIron += 1
                 case .stone: day.queenStone += 1
@@ -1403,7 +1435,13 @@ extension GameEngine {
         }
         while world.houses[h].food + incomingHouseholdFood() < need * Balance.marketFoodReserveDays {
             let available = day.offers.indices.filter {
-                day.offers[$0].houseID != world.houses[h].id && day.offers[$0].resource == .food && day.offers[$0].remaining > 0 && day.offers[$0].price <= availableMoney() && sellerPresent(day.offers[$0], market: market)
+                let offer = day.offers[$0]
+                return offer.houseID != world.houses[h].id && offer.resource == .food &&
+                    offer.remaining > 0 && offer.price > 0 &&
+                    (offer.foodInventory?.amounts.contains {
+                        $0.quantity >= $0.kind.pointsPerItem &&
+                            $0.kind.pointsPerItem <= availableMoney() / offer.price
+                    } ?? false) && sellerPresent(offer, market: market)
             }
             guard let price = available.map({ day.offers[$0].price }).min() else { break }
             let tied = available.filter { day.offers[$0].price == price }
@@ -1415,17 +1453,32 @@ extension GameEngine {
                 if roll < weight { selected = index; break }; roll -= weight
             }
             var selectedOffer = day.offers[selected]
-            guard let purchasedFood = takeMarketFood(1, from: &selectedOffer),
+            guard var stock = selectedOffer.foodInventory else {
+                world.simulationError = "Cannot read household market food for resident \(world.people[i].id)."
+                return
+            }
+            var foodRNG = world.foodCompositionRNG ?? SplitMix64(seed: world.seed ^ 0x464F_4F44_5459_5045)
+            guard let purchasedFood = stock.takeRandomWholeItem(maximumPoints: availableMoney() / price, using: &foodRNG) else {
+                world.simulationError = "Cannot settle household market food for resident \(world.people[i].id)."
+                return
+            }
+            let points = purchasedFood.total
+            let totalPrice = price * points
+            guard !selectedOffer.sold.addingReportingOverflow(points).overflow,
+                  !selectedOffer.proceeds.addingReportingOverflow(totalPrice).overflow,
                   addCarriedFood(purchasedFood, to: i) else {
                 world.simulationError = "Cannot settle household market food for resident \(world.people[i].id)."
                 return
             }
-            charge(price)
+            selectedOffer.foodInventory = stock
+            selectedOffer.foodKind = stock.amounts.count == 1 ? stock.amounts.first?.kind : nil
+            world.foodCompositionRNG = foodRNG
+            charge(totalPrice)
             day.offers[selected] = selectedOffer
-            day.offers[selected].remaining -= 1
-            day.offers[selected].sold += 1
-            day.offers[selected].proceeds += price
-            recordSellerEarnings(sellerID: day.offers[selected].sellerID, amount: price)
+            day.offers[selected].remaining -= points
+            day.offers[selected].sold += points
+            day.offers[selected].proceeds += totalPrice
+            recordSellerEarnings(sellerID: day.offers[selected].sellerID, amount: totalPrice)
             departIfSoldOut(selected)
         }
         if let tool = householdToolDemand(for: world.people[i]),

@@ -57,8 +57,9 @@ struct WalkHouseStorageView: View {
             return nil
         }()
         let foodKinds = FoodKind.allCases.filter { kind in
-            foodInventory.quantity(of: kind) > 0 ||
-                backpack.contains(where: { $0.kind == .food && $0.foodKind == kind })
+            (!session.isCoop || kind == .chickenLegs) &&
+                (foodInventory.quantity(of: kind) > 0 ||
+                    backpack.contains(where: { matchesFood($0, kind: kind) }))
         }
         ZStack {
             Color.black.opacity(0.35).ignoresSafeArea()
@@ -92,7 +93,7 @@ struct WalkHouseStorageView: View {
                                         .frame(maxWidth: .infinity, alignment: .leading).padding(6)
                                 }
                                 ForEach(foodKinds, id: \.self) { kind in
-                                    let count = backpack.filter { $0.kind == .food && $0.foodKind == kind }.count
+                                    let count = backpack.filter { matchesFood($0, kind: kind) }.count
                                     Button {
                                         selectedFood = kind
                                         quantity = "1"
@@ -148,7 +149,7 @@ struct WalkHouseStorageView: View {
                     if session.isFood,
                        let foodKind = selectedFood.flatMap({ foodKinds.contains($0) ? $0 : nil }) ?? foodKinds.first {
                         let atHome = foodInventory.quantity(of: foodKind) / foodItemPoints(foodKind)
-                        let carried = backpack.filter { $0.kind == .food && $0.foodKind == foodKind }.count
+                        let carried = backpack.filter { matchesFood($0, kind: foodKind) }.count
                         let maximum = max(atHome, carried)
                         Text("\(WalkCommerceText.foodIcon(foodKind)) \(WalkCommerceText.food(foodKind, language: preferences.language))")
                             .font(.headline)
@@ -222,6 +223,11 @@ struct WalkHouseStorageView: View {
         case .eggs, .apple, .pear: return 5
         default: return 1
         }
+    }
+
+    private func matchesFood(_ item: VisitorItem, kind: FoodKind) -> Bool {
+        guard item.kind == .food else { return false }
+        return (item.foodKind ?? (session.isCoop ? .chickenLegs : .bread)) == kind
     }
 
     private func handleTransfer(_ result: Result<Void, WalkCommerceFailure>) {

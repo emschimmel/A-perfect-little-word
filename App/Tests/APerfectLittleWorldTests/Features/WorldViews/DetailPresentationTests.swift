@@ -4,6 +4,29 @@ import GameCore
 @testable import APerfectLittleWorld
 
 struct DetailPresentationTests {
+    @MainActor @Test func birthAdultCountsUseTextArgumentsInEveryLanguage() throws {
+        let suite = "detail-birth-adults-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let preferences = Preferences(defaults: defaults)
+        let languages = Preferences.Language.allCases
+        #expect(!languages.isEmpty)
+        for language in languages {
+            preferences.language = language
+            for count in [0, 1, 2] {
+                for hasAdultMale in [false, true] {
+                    let result = DetailPresentation.birthAdults(count, hasAdultMale: hasAdultMale,
+                                                                preferences: preferences)
+                    #expect(result.contains(String(count)))
+                    #expect(result.contains(DetailPresentation.yesNo(hasAdultMale, preferences: preferences)))
+                }
+            }
+        }
+        preferences.language = .nl
+        #expect(DetailPresentation.birthAdults(1, hasAdultMale: true, preferences: preferences) ==
+                "Volwassen vrouwen: 1; volwassen man: Ja")
+    }
+
     @Test func namesFollowAssignedOrderAndKeepUnknownIDs() {
         let snapshot = MockWorldSnapshot.make()
         #expect(DetailPresentation.workerNames([4, 1, 999], in: snapshot) == ["Lina", "Tom", "#999"])

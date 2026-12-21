@@ -18,6 +18,11 @@ public struct VisitorItem: Codable, Equatable, Sendable, Identifiable {
     }
 }
 
+public enum VisitorGiftRequest: Hashable, Sendable {
+    case item(VisitorItemKind)
+    case food(FoodKind)
+}
+
 extension World.House {
     /// Unknown legacy goods cannot establish that a specific product is absent.
     var missingVisitorItemKinds: [VisitorItemKind] {
@@ -68,6 +73,30 @@ public enum VisitorCommerceError: Error, Equatable, Sendable {
 extension GameEngine {
     /// Nil means this saved world predates inventory tracking, not an empty backpack.
     public var visitorInventory: [VisitorItem]? { world.visitorInventory }
+
+    /// D-708: request only goods the visitor carries and the household lacks.
+    public func visitorGiftRequests(residentID: ID) -> Result<[VisitorGiftRequest], VisitorCommerceError> {
+        guard !world.gameOver else { return .failure(.gameOver) }
+        guard world.failure == nil else { return .failure(.simulationFailed) }
+        guard let inventory = world.visitorInventory else { return .failure(.inventoryUnavailable) }
+        guard let resident = world.people.first(where: { $0.id == residentID }) else {
+            return .failure(.residentNotFound)
+        }
+        guard !resident.isDead else { return .failure(.residentDead) }
+        guard let h = world.houses.firstIndex(where: { $0.id == resident.homeID }) else {
+            return .failure(.householdNotFound)
+        }
+        guard let food = houseFoodInventory(at: h) else { return .failure(.invalidOffer) }
+        let carried = Set(inventory.map(\.kind))
+        var requests = world.houses[h].missingVisitorItemKinds
+            .filter { $0 != .food && carried.contains($0) }
+            .map { VisitorGiftRequest.item($0) }
+        let carriedFood = Set(inventory.filter { $0.kind == .food }.map { $0.foodKind ?? .bread })
+        requests.append(contentsOf: FoodKind.allCases.filter {
+            carriedFood.contains($0) && food.quantity(of: $0) == 0
+        }.map { .food($0) })
+        return .success(requests)
+    }
 
     /// Explicit opt-in for a pre-feature world known not to have a visitor backpack.
     @discardableResult

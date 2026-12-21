@@ -199,18 +199,6 @@ struct WorkplaceInteriorBuilder {
                 for (index, x): (Int, Float) in [-3.0, 0.0, 3.0].enumerated() {
                     let animal = FarmVisuals.animal(farmType, scale: 0.9)
                     animal.name = "farmAnimal:\(farmType.rawValue):\(index)"
-                    if snapshot.scavengerHunt?.quests.contains(where: {
-                        $0.targetID == id && !$0.isCompleted &&
-                            $0.targetKey == "farmAnimal:\(farmType.rawValue):\(index)"
-                    }) == true {
-                        let label = SCNText(string: "\(index + 1)", extrusionDepth: 0.01)
-                        label.font = NSFont.boldSystemFont(ofSize: 0.35)
-                        label.firstMaterial?.diffuse.contents = NSColor.white
-                        let marker = SCNNode(geometry: label)
-                        marker.position = SCNVector3(0, 1.6, 0)
-                        marker.constraints = [SCNBillboardConstraint()]
-                        animal.addChildNode(marker)
-                    }
                     animal.position = SCNVector3(x, 0, barn ? -2.7 : -0.5 + Float(index % 2))
                     root.addChildNode(animal)
                 }
@@ -309,7 +297,7 @@ struct WorkplaceInteriorBuilder {
         let camera = SCNCamera(); camera.usesOrthographicProjection = true; camera.orthographicScale = 7; camera.zFar = 100
         let node = SCNNode(); node.name = "mapCamera"; node.camera = camera
         node.position = SCNVector3(10, 11, 16); node.look(at: SCNVector3(0, 0.6, 0)); root.addChildNode(node)
-        scene.isPaused = snapshot.isPaused
+        SceneKitPresentationSupport.setPaused(snapshot.isPaused, on: scene)
         Palette.apply(style: style, weather: outside ? snapshot.season.weather : .sunny, to: scene)
         return scene
     }

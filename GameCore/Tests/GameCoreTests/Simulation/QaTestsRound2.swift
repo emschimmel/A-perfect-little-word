@@ -5,12 +5,6 @@ import Testing
 @Suite struct QaTestsRound2 {
     private let seeds: [UInt64] = [1, 12, 42, 1337]
 
-    private func sortedJSON<T: Encodable>(_ value: T) throws -> Data {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        return try encoder.encode(value)
-    }
-
     private func assertInvariants(_ engine: GameEngine, seed: UInt64) {
         let world = engine.world
         let snapshot = engine.snapshot
@@ -45,9 +39,7 @@ import Testing
         #expect(engine.setGeneralRisk(6))
         #expect(engine.setHouseholdRisk(houseID: ids[0], 5))
         #expect(engine.setHouseholdRisk(houseID: ids[1], 2))
-        let encodedWorld = try sortedJSON(engine.world)
-        let restoredWorld = try JSONDecoder().decode(World.self, from: encodedWorld)
-        let restored = GameEngine(world: restoredWorld)
+        let restored = GameEngine(world: try roundTrippedWorld(engine.world))
         #expect(try sortedJSON(engine.snapshot) == sortedJSON(restored.snapshot))
         #expect(restored.snapshot.schemaVersion == 54)
         #expect(restored.snapshot.generalRiskLevel == 6)
@@ -112,7 +104,7 @@ import Testing
         #expect(event.facts.contains { $0.key == "delayMinutes" && $0.number == Balance.slipTravelDelayMinutes })
         #expect(event.facts.contains { $0.key == "x" && $0.number == home.position.x })
         #expect(event.facts.contains { $0.key == "y" && $0.number == home.position.y })
-        let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: sortedJSON(engine.world)))
+        let restored = GameEngine(world: try roundTrippedWorld(engine.world))
         engine.advance(minutes: Balance.slipTravelDelayMinutes + 1)
         restored.advance(minutes: Balance.slipTravelDelayMinutes + 1)
         #expect(try sortedJSON(engine.snapshot) == sortedJSON(restored.snapshot))
@@ -127,7 +119,7 @@ import Testing
             for completedDay in 1...100 {
                 original.advance(minutes: Balance.minutesPerDay)
                 if completedDay == 30 {
-                    restored = GameEngine(world: try JSONDecoder().decode(World.self, from: sortedJSON(original.world)))
+                    restored = GameEngine(world: try roundTrippedWorld(original.world))
                     #expect(try sortedJSON(original.snapshot) == sortedJSON(try #require(restored).snapshot), "round-trip snapshot mismatch; seed=\(seed), day=30")
                     #expect(try original.world.rng == #require(restored).world.rng)
                 } else if completedDay > 30 {

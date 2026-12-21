@@ -81,6 +81,40 @@ import Foundation
         for backup in backups.dropFirst(2) { #expect(FileManager.default.fileExists(atPath: backup.path)) }
     }
 
+    @Test func extractedHelpersKeepMetadataAndBackupConventionsConsistent() throws {
+        let dir = tmp(); defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try GameStore(folder: dir)
+        try store.save(sample, summary: summary)
+        try store.append(event: StoredEvent(day: 1, minuteOfDay: 30, type: "test", severity: "info", text: "probe"))
+
+        // Save and event metadata use the same parseable timestamp format.
+        let savedAt = try #require(SQLiteRow.string(try store.db.scalar("SELECT saved_at FROM game WHERE id = 1")))
+        let eventAt = try #require(SQLiteRow.string(try store.db.scalar("SELECT created_at FROM events ORDER BY id DESC LIMIT 1")))
+        for stamp in [savedAt, eventAt] {
+            #expect(stamp.contains("T") && stamp.hasSuffix("Z"))
+            #expect(SaveTimestamp.date(from: stamp) != nil)
+        }
+
+        // Backup names are classified with the same prefixes used to create them.
+        let now = Date(timeIntervalSince1970: 1_000.123456)
+        let names = [GameStorePaths.BackupKind.completedDay, .gameOver, .migration].map {
+            GameStorePaths.backupFileName(prefix: GameStorePaths.backupPrefix(for: $0), now: now)
+        }
+        #expect(GameStorePaths.isCompletedDayBackup(names[0]))
+        #expect(!GameStorePaths.isCompletedDayBackup(names[1]))
+        #expect(GameStorePaths.isGameOverBackup(names[1]))
+        #expect(GameStorePaths.isRecoveryBackupCandidate(names[2]))
+
+        // Typed accessors reject type mismatches rather than returning a coerced value.
+        let row: [SQLValue] = [.int(7), .text("seven"), .blob(Data([7])), .real(7)]
+        #expect(row.int64(at: 0) == 7)
+        #expect(row.string(at: 1) == "seven")
+        #expect(row.data(at: 2) == Data([7]))
+        #expect(row.double(at: 3) == 7)
+        #expect(row.int64(at: 1) == nil)
+        #expect(SQLiteRow.int64(nil) == nil)
+    }
+
     @Test func rejectedCompletedDayBackupDoesNotDisplaceValidCopies() throws {
         let dir = tmp(); defer { try? FileManager.default.removeItem(at: dir) }
         let store = try GameStore(folder: dir)

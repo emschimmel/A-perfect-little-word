@@ -241,8 +241,7 @@ extension GameEngine {
     ) -> Result<ResidentCraftInstructionPlan, ResidentGatheringInstructionError> {
         if stageOrderInterruption(residentID: residentID) != nil {
             // Dry run on a disposable engine; the real world is untouched.
-            let dry = GameEngine(world: world)
-            dry.world = world
+            let dry = residentInstructionPreviewCopy()
             let result = dry.executeCraftOrder(residentID: residentID, kind: kind)
             guard dry.world.failure == nil else { return .failure(.simulationFailed) }
             return result

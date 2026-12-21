@@ -756,7 +756,8 @@ struct CastleInteriorBuilder {
         let camera = SCNCamera(); camera.usesOrthographicProjection = true; camera.orthographicScale = room == .balcony ? 8.5 : 7; camera.zFar = 100
         let cameraNode = SCNNode(); cameraNode.name = "mapCamera"; cameraNode.camera = camera
         cameraNode.position = SCNVector3(10, 11, 16); cameraNode.look(at: SCNVector3(0, 0.6, room == .balcony ? 1.4 : 0))
-        root.addChildNode(cameraNode); scene.isPaused = snapshot.isPaused
+        root.addChildNode(cameraNode)
+        SceneKitPresentationSupport.setPaused(snapshot.isPaused, on: scene)
         Palette.apply(style: style, weather: .sunny, to: scene)
         return scene
     }

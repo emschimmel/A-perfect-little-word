@@ -645,7 +645,7 @@ final class WalkBuildingSceneView: SCNView {
                 if inputEnabled { window?.makeFirstResponder(self) }
             }
         }
-        scene?.isPaused = snapshot.isPaused || (isSchool && snapshot.isGameOver)
+        SceneKitPresentationSupport.setPaused(snapshot.isPaused || (isSchool && snapshot.isGameOver), on: scene)
         let type = snapshot.buildings.first(where: { $0.id == buildingID })?.type
         if let root = scene?.rootNode {
             let builder = WorkplaceInteriorBuilder(snapshot: snapshot, id: buildingID, barn: barn, style: style)
@@ -1550,7 +1550,6 @@ final class WalkBuildingSceneView: SCNView {
     func cleanupTransientInput() {
         inputEnabled = false
         livestockInteraction.stop()
-        storageDoors.stop()
         heldKeys.stop()
         lookDrag.cancel()
         jumpAnimator.update(version: 0, inputEnabled: false, canJump: false) {}

@@ -94,6 +94,67 @@ extension GameEngine {
             }
             world.marketDays = marketDays
         }
+        func migrateItems(_ items: [VisitorItem]) -> [VisitorItem]? {
+            var replacement: [Int: VisitorItem] = [:]
+            var removed: Set<Int> = []
+            for kind in [FoodKind.eggs, .apple, .pear] {
+                let indices = items.indices.filter {
+                    items[$0].kind == .food && items[$0].foodKind == kind &&
+                        (items[$0].foodPoints ?? 1) == 1
+                }
+                for (offset, index) in indices.enumerated() {
+                    let groupStart = (offset / kind.pointsPerItem) * kind.pointsPerItem
+                    if groupStart + kind.pointsPerItem <= indices.count {
+                        if offset == groupStart {
+                            replacement[index] = VisitorItem(id: items[index].id, kind: .food,
+                                                             foodKind: kind, foodPoints: kind.pointsPerItem)
+                        } else {
+                            removed.insert(index)
+                        }
+                    } else {
+                        replacement[index] = VisitorItem(id: items[index].id, kind: .food,
+                                                         foodKind: .bread, foodPoints: items[index].foodPoints)
+                    }
+                }
+            }
+            guard items.allSatisfy({ item in
+                guard item.kind == .food, let kind = item.foodKind, kind.pointsPerItem > 1 else { return true }
+                return (item.foodPoints ?? 1) == 1 || item.foodPoints == kind.pointsPerItem
+            }) else { return nil }
+            return items.indices.compactMap { removed.contains($0) ? nil : (replacement[$0] ?? items[$0]) }
+        }
+        if let inventory = world.visitorInventory {
+            guard let migrated = migrateItems(inventory) else {
+                world.simulationError = "Invalid saved visitor food item."
+                return
+            }
+            world.visitorInventory = migrated
+        }
+        for index in world.people.indices {
+            guard let gifts = world.people[index].carriedVisitorGifts else { continue }
+            guard let migrated = migrateItems(gifts) else {
+                world.simulationError = "Invalid saved visitor gift for resident \(world.people[index].id)."
+                return
+            }
+            world.people[index].carriedVisitorGifts = migrated
+        }
+        if let rewards = world.scavengerHuntPendingRewards {
+            var migrated: [ScavengerHuntPendingReward] = []
+            for reward in rewards {
+                guard reward.items.count == reward.quantity,
+                      let items = migrateItems(reward.items) else {
+                    world.simulationError = "Invalid saved scavenger reward food item."
+                    return
+                }
+                migrated.append(.init(questID: reward.questID, kind: reward.kind,
+                                      quantity: items.count, items: items))
+                if items.count != reward.quantity,
+                   let index = world.scavengerHuntState?.quests.firstIndex(where: { $0.id == reward.questID }) {
+                    world.scavengerHuntState?.quests[index].rewardQuantity = items.count
+                }
+            }
+            world.scavengerHuntPendingRewards = migrated
+        }
         world.foodWholeItemMigrationVersion = 1
     }
 
@@ -116,9 +177,8 @@ extension GameEngine {
         } else {
             candidate = .distributed(total, offset: offset)
         }
-        let migrated = world.foodWholeItemMigrationVersion == nil
-            ? candidate?.normalizingLegacyEggs() : candidate
-        guard let normalized = migrated else {
+        // Normalize older saves even when their earlier egg migration ran.
+        guard let normalized = candidate?.normalizingLegacyWholeItems() else {
             world.simulationError = "Invalid food inventory in \(location)."
             return nil
         }
@@ -220,8 +280,20 @@ extension GameEngine {
               world.houses[index].food >= amount,
               var stock = houseFoodInventory(at: index) else { return nil }
         var rng = world.foodCompositionRNG ?? SplitMix64(seed: world.seed ^ Self.foodCompositionSeed)
-        guard let consumed = stock.removeRandom(amount, using: &rng) else { return nil }
-        world.houses[index].food -= amount
+        guard let consumed = stock.consumeWholeItems(amount, using: &rng) else { return nil }
+        world.houses[index].food -= consumed.total
+        world.houses[index].foodInventory = stock
+        world.foodCompositionRNG = rng
+        return consumed
+    }
+
+    func consumeExactFood(_ amount: Int, fromHouse index: Int) -> FoodInventory? {
+        guard amount >= 0, world.houses.indices.contains(index),
+              world.houses[index].food >= amount,
+              var stock = houseFoodInventory(at: index) else { return nil }
+        var rng = world.foodCompositionRNG ?? SplitMix64(seed: world.seed ^ Self.foodCompositionSeed)
+        guard let consumed = stock.transferWholeItems(amount, using: &rng) else { return nil }
+        world.houses[index].food -= consumed.total
         world.houses[index].foodInventory = stock
         world.foodCompositionRNG = rng
         return consumed
@@ -241,8 +313,8 @@ extension GameEngine {
         guard amount >= 0, world.queenFood >= amount,
               var stock = inventory(world.queenFoodInventory, total: world.queenFood) else { return nil }
         var rng = world.foodCompositionRNG ?? SplitMix64(seed: world.seed ^ Self.foodCompositionSeed)
-        guard let consumed = stock.removeRandom(amount, using: &rng) else { return nil }
-        world.queenFood -= amount
+        guard let consumed = stock.consumeWholeItems(amount, using: &rng) else { return nil }
+        world.queenFood -= consumed.total
         world.queenFoodInventory = stock
         world.foodCompositionRNG = rng
         return consumed
@@ -328,15 +400,4 @@ extension GameEngine {
         return true
     }
 
-    func takeMarketFood(_ amount: Int, from offer: inout World.MarketOffer) -> FoodInventory? {
-        guard amount > 0, offer.resource == .food, offer.remaining >= amount,
-              var stock = offer.foodInventory?.reconciled(to: offer.remaining) else { return nil }
-        var rng = world.foodCompositionRNG ??
-            SplitMix64(seed: world.seed ^ Self.foodCompositionSeed)
-        guard let taken = stock.removeRandom(amount, using: &rng) else { return nil }
-        offer.foodInventory = stock
-        offer.foodKind = stock.amounts.count == 1 ? stock.amounts.first?.kind : nil
-        world.foodCompositionRNG = rng
-        return taken
-    }
 }

@@ -47,6 +47,10 @@ Status: `Decided` (D-51, D-388), related D-04/D-33
   base prices. The buyer pays the resulting price to the seller.
 - Food, raw wood, raw iron and raw stone each have a base price of 10 coins
   per unit (D-317).
+- Food prices are per food point. Eggs, apples and pears are reserved and sold
+  as whole five-point items; an offer never takes more than the household's
+  saleable surplus. The queen's independent purchase roll applies once per
+  offered item (D-318/D-698/D-712).
 - Neither buyer nor seller pays a separate market fee; the buyer pays the sale
   price to the seller (D-235).
 - The seller's household receives sale proceeds, with housing-tax debt repaid

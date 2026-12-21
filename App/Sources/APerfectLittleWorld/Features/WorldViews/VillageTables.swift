@@ -549,7 +549,7 @@ struct VillageTables: View {
                     }
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         Text("🛖").accessibilityHidden(true)
-                        Text("\(preferences.text("Op voorraad")): \(FarmPresentation.stock(farm.farmStock, foodInventory: farm.farmFoodInventory, preferences: preferences))")
+                        Text("\(preferences.text("Op voorraad")): \(FarmPresentation.stock(farm.farmStock, preferences: preferences))")
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -762,7 +762,9 @@ struct VillageTables: View {
                 Text(preferences.text("Huidige waarden"))
                     .fontWeight(.semibold)
                 Text(AppLocalization.format("ui.birth.space", language: preferences.language, house.residentIDs.count, house.capacity, consideration.freeSlots))
-                Text(AppLocalization.format("ui.birth.adults", language: preferences.language, consideration.adultWomen, DetailPresentation.yesNo(consideration.hasAdultMale, preferences: preferences)))
+                Text(DetailPresentation.birthAdults(consideration.adultWomen,
+                                                   hasAdultMale: consideration.hasAdultMale,
+                                                   preferences: preferences))
                 Text(AppLocalization.format("ui.birth.childrenInHouse", language: preferences.language, consideration.children))
                 Text(AppLocalization.format("ui.birth.food", language: preferences.language, consideration.foodAvailable, consideration.foodRequired))
                     .help(preferences.text("Benodigd voedsel is de risicogecorrigeerde dagvoorraad voor alle bewoners en een mogelijk kind."))

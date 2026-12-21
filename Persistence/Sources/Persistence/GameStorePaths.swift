@@ -1,12 +1,26 @@
 import Foundation
 
 enum GameStorePaths {
+    enum BackupKind {
+        case completedDay, gameOver, migration
+    }
+
     static let databaseFileName = "game.sqlite"
     static let backupsDirectoryName = "backups"
-    static let completedDayBackupPrefix = "game-"
-    static let gameOverBackupPrefix = "game-over-"
-    static let migrationBackupPrefix = "migration-"
     static let backupExtension = ".sqlite"
+
+    /// Prefix without the separating dash, as passed to `backupFileName(prefix:now:)`.
+    static func backupPrefix(for kind: BackupKind) -> String {
+        switch kind {
+        case .completedDay: return "game"
+        case .gameOver: return "game-over"
+        case .migration: return "migration"
+        }
+    }
+
+    static let completedDayBackupPrefix = backupPrefix(for: .completedDay) + "-"
+    static let gameOverBackupPrefix = backupPrefix(for: .gameOver) + "-"
+    static let migrationBackupPrefix = backupPrefix(for: .migration) + "-"
 
     static func databaseURL(in folder: URL) -> URL {
         folder.appendingPathComponent(databaseFileName)

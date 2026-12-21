@@ -480,7 +480,7 @@ struct BuildingInteriorBuilder {
                 }
             }
             camera(root)
-            scene.isPaused = snapshot.isPaused || (isSchool && snapshot.isGameOver)
+            SceneKitPresentationSupport.setPaused(snapshot.isPaused || (isSchool && snapshot.isGameOver), on: scene)
             Palette.apply(style: style, weather: snapshot.season.weather, to: scene)
             return scene
         }
@@ -525,7 +525,7 @@ struct BuildingInteriorBuilder {
             Self.addVisitingQueen(to: root)
         }
         camera(root)
-        scene.isPaused = snapshot.isPaused
+        SceneKitPresentationSupport.setPaused(snapshot.isPaused, on: scene)
         Palette.apply(style: style, weather: .sunny, to: scene)
         return scene
     }

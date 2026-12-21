@@ -10,7 +10,13 @@ older snapshots and non-trees. `FoodKind.apple` and `.pear` represent whole
 five-point fruit. `VisitorItem.foodPoints` records the point value of newly
 created food items; an absent value preserves one point for old saved items.
 Fruit-tree RNG and carried fruit are saved independently of gameplay RNG.
-Complete whole-item integration in all food flows remains open.
+On loading food inventories, incomplete egg, apple and pear points become
+bread without changing the total (D-697/D-713). Legacy one-point visitor items
+are grouped in fives by kind, retaining the first ID, and remaining points
+become bread; carried gifts and pending rewards follow the same rule.
+Meals, market sales, gifts and food wages now preserve whole items. This
+changes no snapshot fields or contract version; interactive acceptance of the
+food presentation remains open.
 
 **v53 change (D-298/D-705):** New visitor wood crafts above woodworking level
 20 reserve one nail as well as wood. `VisitorCraftingQuote.requiredNails` exposes

@@ -15,8 +15,7 @@ extension GameEngine {
             case .food:
                 let kind = gift.foodKind ?? .bread
                 let points = gift.foodPoints ?? 1
-                guard points == 1 || (points == kind.pointsPerItem && points > 1),
-                      (kind != .apple && kind != .pear) || points == Balance.fruitFoodPoints else { return nil }
+                guard points == kind.pointsPerItem else { return nil }
                 guard var foods = (house.foodInventory ?? .distributed(house.food))
                         .reconciled(to: house.food),
                       foods.add(points, of: kind), house.food >= 0 else { return nil }

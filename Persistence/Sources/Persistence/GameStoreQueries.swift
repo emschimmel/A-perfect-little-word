@@ -139,11 +139,11 @@ extension GameStore {
             guard let candidateDB = try? SQLiteDatabase(path: candidate.path, readOnly: true, immutable: true) else { continue }
             let checkRows = (try? candidateDB.query("PRAGMA integrity_check")) ?? []
             let versionRows = (try? candidateDB.query("SELECT version FROM schema_version")) ?? []
-            guard checkRows.first?.first == .text("ok") else { continue }
-            guard let versionValue = versionRows.first?.first, case .int(let version) = versionValue,
+            guard SQLiteRow.string(checkRows.first?.first) == "ok" else { continue }
+            guard let version = SQLiteRow.int64(versionRows.first?.first),
                   version <= Int64(schemaVersion) else { continue }
             let savedState = (try? candidateDB.query("SELECT day FROM game WHERE id = 1")) ?? []
-            guard savedState.first?.first != nil else { continue }
+            guard savedState.first?.value(at: 0) != nil else { continue }
             selected = candidate
             break
         }

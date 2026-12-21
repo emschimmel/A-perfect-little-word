@@ -3,18 +3,8 @@ import Testing
 @testable import GameCore
 
 @Suite struct VisitorOrderTests {
-    private func interruptedWorld(kind: World.WorkKind) throws -> World {
-        var world = World(seed: 42)
-        world.minute = 600
-        let home = try #require(world.houses.first { $0.id == world.people[0].homeID })
-        let start = GridPoint(x: home.position.x + 1, y: home.position.y)
-        world.people[0].position = start
-        world.people[0].job = .init(kind: kind, buildingID: nil, skill: 10)
-        return world
-    }
-
     @Test func gatheringReturnSurvivesSaveAndDeliversOnlyOnArrival() throws {
-        var world = try interruptedWorld(kind: .wood)
+        var world = try interruptedHomeWorld(kind: .wood)
         let houseID = try #require(world.people[0].homeID)
         let before = try #require(world.houses.first { $0.id == houseID }?.wood)
         world.people[0].carriedResource = .wood
@@ -33,8 +23,7 @@ import Testing
         let view = try #require(engine.snapshot.workers.first { $0.id == id })
         #expect(view.destination == engine.world.houses.first { $0.id == houseID }?.position)
         #expect(!view.route.isEmpty)
-        let data = try JSONEncoder().encode(engine.world)
-        let replay = GameEngine(world: try JSONDecoder().decode(World.self, from: data))
+        let replay = GameEngine(world: try roundTrippedWorld(engine.world))
         engine.advance(minutes: 5)
         replay.advance(minutes: 5)
         #expect(engine.world.houses.first { $0.id == houseID }?.wood == before + 10)
@@ -42,11 +31,11 @@ import Testing
         #expect(engine.world.people[0].position == nil)
         #expect(engine.world.people[0].journey == nil)
         #expect(engine.world.people[0].visitorReturningHome == nil)
-        #expect(try JSONEncoder.sorted.encode(engine.world) == JSONEncoder.sorted.encode(replay.world))
+        #expect(try encodedWorld(engine.world) == encodedWorld(replay.world))
     }
 
     @Test func marketInterruptReleasesGoodsButKeepsProceedsUntilHome() throws {
-        var world = try interruptedWorld(kind: .market)
+        var world = try interruptedHomeWorld(kind: .market)
         let house = try #require(world.houses.first { $0.id == world.people[0].homeID })
         let market = try #require(world.buildings.first { $0.type == .market })
         world.people[0].position = market.position
@@ -56,10 +45,10 @@ import Testing
                   remaining: 3, sold: 2, proceeds: 20, price: 10, stall: 0)
         ], queenArrival: nil, queenReturn: nil)]
         let engine = GameEngine(world: world)
-        let before = try JSONEncoder.sorted.encode(engine.world)
+        let before = try encodedWorld(engine.world)
         let preview = try engine.visitorSendResidentHomePreview(residentID: world.people[0].id).get()
         #expect(preview.releasedMarketOffers == 1)
-        #expect(try JSONEncoder.sorted.encode(engine.world) == before)
+        #expect(try encodedWorld(engine.world) == before)
         guard case .success = engine.visitorSendResidentHome(residentID: world.people[0].id) else {
             Issue.record("Expected a supported market interruption")
             return
@@ -68,18 +57,18 @@ import Testing
         #expect(engine.world.people[0].carriedMarketProperty?.proceeds == 20)
         #expect(engine.world.allMarketOffers.isEmpty)
         #expect(engine.world.houses.first { $0.id == house.id }?.budget == house.budget)
-        let replay = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder.sorted.encode(engine.world)))
+        let replay = GameEngine(world: try roundTrippedWorld(engine.world))
         let trip = try #require(engine.route(market.position, house.position))
         engine.advance(minutes: Int(ceil(trip.minutes)) + 1)
         replay.advance(minutes: Int(ceil(trip.minutes)) + 1)
         #expect(engine.world.houses.first { $0.id == house.id }?.wood == house.wood + 3)
         #expect(engine.world.houses.first { $0.id == house.id }?.budget == house.budget + 20)
         #expect(engine.world.people[0].carriedMarketProperty == nil)
-        #expect(try JSONEncoder.sorted.encode(engine.world) == JSONEncoder.sorted.encode(replay.world))
+        #expect(try encodedWorld(engine.world) == encodedWorld(replay.world))
     }
 
     @Test func farmInterruptionLeavesAccumulatedFoodAtFarm() throws {
-        var world = try interruptedWorld(kind: .farm)
+        var world = try interruptedHomeWorld(kind: .farm)
         let location = try #require(world.people[0].position)
         world.buildings.append(.init(id: world.nextID, name: "Farm", type: .farmPlants,
                                      position: location, farmStock: 7))
@@ -96,7 +85,7 @@ import Testing
     }
 
     @Test func midEdgeTurnPreservesDistanceAlreadyTravelled() throws {
-        var world = try interruptedWorld(kind: .wood)
+        var world = try interruptedHomeWorld(kind: .wood)
         let start = try #require(world.people[0].position)
         let next = GridPoint(x: start.x + 1, y: start.y)
         world.people[0].journey = .init(purpose: .target, points: [start, next], remainingOnEdge: 0.75)
@@ -112,30 +101,30 @@ import Testing
     }
 
     @Test func unsupportedAndInvalidOrdersAreAtomic() throws {
-        let world = try interruptedWorld(kind: .craftWood)
+        let world = try interruptedHomeWorld(kind: .craftWood)
         let engine = GameEngine(world: world)
-        let before = try JSONEncoder.sorted.encode(engine.world)
+        let before = try encodedWorld(engine.world)
         if case .failure(let error) = engine.visitorSendResidentHome(residentID: -1) {
             #expect(error == .residentNotFound)
         } else { Issue.record("Expected an unknown resident error") }
         if case .failure(let error) = engine.visitorSendResidentHome(residentID: world.people[0].id) {
             #expect(error == .invalidCraftReservation)
         } else { Issue.record("Expected an invalid craft reservation error") }
-        #expect(try JSONEncoder.sorted.encode(engine.world) == before)
+        #expect(try encodedWorld(engine.world) == before)
     }
 
     @Test(arguments: [World.WorkKind.craftWood, .craftIron, .craftStone])
     func unfinishedCraftRefundsBeforeHomeJourneyAndSurvivesRestore(kind: World.WorkKind) throws {
-        var world = try interruptedWorld(kind: kind)
+        var world = try interruptedHomeWorld(kind: kind)
         let houseIndex = try #require(world.houses.firstIndex { $0.id == world.people[0].homeID })
         let beforeHouse = world.houses[houseIndex]
         world.people[0].job?.reservedCraftInput = Balance.craftingInputPerWorker
         world.people[0].job?.reservedNails = kind == .craftWood ? 3 : 0
         let engine = GameEngine(world: world)
         let id = world.people[0].id
-        let before = try JSONEncoder.sorted.encode(engine.world)
+        let before = try encodedWorld(engine.world)
         let preview = try engine.visitorSendResidentHomePreview(residentID: id).get()
-        #expect(try JSONEncoder.sorted.encode(engine.world) == before)
+        #expect(try encodedWorld(engine.world) == before)
         #expect(preview.returnedRawInput == Balance.craftingInputPerWorker)
         #expect(preview.returnedNails == (kind == .craftWood ? 3 : 0))
         #expect(try engine.visitorSendResidentHome(residentID: id).get() == preview)
@@ -147,34 +136,34 @@ import Testing
         #expect(engine.world.people[0].productionToday?.isEmpty == true)
         #expect(engine.visitorSendResidentHome(residentID: id) == .failure(.alreadyReturningHome))
         #expect(engine.world.houses[houseIndex].nails == beforeHouse.nails + preview.returnedNails)
-        let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder.sorted.encode(engine.world)))
+        let restored = GameEngine(world: try roundTrippedWorld(engine.world))
         engine.advance(minutes: 30)
         restored.advance(minutes: 30)
-        #expect(try JSONEncoder.sorted.encode(engine.world) == JSONEncoder.sorted.encode(restored.world))
+        #expect(try encodedWorld(engine.world) == encodedWorld(restored.world))
     }
 
     @Test func missingNailsOrOverflowRejectsCraftInterruptionAtomically() throws {
-        var world = try interruptedWorld(kind: .craftWood)
+        var world = try interruptedHomeWorld(kind: .craftWood)
         world.people[0].job?.skill = Balance.woodworkingNailThreshold + 1
         world.people[0].job?.reservedCraftInput = Balance.craftingInputPerWorker
         let engine = GameEngine(world: world)
         let id = world.people[0].id
-        let before = try JSONEncoder.sorted.encode(engine.world)
+        let before = try encodedWorld(engine.world)
         #expect(engine.visitorSendResidentHomePreview(residentID: id) == .failure(.invalidCraftReservation))
         #expect(engine.visitorSendResidentHome(residentID: id) == .failure(.invalidCraftReservation))
-        #expect(try JSONEncoder.sorted.encode(engine.world) == before)
+        #expect(try encodedWorld(engine.world) == before)
 
         world.people[0].job?.reservedNails = 0
         let h = try #require(world.houses.firstIndex { $0.id == world.people[0].homeID })
         world.houses[h].wood = Int.max
         let overflow = GameEngine(world: world)
-        let overflowBefore = try JSONEncoder.sorted.encode(overflow.world)
+        let overflowBefore = try encodedWorld(overflow.world)
         #expect(overflow.visitorSendResidentHome(residentID: id) == .failure(.invalidCraftReservation))
-        #expect(try JSONEncoder.sorted.encode(overflow.world) == overflowBefore)
+        #expect(try encodedWorld(overflow.world) == overflowBefore)
     }
 
     @Test func completedCraftKeepsEarnedOutputAndDoesNotRefundInputs() throws {
-        var world = try interruptedWorld(kind: .craftIron)
+        var world = try interruptedHomeWorld(kind: .craftIron)
         let h = try #require(world.houses.firstIndex { $0.id == world.people[0].homeID })
         let initialIron = world.houses[h].iron
         let initialGoods = world.houses[h].goods
@@ -194,17 +183,17 @@ import Testing
     }
 
     @Test func completedCraftWithUnsettledReservationIsRejectedAtomically() throws {
-        var world = try interruptedWorld(kind: .craftIron)
+        var world = try interruptedHomeWorld(kind: .craftIron)
         world.people[0].job?.finished = true
         world.people[0].job?.reservedCraftInput = Balance.craftingInputPerWorker
         let engine = GameEngine(world: world)
-        let before = try JSONEncoder.sorted.encode(engine.world)
+        let before = try encodedWorld(engine.world)
         #expect(engine.visitorSendResidentHome(residentID: world.people[0].id) == .failure(.invalidCraftReservation))
-        #expect(try JSONEncoder.sorted.encode(engine.world) == before)
+        #expect(try encodedWorld(engine.world) == before)
     }
 
     @Test func unrepresentableMarketReleaseRollsBackAtomically() throws {
-        var world = try interruptedWorld(kind: .market)
+        var world = try interruptedHomeWorld(kind: .market)
         let houseID = try #require(world.people[0].homeID)
         let market = try #require(world.buildings.first { $0.type == .market })
         world.people[0].position = market.position
@@ -216,27 +205,27 @@ import Testing
                   remaining: 3, proceeds: 20, price: 10, stall: 0)
         ], queenArrival: nil, queenReturn: nil)]
         let engine = GameEngine(world: world)
-        let before = try JSONEncoder.sorted.encode(engine.world)
+        let before = try encodedWorld(engine.world)
         if case .failure(let error) = engine.visitorSendResidentHomePreview(residentID: world.people[0].id) {
             #expect(error == .interruptionFailed)
         } else { Issue.record("Expected preview to report the interruption failure") }
-        #expect(try JSONEncoder.sorted.encode(engine.world) == before)
+        #expect(try encodedWorld(engine.world) == before)
         if case .failure(let error) = engine.visitorSendResidentHome(residentID: world.people[0].id) {
             #expect(error == .interruptionFailed)
         } else { Issue.record("Expected an atomic interruption failure") }
-        #expect(try JSONEncoder.sorted.encode(engine.world) == before)
+        #expect(try encodedWorld(engine.world) == before)
     }
 
     @Test func delayedArrivalAfterDinnerIsExcusedAndEatsOnce() throws {
-        var world = try interruptedWorld(kind: .wood)
+        var world = try interruptedHomeWorld(kind: .wood)
         world.minute = Balance.dinnerMinute - 1
         world.people[0].slipDelayUntil = (world.day - 1) * Balance.minutesPerDay + Balance.dinnerMinute + 5
         let houseID = try #require(world.people[0].homeID)
         let engine = GameEngine(world: world)
         let id = engine.world.people[0].id
-        let before = try JSONEncoder.sorted.encode(engine.world)
+        let before = try encodedWorld(engine.world)
         let preview = try engine.visitorSendResidentHomePreview(residentID: id).get()
-        #expect(try JSONEncoder.sorted.encode(engine.world) == before)
+        #expect(try encodedWorld(engine.world) == before)
         #expect(preview.arrivesAfterDinner)
         #expect(preview.estimatedArrivalMinute > Balance.dinnerMinute)
         let applied = try engine.visitorSendResidentHome(residentID: id).get()
@@ -260,7 +249,7 @@ import Testing
     }
 
     @Test func ordersAtDinnerAreAllowedButDeadResidentsAndGameOverAreRefused() throws {
-        var world = try interruptedWorld(kind: .wood)
+        var world = try interruptedHomeWorld(kind: .wood)
         world.minute = Balance.dinnerMinute
         var engine = GameEngine(world: world)
         let id = world.people[0].id
@@ -278,13 +267,5 @@ import Testing
         if case .failure(let error) = engine.visitorSendResidentHome(residentID: id) {
             #expect(error == .gameOver)
         } else { Issue.record("Expected a game over failure") }
-    }
-}
-
-private extension JSONEncoder {
-    static var sorted: JSONEncoder {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        return encoder
     }
 }

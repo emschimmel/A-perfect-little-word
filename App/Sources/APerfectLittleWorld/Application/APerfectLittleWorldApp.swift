@@ -1566,12 +1566,11 @@ struct ContentView: View {
                       controller.visitorCommerceAvailable else { return [] }
                 return controller.visitorInventory ?? []
             },
-            missingHouseholdItems: { id in
-                guard generation == controller.gameGeneration, walkConversationResidentID == id,
-                      let resident = controller.snapshot.workers.first(where: { $0.id == id && !$0.isDead }),
-                      let homeID = resident.homeID,
-                      let home = controller.snapshot.houses.first(where: { $0.id == homeID }) else { return [] }
-                return home.missingVisitorItemKinds ?? []
+            giftRequests: { id in
+                guard generation == controller.gameGeneration, walkConversationResidentID == id else {
+                    return .failure(.contextChanged)
+                }
+                return controller.visitorGiftRequests(residentID: id, expectedGeneration: generation)
             },
             give: { id, itemIDs in
                 let activeResident: () -> ID? = {

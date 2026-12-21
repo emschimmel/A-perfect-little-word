@@ -91,7 +91,9 @@ struct WalkAroundConversationBackend {
     var capabilities = Capabilities()
     /// Real, currently selectable items. Reading inventory does not transfer it.
     var giftItems: @MainActor () -> [VisitorItem] = { [] }
-    var missingHouseholdItems: @MainActor (ID) -> [VisitorItemKind] = { _ in [] }
+    var giftRequests: @MainActor (ID) -> Result<[VisitorGiftRequest], WalkCommerceFailure> = {
+        _ in .failure(.unavailable)
+    }
     var give: @MainActor (ID, [ID]) -> Result<Void, WalkCommerceFailure> = {
         _, _ in .failure(.unavailable)
     }
@@ -258,12 +260,20 @@ final class WalkAroundConversationSession: ObservableObject {
             exchanges.append(exchange)
             transcript.append(.exchange(exchange))
             if exchanges.count == 1 {
-                let available = Set(backend.giftItems().map(\.kind))
-                let candidates = backend.missingHouseholdItems(resident.id).filter { available.contains($0) }
-                if let kind = candidates.randomElement() {
-                    transcript.append(.residentMessage(AppLocalization.format(
-                        "walk.gift.request", language: replyLanguage, resident.name,
-                        WalkCommerceText.item(kind, language: replyLanguage))))
+                switch backend.giftRequests(resident.id) {
+                case .success(let candidates):
+                    if let request = candidates.randomElement() {
+                        let name: String
+                        switch request {
+                        case .item(let kind): name = WalkCommerceText.item(kind, language: replyLanguage)
+                        case .food(let kind): name = WalkCommerceText.food(kind, language: replyLanguage)
+                        }
+                        transcript.append(.residentMessage(AppLocalization.format(
+                            "walk.gift.request", language: replyLanguage, resident.name, name)))
+                    }
+                case .failure(let failure):
+                    transcript.append(.residentMessage(
+                        WalkCommerceText.message(failure, language: replyLanguage)))
                 }
             }
         }
@@ -319,6 +329,7 @@ struct WalkAroundConversationView: View {
     @State private var speaking = false
     @State private var speechTask: Task<Void, Never>?
     @State private var giftKind: VisitorItemKind?
+    @State private var giftFood: FoodKind?
     @State private var giftQuantity = "1"
     @State private var giftError: String?
     private let dismiss: () -> Void
@@ -559,12 +570,29 @@ struct WalkAroundConversationView: View {
                 Menu {
                     ForEach(VisitorItemKind.allCases, id: \.self) { kind in
                         if let items = giftChoices[kind], !items.isEmpty {
-                            Button {
-                                giftKind = kind
-                                giftQuantity = "1"
-                            } label: {
-                                Label("\(WalkCommerceText.item(kind, language: session.language)) × \(items.count)",
-                                      systemImage: giftSymbol(kind))
+                            if kind == .food {
+                                ForEach(FoodKind.allCases, id: \.self) { food in
+                                    let count = items.filter { ($0.foodKind ?? .bread) == food }.count
+                                    if count > 0 {
+                                        Button {
+                                            giftKind = kind
+                                            giftFood = food
+                                            giftQuantity = "1"
+                                        } label: {
+                                            Label("\(WalkCommerceText.food(food, language: session.language)) × \(count)",
+                                                  systemImage: giftSymbol(kind))
+                                        }
+                                    }
+                                }
+                            } else {
+                                Button {
+                                    giftKind = kind
+                                    giftFood = nil
+                                    giftQuantity = "1"
+                                } label: {
+                                    Label("\(WalkCommerceText.item(kind, language: session.language)) × \(items.count)",
+                                          systemImage: giftSymbol(kind))
+                                }
                             }
                         }
                     }
@@ -577,27 +605,31 @@ struct WalkAroundConversationView: View {
                 .disabled(giftChoices.isEmpty)
             }
 
-            if let giftKind, let items = giftChoices[giftKind], !items.isEmpty {
-                Text(WalkCommerceText.item(giftKind, language: session.language))
-                    .font(.subheadline)
-                WalkQuantityPicker(value: $giftQuantity, maximum: items.count, language: session.language)
-                if Int(giftQuantity).map({ $0 > 0 && $0 <= items.count }) != true {
-                    Text(text("walk.quantity.invalid")).font(.caption).foregroundStyle(.red)
-                }
-                Button(text("walk.gift.give")) {
-                    guard session.phase == .active, let resident = session.resident,
-                          let count = Int(giftQuantity), count > 0, count <= items.count else { return }
-                    switch session.backend.give(resident.id, Array(items.prefix(count).map(\.id))) {
-                    case .success:
-                        giftError = nil
-                        session.recordGiftThanks()
-                        self.giftKind = nil
-                        giftQuantity = "1"
-                    case .failure(let failure):
-                        giftError = WalkCommerceText.message(failure, language: session.language)
+            if let giftKind, let choices = giftChoices[giftKind] {
+                let items = choices.filter { giftKind != .food || ($0.foodKind ?? .bread) == giftFood }
+                if !items.isEmpty {
+                    Text(giftFood.map { WalkCommerceText.food($0, language: session.language) }
+                         ?? WalkCommerceText.item(giftKind, language: session.language))
+                        .font(.subheadline)
+                    WalkQuantityPicker(value: $giftQuantity, maximum: items.count, language: session.language)
+                    if Int(giftQuantity).map({ $0 > 0 && $0 <= items.count }) != true {
+                        Text(text("walk.quantity.invalid")).font(.caption).foregroundStyle(.red)
                     }
+                    Button(text("walk.gift.give")) {
+                        guard session.phase == .active, let resident = session.resident,
+                              let count = Int(giftQuantity), count > 0, count <= items.count else { return }
+                        switch session.backend.give(resident.id, Array(items.prefix(count).map(\.id))) {
+                        case .success:
+                            giftError = nil
+                            session.recordGiftThanks()
+                            self.giftKind = nil
+                            giftQuantity = "1"
+                        case .failure(let failure):
+                            giftError = WalkCommerceText.message(failure, language: session.language)
+                        }
+                    }
+                    .disabled(Int(giftQuantity).map { $0 > 0 && $0 <= items.count } != true)
                 }
-                .disabled(Int(giftQuantity).map { $0 > 0 && $0 <= items.count } != true)
             }
             if case .failure(let failure) = homeAvailability {
                 Text(homeInstructionFailureText(failure))

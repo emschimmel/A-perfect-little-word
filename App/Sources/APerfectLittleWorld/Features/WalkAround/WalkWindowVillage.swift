@@ -8,7 +8,7 @@ final class WalkWindowVillage {
     static let nodeName = "walkWindowVillage"
     private static let villageMask = 2
     private static let windowMask = 4
-    private var fingerprint: Int?
+    private var state: WalkWindowVillageState?
     private weak var installedRoot: SCNNode?
     private var exterior: SCNNode?
 
@@ -47,32 +47,33 @@ final class WalkWindowVillage {
                 floor: Int, style: VisualStyle, language: Preferences.Language, indoors: Bool) {
         guard indoors, let scene = view.scene else {
             view.technique = nil
-            fingerprint = nil
+            state = nil
             installedRoot = nil
-            exterior?.removeFromParentNode()
+            SceneKitPresentationSupport.removeNode(exterior)
             exterior = nil
             return
         }
         guard let technique = Self.technique else {
             NSLog("Walk window village: SceneKit window technique could not be created")
             view.technique = nil
-            exterior?.removeFromParentNode()
+            SceneKitPresentationSupport.removeNode(exterior)
             exterior = nil
-            fingerprint = nil
+            state = nil
             installedRoot = nil
             return
         }
         let root = scene.rootNode
-        let next = Self.fingerprint(snapshot, buildingID: buildingID, floor: floor, style: style,
-                                    language: language)
-        if fingerprint != next || exterior == nil {
+        let next = WalkWindowVillageState(
+            fingerprint: Self.fingerprint(snapshot, buildingID: buildingID, floor: floor, style: style,
+                                          language: language), hasExterior: exterior != nil)
+        if state != next {
             let map = SceneBuilder(snapshot: snapshot, style: style, language: language).build()
             let hostName = isHouse ? "select:house:\(buildingID)" : "select:building:\(buildingID)"
             guard let host = map.rootNode.childNode(withName: hostName, recursively: false) else {
                 NSLog("Walk window village: building %@ is absent from the map", hostName)
-                exterior?.removeFromParentNode()
+                SceneKitPresentationSupport.removeNode(exterior)
                 exterior = nil
-                fingerprint = nil
+                state = nil
                 installedRoot = nil
                 view.technique = nil
                 return
@@ -90,17 +91,17 @@ final class WalkWindowVillage {
             offset.position = SCNVector3(-origin.x, 0, -origin.z)
             replacement.addChildNode(offset)
             for node in map.rootNode.childNodes where node.camera == nil && node.light == nil && node.name != "weather" {
-                node.removeFromParentNode()
+                SceneKitPresentationSupport.removeNode(node)
                 node.categoryBitMask = Self.villageMask
                 node.enumerateChildNodes { child, _ in child.categoryBitMask = Self.villageMask }
                 offset.addChildNode(node)
             }
             exterior = replacement
-            fingerprint = next
+            state = WalkWindowVillageState(fingerprint: next.fingerprint, hasExterior: true)
         }
         if let exterior, exterior.parent !== root {
-            root.childNode(withName: Self.nodeName, recursively: false)?.removeFromParentNode()
-            exterior.removeFromParentNode()
+            SceneKitPresentationSupport.removeNode(root.childNode(withName: Self.nodeName, recursively: false))
+            SceneKitPresentationSupport.removeNode(exterior)
             root.addChildNode(exterior)
         }
         if let exterior { updateActors(root: exterior, snapshot: snapshot) }
@@ -113,7 +114,7 @@ final class WalkWindowVillage {
                 for material in geometry.materials { material.colorBufferWriteMask = [] }
                 node.categoryBitMask = Self.windowMask
                 for outline in node.childNodes where outline.renderingOrder == -1 {
-                    outline.removeFromParentNode()
+                    SceneKitPresentationSupport.removeNode(outline)
                 }
             }
             installedRoot = root

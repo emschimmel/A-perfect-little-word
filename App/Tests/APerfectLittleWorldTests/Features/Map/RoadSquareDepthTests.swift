@@ -37,10 +37,13 @@ struct RoadSquareDepthTests {
                         && abs(road.position.z - CGFloat(square.y)) < (plane.height + box.length) / 2
                     if overlaps {
                         squareOverlaps += 1
-                        #expect(road.position.y < squareTop - 0.004)
                     }
+                    #expect(road.position.y < squareTop - 0.004)
                 }
-                #expect(squareOverlaps >= 4)
+                // The widened footprint now stops at the square edge. If a
+                // road plane ever overlaps it again, the depth check above
+                // keeps it below the square's differently coloured top.
+                #expect(squareOverlaps == 0)
 
                 let moatTile = try #require(root.childNodes.first {
                     $0.name == "road" && $0.geometry == nil &&

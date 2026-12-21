@@ -2,36 +2,14 @@ import Foundation
 import Testing
 @testable import GameCore
 
-private extension JSONEncoder {
-    static var visitorSorted: JSONEncoder {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        return encoder
-    }
-}
-
 @Suite struct VisitorCommerceTests {
     private func failure(_ result: Result<Void, VisitorCommerceError>) -> VisitorCommerceError? {
         if case .failure(let error) = result { return error }
         return nil
     }
 
-    private func marketWorld() throws -> World {
-        var world = World(seed: 42)
-        world.minute = 600
-        let market = try #require(world.buildings.first { $0.type == .market })
-        let home = try #require(world.people[0].homeID)
-        world.people[0].position = market.position
-        world.people[0].job = .init(kind: .market, buildingID: market.id, skill: 10)
-        world.marketDays = [.init(buildingID: market.id, closeMinute: 900, offers: [
-            .init(sellerID: world.people[0].id, houseID: home, resource: .wood,
-                  remaining: 2, price: 11, stall: 0)
-        ], queenArrival: nil, queenReturn: nil)]
-        return world
-    }
-
     @Test func purchaseAndGiftPersistSeparatelyAndSettleOnArrival() throws {
-        let original = try marketWorld()
+        let original = try marketVisitorWorld()
         let market = try #require(original.marketDays?.first?.buildingID)
         let seller = original.people[0].id
         let home = try #require(original.houses.first { $0.id == original.people[0].homeID })
@@ -48,8 +26,7 @@ private extension JSONEncoder {
         #expect(engine.world.houses.first { $0.id == home.id }?.budget == home.budget)
         #expect(engine.world.events.last?.facts.contains { $0.key == "buyer" && $0.text == "visitor" } == true)
 
-        let data = try JSONEncoder().encode(engine.world)
-        let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: data))
+        let restored = GameEngine(world: try roundTrippedWorld(engine.world))
         #expect(restored.visitorInventory == [first])
         let second = try restored.visitorBuy(marketID: market, stall: 0, sellerID: seller, expectedItem: .wood, expectedPrice: 11).get()
         #expect(second.id != first.id)
@@ -65,26 +42,26 @@ private extension JSONEncoder {
         restored.advance(minutes: Int(ceil(travel.minutes)) + 1)
         #expect(restored.world.houses.first { $0.id == home.id }?.budget == home.budget + 22)
         #expect(restored.world.allMarketOffers.first?.proceeds == 0)
-        let again = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(restored.world)))
+        let again = GameEngine(world: try roundTrippedWorld(restored.world))
         #expect(again.visitorInventory == [second])
     }
 
     @Test func failedRequestsNeverMutateState() throws {
-        var world = try marketWorld()
+        var world = try marketVisitorWorld()
         world.people[2].position = GridPoint(x: 0, y: 0)
         let engine = GameEngine(world: world)
         let market = try #require(world.marketDays?.first?.buildingID)
         let item = try engine.visitorBuy(marketID: market, stall: 0, sellerID: world.people[0].id, expectedItem: .wood, expectedPrice: 11).get()
-        let before = try JSONEncoder.visitorSorted.encode(engine.world)
+        let before = try encodedWorld(engine.world)
         #expect(engine.visitorBuy(marketID: market, stall: 1, sellerID: world.people[0].id, expectedItem: .wood, expectedPrice: 11) == .failure(.offerUnavailable))
         #expect(engine.visitorBuy(marketID: market, stall: 0, sellerID: world.people[0].id, expectedItem: .wood, expectedPrice: 10) == .failure(.offerUnavailable))
         #expect(failure(engine.visitorGive(itemID: -1, residentID: world.people[2].id)) == .itemNotFound)
         #expect(engine.visitorMarketOffers(marketID: -1) == .failure(.marketNotFound))
-        #expect(try JSONEncoder.visitorSorted.encode(engine.world) == before)
+        #expect(try encodedWorld(engine.world) == before)
     }
 
     @Test func selectedGiftIDsPreserveValidationOrderAndAtomicity() throws {
-        var world = try marketWorld()
+        var world = try marketVisitorWorld()
         let id = world.nextID
         world.visitorInventory = [.init(id: id, kind: .wood), .init(id: id + 1, kind: .wood)]
         world.nextID += 2
@@ -109,7 +86,7 @@ private extension JSONEncoder {
     }
 
     @Test func legacyInventoryRequiresExplicitInitialization() throws {
-        let world = try marketWorld()
+        let world = try marketVisitorWorld()
         let data = try JSONEncoder().encode(world)
         var json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
         json.removeValue(forKey: "visitorInventory")
@@ -124,23 +101,23 @@ private extension JSONEncoder {
     }
 
     @Test func overflowAndInvalidOffersAreAtomic() throws {
-        var world = try marketWorld()
+        var world = try marketVisitorWorld()
         let market = try #require(world.marketDays?.first?.buildingID)
         world.marketDays?[0].offers[0].proceeds = Int.max
         let engine = GameEngine(world: world)
-        let before = try JSONEncoder.visitorSorted.encode(engine.world)
+        let before = try encodedWorld(engine.world)
         #expect(engine.visitorBuy(marketID: market, stall: 0, sellerID: world.people[0].id, expectedItem: .wood, expectedPrice: 11) == .failure(.arithmeticOverflow))
-        #expect(try JSONEncoder.visitorSorted.encode(engine.world) == before)
+        #expect(try encodedWorld(engine.world) == before)
         engine.world.marketDays?[0].offers[0].proceeds = 0
         engine.world.marketDays?[0].offers[0].tool = .gun
-        let invalid = try JSONEncoder.visitorSorted.encode(engine.world)
+        let invalid = try encodedWorld(engine.world)
         #expect(engine.visitorMarketOffers(marketID: market) == .failure(.invalidOffer))
         #expect(engine.visitorBuy(marketID: market, stall: 0, sellerID: world.people[0].id, expectedItem: .wood, expectedPrice: 11) == .failure(.invalidOffer))
-        #expect(try JSONEncoder.visitorSorted.encode(engine.world) == invalid)
+        #expect(try encodedWorld(engine.world) == invalid)
     }
 
     @Test func marketPurchaseReservesItemAndEventIDsAtLimit() throws {
-        let engine = GameEngine(world: try marketWorld())
+        let engine = GameEngine(world: try marketVisitorWorld())
         let market = try #require(engine.world.marketDays?.first?.buildingID)
         let seller = engine.world.people[0].id
         engine.world.nextID = ID.max - 1
@@ -159,7 +136,7 @@ private extension JSONEncoder {
 
     @Test(arguments: VisitorItemKind.allCases.filter { $0 != .wool })
     func purchasesAndGiftsEveryNamedKind(kind: VisitorItemKind) throws {
-        var world = try marketWorld()
+        var world = try marketVisitorWorld()
         let market = try #require(world.marketDays?.first?.buildingID)
         let seller = world.people[0].id
         let receiver = world.people[2]
@@ -196,7 +173,7 @@ private extension JSONEncoder {
     }
 
     @Test func secondMarketPurchaseKeepsOtherMarketsAndActiveSelection() throws {
-        var world = try marketWorld()
+        var world = try marketVisitorWorld()
         let first = try #require(world.marketDays?.first)
         let originalMarket = try #require(world.buildings.first { $0.id == first.buildingID })
         var otherMarket = originalMarket
@@ -220,7 +197,7 @@ private extension JSONEncoder {
     }
 
     @Test func visitorBuysFruitAsOneFivePointItem() throws {
-        var world = try marketWorld()
+        var world = try marketVisitorWorld()
         let market = try #require(world.marketDays?.first?.buildingID)
         let seller = world.people[0].id
         let home = try #require(world.people[0].homeID)
@@ -239,8 +216,7 @@ private extension JSONEncoder {
         #expect(engine.world.allMarketOffers.first?.remaining == 0)
         #expect(engine.world.allMarketOffers.first?.sold == 5)
         #expect(engine.world.allMarketOffers.first?.proceeds == 10)
-        let restored = GameEngine(world: try JSONDecoder().decode(
-            World.self, from: JSONEncoder().encode(engine.world)))
+        let restored = GameEngine(world: try roundTrippedWorld(engine.world))
         #expect(restored.visitorInventory?.first == item)
     }
 }

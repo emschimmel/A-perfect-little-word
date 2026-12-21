@@ -3,12 +3,6 @@ import Testing
 @testable import GameCore
 
 @Suite struct QaTestsRound3 {
-    private func sortedJSON<T: Encodable>(_ value: T) throws -> Data {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        return try encoder.encode(value)
-    }
-
     @Test func riskLevelsIncludingZeroSurviveWorldSaveAndSnapshotV9() throws {
         let engine = GameEngine(seed: 425)
         let houseIDs = engine.world.houses.map(\.id)
@@ -16,7 +10,7 @@ import Testing
         #expect(engine.setHouseholdRisk(houseID: houseIDs[0], 5))
         #expect(engine.setHouseholdRisk(houseID: houseIDs[1], 2))
 
-        let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: sortedJSON(engine.world)))
+        let restored = GameEngine(world: try roundTrippedWorld(engine.world))
         #expect(try sortedJSON(engine.snapshot) == sortedJSON(restored.snapshot))
         #expect(restored.snapshot.schemaVersion == 54)
         #expect(restored.snapshot.generalRiskLevel == 6)
@@ -32,7 +26,7 @@ import Testing
             #expect(zero.setHouseholdRisk(houseID: houseID, 0))
         }
         #expect(try sortedJSON(unchanged.snapshot) == sortedJSON(zero.snapshot))
-        let zeroRestored = GameEngine(world: try JSONDecoder().decode(World.self, from: sortedJSON(zero.world)))
+        let zeroRestored = GameEngine(world: try roundTrippedWorld(zero.world))
         #expect(zeroRestored.snapshot.generalRiskLevel == 0)
         #expect(zeroRestored.snapshot.houses.allSatisfy { $0.riskLevel == 0 })
         #expect(try sortedJSON(zero.snapshot) == sortedJSON(zeroRestored.snapshot))

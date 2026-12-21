@@ -366,7 +366,7 @@ extension GameEngine {
                 guard let m = world.mice.firstIndex(where: { $0.id == id }),
                       let h = world.houses.firstIndex(where: { $0.id == houseID }) else { continue }
                 if world.houses[h].food >= Balance.mouseFood {
-                    guard consumeFood(Balance.mouseFood, fromHouse: h) != nil else {
+                    guard consumeExactFood(Balance.mouseFood, fromHouse: h) != nil else {
                         world.simulationError = "Cannot consume household food for mouse at house \(houseID)."
                         return
                     }

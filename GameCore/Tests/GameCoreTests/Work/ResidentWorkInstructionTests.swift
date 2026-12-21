@@ -72,6 +72,58 @@ import Testing
         try check(.householdNotFound, id: residentID)
     }
 
+    @Test func residentWorkInstructionOptionsAndDirectIssuePreserveValidationOrder() throws {
+        let world = fixture()
+        let residentID = world.people[0].id
+        let engine = GameEngine(world: world)
+        let option = try #require(engine.residentWorkInstructionOptions(residentID: residentID).get().first)
+
+        func assertNoMutation<T>(_ body: (GameEngine) -> T) throws -> T {
+            try expectPreviewDoesNotMutateWorld(engine, body)
+        }
+
+        engine.world.gameOver = true
+        engine.world.simulationError = "fixture"
+        let gameOverOptions = try assertNoMutation { $0.residentWorkInstructionOptions(residentID: -1) }
+        #expect(gameOverOptions == .failure(.gameOver))
+        engine.world.gameOver = false
+
+        let failedOptions = try assertNoMutation { $0.residentWorkInstructionOptions(residentID: -1) }
+        #expect(failedOptions == .failure(.simulationFailed))
+        engine.world.simulationError = nil
+
+        let missingOptions = try assertNoMutation { $0.residentWorkInstructionOptions(residentID: -1) }
+        #expect(missingOptions == .failure(.residentNotFound))
+        let missingIssue = try assertNoMutation { $0.issueResidentWorkInstruction(residentID: -1, option: option) }
+        #expect(missingIssue == .failure(.residentNotFound))
+
+        engine.world.people[0].isDead = true
+        engine.world.people[0].pregnancyDueDay = engine.world.day + 1
+        engine.world.people[0].homeID = nil
+        let deadOptions = try assertNoMutation { $0.residentWorkInstructionOptions(residentID: residentID) }
+        #expect(deadOptions == .failure(.residentDead))
+        // issueResidentWorkInstruction checks pregnancy before resident/death/household.
+        let pregnantIssue = try assertNoMutation { $0.issueResidentWorkInstruction(residentID: residentID, option: option) }
+        #expect(pregnantIssue == .failure(.unsupportedTask))
+
+        engine.world.people[0].pregnancyDueDay = nil
+        let deadIssue = try assertNoMutation { $0.issueResidentWorkInstruction(residentID: residentID, option: option) }
+        #expect(deadIssue == .failure(.residentDead))
+
+        engine.world.people[0].isDead = false
+        engine.world.people[0].pregnancyDueDay = engine.world.day + 1
+        let pregnantOptions = try assertNoMutation { $0.residentWorkInstructionOptions(residentID: residentID) }
+        #expect(pregnantOptions == .success([]))
+
+        engine.world.people[0].pregnancyDueDay = nil
+
+        engine.world.people[0].pregnancyDueDay = nil
+        let homelessOptions = try assertNoMutation { $0.residentWorkInstructionOptions(residentID: residentID) }
+        #expect(homelessOptions == .failure(.householdNotFound))
+        let homelessIssue = try assertNoMutation { $0.issueResidentWorkInstruction(residentID: residentID, option: option) }
+        #expect(homelessIssue == .failure(.householdNotFound))
+    }
+
     @Test func divineGatheringResolvesCompetingResidentsInIDOrder() throws {
         var world = fixture()
         let tree = try #require(world.gatherables.first { $0.kind == .tree })

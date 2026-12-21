@@ -149,6 +149,7 @@ extension GameEngine {
         // must use actual stock available before midnight, not those reserves.
         planner.world.houses = world.houses
         planner.world.queenFood = world.queenFood
+        planner.world.queenFoodInventory = world.queenFoodInventory
         return planner
     }
 
@@ -176,52 +177,23 @@ extension GameEngine {
                 return paid.contains(id) ? nil : id
             })
         }
-        guard world.strictness == .extremelyStrict else {
-            var available = max(0, world.queenFood)
-            if world.strictness == .veryStrict {
-                available = max(0, available - Balance.queenFoodPerDay / Balance.mealsPerDay)
-            }
-            let payable = available / Balance.foodWage
-            if payable == 0 { return Set(candidates.map { world.people[$0].id }) }
-            if payable >= candidates.count { return [] }
-            let ordered = wagePriorityOrder(candidates)
-            return Set(ordered.dropFirst(payable).map { world.people[$0].id })
+        let estimate = GameEngine(projecting: world)
+        if world.strictness == .veryStrict {
+            estimate.withdrawQueenFood(Balance.queenFoodPerDay / Balance.mealsPerDay, for: .dinner)
         }
-
-        let credits = world.foodWageCredits ?? []
-        var stocks = Dictionary(uniqueKeysWithValues: world.houses.map { house in
-            let credited = credits.first(where: { $0.houseID == house.id })?.amount ?? 0
-            return (house.id, max(0, house.food - credited))
-        })
-        if !candidates.contains(where: { index in
-            let homeID = world.people[index].homeID
-            return world.houses.filter { $0.id != homeID }.reduce(0) { $0 + (stocks[$1.id] ?? 0) } >= Balance.foodWage
-        }) {
-            return Set(candidates.map { world.people[$0].id })
-        }
-        let ordered = wagePriorityOrder(candidates)
+        let ordered = estimate.wagePriorityOrder(candidates)
         var unpaid = Set<ID>()
         for recipient in ordered {
-            guard let homeID = world.people[recipient].homeID else { continue }
-            let eligible = world.houses.filter { $0.id != homeID }.map(\.id).sorted()
-            let total = eligible.reduce(0) { $0 + (stocks[$1] ?? 0) }
-            guard total >= Balance.foodWage else {
+            guard let home = estimate.world.houses.firstIndex(where: { $0.id == world.people[recipient].homeID }),
+                  estimate.transferFoodWage(toHouse: home) != nil else {
                 unpaid.insert(world.people[recipient].id)
                 continue
             }
-            let ranks = Set(eligible.map { stocks[$0] ?? 0 }).sorted(by: >)
-            let donors = ranks.flatMap { rank -> [ID] in
-                var tied = eligible.filter { (stocks[$0] ?? 0) == rank }.sorted()
-                tied.shuffle(using: &world.rng)
-                return tied
-            }
-            var left = Balance.foodWage
-            for donor in donors {
-                let amount = min(left, stocks[donor] ?? 0)
-                stocks[donor, default: 0] -= amount
-                left -= amount
-                if left == 0 { break }
-            }
+        }
+        if let failure = estimate.world.failure { world.simulationError = failure }
+        if (world.strictness == .extremelyStrict && unpaid.count < candidates.count) ||
+            (!unpaid.isEmpty && unpaid.count < candidates.count) {
+            world.rng = estimate.world.rng
         }
         return unpaid
     }

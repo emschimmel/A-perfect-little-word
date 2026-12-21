@@ -6,12 +6,6 @@ import Testing
 /// deadlines are unchanged. A route already under way in an older save
 /// finishes at its old pace; every subsequent route uses the new pace.
 @Suite struct D595MovementTests {
-    private func sortedJSON(_ world: World) throws -> Data {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = .sortedKeys
-        return try encoder.encode(world)
-    }
-
     @Test func paceConstantsKeepRatiosAndSchedule() {
         #expect(Balance.movementSlowdownFactor == 5)
         #expect(Balance.walkingMinutesPerHouseWidth == Balance.legacyWalkingMinutesPerHouseWidth * 5)
@@ -92,7 +86,7 @@ import Testing
         world.people[0].journey = .init(purpose: .home, points: points, walkingMinutesPerHouseWidth: nil)
         let engine = GameEngine(world: world)
         engine.world.minute += 1; engine.advanceWorkMinute()
-        let reloaded = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world)))
+        let reloaded = GameEngine(world: try roundTrippedWorld(engine.world))
         #expect(reloaded.world.people[0].journey?.walkingMinutesPerHouseWidth == nil)
         for game in [engine, reloaded] { for _ in 0..<2 { game.world.minute += 1; game.advanceWorkMinute() } }
         #expect(engine.world.people[0].journey == nil)
@@ -133,7 +127,7 @@ import Testing
         var world = World(seed: 42)
         let start = world.cats[0].position, next = GridPoint(x: start.x + 1, y: start.y)
         world.cats[0].journey = .init(points: [start, next], walkingMinutesPerHouseWidth: nil)
-        let legacy = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(world)))
+        let legacy = GameEngine(world: try roundTrippedWorld(world))
         legacy.advanceAnimals()
         #expect(legacy.world.cats[0].journey == nil)
         #expect(legacy.world.cats[0].position == next)
@@ -179,7 +173,7 @@ import Testing
             let home = world.houses[0].position
             world.people[0].journey = .init(purpose: .home, points: [GridPoint(x: home.x, y: home.y + 1), home],
                                             walkingMinutesPerHouseWidth: pace)
-            let engine = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(world)))
+            let engine = GameEngine(world: try roundTrippedWorld(world))
             #expect(engine.world.simulationError == "Saved movement pace is invalid.")
             #expect(engine.world.people[0].journey?.walkingMinutesPerHouseWidth == pace)
         }
@@ -233,7 +227,7 @@ import Testing
         a.advance(minutes: Balance.departureMinute + 15)
         b.advance(minutes: Balance.departureMinute + 15)
         #expect(a.world.people.contains { $0.journey != nil })
-        let reloaded = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(a.world)))
+        let reloaded = GameEngine(world: try roundTrippedWorld(a.world))
         for game in [a, b, reloaded] { game.advance(minutes: Balance.minutesPerDay + 200) }
         #expect(try sortedJSON(a.world) == sortedJSON(b.world))
         #expect(try sortedJSON(a.world) == sortedJSON(reloaded.world))

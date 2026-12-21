@@ -45,6 +45,8 @@ extension GameEngine {
             // Market and construction reservations in the proposal are not
             // withdrawals for the separate wage-availability decision.
             planner.world.houses = world.houses
+            planner.world.queenFood = world.queenFood
+            planner.world.queenFoodInventory = world.queenFoodInventory
             planner.world.foodWageCredits = world.foodWageCredits
             planner.world.rng = world.rng
             let unpaid = planner.unpaidWagesForPlannedJobs()
@@ -118,13 +120,6 @@ extension GameEngine {
 
     /// Simulate whole-wage allocations; actual food is never reserved or moved.
     func liftFundableFoodWageProhibitions(_ prohibitions: inout [FoodWageProfessionProhibition]) {
-        let credits = world.foodWageCredits ?? []
-        var stocks = Dictionary(uniqueKeysWithValues: world.houses.map { house in
-            let credit = credits.first(where: { $0.houseID == house.id })?.amount ?? 0
-            return (house.id, max(0, house.food - credit))
-        })
-        var queenStock = max(0, world.queenFood)
-
         // A lifted worker whose daily choice is already another profession no
         // longer competes for this wage. Before the choice, retain the claim.
         if world.workStateDay == world.day && world.minute > Balance.breakfastMinute {
@@ -138,6 +133,7 @@ extension GameEngine {
 
         let peopleByID = Dictionary(uniqueKeysWithValues: world.people.indices.map { (world.people[$0].id, $0) })
         var reservedPeople = Set<ID>()
+        let estimate = GameEngine(projecting: world)
         // Existing choices already claim their wage. Test later releases
         // against the remainder rather than promising the same food twice.
         // This is a projection; D-309's actual withdrawal still rolls its
@@ -148,7 +144,6 @@ extension GameEngine {
         if dueClaims {
             // Project due old wages and current choices together, rather
             // than promising the same donor food again when lifting a ban.
-            let estimate = GameEngine(projecting: world)
             estimate.world.minute = Balance.dinnerMinute
             let plan = world.morningFoodWagePlan.flatMap { $0.day == world.day ? $0 : nil }
             for i in estimate.world.people.indices {
@@ -157,12 +152,6 @@ extension GameEngine {
                     (person.job?.kind == .teacher || person.job?.kind == .builder)
             }
             estimate.payWagesWithDivineBuilderClaims(projecting: true)
-            let projectedCredits = estimate.world.foodWageCredits ?? []
-            stocks = Dictionary(uniqueKeysWithValues: estimate.world.houses.map { house in
-                let credit = projectedCredits.first(where: { $0.houseID == house.id })?.amount ?? 0
-                return (house.id, max(0, house.food - credit))
-            })
-            queenStock = max(0, estimate.world.queenFood)
             let previouslyPaid = Set(world.foodWagePaidIDs ?? [])
             reservedPeople = Set(estimate.world.foodWagePaidIDs ?? []).subtracting(previouslyPaid)
         } else if let plan = world.morningFoodWagePlan, plan.day == world.day,
@@ -173,103 +162,58 @@ extension GameEngine {
                 return plan.personIDs.contains(person.id) && !paid.contains(person.id) && !person.isDead &&
                     (person.job?.kind == .teacher || person.job?.kind == .builder)
             }
-            let savedRNG = world.rng
-            let ordered = wagePriorityOrder(candidates)
+            let ordered = estimate.wagePriorityOrder(candidates)
             for index in ordered {
                 let person = world.people[index]
-                guard let home = person.homeID, stocks[home] != nil else { continue }
-                if world.strictness != .extremelyStrict {
-                    guard queenStock >= Balance.foodWage else { continue }
-                    queenStock -= Balance.foodWage
-                } else {
-                    let eligible = stocks.keys.filter { $0 != home }.sorted()
-                    guard eligible.reduce(0, { $0 + (stocks[$1] ?? 0) }) >= Balance.foodWage else { continue }
-                    let ranks = Set(eligible.map { stocks[$0] ?? 0 }).sorted(by: >)
-                    let donors = ranks.flatMap { rank -> [ID] in
-                        var tied = eligible.filter { stocks[$0] == rank }
-                        tied.shuffle(using: &world.rng)
-                        return tied
-                    }
-                    var remaining = Balance.foodWage
-                    for id in donors where remaining > 0 {
-                        let amount = min(remaining, stocks[id] ?? 0)
-                        stocks[id, default: 0] -= amount
-                        remaining -= amount
-                    }
-                }
+                guard let home = estimate.world.houses.firstIndex(where: { $0.id == person.homeID }),
+                      estimate.transferFoodWage(toHouse: home) != nil else { continue }
                 reservedPeople.insert(person.id)
             }
-            world.rng = savedRNG
         }
         for ban in prohibitions where ban.liftedAllocation != nil {
-            guard reservedPeople.insert(ban.personID).inserted,
+            guard !reservedPeople.contains(ban.personID),
                   let personIndex = peopleByID[ban.personID],
                   !world.people[personIndex].isDead,
-                  let home = world.people[personIndex].homeID else { continue }
-            if world.strictness != .extremelyStrict {
-                queenStock = max(0, queenStock - Balance.foodWage)
-                continue
+                  let home = estimate.world.houses.firstIndex(where: { $0.id == world.people[personIndex].homeID })
+            else { continue }
+            guard estimate.transferFoodWage(toHouse: home) != nil else {
+                if let failure = estimate.world.failure { world.simulationError = failure }
+                return
             }
-            var remaining = Balance.foodWage
-            for donor in ban.liftedAllocation ?? [] where donor.houseID != home {
-                let amount = min(remaining, donor.amount, stocks[donor.houseID] ?? 0)
-                stocks[donor.houseID, default: 0] -= amount
-                remaining -= amount
-            }
-            // If stocks have moved, continue the hypothetical allocation from
-            // other current donors rather than freeing the same wage twice.
-            let others = stocks.keys.filter { $0 != home }.sorted {
-                let a = stocks[$0] ?? 0, b = stocks[$1] ?? 0
-                return a == b ? $0 < $1 : a > b
-            }
-            for id in others where remaining > 0 {
-                let amount = min(remaining, stocks[id] ?? 0)
-                stocks[id, default: 0] -= amount
-                remaining -= amount
-            }
+            reservedPeople.insert(ban.personID)
         }
 
         let candidates = Set(prohibitions.filter { $0.liftedAllocation == nil }.map(\.personID))
             .compactMap { peopleByID[$0] }
             .filter { index in
                 let person = world.people[index]
-                guard !person.isDead, let home = person.homeID, stocks[home] != nil else { return false }
+                guard !person.isDead,
+                      let home = estimate.world.houses.firstIndex(where: { $0.id == person.homeID }) else {
+                    return false
+                }
                 if reservedPeople.contains(person.id) { return true }
-                if world.strictness != .extremelyStrict { return queenStock >= Balance.foodWage }
-                return stocks.filter { $0.key != home }.reduce(0) { $0 + $1.value } >= Balance.foodWage
+                let probe = GameEngine(projecting: estimate.world)
+                let transfer = probe.transferFoodWage(toHouse: home)
+                if let failure = probe.world.failure { world.simulationError = failure }
+                return transfer != nil
             }
+        guard world.failure == nil else { return }
         let ordered = wagePriorityOrder(candidates)
+        estimate.world.rng = world.rng
         for index in ordered {
             let person = world.people[index]
-            guard let home = person.homeID else { continue }
             var allocation: [FoodWageProfessionProhibition.DonorAllocation] = []
             if !reservedPeople.contains(person.id) {
-                if world.strictness != .extremelyStrict {
-                    guard queenStock >= Balance.foodWage else { continue }
-                    queenStock -= Balance.foodWage
-                } else {
-                    let eligible = stocks.keys.filter { $0 != home }.sorted()
-                    guard eligible.reduce(0, { $0 + (stocks[$1] ?? 0) }) >= Balance.foodWage else { continue }
-                    let ranks = Set(eligible.map { stocks[$0] ?? 0 }).sorted(by: >)
-                    let donors = ranks.flatMap { rank -> [ID] in
-                        var tied = eligible.filter { stocks[$0] == rank }
-                        tied.shuffle(using: &world.rng)
-                        return tied
-                    }
-                    var remaining = Balance.foodWage
-                    for id in donors where remaining > 0 {
-                        let amount = min(remaining, stocks[id] ?? 0)
-                        guard amount > 0 else { continue }
-                        stocks[id, default: 0] -= amount
-                        remaining -= amount
-                        allocation.append(.init(houseID: id, amount: amount))
-                    }
-                }
+                guard let home = estimate.world.houses.firstIndex(where: { $0.id == person.homeID }) else { continue }
+                guard let transfer = estimate.transferFoodWage(toHouse: home) else { continue }
+                allocation = transfer.donors
                 reservedPeople.insert(person.id)
             }
             for i in prohibitions.indices where prohibitions[i].personID == person.id && prohibitions[i].liftedAllocation == nil {
                 prohibitions[i].liftedAllocation = allocation
             }
+            world.rng = estimate.world.rng
+            if let failure = estimate.world.failure { world.simulationError = failure }
         }
         if prohibitions.allSatisfy({ $0.liftedAllocation != nil }) {
             prohibitions.removeAll()

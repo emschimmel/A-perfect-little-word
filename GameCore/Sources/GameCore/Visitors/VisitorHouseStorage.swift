@@ -69,13 +69,9 @@ extension GameEngine {
         guard world.failure == nil else { return .failure(.simulationFailed) }
         guard let stock = world.houses[h].visitorStock else { return .failure(.invalidOffer) }
         guard quantity <= stock.quantity(of: kind) else { return .failure(.invalidQuantity) }
-        guard let count = ID(exactly: quantity),
-              visitorIDRangeAvailable(nextID: world.nextID, count: count),
-              !inventory.count.addingReportingOverflow(quantity).overflow else {
-            return .failure(.arithmeticOverflow)
-        }
         var house = world.houses[h]
         var selectedFoodInventory: FoodInventory?
+        var updatedCompositionRNG: SplitMix64?
         switch kind {
         case .food:
             guard var foods = houseFoodInventory(at: h) else { return .failure(.invalidOffer) }
@@ -90,7 +86,7 @@ extension GameEngine {
                     return .failure(.invalidQuantity)
                 }
                 selectedFoodInventory = removed
-                world.foodCompositionRNG = rng
+                updatedCompositionRNG = rng
             }
             house.food -= quantity
             house.foodInventory = foods
@@ -128,6 +124,14 @@ extension GameEngine {
             house.identifiedGoods = items
             house.goods -= quantity
         }
+        let itemCount = selectedFoodInventory.map { food in
+            food.amounts.reduce(0) { $0 + $1.quantity / $1.kind.pointsPerItem }
+        } ?? quantity
+        guard let count = ID(exactly: itemCount),
+              visitorIDRangeAvailable(nextID: world.nextID, count: count),
+              !inventory.count.addingReportingOverflow(itemCount).overflow else {
+            return .failure(.arithmeticOverflow)
+        }
         let items: [VisitorItem]
         if kind == .food, let selectedFoodInventory {
             var offset = 0
@@ -145,6 +149,7 @@ extension GameEngine {
         world.nextID += count
         world.houses[h] = house
         world.visitorInventory!.append(contentsOf: items)
+        if let updatedCompositionRNG { world.foodCompositionRNG = updatedCompositionRNG }
         return .success(())
     }
 

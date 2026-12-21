@@ -29,6 +29,11 @@ enum DetailPresentation {
         text(value ? LocalizationKeys.yes : LocalizationKeys.no, preferences)
     }
 
+    @MainActor static func birthAdults(_ women: Int, hasAdultMale: Bool, preferences: Preferences) -> String {
+        AppLocalization.format("ui.birth.adults", language: preferences.language,
+                               String(women), yesNo(hasAdultMale, preferences: preferences))
+    }
+
     /// Laying and brooding are independent; older snapshots may not know laying state.
     @MainActor static func coopAnimalStates(_ animal: CoopAnimalView, preferences: Preferences) -> [String] {
         guard !animal.isRooster && !animal.isChick else { return [] }

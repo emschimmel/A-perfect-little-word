@@ -10,20 +10,19 @@ final class CoopCollectionPresentation {
     }
 
     private let duration = 20.0
-    private var generation: Int?
-    private var buildingID: ID?
+    private var state: CoopCollectionReplayState?
     private var lastEventID: ID?
     private var lastMinute: Double?
     private var visits: [Visit] = []
 
     func update(root: SCNNode, snapshot: WorldSnapshot, events: [GameEventView],
                 generation: Int, buildingID: ID, builder: WorkplaceInteriorBuilder) {
-        root.childNode(withName: "eggCollectionPresentation", recursively: false)?.removeFromParentNode()
+        SceneKitPresentationSupport.removeNode(
+            root.childNode(withName: "eggCollectionPresentation", recursively: false))
         let now = VisualMovement.minute(snapshot)
-        if self.generation != generation || self.buildingID != buildingID ||
-            lastMinute.map({ now < $0 }) == true {
-            self.generation = generation
-            self.buildingID = buildingID
+        let nextState = CoopCollectionReplayState(generation: generation, buildingID: buildingID)
+        if state != nextState || lastMinute.map({ now < $0 }) == true {
+            state = nextState
             lastEventID = snapshot.latestEventID
             visits.removeAll()
         }

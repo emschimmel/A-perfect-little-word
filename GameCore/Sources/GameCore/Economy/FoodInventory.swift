@@ -149,6 +149,18 @@ public struct FoodInventory: Codable, Hashable, Sendable {
         return result
     }
 
+    func normalizingLegacyWholeItems() -> FoodInventory? {
+        guard var result = normalizingLegacyEggs() else { return nil }
+        for kind in [FoodKind.apple, .pear] {
+            let remainder = result.quantity(of: kind) % kind.pointsPerItem
+            guard remainder == 0 ||
+                    (result.remove(remainder, of: kind) && result.add(remainder, of: .bread)) else {
+                return nil
+            }
+        }
+        return result
+    }
+
     private mutating func removeWholeItems(
         _ quantity: Int, consuming: Bool, using rng: inout SplitMix64
     ) -> FoodInventory? {
@@ -186,12 +198,21 @@ public struct FoodInventory: Codable, Hashable, Sendable {
         return removed
     }
 
-    private func canTransferWholeItems(_ quantity: Int) -> Bool {
+    func canTransferWholeItems(_ quantity: Int) -> Bool {
         guard quantity >= 0, total >= quantity else { return false }
         let singlePoints = amounts.filter { $0.kind.pointsPerItem == 1 }
             .reduce(0) { $0 + $1.quantity }
         let requiredWholePoints = max(0, quantity - singlePoints)
         return requiredWholePoints <= (quantity / 5) * 5
+    }
+
+    func maximumWholeTransfer(upTo limit: Int) -> Int? {
+        guard isValid, limit >= 0,
+              amounts.allSatisfy({ $0.quantity % $0.kind.pointsPerItem == 0 }) else { return nil }
+        let target = min(limit, total)
+        let singles = amounts.filter { $0.kind.pointsPerItem == 1 }.reduce(0) { $0 + $1.quantity }
+        let remainder = target % 5
+        return remainder <= singles ? target : target - (remainder - singles)
     }
 
     public func reconciled(to total: Int, addingMissingAs kind: FoodKind = .bread) -> FoodInventory? {

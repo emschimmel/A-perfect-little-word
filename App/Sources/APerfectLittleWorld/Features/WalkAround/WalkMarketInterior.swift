@@ -198,7 +198,7 @@ private final class WalkMarketSceneView: SCNView {
                 if inputEnabled { window?.makeFirstResponder(self) }
             }
         }
-        scene?.isPaused = snapshot.isPaused
+        SceneKitPresentationSupport.setPaused(snapshot.isPaused, on: scene)
         jumpAnimator.update(
             version: jumpVersion,
             inputEnabled: inputEnabled,

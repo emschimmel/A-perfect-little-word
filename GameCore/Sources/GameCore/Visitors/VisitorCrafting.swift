@@ -47,8 +47,7 @@ extension GameEngine {
         guard action.reservedInputs.count == quote.requiredInput + requiredNails,
               action.reservedInputs.filter({ $0.kind == action.product.inputKind }).count == quote.requiredInput,
               action.reservedInputs.filter({ $0.kind == .nails }).count == requiredNails else { return false }
-        let ids = (inventory + action.reservedInputs).map(\.id)
-        return ids.allSatisfy { $0 > 0 && $0 < world.nextID } && Set(ids).count == ids.count
+        return validateInventoryIDs(inventory + action.reservedInputs, nextID: world.nextID)
     }
 
     public func visitorCraftingQuote(buildingID: ID, product: VisitorCraftingProduct)
@@ -86,9 +85,11 @@ extension GameEngine {
 
     public func startVisitorCrafting(buildingID: ID, product: VisitorCraftingProduct)
         -> Result<Void, VisitorCraftingError> {
-        guard !world.gameOver else { return .failure(.gameOver) }
-        guard world.failure == nil else { return .failure(.simulationFailed) }
-        guard let inventory = world.visitorInventory else { return .failure(.inventoryUnavailable) }
+        let inventory: [VisitorItem]
+        switch requireActiveGameAndInventory(world) {
+        case .failure(let issue): return .failure(issue.craftingError)
+        case .success(let value): inventory = value
+        }
         guard world.visitorAction == nil else { return .failure(.actionAlreadyActive) }
         let quote: VisitorCraftingQuote
         switch visitorCraftingQuote(buildingID: buildingID, product: product) {
@@ -98,8 +99,7 @@ extension GameEngine {
         guard let building = world.buildings.first(where: { $0.id == buildingID }) else {
             return .failure(.workbenchUnavailable)
         }
-        let ids = inventory.map(\.id)
-        guard ids.allSatisfy({ $0 > 0 && $0 < world.nextID }), Set(ids).count == ids.count else {
+        guard validateInventoryIDs(inventory, nextID: world.nextID) else {
             return .failure(.invalidInventory)
         }
         // D-633: the visitor's skill is fixed for the entire action;
@@ -128,9 +128,11 @@ extension GameEngine {
 
     @discardableResult
     public func stopVisitorCrafting() -> Result<[VisitorItem], VisitorCraftingError> {
-        guard !world.gameOver else { return .failure(.gameOver) }
-        guard world.failure == nil else { return .failure(.simulationFailed) }
-        guard let inventory = world.visitorInventory else { return .failure(.inventoryUnavailable) }
+        let inventory: [VisitorItem]
+        switch requireActiveGameAndInventory(world) {
+        case .failure(let issue): return .failure(issue.craftingError)
+        case .success(let value): inventory = value
+        }
         if case .crafting(let action) = world.visitorAction, action.durationMinutes != nil {
             guard validSingleItemCraft(action, inventory: inventory) else {
                 return .failure(.invalidAction)
@@ -146,10 +148,9 @@ extension GameEngine {
                 (action.elapsedWorkMinutes == 0 && action.reservedInputs.isEmpty) else {
             return .failure(.invalidAction)
         }
-        let allIDs = (inventory + action.reservedInputs).map(\.id)
+        let allItems = inventory + action.reservedInputs
         guard world.nextID > 0,
-              allIDs.allSatisfy({ $0 > 0 && $0 < world.nextID }),
-              Set(allIDs).count == allIDs.count,
+              validateInventoryIDs(allItems, nextID: world.nextID),
               action.reservedInputs.allSatisfy({ $0.kind == action.product.inputKind }) else {
             return .failure(.invalidInventory)
         }
@@ -162,8 +163,8 @@ extension GameEngine {
         let partialInput = Balance.craftingInputPerWorker * action.elapsedWorkMinutes /
             Balance.visitorCraftingBatchMinutes
         let outputCount = action.producedQuantity.addingReportingOverflow(partialOutput)
-        guard !outputCount.overflow, let idCount = ID(exactly: outputCount.partialValue),
-              idCount >= 0, world.nextID > 0, world.nextID <= ID.max - idCount else {
+        guard !outputCount.overflow,
+              let idCount = reserveVisitorItemIDCount(nextID: world.nextID, count: outputCount.partialValue) else {
             return .failure(.idExhausted)
         }
         let returnedInput = Array(action.reservedInputs.dropFirst(partialInput))
@@ -175,8 +176,7 @@ extension GameEngine {
         let output = (0..<outputCount.partialValue).map {
             VisitorItem(id: world.nextID + ID($0), kind: action.product.itemKind)
         }
-        world.nextID += idCount
-        world.visitorInventory!.append(contentsOf: returnedInput + output)
+        appendAllocatedVisitorItems(returnedInput + output, allocatedCount: idCount, to: &world)
         world.visitorSkillProgress = progress
         world.visitorAction = nil
         visitorActionRunning = false

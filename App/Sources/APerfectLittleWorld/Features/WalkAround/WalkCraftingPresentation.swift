@@ -6,9 +6,7 @@ import SceneKit
 @MainActor
 final class WalkCraftingPresentation {
     private var hands: SCNNode?
-    private var product: VisitorCraftingProduct?
-    private var skin: NSColor?
-    private var clothes: NSColor?
+    private var state = WalkCraftingHandState()
 
     func update(snapshot: WorldSnapshot, buildingID: ID, available: Bool,
                 camera: SCNNode, root: SCNNode, appearance: WalkInteractionAppearance) {
@@ -23,25 +21,19 @@ final class WalkCraftingPresentation {
             remove()
             return
         }
-        let cameraPosition = camera.convertPosition(SCNVector3Zero, to: root)
-        let visitor = bench.convertPosition(cameraPosition, from: root)
-        let dx = max(bounds.min.x - visitor.x, 0, visitor.x - bounds.max.x)
-        let dz = max(bounds.min.z - visitor.z, 0, visitor.z - bounds.max.z)
-        guard hypot(dx, dz) <= 1.6 else {
+        let visitor = SceneKitPresentationSupport.cameraPosition(camera, in: bench, relativeTo: root)
+        guard SceneKitPresentationSupport.horizontalDistanceToBounds(visitor, bounds: bounds) <= 1.6 else {
             remove()
             return
         }
-        if hands?.parent !== camera || product != action.product ||
-            skin != appearance.skin || clothes != appearance.clothes {
-            remove()
-            let group = makeHands(product: action.product, appearance: appearance)
-            camera.addChildNode(group)
-            hands = group
-            product = action.product
-            skin = appearance.skin
-            clothes = appearance.clothes
-        }
-        hands?.isPaused = snapshot.isPaused
+        let next = WalkCraftingHandState(product: action.product, skin: appearance.skin,
+                                         clothes: appearance.clothes)
+        hands = SceneKitPresentationSupport.replaceNodeIfIdentityChanged(
+            current: hands, on: camera, identityChanged: state != next,
+            make: { makeHands(product: action.product, appearance: appearance) }
+        )
+        state = next
+        SceneKitPresentationSupport.setPaused(snapshot.isPaused, on: hands)
     }
 
     func setHidden(_ hidden: Bool) {
@@ -49,11 +41,9 @@ final class WalkCraftingPresentation {
     }
 
     func remove() {
-        hands?.removeFromParentNode()
+        SceneKitPresentationSupport.removeNode(hands)
         hands = nil
-        product = nil
-        skin = nil
-        clothes = nil
+        state = WalkCraftingHandState()
     }
 
     private func makeHands(product: VisitorCraftingProduct,

@@ -77,7 +77,9 @@ public final class GameStore {
                 } else {
                     version = 0
                 }
-                if version < Int64(Self.schemaVersion) { _ = try createBackup(prefix: "migration", now: Date()) }
+                if version < Int64(Self.schemaVersion) {
+                    _ = try createBackup(prefix: GameStorePaths.backupPrefix(for: .migration), now: Date())
+                }
             }
             try db.execute("PRAGMA journal_mode=WAL")
             try db.execute("PRAGMA foreign_keys=ON")
@@ -202,7 +204,7 @@ public final class GameStore {
     /// Copies the checkpointed completed-day save and keeps the newest five (D-216).
     @discardableResult
     public func makeBackup(now: Date = Date()) throws -> URL {
-        let target = try createBackup(prefix: "game", now: now)
+        let target = try createBackup(prefix: GameStorePaths.backupPrefix(for: .completedDay), now: now)
         try rotateCompletedDayBackups()
         return target
     }
@@ -210,7 +212,7 @@ public final class GameStore {
     /// Validate the copied completed-day save before allowing it to enter rotation.
     @discardableResult
     public func makeBackup(for saved: SavedGame, summary: GameSummaryData, now: Date = Date()) throws -> URL {
-        let target = try createBackup(prefix: "game", now: now)
+        let target = try createBackup(prefix: GameStorePaths.backupPrefix(for: .completedDay), now: now)
         try validateBackup(target, saved: saved, summary: summary)
         try rotateCompletedDayBackups()
         return target
@@ -250,7 +252,7 @@ public final class GameStore {
 
     @discardableResult
     public func makeGameOverBackup(for saved: SavedGame, summary: GameSummaryData, now: Date = Date()) throws -> URL {
-        let target = try createBackup(prefix: "game-over", now: now)
+        let target = try createBackup(prefix: GameStorePaths.backupPrefix(for: .gameOver), now: now)
         var terminal = summary
         terminal.isGameOver = true
         try validateBackup(target, saved: saved, summary: terminal)
@@ -297,7 +299,7 @@ public final class GameStore {
 
     private func createBackup(prefix: String, now: Date) throws -> URL {
         let result = try db.query("PRAGMA wal_checkpoint(TRUNCATE)")
-        guard case .int(0)? = result.first?.first else { throw StoreError.corrupt("Could not checkpoint database for backup") }
+        guard SQLiteRow.int64(result.first?.first) == 0 else { throw StoreError.corrupt("Could not checkpoint database for backup") }
         try FileManager.default.createDirectory(at: backupsURL, withIntermediateDirectories: true)
         let target = backupsURL.appendingPathComponent(GameStorePaths.backupFileName(prefix: prefix, now: now))
         let staging = backupsURL.appendingPathComponent(".backup-\(UUID().uuidString)")

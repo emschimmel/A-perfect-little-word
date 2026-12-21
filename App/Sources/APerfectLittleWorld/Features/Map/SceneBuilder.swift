@@ -233,7 +233,7 @@ struct SceneBuilder {
         cameraNode.look(at: SCNVector3(centerX, 0, centerZ))
         root.addChildNode(cameraNode)
         weather(root, x: centerX, z: centerZ)
-        scene.isPaused = snapshot.isPaused
+        SceneKitPresentationSupport.setPaused(snapshot.isPaused, on: scene)
         Palette.apply(style: style, weather: snapshot.season.weather, to: scene)
         return scene
     }

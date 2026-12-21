@@ -9,15 +9,16 @@ public enum VisitorGatheringError: Error, Equatable, Sendable {
 extension GameEngine {
     public func beginVisitorGathering(objectID: ID, expectedKind: GatherableKind)
         -> Result<Void, VisitorGatheringError> {
-        guard !world.gameOver else { return .failure(.gameOver) }
-        guard world.failure == nil else { return .failure(.simulationFailed) }
-        guard world.visitorInventory != nil else { return .failure(.inventoryUnavailable) }
+        if let issue = validateActiveGameAndInventory(world) { return .failure(issue.gatheringError) }
         guard world.visitorAction == nil else { return .failure(.actionAlreadyActive) }
         guard expectedKind != .wildAnimal else { return .failure(.unsupportedKind) }
-        let matches = world.gatherables.indices.filter { world.gatherables[$0].id == objectID }
-        guard !matches.isEmpty else { return .failure(.objectUnavailable) }
-        guard matches.count == 1, objectID > 0 else { return .failure(.invalidObjectState) }
-        guard world.gatherables[matches[0]].kind.rawValue == expectedKind.rawValue else {
+        let index: Int
+        switch validateUniqueExistingID(objectID, in: world.gatherables, label: \.id) {
+        case .failure(.missing): return .failure(.objectUnavailable)
+        case .failure(.invalid): return .failure(.invalidObjectState)
+        case .success(let found): index = found
+        }
+        guard world.gatherables[index].kind.rawValue == expectedKind.rawValue else {
             return .failure(.objectUnavailable)
         }
         world.visitorAction = .gathering(.init(objectID: objectID, kind: expectedKind,
@@ -45,9 +46,11 @@ extension GameEngine {
     @discardableResult
     public func visitorGather(objectID: ID, expectedKind: GatherableKind)
         -> Result<[VisitorItem], VisitorGatheringError> {
-        guard !world.gameOver else { return .failure(.gameOver) }
-        guard world.failure == nil else { return .failure(.simulationFailed) }
-        guard let inventory = world.visitorInventory else { return .failure(.inventoryUnavailable) }
+        let inventory: [VisitorItem]
+        switch requireActiveGameAndInventory(world) {
+        case .failure(let issue): return .failure(issue.gatheringError)
+        case .success(let value): inventory = value
+        }
         guard case .gathering(let action) = world.visitorAction,
               action.objectID == objectID, action.kind == expectedKind,
               action.remainingMilliseconds == 0 else { return .failure(.actionNotReady) }
@@ -60,10 +63,13 @@ extension GameEngine {
         case .plant: itemKind = .food
         case .wildAnimal: return .failure(.unsupportedKind)
         }
-        let matches = world.gatherables.indices.filter { world.gatherables[$0].id == objectID }
-        guard !matches.isEmpty else { return .failure(.objectUnavailable) }
-        guard matches.count == 1, objectID > 0 else { return .failure(.invalidObjectState) }
-        guard world.gatherables[matches[0]].kind.rawValue == expectedKind.rawValue else {
+        let objectIndex: Int
+        switch validateUniqueExistingID(objectID, in: world.gatherables, label: \.id) {
+        case .failure(.missing): return .failure(.objectUnavailable)
+        case .failure(.invalid): return .failure(.invalidObjectState)
+        case .success(let found): objectIndex = found
+        }
+        guard world.gatherables[objectIndex].kind.rawValue == expectedKind.rawValue else {
             return .failure(.objectUnavailable)
         }
         var huntDay = world.scavengerHuntState
@@ -89,23 +95,20 @@ extension GameEngine {
         let (bonus, bonusOverflow) = Balance.visitorGatheringYield.multipliedReportingOverflow(
             by: questIndices.isEmpty ? 0 : Balance.scavengerCollectBonusMultiplier)
         let (total, totalOverflow) = Balance.visitorGatheringYield.addingReportingOverflow(bonus)
-        let fruitKind = expectedKind == .tree ? world.gatherables[matches[0]].fruitTree?.foodKind : nil
+        let fruitKind = expectedKind == .tree ? world.gatherables[objectIndex].fruitTree?.foodKind : nil
         let (allocated, allocatedOverflow) = total.addingReportingOverflow(fruitKind == nil ? 0 : 1)
         guard !bonusOverflow, !totalOverflow, !allocatedOverflow,
-              let count = ID(exactly: allocated),
-              visitorIDRangeAvailable(nextID: world.nextID, count: count) else { return .failure(.idExhausted) }
-        guard validVisitorItemIDs(inventory, nextID: world.nextID) else {
+              let count = reserveVisitorItemIDCount(nextID: world.nextID, count: allocated) else {
+            return .failure(.idExhausted)
+        }
+        guard validateInventoryIDs(inventory, nextID: world.nextID) else {
             return .failure(.invalidInventory)
         }
-
-        // The global allocator must not reuse live IDs, including carried gifts
-        // and events. Removed IDs rely on the world's monotonic nextID invariant.
-        let existingIDs = visitorGatheringExistingWorldIDs(world)
-        guard existingIDs.allSatisfy({ $0 > 0 && $0 < world.nextID }) else {
-            return .failure(.invalidIDState)
-        }
-        guard Set(existingIDs).isDisjoint(with: inventory.map(\.id)) else {
-            return .failure(.invalidInventory)
+        if let issue = validateVisitorInventoryIsolation(world: world, inventory: inventory) {
+            switch issue {
+            case .invalidIDState: return .failure(.invalidIDState)
+            case .invalidInventory: return .failure(.invalidInventory)
+            }
         }
 
         var progress = world.visitorSkillProgress ?? VisitorSkillProgress()
@@ -141,10 +144,9 @@ extension GameEngine {
                 [.init(questID: questID, kind: itemKind, quantity: bonus, items: reward)]
         }
         // D-542: visitor gathering does not roll for a chest.
-        world.nextID += count
-        world.visitorInventory!.append(contentsOf: items)
+        appendAllocatedVisitorItems(items, allocatedCount: count, to: &world)
         if !questIndices.isEmpty { world.scavengerHuntState = huntDay }
-        removeGatherable(at: matches[0])
+        removeGatherable(at: objectIndex)
         if gatheringSkill != nil { world.visitorSkillProgress = progress }
         world.visitorAction = nil
         visitorActionRunning = false

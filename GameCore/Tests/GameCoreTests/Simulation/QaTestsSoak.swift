@@ -5,12 +5,6 @@ import Testing
 @Suite struct QaTestsSoak {
     private let seeds: [UInt64] = [1, 12, 42, 1337]
 
-    private func snapshotData(_ snapshot: WorldSnapshot) throws -> Data {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        return try encoder.encode(snapshot)
-    }
-
     private func checkInvariants(_ engine: GameEngine, seed: UInt64, day: Int) {
         let world = engine.world
         let snapshot = engine.snapshot
@@ -34,7 +28,7 @@ import Testing
         for seed in seeds {
             let starter = GameEngine(seed: seed)
             let sameSeedStarter = GameEngine(seed: seed)
-            #expect(try snapshotData(starter.snapshot) == snapshotData(sameSeedStarter.snapshot), "starter differs for seed=\(seed)")
+            #expect(try encodedSnapshot(starter.snapshot) == encodedSnapshot(sameSeedStarter.snapshot), "starter differs for seed=\(seed)")
 
             let first = GameEngine(seed: seed)
             let second = GameEngine(seed: seed)
@@ -43,7 +37,7 @@ import Testing
                 second.advance(minutes: Balance.minutesPerDay)
                 checkInvariants(first, seed: seed, day: day)
                 checkInvariants(second, seed: seed, day: day)
-                #expect(try snapshotData(first.snapshot) == snapshotData(second.snapshot),
+                #expect(try encodedSnapshot(first.snapshot) == encodedSnapshot(second.snapshot),
                         "same-seed snapshots differ for seed=\(seed), day=\(day)")
             }
             #expect(first.snapshot.day == 31 && second.snapshot.day == 31)
@@ -58,14 +52,12 @@ import Testing
             uninterrupted.advance(minutes: Balance.departureMinute + 1)
             #expect(uninterrupted.world.people.contains { $0.journey != nil }, "expected an in-progress journey for seed=\(seed)")
 
-            let bytes = try JSONEncoder().encode(uninterrupted.world)
-            let restoredWorld = try JSONDecoder().decode(World.self, from: bytes)
-            let restored = GameEngine(world: restoredWorld)
-            #expect(try snapshotData(uninterrupted.snapshot) == snapshotData(restored.snapshot), "mid-journey snapshot mismatch for seed=\(seed)")
+            let restored = GameEngine(world: try roundTrippedWorld(uninterrupted.world))
+            #expect(try encodedSnapshot(uninterrupted.snapshot) == encodedSnapshot(restored.snapshot), "mid-journey snapshot mismatch for seed=\(seed)")
 
             uninterrupted.advance(minutes: 600)
             restored.advance(minutes: 600)
-            #expect(try snapshotData(uninterrupted.snapshot) == snapshotData(restored.snapshot), "continuation mismatch for seed=\(seed)")
+            #expect(try encodedSnapshot(uninterrupted.snapshot) == encodedSnapshot(restored.snapshot), "continuation mismatch for seed=\(seed)")
             #expect(uninterrupted.world.rng == restored.world.rng, "RNG mismatch after restore for seed=\(seed)")
         }
     }

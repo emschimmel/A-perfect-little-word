@@ -64,6 +64,10 @@ Define how currency enters, moves, and leaves the village.
   worker nor the queen carries the wage home (D-242). Physical delivery rules
   for purchased, gathered and farm-produced food still apply separately. Pay
   at 18:00 before household dinner (D-306), subject to later payment (D-241).
+  D-714 permits a wage worth more than 15 points if whole food items cannot
+  otherwise make exactly 15 without using protected previous wages. Settlement
+  and wage forecasts use the same whole-item allocation; transferred food
+  keeps its subtype and the entire paid amount remains protected.
 - At 18:00, when the queen's meal and wages compete for the same stock, workers
   have priority through strict inclusive; the queen has priority at very
   strict and extremely strict. Do not reserve wages before breakfast (D-305).

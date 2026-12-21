@@ -463,7 +463,9 @@ import Testing
         #expect(e.world.marketDay?.offers[own].proceeds == 20 * (e.world.marketDay?.offers[own].price ?? 0))
         #expect(e.world.marketDay?.offers.first { $0.sellerID == w.people[2].id }?.sold == 20)
         e.advance(minutes: Balance.dinnerMinute - e.world.minute)
-        #expect(e.world.houses[0].food == 10)
+        // D-696/D-712: the last whole food item used for dinner can exceed
+        // the meal portion; its unused points do not return to the stock.
+        #expect(e.world.houses[0].food == 7)
         #expect(e.world.people[0].position == nil)
         #expect(e.world.people[0].workedToday)
     }

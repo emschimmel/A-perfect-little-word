@@ -77,9 +77,13 @@ struct RoadVisualTests {
                     var neighbor = cell
                     neighbor.x += dx
                     neighbor.y += dz
-                    let atEdge = sidewalks.filter {
-                        $0.contains(x + CGFloat(dx) * 0.435, z + CGFloat(dz) * 0.435)
-                    }
+                    // Sidewalks now run from the cell centre to the verge:
+                    // sample their middle, away from the joined cell corner.
+                    let along = CGFloat(PedestrianRouteProjection.sidewalkOffset)
+                    let across: CGFloat = 0.45
+                    let probeX = dx == 0 ? x + across : x + CGFloat(dx) * along
+                    let probeZ = dz == 0 ? z + across : z + CGFloat(dz) * along
+                    let atEdge = sidewalks.filter { $0.contains(probeX, probeZ) }
                     #expect(atEdge.count == (cells.contains(neighbor) ? 0 : 1))
                 }
             }
@@ -98,11 +102,16 @@ struct RoadVisualTests {
         let square = try #require(root.childNodes.first { $0.name == "square" })
         let box = try #require(square.geometry as? SCNBox)
         let road = try #require(root.childNodes.first { $0.name == "road" && $0.geometry is SCNPlane })
-        // The widened road overlaps the square's footprint but must not be
-        // coplanar with its differently coloured top surface.
+        // The road surface stops short of the square's top surface, so the
+        // two differently coloured tiles cannot be coplanar.
         #expect(square.position.y + box.height / 2 - road.position.y > 0.004)
         let sidewalks = rectangles(root, named: "sidewalk")
-        #expect(!sidewalks.contains { $0.contains(100.435, 100) || $0.contains(101.565, 100) })
+        // No sidewalk joins a road cell to the square. Sample the old edge
+        // position away from the perpendicular strips' joined edges.
+        let edge = CGFloat(PedestrianRouteProjection.sidewalkOffset)
+        #expect(!sidewalks.contains {
+            $0.contains(100 + edge, 100.45) || $0.contains(102 - edge, 100.45)
+        })
 
         // Test the actual collision collector with just the road presentation.
         let roadRoot = SCNNode()

@@ -526,7 +526,22 @@ public final class GameEngine {
             }
             var order = residents
             let total = residents.reduce(0) { $0 + portion($1) }
-            if total > world.houses[houseIndex].food {
+            guard var mealStock = houseFoodInventory(at: houseIndex) else {
+                world.simulationError = "Invalid household food at house \(world.houses[houseIndex].id)."
+                return
+            }
+            var mealRNG = world.foodCompositionRNG ?? SplitMix64(seed: world.seed ^ 0x464F_4F44_5459_5045)
+            var allCanEat = total <= mealStock.total
+            if allCanEat {
+                for resident in residents {
+                    if mealStock.total < portion(resident) ||
+                        mealStock.consumeWholeItems(portion(resident), using: &mealRNG) == nil {
+                        allCanEat = false
+                        break
+                    }
+                }
+            }
+            if !allCanEat {
                 // D-161: rank by missed meals, shuffle only equal-priority groups.
                 let ranks = Set(residents.map { world.people[$0].missedMeals }).sorted(by: >)
                 order = ranks.flatMap { rank -> [Int] in

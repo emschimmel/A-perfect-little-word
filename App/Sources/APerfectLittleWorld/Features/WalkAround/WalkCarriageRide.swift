@@ -73,23 +73,21 @@ struct WalkCarriageRideScene: NSViewRepresentable {
 
 final class WalkCarriageRideSceneView: SCNView {
     private weak var environment: SCNNode?
-    private var mapFingerprint: Int?
-    private var riderFingerprint: Int?
+    private var sceneState: WalkCarriageSceneState?
 
     func apply(snapshot: WorldSnapshot, style: VisualStyle, language: Preferences.Language,
                visitorAppearance: WalkInteractionAppearance, visitorLook: WalkAvatar.Look) {
-        let nextMapFingerprint = Self.mapFingerprint(snapshot, style: style, language: language)
-        let nextRiderFingerprint = Self.riderFingerprint(snapshot)
-        if scene == nil || nextMapFingerprint != mapFingerprint ||
-            nextRiderFingerprint != riderFingerprint {
+        let next = WalkCarriageSceneState(
+            map: Self.mapFingerprint(snapshot, style: style, language: language),
+            rider: Self.riderFingerprint(snapshot), hasScene: scene != nil)
+        if sceneState != next {
             rebuild(snapshot: snapshot, style: style, language: language,
                     visitorAppearance: visitorAppearance, visitorLook: visitorLook)
-            mapFingerprint = nextMapFingerprint
-            riderFingerprint = nextRiderFingerprint
+            sceneState = WalkCarriageSceneState(map: next.map, rider: next.rider, hasScene: true)
         }
         guard let environment else { return }
         positionEnvironment(environment, for: snapshot.castle)
-        scene?.isPaused = snapshot.isPaused || snapshot.isGameOver
+        SceneKitPresentationSupport.setPaused(snapshot.isPaused || snapshot.isGameOver, on: scene)
     }
 
     private func rebuild(snapshot: WorldSnapshot, style: VisualStyle, language: Preferences.Language,
@@ -106,7 +104,7 @@ final class WalkCarriageRideSceneView: SCNView {
             case "mapCamera", "weather", "carriage", "queen":
                 continue
             default:
-                node.removeFromParentNode()
+                SceneKitPresentationSupport.removeNode(node)
                 movingWorld.addChildNode(node)
             }
         }
@@ -132,7 +130,7 @@ final class WalkCarriageRideSceneView: SCNView {
         SCNTransaction.disableActions = true
         if let currentScene = scene, let currentCamera = pointOfView {
             for child in currentScene.rootNode.childNodes where child !== currentCamera {
-                child.removeFromParentNode()
+                SceneKitPresentationSupport.removeNode(child)
             }
             for child in rideScene.rootNode.childNodes where child !== cameraNode {
                 currentScene.rootNode.addChildNode(child)
@@ -143,7 +141,7 @@ final class WalkCarriageRideSceneView: SCNView {
             pointOfView = cameraNode
         }
         SCNTransaction.commit()
-        scene?.isPaused = snapshot.isPaused || snapshot.isGameOver
+        SceneKitPresentationSupport.setPaused(snapshot.isPaused || snapshot.isGameOver, on: scene)
         self.visitorAppearance = visitorAppearance
         self.visitorLook = visitorLook
     }

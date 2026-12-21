@@ -12,12 +12,14 @@ Define resource types, produced items, and storage rules.
   apples and pears to be consumed in 5-point units. If a meal needs only 1–4
   points from one of these items, the unused points are lost (D-696).
   Transfers, gifts and trades also use whole items (D-698/D-712).
-  Refrigerators show item counts. On loading legacy stock, remaining egg
-  points that do not make a whole egg become bread without changing total
-  food (D-697). Aggregate saved food inventories now normalize egg remainders
-  on load, but legacy visitor items and the whole-item food flows are not yet
-  migrated or implemented. Wool is inventory-only for now and is implemented
-  for sheep farms and house storage.
+  Refrigerators show item counts. On loading stock, remaining egg, apple and
+  pear points that do not make a whole item become bread without changing total
+  food (D-697/D-713). Aggregate inventories and legacy visitor items are
+  normalized on load; five one-point visitor items of the same kind become one
+  whole item and any remainder becomes bread. Meals, transfers, wages and
+  market purchases preserve these whole items. Wool is inventory-only for now
+  and is implemented for sheep farms and house storage. Running-app acceptance
+  of the food presentation remains open.
 - D-687 requires house chests to name crafted-goods subcategories; other tabs
   continue to show main categories. Telephone requests use a relevant subtype
   when sensible and otherwise the main category. On loading legacy stock,

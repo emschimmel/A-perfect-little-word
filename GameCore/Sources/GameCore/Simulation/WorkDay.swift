@@ -1520,50 +1520,10 @@ extension GameEngine {
         recipients = wagePriorityOrder(recipients)
         for i in recipients {
             guard let home = world.houses.firstIndex(where: { $0.id == world.people[i].homeID }) else { continue }
-            if world.strictness != .extremelyStrict {
-                guard world.queenFood >= Balance.foodWage else { continue }
-                withdrawQueenFood(Balance.foodWage, for: .wage)
-            } else {
-                let homeID = world.houses[home].id
-                let credits = world.foodWageCredits ?? []
-                let eligible = world.houses.indices.filter { world.houses[$0].id != homeID }
-                    .sorted { world.houses[$0].id < world.houses[$1].id }
-                var donorStock = Dictionary(uniqueKeysWithValues: eligible.map { index in
-                    let houseID = world.houses[index].id
-                    let paidAsWage = credits.first(where: { $0.houseID == houseID })?.amount ?? 0
-                    return (houseID, max(0, world.houses[index].food - paidAsWage))
-                })
-                guard eligible.reduce(0, { $0 + (donorStock[world.houses[$1].id] ?? 0) }) >= Balance.foodWage else { continue }
-                let ranks = Set(eligible.map { donorStock[world.houses[$0].id] ?? 0 }).sorted(by: >)
-                let donors = ranks.flatMap { rank -> [Int] in
-                    var tied = eligible.filter { donorStock[world.houses[$0].id] == rank }
-                    tied.shuffle(using: &world.rng)
-                    return tied
-                }
-                var left = Balance.foodWage
-                for donor in donors {
-                    let donorID = world.houses[donor].id
-                    let amount = min(left, donorStock[donorID] ?? 0)
-                    guard consumeFood(amount, fromHouse: donor) != nil else {
-                        world.simulationError = "Cannot consume household food for a strict food wage."
-                        return
-                    }
-                    donorStock[donorID, default: 0] -= amount
-                    left -= amount
-                }
+            guard transferFoodWage(toHouse: home) != nil else {
+                if world.failure != nil { return }
+                continue
             }
-            let recipientHouseID = world.houses[home].id
-            guard addFood(Balance.foodWage, of: .bread, toHouse: home) else {
-                world.simulationError = "Cannot add a food wage to house \(recipientHouseID)."
-                return
-            }
-            var credits = world.foodWageCredits ?? []
-            if let credit = credits.firstIndex(where: { $0.houseID == recipientHouseID }) {
-                credits[credit].amount += Balance.foodWage
-            } else {
-                credits.append(.init(houseID: recipientHouseID, amount: Balance.foodWage))
-            }
-            world.foodWageCredits = credits
             var paidIDs = world.foodWagePaidIDs ?? []
             paidIDs.append(world.people[i].id)
             world.foodWagePaidIDs = paidIDs

@@ -191,10 +191,11 @@ extension GameEngine {
     ) -> Result<[ResidentWorkInstructionOption], ResidentWorkInstructionError> {
         guard !world.gameOver else { return .failure(.gameOver) }
         guard world.failure == nil else { return .failure(.simulationFailed) }
-        guard let person = world.people.first(where: { $0.id == residentID }) else {
-            return .failure(.residentNotFound)
+        let person: World.Person
+        switch residentWorkInstructionPerson(residentID: residentID) {
+        case .failure(let error): return .failure(error)
+        case .success(let value): person = value
         }
-        guard !person.isDead else { return .failure(.residentDead) }
         guard person.pregnancyDueDay == nil else { return .success([]) }
         guard world.houses.contains(where: { $0.id == person.homeID }) else {
             return .failure(.householdNotFound)
@@ -845,10 +846,11 @@ extension GameEngine {
         residentID: ID,
         option: ResidentWorkInstructionOption
     ) -> Result<ResidentWorkInstructionResult, ResidentWorkInstructionError> {
-        guard let person = world.people.first(where: { $0.id == residentID }) else {
-            return .failure(.residentNotFound)
+        let person: World.Person
+        switch residentWorkInstructionPerson(residentID: residentID) {
+        case .failure(let error): return .failure(error)
+        case .success(let value): person = value
         }
-        guard !person.isDead else { return .failure(.residentDead) }
         guard let homeID = person.homeID,
               world.houses.contains(where: { $0.id == homeID }) else {
             return .failure(.householdNotFound)
