@@ -72,7 +72,7 @@ extension GameEngine {
                 continue
             }
 
-            guard let position = world.people[i].position else {
+            guard world.people[i].position != nil else {
                 finishDivineGathering(i, shortage: false)
                 continue
             }
