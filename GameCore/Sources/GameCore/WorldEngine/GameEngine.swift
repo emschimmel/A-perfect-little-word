@@ -230,9 +230,6 @@ public final class GameEngine {
                 let portion = Balance.queenFoodPerDay / Balance.mealsPerDay
                 withdrawQueenFood(portion, for: .breakfast)
             }
-            if world.minute == Balance.schoolEndMinute {
-                assignAfterSchoolRestaurantJobs()
-            }
             // A session ending exactly at closing settles before its employee
             // starts the return journey (D-724).
             if world.minute == Balance.restaurantCloseMinute {

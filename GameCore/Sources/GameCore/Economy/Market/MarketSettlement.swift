@@ -116,9 +116,26 @@ extension GameEngine {
     /// Even a caller operating on a staged engine must not retain partial
     /// reservation, skill or stall changes when validation fails.
     func stageMarketWorkInterruption(residentID: ID, asOf: Double? = nil) -> Bool {
-        let staged = GameEngine(world: world)
-        // Initializer migrations must not be included in this operation.
-        staged.world = world
+        // Initializer migrations must not be included in this operation; the
+        // projecting initializer copies the world without running them.
+        let staged = GameEngine(projecting: world)
+        // Stack budget: each branch lives in its own frame so the large debug
+        // temporaries of `World` are not all reserved in this caller frame.
+        if let result = stageUnpreparedMarketAssignmentInterruption(staged, residentID: residentID) {
+            return result
+        }
+        if let result = stageCollectingDivineMarketInterruption(staged, residentID: residentID) {
+            return result
+        }
+        guard staged.stageMarketWorkInterruptionInPlace(residentID: residentID, asOf: asOf),
+              staged.world.failure == nil else { return false }
+        world = staged.world
+        return true
+    }
+
+    /// Returns nil when the resident is not an unprepared ordinary seller.
+    @inline(never)
+    private func stageUnpreparedMarketAssignmentInterruption(_ staged: GameEngine, residentID: ID) -> Bool? {
         // Before the market-day preparation an ordinary seller has an
         // assignment but no offer yet. Replacing it must not require a
         // reservation that has not been made.
@@ -161,6 +178,12 @@ extension GameEngine {
             world = staged.world
             return true
         }
+        return nil
+    }
+
+    /// Returns nil when the resident is not a collecting divine-market seller.
+    @inline(never)
+    private func stageCollectingDivineMarketInterruption(_ staged: GameEngine, residentID: ID) -> Bool? {
         if let i = staged.world.people.firstIndex(where: { $0.id == residentID }),
            let job = staged.world.people[i].job,
            job.kind == .market, job.divineMarket?.phase == .collecting,
@@ -182,10 +205,7 @@ extension GameEngine {
             world = staged.world
             return true
         }
-        guard staged.stageMarketWorkInterruptionInPlace(residentID: residentID, asOf: asOf),
-              staged.world.failure == nil else { return false }
-        world = staged.world
-        return true
+        return nil
     }
 
     func stageMarketWorkInterruptionInPlace(residentID: ID, asOf: Double?) -> Bool {

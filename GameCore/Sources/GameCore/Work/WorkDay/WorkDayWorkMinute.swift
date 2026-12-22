@@ -24,6 +24,12 @@ extension GameEngine {
             if world.failure != nil { return nil }
             settleSchoolPencils()
             if world.failure != nil { return nil }
+            // D-724: convert school jobs to after-school restaurant jobs only
+            // after the ordinary school settlement has seen them. It runs
+            // before divine school orders finish, so residents whose order
+            // ends now remain excluded and keep their fraction-0 arrival.
+            assignAfterSchoolRestaurantJobs()
+            if world.failure != nil { return nil }
             // D-617: school-end arrivals (fraction 0) are collected and settled
             // with the minute's other fraction-0 arrivals.
             collectingZeroFractionArrivals = true

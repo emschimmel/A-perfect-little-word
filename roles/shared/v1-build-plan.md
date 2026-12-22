@@ -20,13 +20,21 @@
 
 - 🟡 Restaurant stock and service: saved, household-owned contributions and
   atomic stock, payment, transport and return helpers have been added.
-  Breakfast planning and timed dinner sessions are called from the daily loop;
-  Work still needs to connect physical carrier and guest journeys and returns,
-  so restaurant service is not yet end-to-end. Saved restaurant stock is included once in world food
+  Breakfast planning and timed dinner sessions are called from the daily loop.
+  Work now connects carrier and guest journeys and returns, including evening
+  travel; focused probes cover save/reload and delivery. The complete service
+  is not yet verified end-to-end. Saved restaurant stock is included once in world food
   totals and transferred to the queen on house collapse. Temporary stock,
   save/reload and collapse/rollback probes and two housing checks passed.
-  Complete breakfast coordination, physical transport, actual service, returns and app
-  validation remain open. The level-10 third table conflicts with two tables
+  Breakfast planning for staff assigned after school, interrupted and
+  cross-midnight/feast-day returns, actual service and app validation remain
+  open. The school-to-restaurant transition now follows ordinary school
+  settlement so that replaced school jobs are credited. A temporary probe
+  confirmed credit and unchanged journeys for an adult teacher and pupil,
+  including a concurrent divine-school home arrival; other cases and
+  running-app verification remain open. Ambiguous household and food
+  allocation choices are not guessed.
+  The level-10 third table conflicts with two tables
   per room and a terrace only after level 10; its placement needs clarification.
 
 - 🟡 Feast closure: the season calendar provides a shared feast predicate;
@@ -38,8 +46,11 @@
   finished. Divine market orders are preserved pending a decision. Temporary
   feast and save/reload probes and targeted checks passed. Earlier market
   checks failed on travel timing and enclosed-school bus stop migration; a
-  later market check still failed on the seller's home position. Migration
-  for enclosed stops is not fully verified. Temporary stalls, purchases, flexible meals, attendance,
+  later market check still failed on the seller's home position. Enclosed
+  stop migration rolls back when placement fails; the permitted road or
+  obstacle changes need a designer decision. Four existing road-widening
+  migration checks passed but do not cover bus-stop migration. Temporary
+  stalls, purchases, flexible meals, attendance,
   music and running-app verification remain open; feast stalls need saved
   state and day-loop/snapshot integration. The combined GameCore test
   run terminated with signal 10. Isolated 100-day soaks for seeds 1, 12, 42
@@ -56,18 +67,37 @@
   A broader housing check on that copy aborted with a Swift exclusivity
   conflict between bus departure planning and `prepareWorkMinute`; the
   corrected focused check passes on a source copy.
+  The separate midnight market-return check still exhausted its thread stack
+  in construction selection. Splitting housing and village project selection
+  reduced that caller's debug frame from about 100 KiB to 22 KiB; the
+  midnight check then passed on a source copy. A subsequent combined market
+  and soak run on the integrated worktree again terminated with SIGBUS.
+  The death/market-interruption stack was reduced by separating its branches
+  and the legacy bus migration; the combined run then completed without SIGBUS
+  but reported 11 market issues and one soak issue. Market-interruption
+  staging subsequently switched to the existing projection initializer, which
+  avoids running migrations that were immediately discarded. Focused market,
+  school and restaurant checks again ran without a crash. A final combined
+  market/100-day run completed without SIGBUS: 69 tests, 11 market issues
+  and the same birth-expectation failure. The App SwiftPM build passed;
+  running-app verification remains open.
   This is not a successful 100-day verification.
   An isolated feast-stall and meal-purchase model now records supplied
   assignments and applies the D-726 price of 50 coins, but it is not wired to
   saved World state, attendance, meal outcomes or the snapshot. Food sourcing,
   portions and proceeds remain undecided; this is not yet a playable feast.
+  Ordinary farm arrival preparation and production now also stop during feast
+  closure, including when a saved ordinary farm job remains assigned. A
+  temporary normal-day/feast-day probe and an existing farm-stock check
+  passed on an isolated source copy.
 
 - 🟡 Restaurant presentation: a kitchen with three decorative castle-style
   cooks and up to two downstairs dining tables have been added to the
   workplace interior. Upper-floor layout and running-app verification remain
   open. The SwiftPM App build and one existing persistence integration check
-  passed after engine integration. An earlier App test run reported six
-  failing scenarios, including existing road and square checks.
+  passed after engine integration. A later App suite on a source copy ran
+  247 tests and reported 38 issues across eight scenarios, including road,
+  square, interior lighting, conversation and collision checks.
 
 - 🟡 Walk start regression: square-corner lamps obstructed all four integer
   square centres, so the placement projection returned `spawnSetIncomplete`
@@ -178,9 +208,10 @@
   return deadlines. The same three existing construction checks fail, with
   four issues, before and after that change on a source copy; no new
   end-to-end construction bus journey has yet been verified.
-  Market closing and selection have additional bus-aware planning. The
-  market suite still reported four failing tests and a SIGBUS in the
-  midnight/save-load case; its latest changes need independent verification.
+  Market closing and selection have additional bus-aware planning. On a
+  source copy after the stack split, all 68 market checks ran without SIGBUS;
+  six tests reported 11 issues, including seller travel and settlement.
+  Final verification after the current integration remains open.
   Complete assignment
   timing, D-729-D-732/D-738 edge cases, contract/passenger presentation checks
   and app validation remain open.

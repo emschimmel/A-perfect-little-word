@@ -49,6 +49,7 @@ extension GameEngine {
     /// Resolve farmer arrivals first, so their fractional work is credited before
     /// any farmer leaving at this minute collects the shared stock (D-507).
     func prepareFarmArrivals() -> [ID: Double] {
+        guard !WorldCalendar.ordinaryBusinessesClosedForFeast(day: world.day) else { return [:] }
         var arrivals: [ID: Double] = [:]
         for i in world.people.indices.sorted(by: { world.people[$0].id < world.people[$1].id }) {
             let person = world.people[i]
@@ -75,6 +76,7 @@ extension GameEngine {
 
     /// Credit everyone before any same-minute departure collects stock.
     func advanceFarmWorkMinute(arrivals: [ID: Double] = [:]) {
+        guard !WorldCalendar.ordinaryBusinessesClosedForFeast(day: world.day) else { return }
         for i in world.people.indices.sorted(by: { world.people[$0].id < world.people[$1].id }) {
             let person = world.people[i]
             guard !person.isDead, let job = person.job, job.kind == .farm,

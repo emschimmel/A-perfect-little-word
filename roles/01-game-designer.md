@@ -412,6 +412,8 @@ to the decisions is checked:
   which households have priority? How should contributions and carriers be
   selected when several restaurant workers or households can supply the food?
   Who recovers a contribution if its carrier dies or cannot finish the journey?
+  How should a restaurant worker's return and carried leftovers continue across
+  midnight, particularly when the next day is a feast without bus service?
 - ❓ Feast D-726: how should an active bus round and its passengers be handled
   at the midnight start of a day on which no bus runs? How should ongoing
   ordinary work and reservations be interrupted, and do mandatory closures
@@ -420,6 +422,10 @@ to the decisions is checked:
   purchase satisfy, and how are the proceeds and available sellers determined?
 - ❓ Bus D-728/D-738: if a passenger cannot walk to the original destination
   and no future bus route ever becomes available, how should that journey end?
+- ❓ Bus D-725/D-726 (station): when an old save has an enclosed house or
+  school without a safe stop on the connected bus route, may migration extend
+  roads or move obstacles, and how must existing buildings and journeys be
+  preserved? Failed placement currently rolls the migration back.
 - ❓ Market and work choices: material and tool reserves, buying order and
   reserve price; brick and food learning, seller selection and the handling
   of food surplus that may not actually reach a market. The seed-42 first-farm

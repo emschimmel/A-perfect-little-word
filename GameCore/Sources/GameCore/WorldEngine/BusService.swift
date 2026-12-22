@@ -195,6 +195,13 @@ extension GameEngine {
             if !validBusService(saved) { world.simulationError = "Bus service save state is invalid." }
             return
         }
+        createMissingBusService()
+    }
+
+    /// Stack budget: the one-time legacy migration keeps its `World` backup and
+    /// temporaries out of the frame used for every engine initialization.
+    @inline(never)
+    private func createMissingBusService() {
         let original = world
         let occupied = busOccupiedCells()
         var roads = Set(world.roads)

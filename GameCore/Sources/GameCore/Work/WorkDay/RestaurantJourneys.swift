@@ -66,6 +66,11 @@ extension GameEngine {
                (world.restaurantStocks ?? []).contains(where: {
                    $0.restaurantID == building.id && $0.openedDay == world.day
                }),
+               world.people.contains(where: {
+                   !$0.isDead && $0.job?.kind == .restaurant &&
+                       $0.job?.buildingID == building.id && $0.job?.finished == false &&
+                       $0.position == building.position && $0.journey == nil && $0.residentBusTrip == nil
+               }),
                indices.allSatisfy({ i in
                    let p = world.people[i]
                    return p.journey == nil && p.residentBusTrip == nil &&
