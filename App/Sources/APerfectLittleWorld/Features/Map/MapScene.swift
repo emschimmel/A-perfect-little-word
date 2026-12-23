@@ -3,6 +3,53 @@ import SwiftUI
 import SceneKit
 import GameCore
 
+enum WalkMeadowHorseHitSelection {
+    static func resolve(firstHit: SCNNode, allHits: [SCNNode]) -> SCNNode? {
+        if let horse = horseAncestor(of: firstHit) { return horse }
+        guard firstHit.name == "meadowGround" || firstHit.name == "meadowGrass" else { return nil }
+        return allHits.dropFirst().compactMap { horseAncestor(of: $0) }.first
+    }
+
+    static func isInMeadow(_ node: SCNNode) -> Bool {
+        var current: SCNNode? = node
+        while let node = current {
+            let name = node.name ?? ""
+            if name.hasPrefix("walkMeadow:") || name.hasPrefix("walkMeadowStable:") { return true }
+            current = node.parent
+        }
+        return false
+    }
+
+    private static func horseAncestor(of node: SCNNode) -> SCNNode? {
+        var current: SCNNode? = node
+        while let node = current {
+            let name = node.name ?? ""
+            if name.hasPrefix("walkMeadowHorseReturning:") { return nil }
+            if name.hasPrefix("walkMeadowHorse:") || name.hasPrefix("walkMeadowHorseWaiting:") {
+                return node
+            }
+            current = node.parent
+        }
+        return nil
+    }
+}
+
+enum WalkMeadowRideStartPosition {
+    static func resolve(meadow: GridPoint, candidates: [GridPoint],
+                        canOccupy: (CGFloat, CGFloat) -> Bool) -> GridPoint? {
+        candidates
+            .filter { $0 != meadow && canOccupy(CGFloat($0.x), CGFloat($0.y)) }
+            .min { lhs, rhs in
+                let lhsDistance = hypot(Double(lhs.x) - Double(meadow.x),
+                                        Double(lhs.y) - Double(meadow.y))
+                let rhsDistance = hypot(Double(rhs.x) - Double(meadow.x),
+                                        Double(rhs.y) - Double(meadow.y))
+                if lhsDistance != rhsDistance { return lhsDistance < rhsDistance }
+                return lhs.y == rhs.y ? lhs.x < rhs.x : lhs.y < rhs.y
+            }
+    }
+}
+
 enum BridgePresentation {
     static func transfer(from oldScene: SCNScene?, to newScene: SCNScene, snapshot: WorldSnapshot) {
         guard let bridge = newScene.rootNode.childNode(withName: "drawbridge", recursively: true) else { return }
@@ -14,7 +61,7 @@ enum BridgePresentation {
         guard abs(target - current) > 0.001 else { return }
         bridge.eulerAngles.x = current
         let sweep = DrawbridgeGeometry.loweredAngle - DrawbridgeGeometry.raisedAngle
-        let duration = (300.0 / 1440.0) / max(snapshot.speed, 1) * Double(abs(target - current) / sweep)
+        let duration = (Balance.realSecondsPerDay / Double(Balance.minutesPerDay)) / max(snapshot.speed, 1) * Double(abs(target - current) / sweep)
         bridge.runAction(.rotateTo(x: target, y: 0, z: 0, duration: duration), forKey: "bridgeTransition")
 
         // The lever arm and its red top button are one assembly. Animate that
@@ -52,6 +99,7 @@ struct MapScene: NSViewRepresentable {
     let resetVersion: Int
     let panCommand: MapPanCommand
     var onManualPan: () -> Void
+    var onMeadowHorseAvailability: (Set<ID>) -> Void = { _ in }
     var followWorkerID: ID? = nil
     var followQueen = false
     @ObservedObject var walk: WalkModeState
@@ -64,6 +112,8 @@ struct MapScene: NSViewRepresentable {
     var onWalkBusStep: () -> Bool = { true }
     var onWalkBusEnd: (VisitorBusAction.Phase) -> Bool = { _ in false }
     var onWalkBusExitFailure: () -> Void = {}
+    /// Host must move the visitor to the lounge before presenting WalkHotelInterior.
+    var onWalkHotel: () -> Void = {}
     var onWalkBuilding: (ID) -> Void
     var onWalkCastleEntryFailure: (WalkCastleEntryFailure) -> Void
     var onWalkEntranceFailure: () -> Void
@@ -94,6 +144,7 @@ struct MapScene: NSViewRepresentable {
         view.onZoom = { zoom = $0 }
         view.onRotation = { rotation = $0 }
         view.onManualPan = onManualPan
+        view.onMeadowHorseAvailability = onMeadowHorseAvailability
         view.onWalkResident = onWalkResident
         view.onWalkResidentTooFar = onWalkResidentTooFar
         view.onWalkTelephone = onWalkTelephone
@@ -101,6 +152,7 @@ struct MapScene: NSViewRepresentable {
         view.onWalkBusStep = onWalkBusStep
         view.onWalkBusEnd = onWalkBusEnd
         view.onWalkBusExitFailure = onWalkBusExitFailure
+        view.onWalkHotel = onWalkHotel
         view.onWalkBuilding = onWalkBuilding
         view.onWalkCastleEntryFailure = onWalkCastleEntryFailure
         view.onWalkEntranceFailure = onWalkEntranceFailure
@@ -122,6 +174,7 @@ struct MapScene: NSViewRepresentable {
         view.update(snapshot: snapshot, style: style, language: preferences.language,
                     telephoneBoothPositions: telephoneBoothPositions,
                     telephoneResidentID: telephoneResidentID)
+        view.reportMeadowHorseAvailability()
         view.applyWalk(walk, snapshot: snapshot, fieldOfView: walkFieldOfView)
         view.applyCamera(zoom: zoom, rotation: rotation, lowAngle: lowAngle, resetVersion: resetVersion)
         view.ignorePreviousPanCommand(panCommand)
@@ -137,6 +190,7 @@ struct MapScene: NSViewRepresentable {
         view.onZoom = { zoom = $0 }
         view.onRotation = { rotation = $0 }
         view.onManualPan = onManualPan
+        view.onMeadowHorseAvailability = onMeadowHorseAvailability
         view.onWalkResident = onWalkResident
         view.onWalkResidentTooFar = onWalkResidentTooFar
         view.onWalkTelephone = onWalkTelephone
@@ -144,6 +198,7 @@ struct MapScene: NSViewRepresentable {
         view.onWalkBusStep = onWalkBusStep
         view.onWalkBusEnd = onWalkBusEnd
         view.onWalkBusExitFailure = onWalkBusExitFailure
+        view.onWalkHotel = onWalkHotel
         view.onWalkBuilding = onWalkBuilding
         view.onWalkCastleEntryFailure = onWalkCastleEntryFailure
         view.onWalkEntranceFailure = onWalkEntranceFailure
@@ -168,12 +223,17 @@ struct MapScene: NSViewRepresentable {
             view.finishWalkInteraction()
             view.finishWalkGathering()
         }
+        preferences.audio.setFeastMusicActive(
+            !interiorVisible && snapshot.feast?.decorationsAndMusicActive == true &&
+                !snapshot.isPaused
+        )
         // Catch up to the latest snapshot when the outdoor map becomes visible.
         if !interiorVisible || view.scene == nil {
             view.update(snapshot: snapshot, style: style, language: preferences.language,
                         telephoneBoothPositions: telephoneBoothPositions,
                         telephoneResidentID: telephoneResidentID)
         }
+        view.reportMeadowHorseAvailability()
         view.validateWalkGathering()
         view.applyWalk(walk, snapshot: snapshot, fieldOfView: walkFieldOfView)
         view.applyCamera(zoom: zoom, rotation: rotation, lowAngle: lowAngle, resetVersion: resetVersion)
@@ -184,6 +244,7 @@ struct MapScene: NSViewRepresentable {
     }
 
     static func dismantleNSView(_ view: MapSceneView, coordinator: ()) {
+        view.audio?.setFeastMusicActive(false)
         view.finishWalkInteraction()
         view.finishWalkGathering()
         view.finishWalkSchoolBell()
@@ -200,6 +261,7 @@ struct MapPanCommand {
 
 final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     var onSelect: ((String?) -> Void)?
+    var onMeadowHorseAvailability: ((Set<ID>) -> Void)?
     var audio: GameAudio?
     var onZoom: ((Double) -> Void)?
     var onRotation: ((Double) -> Void)?
@@ -212,6 +274,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     var onWalkBusEnd: ((VisitorBusAction.Phase) -> Bool)?
     var onWalkBusExitFailure: (() -> Void)?
     var onWalkBuilding: ((ID) -> Void)?
+    var onWalkHotel: (() -> Void)?
     var onWalkCastleEntryFailure: ((WalkCastleEntryFailure) -> Void)?
     var onWalkEntranceFailure: (() -> Void)?
     var onOpenBridge: (() -> Void)?
@@ -242,6 +305,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     private var interactionTelephoneBooths: [TelephoneBoothPosition] = []
     private var castleBuildingID: ID?
     private var castleBridge: DrawbridgeState = .closed
+    private var bridgeEscapeAvailable = false
     private var castleMapPosition: GridPoint?
     private var lastData: Data?
     // Only the fields consumed by SceneBuilder's outdoor presentation belong
@@ -269,6 +333,10 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         struct Coop: Equatable {
             let buildingID: ID; let animals: [CoopAnimalView]
         }
+        struct FeastStall: Equatable {
+            let id: ID; let sellerID: ID; let position: GridPoint
+            let isFoodStall: Bool; let item: String?; let remaining: Int
+        }
         let roads: [GridPoint]; let squareCells: [GridPoint]; let squareFootpaths: [GridPoint]
         let castleClearance: [GridPoint]
         let houses: [House]; let buildings: [Building]; let workers: [Worker]
@@ -276,7 +344,10 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         let searchItems: [ScavengerSearchItemState]; let schoolID: ID?
         let busStation: GridPoint?; let busStops: [BusStopView]; let busPassenger: Bool
         let busResidentPassengers: [ID]
+        let hotelPosition: GridPoint?; let hotelEntranceRoad: GridPoint?
         let restaurantDinners: [RestaurantDinnerView]
+        let feastDay: Int?; let feastStalls: [FeastStall]
+        let feastQueenPosition: GridPoint?; let feastJesterPosition: GridPoint?
         let season: SeasonView; let isNight: Bool; let usesNightLights: Bool
         let showsFeastDecorations: Bool; let speed: Double
         let castleID: ID; let castleName: String; let castlePosition: GridPoint
@@ -389,14 +460,19 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     private var walkState: WalkModeState?
     private let meadowPetting = WalkStablePetting()
     private var mountedHorseNode: SCNNode?
-    private var meadowHorseHomes: [String: SCNVector3] = [:]
-    private var lastMountedSlipAt: TimeInterval = 0
+    private var meadowHorseHomes: [ID: SCNVector3] = [:]
+    private var mountedHorseRideActive = false
+    private var mountedHorseRideID: ID?
+    private var lastReportedUnavailableMeadowHorseIDs: Set<ID>?
     private var appliedCarriageExitVersion = 0
     private var lastWalkInputFocusVersion: Int?
     private var walkCommandVersion = 0
     private var walkPosition = SCNVector3Zero
     private var walkYaw: CGFloat = 0
     private var walkPitch: CGFloat = 0
+    private var busCameraActive = false
+    private var busCameraYawOffset: CGFloat = 0
+    private var busCameraWorldYaw: CGFloat = 0
     private var parkSeat: (name: String, yaw: CGFloat, pitch: CGFloat)?
     private var savedMapTransform = SCNMatrix4Identity
     private var savedOrthographic = true
@@ -428,6 +504,9 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     func update(snapshot: WorldSnapshot, style: VisualStyle, language: Preferences.Language = .defaultLanguage,
                 telephoneBoothPositions: [TelephoneBoothPosition]? = nil,
                 telephoneResidentID: ID? = nil) {
+        audio?.setFeastMusicActive(
+            !isHidden && snapshot.feast?.decorationsAndMusicActive == true && !snapshot.isPaused
+        )
         let previousSeason = interactionSnapshot?.season.season
         interactionSnapshot = snapshot
         childNames = Set(snapshot.workers.filter { $0.kind == .child && !$0.isDead && $0.position != nil }
@@ -449,7 +528,15 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         let shouldRebuildScene = fingerprintChanged || style != lastStyle || language != lastLanguage ||
             boothPositions != lastTelephoneBoothPositions ||
             telephoneResidentID != lastTelephoneResidentID || scene == nil
-        let bridgePassabilityChanged = (castleBridge == .open) != (snapshot.castle.bridge == .open)
+        let wasBridgeOpen = castleBridge == .open
+        let isBridgeOpen = snapshot.castle.bridge == .open
+        let bridgePassabilityChanged = wasBridgeOpen != isBridgeOpen
+        if walking && wasBridgeOpen && !isBridgeOpen {
+            bridgeEscapeAvailable = WalkBridgePassage.isOnDeck(visitor: walkPosition,
+                                                                 castle: snapshot.castle.position)
+        } else if isBridgeOpen {
+            bridgeEscapeAvailable = false
+        }
         castleBuildingID = snapshot.castle.id
         castleBridge = snapshot.castle.bridge
         castleMapPosition = snapshot.castle.position
@@ -544,9 +631,12 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             SidewalkLocation(road: $0.road, offsetX: $0.offsetX, offsetY: $0.offsetY)
         }
         let sidewalkFixtures = booths.union(lampPositions).union(busFixtures)
-        let queenMotion: [(String, RouteMotion)] = snapshot.castle.queenPosition.map { position in
-            [("queen", RouteMotion(position: position, route: snapshot.castle.queenRoute ?? [],
-                progress: snapshot.castle.queenRouteProgress ?? 0, stepMinutes: snapshot.castle.queenRouteStepMinutes ?? [],
+        let queenMotion: [(String, RouteMotion)] =
+            (snapshot.feast?.queenPosition ?? snapshot.castle.queenPosition).map { position in
+            [("queen", RouteMotion(position: position,
+                route: snapshot.feast == nil ? snapshot.castle.queenRoute ?? [] : [],
+                progress: snapshot.feast == nil ? snapshot.castle.queenRouteProgress ?? 0 : 0,
+                stepMinutes: snapshot.feast == nil ? snapshot.castle.queenRouteStepMinutes ?? [] : [],
                 isDelayed: false, baselineTime: nil, speed: snapshot.speed, isPaused: snapshot.isPaused,
                 prefersSidewalk: true, sidewalkRoads: sidewalkRoads, sidewalkFixtures: sidewalkFixtures))]
         } ?? []
@@ -640,6 +730,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             BridgePresentation.transfer(from: currentScene, to: newScene, snapshot: snapshot)
             let camera = newScene.rootNode.childNode(withName: "mapCamera", recursively: false)
             if let currentScene, let previousCamera {
+                preserveTransientMeadowHorses(from: currentScene.rootNode, to: newScene.rootNode)
                 for child in currentScene.rootNode.childNodes
                     where child !== previousCamera && !(keepPond && child.name == "pondGroup") {
                     child.removeFromParentNode()
@@ -664,7 +755,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         }
         if walking, (shouldRebuildScene || bridgePassabilityChanged || walkCollision == nil),
            let root = scene?.rootNode {
-            walkCollision = WalkCollision(root: root, bridgeOpen: snapshot.castle.bridge == .open)
+            walkCollision = makeWalkCollision(root: root, bridgeOpen: snapshot.castle.bridge == .open)
         }
         if walking {
             if walkJumpStart != nil && walkCollision?.allowsJump(x: walkPosition.x, z: walkPosition.z) != true {
@@ -726,7 +817,15 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                 return false
             }(),
             busResidentPassengers: snapshot.busService?.passengerIDs ?? [],
+            hotelPosition: snapshot.hotel?.position, hotelEntranceRoad: snapshot.hotel?.entranceRoad,
             restaurantDinners: snapshot.restaurantDinners,
+            feastDay: snapshot.feast?.day,
+            feastStalls: (snapshot.feast?.stalls ?? []).map {
+                .init(id: $0.id, sellerID: $0.sellerID, position: $0.position,
+                      isFoodStall: $0.isFoodStall, item: $0.item, remaining: $0.remaining)
+            },
+            feastQueenPosition: snapshot.feast?.queenPosition,
+            feastJesterPosition: snapshot.feast?.jesterPosition,
             season: snapshot.season,
             isNight: snapshot.dayProgress < 7.0 / 24 || snapshot.dayProgress >= 19.0 / 24,
             usesNightLights: Palette.usesNightLights(snapshot),
@@ -826,7 +925,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         SCNTransaction.disableActions = true
         defer { SCNTransaction.commit() }
         if time > 0, visualBaseline == nil { visualBaseline = time }
-        let elapsed = visualPaused ? 0 : min(1, max(0, time - (visualBaseline ?? time)) * visualSpeed * 1440 / 300)
+        let elapsed = visualPaused ? 0 : min(1, max(0, time - (visualBaseline ?? time)) * visualSpeed * Double(Balance.minutesPerDay) / Balance.realSecondsPerDay)
         VisualMovement.updateFish(in: root, minute: visualMinute + elapsed)
         if let snapshot = interactionSnapshot { weatherTraces.update(time: time, snapshot: snapshot) }
         let puddleDelta: TimeInterval
@@ -1044,7 +1143,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             if dt > 0 && !motion.isPaused {
                 let dx = target.x - old.x, dz = target.z - old.z
                 let distance = hypot(dx, dz)
-                let step = min(distance, dt * max(0, motion.speed) * 1440 / 300 * 2.5)
+                let step = min(distance, dt * max(0, motion.speed) * Double(Balance.minutesPerDay) / Balance.realSecondsPerDay * 2.5)
                 if distance > 0.0001 {
                     display.position.x += dx / distance * step
                     display.position.z += dz / distance * step
@@ -1074,7 +1173,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             chickenDisplays[id] = display
             node.position = SCNVector3(Float(display.position.x), 0, Float(display.position.z))
             if let model = node.childNode(withName: "animalDirection", recursively: false) {
-                let elapsed = motion.isPaused ? 0 : min(1, (motion.baselineTime.map { max(0, time - $0) } ?? 0) * motion.speed * 1440 / 300)
+                let elapsed = motion.isPaused ? 0 : min(1, (motion.baselineTime.map { max(0, time - $0) } ?? 0) * motion.speed * Double(Balance.minutesPerDay) / Balance.realSecondsPerDay)
                 let phase = (motion.simulationMinute + elapsed) * 0.4 + Double(id % 31)
                 let travelPhase = VisualMovement.phase(minute: motion.simulationMinute + elapsed,
                                                        rate: 0.4, offset: Double(id % 31))
@@ -1220,7 +1319,11 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             let point = convert(event.locationInWindow, from: nil)
             if hypot(point.x - mouseStart.x, point.y - mouseStart.y) > 3 { dragged = true }
             guard dragged else { return }
-            walkYaw -= (point.x - lastMouse.x) * 0.008
+            if busCameraActive {
+                busCameraYawOffset -= (point.x - lastMouse.x) * 0.008
+            } else {
+                walkYaw -= (point.x - lastMouse.x) * 0.008
+            }
             walkPitch = min(1.45, max(-1.45, walkPitch + (point.y - lastMouse.y) * 0.008))
             self.lastMouse = point
             applyWalkCamera()
@@ -1271,9 +1374,10 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             // Click a resident first when a figure is in front of a building.
             // The visible figure must never intercept clicks aimed at the world behind it.
             walkAvatar?.isHidden = true
-            let firstHit = hitTest(point, options: [
+            let hits = hitTest(point, options: [
                 .searchMode: SCNHitTestSearchMode.all.rawValue
-            ]).first { !SeasonalScenery.isDecoration($0.node) }
+            ]).filter { !SeasonalScenery.isDecoration($0.node) }
+            let firstHit = hits.first
             applyWalkCamera()
             guard let hit = firstHit else { return }
             if let root = scene?.rootNode {
@@ -1310,28 +1414,45 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                     target = node.parent
                 }
             }
-            if let root = scene?.rootNode {
+            if WalkMeadowHorseHitSelection.isInMeadow(hit.node), let root = scene?.rootNode {
                 var target: SCNNode? = hit.node
                 while let node = target, node !== root {
-                    if let name = node.name,
-                       name.hasPrefix("walkMeadowHorse:") || name.hasPrefix("walkMeadowHorseWaiting:") ||
-                       name.hasPrefix("walkMeadowHorseReturning:") || name.hasPrefix("walkMeadow:") ||
-                       name.hasPrefix("walkMeadowStable:") {
-                        let point = root.convertPosition(node.worldPosition, from: node.parent)
-                        guard hypot(point.x - walkPosition.x, point.z - walkPosition.z) <= 3.0 else {
+                    if let name = node.name, name.hasPrefix("walkMeadow:"),
+                       let id = ID(name.dropFirst("walkMeadow:".count)) {
+                        let point = root.convertPosition(hit.worldCoordinates, from: nil)
+                        guard hypot(point.x - walkPosition.x, point.z - walkPosition.z) <= 1.2 else {
                             onWalkEntranceFailure?()
                             return
                         }
-                        if let farm = interactionSnapshot?.buildings.first(where: { $0.type == .farmAnimals })
-                            ?? interactionSnapshot?.buildings.first(where: { $0.type == .farmPlants }) {
-                            onWalkBuilding?(farm.id)
-                            return
-                        }
-                        // No farm in this save: do not consume click.
-                        break
+                        heldKeys.stop()
+                        onWalkBuilding?(id)
+                        return
                     }
                     target = node.parent
                 }
+                return
+            }
+            if let root = scene?.rootNode,
+               let horse = WalkMeadowHorseHitSelection.resolve(
+                    firstHit: hit.node, allHits: hits.map(\.node)) {
+                guard let name = horse.name,
+                      let id = ID(name.replacingOccurrences(
+                        of: "walkMeadowHorseWaiting:", with: ""
+                      ).replacingOccurrences(of: "walkMeadowHorse:", with: "")),
+                      let meadow = interactionSnapshot?.meadows.first(where: { $0.horseIDs.contains(id) }),
+                      let horseName = meadow.horseIDs.enumerated().first(where: { $0.element == id })
+                        .flatMap({ meadow.horseNames.indices.contains($0.offset) ? meadow.horseNames[$0.offset] : nil }) else {
+                    return
+                }
+                let position = root.convertPosition(horse.worldPosition, from: nil)
+                guard hypot(position.x - walkPosition.x, position.z - walkPosition.z) <= 1.2 else {
+                    onWalkEntranceFailure?()
+                    return
+                }
+                walkState?.meadowHorseMenu = MeadowHorseMenu(id: id, name: horseName)
+                heldKeys.stop()
+                cancelWalkJump()
+                return
             }
             if let snapshot = interactionSnapshot, let root = scene?.rootNode,
                let object = WalkGathering.object(for: hit, snapshot: snapshot, root: root) {
@@ -1376,7 +1497,20 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                 return
             }
             var node: SCNNode? = hit.node
+            var hotelEntranceHit = false
             while let current = node {
+                if current.name == "hotelEntrance" { hotelEntranceHit = true }
+                if current.name == "select:__hotel__", let root = scene?.rootNode {
+                    let point = root.convertPosition(hit.worldCoordinates, from: nil)
+                    guard hotelEntranceHit,
+                          hypot(point.x - walkPosition.x, point.z - walkPosition.z) <= 1.2 else {
+                        onWalkEntranceFailure?()
+                        return
+                    }
+                    heldKeys.stop()
+                    onWalkHotel?()
+                    return
+                }
                 if let name = current.name,
                    (name.hasPrefix("busStop:") || name == "busStopShelter" || name == "busStopSign" || name == "busStopBoard"),
                    let root = scene?.rootNode {
@@ -1460,7 +1594,9 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             return
         }
 
-        let hits = hitTest(point, options: nil).filter { !SeasonalScenery.isDecoration($0.node) }
+        let hits = hitTest(point, options: [
+            .searchMode: SCNHitTestSearchMode.all.rawValue
+        ]).filter { !SeasonalScenery.isDecoration($0.node) }.prefix(1)
         if let hit = hits.first {
             var node: SCNNode? = hit.node
             while let current = node {
@@ -1629,18 +1765,27 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             meadowPetting.begin(horse: horse, camera: camera, arm: nil, appearance: appearance,
                                 brushing: action.action == .brush) { }
         case .ride:
-            guard walkState?.mountedHorse == nil else { return }
-            let home = meadowHorseHomes[nodeName] ?? horse.presentation.worldPosition
-            meadowHorseHomes[nodeName] = home
+            guard walkState?.mountedHorse == nil,
+                  horse.name?.hasPrefix("walkMeadowHorseReturning:") != true else { return }
+            let home = meadowHorseHomes[action.id] ?? root.convertPosition(horse.worldPosition, from: nil)
+            meadowHorseHomes[action.id] = home
             horse.removeAction(forKey: "meadowHorseReturn")
+            let worldPosition = root.convertPosition(horse.worldPosition, from: nil)
+            if horse.parent !== root {
+                horse.removeFromParentNode()
+                root.addChildNode(horse)
+            }
+            horse.position = worldPosition
             horse.name = "walkMeadowHorse:\(action.id)"
             mountedHorseNode = horse
-            horse.isHidden = true
+            mountedHorseRideActive = true
+            mountedHorseRideID = action.id
             let name = interactionSnapshot?.meadows
                 .flatMap { meadow in meadow.horseIDs.enumerated().compactMap { index, horseID in
                     horseID == action.id && meadow.horseNames.indices.contains(index) ? meadow.horseNames[index] : nil
                 } }.first ?? "Horse"
             walkState?.mountedHorse = MountedHorseState(horseID: action.id, name: name, homePosition: home)
+            walkCollision = makeWalkCollision(root: root, bridgeOpen: castleBridge == .open)
         case .dismount:
             guard let mounted = walkState?.mountedHorse, mounted.horseID == action.id else { return }
             dismountHorse(mounted: mounted, root: root)
@@ -1651,34 +1796,145 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         let nodeName = "walkMeadowHorse:\(mounted.horseID)"
         let horse = mountedHorseNode ?? root.childNode(withName: nodeName, recursively: true)
         if let horse {
+            let worldPosition = root.convertPosition(horse.worldPosition, from: nil)
+            if horse.parent !== root {
+                horse.removeFromParentNode()
+                root.addChildNode(horse)
+            }
+            horse.position = worldPosition
             horse.position = SCNVector3(walkPosition.x, 0, walkPosition.z)
+            horse.eulerAngles = SCNVector3(0, walkYaw, 0)
             horse.isHidden = false
             horse.name = "walkMeadowHorseWaiting:\(mounted.horseID)"
-            let home = meadowHorseHomes[nodeName] ?? mounted.homePosition
+            let home = meadowHorseHomes[mounted.horseID] ?? mounted.homePosition
             let wait = SCNAction.wait(duration: 15.0)
-            let startReturn = SCNAction.run { node in node.name = "walkMeadowHorseReturning:\(mounted.horseID)" }
-            let distance = hypot(horse.position.x - home.x, horse.position.z - home.z)
-            let move = SCNAction.move(to: home, duration: max(1.0, Double(distance) / 1.2))
-            let restore = SCNAction.run { node in
-                node.position = home
-                node.name = nodeName
+            let startReturn = SCNAction.run { node in
+                node.name = "walkMeadowHorseReturning:\(mounted.horseID)"
             }
-            horse.runAction(.sequence([wait, startReturn, move, restore]), forKey: "meadowHorseReturn")
+            let collision = walkCollision ?? WalkCollision(root: root, bridgeOpen: castleBridge == .open,
+                                                           visitorRadius: 0.24,
+                                                           ignoredMeadowHorseID: mounted.horseID)
+            let route = collision.route(from: horse.position, to: home) ??
+                (collision.allows(x: home.x, z: home.z, fromX: horse.position.x, fromZ: horse.position.z)
+                    ? [horse.position, home] : nil)
+            let returnAction: SCNAction
+            if let route {
+                var previous = horse.position
+                let moves = route.dropFirst().map { point -> SCNAction in
+                    let distance = hypot(point.x - previous.x, point.z - previous.z)
+                    previous = point
+                    let duration = max(0.05, Double(distance) * Balance.walkingMinutesPerHouseWidth *
+                        Balance.realSecondsPerDay / Double(Balance.minutesPerDay))
+                    let move = SCNAction.move(to: point, duration: duration)
+                    move.timingMode = .linear
+                    return move
+                }
+                let finish = SCNAction.run { node in
+                    node.position = home
+                    node.name = nodeName
+                }
+                returnAction = .sequence([startReturn] + moves + [finish])
+            } else {
+                returnAction = .sequence([
+                    startReturn,
+                    .run { node in node.name = "walkMeadowHorseWaiting:\(mounted.horseID)" }
+                ])
+            }
+            horse.runAction(.sequence([wait, returnAction]), forKey: "meadowHorseReturn")
         }
         mountedHorseNode = nil
+        mountedHorseRideActive = false
+        mountedHorseRideID = nil
         walkState?.mountedHorse = nil
+        walkCollision = makeWalkCollision(root: root, bridgeOpen: castleBridge == .open)
+    }
+
+    private func makeWalkCollision(root: SCNNode, bridgeOpen: Bool) -> WalkCollision {
+        guard let horseID = walkState?.mountedHorse?.horseID else {
+            return WalkCollision(root: root, bridgeOpen: bridgeOpen,
+                                 bridgeEscapeAllowed: bridgeEscapeAvailable)
+        }
+        return WalkCollision(root: root, bridgeOpen: bridgeOpen,
+                             visitorRadius: 0.24, ignoredMeadowHorseID: horseID,
+                             bridgeEscapeAllowed: bridgeEscapeAvailable)
+    }
+
+    func preserveTransientMeadowHorses(from oldRoot: SCNNode, to newRoot: SCNNode) {
+        let prefixes = ["walkMeadowHorse:", "walkMeadowHorseWaiting:", "walkMeadowHorseReturning:"]
+        for horse in oldRoot.childNodes {
+            guard let name = horse.name,
+                  let prefix = prefixes.first(where: { name.hasPrefix($0) }),
+                  let id = ID(name.dropFirst(prefix.count)) else { continue }
+            newRoot.childNode(withName: "walkMeadowHorse:\(id)", recursively: true)?.removeFromParentNode()
+            horse.removeFromParentNode()
+            newRoot.addChildNode(horse)
+        }
+    }
+
+    func reportMeadowHorseAvailability() {
+        guard let root = scene?.rootNode else { return }
+        var unavailable = Set<ID>()
+        if let id = walkState?.mountedHorse?.horseID { unavailable.insert(id) }
+        root.enumerateChildNodes { node, _ in
+            guard let name = node.name else { return }
+            let prefix: String
+            if name.hasPrefix("walkMeadowHorseReturning:") { prefix = "walkMeadowHorseReturning:" }
+            else if name.hasPrefix("walkMeadowHorseWaiting:") { prefix = "walkMeadowHorseWaiting:" }
+            else { return }
+            guard let id = ID(name.dropFirst(prefix.count)) else { return }
+            unavailable.insert(id)
+        }
+        guard unavailable != lastReportedUnavailableMeadowHorseIDs else { return }
+        lastReportedUnavailableMeadowHorseIDs = unavailable
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.lastReportedUnavailableMeadowHorseIDs == unavailable else { return }
+            self.onMeadowHorseAvailability?(unavailable)
+        }
+    }
+
+    private func resetMountedHorseRide() {
+        guard mountedHorseRideActive, let id = mountedHorseRideID,
+              let horse = mountedHorseNode, let home = meadowHorseHomes[id] else { return }
+        horse.removeAllActions()
+        if let root = scene?.rootNode, horse.parent !== root {
+            horse.removeFromParentNode()
+            root.addChildNode(horse)
+        }
+        horse.position = home
+        horse.eulerAngles = SCNVector3Zero
+        horse.isHidden = false
+        horse.name = "walkMeadowHorse:\(id)"
+        mountedHorseNode = nil
+        mountedHorseRideActive = false
+        mountedHorseRideID = nil
     }
 
     func applyWalk(_ state: WalkModeState, snapshot: WorldSnapshot, fieldOfView: Double) {
         guard let camera = pointOfView, let lens = camera.camera, let root = scene?.rootNode else { return }
         walkState = state
-        if let action = state.meadowHorseAction {
+        let inMeadow = state.buildingID.map { id in snapshot.meadows.contains { $0.id == id } } ?? false
+        if let action = state.meadowHorseAction, !inMeadow {
             state.meadowHorseAction = nil
+            if action.action == .ride, state.meadowRideFromInterior {
+                state.meadowRideFromInterior = false
+                let collision = makeWalkCollision(root: root, bridgeOpen: snapshot.castle.bridge == .open)
+                guard let meadow = snapshot.meadows.first(where: { $0.horseIDs.contains(action.id) }),
+                      case .success(let projection) = collision.placementProjection(snapshot: snapshot),
+                      let start = WalkMeadowRideStartPosition.resolve(
+                        meadow: meadow.position, candidates: projection.diagnostics.possibleStarts,
+                        canOccupy: { collision.allows(x: $0, z: $1) }) else {
+                    onWalkEntranceFailure?()
+                    return
+                }
+                walkPosition = SCNVector3(CGFloat(start.x), 0.32, CGFloat(start.y))
+            }
             triggerMeadowHorseAction(action, root: root, camera: camera)
         }
         let restoreRequested = lastWalkInputFocusVersion.map { $0 != state.inputFocusVersion } ?? false
         lastWalkInputFocusVersion = state.inputFocusVersion
         if state.isActive && !walking {
+            busCameraActive = false
+            busCameraYawOffset = 0
             savedMapTransform = camera.transform
             savedOrthographic = lens.usesOrthographicProjection
             savedFieldOfView = lens.fieldOfView
@@ -1686,17 +1942,27 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             walking = true
             followID = nil
             isFollowingQueen = false
-            let collision = WalkCollision(root: root, bridgeOpen: snapshot.castle.bridge == .open)
+            let collision = makeWalkCollision(root: root, bridgeOpen: snapshot.castle.bridge == .open)
             walkCollision = collision
             let projection = collision.placementProjection(snapshot: snapshot)
             reportOutdoorPlacement?(projection)
             let outdoorStarts: [GridPoint]
+            let meadowRideStart: GridPoint?
             switch projection {
             case .success(let value):
                 outdoorStarts = value.diagnostics.possibleStarts
+                if let horseID = state.mountedHorse?.horseID,
+                   let meadow = snapshot.meadows.first(where: { $0.horseIDs.contains(horseID) }) {
+                    meadowRideStart = WalkMeadowRideStartPosition.resolve(
+                        meadow: meadow.position, candidates: outdoorStarts,
+                        canOccupy: { collision.allows(x: $0, z: $1) })
+                } else {
+                    meadowRideStart = nil
+                }
             case .failure(let error):
                 NSLog("Walk start projection failed: %@", String(describing: error))
                 outdoorStarts = []
+                meadowRideStart = nil
             }
             // Spawn against the camera's current ground target, so entering
             // Walk mode follows the visible (possibly panned) map viewport.
@@ -1710,6 +1976,8 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             }
             if case .bus(let action) = snapshot.visitorAction {
                 walkPosition = SCNVector3(action.originX, 0.32, action.originZ)
+            } else if let meadowRideStart {
+                walkPosition = SCNVector3(CGFloat(meadowRideStart.x), 0.32, CGFloat(meadowRideStart.y))
             } else if let point = nearest {
                 walkPosition = SCNVector3(CGFloat(point.x), 0.32, CGFloat(point.y))
             } else {
@@ -1728,6 +1996,9 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             window?.makeFirstResponder(self)
             onWalkModeChange?(true)
         } else if !state.isActive && walking {
+            busCameraActive = false
+            busCameraYawOffset = 0
+            resetMountedHorseRide()
             finishWalkInteraction()
             finishWalkGathering()
             heldKeys.stop()
@@ -1873,6 +2144,15 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     private func stepWalk(_ direction: WalkModeState.Direction, elapsedSeconds: TimeInterval) {
         guard walking, walkInputEnabled, parkSeat == nil, walkInteraction.target == nil,
               schoolBellRun == nil else { return }
+        if busCameraActive {
+            switch direction {
+            case .left: busCameraYawOffset += .pi / 24
+            case .right: busCameraYawOffset -= .pi / 24
+            case .forward, .backward: break
+            }
+            applyWalkCamera()
+            return
+        }
         let startingPosition = walkPosition
         switch direction {
         case .left: walkYaw += .pi / 24
@@ -1928,19 +2208,6 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             return
         }
         applyWalkCamera()
-        if moved, walkState?.mountedHorse != nil, let chance = interactionSnapshot?.season.slipChance, chance > 0 {
-            let now = ProcessInfo.processInfo.systemUptime
-            if now - lastMountedSlipAt > 1.2, Double.random(in: 0...1) < chance * 0.15 {
-                lastMountedSlipAt = now
-                let lateral: CGFloat = Bool.random() ? 0.18 : -0.18
-                let slipX = walkPosition.x + cos(walkYaw) * lateral
-                let slipZ = walkPosition.z - sin(walkYaw) * lateral
-                if walkCollision?.allows(x: slipX, z: slipZ, fromX: walkPosition.x, fromZ: walkPosition.z) == true {
-                    walkPosition.x = slipX
-                    walkPosition.z = slipZ
-                }
-            }
-        }
         if moved,
            walkState?.effectivePerspective == .thirdPerson,
            !walkBlocksBody, !walkIndoors,
@@ -2163,6 +2430,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             if nearVillager {
                 if let startPos = walkJumpStartPosition {
                     walkPosition = startPos
+                    applyMountedWinterSlide(from: startPos)
                 }
                 cancelWalkJump()
                 if walking { applyWalkCamera() }
@@ -2170,6 +2438,19 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             }
         }
         applyWalkCamera()
+    }
+
+    private func applyMountedWinterSlide(from start: SCNVector3) {
+        guard walkState?.mountedHorse != nil,
+              let chance = interactionSnapshot?.season.slipChance,
+              chance > 0, Double.random(in: 0...1) < chance else { return }
+        for lateral: CGFloat in [0.18, -0.18, 0.36, -0.36] {
+            let x = start.x + cos(walkYaw) * lateral
+            let z = start.z - sin(walkYaw) * lateral
+            guard walkCollision?.allows(x: x, z: z, fromX: start.x, fromZ: start.z) == true else { continue }
+            walkPosition = SCNVector3(x, start.y, z)
+            return
+        }
     }
 
     private func cancelWalkJump() {
@@ -2180,6 +2461,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     }
 
     func stopWalkPresentation() {
+        resetMountedHorseRide()
         heldKeys.stop()
         pausedWalkGait.stop()
         cancelWalkJump()
@@ -2251,15 +2533,28 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         if let mountedHorseNode, walkState?.mountedHorse != nil {
             mountedHorseNode.isHidden = false
             if mountedHorseNode.parent !== root { root.addChildNode(mountedHorseNode) }
-            mountedHorseNode.position = SCNVector3(walkPosition.x, 0, walkPosition.z)
+            let moving = heldKeys.isTranslationHeld || walkJumpStart != nil
+            let phase = ProcessInfo.processInfo.systemUptime * 14
+            let bob = moving ? CGFloat(abs(sin(phase))) * 0.045 : 0
+            mountedHorseNode.position = SCNVector3(walkPosition.x, bob, walkPosition.z)
             mountedHorseNode.eulerAngles = SCNVector3(0, walkYaw, 0)
-            avatar.position = SCNVector3(walkPosition.x, feetY + 0.22, walkPosition.z)
+            for (index, leg) in mountedHorseNode.childNodes.enumerated()
+                where leg.name == "horseLeg" {
+                leg.eulerAngles.x = moving
+                    ? CGFloat(sin(phase + (index.isMultiple(of: 2) ? 0 : .pi))) * 0.28 : 0
+            }
+            avatar.position = SCNVector3(walkPosition.x, feetY + 0.22 + bob, walkPosition.z)
             avatar.isHidden = !visible
         }
     }
 
     private func applyWalkCamera() {
         guard let camera = pointOfView else { return }
+        if bridgeEscapeAvailable, let root = scene?.rootNode, let castleMapPosition,
+           !WalkBridgePassage.isOnDeck(visitor: walkPosition, castle: castleMapPosition) {
+            bridgeEscapeAvailable = false
+            walkCollision = makeWalkCollision(root: root, bridgeOpen: castleBridge == .open)
+        }
         SCNTransaction.begin()
         SCNTransaction.disableActions = true
         defer { SCNTransaction.commit() }
@@ -2268,14 +2563,25 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             let riding: Bool
             if case .bus(let action) = interactionSnapshot?.visitorAction { riding = action.phase == .riding }
             else { riding = false }
-            model.isHidden = riding && walking
+            model.isHidden = false
             if riding && walking {
                 let direction = bus.childNode(withName: "busDirection", recursively: false)
-                camera.position = SCNVector3(bus.position.x, 0.3, bus.position.z)
-                camera.eulerAngles = SCNVector3(0, (direction?.eulerAngles.y ?? 0) + .pi, 0)
+                if !busCameraActive { busCameraYawOffset = 0 }
+                busCameraActive = true
+                busCameraWorldYaw = (direction?.eulerAngles.y ?? 0) + .pi + busCameraYawOffset
+                camera.position = model.convertPosition(SCNVector3(-0.28, 0.48, -0.12),
+                                                        to: scene?.rootNode)
+                camera.eulerAngles = SCNVector3(walkPitch, busCameraWorldYaw, 0)
+                model.childNode(withName: "busVisitor", recursively: false)?.isHidden = true
                 walkAvatar?.isHidden = true
                 return
             }
+            model.childNode(withName: "busVisitor", recursively: false)?.isHidden = false
+        }
+        if busCameraActive {
+            walkYaw = busCameraWorldYaw
+            busCameraActive = false
+            busCameraYawOffset = 0
         }
         if let seat = parkSeat,
            let bench = scene?.rootNode.childNode(withName: seat.name, recursively: true),
@@ -2381,7 +2687,7 @@ struct WorkerRouteInterpolator {
         var remaining = 0.0
         if !isPaused, !isDelayed, elapsedRealSeconds.isFinite, elapsedRealSeconds > 0,
            speed.isFinite, speed > 0 {
-            remaining = elapsedRealSeconds * speed * 1440 / 300
+            remaining = elapsedRealSeconds * speed * Double(Balance.minutesPerDay) / Balance.realSecondsPerDay
         }
         if let maximumElapsedMinutes {
             remaining = min(remaining, max(0, maximumElapsedMinutes))

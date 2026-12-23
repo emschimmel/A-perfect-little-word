@@ -83,19 +83,21 @@ extension GameEngine {
                   } }) else { continue }
             let occupied = plan.bookings.filter { $0.phase == .dining }
             guard occupied.count < Balance.restaurantTables(level: building.level) else { break }
-            // D-725: at most two tables per room. The fifth table needs a
-            // floor identifier absent from the current snapshot contract.
-            func hasRoom(_ terrace: Bool) -> Bool {
-                let inRoom = occupied.filter { $0.terrace == terrace }
-                return inRoom.dropFirst().first == nil
-            }
+            let groundCount = occupied.filter { !($0.terrace ?? false) && ($0.floor ?? 0) == 0 }.count
+            let terraceCount = occupied.filter { $0.terrace == true }.count
+            let upperFloorCount = occupied.filter { !($0.terrace ?? false) && ($0.floor ?? 0) == 1 }.count
             let terrace: Bool
-            if hasRoom(false) {
+            let floor: Int
+            if groundCount < 2 {
                 terrace = false
-            } else if hasRoom(true), world.restaurantTerracePosition(for: building) != nil {
+                floor = 0
+            } else if terraceCount < 2, world.restaurantTerracePosition(for: building) != nil {
                 terrace = true
+                floor = 0
+            } else if upperFloorCount < 2, building.level >= 20 {
+                terrace = false
+                floor = 1
             } else {
-                // TODO(design): the level-10 third table has no decided room.
                 continue
             }
             // Preview every active booking plus the new one on a copy: there
@@ -110,9 +112,11 @@ extension GameEngine {
             plan.bookings[index].phase = .dining
             plan.bookings[index].endsMinute = end
             plan.bookings[index].terrace = terrace
+            plan.bookings[index].floor = floor
             var dinners = world.restaurantDinners ?? []
             dinners.append(.init(restaurantID: building.id, houseID: booking.houseID,
-                personIDs: booking.personIDs, terrace: terrace, day: world.day, endsMinute: end))
+                personIDs: booking.personIDs, terrace: terrace, floor: floor,
+                day: world.day, endsMinute: end))
             world.restaurantDinners = dinners
         }
         world.restaurantBreakfastPlan = plan

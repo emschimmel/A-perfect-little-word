@@ -29,6 +29,13 @@ enum WalkCraftingFailure: Error {
     case saveFailed
 }
 
+enum WalkHotelFailure: Error {
+    case contextChanged
+    case unavailable
+    case engine(VisitorHotelError)
+    case saveFailed
+}
+
 enum WalkResidentInstructionFailure: Error {
     case contextChanged
     case unavailable
@@ -65,6 +72,13 @@ final class EngineController: ObservableObject {
         let remaining: () -> Int
     }
     private var gatheringClock: GatheringClock?
+    private struct HotelSleepClock {
+        let generation: Int
+        var remainingMinutes: Int
+        let pendingMinutes: Double
+    }
+    private var hotelSleepClock: HotelSleepClock?
+    var isHotelSleeping: Bool { hotelSleepClock?.generation == gameGeneration }
     private let saveRoot: URL?
     private var store: GameStore?
     private var terminalBackupSaved = false
@@ -131,6 +145,7 @@ final class EngineController: ObservableObject {
             let engine = GameEngine(seed: seed ?? UInt64.random(in: .min ... .max), language: self.preferences.nameLanguage)
             self.engine = engine
             snapshot = engine.snapshot
+            failure = engine.visitorHotelMigrationFailure
         }
         if self.saveRoot != nil {
             self.preferences.onVisitorProfileChange = { [weak self] profile in
@@ -150,7 +165,7 @@ final class EngineController: ObservableObject {
                     _ = createGame(seed: seed, saveCurrent: false)
                 }
             } catch {
-                persistenceIssue = localizedError("storage.saveOrLoadFailed", error)
+                persistenceIssue = localizedError("storage.saveOrLoadError", error)
             }
         }
         ingest(snapshot.newEvents)
@@ -163,7 +178,7 @@ final class EngineController: ObservableObject {
                 do {
                     try append(event, to: store)
                 } catch {
-                    persistenceIssue = localizedError("storage.saveEventFailed", error)
+                    persistenceIssue = localizedError("storage.eventSaveError", error)
                     break
                 }
             }
@@ -417,6 +432,73 @@ final class EngineController: ObservableObject {
         publishState()
         if !saveGame() { return .failure(.saveFailed) }
         return .success(())
+    }
+
+    func bookVisitorHotel(expectedGeneration: Int)
+        -> Result<VisitorHotelBooking, WalkHotelFailure> {
+        guard expectedGeneration == gameGeneration else { return .failure(.contextChanged) }
+        guard visitorCommerceAvailable, hotelSleepClock == nil, let engine else {
+            return .failure(.unavailable)
+        }
+        tick()
+        guard expectedGeneration == gameGeneration, visitorCommerceAvailable,
+              hotelSleepClock == nil else { return .failure(.contextChanged) }
+        switch engine.bookVisitorHotel() {
+        case .failure(let error):
+            return .failure(.engine(error))
+        case .success(let booking):
+            snapshot = engine.snapshot
+            publishState()
+            guard saveGame() else { return .failure(.saveFailed) }
+            return .success(booking)
+        }
+    }
+
+    func moveVisitorInHotel(to location: VisitorHotelLocation, expectedGeneration: Int)
+        -> Result<Void, WalkHotelFailure> {
+        guard expectedGeneration == gameGeneration else { return .failure(.contextChanged) }
+        guard visitorCommerceAvailable, hotelSleepClock == nil, let engine else {
+            return .failure(.unavailable)
+        }
+        tick()
+        guard expectedGeneration == gameGeneration, visitorCommerceAvailable,
+              hotelSleepClock == nil else { return .failure(.contextChanged) }
+        switch engine.moveVisitorInHotel(to: location) {
+        case .failure(let error):
+            return .failure(.engine(error))
+        case .success:
+            snapshot = engine.snapshot
+            publishState()
+            guard saveGame() else { return .failure(.saveFailed) }
+            return .success(())
+        }
+    }
+
+    func sleepVisitorHotel(expectedGeneration: Int) -> Result<Void, WalkHotelFailure> {
+        guard expectedGeneration == gameGeneration else { return .failure(.contextChanged) }
+        guard visitorCommerceAvailable, hotelSleepClock == nil, let engine else {
+            return .failure(.unavailable)
+        }
+        tick()
+        guard expectedGeneration == gameGeneration, visitorCommerceAvailable,
+              hotelSleepClock == nil else { return .failure(.contextChanged) }
+        switch engine.visitorHotelSleepDuration() {
+        case .failure(let error):
+            return .failure(.engine(error))
+        case .success(let duration):
+            let savedPendingMinutes = pendingMinutes
+            hotelSleepClock = HotelSleepClock(generation: gameGeneration,
+                                              remainingMinutes: duration,
+                                              pendingMinutes: savedPendingMinutes)
+            pendingMinutes = 0
+            guard saveGame() else {
+                hotelSleepClock = nil
+                pendingMinutes = savedPendingMinutes
+                return .failure(.saveFailed)
+            }
+            publishState()
+            return .success(())
+        }
     }
 
     func cancelVisitorBusWait(expectedGeneration: Int) -> Bool {
@@ -1100,7 +1182,7 @@ final class EngineController: ObservableObject {
 
     func startClock() { lastTick = clockNow() }
     func beginGameSelection() {
-        guard !isMock, !gameSelectionIsPresented else { return }
+        guard !isMock, !gameSelectionIsPresented, hotelSleepClock == nil else { return }
         walkConversation?.finish()
         tick()
         gameSelectionIsPresented = true
@@ -1111,7 +1193,7 @@ final class EngineController: ObservableObject {
         startClock()
     }
     func beginGameConfirmation() {
-        guard !isMock, !gameConfirmationIsPresented else { return }
+        guard !isMock, !gameConfirmationIsPresented, hotelSleepClock == nil else { return }
         walkConversation?.finish()
         tick()
         gameConfirmationIsPresented = true
@@ -1168,7 +1250,8 @@ final class EngineController: ObservableObject {
     }
     func advanceElapsed(_ seconds: Double) {
         recoverBlockedHuntIfNeeded()
-        guard seconds.isFinite, seconds > 0, !clockSuspended, !paused,
+        let hotelSleep = hotelSleepClock.flatMap { $0.generation == gameGeneration ? $0 : nil }
+        guard seconds.isFinite, seconds > 0, !clockSuspended, (!paused || hotelSleep != nil),
               (saveRoot == nil || activeGameID != nil),
               !snapshot.isGameOver, failure == nil, persistenceIssue == nil else { return }
         if let engine,
@@ -1180,10 +1263,16 @@ final class EngineController: ObservableObject {
             publishState()
             return
         }
-        pendingMinutes += seconds * speed * 1440 / 300
-        let minutes = Int(pendingMinutes)
-        guard minutes > 0 else { return }
-        pendingMinutes -= Double(minutes)
+        let minutesPerSecond = hotelSleep == nil
+            ? speed * Double(Balance.minutesPerDay) / Balance.realSecondsPerDay
+            : Double(Balance.minutesPerDay) / 5
+        pendingMinutes += seconds * minutesPerSecond
+        let elapsedMinutes = Int(pendingMinutes)
+        guard elapsedMinutes > 0 else { return }
+        pendingMinutes -= Double(elapsedMinutes)
+        let minutes = min(elapsedMinutes, hotelSleep?.remainingMinutes ?? elapsedMinutes)
+        if hotelSleep != nil, minutes < elapsedMinutes { pendingMinutes = 0 }
+        var unadvancedMinutes = minutes
         if let engine {
             var remaining = minutes
             while remaining > 0 {
@@ -1229,21 +1318,36 @@ final class EngineController: ObservableObject {
                 }
                 if snapshot.isGameOver || failure != nil { break }
             }
+            unadvancedMinutes = remaining
         } else if isMock {
             let total = Int(snapshot.dayProgress * 1440) + minutes
             snapshot.day += total / 1440
             snapshot.dayProgress = Double(total % 1440) / 1440
         }
+        if let hotelSleep, var updatedSleep = hotelSleepClock,
+           updatedSleep.generation == hotelSleep.generation {
+            updatedSleep.remainingMinutes -= minutes - unadvancedMinutes
+            if updatedSleep.remainingMinutes <= 0 || snapshot.isGameOver || failure != nil ||
+                persistenceIssue != nil {
+                hotelSleepClock = nil
+                pendingMinutes = updatedSleep.pendingMinutes
+                if updatedSleep.remainingMinutes <= 0 { _ = saveGame() }
+            } else {
+                hotelSleepClock = updatedSleep
+            }
+        }
         publishState()
     }
     func togglePause() {
+        guard hotelSleepClock == nil else { return }
         tick()
         paused.toggle()
         publishState()
         if paused { _ = saveGame() }
     }
     func setSpeed(_ value: Double) {
-        guard value.isFinite, (1...60).contains(value), value.rounded() == value else { return }
+        guard hotelSleepClock == nil, value.isFinite, (1...60).contains(value),
+              value.rounded() == value else { return }
         tick()
         speed = value
         publishState()
@@ -1296,13 +1400,16 @@ final class EngineController: ObservableObject {
             preferences.visitorProfileSaveDidSucceed()
             return true
         } catch {
-            visitorProfileIssue = localizedError("storage.saveVisitorProfileFailed", error)
+            visitorProfileIssue = localizedError("storage.profileSaveError", error)
             return false
         }
     }
 
     var localizedFailure: String? {
         guard let failure else { return nil }
+        if engine?.visitorHotelMigrationFailure == failure {
+            return AppLocalization.string("hotel.placement.error", language: preferences.language)
+        }
         if failure == "No unique generated name available" {
             return AppLocalization.string("Geen unieke gegenereerde naam beschikbaar.", language: preferences.language)
         }
@@ -1344,7 +1451,7 @@ final class EngineController: ObservableObject {
             let saved = SavedGame(day: snapshot.day, minuteOfDay: min(1439, Int((snapshot.dayProgress * 1440).rounded())),
                                   rngSeed: metadata.seed, rngState: metadata.rng.state,
                                   isPaused: paused, speed: speed, worldJSON: data,
-                                  pendingMinutes: pendingMinutes)
+                                  pendingMinutes: hotelSleepClock?.pendingMinutes ?? pendingMinutes)
             let details = summary(for: snapshot, name: metadata.villageName)
             if snapshot.isGameOver && !terminalBackupSaved {
                 _ = try store.saveGameOver(saved, summary: details,
@@ -1363,7 +1470,7 @@ final class EngineController: ObservableObject {
             refreshGames()
             return true
         } catch {
-            persistenceIssue = localizedError("storage.saveFailed", error)
+            persistenceIssue = localizedError("storage.saveError", error)
             return false
         }
     }
@@ -1485,6 +1592,12 @@ final class EngineController: ObservableObject {
             let world = try JSONDecoder().decode(World.self, from: saved.worldJSON)
             let metadata = try JSONDecoder().decode(WorldMetadata.self, from: saved.worldJSON)
             let nextEngine = GameEngine(world: world)
+            if nextEngine.visitorHotelMigrationFailure != nil {
+                selectionIssue = localizedError("hotel.placement.error")
+                failedGameID = nil
+                recoveryAvailable = false
+                return false
+            }
             if nextEngine.world.failure?.hasPrefix("Road widening migration") == true {
                 throw StoreError.corrupt("Road widening migration could not preserve this village.")
             }
@@ -1555,6 +1668,12 @@ final class EngineController: ObservableObject {
                     nextEngine = GameEngine(seed: UInt64.random(in: .min ... .max), language: preferences.nameLanguage)
                     attempts += 1
                 }
+            }
+            if nextEngine.visitorHotelMigrationFailure != nil {
+                let issue = localizedError("hotel.placement.error")
+                selectionIssue = issue
+                creationIssue = issue
+                return false
             }
             let summary = try GameStore.createGame(in: root, name: "Spel")
             created = summary
@@ -1695,7 +1814,8 @@ final class EngineController: ObservableObject {
     }
 
     private func publishState() {
-        snapshot.isPaused = paused
-        snapshot.speed = speed
+        let hotelSleep = hotelSleepClock?.generation == gameGeneration
+        snapshot.isPaused = paused && !hotelSleep
+        snapshot.speed = hotelSleep ? 60 : speed
     }
 }

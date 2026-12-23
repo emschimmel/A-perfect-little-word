@@ -59,7 +59,7 @@ extension GameEngine {
         func planNextRound() throws -> [BusRoute.Leg] {
             try BusRoute.plan(station: service.station,
                 stops: stops.filter { $0.buildingID != 0 }.map { .init(buildingID: $0.buildingID, road: $0.road) },
-                roads: Set(world.roads).union([service.station]), blocked: blockedCells)
+            roads: Set(world.roads).union([service.station]), blocked: busRouteBlockedCells)
         }
         let parkedRound: [BusRoute.Leg]?
         if service.phase == .parked {
@@ -100,16 +100,15 @@ extension GameEngine {
                         return .failure(.serviceUnavailable)
                     }
                     let remainingPoints = leg.points[service.edgeIndex...]
-                    let remaining = GridRoute.roadDistance(of: Array(remainingPoints)) *
-                        Balance.walkingMinutesPerHouseWidth * Balance.roadTravelMultiplier /
-                        Balance.busSpeedRelativeToWalking
+                    let remaining = BusRoute.travelMinutes(on: leg,
+                        distance: GridRoute.roadDistance(of: Array(remainingPoints)))
                     elapsed += max(0, remaining - service.edgeElapsed)
                 } else {
                     elapsed += leg.travelMinutes
                 }
                 if leg.destinationBuildingID == originStopID ||
                     (originStopID == 0 && leg.destinationBuildingID == nil) { return result(elapsed) }
-                if leg.destinationBuildingID != nil { elapsed += Double(Balance.busStopWaitMinutes) }
+                if leg.destinationBuildingID != nil { elapsed += Double(service.activeStopWaitMinutes) }
             }
         }
         elapsed = ceil(elapsed)

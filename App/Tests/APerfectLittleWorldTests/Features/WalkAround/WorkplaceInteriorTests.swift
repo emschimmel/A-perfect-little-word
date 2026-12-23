@@ -166,7 +166,7 @@ struct WorkplaceInteriorTests {
         }
         let start = snapshot.roads[0], end = snapshot.roads[1]
         let pose = WorkerRouteInterpolator.position(route: [start, end], progress: 0, stepMinutes: [4],
-            elapsedRealSeconds: 2 * 300.0 / 1440, speed: 1, isPaused: false, isDelayed: false)
+            elapsedRealSeconds: 2 * Balance.realSecondsPerDay / Double(Balance.minutesPerDay), speed: 1, isPaused: false, isDelayed: false)
         #expect(pose?.x == (Double(start.x) + Double(end.x)) / 2)
         #expect(pose?.y == (Double(start.y) + Double(end.y)) / 2)
     }

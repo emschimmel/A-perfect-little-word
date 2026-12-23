@@ -33,6 +33,69 @@ import Testing
         #expect(abs(route.minutes - route.distance * Balance.walkingMinutesPerHouseWidth) < 1e-9)
     }
 
+    @Test func waitingBusKeepsItsRoadDirectionInTheSnapshot() throws {
+        let first = GridPoint(x: 4, y: 7)
+        let stop = GridPoint(x: 5, y: 7)
+        var world = World(seed: 9)
+        world.busService = World.BusService(
+            station: GridPoint(x: 2, y: 2),
+            stationRoad: GridPoint(x: 2, y: 3),
+            stops: [],
+            phase: .waiting,
+            legs: [.init(destinationBuildingID: 1, points: [first, stop], travelMinutes: 1)],
+            legIndex: 0,
+            edgeIndex: 1,
+            edgeElapsed: 0,
+            waitRemaining: 10
+        )
+        let view = try #require(GameEngine(world: world).snapshot.busService)
+        #expect(view.position == stop)
+        #expect(view.route == [first, stop])
+        #expect(view.routeProgress == 1)
+        #expect(view.routeStepMinutes.count == 1)
+    }
+
+    @Test func savedBusCompletesOldRoundBeforeUsingNewTimings() throws {
+        let engine = GameEngine(seed: 9)
+        var service = try #require(engine.world.busService)
+        let current = try BusRoute.plan(station: service.station,
+            stops: service.stops.map { .init(buildingID: $0.buildingID, road: $0.road) },
+            roads: Set(engine.world.roads).union([service.station]), blocked: engine.busRouteBlockedCells)
+        service.legs = current.map {
+            .init(destinationBuildingID: $0.destinationBuildingID, points: $0.points,
+                  travelMinutes: $0.travelMinutes * 10)
+        }
+        service.phase = .travelling
+        service.edgeElapsed = 0.5
+        service.roundStopWaitMinutes = nil
+        engine.world.busService = service
+        engine.world.minute = 8 * 60
+
+        let loaded = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world)))
+        #expect(loaded.world.failure == nil)
+        #expect(loaded.world.busService?.edgeElapsed == 0.5)
+        #expect(loaded.world.busService?.activeStopWaitMinutes == 24)
+        let savedLeg = try #require(service.legs.first)
+        let first = try #require(loaded.snapshot.busService?.routeStepMinutes.first)
+        let edge = Array(savedLeg.points.prefix(2))
+        #expect(first == BusRoute.travelMinutes(on: savedLeg, distance: GridRoute.roadDistance(of: edge)))
+
+        var sawOldWait = false
+        for _ in 0..<500 {
+            loaded.advanceBusMinute()
+            if loaded.world.busService?.phase == .waiting,
+               (loaded.world.busService?.waitRemaining ?? 0) > 8 { sawOldWait = true }
+            if loaded.world.busService?.phase == .parked { break }
+            loaded.world.minute += 1
+        }
+        #expect(sawOldWait)
+        #expect(loaded.world.busService?.phase == .parked)
+        loaded.world.minute = 12 * 60
+        loaded.advanceBusMinute()
+        #expect(loaded.world.busService?.roundStopWaitMinutes == 8)
+        #expect(loaded.world.failure == nil)
+    }
+
     @Test func catsPreferCellsNextToHousesAndOthersAvoidThem() throws {
         let e = GameEngine(seed: 4)
         let a = e.world.houses[0].position, b = e.world.houses[1].position

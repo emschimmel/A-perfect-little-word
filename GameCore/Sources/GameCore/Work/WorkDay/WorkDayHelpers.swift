@@ -7,7 +7,8 @@ struct WorldRouteKey: Hashable {
 
 extension GameEngine {
     var blockedCells: Set<GridPoint> {
-        StarterLayout.waterCells.union([world.main.position] + world.houses.map(\.position) + world.buildings.map(\.position))
+        StarterLayout.waterCells.union([world.main.position] + world.houses.map(\.position) +
+            world.buildings.map(\.position) + (world.hotel.map { [$0.position] } ?? []))
     }
 
     func route(_ start: GridPoint, _ end: GridPoint) -> GridRoute.Route? {
@@ -63,11 +64,58 @@ extension GameEngine {
         return house.food >= need
     }
 
-    // D-431: some household cannot feed itself today and no household offers
-    // food on the market, so adults who can produce food should do so.
-    func villageFoodShortage() -> Bool {
-        world.houses.contains { !householdHasLearningFood($0) } &&
-            !world.houses.indices.contains { marketOfferResource($0)?.0 == .food }
+    func reachableMarketFoodOfferAmount(
+        _ houseIndex: Int, allowingEarlyDeparturePlanning: Bool = false
+    ) -> Int {
+        let house = world.houses[houseIndex]
+        guard let (resource, amount) = marketOfferResource(houseIndex),
+              resource == .food, let market = closestMarket(to: house.position) else { return 0 }
+        let plannedDeparture = morningDepartureMinute(for: house.id)
+        let departure = plannedDeparture != departureMinute
+            ? plannedDeparture
+            : (allowingEarlyDeparturePlanning &&
+               workplaceNeedsEarlyDeparture(from: house.position, to: market.position)
+                ? Balance.earliestHouseholdDepartureMinute : departureMinute)
+        guard let outward = residentTravelMinutes(
+                  from: house.position, to: market.position, departingAt: departure
+              ),
+              outward <= Double(Balance.workStartMinute - departure),
+              marketCommonReturnDeparture(from: market.position, homes: [house.position],
+                  earliest: Balance.workStartMinute) != nil,
+              world.people.contains(where: { person in
+            !person.isDead && person.kind == .adult && person.homeID == house.id &&
+                person.divineSleeping != true && !hasOngoingSpecialWork(person) &&
+                !returningMarketSeller(person) && !returningVisitorOrder(person)
+              }) else { return 0 }
+        return amount
+    }
+
+    // D-431: available market food must cover the current village food deficit.
+    func villageFoodShortage(allowingEarlyDeparturePlanning: Bool = false) -> Bool {
+        let deficit = world.houses.reduce(0) { total, house in
+            let need = world.people.filter { !$0.isDead && $0.homeID == house.id }.reduce(0) {
+                $0 + ($1.kind == .adult ? Balance.adultFoodPerDay : Balance.childFoodPerDay)
+            }
+            return total + max(0, need - house.food)
+        }
+        guard deficit > 0 else { return false }
+        let availableFood = world.houses.indices.reduce(0) {
+            $0 + reachableMarketFoodOfferAmount($1,
+                allowingEarlyDeparturePlanning: allowingEarlyDeparturePlanning)
+        }
+        return availableFood < deficit
+    }
+
+    func canWorkAsFoodBeginner(_ person: World.Person) -> Bool {
+        guard !person.isDead, person.kind == .adult else { return false }
+        let canHunt = skill(person, .hunting) < Balance.minimumWorkSkill &&
+            world.gatherables.filter { $0.kind == .wildAnimal }.count >= Balance.objectsPerWorkday &&
+            world.buildings.contains { $0.type == .huntingOffice }
+        let canGatherPlants = skill(person, .farming) < Balance.minimumWorkSkill &&
+            world.gatherables.filter { $0.kind == .plant }.count >= Balance.objectsPerWorkday
+        let canFarm = skill(person, .farming) < Balance.minimumWorkSkill &&
+            world.buildings.contains { [.farmPlants, .farmAnimals].contains($0.type) }
+        return canHunt || canGatherPlants || canFarm
     }
 
     func returningMarketSeller(_ person: World.Person) -> Bool {

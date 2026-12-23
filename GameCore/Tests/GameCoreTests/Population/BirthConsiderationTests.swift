@@ -22,7 +22,7 @@ import Testing
         w.houses[0].food = 25
         let eligible = projected(w)
         #expect(eligible.scenarios[0].blockers.isEmpty)
-        #expect(eligible.scenarios[0].chance == Balance.birthChance)
+        #expect(eligible.scenarios[0].chance == 0.20)
         w.houses[0].budget = 1000
         #expect(projected(w) == eligible)
         w.people[adults[1]].sex = .female

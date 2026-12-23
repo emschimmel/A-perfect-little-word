@@ -2,7 +2,7 @@
 //  MockWorldSnapshot.swift
 //  GameCore
 //
-// Mock snapshot for contract schemaVersion 62; illustrative village data.
+// Mock snapshot for contract schemaVersion 65; illustrative village data.
 //
 
 import Foundation
@@ -32,8 +32,8 @@ public enum MockWorldSnapshot {
                    skills: [SkillLevel(skill: .woodGathering, level: 10)]),
             worker(2, "Sara", .female, .adult, .teaching, "Teaching", home: 1, homeName: "Huis Eik",
                    skills: [SkillLevel(skill: .ironGathering, level: 10), SkillLevel(skill: .trading, level: 3)], atSchool: true),
-            worker(3, "Mo", .male, .adult, .hunting, "Hunting", home: 2, homeName: "Huis Berk",
-                   skills: [SkillLevel(skill: .hunting, level: 10)]),
+            worker(3, "Mo", .male, .adult, .gatheringPlants, "gatheringPlants", home: 2, homeName: "Huis Berk",
+                   skills: [SkillLevel(skill: .farming, level: 10)]),
             worker(4, "Lina", .female, .child, .studying, "Studying wood gathering", home: 2, homeName: "Huis Berk",
                    skills: [SkillLevel(skill: .woodGathering, level: 2), SkillLevel(skill: .cooking, level: 1)], atSchool: true, study: .cooking),
         ]
@@ -110,7 +110,7 @@ public enum MockWorldSnapshot {
             appearance: wall, carriagePosition: StarterLayout.main)
 
         var snapshot = WorldSnapshot(
-            schemaVersion: 62, villageName: "Wobbleton", queenGoodMood: true, immigrationEnabled: false,
+            schemaVersion: 65, villageName: "Wobbleton", queenGoodMood: true, immigrationEnabled: false,
             generalRiskLevel: 0, day: 1, dayProgress: 10.0 / 24, isPaused: false, speed: 1,
             season: SeasonView(season: .summer, dayInSeason: 1, weather: .sunny, temperatureCelsius: 20,
                                slipChance: 0, hasSnowCover: false, isPondFrozen: false, hasFallenLeaves: false,
@@ -165,8 +165,54 @@ public enum MockWorldSnapshot {
             ],
             latestEventID: 2, isGameOver: false, savedAt: nil)
         snapshot.squareFootpaths = StarterLayout.sorted(StarterLayout.starterFootpaths)
+        snapshot.hotel = VisitorHotelState(position: GridPoint(x: 6, y: 12),
+            entranceRoad: GridPoint(x: 7, y: 12), nextRoom: 1, booking: nil,
+            location: .outside, forcedCheckout: false)
+        // This mock is an ordinary (non-feast) day; the optional v63 projection
+        // is nil until the engine's active saved feast state exists.
+        snapshot.feast = nil
         snapshot.castleClearance = StarterLayout.sorted(
             StarterLayout.castleBuffer(around: StarterLayout.main).subtracting(StarterLayout.starterRoads))
+        return snapshot
+    }
+
+    public static func makeFeastDay() -> WorldSnapshot {
+        var snapshot = make()
+        snapshot.day = 20
+        snapshot.season.dayInSeason = 20
+        let positions = snapshot.squareCells.filter {
+            !snapshot.roads.contains($0)
+        }.sorted { $0.y == $1.y ? $0.x < $1.x : $0.y < $1.y }
+        let queenPosition = positions.first ?? GridPoint(x: 0, y: 0)
+        let jesterPosition = positions.dropFirst().first ?? GridPoint(x: 1, y: 0)
+        let goodsPosition = positions.dropFirst(2).first ?? GridPoint(x: 2, y: 0)
+        let foodPosition = positions.dropFirst(3).first ?? GridPoint(x: 3, y: 0)
+        snapshot.feast = FeastDayView(
+            day: 20, ordinaryBusinessesClosed: true, busServiceClosed: true,
+            queenAndJesterAttend: true, residentsCelebrate: true,
+            jesterMakesResidentsExtraCheerful: true, decorationsAndMusicActive: true,
+            stalls: [
+                FeastStallView(id: 700, sellerID: 3, isFoodStall: false,
+                    restaurantID: nil, position: goodsPosition, isStreetLocation: false,
+                    item: ResourceKind.wood.rawValue, remaining: 3, price: 4,
+                    foodInventory: nil, unsettledCoins: 0),
+                FeastStallView(id: 701, sellerID: 1, isFoodStall: true,
+                    restaurantID: 110, position: foodPosition, isStreetLocation: false,
+                    item: ResourceKind.food.rawValue, remaining: 20, price: 50,
+                    foodInventory: FoodInventory(amounts: [
+                        .init(kind: .bread, quantity: 20),
+                    ]), unsettledCoins: 0),
+            ],
+            mealPurchases: [],
+            queenPosition: queenPosition,
+            jesterPosition: jesterPosition)
+        snapshot.newEvents = [
+            GameEventView(id: 3, day: 20, minuteOfDay: 0, kind: .feastStarted,
+                          defaultSeverity: .normal,
+                          facts: [EventFact(key: "day", text: nil, number: 20, entityID: nil),
+                                  EventFact(key: "stallCount", text: nil, number: 2, entityID: nil)]),
+        ]
+        snapshot.latestEventID = 3
         return snapshot
     }
 }

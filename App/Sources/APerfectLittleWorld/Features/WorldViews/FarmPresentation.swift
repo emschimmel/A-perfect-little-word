@@ -43,14 +43,14 @@ enum FarmPresentation {
 
     static func name(_ type: FarmType, language: Preferences.Language) -> String {
         switch type {
-        case .cows: return AppLocalization.string("Koeien", language: language)
-        case .chickens: return AppLocalization.string("Kippen", language: language)
-        case .pigs: return AppLocalization.string("Varkens", language: language)
-        case .goats: return AppLocalization.string("Geiten", language: language)
-        case .sheep: return AppLocalization.string("Schapen", language: language)
-        case .grain: return AppLocalization.string("Graan", language: language)
-        case .potatoes: return AppLocalization.string("Aardappelen", language: language)
-        case .corn: return AppLocalization.string("Maïs", language: language)
+        case .cows: return AppLocalization.string("farm.type.cows", language: language)
+        case .chickens: return AppLocalization.string("farm.type.chickens", language: language)
+        case .pigs: return AppLocalization.string("farm.type.pigs", language: language)
+        case .goats: return AppLocalization.string("farm.type.goats", language: language)
+        case .sheep: return AppLocalization.string("farm.type.sheep", language: language)
+        case .grain: return AppLocalization.string("farm.type.grain", language: language)
+        case .potatoes: return AppLocalization.string("farm.type.potatoes", language: language)
+        case .corn: return AppLocalization.string("farm.type.corn", language: language)
         }
     }
 }
@@ -68,7 +68,7 @@ struct FarmTypePicker: View {
                 language: preferences.language,
                 enabled: controller.canRenameVillage && building.farmType != nil,
                 unavailable: DetailPresentation.unavailable(preferences),
-                accessibilityLabel: preferences.text("Type")
+                accessibilityLabel: preferences.text("farm.type.accessibility")
             ) { type in
                 let result = controller.setFarmType(buildingID: building.id, type: type)
                 error = controller.persistenceError ?? result.message

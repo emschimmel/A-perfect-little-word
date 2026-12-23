@@ -8,13 +8,13 @@ enum GameSummaryPresentation {
         let day = game.day.formatted(.number.locale(locale))
         let population = game.population.formatted(.number.locale(locale))
         let season = game.season.isEmpty ? "0" : preferences.text(game.season)
-        let status = preferences.text(game.isGameOver ? "Spel afgelopen" : "In progress")
-        return "\(preferences.text("Dag")) \(day) · \(preferences.text("Population")): \(population) · \(season) · \(status)"
+        let status = preferences.text(game.isGameOver ? "games.status.finished" : "games.status.inProgress")
+        return "\(preferences.text("games.summary.day")) \(day) · \(preferences.text("games.summary.population")): \(population) · \(season) · \(status)"
     }
 
     static func dates(_ game: GameSummary, preferences: Preferences) -> String {
         let format = Date.FormatStyle(date: .abbreviated, time: .shortened).locale(EventPresentation.locale(preferences))
         func display(_ date: Date) -> String { date == .distantPast ? "0" : date.formatted(format) }
-        return "\(preferences.text("Created")): \(display(game.createdAt)) · \(preferences.text("Last played")): \(display(game.lastPlayedAt))"
+        return "\(preferences.text("games.summary.created")): \(display(game.createdAt)) · \(preferences.text("games.summary.lastPlayed")): \(display(game.lastPlayedAt))"
     }
 }

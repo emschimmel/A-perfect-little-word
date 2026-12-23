@@ -45,6 +45,8 @@ Define birth, aging, adulthood, death, and adoption.
 - When a man and woman live in a house they can make a child (takes 1 day).
   A spare slot and one day's food including the child are required, with no
   separate money minimum or birth charge (D-34/D-327/D-328).
+- Eligible households have a 20% base chance per daily check to start a
+  pregnancy. Risk and queen modifiers still apply, capped at 100% (D-777).
 - Determine the baby's sex with saved seeded randomness at the start of
   pregnancy, not at birth (D-646). D-522 implementation remains incomplete.
 - No valid existing save contains an active pregnancy; apply these rules to

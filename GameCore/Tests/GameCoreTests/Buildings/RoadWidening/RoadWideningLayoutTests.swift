@@ -2,29 +2,17 @@ import Testing
 @testable import GameCore
 
 @Suite struct RoadWideningLayoutTests {
-    @Test func eachOldSegmentHasAFullWidthParallelLane() throws {
+    @Test func straightSegmentGetsOnlyOneParallelLane() throws {
         let world = World(seed: 42)
-        let original = StarterLayout.roadCells
+        let original: Set<GridPoint> = [GridPoint(x: 100, y: 100), GridPoint(x: 101, y: 100)]
         let widened = try #require(RoadWideningLayout.widened(
             roads: original, water: StarterLayout.waterCells, castle: world.main.position))
-        #expect(original.isSubset(of: widened))
-        #expect(widened.isDisjoint(with: StarterLayout.waterCells))
-        #expect(!widened.contains(world.main.position))
-        for p in original {
-            for (dx, dy) in [(1, 0), (0, 1)] {
-                let q = GridPoint(x: p.x + dx, y: p.y + dy)
-                guard original.contains(q) else { continue }
-                let sides = dx == 1 ? [(0, -1), (0, 1)] : [(-1, 0), (1, 0)]
-                func lane(_ side: (Int, Int), _ distance: Int) -> Bool {
-                    let (sx, sy) = side
-                    return widened.contains(GridPoint(x: p.x + sx * distance, y: p.y + sy * distance)) &&
-                        widened.contains(GridPoint(x: q.x + sx * distance, y: q.y + sy * distance))
-                }
-                #expect((lane(sides[0], 1) && lane(sides[1], 1)) ||
-                        (lane(sides[0], 1) && lane(sides[0], 2)) ||
-                        (lane(sides[1], 1) && lane(sides[1], 2)))
-            }
-        }
+        let firstLane = Set([GridPoint(x: 100, y: 99), GridPoint(x: 101, y: 99)])
+        let secondLane = Set([GridPoint(x: 100, y: 101), GridPoint(x: 101, y: 101)])
+        #expect(firstLane.isSubset(of: widened) != secondLane.isSubset(of: widened))
+        #expect(widened.subtracting(original).count == 2)
+        #expect(!RoadWideningLayout.addsPavedBlock(
+            roads: original, added: widened.subtracting(original)))
     }
 
     @Test func choosesFreeDeterministicFrontage() {

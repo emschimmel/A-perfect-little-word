@@ -94,7 +94,7 @@ public struct VisitorBusAction: Codable, Equatable, Sendable {
     }
 
     public let originStopID: ID
-    public let destinationStopID: ID
+    public var destinationStopID: ID
     public let originX: Double
     public let originZ: Double
     public var phase: Phase

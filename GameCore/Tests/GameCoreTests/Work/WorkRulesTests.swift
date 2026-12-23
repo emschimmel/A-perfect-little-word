@@ -16,9 +16,9 @@ import Testing
     @Test func productionFormulaAndRounding() {
         #expect(WorkRules.output(.craft, effectiveSkill: 1, buildingLevel: 1, mainBuildingLevel: 1) == 10)
         #expect(WorkRules.output(.craft, effectiveSkill: 40, buildingLevel: 20, mainBuildingLevel: 1) == 50)
-        #expect(WorkRules.output(.farm, effectiveSkill: 1, buildingLevel: 1, mainBuildingLevel: 1) == 10)
-        #expect(WorkRules.output(.farm, effectiveSkill: 40, buildingLevel: 20, mainBuildingLevel: 1) == 120)
-        #expect(WorkRules.output(.farm, effectiveSkill: 40, buildingLevel: 20, mainBuildingLevel: 51) == 180)
+        #expect(WorkRules.output(.farm, effectiveSkill: 1, buildingLevel: 1, mainBuildingLevel: 1) == 70)
+        #expect(WorkRules.output(.farm, effectiveSkill: 40, buildingLevel: 20, mainBuildingLevel: 1) == 840)
+        #expect(WorkRules.output(.farm, effectiveSkill: 40, buildingLevel: 20, mainBuildingLevel: 51) == 1260)
         #expect(WorkRules.output(.craft, effectiveSkill: 0, buildingLevel: 1, mainBuildingLevel: 1) == nil)
         #expect(WorkRules.output(.craft, effectiveSkill: 41, buildingLevel: 1, mainBuildingLevel: 1) == nil)
         #expect(WorkRules.output(.craft, effectiveSkill: 10, buildingLevel: 21, mainBuildingLevel: 1) == nil)

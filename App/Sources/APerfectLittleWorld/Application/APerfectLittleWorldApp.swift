@@ -57,8 +57,8 @@ struct PopupCloseButton: View {
                 .background(Color.red, in: Circle())
         }
         .buttonStyle(.plain)
-        .help(preferences.text("Sluit"))
-        .accessibilityLabel(preferences.text("Sluit"))
+        .help(preferences.text("action.close"))
+        .accessibilityLabel(preferences.text("action.close"))
         .keyboardShortcut(.cancelAction)
     }
 }
@@ -117,7 +117,7 @@ struct APerfectLittleWorldApp: App {
         .defaultSize(width: 1100, height: 720)
         .commands {
             CommandGroup(replacing: .newItem) {
-                Button(preferences.text("Nieuw spel…")) { controller.beginGameConfirmation(); confirmNewGame = true }
+                Button(preferences.text("games.new.menu")) { controller.beginGameConfirmation(); confirmNewGame = true }
                     .keyboardShortcut("n")
                     .disabled(controller.isMock)
             }
@@ -157,6 +157,8 @@ struct ContentView: View {
     @EnvironmentObject private var preferences: Preferences
     @State private var visualStyle: VisualStyle = .lowPoly
     @State private var selection: String?
+    @State private var selectedMeadowID: ID?
+    @State private var unavailableMeadowHorseIDs: Set<ID> = []
     @State private var showCastle = false
     @State private var showQueen = false
     @State private var pendingQueenNavigation = false
@@ -218,7 +220,15 @@ struct ContentView: View {
     private var telephoneBoothPositions: [TelephoneBoothPosition] {
         telephoneBoothLayout.positions(in: snapshot, generation: controller.gameGeneration)
     }
+    private var selectedMeadow: MeadowView? {
+        guard let selectedMeadowID else { return nil }
+        return snapshot.meadows.first { $0.id == selectedMeadowID }
+    }
     private var walkInteractionActive: Bool { walkInteractionID != nil }
+    private var walkHotelInteriorPresented: Bool {
+        guard walk.isActive, let hotel = snapshot.hotel else { return false }
+        return hotel.location != .outside
+    }
     private var shouldPreserveWalkForCrafting: Bool {
         guard walk.isActive, let buildingID = walk.buildingID, !walkInteractionActive,
               case .crafting(let action) = controller.snapshot.visitorAction else { return false }
@@ -228,9 +238,9 @@ struct ContentView: View {
     private var hasBasePopup: Bool {
         showDetails || showWorkerDestination || showCastle || showQueen ||
             showQueenDestination || showGames || showSettings || walkResidentID != nil || choosingTelephoneResident ||
-            walk.meadowHorseMenu != nil || walkBusSelection != nil
+            walkBusSelection != nil || selectedMeadow != nil
     }
-    private var hasPopup: Bool { hasBasePopup || confirmation != nil }
+    private var hasPopup: Bool { hasBasePopup || confirmation != nil || walk.meadowHorseMenu != nil }
     private var busRideLocked: Bool {
         guard case .bus(let action) = snapshot.visitorAction else { return false }
         return action.phase != .waiting
@@ -254,7 +264,7 @@ struct ContentView: View {
                 HStack(spacing: 0) {
                     ForEach(VillageTables.Section.allCases, id: \.self) { item in
                         Button { section = item } label: {
-                            Text(preferences.text(item.rawValue))
+                            Text(preferences.text(item.navigationKey))
                                 .lineLimit(1)
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 7)
@@ -308,12 +318,12 @@ struct ContentView: View {
                     "simulation.stopped", language: preferences.language, failure))
                     .foregroundStyle(.red)
             } else if snapshot.isGameOver {
-                Text(preferences.text("Spel afgelopen")).foregroundStyle(.red)
+                Text(preferences.text("games.status.finished")).foregroundStyle(.red)
             }
             if let bridgeNotice {
                 HStack {
                     Text(bridgeNotice).foregroundStyle(.red)
-                    Button(preferences.text("Sluiten")) { self.bridgeNotice = nil }
+                    Button(preferences.text("action.dismissNotice")) { self.bridgeNotice = nil }
                 }
             }
             }
@@ -341,6 +351,9 @@ struct ContentView: View {
                             }
                             .frame(width: min(popupWidth, availableWidth),
                                    height: min(popupHeight, availableHeight))
+                        }
+                        if let menu = walk.meadowHorseMenu {
+                            MeadowHorseMenuCard(menu: menu, preferences: preferences, walk: walk, controller: controller)
                         }
                         if let confirmation {
                             if hasBasePopup {
@@ -400,6 +413,11 @@ struct ContentView: View {
         .onChange(of: selection) { _, value in
             if value == "__castle__" { showCastle = true; selection = nil }
             else if value == "__queen__" { showQueen = true; selection = nil }
+            else if let value, value.hasPrefix("meadow:"),
+                    let id = ID(value.dropFirst("meadow:".count)) {
+                selectedMeadowID = id
+                selection = nil
+            }
             else if value != nil { showDetails = true }
         }
         .onChange(of: showDetails) { _, shown in
@@ -425,15 +443,17 @@ struct ContentView: View {
         .onChange(of: confirmNewGame) { _, shown in
             if shown {
                 confirmation = InWindowConfirmation(
-                    title: preferences.text("Nieuw spel beginnen?"),
-                    message: preferences.text("Het huidige spel wordt bewaard als een apart spel."),
-                    actionTitle: preferences.text("Nieuw spel"),
+                    title: preferences.text("games.new.confirm"),
+                    message: preferences.text("games.new.saveCurrent"),
+                    actionTitle: preferences.text("action.newGame"),
                     cancel: { confirmNewGame = false },
                     action: { confirmNewGame = false; _ = controller.newGame() })
             }
         }
         .onChange(of: controller.gameGeneration) { _, _ in
             exitWalk()
+            selectedMeadowID = nil
+            unavailableMeadowHorseIDs = []
             walkGeneration = nil
             walkConversationResidentID = nil
             walkInteractionID = nil
@@ -490,7 +510,7 @@ struct ContentView: View {
 
             HStack {
                 Spacer()
-                Button(preferences.text("Annuleer"), action: cancelConfirmation)
+                Button(preferences.text("action.cancel"), action: cancelConfirmation)
                 Button(request.actionTitle, role: request.destructive ? .destructive : nil) {
                     confirmation = nil
                     request.action()
@@ -514,6 +534,10 @@ struct ContentView: View {
                          zoom: $mapZoom, rotation: $mapRotation, lowAngle: mapLowAngle,
                          resetVersion: mapResetVersion, panCommand: mapPan,
                          onManualPan: stopFollowing,
+                         onMeadowHorseAvailability: { unavailable in
+                             guard unavailableMeadowHorseIDs != unavailable else { return }
+                             unavailableMeadowHorseIDs = unavailable
+                         },
                          followWorkerID: followWorkerID, followQueen: followQueen,
                          walk: walk, walkFieldOfView: walkFieldOfView,
                          walkAppearance: preferences.walkInteractionAppearance,
@@ -562,6 +586,15 @@ struct ContentView: View {
                          onWalkBusExitFailure: {
                              walk.showNotice(preferences.text("walk.bus.exitUnavailable"))
                          },
+                         onWalkHotel: {
+                             guard mapGeneration == controller.gameGeneration, walk.isActive,
+                                   !hasPopup, !walkInteractionActive,
+                                   case .success = controller.moveVisitorInHotel(
+                                    to: .lounge, expectedGeneration: mapGeneration) else {
+                                 walk.showNotice(preferences.text("hotel_unavailable"))
+                                 return
+                             }
+                         },
                          onWalkBuilding: openWalkBuilding,
                          onWalkCastleEntryFailure: { failure in
                              switch failure {
@@ -579,7 +612,8 @@ struct ContentView: View {
                              if !active { finishWalkMode(expectedGeneration: mapGeneration) }
                          },
                          walkInteractionAllowed: walk.isActive && walk.castleRoom == nil &&
-                             walk.marketID == nil && walk.buildingID == nil && !hasPopup && !busRideLocked,
+                             walk.marketID == nil && walk.buildingID == nil && !walkHotelInteriorPresented &&
+                             !hasPopup && !busRideLocked,
                          beginWalkInteraction: { beginWalkInteraction(buildingID: nil) },
                          beginWalkSchoolBell: beginWalkSchoolBell,
                          beginWalkGathering: beginWalkGathering,
@@ -637,7 +671,8 @@ struct ContentView: View {
                                  walk.showNotice(preferences.text("hunt.generationUnavailable"))
                              }
                          },
-                         interiorVisible: walk.castleRoom != nil || walk.marketID != nil || walk.buildingID != nil,
+                         interiorVisible: walk.castleRoom != nil || walk.marketID != nil ||
+                             walk.buildingID != nil || walkHotelInteriorPresented,
                          telephoneBoothPositions: telephoneBoothPositions,
                          telephoneResidentID: telephoneCall?.activeResidentID(
                              selectedID: walkResidentID, begunID: walkConversationResidentID,
@@ -646,7 +681,7 @@ struct ContentView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 16))
                     .overlay(alignment: .bottomLeading) {
                         Group {
-                            if walk.isActive && !busRideLocked {
+                            if walk.isActive && !busRideLocked && !walkHotelInteriorPresented {
                                 WalkControls(walk: walk, language: preferences.language,
                                              zoom: $walkFieldOfView, exit: exitWalk,
                                              leaveBuilding: walk.leaveCastle)
@@ -654,6 +689,58 @@ struct ContentView: View {
                                 mapControls
                             }
                         }.padding(10)
+                    }
+                    .overlay(alignment: .center) {
+                        if walkHotelInteriorPresented {
+                            WalkHotelInterior(
+                                snapshot: snapshot, generation: mapGeneration, style: visualStyle,
+                                isSleeping: controller.isHotelSleeping,
+                                language: preferences.language, fieldOfView: $walkFieldOfView, walk: walk,
+                                inputEnabled: !hasPopup && !walkInteractionActive,
+                                book: { generation in
+                                    guard generation == controller.gameGeneration else { return false }
+                                    switch controller.bookVisitorHotel(expectedGeneration: generation) {
+                                    case .success:
+                                        return true
+                                    case .failure(.saveFailed):
+                                        walk.showNotice(WalkCommerceText.message(
+                                            .saveFailed, language: preferences.language))
+                                        return false
+                                    case .failure:
+                                        return false
+                                    }
+                                },
+                                move: { location, generation in
+                                    guard generation == controller.gameGeneration else { return false }
+                                    switch controller.moveVisitorInHotel(
+                                        to: location, expectedGeneration: generation) {
+                                    case .success:
+                                        return true
+                                    case .failure(.saveFailed):
+                                        walk.showNotice(WalkCommerceText.message(
+                                            .saveFailed, language: preferences.language))
+                                        return false
+                                    case .failure:
+                                        return false
+                                    }
+                                },
+                                sleep: { generation in
+                                    guard generation == controller.gameGeneration else { return false }
+                                    switch controller.sleepVisitorHotel(expectedGeneration: generation) {
+                                    case .success:
+                                        return true
+                                    case .failure(.saveFailed):
+                                        walk.showNotice(WalkCommerceText.message(
+                                            .saveFailed, language: preferences.language))
+                                        return false
+                                    case .failure:
+                                        return false
+                                    }
+                                },
+                                leave: {}
+                            )
+                            .environmentObject(preferences)
+                        }
                     }
                     .overlay(alignment: .center) {
                         if walk.isActive, case .bus(let action) = snapshot.visitorAction,
@@ -693,8 +780,6 @@ struct ContentView: View {
                                 durationMilliseconds: Balance.visitorGatheringDurationMilliseconds
                             )
                             .id(action.objectID)
-                        } else if walk.isActive, let menu = walk.meadowHorseMenu {
-                            MeadowHorseMenuCard(menu: menu, preferences: preferences, walk: walk, controller: controller)
                         } else if walk.isActive, let mounted = walk.mountedHorse {
                             VStack(spacing: 12) {
                                 Text(mounted.name).font(.headline)
@@ -710,13 +795,13 @@ struct ContentView: View {
                     }
                 if let id = followWorkerID {
                     HStack {
-                        Text("\(preferences.text("Volgt")) \(snapshot.workers.first(where: { $0.id == id })?.name ?? "—")")
-                        Button(preferences.text("Stop")) { followWorkerID = nil }
+                        Text(AppLocalization.format("follow.worker.message", language: preferences.language, snapshot.workers.first(where: { $0.id == id })?.name ?? "—"))
+                        Button(preferences.text("action.stop")) { followWorkerID = nil }
                     }.padding(8).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8)).padding(10)
                 } else if followQueen {
                     HStack {
-                        Text("\(preferences.text("Volgt")) \(snapshot.queen.name)")
-                        Button(preferences.text("Stop")) { followQueen = false }
+                        Text(AppLocalization.format("follow.queen.message", language: preferences.language, snapshot.queen.name))
+                        Button(preferences.text("action.stop")) { followQueen = false }
                     }.padding(8).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8)).padding(10)
                 }
                 if let room = walk.castleRoom {
@@ -750,8 +835,9 @@ struct ContentView: View {
                     WalkBuildingInterior(controller: controller, generation: walkGeneration,
                                          snapshot: snapshot, buildingID: buildingID,
                                          style: visualStyle,
+                                         unavailableMeadowHorseIDs: unavailableMeadowHorseIDs,
                                          fieldOfView: $walkFieldOfView,
-                                         inputEnabled: !hasPopup,
+                                         inputEnabled: !hasPopup && walk.meadowHorseMenu == nil,
                                          interactionActive: walkInteractionActive,
                                          language: preferences.language, walk: walk,
                                          selectResident: { id, context, sceneIsCurrent in
@@ -948,9 +1034,7 @@ struct ContentView: View {
                         return "\(count) \(WalkCommerceText.item(kind, language: preferences.language))"
                     }.joined(separator: ", ")
                     if !output.isEmpty {
-                        let prefix = AppLocalization.string("Verzameld:",
-                                                             language: preferences.language)
-                        walk.showNotice("\(prefix) \(output)")
+                        walk.showNotice(AppLocalization.format("gather.notice.result", language: preferences.language, output))
                     }
                     return .success
                 case .failure(.engine(.objectUnavailable)):
@@ -1128,7 +1212,8 @@ struct ContentView: View {
             walk.enterCastle()
         } else if snapshot.buildings.contains(where: { $0.id == id && $0.type == .market }) {
             walk.enterMarket(id)
-        } else if snapshot.houses.contains(where: { $0.id == id }) ||
+        } else if snapshot.meadows.contains(where: { $0.id == id }) ||
+                    snapshot.houses.contains(where: { $0.id == id }) ||
                     snapshot.buildings.contains(where: { $0.id == id }) {
             walk.enterBuilding(id)
         } else {
@@ -1166,7 +1251,7 @@ struct ContentView: View {
                     .font(.title.bold())
                     .foregroundStyle(.indigo)
                 }
-            Text("\(preferences.text("Dag")) \(snapshot.day) · \(preferences.text(controller.isMock ? "voorbeelddata" : "simulatie"))").foregroundStyle(.secondary)
+            Text("\(preferences.text("clock.day.label")) \(snapshot.day) · \(preferences.text(controller.isMock ? "voorbeelddata" : "simulatie"))").foregroundStyle(.secondary)
         }
     }
 
@@ -1175,7 +1260,7 @@ struct ContentView: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 5) {
                     Image(systemName: seasonSymbol).foregroundStyle(seasonColor)
-                    Text("\(preferences.text(snapshot.season.season.rawValue)) · \(preferences.text("Dag")) \(snapshot.season.dayInSeason)")
+                    Text("\(preferences.text(snapshot.season.season.rawValue)) · \(preferences.text("season.day.label")) \(snapshot.season.dayInSeason)")
                 }
                 HStack(spacing: 5) {
                     Image(systemName: weatherSymbol).foregroundStyle(weatherColor)
@@ -1247,8 +1332,8 @@ struct ContentView: View {
             .buttonStyle(.plain)
             .disabled(walkResidentID != nil || choosingTelephoneResident ||
                       walkInteractionActive || walkSchoolBellActive)
-            .accessibilityLabel(preferences.text("Instellingen"))
-            .help(preferences.text("Instellingen"))
+            .accessibilityLabel(preferences.text("settings.toolbar.label"))
+            .help(preferences.text("settings.toolbar.label"))
             .frame(height: 46, alignment: .top)
         }
     }
@@ -1296,7 +1381,20 @@ struct ContentView: View {
 
     @ViewBuilder private var popupContent: some View {
         Group {
-        if showSettings {
+        if let meadow = selectedMeadow {
+            VStack(spacing: 12) {
+                HStack {
+                    Text(meadow.name).font(.title2)
+                    Spacer()
+                    Button(preferences.text("map.close")) { selectedMeadowID = nil }
+                }
+                MeadowInteriorScene(snapshot: snapshot, meadow: meadow, style: visualStyle,
+                                    unavailableHorseIDs: unavailableMeadowHorseIDs)
+                    .frame(maxWidth: .infinity, minHeight: 360, maxHeight: .infinity)
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+            }
+            .padding(20)
+        } else if showSettings {
             SettingsSheet(controller: controller, style: $visualStyle,
                           gameSelectionAlreadyPresented: showGames)
         } else if let selection = walkBusSelection {
@@ -1403,6 +1501,11 @@ struct ContentView: View {
         else if choosingTelephoneResident { choosingTelephoneResident = false; telephoneCall = nil }
         else if showSettings, showGames || controller.isMock || controller.activeGameID != nil { showSettings = false }
         else if showSettings { return }
+        else if walk.meadowHorseMenu != nil {
+            walk.meadowHorseMenu = nil
+            walk.requestInputFocus()
+        }
+        else if selectedMeadowID != nil { selectedMeadowID = nil }
         else if showDetails { showDetails = false }
         else if showWorkerDestination { showWorkerDestination = false }
         else if showCastle { showCastle = false }
@@ -1903,7 +2006,7 @@ struct ContentView: View {
         case .insufficientObjects: text("Er zijn niet genoeg hulpbronnen.")
         case .routeUnavailable: text("De werkplek of woning is niet bereikbaar.")
         case .unsupportedInterruption: text("De huidige activiteit kan nog niet worden onderbroken.")
-        case .invalidReservation: text("ui.715fcaadd79a")
+        case .invalidReservation: text("work.craft.reservation")
         case .alternativeNotImplemented: text("De werkopdracht kan vandaag niet worden afgerond.")
         }
     }
@@ -1948,13 +2051,13 @@ private struct QueenStrictnessSlider: View {
         let levels = QueenStrictness.allCases
         let level = controller.snapshot.queen.strictness
         VStack(alignment: .leading, spacing: 4) {
-            Text("\(preferences.text("Strengheid")): \(preferences.text(level.rawValue))")
+            Text("\(preferences.text("settings.strictness.label")): \(preferences.text(level.rawValue))")
             Slider(value: Binding(
                 get: { Double(levels.firstIndex(of: level) ?? 0) },
                 set: { controller.setQueenStrictness(levels[min(levels.count - 1, max(0, Int($0.rounded())))]) }
             ), in: 0...Double(levels.count - 1), step: 1)
             .disabled(!controller.canEditRisk)
-            .accessibilityLabel(preferences.text("Strengheid"))
+            .accessibilityLabel(preferences.text("settings.strictness.label"))
             .accessibilityValue(preferences.text(level.rawValue))
             Text(explanation(level))
                 .font(.caption).foregroundStyle(.secondary)
@@ -1965,17 +2068,19 @@ private struct QueenStrictnessSlider: View {
     private func explanation(_ level: QueenStrictness) -> String {
         let key: String
         switch level {
-        case .friendly: key = "strictness.explanation.friendly"
-        case .lessEasy: key = "strictness.explanation.lessEasy"
-        case .medium: key = "strictness.explanation.medium"
-        case .moreStrict: key = "strictness.explanation.moreStrict"
-        case .strict: key = "strictness.explanation.strict"
-        case .veryStrict: key = "strictness.explanation.veryStrict"
-        case .extremelyStrict: key = "strictness.explanation.extremelyStrict"
+        case .friendly: key = "strictness.info.friendly"
+        case .lessEasy: key = "strictness.info.lessEasy"
+        case .medium: key = "strictness.info.medium"
+        case .moreStrict: key = "strictness.info.more"
+        case .strict: key = "strictness.info.strict"
+        case .veryStrict: key = "strictness.info.very"
+        case .extremelyStrict: key = "strictness.info.extreme"
         }
-        let cumulative = AppLocalization.string(" Lagere niveaus blijven gelden.", language: preferences.language)
-        return preferences.text(key)
-            + (level == .friendly ? "" : cumulative)
+        let explanation = preferences.text(key)
+        guard level != .friendly else { return explanation }
+        let cumulative = AppLocalization.string("strictness.info.inherits", language: preferences.language)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return explanation + (preferences.language.rawValue == "ja" ? "" : " ") + cumulative
     }
 }
 
@@ -1988,7 +2093,7 @@ struct SettingsSheet: View {
             case .general: return "Algemene instellingen"
             case .game: return "Spelinstellingen"
             case .player: return "Speler"
-            case .savedGames: return "Saved games"
+            case .savedGames: return "games.list.title"
             case .notifications: return "Meldingsinstellingen"
             }
         }
@@ -2005,7 +2110,7 @@ struct SettingsSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text(preferences.text("Instellingen")).font(.title2.bold())
+                Text(preferences.text("settings.sheet.title")).font(.title2.bold())
                 Spacer()
                 PopupCloseButton(action: close)
                     .disabled(!gameSelectionAlreadyPresented && !controller.isMock && controller.activeGameID == nil)
@@ -2133,14 +2238,14 @@ struct SettingsSheet: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             QueenStrictnessSlider(controller: controller)
-            Text(preferences.text("General risk"))
-            RiskSlider(value: controller.snapshot.generalRiskLevel, label: preferences.text("General risk"), enabled: controller.canEditRisk) {
+            Text(preferences.text("settings.risk.general"))
+            RiskSlider(value: controller.snapshot.generalRiskLevel, label: preferences.text("settings.risk.general"), enabled: controller.canEditRisk) {
                 _ = controller.setGeneralRisk($0)
             }
             riskExplanation(value: controller.snapshot.generalRiskLevel, household: false)
             ForEach(controller.snapshot.houses) { house in
-                Text("\(preferences.text("Household risk")): \(house.name)")
-                RiskSlider(value: house.riskLevel, label: "\(preferences.text("Household risk")): \(house.name)", enabled: controller.canEditRisk) {
+                Text("\(preferences.text("settings.risk.household")): \(house.name)")
+                RiskSlider(value: house.riskLevel, label: "\(preferences.text("settings.risk.household")): \(house.name)", enabled: controller.canEditRisk) {
                     _ = controller.setHouseholdRisk(houseID: house.id, $0)
                 }
                 riskExplanation(value: house.riskLevel, household: true)
@@ -2162,11 +2267,8 @@ struct SettingsSheet: View {
 
     private func riskExplanation(value: Int, household: Bool) -> some View {
         let percent = Int((Double(value) / 6 * 100).rounded())
-        let scope = household
-            ? (AppLocalization.string("dit huishouden", language: preferences.language))
-            : (AppLocalization.string("het hele dorp", language: preferences.language))
-        return Text(AppLocalization.format("risk.explanation",
-                                           language: preferences.language, percent, scope))
+        let key = household ? "risk.house.explanation" : "risk.village.explanation"
+        return Text(AppLocalization.format(key, language: preferences.language, percent))
             .font(.caption).foregroundStyle(.secondary)
     }
 
@@ -2177,9 +2279,9 @@ struct SettingsSheet: View {
                 VStack(alignment: .leading) {
                     ForEach(EventKind.allCases, id: \.self) { kind in
                         HStack {
-                            Toggle(preferences.text(kind.rawValue), isOn: Binding(get: { preferences.subscribed(kind) }, set: { controller.setSubscribed($0, for: kind) }))
+                            Toggle(preferences.text(EventPresentation.key(kind)), isOn: Binding(get: { preferences.subscribed(kind) }, set: { controller.setSubscribed($0, for: kind) }))
                             Spacer()
-                            Picker(preferences.text("Ernst"), selection: Binding(get: { preferences.overrides[kind.rawValue] ?? "" }, set: { preferences.setSeverity(EventSeverity(rawValue: $0), for: kind) })) {
+                            Picker(preferences.text("settings.event.severity"), selection: Binding(get: { preferences.overrides[kind.rawValue] ?? "" }, set: { preferences.setSeverity(EventSeverity(rawValue: $0), for: kind) })) {
                                 Text(preferences.text("Default")).tag("")
                                 ForEach(EventSeverity.allCases, id: \.self) { Text(preferences.text($0.rawValue)).tag($0.rawValue) }
                             }.labelsHidden().frame(width: 125)
@@ -2230,6 +2332,11 @@ private struct MeadowHorseMenuCard: View {
                     Button(preferences.text("walk.meadow.ride")) {
                         let name = draft.isEmpty ? menu.name : draft
                         walk.notice = String(format: preferences.text("walk.meadow.mounted"), name)
+                        if let id = walk.buildingID,
+                           controller.snapshot.meadows.contains(where: { $0.id == id }) {
+                            walk.meadowRideFromInterior = true
+                            walk.leaveBuilding()
+                        }
                         walk.meadowHorseAction = (id: menu.id, action: .ride)
                         walk.meadowHorseMenu = nil
                     }

@@ -1,5 +1,5 @@
 enum LocalizationKeys {
-    static let unavailable = "Not available"
-    static let yes = "Yes"
-    static let no = "No"
+    static let unavailable = "detail.value.unavailable"
+    static let yes = "answer.yes"
+    static let no = "answer.no"
 }

@@ -108,8 +108,10 @@ import Testing
         world.houses[0].iron = 100
         world.people[0].skills = [.init(skill: .hunting, level: 10)]
         world.people[1].kind = .child
-        // D-595: the starter hunting office (9,2) is beyond 30 walking minutes from house (2,2).
-        if let h = world.buildings.firstIndex(where: { $0.type == .huntingOffice }) { world.buildings[h].position = GridPoint(x: 3, y: 2) }
+        // Keep this assignment-only fixture within the ordinary commute window.
+        if let h = world.buildings.firstIndex(where: { $0.type == .huntingOffice }) {
+            world.buildings[h].position = GridPoint(x: 11, y: 11)
+        }
         let engine = GameEngine(world: world)
         engine.assignJobs()
         #expect(engine.world.people[0].job?.kind == .hunting)

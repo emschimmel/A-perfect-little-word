@@ -77,6 +77,16 @@ struct MapSceneTests {
         #expect(dayLamp?.geometry?.firstMaterial?.emission.contents as? NSColor != nightLamp?.geometry?.firstMaterial?.emission.contents as? NSColor)
     }
 
+    @Test func parkedBusFacesAlongItsRoadApproach() throws {
+        let snapshot = MockWorldSnapshot.make()
+        let service = try #require(snapshot.busService)
+        let scene = SceneBuilder(snapshot: snapshot, style: .lowPoly).build()
+        let direction = try #require(scene.rootNode.childNode(withName: "busDirection", recursively: true))
+        let dx = CGFloat(service.station.x - service.stationRoad.x)
+        let dz = CGFloat(service.station.y - service.stationRoad.y)
+        #expect(abs(direction.eulerAngles.y - atan2(dx, dz)) < 1e-6)
+    }
+
     @Test func stylesKeepPositionsAndAddOnlyOutlinesOrLighting() {
         let snapshot = MockWorldSnapshot.make()
         for style in VisualStyle.allCases {
@@ -274,10 +284,10 @@ struct MapSceneTests {
     @MainActor @Test func realEngineClockAndMockFallback() {
         let controller = EngineController(seed: 42)
         #expect(!controller.isMock)
-        #expect(controller.snapshot.schemaVersion == 62)
+        #expect(controller.snapshot.schemaVersion == 65)
         let engine = GameEngine(seed: 42)
         controller.advanceElapsed(1)
-        let expected = engine.advance(minutes: 4)
+        let expected = engine.advance(minutes: 1)
         #expect(controller.snapshot.dayProgress == expected.dayProgress)
         #expect(controller.snapshot.roads == expected.roads)
         controller.togglePause()
@@ -288,14 +298,14 @@ struct MapSceneTests {
         controller.setSpeed(2)
         controller.togglePause()
         controller.advanceElapsed(1)
-        let next = engine.advance(minutes: 10)
+        let next = engine.advance(minutes: 3)
         #expect(controller.snapshot.dayProgress == next.dayProgress)
         #expect(controller.snapshot.speed == 2)
         let mock = EngineController(useMock: true)
         #expect(mock.isMock)
         #expect(mock.snapshot.workers.contains { $0.name == "Tom" })
         let initialDay = mock.snapshot.day
-        mock.advanceElapsed(300)
+        mock.advanceElapsed(Balance.realSecondsPerDay)
         #expect(mock.snapshot.day == initialDay + 1)
     }
 

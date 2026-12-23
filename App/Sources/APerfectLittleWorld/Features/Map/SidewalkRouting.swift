@@ -95,7 +95,7 @@ enum StreetLampLayout {
 }
 
 enum PedestrianRouteProjection {
-    static let sidewalkWidth = 0.22
+    static let sidewalkWidth = 0.39
     static let roadwayWidth = 2.0
     static let roadSurfaceWidth = 1.0
     static let sidewalkOffset = (1 - sidewalkWidth) / 2

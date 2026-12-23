@@ -12,13 +12,13 @@ struct GameSelection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text(preferences.text("Saved games")).font(.title2.bold())
+                Text(preferences.text("games.list.title")).font(.title2.bold())
                 Spacer()
-                Button(preferences.text("Nieuw spel")) {
+                Button(preferences.text("action.newGame")) {
                     presentConfirmation?(InWindowConfirmation(
-                        title: preferences.text("Nieuw spel beginnen?"),
-                        message: preferences.text("Het huidige spel wordt bewaard als een apart spel."),
-                        actionTitle: preferences.text("Nieuw spel"),
+                        title: preferences.text("games.new.confirm"),
+                        message: preferences.text("games.new.saveCurrent"),
+                        actionTitle: preferences.text("action.newGame"),
                         action: { if controller.newGame() { finish() } }))
                 }
                 .disabled(presentConfirmation == nil)
@@ -26,7 +26,7 @@ struct GameSelection: View {
                     PopupCloseButton { finish() }.disabled(controller.activeGameID == nil)
                 }
             }
-            if controller.games.isEmpty { Text(preferences.text("No saved games")).foregroundStyle(.secondary) }
+            if controller.games.isEmpty { Text(preferences.text("games.list.empty")).foregroundStyle(.secondary) }
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(controller.games.sorted { $0.lastPlayedAt == $1.lastPlayedAt ? $0.id < $1.id : $0.lastPlayedAt > $1.lastPlayedAt }, id: \.id) { game in
@@ -34,7 +34,7 @@ struct GameSelection: View {
                             VStack(alignment: .leading) {
                                 HStack {
                                     Text(game.villageName.isEmpty ? "0" : game.villageName).bold()
-                                    if game.id == controller.activeGameID { Text(preferences.text("Active game")).font(.caption).foregroundStyle(.secondary) }
+                                    if game.id == controller.activeGameID { Text(preferences.text("games.list.active")).font(.caption).foregroundStyle(.secondary) }
                                 }
                                 Text(GameSummaryPresentation.overview(game, preferences: preferences))
                                     .font(.caption).foregroundStyle(.secondary)
@@ -42,20 +42,20 @@ struct GameSelection: View {
                                     .font(.caption).foregroundStyle(.secondary)
                             }
                             Spacer()
-                            Button(preferences.text(game.isGameOver ? "View village" : "Continue")) { if controller.openGame(id: game.id) { finish() } }
-                            Button(preferences.text("Recover")) {
+                            Button(preferences.text(game.isGameOver ? "games.action.viewVillage" : "games.action.continue")) { if controller.openGame(id: game.id) { finish() } }
+                            Button(preferences.text("games.action.recover")) {
                                 presentConfirmation?(InWindowConfirmation(
-                                    title: preferences.text("Recover game?"),
-                                    message: "\(game.name): \(preferences.text("Recovery makes a new game from the latest valid backup; the original is preserved."))",
-                                    actionTitle: preferences.text("Recover"),
+                                    title: preferences.text("games.recover.confirm"),
+                                    message: "\(game.name): \(preferences.text("games.recover.explanation"))",
+                                    actionTitle: preferences.text("games.action.recover"),
                                     action: { if controller.recoverGame(id: game.id) { finish() } }))
                             }
                             .disabled(presentConfirmation == nil)
-                            Button(preferences.text("Delete"), role: .destructive) {
+                            Button(preferences.text("action.delete"), role: .destructive) {
                                 presentConfirmation?(InWindowConfirmation(
-                                    title: preferences.text("Delete game?"),
+                                    title: preferences.text("games.delete.confirm"),
                                     message: "\(game.name) — \(game.id)",
-                                    actionTitle: preferences.text("Delete"), destructive: true,
+                                    actionTitle: preferences.text("action.delete"), destructive: true,
                                     action: { _ = controller.deleteGame(id: game.id) }))
                             }
                             .disabled(presentConfirmation == nil)

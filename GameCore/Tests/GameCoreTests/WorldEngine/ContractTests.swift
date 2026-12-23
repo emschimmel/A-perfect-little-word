@@ -4,7 +4,34 @@ import Testing
 
 @Suite struct ContractTests {
     @Test func mockSnapshotHasCurrentSchemaVersion() {
-        #expect(MockWorldSnapshot.make().schemaVersion == 62)
+        #expect(MockWorldSnapshot.make().schemaVersion == 65)
+    }
+
+    @Test func plantGatheringIsDistinctFromWorkingAtAFarm() throws {
+        var world = World(seed: 42)
+        let residentID = world.people[0].id
+        world.people[0].job = .init(kind: .plant, buildingID: nil, skill: 1)
+
+        let snapshot = world.snapshot()
+        let worker = try #require(snapshot.workers.first { $0.id == residentID })
+        #expect(!snapshot.buildings.contains { $0.type == .farmPlants || $0.type == .farmAnimals })
+        #expect(worker.activity == .gatheringPlants)
+        #expect(worker.activityText == "gatheringPlants")
+        #expect(worker.workplaceID == nil)
+    }
+
+    @Test func v63FarmActivityStillDecodes() throws {
+        var object = try #require(
+            JSONSerialization.jsonObject(with: JSONEncoder().encode(MockWorldSnapshot.make())) as? [String: Any])
+        object["schemaVersion"] = 63
+        var workers = try #require(object["workers"] as? [[String: Any]])
+        workers[2]["activity"] = WorkerActivity.farming.rawValue
+        workers[2]["activityText"] = WorkerActivity.farming.rawValue
+        object["workers"] = workers
+
+        let decoded = try JSONDecoder().decode(
+            WorldSnapshot.self, from: JSONSerialization.data(withJSONObject: object))
+        #expect(decoded.workers[2].activity == .farming)
     }
 
     @Test func householdMissingKindsReflectKnownStock() throws {
@@ -197,7 +224,7 @@ import Testing
         var restored = try JSONDecoder().decode(World.self, from: saved)
         #expect(restored.people[index].pregnancyDueDay == world.people[index].pregnancyDueDay)
         let snapshot = restored.snapshot()
-        #expect(snapshot.schemaVersion == 62)
+        #expect(snapshot.schemaVersion == 65)
         let pregnantHouse = try #require(snapshot.houses.first { $0.id == restored.people[index].homeID })
         #expect(pregnantHouse.birthConsideration?.reservedSlots == 1)
         #expect(pregnantHouse.birthConsideration?.eligibleWomen == 0)

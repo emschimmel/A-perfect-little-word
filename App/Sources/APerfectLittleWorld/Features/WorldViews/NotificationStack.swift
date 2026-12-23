@@ -24,7 +24,7 @@ struct NotificationStack: View {
                         } label: {
                             HStack(alignment: .top, spacing: 4) {
                                 Image(systemName: expanded ? "chevron.down" : "chevron.right")
-                                Text("\(preferences.text(first.kind.rawValue)) (\(events.count))")
+                                Text("\(preferences.text(EventPresentation.key(first.kind))) (\(events.count))")
                                     .frame(maxWidth: .infinity, alignment: .leading)
                             }
                             .font(.caption.bold())
@@ -32,17 +32,17 @@ struct NotificationStack: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(AppLocalization.format(
-                            "notifications.stack.accessibility", language: preferences.language,
-                            preferences.text(first.kind.rawValue), events.count,
+                            "notifications.stack.label", language: preferences.language,
+                            preferences.text(EventPresentation.key(first.kind)), events.count,
                             preferences.text(expanded ? "ui.collapse" : "ui.expand")))
                     } else {
-                        Text(preferences.text(first.kind.rawValue))
+                        Text(preferences.text(EventPresentation.key(first.kind)))
                             .font(.caption.bold())
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     Button("×", action: dismissStack)
                         .buttonStyle(.plain)
-                        .accessibilityLabel(AppLocalization.string("Sluit alle meldingen van dit type", language: preferences.language))
+                        .accessibilityLabel(AppLocalization.string("notifications.dismissAll", language: preferences.language))
                 }
                 if expanded {
                     ForEach(events) { event in
@@ -52,14 +52,14 @@ struct NotificationStack: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             Button("×") { dismissEvent(event.id) }
                                 .buttonStyle(.plain)
-                                .accessibilityLabel(AppLocalization.string("Sluit melding", language: preferences.language))
+                                .accessibilityLabel(AppLocalization.string("notifications.dismissOne", language: preferences.language))
                         }
                     }
                 } else {
                     Text(eventSummary(first, preferences: preferences))
                         .font(.caption).lineLimit(3)
                 }
-                Text(preferences.text(severity.rawValue))
+                Text(preferences.text(EventPresentation.severityKey(severity)))
                     .font(.caption2).foregroundStyle(.secondary)
             }
             .padding(9)

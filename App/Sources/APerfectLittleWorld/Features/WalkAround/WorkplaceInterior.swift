@@ -9,6 +9,7 @@ struct WorkplaceInteriorPopup: View {
     @EnvironmentObject private var preferences: Preferences
     @Environment(\.dismiss) private var dismiss
     @State private var barn: Bool
+    @State private var restaurantFloor = 0
     private var snapshot: WorldSnapshot { controller.snapshot }
     private var building: BuildingView? { snapshot.buildings.first { $0.id == id } }
     private var coop: CoopView? { snapshot.coops.first { $0.buildingID == id } }
@@ -25,27 +26,27 @@ struct WorkplaceInteriorPopup: View {
         VStack(alignment: .leading, spacing: 10) {
             if let building {
                 EntityEditor(controller: controller, id: building.id, isWorker: false,
-                             currentName: building.name ?? preferences.text(building.type.rawValue),
+                             currentName: building.name ?? preferences.text(AppLocalization.PresentationKeys.buildingType(building.type)),
                              appearance: building.appearance,
-                             typeLabel: preferences.text(building.type.rawValue), close: { dismiss() })
+                             typeLabel: preferences.text(AppLocalization.PresentationKeys.buildingType(building.type)), close: { dismiss() })
             } else {
                 HStack {
-                    Text(preferences.text("Details")).font(.title2.bold())
+                    Text(preferences.text("workplace.detail.title")).font(.title2.bold())
                     Spacer()
                     PopupCloseButton { dismiss() }
                 }
             }
             if let building {
                 HStack {
-                    Text("\(preferences.text("Level")) \(building.level) · \(preferences.text(building.status.rawValue))")
+                    Text("\(preferences.text("workplace.view.level")) \(building.level) · \(preferences.text(AppLocalization.PresentationKeys.buildingStatus(building.status)))")
                     if [.woodGathererOffice, .ironGathererOffice, .stoneGathererOffice, .huntingOffice,
                         .woodWorker, .stoneMasonry, .forge].contains(building.type) {
                         let output = building.producedToday.map { amounts in
                             amounts.map { "\(preferences.text($0.resource.rawValue)) \($0.amount)" }.joined(separator: " · ")
                         }
                         let label = [.woodWorker, .stoneMasonry, .forge].contains(building.type)
-                            ? text("Produced today")
-                            : text("Collected today")
+                            ? text("workplace.view.output")
+                            : text("workplace.collected.today")
                         Text("· \(label): \(output.flatMap { $0.isEmpty ? nil : $0 } ?? "—")")
                     }
                     Spacer()
@@ -56,8 +57,16 @@ struct WorkplaceInteriorPopup: View {
                         }.pickerStyle(.segmented).frame(width: 220)
                     }
                 }.font(.caption)
+                if building.type == .restaurant && building.level >= 20 {
+                    Picker(text("workplace.floor.label"), selection: $restaurantFloor) {
+                        Text(text("workplace.floor.ground")).tag(0)
+                        Text("\(text("workplace.floor.label")) 1").tag(1)
+                    }
+                    .pickerStyle(.segmented)
+                }
                 WorkplaceInteriorScene(snapshot: snapshot, events: controller.events,
-                                       generation: controller.gameGeneration, id: id, barn: barn, style: style) { barn = $0 }
+                                       generation: controller.gameGeneration, id: id, barn: barn,
+                                       floor: restaurantFloor, style: style) { barn = $0 }
                     .frame(minHeight: 320).clipShape(RoundedRectangle(cornerRadius: 12))
                 if building.type == .farmAnimals {
                     Text(text("Animals are illustrative; individual livestock is not tracked in the snapshot."))
@@ -80,9 +89,9 @@ struct WorkplaceInteriorPopup: View {
                                 Text("\(preferences.text("walk.coop.daysUntilHatch")): \(coop.broodyDaysLeft)")
                             }
                             ForEach(Array(coop.animals.enumerated()), id: \.offset) { _, animal in
-                                let kind = animal.isChick ? text("Chick") : (animal.isRooster ? text("Rooster") : text("Hen"))
+                                let kind = animal.isChick ? text("coop.list.chick") : (animal.isRooster ? text("coop.list.rooster") : text("coop.list.hen"))
                                 let outside = animal.id.flatMap { birdID in snapshot.animals.first { $0.id == birdID && $0.position != nil } } != nil
-                                let location = snapshot.schemaVersion < 11 || animal.id == nil || animal.id == 0 ? text("Location unknown") : (outside ? text("Outside") : text("Inside"))
+                                let location = snapshot.schemaVersion < 11 || animal.id == nil || animal.id == 0 ? text("Location unknown") : (outside ? text("coop.list.outside") : text("coop.list.inside"))
                                 let states = DetailPresentation.coopAnimalStates(animal, preferences: preferences)
                                 Text((["\(kind) \(animal.name)", location] + states).joined(separator: " · "))
                             }
@@ -91,7 +100,7 @@ struct WorkplaceInteriorPopup: View {
                             let workers = snapshot.workers.filter { assigned.contains($0.id) }
                             if workers.isEmpty { Text(text("No assigned workers")) }
                             ForEach(workers) { worker in
-                                Text("\(worker.name) · \(preferences.text(worker.activity.rawValue))")
+                                Text("\(worker.name) · \(preferences.text(AppLocalization.PresentationKeys.activity(worker.activity)))")
                             }
                         }
                     }.font(.caption)
@@ -107,6 +116,7 @@ struct WorkplaceInteriorScene: View {
     let generation: Int
     let id: ID
     let barn: Bool
+    let floor: Int
     let style: VisualStyle
     let onBarn: (Bool) -> Void
     @EnvironmentObject private var preferences: Preferences
@@ -115,16 +125,18 @@ struct WorkplaceInteriorScene: View {
     @State private var resetVersion = 0
 
     init(snapshot: WorldSnapshot, events: [GameEventView], generation: Int, id: ID, barn: Bool,
+         floor: Int = 0,
          style: VisualStyle, onBarn: @escaping (Bool) -> Void) {
         self.snapshot = snapshot; self.events = events; self.generation = generation
-        self.id = id; self.barn = barn; self.style = style; self.onBarn = onBarn
+        self.id = id; self.barn = barn; self.floor = floor; self.style = style; self.onBarn = onBarn
     }
 
     var body: some View {
         let encoder = JSONEncoder()
         let _ = encoder.outputFormatting = .sortedKeys
-        let key = "\(id):\(barn):\(style.rawValue):" + ((try? encoder.encode(snapshot).base64EncodedString()) ?? "")
-        let builder = WorkplaceInteriorBuilder(snapshot: snapshot, id: id, barn: barn, style: style)
+        let key = "\(id):\(barn):\(floor):\(style.rawValue):" + ((try? encoder.encode(snapshot).base64EncodedString()) ?? "")
+        let builder = WorkplaceInteriorBuilder(snapshot: snapshot, id: id, barn: barn,
+                                               style: style, floorIndex: floor)
         InteriorSceneContainer(key: key, resetVersion: resetVersion, build: { builder.build() },
                                onUpdate: { view, coordinator in
             guard let root = view.scene?.rootNode else { return }
@@ -149,9 +161,60 @@ struct WorkplaceInteriorBuilder {
     let id: ID
     let barn: Bool
     let style: VisualStyle
+    var floorIndex: Int = 0
+
+    var floorCount: Int {
+        guard let building = snapshot.buildings.first(where: { $0.id == id }),
+              building.type == .restaurant, building.level >= 20 else { return 1 }
+        return 2
+    }
 
     private enum CoopTrough {
         case feed, water
+    }
+
+    func buildMeadow(_ meadow: MeadowView, unavailableHorseIDs: Set<ID> = []) -> SCNScene {
+        let scene = SCNScene(), root = scene.rootNode
+        _ = Palette.configureLighting(scene: scene, snapshot: snapshot, style: style)
+        let dark = snapshot.dayProgress < 7.0 / 24 || snapshot.dayProgress >= 19.0 / 24
+        box(root, "floor", 12, 0.3, 8, 0, -0.15, 0, barn ? "#c69b75" : "#9fc886")
+        if barn {
+            for (x, width): (Float, CGFloat) in [(-5.3, 1.4), (-2, 2.8), (2, 2.8), (5.3, 1.4)] {
+                box(root, "backWall", width, 4, 0.2, x, 2, -4, "#ecdcc4")
+            }
+            box(root, "sideWall", 0.2, 4, 8, -6, 2, 0, "#decbb1")
+            for x: Float in [-4, 0, 4] {
+                box(root, "backWall", 1.2, 1, 0.2, x, 0.5, -4, "#ecdcc4")
+                box(root, "backWall", 1.2, 2, 0.2, x, 3, -4, "#ecdcc4")
+                box(root, "window", 1.2, 1, 0.08, x, 1.5, -4, dark ? "#273957" : "#b9e3f5")
+            }
+            stable(root, farmType: nil)
+        } else {
+            pasture(root)
+        }
+        if barn == dark {
+            let builder = SceneBuilder(snapshot: snapshot, style: style)
+            for (index, id) in meadow.horseIDs.enumerated() {
+                guard meadow.horseNames.indices.contains(index), !unavailableHorseIDs.contains(id) else { continue }
+                let horse = builder.meadowHorse(name: meadow.horseNames[index], id: id)
+                horse.scale = SCNVector3(3, 3, 3)
+                horse.position = SCNVector3(Float(index - 1) * 3, 0, barn ? -2.7 : -0.5 + Float(index % 2))
+                root.addChildNode(horse)
+            }
+        }
+        let camera = SCNCamera()
+        camera.usesOrthographicProjection = true
+        camera.orthographicScale = 7
+        camera.zFar = 100
+        let node = SCNNode()
+        node.name = "mapCamera"
+        node.camera = camera
+        node.position = SCNVector3(10, 11, 16)
+        node.look(at: SCNVector3(0, 0.6, 0))
+        root.addChildNode(node)
+        SceneKitPresentationSupport.setPaused(snapshot.isPaused, on: scene)
+        Palette.apply(style: style, weather: barn ? .sunny : snapshot.season.weather, to: scene)
+        return scene
     }
 
     func build() -> SCNScene {
@@ -161,37 +224,49 @@ struct WorkplaceInteriorBuilder {
         let outside = building.type == .farmPlants || (building.type == .farmAnimals && !barn)
         let dark = snapshot.dayProgress < 7.0 / 24 || snapshot.dayProgress >= 19.0 / 24
         let wallFinish = Self.wallFinish(for: building.type)
+        let interiorHeight: Float = 4
         let backColor = wallFinish == nil ? "#ecdcc4" : building.appearance.wallColorHex
         let sideColor = wallFinish == nil ? "#decbb1" : building.appearance.wallColorHex
         box(root, "floor", 12, 0.3, 8, 0, -0.15, 0, outside ? "#9fc886" : (building.type == .chickenCoop ? "#dfc384" : "#c69b75"))
         if !outside {
             for (x, width): (Float, CGFloat) in [(-5.3, 1.4), (-2, 2.8), (2, 2.8), (5.3, 1.4)] {
-                let wall = box(root, "backWall", width, 4, 0.2, x, 2, -4, backColor)
-                if let wallFinish { Self.finishWall(wall, width: width, height: 4, along: x, bottom: 0, side: false, finish: wallFinish, color: backColor) }
+                let wall = box(root, "backWall", width, CGFloat(interiorHeight), 0.2,
+                               x, interiorHeight / 2, -4, backColor)
+                if let wallFinish {
+                    Self.finishWall(wall, width: width, height: CGFloat(interiorHeight),
+                                    along: x, bottom: 0, side: false, finish: wallFinish, color: backColor)
+                }
             }
-            let wall = box(root, "sideWall", 0.2, 4, 8, -6, 2, 0, sideColor)
-            if let wallFinish { Self.finishWall(wall, width: 8, height: 4, along: 0, bottom: 0, side: true, finish: wallFinish, color: sideColor) }
+            let wall = box(root, "sideWall", 0.2, CGFloat(interiorHeight), 8,
+                           -6, interiorHeight / 2, 0, sideColor)
+            if let wallFinish {
+                Self.finishWall(wall, width: 8, height: CGFloat(interiorHeight),
+                                along: 0, bottom: 0, side: true, finish: wallFinish, color: sideColor)
+            }
             for x: Float in [-4, 0, 4] {
                 let lower = box(root, "backWall", 1.2, 1, 0.2, x, 0.5, -4, backColor)
-                let upper = box(root, "backWall", 1.2, 2, 0.2, x, 3, -4, backColor)
+                let upper = box(root, "backWall", 1.2, CGFloat(interiorHeight - 2), 0.2,
+                                x, interiorHeight - 1, -4, backColor)
                 if let wallFinish {
                     Self.finishWall(lower, width: 1.2, height: 1, along: x, bottom: 0, side: false, finish: wallFinish, color: backColor)
-                    Self.finishWall(upper, width: 1.2, height: 2, along: x, bottom: 2, side: false, finish: wallFinish, color: backColor)
+                    Self.finishWall(upper, width: 1.2, height: CGFloat(interiorHeight - 2),
+                                    along: x, bottom: 2, side: false, finish: wallFinish, color: backColor)
                 }
-                box(root, "window", 1.2, 1, 0.08, x, 1.5, -4, dark ? "#273957" : "#b9e3f5")
-                let lamp = box(root, "lamp", 0.45, 0.16, 0.45, x, 3.65, -1.5, dark ? "#ffdc86" : "#eee1c5")
+                box(root, "window", 1.2, 1, 0.08, x, 1.5, -4,
+                    dark ? "#273957" : "#b9e3f5")
+                let lamp = box(root, "lamp", 0.45, 0.16, 0.45, x, interiorHeight - 0.35, -1.5, dark ? "#ffdc86" : "#eee1c5")
                 if dark {
                     lamp.geometry?.firstMaterial?.emission.contents = Palette.color("#9c6722")
                     let light = SCNLight(); light.type = .omni; light.color = Palette.color("#ffdb98"); light.intensity = 350
                     let node = SCNNode(); node.name = "nightLight"; node.light = light
-                    node.position = SCNVector3(x, 3.4, -1.5); root.addChildNode(node)
+                    node.position = SCNVector3(x, interiorHeight - 0.6, -1.5); root.addChildNode(node)
                 }
             }
         }
         switch building.type {
         case .woodGathererOffice, .ironGathererOffice, .stoneGathererOffice, .huntingOffice: office(root, type: building.type)
         case .woodWorker, .stoneMasonry, .forge: workshop(root, type: building.type)
-        case .restaurant: restaurant(root, level: building.level)
+        case .restaurant: restaurant(root, level: building.level, floor: floorIndex)
         case .chickenCoop: chickenCoop(root)
         case .farmPlants: field(root, farmType: building.farmType)
         case .farmAnimals:
@@ -373,7 +448,14 @@ struct WorkplaceInteriorBuilder {
         DoorSign.add(to: door, destination: .exit, height: 2.32)
     }
 
-    private func restaurant(_ root: SCNNode, level: Int) {
+    private func restaurant(_ root: SCNNode, level: Int, floor: Int) {
+        if floor > 0 {
+            box(root, "restaurantUpperFloorSurface", 11.8, 0.08, 7.8, 0, -0.04, 0, "#cdbb9b")
+            restaurantTable(root, x: 0, z: 0)
+            if level >= 20 { addRestaurantStaircase(root, targetFloor: 0, up: false) }
+            return
+        }
+
         // A walk-through opening separates the kitchen from the dining area.
         // The translucent partition keeps it visible in the overview popup.
         box(root, "restaurantKitchenFloor", 11.6, 0.025, 3.1, 0, 0.015, -2.35, "#d8d1c4")
@@ -390,12 +472,54 @@ struct WorkplaceInteriorBuilder {
         // These are furnishings only; no guests are assigned to a table.
         if level >= 1 { restaurantTable(root, x: 4.6) }
         if level >= 5 { restaurantTable(root, x: -4.6) }
+        if level >= 10 {
+            let terrace = SCNNode()
+            terrace.name = "restaurantTerrace"
+            terrace.position = SCNVector3(0, 0, 6.7)
+            root.addChildNode(terrace)
+            box(terrace, "restaurantTerraceFloor", 10.8, 0.08, 3.8, 0, 0, 0, "#cdbb9b")
+            for (x, z, width, depth): (Float, Float, CGFloat, CGFloat) in [
+                (0, -1.85, 10.8, 0.1), (-5.35, 0, 0.1, 3.8), (5.35, 0, 0.1, 3.8),
+            ] {
+                box(terrace, "restaurantTerraceRail", width, 0.35, depth,
+                    x, 0.2, z, "#8a684d")
+            }
+            restaurantTable(terrace, x: -2.7, z: 0.3)
+            if level >= 15 { restaurantTable(terrace, x: 2.7, z: 0.3) }
+        }
+        if level >= 20 {
+            addRestaurantStaircase(root, targetFloor: 1, up: true)
+        }
     }
 
-    private func restaurantTable(_ root: SCNNode, x: Float) {
+    private func addRestaurantStaircase(_ root: SCNNode, targetFloor: Int, up: Bool) {
+        let group = SCNNode()
+        group.name = "select:floor:\(targetFloor)"
+        group.position = SCNVector3(5.1, 0, up ? 2.45 : 3.42)
+        root.addChildNode(group)
+        let clickTarget = SCNNode(geometry: SCNPlane(width: 1.35, height: 1.8))
+        clickTarget.name = "select:floor:\(targetFloor)"
+        clickTarget.position = SCNVector3(0, 0.9, -0.25)
+        clickTarget.geometry?.firstMaterial?.diffuse.contents = NSColor.clear
+        clickTarget.geometry?.firstMaterial?.transparency = 0.001
+        clickTarget.geometry?.firstMaterial?.isDoubleSided = true
+        group.addChildNode(clickTarget)
+        box(group, "stairWell", 1.65, 0.05, 2.15, 0, 0.03, 0, "#b89468")
+        for index in 0..<5 {
+            let height = CGFloat(up ? index + 1 : 5 - index) * 0.12
+            box(group, "stair", 1.35, height, 0.38, 0,
+                Float(height / 2) + 0.05, up ? 0.78 - Float(index) * 0.32 : -0.78 + Float(index) * 0.32,
+                "#8a684d")
+        }
+        for side: Float in [-0.72, 0.72] {
+            box(group, "stairPost", 0.08, 0.78, 0.08, side, 0.39, 0, "#76543d")
+        }
+    }
+
+    private func restaurantTable(_ root: SCNNode, x: Float, z: Float = 1.55) {
         let table = SCNNode()
         table.name = "restaurantDiningTable"
-        table.position = SCNVector3(x, 0, 1.55)
+        table.position = SCNVector3(x, 0, z)
         root.addChildNode(table)
         box(table, "restaurantTabletop", 1.7, 0.16, 0.95, 0, 0.8, 0, "#a97952")
         box(table, "restaurantTableRunner", 0.4, 0.02, 0.9, 0, 0.89, 0, "#f2ddc7")

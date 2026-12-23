@@ -15,15 +15,15 @@ enum WalkAroundDialogue {
                             villagerLanguage: Preferences.Language) -> [Suggestion] {
         (1...10).map { index in
             Suggestion(id: index, exchange: Exchange(
-                visitor: AppLocalization.string("walk.chat.\(index).question", language: visitorLanguage),
-                villager: AppLocalization.string("walk.chat.\(index).reply", language: villagerLanguage)))
+                visitor: AppLocalization.string("chat.suggest\(index).question", language: visitorLanguage),
+                villager: AppLocalization.string("chat.suggest\(index).reply", language: villagerLanguage)))
         }
     }
 
     /// Villager lines are keyed to the bundled immigrant catalogue.
     private static let exampleImmigrantReplyKeys: [[String]] = [
-        ["immigrant.reply.1", "immigrant.reply.2", "immigrant.reply.3", "immigrant.reply.4", "immigrant.reply.5"],
-        ["immigrant.reply.6", "immigrant.reply.7", "immigrant.reply.8", "immigrant.reply.9", "immigrant.reply.10"]
+        ["chat.example1.reply1", "chat.example1.reply2", "chat.example1.reply3", "chat.example1.reply4", "chat.example1.reply5"],
+        ["chat.example2.reply1", "chat.example2.reply2", "chat.example2.reply3", "chat.example2.reply4", "chat.example2.reply5"]
     ]
 
     /// The caller chooses an index; invalid indices return nil rather than wrapping.
@@ -34,7 +34,7 @@ enum WalkAroundDialogue {
         guard exampleImmigrantReplyKeys.indices.contains(index) else { return nil }
         return exampleImmigrantReplyKeys[index].enumerated().map { position, villagerKey in
             Exchange(
-                visitor: AppLocalization.string("walk.example.\(index + 1).visitor.\(position + 1)", language: visitorLanguage),
+                visitor: AppLocalization.string("chat.example\(index + 1).visitor\(position + 1)", language: visitorLanguage),
                 villager: AppLocalization.string(villagerKey, language: villagerLanguage))
         }
     }

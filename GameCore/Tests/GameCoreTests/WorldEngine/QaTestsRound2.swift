@@ -41,7 +41,7 @@ import Testing
         #expect(engine.setHouseholdRisk(houseID: ids[1], 2))
         let restored = GameEngine(world: try roundTrippedWorld(engine.world))
         #expect(try sortedJSON(engine.snapshot) == sortedJSON(restored.snapshot))
-        #expect(restored.snapshot.schemaVersion == 62)
+        #expect(restored.snapshot.schemaVersion == 65)
         #expect(restored.snapshot.generalRiskLevel == 6)
         #expect(restored.snapshot.houses.first { $0.id == ids[0] }?.riskLevel == 5)
         #expect(restored.snapshot.houses.first { $0.id == ids[1] }?.riskLevel == 2)

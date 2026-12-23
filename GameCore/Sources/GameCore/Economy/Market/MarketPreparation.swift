@@ -343,6 +343,7 @@ extension GameEngine {
     }
 
     func finishFirstMarketWork() {
+        guard !WorldCalendar.ordinaryBusinessesClosedForFeast(day: world.day) else { return }
         guard var project = world.firstMarketProject else { return }
         let workers = world.people.filter {
             !$0.isDead && $0.workedToday && $0.job?.kind == .builder &&
@@ -477,8 +478,8 @@ extension GameEngine {
     /// Reserve an ordinary market offer from this seller's household.
     /// The caller decides when the seller is entitled to take household stock;
     /// this helper does not move goods to a resident who is away from home.
-    func reserveMarketOffer(for i: Int) -> World.MarketOffer? {
-        guard !WorldCalendar.ordinaryBusinessesClosedForFeast(day: world.day),
+    func reserveMarketOffer(for i: Int, allowFeast: Bool = false) -> World.MarketOffer? {
+        guard allowFeast || !WorldCalendar.ordinaryBusinessesClosedForFeast(day: world.day),
               let h = world.houses.firstIndex(where: { $0.id == world.people[i].homeID }),
               let (resource, amount) = marketOfferResource(h) else { return nil }
         let tool = resource == .luxury ? World.ToolKind.allCases.first { tool in
@@ -808,6 +809,10 @@ extension GameEngine {
     }
 
     func finishMarketDay() {
+        if WorldCalendar.ordinaryBusinessesClosedForFeast(day: world.day) {
+            world.marketDay = nil
+            return
+        }
         for i in world.buildings.indices.reversed() where world.buildings[i].type == .market {
             let id = world.buildings[i].id
             let used = marketWasWorkedToday(id) || (world.marketDays ?? []).first { $0.buildingID == id }?.offers.contains { offer in

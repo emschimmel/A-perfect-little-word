@@ -28,6 +28,10 @@ extension GameEngine {
                 return
             }
         }
+        if case .failure(let error) = recoverRestaurantFoodForCarrier(world.people[i].id) {
+            world.simulationError = "Cannot recover restaurant food for deceased resident: \(error)."
+            return
+        }
         settleDivineCraftOnDeath(i)
         let person = world.people[i]
         let hasCarriedItems = person.carriedAmount > 0 || (person.carriedWool ?? 0) != 0 ||

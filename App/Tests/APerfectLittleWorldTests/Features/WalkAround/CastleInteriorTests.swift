@@ -97,6 +97,16 @@ struct CastleInteriorTests {
         #expect(empty.rootNode.childNodes.allSatisfy { $0.name?.hasPrefix("staff:") != true })
     }
 
+    @Test func roomPortalsHaveLargeInvisibleClickTargets() throws {
+        let snapshot = MockWorldSnapshot.make()
+        let scene = CastleInteriorBuilder(snapshot: snapshot, style: .lowPoly, room: .throneRoom).build()
+        let target = try #require(scene.rootNode.childNode(withName: "castlePortalHitTarget", recursively: true))
+        let plane = try #require(target.geometry as? SCNPlane)
+        #expect(plane.width >= 1.3)
+        #expect(plane.height >= 2.0)
+        #expect(target.geometry?.firstMaterial?.writesToDepthBuffer == false)
+    }
+
     @Test func performingJesterStaysNearPresentQueenOrStaff() throws {
         var snapshot = MockWorldSnapshot.make()
         snapshot.dayProgress = 0.5

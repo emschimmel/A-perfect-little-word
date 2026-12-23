@@ -9,39 +9,39 @@ struct LocalDialogueSettingsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(text("Gesprekken")).font(.headline)
-            Text(text("Standaard gebruiken gesprekken voorbeeldzinnen. Dat werkt direct en zonder internet."))
+            Text(text("chat.settings.title")).font(.headline)
+            Text(text("chat.settings.offlineInfo"))
                 .font(.caption).foregroundStyle(.secondary)
-            Toggle(text("Optioneel: gebruik een AI-model op deze Mac"),
+            Toggle(text("settings.localAi"),
                    isOn: $preferences.localDialogueEnabled)
             if preferences.localDialogueEnabled {
-            Text(text("Hiervoor heb je twee zelf geïnstalleerde bestanden nodig: een vertrouwd llama-completion-programma en een GGUF-model. Het spel downloadt niets en gebruikt geen online AI."))
+            Text(text("chat.settings.setupInfo"))
                 .font(.caption).foregroundStyle(.secondary)
-            Text(text("Alleen lokale bestanden. Minimaal 8 GiB RAM; GGUF maximaal 512 MiB. Per antwoord: maximaal 30 seconden en 1,5 GiB procesgeheugen. Bij een probleem volgen voorbeelden."))
+            Text(text("chat.settings.limitsInfo"))
                 .font(.caption).foregroundStyle(.secondary)
-            Text(text("Controleer lokaal controleert bestanden en geheugen; de compatibiliteit blijkt pas bij het genereren."))
+            Text(text("chat.settings.checkInfo"))
                 .font(.caption).foregroundStyle(.secondary)
             HStack {
-                Button(text("Kies programma…")) {
+                Button(text("chat.settings.runtime")) {
                     choose { preferences.localDialogueRuntime = $0 }
                 }
                 Text(preferences.localDialogueRuntime.isEmpty
-                     ? text("Niet gekozen") : preferences.localDialogueRuntime)
+                     ? text("chat.settings.notSelected") : preferences.localDialogueRuntime)
                     .lineLimit(1).truncationMode(.middle)
             }
             HStack {
-                Button(text("Kies model…")) {
+                Button(text("chat.settings.model")) {
                     choose { preferences.localDialogueModel = $0 }
                 }
                 Text(preferences.localDialogueModel.isEmpty
-                     ? text("Niet gekozen") : preferences.localDialogueModel)
+                     ? text("chat.settings.notSelected") : preferences.localDialogueModel)
                     .lineLimit(1).truncationMode(.middle)
             }
             HStack {
-                Button(text("Controleer lokaal")) {
+                Button(text("chat.settings.check")) {
                     preferences.checkLocalDialogueConfiguration()
                 }
-                Button(text("Wis selectie")) {
+                Button(text("chat.settings.clear")) {
                     preferences.localDialogueEnabled = false
                     preferences.localDialogueRuntime = ""
                     preferences.localDialogueModel = ""

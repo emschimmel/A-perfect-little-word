@@ -1,8 +1,5 @@
-/// Intermediate D-726 state for integration into the saved World. It is not
-/// used by the day loop or projected to the UI until those owners wire it in.
-///
-/// The caller supplies the employee roster and stall locations; this type
-/// does not choose workers, allocate space, route residents, or reserve goods.
+/// Saved state for the active D-726 feast, including temporary stall stock and
+/// individual meal purchases.
 struct FeastDayState: Codable, Sendable {
     struct RestaurantEmployee: Codable, Sendable, Equatable {
         let restaurantID: ID
@@ -19,13 +16,14 @@ struct FeastDayState: Codable, Sendable {
         case street(GridPoint)
     }
 
-    struct Stall: Codable, Sendable, Equatable {
+    struct Stall: Codable, Sendable {
         let id: ID
         let sellerID: ID
         let kind: StallKind
         let location: Location
-        // Collected coins are retained here until their allocation is settled.
+        // D-756: retained with the temporary stall until day-end settlement.
         var unsettledCoins: Int = 0
+        var offer: World.MarketOffer? = nil
     }
 
     enum Meal: String, Codable, Sendable {
@@ -53,14 +51,17 @@ struct FeastDayState: Codable, Sendable {
     }
 
     let day: Int
-    private(set) var stalls: [Stall]
-    private(set) var mealPurchases: [MealPurchase] = []
+    var stalls: [Stall]
+    var mealPurchases: [MealPurchase] = []
+    var queenGoodsShoppingDone: Bool? = false
+    var queenPosition: GridPoint? = nil
+    var jesterPosition: GridPoint? = nil
 
-    /// Validate, but do not choose, the roster or placement. D-726 requires
-    /// one food stall for each restaurant employee. The caller must establish
-    /// the actual roster and supply usable, reachable square/street positions.
+    /// Validate the deterministically selected roster and stall locations.
+    /// There is one food stall for each restaurant employee (D-754).
     static func plan(day: Int, restaurantEmployees: [RestaurantEmployee],
-                     stalls: [Stall]) -> Result<FeastDayState, PlanError> {
+                     stalls: [Stall], queenPosition: GridPoint? = nil,
+                     jesterPosition: GridPoint? = nil) -> Result<FeastDayState, PlanError> {
         guard day > 0, WorldCalendar.isFeastDay(day: day) else {
             return .failure(.notFeastDay)
         }
@@ -70,6 +71,20 @@ struct FeastDayState: Codable, Sendable {
                   if case .food(let restaurantID) = stall.kind { return restaurantID > 0 }
                   return true
               }) else { return .failure(.invalidID) }
+        guard stalls.allSatisfy({ stall in
+            guard let offer = stall.offer else { return true }
+            guard offer.sellerID == stall.sellerID, offer.houseID > 0,
+                  offer.remaining >= 0, offer.sold >= 0,
+                  offer.proceeds >= 0, offer.price >= 0 else { return false }
+            if offer.resource == .food {
+                guard let inventory = offer.foodInventory, inventory.isValid,
+                      inventory.total == offer.remaining,
+                      inventory.amounts.allSatisfy({
+                          $0.quantity % $0.kind.pointsPerItem == 0
+                      }) else { return false }
+            }
+            return true
+        }) else { return .failure(.invalidState) }
         guard stalls.allSatisfy({ $0.unsettledCoins == 0 }) else {
             return .failure(.invalidState)
         }
@@ -85,19 +100,13 @@ struct FeastDayState: Codable, Sendable {
             return .init(restaurantID: restaurantID, personID: stall.sellerID)
         }.sorted { $0.personID < $1.personID }
         guard actual == expected else { return .failure(.rosterMismatch) }
-        return .success(.init(day: day, stalls: stalls.sorted { $0.id < $1.id }))
+        return .success(.init(day: day, stalls: stalls.sorted { $0.id < $1.id },
+                              queenPosition: queenPosition, jesterPosition: jesterPosition))
     }
 
-    /// One already-coordinated meal sale, committed atomically to the supplied
-    /// budget, reserved stock and this state. The caller must verify physical
-    /// attendance, the eligible buyer, the source/ownership of the reserved
-    /// stock, and that this meal obligation is still eligible for settlement.
-    /// IDs must be allocated by the world; the caller must commit the saved
-    /// state, budget and food together, and retain any unsettled coins.
-    ///
-    /// TODO(design): the decision does not specify which meal a purchase
-    /// replaces or the ingredients/amount of a feast meal. The caller must
-    /// supply those choices; this hook does not choose them or create food.
+    /// Commits one already-selected individual meal purchase. The engine
+    /// supplies the correct D-39/D-43 portion, current obligation, budget,
+    /// and stall inventory; callers stage those values with the saved World.
     mutating func purchaseMeal(
         purchaseID: ID, stallID: ID, buyerID: ID, meal: Meal,
         currentDay: Int, minute: Int,
@@ -109,6 +118,9 @@ struct FeastDayState: Codable, Sendable {
         guard !mealPurchases.contains(where: { $0.id == purchaseID }) else {
             return .failure(.duplicatePurchase)
         }
+        guard !mealPurchases.contains(where: {
+            $0.buyerID == buyerID && $0.meal == meal
+        }) else { return .failure(.duplicatePurchase) }
         let matches = stalls.indices.filter { stalls[$0].id == stallID }
         guard matches.count == 1, let index = matches.first,
               stalls[index].sellerID > 0,

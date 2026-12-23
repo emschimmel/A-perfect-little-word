@@ -14,7 +14,16 @@ games, exact mid-day save and restoration, or save management. These now belong
 to the app/controller and persistence interfaces; see the build plan for
 current verification status.
 
-## Contract v62 (square and access paths)
+## Contract v63 (feast)
+
+The optional `WorldSnapshot.feast` now projects active-feast closure, attendance,
+celebration, decorations/music timing, stall positions and stock/proceeds, and
+individual meal purchases from persisted `World` state. Older snapshots decode with no
+feast projection. The UI presents these values and localized market-trade
+events; it does not infer simulation rules. App integration, localization and
+running-app verification remain outstanding and are outside this GameCore task.
+
+## Contract v62 (square and access paths; prior version)
 
 New villages expose the square and pedestrian paths separately from vehicle
 roads, and identify the castle-clearance cells reserved from decorations.
@@ -35,6 +44,12 @@ The App must handle `Skill.cooking` in exhaustive skill-symbol and school
 classroom presentation switches, and localize `cooking` for every supported
 language. Existing skill and school displays can then show its level and XP.
 App integration and running-app verification remain open.
+
+## Contract v65 (hotel)
+
+The snapshot projects hotel booking and visitor location. Deterministic hotel
+migration and the Walk interior are integrated; a failed safe-site migration
+preserves the original save. Running-app verification remains open.
 
 ## Contract v58 (visitor bus action)
 

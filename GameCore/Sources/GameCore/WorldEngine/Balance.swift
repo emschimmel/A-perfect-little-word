@@ -2,7 +2,7 @@
 public enum Balance {
     // Time (D-215, D-184, D-186)
     public static let minutesPerDay = 1440
-    public static let realSecondsPerDay = 300.0
+    public static let realSecondsPerDay = 900.0 // D-774
     public static let sunriseMinute = 7 * 60
     public static let sunsetMinute = 19 * 60
 
@@ -26,6 +26,9 @@ public enum Balance {
 
     // Starter village (D-141, D-142, D-145, D-319; draft lines 98–104)
     public static let starterLevel = 1
+    public static let hotelStayPrice = 100 // D-766
+    public static let hotelCheckoutMinute = 10 * 60 // D-767
+    public static let hotelWakeMinute = 7 * 60 // D-768
     public static let starterHouseCapacity = 2
     public static let starterWorkerCapacity = 1 // D-78, D-312
     public static let starterCoinsPerAdult = 100
@@ -71,7 +74,7 @@ public enum Balance {
     static let restaurantMealPricePerPerson = 50 // D-724.
     static let restaurantFoodPerHousehold = 200 // D-724.
     static let restaurantDinnerDurationMinutes = 60 // D-724 (restaurants).
-    static let feastMealPricePerPerson = 50 // D-726 (seasonal feast).
+    static let feastMealPricePerPerson = 50 // D-754 (feast food-stall portion).
     static let restaurantOpenMinute = 16 * 60
     static let restaurantCloseMinute = 22 * 60
     static func restaurantTables(level: Int) -> Int { 1 + [5, 10, 15, 20].filter { level >= $0 }.count } // D-725
@@ -86,7 +89,8 @@ public enum Balance {
     // Per-worker production and inputs (D-76, D-298, D-342, D-396)
     static let maximumProductionBuildingLevel = 20
     static let productionFactors = 2.0 // D-76
-    static let productionBase = 10.0
+    static let farmProductionBase = 70.0 // D-776
+    static let craftingProductionBase = 10.0
     static let farmProductionMultiplier = 12.0
     static let craftingProductionMultiplier = 5.0
     static let mainBuildingBonusDivisor = 100.0
@@ -99,6 +103,9 @@ public enum Balance {
 
     // Work and food wages (D-139/D-140/D-293/D-296/D-68/D-270)
     static let departureMinute = 6 * 60 + 30
+    static var earliestHouseholdDepartureMinute: Int {
+        earliestHouseholdBreakfastMinute + householdBreakfastDuration
+    }
     static let workStartMinute = 7 * 60
     static let queenBreakfastMinute = 7 * 60 // D-439
     static let queenEarliestDepartureMinute = 7 * 60 + 30 // D-443
@@ -199,7 +206,7 @@ public enum Balance {
     static let queenShoppingBeforeClose = 10
 
     // Population (D-326, D-327, D-329, D-90/D-389)
-    static let birthChance = 0.10
+    static let birthChance = 0.20 // D-777
     static let pregnancyDays = 1 // D-522
     // Immigration (D-546/D-548).
     static let immigrationIntervalDays = 30...45
@@ -244,19 +251,20 @@ public enum Balance {
     static let eggsPerCollection = 4
     static let eggFood = 5
 
-    // Grid movement (D-370, D-392, D-595)
+    // Grid movement (D-370, D-392, D-595, D-774)
     /// D-392 adult pace (one standard house-width per in-game minute). Since
     /// D-595 it only applies to journeys already in progress in an older save.
     public static let legacyWalkingMinutesPerHouseWidth = 1.0
-    /// D-595: all movement (people, Walk visitor, animals, carriage, decorative
-    /// animal locomotion) is five times slower than D-392.
-    public static let movementSlowdownFactor = 5.0
-    /// D-595 adult pace for every route started under the current rules.
+    /// D-774: preserve relative speeds while allowing travel across Knetterveen
+    /// within 20 in-game minutes.
+    public static let movementSlowdownFactor = 0.5
+    /// Adult pace for routes started under the current rules.
     public static let walkingMinutesPerHouseWidth = legacyWalkingMinutesPerHouseWidth * movementSlowdownFactor
     static let roadTravelMultiplier = 0.75
-    // Bus-stop proposal D-721; D-725 converts five real seconds at 1x to game time.
+    // D-725: five real seconds at 1x, converted using the D-774 day length.
     static let busSpeedRelativeToWalking = 2.0
-    static let busStopWaitMinutes = 24
+    static let busStopWaitMinutes = 8
+    static let legacyBusStopWaitMinutes = 24
 
     // Assignment priorities (D-387)
     static let workerSurvivalScore = 3

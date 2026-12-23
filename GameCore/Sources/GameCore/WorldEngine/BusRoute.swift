@@ -15,6 +15,11 @@ enum BusRoute {
         let travelMinutes: Double
     }
 
+    static func travelMinutes(on leg: Leg, distance: Double) -> Double {
+        let totalDistance = GridRoute.roadDistance(of: leg.points)
+        return totalDistance > 0 ? leg.travelMinutes * distance / totalDistance : 0
+    }
+
     enum PlanningError: Error, Equatable {
         case invalidStation
         case duplicateBuildingID(ID)

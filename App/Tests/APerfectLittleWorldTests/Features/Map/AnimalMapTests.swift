@@ -126,7 +126,7 @@ struct AnimalMapTests {
         #expect(abs(model.eulerAngles.y - .pi / 2) < 0.0001)
 
         view.renderer(view, updateAtTime: 100)
-        view.renderer(view, updateAtTime: 100 + 300.0 / 1440 / 2)
+        view.renderer(view, updateAtTime: 100 + Balance.realSecondsPerDay / Double(Balance.minutesPerDay) / 2)
         #expect(abs(carrier.position.x - 2) < 0.0001)
         #expect(abs(carrier.position.z - 0.25) < 0.0001)
         #expect(abs(model.eulerAngles.y) < 0.0001)
@@ -168,7 +168,7 @@ struct AnimalMapTests {
     @Test func crossingRouteFacesActualSegmentRatherThanEarlierIntersection() throws {
         let result = try #require(WorkerRouteInterpolator.sample(
             route: [point(-1, 0), point(1, 0), point(0, -1), point(0, 1)],
-            progress: 0, stepMinutes: [0.2, 0.2, 1], elapsedRealSeconds: 300.0 / 1440,
+            progress: 0, stepMinutes: [0.2, 0.2, 1], elapsedRealSeconds: Balance.realSecondsPerDay / Double(Balance.minutesPerDay),
             speed: 1, isPaused: false, isDelayed: false, maximumElapsedMinutes: 1))
         #expect(abs(result.position.x) < 0.0001)
         #expect(abs(result.position.y - 0.2) < 0.0001)

@@ -4,7 +4,7 @@ enum ImmigrantFamilyCreationError: Error, Equatable {
     case nameUnavailable, invalidConstructionCost, notScheduledForToday, languageUnavailable
 }
 
-private struct ImmigrantSite {
+struct ImmigrantSite {
     var position: GridPoint
     var roads: Set<GridPoint>
 }
@@ -16,8 +16,9 @@ private struct ImmigrantMarketPurchase {
     var paid: Int
 }
 
-private extension World {
-    func immigrantSite(seed: UInt64, roads: Set<GridPoint>, occupied: Set<GridPoint>) -> ImmigrantSite? {
+extension World {
+    func immigrantSite(seed: UInt64, roads: Set<GridPoint>, occupied: Set<GridPoint>,
+                       roadBlocked: Set<GridPoint>) -> ImmigrantSite? {
         let blocked = occupied.union(StarterLayout.waterCells)
         if let position = StarterLayout.buildingPosition(seed: seed, roads: roads, occupied: blocked) {
             return ImmigrantSite(position: position, roads: roads)
@@ -37,7 +38,8 @@ private extension World {
         guard !initialRoads.isEmpty else { return nil }
         var queue = initialRoads
         var cursor = 0
-        var visited = roads
+        let impassable = roadBlocked.union(StarterLayout.waterCells)
+        var visited = roads.union(impassable)
         var previous: [GridPoint: GridPoint] = [:]
         while cursor < queue.count {
             let road = queue[cursor]
@@ -60,7 +62,7 @@ private extension World {
                 return ImmigrantSite(position: position, roads: extendedRoads)
             }
 
-            for next in adjacent(to: road) where !visited.contains(next) && !blocked.contains(next) {
+            for next in adjacent(to: road) where !visited.contains(next) {
                 visited.insert(next)
                 previous[next] = road
                 queue.append(next)
@@ -178,21 +180,42 @@ extension GameEngine {
         var occupied = StarterLayout.waterCells.union(
             [world.main.position] + world.houses.map(\.position) + world.buildings.map(\.position) +
                 world.gatherables.map(\.position))
+        var roadBlocked = occupied
         occupied.formUnion(world.squareCells)
         occupied.formUnion(world.squareFootpaths ?? [])
+        roadBlocked.formUnion(world.squareCells)
+        roadBlocked.formUnion(world.squareFootpaths ?? [])
         if world.squareFootpaths != nil {
             occupied.formUnion(StarterLayout.castleBuffer(around: world.main.position))
         }
-        if let service = world.busService { occupied.formUnion(service.stationFootprint) }
-        if let project = world.firstMarketProject { occupied.insert(project.building.position) }
-        if let project = world.constructionProject, project.isNew { occupied.insert(project.building.position) }
-        if let project = world.deferredConstructionProject, project.isNew { occupied.insert(project.building.position) }
-        guard let homeSite = world.immigrantSite(seed: world.seed, roads: roads, occupied: occupied) else {
+        if let service = world.busService {
+            occupied.formUnion(service.stationFootprint)
+            roadBlocked.formUnion(service.stationFootprint)
+        }
+        if let hotel = world.hotel {
+            occupied.insert(hotel.position)
+            roadBlocked.insert(hotel.position)
+        }
+        if let project = world.firstMarketProject {
+            occupied.insert(project.building.position)
+            roadBlocked.insert(project.building.position)
+        }
+        if let project = world.constructionProject, project.isNew {
+            occupied.insert(project.building.position)
+            roadBlocked.insert(project.building.position)
+        }
+        if let project = world.deferredConstructionProject, project.isNew {
+            occupied.insert(project.building.position)
+            roadBlocked.insert(project.building.position)
+        }
+        guard let homeSite = world.immigrantSite(seed: world.seed, roads: roads,
+                                                  occupied: occupied, roadBlocked: roadBlocked) else {
             return .failure(.noBuildingSite)
         }
         house.position = homeSite.position
         roads = homeSite.roads
         occupied.insert(homeSite.position)
+        roadBlocked.insert(homeSite.position)
 
         let workplaceCost = projectMaterials(level: Balance.starterLevel, skill: Balance.minimumWorkSkill)
         let workplaceCoins = Balance.starterLevel * Balance.constructionCoinsPerLevel
@@ -200,7 +223,8 @@ extension GameEngine {
         for type in workplaceTypes {
             guard house.budget >= workplaceCoins, house.wood >= workplaceCost.0,
                   house.iron >= workplaceCost.1, house.stone >= workplaceCost.2 else { continue }
-            guard let site = world.immigrantSite(seed: world.seed, roads: roads, occupied: occupied),
+            guard let site = world.immigrantSite(seed: world.seed, roads: roads,
+                                                  occupied: occupied, roadBlocked: roadBlocked),
                   let name = BuildingNames.pick(type: type, language: world.language ?? .english,
                                                 used: used, rng: &rng) else {
                 return .failure(.noBuildingSite)
@@ -222,6 +246,7 @@ extension GameEngine {
             house.stone -= workplaceCost.2
             roads = site.roads
             occupied.insert(site.position)
+            roadBlocked.insert(site.position)
             workplaces.append(building)
         }
 

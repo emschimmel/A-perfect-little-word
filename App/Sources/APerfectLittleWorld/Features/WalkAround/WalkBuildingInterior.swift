@@ -9,6 +9,7 @@ struct WalkBuildingInterior: View {
     let snapshot: WorldSnapshot
     let buildingID: ID
     let style: VisualStyle
+    let unavailableMeadowHorseIDs: Set<ID>
     @Binding var fieldOfView: Double
     let inputEnabled: Bool
     let interactionActive: Bool
@@ -35,8 +36,10 @@ struct WalkBuildingInterior: View {
 
     private var isHouse: Bool { snapshot.houses.contains { $0.id == buildingID } }
     private var building: BuildingView? { snapshot.buildings.first { $0.id == buildingID } }
+    private var meadow: MeadowView? { snapshot.meadows.first { $0.id == buildingID } }
     private var coop: CoopView? { snapshot.coops.first { $0.buildingID == buildingID } }
     private var isSchool: Bool { building?.type == .school }
+    private var isRestaurant: Bool { building?.type == .restaurant }
     private var craftProduct: VisitorCraftingProduct? {
         switch building?.type {
         case .woodWorker: .woodDecoration
@@ -55,6 +58,7 @@ struct WalkBuildingInterior: View {
         WalkBuildingScene(snapshot: snapshot, events: controller.events, generation: generation,
                           buildingID: buildingID, isHouse: isHouse,
                           isSchool: isSchool, floor: floor, barn: barn, style: style,
+                          unavailableMeadowHorseIDs: unavailableMeadowHorseIDs,
                           fieldOfView: fieldOfView, inputEnabled: inputEnabled && storage == nil, language: language,
                           audio: preferences.audio,
                           appearance: preferences.walkInteractionAppearance,
@@ -97,7 +101,7 @@ struct WalkBuildingInterior: View {
                                          }, dismiss: closeStorage)
                 }
             }
-            .onChange(of: isHouse || building != nil) { _, exists in
+            .onChange(of: isHouse || building != nil || meadow != nil) { _, exists in
                 if !exists { leaveBuilding() }
             }
             .onAppear {
@@ -162,7 +166,7 @@ struct WalkBuildingInterior: View {
                 Text(AppLocalization.string("Werkbank", language: language)).font(.headline)
                 Spacer()
                 if currentCraft == nil {
-                    Button(AppLocalization.string("Sluiten", language: language)) {
+                    Button(AppLocalization.string("action.closeWorkbench", language: language)) {
                         walk.workbenchSelected = false
                         craftingMessage = nil
                     }
@@ -317,15 +321,24 @@ struct WalkBuildingInterior: View {
             craftingMessage = nil
         } else if value == "exit" {
             leaveBuilding()
-        } else if value == "barn:inside", building?.type == .farmAnimals {
+        } else if value.hasPrefix("meadowHorse:"),
+                  let id = ID(value.dropFirst("meadowHorse:".count)),
+                  let meadow, let index = meadow.horseIDs.firstIndex(of: id),
+                  meadow.horseNames.indices.contains(index) {
+            walk.meadowHorseMenu = MeadowHorseMenu(id: id, name: meadow.horseNames[index])
+        } else if value == "barn:inside", building?.type == .farmAnimals || meadow != nil {
             barn = true
-        } else if value == "barn:outside", building?.type == .farmAnimals {
+        } else if value == "barn:outside", building?.type == .farmAnimals || meadow != nil {
             barn = false
         } else if value.hasPrefix("floor:"), let target = Int(value.dropFirst("floor:".count)),
-                  isHouse || isSchool {
-            let builder = BuildingInteriorBuilder(snapshot: snapshot, id: buildingID,
-                                                  isSchool: isSchool, floor: floor, style: style)
-            if target >= -1 && target < builder.floorCount && abs(target - floor) == 1 {
+                  isHouse || isSchool || isRestaurant {
+            let floorCount = isRestaurant
+                ? WorkplaceInteriorBuilder(snapshot: snapshot, id: buildingID, barn: barn,
+                                           style: style, floorIndex: floor).floorCount
+                : BuildingInteriorBuilder(snapshot: snapshot, id: buildingID,
+                                          isSchool: isSchool, floor: floor, style: style).floorCount
+            if target >= (isHouse || isSchool ? -1 : 0),
+               target < floorCount, abs(target - floor) == 1 {
                 floor = target
             }
         } else if value.hasPrefix("occupant:") {
@@ -355,6 +368,7 @@ private struct WalkBuildingScene: NSViewRepresentable {
     let floor: Int
     let barn: Bool
     let style: VisualStyle
+    let unavailableMeadowHorseIDs: Set<ID>
     let fieldOfView: Double
     let inputEnabled: Bool
     let language: Preferences.Language
@@ -391,12 +405,18 @@ private struct WalkBuildingScene: NSViewRepresentable {
         view.apply(snapshot: snapshot, events: events, generation: generation,
                    buildingID: buildingID, isHouse: isHouse,
                    isSchool: isSchool, floor: floor, barn: barn, style: style,
+                   unavailableMeadowHorseIDs: unavailableMeadowHorseIDs,
                    fieldOfView: fieldOfView, inputEnabled: inputEnabled, language: language,
                    craftingPresentationAvailable: craftingPresentationAvailable,
                    classroomTitle: classroomTitle,
                    commandVersion: walk.commandVersion, command: walk.command,
                    jumpVersion: walk.jumpVersion, inputFocusVersion: walk.inputFocusVersion,
                    storageIsFood: storageIsFood)
+        if snapshot.meadows.contains(where: { $0.id == buildingID }),
+           let action = walk.meadowHorseAction, action.action != .ride {
+            walk.meadowHorseAction = nil
+            view.performMeadowHorseAction(action)
+        }
     }
 
     static func dismantleNSView(_ view: WalkBuildingSceneView, coordinator: ()) {
@@ -429,6 +449,8 @@ final class WalkBuildingSceneView: SCNView {
     private let storageDoors = WalkHouseStorageDoors()
     private let windowVillage = WalkWindowVillage()
     private var sceneFingerprint: WalkSceneFingerprint?
+    private var sceneMeadow: MeadowView?
+    private var sceneUnavailableMeadowHorseIDs: Set<ID> = []
     private var previousFloor: Int?
     private var previousBarn = false
     private var previousBuildingID: ID?
@@ -461,6 +483,12 @@ final class WalkBuildingSceneView: SCNView {
     private var seat: WalkSeat?
     private let roomDoorOpenAngle = CGFloat(145) * .pi / 180
 
+    private func currentInteriorType() -> BuildingType? {
+        guard let id = residentContext?.buildingID, let snapshot = interactionSnapshot else { return nil }
+        return snapshot.buildings.first(where: { $0.id == id })?.type ??
+            (snapshot.meadows.contains(where: { $0.id == id }) ? .farmAnimals : nil)
+    }
+
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         WalkInputFocus.afterAttachment(self) { $0.inputEnabled && $0.scene != nil }
@@ -468,7 +496,8 @@ final class WalkBuildingSceneView: SCNView {
 
     func apply(snapshot: WorldSnapshot, events: [GameEventView] = [], generation: Int = 0,
                buildingID: ID, isHouse: Bool, isSchool: Bool,
-               floor: Int, barn: Bool, style: VisualStyle, fieldOfView: Double,
+               floor: Int, barn: Bool, style: VisualStyle, unavailableMeadowHorseIDs: Set<ID> = [],
+               fieldOfView: Double,
                inputEnabled: Bool, language: Preferences.Language, craftingPresentationAvailable: Bool = true,
                classroomTitle: (String) -> String,
                commandVersion: Int, command: WalkModeState.Direction, jumpVersion: Int,
@@ -493,7 +522,9 @@ final class WalkBuildingSceneView: SCNView {
         let fingerprint = WalkSceneFingerprint.building(
             snapshot: snapshot, id: buildingID, isHouse: isHouse, isSchool: isSchool,
             floor: floor, barn: barn, style: style, language: language.rawValue)
-        if fingerprint != sceneFingerprint {
+        let meadow = snapshot.meadows.first { $0.id == buildingID }
+        if fingerprint != sceneFingerprint || sceneMeadow != meadow ||
+            (meadow != nil && sceneUnavailableMeadowHorseIDs != unavailableMeadowHorseIDs) {
             livestockInteraction.stop()
             let firstScene = sceneFingerprint == nil
             let enteredDifferentBuilding = previousBuildingID != nil && previousBuildingID != buildingID
@@ -521,6 +552,20 @@ final class WalkBuildingSceneView: SCNView {
                         WalkSchoolPlayground.addSurroundings(to: newScene, snapshot: snapshot, style: style)
                     }
                 }
+            } else if let meadow {
+                newScene = WorkplaceInteriorBuilder(snapshot: snapshot, id: buildingID,
+                                                    barn: barn, style: style)
+                    .buildMeadow(meadow, unavailableHorseIDs: unavailableMeadowHorseIDs)
+                if !barn {
+                    WalkPastureExit.add(to: newScene, style: style, weather: snapshot.season.weather)
+                    WalkFarmSurroundings.add(to: newScene, snapshot: snapshot, style: style, field: false)
+                }
+            } else if snapshot.buildings.contains(where: {
+                $0.id == buildingID && $0.type == .restaurant
+            }) {
+                newScene = WorkplaceInteriorBuilder(snapshot: snapshot, id: buildingID,
+                                                    barn: barn, style: style, floorIndex: floor).build()
+                orientStairsForWalking(in: newScene.rootNode)
             } else {
                 newScene = WorkplaceInteriorBuilder(snapshot: snapshot, id: buildingID,
                                                     barn: barn, style: style).build()
@@ -535,7 +580,7 @@ final class WalkBuildingSceneView: SCNView {
                 }
             }
             let building = snapshot.buildings.first { $0.id == buildingID }
-            let type = building?.type
+            let type = building?.type ?? (meadow == nil ? nil : .farmAnimals)
             let indoors = (isHouse || isSchool) ? floor >= 0 :
                 (type != .farmPlants && (type != .farmAnimals || barn))
             if indoors {
@@ -644,13 +689,16 @@ final class WalkBuildingSceneView: SCNView {
             }
             SCNTransaction.commit()
             sceneFingerprint = fingerprint
+            sceneMeadow = meadow
+            sceneUnavailableMeadowHorseIDs = unavailableMeadowHorseIDs
             if firstScene {
                 lastCommandVersion = commandVersion
                 if inputEnabled { window?.makeFirstResponder(self) }
             }
         }
         SceneKitPresentationSupport.setPaused(snapshot.isPaused || (isSchool && snapshot.isGameOver), on: scene)
-        let type = snapshot.buildings.first(where: { $0.id == buildingID })?.type
+        let type = snapshot.buildings.first(where: { $0.id == buildingID })?.type ??
+            (meadow == nil ? nil : .farmAnimals)
         if let root = scene?.rootNode {
             if type == .restaurant {
                 root.enumerateChildNodes { node, _ in
@@ -668,7 +716,8 @@ final class WalkBuildingSceneView: SCNView {
         let indoors = (isHouse || isSchool) ? floor >= 0 :
             (type != .farmPlants && (type != .farmAnimals || barn))
         windowVillage.update(view: self, snapshot: snapshot, buildingID: buildingID,
-                             isHouse: isHouse, floor: floor, style: style, language: language, indoors: indoors)
+                             isHouse: isHouse, floor: floor, style: style, language: language,
+                             indoors: indoors && meadow == nil)
         if let root = scene?.rootNode { storageDoors.update(root: root, isFood: storageIsFood) }
         jumpAnimator.update(
             version: jumpVersion,
@@ -695,7 +744,7 @@ final class WalkBuildingSceneView: SCNView {
         case .right: yaw -= .pi / 24
         case .forward, .backward:
             var moved = false
-            let type = interactionSnapshot?.buildings.first { $0.id == residentContext?.buildingID }?.type
+            let type = currentInteriorType()
             let indoors = yardBuildingID == nil && type != .farmPlants &&
                 (type != .farmAnimals || residentContext?.barn == true)
             for point in WalkMovement.positions(fromX: position.x, fromZ: position.z, yaw: yaw,
@@ -775,8 +824,20 @@ final class WalkBuildingSceneView: SCNView {
             if abs(to.z - WalkHouseStairs.downZ) < 0.23, context.floor > 0 {
                 return "floor:\(context.floor - 1)"
             }
-        } else if let building = interactionSnapshot?.buildings.first(where: { $0.id == context.buildingID }) {
-            switch building.type {
+        } else if let type = currentInteriorType() {
+            switch type {
+            case .restaurant where (interactionSnapshot?.buildings.first { $0.id == context.buildingID }?.level ?? 0) >= 20:
+                guard from.x < WalkHouseStairs.thresholdX, to.x >= WalkHouseStairs.thresholdX,
+                      let snapshot = interactionSnapshot else { return nil }
+                let floors = WorkplaceInteriorBuilder(snapshot: snapshot, id: context.buildingID,
+                                                      barn: context.barn, style: .lowPoly,
+                                                      floorIndex: context.floor).floorCount
+                if abs(to.z - WalkHouseStairs.upZ) < 0.23, context.floor + 1 < floors {
+                    return "floor:\(context.floor + 1)"
+                }
+                if abs(to.z - WalkHouseStairs.downZ) < 0.23, context.floor > 0 {
+                    return "floor:\(context.floor - 1)"
+                }
             case .farmAnimals where context.barn:
                 guard from.z < 3.5, to.z >= 3.5 else { return nil }
                 if abs(to.x) < 0.42 { return "exit" }
@@ -817,7 +878,7 @@ final class WalkBuildingSceneView: SCNView {
             } else {
                 names = []
             }
-        } else if let type = interactionSnapshot?.buildings.first(where: { $0.id == context.buildingID })?.type {
+        } else if let type = currentInteriorType() {
             switch type {
             case .farmAnimals:
                 names = context.barn ? ["select:exit", "select:barn:outside"] :
@@ -842,8 +903,8 @@ final class WalkBuildingSceneView: SCNView {
             let portalName = portal.name ?? ""
             let isFarmGate = context.barn == false &&
                 ((portalName == "select:exit" &&
-                  (interactionSnapshot?.buildings.first(where: { $0.id == context.buildingID })?.type == .farmAnimals ||
-                   (interactionSnapshot?.buildings.first(where: { $0.id == context.buildingID })?.type == .farmPlants &&
+                  (currentInteriorType() == .farmAnimals ||
+                   (currentInteriorType() == .farmPlants &&
                     abs(door.z - 3.3) < 0.1))) ||
                  portalName == "select:barn:inside")
             let isBarnReturnDoor = context.barn && portalName == "select:barn:outside"
@@ -909,11 +970,22 @@ final class WalkBuildingSceneView: SCNView {
     }
 
     private func stairHeight(at point: SCNVector3) -> CGFloat {
-        guard let context = residentContext, (context.isHouse || context.isSchool),
-              context.floor >= 0, let snapshot = interactionSnapshot else { return 0 }
-        let floors = BuildingInteriorBuilder(snapshot: snapshot, id: context.buildingID,
+        guard let context = residentContext, context.floor >= 0,
+              let snapshot = interactionSnapshot else { return 0 }
+        let floors: Int
+        if context.isHouse || context.isSchool {
+            floors = BuildingInteriorBuilder(snapshot: snapshot, id: context.buildingID,
                                              isSchool: context.isSchool, floor: context.floor,
                                              style: .lowPoly).floorCount
+        } else if snapshot.buildings.contains(where: {
+            $0.id == context.buildingID && $0.type == .restaurant
+        }) {
+            floors = WorkplaceInteriorBuilder(snapshot: snapshot, id: context.buildingID,
+                                              barn: context.barn, style: .lowPoly,
+                                              floorIndex: context.floor).floorCount
+        } else {
+            return 0
+        }
         let progress = min(1, max(0, (point.x - 4.45) / 0.9))
         if abs(point.z - WalkHouseStairs.upZ) < 0.32, context.floor + 1 < floors { return 0.6 * progress }
         if abs(point.z - WalkHouseStairs.downZ) < 0.32, context.floor > 0 { return -0.4 * progress }
@@ -937,6 +1009,8 @@ final class WalkBuildingSceneView: SCNView {
                 : [("exit", 0, 3.0, 1, 1.8), ("barn:inside", 3.5, -2.7, 0.8, 1.5)]
         } else if type == .farmPlants {
             targets = [("exit", -5, -2.3, 0.6, 1), ("exit", 0, 3.0, 1, 1.8)]
+        } else if type == .restaurant && floor > 0 {
+            targets = []
         } else {
             targets = [("exit", 0, 3.5, 1, 2)]
         }
@@ -952,56 +1026,8 @@ final class WalkBuildingSceneView: SCNView {
             guard let target = Int((group.name ?? "").dropFirst("select:floor:".count)),
                   let floor = residentContext?.floor else { continue }
             let z = target > floor ? WalkHouseStairs.upZ : WalkHouseStairs.downZ
-            let descending = target < floor
-            group.position = SCNVector3(5.1, descending ? -0.65 : 0, z)
-            group.scale.x = 0.48
-            group.eulerAngles.y = .pi / 2
-            for step in group.childNodes where step.name == "stair" { step.position.z = -step.position.z }
-            if descending {
-                cutDescendingStairOpening(in: root)
-                for rail in group.childNodes where rail.name == "rail" || rail.name == "stairPost" {
-                    rail.position.y += 0.65
-                }
-            }
-            if let direction = group.childNode(withName: "stairDirection", recursively: false) {
-                direction.removeFromParentNode()
-                direction.scale = SCNVector3(0.014, 0.014, 0.014)
-                direction.position = SCNVector3(5.86, 1.45, z + 0.12)
-                direction.eulerAngles.y = -.pi / 2
-                root.addChildNode(direction)
-            }
-            if let target = group.childNodes.first(where: { $0.geometry is SCNPlane }),
-               let plane = target.geometry as? SCNPlane {
-                plane.height = 2.8
-                target.position.y = descending ? 2.05 : 1.4
-                for outline in target.childNodes where outline.renderingOrder == -1 {
-                    outline.removeFromParentNode()
-                }
-            }
+            InteriorStaircase.orientForWalk(group, in: root, z: z, descending: target < floor)
         }
-    }
-
-    private func cutDescendingStairOpening(in root: SCNNode) {
-        guard let floor = root.childNode(withName: "floor", recursively: false),
-              let geometry = floor.geometry as? SCNBox else { return }
-        let left: CGFloat = 4.4, right: CGFloat = 5.8
-        let near = WalkHouseStairs.downZ - 0.4, far = WalkHouseStairs.downZ + 0.4
-        let pieces: [(CGFloat, CGFloat, CGFloat, CGFloat)] = [
-            ((left - 6) / 2, 0, left + 6, 8),
-            ((right + 6) / 2, 0, 6 - right, 8),
-            ((left + right) / 2, (near - 4) / 2, right - left, near + 4),
-            ((left + right) / 2, (far + 4) / 2, right - left, 4 - far)
-        ]
-        for (x, z, width, length) in pieces {
-            guard width > 0, length > 0, let shape = geometry.copy() as? SCNBox else { continue }
-            shape.width = width
-            shape.length = length
-            let segment = SCNNode(geometry: shape)
-            segment.name = "floor"
-            segment.position = SCNVector3(x, floor.position.y, z)
-            root.addChildNode(segment)
-        }
-        floor.removeFromParentNode()
     }
 
     private func orientDoorSignsForWalking(in root: SCNNode) {
@@ -1045,7 +1071,7 @@ final class WalkBuildingSceneView: SCNView {
             }
             if node.name == "barnDoorLintel",
                let context = residentContext, !context.barn,
-               interactionSnapshot?.buildings.first(where: { $0.id == context.buildingID })?.type == .farmAnimals {
+               currentInteriorType() == .farmAnimals {
                 return
             }
             // The treads are a walkable flight; its posts and rails stay solid.
@@ -1190,6 +1216,17 @@ final class WalkBuildingSceneView: SCNView {
         dispatchClick(hit, root: root)
     }
 
+    func performMeadowHorseAction(_ action: (id: ID, action: MeadowHorseAction)) {
+        guard action.action == .pet || action.action == .brush,
+              let root = scene?.rootNode, let camera = pointOfView,
+              let horse = root.childNode(withName: "walkMeadowHorse:\(action.id)", recursively: true) else { return }
+        livestockInteraction.begin(horse: horse, camera: camera,
+                                   arm: interiorCamera.armForInteraction(), appearance: visitorAppearance,
+                                   brushing: action.action == .brush) { [weak self] in
+            self?.applyCamera()
+        }
+    }
+
     func dispatchClick(_ hit: SCNHitTestResult, root: SCNNode) {
         guard inputEnabled, interaction.target == nil, schoolBellRun == nil,
               !livestockInteraction.isActive, root === scene?.rootNode else { return }
@@ -1207,6 +1244,21 @@ final class WalkBuildingSceneView: SCNView {
             return
         }
         if selectResident(for: hit, root: root) { return }
+        if let context = residentContext,
+           interactionSnapshot?.meadows.contains(where: { $0.id == context.buildingID }) == true {
+            var candidate: SCNNode? = hit.node
+            while let node = candidate, node !== root {
+                if let name = node.name, name.hasPrefix("walkMeadowHorse:"),
+                   let id = ID(name.dropFirst("walkMeadowHorse:".count)) {
+                    let point = root.convertPosition(hit.worldCoordinates, from: nil)
+                    guard hypot(point.x - position.x, point.z - position.z) <= 2.4 else { return }
+                    heldKeys.stop()
+                    select?("meadowHorse:\(id)")
+                    return
+                }
+                candidate = node.parent
+            }
+        }
         if let snapshot = interactionSnapshot, let context = residentContext,
            let farm = snapshot.buildings.first(where: { $0.id == context.buildingID && $0.type == .farmAnimals }),
            let type = farm.farmType, let camera = pointOfView {
@@ -1215,6 +1267,7 @@ final class WalkBuildingSceneView: SCNView {
             while let node = candidate, node !== root, node.name?.hasPrefix(prefix) != true {
                 candidate = node.parent
             }
+
             if let animal = candidate, animal !== root,
                let name = animal.name, let index = Int(name.dropFirst(prefix.count)) {
                 let point = root.convertPosition(hit.worldCoordinates, from: nil)
@@ -1706,6 +1759,15 @@ enum WalkPastureExit {
 
 /// Complete the cutaway only in the first-person scene; popup builders remain unchanged.
 enum WalkInteriorShell {
+    static func addCeiling(to root: SCNNode, width: CGFloat, depth: CGFloat,
+                           height: CGFloat, color: String) {
+        let node = SCNNode(geometry: SCNBox(width: width, height: 0.2, length: depth, chamferRadius: 0))
+        node.name = "walkCeiling"
+        node.position = SCNVector3(0, height + 0.1, 0)
+        node.geometry?.firstMaterial?.diffuse.contents = Palette.color(color)
+        root.addChildNode(node)
+    }
+
     static func openYardFacade(in root: SCNNode) {
         guard let facade = root.childNode(withName: "exteriorFacade", recursively: false),
               let geometry = facade.geometry as? SCNBox else { return }
@@ -1793,7 +1855,7 @@ enum WalkInteriorShell {
             }
             shell.rootNode.addChildNode(node)
         }
-        box("walkCeiling", 12, 0.2, 8, 0, 4.1, 0)
+        addCeiling(to: shell.rootNode, width: 12, depth: 8, height: 4, color: wallColor)
         let glass = dark ? "#273957" : "#b9e3f5"
         for z: Float in [-2, 2] {
             box("walkRightWall", 0.2, 1, 1.2, 6, 0.5, z)

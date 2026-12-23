@@ -13,6 +13,7 @@ public enum AddCatError: Error, Equatable, Sendable {
 /// Advances the clock, work and meal subset of the D-397 event order.
 public final class GameEngine {
     public internal(set) var world: World
+    public private(set) var visitorHotelMigrationFailure: String?
     // Transient only; never included in World or a saved game.
     var outdoorWalkPlacementMap: (map: OutdoorWalkMap, worldState: Data)?
     // Transient route memoization; keyed by the current building/obstacle layout.
@@ -59,7 +60,7 @@ public final class GameEngine {
         self.world = world
         if self.world.roadWideningVersion == nil {
             if var migrated = RoadWideningMigration.prepare(self.world) {
-                migrated.roadWideningVersion = 1
+                migrated.roadWideningVersion = 2
                 self.world = migrated
             } else {
                 self.world.simulationError = "Road widening migration could not preserve the saved village and journeys."
@@ -82,6 +83,7 @@ public final class GameEngine {
         migrateCastleStable()
         migrateMeadows()
         migrateBusService()
+        visitorHotelMigrationFailure = migrateVisitorHotel()
         validateVisitorBusAction()
         migrateFarmTypes()
         migrateCoopLifecycle()
@@ -96,6 +98,9 @@ public final class GameEngine {
             if let until = self.world.people[i].slipDelayUntil {
                 self.world.people[i].slipDelayUntil = min(until, now + Balance.slipTravelDelayMinutes)
             }
+        }
+        if self.world.minute == 0 && WorldCalendar.isFeastDay(day: self.world.day) {
+            _ = prepareFeastDay()
         }
         if self.world.minute == 0 {
             assessHousingTaxIfNeeded()
@@ -201,11 +206,11 @@ public final class GameEngine {
     /// A zero or negative request does not change the state.
     @discardableResult
     public func advance(minutes: Int) -> WorldSnapshot {
+        guard visitorHotelMigrationFailure == nil else { return snapshot }
         guard minutes > 0, !world.gameOver, world.failure == nil else { return snapshot }
-        // TODO(design): specify how active orders cross into a feast day, and
-        // whether its forced closures count toward construction and disuse timers.
         world.newEvents = []
         if WorldCalendar.ordinaryBusinessesClosedForFeast(day: world.day) {
+            guard prepareFeastDay() else { return snapshot }
             releaseDepartingMarketSellers()
             if world.failure != nil { return snapshot }
         }
@@ -217,18 +222,32 @@ public final class GameEngine {
         updateVacantHouses()
         var remaining = minutes
         while remaining > 0 && !world.gameOver && world.failure == nil {
+            prepareEarlyBreakfastPlan()
+            if world.failure != nil { break }
             advanceBusMinute()
             if world.failure != nil { break }
             world.minute += 1
             remaining -= 1
+            expireVisitorHotelBooking()
             guard let preparation = prepareSimulationMinute() else { break }
             if world.minute >= Balance.firstWeatherChangeMinute &&
                (world.minute - Balance.firstWeatherChangeMinute) % Balance.weatherChangeMinutes == 0 {
                 applyWinterSlips()
             }
             if world.minute == Balance.queenBreakfastMinute {
-                let portion = Balance.queenFoodPerDay / Balance.mealsPerDay
-                withdrawQueenFood(portion, for: .breakfast)
+                let feastMealBought = WorldCalendar.isFeastDay(day: world.day) &&
+                    purchaseFeastMeal(buyerID: world.main.id, buyerHouseID: nil,
+                                      meal: .breakfast, foodPoints: Balance.queenFoodPerDay,
+                                      queenBuyer: true)
+                if !feastMealBought {
+                    let portion = Balance.queenFoodPerDay / Balance.mealsPerDay
+                    withdrawQueenFood(portion, for: .breakfast)
+                }
+            }
+            if WorldCalendar.isFeastDay(day: world.day),
+               world.minute >= Balance.restaurantCloseMinute {
+                purchaseFeastGoodsForQueen()
+                if world.failure != nil { break }
             }
             // A session ending exactly at closing settles before its employee
             // starts the return journey (D-724).
@@ -247,16 +266,37 @@ public final class GameEngine {
             }
             if world.minute == Balance.minutesPerDay {
                 if !finishDayAndStartNext() { break }
+            } else if world.minute == Balance.earliestHouseholdBreakfastMinute,
+                      world.earlyBreakfastPlanDay == world.day,
+                      !earlyBreakfastHouseholdIDs().isEmpty {
+                meal(isBreakfast: true, queenAlreadyFed: true,
+                     householdIDs: earlyBreakfastHouseholdIDs())
             } else if world.minute == Balance.breakfastMinute {
                 if !startBreakfastAndWork() { break }
+                let earlyResidents = earlyDepartureResidentIDs()
+                if !earlyResidents.isEmpty {
+                    startJourneys(onlyResidentIDs: earlyResidents)
+                    if world.failure != nil { break }
+                }
             } else if world.minute == departureMinute {
-                startJourneys()
+                let earlyResidents = earlyDepartureResidentIDs()
+                let regularResidents = earlyResidents.isEmpty ? nil : Set(world.people
+                    .filter { !$0.isDead && $0.job != nil && !earlyResidents.contains($0.id) }
+                    .map(\.id))
+                startJourneys(onlyResidentIDs: regularResidents,
+                              prepareMarkets: earlyResidents.isEmpty)
                 reconcileFoodWageCredits()
                 collectingZeroFractionArrivals = true
                 releaseDepartingMarketSellers()
                 collectingZeroFractionArrivals = false
                 if world.failure != nil { break }
                 settlePendingZeroFractionArrivals()
+                if world.failure != nil || world.gameOver { break }
+            } else if world.earlyDepartureDay == world.day,
+                      !earlyDepartureResidentIDs().isEmpty,
+                      world.minute > Balance.earliestHouseholdDepartureMinute,
+                      world.minute < departureMinute {
+                advanceWorkMinute()
                 if world.failure != nil || world.gameOver { break }
             } else if world.minute > departureMinute && world.minute <= Balance.dinnerMinute {
                 if !advanceScheduledWorkMinute(divineMarketArrivals: preparation.divineMarketArrivals) { break }
@@ -281,7 +321,7 @@ public final class GameEngine {
         advanceDivineCraftMinute()
         advanceDivineGatheringMinute()
         advanceDivineFarmMinute()
-        // TODO(design): preserve divine market orders during feast closure.
+        // D-761: pause divine market orders without consuming their reservation.
         let divineMarketArrivals = WorldCalendar.ordinaryBusinessesClosedForFeast(day: world.day)
             ? [] : advanceDivineMarketMinute()
         if world.failure != nil {
@@ -376,7 +416,9 @@ public final class GameEngine {
     }
 
     private func startBreakfastAndWork() -> Bool {
-        meal(isBreakfast: true, queenAlreadyFed: true)
+        let earlyHouses = earlyBreakfastHouseholdIDs()
+        let laterHouses = Set(world.houses.map(\.id).filter { !earlyHouses.contains($0) })
+        meal(isBreakfast: true, queenAlreadyFed: true, householdIDs: laterHouses)
         guard world.failure == nil else { return false }
         guard !world.gameOver else { return true }
         for i in world.people.indices where world.people[i].divineSleeping == true &&
@@ -404,6 +446,8 @@ public final class GameEngine {
         guard world.failure == nil else { return false }
         planMorningFoodWages()
         planRestaurantBreakfast()
+        world.earlyDepartureDay = world.day
+        world.earlyDepartureResidentIDs = calculateEarlyDepartureResidentIDs().sorted()
         return true
     }
 
@@ -440,8 +484,10 @@ public final class GameEngine {
         world.productSalesYesterday = world.productSalesToday?.day == world.day ? world.productSalesToday : nil
         world.productStockYesterday = completedProductStock
         world.productSalesToday = .init(day: world.day + 1, amounts: [])
+        if WorldCalendar.isFeastDay(day: world.day), !settleFeastDay() { return false }
         world.day += 1
         world.minute = 0
+        if WorldCalendar.isFeastDay(day: world.day), !prepareFeastDay() { return false }
         if WorldCalendar.ordinaryBusinessesClosedForFeast(day: world.day) {
             releaseDepartingMarketSellers()
             guard world.failure == nil else { return false }
@@ -533,7 +579,17 @@ public final class GameEngine {
         }
     }
 
-    private func meal(isBreakfast: Bool, queenAlreadyFed: Bool = false) {
+    private func meal(isBreakfast: Bool, queenAlreadyFed: Bool = false,
+                      householdIDs: Set<ID>? = nil) {
+        func includesHousehold(_ id: ID) -> Bool {
+            householdIDs?.contains(id) ?? true
+        }
+        func includesPerson(_ person: World.Person) -> Bool {
+            guard let homeID = person.homeID else {
+                return householdIDs == nil || world.minute >= Balance.breakfastMinute
+            }
+            return includesHousehold(homeID)
+        }
         world.restaurantDinners = (world.restaurantDinners ?? []).filter { $0.day == world.day && $0.endsMinute > world.minute }
         // Queen consumes any partial portion; she cannot die (D-173).
         let queenPortion = Balance.queenFoodPerDay / Balance.mealsPerDay
@@ -543,11 +599,16 @@ public final class GameEngine {
         let restaurantEaten = Set(restaurantBookings.filter { $0.phase == .eaten }.flatMap(\.personIDs))
         let restaurantDining = Set(restaurantBookings.filter { $0.phase == .dining }.flatMap(\.personIDs))
         var served = restaurantEaten
+        if let feast = world.feastDayState, feast.day == world.day {
+            let feastMeal: FeastDayState.Meal = isBreakfast ? .breakfast : .dinner
+            served.formUnion(feast.mealPurchases.filter { $0.meal == feastMeal }.map(\.buyerID))
+        }
         // A dinner owed from an earlier day to a resident who is still travelling
         // home is settled as missed before this meal begins (oldest first, stable
         // ID order): it is never served physically afterwards and never counted
         // twice. A resident who arrived home already had it served and cleared.
         for index in world.people.indices.sorted(by: { world.people[$0].id < world.people[$1].id }) {
+            guard includesPerson(world.people[index]) else { continue }
             guard let owed = world.people[index].visitorDeferredDinnerDay, owed < world.day else { continue }
             world.people[index].visitorDeferredDinnerDay = nil
             guard !world.people[index].isDead else { continue }
@@ -564,6 +625,7 @@ public final class GameEngine {
             }
         }
         for houseIndex in world.houses.indices.sorted(by: { world.houses[$0].id < world.houses[$1].id }) {
+            guard includesHousehold(world.houses[houseIndex].id) else { continue }
             let residents = residentsPresentAtHome(houseIndex).filter {
                 isBreakfast || (world.people[$0].visitorDeferredDinnerDay != world.day &&
                     !restaurantEaten.contains(world.people[$0].id))
@@ -605,12 +667,22 @@ public final class GameEngine {
                 }
             }
             for index in order {
+                if served.contains(world.people[index].id) { continue }
                 let amount = portion(index)
                 if world.houses[houseIndex].food >= amount {
                     guard consumeFood(amount, fromHouse: houseIndex) != nil else {
                         world.simulationError = "Cannot consume household food at house \(world.houses[houseIndex].id)."
                         return
                     }
+                    served.insert(world.people[index].id)
+                } else if WorldCalendar.isFeastDay(day: world.day),
+                          purchaseFeastMeal(
+                            buyerID: world.people[index].id,
+                            buyerHouseID: world.houses[houseIndex].id,
+                            meal: isBreakfast ? .breakfast : .dinner,
+                            foodPoints: world.people[index].kind == .adult
+                                ? Balance.adultFoodPerDay : Balance.childFoodPerDay
+                          ) {
                     served.insert(world.people[index].id)
                 }
             }
@@ -634,7 +706,8 @@ public final class GameEngine {
         reconcileFoodWageCredits()
         // Evaluate all deaths and notifications in stable worker ID order (D-397).
         for index in world.people.indices.sorted(by: { world.people[$0].id < world.people[$1].id }) {
-            guard !world.people[index].isDead else { continue }
+            guard includesPerson(world.people[index]),
+                  !world.people[index].isDead else { continue }
             if !isBreakfast && world.people[index].visitorDeferredDinnerDay == world.day { continue }
             if !isBreakfast && restaurantDining.contains(world.people[index].id) { continue }
             // D-726 (seasonal feast): a stale restaurant assignment cannot

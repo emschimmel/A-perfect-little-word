@@ -2,7 +2,7 @@
 
 An autonomous village simulation for macOS, written in Swift/SwiftUI. Workers
 gather materials, learn skills, live in houses with shared budgets, and trade; a
-queen spends money from the main building. One in-game day lasts 5 real minutes.
+queen spends money from the main building. One in-game day lasts 15 real minutes at speed 1.
 Version 1 is an autonomous simulation with a village map and tables.
 
 **Status: implementation in progress.** The SwiftPM packages `GameCore/`,

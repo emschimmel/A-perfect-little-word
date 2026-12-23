@@ -522,6 +522,7 @@ struct WalkInteriorBounds {
                let bounds = node.geometry?.boundingBox {
                 let name = node.name ?? ""
                 if !name.hasPrefix("select:"), name != "mapCamera",
+                   name != "castlePortalHitTarget",
                    !isWalkableStairNode(node) {
                     let corners = [bounds.min.x, bounds.max.x].flatMap { x in
                         [bounds.min.y, bounds.max.y].flatMap { y in

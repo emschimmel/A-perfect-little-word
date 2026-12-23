@@ -22,6 +22,7 @@ extension GameEngine {
     }
 
     func finishBuildingUseDay() {
+        guard !WorldCalendar.ordinaryBusinessesClosedForFeast(day: world.day) else { return }
         for index in world.buildings.indices where world.buildings[index].type != .chickenCoop {
             let building = world.buildings[index]
             let used = (building.type == .farmPlants || building.type == .farmAnimals) ? building.farmWorkedDay == world.day : world.people.contains { person in
@@ -94,7 +95,15 @@ extension GameEngine {
             return
         }
         let queenFirst = world.strictness == .veryStrict || world.strictness == .extremelyStrict
-        func feedQueen() { withdrawQueenFood(Balance.queenFoodPerDay / Balance.mealsPerDay, for: .dinner) }
+        func feedQueen() {
+            if WorldCalendar.isFeastDay(day: world.day),
+               purchaseFeastMeal(buyerID: world.main.id, buyerHouseID: nil,
+                                 meal: .dinner, foodPoints: Balance.queenFoodPerDay,
+                                 queenBuyer: true) {
+                return
+            }
+            withdrawQueenFood(Balance.queenFoodPerDay / Balance.mealsPerDay, for: .dinner)
+        }
         if world.queenDinnerPaidDay != world.day && queenFirst { feedQueen() }
         var recipients = world.people.indices.filter { index in
             let person = world.people[index]

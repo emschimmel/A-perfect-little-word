@@ -6,6 +6,7 @@ import SceneKit
 /// already contain their own timings, including timings saved by older journeys.
 enum VisualMovement {
     static let slowdown = Balance.movementSlowdownFactor
+    static let realTimeScale = slowdown * Balance.realSecondsPerDay / 300
 
     static func minute(_ snapshot: WorldSnapshot) -> Double {
         Double(snapshot.day) * 1440 + snapshot.dayProgress * 1440
@@ -17,13 +18,13 @@ enum VisualMovement {
 
     static func updateFish(in root: SCNNode, minute: Double) {
         guard let pond = root.name == "pondFish" ? root : root.childNode(withName: "pondFish", recursively: true) else { return }
-        let seconds = minute * 300 / 1440
+        let seconds = minute * Balance.realSecondsPerDay / Double(Balance.minutesPerDay)
         for (index, orbit) in pond.childNodes.enumerated() where orbit.name == "fishOrbit" {
-            let duration = (8 + Double(index) * 2) * slowdown
+            let duration = (8 + Double(index) * 2) * realTimeScale
             orbit.eulerAngles.y = CGFloat(Double(index) * 2.1 +
                 seconds.truncatingRemainder(dividingBy: duration) / duration * 2 * .pi)
             if index == 2, let fish = orbit.childNode(withName: "cosmeticPondFish", recursively: false) {
-                let travel = 0.4 * slowdown
+                let travel = 0.4 * realTimeScale
                 let cycle = seconds.truncatingRemainder(dividingBy: 3 + 2 * travel)
                 let height = cycle < 3 ? 0 : (cycle < 3 + travel
                     ? (cycle - 3) / travel : (3 + 2 * travel - cycle) / travel)

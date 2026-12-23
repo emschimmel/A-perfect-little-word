@@ -12,8 +12,8 @@ Define how workers choose or are assigned jobs.
 - Choose work once per day, with no half-day job changes. Resolve known
   ineligibility before finalizing the choice; a later food-wage shortage does
   not change that day's work (D-307). Errands and a teacher's 14:15 school
-  finish are not job changes. The recorded
-  [restaurant proposal](restaurants.md) adds an evening-work exception for
+  finish are not job changes. The
+  [restaurant rules](restaurants.md) add an evening-work exception for
   eligible adults after school or daytime work.
 - Building efficiency: upgrade cheaper/faster with more skilled workers (draft line 56).
 - Queen strictness defaults to friendly and autonomous worker choices. D-90

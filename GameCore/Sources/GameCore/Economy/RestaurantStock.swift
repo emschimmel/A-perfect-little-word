@@ -26,9 +26,8 @@ extension GameEngine {
               !(world.restaurantStocks ?? []).contains(where: { $0.restaurantID == restaurantID }) else {
             return .failure(.unavailable)
         }
-        // TODO(design): D-725 grants three tables at level 10, but its room
-        // and terrace rules do not locate the third. This stock plan does not
-        // assign or imply a physical table location.
+        // Capacity is enforced here; D-749's room, terrace and floor locations
+        // are presentation details and are projected by the App.
         guard building.level >= Balance.starterLevel,
               building.level <= Balance.maximumProductionBuildingLevel,
               tablesToSupply > 0, tablesToSupply <= Balance.restaurantTables(level: building.level),
@@ -209,36 +208,28 @@ extension GameEngine {
               Set(contributions.map(\.houseID)).count == contributions.count else {
             return .failure(.invalidStock)
         }
-        // TODO(design): how should consumption be shared between contributing
-        // households when more than one whole-item allocation is possible?
-        // Sort only for deterministic traversal and RNG use, never priority.
-        let ordered = contributions.sorted { $0.houseID < $1.houseID }
-        let required = Balance.restaurantFoodPerHousehold
-        // Count distinct household-amount vectors, capped at two.
-        var ways = Array(repeating: Array(repeating: 0, count: required + 1), count: ordered.count + 1)
-        ways[ordered.count][0] = 1
-        for index in ordered.indices.reversed() {
-            for target in 0...required {
-                for amount in 0...min(target, ordered[index].food.total)
-                    where ordered[index].food.canTransferWholeItems(amount) {
-                    ways[index][target] = min(2, ways[index][target] + ways[index + 1][target - amount])
-                    if ways[index][target] == 2 { break }
-                }
-            }
+        let ordered = contributions.sorted {
+            let a = $0.arrivedMinute ?? Int.max
+            let b = $1.arrivedMinute ?? Int.max
+            if a != b { return a < b }
+            return $0.houseID < $1.houseID
         }
-        guard ways[0][required] != 0 else { return .failure(.insufficientFood) }
-        guard ways[0][required] == 1 else { return .failure(.ambiguousFoodAllocation) }
-        var remaining = required
+        let required = Balance.restaurantFoodPerHousehold
         var updated = ordered
         var nextRNG = rng
+        var remaining = required
         for index in ordered.indices where remaining > 0 {
-            guard let amount = (0...min(remaining, ordered[index].food.total)).first(where: {
-                ordered[index].food.canTransferWholeItems($0) && ways[index + 1][remaining - $0] > 0
-            }), updated[index].food.transferWholeItems(amount, using: &nextRNG) != nil else {
-                return .failure(.invalidStock)
+            let amount = (0...min(remaining, ordered[index].food.total)).reversed().first {
+                ordered[index].food.canTransferWholeItems($0)
+            } ?? 0
+            if amount > 0 {
+                guard updated[index].food.transferWholeItems(amount, using: &nextRNG) != nil else {
+                    return .failure(.invalidStock)
+                }
             }
             remaining -= amount
         }
+        guard remaining == 0 else { return .failure(.insufficientFood) }
         rng = nextRNG
         return .success(updated)
     }

@@ -47,7 +47,9 @@ extension GameEngine {
         houseIndex: Int,
         isSeller: Bool,
         hungry: Bool,
+        foodShortage: Bool = false,
         decisionStrictness: () -> QueenStrictness,
+        earlyDepartureMinute: Int? = nil,
         fullTaskFeasible: ((World.WorkKind, World.Building?) -> Bool)? = nil,
         isBlocked: ((World.WorkKind, World.Building) -> Bool)? = nil
     ) -> ([AutonomousWorkSelection.Candidate], QueenStrictness?) {
@@ -58,9 +60,12 @@ extension GameEngine {
         var workDecision: QueenStrictness?
         for kind in kinds {
             if kind == .market && !isSeller { continue }
+            let foodGatheringWork = [.hunting, .plant, .farm].contains(kind)
+            let isBeginnerFoodWork = foodShortage && foodGatheringWork &&
+                person.kind == .adult && skill(person, kind.skill) < Balance.minimumWorkSkill
             let level = kind == .market
                 ? max(Balance.minimumWorkSkill, skill(person, kind.skill))
-                : skill(person, kind.skill)
+                : (isBeginnerFoodWork ? Balance.minimumWorkSkill : skill(person, kind.skill))
             guard level >= Balance.minimumWorkSkill else { continue }
             if let object = kind.objectKind,
                world.gatherables.filter({ $0.kind == object }).count < Balance.objectsPerWorkday { continue }
@@ -79,9 +84,11 @@ extension GameEngine {
                 if let fullTaskFeasible {
                     guard fullTaskFeasible(kind, building) else { continue }
                 } else if let building {
+                    let candidateDepartureMinute = ([.market, .hunting, .farm].contains(kind))
+                        ? (earlyDepartureMinute ?? departureMinute) : departureMinute
                     guard let outward = residentTravelMinutes(from: house.position, to: building.position,
-                                                               departingAt: departureMinute),
-                          outward <= Double(Balance.workStartMinute - departureMinute),
+                                                               departingAt: candidateDepartureMinute),
+                          outward <= Double(Balance.workStartMinute - candidateDepartureMinute),
                           residentLatestDeparture(from: building.position, to: house.position,
                               earliest: Balance.workStartMinute, by: Balance.dinnerMinute) != nil
                     else { continue }
@@ -108,10 +115,11 @@ extension GameEngine {
                     (kind == .stone && world.queenStone < Balance.constructionMasonryPerLevel) ||
                     (kind == .craftWood && level >= Balance.fenceCraftMinimumSkill && farmItemDemand(.fence)) ||
                     (kind == .craftStone && level >= Balance.grindingStoneCraftMinimumSkill && farmItemDemand(.grindingStone))
-                let need: WorkRules.Need = hungry && foodTask
+                let survivalWork = foodShortage && foodGatheringWork || hungry && foodTask
+                let need: WorkRules.Need = survivalWork
                     ? .survival
                     : (intervenes && villageNeed ? .village : .household)
-                let ordinaryNeed: WorkRules.Need = hungry && foodTask ? .survival : .household
+                let ordinaryNeed: WorkRules.Need = survivalWork ? .survival : .household
                 candidates.append(.init(kind: kind, building: building,
                                         score: WorkRules.score(need, queenIntervenes: intervenes),
                                         ordinaryScore: WorkRules.score(ordinaryNeed, queenIntervenes: false),

@@ -63,7 +63,7 @@ enum WorkRules {
 
     enum Production { case farm, craft }
 
-    /// D-76/D-342: apply the main-building bonus before per-worker rounding.
+    /// D-76/D-342/D-776: apply the main-building bonus before per-worker rounding.
     static func output(_ production: Production, effectiveSkill: Int, buildingLevel: Int,
                        mainBuildingLevel: Int) -> Int? {
         guard (Balance.minimumWorkSkill...Balance.maximumWorkSkill).contains(effectiveSkill),
@@ -74,9 +74,10 @@ enum WorkRules {
         let building = Double(buildingLevel - Balance.starterLevel) /
             Double(Balance.maximumProductionBuildingLevel - Balance.starterLevel)
         let exponent = (skill + building) / Balance.productionFactors
+        let base = production == .farm ? Balance.farmProductionBase : Balance.craftingProductionBase
         let multiplier = production == .farm ? Balance.farmProductionMultiplier : Balance.craftingProductionMultiplier
         let bonus = 1 + Double(mainBuildingLevel - Balance.starterLevel) / Balance.mainBuildingBonusDivisor
-        let result = (Balance.productionBase * pow(multiplier, exponent) * bonus).rounded()
+        let result = (base * pow(multiplier, exponent) * bonus).rounded()
         guard result.isFinite, result < Double(Int.max) else { return nil }
         return Int(result)
     }

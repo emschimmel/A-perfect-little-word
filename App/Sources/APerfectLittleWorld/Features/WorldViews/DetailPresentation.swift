@@ -38,7 +38,7 @@ enum DetailPresentation {
     @MainActor static func coopAnimalStates(_ animal: CoopAnimalView, preferences: Preferences) -> [String] {
         guard !animal.isRooster && !animal.isChick else { return [] }
         var states: [String] = []
-        if animal.isBroody { states.append(text("Broody", preferences)) }
+        if animal.isBroody { states.append(text("coop.hen.broodyState", preferences)) }
         if let nestBox = animal.nestBox {
             states.append(AppLocalization.format("detail.nestBox", language: preferences.language, nestBox + 1))
         }
@@ -90,7 +90,7 @@ enum DetailPresentation {
         guard let building = snapshot.buildings.first(where: { $0.id == worker.workplaceID }) else {
             return worker.workplaceName
         }
-        let type = preferences.text(building.type.rawValue)
+        let type = preferences.text(AppLocalization.PresentationKeys.buildingType(building.type))
         guard let name = worker.workplaceName ?? building.name, name != type else { return type }
         return "\(name) (\(type))"
     }
@@ -138,17 +138,17 @@ enum DetailPresentation {
     @MainActor static func durationText(_ duration: Duration, preferences: Preferences, includeToday: Bool = true) -> String {
         switch duration {
         case .empty(let days):
-            return "\(days) \(text("Days empty", preferences))"
+            return AppLocalization.format("duration.empty.value", language: preferences.language, String(days))
         case .occupied(let days):
-            return "\(days) \(text("Days occupied", preferences))"
+            return AppLocalization.format("duration.occupied.value", language: preferences.language, String(days))
         case .idle(let days):
-            return "\(days) \(text("Days unused", preferences))"
+            return AppLocalization.format("duration.idle.value", language: preferences.language, String(days))
         case .active(let completeDays, let today):
             let prefix = completeDays.map(String.init) ?? unavailable(preferences)
-            let completed = "\(prefix) \(text("Complete days in use", preferences))"
-            return today && includeToday ? "\(completed) + \(text("Today", preferences))" : completed
+            let key = today && includeToday ? "duration.active.today" : "duration.active.value"
+            return AppLocalization.format(key, language: preferences.language, prefix)
         case .notApplicable:
-            return text("Not applicable", preferences)
+            return text("building.duration.na", preferences)
         case .unavailable:
             return unavailable(preferences)
         }

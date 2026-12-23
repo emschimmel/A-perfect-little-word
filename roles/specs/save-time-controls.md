@@ -7,10 +7,10 @@ This is a specification, not an implemented feature.
 
 - In walk mode, Space leaves a bench when the visitor is seated; otherwise it
   requests a jump (D-555).
-- One in-game day is 24 clock hours and takes five real minutes at 1×. Clock
-  progression is linear: 4.8 in-game minutes per real second at 1×. Day 1 of
+- One in-game day is 24 clock hours and takes 15 real minutes at 1×. Clock
+  progression is linear: 1.6 in-game minutes per real second at 1×. Day 1 of
   a new game starts at 00:00; at each next 00:00 the day number increases
-  (D-215).
+  (D-215/D-774).
 - Pause freezes game time. Integer speeds from 1× through 60× multiply clock progression
   without skipping game events or changing their outcomes. No time passes while
   the app is not running or a game is inactive (D-82/D-215/D-503). Presets are

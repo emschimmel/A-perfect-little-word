@@ -9,13 +9,12 @@ enum SeasonalScenery {
     }
 
     static func showsFeastDecorations(_ snapshot: WorldSnapshot) -> Bool {
-        // The current snapshot has no feast objects or active-feast state.
-        // The calendar alone must not invent a running feast.
-        false
+        snapshot.feast?.decorationsAndMusicActive == true
     }
 }
 
 struct SceneBuilder {
+    private static let castleMoatRadius: Float = 1.45
     let snapshot: WorldSnapshot
     let style: VisualStyle
     var telephoneBoothPositions: [TelephoneBoothPosition]? = nil
@@ -44,7 +43,7 @@ struct SceneBuilder {
         let pondZ = castleZ + 12
         let pondOpeningRadiusX: Float = 3.2
         let pondOpeningRadiusZ: Float = 1.8
-        let radius: Float = 0.92
+        let radius = Self.castleMoatRadius
         let extent: Float = 1500
         for (width, depth, x, z): (Float, Float, Float, Float) in [
             (extent - radius, extent * 2, castleX - (extent + radius) / 2, castleZ),
@@ -56,7 +55,7 @@ struct SceneBuilder {
             let minZ = z - depth / 2, maxZ = z + depth / 2
             if minX < pondX - pondOpeningRadiusX, maxX > pondX + pondOpeningRadiusX,
                minZ < pondZ - pondOpeningRadiusZ, maxZ > pondZ + pondOpeningRadiusZ {
-                groundAroundPond(root, minX: minX, maxX: maxX, minZ: minZ, maxZ: maxZ,
+                groundAroundWater(root, minX: minX, maxX: maxX, minZ: minZ, maxZ: maxZ,
                                  pondX: pondX, pondZ: pondZ,
                                  radiusX: pondOpeningRadiusX, radiusZ: pondOpeningRadiusZ,
                                  color: ground)
@@ -64,17 +63,21 @@ struct SceneBuilder {
                 box(root, CGFloat(width), 0.1, CGFloat(depth), x, -0.07, z, ground).name = "ground"
             }
         }
-        box(root, CGFloat(radius * 2), 0.1, CGFloat(radius * 2), castleX, -0.10, castleZ, ground).name = "moatGround"
+        groundAroundWater(root, minX: castleX - radius, maxX: castleX + radius,
+                          minZ: castleZ - radius, maxZ: castleZ + radius,
+                          pondX: castleX, pondZ: castleZ, radiusX: radius, radiusZ: radius,
+                          color: ground)
+        box(root, CGFloat(radius * 2), 0.1, CGFloat(radius * 2), castleX, -0.19, castleZ, ground).name = "moatGround"
         let square = Set(snapshot.squareCells)
         let roadCells = Set(snapshot.roads)
         func isNearMoat(_ cell: GridPoint) -> Bool {
             let dx = abs(Float(cell.x) - castleX)
             let dz = abs(Float(cell.y) - castleZ)
-            return hypot(max(0, dx - 0.5), max(0, dz - 0.5)) < 0.85
+            return hypot(max(0, dx - 0.5), max(0, dz - 0.5)) < Self.castleMoatRadius
         }
         let sidewalkCells = Set(snapshot.roads.filter { !square.contains($0) && !isNearMoat($0) })
         let ordinaryRoads = Set(roadCells.filter { !square.contains($0) && !isNearMoat($0) })
-        roadPavement(root, cells: ordinaryRoads, overlappingSquares: square,
+        roadPavement(root, cells: ordinaryRoads,
                      color: snapshot.season.hasSnowCover ? "#cbd2d3" : "#45494d")
         for cell in Set(snapshot.roads + snapshot.squareCells).sorted(by: {
             $0.y == $1.y ? $0.x < $1.x : $0.y < $1.y
@@ -133,10 +136,10 @@ struct SceneBuilder {
         box(bridge, DrawbridgeGeometry.deckWidth, DrawbridgeGeometry.deckThickness, deckLength,
             0, 0, Float(deckLength / 2), Palette.color("#a77a4e"))
         bridge.eulerAngles.x = DrawbridgeGeometry.angle(for: snapshot.castle.bridge)
-        bridgeLever(root, x: castleX + 0.17, y: 0.25, z: castleZ + 0.44,
+        bridgeLever(root, x: castleX + 0.34, y: 0.25, z: castleZ + 0.32,
                     side: "castle", bridgeOpen: snapshot.castle.bridge == .opening ||
                         snapshot.castle.bridge == .open)
-        bridgeLever(root, x: castleX + 0.19, y: 0, z: castleZ + 0.95,
+        bridgeLever(root, x: castleX + 0.33, y: 0, z: castleZ + 1.58,
                     side: "bank", bridgeOpen: snapshot.castle.bridge == .opening ||
                         snapshot.castle.bridge == .open)
         // A flat approach crosses the hilltop from the door to the hinge.
@@ -200,7 +203,10 @@ struct SceneBuilder {
             building(root, position: item.position, name: "building:\(item.id)", appearance: item.appearance,
                      type: item.type, light: sunlight, buildingID: item.id,
                      displayName: item.name.flatMap { $0.isEmpty ? nil : $0 }
-                        ?? AppLocalization.string(item.type.rawValue, language: language))
+                        ?? AppLocalization.string(AppLocalization.PresentationKeys.buildingType(item.type), language: language))
+        }
+        if let hotel = snapshot.hotel {
+            hotelExterior(root, hotel: hotel, light: sunlight)
         }
         let boothPositions = telephoneBoothPositions ?? TelephoneBoothLayout.positions(in: snapshot)
         telephoneBooths(root, positions: boothPositions)
@@ -212,14 +218,17 @@ struct SceneBuilder {
                                      snapshot.buildings.map(\.position) +
                                      snapshot.gatherables.map(\.position) + snapshot.meadows.map(\.position) +
                                      [snapshot.castle.position])
+        if let hotel = snapshot.hotel { decorationOccupied.insert(hotel.position) }
         for booth in boothPositions {
             var adjacent = booth.road
             adjacent.x += booth.offsetX
             adjacent.y += booth.offsetY
             decorationOccupied.insert(adjacent)
         }
+
         busStation(root, occupied: &decorationOccupied)
         feastDecorations(root, occupied: &decorationOccupied)
+        feastStalls(root, occupied: &decorationOccupied)
         busStops(root)
         houseGardens(root, occupied: &decorationOccupied)
         schoolPlayground(root, occupied: &decorationOccupied)
@@ -230,7 +239,7 @@ struct SceneBuilder {
         for worker in snapshot.workers where !worker.isDead {
             if let position = worker.position { villager(root, worker: worker, position: position) }
         }
-        if let position = snapshot.castle.queenPosition {
+        if let position = snapshot.feast?.queenPosition ?? snapshot.castle.queenPosition {
             let queen = SCNNode(); queen.name = "queen"
             queen.position = SCNVector3(Float(position.x), 0, Float(position.y)); root.addChildNode(queen)
             let selectable = SCNNode(); selectable.name = "villagerDirection"; queen.addChildNode(selectable)
@@ -241,6 +250,9 @@ struct SceneBuilder {
             head.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f2c9a2")
             head.position = SCNVector3(0, 0.74, 0); hitTarget.addChildNode(head)
             cylinder(hitTarget, 0.16, 0.09, 0, 0.94, 0, Palette.color("#e5b94c"))
+        }
+        if let position = snapshot.feast?.jesterPosition {
+            feastJester(root, position: position)
         }
         if let position = RoyalCarriageVisual.mapPosition(for: snapshot.castle) {
             let carriage = SCNNode()
@@ -275,6 +287,35 @@ struct SceneBuilder {
         SceneKitPresentationSupport.setPaused(snapshot.isPaused, on: scene)
         Palette.apply(style: style, weather: snapshot.season.weather, to: scene)
         return scene
+    }
+
+    private func hotelExterior(_ root: SCNNode, hotel: VisitorHotelState, light: Double) {
+        let group = SCNNode()
+        group.name = "select:__hotel__"
+        group.position = SCNVector3(Float(hotel.position.x), 0, Float(hotel.position.y))
+        let dx = hotel.entranceRoad.x - hotel.position.x
+        let dz = hotel.entranceRoad.y - hotel.position.y
+        group.eulerAngles.y = atan2(CGFloat(dx), CGFloat(dz))
+        group.scale = SCNVector3(0.64, 0.64, 0.64)
+        root.addChildNode(group)
+        let wall = Palette.color("#dfc5a0")
+        let roofColor = Palette.color("#804639")
+        let width: CGFloat = 1.15
+        let bodyHeight: CGFloat = 1.77
+        // Use the same two-floor wall, inset windows, roof and chimney as a house.
+        fourSidedBuildingBody(group, width: width, depth: 1.1, wall: wall, light: light,
+                              height: bodyHeight, bottom: 0.45, floors: 2)
+        roof(group, radius: width * 0.82, height: 0.7, x: 0,
+             y: Float(bodyHeight + 0.34), z: 0, color: roofColor)
+        box(group, 0.16, 0.45, 0.16, -0.35, 1.54, -0.15, Palette.color("#976956"))
+        themedDetails(group, type: .house, index: 4)
+        box(group, 0.30, 0.70, 0.05, 0, 0.35, 0.59, Palette.color("#704731")).name = "hotelEntrance"
+        if snapshot.season.hasSnowCover {
+            roof(group, radius: width * 0.83, height: 0.72, x: 0,
+                 y: Float(bodyHeight + 0.36), z: 0, color: Palette.color("#f0f7f7"))
+        }
+        nameplate(group, name: AppLocalization.string("hotel.name", language: language),
+                  x: 0, y: 0.82, z: 0.64, width: 0.84, height: 0.18)
     }
 
     private func telephoneBooths(_ root: SCNNode, positions: [TelephoneBoothPosition]) {
@@ -416,7 +457,63 @@ struct SceneBuilder {
             }
         }
 
-        // Actual feast stalls and sellers require a simulation projection.
+    }
+
+    private func feastStalls(_ root: SCNNode, occupied: inout Set<GridPoint>) {
+        guard let feast = snapshot.feast else { return }
+        for stall in feast.stalls.sorted(by: { $0.id < $1.id }) {
+            let point = stall.position
+            let node = SCNNode()
+            node.name = "feastStall:\(stall.id)"
+            node.position = SCNVector3(Float(point.x), 0, Float(point.y))
+            root.addChildNode(node)
+            occupied.insert(point)
+
+            let canopy = stall.isFoodStall ? "#a65b48" : "#c99b45"
+            for x: Float in [-0.38, 0.38] {
+                for z: Float in [-0.30, 0.30] {
+                    box(node, 0.045, 1.05, 0.045, x, 0.525, z, Palette.color("#775b40"))
+                }
+            }
+            box(node, 1.0, 0.08, 0.82, 0, 0.73, 0, Palette.color(canopy))
+            box(node, 0.92, 0.36, 0.16, 0, 0.30, 0.24, Palette.color("#9b704b"))
+            box(node, 0.98, 0.06, 0.18, 0, 0.50, 0.24, Palette.color("#d0ae7c"))
+
+            if stall.isFoodStall {
+                let colors = ["#d9b45a", "#9d3e35", "#79a75a"]
+                for index in 0..<3 {
+                    let basket = SCNNode(geometry: SCNSphere(radius: 0.12))
+                    basket.name = "feastFoodDisplay"
+                    basket.position = SCNVector3(-0.25 + Float(index) * 0.25, 0.61, 0.12)
+                    basket.geometry?.firstMaterial?.diffuse.contents = Palette.color(colors[index])
+                    node.addChildNode(basket)
+                }
+            } else {
+                for index in 0..<min(max(0, stall.remaining), 3) {
+                    let parcel = box(node, 0.18, 0.16, 0.16, -0.22 + Float(index) * 0.22,
+                                    0.62, 0.12, Palette.color("#b58455"))
+                    parcel.name = "feastGoodsDisplay"
+                }
+            }
+        }
+    }
+
+    private func feastJester(_ root: SCNNode, position: GridPoint) {
+        let jester = SCNNode()
+        jester.name = "feastJester"
+        jester.position = SCNVector3(Float(position.x), 0, Float(position.y))
+        root.addChildNode(jester)
+        cylinder(jester, 0.15, 0.54, 0, 0.30, 0, Palette.color("#6a4fa3"))
+        let head = SCNNode(geometry: SCNSphere(radius: 0.17))
+        head.position = SCNVector3(0, 0.70, 0)
+        head.geometry?.firstMaterial?.diffuse.contents = Palette.color("#edc19a")
+        jester.addChildNode(head)
+        for side: Float in [-1, 1] {
+            let bell = SCNNode(geometry: SCNSphere(radius: 0.065))
+            bell.position = SCNVector3(side * 0.17, 0.92, 0)
+            bell.geometry?.firstMaterial?.diffuse.contents = Palette.color("#e7bd46")
+            jester.addChildNode(bell)
+        }
     }
 
     private func busStation(_ root: SCNNode, occupied: inout Set<GridPoint>) {
@@ -490,6 +587,9 @@ struct SceneBuilder {
         root.addChildNode(busRoot)
         let direction = SCNNode()
         direction.name = "busDirection"
+        let stationNormalX = service.station.x - service.stationRoad.x
+        let stationNormalZ = service.station.y - service.stationRoad.y
+        direction.eulerAngles.y = atan2(CGFloat(stationNormalX), CGFloat(stationNormalZ))
         busRoot.addChildNode(direction)
         let bus = SCNNode()
         bus.name = "busModel"
@@ -582,11 +682,15 @@ struct SceneBuilder {
         // A nil entry represents the visitor, not an anonymous resident.
         var passengers: [WorkerView?] = residents.map { Optional($0) }
         if visitorRiding { passengers.insert(nil, at: 0) }
-        for (seat, worker) in passengers.prefix(3).enumerated() {
+        let passengerSeats: [SCNVector3] = [
+            SCNVector3(-0.28, 0.32, -0.12), SCNVector3(-0.28, 0.32, 0.12),
+            SCNVector3(-0.06, 0.32, -0.12), SCNVector3(-0.06, 0.32, 0.12),
+            SCNVector3(0.16, 0.32, -0.12), SCNVector3(0.16, 0.32, 0.12)
+        ]
+        for (seat, worker) in passengers.prefix(passengerSeats.count).enumerated() {
             let passenger = SCNNode()
             passenger.name = worker.map { "busPassenger:\($0.id)" } ?? "busVisitor"
-            passenger.position = SCNVector3(-0.34 + Float(seat) * 0.22, 0.32,
-                                             seat.isMultiple(of: 2) ? 0.12 : -0.12)
+            passenger.position = passengerSeats[seat]
             bus.addChildNode(passenger)
             let head = SCNNode(geometry: SCNSphere(radius: 0.04))
             head.geometry?.firstMaterial?.diffuse.contents = Palette.color(worker.map { WorkerFigureAppearance.skinHex(for: $0) } ?? "#e8c39a")
@@ -620,56 +724,80 @@ struct SceneBuilder {
         }
     }
 
+    func buildMeadowScene(for meadow: MeadowView, unavailableHorseIDs: Set<ID> = []) -> SCNScene {
+        let meadowScene = SCNScene()
+        _ = Palette.configureLighting(scene: meadowScene, snapshot: snapshot, style: style)
+        meadowScene.rootNode.addChildNode(meadowNode(meadow, unavailableHorseIDs: unavailableHorseIDs))
+
+        let camera = SCNNode()
+        camera.name = "meadowCamera"
+        let lens = SCNCamera()
+        lens.fieldOfView = 42
+        lens.zNear = 0.01
+        camera.camera = lens
+        camera.position = SCNVector3(2.2, 1.9, 3.1)
+        camera.look(at: SCNVector3(0, 0.2, 0))
+        meadowScene.rootNode.addChildNode(camera)
+        return meadowScene
+    }
+
     private func meadows(_ root: SCNNode) {
         for meadow in snapshot.meadows {
-            let group = SCNNode()
-            group.name = "walkMeadow:\(meadow.id)"
-            group.position = SCNVector3(Float(meadow.position.x), 0, Float(meadow.position.y))
-            root.addChildNode(group)
-
-            // D-720: cow-farm meadow layout.
-            box(group, 1.48, 0.12, 1.48, 0, 0.06, 0, Palette.color("#8a6a4d"))
-            box(group, 1.3, 0.06, 1.3, 0, 0.14, 0, Palette.color(snapshot.season.hasSnowCover ? "#d6e5dc" : "#91bd72"))
-            for side: Float in [-0.66, 0.66] {
-                for y: Float in [0.27, 0.43] {
-                    box(group, 0.055, 0.055, 1.32, side, y, 0, Palette.color("#b38c5d")).name = "meadowFenceRail"
-                    box(group, 1.32, 0.055, 0.055, 0, y, side, Palette.color("#b38c5d")).name = "meadowFenceRail"
-                }
-                for along: Float in [-0.66, 0, 0.66] {
-                    box(group, 0.075, 0.38, 0.075, side, 0.34, along, Palette.color("#98724c")).name = "meadowFencePost"
-                    if along == 0 {
-                        box(group, 0.075, 0.38, 0.075, along, 0.34, side, Palette.color("#98724c")).name = "meadowFencePost"
-                    }
-                }
-            }
-
-            // Stable (castle-stable style): small wooden shelter.
-            let stable = SCNNode()
-            stable.name = "walkMeadowStable:\(meadow.id)"
-            stable.position = SCNVector3(-0.42, 0.18, -0.42)
-            stable.scale = SCNVector3(1.1, 2.8, 1.1)
-            group.addChildNode(stable)
-            fourSidedBuildingBody(stable, width: 0.42, depth: 0.35,
-                                  wall: Palette.color("#b89a74"), light: snapshot.dayProgress > 7.0/24 && snapshot.dayProgress < 19.0/24 ? 1.0 : 0.7,
-                                  height: 0.38, bottom: 0.15, thickness: 0.045,
-                                  windowWidth: 0.10, windowHeight: 0.10,
-                                  centersBySide: [[], [0], [0], [0]])
-            roof(stable, radius: 0.34, height: 0.24, x: 0, y: 0.49, z: 0,
-                 color: Palette.color(snapshot.season.hasSnowCover ? "#f0f7f7" : "#8b3a2f"))
-            box(stable, 0.25, 0.25, 0.025, 0, 0.125, 0.19, Palette.color("#714b33"))
-
-            // 3 cosmetic horses.
-            let horsePositions: [(Float, Float)] = [(-0.05, 0.18), (0.28, -0.05), (0.05, 0.42)]
-            for (index, pos) in horsePositions.enumerated() {
-                guard index < meadow.horseNames.count else { break }
-                let horse = meadowHorse(name: meadow.horseNames[index], id: meadow.horseIDs.indices.contains(index) ? meadow.horseIDs[index] : Int64(index))
-                horse.position = SCNVector3(pos.0, 0.18, pos.1)
-                group.addChildNode(horse)
-            }
+            let selectable = SCNNode()
+            selectable.name = "select:meadow:\(meadow.id)"
+            selectable.position = SCNVector3(Float(meadow.position.x), 0, Float(meadow.position.y))
+            selectable.addChildNode(meadowNode(meadow))
+            root.addChildNode(selectable)
         }
     }
 
-    private func meadowHorse(name: String, id: Int64) -> SCNNode {
+    private func meadowNode(_ meadow: MeadowView, unavailableHorseIDs: Set<ID> = []) -> SCNNode {
+        let group = SCNNode()
+        group.name = "walkMeadow:\(meadow.id)"
+
+        // D-720: cow-farm meadow layout.
+        box(group, 1.48, 0.12, 1.48, 0, 0.06, 0, Palette.color("#8a6a4d")).name = "meadowGround"
+        box(group, 1.3, 0.06, 1.3, 0, 0.14, 0, Palette.color(snapshot.season.hasSnowCover ? "#d6e5dc" : "#91bd72")).name = "meadowGrass"
+        for side: Float in [-0.66, 0.66] {
+            for y: Float in [0.27, 0.43] {
+                box(group, 0.055, 0.055, 1.32, side, y, 0, Palette.color("#b38c5d")).name = "meadowFenceRail"
+                box(group, 1.32, 0.055, 0.055, 0, y, side, Palette.color("#b38c5d")).name = "meadowFenceRail"
+            }
+            for along: Float in [-0.66, 0, 0.66] {
+                box(group, 0.075, 0.38, 0.075, side, 0.34, along, Palette.color("#98724c")).name = "meadowFencePost"
+                if along == 0 {
+                    box(group, 0.075, 0.38, 0.075, along, 0.34, side, Palette.color("#98724c")).name = "meadowFencePost"
+                }
+            }
+        }
+
+        let stable = SCNNode()
+        stable.name = "walkMeadowStable:\(meadow.id)"
+        stable.position = SCNVector3(-0.42, 0.18, -0.42)
+        stable.scale = SCNVector3(1.1, 2.8, 1.1)
+        group.addChildNode(stable)
+        fourSidedBuildingBody(stable, width: 0.42, depth: 0.35,
+                              wall: Palette.color("#b89a74"), light: snapshot.dayProgress > 7.0/24 && snapshot.dayProgress < 19.0/24 ? 1.0 : 0.7,
+                              height: 0.38, bottom: 0.15, thickness: 0.045,
+                              windowWidth: 0.10, windowHeight: 0.10,
+                              centersBySide: [[], [0], [0], [0]])
+        roof(stable, radius: 0.34, height: 0.24, x: 0, y: 0.49, z: 0,
+             color: Palette.color(snapshot.season.hasSnowCover ? "#f0f7f7" : "#8b3a2f"))
+        box(stable, 0.25, 0.25, 0.025, 0, 0.125, 0.19, Palette.color("#714b33"))
+
+        let horsePositions: [(Float, Float)] = [(-0.05, 0.18), (0.28, -0.05), (0.05, 0.42)]
+        for (index, pos) in horsePositions.enumerated() {
+            guard meadow.horseNames.indices.contains(index) else { break }
+            let id = meadow.horseIDs.indices.contains(index) ? meadow.horseIDs[index] : Int64(index)
+            guard !unavailableHorseIDs.contains(id) else { continue }
+            let horse = meadowHorse(name: meadow.horseNames[index], id: id)
+            horse.position = SCNVector3(pos.0, 0.18, pos.1)
+            group.addChildNode(horse)
+        }
+        return group
+    }
+
+    func meadowHorse(name: String, id: Int64) -> SCNNode {
         let horse = SCNNode()
         horse.name = "walkMeadowHorse:\(id)"
         let colorIndex = Int((id % 3 + 3) % 3)
@@ -725,10 +853,10 @@ struct SceneBuilder {
         for index in 0..<2 {
             let orbit = SCNNode()
             orbit.name = "parkDuckOrbit"
-            let duration = (12 + Double(index) * 3) * VisualMovement.slowdown
+            let duration = (12 + Double(index) * 3) * VisualMovement.realTimeScale
             // Parks are rebuilt on snapshots. Anchor the orbit to game time so
             // rebuilding cannot restart a slow swim before it makes progress.
-            let gameSeconds = VisualMovement.minute(snapshot) * 300 / 1440
+            let gameSeconds = VisualMovement.minute(snapshot) * Balance.realSecondsPerDay / Double(Balance.minutesPerDay)
             orbit.eulerAngles.y = CGFloat(index) * .pi +
                 CGFloat(gameSeconds.truncatingRemainder(dividingBy: duration) / duration * 2 * .pi)
             pond.addChildNode(orbit)
@@ -762,8 +890,7 @@ struct SceneBuilder {
 
     // Merge adjacent cells into non-overlapping rectangles. Unlike overlapping
     // per-cell planes, their shared edges cannot z-fight at a junction.
-    private func roadPavement(_ root: SCNNode, cells: Set<GridPoint>,
-                              overlappingSquares: Set<GridPoint>, color: String) {
+    private func roadPavement(_ root: SCNNode, cells: Set<GridPoint>, color: String) {
         var remaining = cells
         for start in cells.sorted(by: { $0.y == $1.y ? $0.x < $1.x : $0.y < $1.y }) {
             guard remaining.contains(start) else { continue }
@@ -794,36 +921,10 @@ struct SceneBuilder {
                     remaining.remove(point)
                 }
             }
-            let extensionWidth = CGFloat(PedestrianRouteProjection.roadSurfaceWidth - 1)
-            let extendsLeft = (start.y...endY).contains { y in
-                var neighbor = start
-                neighbor.x = start.x - 1
-                neighbor.y = y
-                return overlappingSquares.contains(neighbor) || cells.contains(neighbor)
-            }
-            let extendsRight = (start.y...endY).contains { y in
-                var neighbor = start
-                neighbor.x = endX + 1
-                neighbor.y = y
-                return overlappingSquares.contains(neighbor) || cells.contains(neighbor)
-            }
-            let extendsBottom = (start.x...endX).contains { x in
-                var neighbor = start
-                neighbor.x = x
-                neighbor.y = start.y - 1
-                return overlappingSquares.contains(neighbor) || cells.contains(neighbor)
-            }
-            let extendsTop = (start.x...endX).contains { x in
-                var neighbor = start
-                neighbor.x = x
-                neighbor.y = endY + 1
-                return overlappingSquares.contains(neighbor) || cells.contains(neighbor)
-            }
-            let inset: CGFloat = 0.10
-            let minX = CGFloat(start.x) - 0.5 - (extendsLeft ? extensionWidth : 0) + (extendsLeft ? 0 : inset)
-            let maxX = CGFloat(endX) + 0.5 + (extendsRight ? extensionWidth : 0) - (extendsRight ? 0 : inset)
-            let minY = CGFloat(start.y) - 0.5 - (extendsBottom ? extensionWidth : 0) + (extendsBottom ? 0 : inset)
-            let maxY = CGFloat(endY) + 0.5 + (extendsTop ? extensionWidth : 0) - (extendsTop ? 0 : inset)
+            let minX = CGFloat(start.x) - 0.5
+            let maxX = CGFloat(endX) + 0.5
+            let minY = CGFloat(start.y) - 0.5
+            let maxY = CGFloat(endY) + 0.5
             let geometry = SCNPlane(width: maxX - minX, height: maxY - minY)
             geometry.firstMaterial?.diffuse.contents = Palette.color(color)
             geometry.firstMaterial?.isDoubleSided = true
@@ -970,7 +1071,7 @@ struct SceneBuilder {
         node.position = SCNVector3(Float(cell.x), 0.01, Float(cell.y))
         root.addChildNode(node)
         let stripWidth: Float = 1 / 32
-        let radius: Float = 0.85
+        let radius = Self.castleMoatRadius
         for index in 0..<32 {
             let left = Float(cell.x) - 0.5 + Float(index) * stripWidth
             let right = left + stripWidth
@@ -998,6 +1099,15 @@ struct SceneBuilder {
         lever.name = "bridgeLever:\(side)"
         lever.position = SCNVector3(x, y, z)
         root.addChildNode(lever)
+        let hitWidth: CGFloat = side == "castle" ? 0.1 : 0.42
+        let hitTarget = SCNNode(geometry: SCNBox(width: hitWidth, height: 0.42, length: hitWidth,
+                                                 chamferRadius: 0))
+        hitTarget.name = "bridgeLeverHitTarget"
+        hitTarget.position = SCNVector3(0, 0.19, 0)
+        hitTarget.geometry?.firstMaterial?.diffuse.contents = NSColor.clear
+        hitTarget.geometry?.firstMaterial?.transparency = 0.001
+        hitTarget.geometry?.firstMaterial?.writesToDepthBuffer = false
+        lever.addChildNode(hitTarget)
         box(lever, 0.09, 0.08, 0.09, 0, 0.04, 0, Palette.color("#635343"))
         let arm = SCNNode()
         arm.name = "bridgeLeverArm"
@@ -1009,8 +1119,14 @@ struct SceneBuilder {
     }
 
     private func castleMoat(_ root: SCNNode, x: Float, z: Float) {
-        let water = cylinder(root, 0.85, 0.025, x, -0.035, z, Palette.color("#528fa0"))
+        let water = cylinder(root, CGFloat(Self.castleMoatRadius), 0.025, x, -0.095, z, Palette.color("#528fa0"))
         water.name = "castleMoatWater"
+        let bank = SCNNode(geometry: SCNTube(innerRadius: CGFloat(Self.castleMoatRadius) - 0.02,
+                                             outerRadius: CGFloat(Self.castleMoatRadius), height: 0.14))
+        bank.name = "ground"
+        bank.geometry?.firstMaterial?.diffuse.contents = Palette.color("#806d50")
+        bank.position = SCNVector3(x, -0.09, z)
+        root.addChildNode(bank)
         // The circular top also supports the outer edges of both tower bases.
         let hill = SCNCone(topRadius: 0.86, bottomRadius: 0.96, height: 0.27)
         hill.firstMaterial?.diffuse.contents = Palette.color(snapshot.season.hasSnowCover ? "#dce9df" : "#85ae68")
@@ -1021,7 +1137,7 @@ struct SceneBuilder {
         for side: Float in [-1, 1] {
             let crocodile = SCNNode()
             crocodile.name = "decorativeMoatCrocodile"
-            crocodile.position = SCNVector3(x + side * 0.69, -0.012, z - 0.2)
+            crocodile.position = SCNVector3(x + side * 1.14, -0.092, z - 0.2)
             crocodile.eulerAngles.y = CGFloat(side) * 0.45
             root.addChildNode(crocodile)
             let body = SCNNode(geometry: SCNSphere(radius: 0.09))
@@ -1332,8 +1448,7 @@ struct SceneBuilder {
             let bedrooms = buildingLevel <= 2 ? 2 : (buildingLevel <= 4 ? 3 : (buildingLevel <= 6 ? 4 : (buildingLevel <= 9 ? 5 : 6)))
             floors = bedrooms > 2 ? 3 : 2
         } else if type == .restaurant {
-            // No upper-floor layout or table assignment is supplied yet.
-            floors = 1
+            floors = buildingLevel >= 20 ? 2 : 1
         } else {
             switch buildingLevel {
             case ...1: floors = 1
@@ -1413,6 +1528,32 @@ struct SceneBuilder {
                     }
                     box(t, 0.24, 0.03, 0.08, 0, 0.14, -0.12, wood)
                     box(t, 0.24, 0.03, 0.08, 0, 0.14, 0.12, wood)
+                }
+            }
+            if level >= 20 {
+                let upper = SCNNode()
+                upper.name = "restaurantUpperFloor"
+                upper.position = SCNVector3(0, 0.48, 0)
+                group.addChildNode(upper)
+                box(upper, 0.88, 0.04, 0.88, 0, 0.02, 0, Palette.color("#cdbb9b"))
+                for step in 0..<5 {
+                    let y = Float(step) * 0.085
+                    let stair = box(group, 0.14, 0.07, 0.24, 0.32, y + 0.035,
+                                    0.34 - Float(step) * 0.12, Palette.color("#8a684d"))
+                    stair.name = "restaurantStair"
+                }
+                let upperDinners = snapshot.restaurantDinners.filter {
+                    $0.restaurantID == buildingID && ($0.floor ?? 0) == 1
+                }
+                if !upperDinners.isEmpty {
+                    let table = SCNNode()
+                    table.position = SCNVector3(0, 0, 0)
+                    upper.addChildNode(table)
+                    box(table, 0.28, 0.03, 0.22, 0, 0.22, 0, Palette.color("#80583d"))
+                    for (lx, lz): (Float, Float) in
+                        [(-0.11, -0.08), (0.11, -0.08), (-0.11, 0.08), (0.11, 0.08)] {
+                        box(table, 0.03, 0.22, 0.03, lx, 0.11, lz, Palette.color("#80583d"))
+                    }
                 }
             }
         }
@@ -2141,9 +2282,7 @@ struct SceneBuilder {
 
     private func restaurantTerraceOffset(position: GridPoint, level: Int,
                                          hasTerraceDinner: Bool) -> (dx: Float, dz: Float)? {
-        // Level 10 is unresolved; only show a terrace then if the snapshot
-        // explicitly places a reservation there.
-        guard level > 10 || hasTerraceDinner else { return nil }
+        guard level >= 10 || hasTerraceDinner else { return nil }
         var blocked = Set(snapshot.houses.map(\.position))
         blocked.formUnion(snapshot.buildings.map(\.position))
         blocked.formUnion(snapshot.roads)
@@ -2369,9 +2508,9 @@ struct SceneBuilder {
         box(group, 3.45, 0.08, 2.45, 0, 1.65, 0, wall.blended(withFraction: 0.18, of: .black) ?? wall)
         box(group, 0.75, 1.2, 0.1, 0, 0.6, 1.24, Palette.color("#6f4d39")).name = "castleEntrance"
         nameplate(group, name: snapshot.castle.name, x: 0, y: 3.25, z: 1.62, width: 1.7, height: 0.38)
-        let entranceTarget = SCNNode(geometry: SCNPlane(width: 1.0, height: 1.6))
+        let entranceTarget = SCNNode(geometry: SCNPlane(width: 1.6, height: 2.4))
         entranceTarget.name = "castleEntranceTarget"
-        entranceTarget.position = SCNVector3(0, 0.9, 1.3)
+        entranceTarget.position = SCNVector3(0, 1.3, 1.4)
         entranceTarget.geometry?.firstMaterial?.diffuse.contents = NSColor.clear
         entranceTarget.geometry?.firstMaterial?.transparency = 0.001
         entranceTarget.geometry?.firstMaterial?.isDoubleSided = true
@@ -2543,7 +2682,7 @@ struct SceneBuilder {
         }
     }
 
-    private func groundAroundPond(
+    private func groundAroundWater(
         _ root: SCNNode,
         minX: Float,
         maxX: Float,
@@ -3031,6 +3170,15 @@ struct SceneBuilder {
         // Map figures are visual only; table navigation handles follow (build plan).
         let group = SCNNode(); group.name = "mapFigure:worker:\(worker.id)"
         direction.addChildNode(group)
+        if snapshot.feast?.residentsCelebrate == true,
+           worker.route.count <= 1,
+           snapshot.feast?.stalls.contains(where: { $0.sellerID == worker.id }) != true {
+            let dance = SCNAction.repeatForever(.sequence([
+                .moveBy(x: 0, y: 0.08, z: 0, duration: 0.24),
+                .moveBy(x: 0, y: -0.08, z: 0, duration: 0.24),
+            ]))
+            group.runAction(dance, forKey: "feastDance")
+        }
         // A grid cell is one house-width; figures must fit beside a house or stall.
         let scale: Float = 0.42 * WorkerFigureAppearance.childScale(for: worker)
         group.scale = SCNVector3(scale, scale, scale)
@@ -3051,7 +3199,7 @@ struct SceneBuilder {
             arm.eulerAngles.z = CGFloat(side) * 0.16
             let isWorking = [.gatheringWood, .gatheringIron, .gatheringStone, .craftingWood,
                              .craftingIron, .craftingStone, .building, .upgrading, .farming,
-                             .hunting, .trading, .buyingFood, .collectingEggs].contains(worker.activity)
+                             .gatheringPlants, .hunting, .trading, .buyingFood, .collectingEggs].contains(worker.activity)
             if isWorking && worker.route.count <= 1 { arm.eulerAngles.x = -0.35 }
             group.addChildNode(arm)
             let hand = SCNNode(geometry: SCNSphere(radius: 0.06))

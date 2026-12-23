@@ -1,75 +1,68 @@
 # Bus stops
 
-Status: bus service and visitor boarding are recorded in D-721/D-722 (bus);
-D-725–D-732 and D-734/D-737/D-738 add clarifications. Implementation and
-running-app verification remain partial; see the build plan. Some defaults
-below remain proposals.
+Status: rules recorded in D-721/D-722 (bus), D-725–D-746, D-747 and D-774
+(feast transition). Implementation is integrated in parts; edge-case and
+running-app verification remain open; see the build plan.
 
 ## Bus service and resident travel
 
-- Same placement logic as telephone booths.
-- Every house and every school has its own stop; stops are not shared (D-725).
-- There is exactly 1 bus station, always present. If missing when loading a save, create it. Start position is on the bus station tile. Route starts/parks at the bus station tile at the edge of the village (end stop/parking place), so the bus does not block the school.
-- If an existing save has no suitable free station site directly beside a road,
-  extend the road as needed to make space and connect it (D-726). Existing road
-  width and safe migration requirements still apply.
-- Once per in-game hour a bus makes one round past every stop.
-- Bus speed is 2x walking speed.
-- At every stop the bus waits five real seconds at normal speed, or 24 in-game
-  minutes. Pause and speed affect this wait through game time (D-725).
-- The bus stays on the carriageway, off sidewalks and their fixtures (D-739).
-  It goes around the village square, not across it (D-740). If no suitable
-  route exists, add a connecting road (D-741).
-- If a round lasts past the next departure, after returning to the station the
-  bus waits until the next whole in-game hour before departing again (D-725).
-- If a house and its stop disappear during a round, the bus still visits that
-  stop during the current round; remove it from later rounds (D-729).
-- Residents may take the bus to work or school only when the complete journey,
-  including walking and waiting, takes less time than walking the whole way
-  (D-728). If it would only be for 1 stop, they prefer walking.
-- The bus is driven by an NPC, comparable to castle cooks: does the job but no name/identity gameplay.
-- Bus capacity is unlimited.
-- In Walk Around the bus is not bigger than the carriage.
-- When figures are inside the bus, little figures are visible sitting through the windows.
+- Every house and school has its own stop; stops are not shared (D-725).
+- Exactly one bus station is always present. If an existing save has no
+  suitable free station site beside a road, extend the road as needed (D-726).
+- The bus makes one round past every stop each in-game hour, at twice walking
+  speed. It waits five real seconds at normal speed (8 in-game minutes) at
+  each stop. Pause and speed affect the wait through game time. If a round
+  runs past the next departure, wait at the station until the next whole hour.
+  A round already in progress on loading retains its saved leg timings and
+  its original 24-minute stop waits; subsequent rounds use the new timings.
+- The route starts and parks at the station at the village edge. It follows
+  the road graph in a deterministic loop, visiting stops by nearest-next with
+  grid tie-break, then returns to the station. The bus stays on the
+  carriageway, avoids sidewalks and fixtures, and goes around the square
+  (D-739–D-741).
+- If a house and stop disappear during a round, finish that round's visit;
+  remove the stop from later rounds (D-729).
+- Residents may use the bus for work or school only when the complete trip,
+  including walking and waiting, is faster than walking the whole way. For
+  one stop, they prefer walking (D-728).
+- If a resident's bus trip cannot continue, first try a normal walking route
+  to its original target. If that path is impossible, abandon the trip at the
+  next safe stop, clear the trip and job, leave the resident safe there, and
+  emit a player event rather than retrying indefinitely (D-746).
+- The driver is a cosmetic NPC with no name or identity gameplay. Capacity is
+  unlimited. In Walk Around the bus is no larger than the carriage; visible
+  riders sit in available window seats.
+- Save station, stops, bus schedule/state, routes, passenger references and
+  resident journey phases in `World`; project the state needed by the UI.
+  Presentation does not infer travel or simulation rules.
 
-Route, path and the light save/presentation approach were accepted for the bus
-proposal; the remaining details below are proposals unless separately decided:
-- Route order: deterministic fixed loop over road graph from bus station, visiting all stops (nearest-next with grid tie-break), returning to bus station.
-- Path: over existing road tiles (`world.roads`) using existing route logic.
-- Sim/presentation: light hybrid. Stops + bus schedule/timer/state in GameCore/snapshot for save/pause/speed correctness. Resident-AI bus usage is a later step; initial slice can be visual bus + schedule.
-- NPC driver: dedicated cosmetic NPC (no resident record/name/skills/economy), like castle cooks.
-- Missed bus/full bus: missed bus => normal walking route (proposed). No
-  full-bus case (capacity unlimited). For one stop, residents prefer walking
-  even if the bus would otherwise be faster (D-728).
-- Passenger visibility: any rider (player/resident) shown as seated figure in available window seats; unlimited capacity, visual seats are limited by bus model.
-- Save/contract: explicit `busStation`, `busStops[]`, `busState` (position/next stop/arrival timer/passenger refs/route) in world/snapshot, `schemaVersion` bump.
-- Interaction with existing travel/arrival rules and minute scheduling remains to be detailed when resident-AI bus usage is implemented.
+## Migration of existing saves
+
+- Add only free road tiles needed for safe connected stops. New road tiles
+  must not overlap buildings or current journeys; do not move buildings or
+  existing trips.
+- If safe connected stops cannot be created, abort migration and preserve the
+  original save (D-745).
 
 ## Visitor boarding and interruptions
 
-- Walk mode: player can click a bus stop.
-- Player gets a map showing the stops and a line over the roads where the bus will go.
-- Player clicks a stop, chooses destination in popup, then gets a timer (same interaction pattern as wood gathering).
-- If the player does not wait the full timer and takes a step, the timer disappears and the player does not board.
-- If the player waits the full timer and it reaches 0, the player is in the bus, which has come to stand next to them meanwhile.
-- At the chosen end stop the player automatically disembarks.
-- Save/load during wait resumes the same wait and destination exactly (D-727).
-- If the selected destination stop disappears while the player is waiting,
-  cancel the wait (D-730); the bus still completes its current round (D-729).
-- If the stop where the player is waiting disappears, cancel the wait (D-732).
-- If it disappears while the player is aboard and has already been passed in
-  the current round, disembark at the next stop; otherwise the current round
-  still visits the destination (D-731).
-- The same stop-removal rules apply to residents waiting or riding; if the
-  wait is cancelled, the resident walks to the original destination (D-738).
-- A resident instructed by telephone while aboard disembarks at the next stop
-  before executing the new instruction (D-734).
-- If that work instruction is no longer executable at the next stop, cancel it,
-  notify the player, and continue the original journey on foot (D-737).
-- Localization: use localization files for all supported languages, not only nl/en.
-
-Recommended defaults (assistant proposal, confirm before implementation):
-- Destination choice: existing stops only.
-- "Takes a step" means any movement input/displacement cancels the wait (same as gathering interruption).
-- Timer is paused when game is paused; uses in-game/walk timer rules consistently.
-- Boarding blocks other interactions until disembark (same as carriage ride).
+- In Walk Around, the player selects a stop, sees the road route, chooses a
+  destination, and waits for the bus. Taking a step cancels the wait; arrival
+  at zero boards the player. The player automatically disembarks at the
+  destination.
+- Saving while waiting preserves the wait and selected destination (D-727).
+- If a selected stop disappears while waiting, cancel the wait; the bus still
+  completes its current round (D-729–D-732). If a destination disappears
+  aboard after the bus passed it, disembark at the next stop; otherwise the
+  bus visits it during the current round.
+- The same removal rules apply to residents; a cancelled wait continues on
+  foot to the original destination (D-738).
+- A resident given a new telephone instruction aboard disembarks at the next
+  stop first (D-734). If that instruction is no longer executable there,
+  cancel it, notify the player, and continue the original journey on foot
+  (D-737).
+- At feast transition, take an aboard resident to the next safe stop,
+  disembark, and continue toward the original destination on foot. If no
+  walking route exists, cancel the journey and notify the player (D-747;
+  apply D-746).
+- Localize event and presentation strings in every supported app language.

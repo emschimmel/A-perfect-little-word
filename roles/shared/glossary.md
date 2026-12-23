@@ -9,7 +9,7 @@ missing, add it here first, then use it everywhere.
 |------|---------|
 | **Day** | One in-game day, numbered from 1. Always written "Day 12". |
 | **Simulation minute** | The engine's unit for timed transitions and movement; an in-game day has 1,440 minutes (D-211/D-215). |
-| **In-game day duration** | 5 real minutes at 1× speed. Pause stops the simulation clock. |
+| **In-game day duration** | 15 real minutes at 1× speed (D-774). Pause stops the simulation clock. |
 | **Speed** | Simulation-clock multiplier (1×, 2×, 5×, 60×). It changes how fast days pass, never what happens in a day. |
 
 ## People
@@ -67,6 +67,7 @@ missing, add it here first, then use it everywhere.
 | **Deterministic** | Same state + same seed ⇒ same next state. Required for tests and reloads. |
 | **Save** | A local, independently selectable game state in Application Support. Autosaves occur at completed-day boundaries; switching or normal quit saves the exact state and game over saves immediately (D-152/D-211). |
 | **Mock snapshot** | Hand-written fake data used by the front-end before the engine exists. |
+| **Multiplayer session** | An opt-in local-network connection between players with separately saved villages; synchronization and authority rules are defined in `specs/multiplayer.md` before implementation. |
 | **Soak test** | Long autonomous run (e.g. 30 days) checking stability. |
 
 ## Conventions

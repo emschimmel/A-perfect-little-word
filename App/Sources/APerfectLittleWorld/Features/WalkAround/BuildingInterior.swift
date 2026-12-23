@@ -150,7 +150,7 @@ struct InteriorViewControls: View {
     let reset: () -> Void
     var body: some View {
         HStack(spacing: 8) {
-            Text(AppLocalization.string("Slepen = schuiven · scrollen = zoomen", language: language))
+            Text(AppLocalization.string("ui.interior.panZoomHint", language: language))
                 .font(.caption2).foregroundStyle(.secondary)
             Button(action: reset) {
                 Label(AppLocalization.string("Herstel weergave", language: language), systemImage: "arrow.counterclockwise")
@@ -186,7 +186,7 @@ struct BuildingInteriorPopup: View {
             if let name = house?.name ?? building?.name {
                 EntityEditor(controller: controller, id: id, isWorker: false, currentName: name,
                              appearance: house?.appearance ?? building?.appearance,
-                             typeLabel: preferences.text(isSchool ? "school" : "house"), close: { dismiss() })
+                             typeLabel: preferences.text(AppLocalization.PresentationKeys.buildingType(isSchool ? .school : .house)), close: { dismiss() })
             } else {
                 HStack {
                     Text(preferences.text("school")).font(.title2.bold())
@@ -195,10 +195,10 @@ struct BuildingInteriorPopup: View {
                 }
             }
             if house != nil || building != nil {
-                Picker(preferences.text("Verdieping"), selection: $floor) {
-                    Text(preferences.text(isSchool ? "Speeltuin" : "Tuin")).tag(-1)
+                Picker(preferences.text("house.floor.label"), selection: $floor) {
+                    Text(preferences.text(isSchool ? "school.view.playground" : "house.interior.garden")).tag(-1)
                     ForEach(0..<floors, id: \.self) { index in
-                        Text(index == 0 ? preferences.text("Begane grond") : "\(preferences.text("Verdieping")) \(index)").tag(index)
+                        Text(index == 0 ? preferences.text("house.floor.ground") : "\(preferences.text("house.floor.label")) \(index)").tag(index)
                     }
                 }.pickerStyle(.segmented)
                 HStack {
@@ -209,7 +209,7 @@ struct BuildingInteriorPopup: View {
                 }.font(.caption)
                 if let house {
                     HStack {
-                        Text("\(preferences.text("Katten")): \(DetailPresentation.value(DetailPresentation.catCount(in: house, snapshot: snapshot), preferences: preferences))")
+                        Text("\(preferences.text("house.interior.cats")): \(DetailPresentation.value(DetailPresentation.catCount(in: house, snapshot: snapshot), preferences: preferences))")
                         AddCatButton(controller: controller, houseID: house.id)
                     }
                     if floor > 0 {
@@ -232,17 +232,17 @@ struct BuildingInteriorPopup: View {
                             } label: {
                                 HStack {
                                     Text(person.name).bold()
-                                    Text(preferences.text(person.activity.rawValue))
+                                    Text(preferences.text(AppLocalization.PresentationKeys.activity(person.activity)))
                                     if let skill = person.studyingSkill, person.activity == .studying {
-                                        Text("· \(preferences.text(skill.rawValue))")
+                                        Text("· \(preferences.text(AppLocalization.PresentationKeys.skill(skill)))")
                                     }
                                     Spacer()
                                     Text(interior.displayFloor(for: person).map {
-                                        if $0 == -1 { return preferences.text(isSchool ? "Speeltuin" : "Tuin") }
+                                        if $0 == -1 { return preferences.text(isSchool ? "school.person.playground" : "house.person.garden") }
                                         if person.dinnerLocation == .diningRoom {
                                             return AppLocalization.string("Eetkamer", language: preferences.language)
                                         }
-                                        return "\(preferences.text("Verdieping")) \($0) · \(AppLocalization.string("illustratief", language: preferences.language))"
+                                        return AppLocalization.format("house.person.floorDemo", language: preferences.language, $0)
                                     } ?? preferences.text(person.insideBuildingID == id ? "Kamer onbekend" : "Niet binnen"))
                                         .foregroundStyle(.secondary)
                                 }.contentShape(Rectangle())
@@ -322,7 +322,7 @@ struct SchoolPeopleCards: View {
     }
 
     private func detail(_ person: WorkerView, target: Int?) -> String {
-        var parts = [preferences.text(person.activity.rawValue)]
+        var parts = [preferences.text(AppLocalization.PresentationKeys.activity(person.activity))]
         if person.activity == .studying, let skill = person.studyingSkill {
             parts.append(skillText(skill, person: person))
         }
@@ -331,15 +331,15 @@ struct SchoolPeopleCards: View {
     }
 
     private func skillText(_ skill: Skill, person: WorkerView) -> String {
-        let name = preferences.text(skill.rawValue)
+        let name = preferences.text(AppLocalization.PresentationKeys.skill(skill))
         guard let level = person.skills.first(where: { $0.skill == skill })?.level else { return name }
-        return "\(name) · \(AppLocalization.string("niveau", language: preferences.language)) \(level)"
+        return AppLocalization.format("house.person.skillLevel", language: preferences.language, name, level)
     }
 
     private func location(_ target: Int) -> String {
-        guard target >= 0 else { return preferences.text("Speeltuin") }
-        let floor = target == 0 ? preferences.text("Begane grond") : "\(preferences.text("Verdieping")) \(target)"
-        return "\(floor) (\(AppLocalization.string("illustratief", language: preferences.language)))"
+        guard target >= 0 else { return preferences.text("school.person.playground") }
+        let floor = target == 0 ? preferences.text("house.floor.ground") : "\(preferences.text("house.location.floor")) \(target)"
+        return AppLocalization.format("school.location.demo", language: preferences.language, floor)
     }
 }
 
@@ -504,8 +504,10 @@ struct BuildingInteriorBuilder {
             door(root, x: 0)
             exteriorDoor(root, target: -1, x: 2.5)
         }
-        if floor > 0 { stair(root, x: -4.8, target: floor - 1, up: false) }
-        if floor + 1 < floorCount { stair(root, x: 4.8, target: floor + 1, up: true) }
+        if floor > 0 { InteriorStaircase.add(to: root, name: "select:floor:\(floor - 1)", x: -4.8, up: false) }
+        if floor + 1 < floorCount {
+            InteriorStaircase.add(to: root, name: "select:floor:\(floor + 1)", x: 4.8, up: true)
+        }
         if !isSchool {
             for item in snapshot.scavengerHunt?.searchItems ?? []
                 where !item.isCollected && item.buildingID == id && item.floor == floor {
@@ -711,7 +713,7 @@ struct BuildingInteriorBuilder {
         }
         roomFrontWalls(root, color: "#e4d7c8", trim: "#b08d72")
         if floor == 0 {
-            classroomSign(root, index: 0, x: -4, title: text("Keuken"))
+            classroomSign(root, index: 0, x: -4, title: text("house.room.kitchen"))
             classroomSign(root, index: 1, x: 0, title: text("Eetkamer"))
             classroomSign(root, index: 2, x: 4, title: text("Woonkamer"))
             for (x, width): (Float, CGFloat) in [(-4.925, 0.35), (-3.375, 1.75)] {
@@ -904,7 +906,7 @@ struct BuildingInteriorBuilder {
                 box(root, "classroomDivider", 0.12, 2.2, 5.6, dividerX, 1.1, -1.2, "#d8c6e4")
             }
             let skill = Self.schoolSkills[floor][index]
-            classroomSign(root, index: index, x: x, title: classroomTitle(skill?.rawValue ?? "Leeshoek"))
+            classroomSign(root, index: index, x: x, title: classroomTitle(skill.map(AppLocalization.PresentationKeys.skill) ?? "Leeshoek"))
             schoolAccessory(root, skill: skill, x: x + 0.65, z: -1.8)
         }
         roomFrontWalls(root, color: "#e5dded", trim: "#a98eae")
@@ -1066,41 +1068,6 @@ struct BuildingInteriorBuilder {
         pane.geometry?.firstMaterial?.transparency = 0.32
         box(group, "doorHandle", 0.1, 0.1, 0.1, 0.45, 0.8, 0.23, "#f4d79a")
         DoorSign.add(to: group, destination: .exit, height: 2.26)
-    }
-    private func stair(_ root: SCNNode, x: Float, target: Int, up: Bool) {
-        let group = SCNNode(); group.name = "select:floor:\(target)"; group.position = SCNVector3(x, 0, 3.2)
-        group.scale.z = 0.65
-        root.addChildNode(group)
-        let clickTarget = SCNNode(geometry: SCNPlane(width: 1.35, height: 1.8))
-        clickTarget.name = "select:floor:\(target)"
-        clickTarget.position = SCNVector3(0, 0.9, -0.25)
-        clickTarget.geometry?.firstMaterial?.diffuse.contents = NSColor.clear
-        clickTarget.geometry?.firstMaterial?.transparency = 0.001
-        clickTarget.geometry?.firstMaterial?.isDoubleSided = true
-        clickTarget.geometry?.firstMaterial?.writesToDepthBuffer = false
-        group.addChildNode(clickTarget)
-        // Descending steps recede into an opening; their tops fall away from
-        // the landing, unlike the ascending flight on the other side.
-        box(group, "stairWell", 1.65, 0.05, 2.15, 0, 0.03, 0, up ? "#b89468" : "#78664f")
-        for i in 0..<5 {
-            let height = CGFloat(up ? i + 1 : 5 - i) * 0.12
-            box(group, "stair", 1.35, height, 0.38, 0, Float(height / 2) + 0.05,
-                0.75 - Float(i) * 0.37, up ? "#d2ad71" : "#c3a077")
-        }
-        for dx: Float in [-0.75, 0.75] {
-            for dz: Float in [-0.85, 0.85] {
-                box(group, "stairPost", 0.1, 0.95, 0.1, dx, 0.48, dz, "#ad865b")
-            }
-            box(group, "rail", 0.1, 0.1, 1.8, dx, 0.9, 0, "#e4c47d")
-        }
-        let arrow = SCNText(string: up ? "↑" : "↓", extrusionDepth: 0)
-        arrow.font = .systemFont(ofSize: 24, weight: .bold)
-        arrow.firstMaterial?.diffuse.contents = Palette.color("#fff7dd")
-        arrow.firstMaterial?.lightingModel = .constant
-        let glyph = SCNNode(geometry: arrow); glyph.name = "stairDirection"
-        glyph.scale = SCNVector3(0.025, 0.025, 0.025)
-        glyph.position = SCNVector3(-0.2, 1.0, 0.8)
-        group.addChildNode(glyph)
     }
     private func figure(_ root: SCNNode, person: WorkerView, index: Int, diningIndex: Int? = nil) {
         let group = SCNNode(); group.name = "occupant:\(person.id):\(person.activity.rawValue)"

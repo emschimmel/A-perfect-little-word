@@ -4,9 +4,16 @@ extension GameEngine {
     /// Begin a planned carrier's physical journey and reserve the plan as one
     /// transaction. A failed route never leaves food marked as in transit.
     func startRestaurantWorkerJourney(_ i: Int, building: World.Building) {
-        guard let start = world.people[i].position,
-              route(start, building.position) != nil ||
-                residentBusPlan(from: start, to: building.position) != nil else { return }
+        guard world.people.indices.contains(i), let start = world.people[i].position else { return }
+        guard route(start, building.position) != nil ||
+                residentBusPlan(from: start, to: building.position) != nil else {
+            if case .failure(let error) = recoverRestaurantFoodForCarrier(world.people[i].id) {
+                world.simulationError = "Cannot recover restaurant food after a failed route: \(error)."
+                return
+            }
+            world.people[i].job?.finished = true
+            return
+        }
         let staged = GameEngine(projecting: world)
         let id = staged.world.people[i].id
         let plan = staged.world.restaurantBreakfastPlan
@@ -25,9 +32,16 @@ extension GameEngine {
     }
 
     func startRestaurantWorkerReturn(_ i: Int, home: World.House) {
-        guard let start = world.people[i].position,
-              route(start, home.position) != nil ||
-                residentBusPlan(from: start, to: home.position) != nil else { return }
+        guard world.people.indices.contains(i), let start = world.people[i].position else { return }
+        guard route(start, home.position) != nil ||
+                residentBusPlan(from: start, to: home.position) != nil else {
+            if case .failure(let error) = recoverRestaurantFoodForCarrier(world.people[i].id) {
+                world.simulationError = "Cannot recover restaurant food after a failed return: \(error)."
+                return
+            }
+            world.people[i].job?.finished = true
+            return
+        }
         let staged = GameEngine(projecting: world)
         let id = staged.world.people[i].id
         if let stock = (staged.world.restaurantStocks ?? []).first(where: {

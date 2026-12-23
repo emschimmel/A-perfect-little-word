@@ -39,6 +39,7 @@ Severity is a user-adjustable **per-type presentation preference**.
 | Job or study assignment | A villager starts or changes work or study | Low |
 | Cat assigned or rehomed | A cat is assigned or rehomed | Low |
 | Coop egg and animal lifecycle | An egg is laid, collected, incubated or hatches; an animal dies | Low |
+| Seasonal feast started | A seasonal feast begins at 00:00 | Normal |
 
 Each table row is one type with its own filter, notification and severity
 settings; rows listing several actions store the specific action as event data.

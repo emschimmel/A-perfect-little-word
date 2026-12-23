@@ -1,14 +1,8 @@
 # Risk level (D-417)
 
-Status: `Decided`. The risk-level balance was agreed during development and is
-fixed for v1 (D-462). Playtesting verifies the behavior; any change requires a
-new designer decision.
-
-**Calibration validity:** Previous food-survival calibration was performed
-with incomplete farm functionality. Its results do not validate this balance
-or the acceptance limits; reassess them after the farm rules are implemented
-and verified. Existing recorded decisions remain in effect until changed by
-the designer.
+Status: `Recalibration requested` (D-773). The prior acceptance targets
+(D-424/D-462/D-488) are superseded; existing simulation formulas remain in
+effect until changed and verified against the new benchmarks.
 
 ## Settings
 | Setting | Where | Steps | Default |
@@ -17,7 +11,8 @@ the designer.
 | Household risk level | per house, Houses tab | 7 (0–6) | 0 |
 | Queen strictness | existing setting (D-398) | 7 (friendly … extremely strict) | friendly |
 
-Level 0 is the current behaviour (the base minimum birth rate, no extra risk).
+Level 0 applies the 20% base pregnancy chance when eligible, with no extra
+risk effect (D-777).
 
 ## Effective risk
 `effective = general × g + household × h + queen × q`, the queen's value is 0:
@@ -62,14 +57,20 @@ Linear interpolation between the two given endpoints; each row sums to 100 %.
 - Wants as many children as possible, but curbs a birth when it would push a
   child with much invested skill into a house without adults.
 
-## Calibration target
-Maximum general and household risk with the friendliest queen: about
-**4 new children and about 3 deaths from too little food in 100 days** (D-424, lowered from 10 / 5).
-Strict queens reduce the effective risk through the weights above.
-The maximum-risk, friendly-queen acceptance check uses seeds 1, 12, 42 and
-1337 and allows at most 24 starvation deaths in total (average 6) under
-D-488. This changes the acceptance limit, not the calibration target or the
-simulation's risk balance.
+## Calibration targets (D-773)
+Each of five independently simulated new villages must pass at each level, with
+friendly queen, immigration off and every household set to the general risk.
+
+| Risk | Births by deadline | No deaths through | New buildings | Child grown up and moved into a newly built home by |
+|---|---|---|---|---|
+| Low | 1 by day 30 | day 80 | 2 by day 60 | day 60 |
+| Medium | 2 by day 50 | day 50 | — | day 50 |
+| High | 2 by day 30 | day 20 | — | day 40 |
+
+Another resident may build the home. By day 20, a newly built farm must have
+been actually worked on at least three different days (D-775); the days need
+not be consecutive, and the same farmer need not work each day. Mixed risk
+settings remain supported outside these tests.
 
 ## Decisions and follow-up
 - **Lowest build skill:** an adult can build from building-efficiency level 1
@@ -77,8 +78,8 @@ simulation's risk balance.
 - **Builder margin:** the retained margin is one skill level per effective risk
   step (D-427 Q10). The current implementation applies it to its nonlinear
   risk effect, rather than directly to the slider setting.
-- **Birth and food effects:** the existing risk-effect formula and values are
-  the agreed v1 balance (D-462). They are not an open design question.
+- **Birth and food effects:** the existing risk-effect formula and values
+  have not yet been recalibrated for D-773.
 
 ## Contract
 Risk levels (general and per house) must be in the snapshot and the save: contract

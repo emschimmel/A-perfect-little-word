@@ -151,13 +151,28 @@ final class Preferences: ObservableObject {
     var localizedLocalDialogueStatus: String { localizedDialogueDiagnostic(localDialogueStatus) }
 
     func localizedDialogueDiagnostic(_ message: String) -> String {
+        let keys = [
+            "Local model disabled; using examples.": "chat.status.disabled",
+            "Select both a trusted runtime and a local GGUF; using examples.": "chat.status.missingFiles",
+            "Local model selected; compatibility is checked when generating.": "chat.status.selected",
+            "Selection changed; check locally before use.": "chat.status.selection",
+            "Local checks passed. Runtime and model compatibility is checked when generating.": "chat.status.checked",
+            "Local dialogue is already running; using examples.": "chat.status.busy",
+            "Local model returned invalid dialogue; using examples.": "chat.status.invalid",
+            "Local model generated this exchange.": "chat.status.generated"
+        ]
+        if let key = keys[message] {
+            return AppLocalization.string(key, language: language)
+        }
         let exact = AppLocalization.string(message, language: language)
         if exact != message || language.rawValue == "en" { return exact }
-        for (prefix, suffix) in [("Local model unavailable: ", "; using examples."),
-                                 ("Local dialogue unavailable: ", "; using examples.")]
+        for (prefix, suffix, key) in [
+            ("Local model unavailable: ", "; using examples.", "chat.error.model"),
+            ("Local dialogue unavailable: ", "; using examples.", "chat.error.dialogue")
+        ]
         where message.hasPrefix(prefix) && message.hasSuffix(suffix) {
             let detail = String(message.dropFirst(prefix.count).dropLast(suffix.count))
-            return AppLocalization.format("\(prefix)%@\(suffix)", language: language, detail)
+            return AppLocalization.format(key, language: language, detail)
         }
         return message
     }
@@ -320,8 +335,8 @@ final class Preferences: ObservableObject {
         case .queenIntervention, .starvationWarning, .childAtRisk, .buildingCollapse, .homelessness: return .high
         case .birth, .pregnancyStarted, .adulthood, .adoption, .move,
              .starvationRecovery, .skillLevelUp, .buildingCompleted, .buildingUpgradeCompleted,
-             .constructionAbandoned, .marketOpened,
-             .immigrationArrival,
+             .constructionAbandoned, .marketOpened, .feastStarted,
+             .immigrationArrival, .busInstructionFailed, .busJourneyFailed,
              .gatheringChest, .mouseFoodLoss, .slippedOnIce: return .normal
         default: return .low
         }

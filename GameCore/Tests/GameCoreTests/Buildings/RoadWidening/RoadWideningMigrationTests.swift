@@ -36,7 +36,7 @@ import Testing
         let engine = GameEngine(world: legacy)
         #expect(engine.world.failure == nil)
         let migrated = engine.world
-        #expect(migrated.roadWideningVersion == 1)
+        #expect(migrated.roadWideningVersion == 2)
         #expect(Set(legacy.roads).isSubset(of: Set(migrated.roads)))
         #expect(Set(migrated.roads).isDisjoint(with: Set(migrated.houses.map(\.position) +
             migrated.buildings.map(\.position) + migrated.gatherables.map(\.position))))

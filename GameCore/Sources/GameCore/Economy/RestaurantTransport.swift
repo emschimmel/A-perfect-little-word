@@ -1,6 +1,50 @@
 extension GameEngine {
-    // TODO(design): who recovers carried stock if its carrier dies or cannot
-    // finish the journey? Keep the saved stock instead of inventing a transfer.
+    func recoverRestaurantFoodForCarrier(_ carrierID: ID) -> Result<Void, RestaurantStockError> {
+        guard !world.gameOver else { return .failure(.gameOver) }
+        guard world.failure == nil else { return .failure(.simulationFailed) }
+        guard var stocks = world.restaurantStocks else { return .success(()) }
+        let staged = GameEngine(projecting: world)
+        var changed = false
+        for stockIndex in stocks.indices.reversed() {
+            let matching = stocks[stockIndex].contributions.indices.filter {
+                stocks[stockIndex].contributions[$0].carrierID == carrierID
+            }
+            for contributionIndex in matching.reversed() {
+                let contribution = stocks[stockIndex].contributions[contributionIndex]
+                guard let houseIndex = staged.world.houses.firstIndex(where: { $0.id == contribution.houseID }),
+                      staged.addFood(contribution.food, toHouse: houseIndex) else {
+                    return .failure(.invalidStock)
+                }
+                stocks[stockIndex].contributions.remove(at: contributionIndex)
+                changed = true
+            }
+            if stocks[stockIndex].contributions.isEmpty {
+                stocks.remove(at: stockIndex)
+            }
+        }
+        guard changed else { return .success(()) }
+        staged.world.restaurantStocks = stocks
+        if var plan = staged.world.restaurantBreakfastPlan {
+            let stock = stocks.first { $0.restaurantID == plan.restaurantID }
+            var inventory = stock?.contributions.filter { $0.phase == .atRestaurant } ?? []
+            var previewRNG = staged.world.foodCompositionRNG ??
+                SplitMix64(seed: staged.world.seed ^ 0x464F_4F44_5459_5045)
+            for index in plan.bookings.indices where
+                plan.bookings[index].phase == .planned || plan.bookings[index].phase == .dining {
+                guard let next = restaurantFoodAfterMeal(inventory, using: &previewRNG) else {
+                    plan.bookings[index].phase = .failed
+                    continue
+                }
+                inventory = next
+            }
+            staged.world.restaurantBreakfastPlan = plan
+        }
+        world = staged.world
+        return .success(())
+    }
+
+    // D-752 returns the saved contribution to its source house on carrier
+    // failure; this method only marks the start of the physical trip.
     /// Work owns routes and interruptions. Call before a carrier leaves home;
     /// reservation alone never places the food in the restaurant.
     func beginRestaurantFoodDelivery(restaurantID: ID, carrierID: ID) -> Result<Void, RestaurantStockError> {
@@ -34,6 +78,7 @@ extension GameEngine {
               person.job?.finished == false, person.position == building.position,
               person.journey == nil, person.residentBusTrip == nil else { return .failure(.unavailable) }
         stocks[stockIndex].contributions[contributionIndex].phase = .atRestaurant
+        stocks[stockIndex].contributions[contributionIndex].arrivedMinute = world.minute
         world.restaurantStocks = stocks
         return .success(())
     }

@@ -122,6 +122,7 @@ extension GameEngine {
     /// D-341: only actual farm work counts. New construction opens tomorrow,
     /// so this runs before today's completed projects are added.
     func finishFarmCareDay() {
+        guard !WorldCalendar.ordinaryBusinessesClosedForFeast(day: world.day) else { return }
         for i in world.buildings.indices.reversed() {
             let farm = world.buildings[i]
             guard farm.type == .farmPlants || farm.type == .farmAnimals else { continue }

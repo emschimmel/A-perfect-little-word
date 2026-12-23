@@ -21,6 +21,7 @@ import Testing
     @Test func starterAnchorsAndBuildingsAreDistinct() {
         let world = World(seed: 42)
         let sameSeed = World(seed: 42)
+        #expect(world.roadWideningVersion == 2)
         #expect(world.main.position == StarterLayout.main)
         #expect(world.houses.map(\.position) == sameSeed.houses.map(\.position))
         #expect(world.buildings.map(\.position) == sameSeed.buildings.map(\.position))
@@ -143,6 +144,46 @@ import Testing
         let restored = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(world))
         #expect(restored.newBuildingPosition() == second)
         #expect(restored.roads == world.roads && restored.squareCells == world.squareCells)
+    }
+
+    @Test func immigrantSideRoadCanCrossReservedCastleBufferToSafeSite() throws {
+        let world = World(seed: 42)
+        let origin = GridPoint(x: 100, y: 100)
+        let roads: Set<GridPoint> = [origin]
+        let castleBuffer = StarterLayout.castleBuffer(around: origin)
+        let site = try #require(world.immigrantSite(seed: 42, roads: roads,
+            occupied: castleBuffer, roadBlocked: []))
+        let added = site.roads.subtracting(roads)
+
+        #expect(!added.isEmpty)
+        #expect(!castleBuffer.contains(site.position))
+        #expect(!StarterLayout.waterCells.contains(site.position))
+        #expect(added.isDisjoint(with: StarterLayout.waterCells))
+        #expect(added.isDisjoint(with: roads))
+        #expect(!RoadWideningLayout.addsPavedBlock(roads: roads, added: added))
+        #expect(added.contains { adjacent(site.position, $0) })
+    }
+
+    @Test func legacyBusServiceBuildsAConnectingRouteAroundTheSquare() throws {
+        var legacy = World(seed: 42)
+        legacy.roads = StarterLayout.sorted(StarterLayout.roadCells)
+        legacy.squareCells = StarterLayout.sorted(StarterLayout.squareCells)
+        legacy.squareFootpaths = nil
+        legacy.busService = nil
+        let originalRoads = Set(legacy.roads)
+
+        let engine = GameEngine(world: legacy)
+
+        let service = try #require(engine.world.busService)
+        #expect(engine.world.failure == nil)
+        #expect(service.stops.count == engine.world.houses.count +
+            engine.world.buildings.filter { $0.type == .school }.count)
+        let route = try BusRoute.plan(station: service.station,
+            stops: service.stops.map { .init(buildingID: $0.buildingID, road: $0.road) },
+            roads: Set(engine.world.roads).union([service.station]),
+            blocked: engine.busRouteBlockedCells)
+        #expect(route.flatMap(\.points).allSatisfy { !engine.world.squareCells.contains($0) })
+        #expect(Set(engine.world.roads).subtracting(originalRoads).isEmpty == false)
     }
 
     @Test func unavailableRoadFrontageDoesNotProduceOverlappingSite() {

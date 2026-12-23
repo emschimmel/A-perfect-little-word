@@ -1,63 +1,65 @@
 import Foundation
 
 extension GameEngine {
-    func startJourneys() {
-        let pending = (world.marketDays ?? []).map { day -> World.MarketDay in
-            var old = day
-            old.offers = day.offers.filter { offer in
-                world.people.contains {
-                    $0.id == offer.sellerID &&
-                        (returningMarketSeller($0) ||
-                         ($0.job?.kind == .market && $0.job?.finished == true &&
-                          ($0.visitorReturningHome == true ||
-                           $0.residentBusTrip?.purpose == .home)) || $0.job?.divineMarket != nil)
-                }
-            }
-            return old
-        }.filter { !$0.offers.isEmpty }
-        let returning = world.people.indices.filter {
-            world.people[$0].job?.kind == .market && world.people[$0].job?.finished == true
-        }
-            .map { ($0, world.people[$0].job) }
-        for (i, _) in returning { world.people[i].job = nil }
-        prepareMarketDay()
-        for (i, job) in returning { world.people[i].job = job }
-        for old in pending {
-            if let d = world.marketDays?.firstIndex(where: { $0.buildingID == old.buildingID }) {
-                world.marketDays?[d].offers.append(contentsOf: old.offers)
-                if old.offers.contains(where: { offer in
-                    world.people.contains { $0.id == offer.sellerID && $0.job?.divineMarket != nil }
-                }), var day = world.marketDays?[d],
-                   let market = world.buildings.first(where: { $0.id == day.buildingID }) {
-                    recalculateMarketClosing(&day, market: market)
-                    world.marketDays?[d] = day
-                }
-            } else {
-                var day = old
-                if day.offers.contains(where: { offer in
-                    world.people.contains { $0.id == offer.sellerID && $0.job?.divineMarket != nil }
-                }) {
-                    day.queenShoppingDone = false
-                    day.opened = false
-                    day.dynamicStalls = true
-                    if let market = world.buildings.first(where: { $0.id == day.buildingID }) {
-                        recalculateMarketClosing(&day, market: market)
-                        if let outward = route(world.main.position, market.position),
-                           let back = route(market.position, world.main.position),
-                           queenCanReachFirstMarket(close: day.closeMinute,
-                               outwardMinutes: Int(ceil(outward.minutes)),
-                               returnMinutes: Int(ceil(back.minutes))) {
-                            day.queenArrival = day.closeMinute - Balance.queenArrivalBeforeClose
-                            day.queenReturn = day.closeMinute - Balance.queenShoppingBeforeClose +
-                                Int(ceil(back.minutes)) + Balance.bridgeTransitionMinutes
-                        }
+    func startJourneys(onlyResidentIDs: Set<ID>? = nil, prepareMarkets: Bool = true) {
+        if prepareMarkets {
+            let pending = (world.marketDays ?? []).map { day -> World.MarketDay in
+                var old = day
+                old.offers = day.offers.filter { offer in
+                    world.people.contains {
+                        $0.id == offer.sellerID &&
+                            (returningMarketSeller($0) ||
+                             ($0.job?.kind == .market && $0.job?.finished == true &&
+                              ($0.visitorReturningHome == true ||
+                               $0.residentBusTrip?.purpose == .home)) || $0.job?.divineMarket != nil)
                     }
                 }
-                world.marketDays = (world.marketDays ?? []) + [day]
+                return old
+            }.filter { !$0.offers.isEmpty }
+            let returning = world.people.indices.filter {
+                world.people[$0].job?.kind == .market && world.people[$0].job?.finished == true
             }
+                .map { ($0, world.people[$0].job) }
+            for (i, _) in returning { world.people[i].job = nil }
+            prepareMarketDay()
+            for (i, job) in returning { world.people[i].job = job }
+            for old in pending {
+                if let d = world.marketDays?.firstIndex(where: { $0.buildingID == old.buildingID }) {
+                    world.marketDays?[d].offers.append(contentsOf: old.offers)
+                    if old.offers.contains(where: { offer in
+                        world.people.contains { $0.id == offer.sellerID && $0.job?.divineMarket != nil }
+                    }), var day = world.marketDays?[d],
+                       let market = world.buildings.first(where: { $0.id == day.buildingID }) {
+                        recalculateMarketClosing(&day, market: market)
+                        world.marketDays?[d] = day
+                    }
+                } else {
+                    var day = old
+                    if day.offers.contains(where: { offer in
+                        world.people.contains { $0.id == offer.sellerID && $0.job?.divineMarket != nil }
+                    }) {
+                        day.queenShoppingDone = false
+                        day.opened = false
+                        day.dynamicStalls = true
+                        if let market = world.buildings.first(where: { $0.id == day.buildingID }) {
+                            recalculateMarketClosing(&day, market: market)
+                            if let outward = route(world.main.position, market.position),
+                               let back = route(market.position, world.main.position),
+                               queenCanReachFirstMarket(close: day.closeMinute,
+                                   outwardMinutes: Int(ceil(outward.minutes)),
+                                   returnMinutes: Int(ceil(back.minutes))) {
+                                day.queenArrival = day.closeMinute - Balance.queenArrivalBeforeClose
+                                day.queenReturn = day.closeMinute - Balance.queenShoppingBeforeClose +
+                                    Int(ceil(back.minutes)) + Balance.bridgeTransitionMinutes
+                            }
+                        }
+                    }
+                    world.marketDays = (world.marketDays ?? []) + [day]
+                }
+            }
+            world.marketDays?.sort { $0.buildingID < $1.buildingID }
+            planQueenMarketDay()
         }
-        world.marketDays?.sort { $0.buildingID < $1.buildingID }
-        planQueenMarketDay()
         for i in world.people.indices where world.people[i].job != nil && !world.people[i].isDead &&
             world.people[i].residentBusTrip == nil &&
             !(world.people[i].job?.kind == .market && world.people[i].job?.finished == true) &&
@@ -66,6 +68,7 @@ extension GameEngine {
             world.people[i].job?.divineMarket == nil &&
             world.people[i].job?.divineSchool == nil &&
             !(world.people[i].job?.divineConstruction != nil && world.people[i].job?.finished != true) {
+            if let onlyResidentIDs, !onlyResidentIDs.contains(world.people[i].id) { continue }
             guard let home = world.houses.first(where: { $0.id == world.people[i].homeID }) else { continue }
             world.people[i].position = home.position
             // D-724: restaurant opens 16:00; workers leave later.

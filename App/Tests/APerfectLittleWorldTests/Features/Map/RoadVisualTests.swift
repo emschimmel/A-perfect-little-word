@@ -77,12 +77,9 @@ struct RoadVisualTests {
                     var neighbor = cell
                     neighbor.x += dx
                     neighbor.y += dz
-                    // Sidewalks now run from the cell centre to the verge:
-                    // sample their middle, away from the joined cell corner.
                     let along = CGFloat(PedestrianRouteProjection.sidewalkOffset)
-                    let across: CGFloat = 0.45
-                    let probeX = dx == 0 ? x + across : x + CGFloat(dx) * along
-                    let probeZ = dz == 0 ? z + across : z + CGFloat(dz) * along
+                    let probeX = x + CGFloat(dx) * along
+                    let probeZ = z + CGFloat(dz) * along
                     let atEdge = sidewalks.filter { $0.contains(probeX, probeZ) }
                     #expect(atEdge.count == (cells.contains(neighbor) ? 0 : 1))
                 }
@@ -106,11 +103,11 @@ struct RoadVisualTests {
         // two differently coloured tiles cannot be coplanar.
         #expect(square.position.y + box.height / 2 - road.position.y > 0.004)
         let sidewalks = rectangles(root, named: "sidewalk")
-        // No sidewalk joins a road cell to the square. Sample the old edge
-        // position away from the perpendicular strips' joined edges.
-        let edge = CGFloat(PedestrianRouteProjection.sidewalkOffset)
+        let squareMinX: CGFloat = 100.5, squareMaxX: CGFloat = 101.5
+        let squareMinZ: CGFloat = 99.5, squareMaxZ: CGFloat = 100.5
         #expect(!sidewalks.contains {
-            $0.contains(100 + edge, 100.45) || $0.contains(102 - edge, 100.45)
+            $0.maxX > squareMinX && $0.minX < squareMaxX &&
+                $0.maxZ > squareMinZ && $0.minZ < squareMaxZ
         })
 
         // Test the actual collision collector with just the road presentation.

@@ -71,3 +71,5 @@ if ! mv "$STAGED_APP" "$APP"; then
   exit 1
 fi
 echo "Built $APP"
+current_date_time=$(date)
+echo "Current date and time: $current_date_time"

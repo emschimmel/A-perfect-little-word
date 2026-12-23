@@ -3,6 +3,24 @@ import Testing
 @testable import GameCore
 
 @Suite struct RestaurantTransportTests {
+    private func carrierEngine() throws -> (GameEngine, ID, ID, ID, GridPoint) {
+        var world = World(seed: 66)
+        let restaurantID = world.nextID
+        let restaurantPosition = GridPoint(x: 4, y: 4)
+        world.buildings.append(.init(id: restaurantID, name: "R", type: .restaurant,
+                                     position: restaurantPosition))
+        world.nextID += 1
+        let workerID = world.people[0].id
+        let houseID = try #require(world.people[0].homeID)
+        world.people[0].skills = [SkillLevel(skill: .cooking, level: 10)]
+        world.people[0].job = .init(kind: .restaurant, buildingID: restaurantID, skill: 10)
+        let houseIndex = try #require(world.houses.firstIndex { $0.id == houseID })
+        world.houses[houseIndex].food = 250
+        world.houses[houseIndex].foodInventory =
+            FoodInventory(amounts: [.init(kind: .bread, quantity: 250)])
+        return (GameEngine(world: world), restaurantID, workerID, houseID, restaurantPosition)
+    }
+
     @Test func legacyUnknownLocationDecodesWithoutTeleporting() throws {
         var world = World(seed: 42)
         let restaurantID = world.nextID
@@ -111,6 +129,52 @@ import Testing
         #expect(zip(after, before).map(-) == [17, 17, 16])
         #expect(engine.world.houses[buyerIndex].budget == 50)
         #expect(engine.world.restaurantStocks?.first?.contributions.first?.food.total == 0)
+    }
+
+    @Test func savedCarrierFailureReturnsItsContributionToTheSourceHouse() throws {
+        let (engine, restaurantID, workerID, houseID, _) = try carrierEngine()
+        try engine.reserveRestaurantFood(
+            restaurantID: restaurantID, employeeIDs: [workerID], tablesToSupply: 1,
+            contributions: [.init(houseID: houseID, amount: 250, carrierID: workerID)]
+        ).get()
+        try engine.beginRestaurantFoodDelivery(restaurantID: restaurantID, carrierID: workerID).get()
+
+        let savedWorld = try JSONDecoder().decode(
+            World.self, from: JSONEncoder().encode(engine.world)
+        )
+        let restored = GameEngine(world: savedWorld)
+        try restored.recoverRestaurantFoodForCarrier(workerID).get()
+
+        let house = try #require(restored.world.houses.first { $0.id == houseID })
+        #expect(house.food == 250)
+        #expect(house.foodInventory?.total == 250)
+        #expect(restored.world.restaurantStocks?.isEmpty == true)
+    }
+
+    @Test func restaurantFoodReturnCompletesAfterMidnightAndReload() throws {
+        let (engine, restaurantID, workerID, houseID, restaurantPosition) = try carrierEngine()
+        try engine.reserveRestaurantFood(
+            restaurantID: restaurantID, employeeIDs: [workerID], tablesToSupply: 1,
+            contributions: [.init(houseID: houseID, amount: 250, carrierID: workerID)]
+        ).get()
+        try engine.beginRestaurantFoodDelivery(restaurantID: restaurantID, carrierID: workerID).get()
+        engine.world.people[0].position = restaurantPosition
+        try engine.completeRestaurantFoodDelivery(restaurantID: restaurantID, carrierID: workerID).get()
+        try engine.beginRestaurantFoodReturn(restaurantID: restaurantID, carrierID: workerID).get()
+        engine.world.day += 1
+        engine.world.minute = 3
+        engine.world.people[0].position = nil
+
+        let savedWorld = try JSONDecoder().decode(
+            World.self, from: JSONEncoder().encode(engine.world)
+        )
+        let restored = GameEngine(world: savedWorld)
+        try restored.completeRestaurantFoodReturn(restaurantID: restaurantID, carrierID: workerID).get()
+
+        let house = try #require(restored.world.houses.first { $0.id == houseID })
+        #expect(house.food == 250)
+        #expect(house.foodInventory?.total == 250)
+        #expect(restored.world.restaurantStocks?.isEmpty == true)
     }
 }
 

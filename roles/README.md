@@ -96,7 +96,7 @@ the app supports macOS 14 or newer (D-27).
 | 79–85 | Child workers | Designer | Simulation |
 | 87–93 | The queen | Designer | Simulation |
 | 95–116 | Starting buildings, levels, upgrades, collapse | Designer | Simulation |
-| 118–120 | Time (5 minutes per day) | Simulation | Front-end |
+| 118–120 | Time (15 minutes per day at 1×, D-774) | Simulation | Front-end |
 | 122–150 | Tables and information to show | Front-end | Designer |
 | 152–154 | SQLite persistence, autonomous v1 | Persistence | Simulation |
 

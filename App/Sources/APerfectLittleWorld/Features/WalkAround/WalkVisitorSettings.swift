@@ -7,6 +7,7 @@ import Persistence
 /// pickers) or a custom `#RRGGBB`. Both are stored as text in the existing profile columns.
 protocol VisitorPresetColor: RawRepresentable, Hashable, CaseIterable where RawValue == String {
     static var presets: [(name: String, hex: String)] { get }
+    static func labelKey(_ name: String) -> String
     init(validRawValue: String)
 }
 
@@ -37,19 +38,6 @@ extension VisitorPresetColor {
         isCustom ? rawValue : AppLocalization.string(Self.labelKey(rawValue), language: language)
     }
 
-    fileprivate static func labelKey(_ name: String) -> String {
-        switch name {
-        case "blond": "Blond"
-        case "brown": "Bruin"
-        case "black": "Zwart"
-        case "red": "Rood"
-        case "grey": "Grijs"
-        case "blue": "Blauw"
-        case "green": "Groen"
-        case "purple": "Paars"
-        default: name
-        }
-    }
 }
 
 enum VisitorColorHex {
@@ -75,6 +63,16 @@ extension Preferences {
             [("blond", "#e0c070"), ("brown", "#6b4426"), ("black", "#222020"),
              ("red", "#b4502c"), ("grey", "#a8a8a8")]
         }
+        static func labelKey(_ name: String) -> String {
+            switch name {
+            case "blond": "visitor.hair.blond"
+            case "brown": "visitor.hair.brown"
+            case "black": "visitor.hair.black"
+            case "red": "visitor.hair.red"
+            case "grey": "visitor.hair.grey"
+            default: name
+            }
+        }
         static let blond = VisitorHair(validRawValue: "blond")
         static let brown = VisitorHair(validRawValue: "brown")
         static let black = VisitorHair(validRawValue: "black")
@@ -88,6 +86,16 @@ extension Preferences {
         static var presets: [(name: String, hex: String)] {
             [("blue", "#66819e"), ("green", "#668678"), ("red", "#b84f56"),
              ("purple", "#9772bf"), ("brown", "#9d7657")]
+        }
+        static func labelKey(_ name: String) -> String {
+            switch name {
+            case "blue": "visitor.clothes.blue"
+            case "green": "visitor.clothes.green"
+            case "red": "visitor.clothes.red"
+            case "purple": "visitor.clothes.purple"
+            case "brown": "visitor.clothes.brown"
+            default: name
+            }
         }
         static let blue = VisitorClothes(validRawValue: "blue")
         static let green = VisitorClothes(validRawValue: "green")
@@ -126,8 +134,8 @@ extension Preferences.VisitorSex {
 
     func label(_ language: Preferences.Language) -> String {
         switch self {
-        case .female: AppLocalization.string("Vrouw", language: language)
-        case .male: AppLocalization.string("Man", language: language)
+        case .female: AppLocalization.string("visitor.sex.female", language: language)
+        case .male: AppLocalization.string("visitor.sex.male", language: language)
         }
     }
 }
@@ -135,9 +143,9 @@ extension Preferences.VisitorSex {
 extension Preferences.VisitorSkin {
     func label(_ language: Preferences.Language) -> String {
         switch self {
-        case .light: AppLocalization.string("Licht", language: language)
-        case .medium: AppLocalization.string("Midden", language: language)
-        case .dark: AppLocalization.string("Donker", language: language)
+        case .light: AppLocalization.string("visitor.skin.light", language: language)
+        case .medium: AppLocalization.string("visitor.skin.medium", language: language)
+        case .dark: AppLocalization.string("visitor.skin.dark", language: language)
         }
     }
 }
@@ -154,14 +162,14 @@ struct WalkVisitorSettings: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(text("Wandelbezoeker")).font(.headline)
+            Text(text("visitor.settings.title")).font(.headline)
             HStack(alignment: .top, spacing: 24) {
                 controls.frame(maxWidth: .infinity, alignment: .leading)
                 preview
             }
             if !visitorSkills.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(text("Vaardigheden")).font(.subheadline.weight(.semibold))
+                    Text(text("visitor.skills.title")).font(.subheadline.weight(.semibold))
                     LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading),
                                         GridItem(.flexible(), alignment: .leading)],
                               alignment: .leading, spacing: 8) {
@@ -181,7 +189,7 @@ struct WalkVisitorSettings: View {
         VStack(alignment: .leading, spacing: 10) {
             Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 8) {
                 GridRow {
-                    Text(text("Naam"))
+                    Text(text("visitor.profile.name"))
                     EditableTableName(name: preferences.visitorName, enabled: true, singleLine: true,
                                       saveOnOutsideClick: true) { draft in
                         preferences.setVisitorName(draft)
@@ -190,47 +198,47 @@ struct WalkVisitorSettings: View {
                     .font(.title3.bold())
                 }
                 GridRow {
-                    Text(text("Geslacht"))
-                    Picker(text("Geslacht"), selection: $preferences.visitorSex) {
+                    Text(text("visitor.profile.sex"))
+                    Picker(text("visitor.profile.sex"), selection: $preferences.visitorSex) {
                         ForEach(Preferences.VisitorSex.allCases, id: \.self) { choice in
                             Text(choice.label(preferences.language)).tag(choice)
                         }
                     }.labelsHidden().frame(width: 160, alignment: .leading)
                 }
                 GridRow {
-                    Text(text("Huidskleur"))
-                    Picker(text("Huidskleur"), selection: $preferences.visitorSkin) {
+                    Text(text("visitor.settings.skin"))
+                    Picker(text("visitor.settings.skin"), selection: $preferences.visitorSkin) {
                         ForEach(Preferences.VisitorSkin.allCases, id: \.self) { choice in
                             Text(choice.label(preferences.language)).tag(choice)
                         }
                     }.labelsHidden().frame(width: 160, alignment: .leading)
                 }
                 GridRow {
-                    Text(text("Haarkleur"))
-                    ColorPicker(text("Haarkleur"), selection: colorBinding(
+                    Text(text("visitor.settings.hair"))
+                    ColorPicker(text("visitor.settings.hair"), selection: colorBinding(
                         get: { preferences.visitorHair.hex },
                         set: { preferences.visitorHair = Preferences.VisitorHair(hex: $0) }),
                                 supportsOpacity: false)
-                        .labelsHidden().help(text("Haarkleur"))
+                        .labelsHidden().help(text("visitor.settings.hair"))
                 }
                 GridRow {
-                    Text(text("Kledingkleur"))
-                    ColorPicker(text("Kledingkleur"), selection: colorBinding(
+                    Text(text("visitor.settings.clothes"))
+                    ColorPicker(text("visitor.settings.clothes"), selection: colorBinding(
                         get: { preferences.visitorClothes.hex },
                         set: { preferences.visitorClothes = Preferences.VisitorClothes(hex: $0) }),
                                 supportsOpacity: false)
-                        .labelsHidden().help(text("Kledingkleur"))
+                        .labelsHidden().help(text("visitor.settings.clothes"))
                 }
                 GridRow {
-                    Text(text("Perspectief"))
+                    Text(text("visitor.settings.view"))
                     if WalkFeatureAvailability.thirdPerson {
-                        Picker(text("Perspectief"), selection: $preferences.walkPerspective) {
-                            Text(text("Eerste persoon")).tag(WalkPerspective.firstPerson)
-                            Text(text("Derde persoon (figuur zichtbaar)")).tag(WalkPerspective.thirdPerson)
+                        Picker(text("visitor.settings.view"), selection: $preferences.walkPerspective) {
+                            Text(text("visitor.perspective.first")).tag(WalkPerspective.firstPerson)
+                            Text(text("visitor.perspective.third")).tag(WalkPerspective.thirdPerson)
                         }
                         .labelsHidden().frame(width: 260, alignment: .leading)
                     } else {
-                        Text(text("Eerste persoon"))
+                        Text(text("visitor.perspective.first"))
                     }
                 }
             }
@@ -256,11 +264,11 @@ struct WalkVisitorSettings: View {
         )
         return VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 5) {
-                Text(text(skill.skill.rawValue))
+                Text(text(AppLocalization.PresentationKeys.skill(skill.skill)))
                     .lineLimit(1)
                     .truncationMode(.tail)
                 Spacer(minLength: 2)
-                Text("\(text("Level")) \(skill.level)")
+                Text("\(text("visitor.skill.level")) \(skill.level)")
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
             }
@@ -280,7 +288,7 @@ struct WalkVisitorSettings: View {
     private var preview: some View {
         let appearance = preferences.walkInteractionAppearance
         return VStack(spacing: 8) {
-            Text(text("Voorbeeld van je bezoeker")).font(.subheadline.weight(.semibold))
+            Text(text("visitor.settings.preview")).font(.subheadline.weight(.semibold))
             FacePortrait(skin: Color(nsColor: appearance.skin),
                          hair: Color(nsColor: Palette.color(preferences.visitorHair.hex)),
                          clothes: Color(nsColor: appearance.clothes),
@@ -291,6 +299,6 @@ struct WalkVisitorSettings: View {
         .padding(12)
         .background(Color(nsColor: Palette.color("#f1f0eb")).opacity(0.65), in: RoundedRectangle(cornerRadius: 10))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(text("Voorbeeldweergave van je bezoeker")): \(preferences.visitorName), \(preferences.visitorSex.label(preferences.language))")
+        .accessibilityLabel("\(text("visitor.preview.access")): \(preferences.visitorName), \(preferences.visitorSex.label(preferences.language))")
     }
 }

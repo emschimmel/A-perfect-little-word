@@ -56,7 +56,7 @@ struct WalkScavengerHuntPanel: View {
                         .background(.red, in: Circle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(preferences.text("Sluiten"))
+                .accessibilityLabel(preferences.text("action.closeHunt"))
             }
 
             if let hunt, !hunt.quests.isEmpty {
@@ -148,14 +148,14 @@ struct WalkScavengerHuntPanel: View {
                 var details = [taskName]
                 if let workplaceID = ID(parts[2]) {
                     if let building = buildings.first(where: { $0.id == workplaceID }) {
-                        let label = building.name.flatMap { $0.isEmpty ? nil : $0 } ?? preferences.text(building.type.rawValue)
+                        let label = building.name.flatMap { $0.isEmpty ? nil : $0 } ?? preferences.text(AppLocalization.PresentationKeys.buildingType(building.type))
                         details.append("\(label) (\(building.position.x), \(building.position.y))")
                     } else {
                         details.append("#\(workplaceID)")
                     }
                 }
                 if let skill = Skill(rawValue: String(parts[3])) {
-                    details.append(preferences.text(skill.rawValue))
+                    details.append(preferences.text(AppLocalization.PresentationKeys.skill(skill)))
                 }
                 return "\(instruction): \(details.joined(separator: " · "))"
             }

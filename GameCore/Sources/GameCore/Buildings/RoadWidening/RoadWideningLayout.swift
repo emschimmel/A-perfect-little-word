@@ -1,7 +1,7 @@
 import Foundation
 
 /// Deterministic two-cell road footprint. Saved roads remain part of the
-/// footprint; each of their horizontal/vertical segments gets a parallel lane.
+/// footprint; each segment gets one parallel lane.
 enum RoadWideningLayout {
     static func addsPavedBlock(roads: Set<GridPoint>, added: Set<GridPoint>) -> Bool {
         let all = roads.union(added)
@@ -43,25 +43,19 @@ enum RoadWideningLayout {
             for (dx, dy) in [(1, 0), (0, 1)] {
                 guard let q = offset(p, dx, dy), roads.contains(q) else { continue }
                 let sides = dx == 1 ? [(0, -1), (0, 1)] : [(1, 0), (-1, 0)]
-                func lane(_ side: (Int, Int), _ distance: Int) -> [GridPoint]? {
+                var placed = false
+                for side in sides {
                     let (sx, sy) = side
-                    guard let a = offset(p, sx * distance, sy * distance),
-                          let b = offset(q, sx * distance, sy * distance),
-                          !protected.contains(a), !protected.contains(b) else { return nil }
-                    return [a, b]
+                    guard let a = offset(p, sx, sy),
+                          let b = offset(q, sx, sy) else { continue }
+                    let lane: Set<GridPoint> = [a, b]
+                    guard lane.isDisjoint(with: protected),
+                          !addsPavedBlock(roads: result, added: lane) else { continue }
+                    result.formUnion(lane)
+                    placed = true
+                    break
                 }
-                if let left = lane(sides[0], 1), let right = lane(sides[1], 1) {
-                    result.formUnion(left)
-                    result.formUnion(right)
-                } else if let inner = lane(sides[0], 1), let outer = lane(sides[0], 2) {
-                    result.formUnion(inner)
-                    result.formUnion(outer)
-                } else if let inner = lane(sides[1], 1), let outer = lane(sides[1], 2) {
-                    result.formUnion(inner)
-                    result.formUnion(outer)
-                } else {
-                    return nil
-                }
+                guard placed else { return nil }
             }
         }
         return result

@@ -10,10 +10,10 @@ struct DrawbridgeGeometryTests {
     @Test
     func anglesAndLengthMatchTheHillToBankSpan() {
         #expect(abs(G.raisedAngle + .pi / 2) < 1e-9)
-        #expect(G.loweredAngle > 0.55 && G.loweredAngle < 0.6)
+        #expect(G.loweredAngle > 0.22 && G.loweredAngle < 0.24)
         #expect(abs(G.length * cos(G.loweredAngle) - G.run) < 1e-9)
         #expect(abs(G.length * sin(G.loweredAngle) - G.drop) < 1e-9)
-        #expect(G.bankOffset >= 0.85)
+        #expect(G.bankOffset > 1.45)
         #expect(G.angle(for: .closed) == G.raisedAngle)
         #expect(G.angle(for: .closing) == G.raisedAngle)
         #expect(G.angle(for: .opening) == G.loweredAngle)
@@ -27,7 +27,7 @@ struct DrawbridgeGeometryTests {
         // Continuous at the hinge and along the deck.
         var previous = G.walkLift(dx: 0, d: 0.13, open: true)
         var d: CGFloat = 0.13
-        while d <= 1.1 {
+        while d <= G.passageEnd {
             let lift = G.walkLift(dx: 0, d: d, open: true)
             #expect(abs(lift - previous) < 0.03, "jump at d \(d)")
             #expect(lift <= previous + 1e-9)
@@ -37,7 +37,7 @@ struct DrawbridgeGeometryTests {
         let mid = G.walkLift(dx: 0, d: (G.hingeOffset + G.bankOffset) / 2, open: true)
         #expect(abs(mid - (G.hilltopSurface + G.landingSurface) / 2) < 1e-6)
         #expect(abs(G.walkLift(dx: 0, d: G.bankOffset - 1e-6, open: true) - G.landingSurface) < 1e-4)
-        #expect(G.walkLift(dx: 0, d: 1.0, open: true) == 0)
+        #expect(G.walkLift(dx: 0, d: G.passageEnd + 0.01, open: true) == 0)
         // Not open: the deck is not a floor.
         #expect(G.walkLift(dx: 0, d: 0.7, open: false) == 0)
         // Off the strip: flat ground.
@@ -68,7 +68,7 @@ struct DrawbridgeGeometryTests {
                 return near.y + (far.y - near.y) * (z - near.z) / (far.z - near.z)
             }
             let farBottom = deck.convertPosition(SCNVector3(0, -t, half), to: root)
-            #expect(max(far.z, farBottom.z) - castleZ >= 0.85)
+            #expect(max(far.z, farBottom.z) - castleZ >= G.bankOffset)
             #expect(abs(topY(atD: G.bankOffset) - G.landingSurface) < 0.01)
             let path = try #require(root.childNode(withName: "castleHillPath", recursively: false))
             let pathBox = try #require(path.geometry as? SCNBox)
@@ -80,6 +80,28 @@ struct DrawbridgeGeometryTests {
             #expect(root.childNode(withName: "castleHillPathSlope", recursively: true) == nil)
             let lever = try #require(root.childNode(withName: "bridgeLever:castle", recursively: false))
             #expect(hypot(lever.position.x - castleX, lever.position.z - castleZ) + 0.065 <= 0.55)
+            #expect(lever.childNode(withName: "bridgeLeverHitTarget", recursively: false) != nil)
+        }
+
+    }
+
+    @Test
+    func moatIsVisibleOutsideTheUnchangedHillAndContainsCrocodiles() throws {
+        let (root, _, _, castleX, castleZ) = try scene(.closed)
+        let water = try #require(root.childNode(withName: "castleMoatWater", recursively: false))
+        let waterCylinder = try #require(water.geometry as? SCNCylinder)
+        let ground = try #require(root.childNode(withName: "ground", recursively: false))
+        let groundBox = try #require(ground.geometry as? SCNBox)
+        #expect(water.position.y + waterCylinder.height / 2 < ground.position.y + groundBox.height / 2)
+        let hill = try #require(root.childNode(withName: "castleHill", recursively: false))
+        let hillCone = try #require(hill.geometry as? SCNCone)
+        #expect(waterCylinder.radius > hillCone.bottomRadius)
+        #expect(hillCone.bottomRadius == 0.96)
+        let crocodiles = root.childNodes.filter { $0.name == "decorativeMoatCrocodile" }
+        #expect(crocodiles.count == 2)
+        for crocodile in crocodiles {
+            let radius = hypot(crocodile.position.x - castleX, crocodile.position.z - castleZ)
+            #expect(radius > hillCone.bottomRadius && radius < waterCylinder.radius)
         }
     }
 
@@ -101,7 +123,7 @@ struct DrawbridgeGeometryTests {
         let open = WalkCollision(root: root, bridgeOpen: true)
         let closed = WalkCollision(root: root, bridgeOpen: false)
         var d: CGFloat = 0.15
-        while d < 1.05 {
+        while d < G.passageEnd - 0.02 {
             #expect(open.allows(x: castleX, z: castleZ + d + 0.02, fromX: castleX, fromZ: castleZ + d))
             d += 0.02
         }

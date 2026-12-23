@@ -153,7 +153,8 @@ final class WalkModeState: ObservableObject {
 
     func jump() {
         guard WalkFeatureAvailability.jump, isActive,
-              !isRidingCarriage, castlePlace == nil, marketID == nil, buildingID == nil else { return }
+              !isRidingCarriage, meadowHorseMenu == nil,
+              castlePlace == nil, marketID == nil, buildingID == nil else { return }
         jumpVersion += 1
     }
     @Published private(set) var castleRoom: CastleRoom?
@@ -164,10 +165,11 @@ final class WalkModeState: ObservableObject {
     @Published var meadowHorseMenu: MeadowHorseMenu? = nil
     @Published var meadowHorseAction: (id: ID, action: MeadowHorseAction)? = nil
     @Published var mountedHorse: MountedHorseState? = nil
+    var meadowRideFromInterior = false
     var command: Direction = .forward
 
     func move(_ direction: Direction) {
-        guard isActive, !isRidingCarriage else { return }
+        guard isActive, !isRidingCarriage, meadowHorseMenu == nil else { return }
         notice = nil
         command = direction
         commandVersion += 1
@@ -383,7 +385,8 @@ struct WalkCollision {
     private var castleObstacles: [Rect] = []
     private var castleDoorPassage: Rect?
     private let bridgeOpen: Bool
-    private let radius: CGFloat = 0.09
+    private let bridgeEscapeAllowed: Bool
+    private let radius: CGFloat
     private var movementMap: OutdoorWalkMap?
     private var bridgeEscapeMap: OutdoorWalkMap?
     private var placementOnlyObstacles: [Rect] = []
@@ -392,8 +395,11 @@ struct WalkCollision {
     // Operational limit, not a game placement radius or quest rule.
     private static let maximumProjectionCells = 100_000
 
-    init(root: SCNNode, bridgeOpen: Bool = false) {
+    init(root: SCNNode, bridgeOpen: Bool = false, visitorRadius: CGFloat = 0.09,
+         ignoredMeadowHorseID: ID? = nil, bridgeEscapeAllowed: Bool = false) {
         self.bridgeOpen = bridgeOpen
+        self.bridgeEscapeAllowed = bridgeEscapeAllowed
+        self.radius = visitorRadius
         var collectedObstacles: [Rect] = []
         var collectedOverhead: [Rect] = []
         var collectedWater: [WaterBounds] = []
@@ -465,6 +471,12 @@ struct WalkCollision {
         }
 
         func visit(_ node: SCNNode, castleModel: Bool = false) {
+            if let ignoredMeadowHorseID,
+               ["walkMeadowHorse:\(ignoredMeadowHorseID)",
+                "walkMeadowHorseWaiting:\(ignoredMeadowHorseID)",
+                "walkMeadowHorseReturning:\(ignoredMeadowHorseID)"].contains(node.name ?? "") {
+                return
+            }
             // Text, movable figures and effects are not static barriers.
             if node.geometry is SCNText { return }
             if node.hasActions || !node.animationKeys.isEmpty {
@@ -505,8 +517,12 @@ struct WalkCollision {
                 let centerX = node.position.x
                 let centerZ = node.position.z
                 collectedCastleDoorPassage = Rect(minX: centerX - 0.09, maxX: centerX + 0.09,
-                                                  minZ: centerZ + 0.08, maxZ: centerZ + 0.40)
+                                                  minZ: centerZ + 0.08,
+                                                  maxZ: centerZ + DrawbridgeGeometry.passageEnd)
                 visit(node, castleModel: true)
+            } else if name.hasPrefix("bridgeLever:") {
+                // Controls are interactive but must not occupy the bridge passage.
+                continue
             } else if name.hasPrefix("select:") || name.hasPrefix("gatherableID:") ||
                         name.hasPrefix("houseGarden:") || name == "schoolPlayground" ||
                         name == "streetLamp" || name == "villageGarden" ||
@@ -514,7 +530,7 @@ struct WalkCollision {
                         name.hasPrefix("walkMeadowHorse:") || name.hasPrefix("walkMeadowStable:") ||
                         name.hasPrefix("telephoneBooth:") ||
                         name == "busStation" || name.hasPrefix("busStop:") ||
-                        name.hasPrefix("bridgeLever:") || name.hasPrefix("cosmeticSnow") ||
+                        name.hasPrefix("cosmeticSnow") ||
                         name == "cosmeticSleddingHill" || name == "cosmeticSled" {
                 visit(node)
                 if name == "cosmeticSled" {
@@ -573,14 +589,54 @@ struct WalkCollision {
 
     func allows(x: CGFloat, z: CGFloat, fromX: CGFloat? = nil, fromZ: CGFloat? = nil) -> Bool {
         let startX = fromX ?? x, startZ = fromZ ?? z
-        // Retain the existing escape for someone already on a closing deck.
+        // Only a visitor present on the deck when it closed gets this escape map.
         // Spawn and placement checks never use this exceptional map.
-        let escaping = fromX != nil && fromZ != nil && !bridgeOpen &&
-            bridgePassage?.contains(x: startX, z: startZ, margin: 0) == true &&
-            bridgeHingeZ.map { startZ >= $0 - 0.001 } == true
+        let escaping = bridgeEscapeAllowed && !bridgeOpen &&
+            bridgePassage?.contains(x: startX, z: startZ, margin: 0) == true
         let map = escaping ? bridgeEscapeMap : movementMap
         return map?.allowsSegment(fromX: Double(startX), fromY: Double(startZ),
                                   toX: Double(x), toY: Double(z)) == true
+    }
+
+    func route(from start: SCNVector3, to destination: SCNVector3) -> [SCNVector3]? {
+        guard let movementMap,
+              [start.x, start.z, destination.x, destination.z].allSatisfy(\.isFinite) else { return nil }
+
+        func nearbyCells(_ point: SCNVector3) -> [GridPoint] {
+            guard let centerX = Int(exactly: Double(point.x.rounded())),
+                  let centerY = Int(exactly: Double(point.z.rounded())),
+                  centerX >= Int.min + 4, centerX <= Int.max - 4,
+                  centerY >= Int.min + 4, centerY <= Int.max - 4 else { return [] }
+            var candidates: [GridPoint] = []
+            for y in (centerY - 4)...(centerY + 4) {
+                for x in (centerX - 4)...(centerX + 4) {
+                    let cell = GridPoint(x: x, y: y)
+                    guard movementMap.allowsSegment(fromX: Double(point.x), fromY: Double(point.z),
+                                                    toX: Double(x), toY: Double(y)) else { continue }
+                    candidates.append(cell)
+                }
+            }
+            return candidates.sorted {
+                let a = hypot(Double($0.x) - Double(point.x), Double($0.y) - Double(point.z))
+                let b = hypot(Double($1.x) - Double(point.x), Double($1.y) - Double(point.z))
+                if a != b { return a < b }
+                return $0.y == $1.y ? $0.x < $1.x : $0.y < $1.y
+            }.prefix(8).map { $0 }
+        }
+
+        for startCell in nearbyCells(start) {
+            for endCell in nearbyCells(destination) {
+                guard let cells = movementMap.route(from: startCell, to: endCell,
+                                                    maximumVisitedCells: Self.maximumProjectionCells) else { continue }
+                var points = [start]
+                points.append(contentsOf: cells.dropFirst().map {
+                    SCNVector3(CGFloat($0.x), 0, CGFloat($0.y))
+                })
+                points.append(destination)
+                return points
+            }
+        }
+        return nil
     }
 
     /// Returns only a validated map; callers cannot accidentally install the
@@ -799,7 +855,13 @@ enum WalkBridgePassage {
     static func canEnterCastle(visitor: SCNVector3, castle: GridPoint) -> Bool {
         abs(visitor.x - CGFloat(castle.x)) <= 0.30 &&
             visitor.z >= CGFloat(castle.y) - 0.20 &&
-            visitor.z <= CGFloat(castle.y) + 0.42
+            visitor.z <= CGFloat(castle.y) + DrawbridgeGeometry.hingeOffset + 0.12
+    }
+
+    static func isOnDeck(visitor: SCNVector3, castle: GridPoint) -> Bool {
+        abs(visitor.x - CGFloat(castle.x)) <= DrawbridgeGeometry.crossingHalfWidth &&
+            visitor.z >= CGFloat(castle.y) + DrawbridgeGeometry.hingeOffset &&
+            visitor.z <= CGFloat(castle.y) + DrawbridgeGeometry.bankOffset
     }
 }
 
@@ -1128,6 +1190,7 @@ struct WalkControls: View {
     @Binding var zoom: Double
     let exit: () -> Void
     let leaveBuilding: () -> Void
+    var hotelInterior = false
 
     @State private var waveAngle = 0.0
 
@@ -1135,7 +1198,7 @@ struct WalkControls: View {
         AppLocalization.string(key, language: language)
     }
     private var indoors: Bool {
-        walk.castleRoom != nil || walk.marketID != nil || walk.buildingID != nil
+        walk.castleRoom != nil || walk.marketID != nil || walk.buildingID != nil || hotelInterior
     }
 
     private let controlContentWidth: CGFloat = 156

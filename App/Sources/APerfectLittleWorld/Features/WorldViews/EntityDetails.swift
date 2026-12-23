@@ -154,23 +154,23 @@ struct EntityEditor: View {
         let type = controller.snapshot.buildings.first { $0.id == id }?.type
         let names: [(String, String)]
         if id == controller.snapshot.castle.id {
-            names = [("Standaard", "Standard"), ("Poortvlaggen", "Gate flags"),
+            names = [("building.layout.standard", "Standard"), ("Poortvlaggen", "Gate flags"),
                      ("Zijtoren", "Side tower"), ("Daktoren", "Roof tower"),
-                     ("Hoektorens", "Corner towers"), ("Balkon", "Balcony")]
+                     ("Hoektorens", "Corner towers"), ("castle.layout.balcony", "Balcony")]
         } else if type == .farmPlants {
-            names = [("Standaard", "Standard"), ("Graansilo", "Grain silo"),
+            names = [("building.layout.standard", "Standard"), ("Graansilo", "Grain silo"),
                      ("Windmolen", "Windmill"), ("Hooiberg", "Haystack"),
                      ("Boerenerf", "Farmyard"), ("Oogstschuur", "Harvest barn")]
         } else if type == .farmAnimals {
-            names = [("Standaard", "Standard"), ("Voersilo", "Feed silo"),
+            names = [("building.layout.standard", "Standard"), ("Voersilo", "Feed silo"),
                      ("Voermolen", "Feed mill"), ("Hooiberg", "Haystack"),
                      ("Vee-erf", "Livestock yard"), ("Veestal", "Livestock barn")]
         } else if type == .market {
-            names = [("Standaard", "Standard"), ("Verspringend", "Staggered"),
+            names = [("building.layout.standard", "Standard"), ("Verspringend", "Staggered"),
                      ("Dwars", "Crosswise"), ("Markthoek", "Market corner"),
                      ("Marktplein", "Market square"), ("Marktdriehoek", "Market triangle")]
         } else {
-            names = [("Standaard", "Standard"), ("Entree", "Entrance"),
+            names = [("building.layout.standard", "Standard"), ("Entree", "Entrance"),
                      ("Bijgebouw", "Annex"), ("Verhoogd", "Raised"),
                      ("Uitbouw", "Extension"), ("Galerij", "Gallery")]
         }
@@ -179,7 +179,7 @@ struct EntityEditor: View {
     }
 
     private func skinName(_ index: Int) -> String {
-        let names = [("Standaard", "Standard"), ("Vakwerk", "Half-timbered"),
+        let names = [("house.style.standard", "Standard"), ("Vakwerk", "Half-timbered"),
                      ("Stenen cottage", "Stone cottage"), ("Boshuis", "Woodland house"),
                      ("Bloemenhuis", "Flower house"), ("Landhuis", "Country house")]
         let value = names[index]
@@ -275,7 +275,7 @@ struct EntityDetails: View {
             if let id, worker != nil || house != nil || building != nil, worker?.isDead != true {
                 EntityEditor(controller: controller, id: id, isWorker: worker != nil, currentName: title,
                              appearance: house?.appearance ?? building?.appearance,
-                             typeLabel: house != nil ? preferences.text("house") : building.map { preferences.text($0.type.rawValue) },
+                             typeLabel: house != nil ? preferences.text("building.type.house") : building.map { preferences.text(AppLocalization.PresentationKeys.buildingType($0.type)) },
                              close: close)
             } else {
                 HStack {
@@ -288,7 +288,9 @@ struct EntityDetails: View {
                     if let building, building.type == .farmPlants || building.type == .farmAnimals {
                         farmHeader(building)
                     }
-                    if let worker {
+                    if selection == "__hotel__", snapshot.hotel != nil {
+                        HotelOverview(snapshot: snapshot, style: style, language: preferences.language)
+                    } else if let worker {
                         workerDetails(worker)
                     } else if let house {
                         interior(isSchool: false, id: house.id)
@@ -303,7 +305,7 @@ struct EntityDetails: View {
                             if building.type == .farmAnimals {
                                 Picker(AppLocalization.string("Weergave", language: preferences.language), selection: $barn) {
                                     Text(AppLocalization.string("Weide", language: preferences.language)).tag(false)
-                                    Text(AppLocalization.string("ui.d6bc17168198", language: preferences.language)).tag(true)
+                                    Text(AppLocalization.string("farm.detail.barn", language: preferences.language)).tag(true)
                                 }.pickerStyle(.segmented)
                             }
                             WorkplaceInteriorScene(snapshot: snapshot, events: controller.events,
@@ -337,10 +339,10 @@ struct EntityDetails: View {
         HStack(alignment: .top, spacing: 12) {
             FarmTypePicker(controller: controller, building: building)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            farmHeaderItem(preferences.text("Level"), "\(building.level)")
-            farmHeaderItem(detailText("Produced today", preferences),
+            farmHeaderItem(preferences.text("farm.detail.level"), "\(building.level)")
+            farmHeaderItem(detailText("farm.detail.output", preferences),
                            DetailPresentation.productionText(building.producedToday, preferences: preferences))
-            farmHeaderItem(AppLocalization.string("Voorraad", language: preferences.language),
+            farmHeaderItem(AppLocalization.string("farm.detail.stock", language: preferences.language),
                            FarmPresentation.stock(building.farmStock,
                                                   foodInventory: building.farmFoodInventory,
                                                   preferences: preferences))
@@ -358,10 +360,10 @@ struct EntityDetails: View {
         VStack(alignment: .leading, spacing: 10) {
             DetailTablePanel(AppLocalization.string("Verzorging en status", language: preferences.language)) {
                 Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 7) {
-                    infoRow(AppLocalization.string("Gebouwstatus", language: preferences.language), preferences.text(building.status.rawValue))
+                    infoRow(AppLocalization.string("Gebouwstatus", language: preferences.language), preferences.text(AppLocalization.PresentationKeys.buildingStatus(building.status)))
                     infoRow(AppLocalization.string("Werk vandaag", language: preferences.language),
                             building.hasWorkedToday.map(yesNo) ?? DetailPresentation.unavailable(preferences))
-                    infoRow(AppLocalization.string("Volledige dagen zonder werk", language: preferences.language),
+                    infoRow(AppLocalization.string("farm.detail.idleDays", language: preferences.language),
                             DetailPresentation.value(building.consecutiveIdleDays, preferences: preferences))
                     infoRow(preferences.text("Werkers"), "\(building.assignedWorkerIDs.count) / \(building.workerCapacity)")
                 }
@@ -374,10 +376,10 @@ struct EntityDetails: View {
 
     @ViewBuilder private func interior(isSchool: Bool, id: ID) -> some View {
         let floors = isSchool ? 4 : ((house?.capacity ?? 0) > 3 ? 3 : 2)
-        Picker(preferences.text("Verdieping"), selection: $floor) {
-            Text(preferences.text(isSchool ? "Speeltuin" : "Tuin")).tag(-1)
+        Picker(preferences.text("detail.floor.label"), selection: $floor) {
+            Text(preferences.text(isSchool ? "school.detail.playground" : "house.detail.garden")).tag(-1)
             ForEach(0..<floors, id: \.self) { index in
-                Text(index == 0 ? preferences.text("Begane grond") : "\(preferences.text("Verdieping")) \(index)").tag(index)
+                Text(index == 0 ? preferences.text("detail.floor.ground") : "\(preferences.text("detail.floor.label")) \(index)").tag(index)
             }
         }.pickerStyle(.segmented)
         if !isSchool && floor > 0 {
@@ -398,23 +400,23 @@ struct EntityDetails: View {
 
     @ViewBuilder private func workerDetails(_ worker: WorkerView) -> some View {
         LabeledContent(preferences.text("Geslacht"), value: preferences.text(worker.sex.rawValue))
-        LabeledContent(preferences.text("Leeftijd"), value: preferences.text(worker.kind.rawValue))
-        LabeledContent(detailText("Age in levels", preferences),
+        LabeledContent(preferences.text("resident.detail.age"), value: preferences.text(worker.kind.rawValue))
+        LabeledContent(detailText("resident.age.skillLevel", preferences),
                        value: worker.kind == .child ? DetailPresentation.value(worker.age, preferences: preferences) : DetailPresentation.unavailable(preferences))
-        LabeledContent(preferences.text("Activiteit"), value: preferences.text(worker.activity.rawValue))
+        LabeledContent(preferences.text("resident.detail.activity"), value: preferences.text(AppLocalization.PresentationKeys.activity(worker.activity)))
         if DetailPresentation.isAboardBus(worker, in: snapshot) {
             Label(preferences.text("bus.resident.aboard"), systemImage: "bus.fill")
                 .foregroundStyle(.secondary)
         }
         if let skill = worker.studyingSkill {
-            LabeledContent(detailText("Study target", preferences), value: preferences.text(skill.rawValue))
+            LabeledContent(detailText("resident.study.target", preferences), value: preferences.text(AppLocalization.PresentationKeys.skill(skill)))
         }
-        LabeledContent(preferences.text("Thuis"), value: DetailPresentation.home(worker, in: snapshot) ?? detailText("No home", preferences))
-        LabeledContent(preferences.text("Werkplek"), value: DetailPresentation.workplace(worker, in: snapshot, preferences: preferences) ?? detailText("No workplace", preferences))
-        LabeledContent(detailText("Earned yesterday", preferences), value: DetailPresentation.value(worker.earnedYesterday, preferences: preferences))
-        LabeledContent(detailText("Earned today", preferences), value: DetailPresentation.value(worker.earnedToday, preferences: preferences))
-        LabeledContent(detailText("Collected today", preferences), value: DetailPresentation.productionText(worker.productionToday, preferences: preferences))
-        LabeledContent(preferences.text("Vaardigheden"), value: worker.skills.isEmpty ? detailText("No skills", preferences) : worker.skills.map { "\(preferences.text($0.skill.rawValue)) \($0.level)" }.joined(separator: ", "))
+        LabeledContent(preferences.text("Thuis"), value: DetailPresentation.home(worker, in: snapshot) ?? detailText("resident.home.none", preferences))
+        LabeledContent(preferences.text("Werkplek"), value: DetailPresentation.workplace(worker, in: snapshot, preferences: preferences) ?? detailText("resident.work.none", preferences))
+        LabeledContent(detailText("resident.pay.yesterday", preferences), value: DetailPresentation.value(worker.earnedYesterday, preferences: preferences))
+        LabeledContent(detailText("resident.pay.today", preferences), value: DetailPresentation.value(worker.earnedToday, preferences: preferences))
+        LabeledContent(detailText("resident.collected.today", preferences), value: DetailPresentation.productionText(worker.productionToday, preferences: preferences))
+        LabeledContent(preferences.text("resident.detail.skills"), value: worker.skills.isEmpty ? detailText("resident.skills.empty", preferences) : worker.skills.map { "\(preferences.text(AppLocalization.PresentationKeys.skill($0.skill))) \($0.level)" }.joined(separator: ", "))
         Button(preferences.text("Volg op kaart")) { follow(worker.id) }.disabled(worker.isDead || (worker.position == nil && worker.insideBuildingID == nil))
     }
 
@@ -424,7 +426,7 @@ struct EntityDetails: View {
                 householdTable(house)
             }
         } trailing: {
-            DetailTablePanel(preferences.text("Bewoners")) {
+            DetailTablePanel(preferences.text("house.detail.residents")) {
                 residentsTable(house)
             }
         }
@@ -432,13 +434,13 @@ struct EntityDetails: View {
 
     @ViewBuilder private func residentsTable(_ house: HouseView) -> some View {
         if house.residentIDs.isEmpty {
-            Text(detailText("No residents", preferences)).foregroundStyle(.secondary)
+            Text(detailText("house.detail.noResidents", preferences)).foregroundStyle(.secondary)
         } else {
             Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 6) {
                 GridRow {
-                    Text(preferences.text("Naam"))
-                    Text(preferences.text("Activiteit"))
-                    Text(AppLocalization.string("Locatie", language: preferences.language))
+                    Text(preferences.text("house.people.name"))
+                    Text(preferences.text("house.people.activity"))
+                    Text(AppLocalization.string("house.people.location", language: preferences.language))
                 }.font(.caption.bold()).foregroundStyle(.secondary)
                 Divider()
                 residentRows(house)
@@ -453,7 +455,7 @@ struct EntityDetails: View {
                     Button { follow(person.id) } label: {
                         Text(person.name).fixedSize(horizontal: false, vertical: true)
                     }.disabled(person.isDead || (person.position == nil && person.insideBuildingID == nil))
-                    Text(preferences.text(person.activity.rawValue))
+                    Text(preferences.text(AppLocalization.PresentationKeys.activity(person.activity)))
                     Text(location(person)).foregroundStyle(.secondary)
                 }
             } else {
@@ -467,23 +469,23 @@ struct EntityDetails: View {
 
     private func householdTable(_ house: HouseView) -> some View {
         Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 7) {
-            infoRow(preferences.text("Level"), "\(house.level)")
-            infoRow(preferences.text("Plek"), "\(house.residentIDs.count) / \(house.capacity)")
-            infoRow(preferences.text("Budget"), "\(house.householdBudget) \(preferences.text("munten"))")
-            infoRow(preferences.text("Voorraad"), house.inventory.isEmpty ? detailText("No stock", preferences) : house.inventory.map { "\(preferences.text($0.resource.rawValue)): \($0.amount)" }.joined(separator: ", "))
-            infoRow(detailText("Tax per day", preferences), "\(house.taxPerDay)")
+            infoRow(preferences.text("house.detail.level"), "\(house.level)")
+            infoRow(preferences.text("house.detail.capacity"), "\(house.residentIDs.count) / \(house.capacity)")
+            infoRow(preferences.text("house.detail.budget"), AppLocalization.format("house.budget.coins", language: preferences.language, house.householdBudget))
+            infoRow(preferences.text("house.detail.stock"), house.inventory.isEmpty ? detailText("inventory.empty", preferences) : house.inventory.map { "\(preferences.text($0.resource.rawValue)): \($0.amount)" }.joined(separator: ", "))
+            infoRow(detailText("house.tax.perDay", preferences), "\(house.taxPerDay)")
             infoRow(detailText("Starvation warning", preferences), yesNo(house.isStarving))
-            infoRow(preferences.text("Katten"), DetailPresentation.value(DetailPresentation.catCount(in: house, snapshot: snapshot), preferences: preferences))
-            infoRow(detailText("Cat names", preferences), DetailPresentation.catNames(in: house, snapshot: snapshot)?.joined(separator: ", ") ?? DetailPresentation.unavailable(preferences))
+            infoRow(preferences.text("house.detail.cats"), DetailPresentation.value(DetailPresentation.catCount(in: house, snapshot: snapshot), preferences: preferences))
+            infoRow(detailText("house.cats.names", preferences), DetailPresentation.catNames(in: house, snapshot: snapshot)?.joined(separator: ", ") ?? DetailPresentation.unavailable(preferences))
             GridRow {
                 Text("")
                 AddCatButton(controller: controller, houseID: house.id)
             }
-            infoRow(preferences.text("Duur"), DetailPresentation.durationText(DetailPresentation.duration(house), preferences: preferences))
-            infoRow(detailText("Collected today", preferences), DetailPresentation.productionText(house.collectedToday, preferences: preferences))
-            infoRow(preferences.text("Household risk"), "\(house.riskLevel)")
+            infoRow(preferences.text("house.detail.duration"), DetailPresentation.durationText(DetailPresentation.duration(house), preferences: preferences))
+            infoRow(detailText("house.collected.today", preferences), DetailPresentation.productionText(house.collectedToday, preferences: preferences))
+            infoRow(preferences.text("house.detail.riskSetting"), "\(house.riskLevel)")
             GridRow {
-                Text(preferences.text("Effective risk")).foregroundStyle(.secondary)
+                Text(preferences.text("house.detail.risk")).foregroundStyle(.secondary)
                 Text(house.effectiveRisk, format: .number.precision(.fractionLength(2)))
             }.help(preferences.text("Risk weights depend on queen strictness."))
         }
@@ -499,7 +501,7 @@ struct EntityDetails: View {
         return BuildingDetailTables {
             if let coop {
                 VStack(alignment: .leading, spacing: 12) {
-                    DetailTablePanel(AppLocalization.string("Gebouw", language: preferences.language)) {
+                    DetailTablePanel(AppLocalization.string("coop.detail.building", language: preferences.language)) {
                         coopBuildingSummary(building)
                     }
                     DetailTablePanel(AppLocalization.string("Eieren", language: preferences.language)) {
@@ -507,7 +509,7 @@ struct EntityDetails: View {
                     }
                 }
             } else {
-                DetailTablePanel(AppLocalization.string("Gebouw", language: preferences.language)) {
+                DetailTablePanel(AppLocalization.string("building.detail.building", language: preferences.language)) {
                     buildingSummary(building, market: market)
                 }
             }
@@ -526,25 +528,25 @@ struct EntityDetails: View {
 
     private func coopBuildingSummary(_ building: BuildingView) -> some View {
         Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 7) {
-            infoRow(preferences.text("Level"), "\(building.level)")
+            infoRow(preferences.text("coop.detail.level"), "\(building.level)")
             if building.status == .upgrading || building.status == .underConstruction {
-                infoRow(preferences.text("Status"), preferences.text(building.status.rawValue))
+                infoRow(preferences.text("coop.detail.status"), preferences.text(AppLocalization.PresentationKeys.buildingStatus(building.status)))
             }
             if let progress = building.upgradeProgress {
                 GridRow {
-                    Text(detailText("Upgrade progress", preferences)).foregroundStyle(.secondary)
+                    Text(detailText("building.upgrade.progress", preferences)).foregroundStyle(.secondary)
                     Text(progress, format: .percent.precision(.fractionLength(0)))
                 }
             }
-            if let target = building.upgradeTargetLevel { infoRow(detailText("Upgrade target", preferences), "\(target)") }
+            if let target = building.upgradeTargetLevel { infoRow(detailText("building.upgrade.target", preferences), "\(target)") }
         }
     }
 
     private func coopSummary(_ coop: CoopView) -> some View {
         Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 7) {
-            infoRow(detailText("Eggs laid today", preferences), DetailPresentation.value(coop.eggsLaidToday, preferences: preferences))
-            infoRow(detailText("Uncollected eggs", preferences), "\(coop.eggsUncollected)")
-            infoRow(detailText("Eggs incubating", preferences), DetailPresentation.value(coop.eggsIncubating, preferences: preferences))
+            infoRow(detailText("coop.eggs.laidToday", preferences), DetailPresentation.value(coop.eggsLaidToday, preferences: preferences))
+            infoRow(detailText("coop.eggs.uncollected", preferences), "\(coop.eggsUncollected)")
+            infoRow(detailText("coop.eggs.incubating", preferences), DetailPresentation.value(coop.eggsIncubating, preferences: preferences))
             if let collection = DetailPresentation.recentEggCollection(for: coop, in: snapshot, preferences: preferences) {
                 infoRow(preferences.text("detail.eggsCollectedBy"), collection)
             }
@@ -557,7 +559,7 @@ struct EntityDetails: View {
     private func coopAnimals(_ coop: CoopView) -> some View {
         VStack(alignment: .leading, spacing: 7) {
             if coop.animals.isEmpty {
-                Text(detailText("No animals", preferences)).foregroundStyle(.secondary)
+                Text(detailText("coop.animals.empty", preferences)).foregroundStyle(.secondary)
             }
             ForEach(Array(coop.animals.enumerated()), id: \.offset) { _, animal in
                 let position = animal.id.flatMap { id in snapshot.animals.first { $0.id == id }?.position }
@@ -565,8 +567,7 @@ struct EntityDetails: View {
                     guard let id = animal.id, id != 0, snapshot.schemaVersion >= 14 else {
                         return DetailPresentation.unavailable(preferences)
                     }
-                    let value = position == nil ? ("Binnen", "Inside") : ("Buiten", "Outside")
-                    return preferences.text(value.0)
+                    return preferences.text(position == nil ? "coop.animal.inside" : "coop.animal.outside")
                 }()
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(detailText(DetailPresentation.animalType(animal), preferences)) \(animal.name) · \(location)")
@@ -574,7 +575,7 @@ struct EntityDetails: View {
                         Text(state).font(.caption).foregroundStyle(.secondary)
                     }
                     if let mother = animal.motherName {
-                        Text("\(detailText("Mother", preferences)): \(mother)").font(.caption).foregroundStyle(.secondary)
+                        Text("\(detailText("coop.detail.mother", preferences)): \(mother)").font(.caption).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -583,29 +584,29 @@ struct EntityDetails: View {
 
     private func buildingSummary(_ building: BuildingView, market: MarketView?) -> some View {
         Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 7) {
-            infoRow(preferences.text("Level"), "\(building.level)")
-            infoRow(preferences.text("Duur"), DetailPresentation.durationText(DetailPresentation.duration(building, in: snapshot), preferences: preferences))
-                .help(detailText("Duration unavailable", preferences))
-            infoRow(preferences.text("Status"), preferences.text(building.status.rawValue))
+            infoRow(preferences.text("building.detail.level"), "\(building.level)")
+            infoRow(preferences.text("workplace.detail.duration"), DetailPresentation.durationText(DetailPresentation.duration(building, in: snapshot), preferences: preferences))
+                .help(detailText("building.duration.missing", preferences))
+            infoRow(preferences.text("building.detail.status"), preferences.text(AppLocalization.PresentationKeys.buildingStatus(building.status)))
             if let progress = building.upgradeProgress {
                 GridRow {
-                    Text(detailText("Upgrade progress", preferences)).foregroundStyle(.secondary)
+                    Text(detailText("building.upgrade.progress", preferences)).foregroundStyle(.secondary)
                     Text(progress, format: .percent.precision(.fractionLength(0)))
                 }
             }
-            if let target = building.upgradeTargetLevel { infoRow(detailText("Upgrade target", preferences), "\(target)") }
+            if let target = building.upgradeTargetLevel { infoRow(detailText("building.upgrade.target", preferences), "\(target)") }
             if let market {
                 workRows(building)
-                infoRow(detailText("Market open", preferences), yesNo(market.isOpen))
-                infoRow(detailText("Prices", preferences), market.prices.isEmpty ? detailText("No prices", preferences) : market.prices.map { "\(preferences.text($0.item)): \($0.price)" }.joined(separator: ", "))
+                infoRow(detailText("market.status.open", preferences), yesNo(market.isOpen))
+                infoRow(detailText("market.prices.title", preferences), market.prices.isEmpty ? detailText("market.prices.empty", preferences) : market.prices.map { "\(preferences.text($0.item)): \($0.price)" }.joined(separator: ", "))
             }
         }
     }
 
     @ViewBuilder private func workRows(_ building: BuildingView) -> some View {
         infoRow(preferences.text("Werkers"), "\(building.assignedWorkerIDs.count) / \(building.workerCapacity)")
-        infoRow(detailText("Assigned workers", preferences), names(building.assignedWorkerIDs, empty: "No workers"))
-        infoRow(detailText("Produced today", preferences), DetailPresentation.productionText(building.producedToday, preferences: preferences))
+        infoRow(detailText("building.workers.assigned", preferences), names(building.assignedWorkerIDs, empty: "building.workers.empty"))
+        infoRow(detailText("building.detail.output", preferences), DetailPresentation.productionText(building.producedToday, preferences: preferences))
     }
 
     private func buildingActivity(_ building: BuildingView) -> some View {
@@ -614,9 +615,9 @@ struct EntityDetails: View {
                 workRows(building)
                 if let school = snapshot.school, school.buildingID == building.id {
                     infoRow(detailText("School session", preferences), yesNo(school.isInSession))
-                    infoRow(detailText("Teachers", preferences), names(school.teacherIDs, empty: "No workers"))
-                    infoRow(detailText("Pupils", preferences), names(school.pupilIDs, empty: "No residents"))
-                    infoRow(detailText("Playground", preferences), names(school.playgroundIDs, empty: "No residents"))
+                    infoRow(detailText("Teachers", preferences), names(school.teacherIDs, empty: "school.teachers.empty"))
+                    infoRow(detailText("Pupils", preferences), names(school.pupilIDs, empty: "school.pupils.empty"))
+                    infoRow(detailText("Playground", preferences), names(school.playgroundIDs, empty: "school.playground.empty"))
                 }
             }
         }
@@ -625,13 +626,13 @@ struct EntityDetails: View {
     @ViewBuilder private func farmWorkers(_ building: BuildingView) -> some View {
         let workers = snapshot.workers.filter { !$0.isDead && $0.workplaceID == building.id }
         if workers.isEmpty {
-            Text(detailText("No workers", preferences)).foregroundStyle(.secondary)
+            Text(detailText("workplace.table.noWorkers", preferences)).foregroundStyle(.secondary)
         } else {
             Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 6) {
                 GridRow {
-                    Text(preferences.text("Naam"))
-                    Text(preferences.text("Activiteit"))
-                    Text(AppLocalization.string("Locatie", language: preferences.language))
+                    Text(preferences.text("workplace.people.name"))
+                    Text(preferences.text("workplace.people.activity"))
+                    Text(AppLocalization.string("workplace.people.location", language: preferences.language))
                 }.font(.caption.bold()).foregroundStyle(.secondary)
                 Divider()
                 ForEach(workers) { person in
@@ -639,7 +640,7 @@ struct EntityDetails: View {
                         Button { follow(person.id) } label: {
                             Text(person.name).fixedSize(horizontal: false, vertical: true)
                         }.disabled(person.position == nil && person.insideBuildingID == nil)
-                        Text(preferences.text(person.activity.rawValue))
+                        Text(preferences.text(AppLocalization.PresentationKeys.activity(person.activity)))
                         Text(farmLocation(person, building: building)).foregroundStyle(.secondary)
                     }
                 }
@@ -658,7 +659,7 @@ struct EntityDetails: View {
         Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 6) {
             GridRow {
                 Text("#")
-                Text(AppLocalization.string("Verkoper", language: preferences.language))
+                Text(AppLocalization.string("market.table.seller", language: preferences.language))
                 Text(AppLocalization.string("Product", language: preferences.language))
                 Text(AppLocalization.string("Prijs", language: preferences.language))
             }.font(.caption.bold()).foregroundStyle(.secondary)
@@ -692,13 +693,13 @@ struct EntityDetails: View {
     }
     private func location(_ person: WorkerView) -> String {
         if let position = person.position {
-            return "\(AppLocalization.string("Buiten", language: preferences.language)) (\(position.x), \(position.y))"
+            return "\(AppLocalization.string("resident.location.outside", language: preferences.language)) (\(position.x), \(position.y))"
         }
         if let id = person.insideBuildingID {
             if id == snapshot.castle.id { return snapshot.castle.name }
             if let house = snapshot.houses.first(where: { $0.id == id }) { return house.name }
             if let building = snapshot.buildings.first(where: { $0.id == id }) {
-                return building.name ?? preferences.text(building.type.rawValue)
+                return building.name ?? preferences.text(AppLocalization.PresentationKeys.buildingType(building.type))
             }
         }
         return DetailPresentation.unavailable(preferences)
@@ -710,5 +711,8 @@ struct EntityDetails: View {
     private var worker: WorkerView? { guard parts.first == "worker", let id else { return nil }; return snapshot.workers.first { $0.id == id } }
     private var house: HouseView? { guard parts.first == "house", let id else { return nil }; return snapshot.houses.first { $0.id == id } }
     private var building: BuildingView? { guard parts.first == "building", let id else { return nil }; return snapshot.buildings.first { $0.id == id } }
-    private var title: String { worker?.name ?? house?.name ?? building?.name ?? building.map { preferences.text($0.type.rawValue) } ?? preferences.text("Details") }
+    private var title: String {
+        if selection == "__hotel__" { return preferences.text("hotel.name") }
+        return worker?.name ?? house?.name ?? building?.name ?? building.map { preferences.text(AppLocalization.PresentationKeys.buildingType($0.type)) } ?? preferences.text("detail.fallback.title")
+    }
 }

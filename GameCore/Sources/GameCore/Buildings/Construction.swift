@@ -436,6 +436,7 @@ extension GameEngine {
     }
 
     func finishConstructionDay() {
+        guard !WorldCalendar.ordinaryBusinessesClosedForFeast(day: world.day) else { return }
         recordWorkplaceCapacityDemand()
         if var deferred = world.deferredConstructionProject {
             // D-322 still applies to a paused project; it is not cancelled.

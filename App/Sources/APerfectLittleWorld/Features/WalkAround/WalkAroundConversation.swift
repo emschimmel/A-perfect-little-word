@@ -422,7 +422,7 @@ struct WalkAroundConversationView: View {
                         hair: Color(nsColor: Palette.color(WorkerFigureAppearance.hairHex)),
                         clothes: Color(nsColor: Palette.color(WorkerFigureAppearance.clothingHex(for: current))),
                         longHair: current.sex == .female, speaking: speaking, width: 120)
-                    Text("\(text("Activiteit")): \(current.activityText)")
+                    Text("\(text("chat.activity.label")): \(text(AppLocalization.PresentationKeys.activity(current.activity)))")
                         .font(.caption).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     if isTelephone, current.position == nil, current.dinnerLocation != .garden {
@@ -802,7 +802,7 @@ struct WalkAroundConversationView: View {
                 details.append(name)
             }
             if let type = option.workplaceType {
-                details.append(text(type.rawValue))
+                details.append(text(AppLocalization.PresentationKeys.buildingType(type)))
             }
             if let position = option.workplacePosition {
                 details.append("(\(position.x), \(position.y))")
@@ -814,7 +814,7 @@ struct WalkAroundConversationView: View {
             }
         } else if let workplaceID = option.workplaceID,
            let building = snapshot.buildings.first(where: { $0.id == workplaceID }) {
-            let name = building.name.flatMap { $0.isEmpty ? nil : $0 } ?? text(building.type.rawValue)
+            let name = building.name.flatMap { $0.isEmpty ? nil : $0 } ?? text(AppLocalization.PresentationKeys.buildingType(building.type))
             workplace = [.market, .teacher, .student].contains(option.task)
                 ? "\(name) (\(building.position.x), \(building.position.y))"
                 : name
@@ -828,7 +828,7 @@ struct WalkAroundConversationView: View {
         switch skill {
         case .trading: skillName = text("walk.skill.trading")
         case .teaching: skillName = text("walk.skill.teaching")
-        default: skillName = text(skill.rawValue)
+        default: skillName = text(AppLocalization.PresentationKeys.skill(skill))
         }
         return AppLocalization.format(
             "walk.work.optionFormat",

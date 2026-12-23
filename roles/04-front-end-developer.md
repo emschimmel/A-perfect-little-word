@@ -12,7 +12,7 @@ another role — not something to fix in a view.
 
 A small village runs by itself. Workers gather materials, learn skills, live in
 houses with a shared budget, have children, and buy food. A queen in the main
-building spends money. One village day takes 5 real minutes. Version 1 is a
+building spends money. One village day takes 15 real minutes at 1× (D-774). Version 1 is a
 autonomous simulation with a map, tables and a day counter. Pause/speed, optional
 renaming and queen strictness are requested controls (D-54/D-58); the mockup's
 additional edit buttons do not by themselves define finished-game actions.
@@ -215,7 +215,7 @@ visual style friendly, colorful, and readable. The reference mockup is
 ### Village time and day/night
 
 - Show the **in-world village clock time** for villagers (not only the real-world
-  5-minute day timer). One in-game day takes 5 real minutes, but villagers experience a full
+  15-minute day timer). One in-game day takes 15 real minutes, but villagers experience a full
   day clock.
 - Show that clock in the top bar, immediately left of the pause and speed
   buttons. Do not repeat it as a separate time card below the map.
@@ -617,6 +617,20 @@ field is obsolete and needs a separately agreed contract revision.
    through the agreed controller; do not mutate the snapshot. Language, filters,
    notification subscriptions and severity are presentation preferences, not
    simulation rules (D-205–D-207).
+
+## Translation keys
+
+- Name a key for its purpose and UI location, not for the wording it currently
+  displays; copy changes must not require a key rename.
+- Use dotted namespaces with lower camelCase segments, such as
+  `checkout.summary.title`. Keep the full key at or below 25 characters.
+- Put shared interface actions in a common namespace. Give different controls,
+  statuses or contexts separate keys even when their current text is identical.
+- Use placeholders for runtime values and complete localized sentences; do not
+  concatenate translated sentence fragments. Use separate complete keys when
+  the sentence structure varies by context.
+- Update all supported locale catalogs and lookup call sites together. Never
+  derive a resource key by normalizing or slugging the displayed copy.
 
 ## Verified constraints
 

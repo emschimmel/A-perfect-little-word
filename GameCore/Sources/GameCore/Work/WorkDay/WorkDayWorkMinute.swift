@@ -49,25 +49,39 @@ extension GameEngine {
                 if world.failure != nil { return nil }
                 continue
             }
-            // The bus round and this seller's original trip are suspended
-            // together on the feast, including approach and walking phases.
-            if WorldCalendar.ordinaryBusinessesClosedForFeast(day: world.day),
-               world.people[i].job?.kind == .market,
-               (world.people[i].residentBusTrip != nil ||
-                (world.people[i].job?.finished == true &&
-                 world.people[i].visitorReturningHome == true &&
-                 world.people[i].journey?.purpose == .workplace)) { continue }
-            if world.people[i].job?.divineCraft != nil || world.people[i].job?.divineGathering != nil ||
+            let feastClosure = WorldCalendar.ordinaryBusinessesClosedForFeast(day: world.day)
+            let hasTravelToSettle = world.people[i].journey != nil ||
+                world.people[i].residentBusTrip != nil
+            if feastClosure && !hasTravelToSettle {
+                if !world.people[i].isDead,
+                   let home = world.houses.first(where: { $0.id == world.people[i].homeID }),
+                   let position = world.people[i].position, position != home.position {
+                    send(i, to: home.position, purpose: .home)
+                }
+                continue
+            }
+            let feastBusContinuation = feastClosure && world.people[i].residentBusTrip != nil
+            let feastHomewardJourney = feastClosure && world.people[i].journey?.purpose == .home
+            if !feastBusContinuation && !feastHomewardJourney &&
+                (world.people[i].job?.divineCraft != nil || world.people[i].job?.divineGathering != nil ||
                 (world.people[i].job?.divineFarm != nil && world.people[i].job?.finished != true) ||
                 (world.people[i].job?.divineMarket != nil && world.people[i].job?.finished != true) ||
                 (world.people[i].job?.divineSchool != nil && world.people[i].job?.finished != true) ||
-                (world.people[i].job?.divineConstruction != nil && world.people[i].job?.finished != true) {
+                (world.people[i].job?.divineConstruction != nil && world.people[i].job?.finished != true)) {
                 continue
             }
             if returnsOnly && !returningMarketSeller(world.people[i]) && !returningVisitorOrder(world.people[i]) &&
                 world.people[i].residentBusTrip == nil && world.people[i].job?.kind != .restaurant { continue }
-            guard !world.people[i].isDead, let job = world.people[i].job,
+            guard !world.people[i].isDead else { continue }
+            var job = world.people[i].job
+            if job == nil && feastClosure {
+                var journeyOnly = World.Job(kind: .errand, buildingID: nil, skill: 0)
+                journeyOnly.finished = true
+                job = journeyOnly
+            }
+            guard var job,
                   !job.finished || world.people[i].journey != nil || world.people[i].residentBusTrip != nil else { continue }
+            if feastClosure { job.finished = true }
             // D-724: restaurant opens 16:00; start worker travel in time.
             if !job.finished, job.kind == .restaurant, world.people[i].journey == nil,
                world.people[i].residentBusTrip == nil,
@@ -179,6 +193,12 @@ extension GameEngine {
                 if world.people[i].residentBusTrip?.phase == .walking {
                     world.people[i].residentBusTrip = nil
                 }
+                if feastClosure, journey.purpose != .home,
+                   let home = world.houses.first(where: { $0.id == world.people[i].homeID }),
+                   world.people[i].position != home.position {
+                    send(i, to: home.position, purpose: .home)
+                    continue
+                }
                 switch journey.purpose {
                 case .home:
                     dinnerArrivals.append((i, 1 - time))
@@ -188,7 +208,7 @@ extension GameEngine {
                 case .workplace:
                     // D-612: a traveller whose place was taken by a divine
                     // order chooses another normal task instead.
-                    if job.kind != .market && resolveWorkplaceArrival(i) { continue }
+                    if !feastClosure, job.kind != .market, resolveWorkplaceArrival(i) { continue }
                     if job.kind == .restaurant, let buildingID = job.buildingID,
                        (world.restaurantStocks ?? []).contains(where: {
                            $0.restaurantID == buildingID && $0.contributions.contains {

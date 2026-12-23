@@ -1,8 +1,36 @@
 # Engine ↔ UI Data Contract
 
-**Version 62 — active.** Owner: simulation developer. Consumers: front-end
+**Version 65 — active.** Owner: simulation developer. Consumers: front-end
 and persistence. Changes are announced, never made silently; update this file
 and bump the version first.
+
+**v65 change (D-765–D-770):** `hotel` projects the saved hotel
+site, entrance road, room rotation, optional booking with price and checkout,
+visitor location and pending forced checkout. Older snapshots decode it as
+absent. Deterministic migration is wired; if no safe site exists, loading is
+refused without rewriting the original save. Walk presentation is integrated;
+running-app verification remains open.
+
+**v64 change:** `WorkerActivity.gatheringPlants` identifies workers gathering
+wild edible plants, distinct from `.farming` at a farm. This remains farming
+skill work and does not require a farm building; older `.farming` values decode
+unchanged.
+
+**v63 change (D-747–D-762):** `WorldSnapshot.feast` is optional and
+present only during an active feast. It projects the feast day, ordinary
+business/bus closure, queen/jester attendance, resident celebration and
+jester cheer, the 07:00–22:00 decorations/music window, temporary stall IDs,
+seller IDs, square/street positions, stock/price/proceeds, and individual
+breakfast/dinner purchases with buyer, minute and food inventory. The saved
+`World` owns this transaction state; older snapshots without `feast` decode
+with `nil`. `FeastStallView.isFoodStall` distinguishes restaurant-employee food
+stalls from goods stalls; `restaurantID` is present only for food stalls.
+`FeastMealPurchaseView.buyerID` is a resident ID or the main-building ID for
+the queen. `queenPosition` and `jesterPosition` identify their deterministic
+feast-square positions. The queen buys remaining goods-stall offers at 22:00
+using her ordinary market purchase behavior; individual food-stall meals are
+settled at the existing breakfast/dinner points. This projection does not add
+ordinary market or restaurant service on feast day.
 
 **v62 change (D-740/D-742/D-743):** `squareFootpaths` lists reserved
 pedestrian access cells, and `castleClearance` lists cells reserved around the
@@ -16,8 +44,9 @@ The current snapshot also exposes the existing partial restaurant projection:
 `restaurantDinners` with `restaurantID`, `houseID`, `personIDs` and `terrace`.
 An absent `restaurantDinners` decodes as an empty list. These fields do not
 establish that restaurant travel, attendance, food transport or service is
-complete. Saved restaurant food contributions are included once in the
-village food total; their reservation and service flow remain unconnected.
+complete. Restaurant stock, reservations, carriers, service and settlement
+follow D-749–D-752; the current contract does not yet project the complete
+service state.
 
 **v60 change (D-728/D-738, in progress):** `BusServiceView.passengerIDs`
 lists living resident IDs currently aboard, sorted by ID. An aboard worker has
@@ -49,6 +78,9 @@ before v57 decode a missing field as nil. Passenger journeys and Walk Around
 boarding were outside this initial slice; see v58/v60 and the build plan for
 later work. Existing saves receive a station and stops in
 GameCore; App makes a backup before persisting the migrated world.
+Migration must follow D-745: add only safe connected road tiles, never move
+buildings or current journeys, and abort while preserving the original save if
+safe connected stops cannot be created. Current implementation remains open.
 
 **v56 change (D-687/D-699–D-706/D-708–D-711):** `CraftedProductSubtype`
 identifies chairs, tables, cupboards, beds, planks, fireplaces, countertops,
@@ -766,7 +798,7 @@ v4 baseline; where they differ, the v5/v6/v7/v8 sections and that file win.
 | School | `school: SchoolView` (teachers, pupils, in session, playground) | D-394 |
 | Coop | `coops: [CoopView]` with `CoopAnimalView`, eggs, broody days | D-395 |
 | Worker | `playing`, `sleeping`, `collectingEggs` activities; `knownObjectCount`, `hasUmbrella`, `isTanned` | D-390, D-393–D-395 |
-| Events | `EventKind` = full catalogue plus `slippedOnIce`; `message` replaced by `minuteOfDay`, `defaultSeverity`, `facts: [EventFact]`; `newEvents` + `latestEventID` in the snapshot (replaces the 200-event list); `GameController.events(matching:)` pages the full history | D-204–D-209, D-390 |
+| Events | `EventKind` = full catalogue plus `slippedOnIce` and `feastStarted`; `message` replaced by `minuteOfDay`, `defaultSeverity`, `facts: [EventFact]`; `newEvents` + `latestEventID` in the snapshot (replaces the 200-event list); `GameController.events(matching:)` pages the full history | D-204–D-209, D-390, D-760 |
 
 Event settings (language, per-type subscriptions and severity overrides,
 filters) are local UI preferences, not part of the snapshot or the save
@@ -828,7 +860,7 @@ public enum WorkerActivity: String, Codable, Sendable {
     case craftingWood, craftingIron, craftingStone
     case building, upgrading
     case studying, teaching
-    case trading, hunting, farming
+    case trading, hunting, farming, gatheringPlants
     case buyingFood, idle, dead
 }
 
@@ -868,7 +900,7 @@ public enum BuildingStatus: String, Codable, Sendable {
 public enum EventKind: String, Codable, Sendable {
     case birth, death, skillLearned, upgradeStarted, upgradeCompleted
     case upgradeCancelled, buildingBuilt, buildingCollapsed
-    case marketOpened, starvationWarning, queenPurchase, gameOver
+    case marketOpened, starvationWarning, queenPurchase, gameOver, feastStarted
 }
 ```
 
@@ -884,7 +916,7 @@ public struct WorkerView: Codable, Identifiable, Hashable, Sendable {
     public var isDead: Bool            // D-349: dead villagers stay visible, no job, name not editable
     public var deathTime: ResidentDeathTime? // recorded event day/time, nil when unknown or alive
     public var activity: WorkerActivity
-    public var activityText: String     // plain words: "Studying iron working" / "Died"
+    public var activityText: String     // legacy plain-text activity label
     public var skills: [SkillLevel]     // saved known skills, including possible level 0
     public var skillProgress: [SkillProgressView] // v40, known skills in Skill.allCases order
     public var homeID: ID?              // nil = homeless
@@ -1007,7 +1039,7 @@ public struct GameEventView: Codable, Identifiable, Hashable, Sendable {
 
 ```swift
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 62 for newly produced snapshots
+    public var schemaVersion: Int       // == 64 for newly produced snapshots
     public var queenGoodMood: Bool?     // nil only for legacy snapshots
     public var roads: [GridPoint]        // includes square; sorted y then x
     public var squareCells: [GridPoint] // sorted y then x
@@ -1027,6 +1059,7 @@ public struct WorldSnapshot: Codable, Sendable {
     public var gatherables: [GatherableView] // v17; all kinds, ordered by ID
     public var busService: BusServiceView? // v57; nil for legacy/unavailable service
     public var restaurantDinners: [RestaurantDinnerView] // partial; absent decodes as []
+    public var feast: FeastDayView?       // v63; nil outside an active feast and in legacy snapshots
     public var resourceTotals: [ResourceAmount] // whole village, glossary order
     public var events: [GameEventView]  // newest first, max 200
     public var isGameOver: Bool         // per D-18

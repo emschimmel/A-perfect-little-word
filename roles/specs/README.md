@@ -48,11 +48,16 @@ Purpose: make gameplay manageable by splitting rules into small, element-specifi
 - `animals-wildlife.md` — wild animals and fish; links to animal-specific specs. Decided (D-397/D-398)
 - `meadows.md` — meadows and horse interaction (D-720, meadows); riding
   accepted for implementation (D-723, horse riding).
-- `bus-stops.md` — bus service and visitor boarding proposals (D-721/D-722,
-  bus); clarified by D-725–D-732 and D-734/D-737/D-738.
-- `restaurants.md` — recorded restaurant proposal (D-724/D-725, restaurants)
-  and confirmed Cooking skill (D-733/D-735/D-736).
-- `feast.md` — recorded end-of-season feast proposal (D-726, feast).
+- `bus-stops.md` — bus service and visitor boarding rules (D-721/D-722,
+  bus); clarified by D-725–D-746 and feast transition D-747.
+- `restaurants.md` — restaurant rules (D-724/D-725/D-749–D-752) and Cooking
+  skill (D-733/D-735/D-736).
+- `feast.md` — end-of-season feast rules (D-726/D-747–D-748/D-753–D-756).
+- `hotel.md` — permanent hotel building and Walk-mode overnight stay
+  (D-765–D-770); running-app acceptance remains open.
+- `multiplayer.md` — proposed local-network multiplayer across separately saved
+  villages; synchronization, authority, train and shared-sleep decisions remain
+  open.
 - `market.md` — buying/selling visibility and rules. Decided (D-388)
 - `school-playground.md` — school hours, playground after school. Decided (D-394/D-481)
 - `events-log.md` — decided event catalog, localization, settings and notifications

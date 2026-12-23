@@ -64,7 +64,7 @@ enum WalkCommerceText {
             case .gameOver:
                 return text("Het spel is afgelopen.")
             case .simulationFailed:
-                return text("ui.8f194eba4f8d")
+                return text("trade.simulation.error")
             case .inventoryUnavailable:
                 return text("Deze opslag heeft nog geen bezoekersrugzak.")
             case .inventoryAlreadyInitialized:
@@ -260,8 +260,8 @@ struct WalkMarketView: View {
             Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 8) {
                 GridRow {
                     Text(text("Voorwerp")).bold()
-                    Text(text("Verkoper")).bold()
-                    Text(text("Op voorraad")).bold()
+                    Text(text("market.offer.seller")).bold()
+                    Text(text("market.offer.stock")).bold()
                     Text(text(offer.item == .food ? "food.pricePerPoint" : "Prijs per stuk")).bold()
                 }
                 Divider()
@@ -277,12 +277,12 @@ struct WalkMarketView: View {
                     }
                     Text(sellerName)
                     Text("\(offer.remaining)").monospacedDigit()
-                    Text("\(offer.price) \(text("munten"))").monospacedDigit()
+                    Text(AppLocalization.format("market.offer.coins", language: preferences.language, offer.price)).monospacedDigit()
                 }
             }
             WalkQuantityPicker(value: $quantity, maximum: maxItems, language: preferences.language)
             if let total {
-                Text("\(text("walk.quantity.total")): \(total) \(text("munten"))")
+                Text("\(text("walk.quantity.total")): \(AppLocalization.format("market.total.coins", language: preferences.language, total))")
                     .monospacedDigit()
             } else if variableTotal {
                 Text(text("food.totalVaries")).font(.caption)
@@ -349,7 +349,7 @@ struct WalkBackpackButton: View {
 
     var body: some View {
         let inventory = controller.visitorInventory ?? []
-        let title = AppLocalization.string("Rugzak", language: preferences.language)
+        let title = AppLocalization.string("visitor.bag.title", language: preferences.language)
         Button {
             isOpen.toggle()
         } label: {

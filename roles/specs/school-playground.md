@@ -26,7 +26,7 @@ other rules: D-87, D-394).
   teach skills (D-87). A household studies only when it has enough food;
   otherwise adults gather or produce food (D-414).
 - A student learns one skill per day. D-257 excludes work after school, while
-  the recorded [restaurant proposal](restaurants.md) allows eligible adult
+  the [restaurant rules](restaurants.md) allow eligible adult
   students to work there afterward. Errands remain possible; children cannot
   work or buy at markets (D-77/D-87).
 - Cooking is a school subject (D-733); automatic child study choices can include

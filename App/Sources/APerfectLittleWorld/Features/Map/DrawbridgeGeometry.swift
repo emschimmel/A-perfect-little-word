@@ -7,14 +7,15 @@ import GameCore
 /// authoritative for `DrawbridgeState`; this only shapes the rendered deck,
 /// the walk crossing and the visitor's ground height.
 enum DrawbridgeGeometry {
-    static let deckWidth: CGFloat = 0.25
+    static let deckWidth: CGFloat = 0.5
     static let deckThickness: CGFloat = 0.06
     /// Hinge at the edge of the flat hilltop (cone top radius 0.55).
     static let hingeOffset: CGFloat = 0.55
     /// Top surface of the `castleHillPath` strip on the hilltop.
     static let hilltopSurface: CGFloat = 0.258
-    /// The lowered deck lands just over the start of the road at d 0.85.
-    static let bankOffset: CGFloat = 0.89
+    /// The lowered deck reaches beyond the outer edge of the moat and onto
+    /// the first road tile.
+    static let bankOffset: CGFloat = 1.5
     /// Deck top height where it rests on the bank road.
     static let landingSurface: CGFloat = 0.036
 
@@ -31,9 +32,9 @@ enum DrawbridgeGeometry {
 
     /// Half-width of the walkable strip (the visitor's body is narrower than
     /// the general collision radius).
-    static let crossingHalfWidth: CGFloat = deckWidth / 2 - 0.05
+    static let crossingHalfWidth: CGFloat = deckWidth / 2 - 0.09
     static let passageStart: CGFloat = 0.125
-    static let passageEnd: CGFloat = 0.975
+    static let passageEnd: CGFloat = 1.62
 
     /// Presentation angle for an engine bridge state: closed/closing show the
     /// raised deck, opening/open the lowered deck (animations run towards it).

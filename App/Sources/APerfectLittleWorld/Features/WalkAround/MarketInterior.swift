@@ -44,12 +44,12 @@ struct MarketInteriorPopup: View {
         VStack(alignment: .leading, spacing: 10) {
             if let building {
                 EntityEditor(controller: controller, id: building.id, isWorker: false,
-                             currentName: building.name ?? preferences.text("market"), appearance: building.appearance,
-                             typeLabel: preferences.text(building.type.rawValue),
+                             currentName: building.name ?? preferences.text(AppLocalization.PresentationKeys.buildingType(building.type)), appearance: building.appearance,
+                             typeLabel: preferences.text(AppLocalization.PresentationKeys.buildingType(building.type)),
                              close: { dismiss() })
             } else {
                 HStack {
-                    Text(preferences.text("market")).font(.title2.bold())
+                    Text(preferences.text("market.interior.title")).font(.title2.bold())
                     Spacer()
                     PopupCloseButton { dismiss() }
                 }

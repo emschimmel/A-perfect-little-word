@@ -54,7 +54,7 @@ From [`../first-draft.md`](../first-draft.md); numbers come from brief 01.
 4. **Production.** Gathering offices collect wood/iron/stone; hunting and farms
    produce food; forge, stone masonry and wood worker turn raw resources into
    goods and consume inputs; per-worker farm and crafting yields use D-76
-   with the main-building production bonus in D-342.
+   with the main-building production bonus in D-342 and the farm base in D-776.
 5. **Income.** Workers sell goods on markets and buy food; children cannot buy
    at markets (D-87). Only teachers and builders receive a fixed payment, of
    15 food per worker per day; D-139/D-140 specify the provider at each
@@ -83,7 +83,7 @@ From [`../first-draft.md`](../first-draft.md); numbers come from brief 01.
    events; house vacancy and workplace counters, collapse timing and
    exceptions are specified in D-281–D-289. Building-specific work eligibility follows D-283/D-398. New buildings appear automatically.
 10. **Time.** Choose work once per day, with existing school and errand
-    exceptions (D-307). One in-game day takes 5 real minutes at 1×; the
+    exceptions (D-307). One in-game day takes 15 real minutes at 1× (D-774); the
     simulation tracks the in-game clock, timed events and in-progress movement
     (D-211/D-215). Pause and speed must not change simulated outcomes.
 

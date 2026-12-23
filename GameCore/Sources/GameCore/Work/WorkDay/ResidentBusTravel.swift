@@ -113,14 +113,13 @@ extension GameEngine {
                     if service.phase == .waiting { continue }
                     guard leg.points.indices.contains(service.edgeIndex) else { return nil }
                     let remaining = Array(leg.points[service.edgeIndex...])
-                    elapsed += max(0, GridRoute.roadDistance(of: remaining) *
-                        Balance.walkingMinutesPerHouseWidth * Balance.roadTravelMultiplier /
-                        Balance.busSpeedRelativeToWalking - service.edgeElapsed)
+                    elapsed += max(0, BusRoute.travelMinutes(on: leg,
+                        distance: GridRoute.roadDistance(of: remaining)) - service.edgeElapsed)
                 } else {
                     elapsed += leg.travelMinutes
                 }
                 if let id = leg.destinationBuildingID {
-                    let end = elapsed + Double(Balance.busStopWaitMinutes)
+                    let end = elapsed + Double(service.activeStopWaitMinutes)
                     visits.append(.init(id: id, arrival: elapsed, departure: end))
                     elapsed = end
                 }
@@ -129,7 +128,7 @@ extension GameEngine {
         let nextRound = try? BusRoute.plan(
             station: service.station,
             stops: stops.map { .init(buildingID: $0.buildingID, road: $0.road) },
-            roads: Set(world.roads).union([service.station]), blocked: blockedCells
+            roads: Set(world.roads).union([service.station]), blocked: busRouteBlockedCells
         )
         while elapsed < horizon, let nextRound {
             elapsed = ceil(elapsed)
@@ -353,7 +352,13 @@ extension GameEngine {
             if let position = world.busServiceView()?.position { world.people[i].position = position }
             return nil
         }
-        world.people[i].position = stop.stop.road
+        let (stopX, overflowX) = stop.stop.road.x.addingReportingOverflow(stop.stop.offsetX)
+        let (stopY, overflowY) = stop.stop.road.y.addingReportingOverflow(stop.stop.offsetY)
+        guard !overflowX, !overflowY else {
+            world.simulationError = "Resident bus stop position overflow."
+            return nil
+        }
+        world.people[i].position = GridPoint(x: stopX, y: stopY)
         if let instruction = trip.pendingInstruction, stop.stop.buildingID != trip.pendingSkipStopID {
             let staged = GameEngine(projecting: world)
             staged.world.people[i].residentBusTrip = nil
@@ -387,12 +392,7 @@ extension GameEngine {
             world.people[i].residentBusTrip = trip
         }
         guard resumeResidentBusJourneyOnFoot(i, destination: trip.destination) else {
-            // The passenger has physically alighted. Keep the destination and
-            // retry planning from this stop if walking is impossible.
-            trip.originStopID = stop.stop.buildingID
-            trip.phase = .waiting
-            world.people[i].journey = nil
-            world.people[i].residentBusTrip = trip
+            abandonResidentBusJourney(i)
             return nil
         }
         world.people[i].residentBusTrip?.pendingInstruction = nil
@@ -411,15 +411,17 @@ extension GameEngine {
             (world.day == trip.boardingDay && Double(world.minute) >= trip.boardingMinute)
     }
 
-    /// Retry after a missed round. A plan may not fit in the remaining day;
-    /// retaining the waiting trip lets the next minute/day try again.
-    // TODO(design): decide how to resolve a wait if no future round or route
-    // ever becomes available; do not discard the passenger or their property.
+    /// Retry after a missed round; if neither walking nor a future bus trip
+    /// works, abandon at this safe stop under D-746.
     private func replanMissedResidentBus(_ i: Int) {
+        guard var trip = world.people[i].residentBusTrip,
+              trip.phase == .waiting, let position = world.people[i].position else { return }
+        if resumeResidentBusJourneyOnFoot(i, destination: trip.destination) { return }
         guard !WorldCalendar.isFeastDay(day: world.day),
-              var trip = world.people[i].residentBusTrip,
-              trip.phase == .waiting, let position = world.people[i].position,
-              let plan = residentBusPlan(from: position, to: trip.destination) else { return }
+              let plan = residentBusPlan(from: position, to: trip.destination) else {
+            abandonResidentBusJourney(i)
+            return
+        }
         let deadline = Double(world.minute) + plan.boardingDeadline
         trip.originStopID = plan.originStopID
         trip.destinationStopID = plan.destinationStopID
@@ -444,7 +446,9 @@ extension GameEngine {
         // A stop can be visited in an earlier round before the selected one.
         // Boarding then could turn a planned multi-stop ride into a one-stop
         // ride, contrary to D-728.
-        return minuteStart + window.end > deadline - Double(Balance.busStopWaitMinutes) &&
+        let waitMinutes = max(Balance.busStopWaitMinutes,
+                              world.busService?.activeStopWaitMinutes ?? Balance.busStopWaitMinutes)
+        return minuteStart + window.end > deadline - Double(waitMinutes) &&
             minuteStart + window.start <= deadline
     }
 
@@ -458,9 +462,9 @@ extension GameEngine {
                 let leg = service.legs[index]
                 if index == service.legIndex && service.phase == .travelling {
                     guard leg.points.indices.contains(service.edgeIndex) else { return nil }
-                    elapsed += max(0, GridRoute.roadDistance(of: Array(leg.points[service.edgeIndex...])) *
-                        Balance.walkingMinutesPerHouseWidth * Balance.roadTravelMultiplier /
-                        Balance.busSpeedRelativeToWalking - service.edgeElapsed)
+                    elapsed += max(0, BusRoute.travelMinutes(on: leg,
+                        distance: GridRoute.roadDistance(of: Array(leg.points[service.edgeIndex...]))) -
+                        service.edgeElapsed)
                 } else {
                     elapsed += leg.travelMinutes
                 }
@@ -475,7 +479,7 @@ extension GameEngine {
         guard !stops.isEmpty,
               let legs = try? BusRoute.plan(station: service.station,
                   stops: stops.map { .init(buildingID: $0.buildingID, road: $0.road) },
-                  roads: Set(world.roads).union([service.station]), blocked: blockedCells),
+                  roads: Set(world.roads).union([service.station]), blocked: busRouteBlockedCells),
               let first = legs.first, first.destinationBuildingID != nil,
               let point = first.points.last else { return nil }
         elapsed = ceil(elapsed)
@@ -484,7 +488,21 @@ extension GameEngine {
         return (point, elapsed + first.travelMinutes)
     }
 
-    private func resumeResidentBusJourneyOnFoot(_ i: Int, destination: GridPoint) -> Bool {
+    func abandonResidentBusJourney(_ i: Int) {
+        guard world.people.indices.contains(i), let trip = world.people[i].residentBusTrip else { return }
+        if case .failure(let error) = recoverRestaurantFoodForCarrier(world.people[i].id) {
+            world.simulationError = "Cannot recover restaurant food after an abandoned bus trip: \(error)."
+            return
+        }
+        world.people[i].residentBusTrip = nil
+        world.people[i].journey = nil
+        world.people[i].job = nil
+        emit(.busJourneyFailed, severity: .normal, person: world.people[i],
+             details: [EventFact(key: "destination", text: nil, number: nil,
+                                 entityID: trip.destinationStopID)])
+    }
+
+    func resumeResidentBusJourneyOnFoot(_ i: Int, destination: GridPoint) -> Bool {
         guard let position = world.people[i].position else {
             world.simulationError = "Bus passenger has no position."
             return false

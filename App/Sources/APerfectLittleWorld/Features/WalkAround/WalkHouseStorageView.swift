@@ -93,7 +93,7 @@ struct WalkHouseStorageView: View {
                         Text(text("walk.storage.item")).frame(maxWidth: .infinity, alignment: .leading)
                         Text(text(session.isCoop ? "walk.storage.chest" : "walk.storage.house"))
                             .frame(width: 80, alignment: .trailing)
-                        Text(text("Rugzak")).frame(width: 80, alignment: .trailing)
+                        Text(text("visitor.storage.bagTitle")).frame(width: 80, alignment: .trailing)
                     }.font(.caption.bold()).foregroundStyle(.secondary)
                     if kinds.isEmpty && foodKinds.isEmpty && !session.isFood {
                         Text(text("walk.storage.empty")).foregroundStyle(.secondary)

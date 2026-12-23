@@ -31,8 +31,10 @@ The project is developed on two Macs and shared through a **private git remote**
 | Planning / designer Mac | Design and review; not involved in building or verification (D-469) | Command Line Tools only; no Xcode |
 | Front-end Mac (daughter, this Mac) | Development, building and verification | Command Line Tools only, **no Xcode (by decision)**; the app is built with SwiftPM and a build script |
 
-The app supports macOS **14 or newer** (D-27). The game makes no
-network calls; git is only for moving source code, not for runtime features.
+The app supports macOS **14 or newer** (D-27). The runtime remains local-only,
+with opt-in local-network multiplayer as a proposed exception in
+[`roles/specs/multiplayer.md`](roles/specs/multiplayer.md) (D-764). There is no
+internet matchmaking or cloud storage. Git is only for moving source code.
 Saves and databases stay local to each machine and are never committed.
 
 ## Read in this order
@@ -92,9 +94,11 @@ decision log; sub-agents must not invent or silently decide game rules.
    simulation owns game logic; persistence owns the database; the front-end owns
    SwiftUI; QA owns tests. Do not put game logic in the UI, and do not let
    `GameCore` import SwiftUI or SQLite.
-5. **No runtime network or cloud.** The game must not call the network. A private
-   git remote is the only allowed online service; no analytics, telemetry,
-   third-party APIs, or cloud storage.
+5. **No internet or cloud runtime.** The only planned runtime-network exception
+   is opt-in local-network multiplayer in
+   [`roles/specs/multiplayer.md`](roles/specs/multiplayer.md) (D-764). No
+   analytics, telemetry, third-party APIs, internet matchmaking or cloud saves.
+   Do not implement networking until its open rules are decided.
 6. **Never store secrets.** No API keys, tokens, credentials, certificates, or
    `.env` files in the repo.
 7. **Do not install Xcode, add package dependencies, or change the deployment
@@ -299,7 +303,8 @@ or a successful check that has not happened.
 ## Facts not to get wrong
 
 - One development Mac for building and verification (D-469); private git remote
-  (D-26); minimum macOS 14 (D-27). The game is offline; saves stay local.
+  (D-26); minimum macOS 14 (D-27). No internet or cloud runtime; proposed LAN
+  multiplayer is opt-in and saves stay local to each machine.
 - One day = 5 real minutes; pause stops time; speed only changes how fast days
   pass, not what happens in a day.
 - Breakfast ends at 06:30 and residents must return home by the 18:00 evening

@@ -13,10 +13,10 @@ Define daily needs, starvation, and death conditions.
   and 18:00–18:30 (D-164/D-166/D-293); households needing an earlier
   departure eat breakfast together earlier, not before 05:30 (D-719, early
   breakfast). The queen eats breakfast at 07:00 (D-439).
-  The recorded [restaurant proposal](restaurants.md) adds household dining
-  out and a free meal for restaurant workers; the recorded
-  [feast proposal](feast.md) adds food stalls and flexible meals that day.
-  These exceptions must not be presented as complete until implemented.
+  The [restaurant rules](restaurants.md) add household dining out and a free
+  meal for restaurant workers; the [feast rules](feast.md) add individual food
+  stall meals and home fallback. These features remain unimplemented or
+  partially implemented; see the build plan.
 - Gathered food must be brought home first. Distant tasks can be chosen only
   when return by 18:00 is guaranteed; activities and travel cannot overrun
   this deadline (D-167). Travel: D-392.
@@ -93,5 +93,17 @@ Define daily needs, starvation, and death conditions.
   2-day food reserve. Higher risk permits material purchases first with a
   risk-scaled food-money reserve; at maximum risk no food-money reserve
   remains (D-422/D-453).
-- When some household cannot feed itself and no household offers food, food-capable adults do not teach, study bricks or sell materials; they produce food.
+- When the sum of household shortfalls below one day's food need exceeds the
+  food currently offered by reachable market sellers, food-capable adults do
+  not teach, study bricks or sell materials; they produce food. Offers reachable
+  only with an early departure count when D-719/D-720 schedules that household.
 - No rescue or charity rule. The last market never collapses (D-432), so food can always be traded. Row: D-431 in `roles/01-game-designer.md`.
+- The engine prioritizes food production across the village during that shortage.
+  If a food worker's hunting or farm workplace, or a market seller's market,
+  is reachable only with an early departure, the household shares breakfast at
+  05:30 and the worker leaves at 06:00 (D-719/D-720). Market sellers may arrive
+  before 07:00, but the market remains closed until its decided opening time.
+- During a shortage, adults without the minimum hunting or farming skill may
+  take available beginner food work at effective skill 1. Normal experience
+  from actual work output develops the relevant skill; no skill is granted
+  without work and no workplace is created (D-763).

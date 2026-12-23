@@ -7,6 +7,7 @@ extension World {
             var phase: Phase = .planned
             var endsMinute: Int? = nil
             var terrace: Bool? = nil
+            var floor: Int? = nil
         }
 
         var day: Int
@@ -27,6 +28,7 @@ extension World {
             // Nil in older saves; the physical location cannot be inferred.
             var carrierID: ID? = nil
             var phase: TransportPhase? = nil
+            var arrivedMinute: Int? = nil
         }
 
         var day: Int

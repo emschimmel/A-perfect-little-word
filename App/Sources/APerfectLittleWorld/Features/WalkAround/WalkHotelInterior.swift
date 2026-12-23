@@ -1,0 +1,843 @@
+import AppKit
+import GameCore
+import SceneKit
+import SwiftUI
+
+/// The host owns the generation and controller calls. Only show this view in Walk
+/// mode after move(.lounge) succeeds; dismiss it after move(.outside) succeeds.
+struct WalkHotelInterior: View {
+    let snapshot: WorldSnapshot
+    let generation: Int
+    let style: VisualStyle
+    let isSleeping: Bool
+    let language: Preferences.Language
+    @Binding var fieldOfView: Double
+    @ObservedObject var walk: WalkModeState
+    let inputEnabled: Bool
+    let book: (Int) -> Bool
+    let move: (VisitorHotelLocation, Int) -> Bool
+    let sleep: (Int) -> Bool
+    let leave: () -> Void
+    @EnvironmentObject private var preferences: Preferences
+    @State private var receptionist = false
+    @State private var message: String?
+
+    init(snapshot: WorldSnapshot, generation: Int, style: VisualStyle, isSleeping: Bool,
+         language: Preferences.Language, fieldOfView: Binding<Double>, walk: WalkModeState,
+         inputEnabled: Bool, book: @escaping (Int) -> Bool,
+         move: @escaping (VisitorHotelLocation, Int) -> Bool,
+         sleep: @escaping (Int) -> Bool, leave: @escaping () -> Void) {
+        self.snapshot = snapshot
+        self.generation = generation
+        self.style = style
+        self.isSleeping = isSleeping
+        self.language = language
+        self._fieldOfView = fieldOfView
+        self.walk = walk
+        self.inputEnabled = inputEnabled
+        self.book = book
+        self.move = move
+        self.sleep = sleep
+        self.leave = leave
+    }
+
+    private func text(_ key: String) -> String {
+        AppLocalization.string(key, language: language)
+    }
+
+    var body: some View {
+        ZStack {
+            if let hotel = snapshot.hotel, hotel.location != .outside {
+                WalkHotelScene(snapshot: snapshot, style: style, fieldOfView: fieldOfView,
+                               walk: walk, appearance: preferences.walkInteractionAppearance,
+                               isSleeping: isSleeping, language: language,
+                               inputEnabled: inputEnabled && !receptionist && !isSleeping,
+                               select: select)
+                if hotel.forcedCheckout {
+                    VStack {
+                        Text(text("hotel.booking.evicted")).padding(10)
+                            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+                        Spacer()
+                    }.padding()
+                }
+                VStack {
+                    Spacer()
+                    WalkControls(walk: walk, language: language, zoom: $fieldOfView,
+                                 exit: back, leaveBuilding: leaveHotel, hotelInterior: true)
+                        .disabled(!inputEnabled || receptionist || isSleeping)
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                if receptionist {
+                    VStack(spacing: 12) {
+                        Text(text("hotel.reception.title")).font(.headline)
+                        if let booking = hotel.booking {
+                            Text(AppLocalization.format("hotel.booking.info", language: language,
+                                                        booking.room, booking.checkoutDay,
+                                                        booking.checkoutMinute / 60,
+                                                        booking.checkoutMinute % 60))
+                        } else {
+                            Text(text("hotel.booking.offer"))
+                            Button(text("hotel.booking.action")) {
+                                if !book(generation) { message = text("hotel.action.unavailable") }
+                            }
+                        }
+                        if let message { Text(message).foregroundStyle(.secondary) }
+                        Button(text("hotel.action.close")) {
+                            receptionist = false
+                            message = nil
+                            walk.requestInputFocus()
+                        }
+                    }
+                    .padding(20)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+                    .shadow(radius: 10)
+                }
+                if let message, !receptionist {
+                    VStack {
+                        Spacer()
+                        Text(message).padding(10)
+                            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+                    }.padding(.bottom, 110).allowsHitTesting(false)
+                }
+            }
+        }
+    }
+
+    private func back() {
+        guard let hotel = snapshot.hotel else { return }
+        switch hotel.location {
+        case .outside: leave()
+        case .lounge:
+            if move(.outside, generation) { leave() }
+            else { message = text("hotel.action.unavailable") }
+        case .hall: transition(.lounge)
+        case .room: transition(.hall)
+        }
+    }
+
+    private func transition(_ location: VisitorHotelLocation) {
+        if move(location, generation) { message = nil }
+        else { message = text("hotel.passage.locked") }
+    }
+
+    private func leaveHotel() {
+        guard inputEnabled, !isSleeping, let hotel = snapshot.hotel else { return }
+        let route: [VisitorHotelLocation]
+        switch hotel.location {
+        case .room: route = [.hall, .lounge, .outside]
+        case .hall: route = [.lounge, .outside]
+        case .lounge: route = [.outside]
+        case .outside: route = []
+        }
+        for location in route {
+            guard move(location, generation) else {
+                message = text("hotel.action.unavailable")
+                return
+            }
+        }
+        message = nil
+        leave()
+    }
+
+    private func select(_ target: String) {
+        switch target {
+        case "reception": receptionist = true; message = nil
+        case "stairs_up": transition(.hall)
+        case "stairs_down": transition(.lounge)
+        case "hall": transition(.hall)
+        case "exit": back()
+        case "bed":
+            message = sleep(generation) ? nil : text("hotel.sleep.unavailable")
+        default:
+            if target.hasPrefix("room:"), let room = Int(target.dropFirst(5)) {
+                transition(.room(room))
+            }
+        }
+    }
+}
+
+private struct WalkHotelScene: NSViewRepresentable {
+    let snapshot: WorldSnapshot
+    let style: VisualStyle
+    let fieldOfView: Double
+    @ObservedObject var walk: WalkModeState
+    let appearance: WalkInteractionAppearance
+    let isSleeping: Bool
+    let language: Preferences.Language
+    let inputEnabled: Bool
+    let select: (String) -> Void
+
+    func makeNSView(context: Context) -> WalkHotelSceneView {
+        let view = WalkHotelSceneView()
+        view.isPlaying = true
+        view.antialiasingMode = .multisampling4X
+        return view
+    }
+
+    func updateNSView(_ view: WalkHotelSceneView, context: Context) {
+        view.select = select
+        view.apply(snapshot: snapshot, style: style, fieldOfView: fieldOfView,
+                   walk: walk, appearance: appearance, isSleeping: isSleeping,
+                   inputEnabled: inputEnabled, language: language)
+    }
+
+    static func dismantleNSView(_ view: WalkHotelSceneView, coordinator: ()) {
+        view.stopPresentation()
+    }
+}
+
+private final class WalkHotelSceneView: SCNView {
+    var select: ((String) -> Void)?
+    private let held = WalkHeldKeys()
+    private let interiorCamera = WalkInteriorCamera()
+    private let windowVillage = WalkWindowVillage()
+    private var drag = WalkInteriorLookDrag()
+    private var location: VisitorHotelLocation?
+    private var forcedCheckout = false
+    private var sleeping = false
+    private var sleepingAppearanceKey: String?
+    private struct CheckoutPresentation {
+        let room: Int
+        var elapsed: TimeInterval
+        var lastUpdate: TimeInterval
+    }
+    private var checkout: CheckoutPresentation?
+    private var checkoutTimer: Timer?
+    private var baseEnabled = true
+    private var visualStyle: VisualStyle?
+    private var season: SeasonView?
+    private var windowIsDark: Bool?
+    private var position = SCNVector3(0, 1.58, 2.8)
+    private var yaw: CGFloat = 0
+    private var pitch: CGFloat = 0
+    private var seat: WalkSeat?
+    private var obstacles: [WalkInteriorBounds] = []
+    private var commandVersion = -1
+    private var focusVersion = -1
+    private var enabled = true
+    private var perspective: WalkPerspective = .firstPerson
+    private var visitorAppearance = WalkInteractionAppearance(skin: Palette.color("#c98e65"), clothes: Palette.color("#66819e"))
+    private var look = WalkAvatar.Look(hair: Palette.color("#573b2c"), longHair: false)
+
+    override var acceptsFirstResponder: Bool { true }
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        WalkInputFocus.afterAttachment(self) { $0.enabled && $0.scene != nil }
+    }
+
+    func stopInput() { held.stop(); drag.cancel() }
+
+    func stopPresentation() {
+        stopInput()
+        checkoutTimer?.invalidate()
+        checkoutTimer = nil
+        checkout = nil
+    }
+
+    func apply(snapshot: WorldSnapshot, style: VisualStyle, fieldOfView: Double,
+               walk: WalkModeState, appearance: WalkInteractionAppearance,
+               isSleeping: Bool, inputEnabled: Bool, language: Preferences.Language) {
+        guard let hotel = snapshot.hotel else { return }
+        baseEnabled = inputEnabled && walk.isActive && !snapshot.isGameOver
+        enabled = baseEnabled && checkout == nil
+        if !enabled { stopInput() }
+        perspective = walk.effectivePerspective
+        visitorAppearance = appearance
+        look = walk.avatarLook
+        let dark = snapshot.dayProgress < 7.0 / 24 || snapshot.dayProgress >= 19.0 / 24
+        if location != hotel.location || visualStyle != style || season != snapshot.season ||
+            windowIsDark != dark ||
+            forcedCheckout != hotel.forcedCheckout {
+            let changedPlace = location != hotel.location
+            let previousLocation = location
+            location = hotel.location
+            forcedCheckout = hotel.forcedCheckout
+            visualStyle = style
+            season = snapshot.season
+            windowIsDark = dark
+            if changedPlace {
+                seat = nil
+                switch hotel.location {
+                case .hall: position = SCNVector3(0, 1.58, 1.55)
+                case .room: position = SCNVector3(0, 1.58, 2.8)
+                default: position = SCNVector3(0, 1.58, 2.8)
+                }
+                yaw = 0
+                pitch = 0
+            }
+            let scene = HotelInteriorBuilder(snapshot: snapshot, style: style).build()
+            self.scene = scene
+            windowVillage.invalidate()
+            sleepingAppearanceKey = nil
+            pointOfView = scene.rootNode.childNode(withName: "mapCamera", recursively: false)
+            // Cartoon outlines are visual shells, not extra furniture. In
+            // particular, they must not block WalkSeating's approach path.
+            obstacles = WalkInteriorBounds.obstacles(in: scene.rootNode).filter {
+                $0.node?.renderingOrder != -1
+            }
+            if hotel.forcedCheckout, case .room(let room) = previousLocation {
+                position = SCNVector3(CGFloat(room - 2) * 2.6, 1.58, 0.9)
+                startCheckout(room: room)
+            } else if hotel.location != .hall || !hotel.forcedCheckout {
+                finishCheckout()
+            }
+        }
+        if let scene {
+            Palette.updateLighting(scene: scene, snapshot: snapshot, style: style)
+            SceneKitPresentationSupport.setPaused(snapshot.isPaused && !isSleeping, on: scene)
+        }
+        sleeping = isSleeping
+        updateSleepingAvatar()
+        let floor = hotel.location == .lounge ? 0 : 1
+        // The sleeping camera cannot see a window. Avoid rebuilding the full
+        // village on every accelerated simulation update; reconcile on waking.
+        if !isSleeping {
+            windowVillage.updateHotel(view: self, snapshot: snapshot, floor: floor,
+                                      style: style, language: language)
+        }
+        updateCheckoutFrame()
+        pointOfView?.camera?.fieldOfView = CGFloat(min(85, max(35, fieldOfView)))
+        if commandVersion != walk.commandVersion {
+            let wasInitialized = commandVersion >= 0
+            commandVersion = walk.commandVersion
+            if enabled && wasInitialized { step(walk.command, elapsed: WalkMovement.commandDuration) }
+        }
+        if focusVersion != walk.inputFocusVersion {
+            focusVersion = walk.inputFocusVersion
+            if enabled { window?.makeFirstResponder(self) }
+        }
+        camera()
+    }
+
+    private func camera() {
+        guard let camera = pointOfView, let root = scene?.rootNode else { return }
+        if checkout != nil {
+            root.childNode(withName: WalkAvatar.nodeName, recursively: false)?.isHidden = true
+            camera.position = position
+            camera.eulerAngles = SCNVector3(0, 0, 0)
+            return
+        }
+        if sleeping {
+            root.childNode(withName: WalkAvatar.nodeName, recursively: false)?.isHidden = true
+            camera.position = SCNVector3(0.8, 2.35, 1.2)
+            camera.look(at: SCNVector3(-1.8, 0.9, -1.0))
+            return
+        }
+        let eye = seat?.eye(in: root) ?? position
+        interiorCamera.apply(camera: camera, root: root, eye: eye, yaw: yaw, pitch: pitch,
+                             perspective: perspective, appearance: visitorAppearance, look: look,
+                             forceFirstPerson: seat != nil)
+    }
+
+    private func updateSleepingAvatar() {
+        guard let root = scene?.rootNode else { return }
+        guard sleeping, case .room = location else {
+            root.childNode(withName: "hotelSleepingVisitor", recursively: false)?.removeFromParentNode()
+            root.childNode(withName: "hotelSleepLight", recursively: false)?.removeFromParentNode()
+            sleepingAppearanceKey = nil
+            return
+        }
+        if root.childNode(withName: "hotelSleepLight", recursively: false) == nil {
+            let light = SCNLight()
+            light.type = .omni
+            light.color = Palette.color("#ffe2b5")
+            light.intensity = 350
+            let node = SCNNode()
+            node.name = "hotelSleepLight"
+            node.light = light
+            node.position = SCNVector3(-1, 2.4, -1.1)
+            root.addChildNode(node)
+        }
+        let key = "\(visitorAppearance.skin.hashValue):\(visitorAppearance.clothes.hashValue):\(look.hair.hashValue):\(look.longHair)"
+        if sleepingAppearanceKey == key,
+           root.childNode(withName: "hotelSleepingVisitor", recursively: false) != nil { return }
+        root.childNode(withName: "hotelSleepingVisitor", recursively: false)?.removeFromParentNode()
+        sleepingAppearanceKey = key
+        let bedPose = SCNNode()
+        bedPose.name = "hotelSleepingVisitor"
+        bedPose.scale = SCNVector3(4.94, 4.94, 4.94)
+        bedPose.eulerAngles.x = -.pi / 2
+        bedPose.position = SCNVector3(-1.8, 0.85, 0.1)
+        let figure = WalkAvatar.build(appearance: visitorAppearance, look: look)
+        figure.eulerAngles.y = .pi
+        bedPose.addChildNode(figure)
+        root.addChildNode(bedPose)
+    }
+
+    /// Presentation-only replay of the already completed engine transition.
+    /// A wall-clock timer keeps it visible even if the simulation is paused.
+    private func startCheckout(room: Int) {
+        checkoutTimer?.invalidate()
+        checkout = CheckoutPresentation(room: room, elapsed: 0, lastUpdate: ProcessInfo.processInfo.systemUptime)
+        enabled = false
+        stopInput()
+        let timer = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                self?.updateCheckoutFrame()
+            }
+        }
+        checkoutTimer = timer
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
+    private func finishCheckout() {
+        checkoutTimer?.invalidate()
+        checkoutTimer = nil
+        checkout = nil
+        enabled = baseEnabled
+    }
+
+    private func updateCheckoutFrame() {
+        guard var checkout, let root = scene?.rootNode,
+              let employee = root.childNode(withName: "hotelAngryNPC", recursively: false) else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        // Do not skip the replay during a scene rebuild or while a popup or
+        // another application obscures it. Game pause itself does not gate it.
+        if NSApp.isActive, window?.isVisible == true, baseEnabled {
+            checkout.elapsed += min(0.1, max(0, now - checkout.lastUpdate))
+        }
+        checkout.lastUpdate = now
+        self.checkout = checkout
+        let elapsed = checkout.elapsed
+        let progress = min(1, elapsed / 1.3)
+        SCNTransaction.begin()
+        SCNTransaction.disableActions = true
+        employee.position = SCNVector3(CGFloat(checkout.room - 2) * 2.6, 0,
+                                       -1.8 + CGFloat(progress) * 0.85)
+        let swing = CGFloat(sin(elapsed * 9)) * CGFloat(1 - progress)
+        employee.childNode(withName: "walkAvatarLeg:left", recursively: true)?.eulerAngles.x = swing * 0.38
+        employee.childNode(withName: "walkAvatarLeg:right", recursively: true)?.eulerAngles.x = -swing * 0.38
+        employee.childNode(withName: "walkAvatarArm:left", recursively: true)?.eulerAngles.x = -.pi / 2 + swing * 0.2
+        SCNTransaction.commit()
+        if elapsed >= 2.8 {
+            finishCheckout()
+            camera()
+        } else {
+            camera()
+        }
+    }
+
+    private func step(_ direction: WalkModeState.Direction, elapsed: TimeInterval) {
+        guard enabled else { return }
+        if let seat {
+            self.seat = nil
+            yaw = seat.previousYaw
+            pitch = seat.previousPitch
+        }
+        switch direction {
+        case .left: yaw += .pi / 24
+        case .right: yaw -= .pi / 24
+        case .forward, .backward:
+            for point in WalkMovement.positions(fromX: position.x, fromZ: position.z, yaw: yaw,
+                                                direction: direction, elapsedSeconds: elapsed, indoors: true) {
+                let width: CGFloat = { if case .room = location { return 3.5 }; return 5.5 }()
+                let depth: CGFloat = location == .hall ? 2.05 : 3.5
+                guard abs(point.x) < width, abs(point.z) < depth,
+                      !obstacles.contains(where: { $0.contains(x: point.x, z: point.z, radius: 0.14) }) else { break }
+                let stairZ: CGFloat? = location == .lounge ? -0.7 : (location == .hall ? -0.3 : nil)
+                if let stairZ, position.x > -WalkHouseStairs.thresholdX,
+                   point.x <= -WalkHouseStairs.thresholdX, abs(point.z - stairZ) < 0.23 {
+                    position.x = point.x
+                    position.z = point.z
+                    held.stop()
+                    select?(location == .lounge ? "stairs_up" : "stairs_down")
+                    camera()
+                    return
+                }
+                position.x = point.x
+                position.z = point.z
+            }
+            interiorCamera.animateMovement(isPaused: scene?.isPaused == true)
+        }
+        camera()
+    }
+
+    override func keyDown(with event: NSEvent) {
+        guard enabled, WalkModeState.Direction.key(event.keyCode) != nil else { super.keyDown(with: event); return }
+        held.down(event.keyCode) { [weak self] direction, elapsed in self?.step(direction, elapsed: elapsed) }
+    }
+    override func keyUp(with event: NSEvent) {
+        if WalkModeState.Direction.key(event.keyCode) != nil { held.up(event.keyCode) }
+        else { super.keyUp(with: event) }
+    }
+    override func resignFirstResponder() -> Bool { stopInput(); return super.resignFirstResponder() }
+    override func mouseDown(with event: NSEvent) {
+        guard enabled else { return }
+        drag.begin(at: convert(event.locationInWindow, from: nil))
+    }
+    override func mouseDragged(with event: NSEvent) {
+        guard enabled else { return }
+        rotate(drag.move(to: convert(event.locationInWindow, from: nil)))
+    }
+    override func mouseUp(with event: NSEvent) {
+        guard enabled, let root = scene?.rootNode else { drag.cancel(); return }
+        let point = convert(event.locationInWindow, from: nil)
+        let result = drag.end(at: point)
+        rotate(result.rotation)
+        guard result.isClick else { return }
+        // The real village is visible through the stencil, but must never
+        // intercept clicks intended for interior furniture.
+        let village = root.childNode(withName: WalkWindowVillage.nodeName, recursively: false)
+        let wasHidden = village?.isHidden
+        village?.isHidden = true
+        let hit = interiorCamera.withoutAvatar {
+            hitTest(point, options: [.searchMode: SCNHitTestSearchMode.all.rawValue])
+                .first { $0.node.renderingOrder != -1 }
+        }
+        if let wasHidden { village?.isHidden = wasHidden }
+        guard let hit else { return }
+        if let (seat, facing) = WalkSeating.select(hit: hit, root: root, visitor: position,
+                                                    yaw: yaw, pitch: pitch, obstacles: obstacles) {
+            held.stop()
+            self.seat = seat
+            yaw = facing; pitch = 0; camera()
+            return
+        }
+        var node: SCNNode? = hit.node
+        while let current = node {
+            if let name = current.name, name.hasPrefix("hotel:") {
+                let p = root.convertPosition(hit.worldCoordinates, from: nil)
+                let reach = name.hasPrefix("hotel:stairs_") ? WalkHouseStairs.clickReach : 1.8
+                guard hypot(p.x - position.x, p.z - position.z) <= reach else { return }
+                held.stop()
+                select?(String(name.dropFirst(6)))
+                return
+            }
+            node = current.parent
+        }
+    }
+    private func rotate(_ delta: (yaw: CGFloat, pitch: CGFloat)) {
+        yaw -= delta.yaw
+        pitch = min(1.1, max(-1.1, pitch - delta.pitch))
+        camera()
+    }
+}
+
+/// Read-only, house-style overview. A room's contents are never built into
+/// this scene unless the current snapshot grants the visitor that room.
+struct HotelOverview: View {
+    let snapshot: WorldSnapshot
+    let style: VisualStyle
+    let language: Preferences.Language
+    @State private var floor = 0
+    @State private var resetVersion = 0
+
+    var body: some View {
+        if let hotel = snapshot.hotel {
+            VStack(alignment: .leading, spacing: 10) {
+                Picker(AppLocalization.string("hotel.floor.label", language: language), selection: $floor) {
+                    Text(AppLocalization.string("hotel.floor.ground", language: language)).tag(0)
+                    Text("\(AppLocalization.string("hotel.floor.label", language: language)) 1").tag(1)
+                }.pickerStyle(.segmented)
+                if floor == 1 {
+                    Text(AppLocalization.string("hotel.passage.locked", language: language))
+                        .font(.caption).foregroundStyle(.secondary)
+                    if let booking = hotel.booking {
+                        Text(AppLocalization.format("hotel.booking.info", language: language,
+                                                    booking.room, booking.checkoutDay,
+                                                    booking.checkoutMinute / 60,
+                                                    booking.checkoutMinute % 60))
+                            .font(.caption)
+                    }
+                }
+                let key = "\(floor):\(style.rawValue):\(snapshot.season.hashValue):\(hotel.booking?.room ?? 0)"
+                InteriorSceneContainer(key: key, resetVersion: resetVersion, build: {
+                    overviewScene(bookedRoom: hotel.booking?.room)
+                }, onUpdate: { view, _ in
+                    if let scene = view.scene {
+                        Palette.updateLighting(scene: scene, snapshot: snapshot, style: style)
+                        SceneKitPresentationSupport.setPaused(snapshot.isPaused, on: scene)
+                    }
+                }, onSelect: { value in
+                    if value == "hotel:stairs_up" { floor = 1 }
+                    if value == "hotel:stairs_down" { floor = 0 }
+                })
+                .frame(height: 320)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .overlay(alignment: .bottomTrailing) {
+                    InteriorViewControls(language: language) { resetVersion += 1 }
+                }
+            }
+        }
+    }
+
+    private func overviewScene(bookedRoom: Int?) -> SCNScene {
+        let place: VisitorHotelLocation = floor == 0 ? .lounge : .hall
+        let scene = HotelInteriorBuilder(snapshot: snapshot, style: style, locationOverride: place).build()
+        // Match the house overview's open front and right side.
+        let front: CGFloat = floor == 0 ? 4 : 2.5
+        for node in scene.rootNode.childNodes {
+            let frontWall = abs(node.position.z - front) < 0.02
+            let rightWall = abs(node.position.x - 6) < 0.02
+            if (node.name == "wall" && (frontWall || rightWall)) ||
+                (floor == 1 && frontWall && (node.name == "walkWindow" || node.name == "windowFrame")) ||
+                node.name == "hotel:exit" {
+                node.removeFromParentNode()
+            }
+        }
+        if floor == 1 {
+            for room in 1...3 {
+                let x = CGFloat(room - 2) * 2.6
+                if bookedRoom == room {
+                    let roomScene = HotelInteriorBuilder(snapshot: snapshot, style: style,
+                                                         locationOverride: .room(room)).build()
+                    let model = SCNNode()
+                    model.position = SCNVector3(x, 0, -4.1)
+                    model.scale = SCNVector3(0.3, 0.3, 0.3)
+                    let furniture = Set(["floor", "hotel:bed", "desk", "chairSeat", "chairBack",
+                                         "chairLeg", "hotelPlant", "hotelPlantLeaf", "lamp", "rug"])
+                    for child in roomScene.rootNode.childNodes where furniture.contains(child.name ?? "") {
+                        child.removeFromParentNode()
+                        model.addChildNode(child)
+                    }
+                    scene.rootNode.addChildNode(model)
+                } else {
+                    let block = SCNNode(geometry: SCNBox(width: 2.4, height: 0.9, length: 2.4,
+                                                         chamferRadius: 0.02))
+                    block.name = "hotelLockedRoom"
+                    block.position = SCNVector3(x, 0.45, -4.1)
+                    block.geometry?.firstMaterial?.diffuse.contents = Palette.color("#25232a")
+                    scene.rootNode.addChildNode(block)
+                }
+            }
+        }
+        if let camera = scene.rootNode.childNode(withName: "mapCamera", recursively: false) {
+            camera.camera?.usesOrthographicProjection = true
+            camera.camera?.orthographicScale = InteriorSceneView.homeScale
+            camera.position = InteriorSceneView.homePosition
+            camera.look(at: InteriorSceneView.homeTarget)
+        }
+        return scene
+    }
+}
+
+private struct HotelInteriorBuilder {
+    let snapshot: WorldSnapshot
+    let style: VisualStyle
+    var locationOverride: VisitorHotelLocation? = nil
+
+    func build() -> SCNScene {
+        let scene = SCNScene()
+        let root = scene.rootNode
+        let location = locationOverride ?? snapshot.hotel?.location ?? .outside
+        _ = Palette.configureLighting(scene: scene, snapshot: snapshot, style: style)
+        let width: CGFloat = { if case .room = location { return 8 }; return 12 }()
+        let depth: CGFloat = location == .hall ? 5 : 8
+        box(root, "floor", width, 0.1, depth, 0, -0.05, 0, "#bd9b73")
+        if locationOverride == nil {
+            WalkInteriorShell.addCeiling(to: root, width: width, depth: depth, height: 3.2, color: "#e8d8ba")
+        }
+        box(root, "wall", 0.16, 3.2, depth, -width / 2, 1.6, 0, "#e8d8ba")
+        box(root, "wall", 0.16, 3.2, depth, width / 2, 1.6, 0, "#e8d8ba")
+        // Windows are genuine wall openings, with a landscape behind them.
+        let windowCenters: [CGFloat] = location == .hall ? [-3.1, 0, 3.1] :
+            (width == 8 ? [1.5] : [-3, 3])
+        windowWall(root, width: width, z: location == .hall ? depth / 2 : -depth / 2,
+                   centers: windowCenters, facingFront: location == .hall)
+        if location == .hall {
+            box(root, "wall", width, 3.2, 0.16, 0, 1.6, -depth / 2, "#e8d8ba")
+        } else {
+            box(root, "wall", width, 3.2, 0.16, 0, 1.6, depth / 2, "#e8d8ba")
+        }
+        switch location {
+        case .outside: break
+        case .lounge:
+            box(root, "hotel:reception", 2.8, 1.0, 0.6, 0, 0.5, -2.0, "#79563d")
+            box(root, "hotel:reception", 3, 0.12, 0.8, 0, 1.04, -2, "#b18a62")
+            person(root, name: "hotel:reception", x: 0, z: -2.6, angry: false)
+            door(root, target: "exit", x: 0, z: 3.86)
+            InteriorStaircase.add(to: root,
+                                  name: locationOverride == nil ? "hotel:stairs_up" : "select:hotel:stairs_up",
+                                  x: -4.8, up: true)
+            loungeCorner(root, x: 2.5, z: -0.15)
+            loungeCorner(root, x: -2.5, z: 1.25)
+            bookshelf(root, x: 5.3, z: -3.55)
+            plant(root, x: 5.2, z: 2.9)
+            plant(root, x: -5.3, z: 3)
+        case .hall:
+            InteriorStaircase.add(to: root,
+                                  name: locationOverride == nil ? "hotel:stairs_down" : "select:hotel:stairs_down",
+                                  x: -4.8, up: false)
+            for room in 1...3 {
+                let x = CGFloat(room - 2) * 2.6
+                door(root, target: "room:\(room)", x: x, z: -2.38)
+                number(root, room, x: x, y: 1.8, z: -2.29)
+            }
+            if snapshot.hotel?.forcedCheckout == true {
+                person(root, name: "hotelAngryNPC", x: 1.3, z: -0.8, angry: true)
+            }
+            plant(root, x: 5.25, z: -1.8)
+            plant(root, x: -5.25, z: 1.7)
+        case .room:
+            door(root, target: "hall", x: 0, z: 3.86)
+            box(root, "hotel:bed", 2.2, 0.45, 3, -1.8, 0.25, -1.5, "#a87c55")
+            box(root, "hotel:bed", 2, 0.18, 2.6, -1.8, 0.56, -1.5, "#f2ede1")
+            box(root, "hotel:bed", 2, 0.12, 1.55, -1.8, 0.7, -0.92, "#829c91")
+            box(root, "hotel:bed", 1.2, 0.12, 0.55, -1.8, 0.71, -2.35, "#ffffff")
+            box(root, "desk", 1.6, 0.8, 0.8, 2.75, 0.4, -2.7, "#916847")
+            chair(root, x: 2.75, z: -1.5)
+            plant(root, x: 3.35, z: 2.9)
+            lamp(root, x: -3.25, z: -2.8)
+            box(root, "rug", 2.1, 0.02, 1.5, 0.6, 0.02, 0.5, "#cba78b")
+        }
+        let camera = SCNNode()
+        camera.name = "mapCamera"
+        camera.camera = SCNCamera()
+        camera.camera?.zNear = 0.03
+        camera.camera?.zFar = 100
+        root.addChildNode(camera)
+        Palette.apply(style: style, weather: snapshot.season.weather, to: scene)
+        if locationOverride == nil,
+           let stair = root.childNode(withName: location == .lounge ? "hotel:stairs_up" : "hotel:stairs_down",
+                                      recursively: false) {
+            InteriorStaircase.orientForWalk(stair, in: root, z: location == .lounge ? -0.7 : -0.3,
+                                            descending: location == .hall, side: -1)
+        }
+        SceneKitPresentationSupport.setPaused(snapshot.isPaused, on: scene)
+        return scene
+    }
+
+    private func box(_ root: SCNNode, _ name: String, _ w: CGFloat, _ h: CGFloat, _ d: CGFloat,
+                     _ x: CGFloat, _ y: CGFloat, _ z: CGFloat, _ color: String) {
+        let node = SCNNode(geometry: SCNBox(width: w, height: h, length: d, chamferRadius: 0.02))
+        node.name = name
+        node.geometry?.firstMaterial?.diffuse.contents = Palette.color(color)
+        node.position = SCNVector3(x, y, z)
+        root.addChildNode(node)
+    }
+    private func windowWall(_ root: SCNNode, width: CGFloat, z: CGFloat,
+                            centers: [CGFloat], facingFront: Bool) {
+        var left = -width / 2
+        let outward: CGFloat = facingFront ? 1 : -1
+        for x in centers {
+            let opening: CGFloat = 1.4
+            let segment = x - opening / 2 - left
+            if segment > 0 {
+                box(root, "wall", segment, 3.2, 0.16, left + segment / 2, 1.6, z, "#e8d8ba")
+            }
+            box(root, "wall", opening, 1, 0.16, x, 0.5, z, "#e8d8ba")
+            box(root, "wall", opening, 0.9, 0.16, x, 2.75, z, "#e8d8ba")
+            let mask = SCNNode(geometry: SCNPlane(width: opening, height: 1.3))
+            mask.name = "walkWindow"
+            mask.position = SCNVector3(x, 1.65, z + outward * 0.01)
+            mask.geometry?.firstMaterial?.isDoubleSided = true
+            mask.geometry?.firstMaterial?.diffuse.contents = Palette.color("#b7dce5")
+            root.addChildNode(mask)
+            box(root, "windowFrame", 0.06, 1.3, 0.12, x, 1.65, z, "#f5ebd6")
+            box(root, "windowFrame", 1.4, 0.06, 0.12, x, 1.65, z, "#f5ebd6")
+            for dx: CGFloat in [-0.7, 0.7] {
+                box(root, "windowFrame", 0.09, 1.4, 0.18, x + dx, 1.65, z, "#f5ebd6")
+            }
+            box(root, "windowFrame", 1.5, 0.09, 0.22, x, 1.0, z, "#f5ebd6")
+            box(root, "windowFrame", 1.5, 0.09, 0.22, x, 2.3, z, "#f5ebd6")
+            left = x + opening / 2
+        }
+        let segment = width / 2 - left
+        if segment > 0 {
+            box(root, "wall", segment, 3.2, 0.16, left + segment / 2, 1.6, z, "#e8d8ba")
+        }
+    }
+
+    private func door(_ root: SCNNode, target: String, x: CGFloat, z: CGFloat) {
+        let name = "hotel:\(target)"
+        box(root, name, 1.3, 2.3, 0.14, x, 1.15, z, "#80583e")
+        let sign: CGFloat = z < 0 ? 1 : -1
+        box(root, name, 0.1, 0.1, 0.12, x + 0.43, 1.05, z + sign * 0.12, "#e9c779")
+        box(root, name, 0.9, 0.06, 0.03, x, 1.5, z + sign * 0.09, "#a77a53")
+    }
+
+    private func loungeCorner(_ root: SCNNode, x: CGFloat, z: CGFloat) {
+        box(root, "rug", 2.6, 0.02, 2.1, x, 0.02, z, "#c8a58d")
+        box(root, "table", 0.85, 0.12, 0.7, x, 0.48, z, "#a87850")
+        box(root, "table", 0.12, 0.42, 0.12, x, 0.23, z, "#805d41")
+        chair(root, x: x - 0.8, z: z + 0.8)
+        chair(root, x: x + 0.8, z: z + 0.8)
+        box(root, "book", 0.28, 0.05, 0.2, x, 0.57, z, "#8d6856")
+    }
+
+    private func bookshelf(_ root: SCNNode, x: CGFloat, z: CGFloat) {
+        box(root, "bookcase", 1.1, 2, 0.35, x, 1, z, "#805b3d")
+        for shelf in 0..<3 {
+            for book in 0..<5 {
+                box(root, "book", 0.13, 0.4, 0.12, x - 0.36 + CGFloat(book) * 0.18,
+                    0.43 + CGFloat(shelf) * 0.55, z + 0.22,
+                    ["#a9584c", "#718c7a", "#c5a15e", "#6f7e99", "#be8061"][book])
+            }
+        }
+    }
+
+    private func plant(_ root: SCNNode, x: CGFloat, z: CGFloat) {
+        let pot = SCNNode(geometry: SCNCone(topRadius: 0.25, bottomRadius: 0.17, height: 0.4))
+        pot.name = "hotelPlant"
+        pot.geometry?.firstMaterial?.diffuse.contents = Palette.color("#bd8b59")
+        pot.position = SCNVector3(x, 0.2, z)
+        root.addChildNode(pot)
+        for index in 0..<7 {
+            let angle = CGFloat(index) * 2.4
+            let leaf = SCNNode(geometry: SCNSphere(radius: 0.23))
+            leaf.name = "hotelPlantLeaf"
+            leaf.geometry?.firstMaterial?.diffuse.contents = Palette.color(index.isMultiple(of: 2) ? "#4e8753" : "#79aa69")
+            leaf.scale = SCNVector3(0.55, 1.15, 0.4)
+            leaf.position = SCNVector3(x + cos(angle) * 0.19, 0.62 + CGFloat(index % 3) * 0.13,
+                                       z + sin(angle) * 0.19)
+            leaf.eulerAngles.z = cos(angle) * 0.45
+            root.addChildNode(leaf)
+        }
+    }
+
+    private func lamp(_ root: SCNNode, x: CGFloat, z: CGFloat) {
+        box(root, "lamp", 0.55, 0.5, 0.55, x, 0.25, z, "#9d734d")
+        box(root, "lamp", 0.07, 0.45, 0.07, x, 0.72, z, "#c49b5b")
+        let shade = SCNNode(geometry: SCNCone(topRadius: 0.13, bottomRadius: 0.28, height: 0.32))
+        shade.name = "lamp"
+        shade.position = SCNVector3(x, 1.02, z)
+        shade.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f5dfb1")
+        shade.geometry?.firstMaterial?.emission.contents = Palette.color("#66512d")
+        root.addChildNode(shade)
+    }
+    private func chair(_ root: SCNNode, x: CGFloat, z: CGFloat) {
+        box(root, "chairSeat", 0.75, 0.2, 0.7, x, 0.5, z, "#ad7f70")
+        box(root, "chairBack", 0.75, 0.8, 0.18, x, 0.9, z + 0.28, "#ad7f70")
+        for dx: CGFloat in [-0.36, 0.36] {
+            box(root, "chairBack", 0.12, 0.32, 0.65, x + dx, 0.7, z, "#987064")
+        }
+        for dx: CGFloat in [-0.25, 0.25] {
+            for dz: CGFloat in [-0.25, 0.25] {
+                box(root, "chairLeg", 0.1, 0.45, 0.1, x + dx, 0.23, z + dz, "#6e4a32")
+            }
+        }
+    }
+    private func person(_ root: SCNNode, name: String, x: CGFloat, z: CGFloat, angry: Bool) {
+        let figure = WalkAvatar.build(
+            appearance: WalkInteractionAppearance(skin: Palette.color("#dba77d"),
+                                                   clothes: Palette.color(angry ? "#ac493d" : "#547892")),
+            look: WalkAvatar.Look(hair: Palette.color("#533b31"), longHair: !angry))
+        figure.name = name
+        figure.scale = SCNVector3(4.94, 4.94, 4.94)
+        figure.position = SCNVector3(x, 0, z)
+        figure.eulerAngles.y = .pi
+        root.addChildNode(figure)
+        if angry {
+            for side: CGFloat in [-1, 1] {
+                let brow = SCNNode(geometry: SCNBox(width: 0.032, height: 0.006, length: 0.005, chamferRadius: 0))
+                brow.geometry?.firstMaterial?.diffuse.contents = Palette.color("#44302b")
+                brow.position = SCNVector3(side * 0.021, 0.333, -0.049)
+                brow.eulerAngles.z = -side * 0.35
+                figure.addChildNode(brow)
+            }
+            if let arm = figure.childNode(withName: "walkAvatarArm:left", recursively: true) {
+                arm.eulerAngles.x = -.pi / 2
+            }
+        }
+    }
+    private func number(_ root: SCNNode, _ value: Int, x: CGFloat, y: CGFloat, z: CGFloat) {
+        let text = SCNText(string: "\(value)", extrusionDepth: 0.01)
+        text.font = NSFont.boldSystemFont(ofSize: 0.35)
+        text.firstMaterial?.diffuse.contents = Palette.color("#f5d485")
+        let node = SCNNode(geometry: text)
+        node.position = SCNVector3(x - 0.1, y, z)
+        node.name = "hotel:room:\(value)"
+        root.addChildNode(node)
+    }
+}

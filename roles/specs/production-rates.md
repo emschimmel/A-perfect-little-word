@@ -1,6 +1,6 @@
 # Production rates
 
-Status: `Decided` (D-40/D-74/D-76/D-153/D-302–D-304/D-342, D-396).
+Status: `Decided` (D-40/D-74/D-76/D-153/D-302–D-304/D-342, D-396/D-776).
 Input allocation, travel and interrupted work: D-392/D-396; separate
 implementation dependencies.
 
@@ -47,7 +47,7 @@ Define how much work produces per day/tick and how inputs convert to outputs.
   (D-339); at 18:00 it is added before the evening meal (D-175).
 - School exists at start and never collapses from disuse (D-31).
 
-## Farm and crafting formulas (D-76/D-342)
+## Farm and crafting formulas (D-76/D-342/D-776)
 
 For the worker's relevant effective work skill `s` from 1–40, including any
 applicable tool boost, workplace level `b` from 1–20 (D-304), and main-building
@@ -56,14 +56,14 @@ level `m` of at least 1:
 ```
 p = ((s - 1) / 39 + (b - 1) / 19) / 2
 bonus = 1 + (m - 1) / 100
-farm food per worker/day = round(10 × 12^p × bonus)
+farm food per worker/day = round(70 × 12^p × bonus)
 crafting output per worker/day = round(10 × 5^p × bonus)
 ```
 
 `round` means nearest whole unit; skill and building progress have equal weight
-in the exponent. At main-building level 1 and skill 1/workplace 1, each farmer makes 10 food and each
+in the exponent. At main-building level 1 and skill 1/workplace 1, each farmer makes 70 food and each
 craftsperson converts 10 input into 10 output. At skill 40/building 20, each
-farmer makes 120 food and each craftsperson converts 10 input into 50 output
+farmer makes 840 food and each craftsperson converts 10 input into 50 output
 at main-building level 1. Higher main-building levels increase the unrounded
 output; whole-unit rounding can hide small increases. There is no separate bonus
 cap (D-342). Compute and round each worker's output

@@ -195,13 +195,13 @@ import Testing
         let engine = fixture()
         let id = try #require(engine.world.buildings.last?.id)
         engine.advance(minutes: 5)
-        #expect(engine.snapshot.buildings.first { $0.id == id }?.farmStock == 10)
-        #expect(engine.snapshot.buildings.first { $0.id == id }?.producedToday?.first?.amount == 10)
+        #expect(engine.snapshot.buildings.first { $0.id == id }?.farmStock == 70)
+        #expect(engine.snapshot.buildings.first { $0.id == id }?.producedToday?.first?.amount == 70)
         let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world)))
         engine.advance(minutes: 5)
         restored.advance(minutes: 5)
         #expect(engine.snapshot.buildings.first { $0.id == id }?.farmStock == 0)
-        #expect(engine.world.people[0].carriedAmount == 20)
+        #expect(engine.world.people[0].carriedAmount == 140)
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         #expect(try encoder.encode(engine.world) == encoder.encode(restored.world))
@@ -316,7 +316,7 @@ import Testing
         engine.advance(minutes: 3)
         engine.world.people[0].position = engine.world.buildings.last?.position
         engine.advance(minutes: 3)
-        #expect(engine.world.people[0].carriedAmount == 7)
+        #expect(engine.world.people[0].carriedAmount == 49)
     }
 
     @Test func legacyFarmProgressPreservesExistingStock() throws {
@@ -327,9 +327,9 @@ import Testing
         engine.world.people[0].job?.farmStartMinute = nil
         engine.world.people[0].job?.farmElapsedMinutes = nil
         let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world)))
-        #expect(restored.world.buildings.last?.farmStock == 4)
+        #expect(restored.world.buildings.last?.farmStock == 28)
         restored.advance(minutes: 6)
-        #expect(restored.world.people[0].carriedAmount == 10)
+        #expect(restored.world.people[0].carriedAmount == 70)
     }
 
     @Test func oldSaveWithoutFarmTrackingStartsOnLoad() {
@@ -339,7 +339,7 @@ import Testing
         let restored = GameEngine(world: engine.world)
         #expect(restored.world.buildings.last?.farmStock == 0)
         restored.advance(minutes: 6)
-        #expect(restored.world.people[0].carriedAmount == 10)
+        #expect(restored.world.people[0].carriedAmount == 70)
     }
 
     @Test func lateArrivalIsCreditedBeforeSimultaneousDeparture() throws {
@@ -348,14 +348,14 @@ import Testing
         engine.world.minute = Balance.workStartMinute + 9
         engine.world.people[0].job?.farmStartMinute = Double(Balance.workStartMinute)
         engine.world.people[0].job?.farmElapsedMinutes = 9
-        engine.world.people[0].job?.farmCreditedOutput = 9
-        engine.world.buildings[engine.world.buildings.count - 1].farmStock = 9
+        engine.world.people[0].job?.farmCreditedOutput = 63
+        engine.world.buildings[engine.world.buildings.count - 1].farmStock = 63
         let start = engine.world.houses[0].position
         engine.world.people[1].position = start
         engine.world.people[1].journey = .init(purpose: .workplace, points: [start, farm.position],
                                                remainingOnEdge: 0.5)
         engine.advance(minutes: 1)
-        #expect(engine.world.people[0].carriedAmount == 20)
+        #expect(engine.world.people[0].carriedAmount == 140)
         #expect(engine.world.people[1].carriedAmount == 0)
         #expect(engine.world.buildings.last?.farmStock == 0)
     }

@@ -45,6 +45,20 @@ final class WalkWindowVillage {
 
     func update(view: SCNView, snapshot: WorldSnapshot, buildingID: ID, isHouse: Bool,
                 floor: Int, style: VisualStyle, language: Preferences.Language, indoors: Bool) {
+        let hostName = isHouse ? "select:house:\(buildingID)" : "select:building:\(buildingID)"
+        update(view: view, snapshot: snapshot, hostName: hostName, buildingID: buildingID,
+               floor: floor, style: style, language: language, indoors: indoors)
+    }
+
+    /// The hotel is a snapshot-owned map node, not an ordinary BuildingView.
+    func updateHotel(view: SCNView, snapshot: WorldSnapshot, floor: Int,
+                     style: VisualStyle, language: Preferences.Language) {
+        update(view: view, snapshot: snapshot, hostName: "select:__hotel__", buildingID: 0,
+               floor: floor, style: style, language: language, indoors: snapshot.hotel != nil)
+    }
+
+    private func update(view: SCNView, snapshot: WorldSnapshot, hostName: String, buildingID: ID,
+                        floor: Int, style: VisualStyle, language: Preferences.Language, indoors: Bool) {
         guard indoors, let scene = view.scene else {
             view.technique = nil
             state = nil
@@ -64,11 +78,11 @@ final class WalkWindowVillage {
         }
         let root = scene.rootNode
         let next = WalkWindowVillageState(
-            fingerprint: Self.fingerprint(snapshot, buildingID: buildingID, floor: floor, style: style,
-                                          language: language), hasExterior: exterior != nil)
+            fingerprint: Self.fingerprint(snapshot, buildingID: buildingID, hostName: hostName,
+                                          floor: floor, style: style, language: language),
+            hasExterior: exterior != nil)
         if state != next {
             let map = SceneBuilder(snapshot: snapshot, style: style, language: language).build()
-            let hostName = isHouse ? "select:house:\(buildingID)" : "select:building:\(buildingID)"
             guard let host = map.rootNode.childNode(withName: hostName, recursively: false) else {
                 NSLog("Walk window village: building %@ is absent from the map", hostName)
                 SceneKitPresentationSupport.removeNode(exterior)
@@ -123,10 +137,13 @@ final class WalkWindowVillage {
         view.technique = technique
     }
 
-    private static func fingerprint(_ snapshot: WorldSnapshot, buildingID: ID,
+    private static func fingerprint(_ snapshot: WorldSnapshot, buildingID: ID, hostName: String,
                                     floor: Int, style: VisualStyle, language: Preferences.Language) -> Int {
         var hash = Hasher()
         hash.combine(buildingID)
+        hash.combine(hostName)
+        hash.combine(snapshot.hotel?.position)
+        hash.combine(snapshot.hotel?.entranceRoad)
         hash.combine(floor)
         hash.combine(style.rawValue)
         hash.combine(language.rawValue)

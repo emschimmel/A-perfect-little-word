@@ -75,7 +75,7 @@ Gathering/hunting sight radius in standard house-widths:
 | Cat limit / start | Up to 5 per house; 1 per starting house | D-199 |
 | Cat roaming / detection | 3 / 1 standard house-widths; roaming speed equals adult speed | D-200/D-201 |
 | Mouse appearance | 2% once daily at 19:00, at a randomly selected existing house | D-60/D-202 |
-| Farm food/day per farmer | 10–120 at main-building level 1, using effective skill; D-342 bonus can raise rounded output at higher levels; same for all farm types | D-76/D-303/D-304/D-342 |
+| Farm food/day per farmer | 70–840 at main-building level 1, using effective skill; D-342 bonus can raise rounded output at higher levels; same for all farm types | D-76/D-303/D-304/D-342/D-776 |
 | Main-building production bonus | +1% per level above 1 on per-worker farm and craft output before rounding; no bonus cap | D-342 |
 | Fixed food payment | 15 food per teacher or builder per day; no other profession has a fixed payment | D-139 |
 | Worker coin income | Sales of goods at a market; no additional coin wages | D-295 |

@@ -1,7 +1,9 @@
 # Meadows
 
 Status: meadow slice decided (D-720, meadows). Horse riding is accepted for
-implementation (D-723, horse riding); see the build plan for validation.
+implementation (D-723, horse riding); meadow presentation follows D-771.
+The Walk Around interaction and return route are implemented, but running-app
+acceptance remains open in the build plan.
 
 ## Meadows (D-720, initial slice)
 
@@ -10,10 +12,23 @@ implementation (D-723, horse riding); see the build plan for validation.
 - Decorative only, non-blocking, no pathing/simulation effect.
 - Each meadow follows the cow-farm meadow layout and has its own stable (same model as the castle stable) with 3 horse places, so 3 horses per meadow.
 - Horses are cosmetic only (deterministic IDs/names), separate from the queen's horses and farm animals.
-- Map mode: not clickable.
+- Initial map behavior: not clickable (superseded by D-727).
 - Walk Around: clicking a horse opens a popup for Pet, Brush and name editing.
   The original slice had no riding; D-723 (horse riding) adds it below.
 - Meadow state is explicit in world + snapshot (`schemaVersion` 55, `WorldSnapshot.meadows`) and added once when loading existing saves.
+
+## Map and Walk presentation (D-771)
+
+- Match the cow farm's map overview, including pasture and stable, and its Walk
+  entry and movement between the pasture and stable. Clicking a horse in the
+  map overview does not open a menu or start a ride.
+- List meadows in the farms menu without production or a removal action (D-772).
+- In Walk, clicking a horse offers petting, brushing, renaming and riding.
+  Petting and brushing animate; riding starts mounted outside the meadow and
+  the ridden horse is no longer visible inside it.
+- A horse returning to its meadow cannot be selected (D-723).
+- The cow-farm-style overview and Walk interior are implemented; their visual
+  and interactive acceptance in the packaged app remains open.
 
 ## Horse riding (D-723, iteration 3)
 

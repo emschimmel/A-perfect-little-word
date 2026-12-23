@@ -41,9 +41,9 @@ Status: `Decided` (D-52/D-337–D-341, D-398, D-685).
 - If only one villager works farm 2, farm 1 is not cared for that day and produces no food that day.
 - Farm building levels range from 1 to 20; worker slots increase by level
   (D-78). Each farmer produces food using their farming skill and the farm
-  level, from 10 at skill/building 1 to 120 at skill 40/building 20 when the
+  level, from 70 at skill/building 1 to 840 at skill 40/building 20 when the
   main building is level 1. Higher main-building levels add a production bonus
-  (D-342). Calculate and round each worker's output separately, then combine (D-76; see
+  (D-342). Calculate and round each worker's output separately, then combine (D-76/D-776; see
   [production-rates.md](production-rates.md) for the formula).
 - Chicken farms produce ordinary farm food, not separate collectible eggs.
   Standalone coops are separate and follow their own egg and broodiness rules

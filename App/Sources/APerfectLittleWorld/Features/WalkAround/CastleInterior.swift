@@ -106,9 +106,9 @@ enum CastleRooms {
     static func title(_ room: CastleRoom) -> String {
         switch room {
         case .throneRoom: return "Troonzaal"
-        case .kitchen: return "Keuken"
+        case .kitchen: return "castle.room.kitchen"
         case .diningHall: return "Eetzaal"
-        case .balcony: return "Balkon"
+        case .balcony: return "castle.room.balcony"
         case .dungeon: return "Kerker"
         case .treasury: return "Schatkamer"
         case .bedroom: return "Slaapkamer"
@@ -346,7 +346,7 @@ struct CastlePopup: View {
             }
             .frame(height: 360).clipShape(RoundedRectangle(cornerRadius: 12))
             if place == .room(.treasury), let treasury = snapshot.castle.rooms.first(where: { $0.room == .treasury }) {
-                Text("\(preferences.text("Schatkisten")): \(treasury.chestCount) · \(preferences.text("Totale inkomsten")): \(snapshot.queen.moneyEarnedTotal) \(preferences.text("munten"))")
+                Text("\(preferences.text("Schatkisten")): \(treasury.chestCount) · \(preferences.text("castle.treasury.income")): \(AppLocalization.format("castle.treasury.coins", language: preferences.language, snapshot.queen.moneyEarnedTotal))")
                     .font(.caption).foregroundStyle(.secondary)
             }
             if place == .room(.throneRoom) {
@@ -365,7 +365,7 @@ struct CastlePopup: View {
                 Text(AppLocalization.string("Stalgegevens ontbreken in deze oudere opslag.", language: preferences.language))
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Text(preferences.text("Klik op een deur of trap, of kies hieronder:")).font(.caption).foregroundStyle(.secondary)
+            Text(preferences.text("ui.castle.navigationHint")).font(.caption).foregroundStyle(.secondary)
             ScrollView(.horizontal) {
                 HStack {
                     ForEach(CastleRooms.links(place), id: \.target) { link in
@@ -397,14 +397,14 @@ struct CastlePopup: View {
         let levels = QueenStrictness.allCases
         let level = snapshot.queen.strictness
         return VStack(alignment: .leading, spacing: 4) {
-            Text("\(preferences.text("Strengheid")): \(preferences.text(level.rawValue))")
+            Text("\(preferences.text("castle.strictness.label")): \(preferences.text(level.rawValue))")
                 .font(.headline)
             Slider(value: Binding(
                 get: { Double(levels.firstIndex(of: snapshot.queen.strictness) ?? 0) },
                 set: { controller.setQueenStrictness(levels[min(levels.count - 1, max(0, Int($0.rounded())))]) }
             ), in: 0...Double(levels.count - 1), step: 1)
                 .disabled(!controller.canEditRisk)
-                .accessibilityLabel(preferences.text("Strengheid"))
+                .accessibilityLabel(preferences.text("castle.strictness.label"))
                 .accessibilityValue(preferences.text(level.rawValue))
             HStack {
                 Text(preferences.text(levels.first!.rawValue))
@@ -417,19 +417,19 @@ struct CastlePopup: View {
     private var financesTable: some View {
         Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 8) {
             GridRow {
-                Text(preferences.text("Totale inkomsten"))
-                Text("\(snapshot.queen.moneyEarnedTotal) \(preferences.text("munten"))")
+                Text(preferences.text("castle.finance.income"))
+                Text(AppLocalization.format("castle.finance.coins", language: preferences.language, snapshot.queen.moneyEarnedTotal))
             }
             GridRow {
                 Text(AppLocalization.string("Totale uitgaven", language: preferences.language))
-                Text("\(snapshot.queen.moneySpentTotal) \(preferences.text("munten"))")
+                Text(AppLocalization.format("castle.finance.coins", language: preferences.language, snapshot.queen.moneySpentTotal))
             }
             GridRow {
                 Text(AppLocalization.string("Uitgaven vandaag", language: preferences.language))
-                Text("\(snapshot.queen.spentToday) \(preferences.text("munten"))")
+                Text(AppLocalization.format("castle.finance.coins", language: preferences.language, snapshot.queen.spentToday))
             }
             GridRow {
-                Text(preferences.text("Eten koningin"))
+                Text(preferences.text("castle.queen.food"))
                 Text("\(snapshot.queen.food)")
             }
         }
@@ -438,7 +438,7 @@ struct CastlePopup: View {
     private var peopleTable: some View {
         Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 8) {
             GridRow {
-                Label(preferences.text("queen"), systemImage: "crown.fill")
+                Label(preferences.text("castle.queen.label"), systemImage: "crown.fill")
                 Button {
                     guard let destination = QueenNavigationDestination.resolve(in: snapshot) else { return }
                     if case let .castle(targetRoom) = destination {
@@ -456,7 +456,7 @@ struct CastlePopup: View {
             }
             if let jester = snapshot.castle.jester {
                 GridRow {
-                    Label(preferences.text("Hofnar"), systemImage: "theatermasks")
+                    Label(preferences.text("castle.jester.label"), systemImage: "theatermasks")
                     Button(preferences.text(CastleRooms.title(jester.room))) {
                         room = jester.room
                         showingStable = false
@@ -967,7 +967,7 @@ struct CastleInteriorBuilder {
             box(gate, 0.12, 0.18, 0.08, side * 0.16, 1.4, 0.16, "#e5c46e")
         }
         box(gate, 2.85, 0.2, 0.25, 0, 2.7, 0, "#b49771")
-        destinationSign(gate, title: AppLocalization.string("Buiten", language: language), y: 3.02)
+        destinationSign(gate, title: AppLocalization.string("castle.exit.outside", language: language), y: 3.02)
     }
 
     private func roomSign(_ root: SCNNode, title: String) {
@@ -995,6 +995,14 @@ struct CastleInteriorBuilder {
         group.position = SCNVector3(anchor.x, 0, anchor.z)
         group.eulerAngles.y = anchor.rotation
         root.addChildNode(group)
+        let hitTarget = SCNNode(geometry: SCNPlane(width: 1.3, height: 2.0))
+        hitTarget.name = "castlePortalHitTarget"
+        hitTarget.position = SCNVector3(0, 1, 0.31)
+        hitTarget.geometry?.firstMaterial?.diffuse.contents = NSColor.clear
+        hitTarget.geometry?.firstMaterial?.transparency = 0.001
+        hitTarget.geometry?.firstMaterial?.isDoubleSided = true
+        hitTarget.geometry?.firstMaterial?.writesToDepthBuffer = false
+        group.addChildNode(hitTarget)
         destinationSign(group, title: CastleRooms.localizedTitle(link.target, language: language))
         if link.stair {
             let down = descends(to: link.target)

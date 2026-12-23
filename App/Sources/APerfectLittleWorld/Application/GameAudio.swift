@@ -53,12 +53,89 @@ final class GameAudio {
     private var sounds: [UUID: (effect: Effect, sound: NSSound)] = [:]
     private var lastPlayed: [Effect: TimeInterval] = [:]
     private var lastAnimalPlayed: TimeInterval = -.infinity
+    private var feastMusic: NSSound?
+    private var feastMusicRequested = false
     private(set) var isEnabled = true
 
     func setEnabled(_ enabled: Bool) {
         isEnabled = enabled
-        if !enabled { stopAll() }
+        if !enabled {
+            stopAll()
+        } else if feastMusicRequested {
+            startFeastMusic()
+        }
     }
+
+    func setFeastMusicActive(_ active: Bool) {
+        feastMusicRequested = active
+        if active {
+            startFeastMusic()
+        } else {
+            stopFeastMusic()
+        }
+    }
+
+    private func startFeastMusic() {
+        guard isEnabled, feastMusic == nil else { return }
+        guard let sound = NSSound(data: Self.feastMusicData) else {
+            NSLog("Feast music could not be loaded.")
+            return
+        }
+        sound.volume = 0.06
+        sound.loops = true
+        guard sound.play() else {
+            NSLog("Feast music playback could not be started.")
+            return
+        }
+        feastMusic = sound
+    }
+
+    private func stopFeastMusic() {
+        feastMusic?.stop()
+        feastMusic = nil
+    }
+
+    private static let feastMusicData: Data = {
+        let sampleRate = 22_050
+        let notes: [Double] = [261.63, 329.63, 392.00, 329.63, 293.66, 349.23, 440.00,
+                               392.00, 261.63, 329.63, 392.00, 523.25, 440.00, 392.00,
+                               329.63, 261.63]
+        var pcm = Data()
+        for frequency in notes {
+            for sample in 0..<(sampleRate / 4) {
+                let phase = Double(sample) / Double(sampleRate)
+                let envelope = min(1, Double(sample) / 180) *
+                    min(1, Double(sampleRate / 4 - sample) / 300)
+                let tone = sin(2 * Double.pi * frequency * phase) +
+                    0.18 * sin(4 * Double.pi * frequency * phase)
+                var value = Int16(max(-1, min(1, tone * envelope * 0.35)) * Double(Int16.max))
+                    .littleEndian
+                withUnsafeBytes(of: &value) { pcm.append(contentsOf: $0) }
+            }
+        }
+        var wave = Data("RIFF".utf8)
+        func appendUInt32(_ value: UInt32) {
+            var littleEndian = value.littleEndian
+            withUnsafeBytes(of: &littleEndian) { wave.append(contentsOf: $0) }
+        }
+        func appendUInt16(_ value: UInt16) {
+            var littleEndian = value.littleEndian
+            withUnsafeBytes(of: &littleEndian) { wave.append(contentsOf: $0) }
+        }
+        appendUInt32(UInt32(36 + pcm.count))
+        wave.append(Data("WAVEfmt ".utf8))
+        appendUInt32(16)
+        appendUInt16(1)
+        appendUInt16(1)
+        appendUInt32(UInt32(sampleRate))
+        appendUInt32(UInt32(sampleRate * 2))
+        appendUInt16(2)
+        appendUInt16(16)
+        wave.append(Data("data".utf8))
+        appendUInt32(UInt32(pcm.count))
+        wave.append(pcm)
+        return wave
+    }()
 
     @discardableResult
     func play(_ effect: Effect) -> UUID? {
@@ -109,5 +186,6 @@ final class GameAudio {
     private func stopAll() {
         sounds.values.forEach { $0.sound.stop() }
         sounds.removeAll()
+        stopFeastMusic()
     }
 }

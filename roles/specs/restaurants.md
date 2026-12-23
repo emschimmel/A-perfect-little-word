@@ -1,60 +1,64 @@
 # Restaurants
 
-Status: restaurant proposal recorded as D-724/D-725 (restaurants), with
-accepted defaults and open details below. Cooking is separately decided by
-D-733/D-735/D-736. See the build plan for implementation and verification.
+Status: rules recorded in D-724/D-725 (restaurants), D-733/D-735/D-736
+(Cooking), and D-749–D-752. Implementation is integrated in parts; end-to-end
+and running-app verification remain open; see the build plan.
 
-## Proposed rules (user input)
+## Work and meals
 
-- New eating location in addition to existing household eating locations (dining room/garden): restaurant.
-- New school skill: Cooking (`Koken`).
-- D-733 adds Cooking to the school skills; D-735 also permits automatic
-  selection when a child does not yet know it.
-- Cooking is learned like other skills (children can learn it). Same max level as other skills (40). Reaching Cooking level 10 is the work/build threshold.
-- D-736: one randomly selected adult present at home earns 1 Cooking XP per
-  prepared evening meal. A meal prepared later for a returning resident earns
-  another 1 XP. Simultaneous returning household members share a meal; no adult
-  present means no Cooking XP, without changing existing food consumption.
-- When someone reaches Cooking skill level 10, a restaurant can be built and someone with Cooking skill level 10 can work in a restaurant.
-- A restaurant is open from 16:00 to 22:00.
-- If someone works in a restaurant, they do not need to eat that evening (they eat for free). This is not a missed meal. The worker does not need to eat with their household that evening (household eats without them). It costs the worker no food and no money (secretly eats leftovers).
-- Someone who worked or learned in school during the day can therefore work in a restaurant after school.
-- When there is a restaurant, a household as a whole can decide to go to a restaurant to eat that evening. In that case the meal costs them no food, only money.
-- Choice rules (user): useful when they have enough money; if they have no food at home but do have enough money, going out to eat can be a choice; or when they have a party (later feature). Available place in a restaurant is also important. Household coordination happens at breakfast (same moment as other household coordination such as who works where). If there is too little food, the household aligns at breakfast how to get food that day. If restaurant choice is unclear/too much hassle (e.g. multiple restaurants), they cook at home.
-- Price/payment: 50 coins per person in the household. The money is split equally among the restaurant employees.
-- Food/stock: 200 food per household to welcome. Food comes from the stocks of the villagers who work there. Working villagers take enough food from home to the restaurant; leftovers are taken back home. If workers bring too little food stock, the restaurant cannot open that day (household should coordinate at breakfast). Food subcategory composition comes later when restaurant themes and recipes are defined.
-- Capacity:
-  - Level 1: space for 1 household to eat (1 table, one full household per table).
-  - Per 5 levels: +1 table (space for one more full household).
-  - After level 10: restaurant also has a terrace so there is more space for eating households.
-  - Space layout: first a downstairs indoor room, then a terrace; if still not enough space, add floors reachable by stairs.
-- Every restaurant has a kitchen room (same as castle kitchen, also with NPC cooks).
-- The figure with the required skill level works in the kitchen / handles tables one by one etc. The skilled worker is the villager worker; NPC cooks remain simple/dumb castle-kitchen-style cooks.
-- The full eating interaction for a household lasts 1 hour; after that they go home.
+- Cooking is a resident skill and school subject, learned under the existing
+  school rules, with maximum level 40 (D-733/D-735). A randomly selected adult
+  present earns 1 Cooking XP per evening meal prepared at home; a later meal
+  prepared for a returning resident earns another 1 XP. Simultaneous returning
+  residents share a meal; no adult present means no Cooking XP (D-736).
+- At Cooking level 10, a restaurant can be built and a resident with Cooking
+  level 10 can work there. Building/workplace costs, footprint, upgrades and
+  worker slots follow existing workplace rules.
+- A restaurant is open 16:00–22:00. A household may choose to eat there at
+  breakfast coordination if it can afford 50 coins per person. Having food at
+  home does not rule out dining out. Available food and places matter; if
+  places or food are scarce, prioritize households by least food per resident,
+  then travel time, then house ID (D-750). Apply existing destination and
+  evening-return rules.
+- Each table seats one whole household for a one-hour meal. The household
+  pays 50 coins per person, split equally among the restaurant employees, and
+  consumes no household food for that meal. If no place or food is available,
+  use the household's normal meal option.
+- A restaurant employee works after school or another daytime job when
+  eligible. They eat a free evening meal, count as having eaten, and consume
+  no food or money from the household; the rest of the household eats without
+  them. Ordinary restaurant work and dining do not occur on feast day.
 
-## Capacity calculation (accepted proposal)
+## Stock, capacity and layout
 
-Restaurant follows normal workplace max level 20. "+1 table per 5 levels" interpreted as: level 1 base + one extra at levels 5,10,15,20.
-- Level 1: 1 table
-- Level 5: 2 tables
-- Level 10: 3 tables
-- Level 15: 4 tables
-- Level 20: 5 tables (maximum)
+- Working villagers carry food from their household stocks to the restaurant.
+  At least 200 food is required per household served. If workers cannot bring
+  enough, the restaurant does not open that day. Leftovers return home.
+- Choose food donors by shortest travel time, then house ID; within a house,
+  choose the carrier by employee ID. Consume delivered food in actual arrival
+  order, then house ID, and consume each 200-point household meal FIFO across
+  contributions (D-751).
+- If a carrier dies or cannot finish travel, return the remaining contribution
+  to its source house. Invalidate only unserved reservations that the remaining
+  food cannot cover (D-752).
+- Cross-midnight returns continue normally. If feast bus closure interrupts a
+  return, use the next-safe-stop/on-foot rule in `bus-stops.md`; do not strand
+  a resident or stock (D-747/D-752).
+- Restaurant maximum level is 20. Capacity is 1/2/3/4/5 tables at levels
+  1/5/10/15/20. The third table at level 10 is on the terrace; the fifth at
+  level 20 is on an extra floor with stairs. Each room holds two tables:
+  level 1 and 5 tables are downstairs, levels 10 and 15 add terrace tables,
+  and level 20 adds the extra-floor table (D-749).
+- Every restaurant has a kitchen and three decorative castle-kitchen-style
+  NPC cooks; cooks have no identity gameplay. The skilled resident worker
+  handles restaurant work.
 
-Max 5 household-tables at max level. Space layout per user: first downstairs indoor room, then terrace (after level 10), then extra floors reachable by stairs if still not enough space. Each room fits 2 tables (each table seats a full household). Mapping for 5 tables: downstairs 2, terrace 2, one extra floor 1.
+## Implementation boundary
 
-## Accepted defaults (user accepted assistant suggestions)
-
-- Max level: 20 (same as other workplaces).
-- Capacity breakpoints: 1/5/10/15/20 as above.
-- Build data/workplaces: follow existing workplace rules/patterns (cost/time/footprint/upgrade/worker-slot growth) as already defined for workplaces.
-- "Enough money" threshold: at least 50 coins × number of persons in the household.
-- NPC cooks: 3 decorative NPC cooks, same presentation style as castle kitchen (`StaffRole.chef`), no name/identity gameplay.
-- Free worker meal covers the evening meal (18:00) and counts as eaten (no missed meal).
-
-## Open points to decide before implementation
-
-- Household choice rule details: tie-breaking when multiple restaurants exist and distance/travel limit; where existing order rules apply, follow them.
-- When all restaurants/full: no place, household has bad luck (falls back to normal options).
-- Restaurant cannot open that day when workers brought too little food stock (breakfast coordination is intended behavior/detail).
-- Save/contract impact (`World`/snapshot/schemaVersion), events/logging, and tests.
+- Save restaurant stock, contribution ownership, reservations, carriers and
+  settlement state in `World`; project required service and attendance state
+  through the snapshot contract. Keep simulation decisions out of the UI.
+- Event and presentation strings must be localized in all supported app
+  languages.
+- Travel, service, interruption, save/reload and running-app verification
+  remain open.

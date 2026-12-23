@@ -55,7 +55,7 @@ import Persistence
         let folder = dir.appendingPathComponent(try #require(controller.activeGameID))
         let backups = folder.appendingPathComponent("backups")
         try Data("blocked".utf8).write(to: backups)
-        controller.advanceElapsed(300)
+        controller.advanceElapsed(Balance.realSecondsPerDay)
         #expect(controller.persistenceError != nil)
         #expect(delegate.applicationShouldTerminate(NSApplication.shared) == .terminateCancel)
         #expect(controller.persistenceError != nil)
@@ -70,7 +70,7 @@ import Persistence
         #expect(first.setHouseholdRisk(houseID: house.id, 3))
         #expect(first.rename(id: house.id, name: "Garden House", isWorker: false) == .success)
         #expect(first.rename(id: worker.id, name: "Robin", isWorker: true) == .success)
-        first.advanceElapsed(620)
+        first.advanceElapsed(2 * Balance.realSecondsPerDay + 20)
         #expect(first.snapshot.day >= 3)
         #expect(first.failure == nil && first.persistenceError == nil)
         #expect(first.saveGame())
@@ -90,7 +90,7 @@ import Persistence
     @MainActor @Test func saveRefreshesSummaryAndPinsGameOver() throws {
         let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
         let first = EngineController(seed: 123, saveRoot: dir)
-        first.advanceElapsed(300)
+        first.advanceElapsed(Balance.realSecondsPerDay)
         #expect(first.saveGame())
         let id = try #require(first.activeGameID)
         let summary = try #require(GameStore.listGames(in: dir).first { $0.id == id })
@@ -199,7 +199,7 @@ import Persistence
         let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
         let controller = EngineController(seed: 123, saveRoot: dir)
         let firstFolder = try #require(try GameStore.latestGameFolder(in: dir))
-        controller.advanceElapsed(600)
+        controller.advanceElapsed(2 * Balance.realSecondsPerDay)
         let firstStore = try GameStore(folder: firstFolder)
         #expect(try firstStore.load().day == 3)
         let backups = try FileManager.default.contentsOfDirectory(atPath: firstFolder.appendingPathComponent("backups").path)
@@ -235,7 +235,7 @@ import Persistence
         let folder = dir.appendingPathComponent(id)
         let backups = folder.appendingPathComponent("backups")
         try Data("blocked".utf8).write(to: backups)
-        controller.advanceElapsed(300)
+        controller.advanceElapsed(Balance.realSecondsPerDay)
         #expect(controller.persistenceError != nil)
         let saved = try GameStore(folder: folder).load()
         #expect(saved.day == 2)
@@ -271,9 +271,9 @@ import Persistence
         #expect(first != second)
         controller.advanceElapsed(20)
         #expect(controller.openGame(id: first))
-        #expect(Int((controller.snapshot.dayProgress * 1440).rounded()) == 48)
+        #expect(Int((controller.snapshot.dayProgress * 1440).rounded()) == 16)
         #expect(controller.openGame(id: second))
-        #expect(Int((controller.snapshot.dayProgress * 1440).rounded()) == 96)
+        #expect(Int((controller.snapshot.dayProgress * 1440).rounded()) == 32)
         #expect(controller.deleteGame(id: first))
         #expect(controller.games.map(\.id) == [second])
     }
@@ -311,7 +311,7 @@ import Persistence
         let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
         let controller = EngineController(seed: 123, saveRoot: dir)
         let damaged = try #require(controller.activeGameID)
-        controller.advanceElapsed(300)
+        controller.advanceElapsed(Balance.realSecondsPerDay)
         #expect(controller.saveGame())
         #expect(controller.newGame(seed: 555))
         let active = try #require(controller.activeGameID)
@@ -329,7 +329,7 @@ import Persistence
     @MainActor @Test func emittedEventsArePersistedImmediatelyAndNotReplayed() throws {
         let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
         let controller = EngineController(seed: 123, saveRoot: dir)
-        controller.advanceElapsed(300)
+        controller.advanceElapsed(Balance.realSecondsPerDay)
         let id = try #require(controller.activeGameID)
         let store = try GameStore(folder: dir.appendingPathComponent(id))
         let page = try store.events(matching: Persistence.EventQuery(pageSize: 200))
@@ -346,7 +346,7 @@ import Persistence
     @MainActor @Test func v11AnimalsAndWorldRoundTripAndContinue() throws {
         let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
         let first = EngineController(seed: 123, saveRoot: dir)
-        #expect(first.snapshot.schemaVersion == 62)
+        #expect(first.snapshot.schemaVersion == 65)
         #expect(first.snapshot.houses.allSatisfy { house in
             house.inventory.first { $0.resource == .food }?.amount == 80
         })
@@ -363,7 +363,7 @@ import Persistence
         let roundTrip = try JSONSerialization.jsonObject(with: encoder.encode(world)) as? NSDictionary
         #expect(original == roundTrip)
         let restored = EngineController(seed: 999, saveRoot: dir)
-        #expect(restored.snapshot.schemaVersion == 62)
+        #expect(restored.snapshot.schemaVersion == 65)
         #expect(restored.snapshot.animals == expected)
         first.advanceElapsed(5); restored.advanceElapsed(5)
         #expect(first.snapshot.animals == restored.snapshot.animals)
