@@ -14,8 +14,9 @@ Define how currency enters, moves, and leaves the village.
   building (D-331); other disappearance cases: D-389.
 - Each of the four starting adults receives 100 coins, pooled into each
   household: 200 coins per starting house before initial tax (D-146/D-319).
-- When a person moves, they take no money, food or materials; household stock
-  stays with the old household (D-427 Q12).
+- A newly adult child moving out for the first time transfers 100 food from
+  the old household to the destination, waiting if it has less (D-781). Other
+  movers take no food; movers take no money or materials (D-427 Q12).
 - Starting budgets, the queen's purchases and gathering
   chests are the recorded sources of household money (D-146/D-44/D-84).
   The **queen** injects currency through purchases (D-44); she wants to spend
@@ -32,8 +33,8 @@ Define how currency enters, moves, and leaves the village.
   goods at day end (D-86).
 - Food bought at a market becomes available to the buyer's household only
   after the buyer physically brings it home (D-176); an arrival at 18:00 is
-  processed before the evening meal (D-177). Movers take no food along
-  (D-427 Q12).
+  processed before the evening meal (D-177). The D-781 moving-food transfer
+  occurs when the newly adult child's move completes.
 - Only teachers and builders receive a fixed payment, of 15 food per worker
   per day. Initially and at every level from friendly through very strict, the
   queen provides it. In extremely strict mode, she demands it from other households, prioritizing the one with

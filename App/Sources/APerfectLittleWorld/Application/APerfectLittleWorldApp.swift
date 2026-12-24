@@ -915,6 +915,12 @@ struct ContentView: View {
                                     if !showScavengerHunt { walk.requestInputFocus() }
                                 })
                         }
+                        if let newspaper = snapshot.newspaper {
+                            WalkNewspaperButton(issue: newspaper, snapshot: snapshot) {
+                                walk.requestInputFocus()
+                            }
+                            .id("\(controller.gameGeneration)-\(newspaper.publicationDay)")
+                        }
                         WalkBackpackButton(controller: controller, restoreInputFocus: {
                             walk.requestInputFocus()
                         })

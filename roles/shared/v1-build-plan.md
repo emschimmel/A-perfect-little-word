@@ -2,6 +2,262 @@
 
 ## Progress
 
+- 🟡 Weekly newspaper implementation (D-800–D-813): recorded in
+  `roles/specs/weekly-newspaper.md`; the queen may also give. The user delegated the remaining
+  operational details; these still need implementation and calibration.
+  The
+  request, publication days, 24-hour
+  availability from 05:30, risk direction and free advertisements for
+  tradeable goods, and a potentially late work start with proportional production
+  are recorded; gathered objects retain their normal yield. Gifts are limited
+  to acute need to keep the market necessary; households decide sceptically
+  because gifts earn no money. Acute need, advertisement selection, travel and
+  content generation need operational definition. Saved publication state
+  captures the preceding week's events at 05:30 and expires the next day.
+  Contract v70 projects a suitable event and Walk presents a preliminary
+  localised newspaper, with event-specific humorous commentary in all
+  supported languages and an event-related pictogram; the advertisements
+  section explicitly says it is unavailable. An isolated diagnostic checked
+  the 05:30 publication and expiry boundaries, save/reload, and recovery of
+  an active issue from a pre-newspaper save without including later events.
+  Running-app presentation, illustration and story quality remain unverified.
+  Advertisement generation, resident and queen gifts, real travel, late-work
+  settlement and risk/market calibration are not implemented. Existing
+  contract checks include a failing resident-route assertion, reproduced in
+  the earlier food-planning comparison copy; its cause remains unverified.
+
+- 🟡 Beginner plant gathering (D-789): allow adults without farming skill to
+  select plant gathering even without a village food shortage; require an adult
+  study food buffer interpolated from two days at low risk to one day at high
+  risk. Isolated candidate, buffer-boundary and actual study-choice checks and
+  the GameCore build passed. Fixed-risk balance results are recorded below;
+  running-app verification remains open. In a separate low-risk seed-101
+  diagnostic through day 31, seven adult days had no morning job; examples
+  had fewer than two plants or wild animals and no eligible non-food skill.
+  Further work is needed to eliminate unintended non-pregnancy/non-feast
+  missed days without guessing a replacement for D-393.
+
+- 🟡 Balance benchmarks: all 15 fixed-risk runs reached their prescribed end
+  day without a simulation failure or risk mismatch; the debug result tables
+  and top 15 are updated. No run met every benchmark. The perfect-game batch
+  was stopped after all 15 friendly runs failed during forecasting. The
+  measurement omitted immigration language options; after configuring them in
+  both live and forecast engines and checking a matching immigration arrival,
+  both series were restarted. All 15 friendly runs completed; the best one
+  by economic value is recorded in its template. The best of 14 completed
+  queen runs is recorded in its template; the fifteenth was stopped. Both
+  saves remain open. For
+  the two perfect-game templates, the designer allows risk settings to change
+  every two days as those templates specify; select the best run by household
+  money plus the sale value of household stock, excluding buildings. The
+  settings should be tuned during each run using earlier benchmark evidence.
+  Correct the missed-work measurement to exclude actual adult lessons, while
+  retaining genuinely unassigned days; do not change housing eligibility. The
+  queen template contains the best verified result from the 14 completed runs,
+  not a result from the stopped fifteenth run.
+- 🟡 Rerun all three balance templates after the restaurant work: the isolated
+  measurement and existing-table writers have passed short and fixture checks.
+  All 15 fixed-risk runs completed without failure or risk mismatches and their
+  existing tables were updated. None built a restaurant or earned restaurant
+  income; investigate the construction and supply bottlenecks before calling
+  the restaurant work complete. The previous perfect-game batch stopped after
+  queen seed 201 (34,750, below the recorded best). The new fixed-risk batch
+  against the current engine completed and updated the debug template; no
+  scenario satisfied all applicable benchmarks. The new perfect-game batches
+  were stopped at the user's request before either first seed completed. The
+  user reports that mortality must not be highest at low risk; the debug
+  template shows the highest mean mortality at low risk through day 30.
+  D-799 additionally limits each low-risk run to at most one death through day
+  60; seed 105 had three deaths by day 30, a serious defect. An isolated
+  reproduction identified a food-planning chain: on day 25 three adults were
+  assigned the same two plants; the hungry household's two gathered none. On
+  day 26 the shortage forecast counted 26 potentially saleable food from the
+  other household, but assigned both its adults to school and no food seller.
+  The hungry household's teacher visited the market, which only offered its
+  own household's wood. On day 27 the shortage was recognised but seller
+  selection protected potential food workers instead of assigning a food
+  seller; the only hunting place was taken by the other household and the
+  hungry adults fell back to wood and stone. The three deaths recurred on day
+  28. Fixing and validating the coupled scheduling and market failures remain
+  open; this single-seed diagnosis does not establish a general balance result.
+  A subsequent scheduling change yielded zero deaths through day 60 for this
+  seed in an isolated run, but existing market and early-food-commute suites
+  reported failures; their causes remain unverified and the fix is not accepted.
+  Update a
+  perfect-game template after each completed run only when its economic value
+  exceeds the recorded best; rerun if the simulation changes.
+- 🟡 Restaurant end-to-end diagnosis: an isolated low-risk run built and
+  supplied restaurants only with experimental market, food-reserve and work
+  changes; those changes are not in the game. Booked households then missed
+  their restaurant meals despite an open, staffed restaurant with food: daytime
+  activities and journeys left guests too little time to arrive together.
+  A further trace showed a booked diner reassigned to restaurant work after
+  school, making that household's original reservation impossible.
+  Experimental return and departure changes alone did not produce successful
+  meals. Excluding booked diners from later restaurant-worker assignment in
+  the isolated experiment produced one paid meal on day 83; these combined
+  experiments have not been adopted or validated as a complete fix.
+  Resolve the full scheduling and supply chain before rerunning the templates
+  against a corrected game.
+
+- 🟡 Household-income measurement: the original `Geld verzameld` figures were
+  queen income, not household income. The designer
+  confirmed cumulative household income; measure it and household-produced stone
+  before completing the three result templates. Instrumented replays match all
+  15 fixed-risk runs and the winning friendly run; their income and stone
+  figures are recorded, as are those of the best completed queen run.
+  In high-risk seed 103,
+  house 3 had 1,592 coins and wanted an upgrade on day 9, but had 18 of the 20
+  wood needed; the same shortfall persisted at end of days 12, 15 and 18.
+  The reason it did not obtain the missing wood remains unverified.
+
+- 🟡 Perfect-game save names: D-790 approves exceptions to the 20-character
+  limit for these two saves. The game list uses the village name as its save
+  name; a safe, compatible creation and comparison path still needs verification.
+- 🟡 Feast-interrupted bus reload: accept the existing zero-wait state when a
+  bus remains stopped through a feast. A winning benchmark save exposed the
+  load failure; isolated round-trip and running-app checks remain open.
+
+- 🟡 First restaurant priority (D-788): prioritize the first restaurant among
+  eligible workplace types once an adult has Cooking level 10, without changing
+  study, survival or housing rules. An isolated priority check passed, and the
+  GameCore and App packages build. Running-app verification remains open.
+- 🟡 Restaurant after-school planning: include a planned school-day worker as a
+  food carrier and keep their restaurant assignment when they return home for
+  pickup. A teacher changing to restaurant work keeps the earned food wage.
+  Isolated checks cover pickup, meal service, household income, the teacher wage,
+  save/reload during the return from school, an ordinary home return, and
+  a reservation removed before arrival.
+  GameCore builds and existing restaurant planning/transport checks pass. The
+  separate feast boundary test exits with signal 10 on the normal test stack;
+  running-app behavior remains open.
+- 🟡 After-school household gathering (D-792): adults can shop for needed
+  household goods or gather food and needed construction materials after
+  school, with the existing risk-dependent adult food buffer and dinner
+  deadline. Isolated checks cover risk, shopping, gathering, capacity,
+  insufficient time, children, save/reload and teacher food wages.
+  Running-app verification remains open.
+- 🟡 Additional restaurant construction: the D-794 demand measure counts
+  affordable households and detects insufficient tables, including before the
+  first restaurant. The first restaurant still requires a qualified adult.
+  Fullness requires actual restaurant work, not an earlier school-day shift,
+  and blocked qualified workers are recorded. D-796/D-797 permit multiple
+  restaurants with travel-based selection and home fallback for an unclear tie.
+  Isolated checks cover two simultaneous plans and meals, save/reload, demand,
+  occupancy and school-day staff. Running-app verification remains open; the
+  full workplace-capacity suite exited with signal 10.
+- 🟡 Autonomous cooking-study choice (D-791/D-795): the designer has chosen
+  equal comparison with other suitable studies by skill and seeded tie-break.
+  Eligible adults can choose Cooking and the village-wide single food-learner
+  limit is removed. Isolated multiple-household and save/reload checks pass;
+  household tradeoffs and running-app behavior need further verification.
+
+- 🟡 Food access and feast forecast: market sellers waiting at home for a
+  planned bus departure no longer have their offer cancelled as a failed
+  journey; closing and genuinely failed departures still end the offer.
+  The D-785 first-farm forecast excludes food production on feast days while
+  retaining food consumption. In an isolated low-risk seed 101 reproduction,
+  residents bought food from each other and both previously starving residents
+  survived through day 23. Temporary checks cover departure, closing, reload
+  and forecast boundaries; GameCore and App packages build. A fresh 15-village
+  run is recorded in the balance template: none meets every benchmark.
+  Running-app behavior and market-food accessibility estimates remain
+  unverified. Housing and pregnancy eligibility are unchanged.
+
+- 🟡 Farm bus stops (D-787): plant and animal farms use the existing stop
+  placement and synchronization path, including existing farms in saved
+  games. Contract v69 and the mock reflect the additional stop targets.
+  No tests or running-app checks have been performed for this change.
+
+- 🟡 Farm forecasting and two-bus service (D-785/D-786): implemented household
+  production history, risk-dependent farm forecasting, beginner farm work and
+  two independently saved buses, with planned departures for ordinary
+  commutes. Temporary focused checks cover food history, forecast interpolation,
+  beginner selection, old saves, both vehicles' stop intervals and passenger
+  separation. The full balance rerun is recorded in the template. Special-purpose journeys
+  still include direct walking paths outside the ordinary bus planner;
+  end-to-end travel and running-app verification remain open. Long rounds
+  cannot guarantee 30-minute intervals with two buses.
+
+- 🟡 Balance and market-bus follow-up (D-782–D-784): pregnancy scaling,
+  market stops, ordinary-journey bus comparison and experimental housing
+  and urgent-farm priority are implemented. The child-desire trigger uses a
+  full house with an eligible adult couple and is not final. Special-order
+  journeys that bypass the ordinary planner have not yet been integrated.
+  The D-785/D-786 rerun filled the 15-run template and ranking: no run meets
+  every criterion. Birth thresholds pass in 4/5, 2/5 and 1/5; survival
+  thresholds in 2/5, 4/5 and 5/5 (different deadlines); farm thresholds in
+  0/5, 1/5 and 0/5. No self-built-home criterion passes. Every run reached its
+  endpoint without simulation failure or a household-risk mismatch. By day 60,
+  resident bus boardings total 102, 85 and 59 across the five low, medium
+  and high runs respectively. All 11 recorded deaths were starvation.
+  Temporary bus and farm checks and GameCore/App builds passed. A legacy bus
+  test exited with signal 10 on the normal test stack; running-app verification
+  remains open.
+
+- 🟡 Previous balance template measurement (23 December 2026, before D-782–D-784): recorded 15 seeded
+  runs in `gama-balance-debug-template.md`, with new houses given the selected
+  household risk at creation in an isolated test copy. All survival targets
+  passed; no run met every template condition. The live engine still defaults
+  newly constructed houses to risk 0. A repeated run also recorded adult days
+  without work, including adults without an assignment. The template's farm
+  and self-built-home criteria are reported as requested; they do not amend
+  the separately recorded design decisions.
+
+- 🟡 Historical balance and bus investigation, before D-782–D-784: with matching general/household risk and
+  a friendly queen, conditional daily pregnancy chances are 20%, 32.45% and
+  100% at levels 0, 3 and 6. The starter-house work planner explicitly
+  suppresses food-risk effects until expansion. Full starter houses have no
+  birth slot until level 3, and midday samples in high-risk seeds 101–103
+  found no free slots in all 60 house-days per seed through day 30.
+  Construction-priority comparison and calibration remain open; the samples
+  do not prove every cause of delayed expansion.
+  In a separate day-1 probe, starter home-to-school/workplace walks were
+  0.71–4.54 game minutes; the current bus planner rejects routes of at most
+  eight minutes, so these trips cannot use the bus. Longer routes and
+  running-app behavior remain unverified. No game rules were changed.
+
+- 🟡 Newly adult moving food (D-781): implementation in progress. Transfer 100
+  food from the old household on the first move, or wait when unavailable;
+  verification and running-app acceptance remain open.
+
+- 🟡 Balance follow-up (D-778–D-780): the shared skill curve and proportional
+  work XP, farm-food ownership, food-output comparison and concurrent projects
+  have implementation changes in progress. The snapshot contract is v66.
+  Complete validation of saved skills/projects and household-owned farm food;
+  the general comparison of non-emergency construction needs remains open.
+  The latest 15-village rerun meets neither the full benchmark nor the
+  three-day farm target in any village. Birth targets passed in 5/5, 5/5 and
+  1/5 low-, medium- and high-risk villages; survival targets in 3/5, 5/5 and
+  5/5. Two low-risk villages completed two buildings and two had a child
+  grow up and move into a newly built house; no medium- or high-risk village
+  met the latter condition. No risk-setting mismatch was reported in this
+  rerun. The 109 selected construction, workplace, farm-stock, skill, school
+  and contract checks pass. Further balancing, complete migration validation
+  and running-app verification remain open.
+
+- 🟡 Day-50 mortality and day-60 population: reran the same seeds, extending
+  medium- and high-risk villages through day 60. In seed order 101–105,
+  deaths through day 50 were low `0, 0, 1, 0, 0`, medium `0, 0, 0, 0, 0`
+  and high `0, 0, 0, 0, 0`. Living children/adults at the end of day 60:
+  low `1/5, 0/6, 2/4, 1/5, 0/6`;
+  medium `0/6, 0/6, 1/5, 2/6, 1/5`;
+  high `0/5, 3/3, 0/6, 0/6, 2/4`. Medium seed 104 and high seed 105
+  reported a household risk-setting mismatch during the extended simulation;
+  their population counts therefore require cautious interpretation.
+  Low-risk seed 103: Iris moved into an empty house on day 48 with no food or
+  money (D-427 Q12) and died after four missed meals on day 49. At both morning
+  assignments the village-wide shortage check counted food offered by other
+  households without checking whether she could pay; with no food-work skill,
+  she therefore had no eligible autonomous work candidate. Her old household
+  and another household had food available. This violates the D-773 survival
+  benchmark; the work-selection/food-access issue remains open.
+  A further day-60 event trace found eight born children who moved after
+  becoming adults: five moved into newly built houses and three into existing
+  houses. Of the five, low seed 103's Iris and high seed 105's Bram died of
+  starvation by day 60. Medium seed 104 and high seed 105 had the risk-setting
+  mismatch noted above; these extended-run outcomes are not clean benchmarks.
+
 - 🟡 Pregnancy chance (D-777): implemented a 20% daily base chance for
   eligible households, preserving risk and queen modifiers and the chance cap.
   Birth consideration and pregnancy tests pass. Further balance calibration
@@ -169,7 +425,11 @@
   terrace and level-20 floor/stairs; restaurant-specific visual acceptance in
   the running app remains open.
 
-- 🟡 Horse riding (D-723): the Walk Around horse menu, mount/dismount, bus-speed
+- 🟡 Walk movement speed (D-798): outdoor visitor and mounted movement are
+  halved; enclosed indoor translation is unchanged and the walking gait is
+  slower while running or paused. Resident movement and risk balance are
+  unchanged. Running-app verification remains open.
+- 🟡 Horse riding (D-723/D-798): the Walk Around horse menu, mount/dismount,
   movement, blocked world clicks, jump/collision behavior, 15-second wait and
   return-to-meadow route are implemented. Scene refreshes preserve the active,
   waiting or returning horse and retain mounted collision dimensions. Map
@@ -180,8 +440,12 @@
   a standalone SceneKit hit-test probe confirms that case.
   Existing focused App tests cover
   scene-refresh continuity, obstacle routing, collision and jump height.
-  The reported meadow-click failure, winter slipping, timer-driven return and
-  running-app acceptance remain to be verified interactively.
+  The ridden horse now faces forward; the outdoor model is rounded, and
+  petting/brush interactions use the visible visitor arm with a brush.
+  Return uses real time even when paused, routes through a pasture opening and
+  retries/logs an unavailable route. These changes, the reported meadow-click
+  failure, winter slipping and running-app acceptance remain to be verified
+  interactively.
 
 - 🟡 Walk start regression: square-corner lamps obstructed all four integer
   square centres, so the placement projection returned `spawnSetIncomplete`

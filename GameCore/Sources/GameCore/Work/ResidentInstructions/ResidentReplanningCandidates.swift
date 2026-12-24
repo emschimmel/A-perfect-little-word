@@ -401,7 +401,7 @@ extension GameEngine {
             guard member.id != person.id, member.kind == .adult, let job = member.job, job.kind == .builder,
                   job.divineConstruction == nil else { return false }
             if world.firstMarketProject?.building.id == job.buildingID { return false }
-            if let project = world.constructionProject, project.building.id == job.buildingID,
+            if let projectID = job.buildingID, let project = world.constructionProject(id: projectID),
                project.building.type != .house { return false }
             return true
         }.map { Optional($0.id) }
@@ -441,10 +441,14 @@ extension GameEngine {
         let foodForSale = world.houses.indices.contains { $0 != h && marketOfferResource($0)?.0 == .food }
         let plantsAvailable = world.gatherables.filter { $0.kind == .plant }.count >= Balance.objectsPerWorkday
         let animalsAvailable = world.gatherables.filter { $0.kind == .wildAnimal }.count >= Balance.objectsPerWorkday
-        let canProduceFood = (plantsAvailable && skill(seller, .farming) >= Balance.minimumWorkSkill) ||
+        let canProduceFood = plantsAvailable ||
             (animalsAvailable && skill(seller, .hunting) >= Balance.minimumWorkSkill &&
              world.buildings.contains { $0.type == .huntingOffice })
-        if house.food < foodNeed || villageFoodShortage(), !foodForSale, canProduceFood { return false }
+        let neededSurvivalSale = (marketOfferResource(h)?.0 == .food &&
+            world.houses.contains { $0.id != house.id && !householdHasLearningFood($0) }) ||
+            householdNeedsFoodMoney(house)
+        if !neededSurvivalSale, house.food < foodNeed || villageFoodShortage(),
+           !foodForSale, canProduceFood { return false }
         let otherSeller = world.people.contains { other in
             guard !replanHasDivineWork(other), !replanReturningSeller(other), !other.isDead, other.kind == .adult,
                   other.homeID != house.id, other.id != teacherID, !pupils.contains(other.id),
@@ -464,7 +468,7 @@ extension GameEngine {
     private func replanSite(_ buildingID: ID) -> GridPoint? {
         world.buildings.first(where: { $0.id == buildingID })?.position ??
             (world.firstMarketProject?.building.id == buildingID ? world.firstMarketProject?.building.position : nil) ??
-            (world.constructionProject?.building.id == buildingID ? world.constructionProject?.building.position : nil)
+            world.constructionProject(id: buildingID)?.building.position
     }
 
     private enum ReplanStep {
@@ -544,8 +548,19 @@ extension GameEngine {
         let protectFoodProducer = world.houses.contains { !householdHasLearningFood($0) } &&
             (skill(person, .hunting) >= Balance.minimumWorkSkill || skill(person, .farming) >= Balance.minimumWorkSkill) &&
             anotherMarketBuilder
+        let isSeller: Bool
+        // Away from home the household's stock cannot be collected for a
+        // market offer (D-598), so no market task is offered on arrival.
+        switch origin == nil ? replanIsSeller(person, houseIndex: h) : .success(false) {
+        case .failure(let gap): return .gap(gap)
+        case .success(let value): isSeller = value
+        }
+        let prioritizeFoodSale = isSeller &&
+            ((marketOfferResource(h)?.0 == .food &&
+              world.houses.contains { $0.id != house.id && !householdHasLearningFood($0) }) ||
+             householdNeedsFoodMoney(house))
         let mayBuild = !isFoodWageProfessionProhibited(prohibitions, personID: person.id, kind: .builder) &&
-            !conditions.avoidBuilding && !conditions.canCraftBricks && !protectFoodProducer
+            !conditions.avoidBuilding && !conditions.canCraftBricks && !protectFoodProducer && !prioritizeFoodSale
         var earlyJob: World.Job?
         if mayBuild, let project = world.firstMarketProject,
            !world.people.contains(where: { $0.job?.kind == .builder && $0.job?.buildingID == project.building.id }),
@@ -564,8 +579,7 @@ extension GameEngine {
             earlyJob = job
             preferenceRNG = world.rng
         }
-        if earlyJob == nil, mayBuild, (!conditions.needsUpgradeWood || world.constructionProject != nil),
-           !world.people.contains(where: { $0.job?.kind == .builder && $0.job?.buildingID == world.constructionProject?.building.id }) {
+        if earlyJob == nil, mayBuild, (!conditions.needsUpgradeWood || !world.allConstructionProjects.isEmpty) {
             // prepareConstruction may pay for or create a project; keep its
             // effects only when the resident can do the whole day's work.
             let scratch = GameEngine(world: world)
@@ -580,15 +594,8 @@ extension GameEngine {
                 preferenceRNG = world.rng
             }
         }
-        let isSeller: Bool
-        // Away from home the household's stock cannot be collected for a
-        // market offer (D-598), so no market task is offered on arrival.
-        switch origin == nil ? replanIsSeller(person, houseIndex: h) : .success(false) {
-        case .failure(let gap): return .gap(gap)
-        case .success(let value): isSeller = value
-        }
         let (candidates, workDecision) = autonomousWorkCandidates(
-            person: person, houseIndex: h, isSeller: isSeller, hungry: conditions.hungry,
+            person: person, houseIndex: h, isSeller: isSeller, hungry: conditions.hungry || prioritizeFoodSale,
             decisionStrictness: { self.queenDecisionStrictness() },
             fullTaskFeasible: { _, building in
                 self.replanFullTaskFeasible(building?.position, home: house.position, from: origin, start: start)
@@ -601,7 +608,8 @@ extension GameEngine {
         let priorities = AutonomousWorkSelection.Priorities(
             materials: maximumHousingPriority() ? newHouseMaterialShortfall() : nil,
             protectFoodProducer: protectFoodProducer, hungry: conditions.hungry,
-            needsUpgradeWood: conditions.needsUpgradeWood, canCraftBricks: conditions.canCraftBricks
+            needsUpgradeWood: conditions.needsUpgradeWood, canCraftBricks: conditions.canCraftBricks,
+            prioritizeFoodSale: prioritizeFoodSale
         )
         let available = candidates.filter { !$0.blocked }
         let pool = AutonomousWorkSelection.preferredPool(candidates, available: available)

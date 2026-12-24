@@ -56,12 +56,80 @@ extension GameEngine {
         }
     }
 
-    // D-414: food for one full day for all current residents.
-    func householdHasLearningFood(_ house: World.House) -> Bool {
-        let need = world.people.filter { !$0.isDead && $0.homeID == house.id }.reduce(0) {
+    func householdDailyFoodNeed(_ house: World.House) -> Int {
+        world.people.filter { !$0.isDead && $0.homeID == house.id }.reduce(0) {
             $0 + ($1.kind == .adult ? Balance.adultFoodPerDay : Balance.childFoodPerDay)
         }
-        return house.food >= need
+    }
+
+    // D-414: food for one full day for all current residents.
+    func householdHasLearningFood(_ house: World.House) -> Bool {
+        house.food >= householdDailyFoodNeed(house)
+    }
+
+    func adultLearningFoodTarget(_ house: World.House) -> Int {
+        let fraction = min(1, max(0, world.effectiveRisk(for: house) / Balance.riskEffectReference))
+        let days = Double(Balance.adultLearningMaximumFoodDays) -
+            fraction * Double(Balance.adultLearningMaximumFoodDays - Balance.foodDemandDays)
+        return Int(ceil(Double(householdDailyFoodNeed(house)) * days))
+    }
+
+    func householdHasAdultLearningFood(_ house: World.House) -> Bool {
+        house.food >= adultLearningFoodTarget(house)
+    }
+
+    func householdNeedsFoodMoney(_ house: World.House) -> Bool {
+        let price = max(1, world.lastFoodPrice ?? Balance.basicMarketPrice)
+        let missingFood = max(0, adultLearningFoodTarget(house) - house.food)
+        return missingFood > 0 && house.budget / price < missingFood
+    }
+
+    // D-405/D-431: reserve an actual seller before scheduling school or work
+    // when food is needed or a household must earn money to buy it.
+    func neededFoodSellerIDs() -> Set<ID> {
+        let buyers = world.houses.indices.filter { index in
+            let house = world.houses[index]
+            return house.food < householdDailyFoodNeed(house) &&
+                (house.budget >= Balance.basicMarketPrice || marketOfferResource(index) != nil) &&
+                world.people.contains {
+                    !$0.isDead && $0.kind == .adult && $0.homeID == house.id &&
+                        $0.divineSleeping != true && !hasOngoingSpecialWork($0) &&
+                        !returningMarketSeller($0) && !returningVisitorOrder($0)
+                }
+        }.map { world.houses[$0] }
+        var sellers = Set<ID>()
+        for index in world.houses.indices.sorted(by: { world.houses[$0].id < world.houses[$1].id }) {
+            let house = world.houses[index]
+            guard let (resource, _) = marketOfferResource(index),
+                  let market = closestMarket(to: house.position) else { continue }
+            let needsFoodSale = resource == .food && buyers.contains(where: { buyer in
+                      buyer.id != house.id &&
+                          route(buyer.position, market.position) != nil &&
+                          route(market.position, buyer.position) != nil
+                  })
+            let needsFoodMoney = resource != .food && householdNeedsFoodMoney(house)
+            guard needsFoodSale || needsFoodMoney else { continue }
+            let departure = morningDepartureMinute(for: house.id)
+            guard let outward = residentTravelMinutes(from: house.position, to: market.position,
+                                                       departingAt: departure),
+                  outward <= Double(Balance.workStartMinute - departure),
+                  marketCommonReturnDeparture(from: market.position, homes: [house.position],
+                                              earliest: Balance.workStartMinute) != nil else { continue }
+            let eligible = world.people.filter { person in
+                !person.isDead && person.kind == .adult && person.homeID == house.id &&
+                    person.pregnancyDueDay == nil && person.divineSleeping != true &&
+                    !hasOngoingSpecialWork(person) && !returningMarketSeller(person) &&
+                    !returningVisitorOrder(person)
+            }.sorted {
+                let a = max(skill($0, .hunting), skill($0, .farming))
+                let b = max(skill($1, .hunting), skill($1, .farming))
+                if a != b { return a < b }
+                let ta = skill($0, .trading), tb = skill($1, .trading)
+                return ta == tb ? $0.id < $1.id : ta > tb
+            }
+            if let seller = eligible.first { sellers.insert(seller.id) }
+        }
+        return sellers
     }
 
     func reachableMarketFoodOfferAmount(
@@ -84,6 +152,7 @@ extension GameEngine {
                   earliest: Balance.workStartMinute) != nil,
               world.people.contains(where: { person in
             !person.isDead && person.kind == .adult && person.homeID == house.id &&
+                person.pregnancyDueDay == nil &&
                 person.divineSleeping != true && !hasOngoingSpecialWork(person) &&
                 !returningMarketSeller(person) && !returningVisitorOrder(person)
               }) else { return 0 }
@@ -91,7 +160,9 @@ extension GameEngine {
     }
 
     // D-431: available market food must cover the current village food deficit.
-    func villageFoodShortage(allowingEarlyDeparturePlanning: Bool = false) -> Bool {
+    func villageFoodShortage(
+        allowingEarlyDeparturePlanning: Bool = false, plannedFoodSellers: Set<ID>? = nil
+    ) -> Bool {
         let deficit = world.houses.reduce(0) { total, house in
             let need = world.people.filter { !$0.isDead && $0.homeID == house.id }.reduce(0) {
                 $0 + ($1.kind == .adult ? Balance.adultFoodPerDay : Balance.childFoodPerDay)
@@ -99,8 +170,11 @@ extension GameEngine {
             return total + max(0, need - house.food)
         }
         guard deficit > 0 else { return false }
-        let availableFood = world.houses.indices.reduce(0) {
-            $0 + reachableMarketFoodOfferAmount($1,
+        let availableFood = world.houses.indices.reduce(0) { total, index in
+            if let plannedFoodSellers, !world.people.contains(where: {
+                $0.homeID == world.houses[index].id && plannedFoodSellers.contains($0.id)
+            }) { return total }
+            return total + reachableMarketFoodOfferAmount(index,
                 allowingEarlyDeparturePlanning: allowingEarlyDeparturePlanning)
         }
         return availableFood < deficit
@@ -178,16 +252,17 @@ extension GameEngine {
     }
 
     func queenRestartNeeds(_ kind: World.WorkKind, skill level: Int) -> Bool {
-        guard let project = world.constructionProject, project.payerHouseID == nil,
-              project.needsRestartPayment else { return false }
-        switch kind {
-        case .wood: return world.queenWood < project.wood
-        case .iron: return world.queenIron < project.iron
-        case .stone: return project.isNew && world.queenStone < project.masonry
-        case .craftStone:
-            return !project.isNew && level >= Balance.brickCraftMinimumSkill && world.queenBricks < project.masonry
-        default: return false
+        for project in world.allConstructionProjects where project.payerHouseID == nil && project.needsRestartPayment {
+            switch kind {
+            case .wood where world.queenWood < project.wood: return true
+            case .iron where world.queenIron < project.iron: return true
+            case .stone where project.isNew && world.queenStone < project.masonry: return true
+            case .craftStone where !project.isNew && level >= Balance.brickCraftMinimumSkill &&
+                world.queenBricks < project.masonry: return true
+            default: continue
+            }
         }
+        return false
     }
 
     /// Select the same product for a craft job as the autonomous work planner.

@@ -264,7 +264,7 @@ extension GameEngine {
             if taughtMinutes > 0 {
                 let fullDay = Double(Balance.schoolEndMinute - Balance.workStartMinute)
                 awardResidentXP(teacherIndex, skill: .teaching,
-                    amount: Balance.residentFullDayXP * taughtMinutes / fullDay)
+                    amount: Balance.residentWorkdayXP * taughtMinutes / fullDay)
                 if world.failure != nil { return }
             }
         }

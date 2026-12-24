@@ -29,7 +29,16 @@ extension GameEngine {
     /// guest journey and keep diners at their table until the session ends.
     func advanceRestaurantDinnerSessions() {
         recordRestaurantOpenings()
-        guard var plan = world.restaurantBreakfastPlan, plan.day == world.day,
+        guard !WorldCalendar.ordinaryBusinessesClosedForFeast(day: world.day) else { return }
+        for saved in world.allRestaurantBreakfastPlans where saved.day == world.day {
+            advanceRestaurantDinnerSessions(plan: saved)
+            if world.failure != nil || world.gameOver { return }
+        }
+    }
+
+    private func advanceRestaurantDinnerSessions(plan saved: World.RestaurantBreakfastPlan) {
+        var plan = saved
+        guard
               let building = world.buildings.first(where: { $0.id == plan.restaurantID && $0.type == .restaurant }),
               !WorldCalendar.ordinaryBusinessesClosedForFeast(day: world.day) else { return }
         for index in plan.bookings.indices where plan.bookings[index].phase == .dining {
@@ -61,20 +70,23 @@ extension GameEngine {
               (world.restaurantStocks ?? []).contains(where: {
                   $0.restaurantID == building.id && $0.day == world.day && $0.openedDay == world.day
               }) else {
-            world.restaurantBreakfastPlan = plan
+            world.updateRestaurantBreakfastPlan(plan)
             return
         }
         let duration = Balance.restaurantDinnerDurationMinutes // D-724
         let (end, overflow) = world.minute.addingReportingOverflow(duration)
         guard !overflow, end <= Balance.restaurantCloseMinute else {
-            world.restaurantBreakfastPlan = plan
+            world.updateRestaurantBreakfastPlan(plan)
             return
         }
         for index in plan.bookings.indices where plan.bookings[index].phase == .planned {
             let booking = plan.bookings[index]
+            let employeeIDs = Set(world.allRestaurantBreakfastPlans.filter { $0.day == world.day }.flatMap(\.employeeIDs))
+                .union(world.people.filter { !$0.isDead && $0.job?.kind == .restaurant &&
+                    $0.job?.finished == false }.map(\.id))
             let remainingMembers = world.people.filter {
                 !$0.isDead && $0.homeID == booking.houseID && ($0.kind == .adult || $0.kind == .child) &&
-                    !plan.employeeIDs.contains($0.id)
+                    !employeeIDs.contains($0.id)
             }.map(\.id).sorted()
             guard remainingMembers == booking.personIDs.sorted(),
                   booking.personIDs.allSatisfy({ id in world.people.contains {
@@ -119,7 +131,7 @@ extension GameEngine {
                 day: world.day, endsMinute: end))
             world.restaurantDinners = dinners
         }
-        world.restaurantBreakfastPlan = plan
+        world.updateRestaurantBreakfastPlan(plan)
     }
 
     private func finishRestaurantDinner(_ plan: inout World.RestaurantBreakfastPlan,
@@ -131,7 +143,7 @@ extension GameEngine {
         world.restaurantDinners?.removeAll {
             $0.day == day && $0.restaurantID == restaurantID && $0.houseID == booking.houseID
         }
-        world.restaurantBreakfastPlan = plan
+        world.updateRestaurantBreakfastPlan(plan)
         // The ordinary 18:00 meal handles earlier completions and failures.
         guard world.minute > Balance.dinnerMinute else { return }
         for id in booking.personIDs.sorted() {

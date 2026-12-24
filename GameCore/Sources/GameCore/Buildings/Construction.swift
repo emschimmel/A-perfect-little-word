@@ -59,11 +59,35 @@ extension GameEngine {
         return true
     }
 
+    func startConstructionProject(_ project: World.ConstructionProject) -> Bool {
+        guard world.constructionProject(id: project.building.id) == nil,
+              world.firstMarketProject?.building.id != project.building.id else {
+            world.simulationError = "Duplicate construction project \(project.building.id)."
+            return false
+        }
+        guard payProject(project) else { return false }
+        guard world.addConstructionProject(project) else {
+            world.simulationError = "Could not record construction project \(project.building.id)."
+            return false
+        }
+        return true
+    }
+
     // D-418/D-421: estimate work plus material acquisition, not just ready
     // projects. Future supply and seller availability are only projections.
     // D-427 Q9: retain these estimates until playtesting.
     func housingPriority(for house: World.House) -> Double {
         world.riskEffect(for: house) / Balance.riskEffectReference
+    }
+
+    func birthBlockedByHousing(_ house: World.House) -> Bool {
+        guard world.occupiedHouseSlots(house.id) >= Balance.houseCapacity(level: house.level),
+              house.level < Balance.maximumHouseLevel else { return false }
+        let adults = world.people.filter {
+            !$0.isDead && $0.kind == .adult && $0.homeID == house.id
+        }
+        return adults.contains { $0.sex == .female && $0.pregnancyDueDay == nil } &&
+            adults.contains { $0.sex == .male }
     }
 
     func housingDemand() -> Bool {
@@ -198,9 +222,143 @@ extension GameEngine {
         case continueToVillage
     }
 
-    func prepareConstruction(for worker: World.Person, housingOnly: Bool = false) -> World.ConstructionProject? {
-        guard let home = world.houses.first(where: { $0.id == worker.homeID }),
-              world.firstMarketProject == nil || housingPriority(for: home) >= Balance.housingMaximumPriorityFraction else { return nil }
+    func estimatedHouseholdFoodIncome(yesterday: Int, maximum: Int, risk: Int) -> Double? {
+        guard yesterday >= 0, maximum >= 0, (0...Balance.riskMaximum).contains(risk) else { return nil }
+        return Double(yesterday) + (Double(maximum) - Double(yesterday)) *
+            Double(risk) / Double(Balance.riskMaximum)
+    }
+
+    /// D-785: each household estimates what its currently available adults
+    /// could produce, subject to the existing food-work candidates and slots.
+    func maximumHouseholdFoodProduction(_ houseIndex: Int) -> Int {
+        let house = world.houses[houseIndex]
+        let prohibitions = world.foodWageProhibitions ?? []
+        var huntersOnly = 0
+        var plantersOnly = 0
+        var both = 0
+        var huntingBuildings: Set<ID> = []
+        for person in world.people.sorted(by: { $0.id < $1.id }) {
+            guard !person.isDead, person.kind == .adult, person.homeID == house.id,
+                  person.pregnancyDueDay == nil, person.divineSleeping != true,
+                  !hasOngoingSpecialWork(person), !returningMarketSeller(person),
+                  !returningVisitorOrder(person) else { continue }
+            let (candidates, _) = autonomousWorkCandidates(
+                person: person, houseIndex: houseIndex, isSeller: false, hungry: false,
+                foodShortage: false, decisionStrictness: { .friendly },
+                isBlocked: { _, _ in false })
+            let hunting = !isFoodWageProfessionProhibited(prohibitions, personID: person.id, kind: .hunting)
+                ? candidates.filter { $0.kind == .hunting } : []
+            let planting = !isFoodWageProfessionProhibited(prohibitions, personID: person.id, kind: .plant)
+                && candidates.contains { $0.kind == .plant }
+            huntingBuildings.formUnion(hunting.compactMap { $0.building?.id })
+            switch (!hunting.isEmpty, planting) {
+            case (true, true): both += 1
+            case (true, false): huntersOnly += 1
+            case (false, true): plantersOnly += 1
+            case (false, false): break
+            }
+        }
+        let huntingSlots = world.buildings.filter { huntingBuildings.contains($0.id) }
+            .reduce(0) { $0 + Balance.workerCapacity(level: $1.level) }
+        let animalSlots = world.gatherables.filter { $0.kind == .wildAnimal }.count / Balance.objectsPerWorkday
+        let plantSlots = world.gatherables.filter { $0.kind == .plant }.count / Balance.objectsPerWorkday
+        let huntLimit = min(huntingSlots, animalSlots)
+        let onlyHunting = min(huntersOnly, huntLimit)
+        let sharedHunting = min(both, huntLimit - onlyHunting)
+        let planting = min(plantSlots, plantersOnly + both - sharedHunting)
+        return (onlyHunting + sharedHunting) * WorkRules.ObjectKind.wildAnimal.fullDayYield +
+            planting * WorkRules.ObjectKind.plant.fullDayYield
+    }
+
+    func farmCompletionEstimate() -> Double? {
+        var best: Double?
+        for person in world.people.sorted(by: { $0.id < $1.id }) {
+            guard !person.isDead, person.kind == .adult, person.pregnancyDueDay == nil,
+                  person.divineSleeping != true, !hasOngoingSpecialWork(person),
+                  !returningMarketSeller(person), !returningVisitorOrder(person),
+                  !isFoodWageProfessionProhibited(world.foodWageProhibitions ?? [],
+                                                 personID: person.id, kind: .builder),
+                  let home = world.houses.first(where: { $0.id == person.homeID }) else { continue }
+            let level = skill(person, .buildingEfficiency)
+            let options = workplaceCapacityOptions(.farm, builderLevel: level) { position in
+                guard let outward = residentTravelMinutes(from: home.position, to: position,
+                                                          departingAt: departureMinute),
+                      outward <= Double(Balance.workStartMinute - departureMinute) else { return false }
+                return residentLatestDeparture(from: position, to: home.position,
+                                               earliest: Balance.workStartMinute,
+                                               by: Balance.dinnerMinute) != nil
+            }
+            guard let days = options.build?.days else { continue }
+            if best == nil || days < best! { best = days }
+        }
+        return best
+    }
+
+    func foodProductionDays(beforeFarmIn days: Double) -> Double {
+        guard days.isFinite, days > 0 else { return days }
+        let wholeDays = days.rounded(.down)
+        let firstDayOffset = Double(max(1, world.day) - 1)
+        let seasonDays = Double(Balance.daysPerSeason)
+        let feastDays = ((firstDayOffset + wholeDays) / seasonDays).rounded(.down) -
+            (firstDayOffset / seasonDays).rounded(.down)
+        let fractionalDay = days - wholeDays
+        let nextDayIsFeast = (firstDayOffset + wholeDays + 1)
+            .truncatingRemainder(dividingBy: seasonDays) == 0
+        return days - feastDays - (nextDayIsFeast ? fractionalDay : 0)
+    }
+
+    func predictedFoodShortageBeforeFarm() -> Bool {
+        guard world.houses.contains(where: { $0.foodProductionYesterday != nil }),
+              let days = farmCompletionEstimate(), days > 0 else { return false }
+        let productionDays = foodProductionDays(beforeFarmIn: days)
+        var deficit = 0.0
+        var available = 0.0
+        for index in world.houses.indices {
+            let house = world.houses[index]
+            let offer = Double(reachableMarketFoodOfferAmount(index))
+            guard let yesterday = house.foodProductionYesterday else {
+                available += offer
+                continue
+            }
+            let need = world.people.filter { !$0.isDead && $0.homeID == house.id }.reduce(0) {
+                $0 + ($1.kind == .adult ? Balance.adultFoodPerDay : Balance.childFoodPerDay)
+            }
+            let risk = house.riskLevel ?? 0
+            let maximum = maximumHouseholdFoodProduction(index)
+            guard let income = estimatedHouseholdFoodIncome(yesterday: yesterday, maximum: maximum, risk: risk) else {
+                world.simulationError = "Invalid household food forecast data."
+                return false
+            }
+            let balance = days.isFinite
+                ? Double(house.food) + income * productionDays - Double(need) * days
+                : Double(house.food) + (income - Double(need)) * days
+            if balance < 0 {
+                deficit -= balance
+            } else if balance.isNaN {
+                available += min(offer, Double(house.food))
+            } else {
+                available += min(offer, balance)
+            }
+        }
+        return deficit > available
+    }
+
+    func urgentFarmConstruction() -> Bool {
+        guard workplaceBuildings(.farm).isEmpty,
+              world.people.contains(where: { !$0.isDead && $0.kind == .adult }) else { return false }
+        guard villageFoodShortage() || predictedFoodShortageBeforeFarm() else { return false }
+        let level = max(Balance.minimumWorkSkill, world.people.filter {
+            !$0.isDead && $0.kind == .adult
+        }.map { skill($0, .farming) }.max() ?? 0)
+        guard let output = WorkRules.output(.farm, effectiveSkill: level,
+                                            buildingLevel: Balance.starterLevel,
+                                            mainBuildingLevel: world.mainLevel) else { return false }
+        return output > max(WorkRules.ObjectKind.plant.fullDayYield, WorkRules.ObjectKind.wildAnimal.fullDayYield)
+    }
+
+    func prepareConstruction(for worker: World.Person, housingOnly: Bool = false,
+                             farmOnly: Bool = false) -> World.ConstructionProject? {
+        guard let home = world.houses.first(where: { $0.id == worker.homeID }) else { return nil }
         func reachable(_ position: GridPoint) -> Bool {
             guard let outward = residentTravelMinutes(from: home.position, to: position,
                                                       departingAt: departureMinute),
@@ -208,19 +366,45 @@ extension GameEngine {
             return residentLatestDeparture(from: position, to: home.position,
                                            earliest: Balance.workStartMinute, by: Balance.dinnerMinute) != nil
         }
-        if let project = world.constructionProject {
-            guard project.building.type == .house || (project.isNew && project.building.type == .stoneMasonry) || !housingDemand() || !newHouseCanFreeSlot() else { return nil }
-            guard reachable(project.building.position) else { return nil }
-            if project.needsRestartPayment {
-                guard payProject(project) else { return nil }
-                world.constructionProject?.needsRestartPayment = false
-                world.constructionProject?.idleDays = 0
-                emit(.buildingWorkStarted, severity: .low, details: buildingFacts(project.building) + [EventFact(key: "targetLevel", text: nil, number: project.targetLevel, entityID: nil)])
-            }
-            return world.constructionProject
-        }
+        let farmUrgent = !housingOnly && urgentFarmConstruction()
         let level = skill(worker, .buildingEfficiency)
         guard level >= Balance.minimumWorkSkill else { return nil }
+        if farmUrgent,
+           !world.allConstructionProjects.contains(where: {
+               $0.isNew && WorkplaceGroup.farm.buildingTypes.contains($0.building.type)
+           }),
+           let project = prepareCapacityProject(.farm, builderLevel: level, reachable: reachable) {
+            return project
+        }
+        let projects = world.allConstructionProjects.sorted {
+            let a = farmUrgent && WorkplaceGroup.farm.buildingTypes.contains($0.building.type)
+            let b = farmUrgent && WorkplaceGroup.farm.buildingTypes.contains($1.building.type)
+            return a == b ? $0.building.id < $1.building.id : a
+        }
+        for var project in projects {
+            if housingOnly && project.building.type != .house { continue }
+            if farmOnly && !WorkplaceGroup.farm.buildingTypes.contains(project.building.type) { continue }
+            if project.building.type != .house && !(project.isNew && project.building.type == .stoneMasonry) &&
+                !(farmUrgent && WorkplaceGroup.farm.buildingTypes.contains(project.building.type)) &&
+                housingDemand() && newHouseCanFreeSlot() { continue }
+            if world.people.contains(where: {
+                !$0.isDead && $0.job?.kind == .builder && $0.job?.finished == false &&
+                    $0.job?.buildingID == project.building.id &&
+                    (!(housingOnly || farmOnly) || $0.job?.divineConstruction != nil)
+            }) || !reachable(project.building.position) { continue }
+            if project.needsRestartPayment {
+                guard payProject(project) else { continue }
+                project.needsRestartPayment = false
+                project.idleDays = 0
+                guard world.updateConstructionProject(project) else {
+                    world.simulationError = "Construction project disappeared during restart."
+                    return nil
+                }
+                emit(.buildingWorkStarted, severity: .low, details: buildingFacts(project.building) + [EventFact(key: "targetLevel", text: nil, number: project.targetLevel, entityID: nil)])
+            }
+            return project
+        }
+        if farmOnly { return nil }
         switch prepareHousingConstruction(home: home, worker: worker, level: level, reachable: reachable) {
         case .project(let project): return project
         case .blocked: return nil
@@ -229,7 +413,6 @@ extension GameEngine {
         if housingOnly { return nil }
         // D-423/D-425: prerequisites remain eligible; reserve other projects
         // only when a new house can create a usable slot.
-        if world.firstMarketProject != nil { return nil }
         return prepareVillageConstruction(level: level, reachable: reachable)
     }
 
@@ -250,8 +433,8 @@ extension GameEngine {
                    let name = generateBuildingName(.house) {
                     let building = World.Building(id: world.nextID, name: name, type: .house, position: position)
                     let project = World.ConstructionProject(building: building, isNew: true, targetLevel: Balance.starterLevel, payerHouseID: nil, wood: costs.0, iron: costs.1, masonry: costs.2)
-                    if payProject(project) {
-                        world.nextID += 1; world.constructionProject = project
+                    if startConstructionProject(project) {
+                        world.nextID += 1
                         emit(.buildingWorkStarted, severity: .low, details: buildingFacts(building) + [EventFact(key: "targetLevel", text: nil, number: project.targetLevel, entityID: nil)])
                         return .project(project)
                     }
@@ -261,11 +444,12 @@ extension GameEngine {
             }
         }
         // D-415: an affordable household upgrade comes before new village projects.
-        if householdWantsUpgrade(home), home.level < Balance.maximumHouseLevel {
+        if householdWantsUpgrade(home), home.level < Balance.maximumHouseLevel,
+           world.constructionProject(id: home.id) == nil {
             let target = home.level + 1, costs = houseUpgradeMaterials(level: target, skill: level)
             let building = World.Building(id: home.id, name: home.name, type: .house, position: home.position, level: home.level)
             let project = World.ConstructionProject(building: building, isNew: false, targetLevel: target, payerHouseID: home.id, wood: costs.0, iron: costs.1, masonry: costs.2)
-            if payProject(project) { world.constructionProject = project; emit(.buildingWorkStarted, severity: .low, details: buildingFacts(project.building) + [EventFact(key: "targetLevel", text: nil, number: project.targetLevel, entityID: nil)]); return .project(project) }
+            if startConstructionProject(project) { emit(.buildingWorkStarted, severity: .low, details: buildingFacts(project.building) + [EventFact(key: "targetLevel", text: nil, number: project.targetLevel, entityID: nil)]); return .project(project) }
         }
         return .continueToVillage
     }
@@ -273,18 +457,20 @@ extension GameEngine {
     private func prepareVillageConstruction(level: Int, reachable: (GridPoint) -> Bool) -> World.ConstructionProject? {
         // D-432: the last market never collapses; another is built when offers
         // exceed the markets' total sale places; D-434 assigns sellers to markets.
-        if (!housingDemand() || !newHouseCanFreeSlot()), world.firstMarketBuilt, !world.buildings.contains(where: { $0.type == .market }) || marketPlacesShort(),
+        if (!housingDemand() || !newHouseCanFreeSlot()), world.firstMarketBuilt, (!world.buildings.contains(where: { $0.type == .market }) || marketPlacesShort()),
+           !world.allConstructionProjects.contains(where: { $0.isNew && $0.building.type == .market }),
            let position = world.newBuildingPosition(), reachable(position) {
             let costs = projectMaterials(level: Balance.starterLevel, skill: level)
             if world.queenWood >= costs.0, world.queenIron >= costs.1, world.queenStone >= costs.2,
                let name = generateBuildingName(.market) {
                 let building = World.Building(id: world.nextID, name: name, type: .market, position: position)
                 let project = World.ConstructionProject(building: building, isNew: true, targetLevel: Balance.starterLevel, payerHouseID: nil, wood: costs.0, iron: costs.1, masonry: costs.2)
-                if payProject(project) { world.nextID += 1; world.constructionProject = project; emit(.buildingWorkStarted, severity: .low, details: buildingFacts(project.building) + [EventFact(key: "targetLevel", text: nil, number: project.targetLevel, entityID: nil)]); return project }
+                if startConstructionProject(project) { world.nextID += 1; emit(.buildingWorkStarted, severity: .low, details: buildingFacts(project.building) + [EventFact(key: "targetLevel", text: nil, number: project.targetLevel, entityID: nil)]); return project }
             }
         }
         // D-412: a brickmaker needs a masonry workplace before they can work.
         if !world.buildings.contains(where: { $0.type == .stoneMasonry }),
+           !world.allConstructionProjects.contains(where: { $0.isNew && $0.building.type == .stoneMasonry }),
            world.people.contains(where: { person in !person.isDead && skill(person, .stoneWorking) >= Balance.brickCraftMinimumSkill && world.houses.contains { $0.id == person.homeID && (upgradeShortfall($0)?.bricks ?? 0) > 0 } }),
            let position = world.newBuildingPosition(), reachable(position) {
             let costs = projectMaterials(level: Balance.starterLevel, skill: level)
@@ -292,7 +478,7 @@ extension GameEngine {
                let name = generateBuildingName(.stoneMasonry) {
                 let building = World.Building(id: world.nextID, name: name, type: .stoneMasonry, position: position)
                 let project = World.ConstructionProject(building: building, isNew: true, targetLevel: Balance.starterLevel, payerHouseID: nil, wood: costs.0, iron: costs.1, masonry: costs.2)
-                if payProject(project) { world.nextID += 1; world.constructionProject = project; emit(.buildingWorkStarted, severity: .low, details: buildingFacts(building) + [EventFact(key: "targetLevel", text: nil, number: project.targetLevel, entityID: nil)]); return project }
+                if startConstructionProject(project) { world.nextID += 1; emit(.buildingWorkStarted, severity: .low, details: buildingFacts(building) + [EventFact(key: "targetLevel", text: nil, number: project.targetLevel, entityID: nil)]); return project }
             }
         }
         let full = !world.houses.isEmpty && world.houses.allSatisfy { house in
@@ -304,23 +490,32 @@ extension GameEngine {
             var project = World.ConstructionProject(building: building, isNew: true, targetLevel: Balance.starterLevel, payerHouseID: nil, wood: costs.0, iron: costs.1, masonry: costs.2)
             if world.queenWood >= costs.0, world.queenIron >= costs.1, world.queenStone >= costs.2, let name = generateBuildingName(.house) {
                 project.building.name = name
-                if payProject(project) { world.nextID += 1; world.constructionProject = project; emit(.buildingWorkStarted, severity: .low, details: buildingFacts(project.building) + [EventFact(key: "targetLevel", text: nil, number: project.targetLevel, entityID: nil)]); return project }
+                if startConstructionProject(project) { world.nextID += 1; emit(.buildingWorkStarted, severity: .low, details: buildingFacts(project.building) + [EventFact(key: "targetLevel", text: nil, number: project.targetLevel, entityID: nil)]); return project }
             }
         }
         // D-425: keep inputs for housing when a new house can free a slot.
         if housingDemand() && newHouseCanFreeSlot() { return nil }
+        // D-724: restaurant construction requires a qualified adult.
+        let canCookRestaurant = world.people.contains { !$0.isDead && $0.kind == .adult && skill($0, .cooking) >= Balance.restaurantMinimumCookingLevel }
         // D-487: a missing type needs no full workplace or blocked worker.
         let missing = Set(WorkplaceGroup.allCases.filter {
-            workplaceBuildings($0).isEmpty && workplaceProductShortage($0)
+            ($0 != .restaurant || canCookRestaurant) &&
+                workplaceBuildings($0).isEmpty && workplaceProductShortage($0)
         })
         var needed = WorkplaceCapacity.needed(world.workplaceDemandStreaks ?? []).union(missing)
         // D-724: restaurant can be built when someone reaches Cooking level 10.
-        let canCookRestaurant = world.people.contains { !$0.isDead && $0.kind == .adult && skill($0, .cooking) >= Balance.restaurantMinimumCookingLevel }
         if canCookRestaurant && workplaceBuildings(.restaurant).isEmpty {
             needed.insert(.restaurant)
         }
+        // D-788: prefer the first restaurant among otherwise eligible workplaces.
+        var groups = workplaceGroupsInOrder(needed)
+        if canCookRestaurant, workplaceBuildings(.restaurant).isEmpty,
+           let index = groups.firstIndex(of: .restaurant) {
+            groups.remove(at: index)
+            groups.insert(.restaurant, at: 0)
+        }
         // D-427 Q7/D-449–D-452: additional capacity requires sustained need.
-        for group in workplaceGroupsInOrder(needed) {
+        for group in groups {
             if let project = prepareCapacityProject(group, builderLevel: level, reachable: reachable) { return project }
         }
         if let project = prepareAccessibilityProject(builderLevel: level, reachable: reachable) {
@@ -328,11 +523,11 @@ extension GameEngine {
         }
         // D-427 Q6: otherwise upgrade the lowest-level workplace first.
         for building in world.buildings.sorted(by: { ($0.level, $0.id) < ($1.level, $1.id) }) where [.woodGathererOffice, .ironGathererOffice, .stoneGathererOffice, .huntingOffice, .woodWorker, .forge, .stoneMasonry, .farmPlants, .farmAnimals, .restaurant].contains(building.type) && building.level < Balance.maximumProductionBuildingLevel {
-            guard reachable(building.position) else { continue }
+            guard reachable(building.position), world.constructionProject(id: building.id) == nil else { continue }
             let target = building.level + 1, costs = projectMaterials(level: target, skill: level)
             var project = World.ConstructionProject(building: building, isNew: false, targetLevel: target, payerHouseID: nil, wood: costs.0, iron: costs.1, masonry: costs.2)
             project.skillGains = building.craftSkillGains
-            if payProject(project) { world.constructionProject = project; emit(.buildingWorkStarted, severity: .low, details: buildingFacts(project.building) + [EventFact(key: "targetLevel", text: nil, number: project.targetLevel, entityID: nil)]); return project }
+            if startConstructionProject(project) { emit(.buildingWorkStarted, severity: .low, details: buildingFacts(project.building) + [EventFact(key: "targetLevel", text: nil, number: project.targetLevel, entityID: nil)]); return project }
         }
         return nil
     }
@@ -340,7 +535,6 @@ extension GameEngine {
     private func prepareAccessibilityProject(
         builderLevel: Int, reachable: (GridPoint) -> Bool
     ) -> World.ConstructionProject? {
-        guard world.deferredConstructionProject == nil else { return nil }
         let costs = projectMaterials(level: Balance.starterLevel, skill: builderLevel)
         guard world.queenWood >= costs.0, world.queenIron >= costs.1,
               world.queenStone >= costs.2 else { return nil }
@@ -427,9 +621,8 @@ extension GameEngine {
         let project = World.ConstructionProject(
             building: building, isNew: true, targetLevel: Balance.starterLevel,
             payerHouseID: nil, wood: costs.0, iron: costs.1, masonry: costs.2)
-        guard payProject(project) else { return nil }
+        guard startConstructionProject(project) else { return nil }
         world.nextID += 1
-        world.constructionProject = project
         emit(.buildingWorkStarted, severity: .low, details: buildingFacts(building) +
              [EventFact(key: "targetLevel", text: nil, number: project.targetLevel, entityID: nil)])
         return project
@@ -438,17 +631,7 @@ extension GameEngine {
     func finishConstructionDay() {
         guard !WorldCalendar.ordinaryBusinessesClosedForFeast(day: world.day) else { return }
         recordWorkplaceCapacityDemand()
-        if var deferred = world.deferredConstructionProject {
-            // D-322 still applies to a paused project; it is not cancelled.
-            deferred.idleDays += 1
-            if deferred.idleDays >= Balance.constructionIdleDays && !deferred.needsRestartPayment {
-                deferred.workUnits = 0
-                deferred.needsRestartPayment = true
-                emit(.constructionAbandoned, severity: .normal, details: buildingFacts(deferred.building))
-            }
-            world.deferredConstructionProject = deferred
-        }
-        guard var project = world.constructionProject else { return }
+        for var project in world.allConstructionProjects.sorted(by: { $0.building.id < $1.building.id }) {
         let workers = world.people.filter {
             !$0.isDead && $0.workedToday && $0.job?.kind == .builder &&
                 $0.job?.divineConstruction == nil && $0.job?.buildingID == project.building.id
@@ -463,7 +646,10 @@ extension GameEngine {
             project.idleDays = 0
             project.workUnits += workers.reduce(0) { $0 + builderWorkUnits($1) }
         }
-        guard project.workUnits >= min(project.targetLevel, Balance.maximumConstructionWorkdays) * Balance.builderBaseWorkUnits else { world.constructionProject = project; return }
+        guard project.workUnits >= min(project.targetLevel, Balance.maximumConstructionWorkdays) * Balance.builderBaseWorkUnits else {
+            if !world.updateConstructionProject(project) { world.simulationError = "Construction project disappeared at day end." }
+            continue
+        }
         if project.isNew && project.building.type == .house {
             let now = (world.day - 1) * Balance.minutesPerDay + world.minute
             world.houses.append(.init(id: project.building.id, name: project.building.name,
@@ -480,9 +666,9 @@ extension GameEngine {
            let group = WorkplaceGroup.allCases.first(where: { $0.buildingTypes.contains(project.building.type) }) {
             world.workplaceDemandStreaks?.removeAll { $0.group == group }
         }
-        world.constructionProject = world.deferredConstructionProject
-        world.deferredConstructionProject = nil
+        world.removeConstructionProject(id: project.building.id)
         finishDivineOrdersForCompletedConstruction(projectID: project.building.id)
         emit(project.isNew ? .buildingCompleted : .buildingUpgradeCompleted, severity: .normal, details: buildingFacts(project.building) + [EventFact(key: "targetLevel", text: nil, number: project.targetLevel, entityID: nil)])
+        }
     }
 }

@@ -1,3 +1,17 @@
+"news.button" = "Weekkrant";
+"news.title" = "De weekkrant van %@";
+"news.close" = "Krant sluiten";
+"news.intro" = "Onze verslaggever liet de thee koud worden voor dit nieuws:";
+"news.empty" = "Deze week vond de redactie geen geschikt luchtig verhaal.";
+"news.story.cat" = "De dorpskat noemt het gewoon een drukke werkdag. De muis denkt daar anders over.";
+"news.story.chest" = "De redactie raadt aan voortaan ook onder verdachte blaadjes te kijken.";
+"news.story.market" = "De krant wenst iedereen veel winkelplezier en stevige boodschappentassen.";
+"news.story.building" = "De duimstok van de redactie is onder de indruk.";
+"news.story.skill" = "De dorpskrant zet een extra groot vinkje in het denkbeeldige rapport.";
+"news.story.feast" = "De redactie controleert alvast of haar feesthoed nog past.";
+"news.story.birth" = "De krant maakt graag ruimte voor een heel kleine nieuwe lezer.";
+"news.adverts" = "Advertenties";
+"news.adsPending" = "Advertenties en giften zijn nog niet beschikbaar.";
 "chat.example1.reply1" = "Natuurlijk, ik praat graag even!";
 "chat.example1.reply2" = "Een rustig moment en een beetje dagdromen.";
 "chat.example1.reply3" = "Over allerlei kleine avonturen.";

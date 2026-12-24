@@ -10,15 +10,15 @@ import Testing
         let engine = GameEngine(world: world)
         let initial = engine.snapshot.visitorSkills
         #expect(initial.map(\.skill) == VisitorSkillProgress.skills)
-        #expect(initial.allSatisfy { $0.level == 1 && $0.currentXP == 0 && $0.nextLevelXP == 10 })
+        #expect(initial.allSatisfy { $0.level == 1 && $0.currentXP == 0 && $0.nextLevelXP == 100 })
 
         try engine.beginVisitorGathering(objectID: tree.id, expectedKind: .tree).get()
         #expect(engine.updateVisitorGathering(remainingMilliseconds: 0))
         #expect(try engine.visitorGather(objectID: tree.id, expectedKind: .tree).get().count == 10)
         let progress = try #require(engine.snapshot.visitorSkills.first { $0.skill == .woodGathering })
-        #expect(progress.level == 2)
-        #expect(progress.currentXP == 0)
-        #expect(progress.nextLevelXP == 20)
+        #expect(progress.level == 1)
+        #expect(progress.currentXP == 90)
+        #expect(progress.nextLevelXP == 100)
         #expect(engine.snapshot.visitorSkills.filter { $0.skill != .woodGathering } ==
                 initial.filter { $0.skill != .woodGathering })
 
@@ -32,8 +32,8 @@ import Testing
         #expect(carriedAward)
         let carried = try #require(progress.views.first { $0.skill == .ironWorking })
         #expect(carried.level == 3)
-        #expect(carried.currentXP == 5)
-        #expect(carried.nextLevelXP == 30)
+        #expect(carried.currentXP == 105)
+        #expect(carried.nextLevelXP == 120)
         let cappedAward = progress.award(skill: .ironWorking, items: 100_000, xpPerItem: 1)
         #expect(cappedAward)
         let capped = try #require(progress.views.first { $0.skill == .ironWorking })
@@ -51,6 +51,7 @@ import Testing
         ]
         world.people[0].schoolProgress = [.init(skill: .woodGathering, progress: 10)]
         world.people[0].skillExperience = [.init(skill: .woodWorking, xp: 2.5)]
+        world.skillProgressVersion = nil
         let engine = GameEngine(world: world)
         let workerID = world.people[0].id
         func views() throws -> [SkillProgressView] {
@@ -59,15 +60,15 @@ import Testing
         let initial = try views()
         #expect(initial.map(\.skill) == [.woodWorking, .woodGathering, .teaching])
         #expect(initial.map(\.level) == [0, 2, 40])
-        #expect(initial.map(\.currentXP) == [2.5, 5, 0])
-        #expect(initial.map(\.nextLevelXP) == [10, 20, nil])
+        #expect(initial.map(\.currentXP) == [22.5, 27.5, 0])
+        #expect(initial.map(\.nextLevelXP) == [90, 110, nil])
         #expect(engine.world.people[0].schoolProgress.count == 1)
 
-        engine.awardResidentXP(0, skill: .woodGathering, amount: 16.25)
+        engine.awardResidentXP(0, skill: .woodGathering, amount: 83.75)
         let updated = try #require(views().first { $0.skill == .woodGathering })
         #expect(updated.level == 3)
         #expect(updated.currentXP == 1.25)
-        #expect(updated.nextLevelXP == 30)
+        #expect(updated.nextLevelXP == 120)
         #expect(engine.world.people[0].schoolProgress.isEmpty)
         let restored = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world)))
         #expect(restored.snapshot.workers.first { $0.id == workerID }?.skillProgress == (try views()))

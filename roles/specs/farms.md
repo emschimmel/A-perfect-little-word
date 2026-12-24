@@ -11,6 +11,17 @@ Status: `Decided` (D-52/D-337–D-341, D-398, D-685).
 - Multiple farms can exist.
 - The original starting-building list contains no farm; farms are built later
   when the applicable construction conditions are met (draft).
+- Plan the first farm before an immediate food shortage using expected food
+  consumption and the time to acquire materials and build. At risk levels
+  0, 3 and 6, estimate household food income as yesterday's production, the
+  average of yesterday's production and available food workers' maximum,
+  and that maximum, respectively; interpolate evenly between levels (D-785).
+  Count household consumption on feast days, but not ordinary food production
+  when businesses and normal work are closed (D-726).
+  Until a household has a complete day of production history, use the
+  existing current food-shortage assessment instead (D-785a).
+- An adult with farming skill 0 may start working on a farm even without an
+  immediate food shortage (D-785b).
 - No farm field is shown until a farm is built.
 - Each farm has a name (renameable) and a type.
 - The initial type is a seeded random choice from all eight types. Only the
@@ -50,10 +61,12 @@ Status: `Decided` (D-52/D-337–D-341, D-398, D-685).
   (D-75/D-83/D-337).
 - Food accumulates as farm stock proportionally to actual work time, rounded
   down, reaching the normal per-worker daily output at planned departure.
-  Interrupted work leaves its accumulated food in farm stock. The next farmer
-  finishing work takes all available stock home; it enters that household's
-  inventory only on arrival, including before dinner at 18:00. Changing type
-  preserves stored food (D-174/D-175/D-507).
+  Interrupted work leaves its accumulated food in farm stock, reserved for
+  the producing farmer's household. A farmer from that household brings it
+  home; it enters the household's inventory only on arrival, including before
+  dinner at 18:00. Changing type preserves stored food. Unattributed stock in
+  older saves retains the previous next-farmer collection behavior
+  (D-174/D-175/D-507/D-779).
 - Ordinary construction rules apply without additional animal, seed or land
   prerequisites (D-340); map placement and project selection remain separate.
 - Farm upgrades targeting level 13 or higher require fences; upgrades targeting

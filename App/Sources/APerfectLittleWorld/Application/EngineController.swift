@@ -1592,6 +1592,9 @@ final class EngineController: ObservableObject {
             let world = try JSONDecoder().decode(World.self, from: saved.worldJSON)
             let metadata = try JSONDecoder().decode(WorldMetadata.self, from: saved.worldJSON)
             let nextEngine = GameEngine(world: world)
+            if let error = nextEngine.skillMigrationFailure ?? nextEngine.constructionMigrationFailure {
+                throw StoreError.corrupt(error)
+            }
             if nextEngine.visitorHotelMigrationFailure != nil {
                 selectionIssue = localizedError("hotel.placement.error")
                 failedGameID = nil

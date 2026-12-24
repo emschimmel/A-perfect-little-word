@@ -10,9 +10,8 @@ extension GameEngine {
               job.kind == .builder, job.divineConstruction == nil else { return false }
         if !world.people[i].workedToday {
             let position = world.people[i].position
-            let projectPosition = world.constructionProject.flatMap {
-                $0.building.id == job.buildingID ? $0.building.position : nil
-            } ?? world.firstMarketProject.flatMap {
+            let projectPosition = job.buildingID.flatMap { world.constructionProject(id: $0)?.building.position }
+                ?? world.firstMarketProject.flatMap {
                 $0.building.id == job.buildingID ? $0.building.position : nil
             }
             if !job.finished, world.minute >= Balance.workStartMinute,
@@ -37,11 +36,12 @@ extension GameEngine {
         guard let projectID = job.buildingID else { return false }
         let units = builderWorkUnits(world.people[i])
         guard units >= 0 else { return false }
-        if let project = world.constructionProject, project.building.id == projectID {
+        if var project = world.constructionProject(id: projectID) {
             let (total, overflow) = project.workUnits.addingReportingOverflow(units)
             guard !overflow else { return false }
-            world.constructionProject?.workUnits = total
-            world.constructionProject?.divineWorkedDay = world.day
+            project.workUnits = total
+            project.divineWorkedDay = world.day
+            guard world.updateConstructionProject(project) else { return false }
         } else if let project = world.firstMarketProject, project.building.id == projectID {
             let (total, overflow) = project.workUnits.addingReportingOverflow(units)
             guard !overflow else { return false }
@@ -75,8 +75,8 @@ extension GameEngine {
     /// instruction until the remaining execution rules are implemented.
     func divineConstructionSites(excluding residentID: ID) -> [DivineConstructionSite] {
         var sites: [(id: ID, level: Int, position: GridPoint)] = []
-        if let project = world.constructionProject,
-           project.workUnits < min(project.targetLevel, Balance.maximumConstructionWorkdays) * Balance.builderBaseWorkUnits {
+        for project in world.allConstructionProjects where
+            project.workUnits < min(project.targetLevel, Balance.maximumConstructionWorkdays) * Balance.builderBaseWorkUnits {
             sites.append((project.building.id, project.targetLevel, project.building.position))
         }
         if let project = world.firstMarketProject, project.workUnits < Balance.firstMarketWorkUnits {
@@ -238,7 +238,7 @@ extension GameEngine {
             $0.projectID == projectID
         }) else { return .failure(.noWorkplace) }
         guard site.occupants < site.capacity else { return .failure(.workplaceFull) }
-        let project = world.constructionProject.flatMap { $0.building.id == projectID ? $0 : nil }
+        let project = world.constructionProject(id: projectID)
         let firstMarket = world.firstMarketProject.flatMap { $0.building.id == projectID ? $0 : nil }
         guard let building = project?.building ?? firstMarket?.building else {
             return .failure(.noWorkplace)
@@ -423,7 +423,7 @@ extension GameEngine {
         world.people[i].visitorReturningHome = nil
         world.people[i].visitorDeferredWork = nil
 
-        if let project, project.needsRestartPayment {
+        if var project, project.needsRestartPayment {
             guard payProject(project) else {
                 guard let homePath = route(start, home.position) else { return .failure(.routeUnavailable) }
                 world.people[i].job?.finished = true
@@ -441,8 +441,9 @@ extension GameEngine {
                 }
                 return .success(.init(shortage: true, returnedRawInput: returnedRaw, returnedNails: returnedNails))
             }
-            world.constructionProject?.needsRestartPayment = false
-            world.constructionProject?.idleDays = 0
+            project.needsRestartPayment = false
+            project.idleDays = 0
+            guard world.updateConstructionProject(project) else { return .failure(.simulationFailed) }
             emit(.buildingWorkStarted, severity: .low, details: buildingFacts(project.building) +
                  [EventFact(key: "targetLevel", text: nil, number: project.targetLevel, entityID: nil)])
         }

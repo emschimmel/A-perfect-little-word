@@ -16,12 +16,12 @@ extension GameEngine {
         }
         let staged = GameEngine(projecting: world)
         let id = staged.world.people[i].id
-        let plan = staged.world.restaurantBreakfastPlan
+        let plan = staged.world.allRestaurantBreakfastPlans.first { $0.restaurantID == building.id && $0.day == staged.world.day }
         let isCarrier = plan?.day == staged.world.day && plan?.restaurantID == building.id &&
             (plan?.contributions.contains { $0.carrierID == id } ?? false)
         if isCarrier {
             if !(staged.world.restaurantStocks ?? []).contains(where: { $0.restaurantID == building.id }) {
-                guard case .success = staged.activateRestaurantBreakfastPlan() else { return }
+                guard case .success = staged.activateRestaurantBreakfastPlan(restaurantID: building.id) else { return }
             }
             guard case .success = staged.beginRestaurantFoodDelivery(restaurantID: building.id, carrierID: id)
             else { return }
@@ -59,15 +59,23 @@ extension GameEngine {
     /// A planned household leaves together only when all members are
     /// physically home and the opened restaurant is reachable by dinner.
     func startRestaurantGuestJourneys() {
-        guard !WorldCalendar.ordinaryBusinessesClosedForFeast(day: world.day),
-              var plan = world.restaurantBreakfastPlan, plan.day == world.day,
+        guard !WorldCalendar.ordinaryBusinessesClosedForFeast(day: world.day) else { return }
+        for saved in world.allRestaurantBreakfastPlans where saved.day == world.day {
+            startRestaurantGuestJourneys(plan: saved)
+            if world.failure != nil || world.gameOver { return }
+        }
+    }
+
+    private func startRestaurantGuestJourneys(plan saved: World.RestaurantBreakfastPlan) {
+        var plan = saved
+        guard
               let building = world.buildings.first(where: { $0.id == plan.restaurantID && $0.type == .restaurant })
         else { return }
         if world.minute > Balance.dinnerMinute {
             for index in plan.bookings.indices where plan.bookings[index].phase == .planned {
                 plan.bookings[index].phase = .failed
             }
-            world.restaurantBreakfastPlan = plan
+            world.updateRestaurantBreakfastPlan(plan)
         }
         for booking in plan.bookings {
             guard let home = world.houses.first(where: { $0.id == booking.houseID }) else { continue }
@@ -114,7 +122,9 @@ extension GameEngine {
     /// Existing saved booking and journey data identify guest trips; no new
     /// transient flag is needed when a world is saved mid-edge or on a bus.
     func isRestaurantGuestJourney(_ person: World.Person) -> Bool {
-        guard let plan = world.restaurantBreakfastPlan, plan.day == world.day,
+        guard let plan = world.allRestaurantBreakfastPlans.first(where: {
+                  $0.day == world.day && $0.bookings.contains(where: { $0.personIDs.contains(person.id) })
+              }),
               let booking = plan.bookings.first(where: { $0.personIDs.contains(person.id) }),
               booking.phase != .dining,
               let building = world.buildings.first(where: { $0.id == plan.restaurantID }) else { return false }

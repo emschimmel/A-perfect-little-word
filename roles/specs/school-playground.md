@@ -1,6 +1,6 @@
 # School and playground
 
-Status: `Decided` (D-632 replaces D-259's learning progression with skill XP;
+Status: `Decided` (D-778 updates D-632's XP progression and rates;
 other rules: D-87, D-394).
 
 ## Rules
@@ -20,18 +20,21 @@ other rules: D-87, D-394).
   visitor-triggered bell exception is described below (D-537/D-544).
 - A teacher without students to teach that day chooses another activity; they
   receive no teacher food wage or teaching XP for the day (D-277/D-632).
-- A teacher earns 10 XP for a full day actually teaching and proportionally
-  for valid partial teaching work (D-632).
+- A teacher earns 45 XP for a full day actually teaching and proportionally
+  for valid partial teaching work (D-778).
 - People learn only during that window. Playing in the playground does not
   teach skills (D-87). A household studies only when it has enough food;
   otherwise adults gather or produce food (D-414).
-- A student learns one skill per day. D-257 excludes work after school, while
-  the [restaurant rules](restaurants.md) allow eligible adult
-  students to work there afterward. Errands remain possible; children cannot
-  work or buy at markets (D-77/D-87).
+- A student learns one skill per day. Eligible adults may work in a restaurant
+  or gather needed resources after school (D-724/D-792). Errands remain
+  possible; children cannot work or buy at markets (D-77/D-87).
 - Cooking is a school subject (D-733); automatic child study choices can include
   an unknown Cooking skill at level zero (D-735).
-- Students earn `10 × (40 + t + 2 × (b − 1)) / 40` XP for a full actual lesson
+- An adult from a household that can afford a restaurant meal and spare the
+  adult can consider Cooking equally with other suitable subjects; compare
+  skill levels and use the saved seed for ties (D-795). Existing food and
+  school requirements apply.
+- Students earn `90 × (40 + t + 2 × (b − 1)) / 40` XP for a full actual lesson
   day, where `t` is the assigned teacher's actual teaching level (0–40) and
   `b` is school level (at least 1). Award XP proportionally for valid partial
   lessons. This replaces D-259's former 40-unit conversion. Apply lesson XP at

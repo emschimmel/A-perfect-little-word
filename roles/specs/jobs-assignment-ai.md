@@ -14,7 +14,9 @@ Define how workers choose or are assigned jobs.
   not change that day's work (D-307). Errands and a teacher's 14:15 school
   finish are not job changes. The
   [restaurant rules](restaurants.md) add an evening-work exception for
-  eligible adults after school or daytime work.
+  eligible adults after school or daytime work. Adults may also gather needed
+  resources after school when the trip fits the existing return deadline; their
+  food preparation uses the D-789 risk-dependent adult food buffer (D-792).
 - Building efficiency: upgrade cheaper/faster with more skilled workers (draft line 56).
 - Queen strictness defaults to friendly and autonomous worker choices. D-90
   specifies relative intervention levels for jobs, adult and child learning,
@@ -35,10 +37,19 @@ Define how workers choose or are assigned jobs.
   others about supplies and gathering (D-81).
 - Prioritize survival first, then support for the household, then village needs
   such as education. Households only study when they have enough food (D-414);
+  adult study requires two days of household food at low risk, decreasing
+  linearly to the one-day minimum at high effective risk (D-789).
   choose among adults wanting to learn brickmaking by seeded randomness (D-413).
   Scarce wood goes to the person's own household upgrade before village
   construction (D-415). The queen can take decisions over at the relevant
   strictness levels.
+- Account for expected farm food output when choosing work and construction;
+  address immediate food needs first, otherwise use the most urgent need
+  rather than an unconditional preference for farms or housing (D-779).
+- Plan the first farm against projected household consumption and material
+  and construction time. The food-income forecast varies by risk as specified
+  in [farms.md](farms.md) (D-785); initial implementation is awaiting balance
+  and running-app verification.
 - Less strict queen settings encourage worker communication; in stricter
   settings the queen increasingly directs assignments (D-81).
 - When the community needs a first teacher, a suitable volunteer is preferred;

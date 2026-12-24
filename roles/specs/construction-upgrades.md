@@ -6,6 +6,9 @@ Status: `Decided`
 Define how buildings are built/upgraded, costs, duration, and level limits.
 
 ## Confirmed / recorded rules
+- Different buildings, including multiple new buildings and house upgrades,
+  may have projects underway concurrently. A building may have at most one
+  upgrade project, with multiple builders permitted (D-780).
 - Buildings can be upgraded by skilled workers (draft). Scarce wood goes to
   the person's own household upgrade before village construction (D-415);
   household and queen stocks remain separate under D-347.
@@ -25,8 +28,8 @@ Define how buildings are built/upgraded, costs, duration, and level limits.
   (D-85/D-346). Two idle days still lose upgrade progress; paid materials
   remain consumed and restarting requires payment again (D-322).
 - An additional school or workplace needed because a destination remains
-  unreachable despite earlier breakfast waits until the active construction
-  project is finished (D-721). Place it as close as possible to the first
+  unreachable despite earlier breakfast may be built alongside other projects
+  (D-721/D-780). Place it as close as possible to the first
   household concerned, subject to the other placement rules (D-722).
   Keep the existing food, housing and work priorities; after those, school and
   workplace demand are equal (D-723).
@@ -103,8 +106,8 @@ Define how buildings are built/upgraded, costs, duration, and level limits.
 - Coins: the queen pays 10 coins x target level for a new building (level 1)
   or a workplace upgrade, plus the D-310 materials. Houses: D-385.
 - The engine starts projects for the queen automatically in a fixed order,
-  seeded by the world seed. D-716 permits a resident instruction to start an
-  affordable house upgrade when no other construction project is active.
+  seeded by the world seed. D-716/D-780 permit a resident instruction to start
+  an affordable house upgrade while other buildings have active projects.
 - Farms have no extra prerequisites (D-340); placement follows D-381.
 
 ## Needed data-contract fields

@@ -153,8 +153,9 @@ resource rules unless the designer confirms them.
   the 18:00 rule.
 - Extremely strict education (D-93): a child gets the skill closest to level
   10.
-- Forced births, household limit and birth prerequisites: D-389(c). Movers take
-  nothing with them (D-427 Q12); event ordering follows D-397.
+- Forced births, household limit and birth prerequisites: D-389(c). Newly adult
+  children take 100 food when moving out, subject to D-781; other movers take
+  nothing (D-427 Q12). Event ordering follows D-397.
 - The proposed additions in this file are not v1 rules.
 
 ## Data contract

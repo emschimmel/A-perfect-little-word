@@ -92,11 +92,9 @@ private struct OutdoorPlacementWorldGeometry: Encodable {
         }.sorted { $0.id < $1.id }
         roads = StarterLayout.sorted(Set(world.roads))
         squareCells = StarterLayout.sorted(Set(world.squareCells))
-        plannedBuildings = [
-            world.firstMarketProject?.building,
-            world.constructionProject.flatMap { $0.isNew ? $0.building : nil },
-            world.deferredConstructionProject.flatMap { $0.isNew ? $0.building : nil }
-        ].compactMap { $0 }.map(Building.init).sorted { $0.id < $1.id }
+        plannedBuildings = ([world.firstMarketProject?.building].compactMap { $0 } +
+            world.allConstructionProjects.filter(\.isNew).map(\.building))
+            .map(Building.init).sorted { $0.id < $1.id }
         bridge = closedBridge ? nil : world.castleBridge.state
         season = WorldCalendar.season(day: world.day)
     }

@@ -1,37 +1,127 @@
 extension GameEngine {
-    /// D-724/D-725: coordinate at breakfast without moving food or people.
-    /// Work must activate the plan and perform each physical journey.
+    /// D-750: coordinate affordable households, staff and food at breakfast.
     func planRestaurantBreakfast() {
-        world.restaurantBreakfastPlan = nil
+        world.allRestaurantBreakfastPlans = []
         guard !world.gameOver, world.failure == nil,
               !WorldCalendar.ordinaryBusinessesClosedForFeast(day: world.day) else { return }
         let restaurants = world.buildings.filter { $0.type == .restaurant }.sorted { $0.id < $1.id }
-        // D-725: unclear choice, including multiple restaurants, means home.
-        guard restaurants.count == 1, let restaurant = restaurants.first,
-              !(world.restaurantStocks ?? []).contains(where: { $0.restaurantID == restaurant.id }) else { return }
-        var employees = world.people.filter {
-            !$0.isDead && $0.kind == .adult && $0.job?.kind == .restaurant &&
-                $0.job?.buildingID == restaurant.id && $0.job?.finished == false &&
-                skill($0, .cooking) >= Balance.restaurantMinimumCookingLevel
-        }.sorted { $0.id < $1.id }
-        let remainingSlots = max(0, Balance.workerCapacity(level: restaurant.level) - employees.count)
-        let futureEmployees = afterSchoolRestaurantCandidates(for: restaurant, allowFutureSchoolJobs: true)
-            .prefix(remainingSlots).map { world.people[$0] }
-        employees.append(contentsOf: futureEmployees)
-        guard !employees.isEmpty else { return }
-
-        var candidates: [(booking: World.RestaurantBreakfastPlan.Booking, foodPerResident: Int,
-                          travelMinutes: Double)] = []
-        let employeeIDs = Set(employees.map(\.id))
-        for house in world.houses.sorted(by: { $0.id < $1.id }) {
+        var staff: [ID: [World.Person]] = [:]
+        var assigned = Set(world.people.filter {
+            !$0.isDead && $0.job?.kind == .restaurant && $0.job?.finished == false
+        }.map(\.id))
+        for restaurant in restaurants {
+            var employees = world.people.filter {
+                !$0.isDead && $0.kind == .adult && $0.job?.kind == .restaurant &&
+                    $0.job?.buildingID == restaurant.id && $0.job?.finished == false &&
+                    skill($0, .cooking) >= Balance.restaurantMinimumCookingLevel
+            }.sorted { $0.id < $1.id }
+            let slots = max(0, Balance.workerCapacity(level: restaurant.level) - employees.count)
+            let future = afterSchoolRestaurantCandidates(for: restaurant, allowFutureSchoolJobs: true)
+                .map { world.people[$0] }.filter { !assigned.contains($0.id) }.prefix(slots)
+            employees.append(contentsOf: future)
+            assigned.formUnion(future.map(\.id))
+            if !employees.isEmpty { staff[restaurant.id] = employees }
+        }
+        let employeeIDs = Set(staff.values.flatMap { $0.map(\.id) })
+        let available = restaurants.filter { staff[$0.id] != nil }
+        if available.count == 1, let restaurant = available.first, let employees = staff[restaurant.id] {
+            if let plan = restaurantBreakfastPlan(for: restaurant, employees: employees,
+                                                  employeeIDs: employeeIDs, houseIDs: nil) {
+                world.allRestaurantBreakfastPlans = [plan]
+            }
+            return
+        }
+        struct Candidate {
+            var houseID: ID
+            var foodPerResident: Int
+            var restaurants: [(id: ID, travel: Double)]
+        }
+        var candidates: [Candidate] = []
+        for house in world.houses {
             let members = world.people.filter {
                 !$0.isDead && $0.homeID == house.id && ($0.kind == .adult || $0.kind == .child)
             }
-            // Restaurant employees eat free separately from their household.
+            let diners = members.filter { !employeeIDs.contains($0.id) }
+            guard !diners.isEmpty, diners.allSatisfy({
+                $0.journey == nil && $0.residentBusTrip == nil &&
+                    ($0.position == nil || $0.position == house.position)
+            }) else { continue }
+            let (price, overflow) = diners.count.multipliedReportingOverflow(by: Balance.restaurantMealPricePerPerson)
+            guard !overflow, house.budget >= price else { continue }
+            let choices = available.compactMap { restaurant -> (id: ID, travel: Double)? in
+                guard let travel = residentTravelMinutes(from: house.position, to: restaurant.position),
+                      travel.isFinite, travel >= 0,
+                      residentLatestDeparture(from: house.position, to: restaurant.position,
+                          earliest: Balance.restaurantOpenMinute, by: Balance.dinnerMinute) != nil,
+                      let employees = staff[restaurant.id],
+                      restaurantBreakfastPlan(for: restaurant, employees: employees,
+                          employeeIDs: employeeIDs, houseIDs: [house.id]) != nil
+                else { return nil }
+                return (restaurant.id, travel)
+            }.sorted { ($0.travel, $0.id) < ($1.travel, $1.id) }
+            guard !choices.isEmpty else { continue }
+            candidates.append(.init(houseID: house.id, foodPerResident: house.food / max(1, members.count),
+                                    restaurants: choices))
+        }
+        candidates.sort {
+            if $0.foodPerResident != $1.foodPerResident { return $0.foodPerResident < $1.foodPerResident }
+            if $0.restaurants[0].travel != $1.restaurants[0].travel {
+                return $0.restaurants[0].travel < $1.restaurants[0].travel
+            }
+            return $0.houseID < $1.houseID
+        }
+        var selected: [ID: Set<ID>] = [:]
+        var accepted: [World.RestaurantBreakfastPlan] = []
+        for candidate in candidates {
+            var best: (travel: Double, selection: [ID: Set<ID>], plans: [World.RestaurantBreakfastPlan])?
+            var ambiguous = false
+            for choice in candidate.restaurants {
+                if let best, choice.travel > best.travel { break }
+                var trial = selected
+                trial[choice.id, default: []].insert(candidate.houseID)
+                let staged = GameEngine(projecting: world)
+                var plans: [World.RestaurantBreakfastPlan] = []
+                var valid = true
+                for restaurant in available {
+                    guard let houses = trial[restaurant.id], !houses.isEmpty,
+                          let employees = staff[restaurant.id] else { continue }
+                    guard let plan = staged.restaurantBreakfastPlan(for: restaurant, employees: employees,
+                        employeeIDs: employeeIDs, houseIDs: houses),
+                          plan.bookings.count == houses.count,
+                          case .success = staged.reserveRestaurantFood(restaurantID: restaurant.id,
+                            employeeIDs: plan.employeeIDs, tablesToSupply: plan.bookings.count,
+                            contributions: plan.contributions) else { valid = false; break }
+                    plans.append(plan)
+                }
+                if valid {
+                    if best != nil {
+                        ambiguous = true
+                        break
+                    }
+                    best = (choice.travel, trial, plans)
+                }
+            }
+            if !ambiguous, let best {
+                selected = best.selection
+                accepted = best.plans
+            }
+        }
+        world.allRestaurantBreakfastPlans = accepted
+    }
+
+    private func restaurantBreakfastPlan(for restaurant: World.Building, employees: [World.Person],
+                                         employeeIDs: Set<ID>, houseIDs: Set<ID>?) -> World.RestaurantBreakfastPlan? {
+        guard !(world.restaurantStocks ?? []).contains(where: { $0.restaurantID == restaurant.id }) else { return nil }
+        var candidates: [(booking: World.RestaurantBreakfastPlan.Booking, foodPerResident: Int,
+                          travelMinutes: Double)] = []
+        for house in world.houses.sorted(by: { $0.id < $1.id }) {
+            guard houseIDs?.contains(house.id) ?? true else { continue }
+            let members = world.people.filter {
+                !$0.isDead && $0.homeID == house.id && ($0.kind == .adult || $0.kind == .child)
+            }
             let diners = members.filter { !employeeIDs.contains($0.id) }.sorted { $0.id < $1.id }
-            guard !diners.isEmpty,
-                  diners.allSatisfy({ $0.journey == nil && $0.residentBusTrip == nil &&
-                      ($0.position == nil || $0.position == house.position) }) else { continue }
+            guard !diners.isEmpty, diners.allSatisfy({ $0.journey == nil && $0.residentBusTrip == nil &&
+                ($0.position == nil || $0.position == house.position) }) else { continue }
             guard let travel = residentTravelMinutes(from: house.position, to: restaurant.position),
                   travel.isFinite, travel >= 0,
                   residentLatestDeparture(from: house.position, to: restaurant.position,
@@ -46,10 +136,8 @@ extension GameEngine {
             if $0.travelMinutes != $1.travelMinutes { return $0.travelMinutes < $1.travelMinutes }
             return $0.booking.houseID < $1.booking.houseID
         }
-        let priorityGuests = Array(candidates.prefix(Balance.restaurantTables(level: restaurant.level)))
-            .map(\.booking)
-        guard !priorityGuests.isEmpty else { return }
-
+        let priorityGuests = Array(candidates.prefix(Balance.restaurantTables(level: restaurant.level))).map(\.booking)
+        guard !priorityGuests.isEmpty else { return nil }
         struct Donor {
             var houseID: ID
             var carrierID: ID
@@ -60,7 +148,6 @@ extension GameEngine {
         var donors: [Donor] = []
         for house in world.houses {
             let carriers = employees.filter { person in
-                person.job?.kind == .restaurant &&
                 person.homeID == house.id && person.journey == nil && person.residentBusTrip == nil &&
                     (person.position == nil || person.position == house.position)
             }.map(\.id).sorted()
@@ -70,54 +157,45 @@ extension GameEngine {
                   travel.isFinite, travel >= 0 else { continue }
             let credit = (world.foodWageCredits ?? []).first(where: { $0.houseID == house.id })?.amount ?? 0
             guard credit >= 0, house.food > credit else { continue }
-            donors.append(.init(houseID: house.id, carrierID: carriers[0],
-                                available: house.food - credit, food: food, travelMinutes: travel))
+            donors.append(.init(houseID: house.id, carrierID: carriers[0], available: house.food - credit,
+                                food: food, travelMinutes: travel))
         }
-        donors.sort {
-            if $0.travelMinutes != $1.travelMinutes { return $0.travelMinutes < $1.travelMinutes }
-            return $0.houseID < $1.houseID
-        }
-        guard !donors.isEmpty else { return }
+        donors.sort { ($0.travelMinutes, $0.houseID) < ($1.travelMinutes, $1.houseID) }
         let transferableFood = donors.reduce(0) { total, donor in
-            let limit = min(donor.available,
-                            Balance.restaurantFoodPerHousehold * priorityGuests.count)
-            let amount = (0...limit).reversed().first {
-                donor.food.canTransferWholeItems($0)
-            } ?? 0
+            let limit = min(donor.available, Balance.restaurantFoodPerHousehold * priorityGuests.count)
+            let amount = (0...limit).reversed().first { donor.food.canTransferWholeItems($0) } ?? 0
             let (next, overflow) = total.addingReportingOverflow(amount)
             return overflow ? Int.max : next
         }
         let count = min(priorityGuests.count, transferableFood / Balance.restaurantFoodPerHousehold)
-        let guests = Array(priorityGuests.prefix(count))
-        guard count > 0,
-              count <= 2 || world.restaurantTerracePosition(for: restaurant) != nil,
-              count <= 4 || restaurant.level >= 20 else { return }
+        guard count > 0, count <= 2 || world.restaurantTerracePosition(for: restaurant) != nil,
+              count <= 4 || restaurant.level >= 20 else { return nil }
         let (required, overflow) = count.multipliedReportingOverflow(by: Balance.restaurantFoodPerHousehold)
-        guard !overflow else { return }
+        guard !overflow else { return nil }
         var needed = required
         var contributions: [RestaurantFoodContribution] = []
-        for index in donors.indices where needed > 0 {
-            let amount = (0...min(needed, donors[index].available)).reversed().first {
-                donors[index].food.canTransferWholeItems($0)
+        for donor in donors where needed > 0 {
+            let amount = (0...min(needed, donor.available)).reversed().first {
+                donor.food.canTransferWholeItems($0)
             } ?? 0
             if amount > 0 {
-                contributions.append(.init(houseID: donors[index].houseID, amount: amount,
-                                            carrierID: donors[index].carrierID))
+                contributions.append(.init(houseID: donor.houseID, amount: amount, carrierID: donor.carrierID))
                 needed -= amount
             }
         }
-        guard needed == 0 else { return }
-        let staged = GameEngine(projecting: world)
+        guard needed == 0 else { return nil }
         let ids = employees.map(\.id).sorted()
+        let staged = GameEngine(projecting: world)
         guard case .success = staged.reserveRestaurantFood(restaurantID: restaurant.id, employeeIDs: ids,
-                tablesToSupply: count, contributions: contributions) else { return }
-        world.restaurantBreakfastPlan = .init(day: world.day, restaurantID: restaurant.id,
-            employeeIDs: ids, contributions: contributions, bookings: guests)
+            tablesToSupply: count, contributions: contributions) else { return nil }
+        return .init(day: world.day, restaurantID: restaurant.id, employeeIDs: ids,
+                     contributions: contributions, bookings: Array(priorityGuests.prefix(count)))
     }
 
-    /// Work calls once, before the first planned carrier leaves home.
-    func activateRestaurantBreakfastPlan() -> Result<Void, RestaurantStockError> {
-        guard let plan = world.restaurantBreakfastPlan, plan.day == world.day else { return .failure(.unavailable) }
+    func activateRestaurantBreakfastPlan(restaurantID: ID? = nil) -> Result<Void, RestaurantStockError> {
+        guard let plan = world.allRestaurantBreakfastPlans.first(where: {
+            $0.day == world.day && (restaurantID == nil || $0.restaurantID == restaurantID)
+        }) else { return .failure(.unavailable) }
         guard plan.employeeIDs.allSatisfy({ id in world.people.contains {
             $0.id == id && !$0.isDead && $0.job?.kind == .restaurant &&
                 $0.job?.buildingID == plan.restaurantID && $0.job?.finished == false

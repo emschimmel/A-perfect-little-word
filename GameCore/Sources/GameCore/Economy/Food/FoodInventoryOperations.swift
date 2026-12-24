@@ -335,9 +335,12 @@ extension GameEngine {
     }
 
     @discardableResult
-    func addFarmFood(_ amount: Int, building index: Int) -> Bool {
+    func addFarmFood(_ amount: Int, building index: Int, person: Int) -> Bool {
         guard amount >= 0, world.buildings.indices.contains(index),
-              let current = world.buildings[index].farmStock else { return false }
+              world.people.indices.contains(person), let homeID = world.people[person].homeID,
+              world.houses.contains(where: { $0.id == homeID }),
+              let current = world.buildings[index].farmStock,
+              farmCollectibleFood(building: index, houseID: homeID) != nil else { return false }
         let building = world.buildings[index]
         let oldRemainder = building.farmWoolRemainder ?? 0
         let oldWool = building.farmWool ?? 0
@@ -353,29 +356,63 @@ extension GameEngine {
             remainder = total % Balance.sheepFoodPerWool
         }
         let kind = world.buildings[index].farmType?.foodKind ?? .bread
-        var stock = inventory(world.buildings[index].farmFoodInventory, total: current, fallback: kind) ?? FoodInventory()
+        guard var stock = inventory(world.buildings[index].farmFoodInventory, total: current, fallback: kind) else { return false }
+        var claims = building.farmFoodClaims ?? []
+        if let claim = claims.firstIndex(where: { $0.houseID == homeID }) {
+            guard claims[claim].inventory.add(amount, of: kind) else { return false }
+        } else if amount > 0 {
+            claims.append(.init(houseID: homeID, inventory: FoodInventory(amounts: [.init(kind: kind, quantity: amount)])))
+            claims.sort { $0.houseID < $1.houseID }
+        }
         guard !current.addingReportingOverflow(amount).overflow,
               stock.add(amount, of: kind) else { return false }
         world.buildings[index].farmStock = current + amount
         world.buildings[index].farmFoodInventory = stock
+        world.buildings[index].farmFoodClaims = claims
         world.buildings[index].farmWool = wool
         world.buildings[index].farmWoolRemainder = remainder
         return true
     }
 
+    /// Old unclaimed stock keeps its previous next-farmer collection behavior.
+    func farmCollectibleFood(building index: Int, houseID: ID) -> FoodInventory? {
+        guard world.buildings.indices.contains(index),
+              let amount = world.buildings[index].farmStock,
+              var unclaimed = inventory(world.buildings[index].farmFoodInventory, total: amount,
+                                        fallback: world.buildings[index].farmType?.foodKind ?? .bread) else { return nil }
+        let claims = world.buildings[index].farmFoodClaims ?? []
+        guard Set(claims.map(\.houseID)).count == claims.count else { return nil }
+        var owned = FoodInventory()
+        for claim in claims {
+            guard claim.houseID > 0, claim.inventory.isValid else { return nil }
+            for entry in claim.inventory.amounts {
+                guard unclaimed.remove(entry.quantity, of: entry.kind) else { return nil }
+            }
+            if claim.houseID == houseID { owned = claim.inventory }
+        }
+        guard unclaimed.add(owned) else { return nil }
+        return unclaimed
+    }
+
     func collectFarmProduce(building index: Int, person: Int) -> Bool {
         guard world.buildings.indices.contains(index),
               world.people.indices.contains(person),
+              let houseID = world.people[person].homeID,
               let amount = world.buildings[index].farmStock,
-              let stock = inventory(world.buildings[index].farmFoodInventory, total: amount,
-                                    fallback: world.buildings[index].farmType?.foodKind ?? .bread) else { return false }
+              var remaining = inventory(world.buildings[index].farmFoodInventory, total: amount,
+                                        fallback: world.buildings[index].farmType?.foodKind ?? .bread),
+              let collected = farmCollectibleFood(building: index, houseID: houseID) else { return false }
+        for entry in collected.amounts {
+            guard remaining.remove(entry.quantity, of: entry.kind) else { return false }
+        }
         let wool = world.buildings[index].farmWool ?? 0
         let carried = world.people[person].carriedWool ?? 0
         guard wool >= 0, carried >= 0 else { return false }
         let (totalWool, overflow) = carried.addingReportingOverflow(wool)
-        guard !overflow, addCarriedFood(stock, to: person) else { return false }
-        world.buildings[index].farmStock = 0
-        world.buildings[index].farmFoodInventory = FoodInventory()
+        guard !overflow, addCarriedFood(collected, to: person) else { return false }
+        world.buildings[index].farmStock = amount - collected.total
+        world.buildings[index].farmFoodInventory = remaining
+        world.buildings[index].farmFoodClaims?.removeAll { $0.houseID == houseID }
         world.buildings[index].farmWool = 0
         world.people[person].carriedWool = totalWool
         return true

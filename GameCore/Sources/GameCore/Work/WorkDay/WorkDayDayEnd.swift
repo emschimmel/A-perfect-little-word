@@ -7,7 +7,19 @@ extension GameEngine {
     }
 
     func recordDailyProduction(for personIndex: Int, resource: ResourceKind, amount: Int) {
-        guard amount > 0, world.dailyDataDay == world.day,
+        guard amount > 0 else { return }
+        if resource == .food, let homeID = world.people[personIndex].homeID,
+           let homeIndex = world.houses.firstIndex(where: { $0.id == homeID }),
+           world.houses[homeIndex].foodProductionTrackingDay == world.day,
+           let current = world.houses[homeIndex].foodProductionToday {
+            let (total, overflow) = current.addingReportingOverflow(amount)
+            guard !overflow else {
+                world.simulationError = "Household food production overflow."
+                return
+            }
+            world.houses[homeIndex].foodProductionToday = total
+        }
+        guard world.dailyDataDay == world.day,
               var production = world.people[personIndex].productionToday else { return }
         if let index = production.firstIndex(where: { $0.resource == resource }) {
             production[index].amount += amount
@@ -21,6 +33,16 @@ extension GameEngine {
         world.people[personIndex].productionToday = production
     }
 
+    func finishHouseholdFoodProductionDay() {
+        for index in world.houses.indices {
+            world.houses[index].foodProductionYesterday =
+                world.houses[index].foodProductionTrackingDay == world.day
+                ? world.houses[index].foodProductionToday : nil
+            world.houses[index].foodProductionToday = 0
+            world.houses[index].foodProductionTrackingDay = world.day + 1
+        }
+    }
+
     func finishBuildingUseDay() {
         guard !WorldCalendar.ordinaryBusinessesClosedForFeast(day: world.day) else { return }
         for index in world.buildings.indices where world.buildings[index].type != .chickenCoop {
@@ -28,6 +50,7 @@ extension GameEngine {
             let used = (building.type == .farmPlants || building.type == .farmAnimals) ? building.farmWorkedDay == world.day : world.people.contains { person in
                 guard !person.isDead, person.job?.buildingID == building.id else { return false }
                 if building.type == .market { return person.job?.kind == .market && person.workedToday }
+                if let gathered = person.afterSchoolGatheringWorked(day: world.day) { return gathered }
                 return person.workedToday || (person.schoolAttendedToday ?? false)
             } || (building.type == .market && marketWasWorkedToday(building.id))
             if used {
@@ -48,8 +71,7 @@ extension GameEngine {
             occupied.formUnion(StarterLayout.castleBuffer(around: world.main.position))
         }
         if let service = world.busService { occupied.formUnion(service.stationFootprint) }
-        if let project = world.constructionProject, project.isNew { occupied.insert(project.building.position) }
-        if let project = world.deferredConstructionProject, project.isNew { occupied.insert(project.building.position) }
+        for project in world.allConstructionProjects where project.isNew { occupied.insert(project.building.position) }
         for kind in WorkRules.ObjectKind.allCases {
             let count = world.gatherables.filter { $0.kind == kind }.count
             let additions = WorkRules.replenishment(existing: count, collected: world.collectedKinds.contains(kind), rng: &world.rng) ?? 0

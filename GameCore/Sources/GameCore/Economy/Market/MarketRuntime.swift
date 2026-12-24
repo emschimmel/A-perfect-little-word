@@ -248,7 +248,10 @@ extension GameEngine {
                 guard person.job?.finished == false || deferred else { return nil }
                 let market = world.buildings.first(where: { $0.id == day.buildingID })
                 guard market != nil || deferred else { return nil }
-                let failedDeparture = person.residentBusTrip == nil &&
+                let waitingForBus = person.plannedBusDeparture.map {
+                    $0.day == world.day && $0.workplaceID == day.buildingID && $0.minute >= world.minute
+                } ?? false
+                let failedDeparture = !waitingForBus && person.residentBusTrip == nil &&
                     person.journey == nil && person.position != market?.position
                 let closing = feast || deferred || world.minute >= day.closeMinute
                 guard failedDeparture || closing else { return nil }

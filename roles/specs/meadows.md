@@ -36,13 +36,17 @@ Prerequisites already done/planned: meadows (iteration 1), variable speeds intro
 
 - Add an option to the horse popup to ride the horse.
 - Workers/villagers cannot ride horses.
-- When a player rides a horse, they are as fast as a bus.
+- Mounted visitor movement is half its former speed (D-798); resident and bus
+  speeds are unchanged.
 - A popup in the middle of the screen shows an option to dismount.
 - A player may ride anywhere on the map, but while riding cannot click objects or houses. So they cannot enter a house with a horse and horses cannot swim.
 - Horses can jump; they can jump 80% of a villager's jump height.
 - Winter slip/slide effect applies while riding: if the player on a horse jumps into a villager, use the slide logic. The horse is startled and lands back on the same spot on the ground (even if the villager is small enough to jump over).
 - Horses try to avoid objects: if the player rides straight toward a tree, the horse still avoids it and rides around.
 - When the player dismounts, the horse waits 15 seconds at that spot and then walks back to its meadow. While walking back, the horse is not clickable.
+- The outdoor presentation uses a pasture opening and a real-time return timer,
+  including while the simulation is paused. If a safe route is unavailable it
+  logs the failure and retries; interactive verification remains open.
 
 Confirmed/more specific:
 - Mount: if the horse is still standing after dismount, the player can click the horse again (e.g. to mount again). Otherwise the player can only mount in the meadow/stable.

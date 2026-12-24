@@ -290,7 +290,7 @@ extension GameEngine {
                     world.simulationError = "Divine farm production overflow at building \(job.buildingID ?? 0)."
                     continue
                 }
-                guard addFarmFood(delta, building: buildingIndex) else {
+                guard addFarmFood(delta, building: buildingIndex, person: i) else {
                     world.simulationError = "Divine farm stock overflow at building \(job.buildingID ?? 0)."
                     continue
                 }
@@ -298,8 +298,9 @@ extension GameEngine {
                 world.buildings[buildingIndex].farmProductionAmount = newProduction
                 order.creditedOutput = earned
                 recordDailyProduction(for: i, resource: .food, amount: delta)
-                awardResidentXP(i, skill: .farming, amount: Double(delta * Balance.residentItemXP))
             }
+            awardResidentXP(i, skill: .farming,
+                amount: Balance.residentWorkdayXP / Double(Balance.residentWorkdayMinutes))
             world.people[i].workedToday = true
             order.lastWorkDay = world.day
             recordFarmSettlementWork(i, job: job, qualifies: true)
@@ -321,7 +322,16 @@ extension GameEngine {
             return
         }
         let buildingIndex = world.buildings.firstIndex(where: { $0.id == job.buildingID })
-        let amount = buildingIndex.map { world.buildings[$0].farmStock ?? 0 } ?? 0
+        let amount: Int
+        if let buildingIndex {
+            guard let food = farmCollectibleFood(building: buildingIndex, houseID: home.id) else {
+                world.simulationError = "Invalid farm food ownership for resident \(world.people[i].id)."
+                return
+            }
+            amount = food.total
+        } else {
+            amount = 0
+        }
         let start = world.people[i].position ?? home.position
         guard amount >= 0, let path = route(start, home.position) else {
             world.simulationError = "Divine farm resident \(world.people[i].id) cannot return home."

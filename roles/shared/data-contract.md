@@ -1,8 +1,29 @@
 # Engine ↔ UI Data Contract
 
-**Version 65 — active.** Owner: simulation developer. Consumers: front-end
+**Version 70 — in progress.** Owner: simulation developer. Consumers: front-end
 and persistence. Changes are announced, never made silently; update this file
 and bump the version first.
+
+**v70 change (D-800–D-805, partial):** `newspaper` is null outside the
+publication window; otherwise it contains `publicationDay` and an optional
+structured `storyEvent` selected from suitable events in the preceding week.
+Older snapshots decode without a newspaper. The advertisement and gift
+projection is not implemented.
+
+**v69 change (D-787):** `busService.stops` may also contain stops at plant
+and animal farms. Existing stop fields and older snapshot decoding are unchanged.
+
+**v68 change (D-786):** `busService.secondBus` optionally projects the second
+vehicle's position, route, progress, step timings, wait and resident passenger
+IDs. `VisitorBusAction.busIndex` identifies its vehicle; nil denotes the first
+bus in older data. Older snapshots decode without a second bus.
+
+**v67 change (D-783):** `busService.stops` may also contain market stops.
+The existing stop fields and earlier snapshot decoding remain unchanged.
+
+**v66 change (D-778):** `VisitorSkillView.currentXP` is a `Double` so saved
+visitor progress can retain its exact fraction of the next level when the XP
+curve changes. Earlier integer snapshot values remain decodable.
 
 **v65 change (D-765–D-770):** `hotel` projects the saved hotel
 site, entrance road, room rotation, optional booking with price and checkout,
@@ -279,7 +300,7 @@ after reload through the normal Walk hit and reach checks.
 `SkillProgressView` values for the worker's known skills, in `Skill.allCases`
 order. Each record has `skill: Skill`, `level: Int`, `currentXP: Double` and
 `nextLevelXP: Int?`. Current XP includes fractional progress and carries over
-when levelling up. The threshold is `10 × max(1, level)`; at level 40,
+when levelling up. The threshold is `90 + 10 × level` (D-778); at level 40,
 `nextLevelXP` is nil and current XP is zero. Level-zero skills already present
 in a save are included. UI can use `currentXP / Double(nextLevelXP)` for
 uncapped bars and display capped skills separately.
@@ -693,7 +714,8 @@ route cost outside the preferred zone, D-474). Cats and mice are always listed; 
 foraging in daylight (inside the coop they are absent). A chicken move is a
 one-step route `[from, to]` with progress 0 and a one-minute step. Derived data,
 not saved. v10 JSON lacks `animals` (migration: empty array). D-427 behaviour
-notes (no snapshot change): movers take no food or money; births and adoption
+notes (no snapshot change): D-781 permits a newly adult child to take 100 food
+when first moving out; movers take no money. Births and adoption
 prefer the household with the most free slots; the brick learner is drawn anew
 each day per household (several may study); an orphan chick stays at the
 nearest hen group, even when it exceeds three, or joins an orphan group when

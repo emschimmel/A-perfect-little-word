@@ -1,6 +1,6 @@
 # Skills
 
-Status: `Decided` (D-632 defines skill XP; D-396 closes tools and ordering).
+Status: `Decided` (D-778 supersedes D-632 XP rates and thresholds; D-396 closes tools and ordering).
 
 ## Rules
 - A child may learn multiple skills. The child's age is their highest skill
@@ -8,19 +8,14 @@ Status: `Decided` (D-632 defines skill XP; D-396 closes tools and ordering).
   Only adults may work; an adult can work in a profession at skill level 1
   (D-77/D-343). The former "level 5 for building" threshold does not apply.
 - All 12 resident skills, including Cooking (D-733), use accumulating XP. The visitor uses the same
-  progression for exactly their six gathering/crafting skills (D-629/D-632).
-  Skills cap at 40. Level 0→1 requires 10 XP; thereafter, advancing from level
-  L to L+1 requires `10 × L` XP. Carry overflow across level-ups. XP cannot raise a
-  skill above level 40 (D-631/D-632).
-- Award XP for actual activity:
-  - Wood, iron and stone gathering: 1 XP per actual resource unit collected.
-  - Hunting and farming: 1 XP per actual food unit produced.
-  - Crafting: per output item, XP equal to the recipe's minimum required skill
-    level.
-  - Trading: 1 XP per offered sale unit, whether sold or unsold.
-  - Building efficiency and teaching: 10 XP per full day actually doing that
-    work; award proportionally for valid partial work.
-  - Cooking at home: one randomly selected adult present earns 1 XP per
+  progression for exactly their six gathering/crafting skills (D-629/D-778).
+  Skills cap at 40. Level L→L+1 requires `90 + 10 × L` XP. One baseline school
+  day earns 90 XP: it completes level 0→1 and makes 90% progress at level 1.
+  Carry overflow across level-ups (D-778).
+- Award XP for actual resident work: a full workday earns 45 XP and partial
+  work earns XP in proportion to actual work time, not output quantity (D-778).
+  Teaching uses the school-day duration. The visitor retains item-based XP
+  awards on the new scale. Separately, cooking at home: one randomly selected adult present earns 9 XP per
     prepared evening meal, including a later meal for a returning resident
     (D-736); no adult present means no Cooking XP.
   Only work actually performed earns activity XP; buying does not earn trading
@@ -47,20 +42,23 @@ Status: `Decided` (D-632 defines skill XP; D-396 closes tools and ordering).
   the building at level 1 and reset the counter, rather than upgrading it to
   level 2 (D-262). A builder works on one building per day (D-263).
 - Adults can learn in school instead of working (draft). A household studies
-  only when it has enough food (D-414); the current engine checks one day's
-  needs for every resident at the morning choice. An adult whose household wants an
+  only when it has enough food (D-414); adult study requires two days of
+  household food at low risk, decreasing linearly to one day at high effective
+  risk (D-789). An adult whose household wants an
   upgrade learns stone-working through level 6 for bricks (D-412/D-79); when
   several adults want to learn brickmaking, choose randomly using the saved
   seed (D-413).
+- Cooking can compete equally with other suitable adult studies when the
+  household can afford a restaurant meal and spare the learner; compare skill
+  levels and resolve ties with the saved seed (D-795).
 - A child accelerates adulthood by reaching level 10 in a skill at school.
   Friendly learning can involve several skills at level 9; extreme strictness
   most likely directs focus to one skill reaching level 10 (D-93).
 - Learning is limited to the school window, from daylight until 14:15;
   playground activity does not teach skills (D-87). Students learn one skill
-  per day. D-257 excludes work after school, while the recorded restaurant
-  proposal explicitly allows an eligible adult student to work there after
-  school; see [restaurants.md](restaurants.md). Children cannot work.
-- Students earn `10 × (40 + t + 2 × (b − 1)) / 40` XP for a full actual lesson
+  per day. Eligible adults may work in a restaurant or gather needed resources
+  after school (D-724/D-792). Children cannot work.
+- Students earn `90 × (40 + t + 2 × (b − 1)) / 40` XP for a full actual lesson
   day, where `t` is the assigned teacher's actual teaching skill (0–40) and
   `b` is school level (at least 1). For a valid partial lesson, award this
   amount in proportion to actual lesson time. This replaces D-259's 40-unit
@@ -90,7 +88,7 @@ Status: `Decided` (D-632 defines skill XP; D-396 closes tools and ordering).
   general efficiency boost (D-264) and also lasts 10 in-game days (D-278). A
   teacher or student using a pencil retains one 1% chance at 14:15 on a day
   they actually teach or attend a lesson (D-253/D-608). On success, award XP
-  equal to `10 × max(1, current skill level)` to the target skill: teaching for the
+  equal to `90 + 10 × current skill level` to the target skill: teaching for the
   teacher, or the skill studied that day for the student. Apply normal lesson
   XP first. The award follows normal overflow and level-40-cap rules; it does
   not directly increment the skill level (D-632). Students still learn one

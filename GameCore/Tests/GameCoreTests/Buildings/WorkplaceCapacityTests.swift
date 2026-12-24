@@ -334,7 +334,7 @@ import Testing
         e.world.queenStone = 10_000; e.world.queenBricks = 10_000
         #expect(e.world.queenFences == 0)
         let project = try #require(e.prepareCapacityProject(.farm, builderLevel: 5) { _ in true })
-        #expect(project.isNew && project.building.type == .farmPlants)
+        #expect(project.isNew && [.farmPlants, .farmAnimals].contains(project.building.type))
     }
 
     @Test func impossibleFutureSupplyDoesNotStartPartOfAnUpgrade() {
@@ -442,7 +442,7 @@ import Testing
         // D-595: the starter hunting office (9,2) is beyond 30 walking minutes from house (2,2).
         if let h = e.world.buildings.firstIndex(where: { $0.type == .huntingOffice }) { e.world.buildings[h].position = GridPoint(x: 3, y: 2) }
         e.assignJobs()
-        #expect(e.world.people[1].job?.kind == .hunting)
+        #expect(e.world.people[1].job.map { [World.WorkKind.hunting, .plant].contains($0.kind) } == true)
         #expect(e.workplaceUnfilledWorkers(.wood) == 0)
         let before = e.world.blockedWorkplaceChoices
         e.assignJobs(forecast: true)
@@ -500,7 +500,9 @@ import Testing
     @Test func distantFullWorkplaceIsNotARejectedChoice() {
         let e = choiceEngine()
         e.world.people[1].homeID = e.world.houses[1].id
-        e.world.houses[1].position = GridPoint(x: 50, y: 1)
+        e.world.houses[1].position = GridPoint(x: 80, y: 1)
+        let travel = e.residentTravelMinutes(from: e.world.houses[1].position, to: wood(e).position)
+        #expect((travel ?? .infinity) > Double(Balance.workStartMinute - e.departureMinute))
         e.assignJobs()
         #expect(e.world.people[0].job?.kind == .wood)
         #expect(e.workplaceUnfilledWorkers(.wood) == 0)

@@ -200,11 +200,7 @@ extension GameEngine {
             occupied.insert(project.building.position)
             roadBlocked.insert(project.building.position)
         }
-        if let project = world.constructionProject, project.isNew {
-            occupied.insert(project.building.position)
-            roadBlocked.insert(project.building.position)
-        }
-        if let project = world.deferredConstructionProject, project.isNew {
+        for project in world.allConstructionProjects where project.isNew {
             occupied.insert(project.building.position)
             roadBlocked.insert(project.building.position)
         }

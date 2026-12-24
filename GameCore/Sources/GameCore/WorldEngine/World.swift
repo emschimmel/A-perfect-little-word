@@ -3,6 +3,11 @@ import Foundation
 /// Codable simulation state. Construct a new village with a seed or restore it
 /// using Codable; no UI snapshots are persisted as the source of truth.
 public struct World: Codable, Sendable {
+    struct NewspaperIssue: Codable, Sendable {
+        var publicationDay: Int
+        var events: [GameEventView]
+    }
+
     struct ImmigrantSiblingLink: Codable, Sendable {
         var siblingID: ID
         var familyHomeID: ID
@@ -321,6 +326,7 @@ public struct World: Codable, Sendable {
     // Breakfast plans do not move or reserve stock until Work starts pickup.
     // Optional for saves from before restaurant planning.
     var restaurantBreakfastPlan: RestaurantBreakfastPlan? = nil
+    var additionalRestaurantBreakfastPlans: [RestaurantBreakfastPlan]? = nil
     // D-756: absent in pre-feast saves; present while a feast and its stall
     // transactions are active.
     var feastDayState: FeastDayState? = nil
@@ -412,6 +418,8 @@ public struct World: Codable, Sendable {
     var scavengerHuntPendingRewards: [ScavengerHuntPendingReward]? = nil
     // Missing in legacy worlds: no visitor work has yet been tracked.
     var visitorSkillProgress: VisitorSkillProgress? = nil
+    // Missing in older worlds: XP uses the D-632/D-634 scale.
+    var skillProgressVersion: Int? = nil
     var marketDay: MarketDay? {
         get { marketDays.flatMap { $0.indices.contains(activeMarketDay ?? 0) ? $0[activeMarketDay ?? 0] : nil } }
         set {
@@ -427,6 +435,58 @@ public struct World: Codable, Sendable {
     var firstMarketProject: MarketProject? = nil
     var constructionProject: ConstructionProject? = nil
     var deferredConstructionProject: ConstructionProject? = nil // D-421: paused without cancellation.
+    // D-780: additional projects; nil in saves created before parallel construction.
+    var additionalConstructionProjects: [ConstructionProject]? = nil
+    var allConstructionProjects: [ConstructionProject] {
+        [constructionProject, deferredConstructionProject].compactMap { $0 } +
+            (additionalConstructionProjects ?? [])
+    }
+
+    func constructionProject(id: ID) -> ConstructionProject? {
+        allConstructionProjects.first { $0.building.id == id }
+    }
+
+    mutating func addConstructionProject(_ project: ConstructionProject) -> Bool {
+        guard constructionProject(id: project.building.id) == nil,
+              firstMarketProject?.building.id != project.building.id else { return false }
+        if constructionProject == nil {
+            constructionProject = project
+        } else {
+            additionalConstructionProjects = (additionalConstructionProjects ?? []) + [project]
+        }
+        return true
+    }
+
+    mutating func updateConstructionProject(_ project: ConstructionProject) -> Bool {
+        if constructionProject?.building.id == project.building.id {
+            constructionProject = project
+        } else if deferredConstructionProject?.building.id == project.building.id {
+            deferredConstructionProject = project
+        } else if let i = additionalConstructionProjects?.firstIndex(where: { $0.building.id == project.building.id }) {
+            additionalConstructionProjects?[i] = project
+        } else {
+            return false
+        }
+        return true
+    }
+
+    mutating func removeConstructionProject(id: ID) {
+        if constructionProject?.building.id == id {
+            if let deferred = deferredConstructionProject {
+                constructionProject = deferred
+                deferredConstructionProject = nil
+            } else if var projects = additionalConstructionProjects, !projects.isEmpty {
+                constructionProject = projects.removeFirst()
+                additionalConstructionProjects = projects
+            } else {
+                constructionProject = nil
+            }
+        } else if deferredConstructionProject?.building.id == id {
+            deferredConstructionProject = nil
+        } else {
+            additionalConstructionProjects?.removeAll { $0.building.id == id }
+        }
+    }
     var workplaceDemandStreaks: [WorkplaceDemandStreak]? = nil // D-449; nil in older saves means no streak.
     var blockedWorkplaceChoices: [BlockedWorkplaceChoice]? = nil
     var blockedWorkplaceChoicesDay: Int? = nil // D-449; nil in older saves means no streak.
@@ -444,6 +504,8 @@ public struct World: Codable, Sendable {
     public var failure: String? { simulationError }
     var events: [GameEventView] = []
     var newEvents: [GameEventView] = []
+    // Missing in saves written before the newspaper was introduced.
+    var newspaperIssue: NewspaperIssue? = nil
     var gameOver = false
 
     /// Language chosen when the world was created (D-426); nil in old saves means English.
@@ -485,6 +547,10 @@ public struct World: Codable, Sendable {
                   food: 0,
                   budget: Balance.starterCoinsPerAdult * Balance.starterHouseCapacity,
                   occupiedSince: 0)
+        }
+        for index in houses.indices {
+            houses[index].foodProductionToday = 0
+            houses[index].foodProductionTrackingDay = 1
         }
         let types: [BuildingType] = [.school, .woodGathererOffice, .ironGathererOffice,
                                      .stoneGathererOffice, .huntingOffice]
@@ -529,6 +595,7 @@ public struct World: Codable, Sendable {
             }
         }
         self.seed = seed
+        self.skillProgressVersion = 1
         self.language = language
         self.rng = random
         self.fruitTreeRNG = treeRNG
@@ -600,8 +667,7 @@ public struct World: Codable, Sendable {
         if let service = busService { occupied.formUnion(service.stationFootprint) }
         if let hotel { occupied.insert(hotel.position) }
         if let project = firstMarketProject { occupied.insert(project.building.position) }
-        if let project = constructionProject, project.isNew { occupied.insert(project.building.position) }
-        if let project = deferredConstructionProject, project.isNew { occupied.insert(project.building.position) }
+        for project in allConstructionProjects where project.isNew { occupied.insert(project.building.position) }
         for building in buildings where building.type == .restaurant {
             if let terrace = restaurantTerracePosition(for: building, occupied: occupied) {
                 occupied.insert(terrace)
@@ -674,6 +740,7 @@ public struct World: Codable, Sendable {
     }
 
     private func didWorkToday(_ person: Person, at building: Building) -> Bool {
+        if let gathered = person.afterSchoolGatheringWorked(day: day) { return gathered }
         if person.workedToday || person.schoolAttendedToday == true { return true }
         guard let job = person.job, job.buildingID == building.id, !job.finished,
               minute >= Balance.workStartMinute else { return false }
@@ -973,7 +1040,7 @@ public struct World: Codable, Sendable {
                 : (currentWorkers.allSatisfy({ $0.productionToday != nil })
                     ? aggregateProduction(currentWorkers.compactMap(\.productionToday)) : nil)
             return BuildingView(id: building.id, name: building.name, type: building.type, level: building.level,
-                status: (constructionProject?.building.id == building.id || deferredConstructionProject?.building.id == building.id) ? .upgrading : (assigned.isEmpty ? .idle : .active), assignedWorkerIDs: assigned, workerCapacity: Balance.workerCapacity(level: building.level),
+                status: constructionProject(id: building.id) != nil ? .upgrading : (assigned.isEmpty ? .idle : .active), assignedWorkerIDs: assigned, workerCapacity: Balance.workerCapacity(level: building.level),
                 upgradeProgress: nil, upgradeTargetLevel: nil, position: building.position, appearance: building.appearance ?? BuildingAppearance(wallColorHex: appearance.wallColorHex, roofColorHex: building.type == .market ? nil : appearance.roofColorHex, layoutIndex: appearance.layoutIndex),
                 consecutiveIdleDays: building.consecutiveIdleDays,
                 consecutiveActiveDays: building.consecutiveActiveDays,
@@ -1146,7 +1213,7 @@ public struct World: Codable, Sendable {
                 stalls: stalls, mealPurchases: purchases,
                 queenPosition: state.queenPosition, jesterPosition: state.jesterPosition)
         }()
-        var result = WorldSnapshot(schemaVersion: 65, villageName: villageName, queenGoodMood: queenGoodMood,
+        var result = WorldSnapshot(schemaVersion: 70, villageName: villageName, queenGoodMood: queenGoodMood,
             immigrationEnabled: immigrationNextArrivalDay != nil, generalRiskLevel: generalRiskLevel ?? 0, day: day,
             dayProgress: Double(minute) / Double(Balance.minutesPerDay), isPaused: false, speed: 1,
             season: seasonView, roads: StarterLayout.sorted(Set(roads)), squareCells: StarterLayout.sorted(Set(squareCells)), workers: workerViews, houses: houseViewsWithDailyData, buildings: buildingViews,
@@ -1240,6 +1307,12 @@ public struct World: Codable, Sendable {
         result.restaurantDinners = restaurantDinnerViews
         result.hotel = hotel
         result.feast = feastView
+        if let issue = newspaperIssue {
+            let suitable: Set<EventKind> = [.catCatchesMouse, .gatheringChest, .marketOpened,
+                .buildingCompleted, .buildingUpgradeCompleted, .skillLevelUp, .feastStarted, .birth]
+            result.newspaper = NewspaperIssueView(publicationDay: issue.publicationDay,
+                storyEvent: issue.events.last { suitable.contains($0.kind) })
+        }
         result.squareFootpaths = StarterLayout.sorted(Set(squareFootpaths ?? []))
         if squareFootpaths != nil {
             result.castleClearance = StarterLayout.sorted(

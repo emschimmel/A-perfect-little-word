@@ -9,7 +9,8 @@ separately in the build plan.
   optional and never required to create an entity or continue. Names remain
   unchanged until renamed and must stay consistent across map and tables.
 - All names, generated or edited, are at most 20 user-perceived characters
-  (grapheme clusters, D-64). Reject longer edits with a clear message.
+  (grapheme clusters, D-64). Reject longer edits with a clear message. The two
+  specifically named Perfect Game benchmark saves are exceptions (D-790).
 - The village, queen, every villager, every building, pets and individual
   chickens have optionally editable names (D-218/D-225). Automatically generated
   names must not already be in use by any named entity type, but player-edited names may

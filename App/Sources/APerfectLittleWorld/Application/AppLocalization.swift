@@ -1279,6 +1279,8 @@ enum AppLocalization {
 
     private static let migratedCanonicalKeys = Set(migratedKeys.values)
     private static let contextualKeys: Set<String> = [
+        "news.button", "news.title", "news.close", "news.intro",
+        "news.empty", "news.adverts", "news.adsPending",
         "visitor.hair.blond", "visitor.hair.brown", "visitor.hair.black",
         "visitor.hair.red", "visitor.hair.grey",
         "visitor.clothes.blue", "visitor.clothes.green", "visitor.clothes.red",

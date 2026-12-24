@@ -1,3 +1,17 @@
+"news.button" = "週刊新聞";
+"news.title" = "%@の週刊新聞";
+"news.close" = "新聞を閉じる";
+"news.intro" = "記者はお茶が冷めるのも忘れて、このニュースを追いました：";
+"news.empty" = "今週は、新聞に載せるのにふさわしい楽しい話題が見つかりませんでした。";
+"news.story.cat" = "村の猫は忙しい一日だったと言っています。ネズミの意見は違うようです。";
+"news.story.chest" = "編集部は、これからは怪しい葉っぱの下も調べることをおすすめします。";
+"news.story.market" = "皆さん、丈夫な買い物袋を持って楽しいお買い物を！";
+"news.story.building" = "編集部の巻き尺も感心しています。";
+"news.story.skill" = "新聞は想像上の成績表に大きな丸をつけました。";
+"news.story.feast" = "編集部はパーティー帽子がまだ入るか確かめています。";
+"news.story.birth" = "新聞は、とても小さな新しい読者を喜んでお迎えします。";
+"news.adverts" = "広告";
+"news.adsPending" = "広告と贈り物はまだ利用できません。";
 "language.name" = "日本語";
 "chat.example1.reply1" = "もちろん、ぜひお話ししましょう！";
 "chat.example1.reply2" = "静かな時間を過ごしたり、少し空想したりすることです。";

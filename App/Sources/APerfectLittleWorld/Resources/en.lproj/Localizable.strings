@@ -1,3 +1,17 @@
+"news.button" = "Weekly newspaper";
+"news.title" = "The weekly newspaper of %@";
+"news.close" = "Close newspaper";
+"news.intro" = "Our reporter let their tea go cold for this news:";
+"news.empty" = "The editors found no suitable light-hearted story this week.";
+"news.story.cat" = "The village cat calls it a busy day at work. The mouse disagrees.";
+"news.story.chest" = "The editors recommend checking under suspicious leaves from now on.";
+"news.story.market" = "The paper wishes everyone happy shopping and sturdy bags.";
+"news.story.building" = "The editorial measuring tape is impressed.";
+"news.story.skill" = "The newspaper puts an extra-large tick on the imaginary report card.";
+"news.story.feast" = "The editors are checking whether their party hats still fit.";
+"news.story.birth" = "The paper is delighted to make room for a very small new reader.";
+"news.adverts" = "Advertisements";
+"news.adsPending" = "Advertisements and gifts are not available yet.";
 "chat.example1.reply1" = "Of course, I'd love to chat!";
 "chat.example1.reply2" = "A quiet moment and a little daydreaming.";
 "chat.example1.reply3" = "All sorts of little adventures.";

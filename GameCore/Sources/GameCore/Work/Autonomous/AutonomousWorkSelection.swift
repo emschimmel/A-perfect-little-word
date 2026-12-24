@@ -10,6 +10,7 @@ enum AutonomousWorkSelection {
         let ordinaryScore: Int
         let level: Int
         let blocked: Bool
+        var expectedFood: Int = 0
     }
 
     struct Priorities {
@@ -18,6 +19,7 @@ enum AutonomousWorkSelection {
         let hungry: Bool
         let needsUpgradeWood: Bool
         let canCraftBricks: Bool
+        var prioritizeFoodSale: Bool = false
     }
 
     /// Keep a blocked preference only when no place in that field is free.
@@ -45,7 +47,12 @@ enum AutonomousWorkSelection {
             (candidate.kind == .iron && (priorities.materials?.iron ?? 0) > 0) ||
             (candidate.kind == .stone && (priorities.materials?.stone ?? 0) > 0)
         }
-        if !neededMaterialCandidates.isEmpty {
+        let immediateFood = pool.filter { [.hunting, .plant, .farm].contains($0.kind) }
+        if priorities.prioritizeFoodSale, pool.contains(where: { $0.kind == .market && !$0.blocked }) {
+            scoreMatches = pool.filter { $0.kind == .market && !$0.blocked }
+        } else if priorities.hungry, !immediateFood.isEmpty {
+            scoreMatches = immediateFood
+        } else if !neededMaterialCandidates.isEmpty {
             scoreMatches = neededMaterialCandidates
         } else if priorities.protectFoodProducer,
                   scoreMatches.contains(where: { [.hunting, .plant, .farm].contains($0.kind) }) {
@@ -56,6 +63,10 @@ enum AutonomousWorkSelection {
         } else if !priorities.hungry, priorities.canCraftBricks,
                   scoreMatches.contains(where: { $0.kind == .craftStone }) {
             scoreMatches = scoreMatches.filter { $0.kind == .craftStone }
+        }
+        if scoreMatches.allSatisfy({ [.hunting, .plant, .farm].contains($0.kind) }),
+           let bestFood = scoreMatches.map(\.expectedFood).max() {
+            scoreMatches = scoreMatches.filter { $0.expectedFood == bestFood }
         }
         let bestSkill = scoreMatches.map(\.level).max()!
         let tied = scoreMatches.filter { $0.level == bestSkill }.sorted {

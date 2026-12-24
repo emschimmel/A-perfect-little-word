@@ -257,7 +257,7 @@ struct WalkVisitorSettings: View {
 
     private func visitorSkillRow(_ skill: GameCore.VisitorSkillView) -> some View {
         let isCapped = skill.nextLevelXP == nil
-        let nextLevelXP = max(1, skill.nextLevelXP ?? skill.currentXP)
+        let nextLevelXP = max(1, skill.nextLevelXP ?? 1)
         let progress = SkillProgressPresentation.fraction(
             currentXP: Double(skill.currentXP),
             nextLevelXP: skill.nextLevelXP
@@ -276,7 +276,7 @@ struct WalkVisitorSettings: View {
             ProgressView(value: progress)
                 .controlSize(.small)
             if !isCapped {
-                Text("\(skill.currentXP) / \(nextLevelXP) XP")
+                Text("\(skill.currentXP.formatted(.number.precision(.fractionLength(0...2)))) / \(nextLevelXP) XP")
                     .font(.caption2)
                     .monospacedDigit()
                     .foregroundStyle(.secondary)

@@ -1,3 +1,17 @@
+"news.button" = "Giornale settimanale";
+"news.title" = "Il giornale settimanale di %@";
+"news.close" = "Chiudi giornale";
+"news.intro" = "Il nostro cronista ha lasciato raffreddare il tè per questa notizia:";
+"news.empty" = "Questa settimana la redazione non ha trovato una storia leggera adatta.";
+"news.story.cat" = "Il gatto del villaggio la chiama una giornata impegnativa. Il topo non è d'accordo.";
+"news.story.chest" = "La redazione consiglia di guardare anche sotto le foglie sospette.";
+"news.story.market" = "Il giornale augura a tutti buoni acquisti e borse resistenti.";
+"news.story.building" = "Il metro della redazione è impressionato.";
+"news.story.skill" = "Il giornale segna un'enorme spunta sulla pagella immaginaria.";
+"news.story.feast" = "La redazione controlla se i cappelli da festa le stanno ancora bene.";
+"news.story.birth" = "Il giornale è felice di fare spazio a un nuovo lettore piccolissimo.";
+"news.adverts" = "Annunci";
+"news.adsPending" = "Annunci e doni non sono ancora disponibili.";
 "language.name" = "Italiano";
 "chat.example1.reply1" = "Certo, mi fa piacere fare due chiacchiere!";
 "chat.example1.reply2" = "Un momento di tranquillità e un po' di fantasticherie.";

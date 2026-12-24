@@ -9,12 +9,13 @@ extension GameEngine {
             }
             return
         }
-        if world.constructionProject?.building.id == buildingID {
-            world.constructionProject!.skillGains += 1
-            if world.constructionProject!.skillGains >= Balance.automaticUpgradeGains {
-                world.constructionProject!.skillGains = 0
-                world.constructionProject!.workUnits = min(world.constructionProject!.targetLevel, Balance.maximumConstructionWorkdays) * Balance.builderBaseWorkUnits
+        if var project = world.constructionProject(id: buildingID) {
+            project.skillGains += 1
+            if project.skillGains >= Balance.automaticUpgradeGains {
+                project.skillGains = 0
+                project.workUnits = min(project.targetLevel, Balance.maximumConstructionWorkdays) * Balance.builderBaseWorkUnits
             }
+            if !world.updateConstructionProject(project) { world.simulationError = "Construction project disappeared during skill gain." }
             return
         }
         guard let i = world.buildings.firstIndex(where: { $0.id == buildingID }),

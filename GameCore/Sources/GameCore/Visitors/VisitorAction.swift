@@ -98,6 +98,7 @@ public struct VisitorBusAction: Codable, Equatable, Sendable {
     public let originX: Double
     public let originZ: Double
     public var phase: Phase
+    public var busIndex: Int? = nil
     public var arrivalStopID: ID? = nil
     public var arrivalRoad: GridPoint? = nil
     public var arrivalOffsetX: Int? = nil

@@ -458,6 +458,11 @@ extension GameEngine {
             day.offers.contains { $0.tool == tool && $0.houseID != world.houses[h].id && $0.remaining > 0 && $0.price <= world.houses[h].budget }
         } ?? false
         let house = world.houses[h]
+        let wantsFood = house.food < need * Balance.marketFoodReserveDays &&
+            day.offers.contains {
+                $0.houseID != house.id && $0.resource == .food &&
+                    $0.remaining > 0 && $0.price <= house.budget
+            }
         let shortfall = upgradeShortfall(house)
         let wantsMaterials = day.offers.contains { offer in
             guard offer.houseID != house.id, offer.remaining > 0, offer.price <= house.budget else { return false }
@@ -469,7 +474,7 @@ extension GameEngine {
             default: return false
             }
         }
-        guard house.food < need * Balance.marketFoodReserveDays || wantsTool || wantsMaterials else { return }
+        guard wantsFood || wantsTool || wantsMaterials else { return }
         world.people[i].position = world.houses[h].position
         if world.people[i].job == nil {
             var errand = World.Job(kind: .errand, buildingID: nil, skill: 0)

@@ -284,7 +284,7 @@ struct MapSceneTests {
     @MainActor @Test func realEngineClockAndMockFallback() {
         let controller = EngineController(seed: 42)
         #expect(!controller.isMock)
-        #expect(controller.snapshot.schemaVersion == 65)
+        #expect(controller.snapshot.schemaVersion == 70)
         let engine = GameEngine(seed: 42)
         controller.advanceElapsed(1)
         let expected = engine.advance(minutes: 1)

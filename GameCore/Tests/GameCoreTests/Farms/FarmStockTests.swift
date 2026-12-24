@@ -36,16 +36,16 @@ import Testing
         let farmID = try #require(engine.world.buildings.last?.id)
         #expect(engine.setFarmType(buildingID: farmID, type: .sheep))
         let index = try #require(engine.world.buildings.firstIndex { $0.id == farmID })
-        #expect(engine.addFarmFood(7, building: index))
+        #expect(engine.addFarmFood(7, building: index, person: 0))
         #expect(engine.world.buildings[index].farmWool == 0)
         #expect(engine.world.buildings[index].farmWoolRemainder == 7)
         #expect(engine.setFarmType(buildingID: farmID, type: .cows))
-        #expect(engine.addFarmFood(15, building: index))
+        #expect(engine.addFarmFood(15, building: index, person: 0))
         #expect(engine.world.buildings[index].farmWoolRemainder == 7)
         let restored = GameEngine(world: try JSONDecoder().decode(
             World.self, from: JSONEncoder().encode(engine.world)))
         #expect(restored.setFarmType(buildingID: farmID, type: .sheep))
-        #expect(restored.addFarmFood(15, building: index))
+        #expect(restored.addFarmFood(15, building: index, person: 0))
         #expect(restored.world.buildings[index].farmWool == 2)
         #expect(restored.world.buildings[index].farmWoolRemainder == 2)
         #expect(restored.world.buildings[index].farmStock == 37)
@@ -89,7 +89,7 @@ import Testing
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         let before = try encoder.encode(engine.world.buildings[index])
-        #expect(!engine.addFarmFood(1, building: index))
+        #expect(!engine.addFarmFood(1, building: index, person: 0))
         #expect(try encoder.encode(engine.world.buildings[index]) == before)
     }
 
@@ -112,7 +112,7 @@ import Testing
         let farmID = try #require(engine.world.buildings.last?.id)
         let index = try #require(engine.world.buildings.firstIndex { $0.id == farmID })
         #expect(engine.setFarmType(buildingID: farmID, type: .sheep))
-        #expect(engine.addFarmFood(10, building: index))
+        #expect(engine.addFarmFood(10, building: index, person: 0))
         engine.world.people[0].carriedWool = Int.max
         #expect(!engine.collectFarmProduce(building: index, person: 0))
         #expect(engine.world.buildings[index].farmStock == 10)

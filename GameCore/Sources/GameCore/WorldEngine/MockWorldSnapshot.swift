@@ -2,7 +2,7 @@
 //  MockWorldSnapshot.swift
 //  GameCore
 //
-// Mock snapshot for contract schemaVersion 65; illustrative village data.
+// Mock snapshot for contract schemaVersion 70; illustrative village data.
 //
 
 import Foundation
@@ -83,6 +83,9 @@ public enum MockWorldSnapshot {
                          assignedWorkerIDs: [], workerCapacity: 1, upgradeProgress: nil, upgradeTargetLevel: nil,
                          position: StarterLayout.stoneOffice, appearance: wall, farmType: .grain, farmStock: 3,
                          farmFoodInventory: FoodInventory(amounts: [.init(kind: .bread, quantity: 3)])),
+            BuildingView(id: 107, name: "Market", type: .market, level: 1, status: .idle,
+                         assignedWorkerIDs: [], workerCapacity: 0, upgradeProgress: nil,
+                         upgradeTargetLevel: nil, position: GridPoint(x: 9, y: 13), appearance: wall),
             BuildingView(id: 301, name: nil, type: .chickenCoop, level: 1, status: .active,
                          assignedWorkerIDs: [], workerCapacity: 0, upgradeProgress: nil, upgradeTargetLevel: nil,
                          position: StarterLayout.coop, appearance: wall,
@@ -110,7 +113,7 @@ public enum MockWorldSnapshot {
             appearance: wall, carriagePosition: StarterLayout.main)
 
         var snapshot = WorldSnapshot(
-            schemaVersion: 65, villageName: "Wobbleton", queenGoodMood: true, immigrationEnabled: false,
+            schemaVersion: 70, villageName: "Wobbleton", queenGoodMood: true, immigrationEnabled: false,
             generalRiskLevel: 0, day: 1, dayProgress: 10.0 / 24, isPaused: false, speed: 1,
             season: SeasonView(season: .summer, dayInSeason: 1, weather: .sunny, temperatureCelsius: 20,
                                slipChance: 0, hasSnowCover: false, isPondFrozen: false, hasFallenLeaves: false,
@@ -120,7 +123,12 @@ public enum MockWorldSnapshot {
             workers: workers, houses: houses, buildings: buildings, castle: castle,
             queen: QueenView(name: "Koningin", mainBuildingLevel: 1, moneySpentTotal: 0, moneyEarnedTotal: 0,
                              spentToday: 0, food: 100, strictness: .friendly),
-            markets: [],
+            markets: [MarketView(id: 107, buildingID: 107, prices: [], workerIDs: [],
+                                 isOpen: false, unusedDays: 0,
+                                 stalls: (0..<10).map {
+                                     MarketStallView(index: $0, priorityKind: nil, sellerID: nil,
+                                                     item: nil, price: nil)
+                                 })],
             school: SchoolView(buildingID: 105, teacherIDs: [2], pupilIDs: [4], isInSession: true, playgroundIDs: []),
             coops: [CoopView(id: 301, buildingID: 301, animals: [
                 CoopAnimalView(name: "Karel", isRooster: true, isChick: false, motherName: nil, isBroody: false, id: 302, isLaying: false, broodyEggCount: 0),
@@ -149,9 +157,13 @@ public enum MockWorldSnapshot {
                 stops: [
                     BusStopView(buildingID: 1, road: GridPoint(x: 10, y: 10), offsetX: 0, offsetY: 1),
                     BusStopView(buildingID: 2, road: GridPoint(x: 15, y: 10), offsetX: 0, offsetY: 1),
-                    BusStopView(buildingID: 105, road: GridPoint(x: 8, y: 12), offsetX: 1, offsetY: 0)
+                    BusStopView(buildingID: 105, road: GridPoint(x: 8, y: 12), offsetX: 1, offsetY: 0),
+                    BusStopView(buildingID: 106, road: GridPoint(x: 17, y: 15), offsetX: -1, offsetY: 0),
+                    BusStopView(buildingID: 107, road: GridPoint(x: 7, y: 13), offsetX: -1, offsetY: 0)
                 ], position: GridPoint(x: 19, y: 19), route: [], routeProgress: 0,
-                routeStepMinutes: [], waitingMinutes: 0, passengerIDs: []),
+                routeStepMinutes: [], waitingMinutes: 0, passengerIDs: [],
+                secondBus: BusVehicleView(position: GridPoint(x: 18, y: 19), route: [],
+                    routeProgress: 0, routeStepMinutes: [], waitingMinutes: 0, passengerIDs: [])),
             visitorAction: nil,
             scavengerHunt: nil,
             resourceTotals: [ResourceAmount(resource: .wood, amount: 30), ResourceAmount(resource: .food, amount: 160)],
@@ -173,6 +185,19 @@ public enum MockWorldSnapshot {
         snapshot.feast = nil
         snapshot.castleClearance = StarterLayout.sorted(
             StarterLayout.castleBuffer(around: StarterLayout.main).subtracting(StarterLayout.starterRoads))
+        return snapshot
+    }
+
+    public static func makeNewspaperDay() -> WorldSnapshot {
+        var snapshot = make()
+        snapshot.day = 7
+        snapshot.season.dayInSeason = 7
+        snapshot.newspaper = NewspaperIssueView(publicationDay: 7, storyEvent:
+            GameEventView(id: 3, day: 6, minuteOfDay: 600, kind: .buildingCompleted,
+                          defaultSeverity: .normal,
+                          facts: [EventFact(key: "building", text: "Example Farm", number: nil, entityID: 106),
+                                  EventFact(key: "buildingType", text: BuildingType.farmPlants.rawValue,
+                                            number: nil, entityID: nil)]))
         return snapshot
     }
 

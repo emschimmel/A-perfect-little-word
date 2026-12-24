@@ -63,7 +63,7 @@ extension GameEngine {
             stocks.removeAll { $0.contributions.isEmpty }
             world.restaurantStocks = stocks
         }
-        world.restaurantBreakfastPlan = nil
+        world.allRestaurantBreakfastPlans = []
         world.restaurantDinners = nil
         var pending: [(sellerID: ID, kind: FeastDayState.StallKind, offer: World.MarketOffer?)] = []
         for employee in employees {

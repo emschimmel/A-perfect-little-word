@@ -12,29 +12,33 @@ extension World {
         var destination: GridPoint
         var phase: Phase
         var purpose: World.Journey.Purpose = .workplace
+        var targetID: ID? = nil
         var pendingInstruction: PendingInstruction? = nil
         var pendingSkipStopID: ID? = nil
+        var busIndex: Int? = nil
         var boardingDay: Int
         var boardingMinute: Double
 
         init(originStopID: ID, destinationStopID: ID, destination: GridPoint,
-             phase: Phase, purpose: World.Journey.Purpose = .workplace,
+             phase: Phase, purpose: World.Journey.Purpose = .workplace, targetID: ID? = nil,
              pendingInstruction: PendingInstruction? = nil, pendingSkipStopID: ID? = nil,
-             boardingDay: Int, boardingMinute: Double) {
+             boardingDay: Int, boardingMinute: Double, busIndex: Int? = nil) {
             self.originStopID = originStopID
             self.destinationStopID = destinationStopID
             self.destination = destination
             self.phase = phase
             self.purpose = purpose
+            self.targetID = targetID
             self.pendingInstruction = pendingInstruction
             self.pendingSkipStopID = pendingSkipStopID
+            self.busIndex = busIndex
             self.boardingDay = boardingDay
             self.boardingMinute = boardingMinute
         }
 
         private enum CodingKeys: String, CodingKey {
-            case originStopID, destinationStopID, destination, phase, purpose
-            case pendingInstruction, pendingSkipStopID, boardingDay, boardingMinute
+            case originStopID, destinationStopID, destination, phase, purpose, targetID
+            case pendingInstruction, pendingSkipStopID, boardingDay, boardingMinute, busIndex
         }
 
         init(from decoder: Decoder) throws {
@@ -44,8 +48,10 @@ extension World {
             destination = try values.decode(GridPoint.self, forKey: .destination)
             phase = try values.decode(Phase.self, forKey: .phase)
             purpose = try values.decodeIfPresent(World.Journey.Purpose.self, forKey: .purpose) ?? .workplace
+            targetID = try values.decodeIfPresent(ID.self, forKey: .targetID)
             pendingInstruction = try values.decodeIfPresent(PendingInstruction.self, forKey: .pendingInstruction)
             pendingSkipStopID = try values.decodeIfPresent(ID.self, forKey: .pendingSkipStopID)
+            busIndex = try values.decodeIfPresent(Int.self, forKey: .busIndex)
             boardingDay = try values.decode(Int.self, forKey: .boardingDay)
             boardingMinute = try values.decode(Double.self, forKey: .boardingMinute)
         }
@@ -71,7 +77,42 @@ extension GameEngine {
                                      startingAfter: Double(minute - world.minute))
     }
 
+    func plannedBusCommuteDeparture(from start: GridPoint, to destination: GridPoint) -> Int? {
+        guard world.minute < Balance.workStartMinute,
+              residentBusPlan(from: start, to: destination) == nil,
+              let walking = route(start, destination), walking.minutes.isFinite,
+              walking.minutes >= 0, walking.minutes <= Double(Balance.workStartMinute - world.minute) else { return nil }
+        let latest = Balance.workStartMinute - Int(ceil(walking.minutes))
+        guard world.minute + 1 <= latest else { return nil }
+        guard let service = world.busService else { return nil }
+        let live = world.liveBusStopIDs
+        let stops = service.stops.filter { live.contains($0.buildingID) }
+        let stopByID = Dictionary(uniqueKeysWithValues: stops.map { ($0.buildingID, $0) })
+        var best: Int?
+        for busIndex in 0...1 {
+            guard let vehicle = service.forVehicle(busIndex),
+                  let visits = residentBusVisits(service: vehicle, stops: stops,
+                    horizon: Double(Balance.workStartMinute - world.minute), busIndex: busIndex) else { continue }
+            for visit in visits {
+                guard let stop = stopByID[visit.id],
+                      let point = residentBusAlightingPoint(stop),
+                      let approach = route(start, point) else { continue }
+                let departure = min(Double(latest),
+                                    floor(Double(world.minute) + visit.departure - approach.minutes))
+                guard departure.isFinite, departure > Double(world.minute) else { continue }
+                let minute = Int(departure)
+                guard best == nil || minute < best!,
+                      let plan = residentBusPlan(from: start, to: destination,
+                                                 startingAfter: Double(minute - world.minute)),
+                      Double(minute) + plan.totalMinutes <= Double(Balance.workStartMinute) else { continue }
+                best = minute
+            }
+        }
+        return best
+    }
+
     struct ResidentBusPlan {
+        let busIndex: Int
         let originStopID: ID
         let destinationStopID: ID
         let approach: GridRoute.Route
@@ -80,10 +121,18 @@ extension GameEngine {
     }
 
     struct ResidentBusStopWindow {
+        let busIndex: Int
         let stop: World.BusService.Stop
         let start: Double
         let end: Double
         let laterStops: Set<ID>
+    }
+
+    private func residentBusAlightingPoint(_ stop: World.BusService.Stop) -> GridPoint? {
+        let (x, overflowX) = stop.road.x.addingReportingOverflow(stop.offsetX)
+        let (y, overflowY) = stop.road.y.addingReportingOverflow(stop.offsetY)
+        guard !overflowX, !overflowY else { return nil }
+        return GridPoint(x: x, y: y)
     }
 
     private struct ResidentBusVisit {
@@ -96,7 +145,7 @@ extension GameEngine {
     /// number of future rounds or a speculative next-day/feast schedule.
     private func residentBusVisits(service: World.BusService,
                                    stops: [World.BusService.Stop],
-                                   horizon: Double) -> [ResidentBusVisit]? {
+                                   horizon: Double, busIndex: Int) -> [ResidentBusVisit]? {
         var visits: [ResidentBusVisit] = []
         var elapsed = 0.0
         if service.phase != .parked {
@@ -133,7 +182,8 @@ extension GameEngine {
         while elapsed < horizon, let nextRound {
             elapsed = ceil(elapsed)
             let absolute = Double(world.minute) + elapsed
-            elapsed += max(0, ceil(absolute / 60) * 60 - absolute)
+            let offset = Double(busIndex * 30)
+            elapsed += max(0, ceil((absolute - offset) / 60) * 60 + offset - absolute)
             guard elapsed < horizon else { break }
             let before = elapsed
             for leg in nextRound {
@@ -159,34 +209,32 @@ extension GameEngine {
               !WorldCalendar.isFeastDay(day: world.day),
               Double(world.minute) + delay < Double(Balance.minutesPerDay) else { return nil }
         let walking = route(start, destination)
-        if let walking, walking.minutes <= Double(Balance.busStopWaitMinutes) { return nil }
-        let live = Set(world.houses.map(\.id) +
-            world.buildings.filter { $0.type == .school }.map(\.id))
+        let live = world.liveBusStopIDs
         let stops = service.stops.filter { live.contains($0.buildingID) }
-        guard stops.count >= 3 else { return nil }
+        guard stops.count >= 2 else { return nil }
         let stopByID = Dictionary(uniqueKeysWithValues: stops.map { ($0.buildingID, $0) })
         let dayHorizon = Double(Balance.minutesPerDay) - Double(world.minute)
         let horizon = min(dayHorizon, walking.map { delay + $0.minutes } ?? dayHorizon)
-        guard let visits = residentBusVisits(service: service, stops: stops, horizon: horizon) else { return nil }
-
         var best: ResidentBusPlan?
+        for busIndex in 0...1 {
+        guard let vehicle = service.forVehicle(busIndex),
+              let visits = residentBusVisits(service: vehicle, stops: stops,
+                                             horizon: horizon, busIndex: busIndex) else { continue }
         for (originIndex, origin) in visits.enumerated() {
-            guard let stop = stopByID[origin.id], let approach = route(start, stop.road) else { continue }
+            guard let stop = stopByID[origin.id],
+                  let boardingPoint = residentBusAlightingPoint(stop),
+                  let approach = route(start, boardingPoint) else { continue }
             let ready = delay + approach.minutes
             guard ready <= origin.departure else { continue }
             let boarding = max(origin.arrival, ready)
-            guard boarding < horizon, originIndex + 2 < visits.count else { continue }
+            guard boarding < horizon, originIndex + 1 < visits.count else { continue }
             var seen: Set<ID> = []
-            if stopByID[visits[originIndex + 1].id] != nil {
-                seen.insert(visits[originIndex + 1].id)
-            }
-            for destinationIndex in (originIndex + 2)..<visits.count {
+            for destinationIndex in (originIndex + 1)..<visits.count {
                 let visit = visits[destinationIndex]
                 guard stopByID[visit.id] != nil, seen.insert(visit.id).inserted else { continue }
                 guard visit.id != origin.id, visit.arrival >= boarding, let endStop = stopByID[visit.id],
-                      let lastWalk = route(endStop.road, destination) else { continue }
-                // Riders alight at the first visit to the destination. Do not
-                // forecast a later visit to disguise an earlier one-stop ride.
+                      let alightingPoint = residentBusAlightingPoint(endStop),
+                      let lastWalk = route(alightingPoint, destination) else { continue }
                 // Do not forecast a later day's service from today's stop list:
                 // a feast or changes to the route can invalidate that round.
                 guard Double(world.minute) + visit.arrival + lastWalk.minutes <
@@ -194,10 +242,11 @@ extension GameEngine {
                 let total = visit.arrival + lastWalk.minutes - delay
                 if let walking, total >= walking.minutes { continue }
                 if let current = best, total >= current.totalMinutes { continue }
-                best = .init(originStopID: origin.id, destinationStopID: visit.id,
+                best = .init(busIndex: busIndex, originStopID: origin.id, destinationStopID: visit.id,
                              approach: approach, totalMinutes: total,
                              boardingDeadline: origin.departure)
             }
+        }
         }
         return best
     }
@@ -222,34 +271,36 @@ extension GameEngine {
         guard world.minute <= deadline, deadline < Balance.minutesPerDay,
               !WorldCalendar.isFeastDay(day: world.day),
               let service = world.busService else { return best }
-        let live = Set(world.houses.map(\.id) +
-            world.buildings.filter { $0.type == .school }.map(\.id))
+        let live = world.liveBusStopIDs
         let stops = service.stops.filter { live.contains($0.buildingID) }
-        guard stops.count >= 3 else { return best }
+        guard stops.count >= 2 else { return best }
         let stopByID = Dictionary(uniqueKeysWithValues: stops.map { ($0.buildingID, $0) })
-        guard let visits = residentBusVisits(service: service, stops: stops,
-                    horizon: Double(deadline - world.minute)) else { return best }
-        for (originIndex, origin) in visits.enumerated() where originIndex + 2 < visits.count {
-            guard let stop = stopByID[origin.id], let approach = route(start, stop.road) else { continue }
+        for busIndex in 0...1 {
+        guard let vehicle = service.forVehicle(busIndex),
+              let visits = residentBusVisits(service: vehicle, stops: stops,
+                    horizon: Double(deadline - world.minute), busIndex: busIndex) else { continue }
+        for (originIndex, origin) in visits.enumerated() where originIndex + 1 < visits.count {
+            guard let stop = stopByID[origin.id],
+                  let boardingPoint = residentBusAlightingPoint(stop),
+                  let approach = route(start, boardingPoint) else { continue }
             let lastDeparture = min(Double(upper),
                 floor(origin.departure - approach.minutes) + Double(world.minute))
             guard lastDeparture.isFinite, lastDeparture >= Double(max(earliest, world.minute)),
                   lastDeparture <= Double(deadline) else { continue }
             let departure = Int(lastDeparture)
             var seen: Set<ID> = []
-            if stopByID[visits[originIndex + 1].id] != nil {
-                seen.insert(visits[originIndex + 1].id)
-            }
-            for destinationIndex in (originIndex + 2)..<visits.count {
+            for destinationIndex in (originIndex + 1)..<visits.count {
                 let visit = visits[destinationIndex]
                 guard seen.insert(visit.id).inserted, visit.id != origin.id, let endStop = stopByID[visit.id],
-                      let lastWalk = route(endStop.road, destination),
+                      let alightingPoint = residentBusAlightingPoint(endStop),
+                      let lastWalk = route(alightingPoint, destination),
                       Double(world.minute) + visit.arrival + lastWalk.minutes <= Double(deadline)
                 else { continue }
                 let total = Double(world.minute) + visit.arrival + lastWalk.minutes - Double(departure)
                 if let walking, total >= walking.minutes { continue }
                 if best == nil || departure > best! { best = departure }
             }
+        }
         }
         return best
     }
@@ -260,8 +311,7 @@ extension GameEngine {
         guard var trip = world.people[i].residentBusTrip else { return 1 }
         if trip.phase == .walking { return 1 }
         var boardingOffset: Double?
-        let live = Set(world.houses.map(\.id) +
-            world.buildings.filter { $0.type == .school }.map(\.id))
+        let live = world.liveBusStopIDs
         if trip.phase != .riding &&
             (!live.contains(trip.originStopID) || !live.contains(trip.destinationStopID)) {
             if resumeResidentBusJourneyOnFoot(i, destination: trip.destination) { return 1 }
@@ -342,6 +392,7 @@ extension GameEngine {
             }
         }
         guard let stop = residentBusStopWindows.first(where: {
+            guard $0.busIndex == (trip.busIndex ?? 0) else { return false }
             if let boardingOffset, $0.start < boardingOffset { return false }
             if trip.pendingInstruction != nil && $0.stop.buildingID != trip.pendingSkipStopID {
                 return true
@@ -349,16 +400,16 @@ extension GameEngine {
             return $0.stop.buildingID == trip.destinationStopID ||
                 (!live.contains(trip.destinationStopID) && !$0.laterStops.contains(trip.destinationStopID))
         }) else {
-            if let position = world.busServiceView()?.position { world.people[i].position = position }
+            if let position = world.busService?.forVehicle(trip.busIndex ?? 0).flatMap({
+                world.busServiceView(service: $0, busIndex: trip.busIndex ?? 0)
+            })?.position { world.people[i].position = position }
             return nil
         }
-        let (stopX, overflowX) = stop.stop.road.x.addingReportingOverflow(stop.stop.offsetX)
-        let (stopY, overflowY) = stop.stop.road.y.addingReportingOverflow(stop.stop.offsetY)
-        guard !overflowX, !overflowY else {
+        guard let alightingPoint = residentBusAlightingPoint(stop.stop) else {
             world.simulationError = "Resident bus stop position overflow."
             return nil
         }
-        world.people[i].position = GridPoint(x: stopX, y: stopY)
+        world.people[i].position = alightingPoint
         if let instruction = trip.pendingInstruction, stop.stop.buildingID != trip.pendingSkipStopID {
             let staged = GameEngine(projecting: world)
             staged.world.people[i].residentBusTrip = nil
@@ -400,8 +451,8 @@ extension GameEngine {
         return max(0, 1 - stop.start)
     }
 
-    func currentBusStopID() -> ID? {
-        guard let service = world.busService, service.phase == .waiting,
+    func currentBusStopID(busIndex: Int = 0) -> ID? {
+        guard let service = world.busService?.forVehicle(busIndex), service.phase == .waiting,
               service.legs.indices.contains(service.legIndex) else { return nil }
         return service.legs[service.legIndex].destinationBuildingID
     }
@@ -425,6 +476,7 @@ extension GameEngine {
         let deadline = Double(world.minute) + plan.boardingDeadline
         trip.originStopID = plan.originStopID
         trip.destinationStopID = plan.destinationStopID
+        trip.busIndex = plan.busIndex
         trip.boardingDay = world.day + Int(deadline / Double(Balance.minutesPerDay))
         trip.boardingMinute = deadline.truncatingRemainder(dividingBy: Double(Balance.minutesPerDay))
         if plan.approach.points.count <= 1 {
@@ -439,7 +491,8 @@ extension GameEngine {
 
     private func isPlannedResidentBoardingWindow(_ window: ResidentBusStopWindow,
                                                   trip: World.ResidentBusTrip) -> Bool {
-        guard window.stop.buildingID == trip.originStopID else { return false }
+        guard window.busIndex == (trip.busIndex ?? 0),
+              window.stop.buildingID == trip.originStopID else { return false }
         let dayOffset = Double(trip.boardingDay) - Double(world.day)
         let deadline = dayOffset * Double(Balance.minutesPerDay) + trip.boardingMinute
         let minuteStart = Double(world.minute) - 1
@@ -447,13 +500,13 @@ extension GameEngine {
         // Boarding then could turn a planned multi-stop ride into a one-stop
         // ride, contrary to D-728.
         let waitMinutes = max(Balance.busStopWaitMinutes,
-                              world.busService?.activeStopWaitMinutes ?? Balance.busStopWaitMinutes)
+                              world.busService?.forVehicle(trip.busIndex ?? 0)?.activeStopWaitMinutes ?? Balance.busStopWaitMinutes)
         return minuteStart + window.end > deadline - Double(waitMinutes) &&
             minuteStart + window.start <= deadline
     }
 
-    func nextResidentBusStop() -> (point: GridPoint, minutes: Double)? {
-        guard let service = world.busService, service.phase != .parked,
+    func nextResidentBusStop(busIndex: Int = 0) -> (point: GridPoint, minutes: Double)? {
+        guard let service = world.busService?.forVehicle(busIndex), service.phase != .parked,
               service.legs.indices.contains(service.legIndex) else { return nil }
         var elapsed = service.phase == .waiting ? service.waitRemaining : 0
         let start = service.legIndex + (service.phase == .waiting ? 1 : 0)
@@ -473,8 +526,7 @@ extension GameEngine {
                 }
             }
         }
-        let live = Set(world.houses.map(\.id) +
-            world.buildings.filter { $0.type == .school }.map(\.id))
+        let live = world.liveBusStopIDs
         let stops = service.stops.filter { live.contains($0.buildingID) }
         guard !stops.isEmpty,
               let legs = try? BusRoute.plan(station: service.station,
@@ -484,7 +536,8 @@ extension GameEngine {
               let point = first.points.last else { return nil }
         elapsed = ceil(elapsed)
         let absolute = Double(world.minute) + elapsed
-        elapsed += ceil(absolute / 60) * 60 - absolute
+        let offset = Double(busIndex * 30)
+        elapsed += ceil((absolute - offset) / 60) * 60 + offset - absolute
         return (point, elapsed + first.travelMinutes)
     }
 
@@ -518,7 +571,8 @@ extension GameEngine {
         var points = path.points
         if next != nil { points.insert(position, at: 0) }
         let purpose = world.people[i].residentBusTrip?.purpose ?? old?.purpose ?? .workplace
-        var journey = World.Journey(purpose: purpose, points: points)
+        var journey = World.Journey(purpose: purpose, points: points,
+                                    targetID: world.people[i].residentBusTrip?.targetID ?? old?.targetID)
         if next != nil { journey.remainingOnEdge = old?.remainingOnEdge ?? 0 }
         world.people[i].journey = journey
         world.people[i].residentBusTrip?.phase = .walking

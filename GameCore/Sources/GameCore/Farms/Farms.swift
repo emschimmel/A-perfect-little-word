@@ -12,13 +12,9 @@ extension GameEngine {
             building.unusedDays = max(building.unusedDays, building.consecutiveIdleDays ?? 0)
         }
         for i in world.buildings.indices { migrate(&world.buildings[i]) }
-        if var project = world.constructionProject {
+        for var project in world.allConstructionProjects {
             migrate(&project.building)
-            world.constructionProject = project
-        }
-        if var project = world.deferredConstructionProject {
-            migrate(&project.building)
-            world.deferredConstructionProject = project
+            _ = world.updateConstructionProject(project)
         }
     }
 
@@ -26,22 +22,17 @@ extension GameEngine {
     public func setFarmType(buildingID: ID, type: FarmType) -> Bool {
         guard !world.gameOver, world.failure == nil else { return false }
         let index = world.buildings.firstIndex { $0.id == buildingID && ($0.type == .farmPlants || $0.type == .farmAnimals) }
-        let active = world.constructionProject?.building.id == buildingID &&
-            [.farmPlants, .farmAnimals].contains(world.constructionProject!.building.type)
-        let deferred = world.deferredConstructionProject?.building.id == buildingID &&
-            [.farmPlants, .farmAnimals].contains(world.deferredConstructionProject!.building.type)
-        guard index != nil || active || deferred else { return false }
+        var project = world.constructionProject(id: buildingID)
+        let isFarmProject = project.map { [.farmPlants, .farmAnimals].contains($0.building.type) } ?? false
+        guard index != nil || isFarmProject else { return false }
         if let index {
             world.buildings[index].farmType = type
             world.buildings[index].type = type.buildingType
         }
-        if active {
-            world.constructionProject?.building.farmType = type
-            world.constructionProject?.building.type = type.buildingType
-        }
-        if deferred {
-            world.deferredConstructionProject?.building.farmType = type
-            world.deferredConstructionProject?.building.type = type.buildingType
+        if isFarmProject {
+            project?.building.farmType = type
+            project?.building.type = type.buildingType
+            if let project, !world.updateConstructionProject(project) { return false }
         }
         return true
     }
@@ -105,7 +96,7 @@ extension GameEngine {
             world.people[i].workedToday = true
             recordFarmSettlementWork(i, job: job, qualifies: true)
             world.buildings[b].farmWorkedDay = world.day
-            guard addFarmFood(delta, building: b) else {
+            guard addFarmFood(delta, building: b, person: i) else {
                 world.simulationError = "Farm food inventory overflow at building \(world.buildings[b].id)."
                 return
             }
@@ -115,7 +106,8 @@ extension GameEngine {
             }
             world.buildings[b].farmProductionAmount = (world.buildings[b].farmProductionAmount ?? 0) + delta
             recordDailyProduction(for: i, resource: .food, amount: delta)
-            awardResidentXP(i, skill: .farming, amount: Double(delta * Balance.residentItemXP))
+            awardResidentXP(i, skill: .farming,
+                amount: Balance.residentWorkdayXP * (end - intervalStart) / Double(Balance.residentWorkdayMinutes))
         }
     }
 
@@ -131,14 +123,8 @@ extension GameEngine {
                 world.buildings.remove(at: i)
                 // D-508: an unfinished upgrade is lost with its farm; already
                 // paid materials remain spent. Do not disturb another project.
-                if let project = world.deferredConstructionProject,
-                   !project.isNew && project.building.id == farm.id {
-                    world.deferredConstructionProject = nil
-                }
-                if let project = world.constructionProject,
-                   !project.isNew && project.building.id == farm.id {
-                    world.constructionProject = world.deferredConstructionProject
-                    world.deferredConstructionProject = nil
+                if let project = world.constructionProject(id: farm.id), !project.isNew {
+                    world.removeConstructionProject(id: farm.id)
                 }
                 emit(.buildingCollapse, severity: .high, details: buildingFacts(farm))
             }

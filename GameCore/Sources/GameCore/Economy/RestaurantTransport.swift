@@ -5,6 +5,7 @@ extension GameEngine {
         guard var stocks = world.restaurantStocks else { return .success(()) }
         let staged = GameEngine(projecting: world)
         var changed = false
+        var affected: Set<ID> = []
         for stockIndex in stocks.indices.reversed() {
             let matching = stocks[stockIndex].contributions.indices.filter {
                 stocks[stockIndex].contributions[$0].carrierID == carrierID
@@ -17,6 +18,7 @@ extension GameEngine {
                 }
                 stocks[stockIndex].contributions.remove(at: contributionIndex)
                 changed = true
+                affected.insert(stocks[stockIndex].restaurantID)
             }
             if stocks[stockIndex].contributions.isEmpty {
                 stocks.remove(at: stockIndex)
@@ -24,7 +26,8 @@ extension GameEngine {
         }
         guard changed else { return .success(()) }
         staged.world.restaurantStocks = stocks
-        if var plan = staged.world.restaurantBreakfastPlan {
+        for saved in staged.world.allRestaurantBreakfastPlans where affected.contains(saved.restaurantID) {
+            var plan = saved
             let stock = stocks.first { $0.restaurantID == plan.restaurantID }
             var inventory = stock?.contributions.filter { $0.phase == .atRestaurant } ?? []
             var previewRNG = staged.world.foodCompositionRNG ??
@@ -37,7 +40,7 @@ extension GameEngine {
                 }
                 inventory = next
             }
-            staged.world.restaurantBreakfastPlan = plan
+            staged.world.updateRestaurantBreakfastPlan(plan)
         }
         world = staged.world
         return .success(())

@@ -13,6 +13,9 @@ effect until changed and verified against the new benchmarks.
 
 Level 0 applies the 20% base pregnancy chance when eligible, with no extra
 risk effect (D-777).
+For matching settings and a friendly queen, the conditional pregnancy chance
+rises linearly from 20% at risk 0 to 60% at risk 3 and 100% at risk 6
+(D-782). This is a chance only after the existing eligibility checks.
 
 ## Effective risk
 `effective = general × g + household × h + queen × q`, the queen's value is 0:
@@ -40,6 +43,9 @@ Linear interpolation between the two given endpoints; each row sums to 100 %.
 - Higher risk: parents check food and money less; at maximum not at all.
 - Full house: place children in houses with room as fast as possible; a child who
   becomes an adult moves out as fast as possible.
+- A child's anticipated arrival should accelerate expansion; when the village
+  has an immediate food shortage, a farm takes priority, otherwise the home
+  does (D-784). The definition of child desire is under balance investigation.
 - No room anywhere: the first action that can be completed wins, upgrade or an
   extra house, whichever frees space sooner.
 - Capacity is never exceeded (D-34/D-142).
@@ -71,6 +77,10 @@ Another resident may build the home. By day 20, a newly built farm must have
 been actually worked on at least three different days (D-775); the days need
 not be consecutive, and the same farmer need not work each day. Mixed risk
 settings remain supported outside these tests.
+
+Additionally, each low-risk run must have at most one resident death through
+day 60 (D-799). This does not relax the stricter no-deaths-through-day-80
+benchmark in D-773.
 
 ## Decisions and follow-up
 - **Lowest build skill:** an adult can build from building-efficiency level 1

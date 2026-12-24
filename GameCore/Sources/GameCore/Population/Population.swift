@@ -55,7 +55,8 @@ extension World {
         if GameEngine.queenWouldEndangerInvestedChild(world: self, home: home, strictness: decision) {
             blockers.append(.queenChildSafety)
         }
-        let chance = min(1, Balance.birthChance + inputs.risk * Balance.riskBirthChancePerLevel + (forced ? Balance.queenEconomicBirthBonus : 0))
+        let fraction = min(1, max(0, effectiveRisk(for: home) / Balance.riskEffectReference))
+        let chance = min(1, Balance.birthChance + fraction * Balance.riskBirthChanceRange + (forced ? Balance.queenEconomicBirthBonus : 0))
         return BirthConsiderationScenario(strictness: decision, blockers: blockers,
                                           chance: blockers.isEmpty ? chance : nil)
     }
@@ -218,8 +219,8 @@ extension GameEngine {
 
     /// D-426: thematic building name in the world's language, unique across all named entities.
     func generateBuildingName(_ type: BuildingType) -> String? {
-        let projectNames = [world.firstMarketProject?.building.name, world.constructionProject?.building.name,
-                            world.deferredConstructionProject?.building.name].compactMap { $0 }
+        let projectNames = [world.firstMarketProject?.building.name].compactMap { $0 } +
+            world.allConstructionProjects.map(\.building.name)
         let used = Set(([world.villageName, world.queenName, world.main.name] + world.people.map(\.name) +
             world.houses.map(\.name) + world.buildings.map(\.name) + projectNames + world.coops.flatMap { $0.animals.map(\.name) } + world.cats.map(\.name)).map { $0.lowercased() })
         return BuildingNames.pick(type: type, language: world.language ?? .english, used: used, rng: &world.rng)
@@ -237,8 +238,8 @@ extension GameEngine {
     }
 
     func usedNames() -> Set<String> {
-        let projectNames = [world.firstMarketProject?.building.name, world.constructionProject?.building.name,
-                            world.deferredConstructionProject?.building.name].compactMap { $0 }
+        let projectNames = [world.firstMarketProject?.building.name].compactMap { $0 } +
+            world.allConstructionProjects.map(\.building.name)
         return Set(([world.villageName, world.queenName, world.main.name] + world.people.map(\.name) +
             world.houses.map(\.name) + world.buildings.map(\.name) + projectNames + world.coops.flatMap { $0.animals.map(\.name) } + world.cats.map(\.name)).map { $0.lowercased() })
     }

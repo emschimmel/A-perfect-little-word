@@ -36,14 +36,15 @@ From [`../first-draft.md`](../first-draft.md); numbers come from brief 01.
    The remaining event order and planning details must not be guessed.
 2. **Workers.** Name (randomly generated and optionally renameable), sex (fixed),
    child/adult, skills, home, workplace, current activity (D-58/D-218/D-224).
-   Adults work or study; children study rather than work and
+   Adults work or study, with the after-school exceptions below; children study rather than work and
    school-age children may play after school (D-87). A worker who
    studies earns nothing.
 3. **Skill learning.** The base school rate is one level per day; D-259
    specifies teacher/school modifiers and per-skill progress. Learning is
    restricted to daylight start through 14:15 (D-87). Students
-   learn one skill per day and do not work after school that day; errands such
-   as market or chicken-coop visits are exceptions (D-257);
+   learn one skill per day; eligible adults may work in a restaurant or gather
+   needed resources after school (D-724/D-792). Errands such as market or
+   chicken-coop visits are also possible (D-257);
    a gatherer who collected a resource gets one 1% roll at day's end to gain a
    level in its corresponding skill (D-68/D-71). The hard skill cap of 40
    prevents any further gain, including through school (D-70/D-73). Crafting
@@ -82,8 +83,8 @@ From [`../first-draft.md`](../first-draft.md); numbers come from brief 01.
    unused when nobody works there that day. Evaluate the specified D-88
    events; house vacancy and workplace counters, collapse timing and
    exceptions are specified in D-281–D-289. Building-specific work eligibility follows D-283/D-398. New buildings appear automatically.
-10. **Time.** Choose work once per day, with existing school and errand
-    exceptions (D-307). One in-game day takes 15 real minutes at 1× (D-774); the
+10. **Time.** Choose work once per day, with the school, restaurant, gathering
+    and errand exceptions (D-307/D-724/D-792). One in-game day takes 15 real minutes at 1× (D-774); the
     simulation tracks the in-game clock, timed events and in-progress movement
     (D-211/D-215). Pause and speed must not change simulated outcomes.
 

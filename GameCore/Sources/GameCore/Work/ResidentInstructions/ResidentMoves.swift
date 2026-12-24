@@ -88,7 +88,16 @@ extension GameEngine {
             // D-418: a newly adult resident may use any available occupied
             // home at positive risk; D-37 and capacity still apply.
             if !rescue && !destResidents.isEmpty && world.riskEffect(for: world.houses[source]) == 0 { continue }
-            // D-427: a mover takes no food, money or materials along.
+            if world.people[i].wantsOwnHome == true {
+                guard world.houses[source].food >= Balance.newAdultMovingFood else { continue }
+                let previousWorld = world
+                guard let food = consumeExactFood(Balance.newAdultMovingFood, fromHouse: source),
+                      addFood(food, toHouse: destination) else {
+                    world = previousWorld
+                    world.simulationError = "Cannot transfer moving food for resident \(world.people[i].id)."
+                    return
+                }
+            }
             world.people[i].homeID = world.houses[destination].id
             world.people[i].wantsOwnHome = false
             emit(.move, severity: .normal, person: world.people[i], details: [EventFact(key: "from", text: world.houses[source].name, number: nil, entityID: sourceID), EventFact(key: "to", text: world.houses[destination].name, number: nil, entityID: world.houses[destination].id)])

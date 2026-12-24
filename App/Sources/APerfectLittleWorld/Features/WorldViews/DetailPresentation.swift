@@ -75,7 +75,8 @@ enum DetailPresentation {
     }
 
     static func isAboardBus(_ worker: WorkerView, in snapshot: WorldSnapshot) -> Bool {
-        snapshot.busService?.passengerIDs?.contains(worker.id) == true
+        snapshot.busService?.passengerIDs?.contains(worker.id) == true ||
+            snapshot.busService?.secondBus?.passengerIDs.contains(worker.id) == true
     }
 
     static func home(_ worker: WorkerView, in snapshot: WorldSnapshot) -> String? {

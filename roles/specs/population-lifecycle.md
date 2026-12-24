@@ -131,9 +131,10 @@ Define birth, aging, adulthood, death, and adoption.
   Newly adult children desire their own home without leaving another child to
   die; they may prefer an opposite-gender partner, learn building and seek a
   home or suitable workplace, with communication and queen direction (D-81).
-- A mover takes no food, money or materials to the new household (D-427 Q12).
-  This supersedes the older move-allowance and allowance-transfer rules
-  D-118–D-137 and D-230; other move and child-safety requirements still apply.
+- A newly adult child leaving their household for the first time takes exactly
+  100 food from that household to the destination. If it has less than 100,
+  the move waits (D-781). Other movers take no food; nobody takes money or
+  materials (D-427 Q12). Other move and child-safety requirements still apply.
 - A house with a spare slot strongly desires to take in a child left without
   adults. A woman with strong desire in a full house may give a child to a
   house with space even if it lacks food or money, unless a very strict queen

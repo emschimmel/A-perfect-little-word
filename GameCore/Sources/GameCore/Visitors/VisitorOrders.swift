@@ -75,7 +75,7 @@ extension GameEngine {
                 case .failure(let error): return .failure(error)
                 case .success(let plan):
                     world.people[index].residentBusTrip?.pendingInstruction = .home
-                    world.people[index].residentBusTrip?.pendingSkipStopID = currentBusStopID()
+                    world.people[index].residentBusTrip?.pendingSkipStopID = currentBusStopID(busIndex: trip.busIndex ?? 0)
                     return .success(plan)
                 }
             }
@@ -111,7 +111,7 @@ extension GameEngine {
             return .failure(.residentNotFound)
         }
         guard !world.people[index].isDead else { return .failure(.residentDead) }
-        guard let stop = nextResidentBusStop(), stop.minutes.isFinite,
+        guard let stop = nextResidentBusStop(busIndex: world.people[index].residentBusTrip?.busIndex ?? 0), stop.minutes.isFinite,
               stop.minutes >= 0, stop.minutes < Double(Balance.minutesPerDay - world.minute) else {
             return .failure(.locationUnavailable)
         }

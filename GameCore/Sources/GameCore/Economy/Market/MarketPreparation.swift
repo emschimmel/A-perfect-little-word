@@ -300,8 +300,8 @@ extension GameEngine {
     func upgradeRequirements(_ house: World.House) -> (wood: Int, iron: Int, bricks: Int)? {
         let residents = world.people.filter { !$0.isDead && $0.homeID == house.id }
         guard householdWantsUpgrade(house), house.level < Balance.maximumHouseLevel,
-              !(world.constructionProject?.building.id == house.id && world.constructionProject?.needsRestartPayment == false) else { return nil }
-        if let project = world.constructionProject, project.building.id == house.id, project.needsRestartPayment {
+              world.constructionProject(id: house.id)?.needsRestartPayment != false else { return nil }
+        if let project = world.constructionProject(id: house.id), project.needsRestartPayment {
             return (project.wood, project.iron, project.masonry)
         }
         let level = residents.filter { $0.kind == .adult }.map { skill($0, .buildingEfficiency) }.max() ?? 0
@@ -720,10 +720,7 @@ extension GameEngine {
                 }) {
                     if let person = world.people.firstIndex(where: { $0.id == days[d].offers[index].sellerID }) {
                         if days[d].offers[index].tradingXPCredited == false {
-                            let amount = days[d].offers[index].remaining
                             days[d].offers[index].tradingXPCredited = true
-                            awardResidentXP(person, skill: .trading,
-                                amount: Double(amount) * Double(Balance.residentItemXP))
                         }
                         world.people[person].workedToday = true
                         if let buildingIndex = world.buildings.firstIndex(where: { $0.id == days[d].buildingID }) {

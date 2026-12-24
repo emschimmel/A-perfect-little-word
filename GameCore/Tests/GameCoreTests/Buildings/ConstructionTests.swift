@@ -115,7 +115,7 @@ import Testing
         for _ in 0..<200 { #expect(e.generatePersonName(sex: .female)?.lowercased() != "ada") }
     }
 
-    @Test func maximumRiskPausesNonhousingProjectWithoutCancellingIt() throws {
+    @Test func maximumRiskKeepsNonhousingProjectWhenStartingHousing() throws {
         var w = World(seed: 8)
         w.houses[0].level = 3
         w.queenWood = 30; w.queenIron = 15; w.queenStone = 15
@@ -128,22 +128,22 @@ import Testing
         #expect(e.setGeneralRisk(6))
         for h in e.world.houses { #expect(e.setHouseholdRisk(houseID: h.id, 6)) }
         e.assignJobs()
-        let housing = try #require(e.world.constructionProject)
+        let housing = try #require(e.world.allConstructionProjects.first { $0.building.type == .house })
         #expect(housing.building.type == .house)
         #expect(housing.building.position != old.building.position)
-        #expect(e.world.deferredConstructionProject?.building.id == old.building.id)
+        #expect(e.world.constructionProject(id: old.building.id)?.workUnits == 50)
         let saved = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(e.world))
-        #expect(saved.deferredConstructionProject?.building.id == old.building.id)
+        #expect(saved.constructionProject(id: old.building.id)?.workUnits == 50)
+        #expect(saved.constructionProject(id: housing.building.id) != nil)
         #expect(saved.newBuildingPosition() != old.building.position)
         let builder = try #require(e.world.people.firstIndex { $0.job?.buildingID == housing.building.id })
         e.world.people[builder].workedToday = true
         e.finishConstructionDay()
-        #expect(e.world.constructionProject?.building.id == old.building.id)
-        #expect(e.world.constructionProject?.workUnits == 50)
+        #expect(e.world.constructionProject(id: old.building.id)?.workUnits == 50)
         e.world.people[builder].workedToday = false
         e.finishConstructionDay()
-        #expect(e.world.constructionProject?.needsRestartPayment == true)
-        #expect(e.world.constructionProject?.workUnits == 0)
+        #expect(e.world.constructionProject(id: old.building.id)?.needsRestartPayment == true)
+        #expect(e.world.constructionProject(id: old.building.id)?.workUnits == 0)
     }
 
     @Test func usableHousingSlotStopsExistingNonhousingWork() throws {

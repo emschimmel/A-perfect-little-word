@@ -581,9 +581,28 @@ struct SceneBuilder {
         textNode.position = SCNVector3(-textWidth * 0.35, 0.71 - textHeight * 0.35, 0.02)
         sign.addChildNode(textNode)
 
+        busVehicle(root, service: service, index: 0)
+        if let second = service.secondBus {
+            var secondService = service
+            secondService.position = second.position
+            secondService.route = second.route
+            secondService.routeProgress = second.routeProgress
+            secondService.routeStepMinutes = second.routeStepMinutes
+            secondService.waitingMinutes = second.waitingMinutes
+            secondService.passengerIDs = second.passengerIDs
+            busVehicle(root, service: secondService, index: 1)
+        }
+    }
+
+    private func busVehicle(_ root: SCNNode, service: BusServiceView, index: Int) {
         let busRoot = SCNNode()
-        busRoot.name = "bus"
-        busRoot.position = SCNVector3(Float(service.position.x), 0.03, Float(service.position.y))
+        busRoot.name = index == 0 ? "bus" : "bus:1"
+        let parkedOffsetX = index == 1 && service.route.isEmpty && service.position == service.station
+            ? -Float(service.station.y - service.stationRoad.y) * 0.5 : 0
+        let parkedOffsetZ = index == 1 && service.route.isEmpty && service.position == service.station
+            ? Float(service.station.x - service.stationRoad.x) * 0.5 : 0
+        busRoot.position = SCNVector3(Float(service.position.x) + parkedOffsetX, 0.03,
+                                      Float(service.position.y) + parkedOffsetZ)
         root.addChildNode(busRoot)
         let direction = SCNNode()
         direction.name = "busDirection"
@@ -674,7 +693,9 @@ struct SceneBuilder {
         wheel.eulerAngles.x = .pi / 2
         driver.addChildNode(wheel)
         let visitorRiding: Bool = {
-            if case .bus(let action) = snapshot.visitorAction { return action.phase == .riding }
+            if case .bus(let action) = snapshot.visitorAction {
+                return action.phase == .riding && (action.busIndex ?? 0) == index
+            }
             return false
         }()
         let workersByID = Dictionary(snapshot.workers.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -761,11 +782,17 @@ struct SceneBuilder {
         for side: Float in [-0.66, 0.66] {
             for y: Float in [0.27, 0.43] {
                 box(group, 0.055, 0.055, 1.32, side, y, 0, Palette.color("#b38c5d")).name = "meadowFenceRail"
-                box(group, 1.32, 0.055, 0.055, 0, y, side, Palette.color("#b38c5d")).name = "meadowFenceRail"
+                if side > 0 {
+                    for x: Float in [-0.555, 0.555] {
+                        box(group, 0.21, 0.055, 0.055, x, y, side, Palette.color("#b38c5d")).name = "meadowFenceRail"
+                    }
+                } else {
+                    box(group, 1.32, 0.055, 0.055, 0, y, side, Palette.color("#b38c5d")).name = "meadowFenceRail"
+                }
             }
             for along: Float in [-0.66, 0, 0.66] {
                 box(group, 0.075, 0.38, 0.075, side, 0.34, along, Palette.color("#98724c")).name = "meadowFencePost"
-                if along == 0 {
+                if along == 0 && side < 0 {
                     box(group, 0.075, 0.38, 0.075, along, 0.34, side, Palette.color("#98724c")).name = "meadowFencePost"
                 }
             }
@@ -805,30 +832,71 @@ struct SceneBuilder {
         let mane = Palette.color("#3f2a1d")
         let hoof = Palette.color("#2e2521")
         let muzzle = Palette.color("#d8c2a8")
-        // body
-        box(horse, 0.18, 0.16, 0.34, 0, 0.22, 0, coat).name = "horseBody"
-        box(horse, 0.16, 0.05, 0.20, 0, 0.31, -0.02, coat).name = "horseBack"
-        // neck + head
-        box(horse, 0.10, 0.20, 0.12, 0, 0.35, 0.14, coat).name = "horseNeck"
-        box(horse, 0.12, 0.10, 0.18, 0, 0.45, 0.22, coat).name = "horseHead"
-        box(horse, 0.10, 0.07, 0.08, 0, 0.42, 0.31, muzzle).name = "horseMuzzle"
-        // mane / tail
-        box(horse, 0.05, 0.18, 0.06, 0, 0.38, 0.08, mane).name = "horseMane"
-        box(horse, 0.04, 0.16, 0.05, 0, 0.18, -0.20, mane).name = "horseTail"
-        // ears
-        box(horse, 0.03, 0.06, 0.03, -0.035, 0.53, 0.18, coat).name = "horseEar"
-        box(horse, 0.03, 0.06, 0.03, 0.035, 0.53, 0.18, coat).name = "horseEar"
-        // eyes
-        for x: Float in [-0.055, 0.055] {
-            let eye = SCNNode(geometry: SCNSphere(radius: 0.012))
-            eye.geometry?.firstMaterial?.diffuse.contents = Palette.color("#2a211d")
-            eye.position = SCNVector3(x, 0.46, 0.30)
-            horse.addChildNode(eye)
+        @discardableResult
+        func oval(_ parent: SCNNode, _ name: String, _ size: SCNVector3,
+                  _ position: SCNVector3, _ color: NSColor) -> SCNNode {
+            let geometry = SCNSphere(radius: 1)
+            geometry.firstMaterial?.diffuse.contents = color
+            let node = SCNNode(geometry: geometry)
+            node.name = name
+            node.scale = size
+            node.position = position
+            parent.addChildNode(node)
+            return node
         }
-        // legs
-        for (x, z): (Float, Float) in [(-0.055, 0.10), (0.055, 0.10), (-0.055, -0.10), (0.055, -0.10)] {
-            box(horse, 0.04, 0.16, 0.04, x, 0.08, z, coat).name = "horseLeg"
-            box(horse, 0.045, 0.04, 0.05, x, 0.02, z + 0.005, hoof).name = "horseHoof"
+        @discardableResult
+        func capsule(_ parent: SCNNode, _ name: String, radius: CGFloat, height: CGFloat,
+                     position: SCNVector3, color: NSColor) -> SCNNode {
+            let geometry = SCNCapsule(capRadius: radius, height: height)
+            geometry.firstMaterial?.diffuse.contents = color
+            let node = SCNNode(geometry: geometry)
+            node.name = name
+            node.position = position
+            parent.addChildNode(node)
+            return node
+        }
+
+        oval(horse, "horseBody", SCNVector3(0.115, 0.105, 0.195),
+             SCNVector3(0, 0.27, 0), coat)
+        let neck = oval(horse, "horseNeck", SCNVector3(0.075, 0.155, 0.082),
+                        SCNVector3(0, 0.37, 0.135), coat)
+        neck.eulerAngles.x = 0.32
+        let crest = capsule(horse, "horseMane", radius: 0.031, height: 0.21,
+                            position: SCNVector3(0, 0.40, 0.075), color: mane)
+        crest.eulerAngles.x = 0.32
+        let tail = capsule(horse, "horseTail", radius: 0.024, height: 0.20,
+                           position: SCNVector3(0, 0.20, -0.20), color: mane)
+        tail.eulerAngles.x = -0.30
+
+        let head = SCNNode()
+        head.name = "horseHead"
+        head.position = SCNVector3(0, 0.48, 0.21)
+        horse.addChildNode(head)
+        let face = oval(head, "horseFace", SCNVector3(0.066, 0.075, 0.13),
+                        SCNVector3(0, -0.015, 0.055), coat)
+        face.eulerAngles.x = -0.24
+        oval(head, "horseMuzzle", SCNVector3(0.054, 0.047, 0.050),
+             SCNVector3(0, -0.052, 0.16), muzzle)
+        for side: CGFloat in [-1, 1] {
+            let ear = capsule(head, "horseEar", radius: 0.014, height: 0.075,
+                              position: SCNVector3(side * 0.041, 0.08, -0.015), color: coat)
+            ear.eulerAngles.z = -side * 0.18
+            oval(head, "horseEye", SCNVector3(0.009, 0.012, 0.009),
+                 SCNVector3(side * 0.062, 0.005, 0.075), Palette.color("#211a18"))
+            oval(head, "horseNostril", SCNVector3(0.006, 0.008, 0.008),
+                 SCNVector3(side * 0.046, -0.049, 0.175), hoof)
+        }
+        for (x, z): (CGFloat, CGFloat) in [(-0.07, 0.13), (0.07, 0.13), (-0.07, -0.13), (0.07, -0.13)] {
+            let leg = SCNNode()
+            leg.name = "horseLeg"
+            leg.position = SCNVector3(x, 0.25, z)
+            horse.addChildNode(leg)
+            capsule(leg, "horseUpperLeg", radius: 0.027, height: 0.14,
+                    position: SCNVector3(0, -0.06, 0), color: coat)
+            capsule(leg, "horseLowerLeg", radius: 0.019, height: 0.13,
+                    position: SCNVector3(0, -0.17, 0.005), color: coat)
+            oval(leg, "horseHoof", SCNVector3(0.027, 0.019, 0.034),
+                 SCNVector3(0, -0.23, 0.012), hoof)
         }
         return horse
     }

@@ -61,6 +61,8 @@ Purpose: make gameplay manageable by splitting rules into small, element-specifi
 - `market.md` — buying/selling visibility and rules. Decided (D-388)
 - `school-playground.md` — school hours, playground after school. Decided (D-394/D-481)
 - `events-log.md` — decided event catalog, localization, settings and notifications
+- `weekly-newspaper.md` — weekly Walk-mode newspaper and voluntary emergency
+  gifts (D-800–D-812); not implemented.
 - `castle-court.md` — decided castle map scene, interior rooms/navigation, bridge timing and jester (D-343–D-347, D-367–D-375); Q-C03–Q-C09 closed
 - `building-customization.md` — decided (D-365, D-376): wall/roof colour, map layout and five house skins in the door popup; Q-BC01–Q-BC08 closed
 - `seasons.md` — seasonal visuals, weather, umbrella gear and winter/spring activities; decided (D-345, D-390/D-402)

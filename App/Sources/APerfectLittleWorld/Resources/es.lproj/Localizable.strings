@@ -1,3 +1,17 @@
+"news.button" = "Periódico semanal";
+"news.title" = "El periódico semanal de %@";
+"news.close" = "Cerrar periódico";
+"news.intro" = "Nuestro periodista dejó enfriar su té por esta noticia:";
+"news.empty" = "La redacción no encontró una historia alegre adecuada esta semana.";
+"news.story.cat" = "El gato del pueblo lo llama un día de mucho trabajo. El ratón no está de acuerdo.";
+"news.story.chest" = "La redacción recomienda mirar también bajo las hojas sospechosas.";
+"news.story.market" = "El periódico desea buenas compras y bolsas resistentes para todos.";
+"news.story.building" = "La cinta métrica de la redacción está impresionada.";
+"news.story.skill" = "El periódico pone una marca enorme en el boletín imaginario.";
+"news.story.feast" = "La redacción comprueba si todavía le quedan bien los sombreros de fiesta.";
+"news.story.birth" = "El periódico se alegra de hacer sitio para un nuevo lector muy pequeño.";
+"news.adverts" = "Anuncios";
+"news.adsPending" = "Los anuncios y regalos aún no están disponibles.";
 "language.name" = "Español";
 "chat.example1.reply1" = "¡Claro, me encanta charlar un rato!";
 "chat.example1.reply2" = "Un momento tranquilo y un poco de imaginación.";

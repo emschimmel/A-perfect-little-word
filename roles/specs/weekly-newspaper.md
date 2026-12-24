@@ -1,6 +1,6 @@
 # Weekly newspaper
 
-Status: `Specified in part` (D-800–D-812); not implemented.
+Status: `Implementation in progress` (D-800–D-813).
 
 ## Purpose
 
@@ -19,6 +19,9 @@ need without replacing the market or guaranteeing survival (D-809–D-811).
 - Publication and expiry follow the simulation clock, including pause and
   speed controls. Switching games or saving and reloading must not create an
   extra issue or extend its availability.
+- A save made before newspaper tracking was introduced reconstructs an active
+  issue from events before its publication time; it does not recreate an
+  issue whose 24-hour window has ended.
 
 ## Walk-mode presentation
 
@@ -30,6 +33,9 @@ need without replacing the market or guaranteeing survival (D-809–D-811).
 - The popup contains a funny story based on that week's event history, with
   a funny illustration related to the story alongside it. Advertisements
   appear below the story and illustration (D-800).
+- The preliminary presentation uses a suitable recorded event, localised
+  event-specific commentary and a pictogram; a fallback makes no claim that
+  the week was uneventful. Visual and story acceptance remain open.
 - The newspaper must work locally without internet services, analytics or
   external content-generation APIs. Text and controls support the app's
   existing languages; names remain unchanged.
@@ -41,6 +47,7 @@ need without replacing the market or guaranteeing survival (D-809–D-811).
 - A household can decide to collect an advertised gift or deliver a gift to
   another household that needs it. A newspaper gift is free and does not
   require a market stall or a market transaction (D-800/D-803).
+- The queen may also make gifts through the newspaper (D-813).
 - Gifts are limited to acute need and intended to avoid extreme mortality.
   Households decide autonomously whether to respond; nobody is forced to give.
   They remain sceptical about giving because it earns no money (D-810/D-811).

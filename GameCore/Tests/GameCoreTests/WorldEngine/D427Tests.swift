@@ -127,12 +127,16 @@ import Testing
 
     @Test func moversTakeNothingAlong() {
         var w = World(seed: 9)
-        w.people[0].wantsOwnHome = true
+        w.people[2].isDead = true; w.people[3].isDead = true
+        w.people.append(.init(id: w.nextID, name: "Kid", sex: .female,
+                              kind: .child, homeID: w.houses[1].id, skills: []))
+        w.people[w.people.count - 1].queenTransferred = true
         w.houses[0].food = 7; w.houses[0].budget = 11
         w.houses[1].food = 5; w.houses[1].budget = 3
         let e = GameEngine(world: w)
         let budgets = e.world.houses.map(\.budget)
         e.resolveAdultMoves()
+        #expect(e.world.people[0].homeID == w.houses[1].id)
         #expect(e.world.houses[0].food == 7 && e.world.houses[0].budget == budgets[0])
         #expect(e.world.houses[1].food == 5 && e.world.houses[1].budget == budgets[1])
     }

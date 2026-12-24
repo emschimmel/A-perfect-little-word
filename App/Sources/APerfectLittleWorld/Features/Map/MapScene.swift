@@ -298,6 +298,17 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     private var gatheringTimer: Timer?
     private var lastPersistedGatheringSecond: Int?
     private var interactionTimer: Timer?
+    private struct MeadowHorseReturn {
+        let horse: SCNNode
+        let home: SCNVector3
+        var nextAttempt: TimeInterval
+        var lastUpdate: TimeInterval
+        var route: [SCNVector3] = []
+        var nextPoint = 0
+        var reportedFailure = false
+    }
+    private var meadowHorseReturns: [ID: MeadowHorseReturn] = [:]
+    private var meadowHorseReturnTimer: Timer?
     private var interactionSnapshot: WorldSnapshot?
     private var schoolBellRun: WalkSchoolBellRun?
     private var schoolBellTimer: Timer?
@@ -344,6 +355,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         let searchItems: [ScavengerSearchItemState]; let schoolID: ID?
         let busStation: GridPoint?; let busStops: [BusStopView]; let busPassenger: Bool
         let busResidentPassengers: [ID]
+        let busVisitorIndex: Int?; let secondBusPassengers: [ID]
         let hotelPosition: GridPoint?; let hotelEntranceRoad: GridPoint?
         let restaurantDinners: [RestaurantDinnerView]
         let feastDay: Int?; let feastStalls: [FeastStall]
@@ -648,9 +660,15 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                 isDelayed: false, baselineTime: nil, speed: snapshot.speed, isPaused: snapshot.isPaused))]
         }()
         let busMotion: [(String, RouteMotion)] = snapshot.busService.map { bus in
-            [("bus", RouteMotion(position: bus.position, route: bus.route,
+            var result = [("bus", RouteMotion(position: bus.position, route: bus.route,
                 progress: bus.routeProgress, stepMinutes: bus.routeStepMinutes,
                 isDelayed: false, baselineTime: nil, speed: snapshot.speed, isPaused: snapshot.isPaused))]
+            if let second = bus.secondBus {
+                result.append(("bus:1", RouteMotion(position: second.position, route: second.route,
+                    progress: second.routeProgress, stepMinutes: second.routeStepMinutes,
+                    isDelayed: false, baselineTime: nil, speed: snapshot.speed, isPaused: snapshot.isPaused)))
+            }
+            return result
         } ?? []
         let birds = snapshot.animals.filter { [.rooster, .hen, .chick].contains($0.kind) && $0.position != nil }
         let minute = Double(snapshot.day) * 1440 + snapshot.dayProgress * 1440
@@ -816,7 +834,15 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                 if case .bus(let action) = snapshot.visitorAction { return action.phase == .riding }
                 return false
             }(),
-            busResidentPassengers: snapshot.busService?.passengerIDs ?? [],
+            busResidentPassengers: (snapshot.busService?.passengerIDs ?? []) +
+                (snapshot.busService?.secondBus?.passengerIDs ?? []),
+            busVisitorIndex: {
+                if case .bus(let action) = snapshot.visitorAction, action.phase == .riding {
+                    return action.busIndex ?? 0
+                }
+                return nil
+            }(),
+            secondBusPassengers: snapshot.busService?.secondBus?.passengerIDs ?? [],
             hotelPosition: snapshot.hotel?.position, hotelEntranceRoad: snapshot.hotel?.entranceRoad,
             restaurantDinners: snapshot.restaurantDinners,
             feastDay: snapshot.feast?.day,
@@ -953,7 +979,13 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                 continue
             }
             let pose = sample.position
-            node.position = SCNVector3(Float(pose.x), name == "bus" ? 0.03 : 0, Float(pose.y))
+            var x = pose.x, z = pose.y
+            if name == "bus:1", motion.route.isEmpty,
+               let service = interactionSnapshot?.busService, motion.position == service.station {
+                x -= Double(service.station.y - service.stationRoad.y) * 0.5
+                z += Double(service.station.x - service.stationRoad.x) * 0.5
+            }
+            node.position = SCNVector3(Float(x), name == "bus" || name == "bus:1" ? 0.03 : 0, Float(z))
             if name.hasPrefix("workerID:") {
                 var gait = walkingGaits[name] ?? WalkingGait(position: pose)
                 let distance = hypot(pose.x - gait.position.x, pose.y - gait.position.y)
@@ -1015,7 +1047,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                 }
             }
             let directionNode = name.hasPrefix("animalID:") ? "animalDirection" :
-                (name == "carriage" ? "carriageDirection" : (name == "bus" ? "busDirection" : "villagerDirection"))
+                (name == "carriage" ? "carriageDirection" : (name == "bus" || name == "bus:1" ? "busDirection" : "villagerDirection"))
             if let direction = sample.direction,
                let model = node.childNode(withName: directionNode, recursively: false) {
                 model.eulerAngles.y = CGFloat(atan2(direction.x, direction.y))
@@ -1761,8 +1793,12 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         guard let horse else { return }
         switch action.action {
         case .pet, .brush:
-            let appearance = WalkInteractionAppearance(skin: Palette.color("#e8c39a"), clothes: Palette.color("#7a9bb5"))
-            meadowPetting.begin(horse: horse, camera: camera, arm: nil, appearance: appearance,
+            heldKeys.stop()
+            pausedWalkGait.stop()
+            if let walkAvatar { WalkAvatar.stopMovement(on: walkAvatar) }
+            let arm = walkAvatar?.isHidden == false
+                ? walkAvatar?.childNode(withName: "walkAvatarArm:right", recursively: true) : nil
+            meadowPetting.begin(horse: horse, camera: camera, arm: arm, appearance: walkAppearance,
                                 brushing: action.action == .brush) { }
         case .ride:
             guard walkState?.mountedHorse == nil,
@@ -1770,6 +1806,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             let home = meadowHorseHomes[action.id] ?? root.convertPosition(horse.worldPosition, from: nil)
             meadowHorseHomes[action.id] = home
             horse.removeAction(forKey: "meadowHorseReturn")
+            meadowHorseReturns.removeValue(forKey: action.id)
             let worldPosition = root.convertPosition(horse.worldPosition, from: nil)
             if horse.parent !== root {
                 horse.removeFromParentNode()
@@ -1803,50 +1840,106 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             }
             horse.position = worldPosition
             horse.position = SCNVector3(walkPosition.x, 0, walkPosition.z)
-            horse.eulerAngles = SCNVector3(0, walkYaw, 0)
+            horse.eulerAngles = SCNVector3(0, walkYaw + .pi, 0)
             horse.isHidden = false
             horse.name = "walkMeadowHorseWaiting:\(mounted.horseID)"
             let home = meadowHorseHomes[mounted.horseID] ?? mounted.homePosition
-            let wait = SCNAction.wait(duration: 15.0)
-            let startReturn = SCNAction.run { node in
-                node.name = "walkMeadowHorseReturning:\(mounted.horseID)"
-            }
-            let collision = walkCollision ?? WalkCollision(root: root, bridgeOpen: castleBridge == .open,
-                                                           visitorRadius: 0.24,
-                                                           ignoredMeadowHorseID: mounted.horseID)
-            let route = collision.route(from: horse.position, to: home) ??
-                (collision.allows(x: home.x, z: home.z, fromX: horse.position.x, fromZ: horse.position.z)
-                    ? [horse.position, home] : nil)
-            let returnAction: SCNAction
-            if let route {
-                var previous = horse.position
-                let moves = route.dropFirst().map { point -> SCNAction in
-                    let distance = hypot(point.x - previous.x, point.z - previous.z)
-                    previous = point
-                    let duration = max(0.05, Double(distance) * Balance.walkingMinutesPerHouseWidth *
-                        Balance.realSecondsPerDay / Double(Balance.minutesPerDay))
-                    let move = SCNAction.move(to: point, duration: duration)
-                    move.timingMode = .linear
-                    return move
-                }
-                let finish = SCNAction.run { node in
-                    node.position = home
-                    node.name = nodeName
-                }
-                returnAction = .sequence([startReturn] + moves + [finish])
-            } else {
-                returnAction = .sequence([
-                    startReturn,
-                    .run { node in node.name = "walkMeadowHorseWaiting:\(mounted.horseID)" }
-                ])
-            }
-            horse.runAction(.sequence([wait, returnAction]), forKey: "meadowHorseReturn")
+            let now = ProcessInfo.processInfo.systemUptime
+            meadowHorseReturns[mounted.horseID] = MeadowHorseReturn(
+                horse: horse, home: home, nextAttempt: now + 15, lastUpdate: now)
+            startMeadowHorseReturnTimer()
         }
         mountedHorseNode = nil
         mountedHorseRideActive = false
         mountedHorseRideID = nil
         walkState?.mountedHorse = nil
         walkCollision = makeWalkCollision(root: root, bridgeOpen: castleBridge == .open)
+    }
+
+    private func startMeadowHorseReturnTimer() {
+        guard meadowHorseReturnTimer == nil else { return }
+        let timer = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
+            self?.advanceMeadowHorseReturns()
+        }
+        meadowHorseReturnTimer = timer
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
+    private func advanceMeadowHorseReturns() {
+        guard let root = scene?.rootNode else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        for id in meadowHorseReturns.keys.sorted() {
+            guard var journey = meadowHorseReturns[id] else { continue }
+            let horse = journey.horse
+            guard horse.parent === root else {
+                meadowHorseReturns.removeValue(forKey: id)
+                continue
+            }
+            if journey.route.isEmpty {
+                guard now >= journey.nextAttempt else { continue }
+                let collision = WalkCollision(root: root, bridgeOpen: castleBridge == .open,
+                                              visitorRadius: 0.24, ignoredMeadowHorseID: id)
+                let route = collision.allows(x: journey.home.x, z: journey.home.z,
+                                             fromX: horse.position.x, fromZ: horse.position.z)
+                    ? [horse.position, journey.home]
+                    : collision.route(from: horse.position, to: journey.home)
+                guard let route else {
+                    if !journey.reportedFailure {
+                        NSLog("Walk horse %lld: no safe route home; retrying.", id)
+                        journey.reportedFailure = true
+                    }
+                    journey.nextAttempt = now + 5
+                    meadowHorseReturns[id] = journey
+                    continue
+                }
+                journey.route = route
+                journey.nextPoint = 1
+                journey.lastUpdate = now
+                horse.name = "walkMeadowHorseReturning:\(id)"
+            }
+            var remaining = CGFloat(min(0.1, max(0, now - journey.lastUpdate))) *
+                CGFloat(Double(Balance.minutesPerDay) /
+                        (Balance.walkingMinutesPerHouseWidth * Balance.realSecondsPerDay))
+            journey.lastUpdate = now
+            SCNTransaction.begin()
+            SCNTransaction.disableActions = true
+            while remaining > 0 && journey.nextPoint < journey.route.count {
+                let target = journey.route[journey.nextPoint]
+                let dx = target.x - horse.position.x
+                let dz = target.z - horse.position.z
+                let distance = hypot(dx, dz)
+                if distance < 0.0001 {
+                    journey.nextPoint += 1
+                    continue
+                }
+                horse.eulerAngles.y = atan2(dx, dz)
+                let step = min(remaining, distance)
+                horse.position.x += dx / distance * step
+                horse.position.z += dz / distance * step
+                remaining -= step
+                if step >= distance { journey.nextPoint += 1 }
+            }
+            if journey.nextPoint >= journey.route.count {
+                horse.position = journey.home
+                horse.name = "walkMeadowHorse:\(id)"
+                for leg in horse.childNodes where leg.name == "horseLeg" {
+                    leg.eulerAngles.x = 0
+                }
+                meadowHorseReturns.removeValue(forKey: id)
+                reportMeadowHorseAvailability()
+            } else {
+                for leg in horse.childNodes where leg.name == "horseLeg" {
+                    let phase = leg.position.x * leg.position.z < 0 ? Double.pi : 0
+                    leg.eulerAngles.x = CGFloat(sin(now * 5 + phase)) * 0.22
+                }
+                meadowHorseReturns[id] = journey
+            }
+            SCNTransaction.commit()
+        }
+        if meadowHorseReturns.isEmpty {
+            meadowHorseReturnTimer?.invalidate()
+            meadowHorseReturnTimer = nil
+        }
     }
 
     private func makeWalkCollision(root: SCNNode, bridgeOpen: Bool) -> WalkCollision {
@@ -1860,6 +1953,13 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     }
 
     func preserveTransientMeadowHorses(from oldRoot: SCNNode, to newRoot: SCNNode) {
+        for id in Array(meadowHorseReturns.keys) {
+            guard var journey = meadowHorseReturns[id], !journey.route.isEmpty else { continue }
+            journey.route = []
+            journey.nextAttempt = ProcessInfo.processInfo.systemUptime
+            journey.reportedFailure = false
+            meadowHorseReturns[id] = journey
+        }
         let prefixes = ["walkMeadowHorse:", "walkMeadowHorseWaiting:", "walkMeadowHorseReturning:"]
         for horse in oldRoot.childNodes {
             guard let name = horse.name,
@@ -2462,6 +2562,9 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
 
     func stopWalkPresentation() {
         resetMountedHorseRide()
+        meadowHorseReturnTimer?.invalidate()
+        meadowHorseReturnTimer = nil
+        meadowHorseReturns.removeAll()
         heldKeys.stop()
         pausedWalkGait.stop()
         cancelWalkJump()
@@ -2534,10 +2637,10 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             mountedHorseNode.isHidden = false
             if mountedHorseNode.parent !== root { root.addChildNode(mountedHorseNode) }
             let moving = heldKeys.isTranslationHeld || walkJumpStart != nil
-            let phase = ProcessInfo.processInfo.systemUptime * 14
+            let phase = ProcessInfo.processInfo.systemUptime * 7
             let bob = moving ? CGFloat(abs(sin(phase))) * 0.045 : 0
             mountedHorseNode.position = SCNVector3(walkPosition.x, bob, walkPosition.z)
-            mountedHorseNode.eulerAngles = SCNVector3(0, walkYaw, 0)
+            mountedHorseNode.eulerAngles = SCNVector3(0, walkYaw + .pi, 0)
             for (index, leg) in mountedHorseNode.childNodes.enumerated()
                 where leg.name == "horseLeg" {
                 leg.eulerAngles.x = moving
@@ -2558,7 +2661,12 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         SCNTransaction.begin()
         SCNTransaction.disableActions = true
         defer { SCNTransaction.commit() }
-        if let bus = scene?.rootNode.childNode(withName: "bus", recursively: false),
+        let busName: String = {
+            if case .bus(let action) = interactionSnapshot?.visitorAction,
+               action.phase == .riding, action.busIndex == 1 { return "bus:1" }
+            return "bus"
+        }()
+        if let bus = scene?.rootNode.childNode(withName: busName, recursively: false),
            let model = bus.childNode(withName: "busModel", recursively: true) {
             let riding: Bool
             if case .bus(let action) = interactionSnapshot?.visitorAction { riding = action.phase == .riding }

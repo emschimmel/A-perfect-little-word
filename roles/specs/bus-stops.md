@@ -4,9 +4,15 @@ Status: rules recorded in D-721/D-722 (bus), D-725–D-746, D-747 and D-774
 (feast transition). Implementation is integrated in parts; edge-case and
 running-app verification remain open; see the build plan.
 
+D-786 adds two buses targeting one visit per stop every 30 game minutes;
+initial implementation and saved-game migration are in place, with end-to-end
+and running-app verification pending. With only two buses,
+this interval cannot be guaranteed once a round exceeds one hour.
+
 ## Bus service and resident travel
 
-- Every house and school has its own stop; stops are not shared (D-725).
+- Every house, school, market and plant or animal farm has its own stop; stops
+  are not shared (D-725/D-783/D-787).
 - Exactly one bus station is always present. If an existing save has no
   suitable free station site beside a road, extend the road as needed (D-726).
 - The bus makes one round past every stop each in-game hour, at twice walking
@@ -22,9 +28,8 @@ running-app verification remain open; see the build plan.
   (D-739–D-741).
 - If a house and stop disappear during a round, finish that round's visit;
   remove the stop from later rounds (D-729).
-- Residents may use the bus for work or school only when the complete trip,
-  including walking and waiting, is faster than walking the whole way. For
-  one stop, they prefer walking (D-728).
+- Residents take the bus when the complete trip, including walking and waiting,
+  is faster than walking the whole way, including for one stop (D-783).
 - If a resident's bus trip cannot continue, first try a normal walking route
   to its original target. If that path is impossible, abandon the trip at the
   next safe stop, clear the trip and job, leave the resident safe there, and

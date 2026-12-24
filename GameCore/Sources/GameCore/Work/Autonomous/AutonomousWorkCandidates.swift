@@ -17,11 +17,7 @@ extension GameEngine {
         let needed = occupants.reduce(0) {
             $0 + ($1.kind == .adult ? Balance.adultFoodPerDay : Balance.childFoodPerDay)
         } * Balance.foodDemandDays
-        // TODO(design): do not risk the starter family before it has room
-        // for a child; apply food risk once expansion is possible.
-        let expanded = occupants.contains { $0.kind == .child } ||
-            world.occupiedHouseSlots(house.id) < Balance.houseCapacity(level: house.level)
-        let risk = expanded ? world.riskEffect(for: house) : 0
+        let risk = world.riskEffect(for: house)
         let buildFoodThreshold = Int(ceil(Double(needed) * max(0, 1 - risk * Balance.riskBuildFoodTolerancePerLevel)))
         let needsUpgradeWood = (upgradeShortfall(house)?.wood ?? 0) > 0 &&
             skill(person, .woodGathering) >= Balance.minimumWorkSkill &&
@@ -61,7 +57,7 @@ extension GameEngine {
         for kind in kinds {
             if kind == .market && !isSeller { continue }
             let foodGatheringWork = [.hunting, .plant, .farm].contains(kind)
-            let isBeginnerFoodWork = foodShortage && foodGatheringWork &&
+            let isBeginnerFoodWork = (foodShortage && foodGatheringWork || kind == .farm || kind == .plant) &&
                 person.kind == .adult && skill(person, kind.skill) < Balance.minimumWorkSkill
             let level = kind == .market
                 ? max(Balance.minimumWorkSkill, skill(person, kind.skill))
@@ -120,10 +116,21 @@ extension GameEngine {
                     ? .survival
                     : (intervenes && villageNeed ? .village : .household)
                 let ordinaryNeed: WorkRules.Need = survivalWork ? .survival : .household
+                let expectedFood: Int
+                switch kind {
+                case .farm:
+                    expectedFood = building.flatMap {
+                        WorkRules.output(.farm, effectiveSkill: level, buildingLevel: $0.level,
+                                         mainBuildingLevel: world.mainLevel)
+                    } ?? 0
+                case .hunting: expectedFood = WorkRules.ObjectKind.wildAnimal.fullDayYield
+                case .plant: expectedFood = WorkRules.ObjectKind.plant.fullDayYield
+                default: expectedFood = 0
+                }
                 candidates.append(.init(kind: kind, building: building,
                                         score: WorkRules.score(need, queenIntervenes: intervenes),
                                         ordinaryScore: WorkRules.score(ordinaryNeed, queenIntervenes: false),
-                                        level: level, blocked: blocked))
+                                        level: level, blocked: blocked, expectedFood: expectedFood))
             }
         }
         return (candidates, workDecision)

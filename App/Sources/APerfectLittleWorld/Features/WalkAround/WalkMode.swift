@@ -324,6 +324,7 @@ final class WalkHeldKeys {
 enum WalkMovement {
     static let commandDuration: TimeInterval = 0.06
     static let indoorSpeedMultiplier: CGFloat = 1.25
+    static let outdoorSpeedMultiplier: CGFloat = 0.5
     private static let collisionSampleDistance: CGFloat = 0.08
 
     static func positions(fromX: CGFloat, fromZ: CGFloat, yaw: CGFloat,
@@ -335,7 +336,7 @@ enum WalkMovement {
 
         let realSecondsPerGameMinute = Balance.realSecondsPerDay / Double(Balance.minutesPerDay)
         let distance = CGFloat(elapsedSeconds / realSecondsPerGameMinute / Balance.walkingMinutesPerHouseWidth)
-            * (indoors ? indoorSpeedMultiplier : 1) * speedMultiplier
+            * (indoors ? indoorSpeedMultiplier : outdoorSpeedMultiplier) * speedMultiplier
         guard distance.isFinite, distance > 0 else { return [] }
         let signedDistance = direction == .forward ? distance : -distance
         let sampleCount = max(1, Int(ceil(distance / collisionSampleDistance)))
@@ -471,12 +472,25 @@ struct WalkCollision {
         }
 
         func visit(_ node: SCNNode, castleModel: Bool = false) {
+            if node.name == "meadowGround" { return }
+            if node.name == "meadowGrass" {
+                if let rect = horizontalBounds(node),
+                   [rect.minX, rect.maxX, rect.minZ, rect.maxZ].allSatisfy(\.isFinite) {
+                    collectedPlacementOnly.append(rect)
+                } else {
+                    badGeometry = true
+                }
+                return
+            }
             if let ignoredMeadowHorseID,
                ["walkMeadowHorse:\(ignoredMeadowHorseID)",
                 "walkMeadowHorseWaiting:\(ignoredMeadowHorseID)",
                 "walkMeadowHorseReturning:\(ignoredMeadowHorseID)"].contains(node.name ?? "") {
                 return
             }
+            if node.name?.hasPrefix("walkMeadowHorse:") == true ||
+                node.name?.hasPrefix("walkMeadowHorseWaiting:") == true ||
+                node.name?.hasPrefix("walkMeadowHorseReturning:") == true { return }
             // Text, movable figures and effects are not static barriers.
             if node.geometry is SCNText { return }
             if node.hasActions || !node.animationKeys.isEmpty {
@@ -629,7 +643,7 @@ struct WalkCollision {
                 guard let cells = movementMap.route(from: startCell, to: endCell,
                                                     maximumVisitedCells: Self.maximumProjectionCells) else { continue }
                 var points = [start]
-                points.append(contentsOf: cells.dropFirst().map {
+                points.append(contentsOf: cells.map {
                     SCNVector3(CGFloat($0.x), 0, CGFloat($0.y))
                 })
                 points.append(destination)
@@ -904,6 +918,7 @@ enum WalkAvatar {
     static let eyeHeight: CGFloat = 0.32
     static let jumpHeight: CGFloat = height * 0.25
     static let nodeName = "walkVisitorAvatar"
+    static let gaitHalfCycle = 0.24 * VisualMovement.slowdown
 
     struct Look {
         var hair: NSColor
@@ -994,8 +1009,8 @@ enum WalkAvatar {
                 (leftLeg, 0.42), (rightLeg, -0.42),
                 (leftArm, -0.30), (rightArm, 0.30)
             ] {
-                let forward = SCNAction.rotateTo(x: swing, y: 0, z: 0, duration: 0.12 * VisualMovement.slowdown)
-                let backward = SCNAction.rotateTo(x: -swing, y: 0, z: 0, duration: 0.12 * VisualMovement.slowdown)
+                let forward = SCNAction.rotateTo(x: swing, y: 0, z: 0, duration: gaitHalfCycle)
+                let backward = SCNAction.rotateTo(x: -swing, y: 0, z: 0, duration: gaitHalfCycle)
                 limb.runAction(.repeatForever(.sequence([forward, backward])), forKey: "walkAvatarGait")
             }
         }
@@ -1078,7 +1093,7 @@ final class WalkPausedGait {
                 avatar.childNode(withName: name, recursively: true)?.removeAction(forKey: "walkAvatarGait")
             }
         }
-        let swing = CGFloat(sin(ProcessInfo.processInfo.systemUptime * .pi / (0.12 * VisualMovement.slowdown))) * 0.42
+        let swing = CGFloat(sin(ProcessInfo.processInfo.systemUptime * .pi / WalkAvatar.gaitHalfCycle)) * 0.42
         pose(avatar, swing: swing)
         timer?.invalidate()
         let timer = Timer(timeInterval: 0.2, repeats: false) { [weak self] _ in

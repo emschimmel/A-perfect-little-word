@@ -1,3 +1,17 @@
+"news.button" = "Wochenzeitung";
+"news.title" = "Die Wochenzeitung von %@";
+"news.close" = "Zeitung schließen";
+"news.intro" = "Für diese Nachricht ließ unsere Reporterin ihren Tee kalt werden:";
+"news.empty" = "Die Redaktion fand diese Woche keine passende heitere Geschichte.";
+"news.story.cat" = "Die Dorfkatze nennt es einen arbeitsreichen Tag. Die Maus sieht das anders.";
+"news.story.chest" = "Die Redaktion empfiehlt, künftig auch unter verdächtigen Blättern nachzusehen.";
+"news.story.market" = "Die Zeitung wünscht fröhliches Einkaufen und stabile Taschen.";
+"news.story.building" = "Der Zollstock der Redaktion ist beeindruckt.";
+"news.story.skill" = "Die Dorfzeitung setzt ein besonders großes Häkchen ins imaginäre Zeugnis.";
+"news.story.feast" = "Die Redaktion prüft schon, ob ihre Partyhüte noch passen.";
+"news.story.birth" = "Die Zeitung macht gern Platz für einen sehr kleinen neuen Leser.";
+"news.adverts" = "Anzeigen";
+"news.adsPending" = "Anzeigen und Geschenke sind noch nicht verfügbar.";
 "language.name" = "Deutsch";
 "chat.example1.reply1" = "Natürlich, ich unterhalte mich gern mit dir!";
 "chat.example1.reply2" = "Ein ruhiger Moment und ein bisschen Tagträumen.";

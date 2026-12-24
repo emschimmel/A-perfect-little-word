@@ -1,4 +1,107 @@
 extension GameEngine {
+    func migrateSkillProgress() {
+        guard world.skillProgressVersion == nil else {
+            if world.skillProgressVersion != 1 {
+                world.simulationError = "Unsupported skill progress version."
+            }
+            return
+        }
+        var migrated = world
+        for i in migrated.people.indices {
+            guard var experiences = migrated.people[i].skillExperience else { continue }
+            let skills = migrated.people[i].skills
+            guard Set(experiences.map(\.skill)).count == experiences.count else {
+                world.simulationError = "Duplicate saved resident skill experience."
+                return
+            }
+            for j in experiences.indices {
+                guard let level = skills.first(where: { $0.skill == experiences[j].skill })?.level,
+                      (0...Balance.maximumWorkSkill).contains(level),
+                      experiences[j].xp.isFinite, experiences[j].xp >= 0,
+                      (level == Balance.maximumWorkSkill
+                          ? experiences[j].xp == 0
+                          : experiences[j].xp < Double(10 * max(1, level))) else {
+                    world.simulationError = "Invalid saved resident skill experience."
+                    return
+                }
+                if level < Balance.maximumWorkSkill {
+                    experiences[j].xp *= Double(Balance.residentXPThreshold(level: level)) /
+                        Double(10 * max(1, level))
+                }
+            }
+            migrated.people[i].skillExperience = experiences
+        }
+        if var visitor = migrated.visitorSkillProgress, var experiences = visitor.experience {
+            guard Set(experiences.map(\.skill)).count == experiences.count else {
+                world.simulationError = "Duplicate saved visitor skill experience."
+                return
+            }
+            for i in experiences.indices {
+                guard let level = visitor.levels.first(where: { $0.skill == experiences[i].skill })?.level,
+                      (Balance.minimumWorkSkill...Balance.maximumWorkSkill).contains(level),
+                      experiences[i].amount.isFinite, experiences[i].amount >= 0,
+                      (level == Balance.maximumWorkSkill
+                          ? experiences[i].amount == 0
+                          : experiences[i].amount < Double(10 * level)) else {
+                    world.simulationError = "Invalid saved visitor skill experience."
+                    return
+                }
+                if level < Balance.maximumWorkSkill {
+                    experiences[i].amount *= Double(Balance.visitorXPThreshold(level: level)) / Double(10 * level)
+                }
+            }
+            visitor.experience = experiences
+            migrated.visitorSkillProgress = visitor
+        }
+        migrated.skillProgressVersion = 1
+        world = migrated
+    }
+
+    func advanceOrdinaryWorkExperience() {
+        guard world.minute > Balance.workStartMinute, world.minute <= Balance.dinnerMinute,
+              !WorldCalendar.ordinaryBusinessesClosedForFeast(day: world.day) else { return }
+        for i in world.people.indices.sorted(by: { world.people[$0].id < world.people[$1].id }) {
+            let person = world.people[i]
+            guard !person.isDead, let job = person.job, !job.finished,
+                  job.divineGathering == nil, job.divineCraft == nil, job.divineMarket == nil,
+                  person.residentBusTrip == nil, !delayedBySlip(person) else { continue }
+            var minutes = 0.0
+            if job.kind.objectKind != nil, let journey = person.journey,
+               journey.purpose == .target || journey.purpose == .exploration,
+               journey.next > 0, journey.next <= journey.points.count {
+                for step in journey.next..<journey.points.count {
+                    minutes += step == journey.next && journey.remainingOnEdge > 0
+                        ? journey.remainingOnEdge : world.journeyStepMinutes(journey, at: step - 1)
+                }
+                minutes = min(1, minutes)
+            } else if [.craftWood, .craftIron, .craftStone].contains(job.kind),
+                      world.minute <= job.returnMinute,
+                      person.journey == nil,
+                      world.buildings.contains(where: {
+                          $0.id == job.buildingID && $0.position == person.position
+                      }) {
+                minutes = 1
+            } else if job.kind == .market, person.journey == nil,
+                      world.allMarketOffers.contains(where: {
+                          $0.sellerID == person.id && $0.remaining > 0 && $0.stall != nil
+                      }),
+                      world.buildings.contains(where: {
+                          $0.id == job.buildingID && $0.position == person.position
+                      }) {
+                minutes = 1
+            }
+            guard minutes.isFinite, minutes >= 0 else {
+                world.simulationError = "Invalid ordinary work duration."
+                return
+            }
+            guard minutes > 0 else { continue }
+            awardResidentXP(i, skill: job.kind.skill,
+                amount: Balance.residentWorkdayXP * minutes / Double(Balance.residentWorkdayMinutes),
+                workplaceID: [.craftWood, .craftIron, .craftStone].contains(job.kind) ? job.buildingID : nil)
+            if world.failure != nil { return }
+        }
+    }
+
     /// Credit actual ordinary construction time, including a fractional
     /// workplace arrival. Divine construction has its own minute loop.
     func advanceOrdinaryBuilderExperience() {
@@ -10,7 +113,7 @@ extension GameEngine {
                   job.divineConstruction == nil, !job.finished,
                   world.minute <= job.returnMinute,
                   let id = job.buildingID else { continue }
-            let project = world.constructionProject.flatMap { $0.building.id == id ? $0 : nil }
+            let project = world.constructionProject(id: id)
             let market = world.firstMarketProject.flatMap { $0.building.id == id ? $0 : nil }
             guard let building = project?.building ?? market?.building,
                   project?.needsRestartPayment != true, market?.needsRestartPayment != true else { continue }
@@ -38,7 +141,7 @@ extension GameEngine {
             }
             let minutes = 1 - arrival
             awardResidentXP(i, skill: .buildingEfficiency,
-                amount: Balance.residentFullDayXP * minutes / Double(Balance.residentWorkdayMinutes),
+                amount: Balance.residentWorkdayXP * minutes / Double(Balance.residentWorkdayMinutes),
                 workplaceID: id)
             if world.failure != nil { return }
         }

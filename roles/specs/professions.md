@@ -21,10 +21,10 @@ Status: `Decided`; assignment and economy dependencies decided (D-387, D-391, D-
   activity, such as gathering or study (D-260). A teacher without students
   also chooses another activity and receives no teaching wage or work roll
   that day (D-277).
-- A student learns one skill per day. D-257 excludes work after school, but
-  the [restaurant rules](restaurants.md) allow eligible adults
-  to work there after school. Errands remain possible. A builder works on one building per day
-  (D-263). Skill growth is specified in [skills.md](skills.md).
+- A student learns one skill per day. Eligible adults may work in a restaurant
+  or gather needed resources after school (D-724/D-792). Errands remain
+  possible. A builder works on one building per day (D-263). Skill growth is
+  specified in [skills.md](skills.md).
 - If a workplace cannot be reached in time, a worker seeks a closer workplace
   in the same field, other work or a move (D-294), subject to existing
   eligibility and availability rules.

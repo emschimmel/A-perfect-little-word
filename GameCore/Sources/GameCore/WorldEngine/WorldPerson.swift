@@ -1,6 +1,12 @@
 import Foundation
 
 extension World {
+    struct PlannedBusDeparture: Codable, Sendable {
+        var day: Int
+        var minute: Int
+        var workplaceID: ID
+    }
+
     struct Person: Codable, Sendable {
         var id: ID
         var name: String
@@ -15,6 +21,7 @@ extension World {
         var journey: Journey? = nil
         var position: GridPoint? = nil
         var residentBusTrip: ResidentBusTrip? = nil
+        var plannedBusDeparture: PlannedBusDeparture? = nil
         // D-531: suppress the automatic shopping errand on arrival after an
         // explicitly requested home journey. Optional for older saved worlds.
         var visitorReturningHome: Bool? = nil
@@ -63,6 +70,7 @@ extension World {
         var collectedToday = 0
         var collectedKind: WorkRules.ObjectKind? = nil
         var workedToday = false
+        var restaurantWorkedDay: Int? = nil
         var earnedToday: Int? = 0
         var earnedYesterday: Int? = nil
         var productionToday: [ResourceAmount]? = []

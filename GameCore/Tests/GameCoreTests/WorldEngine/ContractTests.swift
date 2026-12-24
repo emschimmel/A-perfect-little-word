@@ -4,7 +4,9 @@ import Testing
 
 @Suite struct ContractTests {
     @Test func mockSnapshotHasCurrentSchemaVersion() {
-        #expect(MockWorldSnapshot.make().schemaVersion == 65)
+        let snapshot = MockWorldSnapshot.make()
+        #expect(snapshot.schemaVersion == 70)
+        #expect(snapshot.busService?.secondBus != nil)
     }
 
     @Test func plantGatheringIsDistinctFromWorkingAtAFarm() throws {
@@ -24,6 +26,10 @@ import Testing
         var object = try #require(
             JSONSerialization.jsonObject(with: JSONEncoder().encode(MockWorldSnapshot.make())) as? [String: Any])
         object["schemaVersion"] = 63
+        if var bus = object["busService"] as? [String: Any] {
+            bus.removeValue(forKey: "secondBus")
+            object["busService"] = bus
+        }
         var workers = try #require(object["workers"] as? [[String: Any]])
         workers[2]["activity"] = WorkerActivity.farming.rawValue
         workers[2]["activityText"] = WorkerActivity.farming.rawValue
@@ -32,6 +38,7 @@ import Testing
         let decoded = try JSONDecoder().decode(
             WorldSnapshot.self, from: JSONSerialization.data(withJSONObject: object))
         #expect(decoded.workers[2].activity == .farming)
+        #expect(decoded.busService?.secondBus == nil)
     }
 
     @Test func householdMissingKindsReflectKnownStock() throws {
@@ -224,7 +231,7 @@ import Testing
         var restored = try JSONDecoder().decode(World.self, from: saved)
         #expect(restored.people[index].pregnancyDueDay == world.people[index].pregnancyDueDay)
         let snapshot = restored.snapshot()
-        #expect(snapshot.schemaVersion == 65)
+        #expect(snapshot.schemaVersion == 70)
         let pregnantHouse = try #require(snapshot.houses.first { $0.id == restored.people[index].homeID })
         #expect(pregnantHouse.birthConsideration?.reservedSlots == 1)
         #expect(pregnantHouse.birthConsideration?.eligibleWomen == 0)

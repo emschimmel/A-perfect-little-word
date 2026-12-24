@@ -66,10 +66,11 @@ public enum Balance {
     static let scavengerReferenceCastleLevel = 1 // D-628, user clarification.
     static let visitorGatheringXPPerItem = 1 // D-631, per collected inventory unit
     static let visitorXPPerLevel = 10 // D-631, multiplied by current level
-    static let residentXPPerLevel = 10 // D-632; level 0 also costs 10 XP.
-    static let residentItemXP = 1 // D-632 per actual gathered or produced unit.
-    static let residentFullDayXP = 10.0 // D-632 building, teaching and lesson base.
-    static let homeDinnerCookingXP = 1.0 // D-736 per prepared household dinner.
+    static let skillXPBase = 90 // D-778: one baseline school day.
+    static let skillXPIncrement = 10 // D-778: linear increase per level.
+    static let residentFullDayXP = 90.0 // D-778: before school bonuses.
+    static let residentWorkdayXP = 45.0 // D-778: actual work, before school bonuses.
+    static let homeDinnerCookingXP = 9.0 // D-736, expressed in D-778 XP units.
     static let restaurantMinimumCookingLevel = 10 // D-724: build/work threshold.
     static let restaurantMealPricePerPerson = 50 // D-724.
     static let restaurantFoodPerHousehold = 200 // D-724.
@@ -130,6 +131,8 @@ public enum Balance {
     static let chestCoins = 1000
     static let workSkillChance = 0.01
     static let foodDemandDays = 1 // D-427 Q19
+    static let adultLearningMaximumFoodDays = 2 // D-789
+    static let newAdultMovingFood = 100 // D-781
     static let gatheringMinutesPerObject = 0 // D-427 Q19
 
     static let houseVacancyMinutes = 10 * minutesPerDay // D-718 (was 2 days; D-281/D-282)
@@ -278,6 +281,8 @@ public enum Balance {
     public static let breakfastMinute = 6 * 60
     static let earliestHouseholdBreakfastMinute = 5 * 60 + 30 // D-719
     static let householdBreakfastDuration = 30 // D-166
+    static let newspaperIntervalDays = 7 // D-802
+    static let newspaperPublicationMinute = 5 * 60 + 30 // D-805
     public static let dinnerMinute = 18 * 60
     public static let dinnerEndMinute = dinnerMinute + 30 // D-166
     // User decision 2026-12-11; no D-number recorded: frost excludes garden dining.
@@ -299,7 +304,7 @@ public enum Balance {
     static let riskGeneralWeights = [3300, 2833, 2367, 1900, 1433, 967, 500]
     static let riskHouseholdWeights = [5000, 4417, 3833, 3250, 2667, 2083, 1500]
     // D-462: agreed v1 risk effects; no change when effective risk is zero.
-    static let riskBirthChancePerLevel = 0.20
+    static let riskBirthChanceRange = 0.80 // D-782: 20% through 100%.
     static let riskFoodTolerancePerLevel = 0.20
     static let riskBuildFoodTolerancePerLevel = 0.17
     static let riskJobFoodTolerancePerLevel = 0.15

@@ -1,7 +1,8 @@
 import Foundation
 
 extension GameEngine {
-    func startJourneys(onlyResidentIDs: Set<ID>? = nil, prepareMarkets: Bool = true) {
+    func startJourneys(onlyResidentIDs: Set<ID>? = nil, prepareMarkets: Bool = true,
+                       planBusDeparture: Bool = true) {
         if prepareMarkets {
             let pending = (world.marketDays ?? []).map { day -> World.MarketDay in
                 var old = day
@@ -74,15 +75,37 @@ extension GameEngine {
             // D-724: restaurant opens 16:00; workers leave later.
             if world.people[i].job?.kind == .restaurant { continue }
             if let id = world.people[i].job?.buildingID,
-               let building = world.buildings.first(where: { $0.id == id }) ?? (world.firstMarketProject?.building.id == id ? world.firstMarketProject?.building : nil) ?? (world.constructionProject?.building.id == id ? world.constructionProject?.building : nil) {
+               let building = world.buildings.first(where: { $0.id == id }) ?? (world.firstMarketProject?.building.id == id ? world.firstMarketProject?.building : nil) ?? world.constructionProject(id: id)?.building {
+                if planBusDeparture,
+                   let minute = plannedBusCommuteDeparture(from: home.position, to: building.position) {
+                    world.people[i].plannedBusDeparture = .init(day: world.day, minute: minute, workplaceID: id)
+                    continue
+                }
                 send(i, to: building.position, purpose: .workplace)
             }
         }
     }
 
+    func departForPlannedBusCommutes() {
+        for i in world.people.indices {
+            guard let planned = world.people[i].plannedBusDeparture,
+                  planned.day < world.day || (planned.day == world.day && planned.minute <= world.minute) else { continue }
+            world.people[i].plannedBusDeparture = nil
+            guard planned.day == world.day, !world.people[i].isDead,
+                  world.people[i].job?.buildingID == planned.workplaceID,
+                  world.people[i].job?.finished == false,
+                  world.people[i].journey == nil, world.people[i].residentBusTrip == nil,
+                  !hasOngoingSpecialWork(world.people[i]),
+                  let home = world.houses.first(where: { $0.id == world.people[i].homeID }),
+                  world.people[i].position == home.position else { continue }
+            startJourneys(onlyResidentIDs: [world.people[i].id], prepareMarkets: false,
+                          planBusDeparture: false)
+        }
+    }
+
     func send(_ i: Int, to destination: GridPoint, purpose: World.Journey.Purpose, target: ID? = nil) {
         guard let start = world.people[i].position else { return }
-        if (purpose == .workplace || purpose == .home), world.people[i].residentBusTrip == nil,
+        if world.people[i].residentBusTrip == nil,
            let plan = residentBusPlan(from: start, to: destination) {
             let absoluteDeadline = Double(world.minute) + plan.boardingDeadline
             let daysUntilBoarding = Int(absoluteDeadline / Double(Balance.minutesPerDay))
@@ -92,8 +115,10 @@ extension GameEngine {
                 destination: destination,
                 phase: .approaching,
                 purpose: purpose,
+                targetID: target,
                 boardingDay: world.day + daysUntilBoarding,
-                boardingMinute: absoluteDeadline - Double(daysUntilBoarding * Balance.minutesPerDay))
+                boardingMinute: absoluteDeadline - Double(daysUntilBoarding * Balance.minutesPerDay),
+                busIndex: plan.busIndex)
             world.people[i].journey = World.Journey(purpose: purpose, points: plan.approach.points, targetID: target)
             return
         }
@@ -249,6 +274,11 @@ extension GameEngine {
                         world.simulationError = staged.world.failure
                         return
                     }
+                    staged.beginAfterSchoolGathering(event.index)
+                    guard staged.world.failure == nil else {
+                        world.simulationError = staged.world.failure
+                        return
+                    }
                     if staged.world.gameOver { break }
                 }
             }
@@ -366,6 +396,22 @@ extension GameEngine {
             send(i, to: home.position, purpose: .home)
             return
         }
+        if world.minute < Balance.restaurantCloseMinute,
+           person.job?.kind == .restaurant, person.job?.finished == false,
+           let plan = world.allRestaurantBreakfastPlans.first(where: {
+               $0.day == world.day && $0.restaurantID == person.job?.buildingID
+           }),
+           plan.contributions.contains(where: {
+               $0.carrierID == person.id && $0.houseID == person.homeID
+           }),
+           ((world.restaurantStocks ?? []).first(where: { $0.restaurantID == plan.restaurantID }).map { stock in
+               stock.contributions.contains {
+                   $0.carrierID == person.id && $0.houseID == person.homeID && $0.phase == .reservedAtHome
+               }
+           } ?? true) {
+            world.people[i].position = nil
+            return
+        }
         world.people[i].position = nil
         world.people[i].job?.finished = true
         world.people[i].job?.divineFarm = nil
@@ -383,7 +429,10 @@ extension GameEngine {
         // A deferred dinner can fail the simulation, kill the resident or end
         // the game; no errand may start after that.
         guard world.failure == nil, !world.gameOver, !world.people[i].isDead else { return }
-        if allowErrand && !visitorReturn { beginFoodErrand(i) }
+        if allowErrand && !visitorReturn {
+            beginFoodErrand(i)
+            beginAfterSchoolGathering(i)
+        }
     }
 
     /// Remove an already validated object, including shared D-393 knowledge and
@@ -421,8 +470,6 @@ extension GameEngine {
             world.people[i].carriedAmount += yield
         }
         recordDailyProduction(for: i, resource: kind.resource, amount: yield)
-        awardResidentXP(i, skill: kind.skill, amount: Double(yield * Balance.residentItemXP))
-        if world.failure != nil { return }
         if world.rng.nextUnit() < Balance.chestChance {
             var recipient = EventFact(key: "recipient", text: world.main.name, number: nil, entityID: world.main.id)
             if let h = world.houses.firstIndex(where: { $0.id == world.people[i].homeID }) {

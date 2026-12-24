@@ -7,6 +7,7 @@ final class WalkStablePetting {
     private var timer: Timer?
     private var hand: SCNNode?
     private var feed: SCNNode?
+    private var brush: SCNNode?
     private var arm: SCNNode?
     private var armRotation = SCNVector3Zero
     private var horseParts: [(node: SCNNode, position: SCNVector3, rotation: SCNVector3)] = []
@@ -27,7 +28,14 @@ final class WalkStablePetting {
         let currentGeneration = generation
         self.arm = arm
         if let arm {
+            arm.removeAllActions()
             armRotation = arm.eulerAngles
+            if brushing {
+                let brush = makeBrush()
+                brush.position = SCNVector3(0, -0.115, -0.03)
+                arm.addChildNode(brush)
+                self.brush = brush
+            }
             if farmType == .chickens {
                 let grains = SCNNode()
                 for x: Float in [-0.007, 0, 0.007] {
@@ -59,11 +67,20 @@ final class WalkStablePetting {
                 }
             }
             hand.position = SCNVector3(0.28, -0.35, -0.5)
+            if brushing {
+                let brush = makeBrush()
+                brush.scale = SCNVector3(2.5, 2.5, 2.5)
+                brush.position = SCNVector3(0, -0.04, -0.17)
+                hand.addChildNode(brush)
+                self.brush = brush
+            }
             camera.addChildNode(hand)
             self.hand = hand
         }
         horse.enumerateChildNodes { node, _ in
-            if node.name == "horseHead" || node.name == "horseEar" || node.name == "farmAnimalHead" {
+            if node.name == "horseHead" ||
+                (node.name == "horseEar" && node.parent?.name != "horseHead") ||
+                node.name == "farmAnimalHead" {
                 horseParts.append((node, node.position, node.eulerAngles))
             }
         }
@@ -105,6 +122,19 @@ final class WalkStablePetting {
         RunLoop.main.add(timer, forMode: .common)
     }
 
+    private func makeBrush() -> SCNNode {
+        let brush = SCNNode()
+        brush.name = "visitorHorseBrush"
+        let back = SCNNode(geometry: SCNBox(width: 0.055, height: 0.018, length: 0.075, chamferRadius: 0.008))
+        back.geometry?.firstMaterial?.diffuse.contents = Palette.color("#9b6338")
+        brush.addChildNode(back)
+        let bristles = SCNNode(geometry: SCNBox(width: 0.046, height: 0.018, length: 0.063, chamferRadius: 0.003))
+        bristles.geometry?.firstMaterial?.diffuse.contents = Palette.color("#d3bd8b")
+        bristles.position.y = -0.017
+        brush.addChildNode(bristles)
+        return brush
+    }
+
     func stop() {
         timer?.invalidate()
         timer = nil
@@ -117,9 +147,11 @@ final class WalkStablePetting {
         }
         hand?.removeFromParentNode()
         feed?.removeFromParentNode()
+        brush?.removeFromParentNode()
         SCNTransaction.commit()
         hand = nil
         feed = nil
+        brush = nil
         arm = nil
         horseParts.removeAll()
         isActive = false

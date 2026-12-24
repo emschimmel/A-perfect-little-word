@@ -186,6 +186,8 @@ extension GameEngine {
         }
         let totalEarned = earnedNumerator / Balance.residentWorkdayMinutes
         let delta = max(0, totalEarned - order.creditedOutput)
+        awardResidentXP(i, skill: kind.skill,
+            amount: Balance.residentWorkdayXP / Double(Balance.residentWorkdayMinutes))
         guard delta > 0 else {
             world.people[i].workedToday = true
             return
@@ -212,7 +214,6 @@ extension GameEngine {
         order.creditedOutput = totalEarned
         world.people[i].workedToday = true
         recordDailyProduction(for: i, resource: kind.resource, amount: delta)
-        awardResidentXP(i, skill: kind.skill, amount: Double(delta * Balance.residentItemXP))
     }
 
     private func collectDivineGatheringTarget(_ i: Int, id: ID, job: World.Job) -> Bool {

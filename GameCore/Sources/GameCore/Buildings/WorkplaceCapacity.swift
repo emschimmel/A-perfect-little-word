@@ -89,6 +89,16 @@ struct WorkplaceCapacityOption {
 }
 
 extension GameEngine {
+    func householdCanAffordRestaurantMeal(_ house: World.House) -> Bool {
+        let members = world.people.filter {
+            !$0.isDead && $0.homeID == house.id && ($0.kind == .adult || $0.kind == .child)
+        }
+        guard !members.isEmpty else { return false }
+        let (price, overflow) = members.count.multipliedReportingOverflow(
+            by: Balance.restaurantMealPricePerPerson)
+        return !overflow && house.budget >= price
+    }
+
     func workplaceBuildings(_ group: WorkplaceGroup) -> [World.Building] {
         world.buildings.filter { group.buildingTypes.contains($0.type) }.sorted { $0.id < $1.id }
     }
@@ -97,7 +107,9 @@ extension GameEngine {
     func workplaceOccupancy(_ building: World.Building, group: WorkplaceGroup) -> Int {
         world.people.filter { person in
             guard !person.isDead, person.workedToday, let job = person.job else { return false }
-            return job.buildingID == building.id && group.workKinds.contains(job.kind)
+            guard job.buildingID == building.id && group.workKinds.contains(job.kind) else { return false }
+            if group == .restaurant { return person.restaurantWorkedDay == world.day }
+            return person.afterSchoolGatheringWorked(day: world.day) ?? true
         }.count
     }
 
@@ -144,7 +156,11 @@ extension GameEngine {
         case .masonry:
             return farmItemDemand(.grindingStone) || world.houses.contains { (upgradeShortfall($0)?.bricks ?? 0) > 0 }
         case .restaurant:
-            return false
+            let tables = workplaceBuildings(.restaurant).reduce(0) {
+                $0 + Balance.restaurantTables(level: $1.level)
+            }
+            let interested = world.houses.filter { householdCanAffordRestaurantMeal($0) }.count
+            return interested > tables
         }
     }
 
@@ -228,7 +244,8 @@ extension GameEngine {
             build = WorkplaceCapacityOption(building: nil, type: newType, days: wait + workDays(level: Balance.starterLevel, rate: rate))
         }
         var upgrade: WorkplaceCapacityOption?
-        for building in existing where building.level < Balance.maximumProductionBuildingLevel && reachable(building.position) {
+        for building in existing where building.level < Balance.maximumProductionBuildingLevel &&
+            world.constructionProject(id: building.id) == nil && reachable(building.position) {
             let isFarm = [.farmPlants, .farmAnimals].contains(building.type)
             var target = building.level + 1, wood = 0, iron = 0, masonry = 0, fences = 0, stones = 0, days = 0.0
             var gains = false
@@ -254,6 +271,9 @@ extension GameEngine {
 
     /// Starts the faster capacity project for `group`, if it can be paid now.
     func prepareCapacityProject(_ group: WorkplaceGroup, builderLevel: Int, reachable: (GridPoint) -> Bool) -> World.ConstructionProject? {
+        guard !world.allConstructionProjects.contains(where: {
+            $0.isNew && group.buildingTypes.contains($0.building.type)
+        }) else { return nil }
         let options = workplaceCapacityOptions(group, builderLevel: builderLevel, reachable: reachable)
         guard let chosen = WorkplaceCapacity.faster(build: options.build, upgrade: options.upgrade),
               chosen.days.isFinite else { return nil }
@@ -270,7 +290,6 @@ extension GameEngine {
             let building = World.Building(id: world.nextID, name: name, type: chosen.type, position: position)
             project = World.ConstructionProject(building: building, isNew: true, targetLevel: Balance.starterLevel, payerHouseID: nil, wood: c.0, iron: c.1, masonry: c.2)
         }
-        guard payProject(project) else { return nil }
         if project.isNew && group == .farm {
             let types = FarmType.allCases
             let type = types[Int(world.rng.next() % UInt64(types.count))]
@@ -278,8 +297,8 @@ extension GameEngine {
             project.building.farmStock = 0
             project.building.type = type.buildingType
         }
+        guard startConstructionProject(project) else { return nil }
         if project.isNew { world.nextID += 1 }
-        world.constructionProject = project
         emit(.buildingWorkStarted, severity: .low, details: buildingFacts(project.building) + [EventFact(key: "targetLevel", text: nil, number: project.targetLevel, entityID: nil)])
         return project
     }

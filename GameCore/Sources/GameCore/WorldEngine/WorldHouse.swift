@@ -27,5 +27,9 @@ extension World {
         var dinner: HouseholdDinner? = nil // Missing in older saves: do not reconstruct.
         var immigrantLanguage: String? = nil
         var immigrationDay: Int? = nil
+        // D-785: nil means no complete recorded day, not zero production.
+        var foodProductionYesterday: Int? = nil
+        var foodProductionToday: Int? = nil
+        var foodProductionTrackingDay: Int? = nil
     }
 }

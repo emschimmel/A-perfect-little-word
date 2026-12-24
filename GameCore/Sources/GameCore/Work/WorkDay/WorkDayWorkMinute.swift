@@ -14,8 +14,8 @@ extension GameEngine {
         var dinnerArrivals: [(index: Int, elapsed: Double)] = []
         startRestaurantGuestJourneys()
         let diningIDs: Set<ID> = {
-            guard let plan = world.restaurantBreakfastPlan, plan.day == world.day else { return [] }
-            return Set(plan.bookings.filter { $0.phase == .dining }.flatMap(\.personIDs))
+            Set(world.allRestaurantBreakfastPlans.filter { $0.day == world.day }
+                .flatMap(\.bookings).filter { $0.phase == .dining }.flatMap(\.personIDs))
         }()
         if world.minute == Balance.schoolEndMinute {
             completeSchool()
@@ -82,6 +82,16 @@ extension GameEngine {
             guard var job,
                   !job.finished || world.people[i].journey != nil || world.people[i].residentBusTrip != nil else { continue }
             if feastClosure { job.finished = true }
+            if !job.finished, job.kind == .restaurant,
+               world.minute >= Balance.restaurantOpenMinute, world.minute < Balance.restaurantCloseMinute,
+               world.people[i].journey == nil, world.people[i].residentBusTrip == nil,
+               world.buildings.contains(where: {
+                   $0.id == job.buildingID && $0.type == .restaurant &&
+                       $0.position == world.people[i].position
+               }) {
+                world.people[i].restaurantWorkedDay = world.day
+                world.people[i].workedToday = true
+            }
             // D-724: restaurant opens 16:00; start worker travel in time.
             if !job.finished, job.kind == .restaurant, world.people[i].journey == nil,
                world.people[i].residentBusTrip == nil,
@@ -128,18 +138,14 @@ extension GameEngine {
                }),
                let home = world.houses.first(where: { $0.id == world.people[i].homeID }), world.people[i].journey == nil {
                 if job.kind != .teacher && job.kind != .student {
-                    if job.kind != .farm && job.kind != .market &&
-                        (job.kind != .builder || world.people[i].position == world.firstMarketProject?.building.position || world.people[i].position == world.constructionProject?.building.position) {
+                    if job.kind != .farm && job.kind != .market && job.kind != .restaurant &&
+                        (job.kind != .builder || world.people[i].position == world.firstMarketProject?.building.position ||
+                         job.buildingID.flatMap { world.constructionProject(id: $0)?.building.position } == world.people[i].position) {
                         world.people[i].workedToday = true
                         recordFarmSettlementWork(i, job: job, qualifies: true)
                         if let tool = toolKind(for: job.kind) { useTool(i, kind: tool) }
                         if [.craftWood, .craftIron, .craftStone].contains(job.kind) {
                             recordDailyProduction(for: i, resource: .luxury, amount: job.output)
-                            if let xpPerItem = job.craftXPPerItem {
-                                awardResidentXP(i, skill: job.kind.skill,
-                                    amount: Double(job.output) * Double(xpPerItem),
-                                    workplaceID: job.buildingID)
-                            }
                         }
                     }
                 }
@@ -167,9 +173,11 @@ extension GameEngine {
                 } else {
                     send(i, to: home.position, purpose: .home)
                 }
+                if world.people[i].residentBusTrip?.phase == .approaching { continue }
             }
             if !job.finished && world.minute >= Balance.workStartMinute, job.kind.objectKind != nil,
                world.people[i].journey == nil { chooseObject(i) }
+            if world.people[i].residentBusTrip?.phase == .approaching { continue }
             guard var journey = world.people[i].journey else { continue }
             var time = travelBudget
             while journey.next < journey.points.count && time > 0 {

@@ -32,8 +32,7 @@ enum RoadWideningMigration {
         occupied.formUnion(original.buildings.map(\.position))
         occupied.formUnion(original.gatherables.map(\.position))
         if let project = original.firstMarketProject { occupied.insert(project.building.position) }
-        if let project = original.constructionProject, project.isNew { occupied.insert(project.building.position) }
-        if let project = original.deferredConstructionProject, project.isNew { occupied.insert(project.building.position) }
+        for project in original.allConstructionProjects where project.isNew { occupied.insert(project.building.position) }
 
         // A newly placed building must not cover an actor already part-way
         // across an edge, regardless of which endpoint the model currently stores.
@@ -90,15 +89,10 @@ enum RoadWideningMigration {
             project.building.position = position
             result.firstMarketProject = project
         }
-        if var project = result.constructionProject {
+        for var project in result.allConstructionProjects {
             guard let position = place(project.building.id, project.building.position) else { return nil }
             project.building.position = position
-            result.constructionProject = project
-        }
-        if var project = result.deferredConstructionProject {
-            guard let position = place(project.building.id, project.building.position) else { return nil }
-            project.building.position = position
-            result.deferredConstructionProject = project
+            guard result.updateConstructionProject(project) else { return nil }
         }
 
         for i in result.gatherables.indices where roads.contains(result.gatherables[i].position) {

@@ -4,6 +4,9 @@ Status: `Decided` (D-51, D-388), related D-04/D-33
 
 ## Rules
 - Trading requires a market (D-33 existing).
+- Free newspaper gifts are an exception to market-only household transfers,
+  limited to acute need; normal provisioning and income still require the
+  market (D-800/D-803/D-809–D-811). See `weekly-newspaper.md`.
 - A built, working market is present at the start of every new game (D-502).
   Existing saved games are unchanged.
 - Workers may stop by the market after work; workers may buy until 10 in-game

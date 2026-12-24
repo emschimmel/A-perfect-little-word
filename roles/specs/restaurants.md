@@ -11,15 +11,34 @@ and running-app verification remain open; see the build plan.
   present earns 1 Cooking XP per evening meal prepared at home; a later meal
   prepared for a returning resident earns another 1 XP. Simultaneous returning
   residents share a meal; no adult present means no Cooking XP (D-736).
+- Do not impose a blanket preference for Cooking or a village-wide limit on
+  simultaneous students of the same skill. Households assess study and whether
+  several of their members may study at once using their circumstances and
+  risk (D-791). When a household can afford a restaurant meal and can spare
+  an adult, Cooking competes equally with other suitable studies using existing
+  skill level, then a seeded draw; food, school and survival rules still apply
+  (D-795).
 - At Cooking level 10, a restaurant can be built and a resident with Cooking
   level 10 can work there. Building/workplace costs, footprint, upgrades and
   worker slots follow existing workplace rules.
+- With a qualified adult and no restaurant, the first restaurant takes priority
+  over other eligible workplace types; survival, housing, materials and
+  reachability rules remain unchanged (D-788). Study choices are unchanged.
+- Wealthier households have greater demand to dine out; low-risk households
+  are expected to have more money. Strong dining demand should stimulate a
+  desire to build a restaurant (D-793). A household that can afford 50 coins
+  per person counts as interested, even before a restaurant exists (D-794).
+  Existing first-restaurant and workplace-capacity requirements continue to
+  apply (D-788/D-449–D-452).
 - A restaurant is open 16:00–22:00. A household may choose to eat there at
   breakfast coordination if it can afford 50 coins per person. Having food at
   home does not rule out dining out. Available food and places matter; if
   places or food are scarce, prioritize households by least food per resident,
   then travel time, then house ID (D-750). Apply existing destination and
-  evening-return rules.
+  evening-return rules. Multiple restaurants alone do not force eating at
+  home (D-796). Prefer the available, reachable restaurant with the shortest
+  travel time; an unclear choice between equally near restaurants falls back
+  to eating at home (D-797).
 - Each table seats one whole household for a one-hour meal. The household
   pays 50 coins per person, split equally among the restaurant employees, and
   consumes no household food for that meal. If no place or food is available,

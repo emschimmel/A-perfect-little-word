@@ -48,9 +48,7 @@ extension GameEngine {
             }
             if task == .builder {
                 for site in divineConstructionSites(excluding: residentID) where site.occupants < site.capacity {
-                    let building = world.constructionProject.flatMap {
-                        $0.building.id == site.projectID ? $0.building : nil
-                    } ?? world.firstMarketProject.flatMap {
+                    let building = world.constructionProject(id: site.projectID)?.building ?? world.firstMarketProject.flatMap {
                         $0.building.id == site.projectID ? $0.building : nil
                     }
                     guard let building else { continue }
@@ -58,10 +56,10 @@ extension GameEngine {
                                          workplaceID: site.projectID, workplaceName: building.name,
                                          workplaceType: building.type, workplacePosition: building.position))
                 }
-                if world.constructionProject == nil, world.firstMarketProject == nil,
-                   world.deferredConstructionProject == nil {
+                do {
                     for house in world.houses.sorted(by: { $0.id < $1.id }) {
-                        guard house.level < Balance.maximumHouseLevel else { continue }
+                        guard house.level < Balance.maximumHouseLevel,
+                              world.constructionProject(id: house.id) == nil else { continue }
                         let target = house.level + 1
                         let costs = houseUpgradeMaterials(level: target, skill: max(Balance.minimumWorkSkill, level))
                         guard house.budget >= target * Balance.constructionCoinsPerLevel,
@@ -106,7 +104,7 @@ extension GameEngine {
                     guard options.contains(option) else { return .failure(.staleOption) }
                 }
                 world.people[index].residentBusTrip?.pendingInstruction = .work(option)
-                world.people[index].residentBusTrip?.pendingSkipStopID = currentBusStopID()
+                world.people[index].residentBusTrip?.pendingSkipStopID = currentBusStopID(busIndex: trip.busIndex ?? 0)
                 return .success(.init(residentID: residentID, task: option.task,
                     workplaceID: option.workplaceID, outcome: .queuedUntilBusStop,
                     homeState: .notReturning, returnedRawInput: 0, returnedNails: 0))
@@ -317,8 +315,7 @@ extension GameEngine {
                     return .failure(.staleOption)
                 }
                 let staged = makeResidentWorkStage()
-                if staged.world.constructionProject == nil, staged.world.firstMarketProject == nil,
-                   staged.world.deferredConstructionProject == nil,
+                if staged.world.constructionProject(id: projectID) == nil,
                    let house = staged.world.houses.first(where: { $0.id == projectID }),
                    let person = staged.world.people.first(where: { $0.id == residentID }) {
                     let target = house.level + 1
@@ -334,7 +331,7 @@ extension GameEngine {
                         return .failure(.simulationFailed)
                     }
                     guard staged.payProject(project) else { return .failure(.staleOption) }
-                    staged.world.constructionProject = project
+                    guard staged.world.addConstructionProject(project) else { return .failure(.simulationFailed) }
                     staged.emit(.buildingWorkStarted, severity: .low, details: staged.buildingFacts(building) +
                                 [EventFact(key: "targetLevel", text: nil, number: target, entityID: nil)])
                 }

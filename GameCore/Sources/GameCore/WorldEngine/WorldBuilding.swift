@@ -1,6 +1,11 @@
 import Foundation
 
 extension World {
+    struct FarmFoodClaim: Codable, Sendable {
+        var houseID: ID
+        var inventory: FoodInventory
+    }
+
     struct Building: Codable, Sendable {
         var id: ID
         var name: String
@@ -15,6 +20,7 @@ extension World {
         var farmType: FarmType? = nil
         var farmStock: Int? = nil
         var farmFoodInventory: FoodInventory? = nil
+        var farmFoodClaims: [FarmFoodClaim]? = nil
         var farmWool: Int? = nil
         var farmWoolRemainder: Int? = nil
         var farmWorkedDay: Int? = nil

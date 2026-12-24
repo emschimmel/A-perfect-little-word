@@ -20,10 +20,9 @@ specifications; this document does not resolve their open questions (see D-392 f
   household eats together earlier, no earlier than 05:30 (D-719). Residents
   leave after breakfast; the school day runs 07:00–14:15,
   with time to return home for the 18:00 meal (D-87/D-184/D-269).
-- For work or school, residents prefer the bus only when the complete trip
-  including walking and waiting is faster than walking; they prefer walking
-  for one stop (D-728). See [bus-stops.md](bus-stops.md) for the service and
-  implementation status.
+- Residents prefer the bus only when the complete trip including walking and
+  waiting is faster than walking, including for one stop (D-783). See
+  [bus-stops.md](bus-stops.md) for the service and implementation status.
 - Gathered food is available at home only after physical delivery. Distant
   locations may be chosen only if a safe return home by 18:00 is guaranteed;
   activities and travel must not overrun that deadline (D-167/D-171).

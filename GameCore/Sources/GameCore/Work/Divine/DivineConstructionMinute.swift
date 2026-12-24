@@ -8,7 +8,7 @@ extension GameEngine {
             guard isResidentActiveForDivineWork(person),
                   let job = person.job,
                   var order = job.divineConstruction else { continue }
-            let project = world.constructionProject.flatMap { $0.building.id == job.buildingID ? $0 : nil }
+            var project = job.buildingID.flatMap { world.constructionProject(id: $0) }
             let firstMarket = world.firstMarketProject.flatMap { $0.building.id == job.buildingID ? $0 : nil }
             guard let building = project?.building ?? firstMarket?.building else {
                 finishDivineConstructionOrder(i, shortage: false)
@@ -37,15 +37,20 @@ extension GameEngine {
                 finishDivineConstructionOrder(i, shortage: false)
                 continue
             }
-            if let project, project.needsRestartPayment {
-                guard payProject(project) else {
+            if var current = project, current.needsRestartPayment {
+                guard payProject(current) else {
                     finishDivineConstructionOrder(i, shortage: true)
                     continue
                 }
-                world.constructionProject?.needsRestartPayment = false
-                world.constructionProject?.idleDays = 0
-                emit(.buildingWorkStarted, severity: .low, details: buildingFacts(project.building) +
-                     [EventFact(key: "targetLevel", text: nil, number: project.targetLevel, entityID: nil)])
+                current.needsRestartPayment = false
+                current.idleDays = 0
+                guard world.updateConstructionProject(current) else {
+                    world.simulationError = "Construction project disappeared during restart."
+                    continue
+                }
+                project = current
+                emit(.buildingWorkStarted, severity: .low, details: buildingFacts(current.building) +
+                     [EventFact(key: "targetLevel", text: nil, number: current.targetLevel, entityID: nil)])
             }
             if let firstMarket, firstMarket.needsRestartPayment {
                 let (total, totalOverflow) = world.queenSpent.addingReportingOverflow(Balance.firstMarketCost)
@@ -77,9 +82,13 @@ extension GameEngine {
             order.workedMinutes = minutes
             order.creditedUnits = earned
             order.lastWorkDay = world.day
-            if project != nil {
-                world.constructionProject?.workUnits = units
-                world.constructionProject?.divineWorkedDay = world.day
+            if var current = project {
+                current.workUnits = units
+                current.divineWorkedDay = world.day
+                guard world.updateConstructionProject(current) else {
+                    world.simulationError = "Construction project disappeared during work."
+                    continue
+                }
             } else {
                 world.firstMarketProject?.workUnits = units
                 world.firstMarketProject?.divineWorkedDay = world.day
@@ -94,13 +103,13 @@ extension GameEngine {
             recordFarmSettlementWork(i, job: job, qualifies: true)
             world.people[i].job?.divineConstruction = order
             awardResidentXP(i, skill: .buildingEfficiency,
-                amount: Balance.residentFullDayXP / Double(Balance.residentWorkdayMinutes),
+                amount: Balance.residentWorkdayXP / Double(Balance.residentWorkdayMinutes),
                 workplaceID: building.id)
             // D-601 ends every order as soon as the project has enough
             // credited work. The normal end-of-day settlement still opens
             // the building on the next day (D-284).
-            if (world.constructionProject?.building.id == building.id
-                ? (world.constructionProject?.workUnits ?? units)
+            if (project != nil
+                ? (world.constructionProject(id: building.id)?.workUnits ?? units)
                 : (world.firstMarketProject?.workUnits ?? units)) >= required {
                 finishDivineOrdersForCompletedConstruction(projectID: building.id)
                 continue

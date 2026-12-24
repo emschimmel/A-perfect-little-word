@@ -1,6 +1,16 @@
 import Foundation
 
 extension World {
+    var busStopTargets: [(id: ID, position: GridPoint)] {
+        houses.map { ($0.id, $0.position) } +
+            buildings.filter { [.school, .market, .farmPlants, .farmAnimals].contains($0.type) }
+                .map { ($0.id, $0.position) }
+    }
+
+    var liveBusStopIDs: Set<ID> {
+        Set(busStopTargets.map(\.id))
+    }
+
     struct BusService: Codable, Sendable {
         struct Stop: Codable, Equatable, Sendable {
             var buildingID: ID
@@ -10,6 +20,16 @@ extension World {
         }
 
         enum Phase: String, Codable, Sendable { case parked, travelling, waiting }
+
+        struct Vehicle: Codable, Sendable {
+            var phase: Phase = .parked
+            var legs: [BusRoute.Leg] = []
+            var legIndex = 0
+            var edgeIndex = 0
+            var edgeElapsed = 0.0
+            var waitRemaining = 0.0
+            var roundStopWaitMinutes: Int? = nil
+        }
 
         var station: GridPoint
         var stationRoad: GridPoint
@@ -21,6 +41,33 @@ extension World {
         var edgeElapsed = 0.0
         var waitRemaining = 0.0
         var roundStopWaitMinutes: Int? = nil
+        var secondBus: Vehicle? = nil
+
+        var vehicle: Vehicle {
+            get {
+                .init(phase: phase, legs: legs, legIndex: legIndex, edgeIndex: edgeIndex,
+                      edgeElapsed: edgeElapsed, waitRemaining: waitRemaining,
+                      roundStopWaitMinutes: roundStopWaitMinutes)
+            }
+            set {
+                phase = newValue.phase
+                legs = newValue.legs
+                legIndex = newValue.legIndex
+                edgeIndex = newValue.edgeIndex
+                edgeElapsed = newValue.edgeElapsed
+                waitRemaining = newValue.waitRemaining
+                roundStopWaitMinutes = newValue.roundStopWaitMinutes
+            }
+        }
+
+        func forVehicle(_ index: Int) -> BusService? {
+            guard index == 0 || index == 1 else { return nil }
+            guard index == 1 else { return self }
+            guard let secondBus else { return nil }
+            var result = self
+            result.vehicle = secondBus
+            return result
+        }
 
         var activeStopWaitMinutes: Int {
             roundStopWaitMinutes ?? Balance.legacyBusStopWaitMinutes
@@ -37,6 +84,17 @@ extension World {
 
     func busServiceView() -> BusServiceView? {
         guard let service = busService else { return nil }
+        var result = busServiceView(service: service, busIndex: 0)
+        if let second = service.forVehicle(1) {
+            let view = busServiceView(service: second, busIndex: 1)
+            result.secondBus = .init(position: view.position, route: view.route,
+                routeProgress: view.routeProgress, routeStepMinutes: view.routeStepMinutes,
+                waitingMinutes: view.waitingMinutes, passengerIDs: view.passengerIDs ?? [])
+        }
+        return result
+    }
+
+    func busServiceView(service: BusService, busIndex: Int) -> BusServiceView {
         var stops = service.stops.map {
             BusStopView(buildingID: $0.buildingID, road: $0.road,
                         offsetX: $0.offsetX, offsetY: $0.offsetY)
@@ -75,7 +133,10 @@ extension World {
         return BusServiceView(station: service.station, stationRoad: service.stationRoad,
             stops: stops, position: position, route: route, routeProgress: progress,
             routeStepMinutes: steps, waitingMinutes: service.waitRemaining,
-            passengerIDs: people.filter { !$0.isDead && $0.residentBusTrip?.phase == .riding }
+            passengerIDs: people.filter {
+                !$0.isDead && $0.residentBusTrip?.phase == .riding &&
+                    ($0.residentBusTrip?.busIndex ?? 0) == busIndex
+            }
                 .map(\.id).sorted())
     }
 }
@@ -94,11 +155,13 @@ extension GameEngine {
             offsetY: service.station.y - service.stationRoad.y)
     }
 
-    private func retargetBusPassengersForFeast(to stop: World.BusService.Stop) {
-        for i in world.people.indices where world.people[i].residentBusTrip?.phase == .riding {
+    private func retargetBusPassengersForFeast(to stop: World.BusService.Stop, busIndex: Int) {
+        for i in world.people.indices where world.people[i].residentBusTrip?.phase == .riding &&
+            (world.people[i].residentBusTrip?.busIndex ?? 0) == busIndex {
             world.people[i].residentBusTrip?.destinationStopID = stop.buildingID
         }
-        if case .bus(var action) = world.visitorAction, action.phase == .riding {
+        if case .bus(var action) = world.visitorAction, action.phase == .riding &&
+            (action.busIndex ?? 0) == busIndex {
             action.destinationStopID = stop.buildingID
             world.visitorAction = .bus(action)
         } else if case .bus(let action) = world.visitorAction, action.phase == .waiting {
@@ -138,8 +201,7 @@ extension GameEngine {
             occupied.formUnion(hunt.searchItems.compactMap { $0.buildingID == nil ? $0.position : nil })
         }
         if let project = world.firstMarketProject { occupied.insert(project.building.position) }
-        if let project = world.constructionProject, project.isNew { occupied.insert(project.building.position) }
-        if let project = world.deferredConstructionProject, project.isNew { occupied.insert(project.building.position) }
+        for project in world.allConstructionProjects where project.isNew { occupied.insert(project.building.position) }
         return occupied
     }
 
@@ -325,8 +387,22 @@ extension GameEngine {
 
     func migrateBusService() {
         guard world.failure == nil else { return }
-        if let saved = world.busService {
-            if !validBusService(saved) { world.simulationError = "Bus service save state is invalid." }
+        if var saved = world.busService {
+            guard validBusService(saved) else {
+                world.simulationError = "Bus service save state is invalid."
+                return
+            }
+            if let second = saved.secondBus {
+                var secondService = saved
+                secondService.vehicle = second
+                guard validBusService(secondService) else {
+                    world.simulationError = "Second bus save state is invalid."
+                    return
+                }
+            } else {
+                saved.secondBus = .init()
+                world.busService = saved
+            }
             return
         }
         createMissingBusService()
@@ -351,7 +427,7 @@ extension GameEngine {
             return
         }
         world.roads = StarterLayout.sorted(roads)
-        world.busService = .init(station: site.station, stationRoad: site.road, stops: [])
+        world.busService = .init(station: site.station, stationRoad: site.road, stops: [], secondBus: .init())
         synchronizeBusStops()
         if let error = world.failure {
             world = original
@@ -388,7 +464,10 @@ extension GameEngine {
               service.waitRemaining <= Double(service.activeStopWaitMinutes),
               Set(service.stops.map(\.buildingID)).count == service.stops.count else { return false }
         for stop in service.stops {
+            let (_, overflowX) = stop.road.x.addingReportingOverflow(stop.offsetX)
+            let (_, overflowY) = stop.road.y.addingReportingOverflow(stop.offsetY)
             guard world.roads.contains(stop.road),
+                  !overflowX, !overflowY,
                   [(0, -1), (1, 0), (0, 1), (-1, 0)].contains(where: {
                       $0 == (stop.offsetX, stop.offsetY)
                   }) else { return false }
@@ -415,8 +494,9 @@ extension GameEngine {
         let points = service.legs[service.legIndex].points
         guard points.indices.contains(service.edgeIndex) else { return false }
         if service.phase == .waiting {
+            // A feast can end a stop wait without advancing the bus until later.
             return service.edgeIndex == points.count - 1 &&
-                service.edgeElapsed == 0 && service.waitRemaining > 0
+                service.edgeElapsed == 0
         }
         guard service.waitRemaining == 0 else { return false }
         if service.edgeIndex == points.count - 1 { return service.edgeElapsed == 0 }
@@ -428,18 +508,20 @@ extension GameEngine {
 
     private func synchronizeBusStops() {
         guard var service = world.busService else { return }
-        let targets = world.houses.map { ($0.id, $0.position) } +
-            world.buildings.filter { $0.type == .school }.map { ($0.id, $0.position) }
-        let ids = Set(targets.map(\.0))
-        let activeIDs = service.phase == .parked ? Set<ID>() :
+        let targets = world.busStopTargets
+        let ids = Set(targets.map(\.id))
+        var activeIDs = service.phase == .parked ? Set<ID>() :
             Set(service.legs.compactMap(\.destinationBuildingID))
+        if let second = service.secondBus, second.phase != .parked {
+            activeIDs.formUnion(second.legs.compactMap(\.destinationBuildingID))
+        }
         service.stops.removeAll { !ids.contains($0.buildingID) && !activeIDs.contains($0.buildingID) }
         let existing = Set(service.stops.map(\.buildingID))
         var roads = Set(world.roads)
         var occupied = busOccupiedCells()
         var reachable = BusRoute.reachableRoads(from: service.station,
             roads: roads.union([service.station]), blocked: busRouteBlockedCells)
-        for (id, position) in targets.sorted(by: { $0.0 < $1.0 }) where !existing.contains(id) {
+        for (id, position) in targets.sorted(by: { $0.id < $1.id }) where !existing.contains(id) {
             var candidates = safeBusStopCandidates(buildingID: id, position: position,
                 service: service, roads: roads, reachable: reachable)
             if candidates.isEmpty,
@@ -469,7 +551,18 @@ extension GameEngine {
         guard world.busService != nil else { return }
         reconcileVisitorBusDestination()
         synchronizeBusStops()
-        guard world.failure == nil, var service = world.busService else { return }
+        guard world.failure == nil else { return }
+        advanceBusVehicle(busIndex: 0)
+        guard world.failure == nil, var primary = world.busService,
+              let second = primary.forVehicle(1) else { return }
+        world.busService = second
+        advanceBusVehicle(busIndex: 1)
+        if let updated = world.busService { primary.secondBus = updated.vehicle }
+        world.busService = primary
+    }
+
+    private func advanceBusVehicle(busIndex: Int) {
+        guard var service = world.busService else { return }
         if WorldCalendar.isFeastDay(day: world.day) {
             for i in world.people.indices {
                 guard let trip = world.people[i].residentBusTrip,
@@ -479,6 +572,13 @@ extension GameEngine {
                 }
             }
             guard world.failure == nil else { return }
+            if service.phase == .parked {
+                let station = feastStop(for: nil, service: service)
+                retargetBusPassengersForFeast(to: station, busIndex: busIndex)
+                visitorBusArrived(at: station, laterStops: [], busIndex: busIndex)
+                world.busService = service
+                return
+            }
             guard service.phase != .parked,
                   service.legs.indices.contains(service.legIndex) else {
                 world.busService = service
@@ -487,9 +587,9 @@ extension GameEngine {
             if service.phase == .waiting {
                 let stop = feastStop(for: service.legs[service.legIndex].destinationBuildingID,
                                      service: service)
-                retargetBusPassengersForFeast(to: stop)
-                visitorBusArrived(at: stop, laterStops: [])
-                residentBusStopWindows = [.init(stop: stop, start: 0, end: 1, laterStops: [])]
+                retargetBusPassengersForFeast(to: stop, busIndex: busIndex)
+                visitorBusArrived(at: stop, laterStops: [], busIndex: busIndex)
+                residentBusStopWindows.append(.init(busIndex: busIndex, stop: stop, start: 0, end: 1, laterStops: []))
                 service.waitRemaining = 0
                 if stop.buildingID == 0 {
                     service.phase = .parked
@@ -503,10 +603,10 @@ extension GameEngine {
             }
             let stop = feastStop(for: service.legs[service.legIndex].destinationBuildingID,
                                  service: service)
-            retargetBusPassengersForFeast(to: stop)
+            retargetBusPassengersForFeast(to: stop, busIndex: busIndex)
         }
         if service.phase == .parked {
-            guard world.minute % 60 == 0 else { world.busService = service; return }
+            guard world.minute % 60 == busIndex * 30 else { world.busService = service; return }
             let roads = Set(world.roads).union([service.station])
             do {
                 service.legs = try BusRoute.plan(station: service.station,
@@ -541,7 +641,7 @@ extension GameEngine {
                 budget -= spent
                 service.waitRemaining -= spent
                 residentBusStopWindows.append(.init(
-                    stop: stop, start: start, end: 1 - budget,
+                    busIndex: busIndex, stop: stop, start: start, end: 1 - budget,
                     laterStops: Set(service.legs.dropFirst(service.legIndex + 1)
                         .compactMap(\.destinationBuildingID))))
                 if service.waitRemaining <= 0 {
@@ -564,11 +664,11 @@ extension GameEngine {
                     let stationStop = World.BusService.Stop(buildingID: 0, road: service.stationRoad,
                         offsetX: service.station.x - service.stationRoad.x,
                         offsetY: service.station.y - service.stationRoad.y)
-                    visitorBusArrived(at: stationStop, laterStops: [])
+                    visitorBusArrived(at: stationStop, laterStops: [], busIndex: busIndex)
                     if WorldCalendar.isFeastDay(day: world.day) {
-                        retargetBusPassengersForFeast(to: stationStop)
-                        visitorBusArrived(at: stationStop, laterStops: [])
-                        residentBusStopWindows = [.init(stop: stationStop, start: 0, end: 1, laterStops: [])]
+                        retargetBusPassengersForFeast(to: stationStop, busIndex: busIndex)
+                        visitorBusArrived(at: stationStop, laterStops: [], busIndex: busIndex)
+                        residentBusStopWindows.append(.init(busIndex: busIndex, stop: stationStop, start: 0, end: 1, laterStops: []))
                         service.phase = .parked
                         service.legs = []
                         service.legIndex = 0
@@ -588,15 +688,15 @@ extension GameEngine {
                         }
                         let later = Set(service.legs.dropFirst(service.legIndex + 1)
                             .compactMap(\.destinationBuildingID))
-                        visitorBusArrived(at: stop, laterStops: later)
+                        visitorBusArrived(at: stop, laterStops: later, busIndex: busIndex)
                     }
                     service.phase = .waiting
                     service.waitRemaining = Double(service.activeStopWaitMinutes)
                     if WorldCalendar.isFeastDay(day: world.day) {
                         let stop = feastStop(for: leg.destinationBuildingID, service: service)
-                        retargetBusPassengersForFeast(to: stop)
-                        visitorBusArrived(at: stop, laterStops: [])
-                        residentBusStopWindows = [.init(stop: stop, start: 0, end: 1, laterStops: [])]
+                        retargetBusPassengersForFeast(to: stop, busIndex: busIndex)
+                        visitorBusArrived(at: stop, laterStops: [], busIndex: busIndex)
+                        residentBusStopWindows.append(.init(busIndex: busIndex, stop: stop, start: 0, end: 1, laterStops: []))
                         service.waitRemaining = 0
                         if stop.buildingID == 0 {
                             service.phase = .parked

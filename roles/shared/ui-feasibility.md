@@ -9,6 +9,33 @@ clock, popovers and inspector; inspect the installed SDK and toolchain.
 The API check ran on the planning Mac. The front-end Mac is macOS 14+; Xcode is not used (D-400),
 so its visual checks are done by running the built `.app`.
 
+## Contract v70 (weekly newspaper, partial)
+
+The optional newspaper projection provides its publication day and a suitable
+event for a locally presented story. Advertisement and gift integration and
+running-app verification remain open.
+
+## Contract v69 (farm bus stops)
+
+Farm stops use the existing stop projection and map presentation. Interactive
+verification remains open.
+
+## Contract v68 (two buses)
+
+The map uses the snapshot's two vehicle positions and passenger lists. Walk
+camera follows the visitor's assigned bus. Interactive verification is open.
+
+## Contract v67 (market bus stops)
+
+The existing stop projection can include a market. The existing map and Walk
+views render stops from the snapshot; running-app verification is pending.
+
+## Contract v66 (skill progress)
+
+Visitor current XP may be fractional after migration. The App displays the
+fraction and uses the snapshot threshold for progress; old integer snapshots
+remain decodable. Running-app verification remains open.
+
 The original prototype did not cover D-210–D-216's settings, multiple saved
 games, exact mid-day save and restoration, or save management. These now belong
 to the app/controller and persistence interfaces; see the build plan for

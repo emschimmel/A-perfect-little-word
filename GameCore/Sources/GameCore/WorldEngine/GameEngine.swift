@@ -14,6 +14,8 @@ public enum AddCatError: Error, Equatable, Sendable {
 public final class GameEngine {
     public internal(set) var world: World
     public private(set) var visitorHotelMigrationFailure: String?
+    public private(set) var skillMigrationFailure: String?
+    public private(set) var constructionMigrationFailure: String?
     // Transient only; never included in World or a saved game.
     var outdoorWalkPlacementMap: (map: OutdoorWalkMap, worldState: Data)?
     // Transient route memoization; keyed by the current building/obstacle layout.
@@ -58,6 +60,28 @@ public final class GameEngine {
 
     public init(world: World) {
         self.world = world
+        migrateSkillProgress()
+        if self.world.skillProgressVersion != 1 {
+            skillMigrationFailure = self.world.failure ?? "Skill progress migration failed."
+        }
+        if let deferred = self.world.deferredConstructionProject {
+            if self.world.constructionProject?.building.id == deferred.building.id ||
+                (self.world.additionalConstructionProjects ?? []).contains(where: {
+                    $0.building.id == deferred.building.id
+                }) {
+                self.world.simulationError = "Duplicate saved construction project."
+                constructionMigrationFailure = self.world.simulationError
+            } else {
+                self.world.additionalConstructionProjects = (self.world.additionalConstructionProjects ?? []) + [deferred]
+                self.world.deferredConstructionProject = nil
+            }
+            let projectIDs = self.world.allConstructionProjects.map(\.building.id) +
+                [self.world.firstMarketProject?.building.id].compactMap { $0 }
+            if Set(projectIDs).count != projectIDs.count {
+                self.world.simulationError = "Duplicate saved construction project."
+                constructionMigrationFailure = self.world.simulationError
+            }
+        }
         if self.world.roadWideningVersion == nil {
             if var migrated = RoadWideningMigration.prepare(self.world) {
                 migrated.roadWideningVersion = 2
@@ -105,6 +129,7 @@ public final class GameEngine {
         if self.world.minute == 0 {
             assessHousingTaxIfNeeded()
         }
+        restoreNewspaperForLegacySave()
         reconcileScavengerBoundary()
     }
 
@@ -228,8 +253,11 @@ public final class GameEngine {
             if world.failure != nil { break }
             world.minute += 1
             remaining -= 1
+            updateNewspaperPublication()
             expireVisitorHotelBooking()
             guard let preparation = prepareSimulationMinute() else { break }
+            departForPlannedBusCommutes()
+            if world.failure != nil { break }
             if world.minute >= Balance.firstWeatherChangeMinute &&
                (world.minute - Balance.firstWeatherChangeMinute) % Balance.weatherChangeMinutes == 0 {
                 applyWinterSlips()
@@ -332,6 +360,7 @@ public final class GameEngine {
         }
         advanceDivineConstructionMinute()
         advanceOrdinaryBuilderExperience()
+        advanceOrdinaryWorkExperience()
         recordSchoolLessonMinute()
         advanceDivineSchoolOrders()
         collectingZeroFractionArrivals = false
@@ -355,8 +384,9 @@ public final class GameEngine {
     private func restaurantEveningMinuteRuns() -> Bool {
         guard world.minute > Balance.dinnerMinute, world.minute < Balance.minutesPerDay,
               !WorldCalendar.ordinaryBusinessesClosedForFeast(day: world.day) else { return false }
-        return (world.restaurantBreakfastPlan?.day == world.day &&
-                !(world.restaurantBreakfastPlan?.bookings.isEmpty ?? true)) ||
+        return world.allRestaurantBreakfastPlans.contains {
+            $0.day == world.day && !$0.bookings.isEmpty
+        } ||
             world.people.contains {
                 !$0.isDead && $0.job?.kind == .restaurant &&
                     ($0.job?.finished == false || $0.journey != nil || $0.residentBusTrip != nil)
@@ -485,6 +515,7 @@ public final class GameEngine {
         world.productStockYesterday = completedProductStock
         world.productSalesToday = .init(day: world.day + 1, amounts: [])
         if WorldCalendar.isFeastDay(day: world.day), !settleFeastDay() { return false }
+        finishHouseholdFoodProductionDay()
         world.day += 1
         world.minute = 0
         if WorldCalendar.isFeastDay(day: world.day), !prepareFeastDay() { return false }
@@ -514,6 +545,7 @@ public final class GameEngine {
         resolveChildMoves()
         resolveFamilyMoves()
         resolveAdultMoves()
+        guard world.failure == nil else { return false }
         evaluateChildInterventions()
         guard world.failure == nil else { return false }
         resolveChildMoves()
@@ -594,8 +626,8 @@ public final class GameEngine {
         // Queen consumes any partial portion; she cannot die (D-173).
         let queenPortion = Balance.queenFoodPerDay / Balance.mealsPerDay
         if !queenAlreadyFed { withdrawQueenFood(queenPortion, for: isBreakfast ? .breakfast : .dinner) }
-        let restaurantBookings = !isBreakfast && world.restaurantBreakfastPlan?.day == world.day
-            ? (world.restaurantBreakfastPlan?.bookings ?? []) : []
+        let restaurantBookings = isBreakfast ? [] : world.allRestaurantBreakfastPlans
+            .filter { $0.day == world.day }.flatMap(\.bookings)
         let restaurantEaten = Set(restaurantBookings.filter { $0.phase == .eaten }.flatMap(\.personIDs))
         let restaurantDining = Set(restaurantBookings.filter { $0.phase == .dining }.flatMap(\.personIDs))
         var served = restaurantEaten

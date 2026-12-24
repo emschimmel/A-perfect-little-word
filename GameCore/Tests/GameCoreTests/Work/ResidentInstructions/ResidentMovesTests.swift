@@ -37,12 +37,12 @@ import Testing
     private func fixture() -> World {
         var w = World(seed: 9)
         w.people[0].wantsOwnHome = true
-        w.houses[0].food = 30
+        w.houses[0].food = 300
         w.houses.append(.init(id: w.nextID, name: "New", position: GridPoint(x: 4, y: 1), food: 0, budget: 0))
         w.nextID += 1
         return w
     }
-    @Test func newAdultMovesAtMidnightTakingNothing() {
+    @Test func newAdultMovesAtMidnightWithFood() {
         let e = GameEngine(world: fixture())
         let id = e.world.people[0].id, destination = e.world.houses[2].id
         e.advance(minutes: Balance.minutesPerDay - 1)
@@ -50,18 +50,28 @@ import Testing
         let sourceFood = e.world.houses[0].food, sourceBudget = e.world.houses[0].budget
         e.advance(minutes: 1)
         #expect(e.world.people.first { $0.id == id }?.homeID == destination)
-        #expect(e.world.houses[2].food == 0 && e.world.houses[2].budget == 0)
-        #expect(e.world.houses[0].food <= sourceFood && e.world.houses[0].budget == sourceBudget - 1)
+        #expect(e.world.houses[2].food == 100 && e.world.houses[2].budget == 0)
+        #expect(e.world.houses[0].food == sourceFood - 100 && e.world.houses[0].budget == sourceBudget - 1)
         #expect(e.world.houses[2].housingTaxDebt == 1)
     }
 
-    @Test func moverNeedsNoFoodOrMoneyAndTakesNone() {
-        var w = fixture(); w.houses[0].food = 15
+    @Test func newAdultWaitsUntilMovingFoodIsAvailable() {
+        var w = fixture(); w.houses[0].food = 99
+        w.houses[0].foodInventory = FoodInventory(amounts: [
+            .init(kind: .eggs, quantity: 95), .init(kind: .bread, quantity: 4)
+        ])
         let e = GameEngine(world: w)
         e.resolveAdultMoves()
+        #expect(e.world.people[0].homeID == w.houses[0].id)
+        #expect(e.world.people[0].wantsOwnHome == true)
+        #expect(e.world.houses[0].food == 99 && e.world.houses[2].food == 0)
+        #expect(e.addFood(1, of: .bread, toHouse: 0))
+        e.resolveAdultMoves()
         #expect(e.world.people[0].homeID == w.houses[2].id)
-        #expect(e.world.houses[0].food == 15 && e.world.houses[0].budget == 198)
-        #expect(e.world.houses[2].food == 0 && e.world.houses[2].budget == 0)
+        #expect(e.world.houses[0].food == 0 && e.world.houses[0].budget == 198)
+        #expect(e.world.houses[2].food == 100 && e.world.houses[2].budget == 0)
+        #expect(e.houseFoodInventory(at: 2)?.quantity(of: .eggs) == 95)
+        #expect(e.houseFoodInventory(at: 2)?.quantity(of: .bread) == 5)
     }
 
     @Test func fullRiskyFamilyTransfersChildToOccupiedHomeWithoutExceedingCapacity() {
@@ -110,7 +120,7 @@ import Testing
 
     @Test func newAdultCanMoveToOccupiedHouseAtRisk() {
         var w = World(seed: 9)
-        w.people[0].wantsOwnHome = true; w.houses[0].food = 30
+        w.people[0].wantsOwnHome = true; w.houses[0].food = 100
         w.houses[1].level = 3
         let e = GameEngine(world: w)
         #expect(e.setGeneralRisk(6)); #expect(e.setHouseholdRisk(houseID: w.houses[0].id, 6))
@@ -148,9 +158,10 @@ import Testing
     }
     @Test func childBecomesAdultAndLooksForHomeUntilMidnightMove() throws {
         var w = World(seed: 77)
-        w.houses[0].food = 100; w.houses[1].food = 100
+        w.houses[0].food = 200; w.houses[1].food = 100
         w.people[1].kind = .child
-        w.people[1].skills = [.init(skill: .woodGathering, level: 9)]
+        w.people[1].skills = [.init(skill: .cooking, level: 9)]
+        w.people[1].skillExperience = [.init(skill: .cooking, xp: 179)]
         w.houses.append(.init(id: w.nextID, name: "New", position: GridPoint(x: 4, y: 1), food: 0, budget: 0))
         w.nextID += 1
         let e = GameEngine(world: w)

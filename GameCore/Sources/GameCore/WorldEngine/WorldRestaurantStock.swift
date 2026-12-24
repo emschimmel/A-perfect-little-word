@@ -1,4 +1,19 @@
 extension World {
+    var allRestaurantBreakfastPlans: [RestaurantBreakfastPlan] {
+        get { (restaurantBreakfastPlan.map { [$0] } ?? []) + (additionalRestaurantBreakfastPlans ?? []) }
+        set {
+            restaurantBreakfastPlan = newValue.first
+            additionalRestaurantBreakfastPlans = newValue.count > 1 ? Array(newValue.dropFirst()) : nil
+        }
+    }
+
+    mutating func updateRestaurantBreakfastPlan(_ plan: RestaurantBreakfastPlan) {
+        var plans = allRestaurantBreakfastPlans
+        guard let index = plans.firstIndex(where: { $0.restaurantID == plan.restaurantID && $0.day == plan.day }) else { return }
+        plans[index] = plan
+        allRestaurantBreakfastPlans = plans
+    }
+
     struct RestaurantBreakfastPlan: Codable, Sendable {
         struct Booking: Codable, Sendable {
             enum Phase: String, Codable, Sendable { case planned, dining, eaten, failed }

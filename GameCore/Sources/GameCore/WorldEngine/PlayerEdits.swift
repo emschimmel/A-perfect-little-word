@@ -49,8 +49,10 @@ extension GameEngine {
         else if let i = world.houses.firstIndex(where: { $0.id == id }) { world.houses[i].name = name }
         else if let i = world.buildings.firstIndex(where: { $0.id == id }) { world.buildings[i].name = name }
         else { return false }
-        if world.constructionProject?.building.id == id { world.constructionProject?.building.name = name }
-        if world.deferredConstructionProject?.building.id == id { world.deferredConstructionProject?.building.name = name }
+        if var project = world.constructionProject(id: id) {
+            project.building.name = name
+            guard world.updateConstructionProject(project) else { return false }
+        }
         return true
     }
 

@@ -8,7 +8,7 @@ public struct VisitorSkillProgress: Codable, Sendable {
 
     public struct Experience: Codable, Sendable {
         public var skill: Skill
-        public var amount: Int
+        public var amount: Double
     }
 
     public var levels: [SkillLevel]
@@ -32,7 +32,7 @@ public struct VisitorSkillProgress: Codable, Sendable {
         levels.first(where: { $0.skill == skill })?.level ?? Balance.minimumWorkSkill
     }
 
-    func xp(_ skill: Skill) -> Int {
+    func xp(_ skill: Skill) -> Double {
         experience?.first(where: { $0.skill == skill })?.amount ?? 0
     }
 
@@ -47,19 +47,19 @@ public struct VisitorSkillProgress: Codable, Sendable {
               let index = levels.firstIndex(where: { $0.skill == skill }) else { return false }
         var savedXP = experience ?? []
         guard Set(savedXP.map(\.skill)).count == savedXP.count,
-              savedXP.allSatisfy({ Self.skills.contains($0.skill) && $0.amount >= 0 }),
+              savedXP.allSatisfy({ Self.skills.contains($0.skill) && $0.amount.isFinite && $0.amount >= 0 }),
               let level = levels.first(where: { $0.skill == skill })?.level else { return false }
         let current = xp(skill)
         guard (level == Balance.maximumWorkSkill && current == 0) ||
-              (level < Balance.maximumWorkSkill && current < Balance.visitorXPThreshold(level: level))
+              (level < Balance.maximumWorkSkill && current < Double(Balance.visitorXPThreshold(level: level)))
         else { return false }
         if level == Balance.maximumWorkSkill { return true }
         let (earned, overflow) = items.multipliedReportingOverflow(by: xpPerItem)
         guard !overflow else { return false }
-        var remaining = earned
+        var remaining = Double(earned) * 9
         var accumulated = current
         while levels[index].level < Balance.maximumWorkSkill {
-            let needed = Balance.visitorXPThreshold(level: levels[index].level) - accumulated
+            let needed = Double(Balance.visitorXPThreshold(level: levels[index].level)) - accumulated
             if remaining < needed {
                 accumulated += remaining
                 break
@@ -91,7 +91,7 @@ public struct VisitorSkillProgress: Codable, Sendable {
 public struct VisitorSkillView: Codable, Equatable, Sendable, Identifiable {
     public let skill: Skill
     public let level: Int
-    public let currentXP: Int
+    public let currentXP: Double
     public let nextLevelXP: Int?
     public var id: Skill { skill }
 }

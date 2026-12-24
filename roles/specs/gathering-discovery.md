@@ -20,6 +20,10 @@ This is a gameplay specification, not an implemented simulation.
   output of 20 resource units. Each wild animal yields 20 food for the hunter's
   household (D-74); each plant yields 10 food units (D-153). Objects are not
   generally equivalent to inventory units.
+- Adults may gather plants without farming skill, including when there is no
+  immediate food shortage (D-789). Adult study requires two days of household
+  food at low risk, decreasing linearly to one day at high effective risk;
+  other study and work eligibility rules continue to apply.
 - Hunted wild-animal yield is independent of animal type. Workers cannot hunt
   chickens, cats, mice or farm animals; fish are purely decorative (D-89).
 - If fewer than two objects are available at the start of the day, the worker

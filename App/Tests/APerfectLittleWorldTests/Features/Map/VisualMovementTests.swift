@@ -12,8 +12,8 @@ struct VisualMovementTests {
             fromX: 0, fromZ: 0, yaw: 0, direction: .forward, elapsedSeconds: seconds).last)
         let backward = try #require(WalkMovement.positions(
             fromX: 0, fromZ: 0, yaw: 0, direction: .backward, elapsedSeconds: seconds).last)
-        #expect(abs(forward.z + 2) < 0.00001)
-        #expect(abs(backward.z - 2) < 0.00001)
+        #expect(abs(forward.z + 1) < 0.00001)
+        #expect(abs(backward.z - 1) < 0.00001)
         #expect(WalkMovement.positions(fromX: 0, fromZ: 0, yaw: 0,
                                        direction: .left, elapsedSeconds: seconds).isEmpty)
     }

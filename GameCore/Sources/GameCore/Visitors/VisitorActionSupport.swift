@@ -75,8 +75,8 @@ func collectExistingWorldIDs(_ world: World) -> [ID] {
     ids += world.coops.flatMap { $0.animals.map(\.id) + $0.eggs.map(\.id) }
     ids += world.people.flatMap { ($0.carriedVisitorGifts ?? []).map(\.id) }
     ids += world.events.map(\.id) + world.newEvents.map(\.id)
-    ids += [world.firstMarketProject?.building.id, world.constructionProject?.building.id,
-            world.deferredConstructionProject?.building.id].compactMap { $0 }
+    ids += [world.firstMarketProject?.building.id].compactMap { $0 }
+    ids += world.allConstructionProjects.map(\.building.id)
     if let huntDay = world.scavengerHuntState {
         ids += huntDay.quests.map(\.id) + huntDay.searchItems.map(\.id)
     }

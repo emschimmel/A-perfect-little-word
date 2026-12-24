@@ -158,8 +158,8 @@ extension GameEngine {
             ids += action.reservedInputs.map(\.id)
         }
         if let stable = world.castleStable { ids += stable.horseIDs + [stable.keeperID] }
-        ids += [world.firstMarketProject?.building.id, world.constructionProject?.building.id,
-                world.deferredConstructionProject?.building.id].compactMap { $0 }
+        ids += [world.firstMarketProject?.building.id].compactMap { $0 }
+        ids += world.allConstructionProjects.map(\.building.id)
         if let day = world.scavengerHuntState {
             ids += day.quests.map(\.id) + day.searchItems.map(\.id)
         }
