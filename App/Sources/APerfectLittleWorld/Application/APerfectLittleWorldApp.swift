@@ -225,7 +225,9 @@ private struct MultiplayerSessionLifecycle: ViewModifier {
                 request, playerID: participantID, playerName: playerName,
                 connectedPlayerCount: multiplayer.connectedPlayerCount)
         }
+        let hotelBridge = self.remoteHotelBridge
         multiplayer.onHotelActionResponse = { response in
+            hotelBridge.apply(response)
             guard response.succeeded, case .sleep = response.action,
                   !multiplayer.isMultiplayerHotelSleepStarted else { return false }
             return controller.prepareRemoteVisitorHotelSleep(
@@ -300,7 +302,7 @@ struct ContentView: View {
     @State private var selectedMeadowID: ID?
     @State private var unavailableMeadowHorseIDs: Set<ID> = []
     @State private var visitedVillageID: String? = nil
-    @StateObject private var remoteHotelBridge = RemoteHotelActionBridge()
+    private let remoteHotelBridge = RemoteHotelActionBridge()
     @State private var showCastle = false
     @State private var showQueen = false
     @State private var pendingQueenNavigation = false
