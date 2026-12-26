@@ -158,6 +158,7 @@ private struct MultiplayerJoinNotice: Identifiable {
 private struct MultiplayerSessionLifecycle: ViewModifier {
     let controller: EngineController
     let multiplayer: LANMultiplayerService
+    let remoteHotelBridge: RemoteHotelActionBridge
     @Binding var notice: String?
     @Binding var joinNotices: [MultiplayerJoinNotice]
 
@@ -302,7 +303,7 @@ struct ContentView: View {
     @State private var selectedMeadowID: ID?
     @State private var unavailableMeadowHorseIDs: Set<ID> = []
     @State private var visitedVillageID: String? = nil
-    private let remoteHotelBridge = RemoteHotelActionBridge()
+    @StateObject private var remoteHotelBridge = RemoteHotelActionBridge()
     @State private var showCastle = false
     @State private var showQueen = false
     @State private var pendingQueenNavigation = false
@@ -598,6 +599,7 @@ struct ContentView: View {
             multiplayer.updateLocalLayout(layout)
         }
         .modifier(MultiplayerSessionLifecycle(controller: controller, multiplayer: multiplayer,
+                                              remoteHotelBridge: remoteHotelBridge,
                                               notice: $bridgeNotice, joinNotices: $multiplayerJoinNotices))
         .onChange(of: multiplayer.hasConnectedPeers, initial: true) { wasConnected, connected in
             controller.setMultiplayerSessionActive(connected)
