@@ -467,6 +467,11 @@ public struct World: Codable, Sendable {
     var activeMarketDay: Int? = nil
     // Missing in legacy worlds: do not silently infer or overwrite an inventory.
     var visitorInventory: [VisitorItem]? = nil
+    var remoteVisitorDeliveries: [RemoteVisitorDeliveryRecord]? = nil
+    var pendingVisitorAcquisitions: [RemoteVisitorAcquisitionRequest]? = nil
+    var receivedVisitorDeliveries: [ReceivedVisitorDelivery]? = nil
+    var remoteVisitorRejections: [RemoteVisitorRejection]? = nil
+    var receivedVisitorRejections: [ReceivedVisitorRejection]? = nil
     var visitorAction: VisitorAction? = nil
     // D-629: per-save toggle; absent in legacy worlds means disabled.
     var scavengerHuntEnabled: Bool? = nil
@@ -1018,7 +1023,7 @@ public struct World: Codable, Sendable {
             workplaceID: workplaceID, workplaceName: workplaceName,
             studyingSkill: studyTarget, earnedYesterday: person.earnedYesterday,
             position: currentPosition, destination: destination, route: route,
-            insideBuildingID: insideBuildingID, knownObjectCount: person.knownObjects.count,
+            insideBuildingID: insideBuildingID, isRidingBus: isOnBus, knownObjectCount: person.knownObjects.count,
             hasUmbrella: umbrella, isTanned: tanned,
             routeProgress: routeTiming.progress, routeStepMinutes: routeTiming.steps,
             isRouteDelayed: isDelayed, highestSkillLevel: highestSkillLevel,
@@ -1292,7 +1297,7 @@ public struct World: Codable, Sendable {
                 stalls: stalls, mealPurchases: purchases,
                 queenPosition: state.queenPosition, jesterPosition: state.jesterPosition)
         }()
-        var result = WorldSnapshot(schemaVersion: 78, villageName: villageName, queenGoodMood: queenGoodMood,
+        var result = WorldSnapshot(schemaVersion: 79, villageName: villageName, queenGoodMood: queenGoodMood,
             immigrationEnabled: immigrationNextArrivalDay != nil, generalRiskLevel: generalRiskLevel ?? 0, day: day,
             dayProgress: Double(minute) / Double(Balance.minutesPerDay), isPaused: false, speed: 1,
             season: seasonView, roads: StarterLayout.sorted(Set(roads)), squareCells: StarterLayout.sorted(Set(squareCells)), workers: workerViews, houses: houseViewsWithDailyData, buildings: buildingViews,

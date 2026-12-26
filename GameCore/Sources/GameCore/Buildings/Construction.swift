@@ -448,14 +448,20 @@ extension GameEngine {
     private func prepareHousingConstruction(
         home: World.House, worker: World.Person, level: Int, reachable: (GridPoint) -> Bool
     ) -> HousingConstructionChoice {
-        // D-418: compare time to an actual extra slot, including estimated
-        // acquisition of missing materials. Equal times favor upgrading.
+        // D-846 (non-urgent, resident/autonomous): upgrade own house first when possible.
         if world.riskEffect(for: home) > 0,
            world.houses.allSatisfy({ house in
                world.occupiedHouseSlots(house.id) >= Balance.houseCapacity(level: house.level)
            }) {
-            let estimates = housingCompletionEstimates(home: home, builder: worker)
-            if estimates.newHouse < estimates.upgrade {
+            if householdWantsUpgrade(home), home.level < Balance.maximumHouseLevel,
+               world.constructionProject(id: home.id) == nil {
+                let target = home.level + 1, costs = houseUpgradeMaterials(level: target, skill: level)
+                let building = World.Building(id: home.id, name: home.name, type: .house, position: home.position, level: home.level)
+                let project = World.ConstructionProject(building: building, isNew: false, targetLevel: target, payerHouseID: home.id, wood: costs.0, iron: costs.1, masonry: costs.2)
+                if startConstructionProject(project) { emit(.buildingWorkStarted, severity: .low, details: buildingFacts(project.building) + [EventFact(key: "targetLevel", text: nil, number: project.targetLevel, entityID: nil)]); return .project(project) }
+            }
+            // Only build a new house when upgrade is not possible.
+            if newHouseCanFreeSlot() {
                 let costs = projectMaterials(level: Balance.starterLevel, skill: level)
                 if let position = world.newBuildingPosition(), reachable(position),
                    world.queenWood >= costs.0, world.queenIron >= costs.1, world.queenStone >= costs.2,
@@ -468,7 +474,6 @@ extension GameEngine {
                         return .project(project)
                     }
                 }
-                // Do not spend scarce housing materials on a slower project.
                 if housingPriority(for: home) >= Balance.housingPriorityFraction { return .blocked }
             }
         }
@@ -698,8 +703,10 @@ extension GameEngine {
         }
         if project.isNew && project.building.type == .house {
             let now = (world.day - 1) * Balance.minutesPerDay + world.minute
+            // D-849: new houses inherit the chosen/current general risk level.
             world.houses.append(.init(id: project.building.id, name: project.building.name,
-                position: project.building.position, food: 0, budget: 0, vacantSince: now))
+                position: project.building.position, food: 0, budget: 0, vacantSince: now,
+                riskLevel: world.generalRiskLevel ?? 0))
             world.registerQueenMoodBoost(durationMinutes: 360) // D-822: new house added
         } else if project.isNew {
             world.buildings.append(project.building)

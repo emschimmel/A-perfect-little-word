@@ -6,6 +6,7 @@ struct BirthInputs {
     let children: Int
     let hasPartner: Bool
     let freeSlots: Int
+    let canCreateSlotByExtension: Bool
     let foodRequired: Int
     let risk: Double
 }
@@ -17,7 +18,7 @@ extension World {
     }
 
     func birthInputs(for home: House) -> BirthInputs {
-        // TODO(design): D-80 furniture effects need numeric birth/risk rules.
+        // D-848: room trigger includes a slot that can still be created by extension.
         let residents = people.filter { !$0.isDead && $0.homeID == home.id }
         let adults = residents.filter { $0.kind == .adult }
         let required = residents.reduce(Balance.childFoodPerDay) {
@@ -25,10 +26,13 @@ extension World {
         }
         let risk = riskEffect(for: home)
         let needed = risk >= Balance.riskEffectReference ? 0 : Int(ceil(Double(required) * max(0, 1 - risk * Balance.riskFoodTolerancePerLevel)))
+        let freeSlots = Balance.houseCapacity(level: home.level) - occupiedHouseSlots(home.id)
+        let canCreateSlotByExtension = home.level < Balance.maximumHouseLevel
         return BirthInputs(adults: adults,
             children: residents.filter { $0.kind == .child }.count,
             hasPartner: adults.contains { $0.sex == .male },
-            freeSlots: Balance.houseCapacity(level: home.level) - occupiedHouseSlots(home.id),
+            freeSlots: freeSlots,
+            canCreateSlotByExtension: canCreateSlotByExtension,
             foodRequired: needed, risk: risk)
     }
 
@@ -43,7 +47,8 @@ extension World {
         let women = inputs.adults.filter { $0.sex == .female }
         if women.isEmpty { blockers.append(.noAdultWoman) }
         else if women.allSatisfy({ $0.pregnancyDueDay != nil }) { blockers.append(.allWomenPregnant) }
-        if inputs.freeSlots <= 0 { blockers.append(.noSpace) }
+        // D-848: no-space only when there is no free slot now and no extension possible.
+        if inputs.freeSlots <= 0 && !inputs.canCreateSlotByExtension { blockers.append(.noSpace) }
         let forced = decision == .extremelyStrict
         // The preliminary partner check uses the persistent setting, before a mood decision.
         if !inputs.hasPartner && !(strictness == .extremelyStrict && forced && inputs.adults.count == 1) {
@@ -65,7 +70,8 @@ extension World {
         let inputs = birthInputs(for: home)
         let hasWoman = inputs.adults.contains { $0.sex == .female }
         let preliminaryPartner = inputs.hasPartner || (strictness == .extremelyStrict && inputs.adults.count == 1)
-        let reachesDecision = hasWoman && inputs.adults.contains { $0.sex == .female && $0.pregnancyDueDay == nil } && inputs.freeSlots > 0 && preliminaryPartner &&
+        let hasRoomForWish = inputs.freeSlots > 0 || inputs.canCreateSlotByExtension // D-848
+        let reachesDecision = hasWoman && inputs.adults.contains { $0.sex == .female && $0.pregnancyDueDay == nil } && hasRoomForWish && preliminaryPartner &&
             home.food >= inputs.foodRequired && birthNeedsQueenDecision(inputs)
         var decisions = [strictness]
         if reachesDecision && queenGoodMood,

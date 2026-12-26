@@ -304,6 +304,9 @@
 "settings.multi.hostError" = "Could not open this village to LAN. Check local network access.";
 "settings.multi.scanError" = "Could not search the local network. Check local network access.";
 "settings.multi.joinError" = "Could not connect to that village. Check local network access.";
+"walk.transfer.saveError" = "Saving the transfer failed. The outcome is unknown; do not repeat the action.";
+"walk.transfer.unknown" = "The transfer could not be completed. The outcome is unknown; do not repeat the action.";
+"multi.join.notice" = "%@ joined the local game.";
 "settings.multi.version" = "This village uses an incompatible multiplayer version.";
 "settings.multi.indicator" = "LAN";
 "chat.order.rejected" = "Instruction rejected";
@@ -1099,6 +1102,7 @@
 "storage.eventSaveError" = "Saving an event failed";
 "storage.profileSaveError" = "Saving the visitor profile failed";
 "storage.saveError" = "Saving failed";
+"hotel.sleep.saveError" = "Shared sleep stopped because a village could not start or save it.";
 "storage.eventsLoadError" = "Loading events failed";
 "storage.loadGamesFailed" = "Loading saved games failed";
 "storage.loadGameFailed" = "Loading the game failed";

@@ -10,6 +10,13 @@ enum WalkCommerceFailure: Error {
     case saveFailed
 }
 
+enum RemoteVisitorTransferFailure: Error {
+    case contextChanged
+    case unavailable
+    case engine(RemoteVisitorDeliveryError)
+    case saveFailed
+}
+
 enum WalkGatheringFailure: Error {
     case contextChanged
     case unavailable
@@ -336,7 +343,7 @@ final class EngineController: ObservableObject {
         }
     }
 
-    func completeWalkAnimal(animalID: ID, expectedGeneration: Int)
+    func completeWalkAnimal(animalID: ID, expectedGeneration: Int, expectedPosition: GridPoint? = nil)
         -> Result<(ScavengerHuntActionReward, Bool)?, ScavengerHuntSearchCompletionError> {
         guard expectedGeneration == gameGeneration, canEditGame, !clockSuspended, let engine else {
             return .failure(.generationUnavailable)
@@ -345,6 +352,10 @@ final class EngineController: ObservableObject {
         tick()
         guard expectedGeneration == gameGeneration, canEditGame, !clockSuspended else {
             return .failure(.generationUnavailable)
+        }
+        if let expectedPosition,
+           !engine.snapshot.animals.contains(where: { $0.id == animalID && $0.position == expectedPosition }) {
+            return .failure(.itemUnavailable)
         }
         switch engine.completeScavengerAnimal(animalID: animalID) {
         case .failure(let error): return .failure(error)
@@ -577,6 +588,17 @@ final class EngineController: ObservableObject {
         }
         publishState()
         return true
+    }
+
+    func stopMultiplayerHotelSleep(expectedGeneration: Int) {
+        guard expectedGeneration == gameGeneration else { return }
+        if let clock = hotelSleepClock, clock.generation == gameGeneration {
+            hotelSleepClock = nil
+            pendingMinutes = clock.pendingMinutes
+        }
+        hotelSleepReadyGeneration = nil
+        hotelSleepReadyInLocalVillage = false
+        publishState()
     }
 
     private func multiplayerHotelSleepDurationFromCurrentClock() -> Int? {
@@ -918,6 +940,99 @@ final class EngineController: ObservableObject {
         switch result {
         case .failure(let error): return .failure(.engine(error))
         case .success: return finishVisitorCommerceMutation()
+        }
+    }
+
+    func queueRemoteVisitorAcquisition(
+        requestID: UUID, destinationID: String, acquisition: RemoteVisitorAcquisition,
+        expectedGeneration: Int, contextIsValid: () -> Bool
+    ) -> Result<RemoteVisitorAcquisitionRequest, RemoteVisitorTransferFailure> {
+        guard expectedGeneration == gameGeneration, contextIsValid() else { return .failure(.contextChanged) }
+        guard visitorCommerceAvailable, let engine, let visitorID = activeGameID else { return .failure(.unavailable) }
+        tick()
+        guard expectedGeneration == gameGeneration, contextIsValid(), visitorCommerceAvailable else {
+            return .failure(.contextChanged)
+        }
+        switch engine.queueRemoteVisitorAcquisition(requestID: requestID, visitorID: visitorID,
+                                                    destinationID: destinationID, acquisition: acquisition) {
+        case .failure(let error): return .failure(.engine(error))
+        case .success(let request):
+            return saveGame() ? .success(request) : .failure(.saveFailed)
+        }
+    }
+
+    func prepareRemoteVisitorDelivery(
+        _ request: RemoteVisitorAcquisitionRequest, sourceID: String, expectedGeneration: Int
+    ) -> Result<RemoteVisitorDelivery, RemoteVisitorTransferFailure> {
+        guard expectedGeneration == gameGeneration, request.visitorID == sourceID,
+              request.destinationID == activeGameID else { return .failure(.contextChanged) }
+        guard visitorCommerceAvailable, let engine else { return .failure(.unavailable) }
+        tick()
+        guard expectedGeneration == gameGeneration, visitorCommerceAvailable else { return .failure(.contextChanged) }
+        switch engine.prepareRemoteVisitorDelivery(requestID: request.requestID, visitorID: sourceID,
+                                                   acquisition: request.acquisition) {
+        case .failure(let error):
+            if case .commerce = error, !saveGame() { return .failure(.saveFailed) }
+            return .failure(.engine(error))
+        case .success(let delivery):
+            snapshot = engine.snapshot
+            ingest(snapshot.newEvents)
+            publishState()
+            return saveGame() ? .success(delivery) : .failure(.saveFailed)
+        }
+    }
+
+    func receiveRemoteVisitorDelivery(
+        _ delivery: RemoteVisitorDelivery, sourceID: String, expectedGeneration: Int
+    ) -> Result<Void, RemoteVisitorTransferFailure> {
+        guard expectedGeneration == gameGeneration, let visitorID = activeGameID,
+              delivery.visitorID == visitorID else { return .failure(.contextChanged) }
+        guard visitorCommerceAvailable, let engine else { return .failure(.unavailable) }
+        tick()
+        guard expectedGeneration == gameGeneration, visitorCommerceAvailable else { return .failure(.contextChanged) }
+        switch engine.receiveRemoteVisitorDelivery(delivery, sourceID: sourceID, visitorID: visitorID) {
+        case .failure(let error): return .failure(.engine(error))
+        case .success:
+            snapshot = engine.snapshot
+            publishState()
+            return saveGame() ? .success(()) : .failure(.saveFailed)
+        }
+    }
+
+    func receiveRemoteVisitorRejection(
+        _ rejection: RemoteVisitorRejection, sourceID: String, expectedGeneration: Int
+    ) -> Result<Void, RemoteVisitorTransferFailure> {
+        guard expectedGeneration == gameGeneration, let visitorID = activeGameID,
+              rejection.visitorID == visitorID else { return .failure(.contextChanged) }
+        guard visitorCommerceAvailable, let engine else { return .failure(.unavailable) }
+        switch engine.receiveRemoteVisitorRejection(rejection, sourceID: sourceID, visitorID: visitorID) {
+        case .failure(let error): return .failure(.engine(error))
+        case .success:
+            return saveGame() ? .success(()) : .failure(.saveFailed)
+        }
+    }
+
+    func pendingRemoteVisitorAcquisitions() -> [RemoteVisitorAcquisitionRequest]? {
+        guard visitorCommerceAvailable, let engine, let visitorID = activeGameID else { return nil }
+        let requests = engine.pendingRemoteVisitorAcquisitions
+        guard requests.allSatisfy({ $0.visitorID == visitorID }) else { return nil }
+        return requests
+    }
+
+    func pendingRemoteVisitorDeliveries(visitorID: String) -> [RemoteVisitorDelivery]? {
+        guard visitorCommerceAvailable, let engine, activeGameID != visitorID else { return nil }
+        return engine.pendingRemoteVisitorDeliveries(visitorID: visitorID)
+    }
+
+    func acknowledgeRemoteVisitorDelivery(
+        requestID: UUID, visitorID: String, expectedGeneration: Int
+    ) -> Result<Void, RemoteVisitorTransferFailure> {
+        guard expectedGeneration == gameGeneration else { return .failure(.contextChanged) }
+        guard visitorCommerceAvailable, let engine else { return .failure(.unavailable) }
+        switch engine.acknowledgeRemoteVisitorDelivery(requestID: requestID, visitorID: visitorID) {
+        case .failure(let error): return .failure(.engine(error))
+        case .success:
+            return saveGame() ? .success(()) : .failure(.saveFailed)
         }
     }
 
@@ -1656,6 +1771,13 @@ final class EngineController: ObservableObject {
         tick()
         speed = value
         publishState()
+    }
+
+    func restoreMultiplayerPauseBeforeWalkInteraction(_ wasPaused: Bool, expectedGeneration: Int) {
+        guard expectedGeneration == gameGeneration, var settings = multiplayerClockSettings,
+              settings.generation == expectedGeneration else { return }
+        settings.paused = wasPaused
+        multiplayerClockSettings = settings
     }
 
     func setMultiplayerSessionActive(_ active: Bool) {

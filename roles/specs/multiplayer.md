@@ -25,8 +25,10 @@ Initial participants advance normally to 07:00; later or reconnecting clients
 advance toward the moving host clock using a round-trip latency estimate.
 Alignment retains completed progress on interruption and reports clock or
 connection failures. It has not yet been validated interactively over LAN.
-Join notifications and handling of Walk interactions that currently require a
-paused simulation remain open.
+Connected villages produce brief join notifications in the notification
+column, including later joins and reconnects. Local Walk interactions that
+normally pause the game instead keep the clock running while connected;
+interactive LAN verification remains open.
 
 Confirmation owner:
 [`../01-game-designer.md`](../01-game-designer.md).
@@ -56,7 +58,10 @@ Confirmation owner:
   Conversations in the player's own village also leave time running while
   connected. Gifts and instructions require the selected resident and Walk
   context still to be valid; disconnecting must not override restored local
-  clock settings.
+  clock settings. House and coop storage in that village also remains usable
+  with the clock running; transfers use the latest local state. Outdoor animal
+  and playground interactions and house/school yard interactions also leave the
+  clock running, and end if their target leaves reach or disappears.
 - Every village has one permanent, indestructible train-station building,
   approximately 9 map tiles south of the village square at the end of a road.
   Its architecture uses the same residential style as village houses (D-821).
@@ -142,10 +147,10 @@ implementation details (not additional gameplay decisions): IPv4 multicast
 `239.255.81.42:45444`, JSON advertisements every 1.5 seconds, discovery expiry
 after 5 seconds without an announcement, a dynamically assigned TCP port, a
 10-second metadata-handshake timeout, a 1 KiB discovery-announcement limit and
-an 8 MiB limit per newline-delimited TCP frame. Protocol version `10` sends the
+an 8 MiB limit per newline-delimited TCP frame. Protocol version `15` sends the
 village name, stable participant ID, station grid position, map bounds and
 session size in the TCP handshake. The host distributes an ordered roster
-including reserved offline positions and their last known layout. The host
+including reserved station positions in host coordinates and their layouts. The host
 relays each connected participant's read-only village snapshot to the other
 participants, identified by its source participant ID. Subsequent TCP messages carry
 layout/session-size updates, read-only village snapshots, transient
@@ -172,13 +177,33 @@ Hotel requests can be routed through the host between connected villages and
 are applied by the destination. A timeout or disconnect reports an unknown
 outcome rather than retrying an action that may already have been saved;
 destination save failures are reported separately from rejected actions.
-Train movement, visitor presentation and the hotel interface are not yet
-connected to those messages.
+GameCore records pending purchase and household-stock requests, source
+deliveries, rejections and visitor receipts in the respective local worlds.
+Participant-addressed LAN messages route these records through the host, save
+them before responding and replay pending requests and deliveries after clock
+alignment, reconnection or recovery from a local save error. Replayed requests
+and deliveries are identified without reapplying them; received items get IDs
+from the visitor's own world.
+This transport is not yet connected to the Walk interface or verified across
+multiple Macs.
+Outdoor Walk position and the player's configured appearance are relayed
+transiently and rendered in the corresponding connected village. Indoor,
+mounted and bus/carriage presentation is not yet relayed. Train movement,
+visited-village Walk and the hotel interface are not yet connected.
+Shared-sleep messages identify each transition and propagate save failures to
+reachable participants, stopping their local sleep clocks. Readiness is cleared
+for subsequent transitions. This recovery has not yet been verified across Macs.
 If a connected village temporarily lacks a valid layout, rail placement reports
 an error and is recalculated when a valid layout arrives. A participant that
 disconnects before ever providing a layout has no physical position to reserve;
-its roster order remains reserved for reconnection. Previously placed offline
-villages retain their layout and their rails until the host ends the session.
+its roster order remains reserved for reconnection. On disconnect the host
+reserves the last successfully placed station position and its corresponding
+layout, even if a later layout was unavailable. This station remains at that
+position on reconnect until the host session ends. The same host-coordinate
+placements are translated to each player's local map; rails continue through
+offline positions. If a changed layout cannot fit without overlapping a
+reserved position, placement reports the existing railway error and is retried
+when the layouts change.
 Hosting and all active connections are closed when the local active game
 changes.
 
@@ -227,7 +252,7 @@ Resolve these in the designer decision log before implementation:
 | LAN session lifecycle | Beacon expiry, host shutdown notification and broader network recovery. D-831 defines position retention and restoration for a reconnect during the same host session. |
 | World authority and synchronization | D-837 permits all Walk actions in a visited village; D-838 assigns acquired items to the visitor, and D-840 decides competing purchases of the last market item. Decide remaining ownership and persistence for other cross-village actions, including other conflicts and failures when multiple players use the same object. D-829 already makes the hotel owner authoritative for bookings. |
 | Stations and train travel | D-830/D-831 decide multi-village map/rail layout, station order and reconnect placement. Validate the safe station-migration candidate and implement/verify the route; D-828 defines safe return after connection loss. |
-| Shared hotel sleep recovery | Implement D-834 disconnect and save-failure handling, including coordinating the stop across reachable villages. Coordinate with [`hotel.md`](hotel.md). |
+| Shared hotel sleep recovery | Verify D-834 disconnect and coordinated save-failure handling across reachable villages. Coordinate with [`hotel.md`](hotel.md). |
 | Compatibility and recovery | Supported app/save versions, failed joins, partial synchronization and recovery without overwriting any local save. |
 
 ## Layer boundaries

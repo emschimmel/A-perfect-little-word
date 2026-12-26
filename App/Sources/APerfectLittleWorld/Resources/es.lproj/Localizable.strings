@@ -299,6 +299,9 @@
 "settings.multi.hostError" = "No se pudo abrir esta aldea en LAN. Comprueba el acceso a la red local.";
 "settings.multi.scanError" = "No se pudo buscar en la red local. Comprueba el acceso a la red.";
 "settings.multi.joinError" = "No se pudo conectar con esa aldea. Comprueba el acceso a la red local.";
+"walk.transfer.saveError" = "No se pudo guardar la transferencia. El resultado es incierto; no repitas la acción.";
+"walk.transfer.unknown" = "No se pudo completar la transferencia. El resultado es incierto; no repitas la acción.";
+"multi.join.notice" = "%@ se ha unido a la partida local.";
 "settings.multi.version" = "Esta aldea usa una versión multijugador incompatible.";
 "settings.multi.indicator" = "LAN";
 "chat.order.rejected" = "Instrucción rechazada";
@@ -1099,6 +1102,7 @@
 "storage.eventSaveError" = "Error al guardar un evento";
 "storage.profileSaveError" = "Error al guardar el perfil de visitante";
 "storage.saveError" = "Error al guardar";
+"hotel.sleep.saveError" = "El sueño compartido se detuvo porque un pueblo no pudo iniciarlo o guardarlo.";
 "storage.eventsLoadError" = "Error al cargar los eventos";
 "storage.loadGamesFailed" = "Error al cargar las partidas guardadas";
 "storage.loadGameFailed" = "Error al cargar la partida";

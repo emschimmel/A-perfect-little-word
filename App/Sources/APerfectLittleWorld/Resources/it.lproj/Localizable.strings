@@ -299,6 +299,9 @@
 "settings.multi.hostError" = "Impossibile aprire questo villaggio in LAN. Controlla l’accesso alla rete locale.";
 "settings.multi.scanError" = "Impossibile cercare nella rete locale. Controlla l’accesso alla rete.";
 "settings.multi.joinError" = "Impossibile connettersi a questo villaggio. Controlla l’accesso alla rete locale.";
+"walk.transfer.saveError" = "Impossibile salvare il trasferimento. L’esito è incerto; non ripetere l’azione.";
+"walk.transfer.unknown" = "Impossibile completare il trasferimento. L’esito è incerto; non ripetere l’azione.";
+"multi.join.notice" = "%@ si è unito alla partita locale.";
 "settings.multi.version" = "Questo villaggio usa una versione multigiocatore incompatibile.";
 "settings.multi.indicator" = "LAN";
 "chat.order.rejected" = "Istruzione rifiutata";
@@ -1099,6 +1102,7 @@
 "storage.eventSaveError" = "Salvataggio di un evento non riuscito";
 "storage.profileSaveError" = "Salvataggio del profilo visitatore non riuscito";
 "storage.saveError" = "Salvataggio non riuscito";
+"hotel.sleep.saveError" = "Il sonno condiviso si è interrotto perché un villaggio non ha potuto avviarlo o salvarlo.";
 "storage.eventsLoadError" = "Caricamento degli eventi non riuscito";
 "storage.loadGamesFailed" = "Caricamento delle partite salvate non riuscito";
 "storage.loadGameFailed" = "Caricamento della partita non riuscito";

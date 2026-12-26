@@ -69,7 +69,7 @@ public struct VisitorMarketOffer: Equatable, Sendable {
     public let price: Int
 }
 
-public enum VisitorCommerceError: Error, Equatable, Sendable {
+public enum VisitorCommerceError: Error, Codable, Equatable, Sendable {
     case gameOver, simulationFailed, inventoryUnavailable, inventoryAlreadyInitialized
     case marketNotFound, marketClosed, visitorPurchaseWindowClosed, offerUnavailable, invalidOffer
     case residentNotFound, residentDead, householdNotFound, residentNotAtHome

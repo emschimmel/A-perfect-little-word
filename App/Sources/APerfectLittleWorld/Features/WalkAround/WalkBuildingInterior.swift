@@ -17,6 +17,8 @@ struct WalkBuildingInterior: View {
     @ObservedObject var walk: WalkModeState
     let selectResident: (ID, WalkInteriorSceneContext, @escaping () -> Bool) -> Void
     let beginInteraction: () -> (WorldSnapshot, () -> Void)?
+    let beginStorageInteraction: () -> (WorldSnapshot, () -> Void)?
+    let multiplayerConnected: Bool
     let beginSchoolBell: (ID, WalkSchoolBell.Context) -> WalkSchoolBell.Session?
     let onFarmAnimal: (ID, FarmType, Int) -> Void
     let visitorInventory: [VisitorItem]?
@@ -136,6 +138,9 @@ struct WalkBuildingInterior: View {
             }
             .onChange(of: currentCraft?.product) { _, product in
                 if let product { selectedCraftProduct = product }
+            }
+            .onChange(of: multiplayerConnected) { _, _ in
+                if storage != nil { closeStorage() }
             }
             .onChange(of: snapshot.isGameOver) { _, isGameOver in
                 if isGameOver { walk.isActive = false }
@@ -325,11 +330,11 @@ struct WalkBuildingInterior: View {
             }
         } else if value == "houseStorage:fridge" || value == "houseStorage:chest" {
             guard isHouse, floor == 0, storage == nil,
-                  let (_, release) = beginInteraction() else { return }
+                  let (_, release) = beginStorageInteraction() else { return }
             storage = WalkHouseStorageSession(isFood: value.hasSuffix("fridge"), release: release)
         } else if value == "coopStorage:chest" {
             guard building?.type == .chickenCoop, storage == nil,
-                  let (_, release) = beginInteraction() else { return }
+                  let (_, release) = beginStorageInteraction() else { return }
             storage = WalkHouseStorageSession(isFood: true, isCoop: true, release: release)
         } else if value == "workbench" {
             walk.workbenchSelected = true
@@ -422,6 +427,7 @@ private struct WalkBuildingScene: NSViewRepresentable {
         view.visitorAppearance = appearance
         view.walkPerspective = walk.effectivePerspective
         view.visitorLook = walk.avatarLook
+        view.multiplayerSessionActive = walk.multiplayerSessionActive
         view.apply(snapshot: snapshot, events: events, generation: generation,
                    buildingID: buildingID, isHouse: isHouse,
                    isSchool: isSchool, floor: floor, barn: barn, style: style,
@@ -466,6 +472,7 @@ final class WalkBuildingSceneView: SCNView {
     var onFarmAnimal: ((ID, FarmType, Int) -> Void)?
     var audio: GameAudio?
     var visitorAppearance = WalkInteractionAppearance(skin: Palette.color("#c98e65"), clothes: Palette.color("#66819e"))
+    var multiplayerSessionActive = false
     var walkPerspective: WalkPerspective = .firstPerson
     var visitorLook = WalkAvatar.Look(hair: Palette.color("#573b2c"), longHair: false)
     private let interiorCamera = WalkInteriorCamera()
@@ -535,7 +542,8 @@ final class WalkBuildingSceneView: SCNView {
             heldKeys.stop(); lookDrag.cancel(); finishInteraction(); finishSchoolBell()
             livestockInteraction.stop()
         }
-        if interaction.target != nil && (floor != -1 || !snapshot.isPaused || snapshot.isGameOver) {
+        if interaction.target != nil &&
+            (floor != -1 || (!snapshot.isPaused && !multiplayerSessionActive) || snapshot.isGameOver) {
             finishInteraction()
         }
         interactionSnapshot = snapshot
@@ -1362,7 +1370,9 @@ final class WalkBuildingSceneView: SCNView {
            let (pausedSnapshot, release) = beginInteraction?() {
             heldKeys.stop()
             if interaction.begin(target, snapshot: pausedSnapshot, root: root,
-                                 now: ProcessInfo.processInfo.systemUptime) {
+                                 now: ProcessInfo.processInfo.systemUptime,
+                                 allowsRunningClock: multiplayerSessionActive,
+                                 hitWorldPosition: hit.worldCoordinates) {
                 if case .animal(_, let kind) = target { audio?.playAnimalClick(kind) }
                 interactionSnapshot = pausedSnapshot
                 releaseInteraction = release
@@ -1597,7 +1607,8 @@ final class WalkBuildingSceneView: SCNView {
             return
         }
         switch interaction.update(snapshot: snapshot, root: root, camera: camera,
-                                  appearance: visitorAppearance, now: ProcessInfo.processInfo.systemUptime) {
+                                  appearance: visitorAppearance, now: ProcessInfo.processInfo.systemUptime,
+                                  allowsRunningClock: multiplayerSessionActive, visitorPosition: position) {
         case .running: break
         case .finished, .cancelled: finishInteraction()
         }

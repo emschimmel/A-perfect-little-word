@@ -8,6 +8,13 @@ struct WalkBusRoute: View {
     let preferences: Preferences
     let choose: (ID) -> Void
     let close: () -> Void
+    var walk: WalkModeState? = nil
+    var style: VisualStyle = .lowPoly
+    @State private var showRideInterior = false
+
+    private var rideAppearance: WalkInteractionAppearance {
+        WalkInteractionAppearance(skin: Palette.color("#c98e65"), clothes: Palette.color("#66819e"))
+    }
 
     private func name(_ id: ID) -> String {
         if id == 0 { return preferences.text("Busstation") }
@@ -28,6 +35,24 @@ struct WalkBusRoute: View {
     }
 
     var body: some View {
+        Group {
+            if showRideInterior, let walk {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        Text(preferences.text("Bus")).font(.title2.bold())
+                        Spacer()
+                        Button(preferences.text("walk.bus.choose")) { showRideInterior = false }
+                            .buttonStyle(.bordered)
+                        PopupCloseButton(action: close)
+                    }
+                    WalkBusRideScene(snapshot: snapshot, style: style, language: preferences.language,
+                                      appearance: rideAppearance, walk: walk)
+                        .frame(minHeight: 420, maxHeight: .infinity)
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                }
+                .padding(20)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            } else {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
@@ -37,6 +62,14 @@ struct WalkBusRoute: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
+                if walk != nil {
+                    Button {
+                        showRideInterior.toggle()
+                    } label: {
+                        Label(showRideInterior ? preferences.text("walk.bus.choose") : "Bus", systemImage: "bus.fill")
+                    }
+                    .buttonStyle(.bordered)
+                }
                 PopupCloseButton(action: close)
             }
 
@@ -144,5 +177,7 @@ struct WalkBusRoute: View {
         }
         .padding(20)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
+        }
     }
 }

@@ -225,8 +225,7 @@ final class WalkGathering {
     }
 }
 
-/// Presentation only. The caller owns the game-clock pause and its restoration;
-/// neither the snapshot nor an engine entity is changed here.
+/// Presentation only; neither the snapshot nor an engine entity is changed here.
 @MainActor
 final class WalkInteraction {
     enum Target: Equatable {
@@ -261,6 +260,8 @@ final class WalkInteraction {
     private var startedAt: TimeInterval = 0
     private var poses: [Pose] = []
     private var hands: SCNNode?
+    private var runningClock = false
+    private var localHitPosition: SCNVector3?
 
     /// Pass only the *first* SceneKit hit, not the first eligible hit: an
     /// unrelated foreground object must occlude an animal or playground.
@@ -306,13 +307,16 @@ final class WalkInteraction {
         return node === root ? candidate : nil
     }
 
-    /// Start only after the host has successfully paused the current game.
     /// `now` is monotonic real time (e.g. systemUptime), not village time.
-    func begin(_ target: Target, snapshot: WorldSnapshot, root: SCNNode, now: TimeInterval) -> Bool {
-        guard self.target == nil, snapshot.isPaused, !snapshot.isGameOver,
-              resolve(target, snapshot: snapshot, root: root) != nil else { return false }
+    func begin(_ target: Target, snapshot: WorldSnapshot, root: SCNNode, now: TimeInterval,
+               allowsRunningClock: Bool = false, hitWorldPosition: SCNVector3? = nil) -> Bool {
+        guard self.target == nil, snapshot.isPaused || allowsRunningClock, !snapshot.isGameOver,
+              let node = resolve(target, snapshot: snapshot, root: root),
+              snapshot.isPaused || hitWorldPosition != nil else { return false }
         self.target = target
         startedAt = now
+        runningClock = !snapshot.isPaused
+        localHitPosition = hitWorldPosition.map { node.convertPosition($0, from: nil) }
         return true
     }
 
@@ -320,13 +324,31 @@ final class WalkInteraction {
     /// the game clock are paused. Re-resolves after every snapshot/scene rebuild.
     /// On either terminal result the host must release its own pause/input token.
     func update(snapshot: WorldSnapshot, root: SCNNode, camera: SCNNode,
-                appearance: WalkInteractionAppearance, now: TimeInterval) -> Update {
+                appearance: WalkInteractionAppearance, now: TimeInterval,
+                allowsRunningClock: Bool = false, visitorPosition: SCNVector3? = nil) -> Update {
         guard let target else { return .cancelled }
         restorePose()
-        guard snapshot.isPaused, !snapshot.isGameOver,
+        guard (runningClock ? allowsRunningClock && !snapshot.isPaused : snapshot.isPaused),
+              !snapshot.isGameOver,
               let node = resolve(target, snapshot: snapshot, root: root) else {
             cancel()
             return .cancelled
+        }
+        if runningClock {
+            guard let localHitPosition, let visitorPosition else {
+                cancel()
+                return .cancelled
+            }
+            let point = node.convertPosition(localHitPosition, to: root)
+            let reach: CGFloat
+            switch target {
+            case .yardSwing, .yardSlide, .yardSeesaw: reach = 1.6
+            default: reach = 1.2
+            }
+            guard hypot(point.x - visitorPosition.x, point.z - visitorPosition.z) <= reach else {
+                cancel()
+                return .cancelled
+            }
         }
         let progress = max(0, (now - startedAt) / duration(for: target))
         guard progress < 1 else {
@@ -381,6 +403,8 @@ final class WalkInteraction {
         hands?.removeFromParentNode()
         hands = nil
         target = nil
+        runningClock = false
+        localHitPosition = nil
     }
 
     private func resolve(_ target: Target, snapshot: WorldSnapshot, root: SCNNode) -> SCNNode? {

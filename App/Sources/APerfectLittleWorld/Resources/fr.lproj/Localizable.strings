@@ -299,6 +299,9 @@
 "settings.multi.hostError" = "Impossible d’ouvrir ce village en LAN. Vérifiez l’accès au réseau local.";
 "settings.multi.scanError" = "Impossible de rechercher sur le réseau local. Vérifiez l’accès au réseau.";
 "settings.multi.joinError" = "Impossible de se connecter à ce village. Vérifiez l’accès au réseau local.";
+"walk.transfer.saveError" = "L’enregistrement du transfert a échoué. Le résultat est incertain ; ne répétez pas l’action.";
+"walk.transfer.unknown" = "Le transfert n’a pas pu être terminé. Le résultat est incertain ; ne répétez pas l’action.";
+"multi.join.notice" = "%@ a rejoint la partie locale.";
 "settings.multi.version" = "Ce village utilise une version multijoueur incompatible.";
 "settings.multi.indicator" = "LAN";
 "chat.order.rejected" = "Instruction refusée";
@@ -1099,6 +1102,7 @@
 "storage.eventSaveError" = "Échec de l'enregistrement d'un événement";
 "storage.profileSaveError" = "Échec de l'enregistrement du profil du visiteur";
 "storage.saveError" = "Échec de l'enregistrement";
+"hotel.sleep.saveError" = "Le sommeil partagé s’est arrêté car un village n’a pas pu le démarrer ou l’enregistrer.";
 "storage.eventsLoadError" = "Échec du chargement des événements";
 "storage.loadGamesFailed" = "Échec du chargement des parties sauvegardées";
 "storage.loadGameFailed" = "Échec du chargement de la partie";

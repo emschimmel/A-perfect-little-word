@@ -1,6 +1,38 @@
 import SwiftUI
 import GameCore
 
+struct MultiplayerJoinNotification: View {
+    let villageName: String
+    @ObservedObject var preferences: Preferences
+    let dismiss: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Text(AppLocalization.format("multi.join.notice", language: preferences.language, villageName))
+                .font(.caption)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button("×", action: dismiss)
+                .buttonStyle(.plain)
+                .accessibilityLabel(preferences.text("notifications.dismissOne"))
+        }
+        .padding(9)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.blue.opacity(0.8), lineWidth: 1.5))
+        .task {
+            do {
+                try await Task.sleep(nanoseconds: 2_000_000_000)
+                guard !Task.isCancelled else { return }
+                dismiss()
+            } catch is CancellationError {
+                return
+            } catch {
+                assertionFailure("Notification timer failed: \(error)")
+            }
+        }
+    }
+}
+
 struct NotificationStack: View {
     let events: [GameEventView]
     @ObservedObject var preferences: Preferences

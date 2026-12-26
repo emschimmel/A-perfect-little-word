@@ -89,7 +89,8 @@ extension GameEngine {
             // home at positive risk; D-37 and capacity still apply.
             if !rescue && !destResidents.isEmpty && world.riskEffect(for: world.houses[source]) == 0 { continue }
             if world.people[i].wantsOwnHome == true {
-                guard world.houses[source].food >= Balance.newAdultMovingFood else { continue }
+                // D-781: first move-out takes exactly 5 food only when source keeps >15.
+                guard world.houses[source].food > Balance.newAdultMoveMinimumRemainingFood else { continue }
                 let previousWorld = world
                 guard let food = consumeExactFood(Balance.newAdultMovingFood, fromHouse: source),
                       addFood(food, toHouse: destination) else {

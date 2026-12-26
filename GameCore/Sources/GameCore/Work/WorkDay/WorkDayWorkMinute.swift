@@ -267,8 +267,8 @@ extension GameEngine {
                         // Travel delays must never count as crafting time.
                         let completion = world.minute + Balance.residentCraftTaskMinutes
                         let home = world.houses.first { $0.id == world.people[i].homeID }
-                        let back = home.flatMap { route(world.people[i].position ?? $0.position, $0.position) }
-                        if let back, completion + Int(ceil(back.minutes)) <= Balance.dinnerMinute {
+                        let backMinutes = home.flatMap { residentTravelMinutes(from: world.people[i].position ?? $0.position, to: $0.position, departingAt: completion) }
+                        if let backMinutes, completion + Int(ceil(backMinutes)) <= Balance.dinnerMinute {
                             world.people[i].job?.returnMinute = completion
                         } else {
                             // Refund the unfinished craft through the existing

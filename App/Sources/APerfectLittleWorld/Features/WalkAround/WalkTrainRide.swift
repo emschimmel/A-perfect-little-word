@@ -8,7 +8,7 @@ struct WalkTrainRideScene: NSViewRepresentable {
     let remoteSnapshots: [String: WorldSnapshot]
     let connection: LANRailConnection
     let plan: TrainRoutePlan
-    let progress: Double
+    let positionX: Double
     let style: VisualStyle
     let language: Preferences.Language
     let fieldOfView: Double
@@ -26,7 +26,7 @@ struct WalkTrainRideScene: NSViewRepresentable {
 
     func updateNSView(_ view: WalkTrainRideSceneView, context: Context) {
         view.apply(localSnapshot: localSnapshot, remoteSnapshots: remoteSnapshots,
-                   connection: connection, plan: plan, progress: progress,
+                   connection: connection, plan: plan, positionX: positionX,
                    style: style, language: language, fieldOfView: fieldOfView,
                    appearance: appearance, walk: walk)
     }
@@ -53,7 +53,7 @@ final class WalkTrainRideSceneView: SCNView {
     private var look = WalkAvatar.Look(hair: Palette.color("#573b2c"), longHair: false)
     private var perspective: WalkPerspective = .firstPerson
     private var previousPlan: TrainRoutePlan?
-    private var previousProgress: Double?
+    private var previousX: Double?
 
     override init(frame: NSRect, options: [String: Any]? = nil) {
         super.init(frame: frame, options: options)
@@ -87,12 +87,12 @@ final class WalkTrainRideSceneView: SCNView {
     }
 
     func apply(localSnapshot: WorldSnapshot, remoteSnapshots: [String: WorldSnapshot],
-               connection: LANRailConnection, plan: TrainRoutePlan, progress: Double,
+               connection: LANRailConnection, plan: TrainRoutePlan, positionX: Double,
                style: VisualStyle, language: Preferences.Language, fieldOfView: Double,
                appearance: WalkInteractionAppearance, walk: WalkModeState) {
         guard let scene, let placements = connection.placements(),
               let origin = plan.stations.first, let destination = plan.stations.last,
-              progress.isFinite else { return }
+              positionX.isFinite else { return }
         if scene.rootNode.childNode(withName: "mapAmbientLight", recursively: false) == nil {
             _ = Palette.configureLighting(scene: scene, snapshot: localSnapshot, style: style)
         } else {
@@ -144,15 +144,12 @@ final class WalkTrainRideSceneView: SCNView {
             }
         }
 
-        let fraction = min(1, max(0, progress))
-        let x = Double(origin.position.x) +
-            (Double(destination.position.x) - Double(origin.position.x)) * fraction
         let lane = destination.position.x > origin.position.x ? -0.38 : 0.38
         let scale = 1.58 / WalkAvatar.eyeHeight
-        let target = SCNVector3(-CGFloat(x) * scale, 0,
+        let target = SCNVector3(-CGFloat(positionX) * scale, 0,
                                 -(CGFloat(origin.position.y) + lane) * scale)
         let elapsedMinutes = previousPlan == plan
-            ? previousProgress.map { (fraction - $0) * plan.travelMinutes } : nil
+            ? previousX.map { abs(positionX - $0) / plan.distance * plan.travelMinutes } : nil
         SCNTransaction.begin()
         SCNTransaction.disableActions = true
         world.scale = SCNVector3(scale, scale, scale)
@@ -164,14 +161,14 @@ final class WalkTrainRideSceneView: SCNView {
             let duration = elapsedMinutes * Balance.realSecondsPerDay /
                 Double(Balance.minutesPerDay) / max(localSnapshot.speed, 1)
             world.runAction(.move(to: target, duration: duration), forKey: "trainMovement")
-        } else if previousPlan != plan || previousProgress != fraction {
+        } else if previousPlan != plan || previousX != positionX {
             world.removeAction(forKey: "trainMovement")
             world.position = target
         }
         cameraNode.camera?.fieldOfView = fieldOfView
         SCNTransaction.commit()
         previousPlan = plan
-        previousProgress = fraction
+        previousX = positionX
         visitorAppearance = appearance
         look = walk.avatarLook
         perspective = walk.effectivePerspective

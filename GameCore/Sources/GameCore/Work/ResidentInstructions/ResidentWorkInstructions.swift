@@ -762,26 +762,31 @@ extension GameEngine {
         for building in buildings {
             let target = building?.position ?? start
             guard let outward = route(start, target) else { continue }
+            let outwardTravel = residentTravelMinutes(from: start, to: target, departingAt: world.minute) ?? outward.minutes
             // WorkDay advances whole minutes and begins each subsequent leg on
             // another tick. Count each leg the same way for one or two objects.
             func ticks(_ minutes: Double) -> Double {
                 max(1, minutes.rounded(.up))
             }
             let workplaceTicks = outward.points.count > 1 || reversePrefix != nil
-                ? ticks(reverseMinutes + outward.minutes) : 0
+                ? ticks(reverseMinutes + outwardTravel) : 0
             let enoughTime = divineOrder || objects.contains { first in
-                guard let firstRoute = route(target, first.position) else { return false }
+                let firstMinutes = residentTravelMinutes(from: target, to: first.position, departingAt: world.minute) ?? route(target, first.position)?.minutes
+                guard let firstMinutes else { return false }
                 if remainingObjects == 1 {
-                    guard let home = route(first.position, house.position) else { return false }
-                    let required = workplaceTicks + ticks(firstRoute.minutes) + ticks(home.minutes)
+                    let homeMinutes = residentTravelMinutes(from: first.position, to: house.position, departingAt: world.minute) ?? route(first.position, house.position)?.minutes
+                    guard let homeMinutes else { return false }
+                    let required = workplaceTicks + ticks(firstMinutes) + ticks(homeMinutes)
                     return Double(world.minute + delay + Balance.gatheringMinutesPerObject) +
                         required <= Double(Balance.dinnerMinute)
                 }
                 return objects.contains { second in
-                    guard first.id != second.id, let between = route(first.position, second.position),
-                          let home = route(second.position, house.position) else { return false }
-                    let required = workplaceTicks + ticks(firstRoute.minutes) +
-                        ticks(between.minutes) + ticks(home.minutes)
+                    guard first.id != second.id else { return false }
+                    let betweenMinutes = residentTravelMinutes(from: first.position, to: second.position, departingAt: world.minute) ?? route(first.position, second.position)?.minutes
+                    let homeMinutes = residentTravelMinutes(from: second.position, to: house.position, departingAt: world.minute) ?? route(second.position, house.position)?.minutes
+                    guard let betweenMinutes, let homeMinutes else { return false }
+                    let required = workplaceTicks + ticks(firstMinutes) +
+                        ticks(betweenMinutes) + ticks(homeMinutes)
                     return Double(world.minute + delay + Balance.gatheringMinutesPerObject * Balance.objectsPerWorkday)
                         + required <= Double(Balance.dinnerMinute)
                 }

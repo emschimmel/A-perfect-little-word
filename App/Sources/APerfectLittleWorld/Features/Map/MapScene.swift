@@ -100,8 +100,11 @@ struct MapScene: NSViewRepresentable {
     let panCommand: MapPanCommand
     var onManualPan: () -> Void
     var onMeadowHorseAvailability: (Set<ID>) -> Void = { _ in }
+    var initialWalkPosition: GridPoint? = nil
     var railConnection: LANRailConnection? = nil
     var remoteSnapshots: [String: WorldSnapshot] = [:]
+    var remoteTravellers: [String: LANTravellerPresentation] = [:]
+    var onWalkPose: (((position: SCNVector3, yaw: CGFloat)?) -> Void)? = nil
     var followWorkerID: ID? = nil
     var followQueen = false
     @ObservedObject var walk: WalkModeState
@@ -132,7 +135,7 @@ struct MapScene: NSViewRepresentable {
     var cancelStaleGathering: () -> Void
     var reportOutdoorPlacement: (Result<(map: OutdoorWalkMap, diagnostics: WalkCollision.PlacementDiagnostics), OutdoorWalkPlacementError>) -> Void
     var onWalkSearchItem: (ID) -> Void
-    var onWalkAnimalInteraction: (ID) -> Void
+    var onWalkAnimalInteraction: (ID, GridPoint) -> Void
     var interiorVisible: Bool
     var telephoneBoothPositions: [TelephoneBoothPosition]? = nil
     var telephoneResidentID: ID? = nil
@@ -147,7 +150,9 @@ struct MapScene: NSViewRepresentable {
         view.onZoom = { zoom = $0 }
         view.onRotation = { rotation = $0 }
         view.onManualPan = onManualPan
+        view.onWalkPose = onWalkPose
         view.onMeadowHorseAvailability = onMeadowHorseAvailability
+        view.initialWalkPosition = initialWalkPosition
         view.onWalkResident = onWalkResident
         view.onWalkResidentTooFar = onWalkResidentTooFar
         view.onWalkTelephone = onWalkTelephone
@@ -181,6 +186,7 @@ struct MapScene: NSViewRepresentable {
                     telephoneResidentID: telephoneResidentID)
         view.updateRemoteVillages(connection: railConnection, snapshots: remoteSnapshots,
                                   style: style, language: preferences.language)
+        view.updateRemoteTravellers(connection: railConnection, presentations: remoteTravellers)
         view.reportMeadowHorseAvailability()
         view.applyWalk(walk, snapshot: snapshot, fieldOfView: walkFieldOfView)
         view.applyCamera(zoom: zoom, rotation: rotation, lowAngle: lowAngle, resetVersion: resetVersion)
@@ -197,7 +203,9 @@ struct MapScene: NSViewRepresentable {
         view.onZoom = { zoom = $0 }
         view.onRotation = { rotation = $0 }
         view.onManualPan = onManualPan
+        view.onWalkPose = onWalkPose
         view.onMeadowHorseAvailability = onMeadowHorseAvailability
+        view.initialWalkPosition = initialWalkPosition
         view.onWalkResident = onWalkResident
         view.onWalkResidentTooFar = onWalkResidentTooFar
         view.onWalkTelephone = onWalkTelephone
@@ -243,6 +251,7 @@ struct MapScene: NSViewRepresentable {
                         telephoneResidentID: telephoneResidentID)
             view.updateRemoteVillages(connection: railConnection, snapshots: remoteSnapshots,
                                       style: style, language: preferences.language)
+            view.updateRemoteTravellers(connection: railConnection, presentations: remoteTravellers)
         }
         view.reportMeadowHorseAvailability()
         view.validateWalkGathering()
@@ -272,8 +281,12 @@ struct MapPanCommand {
 
 final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     private let remoteVillages = LANRemoteVillageDisplay()
+    private let remoteTravellers = LANTravellerDisplay()
+    var onWalkPose: (((position: SCNVector3, yaw: CGFloat)?) -> Void)?
+    private var walkPoseTimer: Timer?
     var onSelect: ((String?) -> Void)?
     var onMeadowHorseAvailability: ((Set<ID>) -> Void)?
+    var initialWalkPosition: GridPoint?
     var audio: GameAudio?
     var onZoom: ((Double) -> Void)?
     var onRotation: ((Double) -> Void)?
@@ -301,7 +314,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     var cancelStaleGathering: (() -> Void)?
     var reportOutdoorPlacement: ((Result<(map: OutdoorWalkMap, diagnostics: WalkCollision.PlacementDiagnostics), OutdoorWalkPlacementError>) -> Void)?
     var onWalkSearchItem: ((ID) -> Void)?
-    var onWalkAnimalInteraction: ((ID) -> Void)?
+    var onWalkAnimalInteraction: ((ID, GridPoint) -> Void)?
     var walkAppearance = WalkInteractionAppearance(skin: Palette.color("#c98e65"),
                                                    clothes: Palette.color("#66819e"))
     private var releaseInteraction: (() -> Void)?
@@ -533,6 +546,12 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         guard let root = scene?.rootNode else { return }
         remoteVillages.update(root: root, connection: connection, snapshots: snapshots,
                               style: style, language: language)
+    }
+
+    func updateRemoteTravellers(connection: LANRailConnection?,
+                                presentations: [String: LANTravellerPresentation]) {
+        guard let root = scene?.rootNode else { return }
+        remoteTravellers.update(root: root, connection: connection, presentations: presentations)
     }
 
     func update(snapshot: WorldSnapshot, style: VisualStyle, language: Preferences.Language = .defaultLanguage,
@@ -1439,7 +1458,9 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             walkAvatar?.isHidden = true
             let hits = hitTest(point, options: [
                 .searchMode: SCNHitTestSearchMode.all.rawValue
-            ]).filter { !SeasonalScenery.isDecoration($0.node) }
+            ]).filter {
+                !SeasonalScenery.isDecoration($0.node) && !LANTravellerDisplay.contains($0.node)
+            }
             let firstHit = hits.first
             applyWalkCamera()
             guard let hit = firstHit, !LANRemoteVillageDisplay.contains(hit.node) else { return }
@@ -1545,7 +1566,9 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                                                    visitorPosition: walkPosition),
                let (pausedSnapshot, release) = beginWalkInteraction?() {
                 if walkInteraction.begin(target, snapshot: pausedSnapshot, root: root,
-                                         now: ProcessInfo.processInfo.systemUptime) {
+                                         now: ProcessInfo.processInfo.systemUptime,
+                                         allowsRunningClock: walkState?.multiplayerSessionActive == true,
+                                         hitWorldPosition: hit.worldCoordinates) {
                     if case .animal(_, let kind) = target { audio?.playAnimalClick(kind) }
                     cancelWalkJump()
                     releaseInteraction = release
@@ -1670,7 +1693,9 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
 
         let hits = hitTest(point, options: [
             .searchMode: SCNHitTestSearchMode.all.rawValue
-        ]).filter { !SeasonalScenery.isDecoration($0.node) }.prefix(1)
+        ]).filter {
+            !SeasonalScenery.isDecoration($0.node) && !LANTravellerDisplay.contains($0.node)
+        }.prefix(1)
         if let hit = hits.first, LANRemoteVillageDisplay.contains(hit.node) { return }
         if let hit = hits.first {
             var node: SCNNode? = hit.node
@@ -2109,8 +2134,8 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             }
             // Spawn against the camera's current ground target, so entering
             // Walk mode follows the visible (possibly panned) map viewport.
-            let target = SCNVector3(camera.position.x - cameraOffset.x, 0,
-                                    camera.position.z - cameraOffset.z)
+            let target = initialWalkPosition.map { SCNVector3(CGFloat($0.x), 0, CGFloat($0.y)) } ??
+                SCNVector3(camera.position.x - cameraOffset.x, 0, camera.position.z - cameraOffset.z)
             let nearest = outdoorStarts.min {
                 let a = hypot(CGFloat($0.x) - target.x, CGFloat($0.y) - target.z)
                 let b = hypot(CGFloat($1.x) - target.x, CGFloat($1.y) - target.z)
@@ -2127,6 +2152,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                 // No safe placement: remain on the map rather than spawning in an obstacle.
                 NSLog("Walk start failed: no safe position reachable from the village square.")
                 walking = false
+                stopWalkPoseUpdates()
                 DispatchQueue.main.async { state.isActive = false }
                 return
             }
@@ -2137,6 +2163,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             lens.usesOrthographicProjection = false
             lens.zNear = 0.01
             if walkInputEnabled { window?.makeFirstResponder(self) }
+            startWalkPoseUpdates()
             onWalkModeChange?(true)
         } else if !state.isActive && walking {
             busCameraActive = false
@@ -2390,12 +2417,15 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         }
         let target = walkInteraction.target
         switch walkInteraction.update(snapshot: snapshot, root: root, camera: camera, appearance: walkAppearance,
-                                      now: ProcessInfo.processInfo.systemUptime) {
+                                      now: ProcessInfo.processInfo.systemUptime,
+                                      allowsRunningClock: walkState?.multiplayerSessionActive == true,
+                                      visitorPosition: walkPosition) {
         case .running: break
         case .finished:
             if walking, walkInputEnabled, !isHidden, case let .animal(id, kind) = target,
-               kind != .cat, kind != .mouse {
-                onWalkAnimalInteraction?(id)
+               kind != .cat, kind != .mouse,
+               let position = snapshot.animals.first(where: { $0.id == id && $0.kind == kind })?.position {
+                onWalkAnimalInteraction?(id, position)
             }
             finishWalkInteraction()
         case .cancelled: finishWalkInteraction()
@@ -2604,6 +2634,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     }
 
     func stopWalkPresentation() {
+        stopWalkPoseUpdates()
         resetMountedHorseRide()
         meadowHorseReturnTimer?.invalidate()
         meadowHorseReturnTimer = nil
@@ -2614,6 +2645,35 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         finishWalkSchoolBell()
         walkAvatar?.removeFromParentNode()
         walkAvatar = nil
+    }
+
+    private func startWalkPoseUpdates() {
+        guard walkPoseTimer == nil else { return }
+        let timer = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.reportWalkPose() }
+        }
+        walkPoseTimer = timer
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
+    private func stopWalkPoseUpdates() {
+        walkPoseTimer?.invalidate()
+        walkPoseTimer = nil
+        onWalkPose?(nil)
+    }
+
+    private func reportWalkPose() {
+        guard walking, window != nil, !isHiddenOrHasHiddenAncestor, !walkIndoors,
+              !busCameraActive, parkSeat == nil, walkState?.mountedHorse == nil,
+              walkState?.isRidingCarriage != true else {
+            onWalkPose?(nil)
+            return
+        }
+        let jump = walkBlocksBody ? 0 : walkJumpOffset
+        let position = SCNVector3(walkPosition.x,
+                                  walkPosition.y - WalkAvatar.eyeHeight + jump + walkGroundLift,
+                                  walkPosition.z)
+        onWalkPose?((position, walkYaw))
     }
 
     private func startWalkSchoolBell(schoolID: ID, context: WalkSchoolBell.Context, root: SCNNode) {

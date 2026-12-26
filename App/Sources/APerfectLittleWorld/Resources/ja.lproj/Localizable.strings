@@ -299,6 +299,9 @@
 "settings.multi.hostError" = "村をLANに公開できませんでした。ローカルネットワークへのアクセスを確認してください。";
 "settings.multi.scanError" = "ローカルネットワークを検索できませんでした。ネットワークへのアクセスを確認してください。";
 "settings.multi.joinError" = "村に接続できませんでした。ローカルネットワークへのアクセスを確認してください。";
+"walk.transfer.saveError" = "移転を保存できませんでした。結果は不明です。同じ操作を繰り返さないでください。";
+"walk.transfer.unknown" = "移転を完了できませんでした。結果は不明です。同じ操作を繰り返さないでください。";
+"multi.join.notice" = "%@がローカルゲームに参加しました。";
 "settings.multi.version" = "この村は互換性のないマルチプレイバージョンを使用しています。";
 "settings.multi.indicator" = "LAN";
 "chat.order.rejected" = "指示が拒否されました";
@@ -1099,6 +1102,7 @@
 "storage.eventSaveError" = "イベントの保存に失敗しました";
 "storage.profileSaveError" = "訪問者プロフィールの保存に失敗しました";
 "storage.saveError" = "保存に失敗しました";
+"hotel.sleep.saveError" = "村で睡眠を開始または保存できなかったため、みんなの睡眠を中止しました。";
 "storage.eventsLoadError" = "イベントの読み込みに失敗しました";
 "storage.loadGamesFailed" = "セーブデータ一覧の読み込みに失敗しました";
 "storage.loadGameFailed" = "ゲームの読み込みに失敗しました";

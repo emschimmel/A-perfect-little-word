@@ -2,7 +2,7 @@
 //  WorldSnapshot.swift
 //  GameCore
 //
-// Engine <-> UI data contract, schemaVersion 78 (roles/shared/data-contract.md).
+// Engine <-> UI data contract, schemaVersion 79 (roles/shared/data-contract.md).
 //
 
 import Foundation
@@ -173,6 +173,7 @@ public struct WorkerView: Codable, Identifiable, Hashable, Sendable {
     public var destination: GridPoint?  // current target
     public var route: [GridPoint]        // current grid cell, then remaining cells; empty when stationary
     public var insideBuildingID: ID?
+    public var isRidingBus: Bool? = nil
     public var knownObjectCount: Int    // D-393 per-worker knowledge
     public var hasUmbrella: Bool
     public var isTanned: Bool           // heatwave visual (D-390)
@@ -703,7 +704,7 @@ public struct WorldSnapshot: Codable, Sendable {
         case restaurantDinners, feast, hotel, newspaper
     }
 
-    public var schemaVersion: Int       // == 78
+    public var schemaVersion: Int       // == 79
     public var villageName: String?
     public var queenGoodMood: Bool?
     public var immigrationEnabled: Bool

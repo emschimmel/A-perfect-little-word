@@ -150,15 +150,60 @@ private struct WalkBusSelection {
     let generation: Int
 }
 
+private struct MultiplayerJoinNotice: Identifiable {
+    let id = UUID()
+    let villageName: String
+}
+
 private struct MultiplayerSessionLifecycle: ViewModifier {
     let controller: EngineController
     let multiplayer: LANMultiplayerService
+    @Binding var notice: String?
+    @Binding var joinNotices: [MultiplayerJoinNotice]
 
     func body(content: Content) -> some View {
         content
             .onAppear(perform: configure)
             .onChange(of: controller.activeGameID, initial: true) { _, gameID in
                 multiplayer.updateLocalParticipantID(gameID)
+                joinNotices.removeAll()
+            }
+            .onChange(of: multiplayer.sessionVillages) { previous, current in
+                let connected = Set(previous.filter(\.isConnected).map(\.participantID))
+                for village in current where village.isConnected &&
+                    village.participantID != controller.activeGameID &&
+                    !connected.contains(village.participantID) {
+                    joinNotices.append(MultiplayerJoinNotice(villageName: village.name))
+                }
+                multiplayer.resumeVisitorTransfers()
+            }
+            .onChange(of: multiplayer.isClockSynchronizing) { _, synchronizing in
+                if !synchronizing { multiplayer.resumeVisitorTransfers() }
+            }
+            .onChange(of: controller.persistenceError) { previous, current in
+                if current != nil { multiplayer.reportLocalHotelSleepFailure() }
+                if previous != nil && current == nil { multiplayer.resumeVisitorTransfers() }
+            }
+            .onChange(of: controller.isHotelSleeping) { wasSleeping, sleeping in
+                guard wasSleeping, !sleeping else { return }
+                if controller.persistenceError != nil {
+                    multiplayer.reportLocalHotelSleepFailure()
+                } else {
+                    multiplayer.reportLocalHotelSleepFinished()
+                }
+            }
+            .onChange(of: multiplayer.hotelSleepFailure) { _, failure in
+                if failure != nil { notice = controller.preferences.text("hotel.sleep.saveError") }
+            }
+            .onChange(of: multiplayer.latestVisitorRejection) { _, rejection in
+                guard let rejection else { return }
+                notice = WalkCommerceText.message(.engine(rejection.rejection.error),
+                                                  language: controller.preferences.language)
+            }
+            .onChange(of: multiplayer.latestVisitorTransferFailure) { _, failure in
+                guard let failure else { return }
+                let key = failure.failure == .saveFailed ? "walk.transfer.saveError" : "walk.transfer.unknown"
+                notice = controller.preferences.text(key)
             }
     }
 
@@ -181,13 +226,62 @@ private struct MultiplayerSessionLifecycle: ViewModifier {
                 connectedPlayerCount: multiplayer.connectedPlayerCount)
         }
         multiplayer.onHotelActionResponse = { response in
-            guard response.succeeded, case .sleep = response.action else { return false }
+            guard response.succeeded, case .sleep = response.action,
+                  !multiplayer.isMultiplayerHotelSleepStarted else { return false }
             return controller.prepareRemoteVisitorHotelSleep(
                 expectedGeneration: controller.gameGeneration)
+        }
+        multiplayer.onPendingVisitorRequests = {
+            controller.pendingRemoteVisitorAcquisitions()
+        }
+        multiplayer.onPendingVisitorDeliveries = { participantID in
+            controller.pendingRemoteVisitorDeliveries(visitorID: participantID)
+        }
+        multiplayer.onVisitorTransfer = { sourceID, message in
+            let generation = controller.gameGeneration
+            func failure(_ error: RemoteVisitorTransferFailure) -> LANVisitorTransferMessage.Failure {
+                if case .saveFailed = error { return .saveFailed }
+                return .unavailable
+            }
+            switch message {
+            case .request(let request):
+                switch controller.prepareRemoteVisitorDelivery(request, sourceID: sourceID,
+                                                               expectedGeneration: generation) {
+                case .success(let delivery): return .success(.delivery(delivery))
+                case .failure(.engine(.commerce(let error))):
+                    return .success(.rejection(RemoteVisitorRejection(
+                        requestID: request.requestID, visitorID: request.visitorID,
+                        acquisition: request.acquisition, error: error)))
+                case .failure(let error): return .failure(failure(error))
+                }
+            case .delivery(let delivery):
+                switch controller.receiveRemoteVisitorDelivery(delivery, sourceID: sourceID,
+                                                               expectedGeneration: generation) {
+                case .success: return .success(.acknowledgement(delivery.requestID))
+                case .failure(let error): return .failure(failure(error))
+                }
+            case .rejection(let rejection):
+                switch controller.receiveRemoteVisitorRejection(rejection, sourceID: sourceID,
+                                                                expectedGeneration: generation) {
+                case .success: return .success(nil)
+                case .failure(let error): return .failure(failure(error))
+                }
+            case .acknowledgement(let requestID):
+                switch controller.acknowledgeRemoteVisitorDelivery(requestID: requestID, visitorID: sourceID,
+                                                                   expectedGeneration: generation) {
+                case .success: return .success(nil)
+                case .failure(let error): return .failure(failure(error))
+                }
+            case .failed, .routeFailed, .ready:
+                return .failure(.unavailable)
+            }
         }
         multiplayer.onMultiplayerHotelSleepStart = {
             controller.beginMultiplayerHotelSleep(
                 expectedGeneration: controller.gameGeneration)
+        }
+        multiplayer.onMultiplayerHotelSleepStop = {
+            controller.stopMultiplayerHotelSleep(expectedGeneration: controller.gameGeneration)
         }
         multiplayer.onHotelSleepAfterLastPlayerDisconnect = {
             controller.beginHotelSleepAfterLastPlayerDisconnect(
@@ -200,6 +294,7 @@ struct ContentView: View {
     @ObservedObject var controller: EngineController
     @Binding var confirmNewGame: Bool
     @EnvironmentObject private var preferences: Preferences
+    @State private var multiplayerJoinNotices: [MultiplayerJoinNotice] = []
     @State private var visualStyle: VisualStyle = .lowPoly
     @State private var selection: String?
     @State private var selectedMeadowID: ID?
@@ -489,7 +584,8 @@ struct ContentView: View {
         .onChange(of: localRailLayout, initial: true) { _, layout in
             multiplayer.updateLocalLayout(layout)
         }
-        .modifier(MultiplayerSessionLifecycle(controller: controller, multiplayer: multiplayer))
+        .modifier(MultiplayerSessionLifecycle(controller: controller, multiplayer: multiplayer,
+                                              notice: $bridgeNotice, joinNotices: $multiplayerJoinNotices))
         .onChange(of: multiplayer.hasConnectedPeers, initial: true) { wasConnected, connected in
             controller.setMultiplayerSessionActive(connected)
             walk.multiplayerSessionActive = connected
@@ -654,6 +750,21 @@ struct ContentView: View {
                          },
                          railConnection: multiplayer.railConnection,
                          remoteSnapshots: multiplayer.participantSnapshots,
+                         remoteTravellers: multiplayer.participantTravellers,
+                         onWalkPose: { pose in
+                             guard multiplayer.hasConnectedPeers, let pose else {
+                                 multiplayer.updateLocalTraveller(nil)
+                                 return
+                             }
+                             multiplayer.updateLocalTraveller(LANTravellerPresentation(
+                                visitorName: preferences.visitorName, phase: .home, progress: 0,
+                                villageID: nil, x: Double(pose.position.x),
+                                y: Double(pose.position.y), z: Double(pose.position.z),
+                                yaw: Double(pose.yaw.truncatingRemainder(dividingBy: 2 * .pi)),
+                                skinHex: preferences.visitorSkin.hex, hairHex: preferences.visitorHair.hex,
+                                clothesHex: preferences.visitorClothes.hex,
+                                longHair: preferences.visitorSex.portraitHasLongHair))
+                         },
                          followWorkerID: followWorkerID, followQueen: followQueen,
                          walk: walk, walkFieldOfView: walkFieldOfView,
                          walkAppearance: preferences.walkInteractionAppearance,
@@ -736,7 +847,7 @@ struct ContentView: View {
                          walkInteractionAllowed: section == .map && walk.isActive && walk.castleRoom == nil &&
                              walk.marketID == nil && walk.buildingID == nil && !walkHotelInteriorPresented &&
                              !hasPopup && !busRideLocked,
-                         beginWalkInteraction: { beginWalkInteraction(buildingID: nil) },
+                         beginWalkInteraction: { beginWalkInteraction(buildingID: nil, allowsLiveClock: true) },
                          beginWalkSchoolBell: beginWalkSchoolBell,
                          beginWalkGathering: beginWalkGathering,
                          onGatheringTooFar: {
@@ -779,10 +890,11 @@ struct ContentView: View {
                                  walk.showNotice(WalkCommerceText.message(.saveFailed, language: preferences.language))
                              }
                          },
-                         onWalkAnimalInteraction: { id in
+                         onWalkAnimalInteraction: { id, position in
                              guard mapGeneration == controller.gameGeneration, walk.isActive,
                                    walk.castleRoom == nil, walk.marketID == nil, walk.buildingID == nil else { return }
-                             switch controller.completeWalkAnimal(animalID: id, expectedGeneration: mapGeneration) {
+                             switch controller.completeWalkAnimal(animalID: id, expectedGeneration: mapGeneration,
+                                                                  expectedPosition: position) {
                              case .success(nil): break
                              case .success(let result?):
                                  let (_, saved) = result
@@ -851,6 +963,7 @@ struct ContentView: View {
                                 sleep: { generation in
                                     guard generation == controller.gameGeneration else { return false }
                                     if multiplayer.hasConnectedPeers {
+                                        guard !multiplayer.isMultiplayerHotelSleepStarted else { return false }
                                         guard controller.prepareVisitorHotelSleep(
                                             expectedGeneration: generation) else { return false }
                                         multiplayer.reportLocalHotelSleepReady(true)
@@ -975,7 +1088,13 @@ struct ContentView: View {
                                              walkResidentSceneIsCurrent = sceneIsCurrent
                                              walkResidentID = id
                                          },
-                                         beginInteraction: { beginWalkInteraction(buildingID: buildingID) },
+                                         beginInteraction: {
+                                             beginWalkInteraction(buildingID: buildingID, allowsLiveClock: true)
+                                         },
+                                         beginStorageInteraction: {
+                                             beginWalkInteraction(buildingID: buildingID, allowsLiveClock: true)
+                                         },
+                                         multiplayerConnected: multiplayer.hasConnectedPeers,
                                          beginSchoolBell: beginWalkSchoolBell,
                                          onFarmAnimal: { id, type, index in
                                              guard walkGeneration == controller.gameGeneration, walk.isActive,
@@ -1287,7 +1406,7 @@ struct ContentView: View {
         })
     }
 
-    private func beginWalkInteraction(buildingID: ID?) -> (WorldSnapshot, () -> Void)? {
+    private func beginWalkInteraction(buildingID: ID?, allowsLiveClock: Bool = false) -> (WorldSnapshot, () -> Void)? {
         guard walk.isActive, walk.castleRoom == nil, walk.marketID == nil,
               walk.buildingID == buildingID, !hasPopup, !walkInteractionActive, walkGathering.id == nil,
               !walkSchoolBellActive,
@@ -1295,8 +1414,10 @@ struct ContentView: View {
               controller.persistenceError == nil else { return nil }
         let generation = controller.gameGeneration
         let wasPaused = controller.snapshot.isPaused
-        if !wasPaused { controller.togglePause() }
-        guard controller.gameGeneration == generation, controller.snapshot.isPaused,
+        let liveClock = allowsLiveClock && multiplayer.hasConnectedPeers
+        if !wasPaused && !liveClock { controller.togglePause() }
+        guard controller.gameGeneration == generation,
+              liveClock ? !controller.snapshot.isPaused : controller.snapshot.isPaused,
               !controller.snapshot.isGameOver else { return nil }
         let interactionID = UUID()
         walkInteractionID = interactionID
@@ -1304,7 +1425,12 @@ struct ContentView: View {
             DispatchQueue.main.async {
                 guard walkInteractionID == interactionID else { return }
                 walkInteractionID = nil
-                guard generation == controller.gameGeneration, !wasPaused,
+                if !liveClock {
+                    // A connection may have captured the interaction's temporary pause.
+                    controller.restoreMultiplayerPauseBeforeWalkInteraction(
+                        wasPaused, expectedGeneration: generation)
+                }
+                guard generation == controller.gameGeneration, !wasPaused, !liveClock,
                       controller.snapshot.isPaused, !controller.snapshot.isGameOver,
                       controller.failure == nil, controller.persistenceError == nil else { return }
                 controller.togglePause()
@@ -1448,7 +1574,7 @@ struct ContentView: View {
                     } label: {
                         Image(systemName: snapshot.isPaused ? "play.fill" : "pause.fill")
                     }
-                    .disabled(walkResidentID != nil || choosingTelephoneResident ||
+                    .disabled(multiplayer.hasConnectedPeers || walkResidentID != nil || choosingTelephoneResident ||
                               walkInteractionActive || walkSchoolBellActive)
                     .accessibilityLabel(preferences.text(snapshot.isPaused ? "Verder" : "Pauze"))
                     .help(preferences.text(snapshot.isPaused ? "Verder" : "Pauze"))
@@ -1560,7 +1686,7 @@ struct ContentView: View {
                         z: Double(selection.position.z), expectedGeneration: selection.generation)
                     walkBusSelection = nil
                     if case .failure = result { walk.showNotice(preferences.text("walk.bus.unavailable")) }
-                }, close: { walkBusSelection = nil })
+                }, close: { walkBusSelection = nil }, walk: walk)
             } else {
                 VStack {
                     Text(preferences.text("walk.bus.unavailable"))
@@ -1680,6 +1806,14 @@ struct ContentView: View {
         }
         return ScrollView {
             VStack(alignment: .trailing, spacing: 6) {
+                if let notice = multiplayerJoinNotices.first {
+                    MultiplayerJoinNotification(villageName: notice.villageName, preferences: preferences) {
+                        if multiplayerJoinNotices.first?.id == notice.id {
+                            multiplayerJoinNotices.removeFirst()
+                        }
+                    }
+                    .id(notice.id)
+                }
                 ForEach(kinds, id: \.self) { kind in
                     NotificationStack(
                         events: controller.notifications.filter { $0.kind == kind },
@@ -1690,7 +1824,7 @@ struct ContentView: View {
                     .id("\(controller.gameGeneration)-\(kind.rawValue)")
                 }
             }
-            .allowsHitTesting(!kinds.isEmpty)
+            .allowsHitTesting(!kinds.isEmpty || !multiplayerJoinNotices.isEmpty)
         }
     }
 
@@ -2010,6 +2144,9 @@ struct ContentView: View {
                       controller.persistenceError == nil else {
                     return .init(clockResumed: false, order: .unavailable,
                                  clockWasPaused: !startedWithLiveClock)
+                }
+                if !startedWithLiveClock {
+                    controller.restoreMultiplayerPauseBeforeWalkInteraction(false, expectedGeneration: generation)
                 }
                 if walk.isActive, walk.buildingID == nil, walk.marketID == nil, walk.castleRoom == nil,
                    let telephone,

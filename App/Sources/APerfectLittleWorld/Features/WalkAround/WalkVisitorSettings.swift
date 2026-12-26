@@ -117,13 +117,7 @@ extension Preferences {
     }
 
     var walkInteractionAppearance: WalkInteractionAppearance {
-        let skin: String
-        switch visitorSkin {
-        case .light: skin = "#f2c9a2"
-        case .medium: skin = "#c98e65"
-        case .dark: skin = "#704535"
-        }
-        return WalkInteractionAppearance(skin: Palette.color(skin), clothes: Palette.color(visitorClothes.hex))
+        WalkInteractionAppearance(skin: Palette.color(visitorSkin.hex), clothes: Palette.color(visitorClothes.hex))
     }
 }
 
@@ -141,6 +135,14 @@ extension Preferences.VisitorSex {
 }
 
 extension Preferences.VisitorSkin {
+    var hex: String {
+        switch self {
+        case .light: "#f2c9a2"
+        case .medium: "#c98e65"
+        case .dark: "#704535"
+        }
+    }
+
     func label(_ language: Preferences.Language) -> String {
         switch self {
         case .light: AppLocalization.string("visitor.skin.light", language: language)

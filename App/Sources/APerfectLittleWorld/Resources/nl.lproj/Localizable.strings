@@ -304,6 +304,9 @@
 "settings.multi.hostError" = "Dorp openen voor LAN is mislukt. Controleer de lokale-netwerktoegang.";
 "settings.multi.scanError" = "Zoeken op het lokale netwerk is mislukt. Controleer de lokale-netwerktoegang.";
 "settings.multi.joinError" = "Verbinden met dit dorp is mislukt. Controleer het lokale netwerk.";
+"walk.transfer.saveError" = "Opslaan van de overdracht is mislukt. Het resultaat is onzeker; voer de actie niet opnieuw uit.";
+"walk.transfer.unknown" = "De overdracht kon niet worden afgerond. Het resultaat is onzeker; voer de actie niet opnieuw uit.";
+"multi.join.notice" = "%@ is verbonden met het lokale spel.";
 "settings.multi.version" = "Dit dorp gebruikt een incompatibele multiplayer-versie.";
 "settings.multi.indicator" = "LAN";
 "chat.order.rejected" = "Instructie geweigerd";
@@ -1099,6 +1102,7 @@
 "storage.eventSaveError" = "Gebeurtenis opslaan mislukt";
 "storage.profileSaveError" = "Bezoekersprofiel opslaan mislukt";
 "storage.saveError" = "Opslaan mislukt";
+"hotel.sleep.saveError" = "Gezamenlijk slapen is gestopt omdat een dorp niet kon starten of opslaan.";
 "storage.eventsLoadError" = "Gebeurtenissen laden mislukt";
 "storage.loadGamesFailed" = "Spellen laden mislukt";
 "storage.loadGameFailed" = "Spel laden mislukt";

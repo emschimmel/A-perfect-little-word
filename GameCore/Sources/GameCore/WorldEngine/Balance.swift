@@ -145,7 +145,8 @@ public enum Balance {
     static let workSkillChance = 0.01
     static let foodDemandDays = 1 // D-427 Q19
     static let adultLearningMaximumFoodDays = 2 // D-789
-    static let newAdultMovingFood = 100 // D-781
+    static let newAdultMovingFood = 5 // D-781
+    static let newAdultMoveMinimumRemainingFood = 15 // D-781: move waits if <= 15 remains
     static let gatheringMinutesPerObject = 0 // D-427 Q19
 
     static let houseVacancyMinutes = 10 * minutesPerDay // D-718 (was 2 days; D-281/D-282)

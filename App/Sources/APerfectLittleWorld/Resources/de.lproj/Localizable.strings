@@ -299,6 +299,9 @@
 "settings.multi.hostError" = "Dorf konnte nicht im LAN geöffnet werden. Prüfe den Zugriff auf das lokale Netzwerk.";
 "settings.multi.scanError" = "Suche im lokalen Netzwerk fehlgeschlagen. Prüfe den Netzwerkzugriff.";
 "settings.multi.joinError" = "Verbindung zu diesem Dorf fehlgeschlagen. Prüfe den Netzwerkzugriff.";
+"walk.transfer.saveError" = "Die Übertragung konnte nicht gespeichert werden. Das Ergebnis ist ungewiss; wiederhole die Aktion nicht.";
+"walk.transfer.unknown" = "Die Übertragung konnte nicht abgeschlossen werden. Das Ergebnis ist ungewiss; wiederhole die Aktion nicht.";
+"multi.join.notice" = "%@ ist dem lokalen Spiel beigetreten.";
 "settings.multi.version" = "Dieses Dorf verwendet eine inkompatible Mehrspielerversion.";
 "settings.multi.indicator" = "LAN";
 "chat.order.rejected" = "Anweisung abgelehnt";
@@ -1099,6 +1102,7 @@
 "storage.eventSaveError" = "Speichern eines Ereignisses fehlgeschlagen";
 "storage.profileSaveError" = "Speichern des Besucherprofils fehlgeschlagen";
 "storage.saveError" = "Speichern fehlgeschlagen";
+"hotel.sleep.saveError" = "Das gemeinsame Schlafen wurde beendet, weil ein Dorf es nicht starten oder speichern konnte.";
 "storage.eventsLoadError" = "Laden der Ereignisse fehlgeschlagen";
 "storage.loadGamesFailed" = "Laden der Spielstände fehlgeschlagen";
 "storage.loadGameFailed" = "Laden des Spiels fehlgeschlagen";

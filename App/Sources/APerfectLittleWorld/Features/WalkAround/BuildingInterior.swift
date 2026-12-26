@@ -414,14 +414,35 @@ struct BuildingInteriorBuilder {
         let ids = Set(house.residentIDs)
         return snapshot.workers.filter { ids.contains($0.id) }
     }
-    // The contract has neither bed assignments nor relationships. These stable
-    // slots are presentation examples only, never inferred couples or ages.
+    // D-852: presentation-only, deterministic bedroom assignment (no snapshot/save state).
     private var bedroomExamples: [[WorkerView]] {
         let residents = listedPeople.filter { !$0.isDead }.sorted { $0.id < $1.id }
         let adults = residents.filter { $0.kind == .adult }
         let children = residents.filter { $0.kind == .child }
         var rooms: [[WorkerView]] = [Array(adults.prefix(2))]
-        rooms += (Array(adults.dropFirst(2)) + children).map { [$0] }
+        let extraAdults = Array(adults.dropFirst(2))
+        rooms += extraAdults.map { [$0] }
+        let roomCount = max(1, Int(ceil(Double(max(1, snapshot.houses.first(where: { $0.id == id })?.capacity ?? residents.count)) / 2.0)))
+        var childRooms: [[WorkerView]] = []
+        var remainingChildren = children
+        let availableChildRooms = max(0, roomCount - rooms.count)
+        if availableChildRooms <= 0 {
+            if !remainingChildren.isEmpty { rooms.append(remainingChildren) }
+            return rooms
+        }
+        if remainingChildren.count <= availableChildRooms {
+            childRooms = remainingChildren.map { [$0] }
+        } else {
+            // Share until spare rooms exist; keep deterministic order.
+            var index = 0
+            var buckets = Array(repeating: [WorkerView](), count: availableChildRooms)
+            for child in remainingChildren {
+                buckets[index % availableChildRooms].append(child)
+                index += 1
+            }
+            childRooms = buckets.filter { !$0.isEmpty }
+        }
+        rooms += childRooms
         return rooms
     }
     private func bedroomExample(_ index: Int) -> [WorkerView] {
