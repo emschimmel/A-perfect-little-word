@@ -2,7 +2,7 @@
 //  MockWorldSnapshot.swift
 //  GameCore
 //
-// Mock snapshot for contract schemaVersion 70; illustrative village data.
+// Mock snapshot for contract schemaVersion 78; illustrative village data.
 //
 
 import Foundation
@@ -13,7 +13,7 @@ public enum MockWorldSnapshot {
 
         func worker(_ id: ID, _ name: String, _ sex: Sex, _ kind: WorkerKind, _ activity: WorkerActivity,
                     _ text: String, home: ID, homeName: String, skills: [SkillLevel],
-                    atSchool: Bool = false, study: Skill? = nil) -> WorkerView {
+                    atSchool: Bool = false, study: Skill? = nil, mood: MoodView? = nil) -> WorkerView {
             WorkerView(id: id, name: name, sex: sex, kind: kind, age: kind == .child ? skills.map(\.level).max() : nil,
                        isDead: false, activity: activity, activityText: text, skills: skills,
                        homeID: home, homeName: homeName, workplaceID: atSchool ? 105 : nil, workplaceName: nil,
@@ -24,16 +24,17 @@ public enum MockWorldSnapshot {
                            SkillProgressView(skill: $0.skill, level: $0.level,
                                              currentXP: $0.nextLevelXP == nil ? 0 : 2.5,
                                              nextLevelXP: $0.nextLevelXP)
-                       })
+                       }, mood: mood)
         }
 
         let workers = [
             worker(1, "Tom", .male, .adult, .gatheringWood, "Gathering wood", home: 1, homeName: "Huis Eik",
-                   skills: [SkillLevel(skill: .woodGathering, level: 10)]),
+                   skills: [SkillLevel(skill: .woodGathering, level: 10)], mood: .happy),
             worker(2, "Sara", .female, .adult, .teaching, "Teaching", home: 1, homeName: "Huis Eik",
-                   skills: [SkillLevel(skill: .ironGathering, level: 10), SkillLevel(skill: .trading, level: 3)], atSchool: true),
+                   skills: [SkillLevel(skill: .ironGathering, level: 10), SkillLevel(skill: .trading, level: 3)],
+                   atSchool: true, mood: .neutral),
             worker(3, "Mo", .male, .adult, .gatheringPlants, "gatheringPlants", home: 2, homeName: "Huis Berk",
-                   skills: [SkillLevel(skill: .farming, level: 10)]),
+                   skills: [SkillLevel(skill: .farming, level: 10)], mood: .angry),
             worker(4, "Lina", .female, .child, .studying, "Studying wood gathering", home: 2, homeName: "Huis Berk",
                    skills: [SkillLevel(skill: .woodGathering, level: 2), SkillLevel(skill: .cooking, level: 1)], atSchool: true, study: .cooking),
         ]
@@ -113,16 +114,19 @@ public enum MockWorldSnapshot {
             appearance: wall, carriagePosition: StarterLayout.main)
 
         var snapshot = WorldSnapshot(
-            schemaVersion: 70, villageName: "Wobbleton", queenGoodMood: true, immigrationEnabled: false,
+            schemaVersion: 78, villageName: "Wobbleton", queenGoodMood: true, immigrationEnabled: false,
             generalRiskLevel: 0, day: 1, dayProgress: 10.0 / 24, isPaused: false, speed: 1,
             season: SeasonView(season: .summer, dayInSeason: 1, weather: .sunny, temperatureCelsius: 20,
                                slipChance: 0, hasSnowCover: false, isPondFrozen: false, hasFallenLeaves: false,
                                hasBirdNests: false, hasPondSwimmers: true, babyAnimalBoost: false),
-            roads: StarterLayout.sorted(StarterLayout.starterRoads),
+            roads: StarterLayout.sorted(StarterLayout.starterRoads.union(
+                (18...25).map { GridPoint(x: 13, y: $0) }
+            )),
             squareCells: StarterLayout.sorted(StarterLayout.starterSquareCells),
             workers: workers, houses: houses, buildings: buildings, castle: castle,
-            queen: QueenView(name: "Koningin", mainBuildingLevel: 1, moneySpentTotal: 0, moneyEarnedTotal: 0,
-                             spentToday: 0, food: 100, strictness: .friendly),
+            queen: QueenView(name: "Koningin", mood: .happy, mainBuildingLevel: 1,
+                             moneySpentTotal: 0, moneyEarnedTotal: 0, spentToday: 0, food: 100,
+                             strictness: .friendly),
             markets: [MarketView(id: 107, buildingID: 107, prices: [], workerIDs: [],
                                  isOpen: false, unusedDays: 0,
                                  stalls: (0..<10).map {
@@ -152,6 +156,9 @@ public enum MockWorldSnapshot {
                 GatherableView(id: 504, kind: .wildAnimal, position: GridPoint(x: -9, y: 7)),
                 GatherableView(id: 505, kind: .plant, position: GridPoint(x: 25, y: 7)),
             ],
+            trainStation: TrainStationView(
+                id: 108, position: GridPoint(x: 13, y: 26), appearance: wall
+            ),
             busService: BusServiceView(station: GridPoint(x: 19, y: 19),
                 stationRoad: GridPoint(x: 18, y: 19),
                 stops: [
@@ -159,7 +166,8 @@ public enum MockWorldSnapshot {
                     BusStopView(buildingID: 2, road: GridPoint(x: 15, y: 10), offsetX: 0, offsetY: 1),
                     BusStopView(buildingID: 105, road: GridPoint(x: 8, y: 12), offsetX: 1, offsetY: 0),
                     BusStopView(buildingID: 106, road: GridPoint(x: 17, y: 15), offsetX: -1, offsetY: 0),
-                    BusStopView(buildingID: 107, road: GridPoint(x: 7, y: 13), offsetX: -1, offsetY: 0)
+                    BusStopView(buildingID: 107, road: GridPoint(x: 7, y: 13), offsetX: -1, offsetY: 0),
+                    BusStopView(buildingID: 108, road: GridPoint(x: 13, y: 25), offsetX: 0, offsetY: 1)
                 ], position: GridPoint(x: 19, y: 19), route: [], routeProgress: 0,
                 routeStepMinutes: [], waitingMinutes: 0, passengerIDs: [],
                 secondBus: BusVehicleView(position: GridPoint(x: 18, y: 19), route: [],
@@ -197,7 +205,26 @@ public enum MockWorldSnapshot {
                           defaultSeverity: .normal,
                           facts: [EventFact(key: "building", text: "Example Farm", number: nil, entityID: 106),
                                   EventFact(key: "buildingType", text: BuildingType.farmPlants.rawValue,
-                                            number: nil, entityID: nil)]))
+                                            number: nil, entityID: nil)]),
+            foodAdvertisements: [
+                NewspaperFoodAdvertisementView(houseID: 1, houseName: "Willow House",
+                                               kind: .offer, amount: 10),
+                NewspaperFoodAdvertisementView(houseID: 2, houseName: "Rose House",
+                                               kind: .request, amount: 5)
+            ], advertisements: [
+                NewspaperAdvertisementView(houseID: 1, houseName: "Willow House", kind: .offer,
+                                           product: .food, subtype: nil, amount: 10),
+                NewspaperAdvertisementView(houseID: 2, houseName: "Rose House", kind: .request,
+                                           product: .food, subtype: nil, amount: 5)
+            ], upcomingFeastDay: 20, restaurantAdvertisements: [
+                NewspaperRestaurantAdvertisementView(restaurantID: 130, restaurantName: "The Cozy Table")
+            ], storyEvents: [
+                GameEventView(id: 3, day: 6, minuteOfDay: 600, kind: .buildingCompleted,
+                              defaultSeverity: .normal,
+                              facts: [EventFact(key: "building", text: "Example Farm", number: nil, entityID: 106),
+                                      EventFact(key: "buildingType", text: BuildingType.farmPlants.rawValue,
+                                                number: nil, entityID: nil)])
+            ])
         return snapshot
     }
 

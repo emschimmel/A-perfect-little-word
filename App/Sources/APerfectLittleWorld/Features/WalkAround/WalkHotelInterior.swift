@@ -10,6 +10,7 @@ struct WalkHotelInterior: View {
     let generation: Int
     let style: VisualStyle
     let isSleeping: Bool
+    let connectedPlayerCount: Int
     let language: Preferences.Language
     @Binding var fieldOfView: Double
     @ObservedObject var walk: WalkModeState
@@ -20,9 +21,11 @@ struct WalkHotelInterior: View {
     let leave: () -> Void
     @EnvironmentObject private var preferences: Preferences
     @State private var receptionist = false
+    @State private var floor = 1
     @State private var message: String?
 
     init(snapshot: WorldSnapshot, generation: Int, style: VisualStyle, isSleeping: Bool,
+         connectedPlayerCount: Int,
          language: Preferences.Language, fieldOfView: Binding<Double>, walk: WalkModeState,
          inputEnabled: Bool, book: @escaping (Int) -> Bool,
          move: @escaping (VisitorHotelLocation, Int) -> Bool,
@@ -31,6 +34,7 @@ struct WalkHotelInterior: View {
         self.generation = generation
         self.style = style
         self.isSleeping = isSleeping
+        self.connectedPlayerCount = connectedPlayerCount
         self.language = language
         self._fieldOfView = fieldOfView
         self.walk = walk
@@ -50,7 +54,8 @@ struct WalkHotelInterior: View {
             if let hotel = snapshot.hotel, hotel.location != .outside {
                 WalkHotelScene(snapshot: snapshot, style: style, fieldOfView: fieldOfView,
                                walk: walk, appearance: preferences.walkInteractionAppearance,
-                               isSleeping: isSleeping, language: language,
+                               isSleeping: isSleeping, language: language, floor: floor,
+                               floorCount: hotel.floorCount(connectedPlayerCount: connectedPlayerCount),
                                inputEnabled: inputEnabled && !receptionist && !isSleeping,
                                select: select)
                 if hotel.forcedCheckout {
@@ -100,8 +105,29 @@ struct WalkHotelInterior: View {
                             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
                     }.padding(.bottom, 110).allowsHitTesting(false)
                 }
+                if hotel.location == .hall,
+                   hotel.floorCount(connectedPlayerCount: connectedPlayerCount) > 1 {
+                    Menu {
+                        ForEach(1...hotel.floorCount(connectedPlayerCount: connectedPlayerCount), id: \.self) { value in
+                            Button(floorLabel(value)) { floor = value }
+                        }
+                    } label: {
+                        Label(floorLabel(floor), systemImage: "stairs")
+                            .padding(8)
+                            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+                    }
+                    .disabled(!inputEnabled || receptionist || isSleeping)
+                    .padding(12)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                }
             }
         }
+    }
+
+    private func floorLabel(_ value: Int) -> String {
+        value == 1
+            ? text("hotel.floor.ground")
+            : "\(text("hotel.floor.label")) \(value - 1)"
     }
 
     private func back() {
@@ -111,8 +137,12 @@ struct WalkHotelInterior: View {
         case .lounge:
             if move(.outside, generation) { leave() }
             else { message = text("hotel.action.unavailable") }
-        case .hall: transition(.lounge)
-        case .room: transition(.hall)
+        case .hall:
+            if floor > 1 { floor -= 1 }
+            else { transition(.lounge) }
+        case .room(let room):
+            floor = (room - 1) / 3 + 1
+            transition(.hall)
         }
     }
 
@@ -143,14 +173,24 @@ struct WalkHotelInterior: View {
     private func select(_ target: String) {
         switch target {
         case "reception": receptionist = true; message = nil
-        case "stairs_up": transition(.hall)
-        case "stairs_down": transition(.lounge)
+        case "stairs_up":
+            if snapshot.hotel?.location == .lounge {
+                floor = 1
+                transition(.hall)
+            } else if let hotel = snapshot.hotel,
+                      floor < hotel.floorCount(connectedPlayerCount: connectedPlayerCount) {
+                floor += 1
+            }
+        case "stairs_down":
+            if floor > 1 { floor -= 1 }
+            else { transition(.lounge) }
         case "hall": transition(.hall)
         case "exit": back()
         case "bed":
             message = sleep(generation) ? nil : text("hotel.sleep.unavailable")
         default:
             if target.hasPrefix("room:"), let room = Int(target.dropFirst(5)) {
+                guard (room - 1) / 3 + 1 == floor else { return }
                 transition(.room(room))
             }
         }
@@ -165,6 +205,8 @@ private struct WalkHotelScene: NSViewRepresentable {
     let appearance: WalkInteractionAppearance
     let isSleeping: Bool
     let language: Preferences.Language
+    let floor: Int
+    let floorCount: Int
     let inputEnabled: Bool
     let select: (String) -> Void
 
@@ -179,7 +221,8 @@ private struct WalkHotelScene: NSViewRepresentable {
         view.select = select
         view.apply(snapshot: snapshot, style: style, fieldOfView: fieldOfView,
                    walk: walk, appearance: appearance, isSleeping: isSleeping,
-                   inputEnabled: inputEnabled, language: language)
+                   inputEnabled: inputEnabled, language: language,
+                   floor: floor, floorCount: floorCount)
     }
 
     static func dismantleNSView(_ view: WalkHotelSceneView, coordinator: ()) {
@@ -219,6 +262,8 @@ private final class WalkHotelSceneView: SCNView {
     private var perspective: WalkPerspective = .firstPerson
     private var visitorAppearance = WalkInteractionAppearance(skin: Palette.color("#c98e65"), clothes: Palette.color("#66819e"))
     private var look = WalkAvatar.Look(hair: Palette.color("#573b2c"), longHair: false)
+    private var floorIndex = 1
+    private var floorCount = 1
 
     override var acceptsFirstResponder: Bool { true }
     override func viewDidMoveToWindow() {
@@ -237,7 +282,8 @@ private final class WalkHotelSceneView: SCNView {
 
     func apply(snapshot: WorldSnapshot, style: VisualStyle, fieldOfView: Double,
                walk: WalkModeState, appearance: WalkInteractionAppearance,
-               isSleeping: Bool, inputEnabled: Bool, language: Preferences.Language) {
+               isSleeping: Bool, inputEnabled: Bool, language: Preferences.Language,
+               floor: Int, floorCount: Int) {
         guard let hotel = snapshot.hotel else { return }
         baseEnabled = inputEnabled && walk.isActive && !snapshot.isGameOver
         enabled = baseEnabled && checkout == nil
@@ -247,11 +293,14 @@ private final class WalkHotelSceneView: SCNView {
         look = walk.avatarLook
         let dark = snapshot.dayProgress < 7.0 / 24 || snapshot.dayProgress >= 19.0 / 24
         if location != hotel.location || visualStyle != style || season != snapshot.season ||
+            floorIndex != floor || self.floorCount != floorCount ||
             windowIsDark != dark ||
             forcedCheckout != hotel.forcedCheckout {
             let changedPlace = location != hotel.location
             let previousLocation = location
             location = hotel.location
+            floorIndex = floor
+            self.floorCount = floorCount
             forcedCheckout = hotel.forcedCheckout
             visualStyle = style
             season = snapshot.season
@@ -266,7 +315,8 @@ private final class WalkHotelSceneView: SCNView {
                 yaw = 0
                 pitch = 0
             }
-            let scene = HotelInteriorBuilder(snapshot: snapshot, style: style).build()
+            let scene = HotelInteriorBuilder(snapshot: snapshot, style: style,
+                                             floorIndex: floor, floorCount: floorCount).build()
             self.scene = scene
             windowVillage.invalidate()
             sleepingAppearanceKey = nil
@@ -289,11 +339,11 @@ private final class WalkHotelSceneView: SCNView {
         }
         sleeping = isSleeping
         updateSleepingAvatar()
-        let floor = hotel.location == .lounge ? 0 : 1
+        let windowFloor = hotel.location == .lounge ? 0 : floor
         // The sleeping camera cannot see a window. Avoid rebuilding the full
         // village on every accelerated simulation update; reconcile on waking.
         if !isSleeping {
-            windowVillage.updateHotel(view: self, snapshot: snapshot, floor: floor,
+            windowVillage.updateHotel(view: self, snapshot: snapshot, floor: windowFloor,
                                       style: style, language: language)
         }
         updateCheckoutFrame()
@@ -442,6 +492,16 @@ private final class WalkHotelSceneView: SCNView {
                     position.z = point.z
                     held.stop()
                     select?(location == .lounge ? "stairs_up" : "stairs_down")
+                    camera()
+                    return
+                }
+                if let stairZ, location == .hall, floorIndex < floorCount,
+                   position.x < WalkHouseStairs.thresholdX,
+                   point.x >= WalkHouseStairs.thresholdX, abs(point.z - stairZ) < 0.23 {
+                    position.x = point.x
+                    position.z = point.z
+                    held.stop()
+                    select?("stairs_up")
                     camera()
                     return
                 }
@@ -615,6 +675,8 @@ struct HotelOverview: View {
 private struct HotelInteriorBuilder {
     let snapshot: WorldSnapshot
     let style: VisualStyle
+    var floorIndex = 1
+    var floorCount = 1
     var locationOverride: VisitorHotelLocation? = nil
 
     func build() -> SCNScene {
@@ -659,8 +721,15 @@ private struct HotelInteriorBuilder {
             InteriorStaircase.add(to: root,
                                   name: locationOverride == nil ? "hotel:stairs_down" : "select:hotel:stairs_down",
                                   x: -4.8, up: false)
-            for room in 1...3 {
-                let x = CGFloat(room - 2) * 2.6
+            if floorIndex < floorCount {
+                InteriorStaircase.add(to: root,
+                                      name: locationOverride == nil ? "hotel:stairs_up" : "select:hotel:stairs_up",
+                                      x: 4.8, up: true)
+            }
+            let firstRoom = (floorIndex - 1) * 3 + 1
+            for room in firstRoom...(firstRoom + 2) {
+                let slot = (room - 1) % 3
+                let x = CGFloat(slot - 1) * 2.6
                 door(root, target: "room:\(room)", x: x, z: -2.38)
                 number(root, room, x: x, y: 1.8, z: -2.29)
             }
@@ -688,11 +757,15 @@ private struct HotelInteriorBuilder {
         camera.camera?.zFar = 100
         root.addChildNode(camera)
         Palette.apply(style: style, weather: snapshot.season.weather, to: scene)
-        if locationOverride == nil,
-           let stair = root.childNode(withName: location == .lounge ? "hotel:stairs_up" : "hotel:stairs_down",
-                                      recursively: false) {
-            InteriorStaircase.orientForWalk(stair, in: root, z: location == .lounge ? -0.7 : -0.3,
-                                            descending: location == .hall, side: -1)
+        if locationOverride == nil {
+            for name in ["hotel:stairs_up", "hotel:stairs_down"] {
+                guard let stair = root.childNode(withName: name, recursively: false) else { continue }
+                let isUp = name == "hotel:stairs_up"
+                InteriorStaircase.orientForWalk(stair, in: root,
+                                                z: location == .lounge ? -0.7 : -0.3,
+                                                descending: !isUp,
+                                                side: isUp && location == .hall ? 1 : -1)
+            }
         }
         SceneKitPresentationSupport.setPaused(snapshot.isPaused, on: scene)
         return scene

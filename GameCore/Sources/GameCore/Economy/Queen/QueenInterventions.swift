@@ -2,11 +2,22 @@ extension GameEngine {
     // Call once for an actual decision, not for forecasts or ongoing settings.
     func queenDecisionStrictness() -> QueenStrictness {
         let levels = QueenStrictness.allCases
-        let index = levels.firstIndex(of: world.strictness)!
-        guard index > 0, world.queenGoodMood else {
-            return world.strictness
+        let baseIndex = levels.firstIndex(of: world.strictness)!
+        // D-822: mood affects strictness/decisions (separate from D-446).
+        var index = baseIndex
+        switch world.resolvedQueenMood() {
+        case .angry:
+            index = min(levels.count - 1, index + 1)
+        case .happy:
+            index = max(0, index - 1)
+        case .neutral, .none:
+            break
         }
-        return world.rng.nextUnit() < 0.05 ? levels[index - 1] : world.strictness
+        // D-446: jester good mood gives 5% milder decision bonus (separate).
+        guard index > 0, world.queenGoodMood else {
+            return levels[index]
+        }
+        return world.rng.nextUnit() < 0.05 ? levels[index - 1] : levels[index]
     }
 
 }

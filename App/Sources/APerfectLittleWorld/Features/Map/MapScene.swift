@@ -100,6 +100,8 @@ struct MapScene: NSViewRepresentable {
     let panCommand: MapPanCommand
     var onManualPan: () -> Void
     var onMeadowHorseAvailability: (Set<ID>) -> Void = { _ in }
+    var railConnection: LANRailConnection? = nil
+    var remoteSnapshots: [String: WorldSnapshot] = [:]
     var followWorkerID: ID? = nil
     var followQueen = false
     @ObservedObject var walk: WalkModeState
@@ -109,6 +111,7 @@ struct MapScene: NSViewRepresentable {
     var onWalkResidentTooFar: () -> Void
     var onWalkTelephone: (TelephoneBoothPosition) -> Void
     var onWalkBusStop: (ID, SCNVector3) -> Void = { _, _ in }
+    var onWalkTrainBoard: () -> Void = {}
     var onWalkBusStep: () -> Bool = { true }
     var onWalkBusEnd: (VisitorBusAction.Phase) -> Bool = { _ in false }
     var onWalkBusExitFailure: () -> Void = {}
@@ -149,6 +152,7 @@ struct MapScene: NSViewRepresentable {
         view.onWalkResidentTooFar = onWalkResidentTooFar
         view.onWalkTelephone = onWalkTelephone
         view.onWalkBusStop = onWalkBusStop
+        view.onWalkTrainBoard = onWalkTrainBoard
         view.onWalkBusStep = onWalkBusStep
         view.onWalkBusEnd = onWalkBusEnd
         view.onWalkBusExitFailure = onWalkBusExitFailure
@@ -172,8 +176,11 @@ struct MapScene: NSViewRepresentable {
         view.walkAppearance = walkAppearance
         view.setWalkInputEnabled(walkInteractionAllowed)
         view.update(snapshot: snapshot, style: style, language: preferences.language,
+                    railConnection: railConnection,
                     telephoneBoothPositions: telephoneBoothPositions,
                     telephoneResidentID: telephoneResidentID)
+        view.updateRemoteVillages(connection: railConnection, snapshots: remoteSnapshots,
+                                  style: style, language: preferences.language)
         view.reportMeadowHorseAvailability()
         view.applyWalk(walk, snapshot: snapshot, fieldOfView: walkFieldOfView)
         view.applyCamera(zoom: zoom, rotation: rotation, lowAngle: lowAngle, resetVersion: resetVersion)
@@ -195,6 +202,7 @@ struct MapScene: NSViewRepresentable {
         view.onWalkResidentTooFar = onWalkResidentTooFar
         view.onWalkTelephone = onWalkTelephone
         view.onWalkBusStop = onWalkBusStop
+        view.onWalkTrainBoard = onWalkTrainBoard
         view.onWalkBusStep = onWalkBusStep
         view.onWalkBusEnd = onWalkBusEnd
         view.onWalkBusExitFailure = onWalkBusExitFailure
@@ -230,8 +238,11 @@ struct MapScene: NSViewRepresentable {
         // Catch up to the latest snapshot when the outdoor map becomes visible.
         if !interiorVisible || view.scene == nil {
             view.update(snapshot: snapshot, style: style, language: preferences.language,
+                        railConnection: railConnection,
                         telephoneBoothPositions: telephoneBoothPositions,
                         telephoneResidentID: telephoneResidentID)
+            view.updateRemoteVillages(connection: railConnection, snapshots: remoteSnapshots,
+                                      style: style, language: preferences.language)
         }
         view.reportMeadowHorseAvailability()
         view.validateWalkGathering()
@@ -260,6 +271,7 @@ struct MapPanCommand {
 }
 
 final class MapSceneView: SCNView, SCNSceneRendererDelegate {
+    private let remoteVillages = LANRemoteVillageDisplay()
     var onSelect: ((String?) -> Void)?
     var onMeadowHorseAvailability: ((Set<ID>) -> Void)?
     var audio: GameAudio?
@@ -270,6 +282,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     var onWalkResidentTooFar: (() -> Void)?
     var onWalkTelephone: ((TelephoneBoothPosition) -> Void)?
     var onWalkBusStop: ((ID, SCNVector3) -> Void)?
+    var onWalkTrainBoard: (() -> Void)?
     var onWalkBusStep: (() -> Bool)?
     var onWalkBusEnd: ((VisitorBusAction.Phase) -> Bool)?
     var onWalkBusExitFailure: (() -> Void)?
@@ -350,7 +363,8 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         }
         let roads: [GridPoint]; let squareCells: [GridPoint]; let squareFootpaths: [GridPoint]
         let castleClearance: [GridPoint]
-        let houses: [House]; let buildings: [Building]; let workers: [Worker]
+        let houses: [House]; let buildings: [Building]; let trainStation: TrainStationView?
+        let workers: [Worker]
         let animals: [Animal]; let coops: [Coop]; let gatherables: [GatherableView]
         let searchItems: [ScavengerSearchItemState]; let schoolID: ID?
         let busStation: GridPoint?; let busStops: [BusStopView]; let busPassenger: Bool
@@ -365,6 +379,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         let castleID: ID; let castleName: String; let castlePosition: GridPoint
         let castleAppearance: BuildingAppearance; let bridge: DrawbridgeState
         let queenOutdoors: Bool; let carriageOutdoors: Bool
+        let railConnection: LANRailConnection?
     }
     private var lastWalkSceneKey: WalkSceneKey?
     private var lastFingerprintWasWalking: Bool?
@@ -513,7 +528,15 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         mapMinimumZoom * pow(mapMaximumZoom / mapMinimumZoom, 1 - min(1, max(0, slider)))
     }
 
+    func updateRemoteVillages(connection: LANRailConnection?, snapshots: [String: WorldSnapshot],
+                              style: VisualStyle, language: Preferences.Language) {
+        guard let root = scene?.rootNode else { return }
+        remoteVillages.update(root: root, connection: connection, snapshots: snapshots,
+                              style: style, language: language)
+    }
+
     func update(snapshot: WorldSnapshot, style: VisualStyle, language: Preferences.Language = .defaultLanguage,
+                railConnection: LANRailConnection? = nil,
                 telephoneBoothPositions: [TelephoneBoothPosition]? = nil,
                 telephoneResidentID: ID? = nil) {
         audio?.setFeastMusicActive(
@@ -528,11 +551,11 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         interactionTelephoneBooths = boothPositions
         let fingerprintChanged: Bool
         if walking {
-            let key = walkSceneKey(snapshot)
+            let key = walkSceneKey(snapshot, railConnection: railConnection)
             fingerprintChanged = lastFingerprintWasWalking != true || key != lastWalkSceneKey
             lastWalkSceneKey = key
         } else {
-            let data = mapSceneFingerprintData(snapshot)
+            let data = mapSceneFingerprintData(snapshot, railConnection: railConnection)
             fingerprintChanged = lastFingerprintWasWalking != false || data != lastData
             lastData = data
         }
@@ -562,7 +585,8 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         let newScene: SCNScene
         if shouldRebuildScene {
             newScene = SceneBuilder(snapshot: snapshot, style: style,
-                                    telephoneBoothPositions: boothPositions, language: language).build()
+                                    telephoneBoothPositions: boothPositions, language: language,
+                                    railConnection: railConnection).build()
         } else if let currentScene {
             newScene = currentScene
         } else {
@@ -803,7 +827,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         if shouldRebuildScene { setTelephonePose(phonePose) }
     }
 
-    private func walkSceneKey(_ snapshot: WorldSnapshot) -> WalkSceneKey {
+    private func walkSceneKey(_ snapshot: WorldSnapshot, railConnection: LANRailConnection?) -> WalkSceneKey {
         WalkSceneKey(
             roads: snapshot.roads, squareCells: snapshot.squareCells, squareFootpaths: snapshot.squareFootpaths,
             castleClearance: snapshot.castleClearance,
@@ -815,6 +839,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                 .init(id: $0.id, name: $0.name, level: $0.level, position: $0.position,
                       appearance: $0.appearance, type: $0.type, farmType: $0.farmType)
             },
+            trainStation: snapshot.trainStation,
             workers: snapshot.workers.map {
                 .init(id: $0.id, sex: $0.sex, kind: $0.kind, age: $0.age,
                       isDead: $0.isDead, isOutdoors: $0.position != nil, homeID: $0.homeID,
@@ -860,10 +885,12 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             castleID: snapshot.castle.id, castleName: snapshot.castle.name,
             castlePosition: snapshot.castle.position, castleAppearance: snapshot.castle.appearance,
             bridge: snapshot.castle.bridge, queenOutdoors: snapshot.castle.queenPosition != nil,
-            carriageOutdoors: RoyalCarriageVisual.mapPosition(for: snapshot.castle) != nil)
+            carriageOutdoors: RoyalCarriageVisual.mapPosition(for: snapshot.castle) != nil,
+            railConnection: railConnection)
     }
 
-    private func mapSceneFingerprintData(_ snapshot: WorldSnapshot) -> Data? {
+    private func mapSceneFingerprintData(_ snapshot: WorldSnapshot,
+                                         railConnection: LANRailConnection?) -> Data? {
         var sceneSnapshot = snapshot
         if case .gathering(var action) = sceneSnapshot.visitorAction {
             action.remainingMilliseconds = 0
@@ -871,7 +898,11 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
-        return try? encoder.encode(sceneSnapshot)
+        struct Fingerprint: Encodable {
+            let snapshot: WorldSnapshot
+            let railConnection: LANRailConnection?
+        }
+        return try? encoder.encode(Fingerprint(snapshot: sceneSnapshot, railConnection: railConnection))
     }
 
     private func setTelephonePose(_ pose: SCNNode?) {
@@ -1411,7 +1442,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             ]).filter { !SeasonalScenery.isDecoration($0.node) }
             let firstHit = hits.first
             applyWalkCamera()
-            guard let hit = firstHit else { return }
+            guard let hit = firstHit, !LANRemoteVillageDisplay.contains(hit.node) else { return }
             if let root = scene?.rootNode {
                 var target: SCNNode? = hit.node
                 while let node = target, node !== root {
@@ -1543,6 +1574,17 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                     onWalkHotel?()
                     return
                 }
+                if current.name == "trainStationBoard", let root = scene?.rootNode {
+                    let point = root.convertPosition(hit.worldCoordinates, from: nil)
+                    guard hypot(point.x - walkPosition.x, point.z - walkPosition.z) <= 1.2 else {
+                        onWalkEntranceFailure?()
+                        return
+                    }
+                    heldKeys.stop()
+                    cancelWalkJump()
+                    onWalkTrainBoard?()
+                    return
+                }
                 if let name = current.name,
                    (name.hasPrefix("busStop:") || name == "busStopShelter" || name == "busStopSign" || name == "busStopBoard"),
                    let root = scene?.rootNode {
@@ -1629,6 +1671,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         let hits = hitTest(point, options: [
             .searchMode: SCNHitTestSearchMode.all.rawValue
         ]).filter { !SeasonalScenery.isDecoration($0.node) }.prefix(1)
+        if let hit = hits.first, LANRemoteVillageDisplay.contains(hit.node) { return }
         if let hit = hits.first {
             var node: SCNNode? = hit.node
             while let current = node {
@@ -2093,7 +2136,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             walkJumpVersion = state.jumpVersion
             lens.usesOrthographicProjection = false
             lens.zNear = 0.01
-            window?.makeFirstResponder(self)
+            if walkInputEnabled { window?.makeFirstResponder(self) }
             onWalkModeChange?(true)
         } else if !state.isActive && walking {
             busCameraActive = false

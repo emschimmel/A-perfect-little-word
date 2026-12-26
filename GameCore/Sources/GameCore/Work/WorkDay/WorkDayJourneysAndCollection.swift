@@ -62,6 +62,7 @@ extension GameEngine {
             planQueenMarketDay()
         }
         for i in world.people.indices where world.people[i].job != nil && !world.people[i].isDead &&
+            world.people[i].newspaperFoodTrip == nil &&
             world.people[i].residentBusTrip == nil &&
             !(world.people[i].job?.kind == .market && world.people[i].job?.finished == true) &&
             !returningVisitorOrder(world.people[i]) && world.people[i].job?.divineCraft == nil &&
@@ -459,7 +460,10 @@ extension GameEngine {
         recordFarmSettlementWork(i, job: job, qualifies: true)
         if let tool = toolKind(for: job.kind) { useTool(i, kind: tool) }
         world.people[i].carriedResource = kind.resource
-        let yield = kind.fullDayYield / Balance.objectsPerWorkday
+        let baseYield = kind.fullDayYield / Balance.objectsPerWorkday
+        let yield = max(0, Int((Double(baseYield) * world.moodProductionMultiplier(for: world.people[i].id)).rounded())) // D-823
+        let relevantSkill = world.people[i].skills.first(where: { $0.skill == job.kind.skill })?.level ?? job.skill
+        world.refreshOverstockMood(personID: world.people[i].id, homeID: world.people[i].homeID, resource: kind.resource, relevantSkillLevel: relevantSkill)
         if kind.resource == .food {
             let foodKind: FoodKind = kind == .wildAnimal ? .meat : .vegetables
             guard addCarriedFood(yield, of: foodKind, to: i) else {

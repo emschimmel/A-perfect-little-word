@@ -6,6 +6,46 @@ public struct World: Codable, Sendable {
     struct NewspaperIssue: Codable, Sendable {
         var publicationDay: Int
         var events: [GameEventView]
+        var foodAdvertisements: [NewspaperFoodAdvertisement]? = nil
+        var advertisements: [NewspaperAdvertisement]? = nil
+        var restaurantAdvertisements: [NewspaperRestaurantAdvertisement]? = nil
+    }
+
+    struct NewspaperRestaurantAdvertisement: Codable, Sendable {
+        var restaurantID: ID
+        var restaurantName: String
+    }
+
+    struct NewspaperFoodTrip: Codable, Sendable {
+        enum Phase: String, Codable, Sendable { case planned, toDonor, toRecipient, toWork }
+        enum Direction: String, Codable, Sendable { case collect, deliver }
+        var day: Int
+        var donorHouseID: ID
+        var recipientHouseID: ID
+        var maximumAmount: Int
+        var departureMinute: Int
+        var phase: Phase
+        var product: NewspaperAdvertisedProduct? = nil
+        var subtype: String? = nil
+        var direction: Direction? = nil
+        var donorIsQueen: Bool? = nil
+    }
+
+    struct NewspaperFoodAdvertisement: Codable, Sendable {
+        var houseID: ID
+        var houseName: String
+        var kind: NewspaperFoodAdvertisementKind
+        var amount: Int
+    }
+
+    struct NewspaperAdvertisement: Codable, Sendable {
+        var houseID: ID
+        var houseName: String
+        var kind: NewspaperFoodAdvertisementKind
+        var product: NewspaperAdvertisedProduct
+        var subtype: String? = nil
+        var amount: Int
+        var isQueen: Bool = false
     }
 
     struct ImmigrantSiblingLink: Codable, Sendable {
@@ -211,6 +251,12 @@ public struct World: Codable, Sendable {
         var farmCreditedOutput: Int? = nil
         var farmStartMinute: Double? = nil
         var farmElapsedMinutes: Double? = nil
+        // Newspaper trips may delay ordinary work; consumed when the resident
+        // actually reaches the workplace so travel time is not credited.
+        var newspaperLateWorkStartMinute: Int? = nil
+        var newspaperWorkFraction: Double? = nil
+        // Keeps a prorated newspaper craft refund with its original household.
+        var reservedCraftHouseID: ID? = nil
     }
 
     struct Journey: Codable, Sendable {
@@ -236,6 +282,12 @@ public struct World: Codable, Sendable {
         var position: GridPoint
         // Absent in older saves and for non-tree objects.
         var fruitTree: FruitTree? = nil
+    }
+
+    struct TrainStation: Codable, Sendable {
+        var id: ID
+        var position: GridPoint
+        var appearance: BuildingAppearance
     }
 
     var seed: UInt64
@@ -375,6 +427,11 @@ public struct World: Codable, Sendable {
         var rng: SplitMix64
     }
     var queenCourt: QueenCourt? = nil
+    // D-824: temporary positive mood boost expiry (absolute minute). Nil in older saves.
+    var queenMoodBoostUntilMinute: Int? = nil
+    // D-822: consecutive opportunity days with buyRatio == 0.
+    var queenMarketOpportunityStreakNoBuy: Int? = nil
+    var queenMoodPenaltyUntilMinute: Int? = nil
     struct CastleBridge: Codable, Sendable {
         var state: DrawbridgeState = .closed
         var changedAt: Int = 0
@@ -398,6 +455,8 @@ public struct World: Codable, Sendable {
     var castleStable: CastleStableState? = nil
     // D-720: cosmetic meadows; added once for existing saves.
     var meadows: [Meadow]? = nil
+    // D-820/D-821: permanent station; absent in saves predating its migration.
+    var trainStation: TrainStation? = nil
     // Missing in saves made before the bus service was introduced.
     var busService: BusService? = nil
     // D-765–D-770: nil in worlds saved before the hotel was introduced.
@@ -582,6 +641,15 @@ public struct World: Codable, Sendable {
             .union(StarterLayout.starterFootpaths).union(StarterLayout.waterCells)
             .union(StarterLayout.castleBuffer(around: main.position))
             .union([main.position, StarterLayout.coop] + houses.map(\.position) + buildings.map(\.position))
+        guard let stationSite = TrainStationLayout.site(
+            squareCells: StarterLayout.starterSquareCells,
+            roads: StarterLayout.starterRoads,
+            occupied: objectOccupied
+        ) else {
+            preconditionFailure("Starter village has no safe train-station site")
+        }
+        objectOccupied.formUnion(stationSite.roadExtension)
+        objectOccupied.insert(stationSite.position)
         for kind in [WorkRules.ObjectKind.tree, .wildAnimal, .stone, .iron, .plant] {
             for _ in 0..<Balance.initialObjectsPerKind {
                 var position: GridPoint
@@ -617,7 +685,7 @@ public struct World: Codable, Sendable {
         let occupied = StarterLayout.waterCells.union(StarterLayout.starterSquareCells)
             .union(StarterLayout.starterFootpaths).union([main.position] + houses.map(\.position) +
             self.buildings.map(\.position) + gatherables.map(\.position))
-        self.roads = StarterLayout.sorted(StarterLayout.starterRoads)
+        self.roads = StarterLayout.sorted(StarterLayout.starterRoads.union(stationSite.roadExtension))
         self.squareCells = StarterLayout.sorted(StarterLayout.starterSquareCells)
         self.squareFootpaths = StarterLayout.sorted(StarterLayout.starterFootpaths)
         let marketPositions = StarterLayout.buildingPositions(roads: Set(self.roads), occupied: occupied)
@@ -642,9 +710,17 @@ public struct World: Codable, Sendable {
         self.castleStable = CastleStableState(
             horseIDs: (0..<Balance.stableHorseCount).map { _ in allocateID() },
             keeperID: allocateID())
+        self.trainStation = TrainStation(
+            id: allocateID(),
+            position: stationSite.position,
+            appearance: houses.first?.appearance
+                ?? BuildingAppearance(wallColorHex: "#c9a27a", roofColorHex: "#8b3a2f", layoutIndex: 0)
+        )
         self.rng = random
         self.nextID = id
-        if var laidOut = RoadWideningMigration.prepare(self, expandedRoads: Set(self.roads)) {
+        if var laidOut = RoadWideningMigration.prepare(
+            self, expandedRoads: Set(self.roads), reserved: [stationSite.position]
+        ) {
             laidOut.roadWideningVersion = 2
             self = laidOut
         } else {
@@ -665,6 +741,7 @@ public struct World: Codable, Sendable {
         occupied.formUnion(squareCells)
         occupied.formUnion(squareFootpaths ?? [])
         if let service = busService { occupied.formUnion(service.stationFootprint) }
+        if let trainStation { occupied.insert(trainStation.position) }
         if let hotel { occupied.insert(hotel.position) }
         if let project = firstMarketProject { occupied.insert(project.building.position) }
         for project in allConstructionProjects where project.isNew { occupied.insert(project.building.position) }
@@ -688,6 +765,7 @@ public struct World: Codable, Sendable {
         blocked.formUnion(squareCells)
         blocked.formUnion(squareFootpaths ?? [])
         if let service = busService { blocked.formUnion(service.stationFootprint) }
+        if let trainStation { blocked.insert(trainStation.position) }
         if let hotel { blocked.insert(hotel.position) }
         let deltas = [(0, 1), (1, 0), (-1, 0), (0, -1)]
         let candidates = deltas.map { dx, dy -> GridPoint in
@@ -950,7 +1028,8 @@ public struct World: Codable, Sendable {
             conversationLanguage: activeImmigrantLanguage(person.immigrantLanguage,
                                                            arrivalDay: person.immigrationDay),
             deathTime: person.isDead ? deathTime : nil,
-            skillProgressStorage: person.skillProgressViews)
+            skillProgressStorage: person.skillProgressViews,
+            mood: resolvedMood(for: person))
     }
 
     func activeImmigrantLanguage(_ language: String?, arrivalDay: Int?) -> String? {
@@ -1213,12 +1292,13 @@ public struct World: Codable, Sendable {
                 stalls: stalls, mealPurchases: purchases,
                 queenPosition: state.queenPosition, jesterPosition: state.jesterPosition)
         }()
-        var result = WorldSnapshot(schemaVersion: 70, villageName: villageName, queenGoodMood: queenGoodMood,
+        var result = WorldSnapshot(schemaVersion: 78, villageName: villageName, queenGoodMood: queenGoodMood,
             immigrationEnabled: immigrationNextArrivalDay != nil, generalRiskLevel: generalRiskLevel ?? 0, day: day,
             dayProgress: Double(minute) / Double(Balance.minutesPerDay), isPaused: false, speed: 1,
             season: seasonView, roads: StarterLayout.sorted(Set(roads)), squareCells: StarterLayout.sorted(Set(squareCells)), workers: workerViews, houses: houseViewsWithDailyData, buildings: buildingViews,
-            castle: castle, queen: QueenView(name: queenName, mainBuildingLevel: mainLevel,
-                moneySpentTotal: queenSpent, moneyEarnedTotal: queenEarned, spentToday: queenSpentToday, food: queenFood, strictness: strictness),
+            castle: castle, queen: QueenView(name: queenName, mood: resolvedQueenMood(),
+                mainBuildingLevel: mainLevel, moneySpentTotal: queenSpent, moneyEarnedTotal: queenEarned,
+                spentToday: queenSpentToday, food: queenFood, strictness: strictness),
             markets: buildings.filter { $0.type == .market }.sorted { $0.id < $1.id }.map { market in
                 // Offers belong to the market day of this building (D-434).
                 // D-726: preserve reservations in state, but do not expose
@@ -1295,7 +1375,11 @@ public struct World: Codable, Sendable {
                 return GatherableView(id: object.id, kind: kind, position: object.position,
                                       treeKind: object.fruitTree.flatMap { FruitTreeKind(rawValue: $0.kind.rawValue) },
                                       bearsFruit: object.fruitTree?.bearsFruit)
-            }, meadows: meadowViews, busService: busServiceView(),
+            }, meadows: meadowViews,
+            trainStation: trainStation.map {
+                TrainStationView(id: $0.id, position: $0.position, appearance: $0.appearance)
+            },
+            busService: busServiceView(),
             visitorAction: visitorAction, visitorSkills: (visitorSkillProgress ?? VisitorSkillProgress()).views,
             scavengerHuntEnabled: scavengerHuntEnabled ?? false,
             scavengerHunt: visibleScavengerHunt,
@@ -1310,8 +1394,24 @@ public struct World: Codable, Sendable {
         if let issue = newspaperIssue {
             let suitable: Set<EventKind> = [.catCatchesMouse, .gatheringChest, .marketOpened,
                 .buildingCompleted, .buildingUpgradeCompleted, .skillLevelUp, .feastStarted, .birth]
+            let storyEvents = Array(issue.events.filter { suitable.contains($0.kind) }.suffix(3))
+            let daysUntilFeast = Balance.daysPerSeason - WorldCalendar.dayInSeason(day: issue.publicationDay)
+            let offset = daysUntilFeast == 0 ? Balance.daysPerSeason : daysUntilFeast
+            let (feastDay, overflow) = issue.publicationDay.addingReportingOverflow(offset)
             result.newspaper = NewspaperIssueView(publicationDay: issue.publicationDay,
-                storyEvent: issue.events.last { suitable.contains($0.kind) })
+                storyEvent: storyEvents.last,
+                foodAdvertisements: issue.foodAdvertisements?.map {
+                    NewspaperFoodAdvertisementView(houseID: $0.houseID, houseName: $0.houseName,
+                                                   kind: $0.kind, amount: $0.amount)
+                }, advertisements: issue.advertisements?.map {
+                    NewspaperAdvertisementView(houseID: $0.houseID, houseName: $0.houseName,
+                        kind: $0.kind, product: $0.product, subtype: $0.subtype, amount: $0.amount,
+                        isQueen: $0.isQueen)
+                }, upcomingFeastDay: overflow ? nil : feastDay,
+                restaurantAdvertisements: issue.restaurantAdvertisements?.map {
+                    NewspaperRestaurantAdvertisementView(restaurantID: $0.restaurantID,
+                                                          restaurantName: $0.restaurantName)
+                }, storyEvents: storyEvents)
         }
         result.squareFootpaths = StarterLayout.sorted(Set(squareFootpaths ?? []))
         if squareFootpaths != nil {

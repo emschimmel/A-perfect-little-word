@@ -1573,7 +1573,8 @@ struct CastleInteriorBuilder {
 
     /// A small, snapshot-based view beyond the railing; no invented buildings or roads.
     private func balconyVillage(_ root: SCNNode, dark: Bool) {
-        let points = snapshot.houses.map(\.position) + snapshot.buildings.map(\.position) + snapshot.roads
+        let points = snapshot.houses.map(\.position) + snapshot.buildings.map(\.position) +
+            snapshot.roads + (snapshot.trainStation.map { [$0.position] } ?? [])
         guard !points.isEmpty else { return }
         let minX = points.map(\.x).min() ?? 0, maxX = points.map(\.x).max() ?? 0
         let minY = points.map(\.y).min() ?? 0, maxY = points.map(\.y).max() ?? 0
@@ -1617,5 +1618,8 @@ struct CastleInteriorBuilder {
         }
         for house in snapshot.houses { building(house.position, house.appearance, true) }
         for item in snapshot.buildings { building(item.position, item.appearance, false) }
+        if let station = snapshot.trainStation {
+            building(station.position, station.appearance, true)
+        }
     }
 }

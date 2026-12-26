@@ -5,8 +5,20 @@ import Testing
 @Suite struct ContractTests {
     @Test func mockSnapshotHasCurrentSchemaVersion() {
         let snapshot = MockWorldSnapshot.make()
-        #expect(snapshot.schemaVersion == 70)
+        #expect(snapshot.schemaVersion == 78)
         #expect(snapshot.busService?.secondBus != nil)
+    }
+
+    @Test func olderHotelSnapshotDefaultsRemoteGuestsToEmpty() throws {
+        var object = try #require(
+            JSONSerialization.jsonObject(with: JSONEncoder().encode(MockWorldSnapshot.make())) as? [String: Any])
+        object["schemaVersion"] = 77
+        var hotel = try #require(object["hotel"] as? [String: Any])
+        hotel.removeValue(forKey: "remoteGuests")
+        object["hotel"] = hotel
+        let decoded = try JSONDecoder().decode(
+            WorldSnapshot.self, from: JSONSerialization.data(withJSONObject: object))
+        #expect(decoded.hotel?.remoteGuests.isEmpty == true)
     }
 
     @Test func plantGatheringIsDistinctFromWorkingAtAFarm() throws {
@@ -105,6 +117,7 @@ import Testing
         let data = try JSONEncoder().encode(snapshot)
         let decoded = try JSONDecoder().decode(WorldSnapshot.self, from: data)
         #expect(decoded.workers == snapshot.workers)
+        #expect(decoded.queen.mood == snapshot.queen.mood)
         #expect(decoded.houses[0].visitorHouseStock?.craftedAmounts ==
                 snapshot.houses[0].visitorHouseStock?.craftedAmounts)
         var old = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
@@ -139,6 +152,22 @@ import Testing
             $0.birthConsideration?.reservedSlots == 0 &&
                 $0.birthConsideration?.eligibleWomen != nil
         })
+    }
+
+    @Test func v75SnapshotDecodesWithoutPersonMoods() throws {
+        var object = try #require(
+            JSONSerialization.jsonObject(with: JSONEncoder().encode(MockWorldSnapshot.make())) as? [String: Any])
+        object["schemaVersion"] = 75
+        var workers = try #require(object["workers"] as? [[String: Any]])
+        for index in workers.indices { workers[index].removeValue(forKey: "mood") }
+        object["workers"] = workers
+        var queen = try #require(object["queen"] as? [String: Any])
+        queen.removeValue(forKey: "mood")
+        object["queen"] = queen
+
+        let decoded = try JSONDecoder().decode(WorldSnapshot.self, from: JSONSerialization.data(withJSONObject: object))
+        #expect(decoded.workers.allSatisfy { $0.mood == nil })
+        #expect(decoded.queen.mood == nil)
     }
 
     @Test func v49CoopProjectionCarriesAssignedNestAndIncubationState() throws {
@@ -231,7 +260,7 @@ import Testing
         var restored = try JSONDecoder().decode(World.self, from: saved)
         #expect(restored.people[index].pregnancyDueDay == world.people[index].pregnancyDueDay)
         let snapshot = restored.snapshot()
-        #expect(snapshot.schemaVersion == 70)
+        #expect(snapshot.schemaVersion == 78)
         let pregnantHouse = try #require(snapshot.houses.first { $0.id == restored.people[index].homeID })
         #expect(pregnantHouse.birthConsideration?.reservedSlots == 1)
         #expect(pregnantHouse.birthConsideration?.eligibleWomen == 0)

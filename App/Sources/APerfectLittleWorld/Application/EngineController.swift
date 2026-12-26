@@ -17,6 +17,13 @@ enum WalkGatheringFailure: Error {
     case saveFailed
 }
 
+enum MultiplayerClockAlignmentFailure: Error {
+    case unavailable
+    case interrupted
+    case simulationStopped
+    case saveFailed
+}
+
 enum WalkBusFailure: Error {
     case unavailable, contextChanged, saveFailed
     case engine(VisitorBusError)
@@ -61,7 +68,6 @@ final class EngineController: ObservableObject {
     let preferences: Preferences
     private var knownEventIDs: Set<ID> = []
     private var queuedNotifications: [GameEventView] = []
-    let isMock: Bool
     private var engine: GameEngine?
     private let clockNow: () -> UInt64
     private struct GatheringClock {
@@ -79,6 +85,15 @@ final class EngineController: ObservableObject {
     }
     private var hotelSleepClock: HotelSleepClock?
     var isHotelSleeping: Bool { hotelSleepClock?.generation == gameGeneration }
+    // D-827/D-829: visual reaction for residents already home during storage interaction.
+    @Published private(set) var walkHouseStorageReaction: MoodView?
+    private var hotelSleepReadyGeneration: Int?
+    private var hotelSleepReadyInLocalVillage = false
+    private var multiplayerClockSettings: (generation: Int, paused: Bool, speed: Double)?
+    private var multiplayerClockAlignment: UUID?
+    var isWaitingForMultiplayerHotelSleep: Bool {
+        hotelSleepReadyGeneration == gameGeneration && hotelSleepClock == nil
+    }
     private let saveRoot: URL?
     private var store: GameStore?
     private var terminalBackupSaved = false
@@ -131,22 +146,16 @@ final class EngineController: ObservableObject {
     private var gameConfirmationIsPresented = false
     private var clockSuspended: Bool { gameSelectionIsPresented || gameConfirmationIsPresented }
 
-    init(useMock: Bool = false, seed: UInt64? = nil, saveRoot: URL? = nil,
+    init(seed: UInt64? = nil, saveRoot: URL? = nil,
          preferences: Preferences? = nil,
          clockNow: @escaping () -> UInt64 = { DispatchTime.now().uptimeNanoseconds }) {
         self.preferences = preferences ?? Preferences()
         self.clockNow = clockNow
-        isMock = useMock
-        self.saveRoot = useMock ? nil : saveRoot
-        if useMock {
-            engine = nil
-            snapshot = MockWorldSnapshot.make()
-        } else {
-            let engine = GameEngine(seed: seed ?? UInt64.random(in: .min ... .max), language: self.preferences.nameLanguage)
-            self.engine = engine
-            snapshot = engine.snapshot
-            failure = engine.visitorHotelMigrationFailure
-        }
+        self.saveRoot = saveRoot
+        let engine = GameEngine(seed: seed ?? UInt64.random(in: .min ... .max), language: self.preferences.nameLanguage)
+        self.engine = engine
+        snapshot = engine.snapshot
+        failure = engine.visitorHotelMigrationFailure
         if self.saveRoot != nil {
             self.preferences.onVisitorProfileChange = { [weak self] profile in
                 self?.persistVisitorProfile(profile) ?? false
@@ -223,9 +232,9 @@ final class EngineController: ObservableObject {
     }
 
     func setQueenStrictness(_ level: QueenStrictness) {
-        guard let engine, persistenceIssue == nil, !snapshot.isGameOver else { return }
+        guard canEditGame, let engine else { return }
         tick()
-        guard !snapshot.isGameOver, persistenceIssue == nil else { return }
+        guard canEditGame else { return }
         engine.setQueenStrictness(level)
         snapshot = engine.snapshot
         ingest(snapshot.newEvents)
@@ -233,9 +242,13 @@ final class EngineController: ObservableObject {
         _ = saveGame()
     }
 
-    private var canEditGame: Bool {
-        !isMock && engine != nil && (saveRoot == nil || activeGameID != nil) &&
+    private var simulationAvailable: Bool {
+        engine != nil && (saveRoot == nil || activeGameID != nil) &&
             !snapshot.isGameOver && persistenceIssue == nil && failure == nil
+    }
+
+    private var canEditGame: Bool {
+        simulationAvailable && multiplayerClockAlignment == nil
     }
 
     var canEditRisk: Bool { canEditGame }
@@ -501,6 +514,170 @@ final class EngineController: ObservableObject {
         }
     }
 
+    func prepareVisitorHotelSleep(expectedGeneration: Int) -> Bool {
+        guard expectedGeneration == gameGeneration,
+              visitorCommerceAvailable, hotelSleepClock == nil, hotelSleepReadyGeneration == nil,
+              let engine else { return false }
+        tick()
+        guard expectedGeneration == gameGeneration, visitorCommerceAvailable,
+              hotelSleepClock == nil, hotelSleepReadyGeneration == nil,
+              case .success = engine.visitorHotelSleepDuration() else { return false }
+        hotelSleepReadyGeneration = gameGeneration
+        hotelSleepReadyInLocalVillage = true
+        publishState()
+        return true
+    }
+
+    func prepareRemoteVisitorHotelSleep(expectedGeneration: Int) -> Bool {
+        guard expectedGeneration == gameGeneration,
+              visitorCommerceAvailable, hotelSleepClock == nil, hotelSleepReadyGeneration == nil,
+              engine != nil else { return false }
+        tick()
+        guard expectedGeneration == gameGeneration, visitorCommerceAvailable,
+              hotelSleepClock == nil, hotelSleepReadyGeneration == nil else { return false }
+        guard multiplayerHotelSleepDurationFromCurrentClock() != nil else { return false }
+        hotelSleepReadyGeneration = gameGeneration
+        hotelSleepReadyInLocalVillage = false
+        publishState()
+        return true
+    }
+
+    func beginHotelSleepAfterLastPlayerDisconnect(expectedGeneration: Int) {
+        guard expectedGeneration == gameGeneration,
+              hotelSleepReadyGeneration == gameGeneration,
+              hotelSleepReadyInLocalVillage, visitorCommerceAvailable,
+              hotelSleepClock == nil, let engine else { return }
+        tick()
+        guard expectedGeneration == gameGeneration,
+              hotelSleepReadyGeneration == gameGeneration,
+              visitorCommerceAvailable, hotelSleepClock == nil,
+              case .success = engine.visitorHotelSleepDuration() else { return }
+        _ = beginMultiplayerHotelSleep(expectedGeneration: expectedGeneration)
+    }
+
+    func beginMultiplayerHotelSleep(expectedGeneration: Int) -> Bool {
+        guard expectedGeneration == gameGeneration,
+              hotelSleepReadyGeneration == gameGeneration,
+              hotelSleepClock == nil, visitorCommerceAvailable else { return false }
+        guard let duration = multiplayerHotelSleepDurationFromCurrentClock() else {
+            hotelSleepReadyGeneration = nil
+            publishState()
+            return false
+        }
+        let savedPendingMinutes = pendingMinutes
+        hotelSleepClock = HotelSleepClock(generation: gameGeneration,
+                                          remainingMinutes: duration,
+                                          pendingMinutes: savedPendingMinutes)
+        hotelSleepReadyGeneration = nil
+        pendingMinutes = 0
+        guard saveGame() else {
+            hotelSleepClock = nil
+            pendingMinutes = savedPendingMinutes
+            return false
+        }
+        publishState()
+        return true
+    }
+
+    private func multiplayerHotelSleepDurationFromCurrentClock() -> Int? {
+        let currentMinute = min(Balance.minutesPerDay - 1,
+                                Int((snapshot.dayProgress * Double(Balance.minutesPerDay)).rounded()))
+        guard currentMinute >= 0 else { return nil }
+        let duration = currentMinute < Balance.hotelWakeMinute
+            ? Balance.hotelWakeMinute - currentMinute
+            : Balance.minutesPerDay - currentMinute + Balance.hotelWakeMinute
+        return duration > 0 ? duration : nil
+    }
+
+    func handleRemoteHotelAction(_ request: LANHotelActionRequest, playerID: String,
+                                 playerName: String, connectedPlayerCount: Int) -> LANHotelActionResponse {
+        let result: Result<VisitorHotelBooking?, WalkHotelFailure>
+        switch request.action {
+        case .book:
+            result = bookRemoteVisitorHotel(
+                playerID: playerID, playerName: playerName,
+                connectedPlayerCount: connectedPlayerCount, expectedGeneration: gameGeneration).map { $0 }
+        case .move(let location):
+            result = moveRemoteVisitorInHotel(
+                playerID: playerID, playerName: playerName, to: location,
+                expectedGeneration: gameGeneration).map { nil }
+        case .sleep:
+            result = validateRemoteVisitorHotelSleep(
+                playerID: playerID, expectedGeneration: gameGeneration).map { nil }
+        }
+        switch result {
+        case .success(let booking):
+            return LANHotelActionResponse(requestID: request.requestID, action: request.action,
+                                          succeeded: true, booking: booking)
+        case .failure(let error):
+            let failure: LANHotelActionResponse.Failure
+            if case .saveFailed = error {
+                failure = .saveFailed
+            } else {
+                failure = .rejected
+            }
+            return LANHotelActionResponse(requestID: request.requestID, action: request.action,
+                                          succeeded: false, booking: nil, failure: failure)
+        }
+    }
+
+    private func bookRemoteVisitorHotel(playerID: String, playerName: String,
+                                        connectedPlayerCount: Int, expectedGeneration: Int)
+        -> Result<VisitorHotelBooking, WalkHotelFailure> {
+        guard expectedGeneration == gameGeneration else { return .failure(.contextChanged) }
+        guard visitorCommerceAvailable, hotelSleepClock == nil, let engine else {
+            return .failure(.unavailable)
+        }
+        tick()
+        guard expectedGeneration == gameGeneration, visitorCommerceAvailable else {
+            return .failure(.contextChanged)
+        }
+        switch engine.bookRemoteVisitorHotel(playerID: playerID, playerName: playerName,
+                                             connectedPlayerCount: connectedPlayerCount) {
+        case .failure(let error):
+            return .failure(.engine(error))
+        case .success(let booking):
+            snapshot = engine.snapshot
+            publishState()
+            guard saveGame() else { return .failure(.saveFailed) }
+            return .success(booking)
+        }
+    }
+
+    private func moveRemoteVisitorInHotel(playerID: String, playerName: String,
+                                          to location: VisitorHotelLocation, expectedGeneration: Int)
+        -> Result<Void, WalkHotelFailure> {
+        guard expectedGeneration == gameGeneration else { return .failure(.contextChanged) }
+        guard visitorCommerceAvailable, hotelSleepClock == nil, let engine else { return .failure(.unavailable) }
+        tick()
+        guard expectedGeneration == gameGeneration, visitorCommerceAvailable else {
+            return .failure(.contextChanged)
+        }
+        if case .failure(let error) = engine.moveRemoteVisitorInHotel(
+            playerID: playerID, playerName: playerName, to: location) {
+            return .failure(.engine(error))
+        }
+        snapshot = engine.snapshot
+        publishState()
+        return saveGame() ? .success(()) : .failure(.saveFailed)
+    }
+
+    private func validateRemoteVisitorHotelSleep(playerID: String, expectedGeneration: Int)
+        -> Result<Void, WalkHotelFailure> {
+        guard expectedGeneration == gameGeneration else { return .failure(.contextChanged) }
+        guard visitorCommerceAvailable, hotelSleepClock == nil, let engine else { return .failure(.unavailable) }
+        tick()
+        guard expectedGeneration == gameGeneration, visitorCommerceAvailable else {
+            return .failure(.contextChanged)
+        }
+        if case .failure(let error) = engine.remoteVisitorHotelSleepDuration(playerID: playerID) {
+            return .failure(.engine(error))
+        }
+        snapshot = engine.snapshot
+        publishState()
+        return saveGame() ? .success(()) : .failure(.saveFailed)
+    }
+
     func cancelVisitorBusWait(expectedGeneration: Int) -> Bool {
         guard expectedGeneration == gameGeneration, visitorCommerceAvailable, let engine else { return false }
         tick()
@@ -686,6 +863,7 @@ final class EngineController: ObservableObject {
         return engine.visitorGiftRequests(residentID: residentID).mapError { .engine($0) }
     }
 
+
     func visitorTransferHouseStock(houseID: ID, kind: VisitorItemKind, quantity: Int,
                                    foodKind: FoodKind? = nil, craftedSubtype: CraftedProductSubtype? = nil, take: Bool,
                                    expectedGeneration: Int, contextIsValid: () -> Bool) -> Result<Void, WalkCommerceFailure> {
@@ -711,7 +889,9 @@ final class EngineController: ObservableObject {
         }
         switch result {
         case .failure(let error): return .failure(.engine(error))
-        case .success: return finishVisitorCommerceMutation()
+        case .success:
+            walkHouseStorageReaction = engine.registerHouseStorageMoodReaction(houseID: houseID, kind: kind, quantity: quantity, take: take)
+            return finishVisitorCommerceMutation()
         }
     }
 
@@ -810,7 +990,9 @@ final class EngineController: ObservableObject {
         guard visitorCommerceAvailable else { return .failure(.unavailable) }
         switch engine.visitorGive(itemIDs: itemIDs, residentID: residentID) {
         case .failure(let error): return .failure(.engine(error))
-        case .success: return finishVisitorCommerceMutation()
+        case .success:
+            engine.registerMoodBoost(personID: residentID) // D-824: gift received from user
+            return finishVisitorCommerceMutation()
         }
     }
 
@@ -849,6 +1031,7 @@ final class EngineController: ObservableObject {
         case .failure(let error):
             return .failure(.workInstruction(error))
         case .success(let result):
+            engine.registerMoodPenalty(personID: residentID) // D-823: queen-imposed command
             snapshot = engine.snapshot
             ingest(snapshot.newEvents)
             publishState()
@@ -888,6 +1071,7 @@ final class EngineController: ObservableObject {
         case .failure(let error):
             return .failure(.home(error))
         case .success(let plan):
+            engine.registerMoodPenalty(personID: residentID) // D-823: queen-imposed command
             snapshot = engine.snapshot
             ingest(snapshot.newEvents)
             publishState()
@@ -912,6 +1096,7 @@ final class EngineController: ObservableObject {
         case .failure(let error):
             return .failure(.gathering(error))
         case .success(let plan):
+            engine.registerMoodPenalty(personID: residentID) // D-823: queen-imposed command
             snapshot = engine.snapshot
             ingest(snapshot.newEvents)
             publishState()
@@ -934,6 +1119,7 @@ final class EngineController: ObservableObject {
         case .failure(let error):
             return .failure(.crafting(error))
         case .success(let plan):
+            engine.registerMoodPenalty(personID: residentID) // D-823: queen-imposed command
             snapshot = engine.snapshot
             ingest(snapshot.newEvents)
             publishState()
@@ -959,6 +1145,13 @@ final class EngineController: ObservableObject {
         snapshot = engine.snapshot
         publishState()
         return saveGame() ? .success : .unavailable
+    }
+
+    // D-824: Walk/phone interaction positive mood boost (6 in-game hours).
+    func registerMoodBoost(personID: ID) {
+        guard canEditGame, let engine else { return }
+        engine.registerMoodBoost(personID: personID)
+        snapshot = engine.snapshot
     }
 
     func renameVillage(_ name: String) -> EditResult {
@@ -1182,7 +1375,8 @@ final class EngineController: ObservableObject {
 
     func startClock() { lastTick = clockNow() }
     func beginGameSelection() {
-        guard !isMock, !gameSelectionIsPresented, hotelSleepClock == nil else { return }
+        guard !gameSelectionIsPresented, hotelSleepClock == nil,
+              hotelSleepReadyGeneration == nil, multiplayerClockSettings == nil else { return }
         walkConversation?.finish()
         tick()
         gameSelectionIsPresented = true
@@ -1193,7 +1387,8 @@ final class EngineController: ObservableObject {
         startClock()
     }
     func beginGameConfirmation() {
-        guard !isMock, !gameConfirmationIsPresented, hotelSleepClock == nil else { return }
+        guard !gameConfirmationIsPresented, hotelSleepClock == nil,
+              hotelSleepReadyGeneration == nil, multiplayerClockSettings == nil else { return }
         walkConversation?.finish()
         tick()
         gameConfirmationIsPresented = true
@@ -1227,7 +1422,7 @@ final class EngineController: ObservableObject {
     }
 
     private func recoverBlockedHuntIfNeeded() {
-        guard !clockSuspended, canEditGame, let engine,
+        guard !clockSuspended, simulationAvailable, let engine,
               let geometry = engine.scavengerHuntRecoveryGeometryKey else { return }
         let attempt = HuntRecoveryAttempt(generation: gameGeneration, day: snapshot.day,
                                           geometry: geometry, language: preferences.language.rawValue)
@@ -1245,13 +1440,15 @@ final class EngineController: ObservableObject {
         let now = clockNow()
         defer { lastTick = now }
         recoverBlockedHuntIfNeeded()
-        guard !clockSuspended, let lastTick, now >= lastTick else { return }
+        guard !clockSuspended, multiplayerClockAlignment == nil,
+              let lastTick, now >= lastTick else { return }
         advanceElapsed(Double(now - lastTick) / 1_000_000_000)
     }
     func advanceElapsed(_ seconds: Double) {
         recoverBlockedHuntIfNeeded()
         let hotelSleep = hotelSleepClock.flatMap { $0.generation == gameGeneration ? $0 : nil }
-        guard seconds.isFinite, seconds > 0, !clockSuspended, (!paused || hotelSleep != nil),
+        guard seconds.isFinite, seconds > 0, !clockSuspended, multiplayerClockAlignment == nil,
+              (!paused || hotelSleep != nil),
               (saveRoot == nil || activeGameID != nil),
               !snapshot.isGameOver, failure == nil, persistenceIssue == nil else { return }
         if let engine,
@@ -1272,58 +1469,7 @@ final class EngineController: ObservableObject {
         pendingMinutes -= Double(elapsedMinutes)
         let minutes = min(elapsedMinutes, hotelSleep?.remainingMinutes ?? elapsedMinutes)
         if hotelSleep != nil, minutes < elapsedMinutes { pendingMinutes = 0 }
-        var unadvancedMinutes = minutes
-        if let engine {
-            var remaining = minutes
-            while remaining > 0 {
-                let currentMinute = min(1439, Int((snapshot.dayProgress * 1440).rounded()))
-                var chunk = min(remaining, 1440 - currentMinute)
-                if snapshot.scavengerHuntEnabled && currentMinute < Balance.sunriseMinute {
-                    if currentMinute < Balance.sunriseMinute - 1 {
-                        chunk = min(chunk, Balance.sunriseMinute - 1 - currentMinute)
-                    } else {
-                        installHuntProjection(on: engine)
-                        chunk = 1
-                    }
-                }
-                let oldDay = snapshot.day
-                let previousSnapshot = snapshot
-                snapshot = engine.advance(minutes: chunk)
-                let craftWasRunning = previousSnapshot.visitorAction.map { action in
-                    if case .crafting = action { return true }
-                    return false
-                } ?? false
-                let craftCompleted = craftWasRunning && snapshot.visitorAction == nil
-                let oldBusPhase: VisitorBusAction.Phase? = {
-                    if case .bus(let action) = previousSnapshot.visitorAction { return action.phase }
-                    return nil
-                }()
-                let newBusPhase: VisitorBusAction.Phase? = {
-                    if case .bus(let action) = snapshot.visitorAction { return action.phase }
-                    return nil
-                }()
-                for _ in SchoolBellSchedule.crossings(from: previousSnapshot, to: snapshot) {
-                    preferences.audio.play(.schoolBell)
-                }
-                if CarriageArrivalCue.occurred(from: previousSnapshot.castle, to: snapshot.castle) {
-                    preferences.audio.play(.carriageArrival)
-                }
-                failure = engine.world.failure
-                ingest(snapshot.newEvents)
-                recoverBlockedHuntIfNeeded()
-                remaining -= chunk
-                if persistenceIssue != nil { break }
-                if snapshot.day != oldDay || snapshot.isGameOver || craftCompleted || oldBusPhase != newBusPhase {
-                    if !saveGame(completedDay: snapshot.day != oldDay) { break }
-                }
-                if snapshot.isGameOver || failure != nil { break }
-            }
-            unadvancedMinutes = remaining
-        } else if isMock {
-            let total = Int(snapshot.dayProgress * 1440) + minutes
-            snapshot.day += total / 1440
-            snapshot.dayProgress = Double(total % 1440) / 1440
-        }
+        let unadvancedMinutes = advanceSimulation(minutes: minutes)
         if let hotelSleep, var updatedSleep = hotelSleepClock,
            updatedSleep.generation == hotelSleep.generation {
             updatedSleep.remainingMinutes -= minutes - unadvancedMinutes
@@ -1338,18 +1484,197 @@ final class EngineController: ObservableObject {
         }
         publishState()
     }
+
+    private func advanceSimulation(minutes: Int) -> Int {
+        guard let engine else { return minutes }
+        var remaining = minutes
+        while remaining > 0 {
+            let currentMinute = min(1439, Int((snapshot.dayProgress * 1440).rounded()))
+            var chunk = min(remaining, 1440 - currentMinute)
+            if snapshot.scavengerHuntEnabled && currentMinute < Balance.sunriseMinute {
+                if currentMinute < Balance.sunriseMinute - 1 {
+                    chunk = min(chunk, Balance.sunriseMinute - 1 - currentMinute)
+                } else {
+                    installHuntProjection(on: engine)
+                    chunk = 1
+                }
+            }
+            let oldDay = snapshot.day
+            let previousSnapshot = snapshot
+            snapshot = engine.advance(minutes: chunk)
+            let craftWasRunning = previousSnapshot.visitorAction.map { action in
+                if case .crafting = action { return true }
+                return false
+            } ?? false
+            let craftCompleted = craftWasRunning && snapshot.visitorAction == nil
+            let oldBusPhase: VisitorBusAction.Phase? = {
+                if case .bus(let action) = previousSnapshot.visitorAction { return action.phase }
+                return nil
+            }()
+            let newBusPhase: VisitorBusAction.Phase? = {
+                if case .bus(let action) = snapshot.visitorAction { return action.phase }
+                return nil
+            }()
+            for _ in SchoolBellSchedule.crossings(from: previousSnapshot, to: snapshot) {
+                preferences.audio.play(.schoolBell)
+            }
+            if CarriageArrivalCue.occurred(from: previousSnapshot.castle, to: snapshot.castle) {
+                preferences.audio.play(.carriageArrival)
+            }
+            failure = engine.world.failure
+            ingest(snapshot.newEvents)
+            recoverBlockedHuntIfNeeded()
+            remaining -= chunk
+            if persistenceIssue != nil { break }
+            if snapshot.day != oldDay || snapshot.isGameOver || craftCompleted || oldBusPhase != newBusPhase {
+                if !saveGame(completedDay: snapshot.day != oldDay) { break }
+            }
+            if snapshot.isGameOver || failure != nil { break }
+        }
+        return remaining
+    }
+
+    func multiplayerClockReading() -> LANClockReading? {
+        tick()
+        guard simulationAvailable else { return nil }
+        let minute = snapshot.dayProgress * Double(Balance.minutesPerDay) + pendingMinutes
+        let rate: Double
+        if clockSuspended || multiplayerClockAlignment != nil {
+            rate = 0
+        } else if hotelSleepClock != nil {
+            rate = Double(Balance.minutesPerDay) / 5
+        } else if paused {
+            rate = 0
+        } else {
+            rate = speed * Double(Balance.minutesPerDay) / Balance.realSecondsPerDay
+        }
+        let reading = LANClockReading(day: snapshot.day, minuteOfDay: minute,
+                                      minutesPerSecond: rate, isAligning: multiplayerClockAlignment != nil)
+        return reading.isValid ? reading : nil
+    }
+
+    func alignMultiplayerClock(to target: LANClockAlignmentTarget, expectedGeneration: Int) async
+        -> Result<Void, MultiplayerClockAlignmentFailure> {
+        while multiplayerClockAlignment != nil {
+            guard !Task.isCancelled, expectedGeneration == gameGeneration,
+                  multiplayerClockSettings != nil else { return .failure(.interrupted) }
+            await Task.yield()
+        }
+        guard expectedGeneration == gameGeneration,
+              multiplayerClockSettings != nil, multiplayerClockAlignment == nil,
+              hotelSleepClock == nil, !clockSuspended, canEditGame, let engine else {
+            return .failure(.unavailable)
+        }
+        tick()
+        guard expectedGeneration == gameGeneration, multiplayerClockSettings != nil, canEditGame,
+              engine.setImmigrationLanguageOptions(
+                available: Preferences.Language.allCases.map(\.rawValue),
+                selected: preferences.language.rawValue
+              ) else {
+            return .failure(.unavailable)
+        }
+
+        let currentMinute = min(Balance.minutesPerDay - 1,
+                                Int((snapshot.dayProgress * Double(Balance.minutesPerDay)).rounded()))
+        guard currentMinute >= 0 else { return .failure(.unavailable) }
+        var remaining: Int
+        switch target {
+        case .timeOfDay(let minute):
+            guard (0..<Balance.minutesPerDay).contains(minute) else { return .failure(.unavailable) }
+            remaining = (minute - currentMinute + Balance.minutesPerDay) % Balance.minutesPerDay
+        case .absolute(let day, let minute):
+            guard day > 0, (0..<Balance.minutesPerDay).contains(minute) else {
+                return .failure(.unavailable)
+            }
+            if day < snapshot.day || (day == snapshot.day && minute <= currentMinute) {
+                remaining = 0
+            } else {
+                let (days, dayOverflow) = day.subtractingReportingOverflow(snapshot.day)
+                let (dayMinutes, multiplicationOverflow) =
+                    days.multipliedReportingOverflow(by: Balance.minutesPerDay)
+                let (withTarget, additionOverflow) = dayMinutes.addingReportingOverflow(minute)
+                let (difference, subtractionOverflow) = withTarget.subtractingReportingOverflow(currentMinute)
+                guard !dayOverflow, !multiplicationOverflow, !additionOverflow, !subtractionOverflow,
+                      difference >= 0 else { return .failure(.unavailable) }
+                remaining = difference
+            }
+        }
+        let token = UUID()
+        multiplayerClockAlignment = token
+        defer {
+            if multiplayerClockAlignment == token {
+                multiplayerClockAlignment = nil
+                startClock()
+                publishState()
+            }
+        }
+
+        var advanced = false
+        var outcome: Result<Void, MultiplayerClockAlignmentFailure> = .success(())
+        while remaining > 0 {
+            guard !Task.isCancelled, expectedGeneration == gameGeneration,
+                  multiplayerClockSettings != nil else {
+                outcome = .failure(.interrupted)
+                break
+            }
+            guard simulationAvailable else {
+                outcome = .failure(persistenceIssue == nil ? .simulationStopped : .saveFailed)
+                break
+            }
+            let chunk = min(remaining, 15)
+            let unadvanced = advanceSimulation(minutes: chunk)
+            let completed = chunk - unadvanced
+            advanced = advanced || completed > 0
+            remaining -= completed
+            publishState()
+            guard completed == chunk, simulationAvailable else {
+                outcome = .failure(persistenceIssue == nil ? .simulationStopped : .saveFailed)
+                break
+            }
+            await Task.yield()
+        }
+        if Task.isCancelled || expectedGeneration != gameGeneration || multiplayerClockSettings == nil {
+            outcome = .failure(.interrupted)
+        }
+        if advanced, expectedGeneration == gameGeneration, persistenceIssue == nil, !saveGame() {
+            return .failure(.saveFailed)
+        }
+        return outcome
+    }
+
     func togglePause() {
-        guard hotelSleepClock == nil else { return }
+        guard hotelSleepClock == nil, multiplayerClockSettings == nil else { return }
         tick()
         paused.toggle()
         publishState()
         if paused { _ = saveGame() }
     }
     func setSpeed(_ value: Double) {
-        guard hotelSleepClock == nil, value.isFinite, (1...60).contains(value),
+        guard hotelSleepClock == nil, multiplayerClockSettings == nil,
+              value.isFinite, (1...60).contains(value),
               value.rounded() == value else { return }
         tick()
         speed = value
+        publishState()
+    }
+
+    func setMultiplayerSessionActive(_ active: Bool) {
+        guard active != (multiplayerClockSettings != nil) else { return }
+        tick()
+        if active {
+            multiplayerClockSettings = (gameGeneration, paused, speed)
+            gameSelectionIsPresented = false
+            gameConfirmationIsPresented = false
+            paused = false
+            speed = 1
+        } else if let settings = multiplayerClockSettings {
+            if settings.generation == gameGeneration {
+                paused = settings.paused
+                speed = settings.speed
+            }
+            multiplayerClockSettings = nil
+            hotelSleepReadyGeneration = nil
+        }
         publishState()
     }
     private struct ControllerIssue {
@@ -1392,7 +1717,6 @@ final class EngineController: ObservableObject {
 
     @discardableResult
     private func persistVisitorProfile(_ profile: Persistence.VisitorProfile) -> Bool {
-        guard !isMock else { return true }
         guard let store else { return saveRoot == nil }
         do {
             try store.saveVisitorProfile(profile)

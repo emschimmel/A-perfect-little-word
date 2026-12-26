@@ -35,6 +35,7 @@ missing, add it here first, then use it everywhere.
 | **Crafting building** | Forge, stone masonry, wood worker. Turns raw resources into goods. |
 | **School** | Where workers learn skills; needs a teacher present to teach. Present at game start and never collapses from being unused. |
 | **Market** | Where workers/queen buy and sell; must be built before trading can start. After the first is built, the last market never collapses from disuse; additional markets collapse after 2 unused days (D-432). |
+| **Train station** | Permanent, indestructible station in each village; uses house-style architecture and has a regular bus-route stop (D-820/D-821). |
 | **Castle** | The queen's home, previously called the main building; its level gives a village-wide farm and craft production bonus (D-342). The queen has no spending limit (D-91). Existing identifiers and saved names are unchanged (D-516). |
 
 ## Rules and data

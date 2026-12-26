@@ -29,6 +29,7 @@ public enum Balance {
     public static let hotelStayPrice = 100 // D-766
     public static let hotelCheckoutMinute = 10 * 60 // D-767
     public static let hotelWakeMinute = 7 * 60 // D-768
+    public static let hotelRoomsPerFloor = 3 // D-829
     public static let starterHouseCapacity = 2
     public static let starterWorkerCapacity = 1 // D-78, D-312
     public static let starterCoinsPerAdult = 100
@@ -72,6 +73,18 @@ public enum Balance {
     static let residentWorkdayXP = 45.0 // D-778: actual work, before school bonuses.
     static let homeDinnerCookingXP = 9.0 // D-736, expressed in D-778 XP units.
     static let restaurantMinimumCookingLevel = 10 // D-724: build/work threshold.
+    static let restaurantDiningChance = 0.8 // D-815: initial calibration.
+    static let restaurantRecentMoodDiningMultiplier = 1.1 // D-828 recent restaurant mood boost (tentative start, 2026-12-26).
+    static let moodBoostDurationMinutes = 360 // D-824: 6 in-game hours (proposed).
+    static let moodPenaltyDurationMinutes = 360 // D-823/D-825: 6 in-game hours (TODO(design)).
+    static let birthMoodPenaltyMultiplier = 0.75 // D-823: not-happy (angry/neutral) mother lowers chance (confirmed 2026-12-26).
+    static let moodHappyProductionMultiplier = 1.1 // D-823: +10% (confirmed 2026-12-26).
+    static let moodAngryProductionMultiplier = 0.9 // D-823: -10% (confirmed 2026-12-26).
+    static let moodHappyLearningMultiplier = 1.1 // D-823: +10% (tentative 2026-12-26).
+    static let moodAngryLearningMultiplier = 0.9 // D-823: -10% (tentative 2026-12-26).
+    static let moodHappyTeacherBonus = 0.05 // D-823: +5% (tentative 2026-12-26).
+    static let moodHappyTeacherSkill10Bonus = 0.10 // D-823: extra +10% when relevant skill >=10 (tentative).
+    static let newspaperRestaurantChanceMultiplier = 1.25 // D-814/D-815.
     static let restaurantMealPricePerPerson = 50 // D-724.
     static let restaurantFoodPerHousehold = 200 // D-724.
     static let restaurantDinnerDurationMinutes = 60 // D-724 (restaurants).
@@ -283,6 +296,11 @@ public enum Balance {
     static let householdBreakfastDuration = 30 // D-166
     static let newspaperIntervalDays = 7 // D-802
     static let newspaperPublicationMinute = 5 * 60 + 30 // D-805
+    static let newspaperAcuteMissedMeals = 2 // D-810/D-812: emergency-only first implementation.
+    static let newspaperGiftMinimumChance = 0.125 // D-811/D-812: sceptical giving.
+    static let newspaperGiftRiskChanceRange = 0.125 // D-801/D-812.
+    static let newspaperNonFoodGiftReserve = 1 // D-801/D-812: retain one unit below maximum risk.
+    static let newspaperDeliveryDirectionChance = 0.5 // D-812: deterministic collect/deliver preference.
     public static let dinnerMinute = 18 * 60
     public static let dinnerEndMinute = dinnerMinute + 30 // D-166
     // User decision 2026-12-11; no D-number recorded: frost excludes garden dining.

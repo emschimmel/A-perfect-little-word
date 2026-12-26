@@ -1,6 +1,6 @@
 # Weekly newspaper
 
-Status: `Implementation in progress` (D-800–D-813).
+Status: `Implementation in progress` (D-800–D-817).
 
 ## Purpose
 
@@ -16,6 +16,10 @@ need without replacing the market or guaranteeing survival (D-809–D-811).
   until 05:30 on the following day. This includes residents who have an early
   breakfast (D-804/D-805).
 - Residents receive and read the issue at breakfast (D-800).
+- Residents present for their household's breakfast record the publication
+  day; the reading state is saved and drives the restaurant promotion. Reading
+  away from home remains open because the implemented breakfast system serves
+  residents at home.
 - Publication and expiry follow the simulation clock, including pause and
   speed controls. Switching games or saving and reloading must not create an
   extra issue or extend its availability.
@@ -30,27 +34,90 @@ need without replacing the market or guaranteeing survival (D-809–D-811).
   Walk-mode icon layout (D-800).
 - Clicking the icon opens a popup titled as the weekly newspaper of the
   current village. A red cross in the upper-right corner closes it.
+- The Walk button uses the standard centred in-window popup, with the usual
+  dimmed backdrop and close control. It closes when the issue expires or Walk
+  mode ends; running-app acceptance remains open.
 - The popup contains a funny story based on that week's event history, with
   a funny illustration related to the story alongside it. Advertisements
   appear below the story and illustration (D-800).
-- The preliminary presentation uses a suitable recorded event, localised
-  event-specific commentary and a pictogram; a fallback makes no claim that
-  the week was uneventful. Visual and story acceptance remain open.
+- The current presentation uses up to three suitable recorded events in
+  chronological order, localised event-specific commentary and a locally
+  drawn reporter illustration keyed to the latest event. A fallback makes no
+  claim that the week was uneventful. Visual and story acceptance remain open.
 - The newspaper must work locally without internet services, analytics or
   external content-generation APIs. Text and controls support the app's
   existing languages; names remain unchanged.
 
 ## Advertisements and gifts
 
+- Promote the upcoming seasonal feast and include advertisements promoting
+  restaurants (D-814). Each issue promotes the next feast strictly after its
+  publication day. The feast date is projected and presented in every
+  supported language; running-app verification is open.
+- Existing restaurants advertise at publication; the saved list and names do
+  not change if a restaurant is renamed or removed afterward. A living member
+  of a household must have read the issue for the advertisement to influence
+  its decision that day. Older editions without saved restaurant advertisements
+  do not apply the effect.
+- Restaurant advertising makes households 25% more likely to dine out on the
+  issue day (D-814/D-815). The delegated initial baseline is 80%, raised
+  relatively to 100% after reading an advertised issue. This changes normal
+  days from automatic selection to an 80% choice, and needs balance
+  calibration. A deterministic per-household, per-day draw preserves replay.
+  Existing affordability, restaurant staff, food, table, travel and feast
+  closure requirements remain in force; the effect does not guarantee a meal.
 - Households may advertise surplus goods or ask for goods they need.
   Advertisements can cover all tradeable goods, not just food (D-800/D-803).
+- Each household advertises whole food above its risk-sensitive reserve and
+  stock of every tradeable product above a one-unit reserve. It requests a
+  breakfast food shortage and one unit of each non-food tradeable it lacks.
+  Ads save the household name, product, crafted subtype and amount at
+  publication, but do not reserve inventory.
+- One acute food request per household can trigger a gift only when a resident
+  has missed at least two meals; the gift is capped at that household's current
+  dinner shortfall. A non-food request is one unit and is fulfilled only while
+  that product is still absent. Donors recheck current stock and reserves.
+  Below maximum effective risk, a household retains one unit of each non-food
+  product; at maximum it may give all advertised surplus. Food uses the
+  existing risk-sensitive adult-learning reserve. The seeded willingness
+  chance rises from 12.5% to 25% with effective risk and never changes a risk
+  setting (D-801/D-816).
+- A requesting household gets at most one gift courier per issue. An adult
+  with an ordinary gathering, farm, craft, building, school or market job may
+  carry the gift; special visitor orders, errands and restaurant shifts are
+  not eligible. A seeded choice makes the recipient collect or the donor
+  deliver when that route is feasible; otherwise the feasible route is used.
+  The queen also advertises stock above a 20-food and one-non-food reserve,
+  with a 25% seeded willingness chance; a resident physically collects from
+  the main building. Changed or sold-out offers are not taken.
+- Transfers use real saved walking/bus journeys, keep the exact product,
+  subtype, food composition and recipient ownership in transit, and resume the
+  gathering worker's route afterward. Home and work orders are rejected while
+  a trip is planned or active rather than corrupting or losing its cargo.
+If a saved active leg is unexpectedly missing, the engine replans that same
+phase to its saved destination. An unrelated journey diversion or an
+unreachable saved destination stops the simulation with an explicit error
+rather than silently discarding the trip. When ordinary bus recovery
+abandons a bus leg, it preserves the newspaper trip and work assignment so
+the newspaper route can resume on foot.
+  Market reservation or an outdated ad can reduce a gift to zero. A transfer
+  creates no money or goods and never performs a market transaction.
+- This is a conservative D-812 implementation. Household collection, donor
+  delivery, non-food goods, queen goods and ordinary non-gatherer couriers are
+  wired. Farm output, market sales and school lessons use their existing
+  actual-work accounting; crafting output and inputs are prorated at workplace
+  arrival, and ordinary construction preserves fractional work across days.
+  The market remains the normal source for routine supplies and income; this
+  feature is not accepted as balanced until village runs verify that it remains
+  necessary. Older issues without saved advertisements show them unavailable.
 - A household can decide to collect an advertised gift or deliver a gift to
   another household that needs it. A newspaper gift is free and does not
   require a market stall or a market transaction (D-800/D-803).
 - The queen may also make gifts through the newspaper (D-813).
-- Gifts are limited to acute need and intended to avoid extreme mortality.
-  Households decide autonomously whether to respond; nobody is forced to give.
-  They remain sceptical about giving because it earns no money (D-810/D-811).
+- Food gifts are limited to acute need and intended to avoid extreme
+  mortality; other gifts are limited to one unit of a product the requester
+  lacks. Households decide autonomously whether to respond; nobody is forced
+  to give. They remain sceptical because giving earns no money (D-810/D-811).
 - Lower-risk households retain a larger reserve than higher-risk households
   when considering a gift. The decision must not temporarily or permanently
   change either household or general risk settings (D-801).
@@ -66,31 +133,33 @@ need without replacing the market or guaranteeing survival (D-809–D-811).
 
 - Collection or delivery takes place before the resident goes to work. Use
   actual resident travel, not an instantaneous transfer (D-800).
-- If the trip does not fit before the normal work start, the resident leaves
-  for work and starts later (D-806).
-- Production after a late start is proportional to the time actually worked.
-  Gatherers instead retain their normal yield for each object actually
-  collected; do not reduce that per-object yield again (D-807/D-808).
+- If a courier's route extends past normal departure, the saved trip takes
+  priority and the worker heads to the workplace after the gift journey.
+  Gatherers retain their normal yield for each object actually collected
+  (D-806–D-808). Farm output, market sales and school lessons are limited by
+  existing actual-work accounting. Craft output and inputs are prorated from
+  actual workplace arrival; output rounds down, and input rounds up only when
+  output is produced. If no work time remains, craft inputs are fully refunded.
+  Fractional construction units persist across workdays (D-817).
 - The existing evening-meal and return-home deadlines continue to apply.
   Missing a meal or a late return must not be hidden or treated as a
   successful delivery.
 
 ## Delegated implementation details
 
-The designer delegated the remaining operational details (D-812), including
-the exact acute-need assessment, advertisement and gift selection, travel
-coordination, local story and illustration generation, and risk-dependent
-reserve and willingness. These must be specified and calibrated against the
-existing risk profiles before claiming the feature complete. In particular:
+The designer delegated operational details (D-812); the initial policy is
+recorded in D-816. These choices must still be calibrated against the existing
+risk profiles before claiming the feature complete. In particular:
 
 - Define how need and available surplus are checked again when goods are
   collected, including competing or outdated advertisements.
-- Define how late starts affect each non-gathering profession, school, wages
-  and construction without contradicting existing deadlines.
-- Define deterministic, saved choices and recovery for interrupted journeys,
-  changed households, death and saving mid-transfer.
-- Define a local, language-aware story and illustration fallback for a week
-  with no suitable events; do not fabricate events.
+- Validate proportional late-start settlement for every eligible profession,
+  including craft-input refunds and fractional construction progress.
+- Verify saved-leg recovery, death settlement and save/reload mid-transfer.
+  Changed or collapsed households and actual bus-service failure paths remain
+  open; do not silently discard goods or treat an incomplete route as delivery.
+- Verify that the local event-based story and illustration are humorous,
+  relevant and acceptable in the running app; do not fabricate events.
 - Verify that the market remains necessary for normal trade and income and
   that newspaper gifts do not change household risk settings.
 

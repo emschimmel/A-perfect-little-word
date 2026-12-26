@@ -273,6 +273,15 @@ as work is completed or its status changes. State separately what is
 implemented, verified, still open or blocked; do not imply visual acceptance
 or a successful check that has not happened.
 
+For every feature/request, also report an exact build-plan overview in chat as
+a table with at least: item, status (done/partial/open/blocked), rough time
+estimate, and a short note/dependency. After presenting it, immediately execute
+the safe items estimated under 5 minutes (unless blocked by a missing design
+decision or explicit user stop), then report what was completed. Once an item
+is fully done (implemented and reported as verified/validated as required),
+remove it from the active build-plan overview/list; keep only open, partial, and
+blocked items.
+
 1. Identify which role owns the change; read that brief, the contract, and the
    relevant decisions.
 2. Check the complete decision log and open decisions before coding. If

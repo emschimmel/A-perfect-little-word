@@ -165,6 +165,12 @@ extension GameEngine {
                                   jesterPosition: jesterPosition) {
         case .success(let state):
             world.feastDayState = state
+            // D-823: feast day gives a whole-day positive boost to celebrating residents.
+            // D-823: jester is near residents during feast moments (cheerful boost).
+            for person in world.people where !person.isDead {
+                world.registerMoodBoost(personID: person.id, durationMinutes: Balance.minutesPerDay)
+            }
+            world.registerQueenMoodBoost(durationMinutes: Balance.minutesPerDay)
             emit(.feastStarted, severity: .normal, details: [
                 .init(key: "day", text: nil, number: world.day, entityID: nil),
                 .init(key: "stallCount", text: nil, number: stalls.count, entityID: nil),
@@ -557,6 +563,7 @@ extension GameEngine {
                     .init(key: "meal", text: meal.rawValue, number: nil, entityID: nil),
                 ])
                 world = staged.world
+                if queenBuyer { world.registerQueenMoodBoost(durationMinutes: 360) } // D-822
                 return true
             }
         }

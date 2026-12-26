@@ -31,6 +31,7 @@ enum RoadWideningMigration {
         occupied.formUnion(original.houses.map(\.position))
         occupied.formUnion(original.buildings.map(\.position))
         occupied.formUnion(original.gatherables.map(\.position))
+        if let station = original.trainStation { occupied.insert(station.position) }
         if let project = original.firstMarketProject { occupied.insert(project.building.position) }
         for project in original.allConstructionProjects where project.isNew { occupied.insert(project.building.position) }
 

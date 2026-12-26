@@ -19,7 +19,6 @@ struct EntityEditTests {
         #expect(controller.snapshot.houses.first(where: { $0.id == house.id })?.name == "Bos 9!")
         #expect(controller.snapshot.isPaused && controller.snapshot.speed == 5)
         #expect(controller.rename(id: -123, name: "Naam", isWorker: true) == .rejected)
-        #expect(EngineController(useMock: true).rename(id: 1, name: "Naam", isWorker: true) == .unavailable)
     }
 
     @MainActor @Test func colorsMainBuildingAndScene() throws {

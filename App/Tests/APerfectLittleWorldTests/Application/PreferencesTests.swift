@@ -10,7 +10,7 @@ struct PreferencesTests {
         defer { defaults.removePersistentDomain(forName: suite) }
         let prefs = Preferences(defaults: defaults)
         prefs.language = .en
-        let controller = EngineController(useMock: true, preferences: prefs)
+        let controller = EngineController(seed: 42, preferences: prefs)
         while let notification = controller.notifications.first {
             controller.dismissNotification(id: notification.id)
         }

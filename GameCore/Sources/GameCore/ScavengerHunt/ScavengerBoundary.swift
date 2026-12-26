@@ -29,7 +29,8 @@ extension GameEngine {
         let findQuests = day.quests.filter { $0.kind == .find }
         guard !findQuests.isEmpty else { return }
         let village = world.roads + world.houses.map(\.position) +
-            world.buildings.map(\.position) + [world.main.position]
+            world.buildings.map(\.position) + [world.main.position] +
+            (world.trainStation.map { [$0.position] } ?? [])
         guard let minX = village.map(\.x).min(), let maxX = village.map(\.x).max(),
               let minY = village.map(\.y).min(), let maxY = village.map(\.y).max() else { return }
         func inside(_ point: GridPoint) -> Bool {

@@ -9,6 +9,62 @@ clock, popovers and inspector; inspect the installed SDK and toolchain.
 The API check ran on the planning Mac. The front-end Mac is macOS 14+; Xcode is not used (D-400),
 so its visual checks are done by running the built `.app`.
 
+## Contract v78 (remote hotel bookings, partial)
+
+The hotel projection includes sorted remote-player booking and location state,
+with older snapshots decoding to no remote guests. The App must render this
+state read-only and route hotel actions to the owning village. Multiplayer
+sleep readiness is transient. Interactive acceptance remains open.
+
+## Contract v77 (train station, partial)
+
+The optional station projection carries a stable ID, map position and
+house-style appearance. The App draws it with the existing residential
+building model and exposes its bus stop in Walk route selection. Interactive
+visual verification remains open.
+
+## Contract v76 (person mood indicator, partial)
+
+The Workers tab can render the optional `MoodView` from a resident or queen
+snapshot as a localized red angry, yellow neutral, or green happy icon after the
+name. The queen has her own row; her existing temporary good-mood state maps
+only to happy. Missing mood remains undisplayed rather than being inferred.
+Resident mood rules are undecided, so their current snapshots provide no mood.
+App build and running-app visual acceptance remain open.
+
+## Contract v75 (newspaper advertisements, partial)
+
+The newspaper displays all tradeable product categories and crafted subtype
+labels in each supported language, including queen offers. The generic
+advertisement list preserves the prior food-only projection for older
+consumers. The UI presents saved publication data only; physical gifts are
+handled by GameCore. Running-app layout acceptance remains open.
+
+## Contract v74 (newspaper story, partial)
+
+The newspaper presents up to three recorded events with localized commentary
+and a locally drawn illustration keyed to the latest event. Older snapshots
+fall back to the single story event. Running-app and story-quality acceptance
+remain open.
+
+## Contract v73 (restaurant advertisements, partial)
+
+The newspaper displays saved restaurant advertisements in all supported
+languages. The dining decision stays in the simulation. Running-app
+verification and balance calibration remain open.
+
+## Contract v72 (feast promotion, partial)
+
+The newspaper can show the projected next feast day in the supported languages.
+Running-app verification remains open.
+
+## Contract v71 (weekly newspaper advertisements, partial)
+
+The newspaper shows saved food offers and breakfast requests in the supported
+languages, or distinguishes an empty list from an older issue with no saved
+advertisements. Non-food advertisements and gifts are not implemented.
+Running-app verification remains open.
+
 ## Contract v70 (weekly newspaper, partial)
 
 The optional newspaper projection provides its publication day and a suitable

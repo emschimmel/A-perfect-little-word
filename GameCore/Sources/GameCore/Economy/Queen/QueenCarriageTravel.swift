@@ -15,6 +15,7 @@ extension GameEngine {
         let blocked = StarterLayout.waterCells
             .union(world.houses.map(\.position))
             .union(world.buildings.map(\.position))
+            .union(world.trainStation.map { [$0.position] } ?? [])
             .subtracting([world.main.position])
         let starts = carriageAccessPoints(for: source, roads: roadCells, blocked: blocked)
         let ends = carriageAccessPoints(for: destination, roads: roadCells, blocked: blocked)

@@ -268,7 +268,8 @@ extension GameEngine {
             }
         }
         let village = world.roads + world.houses.map(\.position) +
-            world.buildings.map(\.position) + [world.main.position]
+            world.buildings.map(\.position) + [world.main.position] +
+            (world.trainStation.map { [$0.position] } ?? [])
         let minX = village.map(\.x).min()!, maxX = village.map(\.x).max()!
         let minY = village.map(\.y).min()!, maxY = village.map(\.y).max()!
         var candidates = (proof?.candidates ?? []).filter {

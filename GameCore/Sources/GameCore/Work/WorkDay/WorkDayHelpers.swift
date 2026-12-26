@@ -8,7 +8,8 @@ struct WorldRouteKey: Hashable {
 extension GameEngine {
     var blockedCells: Set<GridPoint> {
         StarterLayout.waterCells.union([world.main.position] + world.houses.map(\.position) +
-            world.buildings.map(\.position) + (world.hotel.map { [$0.position] } ?? []))
+            world.buildings.map(\.position) + (world.hotel.map { [$0.position] } ?? []) +
+            (world.trainStation.map { [$0.position] } ?? []))
     }
 
     func route(_ start: GridPoint, _ end: GridPoint) -> GridRoute.Route? {
@@ -202,7 +203,7 @@ extension GameEngine {
     }
 
     func hasOngoingSpecialWork(_ person: World.Person) -> Bool {
-        person.residentBusTrip != nil ||
+        person.residentBusTrip != nil || person.newspaperFoodTrip != nil ||
             person.job?.divineCraft != nil || person.job?.divineGathering != nil ||
             person.job?.divineFarm != nil || person.job?.divineMarket != nil ||
             (person.job?.divineSchool != nil && person.job?.finished != true) ||

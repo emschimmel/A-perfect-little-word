@@ -37,6 +37,7 @@ extension World {
     struct MarketProject: Codable, Sendable {
         var building: Building
         var workUnits = 0
+        var workUnitRemainder: Double? = nil
         var idleDays = 0
         var needsRestartPayment = false
         // Optional for worlds predating divine construction accounting.

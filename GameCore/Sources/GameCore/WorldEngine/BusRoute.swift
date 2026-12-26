@@ -106,7 +106,7 @@ enum BusRoute {
         return legs
     }
 
-    private static func travelMinutes(distance: Double) -> Double {
+    static func travelMinutes(distance: Double) -> Double {
         distance * Balance.walkingMinutesPerHouseWidth * Balance.roadTravelMultiplier /
             Balance.busSpeedRelativeToWalking
     }

@@ -1,8 +1,63 @@
 # Engine ↔ UI Data Contract
 
-**Version 70 — in progress.** Owner: simulation developer. Consumers: front-end
+**Version 78 — in progress.** Owner: simulation developer. Consumers: front-end
 and persistence. Changes are announced, never made silently; update this file
 and bump the version first.
+
+**v78 change (D-829, partial):** The optional `hotel.remoteGuests` projection
+contains stable visitor IDs, names, current hotel locations, bookings and
+checkout state for visitors whose bookings are authoritative in this village.
+Older snapshots and saves decode with an empty remote-guest list. Remote guest
+state is ordered by stable visitor ID; multiplayer sleep readiness remains
+transient and is not part of the save or snapshot contract.
+
+**v77 change (D-820/D-821, partial):** `WorldSnapshot.trainStation` optionally
+projects the permanent station's ID, position and house-style appearance.
+`busService.stops` includes its regular route stop using the same stable ID.
+Older snapshots decode without a station; old saved worlds receive one through
+the GameCore migration. The App renders the station and names it in the visitor
+bus route list; migration and route behavior are not fully test-verified, and
+running-app verification remains open.
+
+**v76 change (person mood indicator, proposed):** `WorkerView.mood` and
+`QueenView.mood` optionally carry `MoodView` (`angry`, `neutral`, `happy`) for
+display beside the person's name. Nil means unknown/not yet supplied; it is not
+an inferred neutral state. Existing `queenGoodMood` remains compatible and only
+projects the queen's known temporary good mood as `happy`. Resident mood rules
+are undecided, so GameCore does not assign resident moods or change behavior.
+Older snapshots decode with nil moods.
+
+**v75 change (D-803/D-813, partial):** An active newspaper optionally projects
+`advertisements`, ordered by source ID and product catalog order. Entries
+contain the saved-at-publication source name, offer/request kind, tradeable
+product, optional crafted subtype, amount and optional `isQueen` marker.
+`foodAdvertisements` remains as a compatibility projection. The new list is
+informational, not a reservation; physical collection/delivery now supports
+household and queen goods. Older snapshots decode without the generic list.
+
+**v74 change (D-800, partial):** A newspaper projects up to three suitable
+saved `storyEvents` in chronological order. The existing `storyEvent` remains
+the latest suitable event for older consumers. `storyEvents` is optional so
+older snapshots decode unchanged; an empty array means no suitable events.
+
+**v73 change (D-814/D-815, partial):** A newspaper optionally projects
+`restaurantAdvertisements` in restaurant-ID order, containing IDs and names
+saved at publication. Null denotes an older issue without recorded ads;
+an empty array means no restaurants advertised. Dining decisions remain in
+GameCore. Older snapshots decode without this field.
+
+**v72 change (D-814, partial):** An active newspaper projects the next
+seasonal feast day after publication as `upcomingFeastDay`. It is optional
+for older snapshots and arithmetic overflow; it is derived from the issue's
+publication day, so save/reload does not change it.
+
+**v71 change (D-800–D-803, partial):** An active `newspaper` optionally
+contains `foodAdvertisements`, ordered by household ID. Each entry records
+the household ID and name at publication, offer/request kind and food amount.
+An empty array means no food advertisements; null means that an older issue
+did not record them. The information is frozen at publication and is not a
+reservation or a completed gift. Gifts and non-food advertisements are not
+implemented.
 
 **v70 change (D-800–D-805, partial):** `newspaper` is null outside the
 publication window; otherwise it contains `publicationDay` and an optional
@@ -948,11 +1003,16 @@ public struct WorkerView: Codable, Identifiable, Hashable, Sendable {
     public var studyingSkill: Skill?    // suggested UI extra: current study target
     public var earnedYesterday: Int?    // suggested UI extra: coins earned
     public var dinnerLocation: DinnerLocation? // v22: currently present and fed at dinner
+    public var mood: MoodView?           // v76; nil = unknown, never inferred by App
 }
 
 public enum DinnerLocation: String, Codable, Sendable {
     case diningRoom, garden
 }
+public enum MoodView: String, Codable, Hashable, Sendable {
+    case angry, neutral, happy
+}
+
 public struct ResidentDeathTime: Codable, Hashable, Sendable {
     public var day: Int
     public var minuteOfDay: Int
@@ -1022,6 +1082,7 @@ public struct BuildingView: Codable, Identifiable, Hashable, Sendable {
 ```swift
 public struct QueenView: Codable, Hashable, Sendable {
     public var name: String             // random initially; player may rename (D-58)
+    public var mood: MoodView?           // v76; nil = unknown; existing good mood maps to happy             // random initially; player may rename (D-58)
     public var mainBuildingLevel: Int
     public var moneySpentTotal: Int
     public var moneyEarnedTotal: Int
@@ -1060,8 +1121,16 @@ public struct GameEventView: Codable, Identifiable, Hashable, Sendable {
 ### The snapshot
 
 ```swift
+public struct TrainStationView: Codable, Hashable, Sendable {
+    public var id: ID
+    public var position: GridPoint
+    public var appearance: BuildingAppearance
+}
+```
+
+```swift
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 64 for newly produced snapshots
+    public var schemaVersion: Int       // == 78 for newly produced snapshots
     public var queenGoodMood: Bool?     // nil only for legacy snapshots
     public var roads: [GridPoint]        // includes square; sorted y then x
     public var squareCells: [GridPoint] // sorted y then x
@@ -1074,6 +1143,7 @@ public struct WorldSnapshot: Codable, Sendable {
     public var workers: [WorkerView]    // sorted by name, then id
     public var houses: [HouseView]      // sorted by name, then id
     public var buildings: [BuildingView]// workplaces only; excludes houses and main
+    public var trainStation: TrainStationView? // v77; nil in legacy snapshots
     public var queen: QueenView
     public var markets: [MarketView]    // v13: one per market building, ordered by building ID; empty until the first market exists
     // `market` is a computed convenience (markets.first), not encoded

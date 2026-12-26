@@ -2,29 +2,16 @@ import SwiftUI
 import GameCore
 
 struct WalkNewspaperButton: View {
-    let issue: NewspaperIssueView
-    let snapshot: WorldSnapshot
-    let restoreInputFocus: () -> Void
+    let action: () -> Void
     @EnvironmentObject private var preferences: Preferences
-    @State private var isOpen = false
 
     var body: some View {
-        Button {
-            isOpen.toggle()
-        } label: {
+        Button(action: action) {
             Label(preferences.text("news.button"), systemImage: "envelope")
                 .lineLimit(1)
                 .frame(maxWidth: .infinity)
         }
         .modifier(WalkSidebarControl())
-        .popover(isPresented: $isOpen, arrowEdge: .bottom) {
-            WalkNewspaperView(issue: issue, snapshot: snapshot) {
-                isOpen = false
-            }
-        }
-        .onChange(of: isOpen) { _, open in
-            if !open { restoreInputFocus() }
-        }
     }
 }
 
@@ -52,33 +39,38 @@ struct WalkNewspaperView: View {
             HStack(alignment: .top) {
                 Text(AppLocalization.format("news.title", language: preferences.language,
                                             snapshot.villageName ?? ""))
-                    .font(.headline)
+                    .font(.title2.bold())
                 Spacer()
-                Button(action: onClose) {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(.white)
-                        .frame(width: 22, height: 22)
-                        .background(.red, in: Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(preferences.text("news.close"))
+                PopupCloseButton(action: onClose)
             }
-            if let event = issue.storyEvent {
+            ScrollView {
+                article
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private var article: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            let events = issue.storyEvents ?? issue.storyEvent.map { [$0] } ?? []
+            if let event = events.last {
                 HStack(alignment: .top, spacing: 12) {
-                    Text(EventPresentation.icon(event.kind))
-                        .font(.system(size: 48))
-                        .frame(width: 76, height: 76)
-                        .background(.yellow.opacity(0.18), in: RoundedRectangle(cornerRadius: 16))
-                        .rotationEffect(.degrees(-5))
+                    NewspaperIllustration(kind: event.kind)
+                        .frame(width: 120, height: 132)
                         .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(preferences.text(EventPresentation.key(event.kind)))
-                            .fontWeight(.semibold)
-                        Text(EventPresentation.summary(event, preferences: preferences, snapshot: snapshot))
-                            .font(.caption)
-                        Text(preferences.text(storyComment(for: event.kind)))
-                            .font(.callout)
+                    VStack(alignment: .leading, spacing: 12) {
+                        ForEach(events, id: \.id) { story in
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(preferences.text(EventPresentation.key(story.kind)))
+                                    .fontWeight(.semibold)
+                                Text(EventPresentation.summary(story, preferences: preferences, snapshot: snapshot))
+                                    .font(.caption)
+                                Text(preferences.text(storyComment(for: story.kind)))
+                                    .font(.callout)
+                            }
+                        }
                     }
                 }
             } else {
@@ -86,11 +78,130 @@ struct WalkNewspaperView: View {
             }
             Divider()
             Text(preferences.text("news.adverts")).font(.headline)
+            if let day = issue.upcomingFeastDay {
+                let formattedDay = day.formatted(
+                    .number.locale(Locale(identifier: preferences.language.rawValue)))
+                Text(AppLocalization.format("news.feastAd", language: preferences.language, formattedDay))
+                    .fontWeight(.semibold)
+            }
+            if let restaurants = issue.restaurantAdvertisements {
+                ForEach(restaurants, id: \.restaurantID) { restaurant in
+                    Text(AppLocalization.format("news.restaurantAd", language: preferences.language,
+                                                restaurant.restaurantName))
+                }
+            }
+
+            if let advertisements = issue.advertisements {
+                if advertisements.isEmpty {
+                    Text(preferences.text("news.adsEmpty"))
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(advertisements.enumerated()), id: \.offset) { _, advertisement in
+                        let amount = advertisement.amount.formatted(
+                            .number.locale(Locale(identifier: preferences.language.rawValue)))
+                        let product = advertisement.subtype.map { preferences.text("news.item.\($0)") }
+                            ?? preferences.text("walk.item.\(advertisement.product.rawValue)")
+                        if advertisement.isQueen == true {
+                            Text(AppLocalization.format("news.queenOffer", language: preferences.language,
+                                                        snapshot.queen.name, amount, product))
+                        } else {
+                            let key = advertisement.kind == .offer ? "news.productOffer" : "news.productRequest"
+                            Text(AppLocalization.format(key, language: preferences.language,
+                                                        advertisement.houseName, amount, product))
+                        }
+                    }
+                }
+            } else if let advertisements = issue.foodAdvertisements {
+                if advertisements.isEmpty {
+                    Text(preferences.text("news.adsEmpty"))
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(advertisements.enumerated()), id: \.offset) { _, advertisement in
+                        let amount = advertisement.amount.formatted(
+                            .number.locale(Locale(identifier: preferences.language.rawValue)))
+                        let key = advertisement.kind == .offer ? "news.foodOffer" : "news.foodRequest"
+                        Text(AppLocalization.format(key, language: preferences.language,
+                                                    advertisement.houseName, amount))
+                    }
+                }
+            } else {
+                Text(preferences.text("news.adsUnknown"))
+                    .foregroundStyle(.secondary)
+            }
             Text(preferences.text("news.adsPending"))
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
-        .padding(16)
-        .frame(width: 380, alignment: .leading)
+    }
+}
+
+private struct NewspaperIllustration: View {
+    let kind: EventKind
+
+    private var subject: String {
+        switch kind {
+        case .catCatchesMouse: "cat.fill"
+        case .gatheringChest: "shippingbox.fill"
+        case .marketOpened: "storefront.fill"
+        case .buildingCompleted, .buildingUpgradeCompleted: "house.fill"
+        case .skillLevelUp: "books.vertical.fill"
+        case .feastStarted: "party.popper.fill"
+        case .birth: "figure.child"
+        default: "newspaper.fill"
+        }
+    }
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 14)
+                .fill(Color(red: 0.96, green: 0.91, blue: 0.75))
+            Circle()
+                .fill(Color.white.opacity(0.65))
+                .frame(width: 54, height: 54)
+                .overlay {
+                    Image(systemName: subject)
+                        .font(.system(size: 28, weight: .semibold))
+                        .foregroundStyle(.brown)
+                }
+                .offset(x: 24, y: -27)
+            Ellipse()
+                .fill(Color.brown.opacity(0.18))
+                .frame(width: 90, height: 13)
+                .offset(y: 53)
+            RoundedRectangle(cornerRadius: 16)
+                .fill(Color(red: 0.29, green: 0.42, blue: 0.50))
+                .frame(width: 45, height: 43)
+                .offset(x: -23, y: 29)
+            Circle()
+                .fill(Color(red: 0.92, green: 0.70, blue: 0.51))
+                .frame(width: 39, height: 39)
+                .overlay {
+                    HStack(spacing: 9) {
+                        Circle().frame(width: 3, height: 3)
+                        Circle().frame(width: 3, height: 3)
+                    }
+                    .foregroundStyle(.black)
+                    .offset(y: -2)
+                }
+                .offset(x: -23, y: -2)
+            Capsule()
+                .fill(.brown)
+                .frame(width: 43, height: 8)
+                .offset(x: -23, y: -20)
+            RoundedRectangle(cornerRadius: 4)
+                .fill(.brown)
+                .frame(width: 28, height: 13)
+                .offset(x: -23, y: -27)
+            RoundedRectangle(cornerRadius: 3)
+                .fill(.white)
+                .frame(width: 27, height: 34)
+                .overlay {
+                    Image(systemName: "text.alignleft")
+                        .font(.system(size: 15))
+                        .foregroundStyle(.gray)
+                }
+                .rotationEffect(.degrees(12))
+                .offset(x: 8, y: 32)
+        }
     }
 }

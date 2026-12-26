@@ -163,6 +163,9 @@ struct VillageTables: View {
                                     EditableTableName(name: worker.name, enabled: controller.canRenameVillage && !worker.isDead) {
                                         controller.rename(id: worker.id, name: $0, isWorker: true).message
                                     }.font(.headline)
+                                    if let mood = worker.mood {
+                                        PersonMoodIndicator(mood: mood, preferences: preferences)
+                                    }
                                     if let followWorker, !worker.isDead {
                                         Button { followWorker(worker.id) } label: { Image(systemName: "arrow.up.right.square") }
                                             .buttonStyle(.plain)

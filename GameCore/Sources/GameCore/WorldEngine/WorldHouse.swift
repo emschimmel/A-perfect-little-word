@@ -31,5 +31,29 @@ extension World {
         var foodProductionYesterday: Int? = nil
         var foodProductionToday: Int? = nil
         var foodProductionTrackingDay: Int? = nil
+        // D-717: luxury additions counting toward next automatic house upgrade.
+        var luxuryUpgradeProgress: Int? = nil
     }
 }
+
+extension World.House {
+    mutating func registerLuxuryAdditions(_ count: Int) -> Int {
+        guard count > 0 else { return 0 }
+        var progress = (luxuryUpgradeProgress ?? 0) + count
+        var upgrades = 0
+        while progress >= 7 && level < Balance.maximumHouseLevel {
+            progress -= 7
+            level += 1
+            upgrades += 1
+        }
+        luxuryUpgradeProgress = progress
+        return upgrades
+    }
+
+    mutating func registerLuxuryRemovals(_ count: Int) {
+        guard count > 0 else { return }
+        let progress = max(0, (luxuryUpgradeProgress ?? 0) - count)
+        luxuryUpgradeProgress = progress
+    }
+}
+

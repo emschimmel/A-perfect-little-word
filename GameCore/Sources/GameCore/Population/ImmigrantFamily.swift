@@ -180,6 +180,7 @@ extension GameEngine {
         var occupied = StarterLayout.waterCells.union(
             [world.main.position] + world.houses.map(\.position) + world.buildings.map(\.position) +
                 world.gatherables.map(\.position))
+        if let station = world.trainStation { occupied.insert(station.position) }
         var roadBlocked = occupied
         occupied.formUnion(world.squareCells)
         occupied.formUnion(world.squareFootpaths ?? [])
@@ -303,6 +304,7 @@ extension GameEngine {
         }
 
         world.houses.append(house)
+        world.registerQueenMoodBoost(durationMinutes: 360) // D-822: new house added
         world.people.append(contentsOf: people)
         world.buildings.append(contentsOf: workplaces)
         world.roads = StarterLayout.sorted(roads)

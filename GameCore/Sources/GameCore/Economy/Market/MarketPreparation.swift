@@ -353,12 +353,18 @@ extension GameEngine {
             project.idleDays += 1
             if project.idleDays >= Balance.constructionIdleDays && !project.needsRestartPayment {
                 project.workUnits = 0
+                project.workUnitRemainder = 0
                 project.needsRestartPayment = true
                 emit(.constructionAbandoned, severity: .normal, details: buildingFacts(project.building))
             }
         } else {
             project.idleDays = 0
-            project.workUnits += workers.reduce(0) { $0 + builderWorkUnits($1) }
+            guard let credit = creditedBuilderWork(workers, remainder: project.workUnitRemainder) else {
+                world.simulationError = "Invalid fractional first-market progress."
+                return
+            }
+            project.workUnits += credit.units
+            project.workUnitRemainder = credit.remainder
         }
         if project.workUnits >= Balance.firstMarketWorkUnits {
             world.buildings.append(project.building)

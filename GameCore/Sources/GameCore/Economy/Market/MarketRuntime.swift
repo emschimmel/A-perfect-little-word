@@ -73,6 +73,11 @@ extension GameEngine {
                 }
             }
             let previousSales = day.offers.map(\.sold)
+            let totalBuyableValue = units.reduce(0) { partial, unit in
+                let quantity = unit.food?.pointsPerItem ?? 1
+                return partial + day.offers[unit.offer].price * quantity
+            }
+            var queenBoughtValue = 0
             // D-318: every offered unit retains its independent 75% roll.
             for unit in units where world.rng.nextUnit() < Balance.queenPurchaseChance {
                 let i = unit.offer
@@ -113,6 +118,7 @@ extension GameEngine {
                 recordSellerEarnings(sellerID: day.offers[i].sellerID, amount: price)
                 world.queenSpent += price
                 world.queenSpentToday += price
+                queenBoughtValue += price
                 switch day.offers[i].resource {
                 case .food:
                     day.queenFood += quantity
@@ -124,6 +130,24 @@ extension GameEngine {
                     else if let item = day.offers[i].farmItem { day.queenFarmItems = (day.queenFarmItems ?? []) + [item] }
                     else if let product = day.offers[i].product { adjustProducts(&day.queenProducts, product: product, amount: 1, subtype: craftedSubtype) }
                     else { day.queenBricks += 1 }
+                }
+            }
+            // D-822: opportunity = queen at market and something left to buy.
+            if totalBuyableValue > 0 {
+                let ratio = Double(queenBoughtValue) / Double(totalBuyableValue)
+                if queenBoughtValue > 0 {
+                    let duration: Int
+                    if ratio <= 0.33 { duration = 360 }
+                    else if ratio <= 0.66 { duration = 720 }
+                    else { duration = Balance.minutesPerDay }
+                    world.registerQueenMoodBoost(durationMinutes: duration)
+                    world.queenMarketOpportunityStreakNoBuy = 0
+                } else {
+                    world.queenMarketOpportunityStreakNoBuy = (world.queenMarketOpportunityStreakNoBuy ?? 0) + 1
+                    if (world.queenMarketOpportunityStreakNoBuy ?? 0) >= 2 {
+                        world.registerQueenMoodPenaltyStep() // 1 step down
+                        world.queenMarketOpportunityStreakNoBuy = 0
+                    }
                 }
             }
             for i in day.offers.indices where day.offers[i].sold > previousSales[i] {

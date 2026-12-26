@@ -58,6 +58,33 @@ Confirmation owner:
   does not charge again or advance time; expired bookings grant no access.
   Snapshot projection provides the data needed by Walk presentation.
 
+## Multiplayer extension (D-829)
+
+- A connected visitor may book, move through, and sleep in a hotel in another
+  connected village. The hotel-owning village's GameCore is authoritative for
+  that booking and saves it locally, keyed to the visiting player. The visitor
+  returns to their own station if their connection is lost; the owner's
+  reservation remains until its normal checkout.
+- Each connected player may have one active hotel booking at a time. A hotel
+  has three guest rooms per floor. Add one guest floor for every additional
+  group of up to three connected players, counting the host. Floors use the
+  existing school-interior floor navigation and stair presentation. Never
+  remove a floor while it contains a valid booking; after checkout, floor
+  count follows the current connected-player capacity.
+- While villages are connected, each continues at 1× and cannot be paused.
+  At session start, villages align to 07:00. On later join or reconnect, only
+  the joining village aligns to the host's current time. Alignment runs the
+  normal simulation forward without skipping tasks or timed events; the day
+  number advances normally if the target time has already passed (D-835).
+- A player is considered asleep only while in their booked room after using
+  its bed. When every connected player is asleep in a booked hotel bed,
+  advance each village's own simulation to 07:00. Otherwise all clocks keep
+  running normally at 1×.
+- If a player disconnects while waiting, proceed once all remaining connected
+  players are ready, including the host alone. On a save failure, report it
+  and stop the sleep transition in all still-reachable villages, retaining
+  existing saves (D-834).
+
 ## Walk-mode interaction outline
 
 1. The player enters the ground-floor lounge and may interact with the

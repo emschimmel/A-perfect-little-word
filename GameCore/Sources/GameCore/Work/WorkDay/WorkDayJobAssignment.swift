@@ -204,7 +204,10 @@ extension GameEngine {
                   !(foodShortage && canWorkAsFoodBeginner(person)),
                   schools.contains(where: { canReachSchool(person, $0) }) else { continue }
             var subjects: [Skill] = []
-            if foodCandidateIDs.contains(person.id) { subjects.append(.farming) }
+            if foodCandidateIDs.contains(person.id),
+               !(world.isHouseholdOverstocked(houseID: house.id, resource: .food) && max(skill(person, .farming), skill(person, .hunting)) >= Balance.adulthoodSkillLevel) {
+                subjects.append(.farming)
+            }
             if brickLearners.contains(person.id) { subjects.append(.stoneWorking) }
             if householdCanAffordRestaurantMeal(house),
                skill(person, .cooking) < Balance.maximumWorkSkill {

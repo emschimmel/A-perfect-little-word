@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 import AppKit
 import SceneKit
 import GameCore
@@ -100,8 +101,7 @@ struct APerfectLittleWorldApp: App {
     init() {
         let prefs = Preferences()
         _preferences = StateObject(wrappedValue: prefs)
-        _controller = StateObject(wrappedValue: EngineController(
-            useMock: CommandLine.arguments.contains("--mock"), saveRoot: GameStoreRoot.url, preferences: prefs))
+        _controller = StateObject(wrappedValue: EngineController(saveRoot: GameStoreRoot.url, preferences: prefs))
     }
     @State private var confirmNewGame = false
 
@@ -119,7 +119,6 @@ struct APerfectLittleWorldApp: App {
             CommandGroup(replacing: .newItem) {
                 Button(preferences.text("games.new.menu")) { controller.beginGameConfirmation(); confirmNewGame = true }
                     .keyboardShortcut("n")
-                    .disabled(controller.isMock)
             }
         }
     }
@@ -151,6 +150,52 @@ private struct WalkBusSelection {
     let generation: Int
 }
 
+private struct MultiplayerSessionLifecycle: ViewModifier {
+    let controller: EngineController
+    let multiplayer: LANMultiplayerService
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear(perform: configure)
+            .onChange(of: controller.activeGameID, initial: true) { _, gameID in
+                multiplayer.updateLocalParticipantID(gameID)
+            }
+    }
+
+    private func configure() {
+        multiplayer.updateLocalParticipantID(controller.activeGameID)
+        multiplayer.onHostClockReading = { [weak multiplayer] in
+            guard let multiplayer, multiplayer.hasConnectedPeers else { return nil }
+            controller.setMultiplayerSessionActive(true)
+            return controller.multiplayerClockReading()
+        }
+        multiplayer.onClockAlignment = { [weak multiplayer] target in
+            guard let multiplayer, multiplayer.hasConnectedPeers else { return .failure(.interrupted) }
+            controller.setMultiplayerSessionActive(true)
+            return await controller.alignMultiplayerClock(
+                to: target, expectedGeneration: controller.gameGeneration)
+        }
+        multiplayer.onHotelActionRequest = { participantID, playerName, request in
+            controller.handleRemoteHotelAction(
+                request, playerID: participantID, playerName: playerName,
+                connectedPlayerCount: multiplayer.connectedPlayerCount)
+        }
+        multiplayer.onHotelActionResponse = { response in
+            guard response.succeeded, case .sleep = response.action else { return false }
+            return controller.prepareRemoteVisitorHotelSleep(
+                expectedGeneration: controller.gameGeneration)
+        }
+        multiplayer.onMultiplayerHotelSleepStart = {
+            controller.beginMultiplayerHotelSleep(
+                expectedGeneration: controller.gameGeneration)
+        }
+        multiplayer.onHotelSleepAfterLastPlayerDisconnect = {
+            controller.beginHotelSleepAfterLastPlayerDisconnect(
+                expectedGeneration: controller.gameGeneration)
+        }
+    }
+}
+
 struct ContentView: View {
     @ObservedObject var controller: EngineController
     @Binding var confirmNewGame: Bool
@@ -178,15 +223,18 @@ struct ContentView: View {
     @State private var mapResetVersion = 0
     @State private var mapPan = MapPanCommand()
     @StateObject private var walk = WalkModeState()
+    @StateObject private var multiplayer = LANMultiplayerService()
     @State private var walkGeneration: Int?
     @State private var walkFieldOfView = 65.0
     @State private var walkResidentID: ID?
     @State private var walkResidentSource: WalkConversationSource?
     @State private var walkResidentSceneIsCurrent: (() -> Bool)?
     @State private var walkConversationResidentID: ID?
+    @State private var walkConversationUsesLiveClock = false
     @State private var telephoneCall: TelephoneCallContext?
     @State private var choosingTelephoneResident = false
     @State private var walkBusSelection: WalkBusSelection?
+    @State private var showTrainBoard = false
     @State private var telephoneBoothLayout = TelephoneBoothLayout.Cache()
     @State private var walkInteractionID: UUID?
     @StateObject private var walkGathering = WalkGatheringState()
@@ -194,12 +242,14 @@ struct ContentView: View {
     @State private var showSettings = false
     @State private var showGames = false
     @State private var showScavengerHunt = false
+    @State private var showNewspaper = false
     @State private var searchReward: HuntRewardPresentation?
     @State private var searchRewardToken = UUID()
     @State private var confirmation: InWindowConfirmation?
     @State private var bridgeNotice: String?
 
     private var snapshot: WorldSnapshot { controller.snapshot }
+    private var localRailLayout: LANVillageLayout? { LANVillageLayout(snapshot: snapshot) }
     private func presentNextHuntReward() {
         guard searchReward == nil, controller.persistenceError == nil,
               let pending = snapshot.scavengerHuntPendingRewards.first else { return }
@@ -238,7 +288,7 @@ struct ContentView: View {
     private var hasBasePopup: Bool {
         showDetails || showWorkerDestination || showCastle || showQueen ||
             showQueenDestination || showGames || showSettings || walkResidentID != nil || choosingTelephoneResident ||
-            walkBusSelection != nil || selectedMeadow != nil
+            walkBusSelection != nil || showTrainBoard || selectedMeadow != nil || showNewspaper
     }
     private var hasPopup: Bool { hasBasePopup || confirmation != nil || walk.meadowHorseMenu != nil }
     private var busRideLocked: Bool {
@@ -251,12 +301,16 @@ struct ContentView: View {
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .top, spacing: 20) {
                     headerTitle
+                    multiplayerIndicator
                     Spacer()
                     headerControls
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     headerTitle
-                    HStack(alignment: .top, spacing: 20) { headerControls }
+                    HStack(alignment: .top, spacing: 20) {
+                        multiplayerIndicator
+                        headerControls
+                    }
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
             GeometryReader { tabGeometry in
@@ -284,10 +338,14 @@ struct ContentView: View {
             .frame(height: 32)
             VStack(alignment: .leading, spacing: 12) {
             GeometryReader { geometry in
-            Group {
-            if section == .map {
+            ZStack {
+            if section == .map || (multiplayer.hasConnectedPeers && walk.isActive) {
                 mapContent
-            } else {
+                    .opacity(section == .map ? 1 : 0)
+                    .allowsHitTesting(section == .map)
+                    .accessibilityHidden(section != .map)
+            }
+            if section != .map {
                 VillageTables(section: section, snapshot: snapshot, controller: controller, events: controller.events,
                               hasMoreEvents: controller.hasMoreEvents, loadMoreEvents: controller.loadMoreEvents,
                               followWorker: { id in pendingWorkerID = id; finishWorkerNavigation() },
@@ -319,6 +377,30 @@ struct ContentView: View {
                     .foregroundStyle(.red)
             } else if snapshot.isGameOver {
                 Text(preferences.text("games.status.finished")).foregroundStyle(.red)
+            }
+            if multiplayer.railLayoutUnavailable {
+                Text(preferences.text("settings.multi.railError"))
+                    .foregroundStyle(.red)
+            }
+            if multiplayer.isClockSynchronizing {
+                HStack {
+                    ProgressView().controlSize(.small)
+                    Text(preferences.text("settings.multi.clockSync"))
+                }
+            }
+            if case .walkUnavailable? = multiplayer.issue {
+                HStack {
+                    Text(preferences.text("settings.multi.walkError"))
+                        .foregroundStyle(.red)
+                    Button(preferences.text("action.close")) { multiplayer.dismissIssue() }
+                }
+                if case .clockUnavailable? = multiplayer.issue {
+                    HStack {
+                        Text(preferences.text("settings.multi.clockError"))
+                            .foregroundStyle(.red)
+                        Button(preferences.text("action.close")) { multiplayer.dismissIssue() }
+                    }
+                }
             }
             if let bridgeNotice {
                 HStack {
@@ -398,11 +480,33 @@ struct ContentView: View {
             }
         }
         .onAppear {
-            if !controller.isMock && controller.activeGameID == nil {
+            if controller.activeGameID == nil {
                 controller.beginGameSelection(); showGames = true; controller.refreshGames()
             }
             presentNextHuntReward()
             resumeSavedBusWalk()
+        }
+        .onChange(of: localRailLayout, initial: true) { _, layout in
+            multiplayer.updateLocalLayout(layout)
+        }
+        .modifier(MultiplayerSessionLifecycle(controller: controller, multiplayer: multiplayer))
+        .onChange(of: multiplayer.hasConnectedPeers, initial: true) { wasConnected, connected in
+            controller.setMultiplayerSessionActive(connected)
+            walk.multiplayerSessionActive = connected
+            if connected, !walk.isActive {
+                if snapshot.isGameOver {
+                    multiplayer.closeForWalkFailure()
+                } else {
+                    beginWalkMode()
+                }
+            } else if wasConnected, !connected, walk.isActive,
+                      controller.snapshot.speed != 1 ||
+                        (section != .map && !shouldPreserveWalkForCrafting) {
+                forceExitWalk()
+            }
+        }
+        .onReceive(controller.$snapshot.throttle(for: .milliseconds(500), scheduler: RunLoop.main, latest: true)) {
+            multiplayer.updateLocalSnapshot($0)
         }
         .onChange(of: snapshot.scavengerHuntPendingRewards) { _, _ in
             presentNextHuntReward()
@@ -451,16 +555,20 @@ struct ContentView: View {
             }
         }
         .onChange(of: controller.gameGeneration) { _, _ in
-            exitWalk()
+            multiplayer.closeForGameChange()
+            forceExitWalk()
             selectedMeadowID = nil
             unavailableMeadowHorseIDs = []
             walkGeneration = nil
             walkConversationResidentID = nil
+            walkConversationUsesLiveClock = false
             walkInteractionID = nil
             walkGathering.id = nil
             walkSchoolBellID = nil
             walkBusSelection = nil
+            showTrainBoard = false
             showScavengerHunt = false
+            showNewspaper = false
             searchReward = nil
             searchRewardToken = UUID()
             presentNextHuntReward()
@@ -481,19 +589,25 @@ struct ContentView: View {
             resumeSavedBusWalk()
         }
         .onChange(of: section) { _, value in
-            if value != .map && !shouldPreserveWalkForCrafting { exitWalk() }
+            if value != .map && !multiplayer.hasConnectedPeers && !shouldPreserveWalkForCrafting {
+                exitWalk()
+            }
         }
         .onChange(of: walk.isActive) { _, active in
             if !active {
                 showScavengerHunt = false
+                showNewspaper = false
                 finishWalkMode()
+                if multiplayer.hasConnectedPeers {
+                    multiplayer.closeForWalkFailure()
+                }
             }
         }
         .onChange(of: snapshot.scavengerHuntEnabled) { _, enabled in
             if !enabled { showScavengerHunt = false }
         }
         .onChange(of: snapshot.isGameOver) { _, isGameOver in
-            if isGameOver { exitWalk() }
+            if isGameOver { forceExitWalk() }
         }
         .onChange(of: snapshot.speed) { _, speed in
             if walk.isActive && walkGeneration == controller.gameGeneration &&
@@ -538,6 +652,8 @@ struct ContentView: View {
                              guard unavailableMeadowHorseIDs != unavailable else { return }
                              unavailableMeadowHorseIDs = unavailable
                          },
+                         railConnection: multiplayer.railConnection,
+                         remoteSnapshots: multiplayer.participantSnapshots,
                          followWorkerID: followWorkerID, followQueen: followQueen,
                          walk: walk, walkFieldOfView: walkFieldOfView,
                          walkAppearance: preferences.walkInteractionAppearance,
@@ -563,6 +679,12 @@ struct ContentView: View {
                                    walk.mountedHorse == nil, snapshot.visitorAction == nil else { return }
                              walkBusSelection = WalkBusSelection(stopID: id, position: position,
                                                                  generation: controller.gameGeneration)
+                         },
+                         onWalkTrainBoard: {
+                             guard mapGeneration == controller.gameGeneration, walk.isActive, !hasPopup,
+                                   !walkInteractionActive, !walkSchoolBellActive, walkGathering.id == nil,
+                                   walk.mountedHorse == nil, snapshot.visitorAction == nil else { return }
+                             showTrainBoard = true
                          },
                          onWalkBusStep: {
                              guard case .bus(let action) = controller.snapshot.visitorAction,
@@ -611,7 +733,7 @@ struct ContentView: View {
                          onWalkModeChange: { active in
                              if !active { finishWalkMode(expectedGeneration: mapGeneration) }
                          },
-                         walkInteractionAllowed: walk.isActive && walk.castleRoom == nil &&
+                         walkInteractionAllowed: section == .map && walk.isActive && walk.castleRoom == nil &&
                              walk.marketID == nil && walk.buildingID == nil && !walkHotelInteriorPresented &&
                              !hasPopup && !busRideLocked,
                          beginWalkInteraction: { beginWalkInteraction(buildingID: nil) },
@@ -671,7 +793,7 @@ struct ContentView: View {
                                  walk.showNotice(preferences.text("hunt.generationUnavailable"))
                              }
                          },
-                         interiorVisible: walk.castleRoom != nil || walk.marketID != nil ||
+                         interiorVisible: section != .map || walk.castleRoom != nil || walk.marketID != nil ||
                              walk.buildingID != nil || walkHotelInteriorPresented,
                          telephoneBoothPositions: telephoneBoothPositions,
                          telephoneResidentID: telephoneCall?.activeResidentID(
@@ -694,9 +816,11 @@ struct ContentView: View {
                         if walkHotelInteriorPresented {
                             WalkHotelInterior(
                                 snapshot: snapshot, generation: mapGeneration, style: visualStyle,
-                                isSleeping: controller.isHotelSleeping,
+                                isSleeping: controller.isHotelSleeping ||
+                                    controller.isWaitingForMultiplayerHotelSleep,
+                                connectedPlayerCount: multiplayer.connectedPlayerCount,
                                 language: preferences.language, fieldOfView: $walkFieldOfView, walk: walk,
-                                inputEnabled: !hasPopup && !walkInteractionActive,
+                                inputEnabled: section == .map && !hasPopup && !walkInteractionActive,
                                 book: { generation in
                                     guard generation == controller.gameGeneration else { return false }
                                     switch controller.bookVisitorHotel(expectedGeneration: generation) {
@@ -726,6 +850,12 @@ struct ContentView: View {
                                 },
                                 sleep: { generation in
                                     guard generation == controller.gameGeneration else { return false }
+                                    if multiplayer.hasConnectedPeers {
+                                        guard controller.prepareVisitorHotelSleep(
+                                            expectedGeneration: generation) else { return false }
+                                        multiplayer.reportLocalHotelSleepReady(true)
+                                        return true
+                                    }
                                     switch controller.sleepVisitorHotel(expectedGeneration: generation) {
                                     case .success:
                                         return true
@@ -813,7 +943,7 @@ struct ContentView: View {
                                                 walkResidentSceneIsCurrent = nil
                                                 walkResidentID = id
                                             },
-                                            inputEnabled: !hasPopup && !walkInteractionActive,
+                                            inputEnabled: section == .map && !hasPopup && !walkInteractionActive,
                                             openBridge: openBridgeFromLever)
                         .overlay(alignment: .bottomLeading) {
                             WalkControls(walk: walk, language: preferences.language,
@@ -827,7 +957,7 @@ struct ContentView: View {
                                        style: visualStyle, fieldOfView: $walkFieldOfView,
                                        generation: controller.gameGeneration,
                                        exitWalk: exitWalk,
-                                       inputEnabled: !hasPopup && !walkInteractionActive)
+                                       inputEnabled: section == .map && !hasPopup && !walkInteractionActive)
                         .id("\(controller.gameGeneration)-\(marketID)")
                 }
                 if let buildingID = walk.buildingID {
@@ -837,7 +967,7 @@ struct ContentView: View {
                                          style: visualStyle,
                                          unavailableMeadowHorseIDs: unavailableMeadowHorseIDs,
                                          fieldOfView: $walkFieldOfView,
-                                         inputEnabled: !hasPopup && walk.meadowHorseMenu == nil,
+                                         inputEnabled: section == .map && !hasPopup && walk.meadowHorseMenu == nil,
                                          interactionActive: walkInteractionActive,
                                          language: preferences.language, walk: walk,
                                          selectResident: { id, context, sceneIsCurrent in
@@ -916,8 +1046,8 @@ struct ContentView: View {
                                 })
                         }
                         if let newspaper = snapshot.newspaper {
-                            WalkNewspaperButton(issue: newspaper, snapshot: snapshot) {
-                                walk.requestInputFocus()
+                            WalkNewspaperButton {
+                                showNewspaper = true
                             }
                             .id("\(controller.gameGeneration)-\(newspaper.publicationDay)")
                         }
@@ -1246,6 +1376,7 @@ struct ContentView: View {
                                       enabled: controller.canRenameVillage && snapshot.villageName != nil,
                                       singleLine: true, saveOnOutsideClick: true) { draft in
                         let result = controller.renameVillage(draft)
+                        multiplayer.updateLocalVillageName(controller.snapshot.villageName)
                         switch result {
                         case .emptyName, .nameTooLong:
                             return "Voer een naam met niet-lege tekst in (maximaal 20 tekens)."
@@ -1257,7 +1388,15 @@ struct ContentView: View {
                     .font(.title.bold())
                     .foregroundStyle(.indigo)
                 }
-            Text("\(preferences.text("clock.day.label")) \(snapshot.day) · \(preferences.text(controller.isMock ? "voorbeelddata" : "simulatie"))").foregroundStyle(.secondary)
+            Text("\(preferences.text("clock.day.label")) \(snapshot.day) · \(preferences.text("simulatie"))").foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder private var multiplayerIndicator: some View {
+        if multiplayer.hasConnectedPeers {
+            Label(preferences.text("settings.multi.indicator"), systemImage: "network")
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
     }
 
@@ -1288,7 +1427,7 @@ struct ContentView: View {
                 HStack(spacing: 3) {
                     ForEach([1.0, 2.0, 5.0, 20.0, 60.0], id: \.self) { speed in
                         Button("\(Int(speed))×") { controller.setSpeed(speed) }
-                            .disabled(walk.isActive && speed != 1)
+                            .disabled(multiplayer.hasConnectedPeers || (walk.isActive && speed != 1))
                             .controlSize(.small)
                             .tint(snapshot.speed == speed ? .accentColor : .secondary)
                             .background(snapshot.speed == speed ? Color.accentColor.opacity(0.18) : Color.clear,
@@ -1296,7 +1435,7 @@ struct ContentView: View {
                             .accessibilityLabel("\(preferences.text("Snelheid")) \(Int(speed))×")
                             .accessibilityAddTraits(snapshot.speed == speed ? .isSelected : [])
                     }
-                    .disabled(walkResidentID != nil || choosingTelephoneResident ||
+                    .disabled(multiplayer.hasConnectedPeers || walkResidentID != nil || choosingTelephoneResident ||
                               walkInteractionActive || walkSchoolBellActive)
                 }
                 .fixedSize(horizontal: true, vertical: false)
@@ -1317,7 +1456,7 @@ struct ContentView: View {
                         get: { snapshot.speed },
                         set: { controller.setSpeed($0) }
                     ), in: 1...60, step: 1)
-                    .disabled(walk.isActive)
+                    .disabled(multiplayer.hasConnectedPeers || walk.isActive)
                     .frame(maxWidth: .infinity)
                     .accessibilityLabel(preferences.text("Snelheid"))
                     Text("\(Int(snapshot.speed))×").monospacedDigit().frame(minWidth: 32, alignment: .trailing)
@@ -1325,7 +1464,7 @@ struct ContentView: View {
             }
             Button {
                 if showSettings {
-                    if showGames || controller.isMock || controller.activeGameID != nil { showSettings = false }
+                    if showGames || controller.activeGameID != nil { showSettings = false }
                 } else {
                     showSettings = true
                 }
@@ -1387,7 +1526,9 @@ struct ContentView: View {
 
     @ViewBuilder private var popupContent: some View {
         Group {
-        if let meadow = selectedMeadow {
+        if showNewspaper, let newspaper = snapshot.newspaper {
+            WalkNewspaperView(issue: newspaper, snapshot: snapshot, onClose: closeNewspaper)
+        } else if let meadow = selectedMeadow {
             VStack(spacing: 12) {
                 HStack {
                     Text(meadow.name).font(.title2)
@@ -1401,8 +1542,11 @@ struct ContentView: View {
             }
             .padding(20)
         } else if showSettings {
-            SettingsSheet(controller: controller, style: $visualStyle,
+            SettingsSheet(controller: controller, multiplayer: multiplayer, style: $visualStyle,
                           gameSelectionAlreadyPresented: showGames)
+        } else if showTrainBoard {
+            WalkTrainRoute(connection: multiplayer.railConnection, preferences: preferences,
+                           close: { showTrainBoard = false })
         } else if let selection = walkBusSelection {
             if case .success(let preview) = controller.visitorBusPreview(originStopID: selection.stopID) {
                 WalkBusRoute(preview: preview, snapshot: snapshot, originID: selection.stopID,
@@ -1498,14 +1642,19 @@ struct ContentView: View {
         }
         .environment(\.popupDismiss, dismissPopup)
         .onExitCommand(perform: dismissPopup)
+        .onChange(of: snapshot.newspaper?.publicationDay) { _, _ in
+            if showNewspaper { closeNewspaper() }
+        }
     }
 
     private func dismissPopup() {
         if confirmation != nil { cancelConfirmation() }
+        else if showNewspaper { closeNewspaper() }
         else if walkBusSelection != nil { walkBusSelection = nil }
+        else if showTrainBoard { showTrainBoard = false }
         else if walkResidentID != nil { clearWalkResidentSelection() }
         else if choosingTelephoneResident { choosingTelephoneResident = false; telephoneCall = nil }
-        else if showSettings, showGames || controller.isMock || controller.activeGameID != nil { showSettings = false }
+        else if showSettings, showGames || controller.activeGameID != nil { showSettings = false }
         else if showSettings { return }
         else if walk.meadowHorseMenu != nil {
             walk.meadowHorseMenu = nil
@@ -1518,6 +1667,11 @@ struct ContentView: View {
         else if showQueen { showQueen = false }
         else if showQueenDestination { showQueenDestination = false }
         else if showGames, controller.activeGameID != nil { showGames = false }
+    }
+
+    private func closeNewspaper() {
+        showNewspaper = false
+        if walk.isActive { walk.requestInputFocus() }
     }
 
     private var notificationColumn: some View {
@@ -1622,19 +1776,7 @@ struct ContentView: View {
                     .toggleStyle(.button)
                     .help(preferences.text("map.control.lowAngleHint"))
                 Button(preferences.text("map.walkAround")) {
-                    stopFollowing()
-                    controller.setSpeed(1)
-                    walkGeneration = controller.gameGeneration
-                    walk.isActive = true
-                    if case .crafting(let action) = controller.snapshot.visitorAction {
-                        if controller.snapshot.buildings.contains(where: {
-                            $0.id == action.buildingID && $0.type == action.product.buildingType
-                        }) {
-                            walk.enterBuilding(action.buildingID)
-                        } else {
-                            stopVisitorCraftingIfNeeded()
-                        }
-                    }
+                    beginWalkMode()
                 }
                 .disabled(snapshot.isGameOver)
                 mapButton("rotate.left", preferences.text("map.rotate.left")) {
@@ -1662,7 +1804,29 @@ struct ContentView: View {
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
     }
 
+    private func beginWalkMode() {
+        guard !snapshot.isGameOver else { return }
+        stopFollowing()
+        if !multiplayer.hasConnectedPeers { controller.setSpeed(1) }
+        walkGeneration = controller.gameGeneration
+        walk.isActive = true
+        if case .crafting(let action) = controller.snapshot.visitorAction {
+            if controller.snapshot.buildings.contains(where: {
+                $0.id == action.buildingID && $0.type == action.product.buildingType
+            }) {
+                walk.enterBuilding(action.buildingID)
+            } else {
+                stopVisitorCraftingIfNeeded()
+            }
+        }
+    }
+
     private func exitWalk() {
+        guard !multiplayer.hasConnectedPeers else { return }
+        forceExitWalk()
+    }
+
+    private func forceExitWalk() {
         finishWalkMode()
         walk.isActive = false
     }
@@ -1681,6 +1845,7 @@ struct ContentView: View {
         clearWalkResidentSelection()
         choosingTelephoneResident = false
         walkBusSelection = nil
+        showTrainBoard = false
         guard generation == controller.gameGeneration else { return }
         if case .crafting = controller.snapshot.visitorAction {
             return
@@ -1720,6 +1885,7 @@ struct ContentView: View {
             } else {
                 List(adults) { worker in
                     Button {
+                        controller.registerMoodBoost(personID: worker.id) // D-824: phone attempt counts
                         guard telephoneCall?.canCall(worker.id, in: controller.snapshot,
                                                      generation: controller.gameGeneration) == true else {
                             choosingTelephoneResident = false
@@ -1791,7 +1957,10 @@ struct ContentView: View {
             give: { id, itemIDs in
                 let activeResident: () -> ID? = {
                     guard generation == controller.gameGeneration, walkResidentID == id,
-                          walkConversationResidentID == id, controller.snapshot.isPaused,
+                          walkConversationResidentID == id,
+                          (multiplayer.hasConnectedPeers
+                           ? !controller.snapshot.isPaused
+                           : (!walkConversationUsesLiveClock && controller.snapshot.isPaused)),
                           (sceneIsCurrent?() ?? true),
                           (source?.permits(id, snapshot: controller.snapshot, generation: controller.gameGeneration,
                                            walking: walk.isActive, buildingID: walk.buildingID,
@@ -1812,23 +1981,35 @@ struct ContentView: View {
                                          walking: walk.isActive, buildingID: walk.buildingID,
                                          marketID: walk.marketID, castleRoom: walk.castleRoom) ?? false)
                 }
-                guard WalkConversationStart.begin(valid: valid, isPaused: { controller.snapshot.isPaused },
-                    pause: { controller.togglePause() }, canRestore: {
-                        generation == controller.gameGeneration && controller.snapshot.isPaused &&
-                            !controller.snapshot.isGameOver && controller.failure == nil &&
-                            controller.persistenceError == nil
-                    }) else { return false }
+                let liveClock = multiplayer.hasConnectedPeers
+                if liveClock {
+                    guard !controller.snapshot.isPaused, valid() else { return false }
+                } else {
+                    guard WalkConversationStart.begin(valid: valid, isPaused: { controller.snapshot.isPaused },
+                        pause: { controller.togglePause() }, canRestore: {
+                            generation == controller.gameGeneration && controller.snapshot.isPaused &&
+                                !controller.snapshot.isGameOver && controller.failure == nil &&
+                                controller.persistenceError == nil
+                        }) else { return false }
+                }
+                controller.registerMoodBoost(personID: id) // D-824: spoken to / phone attempt
                 walkConversationResidentID = id
+                walkConversationUsesLiveClock = liveClock
                 return true
             },
             finish: { id, order in
                 guard generation == controller.gameGeneration, walkConversationResidentID == id else {
                     return .init(clockResumed: false, order: .unavailable)
                 }
-                defer { walkConversationResidentID = nil }
+                let startedWithLiveClock = walkConversationUsesLiveClock
+                defer {
+                    walkConversationResidentID = nil
+                    walkConversationUsesLiveClock = false
+                }
                 guard !controller.snapshot.isGameOver, controller.failure == nil,
                       controller.persistenceError == nil else {
-                    return .init(clockResumed: false, order: .unavailable)
+                    return .init(clockResumed: false, order: .unavailable,
+                                 clockWasPaused: !startedWithLiveClock)
                 }
                 if walk.isActive, walk.buildingID == nil, walk.marketID == nil, walk.castleRoom == nil,
                    let telephone,
@@ -1844,17 +2025,29 @@ struct ContentView: View {
                         walk.showNotice(preferences.text("hunt.generationUnavailable"))
                     }
                 }
-                if controller.snapshot.isPaused { controller.togglePause() }
+                if controller.snapshot.isPaused && !startedWithLiveClock { controller.togglePause() }
                 let resumed = !controller.snapshot.isPaused
-                guard resumed else { return .init(clockResumed: false, order: .unavailable) }
+                guard resumed else {
+                    return .init(clockResumed: false, order: .unavailable,
+                                 clockWasPaused: !startedWithLiveClock)
+                }
+                if order != nil && (!(sceneIsCurrent?() ?? true) ||
+                    !(source?.permits(id, snapshot: controller.snapshot, generation: controller.gameGeneration,
+                                      walking: walk.isActive, buildingID: walk.buildingID,
+                                      marketID: walk.marketID, castleRoom: walk.castleRoom) ?? false)) {
+                    return .init(clockResumed: true, order: .unavailable,
+                                 clockWasPaused: !startedWithLiveClock)
+                }
                 switch order {
                 case .none:
-                    return .init(clockResumed: true, order: .notRequested)
+                    return .init(clockResumed: true, order: .notRequested,
+                                 clockWasPaused: !startedWithLiveClock)
                 case .some(.goHome):
                     let result = controller.visitorSendResidentHome(residentID: id,
                                                                     expectedGeneration: generation)
                     return .init(clockResumed: true,
-                                 order: residentInstructionResult(result, residentID: id, language: preferences.language))
+                                 order: residentInstructionResult(result, residentID: id, language: preferences.language),
+                                 clockWasPaused: !startedWithLiveClock)
                 case .some(.work(let option)):
                     let result = controller.issueResidentWorkInstruction(
                         residentID: id,
@@ -1863,7 +2056,8 @@ struct ContentView: View {
                         currentResidentID: { walkConversationResidentID }
                     )
                     return .init(clockResumed: true,
-                                 order: residentWorkInstructionResult(result, language: preferences.language))
+                                 order: residentWorkInstructionResult(result, language: preferences.language),
+                                 clockWasPaused: !startedWithLiveClock)
                 }
             })
     }
@@ -2092,7 +2286,7 @@ private struct QueenStrictnessSlider: View {
 
 struct SettingsSheet: View {
     private enum Section: CaseIterable {
-        case savedGames, general, game, player, notifications
+        case savedGames, general, game, player, notifications, multiplayer
 
         var title: String {
             switch self {
@@ -2101,11 +2295,13 @@ struct SettingsSheet: View {
             case .player: return "Speler"
             case .savedGames: return "games.list.title"
             case .notifications: return "Meldingsinstellingen"
+            case .multiplayer: return "settings.tab.multi"
             }
         }
     }
 
     @ObservedObject var controller: EngineController
+    @ObservedObject var multiplayer: LANMultiplayerService
     @EnvironmentObject private var preferences: Preferences
     @Binding var style: VisualStyle
     var gameSelectionAlreadyPresented = false
@@ -2119,7 +2315,7 @@ struct SettingsSheet: View {
                 Text(preferences.text("settings.sheet.title")).font(.title2.bold())
                 Spacer()
                 PopupCloseButton(action: close)
-                    .disabled(!gameSelectionAlreadyPresented && !controller.isMock && controller.activeGameID == nil)
+                    .disabled(!gameSelectionAlreadyPresented && controller.activeGameID == nil)
             }
             HStack(alignment: .top, spacing: 16) {
                 VStack(alignment: .leading, spacing: 6) {
@@ -2134,8 +2330,7 @@ struct SettingsSheet: View {
                                             in: RoundedRectangle(cornerRadius: 8))
                         }
                         .buttonStyle(.plain)
-                        .disabled((controller.isMock && item == .savedGames) ||
-                                  (!controller.isMock && controller.activeGameID == nil && item != .savedGames))
+                        .disabled(item != .multiplayer && controller.activeGameID == nil && item != .savedGames)
                     }
                     Spacer()
                 }
@@ -2149,27 +2344,29 @@ struct SettingsSheet: View {
                     case .savedGames:
                         GameSelection(controller: controller, embedded: true, onFinished: close)
                     case .notifications: notificationSettings
+                    case .multiplayer: multiplayerSettings
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
         }
         .padding(24).frame(width: 880, height: 600)
-        .interactiveDismissDisabled(!gameSelectionAlreadyPresented && !controller.isMock && controller.activeGameID == nil)
+        .interactiveDismissDisabled(!gameSelectionAlreadyPresented && controller.activeGameID == nil)
         .onAppear {
-            if controller.isMock {
-                section = .general
-            } else if !gameSelectionAlreadyPresented {
+            multiplayer.setBrowsing(section == .multiplayer)
+            if !gameSelectionAlreadyPresented {
                 controller.beginGameSelection()
             }
         }
         .onChange(of: section) { oldValue, newValue in
+            multiplayer.setBrowsing(newValue == .multiplayer)
             if !gameSelectionAlreadyPresented {
                 if oldValue == .savedGames { controller.endGameSelection() }
                 if newValue == .savedGames { controller.beginGameSelection() }
             }
         }
         .onDisappear {
+            multiplayer.setBrowsing(false)
             if section == .savedGames && !gameSelectionAlreadyPresented { controller.endGameSelection() }
         }
     }
@@ -2269,6 +2466,133 @@ struct SettingsSheet: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    private var multiplayerSettings: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(preferences.text(Section.multiplayer.title)).font(.headline)
+
+            Toggle(preferences.text("settings.multi.open"), isOn: Binding(
+                get: { multiplayer.openToLAN },
+                set: { enabled in
+                    if enabled {
+                        multiplayer.startHosting(villageName: controller.snapshot.villageName ?? "",
+                                                 layout: LANVillageLayout(snapshot: controller.snapshot))
+                    } else {
+                        multiplayer.stopHosting()
+                    }
+                }
+            ))
+            .disabled(multiplayer.isStartingHost || multiplayer.connectedHost != nil ||
+                      multiplayer.isConnectingTo != nil || controller.snapshot.villageName == nil)
+            Text(preferences.text("settings.multi.permission"))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            if let host = multiplayer.connectedHost {
+                Label(AppLocalization.format(
+                    "settings.multi.connected", language: preferences.language, host
+                ), systemImage: "network")
+                Button(preferences.text("settings.multi.disconnect")) {
+                    multiplayer.disconnectFromHost()
+                }
+            } else if multiplayer.isStartingHost {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text(preferences.text("settings.multi.hosting"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            } else if multiplayer.isHosting {
+                Label(preferences.text("settings.multi.hosting"), systemImage: "network")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Text(preferences.text("settings.multi.clients"))
+                    .font(.subheadline.weight(.semibold))
+                if multiplayer.connectedClients.isEmpty {
+                    Text(preferences.text("settings.multi.noClients"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(multiplayer.connectedClients) { client in
+                        Label(client.name, systemImage: "person.crop.circle")
+                    }
+                }
+            } else {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text(preferences.text("settings.multi.searching"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Text(preferences.text("settings.multi.villages"))
+                    .font(.subheadline.weight(.semibold))
+                if multiplayer.discoveredVillages.isEmpty {
+                    Text(preferences.text("settings.multi.empty"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(multiplayer.discoveredVillages) { village in
+                        Button {
+                            multiplayer.connect(
+                                to: village,
+                                localVillageName: controller.snapshot.villageName ?? "",
+                                layout: LANVillageLayout(snapshot: controller.snapshot)
+                            )
+                        } label: {
+                            HStack {
+                                Text(village.name)
+                                Spacer()
+                                if multiplayer.isConnectingTo == village.name {
+                                    ProgressView().controlSize(.small)
+                                } else {
+                                    Image(systemName: "arrow.right")
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(multiplayer.isConnectingTo != nil ||
+                                  controller.snapshot.villageName == nil)
+                    }
+                }
+                if let connectingTo = multiplayer.isConnectingTo {
+                    HStack {
+                        Text(AppLocalization.format(
+                            "settings.multi.connecting", language: preferences.language, connectingTo
+                        ))
+                        Spacer()
+                        Button(preferences.text("action.cancel")) {
+                            multiplayer.disconnectFromHost()
+                        }
+                    }
+                    .font(.caption)
+                }
+            }
+
+            if let issue = multiplayer.issue {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text(preferences.text(issue.localizationKey))
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                    Spacer()
+                    switch issue {
+                    case .walkUnavailable, .clockUnavailable:
+                        EmptyView()
+                    default:
+                        Button(preferences.text("settings.multi.retry")) {
+                            multiplayer.retry()
+                        }
+                    }
+                    Button(preferences.text("action.close")) {
+                        multiplayer.dismissIssue()
+                    }
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     private func riskExplanation(value: Int, household: Bool) -> some View {

@@ -41,14 +41,4 @@ struct RiskControlTests {
         #expect(restored.snapshot.isPaused && restored.snapshot.speed == 2)
     }
 
-    @MainActor @Test func mockRejectsRiskEdits() throws {
-        let controller = EngineController(useMock: true)
-        let house = try #require(controller.snapshot.houses.first)
-        let before = controller.snapshot.generalRiskLevel
-        #expect(!controller.canEditRisk)
-        #expect(!controller.setGeneralRisk(3))
-        #expect(!controller.setHouseholdRisk(houseID: house.id, 3))
-        #expect(controller.snapshot.generalRiskLevel == before)
-        #expect(controller.snapshot.houses.first?.riskLevel == house.riskLevel)
-    }
 }

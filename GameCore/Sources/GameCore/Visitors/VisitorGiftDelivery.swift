@@ -52,6 +52,7 @@ extension GameEngine {
                     amounts.append(.init(product: product, quantity: 1, subtype: subtype))
                 }
                 house.identifiedGoods = amounts
+                _ = house.registerLuxuryAdditions(1) // D-717
             }
         }
         return house
@@ -68,7 +69,9 @@ extension GameEngine {
             world.simulationError = "Cannot deliver visitor gifts for resident \(world.people[personIndex].id): household missing or inventory overflow"
             return false
         }
+        let oldLevel = world.houses[h].level
         world.houses[h] = updated
+        if updated.level > oldLevel { resolveLuxuryHouseUpgradeCollision(houseID: updated.id) } // D-314/D-717
         world.people[personIndex].carriedVisitorGifts = nil
         return true
     }

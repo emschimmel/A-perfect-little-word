@@ -36,6 +36,7 @@ struct WalkConversationSourceTests {
         #expect(permits(yard, 4, building: 105))
         snapshot.school?.playgroundIDs = []
         #expect(!permits(yard, 4, building: 105))
+        snapshot.workers[3].studyingSkill = .woodGathering
         let classroom = WalkConversationSource.building(.init(buildingID: 105, isHouse: false,
                                                                isSchool: true, floor: 1, barn: false))
         #expect(permits(classroom, 4, building: 105))

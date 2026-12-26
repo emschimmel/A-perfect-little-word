@@ -65,7 +65,10 @@ reference for those areas, not a source of new simulation rules.
   20× and 60×, with an integer slider from 1× to 60× (D-503). Notifications
   overlay content without resizing it; keep their accepted appearance.
 - **Workers:** top-aligned cards show identity with age and sex indicators,
-  editable name, skills with expandable overflow, and home/workplace.
+  editable name, skills with expandable overflow, and home/workplace. The queen
+  has her own row. Where snapshot mood is available, show its localized angry
+  (red), neutral (yellow), or happy (green) icon after the name; do not infer a
+  mood when the snapshot value is unknown.
 - **Houses:** cards show the editable name and navigation, residents and
   capacity, stock, cats, level, budget, duration and risk. Keep resident
   navigation, cat controls and the separate daily-output display.

@@ -140,6 +140,7 @@ extension GameEngine {
             items.removeAll { $0.quantity == 0 }
             house.identifiedGoods = items
             house.goods -= quantity
+            house.registerLuxuryRemovals(quantity) // D-717
         }
         let itemCount = selectedFoodInventory.map { food in
             food.amounts.reduce(0) { $0 + $1.quantity / $1.kind.pointsPerItem }
@@ -188,7 +189,9 @@ extension GameEngine {
         guard let updated = houseByAddingVisitorGifts(items, to: world.houses[h]) else {
             return .failure(.arithmeticOverflow)
         }
+        let oldLevel = world.houses[h].level
         world.houses[h] = updated
+        if updated.level > oldLevel { resolveLuxuryHouseUpgradeCollision(houseID: updated.id) } // D-314/D-717
         world.visitorInventory = inventory.filter { !ids.contains($0.id) }
         return .success(())
     }

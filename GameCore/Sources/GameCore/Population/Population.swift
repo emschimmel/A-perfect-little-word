@@ -107,6 +107,12 @@ extension GameEngine {
                 homeID: home.id, skills: [], earnedYesterday: 0)
             world.nextID += 1
             world.people.append(newborn)
+            // D-823: child born gives whole household a positive mood boost for 24h.
+            for person in world.people where !person.isDead && person.homeID == home.id {
+                world.registerMoodBoost(personID: person.id, durationMinutes: Balance.minutesPerDay)
+            }
+            // D-822: child born gives queen a small positive mood boost.
+            world.registerQueenMoodBoost(durationMinutes: 360)
             emit(.birth, severity: .normal, person: newborn, details: [
                 EventFact(key: "mother", text: mother.name, number: nil, entityID: mother.id),
                 EventFact(key: "house", text: home.name, number: nil, entityID: home.id)])
@@ -132,7 +138,12 @@ extension GameEngine {
             let needsDecision = world.birthNeedsQueenDecision(inputs)
             let decision = needsDecision ? queenDecisionStrictness() : world.strictness
             let forced = decision == .extremelyStrict
-            guard let chance = world.birthScenario(home: home, inputs: inputs, decision: decision).chance else { continue }
+            guard var chance = world.birthScenario(home: home, inputs: inputs, decision: decision).chance else { continue }
+            // D-823: potential mother not happy (angry/neutral) for >24h lowers chance.
+            world.refreshMoodTracking()
+            if world.isNotHappyForAtLeast(minutes: Balance.minutesPerDay, personID: world.people[motherIndex].id) {
+                chance *= Balance.birthMoodPenaltyMultiplier
+            }
             guard world.rng.nextUnit() < chance else { continue }
             let sex: Sex = Bool.random(using: &world.rng) ? .female : .male
             if forced && (!adults.contains(where: { $0.sex == .male }) || children >= Balance.strictChildLimit) {

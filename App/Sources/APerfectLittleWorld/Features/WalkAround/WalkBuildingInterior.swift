@@ -32,6 +32,9 @@ struct WalkBuildingInterior: View {
     @State private var selectedCraftProduct: VisitorCraftingProduct?
     @State private var storage: WalkHouseStorageSession?
     @State private var sceneLifetime = WalkInteriorSceneLifetime()
+    @State private var storageReactionMood: MoodView?
+    @State private var storageReactionCount = 0
+    @State private var storageReactionIsFood = false
     @EnvironmentObject private var preferences: Preferences
 
     private var isHouse: Bool { snapshot.houses.contains { $0.id == buildingID } }
@@ -63,6 +66,8 @@ struct WalkBuildingInterior: View {
                           audio: preferences.audio,
                           appearance: preferences.walkInteractionAppearance,
                           storageIsFood: storage?.opensFridge,
+                          storageReactionMood: storageReactionMood,
+                          storageReactionCount: storageReactionCount,
                           craftingPresentationAvailable: craftingAvailable,
                           classroomTitle: { preferences.text($0) }, walk: walk,
                           unavailable: {
@@ -98,11 +103,24 @@ struct WalkBuildingInterior: View {
                                          contextIsValid: {
                                              sceneLifetime.isCurrent && walk.isActive &&
                                              walk.buildingID == buildingID && floor == 0
-                                         }, dismiss: closeStorage)
+                                         },
+                                         onReaction: { mood in
+                                             let housePosition = snapshot.houses.first(where: { $0.id == buildingID })?.position
+                                             let count = snapshot.workers.filter {
+                                                 !$0.isDead && $0.homeID == buildingID && ($0.position == nil || $0.position == housePosition)
+                                             }.count
+                                             storageReactionMood = mood
+                                             storageReactionCount = max(1, count)
+                                             storageReactionIsFood = storage.isFood
+                                         },
+                                         dismiss: closeStorage)
                 }
             }
             .onChange(of: isHouse || building != nil || meadow != nil) { _, exists in
                 if !exists { leaveBuilding() }
+            }
+            .onChange(of: storageReactionMood != nil) { _, active in
+                if active { DispatchQueue.main.async { storageReactionMood = nil } }
             }
             .onAppear {
                 sceneLifetime = WalkInteriorSceneLifetime()
@@ -375,6 +393,8 @@ private struct WalkBuildingScene: NSViewRepresentable {
     let audio: GameAudio
     let appearance: WalkInteractionAppearance
     let storageIsFood: Bool?
+    let storageReactionMood: MoodView?
+    let storageReactionCount: Int
     let craftingPresentationAvailable: Bool
     let classroomTitle: (String) -> String
     @ObservedObject var walk: WalkModeState
@@ -412,6 +432,9 @@ private struct WalkBuildingScene: NSViewRepresentable {
                    commandVersion: walk.commandVersion, command: walk.command,
                    jumpVersion: walk.jumpVersion, inputFocusVersion: walk.inputFocusVersion,
                    storageIsFood: storageIsFood)
+        if let mood = storageReactionMood {
+            view.playHouseStorageReaction(mood: mood, residentCount: storageReactionCount, storageIsFood: storageIsFood ?? false)
+        }
         if snapshot.meadows.contains(where: { $0.id == buildingID }),
            let action = walk.meadowHorseAction, action.action != .ride {
             walk.meadowHorseAction = nil
@@ -1214,6 +1237,18 @@ final class WalkBuildingSceneView: SCNView {
         craftingPresentation.setHidden(false)
         guard let hit else { return }
         dispatchClick(hit, root: root)
+    }
+
+    func playHouseStorageReaction(mood: MoodView, residentCount: Int, storageIsFood: Bool) {
+        guard let root = scene?.rootNode, residentCount > 0 else { return }
+        let anchorName = storageIsFood ? "houseFridgeHinge" : "houseChestHinge"
+        let anchor = root.childNode(withName: anchorName, recursively: true)
+            ?? root.childNode(withName: "houseFridge", recursively: true)
+            ?? root.childNode(withName: "houseChest", recursively: true)
+            ?? root.childNode(withName: "houseFridgeHinge", recursively: true)
+            ?? root.childNode(withName: "houseChestHinge", recursively: true)
+        guard let anchor else { return }
+        WalkHouseStorageReaction.play(root: root, anchor: anchor, residentCount: residentCount, mood: mood)
     }
 
     func performMeadowHorseAction(_ action: (id: ID, action: MeadowHorseAction)) {

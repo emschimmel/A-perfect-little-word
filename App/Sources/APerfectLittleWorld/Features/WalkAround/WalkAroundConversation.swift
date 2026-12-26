@@ -56,9 +56,10 @@ struct WalkAroundConversationBackend {
     }
 
     struct FinishResult {
-        /// True only when the host actually resumed the clock.
+        /// True when the clock is running after the conversation.
         var clockResumed: Bool
         var order: OrderResult
+        var clockWasPaused = true
 
         /// The host can keep this visible after the conversation dismisses.
         func feedback(language: Preferences.Language) -> String? {
@@ -99,11 +100,11 @@ struct WalkAroundConversationBackend {
     var give: @MainActor (ID, [ID]) -> Result<Void, WalkCommerceFailure> = {
         _, _ in .failure(.unavailable)
     }
-    /// Return true only if the clock is actually paused. Called at most once.
+    /// Begin a validated conversation, pausing only outside multiplayer.
     var begin: (_ residentID: ID) -> Bool
     /// Called once after a successful begin, including dismissal by the host.
-    /// Resume time even if it was paused before begin, then apply the optional
-    /// order (D-531/D-532). The engine, not the UI, chooses alternatives.
+    /// Resume a locally paused clock, then apply the optional order
+    /// (D-531/D-532); multiplayer keeps the clock running (D-835).
     var finish: (_ residentID: ID, _ order: Order?) -> FinishResult
 
     static var unavailable: Self {
@@ -379,7 +380,7 @@ struct WalkAroundConversationView: View {
             case .ready:
                 ProgressView()
             case .unavailable:
-                Text(text("Gesprek niet beschikbaar: de inwoner ontbreekt of de tijd kon niet worden gepauzeerd."))
+                Text(text("walk.chat.unavailable"))
                 Button(text("Sluit"), action: dismiss)
             case .active, .finished:
                 HStack(alignment: .top, spacing: 20) {
@@ -738,9 +739,13 @@ struct WalkAroundConversationView: View {
     private var finishSummary: some View {
         VStack(alignment: .leading, spacing: 6) {
             if let result = session.result {
-                Text(result.clockResumed
-                     ? text("Gesprek beëindigd; de tijd loopt weer.")
-                     : text("Gesprek beëindigd; hervatten van de tijd is niet bevestigd."))
+                if result.clockWasPaused {
+                    Text(result.clockResumed
+                         ? text("Gesprek beëindigd; de tijd loopt weer.")
+                         : text("Gesprek beëindigd; hervatten van de tijd is niet bevestigd."))
+                } else if result.clockResumed {
+                    Text(text("walk.chat.timeRunning"))
+                }
                 switch result.order {
                 case .notRequested:
                     EmptyView()

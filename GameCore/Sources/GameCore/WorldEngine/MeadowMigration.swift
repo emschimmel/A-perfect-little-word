@@ -90,6 +90,7 @@ extension GameEngine {
         occupied.insert(world.main.position)
         for house in world.houses { occupied.insert(house.position) }
         for building in world.buildings { occupied.insert(building.position) }
+        if let station = world.trainStation { occupied.insert(station.position) }
         for gatherable in world.gatherables { occupied.insert(gatherable.position) }
         for road in world.roads { occupied.insert(road) }
         occupied.formUnion(world.squareCells)

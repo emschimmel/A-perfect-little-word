@@ -19,10 +19,12 @@ struct SceneBuilder {
     let style: VisualStyle
     var telephoneBoothPositions: [TelephoneBoothPosition]? = nil
     var language: Preferences.Language = .defaultLanguage
+    var railConnection: LANRailConnection? = nil
     private let scene = SCNScene()
 
     func build() -> SCNScene {
         let root = scene.rootNode
+        let railPlacements = railConnection?.placements() ?? []
         // Search objects are snapshot-owned, not newly generated scenery.
         for item in snapshot.scavengerHunt?.searchItems ?? [] where !item.isCollected && item.buildingID == nil {
             guard let position = item.position else { continue }
@@ -30,9 +32,17 @@ struct SceneBuilder {
             marker.position = SCNVector3(CGFloat(position.x), 0, CGFloat(position.y))
             root.addChildNode(marker)
         }
-        let cells = snapshot.roads + snapshot.squareCells + snapshot.squareFootpaths +
+        var cells = snapshot.roads + snapshot.squareCells + snapshot.squareFootpaths +
             snapshot.houses.map(\.position) + snapshot.buildings.map(\.position) +
-            snapshot.gatherables.map(\.position) + [snapshot.castle.position]
+            snapshot.gatherables.map(\.position) +
+            (snapshot.trainStation.map { [$0.position] } ?? []) + [snapshot.castle.position]
+        for remotePlacement in railPlacements {
+            cells += [
+                remotePlacement.station,
+                GridPoint(x: remotePlacement.bounds.minX, y: remotePlacement.bounds.minY),
+                GridPoint(x: remotePlacement.bounds.maxX, y: remotePlacement.bounds.maxY)
+            ]
+        }
         let xs = cells.map(\.x), zs = cells.map(\.y)
         let centerX = Float((xs.min() ?? 0) + (xs.max() ?? 10)) / 2
         let centerZ = Float((zs.min() ?? 0) + (zs.max() ?? 8)) / 2
@@ -205,6 +215,29 @@ struct SceneBuilder {
                      displayName: item.name.flatMap { $0.isEmpty ? nil : $0 }
                         ?? AppLocalization.string(AppLocalization.PresentationKeys.buildingType(item.type), language: language))
         }
+        if let station = snapshot.trainStation {
+            building(root, position: station.position, name: "trainStation:\(station.id)",
+                     appearance: station.appearance, type: .house, light: sunlight,
+                     displayName: AppLocalization.string("station.train.name", language: language),
+                     selectable: false)
+            if let stationNode = root.childNode(withName: "trainStation:\(station.id)", recursively: false) {
+                let board = SCNNode()
+                board.name = "trainStationBoard"
+                board.position = SCNVector3(0.39, 0.72, 0.61)
+                stationNode.addChildNode(board)
+                box(board, 0.34, 0.30, 0.04, 0, 0, 0, Palette.color("#72533a"))
+                box(board, 0.29, 0.25, 0.02, 0, 0, 0.025, Palette.color("#e4ead7"))
+                box(board, 0.23, 0.018, 0.02, 0, 0, 0.04, Palette.color("#496b9b"))
+                for x: Float in [-0.10, 0, 0.10] {
+                    box(board, 0.035, 0.035, 0.025, x, 0, 0.05, Palette.color("#b04739"))
+                }
+            }
+        }
+        if let railConnection, !railPlacements.isEmpty {
+            multiplayerRailLink(root, connection: railConnection, placements: railPlacements,
+                                localStation: snapshot.trainStation,
+                                light: sunlight, season: snapshot.season)
+        }
         if let hotel = snapshot.hotel {
             hotelExterior(root, hotel: hotel, light: sunlight)
         }
@@ -217,6 +250,7 @@ struct SceneBuilder {
             snapshot.houses.map(\.position) +
                                      snapshot.buildings.map(\.position) +
                                      snapshot.gatherables.map(\.position) + snapshot.meadows.map(\.position) +
+                                     (snapshot.trainStation.map { [$0.position] } ?? []) +
                                      [snapshot.castle.position])
         if let hotel = snapshot.hotel { decorationOccupied.insert(hotel.position) }
         for booth in boothPositions {
@@ -1460,10 +1494,91 @@ struct SceneBuilder {
         }
     }
 
+    private func multiplayerRailLink(_ root: SCNNode, connection: LANRailConnection,
+                                    placements: [LANRemoteVillagePlacement], localStation: TrainStationView?,
+                                    light: Double, season: SeasonView) {
+        guard let localStation else { return }
+        let ordered = placements.sorted { $0.station.x < $1.station.x }
+        guard ordered.count > 1,
+              ordered.allSatisfy({ $0.station.y == localStation.position.y }) else { return }
+        for placement in ordered where placement.isConnected &&
+            placement.participantID != connection.localParticipantID {
+            let remoteBounds = placement.bounds
+            let remote = SCNNode()
+            remote.name = "multiplayerRemoteLayout"
+            root.addChildNode(remote)
+
+            let width = CGFloat(Double(remoteBounds.maxX) - Double(remoteBounds.minX) + 1)
+            let depth = CGFloat(Double(remoteBounds.maxY) - Double(remoteBounds.minY) + 1)
+            let centerX = Float((Double(remoteBounds.minX) + Double(remoteBounds.maxX)) / 2)
+            let centerZ = Float((Double(remoteBounds.minY) + Double(remoteBounds.maxY)) / 2)
+            box(remote, width, 0.025, depth, centerX, -0.015, centerZ,
+                Palette.color(season.hasSnowCover ? "#c8d7ce" : "#7d9a6d")).name = "multiplayerRemoteFootprint"
+            for (edgeWidth, edgeDepth, x, z): (CGFloat, CGFloat, Float, Float) in [
+                (width, 0.08, centerX, Float(remoteBounds.minY)),
+                (width, 0.08, centerX, Float(remoteBounds.maxY)),
+                (0.08, depth, Float(remoteBounds.minX), centerZ),
+                (0.08, depth, Float(remoteBounds.maxX), centerZ)
+            ] {
+                box(remote, edgeWidth, 0.04, edgeDepth, x, 0.005, z,
+                    Palette.color(season.hasSnowCover ? "#87958d" : "#526c4b"))
+            }
+            building(remote, position: placement.station,
+                     name: "multiplayerRemoteStation:\(placement.participantID)",
+                     appearance: localStation.appearance, type: .house, light: light,
+                     displayName: placement.name, selectable: false)
+        }
+
+        let track = SCNNode()
+        track.name = "multiplayerRailLink"
+        root.addChildNode(track)
+        guard let first = ordered.first, let last = ordered.last else { return }
+        let trackStart = Float(first.station.x) + 0.42
+        let trackEnd = Float(last.station.x) - 0.42
+        guard trackEnd > trackStart else { return }
+        let laneOffsets: [Float] = [-0.38, 0.38]
+        let railOffsets: [Float] = [-0.11, 0.11]
+        for lane in laneOffsets {
+            for rail in railOffsets {
+                box(track, CGFloat(trackEnd - trackStart + 0.04), 0.07, 0.07,
+                    (trackStart + trackEnd) / 2, 0.055, Float(localStation.position.y) + lane + rail,
+                    Palette.color("#3b3b38"))
+            }
+        }
+        for (left, right) in zip(ordered, ordered.dropFirst()) {
+            let fromX = Float(left.station.x) + 0.42
+            let toX = Float(right.station.x) - 0.42
+            let railLength = toX - fromX
+            guard railLength > 0 else { continue }
+            let sleeperCount = min(512, max(1, Int(ceil(Double(railLength) / 0.8))))
+            for index in 0...sleeperCount {
+                let progress = Float(index) / Float(sleeperCount)
+                let x = fromX + railLength * progress
+                for lane in laneOffsets {
+                    box(track, 0.55, 0.05, 0.34, x, 0.025, Float(localStation.position.y) + lane,
+                        Palette.color("#70553c"))
+                }
+            }
+            let crossoverLength = min(1.6, railLength / 3)
+            for centerX in [fromX + crossoverLength / 2, toX - crossoverLength / 2] {
+                let laneDistance = Double(laneOffsets[1] - laneOffsets[0])
+                let crossoverRailLength = hypot(Double(crossoverLength), laneDistance)
+                for laneChange: Float in [-1, 1] {
+                    for railOffset in railOffsets {
+                        let rail = box(track, CGFloat(crossoverRailLength), 0.07, 0.07, centerX, 0.06,
+                                       Float(localStation.position.y) + railOffset, Palette.color("#3b3b38"))
+                        rail.eulerAngles.y = CGFloat(-atan2(laneChange * Float(laneDistance), crossoverLength))
+                    }
+                }
+            }
+        }
+    }
+
     private func building(_ root: SCNNode, position: GridPoint, name: String, appearance: BuildingAppearance,
-                          type: BuildingType, light: Double, buildingID: ID? = nil, displayName: String?) {
+                          type: BuildingType, light: Double, buildingID: ID? = nil,
+                          displayName: String?, selectable: Bool = true) {
         let group = SCNNode(); group.position = SCNVector3(Float(position.x), 0, Float(position.y))
-        group.name = "select:" + name
+        group.name = selectable ? "select:" + name : name
         let mapScale: Float = type == .chickenCoop ? 0.52 : 0.64
         group.scale = SCNVector3(mapScale, mapScale, mapScale)
         if type != .market, let facing = buildingRoadFacing(at: position) {

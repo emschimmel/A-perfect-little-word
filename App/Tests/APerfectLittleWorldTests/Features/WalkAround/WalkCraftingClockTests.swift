@@ -72,7 +72,7 @@ struct WalkCraftingClockTests {
             try controller.startVisitorCrafting(buildingID: buildingID, product: .woodDecoration,
                                                 expectedGeneration: generation,
                                                 currentBuildingID: { buildingID }).get()
-            clock.advance(5)
+            clock.advance(15)
             controller.suspendVisitorAction()
             guard case .crafting(let suspended) = controller.snapshot.visitorAction else {
                 Issue.record("Craft action disappeared before suspension")
@@ -86,7 +86,7 @@ struct WalkCraftingClockTests {
                 return
             }
             #expect(resumed.elapsedWorkMinutes == 24)
-            clock.advance(5)
+            clock.advance(15)
             controller.tick()
             guard case .crafting(let progressed) = controller.snapshot.visitorAction else {
                 Issue.record("Craft action disappeared after resume")
@@ -123,12 +123,12 @@ struct WalkCraftingClockTests {
             try controller.startVisitorCrafting(buildingID: buildingID, product: .woodDecoration,
                                                 expectedGeneration: generation,
                                                 currentBuildingID: { buildingID }).get()
-            clock.advance(5)
+            clock.advance(15)
             controller.togglePause()
             clock.advance(30)
             controller.resumeVisitorAction(expectedGeneration: generation, currentBuildingID: { buildingID })
             controller.togglePause()
-            clock.advance(5)
+            clock.advance(15)
             controller.tick()
             guard case .crafting(let action) = controller.snapshot.visitorAction else {
                 Issue.record("Craft action disappeared after pause")
@@ -145,7 +145,7 @@ struct WalkCraftingClockTests {
             try controller.startVisitorCrafting(buildingID: buildingID, product: .woodDecoration,
                                                 expectedGeneration: generation,
                                                 currentBuildingID: { buildingID }).get()
-            clock.advance(5)
+            clock.advance(15)
             controller.suspendVisitorAction()
             #expect(controller.saveGame())
             let gameID = try #require(controller.activeGameID)
@@ -170,7 +170,7 @@ struct WalkCraftingClockTests {
                 return
             }
             #expect(action.elapsedWorkMinutes == 24)
-            clock.advance(5)
+            clock.advance(15)
             controller.tick()
             guard case .crafting(let progressed) = controller.snapshot.visitorAction else {
                 Issue.record("Saved craft action did not resume")

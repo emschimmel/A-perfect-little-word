@@ -1,4 +1,56 @@
 extension GameEngine {
+    private func householdWantsRestaurant(_ house: World.House) -> Bool {
+        let readAdvertisement = world.newspaperIssue.map { issue in
+            issue.publicationDay == world.day &&
+                !(issue.restaurantAdvertisements ?? []).isEmpty &&
+                world.people.contains { !$0.isDead && $0.homeID == house.id && $0.newspaperReadDay == world.day }
+        } ?? false
+        let recentRestaurantMoodBoost = world.hasActiveRestaurantMoodBoost(houseID: house.id) // D-828
+        let chance = min(1.0, Balance.restaurantDiningChance *
+            (readAdvertisement ? Balance.newspaperRestaurantChanceMultiplier : 1.0) *
+            (recentRestaurantMoodBoost ? Balance.restaurantRecentMoodDiningMultiplier : 1.0))
+        var rng = SplitMix64.derived(seed: world.seed ^ 0x5245_5354_4155_5241, world.day, Int(house.id))
+        return rng.nextUnit() < chance
+    }
+
+    /// D-828: desire to build more restaurants (soft priority bonus).
+    func restaurantBuildDesireScore() -> Int {
+        let households = world.houses.filter { house in
+            let members = world.people.filter { !$0.isDead && $0.homeID == house.id && ($0.kind == .adult || $0.kind == .child) }
+            let diners = members.filter { person in
+                !(person.job?.kind == .restaurant && person.job?.finished == false)
+            }
+            guard !diners.isEmpty else { return false }
+            let (price, overflow) = diners.count.multipliedReportingOverflow(by: Balance.restaurantMealPricePerPerson)
+            return !overflow && house.budget >= price
+        }
+        let recentHappyHouseholds = households.filter { world.hasActiveRestaurantMoodBoost(houseID: $0.id) }.count
+        let restaurants = world.buildings.filter { $0.type == .restaurant }
+        let capacity = restaurants.reduce(0) { $0 + Balance.workerCapacity(level: $1.level) }
+        let demand = households.count
+        var score = recentHappyHouseholds
+        if restaurants.isEmpty && demand > 0 { score += demand }
+        if !restaurants.isEmpty && demand > capacity { score += demand - capacity }
+        // D-828: more not-happy residents => higher priority (soft bonus by % tiers).
+        let living = world.people.filter { !$0.isDead && ($0.kind == .adult || $0.kind == .child) }
+        if !living.isEmpty {
+            let notHappy = living.filter {
+                let mood = world.resolvedMood(for: $0)
+                return mood == .angry || mood == .neutral
+            }.count
+            let percent = (notHappy * 100) / living.count
+            let moodBonus: Int
+            switch percent {
+            case 60...: moodBonus = 3
+            case 40...59: moodBonus = 2
+            case 20...39: moodBonus = 1
+            default: moodBonus = 0
+            }
+            score += moodBonus
+        }
+        return max(0, score)
+    }
+
     /// D-750: coordinate affordable households, staff and food at breakfast.
     func planRestaurantBreakfast() {
         world.allRestaurantBreakfastPlans = []
@@ -38,6 +90,7 @@ extension GameEngine {
         }
         var candidates: [Candidate] = []
         for house in world.houses {
+            guard householdWantsRestaurant(house) else { continue }
             let members = world.people.filter {
                 !$0.isDead && $0.homeID == house.id && ($0.kind == .adult || $0.kind == .child)
             }
@@ -116,6 +169,7 @@ extension GameEngine {
                           travelMinutes: Double)] = []
         for house in world.houses.sorted(by: { $0.id < $1.id }) {
             guard houseIDs?.contains(house.id) ?? true else { continue }
+            guard householdWantsRestaurant(house) else { continue }
             let members = world.people.filter {
                 !$0.isDead && $0.homeID == house.id && ($0.kind == .adult || $0.kind == .child)
             }

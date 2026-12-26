@@ -39,6 +39,8 @@ extension GameEngine {
             // Settled below with every other arrival of this minute (D-617).
         }
         for i in world.people.indices.sorted(by: { world.people[$0].id < world.people[$1].id }) {
+            if world.people[i].newspaperFoodTrip != nil ||
+                newspaperFinishedThisMinute.contains(world.people[i].id) { continue }
             // D-724: an active restaurant session owns its guests until the
             // service ends or cancels that session.
             if diningIDs.contains(world.people[i].id) { continue }
@@ -144,8 +146,21 @@ extension GameEngine {
                         world.people[i].workedToday = true
                         recordFarmSettlementWork(i, job: job, qualifies: true)
                         if let tool = toolKind(for: job.kind) { useTool(i, kind: tool) }
+                        if let buildingID = job.buildingID,
+                           let level = world.buildings.first(where: { $0.id == buildingID })?.level {
+                            let relevantSkill = world.people[i].skills.first(where: { $0.skill == job.kind.skill })?.level ?? job.skill
+                            world.refreshWorkConditionMood(personID: world.people[i].id, relevantSkillLevel: relevantSkill, buildingLevel: level)
+                            let produced: ResourceKind = {
+                                switch job.kind {
+                                case .farm: return .food
+                                default: return .luxury
+                                }
+                            }()
+                            world.refreshOverstockMood(personID: world.people[i].id, homeID: world.people[i].homeID, resource: produced, relevantSkillLevel: relevantSkill)
+                        }
                         if [.craftWood, .craftIron, .craftStone].contains(job.kind) {
-                            recordDailyProduction(for: i, resource: .luxury, amount: job.output)
+                            let amount = max(0, Int((Double(job.output) * world.moodProductionMultiplier(for: world.people[i].id)).rounded())) // D-823
+                            recordDailyProduction(for: i, resource: .luxury, amount: amount)
                         }
                     }
                 }
@@ -160,7 +175,7 @@ extension GameEngine {
                             }
                         }
                     } else {
-                        world.people[i].carriedAmount = job.output
+                        world.people[i].carriedAmount = max(0, Int((Double(job.output) * world.moodProductionMultiplier(for: world.people[i].id)).rounded())) // D-823
                     }
                     world.people[i].job?.reservedCraftInput = nil
                     world.people[i].job?.reservedNails = nil
@@ -217,6 +232,25 @@ extension GameEngine {
                     // D-612: a traveller whose place was taken by a divine
                     // order chooses another normal task instead.
                     if !feastClosure, job.kind != .market, resolveWorkplaceArrival(i) { continue }
+                    guard settleNewspaperLateWorkArrival(i, at: Double(world.minute) - time) else {
+                        return nil
+                    }
+                    if job.newspaperLateWorkStartMinute != nil,
+                       world.people[i].job?.newspaperWorkFraction == 0 {
+                        guard let home = world.houses.first(where: { $0.id == world.people[i].homeID }) else {
+                            world.simulationError = "Cannot find home for zero-time newspaper worker \(world.people[i].id)."
+                            return nil
+                        }
+                        world.people[i].job?.finished = true
+                        send(i, to: home.position, purpose: .home)
+                        guard world.people[i].journey != nil ||
+                            world.people[i].residentBusTrip != nil ||
+                            world.people[i].position == home.position else {
+                            world.simulationError = "Cannot return zero-time newspaper worker \(world.people[i].id) home."
+                            return nil
+                        }
+                        continue
+                    }
                     if job.kind == .restaurant, let buildingID = job.buildingID,
                        (world.restaurantStocks ?? []).contains(where: {
                            $0.restaurantID == buildingID && $0.contributions.contains {

@@ -59,6 +59,7 @@ cat > "$STAGED_APP/Contents/Info.plist" <<PL
   <key>CFBundleVersion</key><string>1</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>NSLocalNetworkUsageDescription</key><string>Find and connect to other villages on your local network.</string>
 </dict>
 </plist>
 PL

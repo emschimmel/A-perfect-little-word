@@ -27,6 +27,8 @@ Purpose: make gameplay manageable by splitting rules into small, element-specifi
 - `scavenger-hunt.md` — optional daily Walk-mode scavenger hunt (5 daytime
   quests, rewards, hidden search items). Decided (D-625–D-628); not built.
 - `queen.md` — queen role, shopping and strictness/autonomy. Decided (D-397/D-398)
+- `person-mood.md` — proposed three-state person mood indicator; display request
+  recorded, simulation rules remain `TODO(design)`
 - `buildings.md` — confirmed core building use, vacancy and collapse; Decided (D-398)
 - `houses.md` — housing, household rules, collapse/adoption constraints; decided (D-385)
 - `construction-upgrades.md` — build/upgrade costs, duration, levels. Decided (D-386)
@@ -55,8 +57,10 @@ Purpose: make gameplay manageable by splitting rules into small, element-specifi
 - `feast.md` — end-of-season feast rules (D-726/D-747–D-748/D-753–D-756).
 - `hotel.md` — permanent hotel building and Walk-mode overnight stay
   (D-765–D-770); running-app acceptance remains open.
-- `multiplayer.md` — proposed local-network multiplayer across separately saved
-  villages; synchronization, authority, train and shared-sleep decisions remain
+- `multiplayer.md` — local-network discovery and metadata-only connection
+  pattern (D-818/D-819), permanent house-style train station and regular bus
+  stop (D-820/D-821), and two-village host-left rail layout (D-826);
+  synchronization, authority, rail travel and shared-sleep decisions remain
   open.
 - `market.md` — buying/selling visibility and rules. Decided (D-388)
 - `school-playground.md` — school hours, playground after school. Decided (D-394/D-481)

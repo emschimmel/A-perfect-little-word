@@ -4,7 +4,8 @@ extension World {
     var busStopTargets: [(id: ID, position: GridPoint)] {
         houses.map { ($0.id, $0.position) } +
             buildings.filter { [.school, .market, .farmPlants, .farmAnimals].contains($0.type) }
-                .map { ($0.id, $0.position) }
+                .map { ($0.id, $0.position) } +
+            (trainStation.map { [($0.id, $0.position)] } ?? [])
     }
 
     var liveBusStopIDs: Set<ID> {
@@ -173,6 +174,7 @@ extension GameEngine {
         var occupied = StarterLayout.waterCells
         occupied.formUnion([world.main.position] + world.houses.map(\.position) +
                            world.buildings.map(\.position) + world.gatherables.map(\.position))
+        if let station = world.trainStation { occupied.insert(station.position) }
         occupied.formUnion((world.meadows ?? []).map(\.position))
         if let hotel = world.hotel { occupied.insert(hotel.position) }
         occupied.formUnion(world.squareCells)
@@ -403,6 +405,7 @@ extension GameEngine {
                 saved.secondBus = .init()
                 world.busService = saved
             }
+            synchronizeBusStops()
             return
         }
         createMissingBusService()

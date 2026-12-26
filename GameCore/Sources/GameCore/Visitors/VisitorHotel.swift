@@ -10,13 +10,75 @@ public struct VisitorHotelBooking: Codable, Equatable, Sendable {
     public let price: Int
 }
 
+public struct VisitorHotelRemoteGuest: Codable, Equatable, Identifiable, Sendable {
+    public let playerID: String
+    public var playerName: String
+    public var booking: VisitorHotelBooking?
+    public var location: VisitorHotelLocation
+    public var forcedCheckout: Bool
+
+    public var id: String { playerID }
+    var hasValidRoom: Bool {
+        guard case .room(let room) = location else { return true }
+        return booking?.room == room
+    }
+}
+
 public struct VisitorHotelState: Codable, Equatable, Sendable {
+    private enum CodingKeys: String, CodingKey {
+        case position, entranceRoad, nextRoom, booking, location, forcedCheckout, remoteGuests
+    }
+
     public let position: GridPoint
     public let entranceRoad: GridPoint
     public var nextRoom: Int
     public var booking: VisitorHotelBooking?
     public var location: VisitorHotelLocation
     public var forcedCheckout: Bool
+    public var remoteGuests: [VisitorHotelRemoteGuest] = []
+
+    public func floorCount(connectedPlayerCount: Int) -> Int {
+        let playerFloorCount = (max(1, connectedPlayerCount) - 1) / Balance.hotelRoomsPerFloor + 1
+        let highestBookedRoom = (remoteGuests.compactMap { $0.booking?.room } +
+            (booking.map { [$0.room] } ?? [])).max() ?? 1
+        let bookedFloorCount = (highestBookedRoom - 1) / Balance.hotelRoomsPerFloor + 1
+        return max(playerFloorCount, bookedFloorCount)
+    }
+
+    public init(position: GridPoint, entranceRoad: GridPoint, nextRoom: Int,
+                booking: VisitorHotelBooking?, location: VisitorHotelLocation,
+                forcedCheckout: Bool, remoteGuests: [VisitorHotelRemoteGuest] = []) {
+        self.position = position
+        self.entranceRoad = entranceRoad
+        self.nextRoom = nextRoom
+        self.booking = booking
+        self.location = location
+        self.forcedCheckout = forcedCheckout
+        self.remoteGuests = remoteGuests
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        position = try container.decode(GridPoint.self, forKey: .position)
+        entranceRoad = try container.decode(GridPoint.self, forKey: .entranceRoad)
+        nextRoom = try container.decode(Int.self, forKey: .nextRoom)
+        booking = try container.decodeIfPresent(VisitorHotelBooking.self, forKey: .booking)
+        location = try container.decode(VisitorHotelLocation.self, forKey: .location)
+        forcedCheckout = try container.decode(Bool.self, forKey: .forcedCheckout)
+        remoteGuests = (try container.decodeIfPresent([VisitorHotelRemoteGuest].self, forKey: .remoteGuests) ?? [])
+            .sorted { $0.playerID < $1.playerID }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(position, forKey: .position)
+        try container.encode(entranceRoad, forKey: .entranceRoad)
+        try container.encode(nextRoom, forKey: .nextRoom)
+        try container.encodeIfPresent(booking, forKey: .booking)
+        try container.encode(location, forKey: .location)
+        try container.encode(forcedCheckout, forKey: .forcedCheckout)
+        try container.encode(remoteGuests.sorted { $0.playerID < $1.playerID }, forKey: .remoteGuests)
+    }
 }
 
 public enum VisitorHotelError: Error, Equatable, Sendable {
@@ -30,13 +92,25 @@ extension GameEngine {
     func migrateVisitorHotel() -> String? {
         guard world.failure == nil else { return nil }
         if let hotel = world.hotel {
-            guard (1...3).contains(hotel.nextRoom),
+            let remoteIDs = hotel.remoteGuests.map(\.playerID)
+            let bookedRooms = hotel.remoteGuests.compactMap { $0.booking?.room } +
+                (hotel.booking.map { [$0.room] } ?? [])
+            guard hotel.nextRoom >= 1,
                   world.roads.contains(hotel.entranceRoad),
                   !world.roads.contains(hotel.position),
                   abs(Double(hotel.position.x) - Double(hotel.entranceRoad.x)) +
                     abs(Double(hotel.position.y) - Double(hotel.entranceRoad.y)) == 1,
-                  hotel.booking.map({ (1...3).contains($0.room) && $0.price == Balance.hotelStayPrice &&
-                      $0.checkoutMinute == Balance.hotelCheckoutMinute }) ?? true else {
+                  Set(remoteIDs).count == remoteIDs.count,
+                  hotel.remoteGuests.allSatisfy({
+                      !$0.playerID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+                          !$0.playerName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+                          $0.booking.map { $0.room >= 1 && $0.price == Balance.hotelStayPrice &&
+                                  $0.checkoutMinute == Balance.hotelCheckoutMinute } ?? true &&
+                              $0.hasValidRoom
+                  }),
+                  hotel.booking.map({ $0.room >= 1 && $0.price == Balance.hotelStayPrice &&
+                      $0.checkoutMinute == Balance.hotelCheckoutMinute }) ?? true,
+                  Set(bookedRooms).count == bookedRooms.count else {
                 return "Hotel save state is invalid."
             }
             expireVisitorHotelBooking()
@@ -67,35 +141,137 @@ extension GameEngine {
     }
 
     func expireVisitorHotelBooking() {
-        guard var hotel = world.hotel, let booking = hotel.booking,
-              world.day > booking.checkoutDay ||
-                (world.day == booking.checkoutDay && world.minute >= booking.checkoutMinute) else { return }
-        if hotel.location == .room(booking.room) {
-            hotel.location = .hall
-            hotel.forcedCheckout = true
+        guard var hotel = world.hotel else { return }
+        var changed = false
+        if let booking = hotel.booking, booking.isExpired(day: world.day, minute: world.minute) {
+            if hotel.location == .room(booking.room) {
+                hotel.location = .hall
+                hotel.forcedCheckout = true
+            }
+            hotel.booking = nil
+            changed = true
         }
-        hotel.booking = nil
-        world.hotel = hotel
+        for index in hotel.remoteGuests.indices {
+            guard let booking = hotel.remoteGuests[index].booking,
+                  booking.isExpired(day: world.day, minute: world.minute) else { continue }
+            if hotel.remoteGuests[index].location == .room(booking.room) {
+                hotel.remoteGuests[index].location = .hall
+                hotel.remoteGuests[index].forcedCheckout = true
+            }
+            hotel.remoteGuests[index].booking = nil
+            changed = true
+        }
+        if changed {
+            hotel.remoteGuests.sort { $0.playerID < $1.playerID }
+            world.hotel = hotel
+        }
     }
 
     @discardableResult
-    public func bookVisitorHotel() -> Result<VisitorHotelBooking, VisitorHotelError> {
+    public func bookVisitorHotel(connectedPlayerCount: Int = 1) -> Result<VisitorHotelBooking, VisitorHotelError> {
         guard !world.gameOver else { return .failure(.gameOver) }
         guard world.failure == nil else { return .failure(.simulationFailed) }
         guard world.visitorAction == nil else { return .failure(.actionAlreadyActive) }
+        expireVisitorHotelBooking()
         guard var hotel = world.hotel else { return .failure(.hotelUnavailable) }
         guard hotel.location == .lounge else { return .failure(.invalidLocation) }
         if let booking = hotel.booking { return .success(booking) }
-        let (checkoutDay, overflow) = world.day.addingReportingOverflow(1)
-        guard !overflow else { return .failure(.dayOverflow) }
-        let booking = VisitorHotelBooking(room: hotel.nextRoom, checkoutDay: checkoutDay,
-                                          checkoutMinute: Balance.hotelCheckoutMinute,
-                                          price: Balance.hotelStayPrice)
+        guard let room = allocateHotelRoom(in: &hotel, connectedPlayerCount: connectedPlayerCount) else {
+            return .failure(.roomUnavailable)
+        }
+        guard let booking = makeHotelBooking(room: room) else { return .failure(.dayOverflow) }
         hotel.booking = booking
-        hotel.nextRoom = hotel.nextRoom == 3 ? 1 : hotel.nextRoom + 1
         hotel.forcedCheckout = false
         world.hotel = hotel
         return .success(booking)
+    }
+
+    @discardableResult
+    public func bookRemoteVisitorHotel(playerID: String, playerName: String,
+                                       connectedPlayerCount: Int) -> Result<VisitorHotelBooking, VisitorHotelError> {
+        guard !world.gameOver else { return .failure(.gameOver) }
+        guard world.failure == nil else { return .failure(.simulationFailed) }
+        guard world.visitorAction == nil else { return .failure(.actionAlreadyActive) }
+        guard !playerID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              !playerName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return .failure(.invalidLocation)
+        }
+        expireVisitorHotelBooking()
+        guard var hotel = world.hotel else { return .failure(.hotelUnavailable) }
+        guard let guestIndex = hotel.remoteGuests.firstIndex(where: { $0.playerID == playerID }),
+              hotel.remoteGuests[guestIndex].location == .lounge else {
+            return .failure(.invalidLocation)
+        }
+        if let booking = hotel.remoteGuests[guestIndex].booking { return .success(booking) }
+        guard let room = allocateHotelRoom(in: &hotel, connectedPlayerCount: connectedPlayerCount) else {
+            return .failure(.roomUnavailable)
+        }
+        guard let booking = makeHotelBooking(room: room) else { return .failure(.dayOverflow) }
+        hotel.remoteGuests[guestIndex].playerName = playerName
+        hotel.remoteGuests[guestIndex].booking = booking
+        hotel.remoteGuests[guestIndex].forcedCheckout = false
+        world.hotel = hotel
+        return .success(booking)
+    }
+
+    @discardableResult
+    public func moveRemoteVisitorInHotel(playerID: String, playerName: String,
+                                         to location: VisitorHotelLocation) -> Result<Void, VisitorHotelError> {
+        guard !world.gameOver else { return .failure(.gameOver) }
+        guard world.failure == nil else { return .failure(.simulationFailed) }
+        guard world.visitorAction == nil else { return .failure(.actionAlreadyActive) }
+        expireVisitorHotelBooking()
+        guard var hotel = world.hotel else { return .failure(.hotelUnavailable) }
+        guard !playerID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              !playerName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return .failure(.invalidLocation)
+        }
+        let guestIndex: Int
+        if let existing = hotel.remoteGuests.firstIndex(where: { $0.playerID == playerID }) {
+            guestIndex = existing
+        } else if location == .lounge {
+            hotel.remoteGuests.append(VisitorHotelRemoteGuest(playerID: playerID,
+                playerName: playerName, booking: nil, location: .outside,
+                forcedCheckout: false))
+            guestIndex = hotel.remoteGuests.count - 1
+        } else {
+            return .failure(.invalidLocation)
+        }
+        var guest = hotel.remoteGuests[guestIndex]
+        if case .room(let room) = location {
+            guard guest.booking?.room == room else { return .failure(.roomUnavailable) }
+        }
+        let validTransition: Bool
+        switch (guest.location, location) {
+        case (.outside, .lounge), (.lounge, .outside), (.lounge, .hall), (.hall, .lounge),
+             (.hall, .room), (.room, .hall):
+            validTransition = true
+        default:
+            validTransition = false
+        }
+        guard validTransition else { return .failure(.invalidLocation) }
+        guest.playerName = playerName
+        guest.location = location
+        guest.forcedCheckout = false
+        hotel.remoteGuests[guestIndex] = guest
+        hotel.remoteGuests.sort { $0.playerID < $1.playerID }
+        world.hotel = hotel
+        return .success(())
+    }
+
+    @discardableResult
+    public func remoteVisitorHotelSleepDuration(playerID: String) -> Result<Int, VisitorHotelError> {
+        guard !world.gameOver else { return .failure(.gameOver) }
+        guard world.failure == nil else { return .failure(.simulationFailed) }
+        guard world.visitorAction == nil else { return .failure(.actionAlreadyActive) }
+        expireVisitorHotelBooking()
+        guard let hotel = world.hotel else { return .failure(.hotelUnavailable) }
+        guard let guest = hotel.remoteGuests.first(where: { $0.playerID == playerID }),
+              let booking = guest.booking, guest.location == .room(booking.room),
+              let remaining = sleepDuration(for: booking) else {
+            return .failure(.sleepUnavailable)
+        }
+        return .success(remaining)
     }
 
     @discardableResult
@@ -129,13 +305,7 @@ extension GameEngine {
             return .failure(.sleepUnavailable)
         }
         guard hotel.location == .room(booking.room) else { return .failure(.sleepUnavailable) }
-        let remaining: Int
-        if world.day == booking.checkoutDay {
-            remaining = Balance.hotelWakeMinute - world.minute
-        } else {
-            remaining = Balance.minutesPerDay - world.minute + Balance.hotelWakeMinute
-        }
-        guard remaining > 0 else { return .failure(.sleepUnavailable) }
+        guard let remaining = sleepDuration(for: booking) else { return .failure(.sleepUnavailable) }
         return .success(remaining)
     }
 
@@ -152,5 +322,48 @@ extension GameEngine {
         if world.gameOver { return .failure(.gameOver) }
         if world.failure != nil { return .failure(.simulationFailed) }
         return .success(())
+    }
+
+    private func makeHotelBooking(room: Int) -> VisitorHotelBooking? {
+        let (checkoutDay, overflow) = world.day.addingReportingOverflow(1)
+        guard !overflow else { return nil }
+        return VisitorHotelBooking(room: room, checkoutDay: checkoutDay,
+                                   checkoutMinute: Balance.hotelCheckoutMinute,
+                                   price: Balance.hotelStayPrice)
+    }
+
+    private func sleepDuration(for booking: VisitorHotelBooking) -> Int? {
+        guard !booking.isExpired(day: world.day, minute: world.minute) else { return nil }
+        let remaining = world.day == booking.checkoutDay
+            ? Balance.hotelWakeMinute - world.minute
+            : Balance.minutesPerDay - world.minute + Balance.hotelWakeMinute
+        return remaining > 0 ? remaining : nil
+    }
+
+    private func allocateHotelRoom(in hotel: inout VisitorHotelState,
+                                   connectedPlayerCount: Int) -> Int? {
+        guard connectedPlayerCount > 0 else { return nil }
+        let floorCount = hotel.floorCount(connectedPlayerCount: connectedPlayerCount)
+        let (roomCapacity, overflow) = floorCount.multipliedReportingOverflow(by: Balance.hotelRoomsPerFloor)
+        guard !overflow, roomCapacity > 0 else { return nil }
+        let occupied = Set(
+            (hotel.booking.map { [$0.room] } ?? []) +
+                hotel.remoteGuests.compactMap { $0.booking?.room }
+        )
+        var room = (hotel.nextRoom - 1) % roomCapacity + 1
+        for _ in 0..<roomCapacity {
+            if !occupied.contains(room) {
+                hotel.nextRoom = room == roomCapacity ? 1 : room + 1
+                return room
+            }
+            room = room == roomCapacity ? 1 : room + 1
+        }
+        return nil
+    }
+}
+
+private extension VisitorHotelBooking {
+    func isExpired(day: Int, minute: Int) -> Bool {
+        day > checkoutDay || (day == checkoutDay && minute >= checkoutMinute)
     }
 }

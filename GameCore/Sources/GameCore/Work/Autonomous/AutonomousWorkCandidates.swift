@@ -164,14 +164,17 @@ extension GameEngine {
                 world.houses[houseIndex].nails -= nails
                 job.reservedCraftInput = Balance.craftingInputPerWorker
                 job.reservedNails = nails
+                job.reservedCraftHouseID = house.id
             case .craftIron:
                 guard world.houses[houseIndex].iron >= Balance.craftingInputPerWorker else { return nil }
                 world.houses[houseIndex].iron -= Balance.craftingInputPerWorker
                 job.reservedCraftInput = Balance.craftingInputPerWorker
+                job.reservedCraftHouseID = house.id
             case .craftStone:
                 guard world.houses[houseIndex].stone >= Balance.craftingInputPerWorker else { return nil }
                 world.houses[houseIndex].stone -= Balance.craftingInputPerWorker
                 job.reservedCraftInput = Balance.craftingInputPerWorker
+                job.reservedCraftHouseID = house.id
             default: break
             }
         }

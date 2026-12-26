@@ -13,6 +13,8 @@ this interval cannot be guaranteed once a round exceeds one hour.
 
 - Every house, school, market and plant or animal farm has its own stop; stops
   are not shared (D-725/D-783/D-787).
+- The permanent train station also has a regular route stop; residents and the
+  Walk visitor may use it with the existing stop rules (D-821).
 - Exactly one bus station is always present. If an existing save has no
   suitable free station site beside a road, extend the road as needed (D-726).
 - The bus makes one round past every stop each in-game hour, at twice walking

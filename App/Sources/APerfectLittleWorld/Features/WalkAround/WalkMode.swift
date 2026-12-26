@@ -98,6 +98,7 @@ final class WalkModeState: ObservableObject {
             }
         }
     }
+    @Published var multiplayerSessionActive = false
     @Published var workbenchSelected = false
     @Published var commandVersion = 0
     @Published var jumpVersion = 0
@@ -537,7 +538,11 @@ struct WalkCollision {
             } else if name.hasPrefix("bridgeLever:") {
                 // Controls are interactive but must not occupy the bridge passage.
                 continue
-            } else if name.hasPrefix("select:") || name.hasPrefix("gatherableID:") ||
+            } else if name == "multiplayerRemoteLayout" || name == "multiplayerRailLink" ||
+                        name.hasPrefix("multiplayerRemoteVisual:") {
+                continue
+            } else if name.hasPrefix("select:") || name.hasPrefix("trainStation:") ||
+                        name.hasPrefix("gatherableID:") ||
                         name.hasPrefix("houseGarden:") || name == "schoolPlayground" ||
                         name == "streetLamp" || name == "villageGarden" ||
                         name.hasPrefix("walkPark:") || name.hasPrefix("walkMeadow:") ||
@@ -678,7 +683,8 @@ struct WalkCollision {
         }
         let roads = snapshot.squareCells + snapshot.squareFootpaths + snapshot.roads
         let anchors = roads + snapshot.houses.map(\.position) + snapshot.buildings.map(\.position) +
-            snapshot.gatherables.map(\.position) + [snapshot.castle.position]
+            snapshot.gatherables.map(\.position) +
+            (snapshot.trainStation.map { [$0.position] } ?? []) + [snapshot.castle.position]
         guard anchors.allSatisfy({ Int(exactly: Double($0.x)) == $0.x &&
                                    Int(exactly: Double($0.y)) == $0.y }),
               let minX = anchors.map(\.x).min(), let maxX = anchors.map(\.x).max(),
@@ -1307,6 +1313,7 @@ struct WalkControls: View {
             HStack(spacing: spacing) {
                 iconButton("map.fill", label("walk.control.backToMap"),
                            tooltip("walk.control.backToMap.tooltip"), action: exit)
+                    .disabled(walk.multiplayerSessionActive && !hotelInterior)
                 iconButton("leaf.fill", label("walk.control.goOutside"),
                            tooltip("walk.control.goOutside.tooltip"), action: leaveBuilding)
                     .disabled(!indoors || walk.castleRoom != nil)

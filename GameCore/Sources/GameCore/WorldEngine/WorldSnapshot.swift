@@ -2,7 +2,7 @@
 //  WorldSnapshot.swift
 //  GameCore
 //
-// Engine <-> UI data contract, schemaVersion 70 (roles/shared/data-contract.md).
+// Engine <-> UI data contract, schemaVersion 78 (roles/shared/data-contract.md).
 //
 
 import Foundation
@@ -144,6 +144,10 @@ public enum DinnerLocation: String, Codable, Sendable {
     case diningRoom, garden
 }
 
+public enum MoodView: String, Codable, Hashable, Sendable {
+    case angry, neutral, happy
+}
+
 public struct ResidentDeathTime: Codable, Hashable, Sendable {
     public var day: Int
     public var minuteOfDay: Int
@@ -200,6 +204,8 @@ public struct WorkerView: Codable, Identifiable, Hashable, Sendable {
     public var skillProgress: [SkillProgressView] {
         skillProgressStorage ?? SkillProgressView.legacyViews(skills)
     }
+    /// Current mood for display; nil means unknown and must not be inferred.
+    public var mood: MoodView? = nil
 
     enum CodingKeys: String, CodingKey {
         case id, name, sex, kind, age, isDead, activity, activityText, skills
@@ -207,7 +213,7 @@ public struct WorkerView: Codable, Identifiable, Hashable, Sendable {
         case position, destination, route, insideBuildingID, knownObjectCount, hasUmbrella, isTanned
         case routeProgress, routeStepMinutes, isRouteDelayed, highestSkillLevel, earnedToday
         case productionToday, dinnerLocation, isPregnant, conversationLanguage, deathTime
-        case skillProgressStorage = "skillProgress"
+        case skillProgressStorage = "skillProgress", mood
     }
 }
 
@@ -386,6 +392,7 @@ public struct CastleView: Codable, Hashable, Sendable {
 
 public struct QueenView: Codable, Hashable, Sendable {
     public var name: String
+    public var mood: MoodView? = nil
     public var mainBuildingLevel: Int
     public var moneySpentTotal: Int
     public var moneyEarnedTotal: Int
@@ -500,6 +507,12 @@ public struct MeadowView: Codable, Identifiable, Hashable, Sendable {
     public var horseNames: [String]
 }
 
+public struct TrainStationView: Codable, Hashable, Sendable {
+    public var id: ID
+    public var position: GridPoint
+    public var appearance: BuildingAppearance
+}
+
 public struct BusStopView: Codable, Identifiable, Hashable, Sendable {
     public var id: ID { buildingID }
     public var buildingID: ID
@@ -581,9 +594,50 @@ public struct EventPage: Codable, Sendable {
     public var hasMore: Bool
 }
 
+public enum NewspaperFoodAdvertisementKind: String, Codable, Sendable {
+    case offer, request
+}
+
+public enum NewspaperAdvertisedProduct: String, Codable, Sendable, CaseIterable {
+    case food, wood, iron, stone, bricks, nails, shovel, pencil, pickaxe, gun
+    case fence, grindingStone, furniture, woodDecoration, ironDecoration, stoneDecoration
+}
+
+public struct NewspaperAdvertisementView: Codable, Sendable {
+    public var houseID: ID
+    public var houseName: String
+    public var kind: NewspaperFoodAdvertisementKind
+    public var product: NewspaperAdvertisedProduct
+    public var subtype: String?
+    public var amount: Int
+    public var isQueen: Bool? = nil
+}
+
+public struct NewspaperFoodAdvertisementView: Codable, Sendable {
+    public var houseID: ID
+    public var houseName: String
+    public var kind: NewspaperFoodAdvertisementKind
+    public var amount: Int
+}
+
+public struct NewspaperRestaurantAdvertisementView: Codable, Sendable {
+    public var restaurantID: ID
+    public var restaurantName: String
+}
+
 public struct NewspaperIssueView: Codable, Sendable {
     public var publicationDay: Int
     public var storyEvent: GameEventView?
+    /// Nil for issues made before advertisements were recorded.
+    public var foodAdvertisements: [NewspaperFoodAdvertisementView]? = nil
+    /// Optional for compatibility; includes all tradeable product categories.
+    public var advertisements: [NewspaperAdvertisementView]? = nil
+    /// Next seasonal feast strictly after publication; nil in older snapshots.
+    public var upcomingFeastDay: Int? = nil
+    /// Nil for issues made before restaurant advertisements were recorded.
+    public var restaurantAdvertisements: [NewspaperRestaurantAdvertisementView]? = nil
+    /// Up to three suitable events in chronological order; nil in older snapshots.
+    public var storyEvents: [GameEventView]? = nil
 }
 
 public struct RestaurantDinnerView: Codable, Hashable, Sendable {
@@ -643,13 +697,13 @@ public struct WorldSnapshot: Codable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, villageName, queenGoodMood, immigrationEnabled, immigrationNextArrivalDay, generalRiskLevel
         case day, dayProgress, isPaused, speed, season, roads, squareCells, squareFootpaths, castleClearance, workers, houses
-        case buildings, castle, queen, markets, school, coops, animals, gatherables, meadows, busService
+        case buildings, castle, queen, markets, school, coops, animals, gatherables, meadows, trainStation, busService
         case visitorAction, visitorSkills, scavengerHuntEnabled, scavengerHunt
         case scavengerHuntPendingRewards, resourceTotals, newEvents, latestEventID, isGameOver, savedAt
         case restaurantDinners, feast, hotel, newspaper
     }
 
-    public var schemaVersion: Int       // == 70
+    public var schemaVersion: Int       // == 78
     public var villageName: String?
     public var queenGoodMood: Bool?
     public var immigrationEnabled: Bool
@@ -676,6 +730,7 @@ public struct WorldSnapshot: Codable, Sendable {
     public var animals: [AnimalView]    // cats, mice and foraging chickens, sorted by kind then ID
     public var gatherables: [GatherableView] // all existing objects, sorted by ID
     public var meadows: [MeadowView] = [] // D-720
+    public var trainStation: TrainStationView? = nil
     public var busService: BusServiceView? = nil
     public var hotel: VisitorHotelState? = nil
     public var restaurantDinners: [RestaurantDinnerView] = []
@@ -728,6 +783,7 @@ extension WorldSnapshot {
         try container.encode(animals, forKey: .animals)
         try container.encode(gatherables, forKey: .gatherables)
         try container.encode(meadows, forKey: .meadows)
+        try container.encodeIfPresent(trainStation, forKey: .trainStation)
         try container.encode(busService, forKey: .busService)
         try container.encodeIfPresent(hotel, forKey: .hotel)
         try container.encode(restaurantDinners, forKey: .restaurantDinners)
@@ -849,6 +905,9 @@ extension WorldSnapshot {
         } else {
             meadows = try container.decodeIfPresent([MeadowView].self, forKey: .meadows) ?? []
         }
+        trainStation = schemaVersion >= 77
+            ? try container.decodeIfPresent(TrainStationView.self, forKey: .trainStation)
+            : nil
         if schemaVersion >= 57 && !container.contains(.busService) {
             throw DecodingError.keyNotFound(CodingKeys.busService,
                 DecodingError.Context(codingPath: container.codingPath,

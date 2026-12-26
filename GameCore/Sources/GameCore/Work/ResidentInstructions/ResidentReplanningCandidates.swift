@@ -364,9 +364,10 @@ extension GameEngine {
 
     /// The morning route rule for a day's designation (seller, helpers).
     private func replanMorningReachable(_ home: GridPoint, _ site: GridPoint, end: Int = Balance.workStartMinute) -> Bool {
-        guard let out = route(home, site), let back = route(site, home) else { return false }
-        return out.minutes <= Double(Balance.workStartMinute - departureMinute) &&
-            end + Int(ceil(back.minutes)) <= Balance.dinnerMinute
+        guard let out = residentTravelMinutes(from: home, to: site, departingAt: departureMinute),
+              let back = residentTravelMinutes(from: site, to: home, departingAt: end) else { return false }
+        return out <= Double(Balance.workStartMinute - departureMinute) &&
+            end + Int(ceil(back)) <= Balance.dinnerMinute
     }
 
     /// D-593: the whole ordinary task fits only when the resident still
@@ -566,7 +567,7 @@ extension GameEngine {
            !world.people.contains(where: { $0.job?.kind == .builder && $0.job?.buildingID == project.building.id }),
            skill(person, .buildingEfficiency) >= Balance.minimumWorkSkill,
            replanFullTaskFeasible(project.building.position, home: house.position, from: origin, start: start),
-           let back = route(project.building.position, house.position) {
+           let back = residentTravelMinutes(from: project.building.position, to: house.position, departingAt: Balance.workStartMinute) {
             if project.needsRestartPayment {
                 world.queenSpent += Balance.firstMarketCost
                 world.queenSpentToday += Balance.firstMarketCost
@@ -575,7 +576,7 @@ extension GameEngine {
                 emit(.buildingWorkStarted, severity: .low, details: buildingFacts(project.building))
             }
             var job = World.Job(kind: .builder, buildingID: project.building.id, skill: skill(person, .buildingEfficiency))
-            job.returnMinute = Balance.dinnerMinute - Int(ceil(back.minutes))
+            job.returnMinute = Balance.dinnerMinute - Int(ceil(back))
             earlyJob = job
             preferenceRNG = world.rng
         }
@@ -586,10 +587,10 @@ extension GameEngine {
             scratch.world = world
             if let project = scratch.prepareConstruction(for: person),
                scratch.replanFullTaskFeasible(project.building.position, home: house.position, from: origin, start: start),
-               let back = scratch.route(project.building.position, house.position) {
+               let back = scratch.residentTravelMinutes(from: project.building.position, to: house.position, departingAt: Balance.workStartMinute) {
                 world = scratch.world
                 var job = World.Job(kind: .builder, buildingID: project.building.id, skill: skill(person, .buildingEfficiency))
-                job.returnMinute = Balance.dinnerMinute - Int(ceil(back.minutes))
+                job.returnMinute = Balance.dinnerMinute - Int(ceil(back))
                 earlyJob = job
                 preferenceRNG = world.rng
             }
@@ -690,7 +691,7 @@ extension GameEngine {
         func minutes(_ sellerID: ID) -> Double {
             world.people.first { $0.id == sellerID }
                 .flatMap { seller in world.houses.first { $0.id == seller.homeID } }
-                .flatMap { route($0.position, market.position)?.minutes } ?? .infinity
+                .flatMap { residentTravelMinutes(from: $0.position, to: market.position, departingAt: departureMinute) } ?? .infinity
         }
         let priorOffers = (world.marketDays ?? []).first(where: { $0.buildingID == marketID })?.offers
             .filter { offer in

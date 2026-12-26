@@ -293,8 +293,9 @@ extension GameEngine {
                 let bonus = Double(Balance.schoolProgressPerBuildingLevel) *
                     (Double(entry.schoolLevel) - Double(Balance.starterLevel))
                 let rate = Double(Balance.schoolProgressPerLevel) + Double(entry.teacherSkill) + bonus
-                let amount = Balance.residentFullDayXP * rate /
+                var amount = Balance.residentFullDayXP * rate /
                     Double(Balance.schoolProgressPerLevel) * entry.minutes / duration
+                amount *= world.moodTeacherBonusMultiplier(teacherID: entry.teacherID, studySkill: entry.studySkill) // D-823
                 guard amount.isFinite, amount >= 0 else {
                     world.simulationError = "Invalid saved divine school participation."
                     return
@@ -376,6 +377,7 @@ extension GameEngine {
             world.people[index].kind = .adult
             world.people[index].wantsOwnHome = true // D-416; moves resolve at midnight (D-397).
             emit(.adulthood, severity: .normal, person: world.people[index])
+            world.registerQueenMoodBoost(durationMinutes: 360) // D-822: becomes independent (skill 10)
         }
     }
 

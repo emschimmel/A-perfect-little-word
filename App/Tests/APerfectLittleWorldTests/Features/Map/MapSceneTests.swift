@@ -281,10 +281,9 @@ struct MapSceneTests {
         #expect(abs(bridge.position.x - CGFloat(snapshot.castle.position.x)) < 0.01)
     }
 
-    @MainActor @Test func realEngineClockAndMockFallback() {
+    @MainActor @Test func realEngineClockAdvances() {
         let controller = EngineController(seed: 42)
-        #expect(!controller.isMock)
-        #expect(controller.snapshot.schemaVersion == 70)
+        #expect(controller.snapshot.schemaVersion == 78)
         let engine = GameEngine(seed: 42)
         controller.advanceElapsed(1)
         let expected = engine.advance(minutes: 1)
@@ -301,25 +300,26 @@ struct MapSceneTests {
         let next = engine.advance(minutes: 3)
         #expect(controller.snapshot.dayProgress == next.dayProgress)
         #expect(controller.snapshot.speed == 2)
-        let mock = EngineController(useMock: true)
-        #expect(mock.isMock)
-        #expect(mock.snapshot.workers.contains { $0.name == "Tom" })
-        let initialDay = mock.snapshot.day
-        mock.advanceElapsed(Balance.realSecondsPerDay)
-        #expect(mock.snapshot.day == initialDay + 1)
     }
 
-    @MainActor @Test func eventsAreDeduplicatedAndDismissible() {
-        let controller = EngineController(useMock: true)
-        let event = controller.snapshot.newEvents[0]
-        let initialEventCount = controller.snapshot.newEvents.count
-        #expect(controller.events.count == initialEventCount)
-        #expect(controller.notification?.id == event.id)
+    @MainActor @Test func eventsAreDeduplicatedAndDismissible() throws {
+        let suite = "map-scene-events-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let preferences = Preferences(defaults: defaults)
+        let controller = EngineController(seed: 42, preferences: preferences)
+        var event = try #require(MockWorldSnapshot.make().newEvents.first)
+        event.id = Int64.max
+        let initialEventCount = controller.events.count
+
         controller.ingest([event, event])
-        #expect(controller.events.count == initialEventCount)
+        #expect(controller.events.count == initialEventCount + 1)
+        #expect(controller.notification?.id == event.id)
+        controller.ingest([event])
+        #expect(controller.events.count == initialEventCount + 1)
         controller.dismissNotification()
         #expect(!controller.notifications.contains { $0.id == event.id })
-        #expect(controller.events.count == initialEventCount)
+        #expect(controller.events.count == initialEventCount + 1)
     }
 
 
@@ -378,7 +378,11 @@ struct MapSceneTests {
         }
         view.renderer(view, updateAtTime: 100)
         view.renderer(view, updateAtTime: 100.5)
-        #expect(abs(catNode.position.x - CGFloat(start.x) - 2.0 / 3.0) < 0.001)
+        let elapsedMinutes = min(1, 0.5 * Double(Balance.minutesPerDay) /
+                                 Balance.realSecondsPerDay * snapshot.speed)
+        let expectedCatX = CGFloat(start.x) +
+            CGFloat(2 * (cat.routeProgress + elapsedMinutes / cat.routeStepMinutes[0]))
+        #expect(abs(catNode.position.x - expectedCatX) < 0.001)
         #expect(root.childNode(withName: "animalID:\(mouse.id)", recursively: false)?.position.x == CGFloat(start.x))
 
         snapshot.isPaused = true; snapshot.animals.removeAll { $0.id == mouse.id }

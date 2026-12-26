@@ -44,6 +44,7 @@ public final class GameEngine {
     /// with their arrival fraction; settled together with the other arrivals.
     var pendingMarketPickups: [(id: ID, elapsed: Double)] = []
     var residentBusStopWindows: [ResidentBusStopWindow] = []
+    var newspaperFinishedThisMinute: Set<ID> = []
     /// Residents whose D-617 group arrival finished with an errand still due.
     var errandDueAfterGroup: [ID] = []
     private struct ImmigrationLanguageOptions {
@@ -106,6 +107,7 @@ public final class GameEngine {
         migrateFruitTrees()
         migrateCastleStable()
         migrateMeadows()
+        migrateTrainStation()
         migrateBusService()
         visitorHotelMigrationFailure = migrateVisitorHotel()
         validateVisitorBusAction()
@@ -128,6 +130,9 @@ public final class GameEngine {
         }
         if self.world.minute == 0 {
             assessHousingTaxIfNeeded()
+        }
+        if self.world.minute % 60 == 0 {
+            self.world.refreshMoodTracking() // D-823: hourly fallback tick
         }
         restoreNewspaperForLegacySave()
         reconcileScavengerBoundary()
@@ -253,7 +258,10 @@ public final class GameEngine {
             if world.failure != nil { break }
             world.minute += 1
             remaining -= 1
+            newspaperFinishedThisMinute = []
             updateNewspaperPublication()
+            advanceNewspaperFoodTrips()
+            if world.failure != nil { break }
             expireVisitorHotelBooking()
             guard let preparation = prepareSimulationMinute() else { break }
             departForPlannedBusCommutes()
@@ -476,6 +484,8 @@ public final class GameEngine {
         guard world.failure == nil else { return false }
         planMorningFoodWages()
         planRestaurantBreakfast()
+        startNewspaperFoodTrips()
+        guard world.failure == nil else { return false }
         world.earlyDepartureDay = world.day
         world.earlyDepartureResidentIDs = calculateEarlyDepartureResidentIDs().sorted()
         return true
@@ -613,6 +623,7 @@ public final class GameEngine {
 
     private func meal(isBreakfast: Bool, queenAlreadyFed: Bool = false,
                       householdIDs: Set<ID>? = nil) {
+        world.refreshHouseholdFoodMood() // D-823
         func includesHousehold(_ id: ID) -> Bool {
             householdIDs?.contains(id) ?? true
         }
@@ -630,6 +641,14 @@ public final class GameEngine {
             .filter { $0.day == world.day }.flatMap(\.bookings)
         let restaurantEaten = Set(restaurantBookings.filter { $0.phase == .eaten }.flatMap(\.personIDs))
         let restaurantDining = Set(restaurantBookings.filter { $0.phase == .dining }.flatMap(\.personIDs))
+        // D-828: eating out gives the dining household a full-day positive mood boost.
+        if !isBreakfast {
+            for booking in restaurantBookings where booking.phase == .eaten {
+                for personID in booking.personIDs {
+                    world.registerRestaurantMoodBoost(personID: personID)
+                }
+            }
+        }
         var served = restaurantEaten
         if let feast = world.feastDayState, feast.day == world.day {
             let feastMeal: FeastDayState.Meal = isBreakfast ? .breakfast : .dinner
@@ -661,6 +680,11 @@ public final class GameEngine {
             let residents = residentsPresentAtHome(houseIndex).filter {
                 isBreakfast || (world.people[$0].visitorDeferredDinnerDay != world.day &&
                     !restaurantEaten.contains(world.people[$0].id))
+            }
+            if isBreakfast, world.newspaperIssue?.publicationDay == world.day {
+                for resident in residents {
+                    world.people[resident].newspaperReadDay = world.day
+                }
             }
             func portion(_ index: Int) -> Int {
                 if world.people[index].kind == .adult { return Balance.adultFoodPerDay / Balance.mealsPerDay }
@@ -789,6 +813,8 @@ public final class GameEngine {
 
     func applyMealOutcome(_ index: Int, served: Bool) {
         if served {
+            // D-823: eating recovers hunger mood.
+            world.registerMoodBoost(personID: world.people[index].id)
             if world.people[index].missedMeals > 0 {
                 world.people[index].missedMeals = 0
                 emit(.starvationRecovery, severity: .normal, person: world.people[index])
@@ -796,6 +822,8 @@ public final class GameEngine {
             return
         }
         world.people[index].missedMeals += 1
+        // D-823: missed meal gives negative mood.
+        world.registerMoodPenalty(personID: world.people[index].id)
         let person = world.people[index]
         if person.missedMeals >= Balance.fatalMissedMeals {
             guard handleDeathInventory(index) else { return }

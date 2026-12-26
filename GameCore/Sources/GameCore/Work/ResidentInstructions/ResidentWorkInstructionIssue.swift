@@ -34,6 +34,7 @@ extension GameEngine {
         case .failure(let error): return .failure(error)
         case .success(let value): person = value
         }
+        guard person.newspaperFoodTrip == nil else { return .failure(.unsupportedInterruption) }
         guard person.pregnancyDueDay == nil else { return .success([]) }
         guard world.houses.contains(where: { $0.id == person.homeID }) else {
             return .failure(.householdNotFound)
@@ -95,6 +96,11 @@ extension GameEngine {
         residentID: ID,
         option: ResidentWorkInstructionOption
     ) -> Result<ResidentWorkInstructionResult, ResidentWorkInstructionError> {
+        if !world.gameOver, world.failure == nil,
+           let person = world.people.first(where: { $0.id == residentID }),
+           !person.isDead, person.newspaperFoodTrip != nil {
+            return .failure(.unsupportedInterruption)
+        }
         if let index = world.people.firstIndex(where: { $0.id == residentID }),
            let trip = world.people[index].residentBusTrip {
             if trip.phase == .riding {

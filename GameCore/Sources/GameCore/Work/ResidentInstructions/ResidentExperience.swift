@@ -188,7 +188,8 @@ extension GameEngine {
             return
         }
         if level < Balance.maximumWorkSkill {
-            xp += amount
+            let adjustedAmount = amount * world.moodLearningMultiplier(for: world.people[index].id) // D-823
+            xp += adjustedAmount
             guard xp.isFinite else {
                 world.simulationError = "Resident skill XP overflow."
                 return
@@ -214,6 +215,7 @@ extension GameEngine {
             world.people[index].kind = .adult
             world.people[index].wantsOwnHome = true
             emit(.adulthood, severity: .normal, person: world.people[index])
+            world.registerQueenMoodBoost(durationMinutes: 360) // D-822: becomes independent (skill 10)
         }
     }
 }

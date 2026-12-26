@@ -71,7 +71,6 @@ struct EntityEditor: View {
                 }
             }
             if let error { Text(preferences.text(error)).font(.caption).foregroundStyle(.red) }
-            if controller.isMock { Text(preferences.text("Aanpassen is niet beschikbaar voor voorbeelddata.")).font(.caption).foregroundStyle(.secondary) }
             if let message = controller.persistenceError { Text(message).font(.caption).foregroundStyle(.red) }
         }
     }

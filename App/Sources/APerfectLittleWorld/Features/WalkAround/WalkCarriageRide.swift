@@ -258,8 +258,8 @@ final class WalkCarriageRideSceneView: SCNView {
         root.addChildNode(figure)
     }
 
-    private static func mapFingerprint(_ snapshot: WorldSnapshot, style: VisualStyle,
-                                       language: Preferences.Language) -> Int {
+    static func mapFingerprint(_ snapshot: WorldSnapshot, style: VisualStyle,
+                               language: Preferences.Language) -> Int {
         var hash = Hasher()
         hash.combine(style.rawValue)
         hash.combine(language.rawValue)

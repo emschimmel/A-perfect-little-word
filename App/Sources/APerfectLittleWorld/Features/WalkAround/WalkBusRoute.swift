@@ -11,6 +11,7 @@ struct WalkBusRoute: View {
 
     private func name(_ id: ID) -> String {
         if id == 0 { return preferences.text("Busstation") }
+        if snapshot.trainStation?.id == id { return preferences.text("station.train.name") }
         return snapshot.houses.first(where: { $0.id == id })?.name ??
             snapshot.buildings.first(where: { $0.id == id })?.name ??
             "\(preferences.text("walk.bus.stop")) \(id)"
@@ -20,6 +21,7 @@ struct WalkBusRoute: View {
         var points = preview.route + preview.stops.map(\.road)
         points.append(contentsOf: snapshot.houses.map(\.position))
         points.append(contentsOf: snapshot.buildings.map(\.position))
+        if let station = snapshot.trainStation { points.append(station.position) }
         points.append(snapshot.castle.position)
         if let station = snapshot.busService?.station { points.append(station) }
         return points

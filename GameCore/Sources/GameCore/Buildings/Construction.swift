@@ -12,6 +12,7 @@ extension World {
         var workUnits = 0
         var idleDays = 0
         var needsRestartPayment = false
+        var workUnitRemainder: Double? = nil
         var skillGains = 0
         // Missing in older saves. Keep idle-day accounting when the builder
         // has already been redirected after crediting minute-based work.
@@ -20,9 +21,37 @@ extension World {
 }
 
 extension GameEngine {
+    // D-314/D-717: luxury-driven automatic house upgrade completes an ongoing builder
+    // upgrade of the same house once and clears work progress.
+    func resolveLuxuryHouseUpgradeCollision(houseID: ID) {
+        func clear(_ project: World.ConstructionProject?) -> World.ConstructionProject? {
+            guard let project else { return nil }
+            if project.building.id == houseID, !project.isNew, project.building.type == .house,
+               let house = world.houses.first(where: { $0.id == houseID }),
+               house.level >= project.targetLevel {
+                return nil
+            }
+            return project
+        }
+        world.constructionProject = clear(world.constructionProject)
+        world.deferredConstructionProject = clear(world.deferredConstructionProject)
+        world.additionalConstructionProjects = (world.additionalConstructionProjects ?? []).compactMap { clear($0) }
+    }
+
     func builderWorkUnits(_ person: World.Person) -> Int {
         guard let job = person.job else { return 0 }
         return Balance.builderBaseWorkUnits + max(0, job.skill - 1)
+    }
+
+    func creditedBuilderWork(_ workers: [World.Person], remainder: Double?) -> (units: Int, remainder: Double)? {
+        let priorRemainder = remainder ?? 0
+        guard priorRemainder.isFinite, priorRemainder >= 0, priorRemainder < 1 else { return nil }
+        let work = workers.reduce(priorRemainder) { total, person in
+            total + Double(builderWorkUnits(person)) * min(1, max(0, person.job?.newspaperWorkFraction ?? 1))
+        }
+        guard work.isFinite, work >= 0, work < Double(Int.max) else { return nil }
+        let units = Int(work.rounded(.down))
+        return (units, work - Double(units))
     }
 
     func projectMaterials(level: Int, skill: Int) -> (Int, Int, Int) {
@@ -507,9 +536,21 @@ extension GameEngine {
         if canCookRestaurant && workplaceBuildings(.restaurant).isEmpty {
             needed.insert(.restaurant)
         }
+        // D-828: soft priority bonus from resident unhappiness / restaurant desire.
+        if canCookRestaurant, restaurantBuildDesireScore() > 0,
+           !world.allConstructionProjects.contains(where: { $0.isNew && $0.building.type == .restaurant }) {
+            needed.insert(.restaurant)
+        }
         // D-788: prefer the first restaurant among otherwise eligible workplaces.
         var groups = workplaceGroupsInOrder(needed)
         if canCookRestaurant, workplaceBuildings(.restaurant).isEmpty,
+           let index = groups.firstIndex(of: .restaurant) {
+            groups.remove(at: index)
+            groups.insert(.restaurant, at: 0)
+        }
+        // D-828: when mood/desire is high, prioritize restaurant among eligible groups.
+        if canCookRestaurant, restaurantBuildDesireScore() >= 2,
+           !workplaceBuildings(.restaurant).isEmpty,
            let index = groups.firstIndex(of: .restaurant) {
             groups.remove(at: index)
             groups.insert(.restaurant, at: 0)
@@ -639,12 +680,17 @@ extension GameEngine {
         if workers.isEmpty && project.divineWorkedDay != world.day {
             project.idleDays += 1
             if project.idleDays >= Balance.constructionIdleDays && !project.needsRestartPayment {
-                project.workUnits = 0; project.needsRestartPayment = true
+                project.workUnits = 0; project.workUnitRemainder = 0; project.needsRestartPayment = true
                 emit(.constructionAbandoned, severity: .normal, details: buildingFacts(project.building))
             }
         } else {
             project.idleDays = 0
-            project.workUnits += workers.reduce(0) { $0 + builderWorkUnits($1) }
+            guard let credit = creditedBuilderWork(workers, remainder: project.workUnitRemainder) else {
+                world.simulationError = "Invalid fractional construction progress for building \(project.building.id)."
+                return
+            }
+            project.workUnits += credit.units
+            project.workUnitRemainder = credit.remainder
         }
         guard project.workUnits >= min(project.targetLevel, Balance.maximumConstructionWorkdays) * Balance.builderBaseWorkUnits else {
             if !world.updateConstructionProject(project) { world.simulationError = "Construction project disappeared at day end." }
@@ -654,6 +700,7 @@ extension GameEngine {
             let now = (world.day - 1) * Balance.minutesPerDay + world.minute
             world.houses.append(.init(id: project.building.id, name: project.building.name,
                 position: project.building.position, food: 0, budget: 0, vacantSince: now))
+            world.registerQueenMoodBoost(durationMinutes: 360) // D-822: new house added
         } else if project.isNew {
             world.buildings.append(project.building)
         } else if let i = world.houses.firstIndex(where: { $0.id == project.building.id }) {

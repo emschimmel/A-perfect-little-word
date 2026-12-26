@@ -549,7 +549,9 @@ extension GameEngine {
         }
         world.people[i].residentBusTrip = nil
         world.people[i].journey = nil
-        world.people[i].job = nil
+        if world.people[i].newspaperFoodTrip == nil {
+            world.people[i].job = nil
+        }
         emit(.busJourneyFailed, severity: .normal, person: world.people[i],
              details: [EventFact(key: "destination", text: nil, number: nil,
                                  entityID: trip.destinationStopID)])

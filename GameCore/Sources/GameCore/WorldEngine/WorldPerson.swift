@@ -16,6 +16,9 @@ extension World {
         var skills: [SkillLevel]
         var missedMeals = 0
         var isDead = false
+        // Nil for worlds saved before newspaper reading was tracked.
+        var newspaperReadDay: Int? = nil
+        var newspaperFoodTrip: NewspaperFoodTrip? = nil
         var knownObjects: [ID] = []
         var job: Job? = nil
         var journey: Journey? = nil
@@ -98,6 +101,14 @@ extension World {
         var immigrantSibling: ImmigrantSiblingLink? = nil
         var immigrantLanguage: String? = nil
         var immigrationDay: Int? = nil
+        // D-824: temporary positive mood boost expiry (absolute minute). Nil in older saves.
+        var moodBoostUntilMinute: Int? = nil
+        // D-825: temporary negative mood expiry (absolute minute). Nil in older saves.
+        var moodPenaltyUntilMinute: Int? = nil
+        // D-823: first absolute minute mood became not-happy (angry/neutral) continuously.
+        var notHappySinceMinute: Int? = nil
+        // D-828: restaurant-eaten positive boost expiry (absolute minute). Nil in older saves.
+        var restaurantMoodBoostUntilMinute: Int? = nil
         var tools: [Tool] = []
     }
 }
