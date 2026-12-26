@@ -226,9 +226,7 @@ private struct MultiplayerSessionLifecycle: ViewModifier {
                 request, playerID: participantID, playerName: playerName,
                 connectedPlayerCount: multiplayer.connectedPlayerCount)
         }
-        let hotelBridge = self.remoteHotelBridge
         multiplayer.onHotelActionResponse = { response in
-            hotelBridge.apply(response)
             guard response.succeeded, case .sleep = response.action,
                   !multiplayer.isMultiplayerHotelSleepStarted else { return false }
             return controller.prepareRemoteVisitorHotelSleep(
