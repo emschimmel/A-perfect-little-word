@@ -4,13 +4,28 @@ import SceneKit
 
 @MainActor
 final class LANRemoteVillageDisplay {
+    private static let villageNodePrefix = "multiplayerRemoteVisual:"
+
     static func contains(_ node: SCNNode) -> Bool {
         var current: SCNNode? = node
         while let node = current {
-            if node.name?.hasPrefix("multiplayerRemoteVisual:") == true { return true }
+            if node.name?.hasPrefix(villageNodePrefix) == true { return true }
             current = node.parent
         }
         return false
+    }
+
+    static func stationBoardVillageID(_ node: SCNNode) -> String? {
+        var current: SCNNode? = node
+        var isBoard = false
+        while let node = current {
+            if node.name == "trainStationBoard" { isBoard = true }
+            if let name = node.name, name.hasPrefix(villageNodePrefix) {
+                return isBoard ? String(name.dropFirst(villageNodePrefix.count)) : nil
+            }
+            current = node.parent
+        }
+        return nil
     }
 
     private struct Village {
@@ -61,7 +76,7 @@ final class LANRemoteVillageDisplay {
                 villages.removeValue(forKey: id)?.node.removeFromParentNode()
                 let scene = SceneBuilder(snapshot: snapshot, style: style, language: language).build()
                 let node = SCNNode()
-                node.name = "multiplayerRemoteVisual:\(id)"
+                node.name = Self.villageNodePrefix + id
                 let offsetX = placement.station.x - station.position.x
                 let offsetY = placement.station.y - station.position.y
                 node.position = SCNVector3(CGFloat(offsetX), 0, CGFloat(offsetY))
@@ -84,7 +99,9 @@ final class LANRemoteVillageDisplay {
                     if child.name == "castleMoatWater" { child.position.y += 0.095 }
                     child.removeFromParentNode()
                     child.name = nil
-                    child.enumerateChildNodes { descendant, _ in descendant.name = nil }
+                    child.enumerateChildNodes { descendant, _ in
+                        if descendant.name != "trainStationBoard" { descendant.name = nil }
+                    }
                     node.addChildNode(child)
                 }
                 root.addChildNode(node)

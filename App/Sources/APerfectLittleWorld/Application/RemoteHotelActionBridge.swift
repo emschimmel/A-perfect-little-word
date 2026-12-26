@@ -1,0 +1,46 @@
+import Foundation
+import GameCore
+
+@MainActor
+final class RemoteHotelActionBridge: ObservableObject {
+    struct Pending {
+        let requestID: UUID
+        let action: LANHotelAction
+        let participantID: String
+    }
+
+    @Published private(set) var pending: Pending?
+    @Published private(set) var booking: VisitorHotelBooking?
+    @Published private(set) var lastError: String?
+
+    func start(action: LANHotelAction, participantID: String, requestID: UUID) {
+        pending = Pending(requestID: requestID, action: action, participantID: participantID)
+        lastError = nil
+    }
+
+    func apply(_ response: LANHotelActionResponse) {
+        guard pending?.requestID == response.requestID else { return }
+        pending = nil
+        guard response.succeeded else {
+            lastError = response.failure?.rawValue ?? "rejected"
+            return
+        }
+        switch response.action {
+        case .book:
+            booking = response.booking
+        case .move, .sleep:
+            break
+        }
+    }
+
+    func fail(_ message: String) {
+        pending = nil
+        lastError = message
+    }
+
+    func clear() {
+        pending = nil
+        booking = nil
+        lastError = nil
+    }
+}

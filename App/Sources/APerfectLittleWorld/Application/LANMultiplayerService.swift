@@ -506,7 +506,7 @@ final class LANMultiplayerService: ObservableObject {
     private var group: NWConnectionGroup?
     private var groupIsReady = false
     private var hostVillageName: String?
-    private var localParticipantID: String?
+    private(set) var localParticipantID: String?
     private var localLayout: LANVillageLayout?
     private var localSnapshot: WorldSnapshot?
     private var localSnapshotData: Data?

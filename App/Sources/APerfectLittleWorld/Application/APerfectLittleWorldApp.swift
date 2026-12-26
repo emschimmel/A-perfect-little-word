@@ -299,6 +299,8 @@ struct ContentView: View {
     @State private var selection: String?
     @State private var selectedMeadowID: ID?
     @State private var unavailableMeadowHorseIDs: Set<ID> = []
+    @State private var visitedVillageID: String? = nil
+    @StateObject private var remoteHotelBridge = RemoteHotelActionBridge()
     @State private var showCastle = false
     @State private var showQueen = false
     @State private var pendingQueenNavigation = false
@@ -330,6 +332,7 @@ struct ContentView: View {
     @State private var choosingTelephoneResident = false
     @State private var walkBusSelection: WalkBusSelection?
     @State private var showTrainBoard = false
+    @State private var trainBoardOriginID: String?
     @State private var telephoneBoothLayout = TelephoneBoothLayout.Cache()
     @State private var walkInteractionID: UUID?
     @StateObject private var walkGathering = WalkGatheringState()
@@ -370,8 +373,16 @@ struct ContentView: View {
         return snapshot.meadows.first { $0.id == selectedMeadowID }
     }
     private var walkInteractionActive: Bool { walkInteractionID != nil }
+    private var visitedVillageSnapshot: WorldSnapshot? {
+        guard let visitedVillageID else { return nil }
+        return multiplayer.participantSnapshots[visitedVillageID]
+    }
+    private var activeVillageContext: VisitedVillageContext {
+        VisitedVillageContext(scope: visitedVillageID.map { .remote(participantID: $0) } ?? .local)
+    }
+    private var activeSnapshot: WorldSnapshot { visitedVillageSnapshot ?? snapshot }
     private var walkHotelInteriorPresented: Bool {
-        guard walk.isActive, let hotel = snapshot.hotel else { return false }
+        guard walk.isActive, let hotel = activeSnapshot.hotel else { return false }
         return hotel.location != .outside
     }
     private var shouldPreserveWalkForCrafting: Bool {
@@ -663,6 +674,7 @@ struct ContentView: View {
             walkSchoolBellID = nil
             walkBusSelection = nil
             showTrainBoard = false
+            trainBoardOriginID = nil
             showScavengerHunt = false
             showNewspaper = false
             searchReward = nil
@@ -740,7 +752,7 @@ struct ContentView: View {
         return VStack(alignment: .leading, spacing: 8) {
             villageStockStrip
             ZStack(alignment: .topTrailing) {
-                MapScene(snapshot: snapshot, style: visualStyle, preferences: preferences, selection: $selection,
+                MapScene(snapshot: activeSnapshot, style: visualStyle, preferences: preferences, selection: $selection,
                          zoom: $mapZoom, rotation: $mapRotation, lowAngle: mapLowAngle,
                          resetVersion: mapResetVersion, panCommand: mapPan,
                          onManualPan: stopFollowing,
@@ -791,10 +803,16 @@ struct ContentView: View {
                              walkBusSelection = WalkBusSelection(stopID: id, position: position,
                                                                  generation: controller.gameGeneration)
                          },
-                         onWalkTrainBoard: {
+                         onWalkTrainBoard: { villageID in
                              guard mapGeneration == controller.gameGeneration, walk.isActive, !hasPopup,
                                    !walkInteractionActive, !walkSchoolBellActive, walkGathering.id == nil,
                                    walk.mountedHorse == nil, snapshot.visitorAction == nil else { return }
+                             if let villageID {
+                                 guard multiplayer.railConnection?.villages.contains(where: {
+                                     $0.participantID == villageID && $0.isConnected
+                                 }) == true else { return }
+                             }
+                             trainBoardOriginID = villageID
                              showTrainBoard = true
                          },
                          onWalkBusStep: {
@@ -927,7 +945,7 @@ struct ContentView: View {
                     .overlay(alignment: .center) {
                         if walkHotelInteriorPresented {
                             WalkHotelInterior(
-                                snapshot: snapshot, generation: mapGeneration, style: visualStyle,
+                                snapshot: activeSnapshot, generation: mapGeneration, style: visualStyle,
                                 isSleeping: controller.isHotelSleeping ||
                                     controller.isWaitingForMultiplayerHotelSleep,
                                 connectedPlayerCount: multiplayer.connectedPlayerCount,
@@ -935,6 +953,13 @@ struct ContentView: View {
                                 inputEnabled: section == .map && !hasPopup && !walkInteractionActive,
                                 book: { generation in
                                     guard generation == controller.gameGeneration else { return false }
+                                    if let remoteID = activeVillageContext.remoteParticipantID {
+                                        guard let requestID = multiplayer.requestRemoteHotelAction(
+                                            .book, destinationParticipantID: remoteID,
+                                            playerName: preferences.visitorName) else { return false }
+                                        remoteHotelBridge.start(action: .book, participantID: remoteID, requestID: requestID)
+                                        return true
+                                    }
                                     switch controller.bookVisitorHotel(expectedGeneration: generation) {
                                     case .success:
                                         return true
@@ -948,6 +973,13 @@ struct ContentView: View {
                                 },
                                 move: { location, generation in
                                     guard generation == controller.gameGeneration else { return false }
+                                    if let remoteID = activeVillageContext.remoteParticipantID {
+                                        guard let requestID = multiplayer.requestRemoteHotelAction(
+                                            .move(location), destinationParticipantID: remoteID,
+                                            playerName: preferences.visitorName) else { return false }
+                                        remoteHotelBridge.start(action: .move(location), participantID: remoteID, requestID: requestID)
+                                        return true
+                                    }
                                     switch controller.moveVisitorInHotel(
                                         to: location, expectedGeneration: generation) {
                                     case .success:
@@ -962,6 +994,13 @@ struct ContentView: View {
                                 },
                                 sleep: { generation in
                                     guard generation == controller.gameGeneration else { return false }
+                                    if let remoteID = activeVillageContext.remoteParticipantID {
+                                        guard let requestID = multiplayer.requestRemoteHotelAction(
+                                            .sleep, destinationParticipantID: remoteID,
+                                            playerName: preferences.visitorName) else { return false }
+                                        remoteHotelBridge.start(action: .sleep, participantID: remoteID, requestID: requestID)
+                                        return true
+                                    }
                                     if multiplayer.hasConnectedPeers {
                                         guard !multiplayer.isMultiplayerHotelSleepStarted else { return false }
                                         guard controller.prepareVisitorHotelSleep(
@@ -1671,7 +1710,9 @@ struct ContentView: View {
             SettingsSheet(controller: controller, multiplayer: multiplayer, style: $visualStyle,
                           gameSelectionAlreadyPresented: showGames)
         } else if showTrainBoard {
-            WalkTrainRoute(connection: multiplayer.railConnection, preferences: preferences,
+            WalkTrainRoute(connection: multiplayer.railConnection,
+                           originParticipantID: trainBoardOriginID ?? multiplayer.railConnection?.localParticipantID,
+                           preferences: preferences,
                            close: { showTrainBoard = false })
         } else if let selection = walkBusSelection {
             if case .success(let preview) = controller.visitorBusPreview(originStopID: selection.stopID) {
@@ -1912,7 +1953,22 @@ struct ContentView: View {
                 Button(preferences.text("map.walkAround")) {
                     beginWalkMode()
                 }
-                .disabled(snapshot.isGameOver)
+                .disabled(activeSnapshot.isGameOver)
+                if multiplayer.hasConnectedPeers {
+                    let localID = multiplayer.localParticipantID
+                    let remoteVillages = multiplayer.sessionVillages.filter { village in
+                        village.isConnected && village.participantID != localID
+                    }
+                    let selectedName = remoteVillages.first(where: { $0.participantID == visitedVillageID })?.name ?? preferences.text("Local")
+                    Menu {
+                        Button(preferences.text("Local")) { visitedVillageID = nil }
+                        ForEach(remoteVillages, id: \.participantID) { village in
+                            Button(village.name) { visitedVillageID = village.participantID }
+                        }
+                    } label: {
+                        Text(visitedVillageID == nil ? preferences.text("Local") : selectedName)
+                    }
+                }
                 mapButton("rotate.left", preferences.text("map.rotate.left")) {
                     mapRotation = (mapRotation - 2 * .pi / 10).truncatingRemainder(dividingBy: 2 * .pi)
                 }

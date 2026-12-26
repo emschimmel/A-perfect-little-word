@@ -6,7 +6,7 @@
 |---|---|---:|---|---|
 | 🟡 Dorpsvolgorde en rails | Deels | 0–1 uur | Dorpsvolgorde, gereserveerde plekken en doorlopende rails zijn gebouwd; ontbrekende of ongeldige dorpsindelingen geven een foutmelding, herstel ontbreekt nog. | Nee |
 | 🟡 Dorpsgegevens doorgeven | Deels | 2–5 uur | Dorpsindeling, sessievolgorde en snapshots worden via de host doorgegeven; bezoekersinformatie en hotelacties tussen alle spelers ontbreken nog. | Nee |
-| 🟡 Stationsbord | Deels | 1–3 uur | Bord en dorpskeuze zijn gebouwd, maar een keuze start nog geen trein; sluit de reis aan en maak het bord ook in bezochte dorpen bruikbaar (D-836). | Nee |
+| 🟡 Stationsbord | Deels | 1–2 uur | Bord en dorpskeuze zijn gebouwd, maar een keuze start nog geen trein; sluit de reis aan en maak het bord ook in bezochte dorpen bruikbaar (D-836). | Nee |
 | 🟡 Treinreis | Deels | 6–13 uur | Routeplanning en reistijdberekening zijn gebouwd; vertrek, voortgang, passerende tussenstations, treininterieur, aankomst en uitstapblokkering ontbreken. | Nee |
 | ⬜ Bezoek aan ander dorp | Open | 8–16 uur | Live dorp tonen, Walk met alle gebruikelijke acties aansluiten en menu’s buiten de kaart op het eigen dorp houden (D-837). | Deels: overig eigenaarschap en opslag van acties en voorwerpen |
 | 🟡 Spelers zichtbaar voor elkaar | Deels | 2–5 uur | Treinen en bezoekers tijdelijk zichtbaar maken voor de ontvangende speler. | Nee |

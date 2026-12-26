@@ -3,6 +3,7 @@ import GameCore
 
 struct WalkTrainRoute: View {
     let connection: LANRailConnection?
+    let originParticipantID: String?
     let preferences: Preferences
     let close: () -> Void
 
@@ -10,6 +11,10 @@ struct WalkTrainRoute: View {
 
     private var villages: [LANSessionVillage] {
         Array((connection?.villages ?? []).reversed())
+    }
+
+    private var originAvailable: Bool {
+        villages.contains { $0.participantID == originParticipantID && $0.isConnected }
     }
 
     var body: some View {
@@ -20,7 +25,7 @@ struct WalkTrainRoute: View {
                 PopupCloseButton(action: close)
             }
 
-            if villages.filter(\.isConnected).count < 2 {
+            if !originAvailable || villages.filter(\.isConnected).count < 2 {
                 Text(preferences.text("walk.train.noDest"))
                     .foregroundStyle(.secondary)
             } else {
@@ -33,19 +38,19 @@ struct WalkTrainRoute: View {
                             .padding(.top, 18)
                         HStack(alignment: .top, spacing: 16) {
                             ForEach(villages, id: \.participantID) { village in
-                                let isLocal = village.participantID == connection?.localParticipantID
+                                let isCurrent = village.participantID == originParticipantID
                                 VStack(spacing: 8) {
                                     Button {
                                         choose(village.participantID)
                                     } label: {
-                                        Image(systemName: isLocal ? "figure.stand" : "tram.fill")
+                                        Image(systemName: isCurrent ? "figure.stand" : "tram.fill")
                                             .font(.title3)
                                             .foregroundStyle(.white)
                                             .frame(width: 40, height: 40)
                                             .background(village.isConnected ? Color.blue : Color.gray, in: Circle())
                                     }
                                     .buttonStyle(.plain)
-                                    .disabled(isLocal || !village.isConnected)
+                                    .disabled(isCurrent || !village.isConnected)
                                     .accessibilityLabel(village.name)
                                     Text(village.name)
                                         .multilineTextAlignment(.center)
@@ -77,7 +82,7 @@ struct WalkTrainRoute: View {
     }
 
     private func choose(_ destinationID: String) {
-        guard let connection, let placements = connection.placements() else {
+        guard let connection, let originParticipantID, let placements = connection.placements() else {
             noticeKey = "settings.multi.railError"
             return
         }
@@ -85,7 +90,7 @@ struct WalkTrainRoute: View {
             TrainRouteStation(participantID: $0.participantID, position: $0.station,
                               isConnected: $0.isConnected)
         }
-        switch TrainRoute.plan(stations: stations, from: connection.localParticipantID,
+        switch TrainRoute.plan(stations: stations, from: originParticipantID,
                                to: destinationID) {
         case .success:
             noticeKey = "walk.train.unavailable"

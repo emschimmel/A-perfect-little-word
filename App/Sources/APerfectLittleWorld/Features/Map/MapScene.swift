@@ -114,7 +114,7 @@ struct MapScene: NSViewRepresentable {
     var onWalkResidentTooFar: () -> Void
     var onWalkTelephone: (TelephoneBoothPosition) -> Void
     var onWalkBusStop: (ID, SCNVector3) -> Void = { _, _ in }
-    var onWalkTrainBoard: () -> Void = {}
+    var onWalkTrainBoard: (String?) -> Void = { _ in }
     var onWalkBusStep: () -> Bool = { true }
     var onWalkBusEnd: (VisitorBusAction.Phase) -> Bool = { _ in false }
     var onWalkBusExitFailure: () -> Void = {}
@@ -295,7 +295,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     var onWalkResidentTooFar: (() -> Void)?
     var onWalkTelephone: ((TelephoneBoothPosition) -> Void)?
     var onWalkBusStop: ((ID, SCNVector3) -> Void)?
-    var onWalkTrainBoard: (() -> Void)?
+    var onWalkTrainBoard: ((String?) -> Void)?
     var onWalkBusStep: (() -> Bool)?
     var onWalkBusEnd: ((VisitorBusAction.Phase) -> Bool)?
     var onWalkBusExitFailure: (() -> Void)?
@@ -1463,7 +1463,20 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             }
             let firstHit = hits.first
             applyWalkCamera()
-            guard let hit = firstHit, !LANRemoteVillageDisplay.contains(hit.node) else { return }
+            guard let hit = firstHit else { return }
+            if LANRemoteVillageDisplay.contains(hit.node) {
+                guard let villageID = LANRemoteVillageDisplay.stationBoardVillageID(hit.node),
+                      let root = scene?.rootNode else { return }
+                let point = root.convertPosition(hit.worldCoordinates, from: nil)
+                guard hypot(point.x - walkPosition.x, point.z - walkPosition.z) <= 1.2 else {
+                    onWalkEntranceFailure?()
+                    return
+                }
+                heldKeys.stop()
+                cancelWalkJump()
+                onWalkTrainBoard?(villageID)
+                return
+            }
             if let root = scene?.rootNode {
                 var target: SCNNode? = hit.node
                 while let node = target, node !== root {
@@ -1605,7 +1618,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                     }
                     heldKeys.stop()
                     cancelWalkJump()
-                    onWalkTrainBoard?()
+                    onWalkTrainBoard?(nil)
                     return
                 }
                 if let name = current.name,

@@ -9,7 +9,11 @@ interactions are being implemented. Interactive, migration and multi-Mac
 verification remain open. D-830/D-831 decide the multi-village map order,
 continuous train route and reconnect placement. World authority outside hotel
 actions, shared clock recovery and broader failure recovery remain open.
-The local station has a clickable Walk board showing the session's villages.
+Station boards in the local and rendered connected villages can be opened in
+Walk and show the session's villages. They identify their own station as the
+origin, so the player's home village remains a selectable destination at a
+remote board. Other remote scenery remains non-interactive until visited-village
+actions are connected.
 The route planner validates connected endpoints and computes straight-rail
 travel time using the bus calculation; the journey model also computes
 clock-driven progress and the last reached connected station. A train interior
