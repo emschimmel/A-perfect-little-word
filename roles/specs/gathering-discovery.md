@@ -82,6 +82,12 @@ first, stop and explain it is unavailable. Visitors do not find chests
 (D-538/D-540/D-542). Save/reload preserves the remaining interaction duration;
 Walk mode remains closed after loading and resumes the action when reopened
 (D-574). See `walk-around.md` for movement, clock and conversation rules.
+When gathering in another player's village, the items and associated visitor
+XP go to the visiting player (D-856). Cross-village gathering is implemented
+through the saved remote visitor-delivery flow; interactive LAN validation
+remains open. If two players gather the same object at the same time, the
+player whose completion is processed first by the destination receives its
+yield; the other is informed it is unavailable (D-857).
 
 ## Resource-to-skill mapping (D-71)
 

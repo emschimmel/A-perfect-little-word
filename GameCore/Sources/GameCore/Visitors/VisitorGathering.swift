@@ -23,6 +23,22 @@ extension GameEngine {
         }
         world.visitorAction = .gathering(.init(objectID: objectID, kind: expectedKind,
             remainingMilliseconds: Balance.visitorGatheringDurationMilliseconds))
+        world.remoteVisitorGatheringTarget = nil
+        return .success(())
+    }
+
+    public func beginRemoteVisitorGathering(objectID: ID, expectedKind: GatherableKind,
+                                            destinationID: String)
+        -> Result<Void, VisitorGatheringError> {
+        if let issue = validateActiveGameAndInventory(world) { return .failure(issue.gatheringError) }
+        guard world.visitorAction == nil else { return .failure(.actionAlreadyActive) }
+        guard expectedKind != .wildAnimal else { return .failure(.unsupportedKind) }
+        guard !destinationID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              objectID > 0 else { return .failure(.invalidObjectState) }
+        world.visitorAction = .gathering(.init(objectID: objectID, kind: expectedKind,
+            remainingMilliseconds: Balance.visitorGatheringDurationMilliseconds))
+        world.remoteVisitorGatheringTarget = .init(destinationID: destinationID, objectID: objectID,
+                                                    kind: expectedKind)
         return .success(())
     }
 
@@ -38,6 +54,7 @@ extension GameEngine {
     public func cancelVisitorGathering() {
         guard case .gathering = world.visitorAction else { return }
         world.visitorAction = nil
+        world.remoteVisitorGatheringTarget = nil
         visitorActionRunning = false
     }
 
@@ -53,7 +70,8 @@ extension GameEngine {
         }
         guard case .gathering(let action) = world.visitorAction,
               action.objectID == objectID, action.kind == expectedKind,
-              action.remainingMilliseconds == 0 else { return .failure(.actionNotReady) }
+              action.remainingMilliseconds == 0,
+              world.remoteVisitorGatheringTarget == nil else { return .failure(.actionNotReady) }
 
         let itemKind: VisitorItemKind
         switch expectedKind {
@@ -149,6 +167,7 @@ extension GameEngine {
         removeGatherable(at: objectIndex)
         if gatheringSkill != nil { world.visitorSkillProgress = progress }
         world.visitorAction = nil
+        world.remoteVisitorGatheringTarget = nil
         visitorActionRunning = false
         return .success(items)
     }

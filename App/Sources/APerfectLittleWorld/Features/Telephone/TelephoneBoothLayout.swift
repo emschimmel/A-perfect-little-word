@@ -4,11 +4,14 @@ import Foundation
 enum TelephoneBoothLayout {
     final class Cache {
         private var generation: Int?
+        private var scope: String?
         private var lastPositions: [TelephoneBoothPosition] = []
 
-        func positions(in snapshot: WorldSnapshot, generation: Int) -> [TelephoneBoothPosition] {
-            if self.generation != generation {
+        func positions(in snapshot: WorldSnapshot, generation: Int,
+                       scope: String? = nil) -> [TelephoneBoothPosition] {
+            if self.generation != generation || self.scope != scope {
                 self.generation = generation
+                self.scope = scope
                 lastPositions = []
             }
             lastPositions = TelephoneBoothLayout.positions(in: snapshot, keeping: lastPositions)
@@ -127,18 +130,20 @@ enum TelephoneBoothLayout {
 struct TelephoneCallContext {
     let booth: TelephoneBoothPosition
     let gameGeneration: Int
+    let participantID: String?
     private let layoutCache: TelephoneBoothLayout.Cache?
 
     init(booth: TelephoneBoothPosition, gameGeneration: Int,
-         layoutCache: TelephoneBoothLayout.Cache? = nil) {
+         layoutCache: TelephoneBoothLayout.Cache? = nil, participantID: String? = nil) {
         self.booth = booth
         self.gameGeneration = gameGeneration
         self.layoutCache = layoutCache
+        self.participantID = participantID
     }
 
     func isAvailable(in snapshot: WorldSnapshot, generation: Int) -> Bool {
         guard gameGeneration == generation, !snapshot.isGameOver else { return false }
-        let positions = layoutCache?.positions(in: snapshot, generation: generation) ??
+        let positions = layoutCache?.positions(in: snapshot, generation: generation, scope: participantID) ??
             TelephoneBoothLayout.positions(in: snapshot)
         return positions.contains(booth)
     }

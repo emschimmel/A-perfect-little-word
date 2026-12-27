@@ -193,10 +193,9 @@ struct WorkplaceInteriorBuilder {
             pasture(root)
         }
         if barn == dark {
-            let builder = SceneBuilder(snapshot: snapshot, style: style)
             for (index, id) in meadow.horseIDs.enumerated() {
                 guard meadow.horseNames.indices.contains(index), !unavailableHorseIDs.contains(id) else { continue }
-                let horse = builder.meadowHorse(name: meadow.horseNames[index], id: id)
+                let horse = SceneBuilder.meadowHorse(name: meadow.horseNames[index], id: id)
                 horse.scale = SCNVector3(3, 3, 3)
                 horse.position = SCNVector3(Float(index - 1) * 3, 0, barn ? -2.7 : -0.5 + Float(index % 2))
                 root.addChildNode(horse)

@@ -231,6 +231,17 @@ final class WalkModeState: ObservableObject {
         castlePlace = nil
     }
 
+    func clearVillageTransport() {
+        isRidingCarriage = false
+        carriageCourtyardApproach = nil
+        carriageCourtyardReturn = nil
+        carriageExitPosition = nil
+        meadowHorseMenu = nil
+        meadowHorseAction = nil
+        mountedHorse = nil
+        meadowRideFromInterior = false
+    }
+
     func enterMarket(_ id: ID) {
         guard isActive else { return }
         notice = nil

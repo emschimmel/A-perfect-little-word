@@ -461,6 +461,8 @@ public struct World: Codable, Sendable {
     var busService: BusService? = nil
     // D-765–D-770: nil in worlds saved before the hotel was introduced.
     var hotel: VisitorHotelState? = nil
+    var remoteHotelBookingReceipts: [RemoteHotelBookingReceipt]? = nil
+    var visitorRemoteHotelClaim: VisitorRemoteHotelClaim? = nil
     // D-434: every market trades; one MarketDay per market. `marketDay` is the
     // day selected by `activeMarketDay` (default: the first) for single-market logic.
     var marketDays: [MarketDay]? = nil
@@ -472,7 +474,23 @@ public struct World: Codable, Sendable {
     var receivedVisitorDeliveries: [ReceivedVisitorDelivery]? = nil
     var remoteVisitorRejections: [RemoteVisitorRejection]? = nil
     var receivedVisitorRejections: [ReceivedVisitorRejection]? = nil
+    var receivedRemoteVisitorDeposits: [ReceivedRemoteVisitorDeposit]? = nil
+    var completedRemoteVisitorItemTransfers: [UUID]? = nil
+    var pendingRemoteResidentInstructions: [RemoteResidentInstructionRequest]? = nil
+    var completedRemoteResidentInstructions: [RemoteResidentInstructionReply]? = nil
+    var receivedRemoteResidentInstructions: [ReceivedRemoteResidentInstruction]? = nil
+    var receivedDeferredRemoteResidentRewards: [DeferredRemoteResidentReward]? = nil
+    var pendingRemoteVillageActions: [RemoteVillageActionRequest]? = nil
+    var completedRemoteVillageActions: [RemoteVillageActionReply]? = nil
+    var receivedRemoteVillageActions: [ReceivedRemoteVillageAction]? = nil
+    var pendingRemoteScavengerHuntSearches: [RemoteScavengerHuntSearchRequest]? = nil
+    var completedRemoteScavengerHuntSearches: [RemoteScavengerHuntSearchReply]? = nil
+    var receivedRemoteScavengerHuntSearches: [ReceivedRemoteScavengerHuntSearch]? = nil
+    var pendingRemoteScavengerHuntSearchSettlements: [PendingRemoteScavengerHuntSearchSettlement]? = nil
     var visitorAction: VisitorAction? = nil
+    var remoteVisitorBusActions: [RemoteVisitorBusAction]? = nil
+    var remoteVisitorGatheringTarget: RemoteVisitorGatheringTarget? = nil
+    var remoteVisitorCraftingTarget: RemoteVisitorCraftingTarget? = nil
     // D-629: per-save toggle; absent in legacy worlds means disabled.
     var scavengerHuntEnabled: Bool? = nil
     // D-627: exact-save daily hunt, including generated definitions,
@@ -575,7 +593,8 @@ public struct World: Codable, Sendable {
     /// Language chosen when the world was created (D-426); nil in old saves means English.
     var language: NameLanguage? = nil
 
-    public init(seed: UInt64, language: NameLanguage = .english) {
+    public init(seed: UInt64, language: NameLanguage = .english, start: GameStartConfiguration = .standard) {
+        Balance.debugCollapseAfterDays = start.startCollapseAfterDays
         var random = SplitMix64(seed: seed)
         // All initial names are drawn without replacement across entity types (D-58/D-219).
         var names = ["Ada", "Bram", "Cora", "Daan", "Eira", "Freya", "Gijs", "Hugo",
@@ -606,22 +625,34 @@ public struct World: Codable, Sendable {
         usedBuildingNames.insert(villageName.lowercased())
         let queenName = name(sex: .female)
         let main = Building(id: allocateID(), name: buildingName(.main), type: .main, position: StarterLayout.main)
-        var houses = (1...2).map { index in
-            House(id: allocateID(), name: buildingName(.house), position: StarterLayout.houses[index - 1],
+        let houseCount = min(max(2, start.startHouses), StarterLayout.houses.count)
+        var houses: [House] = []
+        for index in 1...houseCount {
+            let position = StarterLayout.houses[index - 1]
+            var house = House(id: allocateID(), name: buildingName(.house), position: position,
                   food: 0,
-                  budget: Balance.starterCoinsPerAdult * Balance.starterHouseCapacity,
+                  budget: start.startHouseBudget ?? (Balance.starterCoinsPerAdult * Balance.starterHouseCapacity),
                   occupiedSince: 0)
-        }
-        for index in houses.indices {
-            houses[index].foodProductionToday = 0
-            houses[index].foodProductionTrackingDay = 1
+            house.level = start.startHouseLevel
+            house.wood = start.startWoodPerHouse
+            house.stone = start.startStonePerHouse
+            house.iron = start.startIronPerHouse
+            house.goods = start.startGoodsPerHouse
+            house.nails = start.startNailsPerHouse
+            house.bricks = start.startBricksPerHouse
+            house.wool = start.startWoolPerHouse > 0 ? start.startWoolPerHouse : nil
+            house.foodProductionToday = 0
+            house.foodProductionTrackingDay = 1
+            houses.append(house)
         }
         let types: [BuildingType] = [.school, .woodGathererOffice, .ironGathererOffice,
                                      .stoneGathererOffice, .huntingOffice]
         let positions = [StarterLayout.school, StarterLayout.woodOffice, StarterLayout.ironOffice,
                          StarterLayout.stoneOffice, StarterLayout.huntingOffice]
         let buildings = types.enumerated().map { index, type in
-            Building(id: allocateID(), name: buildingName(type), type: type, position: positions[index])
+            var building = Building(id: allocateID(), name: buildingName(type), type: type, position: positions[index])
+            building.level = start.startBuildingLevel
+            return building
         }
         var trades: [Skill] = [.woodGathering, .ironGathering, .stoneGathering, .hunting]
         trades.shuffle(using: &random) // D-145
@@ -629,15 +660,16 @@ public struct World: Codable, Sendable {
         for house in houses {
             for sex in [Sex.male, .female] {
                 let skill = trades.removeLast()
-                let skills = [SkillLevel(skill: .buildingEfficiency, level: Balance.starterBuildingSkill),
-                              SkillLevel(skill: skill, level: Balance.starterTradeSkill)]
+                let skills = [SkillLevel(skill: .buildingEfficiency, level: start.startBuildingSkill),
+                              SkillLevel(skill: skill, level: start.startTradeSkill)]
                 people.append(Person(id: allocateID(), name: name(sex: sex), sex: sex, kind: .adult,
                                      homeID: house.id, skills: skills))
             }
         }
         for index in houses.indices { // D-429: resident count x daily need x days
-            houses[index].food = people.filter { $0.homeID == houses[index].id }
-                .reduce(0) { $0 + ($1.kind == .adult ? Balance.adultFoodPerDay : Balance.childFoodPerDay) } * Balance.startFoodDaysPerHouse
+            let residents = people.filter { $0.homeID == houses[index].id }
+            let defaultFood = residents.reduce(0) { $0 + ($1.kind == .adult ? Balance.adultFoodPerDay : Balance.childFoodPerDay) } * Balance.startFoodDaysPerHouse
+            houses[index].food = start.startFoodPerHouse ?? defaultFood
         }
         var ordinal = 0
         var gatherables: [Gatherable] = []
@@ -656,7 +688,7 @@ public struct World: Codable, Sendable {
         objectOccupied.formUnion(stationSite.roadExtension)
         objectOccupied.insert(stationSite.position)
         for kind in [WorkRules.ObjectKind.tree, .wildAnimal, .stone, .iron, .plant] {
-            for _ in 0..<Balance.initialObjectsPerKind {
+            for _ in 0..<max(0, start.startObjectsPerKind) {
                 var position: GridPoint
                 repeat {
                     position = StarterLayout.resourcePosition(ordinal: ordinal, rng: &random)
@@ -696,17 +728,39 @@ public struct World: Codable, Sendable {
         let marketPositions = StarterLayout.buildingPositions(roads: Set(self.roads), occupied: occupied)
             .filter { max(abs(Double($0.x) - Double(main.position.x)),
                           abs(Double($0.y) - Double(main.position.y))) >= 6 }
-        guard !marketPositions.isEmpty else {
-            preconditionFailure("Starter village has no available market position")
+        let marketCount = max(0, start.startMarkets)
+        if marketCount > 0 {
+            guard !marketPositions.isEmpty else {
+                preconditionFailure("Starter village has no available market position")
+            }
+            for i in 0..<min(marketCount, marketPositions.count) {
+                let marketPosition = marketPositions[(Int(seed % UInt64(marketPositions.count)) + i) % marketPositions.count]
+                var market = Building(id: allocateID(), name: buildingName(.market),
+                                       type: .market, position: marketPosition)
+                market.level = start.startBuildingLevel
+                self.buildings.append(market)
+            }
         }
-        let marketPosition = marketPositions[Int(seed % UInt64(marketPositions.count))]
-        self.buildings.append(Building(id: allocateID(), name: buildingName(.market),
-                                       type: .market, position: marketPosition))
-        self.firstMarketBuilt = true
+        self.firstMarketBuilt = marketCount > 0
+        let farmCount = max(0, start.startFarms)
+        if farmCount > 0 {
+            let farmOccupied = Set(self.roads).union(self.squareCells).union(self.squareFootpaths ?? []).union(StarterLayout.waterCells).union([main.position]).union(self.houses.map(\.position)).union(self.buildings.map(\.position)).union(self.gatherables.map(\.position))
+            let farmPositions = StarterLayout.buildingPositions(roads: Set(self.roads), occupied: farmOccupied)
+                .filter { max(abs(Double($0.x) - Double(main.position.x)), abs(Double($0.y) - Double(main.position.y))) >= 6 }
+            for i in 0..<min(farmCount, farmPositions.count) {
+                let isAnimal: Bool = [.cows, .chickens, .pigs, .goats, .sheep].contains(start.startFarmType)
+                var farm = Building(id: allocateID(), name: buildingName(isAnimal ? .farmAnimals : .farmPlants), type: isAnimal ? .farmAnimals : .farmPlants, position: farmPositions[i])
+                farm.level = start.startBuildingLevel
+                farm.farmType = start.startFarmType
+                self.buildings.append(farm)
+            }
+        }
         var birds: [Chicken] = []
-        for index in 0...Balance.coopStarterHens {
-            birds.append(Chicken(id: allocateID(), name: name(sex: index == 0 ? .male : .female),
-                                 kind: index == 0 ? .rooster : .hen, birthDay: day, birthMinute: minute))
+        birds.append(Chicken(id: allocateID(), name: name(sex: .male),
+                             kind: .rooster, birthDay: day, birthMinute: minute))
+        for _ in 0..<max(0, start.startCoopHens) {
+            birds.append(Chicken(id: allocateID(), name: name(sex: .female),
+                                 kind: .hen, birthDay: day, birthMinute: minute))
         }
         self.coops = [Coop(buildingID: coop.id, animals: birds)]
         self.cats = houses.map { house in

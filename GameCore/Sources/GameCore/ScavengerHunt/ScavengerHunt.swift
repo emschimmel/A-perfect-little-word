@@ -150,10 +150,11 @@ private func scavengerDailyCandidates(from shuffled: [ScavengerLocation], limit:
 
 extension GameEngine {
     /// The allocator must be ahead of every live ID involved in these actions.
-    private func scavengerAllocatorIsValid() -> Bool {
+    func scavengerAllocatorIsValid() -> Bool {
         var ids = sharedVisitorWorldIDs(world)
         ids += (world.visitorInventory ?? []).map(\.id)
         ids += (world.scavengerHuntPendingRewards ?? []).flatMap { $0.items.map(\.id) }
+        ids += (world.pendingRemoteScavengerHuntSearchSettlements ?? []).map(\.localRewardQuestID)
         if case .crafting(let action) = world.visitorAction {
             ids += action.reservedInputs.map(\.id)
         }
@@ -713,6 +714,9 @@ extension GameEngine {
     public func settleScavengerHuntReward(questID: ID) -> Bool {
         guard var pending = world.scavengerHuntPendingRewards,
               let reward = pending.first, reward.questID == questID,
+              (world.pendingRemoteScavengerHuntSearchSettlements ?? []).filter({
+                  $0.localRewardQuestID == questID
+              }).count <= 1,
               let inventory = world.visitorInventory,
               reward.quantity > 0, reward.items.count == reward.quantity,
               reward.items.allSatisfy({ $0.kind == reward.kind }),
@@ -727,6 +731,11 @@ extension GameEngine {
         }
         world.visitorInventory!.append(contentsOf: reward.items)
         world.scavengerHuntPendingRewards = pending
+        if let index = world.pendingRemoteScavengerHuntSearchSettlements?.firstIndex(where: {
+            $0.localRewardQuestID == questID
+        }) {
+            world.pendingRemoteScavengerHuntSearchSettlements?[index].isReadyForDelivery = true
+        }
         return true
     }
 

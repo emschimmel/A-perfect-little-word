@@ -2,6 +2,10 @@ import Foundation
 import GameCore
 
 struct WalkTrainTravel {
+    static func laneOffset(from origin: TrainRouteStation, to destination: TrainRouteStation) -> Double {
+        destination.position.x > origin.position.x ? -0.38 : 0.38
+    }
+
     struct Recovery {
         let fromX: Double
         let station: TrainRouteStation

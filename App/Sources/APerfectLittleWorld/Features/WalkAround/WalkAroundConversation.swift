@@ -44,6 +44,7 @@ struct WalkAroundConversationBackend {
     enum OrderResult {
         case notRequested
         case applied
+        case awaitingRemoteResult
         case workOrdered
         case queuedUntilBusStop
         case residentDied
@@ -66,6 +67,7 @@ struct WalkAroundConversationBackend {
             switch order {
             case .notRequested: return nil
             case .applied: return AppLocalization.string("walk.order.applied", language: language)
+            case .awaitingRemoteResult: return AppLocalization.string("walk.stock.pending", language: language)
             case .workOrdered: return AppLocalization.string("walk.work.issued", language: language)
             case .queuedUntilBusStop: return AppLocalization.string("walk.order.busQueued", language: language)
             case .residentDied: return AppLocalization.string("walk.work.residentDied", language: language)
@@ -94,7 +96,7 @@ struct WalkAroundConversationBackend {
     var capabilities = Capabilities()
     /// Real, currently selectable items. Reading inventory does not transfer it.
     var giftItems: @MainActor () -> [VisitorItem] = { [] }
-    var giftRequests: @MainActor (ID) -> Result<[VisitorGiftRequest], WalkCommerceFailure> = {
+    var giftRequests: @MainActor (ID) async -> Result<[VisitorGiftRequest], WalkCommerceFailure> = {
         _ in .failure(.unavailable)
     }
     var give: @MainActor (ID, [ID]) -> Result<Void, WalkCommerceFailure> = {
@@ -263,7 +265,9 @@ final class WalkAroundConversationSession: ObservableObject {
             exchanges.append(exchange)
             transcript.append(.exchange(exchange))
             if exchanges.count == 1 {
-                switch backend.giftRequests(resident.id) {
+                let giftRequests = await backend.giftRequests(resident.id)
+                guard phase == .active, !Task.isCancelled else { return }
+                switch giftRequests {
                 case .success(let candidates):
                     if let request = candidates.randomElement() {
                         let name: String
@@ -751,6 +755,8 @@ struct WalkAroundConversationView: View {
                     EmptyView()
                 case .applied:
                     Text(text("Instructie uitgevoerd."))
+                case .awaitingRemoteResult:
+                    Text(text("walk.stock.pending"))
                 case .workOrdered:
                     Text(text("walk.work.issued"))
                 case .queuedUntilBusStop:

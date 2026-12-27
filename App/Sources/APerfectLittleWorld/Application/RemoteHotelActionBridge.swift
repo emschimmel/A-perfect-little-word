@@ -30,7 +30,7 @@ final class RemoteHotelActionBridge: ObservableObject {
         switch response.action {
         case .book:
             booking = response.booking
-        case .move, .sleep:
+        case .move, .sleep, .bookingStatus:
             break
         }
     }

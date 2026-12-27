@@ -141,8 +141,8 @@ public final class GameEngine {
     var departureMinute: Int {
         Balance.departureMinute - (WorldCalendar.season(day: world.day) == .winter ? Balance.winterDepartureMarginMinutes : 0)
     }
-    public convenience init(seed: UInt64, language: NameLanguage = .english) {
-        self.init(world: World(seed: seed, language: language))
+    public convenience init(seed: UInt64, language: NameLanguage = .english, start: GameStartConfiguration = .standard) {
+        self.init(world: World(seed: seed, language: language, start: start))
     }
 
     /// D-595: a saved journey pace is either absent (pre-D-595, D-392 pace) or

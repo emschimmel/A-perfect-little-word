@@ -54,6 +54,7 @@ struct WalkCarriageRideScene: NSViewRepresentable {
     let language: Preferences.Language
     let visitorAppearance: WalkInteractionAppearance
     let visitorLook: WalkAvatar.Look
+    @Environment(\.lanInterior) private var lanInterior
 
     func makeNSView(context: Context) -> WalkCarriageRideSceneView {
         let view = WalkCarriageRideSceneView()
@@ -61,22 +62,31 @@ struct WalkCarriageRideScene: NSViewRepresentable {
         view.antialiasingMode = .multisampling4X
         view.isPlaying = true
         view.apply(snapshot: snapshot, style: style, language: language,
-                   visitorAppearance: visitorAppearance, visitorLook: visitorLook)
+                   visitorAppearance: visitorAppearance, visitorLook: visitorLook,
+                   lanInterior: lanInterior)
         return view
     }
 
     func updateNSView(_ view: WalkCarriageRideSceneView, context: Context) {
         view.apply(snapshot: snapshot, style: style, language: language,
-                   visitorAppearance: visitorAppearance, visitorLook: visitorLook)
+                   visitorAppearance: visitorAppearance, visitorLook: visitorLook,
+                   lanInterior: lanInterior)
+    }
+
+    static func dismantleNSView(_ view: WalkCarriageRideSceneView, coordinator: ()) {
+        view.stop()
     }
 }
 
+@MainActor
 final class WalkCarriageRideSceneView: SCNView {
     private weak var environment: SCNNode?
     private var sceneState: WalkCarriageSceneState?
+    private let interiorPresence = LANInteriorPresence()
 
     func apply(snapshot: WorldSnapshot, style: VisualStyle, language: Preferences.Language,
-               visitorAppearance: WalkInteractionAppearance, visitorLook: WalkAvatar.Look) {
+               visitorAppearance: WalkInteractionAppearance, visitorLook: WalkAvatar.Look,
+               lanInterior: LANInteriorEnvironment?) {
         let next = WalkCarriageSceneState(
             map: Self.mapFingerprint(snapshot, style: style, language: language),
             rider: Self.riderFingerprint(snapshot), hasScene: scene != nil)
@@ -88,6 +98,18 @@ final class WalkCarriageRideSceneView: SCNView {
         guard let environment else { return }
         positionEnvironment(environment, for: snapshot.castle)
         SceneKitPresentationSupport.setPaused(snapshot.isPaused || snapshot.isGameOver, on: scene)
+        if lanInterior == nil {
+            interiorPresence.stop()
+        } else {
+            interiorPresence.update(
+                root: scene?.rootNode, environment: lanInterior,
+                place: .castle(place: "carriage"),
+                pose: { (SCNVector3(-0.23, 2.49, -0.45), 0, .seated) })
+        }
+    }
+
+    func stop() {
+        interiorPresence.stop()
     }
 
     private func rebuild(snapshot: WorldSnapshot, style: VisualStyle, language: Preferences.Language,

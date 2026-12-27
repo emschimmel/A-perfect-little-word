@@ -302,6 +302,7 @@
 "walk.transfer.saveError" = "Die Übertragung konnte nicht gespeichert werden. Das Ergebnis ist ungewiss; wiederhole die Aktion nicht.";
 "walk.transfer.unknown" = "Die Übertragung konnte nicht abgeschlossen werden. Das Ergebnis ist ungewiss; wiederhole die Aktion nicht.";
 "walk.stock.pending" = "Die Übertragung wird bearbeitet. Warte auf die Bestätigung.";
+"walk.market.pending" = "Der Kauf wird bearbeitet. Warte auf die Bestätigung.";
 "walk.stock.depositSoon" = "Das Einlagern von Vorräten ist in einem besuchten Dorf noch nicht verfügbar.";
 "walk.remote.unavailable" = "Diese Aktion ist in einem besuchten Dorf noch nicht verfügbar.";
 "multi.join.notice" = "%@ ist dem lokalen Spiel beigetreten.";
@@ -910,6 +911,8 @@
 "hunt.daylightOnly" = "Suchen ist nur tagsüber möglich.";
 "hunt.nextSunrise" = "Die Aufgaben erscheinen beim nächsten Sonnenaufgang.";
 "hunt.generation.error" = "Die heutigen Aufgaben konnten nicht sicher erstellt werden.";
+"hunt.remotePending" = "Die Suche wird verarbeitet. Warte auf die Bestätigung.";
+"hunt.itemUnavailable" = "Dieses Suchobjekt ist nicht mehr verfügbar.";
 "hunt.quest.collect" = "Sammle: %@";
 "hunt.quest.find" = "Finde: %@";
 "hunt.find.redCone" = "Finde den Pilz";

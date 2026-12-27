@@ -141,6 +141,10 @@ struct WalkMarketView: View {
     let expectedGeneration: Int
     let currentMarketID: () -> ID?
     let dismiss: () -> Void
+    var remoteSnapshot: WorldSnapshot? = nil
+    var remotePreview: LANMarketPreview? = nil
+    var remotePending = false
+    var remoteBuy: ((VisitorMarketOffer, Int, Int, @escaping () -> Bool) -> Result<Void, WalkCommerceFailure>)? = nil
 
     @EnvironmentObject private var preferences: Preferences
     @State private var feedback: String?
@@ -160,6 +164,7 @@ struct WalkMarketView: View {
     }
 
     private func text(_ key: String) -> String { preferences.text(key) }
+    private var displayedSnapshot: WorldSnapshot { remoteSnapshot ?? controller.snapshot }
 
     private func displayedState(
         _ offers: Result<[VisitorMarketOffer], WalkCommerceFailure>
@@ -174,18 +179,25 @@ struct WalkMarketView: View {
             offer = nil
             failure = WalkCommerceText.message(error, language: preferences.language)
         }
-        return DisplayedState(day: controller.snapshot.day, offer: offer,
-                              marketOpen: controller.snapshot.markets.first { $0.buildingID == marketID }?.isOpen,
+        return DisplayedState(day: remotePreview?.day ?? displayedSnapshot.day, offer: offer,
+                              marketOpen: displayedSnapshot.markets.first { $0.buildingID == marketID }?.isOpen,
                               failure: failure, hasInventory: controller.visitorInventory != nil)
     }
 
     private func currentOffers() -> Result<[VisitorMarketOffer], WalkCommerceFailure> {
-        controller.visitorMarketOffers(marketID: marketID, expectedGeneration: expectedGeneration,
-                                       currentMarketID: currentMarketID)
+        if remoteBuy != nil {
+            guard currentMarketID() == marketID, let preview = remotePreview,
+                  preview.marketID == marketID else { return .failure(.unavailable) }
+            if let offers = preview.offers { return .success(offers) }
+            if case .engine(let error) = preview.failure { return .failure(.engine(error)) }
+            return .failure(.unavailable)
+        }
+        return controller.visitorMarketOffers(marketID: marketID, expectedGeneration: expectedGeneration,
+                                             currentMarketID: currentMarketID)
     }
 
     var body: some View {
-        let displayedDay = controller.snapshot.day
+        let displayedDay = remotePreview?.day ?? displayedSnapshot.day
         let offers = currentOffers()
         let visibleFeedback = feedbackState == displayedState(offers) ? feedback : nil
         VStack(alignment: .leading, spacing: 12) {
@@ -199,7 +211,7 @@ struct WalkMarketView: View {
             case .success(let offers):
                 if let offer = offers.first(where: { $0.stall == stall }) {
                     offerDetails(offer, displayedDay: displayedDay)
-                } else if controller.snapshot.markets.first(where: { $0.buildingID == marketID })?.isOpen == false {
+                } else if displayedSnapshot.markets.first(where: { $0.buildingID == marketID })?.isOpen == false {
                     Text(WalkCommerceText.message(.engine(.marketClosed), language: preferences.language))
                         .foregroundStyle(.secondary)
                 } else {
@@ -216,6 +228,9 @@ struct WalkMarketView: View {
             if controller.visitorInventory == nil {
                 legacyInventoryControls
             }
+            if remotePending {
+                Text(text("walk.market.pending")).foregroundStyle(.secondary)
+            }
             if let feedback = visibleFeedback {
                 Text(feedback)
                     .foregroundStyle(actionFailed ? Color.red : Color.secondary)
@@ -227,7 +242,7 @@ struct WalkMarketView: View {
     }
 
     private func offerDetails(_ offer: VisitorMarketOffer, displayedDay: Int) -> some View {
-        let sellerName = controller.snapshot.workers.first { $0.id == offer.sellerID }?.name ?? "#\(offer.sellerID)"
+        let sellerName = displayedSnapshot.workers.first { $0.id == offer.sellerID }?.name ?? "#\(offer.sellerID)"
         let item: String
         if offer.item == .food, let foodKind = offer.foodKind {
             item = "\(WalkCommerceText.foodIcon(foodKind)) \(WalkCommerceText.food(foodKind, language: preferences.language))"
@@ -291,16 +306,26 @@ struct WalkMarketView: View {
                     .font(.caption).foregroundStyle(.red)
             }
             Button(text("walk.purchase.buy")) {
-                let result = controller.visitorBuy(offer, marketID: marketID, expectedGeneration: expectedGeneration,
+                let result: Result<Void, WalkCommerceFailure>
+                if let remoteBuy {
+                    result = remoteBuy(offer, count ?? 0, displayedDay, { currentMarketID() == marketID })
+                } else {
+                    result = controller.visitorBuy(offer, marketID: marketID, expectedGeneration: expectedGeneration,
                                                    currentMarketID: currentMarketID, expectedDay: displayedDay,
                                                    quantity: count ?? 0)
-                report(result,
-                       success: AppLocalization.format(
+                }
+                if remoteBuy != nil, case .success = result {
+                    feedback = nil
+                    feedbackState = nil
+                } else {
+                    report(result, success: AppLocalization.format(
                         "walk.purchase.quantitySaved", language: preferences.language, count ?? 0, item))
+                }
                 if case .success = result { quantity = "1" }
             }
             .buttonStyle(.borderedProminent)
-            .disabled(controller.visitorInventory == nil || (total == nil && !variableTotal))
+            .disabled(controller.visitorInventory == nil || remotePending ||
+                      (total == nil && !variableTotal))
         }
     }
 

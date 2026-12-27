@@ -1281,6 +1281,8 @@ enum AppLocalization {
         "walk.chat.unavailable", "walk.chat.timeRunning",
         "walk.train.choose", "walk.train.noDest", "walk.train.offline", "walk.train.unavailable",
         "walk.transfer.saveError", "walk.transfer.unknown", "walk.stock.pending", "walk.stock.depositSoon",
+        "walk.market.pending",
+        "hunt.remotePending", "hunt.itemUnavailable",
         "walk.remote.unavailable",
         "hotel.sleep.saveError",
         "multi.join.notice",

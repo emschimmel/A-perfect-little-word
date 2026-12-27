@@ -104,7 +104,7 @@ struct MapScene: NSViewRepresentable {
     var railConnection: LANRailConnection? = nil
     var remoteSnapshots: [String: WorldSnapshot] = [:]
     var remoteTravellers: [String: LANTravellerPresentation] = [:]
-    var onWalkPose: (((position: SCNVector3, yaw: CGFloat)?) -> Void)? = nil
+    var onWalkPose: (((position: SCNVector3, yaw: CGFloat, posture: LANTravellerPresentation.Posture?)?) -> Void)? = nil
     var followWorkerID: ID? = nil
     var followQueen = false
     @ObservedObject var walk: WalkModeState
@@ -282,7 +282,7 @@ struct MapPanCommand {
 final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     private let remoteVillages = LANRemoteVillageDisplay()
     private let remoteTravellers = LANTravellerDisplay()
-    var onWalkPose: (((position: SCNVector3, yaw: CGFloat)?) -> Void)?
+    var onWalkPose: (((position: SCNVector3, yaw: CGFloat, posture: LANTravellerPresentation.Posture?)?) -> Void)?
     private var walkPoseTimer: Timer?
     var onSelect: ((String?) -> Void)?
     var onMeadowHorseAvailability: ((Set<ID>) -> Void)?
@@ -2677,16 +2677,38 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
 
     private func reportWalkPose() {
         guard walking, window != nil, !isHiddenOrHasHiddenAncestor, !walkIndoors,
-              !busCameraActive, parkSeat == nil, walkState?.mountedHorse == nil,
               walkState?.isRidingCarriage != true else {
             onWalkPose?(nil)
+            return
+        }
+        if busCameraActive, case .bus(let action) = interactionSnapshot?.visitorAction,
+           action.phase == .riding, let root = scene?.rootNode {
+            let index = action.busIndex ?? 0
+            let name = index == 1 ? "bus:1" : "bus"
+            guard let bus = root.childNode(withName: name, recursively: false),
+                  let model = bus.childNode(withName: "busModel", recursively: true) else {
+                onWalkPose?(nil)
+                return
+            }
+            let point = model.convertPosition(SCNVector3(-0.28, 0.32, -0.12), to: root)
+            let forward = model.convertVector(SCNVector3(0, 0, -1), to: root)
+            onWalkPose?((point, atan2(-forward.x, -forward.z), .bus(index: index)))
+            return
+        }
+        if let seat = parkSeat, let root = scene?.rootNode,
+           let bench = root.childNode(withName: seat.name, recursively: true) {
+            let surface = bench.childNode(withName: "walkSeatSurface", recursively: false)
+            let top = surface.map { $0.position.y + ($0.geometry?.boundingBox.max.y ?? 0) } ?? 0.15
+            let point = bench.convertPosition(SCNVector3(0, top, 0), to: root)
+            onWalkPose?((SCNVector3(point.x, point.y - 0.14, point.z), walkYaw, .seated))
             return
         }
         let jump = walkBlocksBody ? 0 : walkJumpOffset
         let position = SCNVector3(walkPosition.x,
                                   walkPosition.y - WalkAvatar.eyeHeight + jump + walkGroundLift,
                                   walkPosition.z)
-        onWalkPose?((position, walkYaw))
+        let posture = walkState?.mountedHorse.map { LANTravellerPresentation.Posture.mounted(horseID: $0.horseID) }
+        onWalkPose?((position, walkYaw, posture))
     }
 
     private func startWalkSchoolBell(schoolID: ID, context: WalkSchoolBell.Context, root: SCNNode) {

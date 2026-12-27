@@ -15,6 +15,7 @@ extension World {
         var targetID: ID? = nil
         var pendingInstruction: PendingInstruction? = nil
         var pendingSkipStopID: ID? = nil
+        var pendingRemoteRequestID: UUID? = nil
         var busIndex: Int? = nil
         var boardingDay: Int
         var boardingMinute: Double
@@ -38,7 +39,7 @@ extension World {
 
         private enum CodingKeys: String, CodingKey {
             case originStopID, destinationStopID, destination, phase, purpose, targetID
-            case pendingInstruction, pendingSkipStopID, boardingDay, boardingMinute, busIndex
+            case pendingInstruction, pendingSkipStopID, pendingRemoteRequestID, boardingDay, boardingMinute, busIndex
         }
 
         init(from decoder: Decoder) throws {
@@ -51,6 +52,7 @@ extension World {
             targetID = try values.decodeIfPresent(ID.self, forKey: .targetID)
             pendingInstruction = try values.decodeIfPresent(PendingInstruction.self, forKey: .pendingInstruction)
             pendingSkipStopID = try values.decodeIfPresent(ID.self, forKey: .pendingSkipStopID)
+            pendingRemoteRequestID = try values.decodeIfPresent(UUID.self, forKey: .pendingRemoteRequestID)
             busIndex = try values.decodeIfPresent(Int.self, forKey: .busIndex)
             boardingDay = try values.decode(Int.self, forKey: .boardingDay)
             boardingMinute = try values.decode(Double.self, forKey: .boardingMinute)
@@ -413,6 +415,7 @@ extension GameEngine {
         if let instruction = trip.pendingInstruction, stop.stop.buildingID != trip.pendingSkipStopID {
             let staged = GameEngine(projecting: world)
             staged.world.people[i].residentBusTrip = nil
+            let pendingRewards = staged.world.scavengerHuntPendingRewards
             let applied: Bool
             switch instruction {
             case .work(let option):
@@ -430,6 +433,13 @@ extension GameEngine {
                 }
             }
             if applied && staged.world.failure == nil {
+                if let requestID = trip.pendingRemoteRequestID,
+                   !staged.completeDeferredRemoteResidentInstruction(
+                    requestID: requestID, residentID: world.people[i].id, previousRewards: pendingRewards
+                   ) {
+                    world.simulationError = "Deferred remote resident reward could not be recorded."
+                    return nil
+                }
                 world = staged.world
                 return nil
             }
@@ -440,6 +450,7 @@ extension GameEngine {
             emit(.busInstructionFailed, severity: .normal, person: world.people[i])
             trip.pendingInstruction = nil
             trip.pendingSkipStopID = nil
+            trip.pendingRemoteRequestID = nil
             world.people[i].residentBusTrip = trip
         }
         guard resumeResidentBusJourneyOnFoot(i, destination: trip.destination) else {
@@ -448,6 +459,7 @@ extension GameEngine {
         }
         world.people[i].residentBusTrip?.pendingInstruction = nil
         world.people[i].residentBusTrip?.pendingSkipStopID = nil
+        world.people[i].residentBusTrip?.pendingRemoteRequestID = nil
         return max(0, 1 - stop.start)
     }
 

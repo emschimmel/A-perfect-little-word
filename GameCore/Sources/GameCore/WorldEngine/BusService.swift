@@ -168,6 +168,14 @@ extension GameEngine {
         } else if case .bus(let action) = world.visitorAction, action.phase == .waiting {
             world.visitorAction = nil
         }
+        if var remote = world.remoteVisitorBusActions {
+            for index in remote.indices where remote[index].action.phase == .riding &&
+                (remote[index].action.busIndex ?? 0) == busIndex {
+                remote[index].action.destinationStopID = stop.buildingID
+            }
+            remote.removeAll { $0.action.phase == .waiting }
+            world.remoteVisitorBusActions = remote
+        }
     }
 
     func busOccupiedCells() -> Set<GridPoint> {

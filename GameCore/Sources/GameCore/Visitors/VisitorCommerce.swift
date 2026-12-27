@@ -22,10 +22,37 @@ public struct VisitorItem: Codable, Equatable, Sendable, Identifiable {
     }
 }
 
-public enum VisitorGiftRequest: Hashable, Sendable {
+public enum VisitorGiftRequest: Codable, Hashable, Sendable {
     case item(VisitorItemKind)
     case food(FoodKind)
     case crafted(CraftedProductSubtype)
+
+    public static func carried(in inventory: [VisitorItem]) -> [VisitorGiftRequest] {
+        var result: [VisitorGiftRequest] = []
+        var seen = Set<VisitorGiftRequest>()
+        for item in inventory {
+            var requests: [VisitorGiftRequest] = []
+            if item.kind == .food {
+                requests.append(.food(item.foodKind ?? .bread))
+            } else if !CraftedProductSubtype.allCases.contains(where: { $0.itemKind == item.kind }) {
+                requests.append(.item(item.kind))
+            }
+            if let subtype = item.craftedSubtype { requests.append(.crafted(subtype)) }
+            for request in requests where seen.insert(request).inserted {
+                result.append(request)
+            }
+        }
+        return result
+    }
+
+    public var isValidCarriedKind: Bool {
+        switch self {
+        case .item(let kind):
+            return kind != .food && !CraftedProductSubtype.allCases.contains { $0.itemKind == kind }
+        case .food, .crafted:
+            return true
+        }
+    }
 }
 
 extension World.House {
@@ -57,7 +84,7 @@ extension World.House {
     }
 }
 
-public struct VisitorMarketOffer: Equatable, Sendable {
+public struct VisitorMarketOffer: Codable, Equatable, Sendable {
     public let marketID: ID
     public let stall: Int
     public let sellerID: ID
@@ -85,6 +112,16 @@ extension GameEngine {
         guard !world.gameOver else { return .failure(.gameOver) }
         guard world.failure == nil else { return .failure(.simulationFailed) }
         guard let inventory = world.visitorInventory else { return .failure(.inventoryUnavailable) }
+        return visitorGiftRequests(residentID: residentID, carrying: VisitorGiftRequest.carried(in: inventory))
+    }
+
+    public func visitorGiftRequests(residentID: ID, carrying: [VisitorGiftRequest])
+        -> Result<[VisitorGiftRequest], VisitorCommerceError> {
+        guard !world.gameOver else { return .failure(.gameOver) }
+        guard world.failure == nil else { return .failure(.simulationFailed) }
+        guard Set(carrying).count == carrying.count, carrying.allSatisfy(\.isValidCarriedKind) else {
+            return .failure(.invalidOffer)
+        }
         guard let resident = world.people.first(where: { $0.id == residentID }) else {
             return .failure(.residentNotFound)
         }
@@ -93,7 +130,10 @@ extension GameEngine {
             return .failure(.householdNotFound)
         }
         guard let food = houseFoodInventory(at: h) else { return .failure(.invalidOffer) }
-        let carried = Set(inventory.map(\.kind))
+        let carried = Set(carrying.compactMap { request -> VisitorItemKind? in
+            if case .item(let kind) = request { return kind }
+            return nil
+        })
         let house = world.houses[h]
         let craftedKinds = Set(CraftedProductSubtype.allCases.map(\.itemKind))
         var requests = house.missingVisitorItemKinds
@@ -101,13 +141,19 @@ extension GameEngine {
             .map { VisitorGiftRequest.item($0) }
         guard let stock = house.visitorStock else { return .failure(.invalidOffer) }
         if stock.unidentifiedGoods == 0 {
-            let carriedSubtypes = Set(inventory.compactMap(\.craftedSubtype))
+            let carriedSubtypes = Set(carrying.compactMap { request -> CraftedProductSubtype? in
+                if case .crafted(let subtype) = request { return subtype }
+                return nil
+            })
             let ownedSubtypes = Set((stock.craftedAmounts ?? []).filter { $0.quantity > 0 }.map(\.subtype))
             requests.append(contentsOf: CraftedProductSubtype.allCases.filter {
                 carriedSubtypes.contains($0) && !ownedSubtypes.contains($0)
             }.map { .crafted($0) })
         }
-        let carriedFood = Set(inventory.filter { $0.kind == .food }.map { $0.foodKind ?? .bread })
+        let carriedFood = Set(carrying.compactMap { request -> FoodKind? in
+            if case .food(let food) = request { return food }
+            return nil
+        })
         requests.append(contentsOf: FoodKind.allCases.filter {
             carriedFood.contains($0) && food.quantity(of: $0) == 0
         }.map { .food($0) })

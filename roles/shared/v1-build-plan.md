@@ -4,18 +4,10 @@
 
 | Onderdeel | Status | Tijd | Nog te doen / afhankelijkheid | Blokkade door onduidelijke regels? |
 |---|---|---:|---|---|
-| 🟡 Dorpsvolgorde en rails | Deels | 0–1 uur | Dorpsvolgorde, gereserveerde plekken en doorlopende rails zijn gebouwd; ontbrekende of ongeldige dorpsindelingen geven een foutmelding, herstel ontbreekt nog. | Nee |
-| 🟡 Dorpsgegevens doorgeven | Deels | 2–5 uur | Dorpsindeling, sessievolgorde en snapshots worden via de host doorgegeven; bezoekersinformatie en hotelacties tussen alle spelers ontbreken nog. | Nee |
-| 🟡 Stationsbord | Deels | Nog te bepalen | Dorpskeuze start de trein, ook vanaf een bezocht dorp; interactieve controle op bereik en bestemmingen staat open (D-836). | Nee |
-| 🟡 Treinreis | Deels | Nog te bepalen | Vertrek, klokgestuurde rit met interieur, aankomst en uitstapblokkering zijn aangesloten. SwiftPM-build en geïsoleerde modelcontrole geslaagd; visuele controle en controle met meerdere Macs staan open. Treinen zijn nog niet zichtbaar voor andere spelers. | Nee |
-| 🟡 Bezoek aan ander dorp | Deels | 8–16 uur | Aankomst toont de live kaart van het bezochte dorp; overige Walk-acties en interactieve controle staan open. Menu’s buiten de kaart blijven op het eigen dorp (D-837). | Deels: overig eigenaarschap en opslag van acties en voorwerpen |
-| 🟡 Spelers zichtbaar voor elkaar | Deels | 2–5 uur | Treinen en bezoekers tijdelijk zichtbaar maken voor de ontvangende speler. | Nee |
-| 🟡 Terugreis en verbindingsverlies | Deels | Nog te bepalen | Terugreis en herstel bij verbindingsverlies zijn aangesloten; controleer onderweg en na aankomst met meerdere Macs, inclusief alleen overblijvende host en ontbrekende snapshots. | Nee |
-| 🟡 Hotel op afstand | Deels | 4–10 uur | Bestaande hotelacties koppelen aan het bezochte dorp, inclusief kamer, verdieping en bed. | Nee |
-| 🟡 Hotelboekingen en opslagfouten | Deels | 3–6 uur | Eén actieve boeking per speler afdwingen en fouten correct afhandelen zonder saves te overschrijven. | Nee |
-| 🟡 Gezamenlijk slapen | Deels | 3–7 uur | Gereedheid, wegvallende spelers, alleen overblijvende host en gezamenlijk stoppen bij opslagfouten afronden. | Nee |
-| ✅ Sessiestatus | Gereed | 0 uur | Walk en 1× bij verbinding, behoud van de kaart bij tabwissels en herstel van normale lokale klokinstellingen zijn gebouwd; aanmeldmeldingen en afhandeling van tijdelijke interactiepauzes ontbreken nog. | Nee |
-| 🟡 Walk-acties tussen dorpen | Deels | 5–13 uur | Werk veilige overdracht en opslag van bezoekersvoorwerpen, transacties en opdrachten uit; gekochte of uit kisten gepakte spullen blijven van de bezoeker (D-837/D-838). | Deels: overige eigenaarschap- en opslagvragen |
+| 🟡 Bezoek aan ander dorp | Deels | 4–10 uur | Aankomst toont de live kaart van het bezochte dorp; overige Walk-acties en interactieve controle staan open. Menu’s buiten de kaart blijven op het eigen dorp (D-837). | Nee |
+| 🟡 Hotelboekingen en opslagfouten | Deels | 2–5 uur | Eén actieve boeking per speler afdwingen en fouten correct afhandelen zonder saves te overschrijven. | Nee |
+| 🟡 Gezamenlijk slapen | Deels | 1–3 uur | Lokale boeking bij het wachten en starten opnieuw gecontroleerd; bouwcontrole geblokkeerd door fouten in `GameStartConfiguration.swift`. Autoritatieve hercontrole van boekingen in het bezochte dorp, race- en opslagherstel blijven open. | Nee |
+| 🟡 Walk-acties tussen dorpen | Deels | 2–5 uur | Werk veilige overdracht en opslag van bezoekersvoorwerpen, transacties en opdrachten uit; gekochte of uit kisten gepakte spullen blijven van de bezoeker (D-837/D-838). | Nee |
 
 🟡 De bestaande `MapSceneTests`-suite heeft één falende controle:
 `realEngineClockAdvances` verwacht schema 78 terwijl de snapshot schema 79 heeft.
@@ -31,9 +23,7 @@ De afzonderlijke plaatsingscontrole slaagt; herstel van deze bestaande test staa
 | 🟡 Balans: voedselplanning en sterfte | Deels | 6–12 uur | Los de gekoppelde rooster-, verzamel- en marktfouten op die voedseltekort en sterfte veroorzaken. | Nog niet vastgesteld |
 | ⬜ Balans: restaurantreserveringen en maaltijden | Open | 6–12 uur | Los de keten van aanbod, personeelsindeling, vertrek en gezamenlijke aankomst van restaurantgasten op. | Nog niet vastgesteld |
 | ⬜ Balans: ontbrekend hout voor huisupgrade | Open | 2–6 uur | Onderzoek waarom een huishouden met geld het ontbrekende hout voor een huisupgrade niet verkrijgt. | Nog niet vastgesteld |
-
 | 🟡 Vaardigheden, projecten en boerderijvoedsel | Deels | Nog te bepalen | Rond wijzigingen in vaardigheidscurve, werkervaring, boerderijvoedsel en gelijktijdige projecten af. | Nog niet vastgesteld |
-
 | 🟡 Zwangerschapskans | Deels | Nog te bepalen | Werk de resterende balanskalibratie van zwangerschap uit. | Nog niet vastgesteld |
 | 🟡 Boerderijproductie | Deels | Nog te bepalen | Werk de resterende balanskalibratie van boerderijproductie uit. | Nog niet vastgesteld |
 | ⬜ Balans en reistijd: immigranten | Open | 2–6 uur | Onderzoek de werk- en schoolkeuze van immigranten in Knetterveen. | Nog niet vastgesteld |
@@ -63,7 +53,6 @@ De afzonderlijke plaatsingscontrole slaagt; herstel van deze bestaande test staa
 | 🟡 Walk: binnennavigatie | Deels | 4–8 uur | Maak deuren, trappen, botsingen en flikkering betrouwbaar. | Nee |
 | 🟡 Walk: haperende beweging en prestaties | Deels | 2–6 uur | De gebruiker meldt schokkerige beweging en slechte prestaties; volledige opbouw van de buitenscène blijft een mogelijke oorzaak. | Nee |
 | 🟡 Koets: dubbel parkeren | Deels | 1–3 uur | Voorkom dat de koets tijdens het eerste uitgaande traject tegelijkertijd op de kaart en in de binnenplaatspopup verschijnt. | Nee |
-| ⬜ Crash bij bezoekersknutselen steenwerkplaats | Open | 2–6 uur | Oorzaak en verantwoordelijke component zijn onbekend; onderzoek en herstel staan open. Het beschikbare crashrapport bevat geen stackframes. | Nog niet vastgesteld |
 | ⏸️ Ophaalbrug: handmatig sluiten | Geblokkeerd | Nog te bepalen | Los eerst brugbezetting en onbekende toestand op, ook voor oudere saves; daarna kan handmatig sluiten worden geïmplementeerd. | Nee |
 | 🟡 Balkon: trap en uitzicht | Deels | 2–4 uur | De trap beneden moet naast het balkon; het dorpsuitzicht oogt verschoven in plaats van één geheel met het balkon. | Nee |
 | 🟡 Balkon: bewegende dorpsbewoners | Deels | 2–4 uur | Voeg bewegende dorpsbewoners aan het vereenvoudigde snapshot-uitzicht toe; dit is geen live kaart. | Nee |

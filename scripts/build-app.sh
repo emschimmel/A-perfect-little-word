@@ -20,7 +20,9 @@ else
 fi
 BIN="$BIN_DIR/$EXE"
 RESOURCES="$BIN_DIR/App_APerfectLittleWorld.bundle"
+SHARED_RESOURCES="$BIN_DIR/Shared_Shared.bundle"
 [ -d "$RESOURCES" ] || { echo "Missing SwiftPM resource bundle: $RESOURCES" >&2; exit 1; }
+[ -d "$SHARED_RESOURCES" ] || { echo "Missing SwiftPM resource bundle: $SHARED_RESOURCES" >&2; exit 1; }
 
 APP_PARENT="$(dirname "$APP")"
 mkdir -p "$APP_PARENT"
@@ -42,6 +44,7 @@ trap cleanup EXIT
 mkdir -p "$STAGED_APP/Contents/MacOS" "$STAGED_APP/Contents/Resources"
 cp "$BIN" "$STAGED_APP/Contents/MacOS/$EXE"
 cp -R "$RESOURCES" "$STAGED_APP/Contents/Resources/App_APerfectLittleWorld.bundle"
+cp -R "$SHARED_RESOURCES" "$STAGED_APP/Contents/Resources/Shared_Shared.bundle"
 swift scripts/draw-app-icon.swift "$STAGING/AppIcon.iconset"
 iconutil -c icns "$STAGING/AppIcon.iconset" -o "$STAGED_APP/Contents/Resources/AppIcon.icns"
 cat > "$STAGED_APP/Contents/Info.plist" <<PL

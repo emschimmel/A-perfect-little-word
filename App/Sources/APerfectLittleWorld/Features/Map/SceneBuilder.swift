@@ -851,14 +851,14 @@ struct SceneBuilder {
             guard meadow.horseNames.indices.contains(index) else { break }
             let id = meadow.horseIDs.indices.contains(index) ? meadow.horseIDs[index] : Int64(index)
             guard !unavailableHorseIDs.contains(id) else { continue }
-            let horse = meadowHorse(name: meadow.horseNames[index], id: id)
+            let horse = Self.meadowHorse(name: meadow.horseNames[index], id: id)
             horse.position = SCNVector3(pos.0, 0.18, pos.1)
             group.addChildNode(horse)
         }
         return group
     }
 
-    func meadowHorse(name: String, id: Int64) -> SCNNode {
+    static func meadowHorse(name: String, id: Int64) -> SCNNode {
         let horse = SCNNode()
         horse.name = "walkMeadowHorse:\(id)"
         let colorIndex = Int((id % 3 + 3) % 3)

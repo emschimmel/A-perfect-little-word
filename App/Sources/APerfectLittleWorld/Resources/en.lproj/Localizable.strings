@@ -307,6 +307,7 @@
 "walk.transfer.saveError" = "Saving the transfer failed. The outcome is unknown; do not repeat the action.";
 "walk.transfer.unknown" = "The transfer could not be completed. The outcome is unknown; do not repeat the action.";
 "walk.stock.pending" = "The transfer is being processed. Wait for confirmation.";
+"walk.market.pending" = "The purchase is being processed. Wait for confirmation.";
 "walk.stock.depositSoon" = "Depositing stock in a visited village is not yet available.";
 "walk.remote.unavailable" = "This action is not yet available in a visited village.";
 "multi.join.notice" = "%@ joined the local game.";
@@ -910,6 +911,8 @@
 "hunt.daylightOnly" = "Searching is only possible during the day.";
 "hunt.nextSunrise" = "Quests appear at the next sunrise.";
 "hunt.generation.error" = "Today's quests could not be created safely.";
+"hunt.remotePending" = "The search is being processed. Wait for confirmation.";
+"hunt.itemUnavailable" = "This scavenger-hunt item is no longer available.";
 "hunt.quest.collect" = "Collect: %@";
 "hunt.quest.find" = "Find: %@";
 "hunt.find.redCone" = "Find the mushroom";

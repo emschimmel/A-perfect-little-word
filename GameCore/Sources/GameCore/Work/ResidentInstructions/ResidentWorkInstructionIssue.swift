@@ -109,8 +109,10 @@ extension GameEngine {
                 case .success(let options):
                     guard options.contains(option) else { return .failure(.staleOption) }
                 }
+                let skipStopID = currentBusStopID(busIndex: trip.busIndex ?? 0)
                 world.people[index].residentBusTrip?.pendingInstruction = .work(option)
-                world.people[index].residentBusTrip?.pendingSkipStopID = currentBusStopID(busIndex: trip.busIndex ?? 0)
+                world.people[index].residentBusTrip?.pendingSkipStopID = skipStopID
+                world.people[index].residentBusTrip?.pendingRemoteRequestID = nil
                 return .success(.init(residentID: residentID, task: option.task,
                     workplaceID: option.workplaceID, outcome: .queuedUntilBusStop,
                     homeState: .notReturning, returnedRawInput: 0, returnedNails: 0))

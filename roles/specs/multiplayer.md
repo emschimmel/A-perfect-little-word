@@ -1,14 +1,17 @@
 # Multiplayer (local network)
 
-Status: D-818–D-821, D-826 and D-828–D-831/D-833–D-844 are decided. LAN discovery, the
+Status: D-818–D-821, D-826, D-828–D-831, D-833–D-844 and D-855–D-863 are decided. LAN discovery, the
 permanent station, its regular bus-route stop and multi-village rail
 presentation are implemented in `App`/GameCore. Connected villages' snapshots
 are rendered as non-interactive scenery beside the local village; their entity
-IDs are not used for local actions. Train visits and remote hotel
-interactions are being implemented. Interactive, migration and multi-Mac
-verification remain open. D-830/D-831 decide the multi-village map order,
-continuous train route and reconnect placement. World authority outside hotel
-actions, shared clock recovery and broader failure recovery remain open.
+IDs are not used for local actions. Train visits and visited-village Walk
+actions, including destination-owned resident instructions and speurtocht
+search rewards, are being implemented. Interactive, recovery, migration and multi-Mac verification
+remain open. D-830/D-831 decide the multi-village map order,
+continuous train route and reconnect placement. The owner of each village's
+simulation and saved state is settled: its local GameCore applies actions
+against its own world. Remaining multiplayer work is implementation and
+recovery, not an open ownership decision.
 Station boards in the local and rendered connected villages can be opened in
 Walk and show the session's villages. They identify their own station as the
 origin, so the player's home village remains a selectable destination at a
@@ -107,6 +110,10 @@ Confirmation owner:
   directly to any other connected village, including home (D-836). Outside
   the map, the interface remains focused on the player's own village, which
   continues simulating (D-837).
+- The bridge lever in a visited village sends a saved request to that
+  village; only its engine opens its bridge. Requests and replies are replayed
+  after reconnect without opening the bridge twice. Once the bridge is open,
+  the visitor can enter that village's castle and see its current interior.
 - Items a visitor buys or takes from a chest belong to that player and travel
   with them to other villages and home (D-838).
   If a village has saved a purchase but the buyer disconnects before receiving
@@ -114,6 +121,60 @@ Confirmation owner:
   the village has saved an item being taken from a household chest but the
   visitor disconnects before receiving it, deliver it after reconnection
   (D-844).
+- A scavenger-hunt quest belongs to its village; the player completing it
+  receives the reward (D-855). Its village validates and settles completion
+  once; replay after a lost connection must not grant the reward twice. For a
+  remote find-item click, the destination saves the collected item and request
+  receipt; the visitor's village saves the reply and reward in its existing
+  pending-popup queue. Find-reward eligibility and quantity use the visitor's
+  six skill levels (D-626/D-629), not the destination village's progression.
+  The destination marks the quest complete only after the visitor's two-second
+  popup settles and its village acknowledges that save. Both settlement and
+  reply replay are idempotent, so reconnect cannot recollect the item or grant
+  a second reward.
+- Resources gathered in another village and the associated visitor XP go to
+  the visiting player (D-856). The visitor's village saves the timed gathering
+  action and request; the destination village atomically removes the object,
+  reserves any scavenger-hunt reward and saves the delivery before sending it.
+  The visitor receives the items and matching gathering XP once, including
+  after reconnect. If two players gather the same object, the destination
+  processes completion requests in order: the first receives its yield and
+  later requests are rejected as unavailable (D-857). Bonus items enter the
+  visitor's saved popup queue; the destination settles the quest after that
+  popup completes and the visitor's save succeeds.
+- A visitor crafting at a workbench in another village uses materials from
+  their own backpack (D-858) and receives the crafted item and associated
+  visitor XP (D-859). Two players may use the same workbench simultaneously,
+  each using their own materials (D-860). The visitor's village reserves the
+  inputs for the existing timed craft action; after completion, the workbench
+  village validates its current state, saves the crafted delivery once, and
+  replies. The visitor's village awards the item and XP once; rejection restores
+  the reserved inputs.
+- An item a visitor deposits in a household chest or fridge in another
+  village becomes that household's property (D-861). The visitor's village
+  saves the request and reserves the items until acknowledgement; the receiving
+  village applies and saves each deposit once, and restores reserved items if
+  it rejects the request.
+- Giving an item to a resident in another village follows ordinary
+  visitor-gift behavior: the resident's household receives it immediately if
+  the resident is home, otherwise the resident carries it until ordinary
+  delivery. The receiving village saves the gift once; scavenger rewards
+  enter the visiting player's saved popup queue and each quest settles after
+  its own popup (D-855/D-862). The visitor's village reserves the
+  gift items until acknowledgement and restores them if the destination rejects
+  the request.
+- Resident instructions are applied and saved by the resident's own village.
+  Multiple instructions for one resident are processed in the order received
+  by that village; later instructions use ordinary interruption/replacement
+  behavior (D-586/D-841/D-863), with no separate multiplayer queue or priority.
+  An immediately earned instruction quest reward is queued for the visitor's
+  popup, then its destination quest is settled after the visitor saves the
+  reward. For an instruction queued while a resident rides a bus, the
+  destination saves the issuing request with that bus trip. If the order earns
+  a quest reward after alighting, the destination saves and replays the
+  deferred reward to that visitor; the visitor saves it in the popup queue and
+  acknowledges settlement after the popup. Replacing the order clears its
+  original attribution. End-to-end and multi-Mac verification remain open.
 - A hotel owner applies and saves reservations for visiting players in that
   village's local GameCore/save. Each connected player may hold one active
   hotel booking at a time. Hotels provide three guest rooms per floor; add a guest floor for
@@ -154,7 +215,7 @@ implementation details (not additional gameplay decisions): IPv4 multicast
 `239.255.81.42:45444`, JSON advertisements every 1.5 seconds, discovery expiry
 after 5 seconds without an announcement, a dynamically assigned TCP port, a
 10-second metadata-handshake timeout, a 1 KiB discovery-announcement limit and
-an 8 MiB limit per newline-delimited TCP frame. Protocol version `15` uses
+an 8 MiB limit per newline-delimited TCP frame. Protocol version `27` uses
 snapshot schema `79` and sends the
 village name, stable participant ID, station grid position, map bounds and
 session size in the TCP handshake. The host distributes an ordered roster
@@ -162,10 +223,11 @@ including reserved station positions in host coordinates and their layouts. The 
 relays each connected participant's read-only village snapshot to the other
 participants, identified by its source participant ID. Subsequent TCP messages carry
 layout/session-size updates, read-only village snapshots, transient
-train/visitor presentation, participant-addressed hotel action requests/results, and transient
-hotel-sleep readiness/start messages authorized by D-829. Snapshot exchange is
-used only for visit display. The advertisement contains an ephemeral session
-ID and TCP port.
+train/visitor presentation, participant-addressed hotel action requests/results, visitor transfer and
+resident-instruction preview/request/reply messages, and transient hotel-sleep
+readiness/start messages authorized by D-829. Snapshot exchange is used only
+for visit display. The advertisement contains an ephemeral session ID and TCP
+port.
 
 On macOS, the intended Swift transport APIs are Apple's Network framework:
 `NWConnectionGroup` with `NWMulticastGroup` for UDP multicast discovery, and
@@ -177,7 +239,8 @@ The connection initially carried only the village name, protocol version and
 D-826 layout metadata (D-819/D-826). D-828 additionally authorizes live
 village snapshots for the visit view and ephemeral train/visitor presentation
 messages. Snapshots remain display-only; D-837 permits remote Walk actions,
-whose ownership and persistence are not yet fully designed or implemented.
+whose ownership is decided in D-855–D-863. Action implementation and replay
+coverage are being completed incrementally.
 A host accepts multiple clients with no app-level fixed maximum at this
 transport stage. Rail presentation and snapshot transport support multiple
 villages; traveller messages can also be relayed between connected villages.
@@ -185,6 +248,8 @@ Hotel requests can be routed through the host between connected villages and
 are applied by the destination. A timeout or disconnect reports an unknown
 outcome rather than retrying an action that may already have been saved;
 destination save failures are reported separately from rejected actions.
+Repeating a remote move to the guest's current location succeeds without
+changing the guest, including an existing forced-checkout state.
 The partial hotel interface matches replies to the pending action and game
 generation, reports failures and permits only one outstanding request. In a
 visited-village context, entry, booking, movement and sleep requests are sent
@@ -202,26 +267,57 @@ disconnects while the session remains connected, the visitor is returned to the
 last connected station in the journey history; if its snapshot is unavailable,
 the app waits and reports the problem. Interactive multiplayer verification
 remains open.
-GameCore records pending purchase and household-stock requests, source
-deliveries, rejections and visitor receipts in the respective local worlds.
+GameCore records pending purchase and storage requests, source deliveries,
+rejections and visitor receipts in the respective local worlds.
 Participant-addressed LAN messages route these records through the host, save
 them before responding and replay pending requests and deliveries after clock
 alignment, reconnection or recovery from a local save error. Replayed requests
 and deliveries are identified without reapplying them; received items get IDs
 from the visitor's own world. In a visited-village context, house fridges and
 chests display that village's stock and send take requests through this
-transport. A second request to the same house is disabled until the first resolves.
-Depositing items, remote purchases and other Walk actions are not yet connected;
-unrouted interactions must not change the local village. Multi-Mac verification
-remains open.
-Outdoor Walk position and the player's configured appearance are relayed
-transiently and rendered in the corresponding connected village. Indoor,
-mounted and bus/carriage presentation is not yet relayed. Train movement is
-not yet displayed to other players, and visited-village Walk actions remain
-incomplete.
-Shared-sleep messages identify each transition and propagate save failures to
-reachable participants, stopping their local sleep clocks. Readiness is cleared
-for subsequent transitions. This recovery has not yet been verified across Macs.
+transport. Coop chests use the same saved transfer and rejection handling for
+chicken legs. A second request to the same storage is disabled until the first resolves.
+Remote markets display the visited village's scene and request current offers from
+its owner. Purchases use the durable transfer path; the owner validates the day,
+seller, item, subtype, price and available stock. A second purchase at the same
+market is disabled until the pending request resolves. Older saved purchases
+without a day remain readable. Remote gathering, crafting, household deposits,
+resident gifts and instructions are connected but require further completion
+and interactive verification. Visitors can enter houses, markets, the castle
+and workplaces including coops, use coop food storage, and use the three
+crafting workbenches; other remote building interactions remain incomplete. For every
+cross-village action, the destination village owns and saves mutations to its
+world; visitor-owned items and XP are delivered to the visitor's own world.
+Transfers use stable request IDs, commit at the authoritative village before
+acknowledgement, and replay idempotently after reconnect. A remote action must
+not mutate a coincidentally matching ID in the visitor's local village.
+School-bell, outdoor chicken, farm-animal and completed telephone interactions
+use the same saved request and popup-settlement path as remote scavenger
+searches. Their animations remain presentation-only; the destination checks
+the target and its quest. Telephone booths and callable residents come from the
+visited snapshot. Resident greetings and meadow-horse renames are saved by the
+destination and replayed idempotently.
+Interactive and multi-Mac verification remain open.
+Outdoor Walk position, seated and mounted poses, and the player's configured
+appearance are relayed transiently and rendered in the corresponding connected
+village. A player riding their own village's bus is represented at the bus
+position; the ordinary visitor passenger is hidden while that presentation is
+present. Building, market, castle and hotel interior positions are rendered only for
+players in the same village and interior, floor or room; a sleeping hotel
+visitor is shown in bed. Train positions use the traveller's village
+coordinates and the existing directional track; connected players render the
+train, including from another train. Presentation is removed on departure,
+interruption or disconnect. players riding in the same village's carriage are
+shown seated in the carriage interior. LAN protocol version 29 includes
+these transient presentation, remote-gathering, scavenger-search and remote
+village-action messages.
+Interactive LAN and visual verification remain open. Visited-village Walk
+actions are connected incrementally; end-to-end replay, interruption and
+multi-Mac verification remain open.
+Shared-sleep messages identify each transition and distinguish unavailable beds
+from save failures. Local bookings are checked again while waiting and at
+transition start. Authoritative revalidation of bookings in another village
+and end-to-end recovery verification remain open.
 If a connected village temporarily lacks a valid layout, rail placement reports
 an error and is recalculated when a valid layout arrives. A participant that
 disconnects before ever providing a layout has no physical position to reserve;
@@ -279,7 +375,6 @@ Resolve these in the designer decision log before implementation:
 |---|---|
 | Discovery privacy and membership | Local-network permission UX, session identity and protection against unintended connections. D-819 sets one host with multiple clients, no per-client approval and no app-level fixed client maximum at the transport stage. |
 | LAN session lifecycle | Beacon expiry, host shutdown notification and broader network recovery. D-831 defines position retention and restoration for a reconnect during the same host session. |
-| World authority and synchronization | D-837 permits all Walk actions in a visited village; D-838 assigns acquired items to the visitor, and D-840 decides competing purchases of the last market item. Decide remaining ownership and persistence for other cross-village actions, including other conflicts and failures when multiple players use the same object. D-829 already makes the hotel owner authoritative for bookings. |
 | Stations and train travel | D-830/D-831 decide multi-village map/rail layout, station order and reconnect placement. Validate the safe station-migration candidate and implement/verify the route; D-828 defines safe return after connection loss. |
 | Shared hotel sleep recovery | Verify D-834 disconnect and coordinated save-failure handling across reachable villages. Coordinate with [`hotel.md`](hotel.md). |
 | Compatibility and recovery | Supported app/save versions, failed joins, partial synchronization and recovery without overwriting any local save. |
@@ -301,9 +396,12 @@ Resolve these in the designer decision log before implementation:
   compatible.
 - D-819 permits LAN discovery and the metadata-only transport handshake.
   D-828 permits village display snapshots and transient train/visitor
-  presentation; snapshots do not mutate GameCore. D-829 makes the hotel owner
-  authoritative for hotel bookings. D-837 permits other Walk actions, but
-  their cross-village ownership and persistence remain to be decided.
+  presentation; snapshots do not mutate GameCore. For actions, the village
+  being visited is authoritative for its simulation and save; visitor-owned
+  inventory and XP remain with the visiting player's village. D-829 makes the
+  hotel owner authoritative for hotel bookings. D-855–D-863 record ownership,
+  conflicts, gifts and instruction handling; remaining work is implementation
+  and reliable delivery, not further ownership decisions.
 
 ## Required verification after design closure
 

@@ -16,6 +16,7 @@ struct WalkCastleInteriorScene: NSViewRepresentable {
     let fieldOfView: Double
     @ObservedObject var walk: WalkModeState
     @EnvironmentObject private var preferences: Preferences
+    @Environment(\.lanInterior) private var lanInterior
     var inputEnabled = true
     var openBridge: () -> Void = {}
     var leaveCastle: () -> Void = {}
@@ -42,6 +43,7 @@ struct WalkCastleInteriorScene: NSViewRepresentable {
                    command: walk.command, jumpVersion: walk.jumpVersion,
                    fieldOfView: fieldOfView, inputEnabled: inputEnabled,
                    inputFocusVersion: walk.inputFocusVersion)
+        view.updateLANPresence(environment: lanInterior)
         return view
     }
 
@@ -60,6 +62,7 @@ struct WalkCastleInteriorScene: NSViewRepresentable {
                    command: walk.command, jumpVersion: walk.jumpVersion,
                    fieldOfView: fieldOfView, inputEnabled: inputEnabled,
                    inputFocusVersion: walk.inputFocusVersion)
+        view.updateLANPresence(environment: lanInterior)
     }
 
     static func dismantleNSView(_ view: WalkCastleInteriorSceneView, coordinator: ()) {
@@ -78,6 +81,7 @@ final class WalkCastleInteriorSceneView: SCNView {
     var visitorAppearance = WalkInteractionAppearance(skin: Palette.color("#c98e65"), clothes: Palette.color("#66819e"))
     var audio: GameAudio?
     private let interiorCamera = WalkInteriorCamera()
+    private let lanPresence = LANInteriorPresence()
     private let stablePetting = WalkStablePetting()
 
     private var sceneFingerprint: WalkSceneFingerprint?
@@ -95,6 +99,15 @@ final class WalkCastleInteriorSceneView: SCNView {
     private var carriageIsParked = false
     private let heldKeys = WalkHeldKeys()
     private var lookDrag = WalkInteriorLookDrag()
+
+    func updateLANPresence(environment: LANInteriorEnvironment?) {
+        guard let currentPlace else { return }
+        lanPresence.update(root: scene?.rootNode, environment: environment,
+                           place: .castle(place: currentPlace.key)) { [weak self] in
+            guard let self, let root = self.scene?.rootNode else { return nil }
+            return (self.seat?.eye(in: root) ?? self.position, self.yaw, self.seat == nil ? nil : .seated)
+        }
+    }
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
@@ -444,6 +457,7 @@ final class WalkCastleInteriorSceneView: SCNView {
     }
 
     func cleanupTransientInput() {
+        lanPresence.stop()
         inputEnabled = false
         stablePetting.stop()
         heldKeys.stop()

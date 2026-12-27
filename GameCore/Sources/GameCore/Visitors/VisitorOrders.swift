@@ -2,7 +2,7 @@ import Foundation
 
 /// A deliberately restricted subset of walk-around orders. Unsupported situations
 /// are rejected without changing the world; they are not D-530 alternatives.
-public enum VisitorOrderError: Error, Equatable, Sendable {
+public enum VisitorOrderError: Error, Codable, Equatable, Sendable {
     case gameOver
     case simulationFailed
     case residentNotFound
@@ -28,7 +28,7 @@ public enum VisitorOrderError: Error, Equatable, Sendable {
 
 /// What a valid "go home" order will do. Produced by the preview without
 /// changing the world and returned unchanged by the applied order.
-public struct VisitorOrderPlan: Equatable, Sendable {
+public struct VisitorOrderPlan: Codable, Equatable, Sendable {
     public let residentID: ID
     /// Estimated arrival in minutes from the start of the current day. A value
     /// of `Balance.minutesPerDay` or more means arrival after midnight, on the
@@ -84,8 +84,10 @@ extension GameEngine {
                 switch queuedBusHomePlan(residentID: residentID) {
                 case .failure(let error): return .failure(error)
                 case .success(let plan):
+                    let skipStopID = currentBusStopID(busIndex: trip.busIndex ?? 0)
                     world.people[index].residentBusTrip?.pendingInstruction = .home
-                    world.people[index].residentBusTrip?.pendingSkipStopID = currentBusStopID(busIndex: trip.busIndex ?? 0)
+                    world.people[index].residentBusTrip?.pendingSkipStopID = skipStopID
+                    world.people[index].residentBusTrip?.pendingRemoteRequestID = nil
                     return .success(plan)
                 }
             }

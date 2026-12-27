@@ -63,6 +63,16 @@ before per-worker rounding, and nails are counted against the final output
 
 ## Walk-mode visitor crafting (D-539–D-541/D-543)
 
+At a workbench in another village, the visitor uses materials from their own
+backpack (D-858) and receives the crafted item and associated visitor XP
+(D-859). Two players may use the same workbench simultaneously, each using
+their own materials (D-860). The visitor's village reserves ingredients during
+the ordinary timed craft action; after completion, the workbench village
+confirms its current workbench and main-building levels match those saved at
+start, then persists one delivery. A rejection restores the reserved
+ingredients, and the visitor's village awards the item and XP once (see
+`multiplayer.md`).
+
 **Pending D-687:** the visitor selects a product subtype and crafting stops when
 that item is complete. Its duration follows the existing production formula
 and can vary (D-699); existing skill thresholds still apply (D-700). Raw

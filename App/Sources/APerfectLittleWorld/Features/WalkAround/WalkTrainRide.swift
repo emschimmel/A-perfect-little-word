@@ -6,6 +6,8 @@ import SwiftUI
 struct WalkTrainRideScene: NSViewRepresentable {
     let localSnapshot: WorldSnapshot
     let remoteSnapshots: [String: WorldSnapshot]
+    let remoteTravellers: [String: LANTravellerPresentation]
+    let travellerConnection: LANRailConnection?
     let connection: LANRailConnection
     let plan: TrainRoutePlan
     let positionX: Double
@@ -26,6 +28,7 @@ struct WalkTrainRideScene: NSViewRepresentable {
 
     func updateNSView(_ view: WalkTrainRideSceneView, context: Context) {
         view.apply(localSnapshot: localSnapshot, remoteSnapshots: remoteSnapshots,
+                   remoteTravellers: remoteTravellers, travellerConnection: travellerConnection,
                    connection: connection, plan: plan, positionX: positionX,
                    style: style, language: language, fieldOfView: fieldOfView,
                    appearance: appearance, walk: walk)
@@ -43,6 +46,7 @@ final class WalkTrainRideSceneView: SCNView {
 
     private let world = SCNNode()
     private let cameraNode = SCNNode()
+    private let remoteTravellers = LANTravellerDisplay()
     private let interiorCamera = WalkInteriorCamera()
     private var villages: [String: VillageScene] = [:]
     private var lookDrag = WalkInteriorLookDrag()
@@ -87,6 +91,8 @@ final class WalkTrainRideSceneView: SCNView {
     }
 
     func apply(localSnapshot: WorldSnapshot, remoteSnapshots: [String: WorldSnapshot],
+               remoteTravellers presentations: [String: LANTravellerPresentation],
+               travellerConnection: LANRailConnection?,
                connection: LANRailConnection, plan: TrainRoutePlan, positionX: Double,
                style: VisualStyle, language: Preferences.Language, fieldOfView: Double,
                appearance: WalkInteractionAppearance, walk: WalkModeState) {
@@ -117,6 +123,7 @@ final class WalkTrainRideSceneView: SCNView {
             let mapScene = SceneBuilder(snapshot: snapshot, style: style, language: language,
                                         railConnection: rail).build()
             let node = SCNNode()
+            node.name = "multiplayerRemoteVisual:\(placement.participantID)"
             node.position = SCNVector3(CGFloat(placement.station.x - station.position.x), 0,
                                        CGFloat(placement.station.y - station.position.y))
             for child in Array(mapScene.rootNode.childNodes) {
@@ -135,6 +142,7 @@ final class WalkTrainRideSceneView: SCNView {
         for id in Array(villages.keys) where !active.contains(id) {
             villages.removeValue(forKey: id)?.node.removeFromParentNode()
         }
+        remoteTravellers.update(root: world, connection: travellerConnection, presentations: presentations)
         if let local = villages[connection.localParticipantID]?.node {
             for placeholder in local.childNodes where placeholder.name == "multiplayerRemoteLayout" {
                 placeholder.isHidden = active.contains { id in
@@ -144,7 +152,7 @@ final class WalkTrainRideSceneView: SCNView {
             }
         }
 
-        let lane = destination.position.x > origin.position.x ? -0.38 : 0.38
+        let lane = WalkTrainTravel.laneOffset(from: origin, to: destination)
         let scale = 1.58 / WalkAvatar.eyeHeight
         let target = SCNVector3(-CGFloat(positionX) * scale, 0,
                                 -(CGFloat(origin.position.y) + lane) * scale)

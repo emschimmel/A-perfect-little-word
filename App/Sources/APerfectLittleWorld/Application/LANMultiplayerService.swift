@@ -186,8 +186,19 @@ struct LANReservedVillage: Identifiable, Equatable {
 
 enum LANHotelAction: Codable, Equatable, Sendable {
     case book
+    case bookingStatus(UUID)
     case move(VisitorHotelLocation)
     case sleep
+}
+
+enum LANHotelSleepFailureReason: String, Codable, Error, Sendable {
+    case unavailable
+    case saveFailed
+}
+
+struct LANHotelSleepFailure: Equatable {
+    let id: UUID
+    let reason: LANHotelSleepFailureReason
 }
 
 struct LANHotelActionRequest: Codable, Sendable {
@@ -218,6 +229,7 @@ struct LANHotelActionResponse: Codable, Sendable {
         guard succeeded else { return failure != nil && booking == nil }
         guard failure == nil else { return false }
         if case .book = action { return booking != nil }
+        if case .bookingStatus = action { return true }
         return booking == nil
     }
 }
@@ -235,13 +247,38 @@ enum LANVisitorTransferMessage: Codable, Sendable {
     case failed(UUID, Failure)
     case routeFailed(UUID, String, Failure)
     case ready(UUID)
+    case marketPreviewRequest(UUID, ID)
+    case marketPreview(LANMarketPreview)
+    case residentInstructionPreviewRequest(UUID, ID, [VisitorGiftRequest])
+    case residentInstructionPreview(LANRemoteResidentInstructionPreview)
+    case residentInstruction(RemoteResidentInstructionRequest)
+    case residentInstructionReply(RemoteResidentInstructionReply)
+    case deferredResidentReward(DeferredRemoteResidentReward)
+    case villageAction(RemoteVillageActionRequest)
+    case villageActionReply(RemoteVillageActionReply)
+    case scavengerSearchRequest(RemoteScavengerHuntSearchRequest)
+    case scavengerSearchReply(RemoteScavengerHuntSearchReply)
+    case scavengerSearchSettlement(RemoteScavengerHuntSearchSettlement)
+    case scavengerSearchSettlementAcknowledgement(UUID, ID)
 
     var requestID: UUID {
         switch self {
         case .request(let request): request.requestID
         case .delivery(let delivery): delivery.requestID
         case .rejection(let rejection): rejection.requestID
-        case .acknowledgement(let id), .failed(let id, _), .routeFailed(let id, _, _), .ready(let id): id
+        case .acknowledgement(let id), .failed(let id, _), .routeFailed(let id, _, _), .ready(let id),
+             .marketPreviewRequest(let id, _), .residentInstructionPreviewRequest(let id, _, _): id
+        case .marketPreview(let preview): preview.requestID
+        case .residentInstructionPreview(let preview): preview.requestID
+        case .residentInstruction(let request): request.requestID
+        case .residentInstructionReply(let reply): reply.requestID
+        case .deferredResidentReward(let delivery): delivery.reply.requestID
+        case .villageAction(let request): request.requestID
+        case .villageActionReply(let reply): reply.request.requestID
+        case .scavengerSearchRequest(let request): request.requestID
+        case .scavengerSearchReply(let reply): reply.requestID
+        case .scavengerSearchSettlement(let settlement): settlement.requestID
+        case .scavengerSearchSettlementAcknowledgement(let requestID, _): requestID
         }
     }
 
@@ -256,9 +293,87 @@ enum LANVisitorTransferMessage: Codable, Sendable {
             return rejection.visitorID == destination
         case .routeFailed(_, let targetID, _):
             return !targetID.isEmpty && targetID != source && targetID != destination
+        case .marketPreviewRequest(_, let marketID):
+            return marketID > 0
+        case .marketPreview(let preview):
+            return preview.isValid
+        case .residentInstructionPreviewRequest(_, let residentID, let carrying):
+            return residentID > 0 && Set(carrying).count == carrying.count &&
+                carrying.allSatisfy(\.isValidCarriedKind)
+        case .residentInstructionPreview(let preview):
+            return preview.isValid && preview.sourceID == source &&
+                preview.destinationID == destination
+        case .residentInstruction(let request):
+            return request.isValid && request.sourceID == source &&
+                request.destinationID == destination
+        case .residentInstructionReply(let reply):
+            return reply.isValid && reply.destinationID == source &&
+                reply.sourceID == destination
+        case .deferredResidentReward(let delivery):
+            return delivery.isValid && delivery.reply.destinationID == source &&
+                delivery.reply.sourceID == destination
+        case .villageAction(let request):
+            return request.isValid && request.sourceID == source &&
+                request.destinationID == destination
+        case .villageActionReply(let reply):
+            return reply.request.isValid && reply.request.destinationID == source &&
+                reply.request.sourceID == destination
+        case .scavengerSearchRequest(let request):
+            return request.isValid && request.sourceID == source &&
+                request.destinationID == destination
+        case .scavengerSearchReply(let reply):
+            return reply.isValid && reply.destinationID == source &&
+                reply.sourceID == destination
+        case .scavengerSearchSettlement(let settlement):
+            return settlement.isValid && settlement.sourceID == source &&
+                settlement.destinationID == destination
+        case .scavengerSearchSettlementAcknowledgement:
+            return true
         case .acknowledgement, .failed, .ready:
             return true
         }
+    }
+}
+
+struct LANRemoteResidentInstructionPreview: Codable, Sendable {
+    let requestID: UUID
+    let sourceID: String
+    let destinationID: String
+    let residentID: ID
+    let preview: RemoteResidentInstructionPreview
+    let giftRequests: [VisitorGiftRequest]?
+    let giftError: VisitorCommerceError?
+
+    var isValid: Bool {
+        residentID > 0 && !sourceID.isEmpty && !destinationID.isEmpty &&
+            sourceID != destinationID && preview.isValid &&
+            (giftRequests == nil) != (giftError == nil) &&
+            (giftRequests.map { Set($0).count == $0.count && $0.allSatisfy(\.isValidCarriedKind) } ?? true)
+    }
+}
+
+struct LANMarketPreview: Codable, Sendable {
+    enum Failure: Codable, Sendable {
+        case unavailable
+        case engine(VisitorCommerceError)
+    }
+
+    let requestID: UUID
+    let marketID: ID
+    let day: Int
+    let offers: [VisitorMarketOffer]?
+    let failure: Failure?
+
+    var isValid: Bool {
+        guard marketID > 0, day > 0, (offers == nil) != (failure == nil) else { return false }
+        guard let offers else { return true }
+        return offers.count <= 10 && Set(offers.map(\.stall)).count == offers.count &&
+            offers.allSatisfy {
+                $0.marketID == marketID && (0..<10).contains($0.stall) && $0.sellerID > 0 &&
+                    $0.price > 0 && $0.remaining > 0 &&
+                    ($0.foodInventory?.isValid ?? true) &&
+                    ($0.craftedSubtype == nil || $0.craftedSubtype?.itemKind == $0.item)
+            }
     }
 }
 
@@ -281,6 +396,32 @@ struct LANTravellerPresentation: Codable, Equatable, Sendable {
         case returningHome
     }
 
+    enum Posture: Codable, Equatable, Sendable {
+        case seated
+        case sleeping
+        case mounted(horseID: ID)
+        case bus(index: Int)
+    }
+
+    enum Interior: Codable, Equatable, Sendable {
+        case building(id: ID, floor: Int, barn: Bool)
+        case market(id: ID)
+        case castle(place: String)
+        case hotel(location: VisitorHotelLocation, floor: Int)
+
+        var isValid: Bool {
+            switch self {
+            case .building(let id, let floor, _): return id > 0 && floor >= -1
+            case .market(let id): return id > 0
+            case .castle(let place): return !place.isEmpty && place.count <= 100
+            case .hotel(let location, let floor):
+                guard floor >= 1 else { return false }
+                if case .room(let room) = location { return room > 0 }
+                return location != .outside
+            }
+        }
+    }
+
     let visitorName: String
     let phase: Phase
     let progress: Double
@@ -293,9 +434,28 @@ struct LANTravellerPresentation: Codable, Equatable, Sendable {
     let hairHex: String
     let clothesHex: String
     let longHair: Bool
+    var posture: Posture? = nil
+    var interior: Interior? = nil
 
     var isValid: Bool {
-        !visitorName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        let requiresPosition = phase == .visitingPeer || phase == .travellingToPeer || phase == .returningHome
+        if let posture {
+            guard phase == .home || phase == .visitingPeer else { return false }
+            if case .mounted(let horseID) = posture, horseID <= 0 { return false }
+            if case .bus(let index) = posture {
+                guard (0...1).contains(index), phase == .home, interior == nil else { return false }
+            }
+            if case .sleeping = posture {
+                guard case .hotel(location: .room, floor: _) = interior else { return false }
+            }
+        }
+        if let interior {
+            guard interior.isValid,
+                  (phase == .home || phase == .visitingPeer),
+                  x != nil, y != nil, z != nil else { return false }
+            if case .mounted = posture { return false }
+        }
+        return !visitorName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
             visitorName.count <= 20 && progress.isFinite && (0...1).contains(progress) &&
             yaw.isFinite && abs(yaw) <= 1_000_000 &&
             (phase != .visitingPeer ||
@@ -304,9 +464,9 @@ struct LANTravellerPresentation: Codable, Equatable, Sendable {
             VisitorColorHex.normalized(skinHex) != nil &&
             VisitorColorHex.normalized(hairHex) != nil &&
             VisitorColorHex.normalized(clothesHex) != nil &&
-            (x.map { $0.isFinite && abs($0) <= 3_000_000 } ?? (phase != .visitingPeer)) &&
-            (y.map { $0.isFinite && abs($0) <= 1_000 } ?? (phase != .visitingPeer)) &&
-            (z.map { $0.isFinite && abs($0) <= 3_000_000 } ?? (phase != .visitingPeer))
+            (x.map { $0.isFinite && abs($0) <= 3_000_000 } ?? !requiresPosition) &&
+            (y.map { $0.isFinite && abs($0) <= 1_000 } ?? !requiresPosition) &&
+            (z.map { $0.isFinite && abs($0) <= 3_000_000 } ?? !requiresPosition)
     }
 }
 
@@ -333,7 +493,7 @@ enum LANMultiplayerIssue {
 @MainActor
 final class LANMultiplayerService: ObservableObject {
     private enum Constants {
-        static let protocolVersion = 15
+        static let protocolVersion = 33
         static let snapshotSchemaVersion = 79
         static let discoveryAddress = "239.255.81.42"
         static let discoveryPort: UInt16 = 45_444
@@ -370,6 +530,9 @@ final class LANMultiplayerService: ObservableObject {
             case hotelActionResponse
             case visitorTransfer
             case hotelSleepReady
+            case hotelSleepPrepare
+            case hotelSleepPrepared
+            case hotelSleepPrepareCancel
             case hotelSleepStart
             case hotelSleepAbort
             case clockRequest
@@ -391,6 +554,10 @@ final class LANMultiplayerService: ObservableObject {
         var visitorTransfer: LANVisitorTransferMessage? = nil
         var hotelSleepReady: Bool? = nil
         var hotelSleepRound: UUID? = nil
+        var hotelSleepFailureReason: LANHotelSleepFailureReason? = nil
+        var hotelSleepDestinations: [String: String]? = nil
+        var hotelSleepReadinessID: UUID? = nil
+        var hotelSleepReadinessIDs: [String: UUID]? = nil
         var clockRequestID: UUID? = nil
         var clockReading: LANClockReading? = nil
         var clockInitial: Bool? = nil
@@ -442,7 +609,7 @@ final class LANMultiplayerService: ObservableObject {
     @Published private(set) var latestVisitorRejection: LANVisitorRejectionNotice?
     @Published private(set) var isLocalHotelSleepReady = false
     @Published private(set) var isMultiplayerHotelSleepStarted = false
-    @Published private(set) var hotelSleepFailure: UUID?
+    @Published private(set) var hotelSleepFailure: LANHotelSleepFailure?
     @Published private(set) var discoveredVillages: [LANDiscoveredVillage] = []
     @Published private(set) var connectedClients: [LANConnectedVillage] = []
     @Published private(set) var reservedVillages: [LANReservedVillage] = []
@@ -454,12 +621,21 @@ final class LANMultiplayerService: ObservableObject {
     @Published private(set) var issue: LANMultiplayerIssue?
 
     var onHotelActionRequest: ((String, String, LANHotelActionRequest) -> LANHotelActionResponse)?
-    var onHotelActionResponse: ((LANHotelActionResponse) -> Bool)?
+    var onHotelActionResponse: ((LANHotelActionResponse, String) -> Bool)?
+    var onPendingHotelBookingClaim: (() -> VisitorRemoteHotelClaim?)?
     var onParticipantsDisconnected: ((String, Int, [String]) -> Void)?
     var onVisitorTransfer: ((String, LANVisitorTransferMessage) -> Result<LANVisitorTransferMessage?, LANVisitorTransferMessage.Failure>)?
+    var onResidentInstructionPreviewFailure: ((UUID, String) -> Bool)?
+    var onMarketPreviewFailure: ((UUID, String) -> Bool)?
     var onPendingVisitorRequests: (() -> [RemoteVisitorAcquisitionRequest]?)?
     var onPendingVisitorDeliveries: ((String) -> [RemoteVisitorDelivery]?)?
-    var onMultiplayerHotelSleepStart: (() -> Bool)?
+    var onPendingRemoteResidentInstructions: (() -> [RemoteResidentInstructionRequest]?)?
+    var onPendingDeferredResidentRewards: (() -> [DeferredRemoteResidentReward]?)?
+    var onPendingRemoteVillageActions: (() -> [RemoteVillageActionRequest]?)?
+    var onPendingRemoteScavengerHuntSearches: (() -> [RemoteScavengerHuntSearchRequest]?)?
+    var onPendingRemoteScavengerHuntSearchSettlements: (() -> [RemoteScavengerHuntSearchSettlement]?)?
+    var onMultiplayerHotelSleepPrepare: (([String]) -> Result<Void, LANHotelSleepFailureReason>)?
+    var onMultiplayerHotelSleepStart: (([String]) -> Result<Void, LANHotelSleepFailureReason>)?
     var onMultiplayerHotelSleepStop: (() -> Void)?
     var onHotelSleepAfterLastPlayerDisconnect: (() -> Void)?
     var onHostClockReading: (() -> LANClockReading?)?
@@ -588,6 +764,7 @@ final class LANMultiplayerService: ObservableObject {
         for pending in Array(pendingHotelActions.values) {
             finishHotelAction(hotelActionFailure(pending.request, .deliveryUnknown), pending: pending)
         }
+        if isHosting { resolveHotelSleepAfterSessionEnds() }
         if !preservingRetry {
             if case .hosting = retryOperation { retryOperation = nil }
             issue = nil
@@ -619,6 +796,7 @@ final class LANMultiplayerService: ObservableObject {
         participantSnapshots = [:]
         participantSnapshotData = [:]
         participantTravellers = [:]
+        localTraveller = nil
         stopNetworkGroupIfUnused()
     }
 
@@ -674,7 +852,13 @@ final class LANMultiplayerService: ObservableObject {
 
     func updateLocalParticipantID(_ id: String?, generation: Int) {
         let trimmedID = id?.trimmingCharacters(in: .whitespacesAndNewlines)
-        localParticipantID = trimmedID?.isEmpty == false ? trimmedID : nil
+        let nextID = trimmedID?.isEmpty == false ? trimmedID : nil
+        if nextID != localParticipantID || generation != localGameGeneration {
+            localTraveller = nil
+            localSnapshot = nil
+            localSnapshotData = nil
+        }
+        localParticipantID = nextID
         localGameGeneration = generation
     }
 
@@ -718,14 +902,14 @@ final class LANMultiplayerService: ObservableObject {
 
     @discardableResult
     func requestRemoteHotelAction(_ action: LANHotelAction, destinationParticipantID: String,
-                                  playerName: String) -> UUID? {
+                                  playerName: String, requestID: UUID = UUID()) -> UUID? {
         guard hasConnectedPeers, let localParticipantID,
               destinationParticipantID != localParticipantID,
               sessionVillages.contains(where: {
                   $0.participantID == destinationParticipantID && $0.isConnected
               }),
               let targetID = hotelMessagePeer(for: destinationParticipantID) else { return nil }
-        let requestID = UUID()
+        guard pendingHotelActions[requestID] == nil else { return nil }
         let request = LANHotelActionRequest(requestID: requestID, action: action, playerName: playerName)
         guard request.hasValidPlayerName else { return nil }
         pendingHotelActions[requestID] = PendingHotelAction(
@@ -751,38 +935,102 @@ final class LANMultiplayerService: ObservableObject {
 
     func resumeVisitorTransfers() {
         guard hasConnectedPeers, !isClockSynchronizing, !isHosting || hostClockStarted else { return }
+        refreshRemoteHotelBookingClaim()
         for village in sessionVillages where village.isConnected && village.participantID != localParticipantID {
             _ = sendVisitorTransfer(.ready(UUID()), destinationID: village.participantID)
             replayVisitorTransfers(to: village.participantID)
         }
     }
 
+    func refreshRemoteHotelBookingClaim() {
+        guard hasConnectedPeers, !isClockSynchronizing, !isHosting || hostClockStarted,
+              let claim = onPendingHotelBookingClaim?(),
+              sessionVillages.contains(where: {
+                  $0.participantID == claim.destinationID && $0.isConnected
+              }),
+              !pendingHotelActions.values.contains(where: {
+                  $0.sourceID == localParticipantID &&
+                      ($0.request.requestID == claim.requestID ||
+                       $0.request.action == .bookingStatus(claim.requestID))
+              }),
+              let name = currentClientVillageName ?? hostVillageName else { return }
+        _ = requestRemoteHotelAction(.bookingStatus(claim.requestID),
+                                     destinationParticipantID: claim.destinationID, playerName: name)
+    }
+
     private func replayVisitorTransfers(to participantID: String) {
         guard hasConnectedPeers, !isClockSynchronizing, !isHosting || hostClockStarted,
               let requests = onPendingVisitorRequests?(),
-              let deliveries = onPendingVisitorDeliveries?(participantID) else { return }
+              let deliveries = onPendingVisitorDeliveries?(participantID),
+              let instructions = onPendingRemoteResidentInstructions?(),
+              let deferredRewards = onPendingDeferredResidentRewards?(),
+              let villageActions = onPendingRemoteVillageActions?(),
+              let searches = onPendingRemoteScavengerHuntSearches?(),
+              let searchSettlements = onPendingRemoteScavengerHuntSearchSettlements?() else { return }
         for request in requests where request.destinationID == participantID {
             _ = sendVisitorTransfer(.request(request), destinationID: participantID)
         }
         for delivery in deliveries {
             _ = sendVisitorTransfer(.delivery(delivery), destinationID: participantID)
         }
+        for request in instructions where request.destinationID == participantID {
+            _ = sendVisitorTransfer(.residentInstruction(request), destinationID: participantID)
+        }
+        for delivery in deferredRewards where delivery.reply.sourceID == participantID {
+            _ = sendVisitorTransfer(.deferredResidentReward(delivery), destinationID: participantID)
+        }
+        for request in villageActions where request.destinationID == participantID {
+            _ = sendVisitorTransfer(.villageAction(request), destinationID: participantID)
+        }
+        for request in searches where request.destinationID == participantID {
+            _ = sendVisitorTransfer(.scavengerSearchRequest(request), destinationID: participantID)
+        }
+        for settlement in searchSettlements where settlement.destinationID == participantID {
+            _ = sendVisitorTransfer(.scavengerSearchSettlement(settlement), destinationID: participantID)
+        }
     }
 
-    func reportLocalHotelSleepReady(_ ready: Bool) {
+    @discardableResult
+    func reportLocalHotelSleepReady(_ ready: Bool, destinationID: String? = nil) -> Bool {
         guard hasConnectedPeers, !isMultiplayerHotelSleepStarted,
-              let localParticipantID else { return }
+              let localParticipantID else { return false }
+        if preparedHotelSleepDestinations != nil {
+            guard !ready else { return false }
+            if isHosting, let round = hotelSleepRound {
+                abortHotelSleep(round: round, reason: .unavailable, notifyPeers: true)
+                return true
+            }
+        }
+        let destination = destinationID ?? localParticipantID
+        guard !ready || destination == localParticipantID || sessionVillages.contains(where: {
+            $0.participantID == destination && $0.isConnected
+        }) else { return false }
         isLocalHotelSleepReady = ready
+        localHotelSleepDestination = ready ? destination : nil
+        localHotelSleepReadinessID = ready ? UUID() : nil
+        if ready { hotelSleepCancelledWhileWaiting = false }
         if isHosting {
             if ready {
                 readyHotelSleepParticipants.insert(localParticipantID)
+                readyHotelSleepDestinations[localParticipantID] = destination
+                readyHotelSleepReadinessIDs[localParticipantID] = localHotelSleepReadinessID
             } else {
                 readyHotelSleepParticipants.remove(localParticipantID)
+                readyHotelSleepDestinations.removeValue(forKey: localParticipantID)
+                readyHotelSleepReadinessIDs.removeValue(forKey: localParticipantID)
             }
             startMultiplayerHotelSleepIfReady()
         } else if let clientPeerID {
-            send(PeerMessage(kind: .hotelSleepReady, hotelSleepReady: ready), to: clientPeerID)
+            send(PeerMessage(kind: .hotelSleepReady, destinationParticipantID: ready ? destination : nil,
+                             hotelSleepReady: ready, hotelSleepReadinessID: localHotelSleepReadinessID),
+                 to: clientPeerID)
+        } else {
+            isLocalHotelSleepReady = false
+            localHotelSleepDestination = nil
+            localHotelSleepReadinessID = nil
+            return false
         }
+        return true
     }
 
     func reportLocalHotelSleepFinished() {
@@ -794,8 +1042,8 @@ final class LANMultiplayerService: ObservableObject {
     func reportLocalHotelSleepFailure() {
         guard isMultiplayerHotelSleepStarted || isLocalHotelSleepReady else { return }
         let cancelledWhileWaiting = !isHosting && isLocalHotelSleepReady && !isMultiplayerHotelSleepStarted
-        let round = isMultiplayerHotelSleepStarted ? (hotelSleepRound ?? UUID()) : UUID()
-        abortHotelSleep(round: round, notifyPeers: true)
+        let round = hotelSleepRound ?? UUID()
+        abortHotelSleep(round: round, reason: .saveFailed, notifyPeers: true)
         hotelSleepCancelledWhileWaiting = cancelledWhileWaiting
     }
 
@@ -1071,9 +1319,17 @@ final class LANMultiplayerService: ObservableObject {
     private var clientClockAnchor: ClockAnchor?
     private var clientClockComplete = false
     private var readyHotelSleepParticipants = Set<String>()
+    private var readyHotelSleepDestinations: [String: String] = [:]
+    private var readyHotelSleepReadinessIDs: [String: UUID] = [:]
+    private var localHotelSleepDestination: String?
+    private var localHotelSleepReadinessID: UUID?
     private var hotelSleepRound: UUID?
     private var hotelSleepParticipants = Set<String>()
     private var hotelSleepCancelledWhileWaiting = false
+    private var preparedHotelSleepDestinations: [String: String]?
+    private var preparedHotelSleepReadinessIDs: [String: UUID]?
+    private var preparedHotelSleepParticipants = Set<String>()
+    private var hotelSleepPreparationTimeout: Task<Void, Never>?
     private struct PendingHotelAction {
         let request: LANHotelActionRequest
         let sourceID: String
@@ -1624,20 +1880,62 @@ final class LANMultiplayerService: ObservableObject {
                         if case .ready = payload {
                             replayVisitorTransfers(to: sourceID)
                         } else if case let .routeFailed(requestID, targetID, failure) = payload {
-                            guard sourceID == peer.participantID,
-                                  onPendingVisitorRequests?()?.contains(where: {
+                            if sourceID == peer.participantID,
+                               (onResidentInstructionPreviewFailure?(requestID, targetID) == true ||
+                                onMarketPreviewFailure?(requestID, targetID) == true) {
+                                continue
+                            }
+                            let pendingVisitor = onPendingVisitorRequests?()?.contains(where: {
                                       $0.requestID == requestID && $0.destinationID == targetID
-                                  }) == true else { continue }
+                                  }) ?? false
+                            let pendingInstruction = onPendingRemoteResidentInstructions?()?.contains(where: {
+                                $0.requestID == requestID && $0.destinationID == targetID
+                            }) ?? false
+                            let pendingDeferredReward = onPendingDeferredResidentRewards?()?.contains(where: {
+                                $0.reply.requestID == requestID && $0.reply.sourceID == targetID
+                            }) ?? false
+                            let pendingVillageAction = onPendingRemoteVillageActions?()?.contains(where: {
+                                $0.requestID == requestID && $0.destinationID == targetID
+                            }) ?? false
+                            let pendingSearch = onPendingRemoteScavengerHuntSearches?()?.contains(where: {
+                                $0.requestID == requestID && $0.destinationID == targetID
+                            }) ?? false
+                            let pendingSearchSettlement = onPendingRemoteScavengerHuntSearchSettlements?()?.contains(where: {
+                                $0.requestID == requestID && $0.destinationID == targetID
+                            }) ?? false
+                            guard sourceID == peer.participantID,
+                                  pendingVisitor || pendingInstruction || pendingDeferredReward || pendingVillageAction || pendingSearch ||
+                                    pendingSearchSettlement else { continue }
                             latestVisitorTransferFailure = LANVisitorTransferFailure(
                                 requestID: requestID, sourceID: targetID, failure: failure)
                         } else if case let .failed(requestID, failure) = payload {
+                            if onResidentInstructionPreviewFailure?(requestID, sourceID) == true ||
+                                onMarketPreviewFailure?(requestID, sourceID) == true {
+                                continue
+                            }
                             let pendingRequest = onPendingVisitorRequests?()?.contains {
                                 $0.requestID == requestID && $0.destinationID == sourceID
                             } ?? false
                             let pendingDelivery = onPendingVisitorDeliveries?(sourceID)?.contains {
                                 $0.requestID == requestID
                             } ?? false
-                            guard pendingRequest || pendingDelivery else { continue }
+                            let pendingInstruction = onPendingRemoteResidentInstructions?()?.contains {
+                                $0.requestID == requestID && $0.destinationID == sourceID
+                            } ?? false
+                            let pendingDeferredReward = onPendingDeferredResidentRewards?()?.contains {
+                                $0.reply.requestID == requestID && $0.reply.sourceID == sourceID
+                            } ?? false
+                            let pendingVillageAction = onPendingRemoteVillageActions?()?.contains {
+                                $0.requestID == requestID && $0.destinationID == sourceID
+                            } ?? false
+                            let pendingSearch = onPendingRemoteScavengerHuntSearches?()?.contains {
+                                $0.requestID == requestID && $0.destinationID == sourceID
+                            } ?? false
+                            let pendingSearchSettlement = onPendingRemoteScavengerHuntSearchSettlements?()?.contains {
+                                $0.requestID == requestID && $0.destinationID == sourceID
+                            } ?? false
+                            guard pendingRequest || pendingDelivery || pendingInstruction || pendingDeferredReward || pendingVillageAction || pendingSearch ||
+                                pendingSearchSettlement else { continue }
                             latestVisitorTransferFailure = LANVisitorTransferFailure(
                                 requestID: requestID, sourceID: sourceID, failure: failure)
                         } else if isClockSynchronizing || (isHosting && !hostClockStarted) {
@@ -1674,6 +1972,55 @@ final class LANMultiplayerService: ObservableObject {
                                                  visitorTransfer: .routeFailed(
                                                     payload.requestID, destinationID, .unavailable)),
                                      to: id)
+                            } else if case .residentInstruction = payload {
+                                send(PeerMessage(kind: .visitorTransfer,
+                                                 sourceParticipantID: localParticipantID,
+                                                 destinationParticipantID: sourceID,
+                                                 visitorTransfer: .routeFailed(
+                                                    payload.requestID, destinationID, .unavailable)),
+                                     to: id)
+                            } else if case .deferredResidentReward = payload {
+                                send(PeerMessage(kind: .visitorTransfer,
+                                                 sourceParticipantID: localParticipantID,
+                                                 destinationParticipantID: sourceID,
+                                                 visitorTransfer: .routeFailed(
+                                                    payload.requestID, destinationID, .unavailable)),
+                                     to: id)
+                            } else if case .villageAction = payload {
+                                send(PeerMessage(kind: .visitorTransfer,
+                                                 sourceParticipantID: localParticipantID,
+                                                 destinationParticipantID: sourceID,
+                                                 visitorTransfer: .routeFailed(
+                                                    payload.requestID, destinationID, .unavailable)),
+                                     to: id)
+                            } else if case .scavengerSearchRequest = payload {
+                                send(PeerMessage(kind: .visitorTransfer,
+                                                 sourceParticipantID: localParticipantID,
+                                                 destinationParticipantID: sourceID,
+                                                 visitorTransfer: .routeFailed(
+                                                    payload.requestID, destinationID, .unavailable)),
+                                     to: id)
+                            } else if case .scavengerSearchSettlement = payload {
+                                send(PeerMessage(kind: .visitorTransfer,
+                                                 sourceParticipantID: localParticipantID,
+                                                 destinationParticipantID: sourceID,
+                                                 visitorTransfer: .routeFailed(
+                                                    payload.requestID, destinationID, .unavailable)),
+                                     to: id)
+                            } else if case .residentInstructionPreviewRequest = payload {
+                                send(PeerMessage(kind: .visitorTransfer,
+                                                 sourceParticipantID: localParticipantID,
+                                                 destinationParticipantID: sourceID,
+                                                 visitorTransfer: .routeFailed(
+                                                    payload.requestID, destinationID, .unavailable)),
+                                     to: id)
+                            } else if case .marketPreviewRequest = payload {
+                                send(PeerMessage(kind: .visitorTransfer,
+                                                 sourceParticipantID: localParticipantID,
+                                                 destinationParticipantID: sourceID,
+                                                 visitorTransfer: .routeFailed(
+                                                    payload.requestID, destinationID, .unavailable)),
+                                     to: id)
                             }
                             continue
                         }
@@ -1686,29 +2033,125 @@ final class LANMultiplayerService: ObservableObject {
                         removePeer(id, issue: peer.role == .outgoingHost ? .connection : nil)
                         return
                     }
+                    if isMultiplayerHotelSleepStarted {
+                        if !ready, hotelSleepParticipants.contains(participantID), let round = hotelSleepRound {
+                            abortHotelSleep(round: round, reason: .unavailable, notifyPeers: true)
+                        }
+                        continue
+                    }
+                    if let destinations = preparedHotelSleepDestinations,
+                       let readinessIDs = preparedHotelSleepReadinessIDs,
+                       let round = hotelSleepRound {
+                        if !ready || message.destinationParticipantID != destinations[participantID] ||
+                            message.hotelSleepReadinessID != readinessIDs[participantID] {
+                            abortHotelSleep(round: round, reason: .unavailable, notifyPeers: true)
+                        }
+                        continue
+                    }
                     if ready {
+                        guard let destination = message.destinationParticipantID,
+                              let readinessID = message.hotelSleepReadinessID,
+                              sessionVillages.contains(where: {
+                                  $0.participantID == destination && $0.isConnected
+                              }) else {
+                            abortHotelSleep(round: UUID(), reason: .unavailable, notifyPeers: true)
+                            continue
+                        }
                         readyHotelSleepParticipants.insert(participantID)
+                        readyHotelSleepDestinations[participantID] = destination
+                        readyHotelSleepReadinessIDs[participantID] = readinessID
                     } else {
                         readyHotelSleepParticipants.remove(participantID)
+                        readyHotelSleepDestinations.removeValue(forKey: participantID)
+                        readyHotelSleepReadinessIDs.removeValue(forKey: participantID)
                     }
                     startMultiplayerHotelSleepIfReady()
-                case .hotelSleepStart:
-                    guard peer.role == .outgoingHost, let round = message.hotelSleepRound else {
+                case .hotelSleepPrepare:
+                    guard peer.role == .outgoingHost, let round = message.hotelSleepRound,
+                          let destinations = message.hotelSleepDestinations,
+                          let readinessIDs = message.hotelSleepReadinessIDs,
+                          let localParticipantID else {
                         removePeer(id)
                         return
                     }
                     if hotelSleepCancelledWhileWaiting {
                         hotelSleepRound = round
-                        send(PeerMessage(kind: .hotelSleepAbort, hotelSleepRound: round), to: id)
+                        send(PeerMessage(kind: .hotelSleepAbort, hotelSleepRound: round,
+                                         hotelSleepFailureReason: .saveFailed), to: id)
                         continue
                     }
-                    guard isLocalHotelSleepReady, !isMultiplayerHotelSleepStarted else {
+                    guard !isMultiplayerHotelSleepStarted else {
                         removePeer(id)
                         return
                     }
-                    beginMultiplayerHotelSleep(round: round)
+                    guard preparedHotelSleepDestinations == nil else {
+                        if hotelSleepRound == round { continue }
+                        removePeer(id)
+                        return
+                    }
+                    let connectedIDs = Set(sessionVillages.filter(\.isConnected).map(\.participantID))
+                    if !isLocalHotelSleepReady ||
+                        destinations[localParticipantID] != localHotelSleepDestination ||
+                        readinessIDs[localParticipantID] != localHotelSleepReadinessID ||
+                        Set(destinations.keys) != connectedIDs ||
+                        Set(readinessIDs.keys) != connectedIDs ||
+                        !Set(destinations.values).isSubset(of: connectedIDs) {
+                        abortHotelSleep(round: round, reason: .unavailable, notifyPeers: true)
+                        continue
+                    }
+                    hotelSleepRound = round
+                    hotelSleepParticipants = connectedIDs
+                    let localGuests = destinations.filter {
+                        $0.value == localParticipantID && $0.key != localParticipantID
+                    }.map(\.key).sorted()
+                    switch onMultiplayerHotelSleepPrepare?(localGuests) ?? .failure(.unavailable) {
+                    case .failure(let reason):
+                        abortHotelSleep(round: round, reason: reason, notifyPeers: true)
+                    case .success:
+                        preparedHotelSleepDestinations = destinations
+                        preparedHotelSleepReadinessIDs = readinessIDs
+                        send(PeerMessage(kind: .hotelSleepPrepared, hotelSleepRound: round), to: id)
+                    }
+                case .hotelSleepPrepared:
+                    guard peer.role == .incomingClient, let round = message.hotelSleepRound,
+                          let participantID = peer.participantID else {
+                        removePeer(id, issue: .connection)
+                        return
+                    }
+                    guard round == hotelSleepRound, preparedHotelSleepDestinations != nil,
+                          hotelSleepParticipants.contains(participantID) else { continue }
+                    preparedHotelSleepParticipants.insert(participantID)
+                    startPreparedHotelSleepIfReady()
+                case .hotelSleepPrepareCancel:
+                    guard peer.role == .outgoingHost, let round = message.hotelSleepRound else {
+                        removePeer(id, issue: .connection)
+                        return
+                    }
+                    guard round == hotelSleepRound, preparedHotelSleepDestinations != nil else { continue }
+                    cancelHotelSleepPreparation(notifyPeers: false)
+                case .hotelSleepStart:
+                    guard peer.role == .outgoingHost, let round = message.hotelSleepRound,
+                          let destinations = message.hotelSleepDestinations,
+                          let readinessIDs = message.hotelSleepReadinessIDs,
+                          let localParticipantID else {
+                        removePeer(id)
+                        return
+                    }
+                    guard round == hotelSleepRound, destinations == preparedHotelSleepDestinations,
+                          readinessIDs == preparedHotelSleepReadinessIDs else { continue }
+                    let connectedIDs = Set(sessionVillages.filter(\.isConnected).map(\.participantID))
+                    guard isLocalHotelSleepReady,
+                          destinations[localParticipantID] == localHotelSleepDestination,
+                          readinessIDs[localParticipantID] == localHotelSleepReadinessID,
+                          Set(destinations.keys) == connectedIDs,
+                          Set(readinessIDs.keys) == connectedIDs,
+                          Set(destinations.values).isSubset(of: connectedIDs) else {
+                        abortHotelSleep(round: round, reason: .unavailable, notifyPeers: true)
+                        continue
+                    }
+                    beginMultiplayerHotelSleep(round: round, destinations: destinations)
                 case .hotelSleepAbort:
-                    guard let round = message.hotelSleepRound else {
+                    guard let round = message.hotelSleepRound, let reason = message.hotelSleepFailureReason else {
                         removePeer(id)
                         return
                     }
@@ -1719,12 +2162,12 @@ final class LANMultiplayerService: ObservableObject {
                                  hotelSleepParticipants.contains(participantID)) ||
                                 (!isMultiplayerHotelSleepStarted &&
                                  readyHotelSleepParticipants.contains(participantID)) else { continue }
-                        abortHotelSleep(round: hotelSleepRound ?? round, notifyPeers: true)
+                        abortHotelSleep(round: hotelSleepRound ?? round, reason: reason, notifyPeers: true)
                     } else {
                         guard round == hotelSleepRound ||
                                 (!isMultiplayerHotelSleepStarted &&
                                  (isLocalHotelSleepReady || hotelSleepCancelledWhileWaiting)) else { continue }
-                        abortHotelSleep(round: round, notifyPeers: false)
+                        abortHotelSleep(round: round, reason: reason, notifyPeers: false)
                     }
                 case .clockRequest:
                     guard peer.role == .incomingClient, let requestID = message.clockRequestID else {
@@ -1844,9 +2287,12 @@ final class LANMultiplayerService: ObservableObject {
         hotelActionTimeouts.removeValue(forKey: response.requestID)?.cancel()
         if pending.sourceID == localParticipantID {
             latestHotelActionResponse = response
-            let accepted = onHotelActionResponse?(response) ?? false
+            let accepted = onHotelActionResponse?(response, pending.destinationID) ?? false
             if response.succeeded, accepted, case .sleep = response.action {
-                reportLocalHotelSleepReady(true)
+                if !reportLocalHotelSleepReady(true, destinationID: pending.destinationID) {
+                    onMultiplayerHotelSleepStop?()
+                    hotelSleepFailure = LANHotelSleepFailure(id: UUID(), reason: .unavailable)
+                }
             }
         } else if isHosting, let peerID = hotelMessagePeer(for: pending.sourceID) {
             sendHotelActionResponse(response, sourceID: pending.destinationID,
@@ -1878,6 +2324,10 @@ final class LANMultiplayerService: ObservableObject {
             $0.role == .incomingClient && $0.villageName != nil
         }.count
         let villages = hostSessionVillages()
+        if preparedHotelSleepDestinations != nil,
+           Set(villages.filter(\.isConnected).map(\.participantID)) != hotelSleepParticipants {
+            cancelHotelSleepPreparation(notifyPeers: true)
+        }
         sessionVillages = villages
         if let localParticipantID,
            let placements = LANRailConnection(localParticipantID: localParticipantID, villages: villages).placements() {
@@ -1933,7 +2383,8 @@ final class LANMultiplayerService: ObservableObject {
     }
 
     private func startMultiplayerHotelSleepIfReady() {
-        guard isHosting, !isMultiplayerHotelSleepStarted, let localParticipantID else { return }
+        guard isHosting, !isMultiplayerHotelSleepStarted, preparedHotelSleepDestinations == nil,
+              let localParticipantID else { return }
         let clients = peers.values.filter {
             $0.role == .incomingClient && $0.villageName != nil && $0.participantID != nil
         }
@@ -1941,54 +2392,151 @@ final class LANMultiplayerService: ObservableObject {
         guard !clients.isEmpty,
               clientParticipantIDs.count == clients.count,
               readyHotelSleepParticipants.contains(localParticipantID),
-              clientParticipantIDs.allSatisfy(readyHotelSleepParticipants.contains) else { return }
+              clientParticipantIDs.allSatisfy(readyHotelSleepParticipants.contains),
+              Set(readyHotelSleepDestinations.keys) == Set(clientParticipantIDs + [localParticipantID]),
+              Set(readyHotelSleepReadinessIDs.keys) == Set(clientParticipantIDs + [localParticipantID]) else { return }
         let round = UUID()
         hotelSleepRound = round
         hotelSleepParticipants = Set(clientParticipantIDs + [localParticipantID])
-        guard onMultiplayerHotelSleepStart?() == true else {
-            abortHotelSleep(round: round, notifyPeers: true)
+        let destinations = readyHotelSleepDestinations
+        let readinessIDs = readyHotelSleepReadinessIDs
+        let localGuests = destinations.filter { $0.value == localParticipantID && $0.key != localParticipantID }
+            .map(\.key).sorted()
+        switch onMultiplayerHotelSleepPrepare?(localGuests) ?? .failure(.unavailable) {
+        case .success: break
+        case .failure(let reason):
+            abortHotelSleep(round: round, reason: reason, notifyPeers: true)
             return
         }
+        preparedHotelSleepDestinations = destinations
+        preparedHotelSleepReadinessIDs = readinessIDs
+        preparedHotelSleepParticipants = [localParticipantID]
+        hotelSleepPreparationTimeout = Task { [weak self] in
+            do { try await Task.sleep(nanoseconds: Constants.hotelActionTimeout) }
+            catch { return }
+            guard let self, self.hotelSleepRound == round,
+                  self.preparedHotelSleepDestinations != nil else { return }
+            self.abortHotelSleep(round: round, reason: .unavailable, notifyPeers: true)
+        }
+        for peer in clients {
+            send(PeerMessage(kind: .hotelSleepPrepare, hotelSleepRound: round,
+                             hotelSleepDestinations: destinations, hotelSleepReadinessIDs: readinessIDs), to: peer.id)
+        }
+    }
+
+    private func startPreparedHotelSleepIfReady() {
+        guard isHosting, let round = hotelSleepRound, let localParticipantID,
+              let destinations = preparedHotelSleepDestinations,
+              let readinessIDs = preparedHotelSleepReadinessIDs else { return }
+        let clients = peers.values.filter {
+            $0.role == .incomingClient && $0.villageName != nil && $0.participantID != nil
+        }
+        let connectedIDs = Set(clients.compactMap(\.participantID) + [localParticipantID])
+        guard connectedIDs == hotelSleepParticipants,
+              destinations == readyHotelSleepDestinations,
+              readinessIDs == readyHotelSleepReadinessIDs else {
+            cancelHotelSleepPreparation(notifyPeers: true)
+            startMultiplayerHotelSleepIfReady()
+            return
+        }
+        guard preparedHotelSleepParticipants == connectedIDs else { return }
+        let localGuests = destinations.filter { $0.value == localParticipantID && $0.key != localParticipantID }
+            .map(\.key).sorted()
+        switch onMultiplayerHotelSleepStart?(localGuests) ?? .failure(.unavailable) {
+        case .success: break
+        case .failure(let reason):
+            abortHotelSleep(round: round, reason: reason, notifyPeers: true)
+            return
+        }
+        clearHotelSleepPreparation()
         readyHotelSleepParticipants.removeAll()
+        readyHotelSleepDestinations.removeAll()
+        readyHotelSleepReadinessIDs.removeAll()
+        localHotelSleepDestination = nil
+        localHotelSleepReadinessID = nil
         isLocalHotelSleepReady = false
         isMultiplayerHotelSleepStarted = true
         for peer in clients {
-            send(PeerMessage(kind: .hotelSleepStart, hotelSleepRound: round), to: peer.id)
+            send(PeerMessage(kind: .hotelSleepStart, hotelSleepRound: round,
+                             hotelSleepDestinations: destinations, hotelSleepReadinessIDs: readinessIDs), to: peer.id)
         }
     }
 
-    private func beginMultiplayerHotelSleep(round: UUID) {
+    private func clearHotelSleepPreparation() {
+        hotelSleepPreparationTimeout?.cancel()
+        hotelSleepPreparationTimeout = nil
+        preparedHotelSleepDestinations = nil
+        preparedHotelSleepReadinessIDs = nil
+        preparedHotelSleepParticipants.removeAll()
+    }
+
+    private func cancelHotelSleepPreparation(notifyPeers: Bool) {
+        guard preparedHotelSleepDestinations != nil, let round = hotelSleepRound else { return }
+        if notifyPeers {
+            for peer in peers.values where peer.role == .incomingClient && peer.villageName != nil {
+                send(PeerMessage(kind: .hotelSleepPrepareCancel, hotelSleepRound: round), to: peer.id)
+            }
+        }
+        clearHotelSleepPreparation()
+        hotelSleepRound = nil
+        hotelSleepParticipants.removeAll()
+    }
+
+    private func beginMultiplayerHotelSleep(round: UUID, destinations: [String: String]) {
         hotelSleepRound = round
-        guard onMultiplayerHotelSleepStart?() == true else {
-            abortHotelSleep(round: round, notifyPeers: true)
+        guard let localParticipantID else {
+            abortHotelSleep(round: round, reason: .unavailable, notifyPeers: true)
             return
         }
+        let localGuests = destinations.filter { $0.value == localParticipantID && $0.key != localParticipantID }
+            .map(\.key).sorted()
+        switch onMultiplayerHotelSleepStart?(localGuests) ?? .failure(.unavailable) {
+        case .success: break
+        case .failure(let reason):
+            abortHotelSleep(round: round, reason: reason, notifyPeers: true)
+            return
+        }
+        clearHotelSleepPreparation()
+        localHotelSleepDestination = nil
+        localHotelSleepReadinessID = nil
         isLocalHotelSleepReady = false
         isMultiplayerHotelSleepStarted = true
     }
 
-    private func abortHotelSleep(round: UUID, notifyPeers: Bool) {
+    private func abortHotelSleep(round: UUID, reason: LANHotelSleepFailureReason, notifyPeers: Bool) {
         if notifyPeers {
             if isHosting {
                 for peer in peers.values where peer.role == .incomingClient && peer.villageName != nil {
-                    send(PeerMessage(kind: .hotelSleepAbort, hotelSleepRound: round), to: peer.id)
+                    send(PeerMessage(kind: .hotelSleepAbort, hotelSleepRound: round,
+                                     hotelSleepFailureReason: reason), to: peer.id)
                 }
             } else if let clientPeerID {
-                send(PeerMessage(kind: .hotelSleepAbort, hotelSleepRound: round), to: clientPeerID)
+                send(PeerMessage(kind: .hotelSleepAbort, hotelSleepRound: round,
+                                 hotelSleepFailureReason: reason), to: clientPeerID)
             }
         }
+        clearHotelSleepPreparation()
         readyHotelSleepParticipants.removeAll()
+        readyHotelSleepDestinations.removeAll()
+        readyHotelSleepReadinessIDs.removeAll()
+        localHotelSleepDestination = nil
+        localHotelSleepReadinessID = nil
         hotelSleepRound = nil
         hotelSleepParticipants.removeAll()
         hotelSleepCancelledWhileWaiting = false
         isLocalHotelSleepReady = false
         isMultiplayerHotelSleepStarted = false
         onMultiplayerHotelSleepStop?()
-        hotelSleepFailure = UUID()
+        hotelSleepFailure = LANHotelSleepFailure(id: UUID(), reason: reason)
     }
 
     private func resetHotelSleepState() {
+        clearHotelSleepPreparation()
         readyHotelSleepParticipants.removeAll()
+        readyHotelSleepDestinations.removeAll()
+        readyHotelSleepReadinessIDs.removeAll()
+        localHotelSleepDestination = nil
+        localHotelSleepReadinessID = nil
         pendingHotelActions.removeAll()
         hotelActionTimeouts.values.forEach { $0.cancel() }
         hotelActionTimeouts.removeAll()
@@ -1997,6 +2545,16 @@ final class LANMultiplayerService: ObservableObject {
         hotelSleepRound = nil
         hotelSleepParticipants.removeAll()
         hotelSleepCancelledWhileWaiting = false
+    }
+
+    private func resolveHotelSleepAfterSessionEnds() {
+        guard isLocalHotelSleepReady, !isMultiplayerHotelSleepStarted else { return }
+        if localHotelSleepDestination == localParticipantID, localParticipantID != nil {
+            onHotelSleepAfterLastPlayerDisconnect?()
+        } else {
+            onMultiplayerHotelSleepStop?()
+            hotelSleepFailure = LANHotelSleepFailure(id: UUID(), reason: .unavailable)
+        }
     }
 
     private func updateConnectedClients() {
@@ -2052,6 +2610,14 @@ final class LANMultiplayerService: ObservableObject {
         }
         if let participantID = peer.participantID {
             readyHotelSleepParticipants.remove(participantID)
+            readyHotelSleepDestinations.removeValue(forKey: participantID)
+            readyHotelSleepReadinessIDs.removeValue(forKey: participantID)
+            if readyHotelSleepDestinations.values.contains(participantID) {
+                abortHotelSleep(round: hotelSleepRound ?? UUID(), reason: .unavailable, notifyPeers: true)
+            } else if isHosting, hotelSleepParticipants.contains(participantID),
+                      preparedHotelSleepDestinations != nil {
+                cancelHotelSleepPreparation(notifyPeers: true)
+            }
             participantSnapshots.removeValue(forKey: participantID)
             participantSnapshotData.removeValue(forKey: participantID)
             participantTravellers.removeValue(forKey: participantID)
@@ -2065,6 +2631,9 @@ final class LANMultiplayerService: ObservableObject {
         peer.connection.stateUpdateHandler = nil
         peer.connection.cancel()
         if clientPeerID == id {
+            resolveHotelSleepAfterSessionEnds()
+            resetHotelSleepState()
+            localTraveller = nil
             clientClockTask?.cancel()
             clientClockTask = nil
             clockRequestTimeout?.cancel()

@@ -12,29 +12,50 @@ public struct VisitorBusPreview: Sendable {
     public let arrivalMinutes: Double
 }
 
+public struct RemoteVisitorBusAction: Codable, Equatable, Sendable {
+    public let playerID: String
+    public var action: VisitorBusAction
+}
+
 extension GameEngine {
+    public var remoteVisitorBusActions: [RemoteVisitorBusAction] {
+        world.remoteVisitorBusActions ?? []
+    }
+
     private func liveBusStopIDs() -> Set<ID> {
         world.liveBusStopIDs
     }
 
     func validateVisitorBusAction() {
-        guard case .bus(let action) = world.visitorAction else { return }
+        let remote = remoteVisitorBusActions
+        let playerIDs = remote.map(\.playerID)
+        guard Set(playerIDs).count == playerIDs.count,
+              playerIDs.allSatisfy({
+                  !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && $0.count <= 128
+              }) else {
+            world.simulationError = "Saved remote visitor bus actions are invalid."
+            return
+        }
+        let local: [VisitorBusAction]
+        if case .bus(let action) = world.visitorAction { local = [action] } else { local = [] }
+        guard !(local + remote.map(\.action)).isEmpty else { return }
         let isStationStop = { (id: ID) in id == 0 && self.world.busService != nil }
         let validID = { (id: ID) in (id > 0 && id < self.world.nextID) || isStationStop(id) }
-        let validArrival: Bool
-        if action.phase == .arrived, let id = action.arrivalStopID,
-           let dx = action.arrivalOffsetX, let dy = action.arrivalOffsetY {
-            validArrival = action.arrivalRoad != nil && validID(id) &&
-                [(0, -1), (1, 0), (0, 1), (-1, 0)].contains { $0 == (dx, dy) }
-        } else {
-            validArrival = action.phase != .arrived && action.arrivalStopID == nil &&
-                action.arrivalRoad == nil && action.arrivalOffsetX == nil && action.arrivalOffsetY == nil
-        }
-        guard world.busService != nil, validID(action.originStopID),
-              validID(action.destinationStopID), action.originStopID != action.destinationStopID,
-              action.originX.isFinite, action.originZ.isFinite,
-              (0...1).contains(action.busIndex ?? 0),
-              validArrival else {
+        guard world.busService != nil, (local + remote.map(\.action)).allSatisfy({ action in
+            let validArrival: Bool
+            if action.phase == .arrived, let id = action.arrivalStopID,
+               let dx = action.arrivalOffsetX, let dy = action.arrivalOffsetY {
+                validArrival = action.arrivalRoad != nil && validID(id) &&
+                    [(0, -1), (1, 0), (0, 1), (-1, 0)].contains { $0 == (dx, dy) }
+            } else {
+                validArrival = action.phase != .arrived && action.arrivalStopID == nil &&
+                    action.arrivalRoad == nil && action.arrivalOffsetX == nil && action.arrivalOffsetY == nil
+            }
+            return validID(action.originStopID) && validID(action.destinationStopID) &&
+                action.originStopID != action.destinationStopID &&
+                action.originX.isFinite && action.originZ.isFinite &&
+                (0...1).contains(action.busIndex ?? 0) && validArrival
+        }) else {
             world.simulationError = "Saved visitor bus action is invalid."
             return
         }
@@ -155,6 +176,15 @@ extension GameEngine {
         guard !world.gameOver else { return .failure(.gameOver) }
         guard world.failure == nil else { return .failure(.simulationFailed) }
         guard world.visitorAction == nil else { return .failure(.actionAlreadyActive) }
+        return makeVisitorBusWait(originStopID: originStopID, destinationStopID: destinationStopID,
+                                  originX: originX, originZ: originZ).map {
+            world.visitorAction = .bus($0)
+        }
+    }
+
+    private func makeVisitorBusWait(originStopID: ID, destinationStopID: ID,
+                                    originX: Double, originZ: Double)
+        -> Result<VisitorBusAction, VisitorBusError> {
         guard originX.isFinite, originZ.isFinite else { return .failure(.invalidPosition) }
         guard let service = world.busService else { return .failure(.serviceUnavailable) }
         guard originStopID != destinationStopID else { return .failure(.sameStop) }
@@ -172,10 +202,32 @@ extension GameEngine {
                 (bus.phase == .waiting && bus.legs.indices.contains(bus.legIndex) &&
                  bus.legs[bus.legIndex].destinationBuildingID == originStopID)
         }
-        world.visitorAction = .bus(.init(originStopID: originStopID,
+        return .success(.init(originStopID: originStopID,
             destinationStopID: destinationStopID, originX: originX, originZ: originZ,
             phase: atOrigin == nil ? .waiting : .riding, busIndex: atOrigin))
-        return .success(())
+    }
+
+    public func beginRemoteVisitorBusWait(playerID: String, originStopID: ID, destinationStopID: ID,
+                                          originX: Double, originZ: Double)
+        -> Result<VisitorBusAction, VisitorBusError> {
+        guard !world.gameOver else { return .failure(.gameOver) }
+        guard world.failure == nil else { return .failure(.simulationFailed) }
+        guard !playerID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              playerID.count <= 128 else { return .failure(.invalidPosition) }
+        guard !remoteVisitorBusActions.contains(where: { $0.playerID == playerID }) else {
+            return .failure(.actionAlreadyActive)
+        }
+        return makeVisitorBusWait(originStopID: originStopID, destinationStopID: destinationStopID,
+                                  originX: originX, originZ: originZ).map { action in
+            world.remoteVisitorBusActions = (remoteVisitorBusActions +
+                [RemoteVisitorBusAction(playerID: playerID, action: action)])
+                .sorted { $0.playerID < $1.playerID }
+            return action
+        }
+    }
+
+    public func removeRemoteVisitorBusAction(playerID: String) {
+        world.remoteVisitorBusActions?.removeAll { $0.playerID == playerID }
     }
 
     @discardableResult
@@ -198,41 +250,57 @@ extension GameEngine {
     }
 
     func reconcileVisitorBusDestination() {
-        guard case .bus(var action) = world.visitorAction, action.phase == .waiting else { return }
         let live = liveBusStopIDs().union([0])
-        if !live.contains(action.destinationStopID) {
-            action.phase = .destinationRemoved
-        } else if !live.contains(action.originStopID) {
-            action.phase = .originRemoved
-        } else {
-            return
+        func reconcile(_ action: inout VisitorBusAction) {
+            guard action.phase == .waiting else { return }
+            if !live.contains(action.destinationStopID) {
+                action.phase = .destinationRemoved
+            } else if !live.contains(action.originStopID) {
+                action.phase = .originRemoved
+            }
         }
-        world.visitorAction = .bus(action)
+        if case .bus(var action) = world.visitorAction {
+            reconcile(&action)
+            world.visitorAction = .bus(action)
+        }
+        if var remote = world.remoteVisitorBusActions {
+            for index in remote.indices { reconcile(&remote[index].action) }
+            world.remoteVisitorBusActions = remote
+        }
     }
 
     func visitorBusArrived(at stop: World.BusService.Stop, laterStops: Set<ID>, busIndex: Int) {
-        guard case .bus(var action) = world.visitorAction else { return }
         let stopID = stop.buildingID
-        switch action.phase {
-        case .waiting where action.originStopID == stopID:
-            action.phase = .riding
-            action.busIndex = busIndex
-        case .riding where (action.busIndex ?? 0) == busIndex && action.destinationStopID == stopID:
-            action.phase = .arrived
-            action.arrivalStopID = stopID
-        case .riding where (action.busIndex ?? 0) == busIndex && action.destinationStopID != 0 &&
-            !liveBusStopIDs().contains(action.destinationStopID) &&
-            !laterStops.contains(action.destinationStopID):
-            action.phase = .arrived
-            action.arrivalStopID = stopID
-        default:
-            return
+        let live = liveBusStopIDs()
+        func advance(_ action: inout VisitorBusAction) {
+            switch action.phase {
+            case .waiting where action.originStopID == stopID:
+                action.phase = .riding
+                action.busIndex = busIndex
+            case .riding where (action.busIndex ?? 0) == busIndex && action.destinationStopID == stopID:
+                action.phase = .arrived
+                action.arrivalStopID = stopID
+            case .riding where (action.busIndex ?? 0) == busIndex && action.destinationStopID != 0 &&
+                !live.contains(action.destinationStopID) &&
+                !laterStops.contains(action.destinationStopID):
+                action.phase = .arrived
+                action.arrivalStopID = stopID
+            default:
+                return
+            }
+            if action.phase == .arrived {
+                action.arrivalRoad = stop.road
+                action.arrivalOffsetX = stop.offsetX
+                action.arrivalOffsetY = stop.offsetY
+            }
         }
-        if action.phase == .arrived {
-            action.arrivalRoad = stop.road
-            action.arrivalOffsetX = stop.offsetX
-            action.arrivalOffsetY = stop.offsetY
+        if case .bus(var action) = world.visitorAction {
+            advance(&action)
+            world.visitorAction = .bus(action)
         }
-        world.visitorAction = .bus(action)
+        if var remote = world.remoteVisitorBusActions {
+            for index in remote.indices { advance(&remote[index].action) }
+            world.remoteVisitorBusActions = remote
+        }
     }
 }

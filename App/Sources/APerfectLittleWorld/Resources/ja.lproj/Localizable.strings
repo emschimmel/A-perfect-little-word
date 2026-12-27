@@ -302,6 +302,7 @@
 "walk.transfer.saveError" = "移転を保存できませんでした。結果は不明です。同じ操作を繰り返さないでください。";
 "walk.transfer.unknown" = "移転を完了できませんでした。結果は不明です。同じ操作を繰り返さないでください。";
 "walk.stock.pending" = "移動を処理しています。確認をお待ちください。";
+"walk.market.pending" = "購入を処理しています。確認をお待ちください。";
 "walk.stock.depositSoon" = "訪問先の村にはまだ物資を預けられません。";
 "walk.remote.unavailable" = "訪問先の村では、この操作はまだ利用できません。";
 "multi.join.notice" = "%@がローカルゲームに参加しました。";
@@ -910,6 +911,8 @@
 "hunt.daylightOnly" = "探せるのは日中だけです。";
 "hunt.nextSunrise" = "次の日の出にクエストが表示されます。";
 "hunt.generation.error" = "今日のクエストを安全に作成できませんでした。";
+"hunt.remotePending" = "探索を処理しています。確認をお待ちください。";
+"hunt.itemUnavailable" = "この探索アイテムはもう利用できません。";
 "hunt.quest.collect" = "集める：%@";
 "hunt.quest.find" = "見つける：%@";
 "hunt.find.redCone" = "キノコを探す";

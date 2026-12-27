@@ -93,7 +93,7 @@ public struct ResidentWorkInstructionOption: Equatable, Codable, Sendable {
     }
 }
 
-public enum ResidentWorkInstructionError: Error, Equatable, Sendable {
+public enum ResidentWorkInstructionError: Error, Codable, Equatable, Sendable {
     case gameOver
     case simulationFailed
     case residentNotFound
@@ -123,7 +123,7 @@ public enum ResidentWorkInstructionHomeState: String, Codable, Sendable {
     case sleepingAtHome
 }
 
-public struct ResidentWorkInstructionResult: Equatable, Sendable {
+public struct ResidentWorkInstructionResult: Codable, Equatable, Sendable {
     public let residentID: ID
     public let task: ResidentWorkInstructionTask
     public let workplaceID: ID?

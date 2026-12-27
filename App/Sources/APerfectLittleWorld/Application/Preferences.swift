@@ -96,7 +96,7 @@ final class Preferences: ObservableObject {
         visitorName = !savedVisitorName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && savedVisitorName.count <= 20
             ? savedVisitorName : Self.defaultVisitorName(for: savedVisitorSex)
         visitorSex = savedVisitorSex
-        visitorSkin = VisitorSkin(rawValue: defaults.string(forKey: "visitorSkin") ?? "") ?? .medium
+        visitorSkin = VisitorSkin(rawValue: defaults.string(forKey: "visitorSkin") ?? "") ?? .light
         visitorHair = VisitorHair(rawValue: defaults.string(forKey: "visitorHair") ?? "") ?? .brown
         visitorClothes = VisitorClothes(rawValue: defaults.string(forKey: "visitorClothes") ?? "") ?? .blue
         walkPerspective = WalkPerspectiveStore.load(defaults)
@@ -242,7 +242,7 @@ final class Preferences: ObservableObject {
         visitorGameID = gameID
         visitorName = profile.name
         visitorSex = VisitorSex(rawValue: profile.sex) ?? .female
-        visitorSkin = VisitorSkin(rawValue: profile.skin) ?? .medium
+        visitorSkin = VisitorSkin(rawValue: profile.skin) ?? .light
         visitorHair = VisitorHair(rawValue: profile.hair) ?? .brown
         visitorClothes = VisitorClothes(rawValue: profile.clothes) ?? .blue
         loadingVisitorProfile = false
@@ -304,7 +304,7 @@ final class Preferences: ObservableObject {
             let storedSex = VisitorSex(rawValue: defaults.string(forKey: visitorKey("sex", gameID: id)) ?? "") ?? .female
             visitorName = validVisitorName(storedName) ? storedName : Self.defaultVisitorName(for: storedSex)
             visitorSex = storedSex
-            visitorSkin = VisitorSkin(rawValue: defaults.string(forKey: visitorKey("skin", gameID: id)) ?? "") ?? .medium
+            visitorSkin = VisitorSkin(rawValue: defaults.string(forKey: visitorKey("skin", gameID: id)) ?? "") ?? .light
             visitorHair = VisitorHair(rawValue: defaults.string(forKey: visitorKey("hair", gameID: id)) ?? "") ?? .brown
             visitorClothes = VisitorClothes(rawValue: defaults.string(forKey: visitorKey("clothes", gameID: id)) ?? "") ?? .blue
             loadingVisitorProfile = false

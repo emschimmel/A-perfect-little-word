@@ -1,0 +1,480 @@
+# Globale instellingen die niet per moeilijkheid verschillen.
+global:
+  # App-brede instellingen (taal / standaard moeilijkheid).
+  app:
+    language: dutch
+    default_difficulty: laag
+
+  # Speler/visitor defaults (instellingen; geen spelregel)
+  visitor_defaults:
+    name: Alex
+    sex: female
+    skin: light
+    hair: brown
+    clothes: blue
+
+  # Namenlijsten (makkelijk uit te breiden). Gebruikt door name generation.
+  names:
+    male: [Bram, Daan, Gijs, Hugo, Odin, Ravi, Willem]
+    female: [Ada, Cora, Eira, Freya, Iris, Luna, Lune, Mira, Nora, Sofie, Tara, Vera, Yara, Zora]
+    roosters: [Albert, Arthur, Baldur, Bas, Boris, Casper, Charlie, Clovis, Dirk, Douwe, Edgar, Egon, Emil, Finn, Floris, Frits, Gerrit, Guus, Hector, Hein, Henk, Jasper, Joris, Karel, Kasper, Kees, Leopold, Loki, Louis, Marius, Max, Merlijn, Milo, Nestor, Otis, Pieter, Ragnar, Ramses, Remus, Rik, Rinus, Sam, Sjaak, Theo, Thor, Tobias, Victor, Wout, Zeus]
+    hens: [Aafje, Abby, Alma, Annie, Belle, Bep, Betsy, Bibi, Bloem, Bo, Bonnie, Cleo, Daisy, Dolly, Dora, Elsa, Emma, Fien, Fleur, Greet, Hanna, Hazel, Hilde, Jade, Jannie, Kaat, Kiki, Lies, Lilly, Lola, Lotje, Madelief, Maud, Miep, Mimi, Moosje, Olivia, Pip, Pluis, Roos, Saartje, Suus, Toos, Truus, Vera, Wies, Winnie, Zara]
+
+# Moeilijkheidspresets: 'default' is basis, laag/middel/hoog overschrijven alleen afwijkende velden.
+difficulties:
+  # Basis-startwaarden (worden gebruikt als default voor alle moeilijkheden).
+  default:
+    # Simulatie-run instellingen (seeds/risico's/dagen).
+    simulation:
+      seeds: [101, 102, 103, 104, 105]
+      risks: [0, 3, 6]
+      days: 80
+    # Startpopulatie en huishoudens.
+    population:
+      start_houses: 2
+      start_adults_per_house: 2
+      extra_house_random_occupations: [buildingEfficiency, farming, woodGathering, ironGathering, stoneGathering, hunting]
+    # Startniveaus van huizen/gebouwen/hoofdgebouw.
+    levels:
+      start_house_level: 1
+      start_building_level: 1
+      start_main_level: 1
+    # Startvaardigheden.
+    skills:
+      start_trade_skill: 10
+      start_building_skill: 5
+    # Startvoorraad en budget per huishouden/hoofdgebouw.
+    inventory:
+      start_food_per_house: null
+      start_main_food: 100
+      start_house_budget: null
+      start_wood_per_house: 0
+      start_stone_per_house: 0
+      start_iron_per_house: 0
+      start_goods_per_house: 0
+      start_nails_per_house: 0
+      start_bricks_per_house: 0
+      start_wool_per_house: 0
+    # Startopzet van de wereld (objecten/markten/boerderijen/kippen/verval).
+    world:
+      start_farms: 0
+      start_farm_type: grain
+      start_markets: 1
+      start_objects_per_kind: 4
+      start_coop_hens: 4
+      start_collapse_after_days: 10
+  # Laagste moeilijkheid: gebruikt momenteel de default-waarden.
+  laag:
+    {}
+  # Middelste moeilijkheid: voeg hier overrides toe.
+  middel:
+    {}
+  # Hoogste moeilijkheid: voeg hier overrides toe.
+  hoog:
+    {}
+# Regel/balanswaarden (bron: GameCore/Sources/GameCore/WorldEngine/Balance.swift)
+# Deze waarden worden bij app-start toegepast op GameCore.Balance.
+# Regel/balanswaarden (bron: GameCore/Sources/GameCore/WorldEngine/Balance.swift)
+# Tijd, dagritme, seizoenen en weer.
+
+time_and_calendar:
+  # Dagklok en brug/werk-tijden.
+  day:
+    minutesPerDay: 1440
+    realSecondsPerDay: 900.0
+    sunriseMinute: 420
+    sunsetMinute: 1140
+    workStartMinute: 420
+    bridgeOpenMinutes: 60
+    bridgeTransitionMinutes: 1
+    departureMinute: 390
+  # Seizoenen, weerwissel en temperatuur/uitglijden.
+  season_and_weather:
+    daysPerSeason: 20
+    weatherChangeMinutes: 360
+    firstWeatherChangeMinute: 180
+    nightTemperatureOffset: -10
+    rainChance: 0.2
+    stormChance: 0.05
+    snowChance: 0.2
+    heatwaveChance: 0.2
+    slipChanceAtMinusTen: 0.75
+    slipFreeTemperature: 0
+    slipMaxTemperature: -10
+    slipTravelDelayMinutes: 3
+    winterDepartureMarginMinutes: 5
+
+# Startwaarden/limieten voor nieuwe wereld (basis starter-setup).
+
+starter:
+  starterLevel: 1
+  starterHouseCapacity: 2
+  starterWorkerCapacity: 1
+  starterCoinsPerAdult: 100
+  starterTradeSkill: 10
+  starterBuildingSkill: 5
+  starterHousingTaxPerAdult: 1
+  nameMaximumLength: 20
+  initialObjectsPerKind: 4
+  maximumObjectsPerKind: 50
+
+# Verzamelen/jagen/resources en resource-objecten in de wereld.
+
+gathering_and_resources:
+  objectsPerWorkday: 2
+  collectedKindReplenishment: 1
+  uncollectedKindMaximumReplenishment: 4
+  gathererDailyYield: 20
+  huntedAnimalFood: 20
+  gatheredPlantFood: 10
+  appleTreeChance: 0.1
+  pearTreeChance: 0.1
+  fruitTreeBearingChance: 0.6
+  fruitFoodPoints: 5
+  visitorGatheringYield: 10
+  visitorGatheringDurationMilliseconds: 15000
+  gatheringMinutesPerObject: 0
+  chestChance: 0.005
+  sightBase: 1.0
+
+# Bezoekers/hotel/scavenger-gedrag en bezoekersbeloningen.
+
+scavenger_and_visitor:
+  hotelStayPrice: 100
+  hotelCheckoutMinute: 600
+  hotelWakeMinute: 420
+  hotelRoomsPerFloor: 3
+  scavengerCollectBonusMultiplier: 2
+  scavengerGatheredRewardSources: 4
+  scavengerDailyQuestCount: 10
+  scavengerMinimumFindCount: 3
+  scavengerDailyCandidateCount: 30
+  scavengerDailyPotentialPlacementCount: 6
+  scavengerMaximumFindNumerator: 3
+  scavengerMaximumFindDenominator: 5
+  scavengerOutsideFindDenominator: 2
+  scavengerDoRewardFood: 100
+  scavengerCraftRewardMinutes: 240
+  scavengerReferenceWorkbenchLevel: 1
+  scavengerReferenceCastleLevel: 1
+  visitorGatheringXPPerItem: 1
+  visitorXPPerLevel: 10
+
+# School, XP, skillgroei en leerregels.
+
+skills_and_school:
+  # Schooltijden/lessen/leraren.
+  school:
+    moodHappyTeacherBonus: 0.05
+    moodHappyTeacherSkill10Bonus: 0.1
+    schoolEndMinute: 855
+    studentsPerTeacher: 10
+    schoolProgressPerLevel: 40
+    schoolProgressPerBuildingLevel: 2
+    pencilSkillChance: 0.01
+    shovelPencilMinimumSkill: 10
+    queenEconomicRemainingSchoolDayWeight: 1
+  # XP-opbrengst.
+  xp:
+    skillXPBase: 90
+    skillXPIncrement: 10
+    residentFullDayXP: 90.0
+    residentWorkdayXP: 45.0
+    homeDinnerCookingXP: 9.0
+    residentXPRoundingTolerance: 0.000000001
+    housingTaxPerAdult: 1
+  # Skill-limieten en leerfactoren.
+  skills:
+    adulthoodSkillLevel: 10
+    minimumWorkSkill: 1
+    maximumWorkSkill: 40
+    sightSkillDivisor: 13.0
+    workSkillChance: 0.01
+    toolSkillBonus: 1
+    furnitureMinimumSkill: 6
+    pickaxeMinimumSkill: 14
+    gunMinimumSkill: 16
+    nailsMinimumSkill: 6
+    brickCraftMinimumSkill: 6
+    fenceCraftMinimumSkill: 12
+    grindingStoneCraftMinimumSkill: 14
+    immigrantAdultSkillLevel: 10
+    risk:
+      riskBuildSkillMarginPerLevel: 1.0
+
+# Productie/crafting-snelheid en werkduur.
+
+production_and_crafting:
+  productionFactors: 2.0
+  craftingProductionBase: 10.0
+  craftingProductionMultiplier: 5.0
+  craftingInputPerWorker: 10
+  residentCraftTaskMinutes: 60
+  visitorCraftingBatchMinutes: 660
+
+# Koningin: beweging, winkelen, economie en scoregedrag.
+
+queen:
+  # Loop/route/arriveergedrag.
+  movement:
+    queenRoomMinimumMinutes: 60
+    queenRoomMaximumMinutes: 120
+  # Koopgedrag en voedselbehoefte.
+  shopping:
+    queenPurchaseChance: 0.75
+    queenShoppingBeforeClose: 10
+    queenFoodPerDay: 20
+  # Economische waardeberekening voor koningin.
+  economy:
+    queenEconomicAdultWorkProxy: 10
+    queenEconomicChildWorkProxy: 15
+    queenEconomicInvestedDayWeight: 2
+    queenEconomicBirthBonus: 0.1
+    risk:
+      queenEconomicHighRiskStep: 5
+  # Score/wegingen voor koningin-beslissingen.
+  scoring:
+    queenSurvivalScore: 4
+    queenHouseholdScore: 2
+    queenVillageScore: 3
+  general:
+    queenBreakfastMinute: 420
+    queenEarliestDepartureMinute: 450
+    queenBedtimeMinute: 1320
+    queenDinnerEndMinute: 1110
+    queenArrivalBeforeClose: 60
+
+# Kasteel/hof: stalknecht en nar.
+
+castle_and_court:
+  stableHorseCount: 3
+  castleHorseKeeperWorkHours:
+    startMinute: 420
+    endMinute: 1140
+  jesterPerformanceMinutes: 15
+  jesterRestMinutes: 30
+
+# Markt, prijzen, lonen, belastingen en economie.
+
+market_and_economy:
+  # Markt-slots en basisinstellingen.
+  market:
+    firstMarketCost: 10
+    firstMarketWorkUnits: 100
+    marketOfferSlots: 10
+    marketPriorityKinds: ['.food', '.wood', '.stone', '.iron']
+    marketFoodReserveDays: 2
+    basicMarketPrice: 10
+    marketPriceScale: 100
+    housingMarketLeadDays: 1
+  # Prijzen/uitbetalingen.
+  prices:
+    restaurantMealPricePerPerson: 50
+    feastMealPricePerPerson: 50
+    toolBasePrice: 300
+    furnitureBasePrice: 300
+    nailBasePrice: 200
+    decorationBasePrice: 100
+    brickBasePrice: 300
+    fenceBasePrice: 100
+    grindingStoneBasePrice: 500
+  # Belastingen/lonen/munten.
+  tax_and_wages:
+    foodWage: 15
+    chestCoins: 1000
+    constructionCoinsPerLevel: 10
+    immigrantHouseCoins: 1000
+
+# Eten, maaltijden, restaurant/koken en overleving.
+
+food_restaurant_and_cooking:
+  # Voedselwaarden en eetregels.
+  food:
+    restaurantFoodPerHousehold: 200
+    sheepFoodPerWool: 10
+    foodDemandDays: 1
+    adultLearningMaximumFoodDays: 2
+    newAdultMovingFood: 5
+    newAdultMoveMinimumRemainingFood: 15
+    immigrantHouseFood: 1000
+    mouseFood: 5
+    coopHenFood: 20
+    coopFoodPerCollection: 20
+    eggFood: 5
+    newspaperNonFoodGiftReserve: 1
+    childBreakfastFood: 2
+    childDinnerFood: 3
+    adultFoodPerDay: 10
+    childFoodPerDay: 5
+    startFoodDaysPerHouse: 4
+    startFoodMainBuilding: 100
+    risk:
+      riskFoodTolerancePerLevel: 0.2
+      riskBuildFoodTolerancePerLevel: 0.17
+      riskJobFoodTolerancePerLevel: 0.15
+  # Maaltijdtijden en maaltijdregels.
+  meals:
+    restaurantDinnerDurationMinutes: 60
+    breakfastMinute: 360
+    earliestHouseholdBreakfastMinute: 330
+    householdBreakfastDuration: 30
+    newspaperAcuteMissedMeals: 2
+    dinnerMinute: 1080
+    dinnerEndMinute: 1110
+    dinnerOutdoorMinimumExclusiveCelsius: 0
+    mealsPerDay: 2
+    fatalMissedMeals: 4
+  # Restaurant opening/kansen/koken.
+  restaurant:
+    restaurantMinimumCookingLevel: 10
+    restaurantDiningChance: 0.8
+    restaurantRecentMoodDiningMultiplier: 1.1
+    newspaperRestaurantChanceMultiplier: 1.25
+    restaurantOpenMinute: 960
+    restaurantCloseMinute: 1320
+
+# Boerderijproductie en gewassen/dieren-output.
+
+farming:
+  farmProductionBase: 70.0
+  farmProductionMultiplier: 12.0
+  farmFenceUpgradeLevel: 13
+  farmGrindingStoneUpgradeLevel: 15
+  farmSpecialItemsPerUpgrade: 1
+
+# Huizen, bouw, upgrades, afbraak en bouwmaterialen.
+
+housing_and_construction:
+  # Huiscapaciteit/niveau/loopafstand.
+  housing:
+    maximumHouseLevel: 10
+    woodOnlyHouseUpgradeMaximumLevel: 3
+    immigrantHouseMaterial: 50
+    catsPerHouse: 5
+    animalHouseSideWeight: 0.5
+    legacyWalkingMinutesPerHouseWidth: 1.0
+    walkingMinutesPerHouseWidth: 3.0
+    workerHouseholdScore: 2
+    risk:
+      riskHouseholdWeights: [5000, 4417, 3833, 3250, 2667, 2083, 1500]
+  # Bouwkosten/upgrades/afbraak.
+  construction:
+    maximumProductionBuildingLevel: 20
+    mainBuildingBonusDivisor: 100.0
+    woodworkingNailThreshold: 20
+    defaultCollapseAfterDays: 10
+    automaticUpgradeGains: 5
+    toolDurationDays: 10
+    constructionWoodPerLevel: 10
+    constructionIronPerLevel: 5
+    constructionMasonryPerLevel: 5
+    constructionDiscountScale: 100
+    maximumConstructionWorkdays: 15
+    constructionIdleDays: 2
+    builderBaseWorkUnits: 100
+    roadTravelMultiplier: 0.75
+    risk:
+      riskUpgradeEarlySlotsPerLevel: 0.21
+
+# Kippen/kippenhok/eieren/broeden.
+
+chicken:
+  # Kippenhok-capaciteit en nestgedrag.
+  coop:
+    coopStarterHens: 4
+    extraCoopStarterHens: 3
+    maximumChickenCoopCount: 6
+    coopAnimalCapacity: 15
+    chickenNestVisitMinutes: 30
+    chickenNestBoxes: 4
+  # Kipgedrag/groei.
+  chickens:
+    chickenGroupMaximum: 3
+    chickenFamilyProximity: 1
+    chickenMoveMaxInterval: 120
+    chickenForageRadius: 3
+    chickMaturityDays: 7
+  # Eieren en broeden.
+  eggs:
+    eggLayChance: 0.33
+    broodyChance: 0.1
+    broodDays: 3
+    eggsPerCollection: 4
+
+# Katten en muizen.
+
+cat:
+  # Katgedrag.
+  cats:
+    catCatchRadius: 1.0
+    catRoamRadius: 3
+    catPauseMinutes: 10
+  # Muizen.
+  mice:
+    mouseAppearanceChance: 0.02
+    mouseFatalMissedNights: 2
+    mouseSpeedFactor: 2.0
+
+# Stemming/mood-effecten.
+
+mood:
+  moodBoostDurationMinutes: 360
+  moodPenaltyDurationMinutes: 360
+  birthMoodPenaltyMultiplier: 0.75
+  moodHappyProductionMultiplier: 1.1
+  moodAngryProductionMultiplier: 0.9
+  moodHappyLearningMultiplier: 1.1
+  moodAngryLearningMultiplier: 0.9
+
+# Transport en verplaatsingssnelheid.
+
+transport_and_movement:
+  carriageHorseCount: 2
+  movementSlowdownFactor: 0.5
+  busSpeedRelativeToWalking: 2.0
+  busStopWaitMinutes: 8
+  legacyBusStopWaitMinutes: 24
+
+# Bevolking: geboorte, immigratie, huishoudre­gels, beslisgewichten.
+
+population:
+  # Geboorte/zwangerschap.
+  birth:
+    birthChance: 0.2
+    pregnancyDays: 1
+  # Immigratie.
+  immigration:
+    immigrationIntervalDays:
+      min: 30
+      max: 45
+    immigrantLanguageDays: 180
+  # Huishoudregels (kindlimiet/adoptie).
+  household_rules:
+    strictChildLimit: 2
+    adoptionFee: 100
+    extremeChildPenalty: 1000
+  # Wegingen voor AI/beslissingen.
+  decision_weights:
+    workerSurvivalScore: 3
+    workerVillageScore: 1
+    housingPriorityFraction: 0.5
+  general:
+    housingMaximumPriorityFraction: 0.99
+
+# Krant/tijdingen.
+
+newspaper:
+  newspaperIntervalDays: 7
+  newspaperPublicationMinute: 330
+  newspaperGiftMinimumChance: 0.125
+  newspaperDeliveryDirectionChance: 0.5
+
+# Algemene risk-instellingen en effectcurves.
+
+risk:
+  newspaperGiftRiskChanceRange: 0.125
+  riskMaximum: 6
+  riskWeightScale: 10000
+  riskGeneralWeights: [3300, 2833, 2367, 1900, 1433, 967, 500]
+  riskBirthChanceRange: 0.8
+  riskEffectReference: 4.98

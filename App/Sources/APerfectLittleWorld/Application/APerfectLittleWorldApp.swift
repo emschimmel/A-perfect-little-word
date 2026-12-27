@@ -159,7 +159,10 @@ private struct MultiplayerSessionLifecycle: ViewModifier {
     let controller: EngineController
     let multiplayer: LANMultiplayerService
     let remoteHotelBridge: RemoteHotelActionBridge
+    let remoteMarketBridge: RemoteMarketPreviewBridge
+    let remoteResidentInstructionBridge: RemoteResidentInstructionBridge
     let walk: WalkModeState
+    let onVisitorActionChange: () -> Void
     @Binding var visitedVillageID: String?
     @Binding var notice: String?
     @Binding var joinNotices: [MultiplayerJoinNotice]
@@ -167,9 +170,15 @@ private struct MultiplayerSessionLifecycle: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onAppear(perform: configure)
+            .onChange(of: controller.snapshot.visitorAction, initial: true) { _, _ in
+                onVisitorActionChange()
+            }
             .onChange(of: controller.activeGameID, initial: true) { _, gameID in
                 remoteHotelBridge.clear()
+                remoteMarketBridge.clear()
+                remoteResidentInstructionBridge.clear()
                 multiplayer.updateLocalParticipantID(gameID, generation: controller.gameGeneration)
+                if gameID != nil { multiplayer.updateLocalSnapshot(controller.snapshot) }
                 joinNotices.removeAll()
             }
             .onChange(of: multiplayer.sessionVillages) { previous, current in
@@ -180,13 +189,30 @@ private struct MultiplayerSessionLifecycle: ViewModifier {
                     joinNotices.append(MultiplayerJoinNotice(villageName: village.name))
                 }
                 multiplayer.resumeVisitorTransfers()
+                onVisitorActionChange()
             }
             .onChange(of: multiplayer.isClockSynchronizing) { _, synchronizing in
-                if !synchronizing { multiplayer.resumeVisitorTransfers() }
+                if !synchronizing {
+                    multiplayer.resumeVisitorTransfers()
+                    onVisitorActionChange()
+                }
             }
             .onChange(of: controller.persistenceError) { previous, current in
                 if current != nil { multiplayer.reportLocalHotelSleepFailure() }
                 if previous != nil && current == nil { multiplayer.resumeVisitorTransfers() }
+            }
+            .onChange(of: controller.deferredResidentRewardRevision) { _, _ in
+                multiplayer.resumeVisitorTransfers()
+            }
+            .onChange(of: controller.isWaitingForMultiplayerHotelSleep) { wasWaiting, waiting in
+                if wasWaiting && !waiting && !controller.isHotelSleeping && multiplayer.isLocalHotelSleepReady {
+                    if controller.persistenceError != nil {
+                        multiplayer.reportLocalHotelSleepFailure()
+                    } else {
+                        multiplayer.reportLocalHotelSleepReady(false)
+                        notice = controller.preferences.text("hotel.action.unavailable")
+                    }
+                }
             }
             .onChange(of: controller.isHotelSleeping) { wasSleeping, sleeping in
                 guard wasSleeping, !sleeping else { return }
@@ -197,12 +223,21 @@ private struct MultiplayerSessionLifecycle: ViewModifier {
                 }
             }
             .onChange(of: multiplayer.hotelSleepFailure) { _, failure in
-                if failure != nil { notice = controller.preferences.text("hotel.sleep.saveError") }
+                if let failure {
+                    let key = failure.reason == .saveFailed ? "hotel.sleep.saveError" : "hotel.action.unavailable"
+                    notice = controller.preferences.text(key)
+                }
             }
             .onChange(of: multiplayer.latestVisitorRejection) { _, rejection in
                 guard let rejection else { return }
                 notice = WalkCommerceText.message(.engine(rejection.rejection.error),
                                                   language: controller.preferences.language)
+                if case .crafting = rejection.rejection.acquisition {
+                    notice = AppLocalization.string(
+                        "Ambachtelijk werk is nu niet beschikbaar.",
+                        language: controller.preferences.language
+                    )
+                }
             }
             .onChange(of: multiplayer.latestVisitorTransferFailure) { _, failure in
                 guard let failure else { return }
@@ -246,7 +281,41 @@ private struct MultiplayerSessionLifecycle: ViewModifier {
             controller.returnDisconnectedHotelGuests(participantIDs, sessionGameID: sessionGameID,
                                                        generation: generation)
         }
-        multiplayer.onHotelActionResponse = { response in
+        multiplayer.onPendingHotelBookingClaim = {
+            guard multiplayer.sessionParticipantID == controller.activeGameID,
+                  multiplayer.sessionGameGeneration == controller.gameGeneration else { return nil }
+            return controller.remoteVisitorHotelClaim
+        }
+        multiplayer.onHotelActionResponse = { response, destinationID in
+            if multiplayer.sessionParticipantID == controller.activeGameID,
+               multiplayer.sessionGameGeneration == controller.gameGeneration,
+               let claim = controller.remoteVisitorHotelClaim, claim.destinationID == destinationID {
+                let claimRequestID: UUID?
+                switch response.action {
+                case .book where response.requestID == claim.requestID:
+                    claimRequestID = response.requestID
+                case .bookingStatus(let requestID) where requestID == claim.requestID:
+                    claimRequestID = requestID
+                default:
+                    claimRequestID = nil
+                }
+                if let claimRequestID, response.succeeded {
+                    if case .failure = controller.settleRemoteVisitorHotelClaim(
+                        requestID: claimRequestID, destinationID: destinationID,
+                        booking: response.booking, expectedGeneration: controller.gameGeneration
+                    ) {
+                        notice = controller.preferences.text("action.error.changeSave")
+                    }
+                } else if claimRequestID != nil, response.failure == .saveFailed {
+                    notice = controller.preferences.text("action.error.changeSave")
+                } else if claimRequestID != nil, case .bookingStatus = response.action {
+                    let key = response.failure == .saveFailed ? "action.error.changeSave" : "hotel.action.unavailable"
+                    notice = controller.preferences.text(key)
+                }
+                if claimRequestID != nil, !response.succeeded, case .book = response.action {
+                    multiplayer.refreshRemoteHotelBookingClaim()
+                }
+            }
             guard let pending = remoteHotelBridge.pending,
                   pending.requestID == response.requestID, pending.action == response.action,
                   pending.generation == controller.gameGeneration else { return false }
@@ -279,6 +348,46 @@ private struct MultiplayerSessionLifecycle: ViewModifier {
                   multiplayer.sessionGameGeneration == controller.gameGeneration else { return nil }
             return controller.pendingRemoteVisitorDeliveries(visitorID: participantID)
         }
+        multiplayer.onPendingRemoteResidentInstructions = {
+            guard let sessionGameID = multiplayer.sessionParticipantID,
+                  sessionGameID == controller.activeGameID,
+                  multiplayer.sessionGameGeneration == controller.gameGeneration else { return nil }
+            return controller.pendingRemoteResidentInstructions()
+        }
+        multiplayer.onPendingDeferredResidentRewards = {
+            guard let sessionGameID = multiplayer.sessionParticipantID,
+                  sessionGameID == controller.activeGameID,
+                  multiplayer.sessionGameGeneration == controller.gameGeneration else { return nil }
+            return controller.pendingDeferredResidentRewards()
+        }
+        multiplayer.onPendingRemoteVillageActions = {
+            guard let sessionGameID = multiplayer.sessionParticipantID,
+                  sessionGameID == controller.activeGameID,
+                  multiplayer.sessionGameGeneration == controller.gameGeneration else { return nil }
+            return controller.pendingRemoteVillageActions()
+        }
+        multiplayer.onPendingRemoteScavengerHuntSearches = {
+            guard let sessionGameID = multiplayer.sessionParticipantID,
+                  sessionGameID == controller.activeGameID,
+                  multiplayer.sessionGameGeneration == controller.gameGeneration else { return nil }
+            return controller.pendingRemoteScavengerHuntSearches()
+        }
+        multiplayer.onPendingRemoteScavengerHuntSearchSettlements = {
+            guard let sessionGameID = multiplayer.sessionParticipantID,
+                  sessionGameID == controller.activeGameID,
+                  multiplayer.sessionGameGeneration == controller.gameGeneration else { return nil }
+            return controller.pendingRemoteScavengerHuntSearchSettlements()
+        }
+        multiplayer.onResidentInstructionPreviewFailure = { requestID, sourceID in
+            guard multiplayer.sessionParticipantID == controller.activeGameID,
+                  multiplayer.sessionGameGeneration == controller.gameGeneration else { return false }
+            return remoteResidentInstructionBridge.failPreview(requestID: requestID, sourceID: sourceID)
+        }
+        multiplayer.onMarketPreviewFailure = { requestID, sourceID in
+            guard multiplayer.sessionParticipantID == controller.activeGameID,
+                  multiplayer.sessionGameGeneration == controller.gameGeneration else { return false }
+            return remoteMarketBridge.fail(requestID, from: sourceID, generation: controller.gameGeneration)
+        }
         multiplayer.onVisitorTransfer = { sourceID, message in
             guard let sessionGameID = multiplayer.sessionParticipantID,
                   sessionGameID == controller.activeGameID,
@@ -290,6 +399,23 @@ private struct MultiplayerSessionLifecycle: ViewModifier {
             }
             switch message {
             case .request(let request):
+                switch request.acquisition {
+                case .houseDeposit, .coopDeposit:
+                    switch controller.receiveRemoteVisitorHouseDeposit(
+                        request, sourceID: sourceID, expectedGeneration: generation
+                    ) {
+                    case .success:
+                        return .success(.acknowledgement(request.requestID))
+                    case .failure(.engine(.commerce(let error))):
+                        return .success(.rejection(RemoteVisitorRejection(
+                            requestID: request.requestID, visitorID: request.visitorID,
+                            acquisition: request.acquisition, error: error)))
+                    case .failure(let error):
+                        return .failure(failure(error))
+                    }
+                default:
+                    break
+                }
                 switch controller.prepareRemoteVisitorDelivery(request, sourceID: sourceID,
                                                                expectedGeneration: generation) {
                 case .success(let delivery): return .success(.delivery(delivery))
@@ -308,25 +434,243 @@ private struct MultiplayerSessionLifecycle: ViewModifier {
             case .rejection(let rejection):
                 switch controller.receiveRemoteVisitorRejection(rejection, sourceID: sourceID,
                                                                 expectedGeneration: generation) {
-                case .success: return .success(nil)
+                case .success:
+                    if case .gathering = rejection.acquisition {
+                        notice = controller.preferences.text("map.gather.unavailable")
+                    }
+                    return .success(nil)
                 case .failure(let error): return .failure(failure(error))
                 }
             case .acknowledgement(let requestID):
-                switch controller.acknowledgeRemoteVisitorDelivery(requestID: requestID, visitorID: sourceID,
+                switch controller.acknowledgeRemoteVisitorDelivery(requestID: requestID, sourceID: sourceID,
                                                                    expectedGeneration: generation) {
                 case .success: return .success(nil)
                 case .failure(let error): return .failure(failure(error))
+                }
+            case .marketPreviewRequest(let requestID, let marketID):
+                controller.tick()
+                let result = controller.visitorMarketOffers(
+                    marketID: marketID, expectedGeneration: generation, currentMarketID: { marketID })
+                let offers: [VisitorMarketOffer]?
+                let error: LANMarketPreview.Failure?
+                switch result {
+                case .success(let value):
+                    offers = value
+                    error = nil
+                case .failure(.engine(let value)):
+                    offers = nil
+                    error = .engine(value)
+                case .failure:
+                    offers = nil
+                    error = .unavailable
+                }
+                return .success(.marketPreview(LANMarketPreview(
+                    requestID: requestID, marketID: marketID, day: controller.snapshot.day,
+                    offers: offers, failure: error)))
+            case .marketPreview(let preview):
+                guard visitedVillageID == sourceID, walk.isActive, walk.marketID == preview.marketID else {
+                    return .success(nil)
+                }
+                remoteMarketBridge.apply(preview, from: sourceID, generation: generation)
+                return .success(nil)
+            case .residentInstructionPreviewRequest(let requestID, let residentID, let carrying):
+                controller.tick()
+                let preview = controller.remoteResidentInstructionPreview(
+                    residentID: residentID, expectedGeneration: generation
+                ) ?? RemoteResidentInstructionPreview(isAvailable: false)
+                let giftRequests: [VisitorGiftRequest]?
+                let giftError: VisitorCommerceError?
+                switch controller.remoteVisitorGiftRequests(
+                    residentID: residentID, carrying: carrying, expectedGeneration: generation
+                ) {
+                case .success(let requests):
+                    giftRequests = requests
+                    giftError = nil
+                case .failure(.engine(let error)):
+                    giftRequests = nil
+                    giftError = error
+                case .failure:
+                    return .failure(.unavailable)
+                }
+                return .success(.residentInstructionPreview(LANRemoteResidentInstructionPreview(
+                    requestID: requestID, sourceID: sessionGameID,
+                    destinationID: sourceID, residentID: residentID,
+                    preview: preview, giftRequests: giftRequests, giftError: giftError
+                )))
+            case .residentInstructionPreview(let response):
+                guard visitedVillageID == sourceID,
+                      response.destinationID == controller.activeGameID else { return .success(nil) }
+                _ = remoteResidentInstructionBridge.receivePreview(
+                    requestID: response.requestID, residentID: response.residentID,
+                    sourceID: sourceID, value: response.preview,
+                    giftRequests: response.giftRequests, giftError: response.giftError
+                )
+                return .success(nil)
+            case .residentInstruction(let request):
+                switch controller.applyRemoteResidentInstruction(
+                    request, sourceID: sourceID, expectedGeneration: generation
+                ) {
+                case .success(let reply):
+                    return .success(.residentInstructionReply(reply))
+                case .failure(let error):
+                    if case .saveFailed = error { return .failure(.saveFailed) }
+                    return .failure(.unavailable)
+                }
+            case .residentInstructionReply(let reply):
+                switch controller.receiveRemoteResidentInstructionReply(
+                    reply, sourceID: sourceID, expectedGeneration: generation
+                ) {
+                case .success:
+                    if remoteResidentInstructionBridge.receiveReply(reply, generation: generation) {
+                        let language = controller.preferences.language
+                        switch reply.outcome {
+                        case .home(let plan):
+                            notice = controller.preferences.text(
+                                plan.queuedUntilBusStop ? "walk.order.busQueued" : "walk.order.applied"
+                            )
+                        case .homeRejected(let error):
+                            notice = WalkResidentInstructionText.homeFailure(error, language: language)
+                        case .work(let result):
+                            switch result.outcome {
+                            case .ordered:
+                                notice = controller.preferences.text("walk.work.issued")
+                            case .queuedUntilBusStop:
+                                notice = controller.preferences.text("walk.order.busQueued")
+                            case .residentDied:
+                                notice = controller.preferences.text("walk.work.residentDied")
+                            case .sentHomeForMaterialShortage:
+                                let homeStateKey: String
+                                switch result.homeState {
+                                case .notReturning: homeStateKey = "walk.work.homeState.unknown"
+                                case .travellingHome: homeStateKey = "walk.work.homeState.travelling"
+                                case .sleepingAtHome: homeStateKey = "walk.work.homeState.sleeping"
+                                }
+                                notice = AppLocalization.format(
+                                    "walk.work.materialShortage", language: language,
+                                    AppLocalization.string(homeStateKey, language: language)
+                                )
+                            }
+                        case .workRejected:
+                            notice = AppLocalization.string(
+                                "walk.work.optionsUnavailable", language: language
+                            )
+                        }
+                    }
+                    return .success(nil)
+                case .failure(let error):
+                    if case .saveFailed = error { return .failure(.saveFailed) }
+                    return .failure(.unavailable)
+                }
+            case .deferredResidentReward(let delivery):
+                switch controller.receiveDeferredResidentReward(
+                    delivery, sourceID: sourceID, expectedGeneration: generation
+                ) {
+                case .success:
+                    if remoteResidentInstructionBridge.receiveReply(delivery.reply, generation: generation) {
+                        notice = controller.preferences.text("walk.order.applied")
+                    }
+                    return .success(nil)
+                case .failure(let error):
+                    if case .saveFailed = error { return .failure(.saveFailed) }
+                    return .failure(.unavailable)
+                }
+            case .villageAction(let request):
+                switch controller.applyRemoteVillageAction(
+                    request, sourceID: sourceID, expectedGeneration: generation
+                ) {
+                case .success(let reply):
+                    return .success(.villageActionReply(reply))
+                case .failure(let error):
+                    if case .saveFailed = error { return .failure(.saveFailed) }
+                    return .failure(.unavailable)
+                }
+            case .villageActionReply(let reply):
+                switch controller.receiveRemoteVillageActionReply(
+                    reply, sourceID: sourceID, expectedGeneration: generation
+                ) {
+                case .success:
+                    switch reply.request.action {
+                    case .openCastleBridge:
+                        if !reply.succeeded {
+                            walk.showNotice(controller.preferences.text("map.bridge.cannotOpen"))
+                        }
+                    case .renameMeadowHorse(let id, let name):
+                        if reply.succeeded, visitedVillageID == sourceID,
+                           walk.meadowHorseMenu?.id == id {
+                            walk.meadowHorseMenu = MeadowHorseMenu(id: id, name: name)
+                        } else if !reply.succeeded {
+                            walk.showNotice(controller.preferences.text("De wijziging is niet geaccepteerd."))
+                        }
+                    case .greetResident:
+                        if !reply.succeeded {
+                            walk.showNotice(controller.preferences.text("map.phone.orResidentUnavailable"))
+                        }
+                    }
+                    return .success(nil)
+                case .failure(let error):
+                    if case .saveFailed = error { return .failure(.saveFailed) }
+                    return .failure(.unavailable)
+                }
+            case .scavengerSearchRequest(let request):
+                switch controller.applyRemoteScavengerHuntSearch(
+                    request, sourceID: sourceID, expectedGeneration: generation
+                ) {
+                case .success(let reply):
+                    return .success(.scavengerSearchReply(reply))
+                case .failure(let error):
+                    if case .saveFailed = error { return .failure(.saveFailed) }
+                    return .failure(.unavailable)
+                }
+            case .scavengerSearchReply(let reply):
+                switch controller.receiveRemoteScavengerHuntSearchReply(
+                    reply, sourceID: sourceID, expectedGeneration: generation
+                ) {
+                case .success:
+                    if case .unavailable = reply.outcome {
+                        walk.showNotice(controller.preferences.text("hunt.itemUnavailable"))
+                    }
+                    return .success(nil)
+                case .failure(let error):
+                    if case .saveFailed = error { return .failure(.saveFailed) }
+                    return .failure(.unavailable)
+                }
+            case .scavengerSearchSettlement(let settlement):
+                switch controller.settleRemoteScavengerHuntSearch(
+                    settlement, sourceID: sourceID, expectedGeneration: generation
+                ) {
+                case .success:
+                    return .success(.scavengerSearchSettlementAcknowledgement(settlement.requestID, settlement.questID))
+                case .failure(let error):
+                    if case .saveFailed = error { return .failure(.saveFailed) }
+                    return .failure(.unavailable)
+                }
+            case .scavengerSearchSettlementAcknowledgement(let requestID, let questID):
+                switch controller.acknowledgeRemoteScavengerHuntSearchSettlement(
+                    requestID: requestID, questID: questID, sourceID: sourceID, expectedGeneration: generation
+                ) {
+                case .success:
+                    return .success(nil)
+                case .failure(let error):
+                    if case .saveFailed = error { return .failure(.saveFailed) }
+                    return .failure(.unavailable)
                 }
             case .failed, .routeFailed, .ready:
                 return .failure(.unavailable)
             }
         }
-        multiplayer.onMultiplayerHotelSleepStart = {
+        multiplayer.onMultiplayerHotelSleepPrepare = { remoteGuestIDs in
             guard let sessionGameID = multiplayer.sessionParticipantID,
                   sessionGameID == controller.activeGameID,
-                  multiplayer.sessionGameGeneration == controller.gameGeneration else { return false }
+                  multiplayer.sessionGameGeneration == controller.gameGeneration else { return .failure(.unavailable) }
+            return controller.validateMultiplayerHotelSleep(
+                expectedGeneration: controller.gameGeneration, remoteGuestIDs: remoteGuestIDs)
+        }
+        multiplayer.onMultiplayerHotelSleepStart = { remoteGuestIDs in
+            guard let sessionGameID = multiplayer.sessionParticipantID,
+                  sessionGameID == controller.activeGameID,
+                  multiplayer.sessionGameGeneration == controller.gameGeneration else { return .failure(.unavailable) }
             return controller.beginMultiplayerHotelSleep(
-                expectedGeneration: controller.gameGeneration)
+                expectedGeneration: controller.gameGeneration, remoteGuestIDs: remoteGuestIDs)
         }
         multiplayer.onMultiplayerHotelSleepStop = {
             guard let sessionGameID = multiplayer.sessionParticipantID,
@@ -355,6 +699,8 @@ struct ContentView: View {
     @State private var unavailableMeadowHorseIDs: Set<ID> = []
     @State private var visitedVillageID: String? = nil
     @StateObject private var remoteHotelBridge = RemoteHotelActionBridge()
+    @StateObject private var remoteMarketBridge = RemoteMarketPreviewBridge()
+    @StateObject private var remoteResidentInstructionBridge = RemoteResidentInstructionBridge()
     @State private var showCastle = false
     @State private var showQueen = false
     @State private var pendingQueenNavigation = false
@@ -377,6 +723,7 @@ struct ContentView: View {
     @State private var mapPan = MapPanCommand()
     @StateObject private var walk = WalkModeState()
     @StateObject private var multiplayer = LANMultiplayerService()
+    @StateObject private var lanInteriorBridge = LANInteriorBridge()
     @State private var walkGeneration: Int?
     @State private var walkFieldOfView = 65.0
     @State private var walkResidentID: ID?
@@ -390,6 +737,7 @@ struct ContentView: View {
     @State private var showTrainBoard = false
     @State private var trainBoardOriginID: String?
     @State private var trainTravel: WalkTrainTravel?
+    @State private var lastTrainPresentationTime: TimeInterval = 0
     @State private var trainPositionX: Double = 0
     @State private var trainStationHistory: [String] = []
     @State private var telephoneBoothLayout = TelephoneBoothLayout.Cache()
@@ -419,17 +767,41 @@ struct ContentView: View {
             guard searchRewardToken == token, generation == controller.gameGeneration else { return }
             searchReward = nil
             if controller.settleHuntReward(questID: reward.questID, expectedGeneration: generation) {
+                for settlement in controller.pendingRemoteScavengerHuntSearchSettlements() ?? [] {
+                    _ = multiplayer.sendVisitorTransfer(
+                        .scavengerSearchSettlement(settlement), destinationID: settlement.destinationID
+                    )
+                }
                 presentNextHuntReward()
             }
         }
     }
 
     private var telephoneBoothPositions: [TelephoneBoothPosition] {
-        telephoneBoothLayout.positions(in: snapshot, generation: controller.gameGeneration)
+        telephoneBoothLayout.positions(in: activeSnapshot, generation: controller.gameGeneration,
+                                       scope: activeVillageContext.remoteParticipantID)
     }
     private var selectedMeadow: MeadowView? {
         guard let selectedMeadowID else { return nil }
         return snapshot.meadows.first { $0.id == selectedMeadowID }
+    }
+    private var unavailableActiveMeadowHorseIDs: Set<ID> {
+        guard let villageID = visitedVillageID ?? multiplayer.localParticipantID else {
+            return unavailableMeadowHorseIDs
+        }
+        var unavailable = unavailableMeadowHorseIDs
+        for (participantID, traveller) in multiplayer.participantTravellers {
+            let travellerVillage: String?
+            switch traveller.phase {
+            case .home: travellerVillage = participantID
+            case .visitingPeer: travellerVillage = traveller.villageID
+            case .travellingToPeer, .returningHome: travellerVillage = nil
+            }
+            if travellerVillage == villageID, case .mounted(let horseID) = traveller.posture {
+                unavailable.insert(horseID)
+            }
+        }
+        return unavailable
     }
     private var walkInteractionActive: Bool { walkInteractionID != nil }
     private var visitedVillageSnapshot: WorldSnapshot? {
@@ -443,6 +815,137 @@ struct ContentView: View {
         guard var remote = visitedVillageSnapshot else { return snapshot }
         remote.visitorAction = nil
         return remote
+    }
+    private var walkBuildingSnapshot: WorldSnapshot {
+        var current = activeSnapshot
+        guard let destinationID = activeVillageContext.remoteParticipantID,
+              let buildingID = walk.buildingID,
+              controller.remoteVisitorCraftingDestinationID == destinationID,
+              case .crafting(let action) = snapshot.visitorAction,
+              action.buildingID == buildingID else { return current }
+        current.visitorAction = .crafting(action)
+        return current
+    }
+    private var walkCraftingAvailable: Bool {
+        guard controller.visitorCraftingAvailable else { return false }
+        guard let participantID = activeVillageContext.remoteParticipantID else { return true }
+        return visitedVillageSnapshot != nil && multiplayer.hasConnectedPeers &&
+            multiplayer.sessionVillages.contains {
+                $0.participantID == participantID && $0.isConnected
+            }
+    }
+
+    private func startWalkCrafting(buildingID: ID, product: VisitorCraftingProduct,
+                                   generation: Int) -> Result<Void, WalkCraftingFailure> {
+        if activeVillageContext.isLocal {
+            clearStaleVisitorAction(beforeCraftingIn: buildingID, expectedGeneration: generation)
+            return controller.startVisitorCrafting(
+                buildingID: buildingID, product: product, expectedGeneration: generation,
+                currentBuildingID: {
+                    controller.gameGeneration == generation && walk.isActive &&
+                        walk.buildingID == buildingID ? buildingID : nil
+                })
+        }
+        guard let participantID = activeVillageContext.remoteParticipantID,
+              let remote = visitedVillageSnapshot,
+              let remoteBuilding = remote.buildings.first(where: { $0.id == buildingID }),
+              remoteBuilding.type == product.buildingType else {
+            return .failure(.contextChanged)
+        }
+        let buildingLevel = remoteBuilding.level
+        let castleLevel = remote.castle.level
+        return controller.startRemoteVisitorCrafting(
+            destinationID: participantID, buildingID: buildingID, product: product,
+            buildingLevel: buildingLevel, castleLevel: castleLevel,
+            expectedGeneration: generation,
+            contextIsValid: {
+                self.remoteCraftingContextIsCurrent(
+                    participantID: participantID, buildingID: buildingID, product: product,
+                    buildingLevel: buildingLevel, castleLevel: castleLevel, generation: generation
+                )
+            })
+    }
+
+    private func remoteCraftingContextIsCurrent(participantID: String, buildingID: ID,
+                                               product: VisitorCraftingProduct,
+                                               buildingLevel: Int, castleLevel: Int,
+                                               generation: Int) -> Bool {
+        guard controller.gameGeneration == generation, walk.isActive,
+              walk.buildingID == buildingID, visitedVillageID == participantID,
+              multiplayer.hasConnectedPeers,
+              multiplayer.sessionParticipantID == controller.activeGameID,
+              multiplayer.sessionGameGeneration == generation,
+              multiplayer.sessionVillages.contains(where: {
+                  $0.participantID == participantID && $0.isConnected
+              }),
+              let remote = visitedVillageSnapshot,
+              let building = remote.buildings.first(where: { $0.id == buildingID }) else { return false }
+        return building.type == product.buildingType && building.level == buildingLevel &&
+            remote.castle.level == castleLevel
+    }
+
+    private func stopWalkCrafting(generation: Int) -> Result<[VisitorItem], WalkCraftingFailure> {
+        if activeVillageContext.remoteParticipantID != nil,
+           case .crafting(let action) = controller.snapshot.visitorAction,
+           let duration = action.durationMinutes, action.elapsedWorkMinutes == duration {
+            queueReadyRemoteCraft()
+            return controller.snapshot.visitorAction == nil ? .success([]) : .failure(.unavailable)
+        }
+        return controller.stopVisitorCrafting(expectedGeneration: generation)
+    }
+
+    private func resumeWalkCrafting(buildingID: ID, generation: Int) {
+        controller.resumeVisitorAction(
+            expectedGeneration: generation,
+            currentBuildingID: {
+                guard controller.gameGeneration == generation, walk.isActive,
+                      walk.buildingID == buildingID else { return nil }
+                if let participantID = activeVillageContext.remoteParticipantID {
+                    guard let action = controller.snapshot.visitorAction,
+                          case .crafting(let craft) = action, craft.buildingID == buildingID,
+                          controller.remoteVisitorCraftingDestinationID == participantID,
+                          let remote = visitedVillageSnapshot,
+                          remote.buildings.contains(where: {
+                              $0.id == buildingID && $0.type == craft.product.buildingType
+                          }),
+                          multiplayer.hasConnectedPeers,
+                          multiplayer.sessionVillages.contains(where: {
+                              $0.participantID == participantID && $0.isConnected
+                          }) else { return nil }
+                } else if controller.remoteVisitorCraftingDestinationID != nil {
+                    return nil
+                }
+                return buildingID
+            })
+    }
+    private var lanInteriorEnvironment: LANInteriorEnvironment? {
+        guard multiplayer.hasConnectedPeers, let localID = multiplayer.sessionParticipantID else { return nil }
+        let villageID = visitedVillageID ?? localID
+        let generation = controller.gameGeneration
+        return LANInteriorEnvironment(
+            villageID: villageID, travellers: multiplayer.participantTravellers,
+            publish: { id, place, position, yaw, posture in
+                guard multiplayer.hasConnectedPeers, controller.gameGeneration == generation,
+                      (visitedVillageID ?? localID) == villageID, trainTravel == nil,
+                      walk.isActive else { return }
+                lanInteriorBridge.publish(id) {
+                    multiplayer.updateLocalTraveller(LANTravellerPresentation(
+                        visitorName: preferences.visitorName,
+                        phase: villageID == localID ? .home : .visitingPeer, progress: 0,
+                        villageID: villageID == localID ? nil : villageID,
+                        x: Double(position.x), y: Double(position.y), z: Double(position.z),
+                        yaw: Double(yaw.truncatingRemainder(dividingBy: 2 * .pi)),
+                        skinHex: preferences.visitorSkin.hex, hairHex: preferences.visitorHair.hex,
+                        clothesHex: preferences.visitorClothes.hex,
+                        longHair: preferences.visitorSex.portraitHasLongHair,
+                        posture: posture, interior: place))
+                }
+            },
+            finish: { id in
+                lanInteriorBridge.finish(id) {
+                    if trainTravel == nil { multiplayer.updateLocalTraveller(nil) }
+                }
+            })
     }
     private var displayRailConnection: LANRailConnection? {
         guard let connection = multiplayer.railConnection else { return nil }
@@ -633,7 +1136,8 @@ struct ContentView: View {
                                    height: min(popupHeight, availableHeight))
                         }
                         if let menu = walk.meadowHorseMenu {
-                            MeadowHorseMenuCard(menu: menu, preferences: preferences, walk: walk, controller: controller)
+                            MeadowHorseMenuCard(menu: menu, preferences: preferences, walk: walk,
+                                                snapshot: activeSnapshot, rename: renameWalkMeadowHorse)
                         }
                         if let confirmation {
                             if hasBasePopup {
@@ -689,7 +1193,11 @@ struct ContentView: View {
             multiplayer.updateLocalLayout(layout)
         }
         .modifier(MultiplayerSessionLifecycle(controller: controller, multiplayer: multiplayer,
-                                              remoteHotelBridge: remoteHotelBridge, walk: walk,
+                                              remoteHotelBridge: remoteHotelBridge,
+                                              remoteMarketBridge: remoteMarketBridge,
+                                              remoteResidentInstructionBridge: remoteResidentInstructionBridge,
+                                              walk: walk,
+                                              onVisitorActionChange: queueReadyRemoteCraft,
                                               visitedVillageID: $visitedVillageID,
                                               notice: $bridgeNotice, joinNotices: $multiplayerJoinNotices))
         .onChange(of: multiplayer.hasConnectedPeers, initial: true) { wasConnected, connected in
@@ -703,6 +1211,7 @@ struct ContentView: View {
                 let wasWalking = walk.isActive
                 visitedVillageID = nil
                 remoteHotelBridge.clear()
+                unavailableMeadowHorseIDs = []
                 if wasWalking { forceExitWalk(preserveVisitorAction: true) }
                 nextWalkStart = snapshot.trainStation?.position
                 mapSceneRevision += 1
@@ -726,8 +1235,8 @@ struct ContentView: View {
                 forceExitWalk()
             }
         }
-        .onReceive(controller.$snapshot.throttle(for: .milliseconds(500), scheduler: RunLoop.main, latest: true)) {
-            multiplayer.updateLocalSnapshot($0)
+        .onReceive(controller.$snapshot.throttle(for: .milliseconds(500), scheduler: RunLoop.main, latest: true)) { _ in
+            if controller.activeGameID != nil { multiplayer.updateLocalSnapshot(controller.snapshot) }
         }
         .onChange(of: snapshot.scavengerHuntPendingRewards) { _, _ in
             presentNextHuntReward()
@@ -777,8 +1286,10 @@ struct ContentView: View {
         }
         .onChange(of: controller.gameGeneration) { _, _ in
             trainTravel = nil
+            remoteMarketBridge.clear()
             multiplayer.closeForGameChange()
             multiplayer.updateLocalParticipantID(controller.activeGameID, generation: controller.gameGeneration)
+            if controller.activeGameID != nil { multiplayer.updateLocalSnapshot(controller.snapshot) }
             forceExitWalk()
             visitedVillageID = nil
             nextWalkStart = nil
@@ -830,11 +1341,12 @@ struct ContentView: View {
                 }
             }
         }
-        .onChange(of: snapshot.scavengerHuntEnabled) { _, enabled in
+        .onChange(of: activeSnapshot.scavengerHuntEnabled) { _, enabled in
             if !enabled { showScavengerHunt = false }
         }
         .onChange(of: snapshot.isGameOver) { _, isGameOver in
             if isGameOver {
+                if trainTravel != nil { multiplayer.updateLocalTraveller(nil) }
                 trainTravel = nil
                 forceExitWalk()
             }
@@ -884,7 +1396,7 @@ struct ContentView: View {
                          resetVersion: mapResetVersion, panCommand: mapPan,
                          onManualPan: stopFollowing,
                          onMeadowHorseAvailability: { unavailable in
-                             guard activeVillageContext.isLocal, sceneRevision == mapSceneRevision else { return }
+                             guard sceneRevision == mapSceneRevision else { return }
                              guard unavailableMeadowHorseIDs != unavailable else { return }
                              unavailableMeadowHorseIDs = unavailable
                          },
@@ -894,6 +1406,8 @@ struct ContentView: View {
                          remoteTravellers: multiplayer.participantTravellers,
                          onWalkPose: { pose in
                              guard sceneRevision == mapSceneRevision, trainTravel == nil else { return }
+                             if pose == nil && (walk.castleRoom != nil || walk.marketID != nil ||
+                                                walk.buildingID != nil || walkHotelInteriorPresented) { return }
                              guard multiplayer.hasConnectedPeers, let pose else {
                                  multiplayer.updateLocalTraveller(nil)
                                  return
@@ -906,26 +1420,37 @@ struct ContentView: View {
                                 yaw: Double(pose.yaw.truncatingRemainder(dividingBy: 2 * .pi)),
                                 skinHex: preferences.visitorSkin.hex, hairHex: preferences.visitorHair.hex,
                                 clothesHex: preferences.visitorClothes.hex,
-                                longHair: preferences.visitorSex.portraitHasLongHair))
+                                longHair: preferences.visitorSex.portraitHasLongHair, posture: pose.posture))
                          },
                          followWorkerID: followWorkerID, followQueen: followQueen,
                          walk: walk, walkFieldOfView: walkFieldOfView,
                          walkAppearance: preferences.walkInteractionAppearance,
                          onWalkResident: { id in
-                             guard requireLocalWalkAction() else { return }
-                             guard let source = WalkConversationSource.outdoorSelection(id: id, snapshot: controller.snapshot) else { return }
+                             guard trainTravel == nil,
+                                   let source = WalkConversationSource.outdoorSelection(
+                                       id: id, snapshot: activeSnapshot
+                                   ) else { return }
                              walkResidentSource = source
                              walkResidentSceneIsCurrent = nil
                              walkResidentID = id
+                             if let participantID = activeVillageContext.remoteParticipantID {
+                                 requestRemoteResidentInstructionPreview(
+                                     residentID: id, participantID: participantID,
+                                     generation: controller.gameGeneration
+                                 )
+                             }
                          },
                          onWalkResidentTooFar: {
                              walk.showNotice(preferences.text("map.walk.nearResident"))
                          },
                          onWalkTelephone: { booth in
-                             guard requireLocalWalkAction(), walk.isActive, !hasPopup else { return }
+                             guard visitedVillageAvailable,
+                                   activeVillageContext.isLocal || visitedVillageSnapshot != nil,
+                                   walk.isActive, !hasPopup else { return }
                              telephoneCall = TelephoneCallContext(
                                 booth: booth, gameGeneration: controller.gameGeneration,
-                                layoutCache: telephoneBoothLayout)
+                                layoutCache: telephoneBoothLayout,
+                                participantID: activeVillageContext.remoteParticipantID)
                              choosingTelephoneResident = true
                          },
                          onWalkBusStop: { id, position in
@@ -1003,7 +1528,6 @@ struct ContentView: View {
                              walk.showNotice(preferences.text("map.walk.clickEntrance"))
                          },
                          onOpenBridge: {
-                             guard requireLocalWalkAction() else { return }
                              openBridgeFromLever()
                          },
                          onWalkModeChange: { active in
@@ -1023,7 +1547,7 @@ struct ContentView: View {
                              !hasPopup && !busRideLocked && trainTravel == nil && visitedVillageAvailable &&
                              (activeVillageContext.isLocal || visitedVillageSnapshot != nil),
                          beginWalkInteraction: {
-                             guard requireLocalWalkAction() else { return nil }
+                             guard activeVillageContext.isLocal || visitedVillageSnapshot != nil else { return nil }
                              return beginWalkInteraction(buildingID: nil, allowsLiveClock: true)
                          },
                          beginWalkSchoolBell: beginWalkSchoolBell,
@@ -1057,22 +1581,22 @@ struct ContentView: View {
                              controller.reportOutdoorPlacement(projection, expectedGeneration: mapGeneration)
                          },
                          onWalkSearchItem: { id in
-                             guard requireLocalWalkAction(), mapGeneration == controller.gameGeneration, walk.isActive,
-                                   walk.castleRoom == nil, walk.marketID == nil, walk.buildingID == nil,
-                                   !hasPopup, !confirmNewGame, !walkInteractionActive,
-                                   !walkSchoolBellActive, walkGathering.id == nil else { return }
-                             guard let (_, saved) = controller.completeWalkSearchItem(
-                                 id: id, expectedGeneration: mapGeneration) else {
-                                 walk.showNotice(preferences.text("hunt.generationUnavailable"))
-                                 return
-                             }
-                             if !saved {
-                                 walk.showNotice(WalkCommerceText.message(.saveFailed, language: preferences.language))
-                             }
+                             completeWalkSearchItem(id: id, buildingID: nil, floor: nil,
+                                                    generation: mapGeneration)
                          },
                          onWalkAnimalInteraction: { id, position in
-                             guard requireLocalWalkAction(), mapGeneration == controller.gameGeneration, walk.isActive,
+                             guard mapGeneration == controller.gameGeneration, walk.isActive,
                                    walk.castleRoom == nil, walk.marketID == nil, walk.buildingID == nil else { return }
+                             if let destinationID = activeVillageContext.remoteParticipantID {
+                                 queueRemoteScavengerAction(
+                                     .animal, targetID: id, destinationID: destinationID, generation: mapGeneration,
+                                     contextIsValid: {
+                                         visitedVillageSnapshot?.animals.contains {
+                                             $0.id == id && $0.position == position
+                                         } == true && walk.isActive && walk.buildingID == nil
+                                     })
+                                 return
+                             }
                              switch controller.completeWalkAnimal(animalID: id, expectedGeneration: mapGeneration,
                                                                   expectedPosition: position) {
                              case .success(nil): break
@@ -1088,10 +1612,11 @@ struct ContentView: View {
                          interiorVisible: section != .map || walk.castleRoom != nil || walk.marketID != nil ||
                              walk.buildingID != nil || walkHotelInteriorPresented || trainTravel != nil ||
                              !visitedVillageAvailable,
-                         telephoneBoothPositions: activeVillageContext.isLocal ? telephoneBoothPositions : nil,
-                         telephoneResidentID: activeVillageContext.isLocal ? telephoneCall?.activeResidentID(
+                         telephoneBoothPositions: telephoneBoothPositions,
+                         telephoneResidentID: telephoneCall?.participantID == activeVillageContext.remoteParticipantID
+                            ? telephoneCall?.activeResidentID(
                              selectedID: walkResidentID, begunID: walkConversationResidentID,
-                             in: snapshot, generation: controller.gameGeneration, walking: walk.isActive) : nil)
+                             in: activeSnapshot, generation: controller.gameGeneration, walking: walk.isActive) : nil)
                     .id("\(mapGeneration):\(sceneRevision)")
                     .clipShape(RoundedRectangle(cornerRadius: 16))
                     .overlay(alignment: .bottomLeading) {
@@ -1125,7 +1650,13 @@ struct ContentView: View {
                                         return requestRemoteHotelAction(.book, participantID: remoteID,
                                                                         generation: generation)
                                     }
-                                    switch controller.bookVisitorHotel(expectedGeneration: generation) {
+                                    if controller.remoteVisitorHotelClaim != nil {
+                                        multiplayer.refreshRemoteHotelBookingClaim()
+                                    }
+                                    switch controller.bookVisitorHotel(
+                                        expectedGeneration: generation,
+                                        connectedPlayerCount: multiplayer.connectedPlayerCount
+                                    ) {
                                     case .success:
                                         return true
                                     case .failure(.saveFailed):
@@ -1164,7 +1695,10 @@ struct ContentView: View {
                                         guard !multiplayer.isMultiplayerHotelSleepStarted else { return false }
                                         guard controller.prepareVisitorHotelSleep(
                                             expectedGeneration: generation) else { return false }
-                                        multiplayer.reportLocalHotelSleepReady(true)
+                                        guard multiplayer.reportLocalHotelSleepReady(true) else {
+                                            controller.stopMultiplayerHotelSleep(expectedGeneration: generation)
+                                            return false
+                                        }
                                         return true
                                     }
                                     switch controller.sleepVisitorHotel(expectedGeneration: generation) {
@@ -1245,14 +1779,20 @@ struct ContentView: View {
                         Button(preferences.text("action.stop")) { followQueen = false }
                     }.padding(8).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8)).padding(10)
                 }
-                if let room = walk.castleRoom {
-                    WalkCastleInteriorLayer(snapshot: snapshot, style: visualStyle, room: room,
+                if let room = walk.castleRoom, visitedVillageAvailable,
+                   activeVillageContext.isLocal || visitedVillageSnapshot != nil {
+                    WalkCastleInteriorLayer(snapshot: activeSnapshot, style: visualStyle, room: room,
                                             fieldOfView: walkFieldOfView, walk: walk,
                                             language: preferences.language,
                                             selectResident: { id in
-                                                walkResidentSource = .castle(id: snapshot.castle.id, visitorRoom: room)
+                                                walkResidentSource = .castle(id: activeSnapshot.castle.id, visitorRoom: room)
                                                 walkResidentSceneIsCurrent = nil
                                                 walkResidentID = id
+                                                if let participantID = activeVillageContext.remoteParticipantID {
+                                                    requestRemoteResidentInstructionPreview(
+                                                        residentID: id, participantID: participantID,
+                                                        generation: controller.gameGeneration)
+                                                }
                                             },
                                             inputEnabled: section == .map && !hasPopup && !walkInteractionActive,
                                             openBridge: openBridgeFromLever)
@@ -1264,20 +1804,37 @@ struct ContentView: View {
                         }
                 }
                 if let marketID = walk.marketID {
-                    WalkMarketInterior(controller: controller, walk: walk, marketID: marketID,
+                    WalkMarketInterior(controller: controller, walk: walk, snapshot: activeSnapshot,
+                                       remoteParticipantID: activeVillageContext.remoteParticipantID,
+                                       remotePreview: remoteMarketBridge.preview,
+                                       refreshRemotePreview: {
+                                           guard let participantID = activeVillageContext.remoteParticipantID else { return }
+                                           refreshRemoteMarketPreview(participantID: participantID, marketID: marketID,
+                                                                      generation: mapGeneration)
+                                       },
+                                       clearRemotePreview: { remoteMarketBridge.clear() },
+                                       remoteBuy: { offer, quantity, day, isCurrent in
+                                           guard let participantID = activeVillageContext.remoteParticipantID else {
+                                               return .failure(.contextChanged)
+                                           }
+                                           return requestRemoteMarketPurchase(
+                                            offer, quantity: quantity, day: day, participantID: participantID,
+                                            generation: mapGeneration, contextIsValid: isCurrent)
+                                       },
+                                       marketID: marketID,
                                        style: visualStyle, fieldOfView: $walkFieldOfView,
                                        generation: controller.gameGeneration,
                                        exitWalk: exitWalk,
                                        inputEnabled: section == .map && !hasPopup && !walkInteractionActive)
-                        .id("\(controller.gameGeneration)-\(marketID)")
+                        .id("\(controller.gameGeneration)-\(visitedVillageID ?? "local")-\(marketID)")
                 }
                 if let buildingID = walk.buildingID,
                    activeVillageContext.isLocal || visitedVillageSnapshot != nil {
                     let walkGeneration = controller.gameGeneration
                     WalkBuildingInterior(controller: controller, generation: walkGeneration,
-                                         snapshot: activeSnapshot, buildingID: buildingID,
+                                         snapshot: walkBuildingSnapshot, buildingID: buildingID,
                                          style: visualStyle,
-                                         unavailableMeadowHorseIDs: unavailableMeadowHorseIDs,
+                                         unavailableMeadowHorseIDs: unavailableActiveMeadowHorseIDs,
                                          fieldOfView: $walkFieldOfView,
                                          inputEnabled: section == .map && !hasPopup && walk.meadowHorseMenu == nil,
                                          interactionActive: walkInteractionActive,
@@ -1287,11 +1844,23 @@ struct ContentView: View {
                                              requestRemoteHouseStock(acquisition, generation: walkGeneration,
                                                                      contextIsValid: isCurrent)
                                          },
+                                         completeSearchItem: { id, searchedBuildingID, floor in
+                                             completeWalkSearchItem(
+                                                 id: id, buildingID: searchedBuildingID, floor: floor,
+                                                 generation: walkGeneration
+                                             )
+                                         },
                                          selectResident: { id, context, sceneIsCurrent in
-                                             guard requireLocalWalkAction() else { return }
+                                             guard trainTravel == nil else { return }
                                              walkResidentSource = .building(context)
                                              walkResidentSceneIsCurrent = sceneIsCurrent
                                              walkResidentID = id
+                                             if let participantID = activeVillageContext.remoteParticipantID {
+                                                 requestRemoteResidentInstructionPreview(
+                                                     residentID: id, participantID: participantID,
+                                                     generation: controller.gameGeneration
+                                                 )
+                                             }
                                          },
                                          beginInteraction: {
                                              beginWalkInteraction(buildingID: buildingID, allowsLiveClock: true)
@@ -1302,9 +1871,17 @@ struct ContentView: View {
                                          multiplayerConnected: multiplayer.hasConnectedPeers,
                                          beginSchoolBell: beginWalkSchoolBell,
                                          onFarmAnimal: { id, type, index in
-                                             guard activeVillageContext.isLocal,
-                                                   walkGeneration == controller.gameGeneration, walk.isActive,
+                                             guard walkGeneration == controller.gameGeneration, walk.isActive,
                                                    walk.buildingID == id else { return }
+                                             if let destinationID = activeVillageContext.remoteParticipantID {
+                                                 queueRemoteScavengerAction(
+                                                     .farmAnimal(type, index), targetID: id,
+                                                     destinationID: destinationID, generation: walkGeneration,
+                                                     contextIsValid: {
+                                                         walk.isActive && walk.buildingID == id
+                                                     })
+                                                 return
+                                             }
                                              switch controller.completeWalkFarmAnimal(buildingID: id, farmType: type,
                                                                                       index: index, expectedGeneration: walkGeneration) {
                                              case .success(nil): break
@@ -1318,56 +1895,40 @@ struct ContentView: View {
                                              }
                                          },
                                          visitorInventory: controller.visitorInventory,
-                                         craftingAvailable: activeVillageContext.isLocal && controller.visitorCraftingAvailable,
+                                         craftingAvailable: walkCraftingAvailable,
                                          startCrafting: { id, product in
-                                             guard activeVillageContext.isLocal else { return .failure(.unavailable) }
-                                             clearStaleVisitorAction(beforeCraftingIn: id,
-                                                                     expectedGeneration: walkGeneration)
-                                             return controller.startVisitorCrafting(
-                                                 buildingID: id, product: product,
-                                                 expectedGeneration: walkGeneration,
-                                                 currentBuildingID: {
-                                                     controller.gameGeneration == walkGeneration &&
-                                                         walk.isActive && walk.buildingID == id ? id : nil
-                                                 })
+                                             startWalkCrafting(buildingID: id, product: product,
+                                                               generation: walkGeneration)
                                          },
-                                         stopCrafting: {
-                                             guard activeVillageContext.isLocal else { return .failure(.unavailable) }
-                                             return controller.stopVisitorCrafting(expectedGeneration: walkGeneration)
-                                         },
-                                         resumeCrafting: {
-                                             guard activeVillageContext.isLocal else { return }
-                                             controller.resumeVisitorAction(
-                                                 expectedGeneration: walkGeneration,
-                                                 currentBuildingID: {
-                                                     controller.gameGeneration == walkGeneration &&
-                                                         walk.isActive && walk.buildingID == buildingID ? buildingID : nil
-                                                 })
-                                         },
+                                         stopCrafting: { stopWalkCrafting(generation: walkGeneration) },
+                                         resumeCrafting: { resumeWalkCrafting(buildingID: buildingID,
+                                                                             generation: walkGeneration) },
                                          exitWalk: exitWalk,
                                          leaveBuilding: { leaveWalkBuilding(expectedGeneration: walkGeneration) })
                         .id("\(controller.gameGeneration)-\(visitedVillageID ?? "local")-\(buildingID)")
                 }
                 if walk.isActive && trainTravel == nil {
                     VStack(alignment: .trailing, spacing: 8) {
-                        if snapshot.scavengerHuntEnabled {
+                        if visitedVillageAvailable &&
+                            (activeVillageContext.isLocal || visitedVillageSnapshot != nil) &&
+                            activeSnapshot.scavengerHuntEnabled {
                             if showScavengerHunt {
                                 WalkScavengerHuntPanel(
-                                    hunt: snapshot.scavengerHunt,
+                                    hunt: activeSnapshot.scavengerHunt,
                                     isDaylight: !WorldCalendar.isNight(minute: min(
                                         Balance.minutesPerDay - 1,
-                                        max(0, Int((snapshot.dayProgress * Double(Balance.minutesPerDay)).rounded())))),
-                                    workers: snapshot.workers,
-                                    animals: snapshot.animals,
-                                    coops: snapshot.coops,
-                                    buildings: snapshot.buildings,
+                                        max(0, Int((activeSnapshot.dayProgress * Double(Balance.minutesPerDay)).rounded())))),
+                                    workers: activeSnapshot.workers,
+                                    animals: activeSnapshot.animals,
+                                    coops: activeSnapshot.coops,
+                                    buildings: activeSnapshot.buildings,
                                     onClose: {
                                         showScavengerHunt = false
                                         walk.requestInputFocus()
                                     })
                             }
                             WalkScavengerHuntButton(
-                                openQuestCount: snapshot.scavengerHunt?.quests.filter { !$0.isCompleted }.count ?? 0,
+                                openQuestCount: activeSnapshot.scavengerHunt?.quests.filter { !$0.isCompleted }.count ?? 0,
                                 action: {
                                     showScavengerHunt.toggle()
                                     if !showScavengerHunt { walk.requestInputFocus() }
@@ -1397,6 +1958,8 @@ struct ContentView: View {
                 if let travel = trainTravel {
                     WalkTrainRideScene(localSnapshot: snapshot,
                                        remoteSnapshots: multiplayer.participantSnapshots,
+                                       remoteTravellers: multiplayer.participantTravellers,
+                                       travellerConnection: multiplayer.railConnection,
                                        connection: travel.connection, plan: travel.plan,
                                        positionX: trainPositionX, style: visualStyle,
                                        language: preferences.language, fieldOfView: walkFieldOfView,
@@ -1408,15 +1971,131 @@ struct ContentView: View {
                         .background(.regularMaterial)
                 }
             }
+            .environment(\.lanInterior, lanInteriorEnvironment)
         }
     }
 
+    private func completeWalkSearchItem(id: ID, buildingID: ID?, floor: Int?, generation: Int) {
+        guard generation == controller.gameGeneration, trainTravel == nil, walk.isActive,
+              walk.castleRoom == nil, walk.marketID == nil, walk.buildingID == buildingID,
+              !hasPopup, !confirmNewGame, !walkInteractionActive,
+              !walkSchoolBellActive, walkGathering.id == nil else { return }
+        if activeVillageContext.isLocal {
+            guard let (_, saved) = controller.completeWalkSearchItem(
+                id: id, expectedGeneration: generation, buildingID: buildingID, floor: floor
+            ) else {
+                walk.showNotice(preferences.text("hunt.generationUnavailable"))
+                return
+            }
+            if !saved {
+                walk.showNotice(WalkCommerceText.message(.saveFailed, language: preferences.language))
+            }
+            return
+        }
+
+        guard let destinationID = activeVillageContext.remoteParticipantID,
+              remoteSearchContextIsCurrent(
+                  id: id, buildingID: buildingID, floor: floor, destinationID: destinationID,
+                  generation: generation
+              ) else {
+            walk.showNotice(preferences.text("hunt.itemUnavailable"))
+            return
+        }
+        guard let pending = controller.pendingRemoteScavengerHuntSearches() else {
+            walk.showNotice(preferences.text("hunt.generationUnavailable"))
+            return
+        }
+        if pending.contains(where: {
+            $0.destinationID == destinationID && $0.searchItemID == id
+        }) {
+            walk.showNotice(preferences.text("hunt.remotePending"))
+            return
+        }
+        switch controller.queueRemoteScavengerHuntSearch(
+            searchItemID: id, destinationID: destinationID, expectedGeneration: generation,
+            contextIsValid: {
+                remoteSearchContextIsCurrent(
+                    id: id, buildingID: buildingID, floor: floor, destinationID: destinationID,
+                    generation: generation
+                )
+            }
+        ) {
+        case .success(let request):
+            _ = multiplayer.sendVisitorTransfer(.scavengerSearchRequest(request), destinationID: destinationID)
+            walk.showNotice(preferences.text("hunt.remotePending"))
+        case .failure(.saveFailed):
+            walk.showNotice(WalkCommerceText.message(.saveFailed, language: preferences.language))
+        case .failure:
+            walk.showNotice(preferences.text("hunt.itemUnavailable"))
+        }
+    }
+
+    private func queueRemoteScavengerAction(
+        _ action: RemoteScavengerHuntAction, targetID: ID, destinationID: String, generation: Int,
+        contextIsValid: @escaping () -> Bool
+    ) {
+        func isCurrent() -> Bool {
+            generation == controller.gameGeneration && contextIsValid() &&
+                visitedVillageID == destinationID && visitedVillageAvailable &&
+                visitedVillageSnapshot != nil && multiplayer.hasConnectedPeers &&
+                !multiplayer.isClockSynchronizing &&
+                multiplayer.sessionParticipantID == controller.activeGameID &&
+                multiplayer.sessionGameGeneration == generation &&
+                multiplayer.sessionVillages.contains {
+                    $0.participantID == destinationID && $0.isConnected
+                }
+        }
+        guard isCurrent(), let pending = controller.pendingRemoteScavengerHuntSearches() else {
+            walk.showNotice(preferences.text("hunt.generationUnavailable"))
+            return
+        }
+        guard !pending.contains(where: {
+            $0.destinationID == destinationID && $0.searchItemID == targetID && $0.action == action
+        }) else {
+            walk.showNotice(preferences.text("hunt.remotePending"))
+            return
+        }
+        switch controller.queueRemoteScavengerHuntSearch(
+            searchItemID: targetID, destinationID: destinationID, action: action,
+            expectedGeneration: generation, contextIsValid: isCurrent
+        ) {
+        case .success(let request):
+            if !multiplayer.sendVisitorTransfer(.scavengerSearchRequest(request), destinationID: destinationID) {
+                walk.showNotice(preferences.text("walk.transfer.unknown"))
+            }
+        case .failure(.saveFailed):
+            walk.showNotice(WalkCommerceText.message(.saveFailed, language: preferences.language))
+        case .failure:
+            walk.showNotice(preferences.text("hunt.generationUnavailable"))
+        }
+    }
+
+    private func remoteSearchContextIsCurrent(
+        id: ID, buildingID: ID?, floor: Int?, destinationID: String, generation: Int
+    ) -> Bool {
+        guard generation == controller.gameGeneration, walk.isActive,
+              trainTravel == nil,
+              walk.buildingID == buildingID, walk.marketID == nil, walk.castleRoom == nil,
+              visitedVillageID == destinationID, multiplayer.hasConnectedPeers,
+              multiplayer.sessionParticipantID == controller.activeGameID,
+              multiplayer.sessionGameGeneration == generation,
+              multiplayer.sessionVillages.contains(where: {
+                  $0.participantID == destinationID && $0.isConnected
+              }),
+              let item = visitedVillageSnapshot?.scavengerHunt?.searchItems.first(where: {
+                  $0.id == id
+              }) else { return false }
+        return !item.isCollected && item.buildingID == buildingID && item.floor == floor &&
+            item.position != nil
+    }
+
     private func beginWalkGathering(_ object: GatherableView) -> WalkGatheringSession? {
-        guard requireLocalWalkAction() else { return nil }
+        guard trainTravel == nil else { return nil }
+        let destinationID = activeVillageContext.remoteParticipantID
         guard walk.isActive, walk.castleRoom == nil, walk.marketID == nil,
               walk.buildingID == nil, !hasPopup, !confirmNewGame,
               !walkInteractionActive, !walkSchoolBellActive, walkGathering.id == nil,
-              !snapshot.isGameOver, controller.failure == nil, controller.persistenceError == nil else { return nil }
+              !activeSnapshot.isGameOver, controller.failure == nil, controller.persistenceError == nil else { return nil }
         guard controller.visitorCommerceAvailable else {
             walk.showNotice(preferences.text("map.gather.unavailable"))
             return nil
@@ -1425,22 +2104,42 @@ struct ContentView: View {
         let interactionID = UUID()
         let gathering = walkGathering
         walkGathering.id = interactionID
+        func remoteContextIsCurrent() -> Bool {
+            guard let destinationID else { return activeVillageContext.isLocal }
+            return visitedVillageID == destinationID &&
+                visitedVillageSnapshot?.isGameOver == false &&
+                multiplayer.localParticipantID == controller.activeGameID &&
+                multiplayer.sessionParticipantID == controller.activeGameID &&
+                multiplayer.sessionGameGeneration == generation &&
+                !multiplayer.isClockSynchronizing &&
+                multiplayer.sessionVillages.contains {
+                    $0.participantID == destinationID && $0.isConnected
+                }
+        }
         let canStart: () -> Bool = {
             walk.isActive && walk.castleRoom == nil && walk.marketID == nil &&
                 walk.buildingID == nil && section == .map && !hasPopup && !confirmNewGame &&
-                !walkInteractionActive
+                !walkInteractionActive && remoteContextIsCurrent() &&
+                activeSnapshot.gatherables.contains(object)
         }
         let currentSnapshot: () -> WorldSnapshot? = {
             guard gathering.id == interactionID, controller.gameGeneration == generation,
+                  remoteContextIsCurrent(),
                   controller.failure == nil, controller.persistenceError == nil,
                   !controller.snapshot.isGameOver else { return nil }
-            return controller.snapshot
+            var current = controller.snapshot
+            if destinationID != nil {
+                guard let remote = visitedVillageSnapshot else { return nil }
+                current.gatherables = remote.gatherables
+            }
+            return current
         }
         let remainingMilliseconds: Int
         // A saved action for another object or a leftover crafting action is
         // stale here; settle it automatically instead of blocking the visitor.
         if case .gathering(let action) = controller.snapshot.visitorAction,
-           action.objectID != object.id || action.kind != object.kind {
+           action.objectID != object.id || action.kind != object.kind ||
+            controller.remoteVisitorGatheringDestinationID != destinationID {
             guard controller.cancelVisitorGathering(expectedGeneration: generation) else {
                 walkGathering.id = nil
                 walk.showNotice(preferences.text("map.gather.cancelNotSaved"))
@@ -1467,9 +2166,17 @@ struct ContentView: View {
                 walk.showNotice(preferences.text("map.gather.noBackpack"))
                 return nil
             }
-            switch controller.beginVisitorGathering(
-                objectID: object.id, kind: object.kind, expectedGeneration: generation,
-                contextIsValid: canStart) {
+            let result: Result<Void, WalkGatheringFailure>
+            if let destinationID {
+                result = controller.beginRemoteVisitorGathering(
+                    objectID: object.id, kind: object.kind, destinationID: destinationID,
+                    expectedGeneration: generation, contextIsValid: canStart)
+            } else {
+                result = controller.beginVisitorGathering(
+                    objectID: object.id, kind: object.kind, expectedGeneration: generation,
+                    contextIsValid: canStart)
+            }
+            switch result {
             case .success:
                 remainingMilliseconds = Balance.visitorGatheringDurationMilliseconds
             case .failure(let failure):
@@ -1502,6 +2209,24 @@ struct ContentView: View {
             complete: { selected in
                 guard let current = currentSnapshot() else { return .cancelled }
                 guard selected == object, current.gatherables.contains(object) else { return .unavailable }
+                if let destinationID {
+                    switch queueRemoteAcquisition(
+                        .gathering(objectID: object.id, kind: object.kind),
+                        participantID: destinationID, generation: generation,
+                        contextIsValid: remoteContextIsCurrent
+                    ) {
+                    case .success:
+                        return .success
+                    case .failure(.contextChanged):
+                        walk.showNotice(preferences.text("map.gather.situationChanged"))
+                        return .cancelled
+                    case .failure(.unavailable):
+                        return .unavailable
+                    case .failure:
+                        walk.showNotice(preferences.text("map.gather.unavailable"))
+                        return .cancelled
+                    }
+                }
                 switch controller.visitorGather(objectID: object.id, kind: object.kind,
                                                 expectedGeneration: generation,
                                                 contextIsValid: { currentSnapshot() != nil }) {
@@ -1571,11 +2296,13 @@ struct ContentView: View {
 
     private func beginWalkSchoolBell(schoolID: ID,
                                      context: WalkSchoolBell.Context) -> WalkSchoolBell.Session? {
-        guard requireLocalWalkAction(), walk.isActive, !hasPopup, !confirmNewGame,
+        let destinationID = activeVillageContext.remoteParticipantID
+        guard (destinationID == nil || visitedVillageSnapshot != nil),
+              walk.isActive, !hasPopup, !confirmNewGame,
               !walkInteractionActive, walkGathering.id == nil, !walkSchoolBellActive,
-              !snapshot.isPaused, !snapshot.isGameOver,
+              !activeSnapshot.isPaused, !activeSnapshot.isGameOver,
               controller.failure == nil, controller.persistenceError == nil,
-              snapshot.buildings.contains(where: { $0.id == schoolID && $0.type == .school }) else {
+              activeSnapshot.buildings.contains(where: { $0.id == schoolID && $0.type == .school }) else {
             return nil
         }
         switch context {
@@ -1593,7 +2320,10 @@ struct ContentView: View {
         let isCurrent: () -> Bool = {
             guard walkSchoolBellID == sessionID, generation == controller.gameGeneration,
                   walk.isActive, !hasPopup, !confirmNewGame, !walkInteractionActive,
-                  walkGathering.id == nil, !snapshot.isPaused, !snapshot.isGameOver,
+                  walkGathering.id == nil, !activeSnapshot.isPaused, !activeSnapshot.isGameOver,
+                  activeVillageContext.remoteParticipantID == destinationID,
+                  destinationID == nil || (visitedVillageID == destinationID && visitedVillageSnapshot != nil &&
+                                           visitedVillageAvailable),
                   controller.failure == nil, controller.persistenceError == nil else { return false }
             switch context {
             case .exterior:
@@ -1608,7 +2338,7 @@ struct ContentView: View {
             guard isCurrent() else { return nil }
             controller.tick()
             guard isCurrent() else { return nil }
-            return controller.snapshot
+            return activeSnapshot
         }
         return WalkSchoolBell.Session(generation: generation, snapshot: freshSnapshot,
                                       isCurrent: isCurrent, release: {
@@ -1616,6 +2346,12 @@ struct ContentView: View {
                 if walkSchoolBellID == sessionID { walkSchoolBellID = nil }
             }
         }, onRung: {
+            if let destinationID {
+                queueRemoteScavengerAction(
+                    .schoolBell, targetID: schoolID, destinationID: destinationID,
+                    generation: generation, contextIsValid: isCurrent)
+                return
+            }
             switch controller.completeWalkSchoolBell(schoolID: schoolID, expectedGeneration: generation) {
             case .success(nil): break
             case .success(let result?):
@@ -1661,12 +2397,98 @@ struct ContentView: View {
         })
     }
 
+    private func renameWalkMeadowHorse(id: ID, name: String) {
+        guard !name.isEmpty else {
+            walk.showNotice(preferences.text("De naam mag niet leeg zijn."))
+            return
+        }
+        guard name.count <= 20 else {
+            walk.showNotice(preferences.text("De naam mag maximaal 20 tekens bevatten."))
+            return
+        }
+        guard let destinationID = activeVillageContext.remoteParticipantID else {
+            let result = controller.renameMeadowHorse(id: id, name: name)
+            if case .success = result {
+                walk.meadowHorseMenu = MeadowHorseMenu(id: id, name: name)
+            } else if let message = result.message {
+                walk.showNotice(preferences.text(message))
+            }
+            return
+        }
+        let generation = controller.gameGeneration
+        func isCurrent() -> Bool {
+            generation == controller.gameGeneration && walk.isActive &&
+                walk.meadowHorseMenu?.id == id && visitedVillageID == destinationID &&
+                visitedVillageAvailable && visitedVillageSnapshot?.meadows.contains {
+                    $0.horseIDs.contains(id)
+                } == true && multiplayer.hasConnectedPeers && !multiplayer.isClockSynchronizing &&
+                multiplayer.sessionParticipantID == controller.activeGameID &&
+                multiplayer.sessionGameGeneration == generation
+        }
+        guard isCurrent(), let pending = controller.pendingRemoteVillageActions() else {
+            walk.showNotice(preferences.text("walk.transfer.unknown"))
+            return
+        }
+        guard !pending.contains(where: {
+            guard $0.destinationID == destinationID,
+                  case .renameMeadowHorse(let pendingID, _) = $0.action else { return false }
+            return pendingID == id
+        }) else {
+            walk.showNotice(preferences.text("walk.stock.pending"))
+            return
+        }
+        switch controller.queueRemoteVillageAction(
+            destinationID: destinationID, action: .renameMeadowHorse(id: id, name: name),
+            expectedGeneration: generation, contextIsValid: isCurrent
+        ) {
+        case .success(let request):
+            if multiplayer.sendVisitorTransfer(.villageAction(request), destinationID: destinationID) {
+                walk.showNotice(preferences.text("walk.stock.pending"))
+            } else {
+                walk.showNotice(preferences.text("walk.transfer.unknown"))
+            }
+        case .failure(.saveFailed):
+            walk.showNotice(preferences.text("walk.transfer.saveError"))
+        case .failure:
+            walk.showNotice(preferences.text("walk.transfer.unknown"))
+        }
+    }
+
     private func openBridgeFromLever() {
         guard !hasPopup, !walkInteractionActive else { return }
         bridgeNotice = nil
-        if snapshot.castle.bridge == .open {
+        if activeSnapshot.castle.bridge == .open {
             let message = preferences.text("map.bridge.manualCloseUnavailable")
             if walk.isActive { walk.showNotice(message) } else { bridgeNotice = message }
+            return
+        }
+        if let participantID = activeVillageContext.remoteParticipantID {
+            let generation = controller.gameGeneration
+            func contextIsCurrent() -> Bool {
+                generation == controller.gameGeneration && walk.isActive &&
+                    visitedVillageID == participantID && visitedVillageAvailable &&
+                    visitedVillageSnapshot != nil && multiplayer.hasConnectedPeers &&
+                    !multiplayer.isClockSynchronizing &&
+                    multiplayer.sessionParticipantID == controller.activeGameID &&
+                    multiplayer.sessionGameGeneration == generation
+            }
+            guard contextIsCurrent() else {
+                walk.showNotice(preferences.text("map.bridge.cannotOpen"))
+                return
+            }
+            switch controller.queueRemoteVillageAction(
+                destinationID: participantID, action: .openCastleBridge,
+                expectedGeneration: generation, contextIsValid: contextIsCurrent
+            ) {
+            case .success(let request):
+                if !multiplayer.sendVisitorTransfer(.villageAction(request), destinationID: participantID) {
+                    walk.showNotice(preferences.text("walk.transfer.unknown"))
+                }
+            case .failure(.saveFailed):
+                walk.showNotice(preferences.text("walk.transfer.saveError"))
+            case .failure:
+                walk.showNotice(preferences.text("map.bridge.cannotOpen"))
+            }
             return
         }
         switch controller.openCastleBridge(expectedGeneration: controller.gameGeneration) {
@@ -1694,9 +2516,30 @@ struct ContentView: View {
               multiplayer.localParticipantID == controller.activeGameID,
               multiplayer.sessionParticipantID == controller.activeGameID,
               multiplayer.sessionGameGeneration == controller.gameGeneration,
-              snapshot.visitorAction == nil, remoteHotelBridge.pending == nil,
-              let requestID = multiplayer.requestRemoteHotelAction(
-                action, destinationParticipantID: participantID, playerName: preferences.visitorName) else {
+              snapshot.visitorAction == nil, remoteHotelBridge.pending == nil else {
+            return false
+        }
+        let requestID: UUID
+        if case .book = action {
+            switch controller.reserveRemoteVisitorHotelBooking(destinationID: participantID,
+                                                               expectedGeneration: generation) {
+            case .success(let claim):
+                requestID = claim.requestID
+            case .failure(.saveFailed):
+                walk.showNotice(preferences.text("action.error.changeSave"))
+                return false
+            case .failure:
+                multiplayer.refreshRemoteHotelBookingClaim()
+                return false
+            }
+        } else {
+            requestID = UUID()
+        }
+        guard multiplayer.requestRemoteHotelAction(
+            action, destinationParticipantID: participantID, playerName: preferences.visitorName,
+            requestID: requestID
+        ) != nil else {
+            if case .book = action { multiplayer.refreshRemoteHotelBookingClaim() }
             return false
         }
         remoteHotelBridge.start(action: action, participantID: participantID,
@@ -1704,17 +2547,49 @@ struct ContentView: View {
         return true
     }
 
+    private func requestRemoteResidentGift(
+        residentID: ID, itemIDs: [ID], participantID: String, generation: Int,
+        contextIsValid: @escaping () -> Bool
+    ) -> Result<Void, WalkCommerceFailure> {
+        guard residentID > 0, !itemIDs.isEmpty, Set(itemIDs).count == itemIDs.count else {
+            return .failure(.engine(.invalidQuantity))
+        }
+        guard contextIsValid() else { return .failure(.contextChanged) }
+        guard let inventory = controller.visitorInventory else {
+            return .failure(.engine(.inventoryUnavailable))
+        }
+        let requestedIDs = Set(itemIDs)
+        let items = inventory.filter { requestedIDs.contains($0.id) }
+        guard items.count == itemIDs.count else { return .failure(.engine(.itemNotFound)) }
+        return queueRemoteAcquisition(
+            .residentGift(residentID: residentID, items: items),
+            participantID: participantID, generation: generation, contextIsValid: contextIsValid)
+    }
+
     private func requestRemoteHouseStock(
         _ acquisition: RemoteVisitorAcquisition, generation: Int, contextIsValid: @escaping () -> Bool
     ) -> Result<Void, WalkCommerceFailure> {
-        guard case .houseStock(let houseID, _, _, _, _) = acquisition,
-              let participantID = activeVillageContext.remoteParticipantID else {
+        guard let participantID = activeVillageContext.remoteParticipantID else {
+            return .failure(.contextChanged)
+        }
+        let storageID: ID
+        let isCoop: Bool
+        switch acquisition {
+        case .houseStock(let id, _, _, _, _), .houseDeposit(let id, _):
+            storageID = id
+            isCoop = false
+        case .coopStock(let id, _), .coopDeposit(let id, _):
+            storageID = id
+            isCoop = true
+        default:
             return .failure(.contextChanged)
         }
         func isCurrent() -> Bool {
             generation == controller.gameGeneration && contextIsValid() &&
                 visitedVillageID == participantID &&
-                visitedVillageSnapshot?.houses.contains(where: { $0.id == houseID }) == true &&
+                (isCoop
+                    ? visitedVillageSnapshot?.coops.contains(where: { $0.buildingID == storageID }) == true
+                    : visitedVillageSnapshot?.houses.contains(where: { $0.id == storageID }) == true) &&
                 multiplayer.localParticipantID == controller.activeGameID &&
                 multiplayer.sessionParticipantID == controller.activeGameID &&
                 multiplayer.sessionGameGeneration == generation &&
@@ -1727,13 +2602,60 @@ struct ContentView: View {
             return .failure(.unavailable)
         }
         guard !requests.contains(where: {
-            guard $0.destinationID == participantID,
-                  case .houseStock(let id, _, _, _, _) = $0.acquisition else { return false }
-            return id == houseID
+            guard $0.destinationID == participantID else { return false }
+            switch $0.acquisition {
+            case .houseStock(let id, _, _, _, _), .houseDeposit(let id, _):
+                return !isCoop && id == storageID
+            case .coopStock(let id, _), .coopDeposit(let id, _):
+                return isCoop && id == storageID
+            case .purchase, .residentGift, .gathering, .crafting:
+                return false
+            }
         }) else { return .failure(.unavailable) }
+        return queueRemoteAcquisition(acquisition, participantID: participantID,
+                                      generation: generation, contextIsValid: isCurrent)
+    }
+
+    private func queueReadyRemoteCraft() {
+        guard let visitorID = controller.activeGameID,
+              let destinationID = controller.remoteVisitorCraftingDestinationID,
+              case .crafting(let action) = controller.snapshot.visitorAction,
+              let skillLevel = action.skillLevel,
+              let duration = action.durationMinutes,
+              action.elapsedWorkMinutes == duration else { return }
+        let generation = controller.gameGeneration
+        let acquisition = RemoteVisitorAcquisition.crafting(
+            buildingID: action.buildingID, product: action.product,
+            skillLevel: skillLevel, buildingLevel: action.buildingLevel,
+            castleLevel: action.castleLevel, inputs: action.reservedInputs
+        )
+        switch queueRemoteAcquisition(
+            acquisition, participantID: destinationID, generation: generation,
+            contextIsValid: {
+                controller.gameGeneration == generation &&
+                    controller.activeGameID == visitorID &&
+                    controller.remoteVisitorCraftingDestinationID == destinationID &&
+                    controller.snapshot.visitorAction == .crafting(action)
+            }
+        ) {
+        case .success:
+            break
+        case .failure(.saveFailed):
+            bridgeNotice = preferences.text("walk.transfer.saveError")
+        case .failure(.contextChanged):
+            break
+        case .failure:
+            bridgeNotice = preferences.text("walk.transfer.unknown")
+        }
+    }
+
+    private func queueRemoteAcquisition(
+        _ acquisition: RemoteVisitorAcquisition, participantID: String, generation: Int,
+        contextIsValid: @escaping () -> Bool
+    ) -> Result<Void, WalkCommerceFailure> {
         switch controller.queueRemoteVisitorAcquisition(
             requestID: UUID(), destinationID: participantID, acquisition: acquisition,
-            expectedGeneration: generation, contextIsValid: isCurrent
+            expectedGeneration: generation, contextIsValid: contextIsValid
         ) {
         case .success(let request):
             if !multiplayer.sendVisitorTransfer(.request(request), destinationID: participantID) {
@@ -1755,15 +2677,75 @@ struct ContentView: View {
         }
     }
 
+    private func refreshRemoteMarketPreview(participantID: String, marketID: ID, generation: Int) {
+        guard generation == controller.gameGeneration, walk.isActive, walk.marketID == marketID,
+              visitedVillageID == participantID, visitedVillageAvailable,
+              multiplayer.sessionParticipantID == controller.activeGameID,
+              multiplayer.sessionGameGeneration == generation, !multiplayer.isClockSynchronizing,
+              let requestID = remoteMarketBridge.begin(
+                participantID: participantID, marketID: marketID, generation: generation) else { return }
+        if !multiplayer.sendVisitorTransfer(.marketPreviewRequest(requestID, marketID),
+                                            destinationID: participantID) {
+            remoteMarketBridge.fail(requestID)
+        }
+    }
+
+    private func requestRemoteMarketPurchase(
+        _ offer: VisitorMarketOffer, quantity: Int, day: Int, participantID: String,
+        generation: Int, contextIsValid: @escaping () -> Bool
+    ) -> Result<Void, WalkCommerceFailure> {
+        func isCurrent() -> Bool {
+            generation == controller.gameGeneration && contextIsValid() && walk.isActive &&
+                walk.marketID == offer.marketID && visitedVillageID == participantID &&
+                visitedVillageAvailable && visitedVillageSnapshot?.day == day &&
+                remoteMarketBridge.preview?.day == day &&
+                remoteMarketBridge.preview?.offers?.contains(offer) == true &&
+                multiplayer.localParticipantID == controller.activeGameID &&
+                multiplayer.sessionParticipantID == controller.activeGameID &&
+                multiplayer.sessionGameGeneration == generation && !multiplayer.isClockSynchronizing &&
+                multiplayer.sessionVillages.contains {
+                    $0.participantID == participantID && $0.isConnected
+                }
+        }
+        guard isCurrent(), let requests = controller.pendingRemoteVisitorAcquisitions() else {
+            return .failure(.unavailable)
+        }
+        guard !requests.contains(where: {
+            guard $0.destinationID == participantID,
+                  case .purchase(let marketID, _, _, _, _, _, _, _) = $0.acquisition else { return false }
+            return marketID == offer.marketID
+        }) else { return .failure(.unavailable) }
+        let acquisition = RemoteVisitorAcquisition.purchase(
+            marketID: offer.marketID, stall: offer.stall, sellerID: offer.sellerID,
+            item: offer.item, price: offer.price, quantity: quantity,
+            subtype: offer.craftedSubtype, expectedDay: day)
+        return queueRemoteAcquisition(acquisition, participantID: participantID,
+                                      generation: generation, contextIsValid: isCurrent)
+    }
+
     private func openWalkBuilding(_ id: ID) {
         guard trainTravel == nil, visitedVillageAvailable, walk.isActive else { return }
         if !activeVillageContext.isLocal {
-            guard let remote = visitedVillageSnapshot, remote.houses.contains(where: { $0.id == id }) else {
+            guard let remote = visitedVillageSnapshot else {
                 walk.showNotice(preferences.text("walk.remote.unavailable"))
                 return
             }
-
-            walk.enterBuilding(id)
+            if id == remote.castle.id {
+                guard remote.castle.bridge == .open else {
+                    walk.showNotice(preferences.text("map.bridge.notFullyOpen"))
+                    return
+                }
+                walk.enterCastle()
+            } else if remote.houses.contains(where: { $0.id == id }) {
+                walk.enterBuilding(id)
+            } else if remote.buildings.contains(where: { $0.id == id && $0.type == .market }) {
+                walk.enterMarket(id)
+            } else if remote.buildings.contains(where: { $0.id == id }) ||
+                        remote.meadows.contains(where: { $0.id == id }) {
+                walk.enterBuilding(id)
+            } else {
+                walk.showNotice(preferences.text("walk.remote.unavailable"))
+            }
             return
         }
         if id == snapshot.castle.id {
@@ -1971,7 +2953,7 @@ struct ContentView: View {
                     Button(preferences.text("map.close")) { selectedMeadowID = nil }
                 }
                 MeadowInteriorScene(snapshot: snapshot, meadow: meadow, style: visualStyle,
-                                    unavailableHorseIDs: unavailableMeadowHorseIDs)
+                                    unavailableHorseIDs: unavailableActiveMeadowHorseIDs)
                     .frame(maxWidth: .infinity, minHeight: 360, maxHeight: .infinity)
                     .clipShape(RoundedRectangle(cornerRadius: 10))
             }
@@ -2008,7 +2990,7 @@ struct ContentView: View {
         } else if choosingTelephoneResident {
             telephoneResidentPicker
         } else if let id = walkResidentID {
-            WalkAroundConversationView(snapshot: snapshot, residentID: id,
+            WalkAroundConversationView(snapshot: activeSnapshot, residentID: id,
                                        visitorName: preferences.visitorName,
                                        language: preferences.language,
                                        isTelephone: telephoneCall != nil,
@@ -2325,6 +3307,8 @@ struct ContentView: View {
             multiplayer.updateLocalTraveller(nil)
             trainPositionX = Double(origin.position.x)
             trainTravel = travel
+            lastTrainPresentationTime = 0
+            publishTrainPresentation(travel, x: trainPositionX, force: true)
             showScavengerHunt = false
             showNewspaper = false
             return true
@@ -2344,6 +3328,8 @@ struct ContentView: View {
             multiplayer.sessionParticipantID == controller.activeGameID &&
             multiplayer.sessionGameGeneration == controller.gameGeneration
         if sessionConnected && multiplayer.hasConnectedPeers && multiplayer.railConnection == nil {
+            multiplayer.updateLocalTraveller(nil)
+            lastTrainPresentationTime = 0
             bridgeNotice = preferences.text("settings.multi.railError")
             return
         }
@@ -2354,6 +3340,11 @@ struct ContentView: View {
                                             sessionConnected: sessionConnected)
             trainTravel = travel
             trainPositionX = result.x
+            if sessionConnected && multiplayer.hasConnectedPeers {
+                publishTrainPresentation(travel, x: result.x)
+            } else {
+                multiplayer.updateLocalTraveller(nil)
+            }
             guard let arrivalID = result.arrived else { return }
             let arrivalSnapshot: WorldSnapshot?
             if arrivalID == travel.connection.localParticipantID {
@@ -2378,8 +3369,10 @@ struct ContentView: View {
             }
             visitedVillageID = arrivalID == travel.connection.localParticipantID ? nil : arrivalID
             remoteHotelBridge.clear()
+            unavailableMeadowHorseIDs = []
             nextWalkStart = station.position
             mapSceneRevision += 1
+            multiplayer.updateLocalTraveller(nil)
             trainTravel = nil
             if bridgeNotice == preferences.text("walk.train.unavailable") {
                 bridgeNotice = nil
@@ -2388,12 +3381,37 @@ struct ContentView: View {
                 forceExitWalk(preserveVisitorAction: true)
             }
         } catch {
+            multiplayer.updateLocalTraveller(nil)
+            lastTrainPresentationTime = 0
             let message = preferences.text("settings.multi.clockError")
             if bridgeNotice != message {
                 NSLog("Cannot advance train journey: %@", String(describing: error))
                 bridgeNotice = message
             }
         }
+    }
+
+    private func publishTrainPresentation(_ travel: WalkTrainTravel, x: Double, force: Bool = false) {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard force || now - lastTrainPresentationTime >= 0.25,
+              let origin = travel.plan.stations.first, let destination = travel.plan.stations.last else { return }
+        let direction: Double
+        if let recovery = travel.recovery {
+            direction = Double(recovery.station.position.x) >= recovery.fromX ? 1 : -1
+        } else {
+            direction = destination.position.x > origin.position.x ? 1 : -1
+        }
+        let progress = min(1, max(0, abs(x - Double(origin.position.x)) / travel.plan.distance))
+        multiplayer.updateLocalTraveller(LANTravellerPresentation(
+            visitorName: preferences.visitorName,
+            phase: destination.participantID == travel.connection.localParticipantID ? .returningHome : .travellingToPeer,
+            progress: progress, villageID: nil, x: x, y: 0,
+            z: Double(origin.position.y) + WalkTrainTravel.laneOffset(from: origin, to: destination),
+            yaw: direction > 0 ? 0 : .pi,
+            skinHex: preferences.visitorSkin.hex, hairHex: preferences.visitorHair.hex,
+            clothesHex: preferences.visitorClothes.hex,
+            longHair: preferences.visitorSex.portraitHasLongHair))
+        lastTrainPresentationTime = now
     }
 
     private func recoverDisconnectedVisitedVillage() {
@@ -2416,9 +3434,11 @@ struct ContentView: View {
         walk.leaveBuilding()
         walk.leaveMarket()
         walk.leaveCastle()
+        walk.clearVillageTransport()
         walkInteractionID = nil
         remoteHotelBridge.clear()
         self.visitedVillageID = destinationID == connection.localParticipantID ? nil : destinationID
+        unavailableMeadowHorseIDs = []
         nextWalkStart = station.position
         mapSceneRevision += 1
         bridgeNotice = preferences.text("walk.train.unavailable")
@@ -2460,6 +3480,17 @@ struct ContentView: View {
         guard expectedGeneration == nil || expectedGeneration == controller.gameGeneration else { return }
         if activeVillageContext.isLocal {
             stopVisitorCraftingIfNeeded(expectedGeneration: expectedGeneration, buildingID: walk.buildingID)
+        } else if controller.remoteVisitorCraftingDestinationID == activeVillageContext.remoteParticipantID,
+                  case .crafting(let action) = controller.snapshot.visitorAction,
+                  action.buildingID == walk.buildingID {
+            switch stopWalkCrafting(generation: controller.gameGeneration) {
+            case .success:
+                break
+            case .failure(let failure):
+                walk.showNotice(AppLocalization.format(
+                    "map.craft.stopFailed", language: preferences.language, String(describing: failure)))
+                return
+            }
         }
         walk.leaveBuilding()
     }
@@ -2478,8 +3509,10 @@ struct ContentView: View {
     }
 
     private var telephoneResidentPicker: some View {
-        let available = telephoneCall?.isAvailable(in: snapshot, generation: controller.gameGeneration) == true
-        let adults = available ? TelephoneBoothLayout.callableAdults(in: snapshot) : []
+        let available = telephoneCall?.participantID == activeVillageContext.remoteParticipantID &&
+            (activeVillageContext.isLocal || visitedVillageSnapshot != nil) &&
+            telephoneCall?.isAvailable(in: activeSnapshot, generation: controller.gameGeneration) == true
+        let adults = available ? TelephoneBoothLayout.callableAdults(in: activeSnapshot) : []
         return VStack(alignment: .leading, spacing: 12) {
             Text(preferences.text("map.phone.booth")).font(.title2.bold())
             Text(preferences.text("map.phone.chooseAdult"))
@@ -2490,8 +3523,16 @@ struct ContentView: View {
             } else {
                 List(adults) { worker in
                     Button {
-                        controller.registerMoodBoost(personID: worker.id) // D-824: phone attempt counts
-                        guard telephoneCall?.canCall(worker.id, in: controller.snapshot,
+                        if let participantID = activeVillageContext.remoteParticipantID {
+                            guard queueRemoteResidentGreeting(
+                                id: worker.id, participantID: participantID,
+                                generation: controller.gameGeneration,
+                                contextIsValid: { choosingTelephoneResident && telephoneCall?.participantID == participantID }
+                            ) else { return }
+                        } else {
+                            controller.registerMoodBoost(personID: worker.id)
+                        }
+                        guard telephoneCall?.canCall(worker.id, in: activeSnapshot,
                                                      generation: controller.gameGeneration) == true else {
                             choosingTelephoneResident = false
                             telephoneCall = nil
@@ -2503,6 +3544,11 @@ struct ContentView: View {
                         walkResidentSource = .telephone(call)
                         walkResidentSceneIsCurrent = nil
                         walkResidentID = worker.id
+                        if let participantID = activeVillageContext.remoteParticipantID {
+                            requestRemoteResidentInstructionPreview(
+                                residentID: worker.id, participantID: participantID,
+                                generation: controller.gameGeneration)
+                        }
                     } label: {
                         Label(worker.name,
                               systemImage: worker.sex == .male ? "person.fill" : "person.crop.circle.fill")
@@ -2526,6 +3572,33 @@ struct ContentView: View {
         walkResidentSource = nil
         walkResidentSceneIsCurrent = nil
         telephoneCall = nil
+        remoteResidentInstructionBridge.clearPreview()
+    }
+
+    private func queueRemoteResidentGreeting(
+        id: ID, participantID: String, generation: Int, contextIsValid: @escaping () -> Bool
+    ) -> Bool {
+        switch controller.queueRemoteVillageAction(
+            destinationID: participantID, action: .greetResident(id: id),
+            expectedGeneration: generation,
+            contextIsValid: {
+                contextIsValid() && visitedVillageID == participantID && visitedVillageAvailable &&
+                    multiplayer.sessionParticipantID == controller.activeGameID &&
+                    multiplayer.sessionGameGeneration == generation && !multiplayer.isClockSynchronizing
+            }
+        ) {
+        case .success(let request):
+            if !multiplayer.sendVisitorTransfer(.villageAction(request), destinationID: participantID) {
+                walk.showNotice(preferences.text("walk.transfer.unknown"))
+            }
+            return true
+        case .failure(.saveFailed):
+            walk.showNotice(preferences.text("walk.transfer.saveError"))
+            return false
+        case .failure:
+            walk.showNotice(preferences.text("walk.transfer.unknown"))
+            return false
+        }
     }
 
     private func conversationBackend(generation: Int, telephone: TelephoneCallContext? = nil) -> WalkAroundConversationBackend {
@@ -2537,11 +3610,33 @@ struct ContentView: View {
                     guard generation == controller.gameGeneration, walkResidentID == id else {
                         return .failure(.contextChanged)
                     }
+                    if let participantID = activeVillageContext.remoteParticipantID {
+                        let context = RemoteResidentInstructionBridge.Context(
+                            residentID: id, participantID: participantID, generation: generation
+                        )
+                        guard remoteResidentInstructionBridge.previewContext == context,
+                              let preview = remoteResidentInstructionBridge.preview,
+                              preview.isAvailable else { return .failure(.unavailable) }
+                        if preview.homePlan != nil { return .success(()) }
+                        if let error = preview.homeError { return .failure(.home(error)) }
+                        return .failure(.unavailable)
+                    }
                     return controller.visitorSendResidentHomeAvailability(residentID: id, expectedGeneration: generation)
                 },
                 availableWorkOptions: { id in
                     guard generation == controller.gameGeneration, walkResidentID == id else {
                         return .failure(.contextChanged)
+                    }
+                    if let participantID = activeVillageContext.remoteParticipantID {
+                        let context = RemoteResidentInstructionBridge.Context(
+                            residentID: id, participantID: participantID, generation: generation
+                        )
+                        guard remoteResidentInstructionBridge.previewContext == context,
+                              let preview = remoteResidentInstructionBridge.preview,
+                              preview.isAvailable else { return .failure(.unavailable) }
+                        if let options = preview.workOptions { return .success(options) }
+                        if let error = preview.workError { return .failure(.workInstruction(error)) }
+                        return .failure(.unavailable)
                     }
                     return controller.residentWorkInstructionOptions(
                         residentID: id,
@@ -2557,9 +3652,69 @@ struct ContentView: View {
                 guard generation == controller.gameGeneration, walkConversationResidentID == id else {
                     return .failure(.contextChanged)
                 }
+                if let participantID = activeVillageContext.remoteParticipantID {
+                    guard let inventory = controller.visitorInventory else {
+                        return .failure(.engine(.inventoryUnavailable))
+                    }
+                    let carrying = Set(VisitorGiftRequest.carried(in: inventory))
+                    let context = RemoteResidentInstructionBridge.Context(
+                        residentID: id, participantID: participantID, generation: generation
+                    )
+                    remoteResidentInstructionBridge.clearPreview()
+                    requestRemoteResidentInstructionPreview(
+                        residentID: id, participantID: participantID, generation: generation
+                    )
+                    for _ in 0..<200 {
+                        guard generation == controller.gameGeneration, walkConversationResidentID == id,
+                              visitedVillageID == participantID, visitedVillageAvailable,
+                              controller.visitorInventory.map({ Set(VisitorGiftRequest.carried(in: $0)) }) == carrying
+                        else { return .failure(.contextChanged) }
+                        if remoteResidentInstructionBridge.previewContext == context,
+                           remoteResidentInstructionBridge.previewCarrying == carrying {
+                            if let requests = remoteResidentInstructionBridge.giftRequests {
+                                return .success(requests)
+                            }
+                            if let error = remoteResidentInstructionBridge.giftError {
+                                return .failure(.engine(error))
+                            }
+                        }
+                        guard remoteResidentInstructionBridge.isLoadingPreview else {
+                            return .failure(.unavailable)
+                        }
+                        do {
+                            try await Task.sleep(nanoseconds: 50_000_000)
+                        } catch {
+                            return .failure(.contextChanged)
+                        }
+                    }
+                    return .failure(.unavailable)
+                }
                 return controller.visitorGiftRequests(residentID: id, expectedGeneration: generation)
             },
             give: { id, itemIDs in
+                if let participantID = activeVillageContext.remoteParticipantID {
+                    let isCurrent = {
+                        generation == controller.gameGeneration &&
+                            walk.isActive && walkResidentID == id && walkConversationResidentID == id &&
+                            !activeSnapshot.isGameOver && !controller.snapshot.isPaused &&
+                            controller.failure == nil &&
+                            controller.persistenceError == nil && (sceneIsCurrent?() ?? true) &&
+                            visitedVillageID == participantID && visitedVillageAvailable &&
+                            visitedVillageSnapshot?.workers.contains {
+                                $0.id == id && !$0.isDead
+                            } == true && multiplayer.localParticipantID == controller.activeGameID &&
+                            multiplayer.sessionParticipantID == controller.activeGameID &&
+                            multiplayer.sessionGameGeneration == generation &&
+                            !multiplayer.isClockSynchronizing &&
+                            multiplayer.sessionVillages.contains {
+                                $0.participantID == participantID && $0.isConnected
+                            }
+                    }
+                    guard isCurrent() else { return .failure(.contextChanged) }
+                    return requestRemoteResidentGift(
+                        residentID: id, itemIDs: itemIDs, participantID: participantID,
+                        generation: generation, contextIsValid: isCurrent)
+                }
                 let activeResident: () -> ID? = {
                     guard generation == controller.gameGeneration, walkResidentID == id,
                           walkConversationResidentID == id,
@@ -2580,9 +3735,12 @@ struct ContentView: View {
             begin: { id in
                 let valid = {
                     generation == controller.gameGeneration && walkResidentID == id &&
-                        controller.failure == nil && controller.persistenceError == nil &&
+                        !activeSnapshot.isGameOver && controller.failure == nil &&
+                        controller.persistenceError == nil &&
+                        (telephone == nil || telephone?.participantID == activeVillageContext.remoteParticipantID) &&
+                        (activeVillageContext.isLocal || visitedVillageSnapshot != nil) &&
                         (sceneIsCurrent?() ?? true) &&
-                        (source?.permits(id, snapshot: controller.snapshot, generation: controller.gameGeneration,
+                        (source?.permits(id, snapshot: activeSnapshot, generation: controller.gameGeneration,
                                          walking: walk.isActive, buildingID: walk.buildingID,
                                          marketID: walk.marketID, castleRoom: walk.castleRoom) ?? false)
                 }
@@ -2597,7 +3755,14 @@ struct ContentView: View {
                                 controller.persistenceError == nil
                         }) else { return false }
                 }
-                controller.registerMoodBoost(personID: id) // D-824: spoken to / phone attempt
+                if activeVillageContext.isLocal {
+                    controller.registerMoodBoost(personID: id) // D-824: spoken to / phone attempt
+                } else if telephone == nil, let participantID = activeVillageContext.remoteParticipantID {
+                    guard queueRemoteResidentGreeting(
+                        id: id, participantID: participantID,
+                        generation: generation, contextIsValid: valid
+                    ) else { return false }
+                }
                 walkConversationResidentID = id
                 walkConversationUsesLiveClock = liveClock
                 return true
@@ -2611,7 +3776,7 @@ struct ContentView: View {
                     walkConversationResidentID = nil
                     walkConversationUsesLiveClock = false
                 }
-                guard !controller.snapshot.isGameOver, controller.failure == nil,
+                guard !activeSnapshot.isGameOver, controller.failure == nil,
                       controller.persistenceError == nil else {
                     return .init(clockResumed: false, order: .unavailable,
                                  clockWasPaused: !startedWithLiveClock)
@@ -2619,18 +3784,30 @@ struct ContentView: View {
                 if !startedWithLiveClock {
                     controller.restoreMultiplayerPauseBeforeWalkInteraction(false, expectedGeneration: generation)
                 }
-                if walk.isActive, walk.buildingID == nil, walk.marketID == nil, walk.castleRoom == nil,
+                if walk.isActive,
+                   walk.buildingID == nil, walk.marketID == nil, walk.castleRoom == nil,
                    let telephone,
-                   telephone.canCall(id, in: controller.snapshot, generation: generation) {
-                    switch controller.completeWalkCall(residentID: id, expectedGeneration: generation) {
-                    case .success(nil): break
-                    case .success(let result?):
-                        let (_, saved) = result
-                        if !saved {
-                            walk.showNotice(WalkCommerceText.message(.saveFailed, language: preferences.language))
+                   telephone.participantID == activeVillageContext.remoteParticipantID,
+                   telephone.canCall(id, in: activeSnapshot, generation: generation) {
+                    if let participantID = telephone.participantID {
+                        queueRemoteScavengerAction(
+                            .call, targetID: id, destinationID: participantID, generation: generation,
+                            contextIsValid: {
+                                walk.isActive && walk.buildingID == nil && walk.marketID == nil &&
+                                    walk.castleRoom == nil &&
+                                    telephone.canCall(id, in: activeSnapshot, generation: generation)
+                            })
+                    } else {
+                        switch controller.completeWalkCall(residentID: id, expectedGeneration: generation) {
+                        case .success(nil): break
+                        case .success(let result?):
+                            let (_, saved) = result
+                            if !saved {
+                                walk.showNotice(WalkCommerceText.message(.saveFailed, language: preferences.language))
+                            }
+                        case .failure:
+                            walk.showNotice(preferences.text("hunt.generationUnavailable"))
                         }
-                    case .failure:
-                        walk.showNotice(preferences.text("hunt.generationUnavailable"))
                     }
                 }
                 if controller.snapshot.isPaused && !startedWithLiveClock { controller.togglePause() }
@@ -2640,11 +3817,29 @@ struct ContentView: View {
                                  clockWasPaused: !startedWithLiveClock)
                 }
                 if order != nil && (!(sceneIsCurrent?() ?? true) ||
-                    !(source?.permits(id, snapshot: controller.snapshot, generation: controller.gameGeneration,
+                    !(source?.permits(id, snapshot: activeSnapshot, generation: controller.gameGeneration,
                                       walking: walk.isActive, buildingID: walk.buildingID,
                                       marketID: walk.marketID, castleRoom: walk.castleRoom) ?? false)) {
                     return .init(clockResumed: true, order: .unavailable,
                                  clockWasPaused: !startedWithLiveClock)
+                }
+                if let participantID = activeVillageContext.remoteParticipantID, let order {
+                    let instruction: RemoteResidentInstruction
+                    switch order {
+                    case .goHome:
+                        instruction = .goHome
+                    case .work(let option):
+                        instruction = .work(option)
+                    }
+                    return .init(
+                        clockResumed: true,
+                        order: queueRemoteResidentInstruction(
+                            residentID: id, participantID: participantID,
+                            generation: generation, source: source,
+                            sceneIsCurrent: sceneIsCurrent, instruction: instruction
+                        ),
+                        clockWasPaused: !startedWithLiveClock
+                    )
                 }
                 switch order {
                 case .none:
@@ -2668,6 +3863,87 @@ struct ContentView: View {
                                  clockWasPaused: !startedWithLiveClock)
                 }
             })
+    }
+
+    private func requestRemoteResidentInstructionPreview(
+        residentID: ID, participantID: String, generation: Int
+    ) {
+        guard generation == controller.gameGeneration, walk.isActive,
+              visitedVillageID == participantID,
+              visitedVillageSnapshot?.workers.contains(where: {
+                  $0.id == residentID && !$0.isDead
+              }) == true,
+              multiplayer.sessionParticipantID == controller.activeGameID,
+              multiplayer.sessionGameGeneration == generation else { return }
+        let context = RemoteResidentInstructionBridge.Context(
+            residentID: residentID, participantID: participantID, generation: generation
+        )
+        let carrying = VisitorGiftRequest.carried(in: controller.visitorInventory ?? [])
+        _ = remoteResidentInstructionBridge.requestPreview(context: context, carrying: carrying) {
+            requestID, id, destinationID, carrying in
+            multiplayer.sendVisitorTransfer(
+                .residentInstructionPreviewRequest(requestID, id, carrying),
+                destinationID: destinationID
+            )
+        }
+    }
+
+    private func queueRemoteResidentInstruction(
+        residentID: ID, participantID: String, generation: Int,
+        source: WalkConversationSource?, sceneIsCurrent: (() -> Bool)?,
+        instruction: RemoteResidentInstruction
+    ) -> WalkAroundConversationBackend.OrderResult {
+        let context = RemoteResidentInstructionBridge.Context(
+            residentID: residentID, participantID: participantID, generation: generation
+        )
+        guard remoteResidentInstructionBridge.previewContext == context,
+              let preview = remoteResidentInstructionBridge.preview,
+              preview.isAvailable else { return .unavailable }
+        switch instruction {
+        case .goHome:
+            guard preview.homePlan?.residentID == residentID else { return .unavailable }
+        case .work(let option):
+            guard preview.workOptions?.contains(option) == true else { return .unavailable }
+        }
+        let isCurrent = {
+            generation == controller.gameGeneration && walk.isActive &&
+                walkResidentID == residentID &&
+                visitedVillageID == participantID &&
+                visitedVillageSnapshot?.workers.contains(where: {
+                    $0.id == residentID && !$0.isDead
+                }) == true &&
+                !controller.snapshot.isPaused && !controller.snapshot.isGameOver &&
+                controller.failure == nil && controller.persistenceError == nil &&
+                (sceneIsCurrent?() ?? true) &&
+                (source?.permits(residentID, snapshot: activeSnapshot,
+                                 generation: controller.gameGeneration, walking: walk.isActive,
+                                 buildingID: walk.buildingID, marketID: walk.marketID,
+                                 castleRoom: walk.castleRoom) ?? false) &&
+                multiplayer.sessionParticipantID == controller.activeGameID &&
+                multiplayer.sessionGameGeneration == generation &&
+                !multiplayer.isClockSynchronizing
+        }
+        guard isCurrent() else { return .unavailable }
+        guard let sourceID = controller.activeGameID else { return .unavailable }
+        let request = RemoteResidentInstructionRequest(
+            requestID: UUID(), sourceID: sourceID,
+            destinationID: participantID, residentID: residentID,
+            instruction: instruction
+        )
+        switch controller.queueRemoteResidentInstruction(
+            request, expectedGeneration: generation, contextIsValid: isCurrent
+        ) {
+        case .failure(.saveFailed):
+            return .notSaved(reason: preferences.text("action.error.changeSave"))
+        case .failure:
+            return .unavailable
+        case .success(let queued):
+            remoteResidentInstructionBridge.expectAction(queued, generation: generation)
+            _ = multiplayer.sendVisitorTransfer(
+                .residentInstruction(queued), destinationID: participantID
+            )
+            return .awaitingRemoteResult
+        }
     }
 
     private func residentWorkInstructionResult(
@@ -3235,7 +4511,8 @@ private struct MeadowHorseMenuCard: View {
     let menu: MeadowHorseMenu
     @ObservedObject var preferences: Preferences
     @ObservedObject var walk: WalkModeState
-    @ObservedObject var controller: EngineController
+    let snapshot: WorldSnapshot
+    let rename: (ID, String) -> Void
     @State private var draft: String = ""
 
     var body: some View {
@@ -3246,10 +4523,7 @@ private struct MeadowHorseMenuCard: View {
                     .frame(width: 180)
                 Button(preferences.text("walk.meadow.save")) {
                     let name = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-                    let result = controller.renameMeadowHorse(id: menu.id, name: name)
-                    if case .success = result {
-                        walk.meadowHorseMenu = MeadowHorseMenu(id: menu.id, name: name)
-                    }
+                    rename(menu.id, name)
                 }
             }
             .onAppear { draft = menu.name }
@@ -3271,7 +4545,7 @@ private struct MeadowHorseMenuCard: View {
                         let name = draft.isEmpty ? menu.name : draft
                         walk.notice = String(format: preferences.text("walk.meadow.mounted"), name)
                         if let id = walk.buildingID,
-                           controller.snapshot.meadows.contains(where: { $0.id == id }) {
+                           snapshot.meadows.contains(where: { $0.id == id }) {
                             walk.meadowRideFromInterior = true
                             walk.leaveBuilding()
                         }

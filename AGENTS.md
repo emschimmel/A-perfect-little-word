@@ -205,7 +205,8 @@ GameEngine.advanceDay()
 ```
 
 - `GameCore` is pure Swift: no SwiftUI, no SQLite, no file I/O.
-- All balance numbers live in one place (e.g. `GameCore/Sources/GameCore/Balance.swift`).
+- Balance/rule numbers live in `GameCore/Sources/GameCore/WorldEngine/Balance.swift` and are centrally configurable via `Shared/Sources/Shared/Resources/game-config.yml` (loaded at app startup). When adding a tunable value that should be adjustable later, add it to the YAML config (and wire it) instead of hiding it in code; keep D-log rule meaning intact.
+- `scripts/start-values.md` is the balance-debug/test config source for `scripts/balance-debug.sh` (keep it); keep its start parameters aligned with the YAML start presets when they change.
 - Randomness is seeded and the seed is saved; same state + same seed must produce
   the same next snapshot.
 - IDs are `Int64`, allocated once, never reused.

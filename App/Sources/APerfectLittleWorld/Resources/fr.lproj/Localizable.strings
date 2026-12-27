@@ -302,6 +302,7 @@
 "walk.transfer.saveError" = "L’enregistrement du transfert a échoué. Le résultat est incertain ; ne répétez pas l’action.";
 "walk.transfer.unknown" = "Le transfert n’a pas pu être terminé. Le résultat est incertain ; ne répétez pas l’action.";
 "walk.stock.pending" = "Le transfert est en cours. Attendez la confirmation.";
+"walk.market.pending" = "L'achat est en cours. Attendez la confirmation.";
 "walk.stock.depositSoon" = "Le dépôt de ressources dans un village visité n’est pas encore disponible.";
 "walk.remote.unavailable" = "Cette action n’est pas encore disponible dans un village visité.";
 "multi.join.notice" = "%@ a rejoint la partie locale.";
@@ -910,6 +911,8 @@
 "hunt.daylightOnly" = "La recherche n’est possible que pendant la journée.";
 "hunt.nextSunrise" = "Les quêtes apparaîtront au prochain lever du soleil.";
 "hunt.generation.error" = "Les quêtes du jour n’ont pas pu être créées en toute sécurité.";
+"hunt.remotePending" = "La recherche est en cours. Attendez la confirmation.";
+"hunt.itemUnavailable" = "Cet objet à trouver n’est plus disponible.";
 "hunt.quest.collect" = "Collecter : %@";
 "hunt.quest.find" = "Trouver : %@";
 "hunt.find.redCone" = "Trouve le champignon";

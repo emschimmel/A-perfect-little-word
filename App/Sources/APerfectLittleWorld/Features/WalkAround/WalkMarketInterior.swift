@@ -6,6 +6,12 @@ import SwiftUI
 struct WalkMarketInterior: View {
     @ObservedObject var controller: EngineController
     @ObservedObject var walk: WalkModeState
+    let snapshot: WorldSnapshot
+    let remoteParticipantID: String?
+    let remotePreview: LANMarketPreview?
+    let refreshRemotePreview: () -> Void
+    let clearRemotePreview: () -> Void
+    let remoteBuy: (VisitorMarketOffer, Int, Int, @escaping () -> Bool) -> Result<Void, WalkCommerceFailure>
     let marketID: ID
     let style: VisualStyle
     @Binding var fieldOfView: Double
@@ -14,9 +20,19 @@ struct WalkMarketInterior: View {
     var inputEnabled = true
     @State private var selectedStall: Int?
 
+    private var remotePending: Bool {
+        guard let remoteParticipantID else { return false }
+        guard let requests = controller.pendingRemoteVisitorAcquisitions() else { return true }
+        return requests.contains {
+            guard $0.destinationID == remoteParticipantID,
+                  case .purchase(let id, _, _, _, _, _, _, _) = $0.acquisition else { return false }
+            return id == marketID
+        }
+    }
+
     var body: some View {
         ZStack {
-            WalkMarketScene(snapshot: controller.snapshot, marketID: marketID, style: style,
+            WalkMarketScene(snapshot: snapshot, marketID: marketID, style: style,
                             fieldOfView: fieldOfView, walk: walk, inputEnabled: inputEnabled && selectedStall == nil,
                             selectStall: { selectedStall = $0 }, leaveMarket: { walk.leaveMarket() })
                 .overlay(alignment: .bottomLeading) {
@@ -36,15 +52,26 @@ struct WalkMarketInterior: View {
                                          selectedStall == stall else { return nil }
                                    return marketID
                                },
-                               dismiss: { selectedStall = nil })
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+                               dismiss: { selectedStall = nil },
+                               remoteSnapshot: remoteParticipantID == nil ? nil : snapshot,
+                               remotePreview: remotePreview, remotePending: remotePending,
+                               remoteBuy: remoteParticipantID == nil ? nil : remoteBuy)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
             }
         }
-        .onChange(of: controller.snapshot.buildings.contains(where: {
+        .onChange(of: snapshot.buildings.contains(where: {
             $0.id == marketID && $0.type == .market
         })) { _, exists in
             if !exists { walk.leaveMarket() }
         }
+        .task(id: remoteParticipantID) {
+            guard remoteParticipantID != nil else { return }
+            while !Task.isCancelled {
+                refreshRemotePreview()
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+            }
+        }
+        .onDisappear(perform: clearRemotePreview)
     }
 }
 
@@ -58,6 +85,7 @@ private struct WalkMarketScene: NSViewRepresentable {
     let selectStall: (Int) -> Void
     let leaveMarket: () -> Void
     @EnvironmentObject private var preferences: Preferences
+    @Environment(\.lanInterior) private var lanInterior
 
     func makeNSView(context: Context) -> WalkMarketSceneView {
         let view = WalkMarketSceneView()
@@ -78,6 +106,7 @@ private struct WalkMarketScene: NSViewRepresentable {
                    jumpVersion: walk.jumpVersion,
                    command: walk.command, inputEnabled: inputEnabled,
                    inputFocusVersion: walk.inputFocusVersion)
+        view.updateLANPresence(environment: lanInterior, marketID: marketID)
     }
 
     static func dismantleNSView(_ view: WalkMarketSceneView, coordinator: ()) {
@@ -119,6 +148,7 @@ private final class WalkMarketSceneView: SCNView {
     var visitorLook = WalkAvatar.Look(hair: Palette.color("#573b2c"), longHair: false)
     var visitorAppearance = WalkInteractionAppearance(skin: Palette.color("#c98e65"), clothes: Palette.color("#66819e"))
     private let interiorCamera = WalkInteriorCamera()
+    private let lanPresence = LANInteriorPresence()
     private var sceneFingerprint: WalkSceneFingerprint?
     private var position = SCNVector3(0, 1.58, 0)
     private var yaw: CGFloat = 0
@@ -130,6 +160,14 @@ private final class WalkMarketSceneView: SCNView {
     private var inputEnabled = true
     private let heldKeys = WalkHeldKeys()
     private var lookDrag = WalkInteriorLookDrag()
+
+    func updateLANPresence(environment: LANInteriorEnvironment?, marketID: ID) {
+        lanPresence.update(root: scene?.rootNode, environment: environment,
+                           place: .market(id: marketID)) { [weak self] in
+            guard let self else { return nil }
+            return (self.position, self.yaw, nil)
+        }
+    }
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
@@ -362,6 +400,7 @@ private final class WalkMarketSceneView: SCNView {
     }
 
     func cleanupTransientInput() {
+        lanPresence.stop()
         inputEnabled = false
         heldKeys.stop()
         lookDrag.cancel()

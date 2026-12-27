@@ -122,7 +122,7 @@ public struct VisitorProfile: Equatable {
 
     /// Matches the visitor defaults used when a new game is created.
     public static let defaults = VisitorProfile(
-        name: "Alex", sex: "female", skin: "medium", hair: "brown", clothes: "blue"
+        name: "Alex", sex: "female", skin: "light", hair: "brown", clothes: "blue"
     )
 }
 

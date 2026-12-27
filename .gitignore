@@ -14,3 +14,4 @@ backups/
 *.app/
 /.scratch-e1/*
 /.skill-tests-*
+/scripts/*/*.txt

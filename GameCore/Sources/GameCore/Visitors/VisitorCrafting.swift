@@ -13,8 +13,8 @@ public struct VisitorCraftingQuote: Equatable, Sendable {
 }
 
 extension GameEngine {
-    private func singleItemCraftQuote(product: VisitorCraftingProduct, skill: Int,
-                                      buildingLevel: Int, castleLevel: Int) -> VisitorCraftingQuote? {
+    func singleItemCraftQuote(product: VisitorCraftingProduct, skill: Int,
+                              buildingLevel: Int, castleLevel: Int) -> VisitorCraftingQuote? {
         guard skill >= product.minimumSkill,
               let rate = WorkRules.output(.craft, effectiveSkill: skill,
                                           buildingLevel: buildingLevel,
@@ -27,16 +27,20 @@ extension GameEngine {
         return .init(durationMinutes: duration, requiredInput: input, requiredNails: nails)
     }
 
-    private func validSingleItemCraft(_ action: VisitorCraftingAction,
-                                      inventory: [VisitorItem]) -> Bool {
+    func validSingleItemCraft(_ action: VisitorCraftingAction,
+                              inventory: [VisitorItem],
+                              allowCompleted: Bool = false) -> Bool {
         guard let skill = action.skillLevel,
               let quote = singleItemCraftQuote(product: action.product, skill: skill,
                                                buildingLevel: action.buildingLevel,
                                                castleLevel: action.castleLevel),
               action.durationMinutes == quote.durationMinutes,
-              (0..<quote.durationMinutes).contains(action.elapsedWorkMinutes),
               action.producedQuantity == 0,
               world.nextID > 0 else { return false }
+        let elapsedIsValid = allowCompleted
+            ? (0...quote.durationMinutes).contains(action.elapsedWorkMinutes)
+            : (0..<quote.durationMinutes).contains(action.elapsedWorkMinutes)
+        guard elapsedIsValid else { return false }
         let requiredNails: Int
         if let requiresNail = action.requiresNail {
             guard requiresNail == (quote.requiredNails > 0) else { return false }
@@ -67,6 +71,22 @@ extension GameEngine {
         return .success(quote)
     }
 
+    public func remoteVisitorCraftingQuote(product: VisitorCraftingProduct,
+                                           buildingLevel: Int, castleLevel: Int)
+        -> Result<VisitorCraftingQuote, VisitorCraftingError> {
+        guard !world.gameOver else { return .failure(.gameOver) }
+        guard world.failure == nil else { return .failure(.simulationFailed) }
+        guard (1...Balance.maximumProductionBuildingLevel).contains(buildingLevel),
+              castleLevel >= Balance.starterLevel else { return .failure(.workbenchUnavailable) }
+        let skill = (world.visitorSkillProgress ?? VisitorSkillProgress()).level(product.visitorSkill)
+        guard let quote = singleItemCraftQuote(product: product, skill: skill,
+                                               buildingLevel: buildingLevel,
+                                               castleLevel: castleLevel) else {
+            return .failure(.invalidProductionRate)
+        }
+        return .success(quote)
+    }
+
     func settleLegacyVisitorCraftingOnLoad() {
         guard case .crafting(let action) = world.visitorAction,
               action.durationMinutes == nil else { return }
@@ -90,7 +110,9 @@ extension GameEngine {
         case .failure(let issue): return .failure(issue.craftingError)
         case .success(let value): inventory = value
         }
-        guard world.visitorAction == nil else { return .failure(.actionAlreadyActive) }
+        guard world.visitorAction == nil, world.remoteVisitorCraftingTarget == nil else {
+            return .failure(.actionAlreadyActive)
+        }
         let quote: VisitorCraftingQuote
         switch visitorCraftingQuote(buildingID: buildingID, product: product) {
         case .success(let value): quote = value
@@ -126,6 +148,51 @@ extension GameEngine {
         return .success(())
     }
 
+    public func startRemoteVisitorCrafting(destinationID: String, buildingID: ID,
+                                           product: VisitorCraftingProduct,
+                                           buildingLevel: Int, castleLevel: Int)
+        -> Result<Void, VisitorCraftingError> {
+        let inventory: [VisitorItem]
+        switch requireActiveGameAndInventory(world) {
+        case .failure(let issue): return .failure(issue.craftingError)
+        case .success(let value): inventory = value
+        }
+        guard world.visitorAction == nil, world.remoteVisitorCraftingTarget == nil else {
+            return .failure(.actionAlreadyActive)
+        }
+        guard buildingID > 0,
+              !destinationID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return .failure(.workbenchUnavailable)
+        }
+        let quote: VisitorCraftingQuote
+        switch remoteVisitorCraftingQuote(product: product, buildingLevel: buildingLevel,
+                                          castleLevel: castleLevel) {
+        case .success(let value): quote = value
+        case .failure(let error): return .failure(error)
+        }
+        guard validateInventoryIDs(inventory, nextID: world.nextID) else {
+            return .failure(.invalidInventory)
+        }
+        let skill = (world.visitorSkillProgress ?? VisitorSkillProgress()).level(product.visitorSkill)
+        let matchingInputIndices = inventory.indices.filter { inventory[$0].kind == product.inputKind }
+        let nailIndices = inventory.indices.filter { inventory[$0].kind == .nails }
+        guard matchingInputIndices.count >= quote.requiredInput,
+              nailIndices.count >= quote.requiredNails else { return .failure(.insufficientInput) }
+        let reservedIDs = Set((matchingInputIndices.prefix(quote.requiredInput) +
+                               nailIndices.prefix(quote.requiredNails)).map { inventory[$0].id })
+        let inputs = inventory.filter { reservedIDs.contains($0.id) }
+        world.visitorInventory = inventory.filter { !reservedIDs.contains($0.id) }
+        var action = VisitorCraftingAction(buildingID: buildingID, product: product,
+            buildingLevel: buildingLevel, castleLevel: castleLevel, reservedInputs: inputs)
+        action.skillLevel = skill
+        action.durationMinutes = quote.durationMinutes
+        action.requiresNail = quote.requiredNails > 0
+        world.visitorAction = .crafting(action)
+        world.remoteVisitorCraftingTarget = RemoteVisitorCraftingTarget(destinationID: destinationID)
+        visitorActionRunning = true
+        return .success(())
+    }
+
     @discardableResult
     public func stopVisitorCrafting() -> Result<[VisitorItem], VisitorCraftingError> {
         let inventory: [VisitorItem]
@@ -138,6 +205,7 @@ extension GameEngine {
                 return .failure(.invalidAction)
             }
             world.visitorAction = nil
+            world.remoteVisitorCraftingTarget = nil
             visitorActionRunning = false
             return .success([])
         }
@@ -186,6 +254,10 @@ extension GameEngine {
     func advanceVisitorCraftingMinute() {
         guard visitorActionRunning, case .crafting(var action) = world.visitorAction else { return }
         if let duration = action.durationMinutes {
+            if world.remoteVisitorCraftingTarget != nil && action.elapsedWorkMinutes == duration {
+                visitorActionRunning = false
+                return
+            }
             guard var inventory = world.visitorInventory,
                   validSingleItemCraft(action, inventory: inventory),
                   world.nextID < ID.max else {
@@ -195,6 +267,11 @@ extension GameEngine {
             }
             action.elapsedWorkMinutes += 1
             if action.elapsedWorkMinutes == duration {
+                if world.remoteVisitorCraftingTarget != nil {
+                    world.visitorAction = .crafting(action)
+                    visitorActionRunning = false
+                    return
+                }
                 var progress = world.visitorSkillProgress ?? VisitorSkillProgress()
                 guard progress.award(skill: action.product.visitorSkill, items: 1,
                                      xpPerItem: action.product.minimumSkill) else {
@@ -261,5 +338,31 @@ extension GameEngine {
             world.visitorInventory = inventory.filter { !selectedIDs.contains($0.id) }
         }
         world.visitorAction = .crafting(action)
+    }
+
+    func craftForRemoteVisitor(buildingID: ID, product: VisitorCraftingProduct, skillLevel: Int,
+                               buildingLevel: Int, castleLevel: Int, inputs: [VisitorItem])
+        -> Result<[VisitorItem], VisitorCommerceError> {
+        let matches = world.buildings.filter { $0.id == buildingID }
+        guard matches.count == 1, let building = matches.first,
+              building.type == product.buildingType,
+              building.level == buildingLevel,
+              world.mainLevel == castleLevel else { return .failure(.offerUnavailable) }
+        guard let quote = singleItemCraftQuote(product: product, skill: skillLevel,
+                                               buildingLevel: buildingLevel,
+                                               castleLevel: castleLevel),
+              remoteVisitorItemsAreValid(inputs),
+              inputs.count == quote.requiredInput + quote.requiredNails,
+              inputs.filter({ $0.kind == product.inputKind }).count == quote.requiredInput,
+              inputs.filter({ $0.kind == .nails }).count == quote.requiredNails else {
+            return .failure(.invalidOffer)
+        }
+        guard let reservedCount = reserveVisitorItemIDCount(nextID: world.nextID, count: 1) else {
+            return .failure(.arithmeticOverflow)
+        }
+        let output = VisitorItem(id: world.nextID, kind: product.itemKind,
+                                 craftedSubtype: product.craftedSubtype)
+        world.nextID += reservedCount
+        return .success([output])
     }
 }

@@ -98,9 +98,12 @@ final class LANRemoteVillageDisplay {
                     if child.name == "pondGroup" { child.position.y += 0.065 }
                     if child.name == "castleMoatWater" { child.position.y += 0.095 }
                     child.removeFromParentNode()
-                    child.name = nil
+                    if child.name != "bus" && child.name != "bus:1" { child.name = nil }
                     child.enumerateChildNodes { descendant, _ in
-                        if descendant.name != "trainStationBoard" { descendant.name = nil }
+                        if !["trainStationBoard", "busModel", "busVisitor"].contains(descendant.name ?? "") &&
+                            descendant.name?.hasPrefix("walkMeadowHorse:") != true {
+                            descendant.name = nil
+                        }
                     }
                     node.addChildNode(child)
                 }

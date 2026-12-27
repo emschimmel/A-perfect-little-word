@@ -302,6 +302,7 @@
 "walk.transfer.saveError" = "Impossibile salvare il trasferimento. L’esito è incerto; non ripetere l’azione.";
 "walk.transfer.unknown" = "Impossibile completare il trasferimento. L’esito è incerto; non ripetere l’azione.";
 "walk.stock.pending" = "Il trasferimento è in corso. Attendi la conferma.";
+"walk.market.pending" = "L'acquisto è in corso. Attendi la conferma.";
 "walk.stock.depositSoon" = "Non è ancora possibile depositare scorte in un villaggio visitato.";
 "walk.remote.unavailable" = "Questa azione non è ancora disponibile in un villaggio visitato.";
 "multi.join.notice" = "%@ si è unito alla partita locale.";
@@ -910,6 +911,8 @@
 "hunt.daylightOnly" = "Si può cercare solo durante il giorno.";
 "hunt.nextSunrise" = "Le missioni appariranno alla prossima alba.";
 "hunt.generation.error" = "Non è stato possibile creare le missioni di oggi in sicurezza.";
+"hunt.remotePending" = "La ricerca è in corso. Attendi la conferma.";
+"hunt.itemUnavailable" = "Questo oggetto da trovare non è più disponibile.";
 "hunt.quest.collect" = "Raccogli: %@";
 "hunt.quest.find" = "Trova: %@";
 "hunt.find.redCone" = "Trova il fungo";

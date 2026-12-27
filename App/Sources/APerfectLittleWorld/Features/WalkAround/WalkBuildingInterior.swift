@@ -17,6 +17,7 @@ struct WalkBuildingInterior: View {
     @ObservedObject var walk: WalkModeState
     let remoteParticipantID: String?
     let remoteTake: (RemoteVisitorAcquisition, @escaping () -> Bool) -> Result<Void, WalkCommerceFailure>
+    let completeSearchItem: (ID, ID, Int) -> Void
     let selectResident: (ID, WalkInteriorSceneContext, @escaping () -> Bool) -> Void
     let beginInteraction: () -> (WorldSnapshot, () -> Void)?
     let beginStorageInteraction: () -> (WorldSnapshot, () -> Void)?
@@ -59,6 +60,15 @@ struct WalkBuildingInterior: View {
         guard case .crafting(let action) = snapshot.visitorAction,
               action.buildingID == buildingID else { return nil }
         return action
+    }
+    private func craftingQuote(for product: VisitorCraftingProduct) -> VisitorCraftingQuote? {
+        if remoteParticipantID != nil, let building {
+            return controller.remoteVisitorCraftingQuote(
+                product: product, buildingLevel: building.level,
+                castleLevel: snapshot.castle.level
+            )
+        }
+        return controller.visitorCraftingQuote(buildingID: buildingID, product: product)
     }
 
     var body: some View {
@@ -239,7 +249,7 @@ struct WalkBuildingInterior: View {
                 let inputKind = selected.inputKind
                 let inputCount = visitorInventory?.filter { $0.kind == inputKind }.count ?? 0
                 let nailCount = visitorInventory?.filter { $0.kind == .nails }.count ?? 0
-                let quote = controller.visitorCraftingQuote(buildingID: buildingID, product: selected)
+                let quote = craftingQuote(for: selected)
                 if let quote {
                     Text(AppLocalization.format(
                         "walk.crafting.makeNeeds", language: language,
@@ -328,15 +338,11 @@ struct WalkBuildingInterior: View {
     private func select(_ value: String) {
         if value.hasPrefix("scavengerSearchItem:"),
            let id = ID(value.dropFirst("scavengerSearchItem:".count)) {
-            guard remoteParticipantID == nil, isHouse, floor >= 0, walk.isActive, walk.buildingID == buildingID,
-                  let (_, saved) = controller.completeWalkSearchItem(
-                    id: id, expectedGeneration: generation, buildingID: buildingID, floor: floor) else {
+            guard isHouse, floor >= 0, walk.isActive, walk.buildingID == buildingID else {
                 walk.showNotice(preferences.text("hunt.generationUnavailable"))
                 return
             }
-            if !saved {
-                walk.showNotice(WalkCommerceText.message(.saveFailed, language: language))
-            }
+            completeSearchItem(id, buildingID, floor)
         } else if value == "houseStorage:fridge" || value == "houseStorage:chest" {
             guard isHouse, floor == 0, storage == nil,
                   let (_, release) = beginStorageInteraction() else { return }
@@ -417,6 +423,7 @@ private struct WalkBuildingScene: NSViewRepresentable {
     let beginInteraction: () -> (WorldSnapshot, () -> Void)?
     let beginSchoolBell: (ID, WalkSchoolBell.Context) -> WalkSchoolBell.Session?
     let onFarmAnimal: (ID, FarmType, Int) -> Void
+    @Environment(\.lanInterior) private var lanInterior
 
     func makeNSView(context: Context) -> WalkBuildingSceneView {
         let view = WalkBuildingSceneView()
@@ -447,6 +454,7 @@ private struct WalkBuildingScene: NSViewRepresentable {
                    commandVersion: walk.commandVersion, command: walk.command,
                    jumpVersion: walk.jumpVersion, inputFocusVersion: walk.inputFocusVersion,
                    storageIsFood: storageIsFood)
+        view.updateLANPresence(environment: lanInterior, buildingID: buildingID, floor: floor, barn: barn)
         if let mood = storageReactionMood {
             view.playHouseStorageReaction(mood: mood, residentCount: storageReactionCount, storageIsFood: storageIsFood ?? false)
         }
@@ -485,6 +493,7 @@ final class WalkBuildingSceneView: SCNView {
     var walkPerspective: WalkPerspective = .firstPerson
     var visitorLook = WalkAvatar.Look(hair: Palette.color("#573b2c"), longHair: false)
     private let interiorCamera = WalkInteriorCamera()
+    private let lanPresence = LANInteriorPresence()
     private let storageDoors = WalkHouseStorageDoors()
     private let windowVillage = WalkWindowVillage()
     private var sceneFingerprint: WalkSceneFingerprint?
@@ -521,6 +530,17 @@ final class WalkBuildingSceneView: SCNView {
     private var transitionPending = false
     private var seat: WalkSeat?
     private let roomDoorOpenAngle = CGFloat(145) * .pi / 180
+
+    func updateLANPresence(environment: LANInteriorEnvironment?, buildingID: ID, floor: Int, barn: Bool) {
+        lanPresence.update(root: scene?.rootNode, environment: environment,
+                           place: .building(id: buildingID, floor: floor, barn: barn)) { [weak self] in
+            guard let self, let root = self.scene?.rootNode else { return nil }
+            let eye = self.seat?.eye(in: root) ??
+                SCNVector3(self.position.x, self.position.y + self.stairHeight(at: self.position) +
+                           self.jumpAnimator.offset, self.position.z)
+            return (eye, self.yaw, self.seat == nil ? nil : .seated)
+        }
+    }
 
     private func currentInteriorType() -> BuildingType? {
         guard let id = residentContext?.buildingID, let snapshot = interactionSnapshot else { return nil }
@@ -1669,6 +1689,7 @@ final class WalkBuildingSceneView: SCNView {
     }
 
     func cleanupTransientInput() {
+        lanPresence.stop()
         inputEnabled = false
         livestockInteraction.stop()
         heldKeys.stop()

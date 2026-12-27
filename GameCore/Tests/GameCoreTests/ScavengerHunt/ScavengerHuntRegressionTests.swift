@@ -63,7 +63,7 @@ import Testing
                            searchItemID: itemID, isCompleted: false, rewardGranted: false,
                            rewardKind: nil, rewardQuantity: nil)],
             searchItems: [.init(id: itemID, kindKey: "search.mushroom",
-                                position: GridPoint(x: 0, y: 0), buildingID: nil,
+                                position: world.main.position, buildingID: nil,
                                 isCollected: false)],
             generationBlockers: []
         )

@@ -158,6 +158,8 @@ Examples shown in the panel:
 
 ## Completion and rewards
 
+- In multiplayer, a quest belongs to the village whose hunt contains it;
+  its reward goes to the player who completes it (D-855).
 - A successful action records its earned reward once, while the quest remains
   uncrossed and the reward remains outside the backpack during its popup.
 - If a quest target/action becomes unavailable during the day, the quest remains

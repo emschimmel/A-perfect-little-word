@@ -253,6 +253,7 @@ private struct WalkHotelScene: NSViewRepresentable {
     let floorCount: Int
     let inputEnabled: Bool
     let select: (String) -> Void
+    @Environment(\.lanInterior) private var lanInterior
 
     func makeNSView(context: Context) -> WalkHotelSceneView {
         let view = WalkHotelSceneView()
@@ -267,6 +268,7 @@ private struct WalkHotelScene: NSViewRepresentable {
                    walk: walk, appearance: appearance, isSleeping: isSleeping,
                    inputEnabled: inputEnabled, language: language,
                    floor: floor, floorCount: floorCount)
+        view.updateLANPresence(environment: lanInterior)
     }
 
     static func dismantleNSView(_ view: WalkHotelSceneView, coordinator: ()) {
@@ -278,6 +280,7 @@ private final class WalkHotelSceneView: SCNView {
     var select: ((String) -> Void)?
     private let held = WalkHeldKeys()
     private let interiorCamera = WalkInteriorCamera()
+    private let lanPresence = LANInteriorPresence()
     private let windowVillage = WalkWindowVillage()
     private var drag = WalkInteriorLookDrag()
     private var location: VisitorHotelLocation?
@@ -318,10 +321,23 @@ private final class WalkHotelSceneView: SCNView {
     func stopInput() { held.stop(); drag.cancel() }
 
     func stopPresentation() {
+        lanPresence.stop()
         stopInput()
         checkoutTimer?.invalidate()
         checkoutTimer = nil
         checkout = nil
+    }
+
+    func updateLANPresence(environment: LANInteriorEnvironment?) {
+        guard let location, location != .outside else { return }
+        lanPresence.update(root: scene?.rootNode, environment: environment,
+                           place: .hotel(location: location, floor: floorIndex)) { [weak self] in
+            guard let self, let root = self.scene?.rootNode else { return nil }
+            if self.sleeping, case .room = self.location {
+                return (SCNVector3(-1.8, 0.85 + 1.58, 0.1), 0, .sleeping)
+            }
+            return (self.seat?.eye(in: root) ?? self.position, self.yaw, self.seat == nil ? nil : .seated)
+        }
     }
 
     func apply(snapshot: WorldSnapshot, style: VisualStyle, fieldOfView: Double,
