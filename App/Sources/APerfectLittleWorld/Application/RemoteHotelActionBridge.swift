@@ -7,19 +7,21 @@ final class RemoteHotelActionBridge: ObservableObject {
         let requestID: UUID
         let action: LANHotelAction
         let participantID: String
+        let generation: Int
     }
 
     @Published private(set) var pending: Pending?
     @Published private(set) var booking: VisitorHotelBooking?
     @Published private(set) var lastError: String?
 
-    func start(action: LANHotelAction, participantID: String, requestID: UUID) {
-        pending = Pending(requestID: requestID, action: action, participantID: participantID)
+    func start(action: LANHotelAction, participantID: String, requestID: UUID, generation: Int) {
+        pending = Pending(requestID: requestID, action: action, participantID: participantID,
+                          generation: generation)
         lastError = nil
     }
 
     func apply(_ response: LANHotelActionResponse) {
-        guard pending?.requestID == response.requestID else { return }
+        guard pending?.requestID == response.requestID, pending?.action == response.action else { return }
         pending = nil
         guard response.succeeded else {
             lastError = response.failure?.rawValue ?? "rejected"

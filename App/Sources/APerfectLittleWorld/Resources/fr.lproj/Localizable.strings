@@ -301,6 +301,9 @@
 "settings.multi.joinError" = "Impossible de se connecter à ce village. Vérifiez l’accès au réseau local.";
 "walk.transfer.saveError" = "L’enregistrement du transfert a échoué. Le résultat est incertain ; ne répétez pas l’action.";
 "walk.transfer.unknown" = "Le transfert n’a pas pu être terminé. Le résultat est incertain ; ne répétez pas l’action.";
+"walk.stock.pending" = "Le transfert est en cours. Attendez la confirmation.";
+"walk.stock.depositSoon" = "Le dépôt de ressources dans un village visité n’est pas encore disponible.";
+"walk.remote.unavailable" = "Cette action n’est pas encore disponible dans un village visité.";
 "multi.join.notice" = "%@ a rejoint la partie locale.";
 "settings.multi.version" = "Ce village utilise une version multijoueur incompatible.";
 "settings.multi.indicator" = "LAN";

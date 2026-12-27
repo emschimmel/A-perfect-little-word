@@ -306,6 +306,9 @@
 "settings.multi.joinError" = "Verbinden met dit dorp is mislukt. Controleer het lokale netwerk.";
 "walk.transfer.saveError" = "Opslaan van de overdracht is mislukt. Het resultaat is onzeker; voer de actie niet opnieuw uit.";
 "walk.transfer.unknown" = "De overdracht kon niet worden afgerond. Het resultaat is onzeker; voer de actie niet opnieuw uit.";
+"walk.stock.pending" = "De overdracht wordt verwerkt. Wacht op bevestiging.";
+"walk.stock.depositSoon" = "Voorraad toevoegen is in een bezocht dorp nog niet beschikbaar.";
+"walk.remote.unavailable" = "Deze actie is in een bezocht dorp nog niet beschikbaar.";
 "multi.join.notice" = "%@ is verbonden met het lokale spel.";
 "settings.multi.version" = "Dit dorp gebruikt een incompatibele multiplayer-versie.";
 "settings.multi.indicator" = "LAN";

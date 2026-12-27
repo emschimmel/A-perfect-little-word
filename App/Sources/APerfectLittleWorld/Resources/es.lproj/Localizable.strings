@@ -301,6 +301,9 @@
 "settings.multi.joinError" = "No se pudo conectar con esa aldea. Comprueba el acceso a la red local.";
 "walk.transfer.saveError" = "No se pudo guardar la transferencia. El resultado es incierto; no repitas la acción.";
 "walk.transfer.unknown" = "No se pudo completar la transferencia. El resultado es incierto; no repitas la acción.";
+"walk.stock.pending" = "La transferencia se está procesando. Espera la confirmación.";
+"walk.stock.depositSoon" = "Aún no se pueden depositar recursos en una aldea visitada.";
+"walk.remote.unavailable" = "Esta acción aún no está disponible en una aldea visitada.";
 "multi.join.notice" = "%@ se ha unido a la partida local.";
 "settings.multi.version" = "Esta aldea usa una versión multijugador incompatible.";
 "settings.multi.indicator" = "LAN";

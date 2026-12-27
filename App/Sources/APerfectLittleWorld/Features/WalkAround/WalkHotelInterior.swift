@@ -10,7 +10,10 @@ struct WalkHotelInterior: View {
     let generation: Int
     let style: VisualStyle
     let isSleeping: Bool
-    let connectedPlayerCount: Int
+    let floorCount: Int
+    let isRemote: Bool
+    let requestPending: Bool
+    let requestFailure: String?
     let language: Preferences.Language
     @Binding var fieldOfView: Double
     @ObservedObject var walk: WalkModeState
@@ -23,9 +26,11 @@ struct WalkHotelInterior: View {
     @State private var receptionist = false
     @State private var floor = 1
     @State private var message: String?
+    @State private var leaving = false
+    @State private var leaveStep: VisitorHotelLocation?
 
     init(snapshot: WorldSnapshot, generation: Int, style: VisualStyle, isSleeping: Bool,
-         connectedPlayerCount: Int,
+         floorCount: Int, isRemote: Bool, requestPending: Bool, requestFailure: String?,
          language: Preferences.Language, fieldOfView: Binding<Double>, walk: WalkModeState,
          inputEnabled: Bool, book: @escaping (Int) -> Bool,
          move: @escaping (VisitorHotelLocation, Int) -> Bool,
@@ -34,7 +39,10 @@ struct WalkHotelInterior: View {
         self.generation = generation
         self.style = style
         self.isSleeping = isSleeping
-        self.connectedPlayerCount = connectedPlayerCount
+        self.floorCount = floorCount
+        self.isRemote = isRemote
+        self.requestPending = requestPending
+        self.requestFailure = requestFailure
         self.language = language
         self._fieldOfView = fieldOfView
         self.walk = walk
@@ -55,8 +63,8 @@ struct WalkHotelInterior: View {
                 WalkHotelScene(snapshot: snapshot, style: style, fieldOfView: fieldOfView,
                                walk: walk, appearance: preferences.walkInteractionAppearance,
                                isSleeping: isSleeping, language: language, floor: floor,
-                               floorCount: hotel.floorCount(connectedPlayerCount: connectedPlayerCount),
-                               inputEnabled: inputEnabled && !receptionist && !isSleeping,
+                               floorCount: floorCount,
+                               inputEnabled: inputEnabled && !receptionist && !isSleeping && !leaving,
                                select: select)
                 if hotel.forcedCheckout {
                     VStack {
@@ -69,7 +77,7 @@ struct WalkHotelInterior: View {
                     Spacer()
                     WalkControls(walk: walk, language: language, zoom: $fieldOfView,
                                  exit: back, leaveBuilding: leaveHotel, hotelInterior: true)
-                        .disabled(!inputEnabled || receptionist || isSleeping)
+                        .disabled(!inputEnabled || receptionist || isSleeping || leaving)
                         .padding(10)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -86,6 +94,7 @@ struct WalkHotelInterior: View {
                             Button(text("hotel.booking.action")) {
                                 if !book(generation) { message = text("hotel.action.unavailable") }
                             }
+                            .disabled(!inputEnabled)
                         }
                         if let message { Text(message).foregroundStyle(.secondary) }
                         Button(text("hotel.action.close")) {
@@ -105,10 +114,9 @@ struct WalkHotelInterior: View {
                             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
                     }.padding(.bottom, 110).allowsHitTesting(false)
                 }
-                if hotel.location == .hall,
-                   hotel.floorCount(connectedPlayerCount: connectedPlayerCount) > 1 {
+                if hotel.location == .hall, floorCount > 1 {
                     Menu {
-                        ForEach(1...hotel.floorCount(connectedPlayerCount: connectedPlayerCount), id: \.self) { value in
+                        ForEach(1...floorCount, id: \.self) { value in
                             Button(floorLabel(value)) { floor = value }
                         }
                     } label: {
@@ -116,10 +124,18 @@ struct WalkHotelInterior: View {
                             .padding(8)
                             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
                     }
-                    .disabled(!inputEnabled || receptionist || isSleeping)
+                    .disabled(!inputEnabled || receptionist || isSleeping || leaving)
                     .padding(12)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                 }
+            }
+        }
+        .onChange(of: snapshot.hotel?.location) { _, _ in continueRemoteLeave() }
+        .onChange(of: requestPending) { _, _ in continueRemoteLeave() }
+        .onChange(of: requestFailure) { _, failure in
+            if failure != nil {
+                leaving = false
+                leaveStep = nil
             }
         }
     }
@@ -153,6 +169,12 @@ struct WalkHotelInterior: View {
 
     private func leaveHotel() {
         guard inputEnabled, !isSleeping, let hotel = snapshot.hotel else { return }
+        if isRemote {
+            leaving = true
+            leaveStep = nil
+            continueRemoteLeave()
+            return
+        }
         let route: [VisitorHotelLocation]
         switch hotel.location {
         case .room: route = [.hall, .lounge, .outside]
@@ -170,6 +192,29 @@ struct WalkHotelInterior: View {
         leave()
     }
 
+    private func continueRemoteLeave() {
+        guard isRemote, leaving, !requestPending, (leaveStep == nil || requestFailure == nil),
+              let hotel = snapshot.hotel else { return }
+        if let leaveStep, hotel.location != leaveStep { return }
+        let next: VisitorHotelLocation
+        switch hotel.location {
+        case .room: next = .hall
+        case .hall: next = .lounge
+        case .lounge: next = .outside
+        case .outside:
+            leaving = false
+            leaveStep = nil
+            leave()
+            return
+        }
+        leaveStep = next
+        if !move(next, generation) {
+            leaving = false
+            leaveStep = nil
+            message = text("hotel.action.unavailable")
+        }
+    }
+
     private func select(_ target: String) {
         switch target {
         case "reception": receptionist = true; message = nil
@@ -177,8 +222,7 @@ struct WalkHotelInterior: View {
             if snapshot.hotel?.location == .lounge {
                 floor = 1
                 transition(.hall)
-            } else if let hotel = snapshot.hotel,
-                      floor < hotel.floorCount(connectedPlayerCount: connectedPlayerCount) {
+            } else if floor < floorCount {
                 floor += 1
             }
         case "stairs_down":

@@ -23,6 +23,7 @@ Purpose: make gameplay manageable by splitting rules into small, element-specifi
 - `map-3d.md` — 3D village map and camera. Decided (D-401)
 - `travel-distances.md` — shared movement, distances and reachability. Decided (D-392)
 - `walk-around.md` — visitor movement, interiors, actions, conversations,
+- `local-ai-chat.md` — simple local-only AI chat setup/fallback for Walk Around.
   resident instructions and market purchases. Decided (D-524–D-614)
 - `scavenger-hunt.md` — optional daily Walk-mode scavenger hunt (5 daytime
   quests, rewards, hidden search items). Decided (D-625–D-628); not built.

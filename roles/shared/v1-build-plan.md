@@ -6,22 +6,25 @@
 |---|---|---:|---|---|
 | 🟡 Dorpsvolgorde en rails | Deels | 0–1 uur | Dorpsvolgorde, gereserveerde plekken en doorlopende rails zijn gebouwd; ontbrekende of ongeldige dorpsindelingen geven een foutmelding, herstel ontbreekt nog. | Nee |
 | 🟡 Dorpsgegevens doorgeven | Deels | 2–5 uur | Dorpsindeling, sessievolgorde en snapshots worden via de host doorgegeven; bezoekersinformatie en hotelacties tussen alle spelers ontbreken nog. | Nee |
-| 🟡 Stationsbord | Deels | 1–2 uur | Bord en dorpskeuze zijn gebouwd, maar een keuze start nog geen trein; sluit de reis aan en maak het bord ook in bezochte dorpen bruikbaar (D-836). | Nee |
-| 🟡 Treinreis | Deels | 6–13 uur | Routeplanning en reistijdberekening zijn gebouwd; vertrek, voortgang, passerende tussenstations, treininterieur, aankomst en uitstapblokkering ontbreken. | Nee |
-| ⬜ Bezoek aan ander dorp | Open | 8–16 uur | Live dorp tonen, Walk met alle gebruikelijke acties aansluiten en menu’s buiten de kaart op het eigen dorp houden (D-837). | Deels: overig eigenaarschap en opslag van acties en voorwerpen |
+| 🟡 Stationsbord | Deels | Nog te bepalen | Dorpskeuze start de trein, ook vanaf een bezocht dorp; interactieve controle op bereik en bestemmingen staat open (D-836). | Nee |
+| 🟡 Treinreis | Deels | Nog te bepalen | Vertrek, klokgestuurde rit met interieur, aankomst en uitstapblokkering zijn aangesloten. SwiftPM-build en geïsoleerde modelcontrole geslaagd; visuele controle en controle met meerdere Macs staan open. Treinen zijn nog niet zichtbaar voor andere spelers. | Nee |
+| 🟡 Bezoek aan ander dorp | Deels | 8–16 uur | Aankomst toont de live kaart van het bezochte dorp; overige Walk-acties en interactieve controle staan open. Menu’s buiten de kaart blijven op het eigen dorp (D-837). | Deels: overig eigenaarschap en opslag van acties en voorwerpen |
 | 🟡 Spelers zichtbaar voor elkaar | Deels | 2–5 uur | Treinen en bezoekers tijdelijk zichtbaar maken voor de ontvangende speler. | Nee |
-| ⬜ Terugreis en verbindingsverlies | Open | 4–8 uur | Terugreis, veilige aankomst en terugkeer naar eigen station bij verlies van verbinding. | Nee |
-| 🟡 Hotel op afstand | Deels | 6–12 uur | Bestaande hotelacties koppelen aan het bezochte dorp, inclusief kamer, verdieping en bed. | Nee |
+| 🟡 Terugreis en verbindingsverlies | Deels | Nog te bepalen | Terugreis en herstel bij verbindingsverlies zijn aangesloten; controleer onderweg en na aankomst met meerdere Macs, inclusief alleen overblijvende host en ontbrekende snapshots. | Nee |
+| 🟡 Hotel op afstand | Deels | 4–10 uur | Bestaande hotelacties koppelen aan het bezochte dorp, inclusief kamer, verdieping en bed. | Nee |
 | 🟡 Hotelboekingen en opslagfouten | Deels | 3–6 uur | Eén actieve boeking per speler afdwingen en fouten correct afhandelen zonder saves te overschrijven. | Nee |
 | 🟡 Gezamenlijk slapen | Deels | 3–7 uur | Gereedheid, wegvallende spelers, alleen overblijvende host en gezamenlijk stoppen bij opslagfouten afronden. | Nee |
 | ✅ Sessiestatus | Gereed | 0 uur | Walk en 1× bij verbinding, behoud van de kaart bij tabwissels en herstel van normale lokale klokinstellingen zijn gebouwd; aanmeldmeldingen en afhandeling van tijdelijke interactiepauzes ontbreken nog. | Nee |
-| 🟡 Walk-acties tussen dorpen | Deels | 6–14 uur | Werk veilige overdracht en opslag van bezoekersvoorwerpen, transacties en opdrachten uit; gekochte of uit kisten gepakte spullen blijven van de bezoeker (D-837/D-838). | Deels: overige eigenaarschap- en opslagvragen |
+| 🟡 Walk-acties tussen dorpen | Deels | 5–13 uur | Werk veilige overdracht en opslag van bezoekersvoorwerpen, transacties en opdrachten uit; gekochte of uit kisten gepakte spullen blijven van de bezoeker (D-837/D-838). | Deels: overige eigenaarschap- en opslagvragen |
+
+🟡 De bestaande `MapSceneTests`-suite heeft één falende controle:
+`realEngineClockAdvances` verwacht schema 78 terwijl de snapshot schema 79 heeft.
+De afzonderlijke plaatsingscontrole slaagt; herstel van deze bestaande test staat open.
 
 ## Spelregels, economie en techniek
 
 | Onderdeel | Status | Tijd | Nog te doen / afhankelijkheid | Blokkade door onduidelijke regels? |
 |---|---|---:|---|---|
-| 🟡 Weekkrant: publicatie en advertenties | Deels | 2–6 uur | Werk de voorlopige promotie- en restaurantbalans van de weekkrant uit. | Nog niet vastgesteld |
 | 🟡 Balans: vaste risico-instellingen | Deels | Nog te bepalen | Werk de balans voor overleving, geboorten, boerderijen, eigen huizen en risiconiveaus uit. | Nog niet vastgesteld |
 | ⬜ Balans: meting gemiste werkdagen | Open | 1–3 uur | Tel lessen voor volwassenen niet als gemiste werkdagen; behoud telling van echt niet-ingedeelde dagen. | Nee |
 | ⬜ Balans: restaurant in drie sjablonen | Open | 4–8 uur | Los bouw- en bevoorradingsknelpunten voor restaurants op. | Nog niet vastgesteld |
@@ -31,7 +34,6 @@
 
 | 🟡 Vaardigheden, projecten en boerderijvoedsel | Deels | Nog te bepalen | Rond wijzigingen in vaardigheidscurve, werkervaring, boerderijvoedsel en gelijktijdige projecten af. | Nog niet vastgesteld |
 
-| ⬜ Voedseltoegang bij nieuwe huishoudens | Open | 2–6 uur | Onderzoek de werkselectie en betaalbare voedseltoegang van nieuwe huishoudens. | Nog niet vastgesteld |
 | 🟡 Zwangerschapskans | Deels | Nog te bepalen | Werk de resterende balanskalibratie van zwangerschap uit. | Nog niet vastgesteld |
 | 🟡 Boerderijproductie | Deels | Nog te bepalen | Werk de resterende balanskalibratie van boerderijproductie uit. | Nog niet vastgesteld |
 | ⬜ Balans en reistijd: immigranten | Open | 2–6 uur | Onderzoek de werk- en schoolkeuze van immigranten in Knetterveen. | Nog niet vastgesteld |
@@ -76,6 +78,7 @@
 
 | Onderdeel | Status | Tijd | Nog te doen / afhankelijkheid | Blokkade door onduidelijke regels? |
 |---|---|---:|---|---|
+| 🟡 Lokale AI-chat: eenvoudige setup | Deels | 2–4 uur | Kindvriendelijke UI (AI aan/uit + simpele status + model kiezen), runtime auto-detect, auto-uit bij geheugenprobleem, fallback naar gewone praatjes. Nog: echte ingebouwde AI zonder installatie/modeldownload (botst met lege Mac/weinig geheugen en no-internet-regel). | Nee |
 | 🟡 Basis — getypeerde interfaces | Deels | 2–4 uur | Rond getypeerde interfaces voor bezoekersinvoer, interacties, engine-acties, fouten en klokbesturing af. | Nee |
 | 🟡 Interieurs — maten en overlap D-622 | Deels | 2–6 uur | Uitlijning van deuren, ramen en personen en bijzondere geometrie zijn nog niet afgerond; deur- en raamoverlap voorkomen. | Nee |
 | 🟡 Gesprekken — lokaal model instellen | Deels | 2–6 uur | Gebruiker meldt dat kiezen van lokale runtime en model niet werkt; herstellen. Geen downloads tijdens spelen. | Nee |

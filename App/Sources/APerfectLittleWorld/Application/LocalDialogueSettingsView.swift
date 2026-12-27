@@ -10,49 +10,30 @@ struct LocalDialogueSettingsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(text("chat.settings.title")).font(.headline)
-            Text(text("chat.settings.offlineInfo"))
+            Toggle(preferences.language.rawValue == "nl" ? "Slimme praatjes (AI)" : "Smart chat (AI)", isOn: $preferences.localDialogueEnabled)
+            Text(preferences.simpleLocalDialogueStatus)
                 .font(.caption).foregroundStyle(.secondary)
-            Toggle(text("settings.localAi"),
-                   isOn: $preferences.localDialogueEnabled)
             if preferences.localDialogueEnabled {
-            Text(text("chat.settings.setupInfo"))
-                .font(.caption).foregroundStyle(.secondary)
-            Text(text("chat.settings.limitsInfo"))
-                .font(.caption).foregroundStyle(.secondary)
-            Text(text("chat.settings.checkInfo"))
-                .font(.caption).foregroundStyle(.secondary)
-            HStack {
-                Button(text("chat.settings.runtime")) {
-                    choose { preferences.localDialogueRuntime = $0 }
+                HStack {
+                    Button(preferences.language.rawValue == "nl" ? "Kies AI-bestand" : "Choose AI file") {
+                        choose { preferences.localDialogueModel = $0; if preferences.localDialogueRuntime.isEmpty { preferences.autoDetectLocalDialogueRuntime() } }
+                    }
+                    if !preferences.localDialogueModel.isEmpty {
+                        Text(URL(fileURLWithPath: preferences.localDialogueModel).lastPathComponent)
+                            .lineLimit(1).truncationMode(.middle)
+                    }
                 }
-                Text(preferences.localDialogueRuntime.isEmpty
-                     ? text("chat.settings.notSelected") : preferences.localDialogueRuntime)
-                    .lineLimit(1).truncationMode(.middle)
-            }
-            HStack {
-                Button(text("chat.settings.model")) {
-                    choose { preferences.localDialogueModel = $0 }
+                if preferences.localDialogueRuntime.isEmpty && !preferences.localDialogueModel.isEmpty {
+                    Button(preferences.language.rawValue == "nl" ? "Kies AI-programma" : "Choose AI program") {
+                        choose { preferences.localDialogueRuntime = $0 }
+                    }
                 }
-                Text(preferences.localDialogueModel.isEmpty
-                     ? text("chat.settings.notSelected") : preferences.localDialogueModel)
-                    .lineLimit(1).truncationMode(.middle)
-            }
-            HStack {
-                Button(text("chat.settings.check")) {
-                    preferences.checkLocalDialogueConfiguration()
-                }
-                Button(text("chat.settings.clear")) {
+                Button(preferences.language.rawValue == "nl" ? "Zet slimme praatjes uit" : "Turn smart chat off") {
                     preferences.localDialogueEnabled = false
                     preferences.localDialogueRuntime = ""
                     preferences.localDialogueModel = ""
                     preferences.localDialogueDiagnostic = "Local model disabled; using examples."
                 }
-            }
-            if !preferences.localDialogueDiagnostic.isEmpty {
-                Text(preferences.localizedDialogueDiagnostic(preferences.localDialogueDiagnostic))
-                    .font(.caption).foregroundStyle(.secondary)
-                    .textSelection(.enabled)
-            }
             }
         }
     }

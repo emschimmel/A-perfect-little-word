@@ -1,6 +1,27 @@
 import Foundation
 
 extension GameEngine {
+    // D-854: new households get 4 days food for first occupants (D-429 principle).
+    func grantFirstOccupancyFoodIfNeeded(houseID: ID) {
+        guard let h = world.houses.firstIndex(where: { $0.id == houseID }) else { return }
+        guard world.houses[h].occupiedSince == nil else { return }
+        // Only truly new/empty houses (never occupied, no starter stock/budget).
+        guard world.houses[h].food == 0, world.houses[h].budget == 0 else {
+            world.houses[h].occupiedSince = (world.day - 1) * Balance.minutesPerDay + world.minute
+            return
+        }
+        let residents = world.people.filter { !$0.isDead && $0.homeID == houseID }
+        guard !residents.isEmpty else { return }
+        let need = residents.reduce(0) { $0 + ($1.kind == .adult ? Balance.adultFoodPerDay : Balance.childFoodPerDay) }
+        let amount = need * 4
+        guard amount > 0 else { return }
+        if !addFood(FoodInventory(amounts: [FoodAmount(kind: .bread, quantity: amount)]), toHouse: h) {
+            let (total, overflow) = world.houses[h].food.addingReportingOverflow(amount)
+            if !overflow { world.houses[h].food = total }
+        }
+        world.houses[h].occupiedSince = (world.day - 1) * Balance.minutesPerDay + world.minute
+    }
+
     /// D-418/D-389: parents transfer children at midnight into occupied homes.
     func resolveFamilyMoves() {
         var moved = Set<ID>()
@@ -35,6 +56,7 @@ extension GameEngine {
             }
             moved.insert(child.id)
             world.people[index].homeID = destination.id
+            grantFirstOccupancyFoodIfNeeded(houseID: destination.id)
             world.people[index].adultAbsentSince = nil
             world.people[index].queenTransferred = false
             world.people[index].familyTransferFromHomeID = sourceID
@@ -100,6 +122,7 @@ extension GameEngine {
                 }
             }
             world.people[i].homeID = world.houses[destination].id
+            grantFirstOccupancyFoodIfNeeded(houseID: world.houses[destination].id)
             world.people[i].wantsOwnHome = false
             emit(.move, severity: .normal, person: world.people[i], details: [EventFact(key: "from", text: world.houses[source].name, number: nil, entityID: sourceID), EventFact(key: "to", text: world.houses[destination].name, number: nil, entityID: world.houses[destination].id)])
         }

@@ -15,21 +15,37 @@ struct WalkTrainTravel {
     let generation: Int
     private let journey: TrainJourney
     private(set) var recovery: Recovery?
+    private var lastDay: Int
+    private var lastMinute: Double
 
     init(plan: TrainRoutePlan, connection: LANRailConnection, generation: Int,
          snapshot: WorldSnapshot) throws {
         self.plan = plan
         self.connection = connection
         self.generation = generation
-        journey = try TrainJourney(plan: plan, day: snapshot.day,
-                                   minute: snapshot.dayProgress * Double(Balance.minutesPerDay))
+        let minute = snapshot.dayProgress * Double(Balance.minutesPerDay)
+        journey = try TrainJourney(plan: plan, day: snapshot.day, minute: minute)
+        lastDay = snapshot.day
+        lastMinute = minute
     }
 
-    mutating func advance(snapshot: WorldSnapshot, connectedIDs: Set<String>) throws
+    // A hosting player remains in the session even when all other players disconnect.
+    mutating func advance(snapshot: WorldSnapshot, connectedIDs: Set<String>, sessionConnected: Bool) throws
         -> (x: Double, arrived: String?) {
+        if !sessionConnected {
+            guard let local = connection.placements()?.first(where: {
+                $0.participantID == connection.localParticipantID
+            }) else { throw TrainRouteError.invalidStations }
+            return (Double(local.station.x), local.participantID)
+        }
         let availableIDs = connectedIDs.union([connection.localParticipantID])
         let minute = snapshot.dayProgress * Double(Balance.minutesPerDay)
         let progress = try journey.progress(day: snapshot.day, minute: minute)
+        guard snapshot.day > lastDay || (snapshot.day == lastDay && minute >= lastMinute) else {
+            throw TrainJourneyError.clockMovedBackwards
+        }
+        lastDay = snapshot.day
+        lastMinute = minute
         let origin = plan.stations[0]
         let destination = plan.stations[plan.stations.count - 1]
         let originX = Double(origin.position.x)

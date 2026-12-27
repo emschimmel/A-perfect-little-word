@@ -27,9 +27,12 @@ struct WalkHouseStorageView: View {
     }
 
     @ObservedObject var controller: EngineController
+    let snapshot: WorldSnapshot
     let houseID: ID
     let generation: Int
     let session: WalkHouseStorageSession
+    let remoteParticipantID: String?
+    let remoteTake: (RemoteVisitorAcquisition) -> Result<Void, WalkCommerceFailure>
     let contextIsValid: () -> Bool
     let onReaction: (MoodView) -> Void
     let dismiss: () -> Void
@@ -45,9 +48,19 @@ struct WalkHouseStorageView: View {
         AppLocalization.string(key, language: preferences.language)
     }
 
+    private var remotePending: Bool {
+        guard let remoteParticipantID else { return false }
+        guard let requests = controller.pendingRemoteVisitorAcquisitions() else { return true }
+        return requests.contains {
+            guard $0.destinationID == remoteParticipantID,
+                  case .houseStock(let id, _, _, _, _) = $0.acquisition else { return false }
+            return id == houseID
+        }
+    }
+
     var body: some View {
-        let houseStock = controller.snapshot.houses.first(where: { $0.id == houseID })?.visitorHouseStock
-        let coop = controller.snapshot.coops.first(where: { $0.buildingID == houseID })
+        let houseStock = snapshot.houses.first(where: { $0.id == houseID })?.visitorHouseStock
+        let coop = snapshot.coops.first(where: { $0.buildingID == houseID })
         let coopFood = coop?.foodStock
         let backpack = controller.visitorInventory ?? []
         let foodInventory = session.isCoop
@@ -172,9 +185,9 @@ struct WalkHouseStorageView: View {
                         let amount = Int(quantity) ?? 0
                         HStack {
                             Button(text("walk.storage.take")) { transferFood(foodKind, amount: amount, take: true) }
-                                .disabled(saveFailed || amount < 1 || amount > atHome || controller.visitorInventory == nil)
+                                .disabled(saveFailed || remotePending || amount < 1 || amount > atHome || controller.visitorInventory == nil)
                             Button(text("walk.storage.deposit")) { transferFood(foodKind, amount: amount, take: false) }
-                                .disabled(saveFailed || amount < 1 || amount > carried)
+                                .disabled(saveFailed || remoteParticipantID != nil || amount < 1 || amount > carried)
                         }
                     } else if !session.isFood,
                               let item = selected.flatMap({ kinds.contains($0) ? $0 : nil }) ?? kinds.first {
@@ -186,10 +199,17 @@ struct WalkHouseStorageView: View {
                         let amount = Int(quantity) ?? 0
                         HStack {
                             Button(text("walk.storage.take")) { transfer(item, amount: amount, take: true) }
-                                .disabled(saveFailed || amount < 1 || amount > atHome || controller.visitorInventory == nil)
+                                .disabled(saveFailed || remotePending || amount < 1 || amount > atHome || controller.visitorInventory == nil)
                             Button(text("walk.storage.deposit")) { transfer(item, amount: amount, take: false) }
-                                .disabled(saveFailed || amount < 1 || amount > carried)
+                                .disabled(saveFailed || remoteParticipantID != nil || amount < 1 || amount > carried)
                         }
+                    }
+                    if remoteParticipantID != nil {
+                        let message = controller.pendingRemoteVisitorAcquisitions() == nil
+                            ? "Bezoekershandel is niet beschikbaar."
+                            : (remotePending ? "walk.stock.pending" : "walk.stock.depositSoon")
+                        Text(text(message))
+                            .font(.caption).foregroundStyle(.secondary)
                     }
                     if controller.visitorInventory == nil {
                         Text(WalkCommerceText.message(.engine(.inventoryUnavailable), language: preferences.language))
@@ -235,6 +255,13 @@ struct WalkHouseStorageView: View {
     }
 
     private func transfer(_ item: StockItem, amount: Int, take: Bool) {
+        if remoteParticipantID != nil {
+            guard take, !session.isCoop, !remotePending else { return }
+            handleRemoteTransfer(remoteTake(.houseStock(houseID: houseID, kind: item.kind,
+                                                        quantity: amount, foodKind: nil,
+                                                        subtype: item.subtype)))
+            return
+        }
         let result = session.isCoop
             ? controller.visitorTransferCoopFood(coopID: houseID, quantity: amount, take: take,
                                                  expectedGeneration: generation, contextIsValid: contextIsValid)
@@ -245,6 +272,18 @@ struct WalkHouseStorageView: View {
     }
 
     private func transferFood(_ foodKind: FoodKind, amount: Int, take: Bool) {
+        if remoteParticipantID != nil {
+            guard take, !session.isCoop, !remotePending else { return }
+            let (points, overflow) = amount.multipliedReportingOverflow(by: foodItemPoints(foodKind))
+            guard !overflow else {
+                handleRemoteTransfer(.failure(.engine(.arithmeticOverflow)))
+                return
+            }
+            handleRemoteTransfer(remoteTake(.houseStock(houseID: houseID, kind: .food,
+                                                        quantity: points, foodKind: foodKind,
+                                                        subtype: nil)))
+            return
+        }
         let result: Result<Void, WalkCommerceFailure>
         if session.isCoop {
             result = controller.visitorTransferCoopFood(coopID: houseID, quantity: amount, take: take,
@@ -273,8 +312,8 @@ struct WalkHouseStorageView: View {
     }
 
     private var presentHouseResidents: [WorkerView] {
-        let housePosition = controller.snapshot.houses.first(where: { $0.id == houseID })?.position
-        return controller.snapshot.workers.filter {
+        let housePosition = snapshot.houses.first(where: { $0.id == houseID })?.position
+        return snapshot.workers.filter {
             !$0.isDead && $0.homeID == houseID && ($0.position == nil || $0.position == housePosition)
         }
     }
@@ -311,6 +350,17 @@ struct WalkHouseStorageView: View {
             let moodReaction = controller.walkHouseStorageReaction // D-827
             reaction = moodReaction
             if let moodReaction { onReaction(moodReaction) }
+        case .failure(let failure):
+            error = WalkCommerceText.message(failure, language: preferences.language)
+            if case .saveFailed = failure { saveFailed = true }
+        }
+    }
+
+    private func handleRemoteTransfer(_ result: Result<Void, WalkCommerceFailure>) {
+        switch result {
+        case .success:
+            error = nil
+            quantity = "1"
         case .failure(let failure):
             error = WalkCommerceText.message(failure, language: preferences.language)
             if case .saveFailed = failure { saveFailed = true }

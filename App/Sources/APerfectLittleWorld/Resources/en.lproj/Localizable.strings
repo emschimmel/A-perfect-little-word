@@ -306,6 +306,9 @@
 "settings.multi.joinError" = "Could not connect to that village. Check local network access.";
 "walk.transfer.saveError" = "Saving the transfer failed. The outcome is unknown; do not repeat the action.";
 "walk.transfer.unknown" = "The transfer could not be completed. The outcome is unknown; do not repeat the action.";
+"walk.stock.pending" = "The transfer is being processed. Wait for confirmation.";
+"walk.stock.depositSoon" = "Depositing stock in a visited village is not yet available.";
+"walk.remote.unavailable" = "This action is not yet available in a visited village.";
 "multi.join.notice" = "%@ joined the local game.";
 "settings.multi.version" = "This village uses an incompatible multiplayer version.";
 "settings.multi.indicator" = "LAN";

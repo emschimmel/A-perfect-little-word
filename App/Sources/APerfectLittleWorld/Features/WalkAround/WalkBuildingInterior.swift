@@ -15,6 +15,8 @@ struct WalkBuildingInterior: View {
     let interactionActive: Bool
     let language: Preferences.Language
     @ObservedObject var walk: WalkModeState
+    let remoteParticipantID: String?
+    let remoteTake: (RemoteVisitorAcquisition, @escaping () -> Bool) -> Result<Void, WalkCommerceFailure>
     let selectResident: (ID, WalkInteriorSceneContext, @escaping () -> Bool) -> Void
     let beginInteraction: () -> (WorldSnapshot, () -> Void)?
     let beginStorageInteraction: () -> (WorldSnapshot, () -> Void)?
@@ -100,8 +102,15 @@ struct WalkBuildingInterior: View {
             }
             .overlay {
                 if let storage {
-                    WalkHouseStorageView(controller: controller, houseID: buildingID,
+                    WalkHouseStorageView(controller: controller, snapshot: snapshot, houseID: buildingID,
                                          generation: generation, session: storage,
+                                         remoteParticipantID: remoteParticipantID,
+                                         remoteTake: { acquisition in
+                                             remoteTake(acquisition, {
+                                                 sceneLifetime.isCurrent && walk.isActive &&
+                                                 walk.buildingID == buildingID && floor == 0 && self.storage != nil
+                                             })
+                                         },
                                          contextIsValid: {
                                              sceneLifetime.isCurrent && walk.isActive &&
                                              walk.buildingID == buildingID && floor == 0
@@ -319,7 +328,7 @@ struct WalkBuildingInterior: View {
     private func select(_ value: String) {
         if value.hasPrefix("scavengerSearchItem:"),
            let id = ID(value.dropFirst("scavengerSearchItem:".count)) {
-            guard isHouse, floor >= 0, walk.isActive, walk.buildingID == buildingID,
+            guard remoteParticipantID == nil, isHouse, floor >= 0, walk.isActive, walk.buildingID == buildingID,
                   let (_, saved) = controller.completeWalkSearchItem(
                     id: id, expectedGeneration: generation, buildingID: buildingID, floor: floor) else {
                 walk.showNotice(preferences.text("hunt.generationUnavailable"))

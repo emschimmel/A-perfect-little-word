@@ -5,6 +5,7 @@ struct WalkTrainRoute: View {
     let connection: LANRailConnection?
     let originParticipantID: String?
     let preferences: Preferences
+    let depart: (TrainRoutePlan, LANRailConnection) -> Bool
     let close: () -> Void
 
     @State private var noticeKey: String?
@@ -92,8 +93,12 @@ struct WalkTrainRoute: View {
         }
         switch TrainRoute.plan(stations: stations, from: originParticipantID,
                                to: destinationID) {
-        case .success:
-            noticeKey = "walk.train.unavailable"
+        case .success(let plan):
+            if depart(plan, connection) {
+                close()
+            } else {
+                noticeKey = "walk.train.unavailable"
+            }
         case .failure(.stationUnavailable):
             noticeKey = "walk.train.noDest"
         case .failure:

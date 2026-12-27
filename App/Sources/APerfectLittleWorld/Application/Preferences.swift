@@ -120,8 +120,22 @@ final class Preferences: ObservableObject {
         if let perspectiveObserver { NotificationCenter.default.removeObserver(perspectiveObserver) }
     }
 
+    func autoDetectLocalDialogueRuntime() {
+        let candidates = [
+            "/opt/homebrew/bin/llama-completion",
+            "/usr/local/bin/llama-completion",
+            "/opt/homebrew/bin/llama-cli",
+            "/usr/local/bin/llama-cli"
+        ]
+        if let found = candidates.first(where: { FileManager.default.isExecutableFile(atPath: $0) }) {
+            localDialogueRuntime = found
+            localDialogueDiagnostic = "Selection changed; check locally before use."
+        }
+    }
+
     func localDialogueProvider() -> WalkAroundDialogueProvider? {
         guard localDialogueEnabled else { return nil }
+        if localDialogueRuntime.isEmpty { autoDetectLocalDialogueRuntime() }
         guard !localDialogueRuntime.isEmpty, !localDialogueModel.isEmpty else {
             return nil
         }
@@ -134,6 +148,11 @@ final class Preferences: ObservableObject {
                 guard let self, self.localDialogueEnabled,
                       self.localDialogueRuntime == runtime, self.localDialogueModel == model else { return }
                 self.localDialogueDiagnostic = message
+                // Auto-fallback/disable on memory pressure or unavailable runtime/model.
+                if message.contains("memory pressure") || message.contains("not enough memory") || message.contains("at least 8 GiB") {
+                    self.localDialogueEnabled = false
+                    self.localDialogueDiagnostic = "Local model disabled; using examples."
+                }
             })
         return adapter.provider
     }
@@ -149,6 +168,28 @@ final class Preferences: ObservableObject {
     /// The status in the app language. The engine-independent adapter reports fixed English
     /// sentences; they are translated here and unknown text is shown unchanged.
     var localizedLocalDialogueStatus: String { localizedDialogueDiagnostic(localDialogueStatus) }
+
+    var simpleLocalDialogueStatus: String {
+        if !localDialogueEnabled {
+            return language.rawValue == "nl" ? "Uit. De gewone praatjes worden gebruikt." : "Off. The normal chat is used."
+        }
+        if localDialogueModel.isEmpty {
+            return language.rawValue == "nl" ? "Er is nog geen AI-bestand gekozen. Tot dan gebruiken we gewone praatjes." : "No AI file chosen yet. Until then we use normal chat."
+        }
+        if localDialogueRuntime.isEmpty {
+            return language.rawValue == "nl" ? "Er is nog geen AI-programma gevonden. Tot dan gebruiken we gewone praatjes." : "No AI program found yet. Until then we use normal chat."
+        }
+        if localDialogueDiagnostic.contains("memory pressure") || localDialogueDiagnostic.contains("not enough memory") || localDialogueDiagnostic.contains("at least 8 GiB") {
+            return language.rawValue == "nl" ? "Deze computer heeft te weinig geheugen voor AI. We gebruiken gewone praatjes." : "This computer does not have enough memory for AI. We use normal chat."
+        }
+        if localDialogueDiagnostic.contains("unavailable") || localDialogueDiagnostic.contains("invalid") {
+            return language.rawValue == "nl" ? "AI werkt nu niet. We gebruiken gewone praatjes." : "AI is not working now. We use normal chat."
+        }
+        if localDialogueDiagnostic.contains("generated") || localDialogueDiagnostic.contains("checks passed") || localDialogueDiagnostic.contains("selected") {
+            return language.rawValue == "nl" ? "AI staat aan. Als het niet lukt, gebruiken we gewone praatjes." : "AI is on. If it does not work, we use normal chat."
+        }
+        return language.rawValue == "nl" ? "AI staat aan. Als het niet lukt, gebruiken we gewone praatjes." : "AI is on. If it does not work, we use normal chat."
+    }
 
     func localizedDialogueDiagnostic(_ message: String) -> String {
         let keys = [

@@ -16,10 +16,13 @@ remote board. Other remote scenery remains non-interactive until visited-village
 actions are connected.
 The route planner validates connected endpoints and computes straight-rail
 travel time using the bus calculation; the journey model also computes
-clock-driven progress and the last reached connected station. A train interior
-scene supports looking around and moving scenery, but is not yet connected to
-the journey. These are not yet connected to departure or arrival. Selecting a
-destination still reports that train travel is not yet available. An unavailable or out-of-range village
+clock-driven progress and the last reached connected station. It rejects a
+backwards clock and returns the local station when the traveller's own session
+connection is lost. Selecting a destination starts the train interior with
+clock-driven scenery and no exit during the journey. Arrival switches the Walk
+map to the destination and places the visitor safely near its station. A
+missing destination snapshot or invalid station is reported instead of using
+the local village as a substitute. An unavailable or out-of-range village
 layout is reported in the app rather than silently hiding the railway.
 On connection, the app requests Walk mode, locks pause and speed controls, and
 restores the previous local clock settings on disconnect when no temporary
@@ -182,19 +185,40 @@ Hotel requests can be routed through the host between connected villages and
 are applied by the destination. A timeout or disconnect reports an unknown
 outcome rather than retrying an action that may already have been saved;
 destination save failures are reported separately from rejected actions.
+The partial hotel interface matches replies to the pending action and game
+generation, reports failures and permits only one outstanding request. In a
+visited-village context, entry, booking, movement and sleep requests are sent
+to the hotel owner; the interior displays the visiting player's guest record
+from that village's snapshot. A remote guest is independent of the hotel
+owner's active visitor action. A disconnect clears that guest's hotel location
+while retaining the booking; loading a saved village clears stale remote hotel
+locations. Session callbacks are tied to the game that opened the session.
+If the traveller loses their own connection while in a visited-village context,
+the context returns home and the next outdoor Walk placement targets their own
+station using the existing collision-safe spawn selection. An existing local
+visitor action is preserved and may take precedence over that placement.
+Departure, arrival and in-transit recovery are connected. If a visited peer
+disconnects while the session remains connected, the visitor is returned to the
+last connected station in the journey history; if its snapshot is unavailable,
+the app waits and reports the problem. Interactive multiplayer verification
+remains open.
 GameCore records pending purchase and household-stock requests, source
 deliveries, rejections and visitor receipts in the respective local worlds.
 Participant-addressed LAN messages route these records through the host, save
 them before responding and replay pending requests and deliveries after clock
 alignment, reconnection or recovery from a local save error. Replayed requests
 and deliveries are identified without reapplying them; received items get IDs
-from the visitor's own world.
-This transport is not yet connected to the Walk interface or verified across
-multiple Macs.
+from the visitor's own world. In a visited-village context, house fridges and
+chests display that village's stock and send take requests through this
+transport. A second request to the same house is disabled until the first resolves.
+Depositing items, remote purchases and other Walk actions are not yet connected;
+unrouted interactions must not change the local village. Multi-Mac verification
+remains open.
 Outdoor Walk position and the player's configured appearance are relayed
 transiently and rendered in the corresponding connected village. Indoor,
-mounted and bus/carriage presentation is not yet relayed. Train movement,
-visited-village Walk and the hotel interface are not yet connected.
+mounted and bus/carriage presentation is not yet relayed. Train movement is
+not yet displayed to other players, and visited-village Walk actions remain
+incomplete.
 Shared-sleep messages identify each transition and propagate save failures to
 reachable participants, stopping their local sleep clocks. Readiness is cleared
 for subsequent transitions. This recovery has not yet been verified across Macs.

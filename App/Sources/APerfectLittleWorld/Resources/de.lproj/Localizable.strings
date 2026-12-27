@@ -301,6 +301,9 @@
 "settings.multi.joinError" = "Verbindung zu diesem Dorf fehlgeschlagen. Prüfe den Netzwerkzugriff.";
 "walk.transfer.saveError" = "Die Übertragung konnte nicht gespeichert werden. Das Ergebnis ist ungewiss; wiederhole die Aktion nicht.";
 "walk.transfer.unknown" = "Die Übertragung konnte nicht abgeschlossen werden. Das Ergebnis ist ungewiss; wiederhole die Aktion nicht.";
+"walk.stock.pending" = "Die Übertragung wird bearbeitet. Warte auf die Bestätigung.";
+"walk.stock.depositSoon" = "Das Einlagern von Vorräten ist in einem besuchten Dorf noch nicht verfügbar.";
+"walk.remote.unavailable" = "Diese Aktion ist in einem besuchten Dorf noch nicht verfügbar.";
 "multi.join.notice" = "%@ ist dem lokalen Spiel beigetreten.";
 "settings.multi.version" = "Dieses Dorf verwendet eine inkompatible Mehrspielerversion.";
 "settings.multi.indicator" = "LAN";

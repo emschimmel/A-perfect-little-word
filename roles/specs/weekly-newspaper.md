@@ -60,10 +60,9 @@ need without replacing the market or guaranteeing survival (D-809–D-811).
   its decision that day. Older editions without saved restaurant advertisements
   do not apply the effect.
 - Restaurant advertising makes households 25% more likely to dine out on the
-  issue day (D-814/D-815). The delegated initial baseline is 80%, raised
-  relatively to 100% after reading an advertised issue. This changes normal
-  days from automatic selection to an 80% choice, and needs balance
-  calibration. A deterministic per-household, per-day draw preserves replay.
+  issue day (D-814/D-815/D-853). v1 baseline is 80% on normal eligible days,
+  raised relatively to 100% after reading an advertised issue (x1.25).
+  This changes normal days from automatic selection to an 80% choice. A deterministic per-household, per-day draw preserves replay.
   Existing affordability, restaurant staff, food, table, travel and feast
   closure requirements remain in force; the effect does not guarantee a meal.
 - Households may advertise surplus goods or ask for goods they need.

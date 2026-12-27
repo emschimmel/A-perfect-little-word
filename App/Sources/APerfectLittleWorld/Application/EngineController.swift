@@ -643,6 +643,14 @@ final class EngineController: ObservableObject {
         }
     }
 
+    func returnDisconnectedHotelGuests(_ playerIDs: [String], sessionGameID: String, generation: Int) {
+        guard activeGameID == sessionGameID, gameGeneration == generation, let engine,
+              engine.returnDisconnectedHotelGuests(playerIDs: playerIDs) else { return }
+        snapshot = engine.snapshot
+        publishState()
+        _ = saveGame()
+    }
+
     private func bookRemoteVisitorHotel(playerID: String, playerName: String,
                                         connectedPlayerCount: Int, expectedGeneration: Int)
         -> Result<VisitorHotelBooking, WalkHotelFailure> {
@@ -957,7 +965,9 @@ final class EngineController: ObservableObject {
                                                     destinationID: destinationID, acquisition: acquisition) {
         case .failure(let error): return .failure(.engine(error))
         case .success(let request):
-            return saveGame() ? .success(request) : .failure(.saveFailed)
+            guard saveGame() else { return .failure(.saveFailed) }
+            objectWillChange.send()
+            return .success(request)
         }
     }
 
@@ -1008,7 +1018,9 @@ final class EngineController: ObservableObject {
         switch engine.receiveRemoteVisitorRejection(rejection, sourceID: sourceID, visitorID: visitorID) {
         case .failure(let error): return .failure(.engine(error))
         case .success:
-            return saveGame() ? .success(()) : .failure(.saveFailed)
+            guard saveGame() else { return .failure(.saveFailed) }
+            objectWillChange.send()
+            return .success(())
         }
     }
 
@@ -2038,6 +2050,8 @@ final class EngineController: ObservableObject {
             let world = try JSONDecoder().decode(World.self, from: saved.worldJSON)
             let metadata = try JSONDecoder().decode(WorldMetadata.self, from: saved.worldJSON)
             let nextEngine = GameEngine(world: world)
+            let staleHotelGuests = nextEngine.snapshot.hotel?.remoteGuests.map(\.playerID) ?? []
+            let resetHotelGuests = nextEngine.returnDisconnectedHotelGuests(playerIDs: staleHotelGuests)
             if let error = nextEngine.skillMigrationFailure ?? nextEngine.constructionMigrationFailure {
                 throw StoreError.corrupt(error)
             }
@@ -2093,6 +2107,7 @@ final class EngineController: ObservableObject {
             queuedNotifications = []; notifications = []
             persistenceIssue = nil; creationIssue = nil; selectionIssue = nil; failedGameID = nil; recoveryAvailable = false; failure = engine?.world.failure
             publishState(); gameGeneration += 1; startClock(); refreshGames()
+            if resetHotelGuests, !saveGame() { return false }
             return persistenceIssue == nil
         } catch {
             selectionIssue = localizedError("storage.loadGameFailed", error)

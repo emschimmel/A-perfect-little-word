@@ -301,6 +301,9 @@
 "settings.multi.joinError" = "Impossibile connettersi a questo villaggio. Controlla l’accesso alla rete locale.";
 "walk.transfer.saveError" = "Impossibile salvare il trasferimento. L’esito è incerto; non ripetere l’azione.";
 "walk.transfer.unknown" = "Impossibile completare il trasferimento. L’esito è incerto; non ripetere l’azione.";
+"walk.stock.pending" = "Il trasferimento è in corso. Attendi la conferma.";
+"walk.stock.depositSoon" = "Non è ancora possibile depositare scorte in un villaggio visitato.";
+"walk.remote.unavailable" = "Questa azione non è ancora disponibile in un villaggio visitato.";
 "multi.join.notice" = "%@ si è unito alla partita locale.";
 "settings.multi.version" = "Questo villaggio usa una versione multigiocatore incompatibile.";
 "settings.multi.indicator" = "LAN";

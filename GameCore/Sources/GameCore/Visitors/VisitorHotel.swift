@@ -186,12 +186,12 @@ extension GameEngine {
         return .success(booking)
     }
 
+    // world.visitorAction belongs to the village owner, not this remote guest.
     @discardableResult
     public func bookRemoteVisitorHotel(playerID: String, playerName: String,
                                        connectedPlayerCount: Int) -> Result<VisitorHotelBooking, VisitorHotelError> {
         guard !world.gameOver else { return .failure(.gameOver) }
         guard world.failure == nil else { return .failure(.simulationFailed) }
-        guard world.visitorAction == nil else { return .failure(.actionAlreadyActive) }
         guard !playerID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               !playerName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             return .failure(.invalidLocation)
@@ -219,7 +219,6 @@ extension GameEngine {
                                          to location: VisitorHotelLocation) -> Result<Void, VisitorHotelError> {
         guard !world.gameOver else { return .failure(.gameOver) }
         guard world.failure == nil else { return .failure(.simulationFailed) }
-        guard world.visitorAction == nil else { return .failure(.actionAlreadyActive) }
         expireVisitorHotelBooking()
         guard var hotel = world.hotel else { return .failure(.hotelUnavailable) }
         guard !playerID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
@@ -260,10 +259,25 @@ extension GameEngine {
     }
 
     @discardableResult
+    public func returnDisconnectedHotelGuests(playerIDs: [String]) -> Bool {
+        guard var hotel = world.hotel, !playerIDs.isEmpty else { return false }
+        let disconnected = Set(playerIDs)
+        var changed = false
+        for index in hotel.remoteGuests.indices where disconnected.contains(hotel.remoteGuests[index].playerID) {
+            if hotel.remoteGuests[index].location != .outside || hotel.remoteGuests[index].forcedCheckout {
+                hotel.remoteGuests[index].location = .outside
+                hotel.remoteGuests[index].forcedCheckout = false
+                changed = true
+            }
+        }
+        if changed { world.hotel = hotel }
+        return changed
+    }
+
+    @discardableResult
     public func remoteVisitorHotelSleepDuration(playerID: String) -> Result<Int, VisitorHotelError> {
         guard !world.gameOver else { return .failure(.gameOver) }
         guard world.failure == nil else { return .failure(.simulationFailed) }
-        guard world.visitorAction == nil else { return .failure(.actionAlreadyActive) }
         expireVisitorHotelBooking()
         guard let hotel = world.hotel else { return .failure(.hotelUnavailable) }
         guard let guest = hotel.remoteGuests.first(where: { $0.playerID == playerID }),

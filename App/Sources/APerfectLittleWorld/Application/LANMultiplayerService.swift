@@ -455,6 +455,7 @@ final class LANMultiplayerService: ObservableObject {
 
     var onHotelActionRequest: ((String, String, LANHotelActionRequest) -> LANHotelActionResponse)?
     var onHotelActionResponse: ((LANHotelActionResponse) -> Bool)?
+    var onParticipantsDisconnected: ((String, Int, [String]) -> Void)?
     var onVisitorTransfer: ((String, LANVisitorTransferMessage) -> Result<LANVisitorTransferMessage?, LANVisitorTransferMessage.Failure>)?
     var onPendingVisitorRequests: (() -> [RemoteVisitorAcquisitionRequest]?)?
     var onPendingVisitorDeliveries: ((String) -> [RemoteVisitorDelivery]?)?
@@ -507,12 +508,15 @@ final class LANMultiplayerService: ObservableObject {
     private var groupIsReady = false
     private var hostVillageName: String?
     private(set) var localParticipantID: String?
+    private var localGameGeneration: Int?
     private var localLayout: LANVillageLayout?
     private var localSnapshot: WorldSnapshot?
     private var localSnapshotData: Data?
     private var participantSnapshotData: [String: Data] = [:]
     private var localTraveller: LANTravellerPresentation?
     private var localSessionID = UUID()
+    private(set) var sessionParticipantID: String?
+    private(set) var sessionGameGeneration: Int?
     private var lastPlacedVillages: [String: (layout: LANVillageLayout, stationX: Int)] = [:]
     private var clientPeerID: UUID?
     private var peers: [UUID: Peer] = [:]
@@ -541,7 +545,8 @@ final class LANMultiplayerService: ObservableObject {
     func startHosting(villageName: String, layout: LANVillageLayout?) {
         guard !openToLAN, connectedHost == nil, isConnectingTo == nil else { return }
         let name = villageName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty, let localParticipantID, !localParticipantID.isEmpty else {
+        guard !name.isEmpty, let localParticipantID, !localParticipantID.isEmpty,
+              let localGameGeneration else {
             issue = .hosting
             return
         }
@@ -550,6 +555,8 @@ final class LANMultiplayerService: ObservableObject {
         latestHotelActionResponse = nil
         retryOperation = .hosting(name)
         hostVillageName = name
+        sessionParticipantID = localParticipantID
+        sessionGameGeneration = localGameGeneration
         localLayout = layout
         localSessionID = UUID()
         reservedVillages = []
@@ -618,7 +625,8 @@ final class LANMultiplayerService: ObservableObject {
     func connect(to village: LANDiscoveredVillage, localVillageName: String, layout: LANVillageLayout?) {
         guard !openToLAN, connectedHost == nil, isConnectingTo == nil else { return }
         let name = localVillageName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty, let localParticipantID, !localParticipantID.isEmpty else {
+        guard !name.isEmpty, let localParticipantID, !localParticipantID.isEmpty,
+              let localGameGeneration else {
             issue = .connection
             return
         }
@@ -629,6 +637,8 @@ final class LANMultiplayerService: ObservableObject {
         currentClientVillageName = name
         localLayout = layout
         retryOperation = .connecting(village, name, layout)
+        sessionParticipantID = localParticipantID
+        sessionGameGeneration = localGameGeneration
         let connection = NWConnection(to: village.endpoint, using: .tcp)
         let peer = Peer(id: UUID(), connection: connection, role: .outgoingHost)
         clientPeerID = peer.id
@@ -662,9 +672,10 @@ final class LANMultiplayerService: ObservableObject {
         }
     }
 
-    func updateLocalParticipantID(_ id: String?) {
+    func updateLocalParticipantID(_ id: String?, generation: Int) {
         let trimmedID = id?.trimmingCharacters(in: .whitespacesAndNewlines)
         localParticipantID = trimmedID?.isEmpty == false ? trimmedID : nil
+        localGameGeneration = generation
     }
 
     func updateLocalSnapshot(_ snapshot: WorldSnapshot) {
@@ -1459,6 +1470,14 @@ final class LANMultiplayerService: ObservableObject {
                         removePeer(id, issue: .connection)
                         return
                     }
+                    let connected = Set(villages.filter(\.isConnected).map(\.participantID))
+                    let departed = sessionVillages.filter {
+                        $0.isConnected && $0.participantID != sessionParticipantID &&
+                            !connected.contains($0.participantID)
+                    }.map(\.participantID).sorted()
+                    if let sessionParticipantID, let sessionGameGeneration, !departed.isEmpty {
+                        onParticipantsDisconnected?(sessionParticipantID, sessionGameGeneration, departed)
+                    }
                     sessionVillages = villages
                     connectedHostSessionSize = villages.filter(\.isConnected).count
                     let connectedNames = Dictionary(uniqueKeysWithValues: villages.filter(\.isConnected)
@@ -2002,6 +2021,21 @@ final class LANMultiplayerService: ObservableObject {
 
     private func removePeer(_ id: UUID, issue: LANMultiplayerIssue? = nil) {
         guard let peer = peers.removeValue(forKey: id) else { return }
+        if let sessionParticipantID, let sessionGameGeneration {
+            let departed: [String]
+            if peer.role == .outgoingHost {
+                departed = sessionVillages.filter {
+                    $0.isConnected && $0.participantID != sessionParticipantID
+                }.map(\.participantID).sorted()
+            } else if let participantID = peer.participantID {
+                departed = [participantID]
+            } else {
+                departed = []
+            }
+            if !departed.isEmpty {
+                onParticipantsDisconnected?(sessionParticipantID, sessionGameGeneration, departed)
+            }
+        }
         if isHosting, peer.role == .incomingClient, let participantID = peer.participantID,
            let index = reservedVillages.firstIndex(where: { $0.id == participantID }),
            let lastPlaced = lastPlacedVillages[participantID] {
