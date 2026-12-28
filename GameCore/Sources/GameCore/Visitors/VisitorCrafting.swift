@@ -148,7 +148,8 @@ extension GameEngine {
         return .success(())
     }
 
-    public func startRemoteVisitorCrafting(destinationID: String, buildingID: ID,
+    public func startRemoteVisitorCrafting(destinationID: String, visitorID: String,
+                                           requestID: UUID, buildingID: ID,
                                            product: VisitorCraftingProduct,
                                            buildingLevel: Int, castleLevel: Int)
         -> Result<Void, VisitorCraftingError> {
@@ -160,8 +161,9 @@ extension GameEngine {
         guard world.visitorAction == nil, world.remoteVisitorCraftingTarget == nil else {
             return .failure(.actionAlreadyActive)
         }
-        guard buildingID > 0,
-              !destinationID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        let target = RemoteVisitorCraftingTarget(destinationID: destinationID,
+                                                 requestID: requestID, visitorID: visitorID)
+        guard buildingID > 0, target.isValid else {
             return .failure(.workbenchUnavailable)
         }
         let quote: VisitorCraftingQuote
@@ -188,7 +190,7 @@ extension GameEngine {
         action.durationMinutes = quote.durationMinutes
         action.requiresNail = quote.requiredNails > 0
         world.visitorAction = .crafting(action)
-        world.remoteVisitorCraftingTarget = RemoteVisitorCraftingTarget(destinationID: destinationID)
+        world.remoteVisitorCraftingTarget = target
         visitorActionRunning = true
         return .success(())
     }
@@ -267,9 +269,24 @@ extension GameEngine {
             }
             action.elapsedWorkMinutes += 1
             if action.elapsedWorkMinutes == duration {
-                if world.remoteVisitorCraftingTarget != nil {
+                if let target = world.remoteVisitorCraftingTarget {
                     world.visitorAction = .crafting(action)
                     visitorActionRunning = false
+                    if let requestID = target.requestID, let visitorID = target.visitorID,
+                       let skillLevel = action.skillLevel {
+                        let acquisition = RemoteVisitorAcquisition.crafting(
+                            buildingID: action.buildingID, product: action.product,
+                            skillLevel: skillLevel, buildingLevel: action.buildingLevel,
+                            castleLevel: action.castleLevel, inputs: action.reservedInputs)
+                        if case .failure(let error) = queueRemoteVisitorAcquisition(
+                            requestID: requestID, visitorID: visitorID,
+                            destinationID: target.destinationID, acquisition: acquisition
+                        ) {
+                            world.simulationError = "Cannot queue completed remote visitor craft: \(error)"
+                        }
+                    } else if target.requestID != nil || target.visitorID != nil {
+                        world.simulationError = "Invalid saved remote visitor craft transfer."
+                    }
                     return
                 }
                 var progress = world.visitorSkillProgress ?? VisitorSkillProgress()
@@ -344,10 +361,10 @@ extension GameEngine {
                                buildingLevel: Int, castleLevel: Int, inputs: [VisitorItem])
         -> Result<[VisitorItem], VisitorCommerceError> {
         let matches = world.buildings.filter { $0.id == buildingID }
-        guard matches.count == 1, let building = matches.first,
-              building.type == product.buildingType,
-              building.level == buildingLevel,
-              world.mainLevel == castleLevel else { return .failure(.offerUnavailable) }
+        guard matches.count == 1, matches[0].type == product.buildingType else {
+            return .failure(.offerUnavailable)
+        }
+        // D-577: use the levels captured at the start, even after an upgrade.
         guard let quote = singleItemCraftQuote(product: product, skill: skillLevel,
                                                buildingLevel: buildingLevel,
                                                castleLevel: castleLevel),

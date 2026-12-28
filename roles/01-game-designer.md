@@ -65,6 +65,7 @@ source comments must be read with their surrounding topic.
 
 | ID | Date | Decision | Replaces |
 |----|------|----------|----------|
+| D-864 | 2026-12-28 | An ended game may reconnect solely to finish previously saved multiplayer transfers. Do not resume its simulation or permit new actions. | User clarification of D-210/D-843/D-844. |
 | D-863 | 2026-12-27 | Remote resident instructions are applied by the resident's own village using ordinary divine-order semantics. If multiple players instruct the same resident, each request is applied in the order the village processes it; a later instruction interrupts or replaces earlier work under the existing rules. There is no separate multiplayer priority or shared order queue. | Derived from D-586/D-841 and the single authoritative simulation for each village. |
 | D-862 | 2026-12-27 | A gift given to a resident in another village follows ordinary visitor-gift handling: the item's ownership transfers from the visitor to the resident's household; if the resident is away, the gift remains carried by that resident until ordinary delivery. The receiving village applies and saves the transfer. | Derived from D-618/D-841 and existing visitor gift behavior. |
 | D-861 | 2026-12-27 | An item a visitor deposits in a household chest or fridge in another village becomes the property of that household. | User clarification of cross-village household deposits under D-837. |

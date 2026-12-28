@@ -87,8 +87,13 @@ extension GameEngine {
         if let existing = matches.first {
             return existing.request == request ? .success(existing.reply) : .failure(.requestConflict)
         }
-        guard !world.gameOver else { return .failure(.gameOver) }
         guard world.failure == nil else { return .failure(.simulationFailed) }
+        if world.gameOver {
+            let reply = RemoteVillageActionReply(request: request, succeeded: false)
+            world.receivedRemoteVillageActions = (world.receivedRemoteVillageActions ?? []) +
+                [.init(request: request, reply: reply)]
+            return .success(reply)
+        }
         let succeeded: Bool
         switch request.action {
         case .openCastleBridge:

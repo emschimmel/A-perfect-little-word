@@ -43,11 +43,12 @@ import Testing
         let object = try #require(world.gatherables.first { $0.kind.rawValue == kind.rawValue })
         for i in world.people.indices { world.people[i].knownObjects.append(object.id) }
         let engine = GameEngine(world: world)
+        let nextID = engine.world.nextID
         let result = try completeGathering(engine, objectID: object.id, kind: kind).get()
         #expect(result.count == 10)
-        #expect(result.map(\.id) == (0..<10).map { world.nextID + ID($0) })
+        #expect(result.map(\.id) == (0..<10).map { nextID + ID($0) })
         #expect(result.allSatisfy { $0.kind == itemKind })
-        #expect(engine.world.nextID == world.nextID + 10)
+        #expect(engine.world.nextID == nextID + 10)
         #expect(engine.visitorInventory == result)
         #expect(!engine.snapshot.gatherables.contains { $0.id == object.id })
         #expect(engine.world.people.allSatisfy { !$0.knownObjects.contains(object.id) })

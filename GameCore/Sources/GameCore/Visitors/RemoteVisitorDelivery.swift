@@ -13,9 +13,15 @@ struct RemoteVisitorGatheringTarget: Codable, Equatable, Sendable {
 
 struct RemoteVisitorCraftingTarget: Codable, Equatable, Sendable {
     let destinationID: String
+    var requestID: UUID? = nil
+    var visitorID: String? = nil
 
     var isValid: Bool {
-        !destinationID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        guard !destinationID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        if requestID == nil && visitorID == nil { return true }
+        guard requestID != nil, let visitorID,
+              !visitorID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        return visitorID != destinationID
     }
 }
 
@@ -164,14 +170,30 @@ public struct RemoteVisitorAcquisitionRequest: Codable, Equatable, Sendable {
     public let acquisition: RemoteVisitorAcquisition
 }
 
+public struct RemoteHouseStorageReaction: Codable, Equatable, Sendable {
+    public let houseID: ID
+    public let mood: MoodView
+    public let residentCount: Int
+
+    public var isValid: Bool {
+        houseID > 0 && residentCount > 0 && (mood == .happy || mood == .angry)
+    }
+}
+
 public struct RemoteVisitorDelivery: Codable, Equatable, Sendable {
     public let requestID: UUID
     public let visitorID: String
     public let acquisition: RemoteVisitorAcquisition
     public let items: [VisitorItem]
     public let rewards: [ScavengerHuntPendingReward]?
+    public var storageReaction: RemoteHouseStorageReaction? = nil
 
     fileprivate var rewardsAreValid: Bool {
+        if let storageReaction {
+            guard storageReaction.isValid,
+                  case .houseStock(let houseID, _, _, _, _) = acquisition,
+                  storageReaction.houseID == houseID, storageReaction.mood == .angry else { return false }
+        }
         guard let rewards else { return true }
         let allItems = items + rewards.flatMap(\.items)
         guard Set(allItems.map(\.id)).count == allItems.count,
@@ -247,6 +269,7 @@ struct ReceivedVisitorRejection: Codable, Sendable {
 struct ReceivedRemoteVisitorDeposit: Codable, Equatable, Sendable {
     var sourceID: String
     var request: RemoteVisitorAcquisitionRequest
+    var storageReaction: RemoteHouseStorageReaction? = nil
 }
 
 public enum RemoteVisitorDeliveryError: Error, Equatable, Sendable {
@@ -258,6 +281,13 @@ public enum RemoteVisitorDeliveryError: Error, Equatable, Sendable {
     case simulationFailed
     case arithmeticOverflow
     case commerce(VisitorCommerceError)
+}
+
+public enum RemoteVisitorGiftStatus: Equatable, Sendable {
+    case pending
+    case delivered
+    case rejected(VisitorCommerceError)
+    case unknown
 }
 
 extension GameEngine {
@@ -295,8 +325,10 @@ extension GameEngine {
             }
         }
         if case let .crafting(buildingID, product, skillLevel, buildingLevel, castleLevel, inputs) = acquisition {
-            guard world.remoteVisitorCraftingTarget ==
-                    RemoteVisitorCraftingTarget(destinationID: destinationID),
+            guard let target = world.remoteVisitorCraftingTarget,
+                  target.isValid, target.destinationID == destinationID,
+                  (target.requestID == nil || target.requestID == requestID),
+                  (target.visitorID == nil || target.visitorID == visitorID),
                   case .crafting(let action) = world.visitorAction,
                   action.buildingID == buildingID, action.product == product,
                   action.skillLevel == skillLevel, action.buildingLevel == buildingLevel,
@@ -328,6 +360,33 @@ extension GameEngine {
 
     public var pendingRemoteVisitorAcquisitions: [RemoteVisitorAcquisitionRequest] {
         world.pendingVisitorAcquisitions ?? []
+    }
+
+    public func remoteVisitorGiftStatus(
+        requestID: UUID, destinationID: String
+    ) -> RemoteVisitorGiftStatus {
+        if (world.pendingVisitorAcquisitions ?? []).contains(where: {
+            guard $0.requestID == requestID && $0.destinationID == destinationID,
+                  case .residentGift = $0.acquisition else { return false }
+            return true
+        }) {
+            return .pending
+        }
+        if (world.receivedVisitorDeliveries ?? []).contains(where: {
+            guard $0.delivery.requestID == requestID && $0.sourceID == destinationID,
+                  case .residentGift = $0.delivery.acquisition else { return false }
+            return true
+        }) {
+            return .delivered
+        }
+        if let rejection = (world.receivedVisitorRejections ?? []).first(where: {
+            guard $0.rejection.requestID == requestID && $0.sourceID == destinationID,
+                  case .residentGift = $0.rejection.acquisition else { return false }
+            return true
+        }) {
+            return .rejected(rejection.rejection.error)
+        }
+        return .unknown
     }
 
     public var remoteVisitorGatheringDestinationID: String? {
@@ -445,8 +504,13 @@ extension GameEngine {
             }
             return .failure(.commerce(rejection.error))
         }
-        guard !world.gameOver else { return .failure(.gameOver) }
         guard world.failure == nil else { return .failure(.simulationFailed) }
+        if world.gameOver {
+            let rejection = RemoteVisitorRejection(requestID: requestID, visitorID: visitorID,
+                                                   acquisition: acquisition, error: .gameOver)
+            world.remoteVisitorRejections = (world.remoteVisitorRejections ?? []) + [rejection]
+            return .failure(.commerce(.gameOver))
+        }
 
         let original = world
         let pendingBefore = world.scavengerHuntPendingRewards ?? []
@@ -518,12 +582,17 @@ extension GameEngine {
         }
         let rewards = Array(pendingAfter.dropFirst(pendingBefore.count))
         world.scavengerHuntPendingRewards = original.scavengerHuntPendingRewards
+        let storageReaction: RemoteHouseStorageReaction?
         if case let .houseStock(houseID, kind, quantity, _, _) = acquisition {
-            _ = registerHouseStorageMoodReaction(houseID: houseID, kind: kind, quantity: quantity, take: true)
+            let mood = registerHouseStorageMoodReaction(houseID: houseID, kind: kind, quantity: quantity, take: true)
+            storageReaction = remoteHouseStorageReaction(houseID: houseID, mood: mood)
+        } else {
+            storageReaction = nil
         }
         world.visitorInventory = original.visitorInventory
         let delivery = RemoteVisitorDelivery(requestID: requestID, visitorID: visitorID,
-                                              acquisition: acquisition, items: items, rewards: rewards)
+                                              acquisition: acquisition, items: items, rewards: rewards,
+                                              storageReaction: storageReaction)
         guard delivery.rewardsAreValid else {
             world = original
             return .failure(.invalidRequest)
@@ -608,7 +677,6 @@ extension GameEngine {
               request.visitorID == visitorID, request.acquisition == rejection.acquisition else {
             return .failure(.invalidRequest)
         }
-        guard !world.gameOver else { return .failure(.gameOver) }
         guard world.failure == nil else { return .failure(.simulationFailed) }
         if let items = rejection.acquisition.reservedItems {
             guard var inventory = world.visitorInventory else { return .failure(.inventoryUnavailable) }
@@ -651,7 +719,6 @@ extension GameEngine {
         guard pending.count == 1, let request = pending.first,
               request.destinationID == sourceID, request.visitorID == visitorID,
               request.acquisition == delivery.acquisition else { return .failure(.invalidRequest) }
-        guard !world.gameOver else { return .failure(.gameOver) }
         guard world.failure == nil else { return .failure(.simulationFailed) }
         guard var inventory = world.visitorInventory else { return .failure(.inventoryUnavailable) }
         guard (!delivery.items.isEmpty || delivery.acquisition.permitsEmptyDelivery),
@@ -845,7 +912,7 @@ extension GameEngine {
     /// Apply a visitor-owned deposit once and persist its receipt before acknowledging it.
     public func receiveRemoteVisitorHouseDeposit(
         _ request: RemoteVisitorAcquisitionRequest, sourceID: String, visitorID: String
-    ) -> Result<Void, RemoteVisitorDeliveryError> {
+    ) -> Result<RemoteHouseStorageReaction?, RemoteVisitorDeliveryError> {
         guard !sourceID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               !visitorID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               sourceID == visitorID, request.visitorID == visitorID,
@@ -864,7 +931,7 @@ extension GameEngine {
         }
         guard receipts.count <= 1 else { return .failure(.requestConflict) }
         if let existing = receipts.first {
-            return existing.request == request ? .success(()) : .failure(.requestConflict)
+            return existing.request == request ? .success(existing.storageReaction) : .failure(.requestConflict)
         }
         let rejections = (world.remoteVisitorRejections ?? []).filter { $0.requestID == request.requestID }
         guard rejections.count <= 1 else { return .failure(.requestConflict) }
@@ -874,14 +941,14 @@ extension GameEngine {
             }
             return .failure(.commerce(rejection.error))
         }
-        guard !world.gameOver else { return .failure(.gameOver) }
         guard world.failure == nil else { return .failure(.simulationFailed) }
-        func reject(_ error: VisitorCommerceError) -> Result<Void, RemoteVisitorDeliveryError> {
+        func reject(_ error: VisitorCommerceError) -> Result<RemoteHouseStorageReaction?, RemoteVisitorDeliveryError> {
             let rejection = RemoteVisitorRejection(requestID: request.requestID, visitorID: visitorID,
                                                    acquisition: request.acquisition, error: error)
             world.remoteVisitorRejections = (world.remoteVisitorRejections ?? []) + [rejection]
             return .failure(.commerce(error))
         }
+        if world.gameOver { return reject(.gameOver) }
         var priorItemIDs = Set<ID>()
         for receipt in world.receivedRemoteVisitorDeposits ?? [] {
             guard receipt.sourceID == sourceID else { continue }
@@ -895,6 +962,7 @@ extension GameEngine {
         guard items.allSatisfy({ !priorItemIDs.contains($0.id) }) else {
             return .failure(.requestConflict)
         }
+        let storageReaction: RemoteHouseStorageReaction?
         switch request.acquisition {
         case .houseDeposit(let houseID, _):
             guard let houseIndex = world.houses.firstIndex(where: { $0.id == houseID }) else {
@@ -908,8 +976,9 @@ extension GameEngine {
             if updatedHouse.level > oldLevel {
                 resolveLuxuryHouseUpgradeCollision(houseID: updatedHouse.id)
             }
-            _ = registerHouseStorageMoodReaction(houseID: houseID, kind: items[0].kind,
-                                                 quantity: items.count, take: false)
+            let mood = registerHouseStorageMoodReaction(houseID: houseID, kind: items[0].kind,
+                                                        quantity: items.count, take: false)
+            storageReaction = remoteHouseStorageReaction(houseID: houseID, mood: mood)
         case .coopDeposit(let coopID, _):
             let original = world
             world.visitorInventory = items
@@ -920,12 +989,22 @@ extension GameEngine {
                 world = original
                 return reject(error)
             }
+            storageReaction = nil
         default:
             return .failure(.invalidRequest)
         }
         world.receivedRemoteVisitorDeposits = (world.receivedRemoteVisitorDeposits ?? []) +
-            [.init(sourceID: sourceID, request: request)]
-        return .success(())
+            [.init(sourceID: sourceID, request: request, storageReaction: storageReaction)]
+        return .success(storageReaction)
+    }
+
+    private func remoteHouseStorageReaction(houseID: ID, mood: MoodView?) -> RemoteHouseStorageReaction? {
+        guard let mood, let house = world.houses.first(where: { $0.id == houseID }) else { return nil }
+        let count = world.people.filter {
+            !$0.isDead && $0.homeID == houseID && ($0.position == nil || $0.position == house.position)
+        }.count
+        guard count > 0 else { return nil }
+        return RemoteHouseStorageReaction(houseID: houseID, mood: mood, residentCount: count)
     }
 
     public func cancelRemoteVisitorAcquisition(

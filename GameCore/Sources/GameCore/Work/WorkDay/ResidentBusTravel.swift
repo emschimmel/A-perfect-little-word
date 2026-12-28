@@ -415,6 +415,9 @@ extension GameEngine {
         if let instruction = trip.pendingInstruction, stop.stop.buildingID != trip.pendingSkipStopID {
             let staged = GameEngine(projecting: world)
             staged.world.people[i].residentBusTrip = nil
+            if trip.pendingRemoteRequestID != nil, staged.world.visitorInventory == nil {
+                staged.world.visitorInventory = []
+            }
             let pendingRewards = staged.world.scavengerHuntPendingRewards
             let applied: Bool
             switch instruction {
@@ -439,6 +442,9 @@ extension GameEngine {
                    ) {
                     world.simulationError = "Deferred remote resident reward could not be recorded."
                     return nil
+                }
+                if trip.pendingRemoteRequestID != nil {
+                    staged.world.visitorInventory = world.visitorInventory
                 }
                 world = staged.world
                 return nil

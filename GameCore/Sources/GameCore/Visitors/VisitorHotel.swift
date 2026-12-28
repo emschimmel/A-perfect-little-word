@@ -301,10 +301,21 @@ extension GameEngine {
 
     public func reconcileRemoteVisitorHotelBooking(requestID: UUID, playerID: String)
         -> Result<VisitorHotelBooking?, VisitorHotelError> {
-        guard !world.gameOver else { return .failure(.gameOver) }
         guard world.failure == nil else { return .failure(.simulationFailed) }
         guard !playerID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, playerID.count <= 128,
               world.hotel != nil else { return .failure(.hotelUnavailable) }
+        if world.gameOver {
+            if let receipt = (world.remoteHotelBookingReceipts ?? []).first(where: {
+                $0.requestID == requestID
+            }) {
+                guard receipt.playerID == playerID else { return .failure(.requestConflict) }
+            } else {
+                let booking = world.hotel?.remoteGuests.first(where: { $0.playerID == playerID })?.booking
+                world.remoteHotelBookingReceipts = (world.remoteHotelBookingReceipts ?? []) +
+                    [RemoteHotelBookingReceipt(requestID: requestID, playerID: playerID, booking: booking)]
+            }
+            return .success(world.hotel?.remoteGuests.first(where: { $0.playerID == playerID })?.booking)
+        }
         expireVisitorHotelBooking()
         if let receipt = (world.remoteHotelBookingReceipts ?? []).first(where: { $0.requestID == requestID }) {
             guard receipt.playerID == playerID else { return .failure(.requestConflict) }

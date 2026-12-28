@@ -52,7 +52,7 @@ import Testing
         world.people[2].position = GridPoint(x: 0, y: 0)
         let engine = GameEngine(world: world)
         let market = try #require(world.marketDays?.first?.buildingID)
-        let item = try engine.visitorBuy(marketID: market, stall: 0, sellerID: world.people[0].id, expectedItem: .wood, expectedPrice: 11).get()
+        _ = try engine.visitorBuy(marketID: market, stall: 0, sellerID: world.people[0].id, expectedItem: .wood, expectedPrice: 11).get()
         let before = try encodedWorld(engine.world)
         #expect(engine.visitorBuy(marketID: market, stall: 1, sellerID: world.people[0].id, expectedItem: .wood, expectedPrice: 11) == .failure(.offerUnavailable))
         #expect(engine.visitorBuy(marketID: market, stall: 0, sellerID: world.people[0].id, expectedItem: .wood, expectedPrice: 10) == .failure(.offerUnavailable))

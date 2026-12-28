@@ -88,16 +88,18 @@ import Testing
         var world = try interruptedHomeWorld(kind: .wood)
         let start = try #require(world.people[0].position)
         let next = GridPoint(x: start.x + 1, y: start.y)
-        world.people[0].journey = .init(purpose: .target, points: [start, next], remainingOnEdge: 0.75)
+        world.people[0].journey = .init(purpose: .target, points: [start, next], remainingOnEdge: 0)
         let engine = GameEngine(world: world)
         let duration = try #require(engine.world.routeTimes(engine.world.people[0].journey).steps.first)
+        let remaining = duration * 0.75
+        engine.world.people[0].journey?.remainingOnEdge = remaining
         guard case .success = engine.visitorSendResidentHome(residentID: world.people[0].id) else {
             Issue.record("Expected a supported mid-edge interruption")
             return
         }
         let journey = try #require(engine.world.people[0].journey)
         #expect(journey.points.prefix(2) == [next, start])
-        #expect(abs(journey.remainingOnEdge - (duration - 0.75)) < 0.00001)
+        #expect(abs(journey.remainingOnEdge - (duration - remaining)) < 0.00001)
     }
 
     @Test func unsupportedAndInvalidOrdersAreAtomic() throws {

@@ -99,7 +99,12 @@ struct WalkAroundConversationBackend {
     var giftRequests: @MainActor (ID) async -> Result<[VisitorGiftRequest], WalkCommerceFailure> = {
         _ in .failure(.unavailable)
     }
-    var give: @MainActor (ID, [ID]) -> Result<Void, WalkCommerceFailure> = {
+    enum GiftResult {
+        case delivered
+        case pending
+    }
+
+    var give: @MainActor (ID, [ID]) async -> Result<GiftResult, WalkCommerceFailure> = {
         _, _ in .failure(.unavailable)
     }
     /// Begin a validated conversation, pausing only outside multiplayer.
@@ -341,6 +346,7 @@ struct WalkAroundConversationView: View {
     @State private var giftSubtype: CraftedProductSubtype?
     @State private var giftQuantity = "1"
     @State private var giftError: String?
+    @State private var givingGift = false
     private let dismiss: () -> Void
     private let snapshot: WorldSnapshot
     private let isTelephone: Bool
@@ -628,7 +634,7 @@ struct WalkAroundConversationView: View {
                 .menuStyle(.borderlessButton)
                 .menuIndicator(.hidden)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .disabled(giftChoices.isEmpty)
+                .disabled(giftChoices.isEmpty || givingGift)
             }
 
             if let giftKind, let choices = giftChoices[giftKind] {
@@ -646,19 +652,31 @@ struct WalkAroundConversationView: View {
                         Text(text("walk.quantity.invalid")).font(.caption).foregroundStyle(.red)
                     }
                     Button(text("walk.gift.give")) {
-                        guard session.phase == .active, let resident = session.resident,
+                        guard !givingGift, session.phase == .active, let resident = session.resident,
                               let count = Int(giftQuantity), count > 0, count <= items.count else { return }
-                        switch session.backend.give(resident.id, Array(items.prefix(count).map(\.id))) {
-                        case .success:
-                            giftError = nil
-                            session.recordGiftThanks()
-                            self.giftKind = nil
-                            giftQuantity = "1"
-                        case .failure(let failure):
-                            giftError = WalkCommerceText.message(failure, language: session.language)
+                        let itemIDs = Array(items.prefix(count).map(\.id))
+                        givingGift = true
+                        giftError = text("walk.stock.pending")
+                        Task { @MainActor in
+                            let result = await session.backend.give(resident.id, itemIDs)
+                            givingGift = false
+                            guard session.phase == .active, session.resident?.id == resident.id else { return }
+                            switch result {
+                            case .success(.delivered):
+                                giftError = nil
+                                session.recordGiftThanks()
+                                self.giftKind = nil
+                                giftQuantity = "1"
+                            case .success(.pending):
+                                giftError = text("walk.stock.pending")
+                                self.giftKind = nil
+                                giftQuantity = "1"
+                            case .failure(let failure):
+                                giftError = WalkCommerceText.message(failure, language: session.language)
+                            }
                         }
                     }
-                    .disabled(Int(giftQuantity).map { $0 > 0 && $0 <= items.count } != true)
+                    .disabled(givingGift || Int(giftQuantity).map { $0 > 0 && $0 <= items.count } != true)
                 }
             }
             if case .failure(let failure) = homeAvailability {

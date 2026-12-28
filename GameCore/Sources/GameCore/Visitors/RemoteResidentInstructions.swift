@@ -137,8 +137,10 @@ private extension RemoteResidentInstructionReply {
 public enum RemoteResidentInstructionDeliveryError: Error, Equatable, Sendable {
     case invalidRequest
     case requestConflict
+    case gameOver
     case inventoryUnavailable
     case arithmeticOverflow
+    case simulationFailed
 }
 
 extension GameEngine {
@@ -171,6 +173,8 @@ extension GameEngine {
         }), !(world.receivedRemoteResidentInstructions ?? []).contains(where: {
             $0.reply.requestID == request.requestID
         }) else { return .failure(.requestConflict) }
+        guard !world.gameOver else { return .failure(.gameOver) }
+        guard world.failure == nil else { return .failure(.simulationFailed) }
         world.pendingRemoteResidentInstructions =
             (world.pendingRemoteResidentInstructions ?? []) + [request]
         return .success(request)
@@ -203,9 +207,27 @@ extension GameEngine {
         if let record = prior.first {
             return record.request == request ? .success(record.reply) : .failure(.requestConflict)
         }
+        guard world.failure == nil else { return .failure(.simulationFailed) }
+        if world.gameOver {
+            let outcome: RemoteResidentInstructionOutcome
+            switch request.instruction {
+            case .goHome: outcome = .homeRejected(.gameOver)
+            case .work: outcome = .workRejected(.gameOver)
+            }
+            let reply = RemoteResidentInstructionReply(
+                requestID: request.requestID, sourceID: sourceID, destinationID: request.destinationID,
+                residentID: request.residentID, outcome: outcome, rewardItems: [], rewards: []
+            )
+            world.receivedRemoteResidentInstructions = (world.receivedRemoteResidentInstructions ?? []) +
+                [.init(sourceID: sourceID, request: request, reply: reply)]
+            return .success(reply)
+        }
 
         let staged = GameEngine(world: world)
         staged.world = world
+        if staged.world.visitorInventory == nil {
+            staged.world.visitorInventory = []
+        }
         let pendingRewards = staged.world.scavengerHuntPendingRewards
         let outcome: RemoteResidentInstructionOutcome
         switch request.instruction {
@@ -236,6 +258,7 @@ extension GameEngine {
         let rewards = Array(pendingAfter.dropFirst(pendingRewards?.count ?? 0))
         guard rewards.count <= 1 else { return .failure(.requestConflict) }
         staged.world.scavengerHuntPendingRewards = pendingRewards
+        staged.world.visitorInventory = world.visitorInventory
         let reply = RemoteResidentInstructionReply(
             requestID: request.requestID, sourceID: sourceID,
             destinationID: request.destinationID, residentID: request.residentID,

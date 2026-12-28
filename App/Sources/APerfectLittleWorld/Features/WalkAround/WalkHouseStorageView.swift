@@ -34,7 +34,7 @@ struct WalkHouseStorageView: View {
     let remoteParticipantID: String?
     let remoteTake: (RemoteVisitorAcquisition) -> Result<Void, WalkCommerceFailure>
     let contextIsValid: () -> Bool
-    let onReaction: (MoodView) -> Void
+    let onReaction: (MoodView, Int?) -> Void
     let dismiss: () -> Void
     @EnvironmentObject private var preferences: Preferences
     @State private var selected: StockItem?
@@ -43,6 +43,7 @@ struct WalkHouseStorageView: View {
     @State private var error: String?
     @State private var saveFailed = false
     @State private var reaction: MoodView?
+    @State private var reactionResidentCount: Int?
 
     private func text(_ key: String) -> String {
         AppLocalization.string(key, language: preferences.language)
@@ -244,6 +245,20 @@ struct WalkHouseStorageView: View {
                     }
             }
         }
+        .onChange(of: controller.persistenceError) { previous, current in
+            if previous != nil, current == nil, saveFailed {
+                saveFailed = false
+                error = nil
+            }
+        }
+        .onChange(of: controller.remoteHouseStorageReaction) { _, notice in
+            guard let notice, notice.sourceID == remoteParticipantID,
+                  notice.reaction.houseID == houseID, notice.isFood == session.isFood,
+                  contextIsValid() else { return }
+            reactionResidentCount = notice.reaction.residentCount
+            reaction = notice.reaction.mood
+            onReaction(notice.reaction.mood, notice.reaction.residentCount)
+        }
     }
 
     private func itemName(_ item: StockItem) -> String {
@@ -355,14 +370,14 @@ struct WalkHouseStorageView: View {
 
     @ViewBuilder
     private func reactionBanner(_ mood: MoodView) -> some View {
-        let residents = presentHouseResidents
+        let count = reactionResidentCount ?? presentHouseResidents.count
         HStack(spacing: 8) {
             HStack(spacing: 2) {
-                ForEach(Array(residents.prefix(6)), id: \.id) { _ in
+                ForEach(0..<min(count, 6), id: \.self) { _ in
                     Image(systemName: "figure.walk")
                         .font(.title3)
                 }
-                if residents.count > 6 { Text("+\(residents.count - 6)").font(.caption) }
+                if count > 6 { Text("+\(count - 6)").font(.caption) }
             }
             Image(systemName: mood == .angry ? "face.smiling.inverse" : "face.smiling")
                 .font(.title2)
@@ -383,8 +398,9 @@ struct WalkHouseStorageView: View {
             error = nil
             quantity = "1"
             let moodReaction = controller.walkHouseStorageReaction // D-827
+            reactionResidentCount = nil
             reaction = moodReaction
-            if let moodReaction { onReaction(moodReaction) }
+            if let moodReaction { onReaction(moodReaction, nil) }
         case .failure(let failure):
             error = WalkCommerceText.message(failure, language: preferences.language)
             if case .saveFailed = failure { saveFailed = true }

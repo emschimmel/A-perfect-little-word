@@ -33,7 +33,6 @@ struct WalkTrainTravel {
         lastMinute = minute
     }
 
-    // A hosting player remains in the session even when all other players disconnect.
     mutating func advance(snapshot: WorldSnapshot, connectedIDs: Set<String>, sessionConnected: Bool) throws
         -> (x: Double, arrived: String?) {
         if !sessionConnected {

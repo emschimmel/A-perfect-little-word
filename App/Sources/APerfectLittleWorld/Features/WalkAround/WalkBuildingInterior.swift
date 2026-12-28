@@ -72,7 +72,9 @@ struct WalkBuildingInterior: View {
     }
 
     var body: some View {
-        WalkBuildingScene(snapshot: snapshot, events: controller.events, generation: generation,
+        WalkBuildingScene(snapshot: snapshot,
+                          events: remoteParticipantID == nil ? controller.events : snapshot.newEvents.reversed(),
+                          generation: generation,
                           buildingID: buildingID, isHouse: isHouse,
                           isSchool: isSchool, floor: floor, barn: barn, style: style,
                           unavailableMeadowHorseIDs: unavailableMeadowHorseIDs,
@@ -125,13 +127,13 @@ struct WalkBuildingInterior: View {
                                              sceneLifetime.isCurrent && walk.isActive &&
                                              walk.buildingID == buildingID && floor == 0
                                          },
-                                         onReaction: { mood in
+                                         onReaction: { mood, remoteCount in
                                              let housePosition = snapshot.houses.first(where: { $0.id == buildingID })?.position
                                              let count = snapshot.workers.filter {
                                                  !$0.isDead && $0.homeID == buildingID && ($0.position == nil || $0.position == housePosition)
                                              }.count
                                              storageReactionMood = mood
-                                             storageReactionCount = max(1, count)
+                                             storageReactionCount = remoteCount ?? max(1, count)
                                              storageReactionIsFood = storage.isFood
                                          },
                                          dismiss: closeStorage)

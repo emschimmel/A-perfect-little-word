@@ -75,7 +75,7 @@ public struct RemoteScavengerHuntSearchReply: Codable, Equatable, Sendable {
               sourceID != destinationID, searchItemID > 0 else { return false }
         guard case let .rewarded(questID, kind, quantity, items) = outcome else { return true }
         return questID > 0 && kind != .wool && quantity > 0 && items.count == quantity &&
-            items.allSatisfy { $0.kind == kind && $0.craftedSubtype == nil } &&
+            items.allSatisfy { $0.kind == kind } &&
             remoteVisitorItemsAreValid(items)
     }
 }
@@ -152,7 +152,9 @@ extension GameEngine {
         }), !(world.pendingRemoteScavengerHuntSearches ?? []).contains(where: {
             $0.destinationID == destinationID && $0.searchItemID == searchItemID && $0.action == action
         }), action != nil || !(world.completedRemoteScavengerHuntSearches ?? []).contains(where: {
-            $0.destinationID == destinationID && $0.searchItemID == searchItemID
+            guard $0.destinationID == destinationID, $0.searchItemID == searchItemID,
+                  case .rewarded = $0.outcome else { return false }
+            return true
         }) else { return .failure(.requestConflict) }
         guard !world.gameOver else { return .failure(.gameOver) }
         guard world.failure == nil else { return .failure(.simulationFailed) }
@@ -190,11 +192,23 @@ extension GameEngine {
         if let record = prior.first {
             return record.request == request ? .success(record.reply) : .failure(.requestConflict)
         }
-        guard !world.gameOver else { return .failure(.gameOver) }
         guard world.failure == nil else { return .failure(.simulationFailed) }
+        if world.gameOver {
+            let reply = RemoteScavengerHuntSearchReply(
+                requestID: request.requestID, sourceID: request.sourceID,
+                destinationID: request.destinationID, searchItemID: request.searchItemID,
+                outcome: .unavailable
+            )
+            world.receivedRemoteScavengerHuntSearches = (world.receivedRemoteScavengerHuntSearches ?? []) +
+                [.init(sourceID: sourceID, request: request, reply: reply)]
+            return .success(reply)
+        }
 
         let staged = GameEngine(world: world)
         staged.world = world
+        if staged.world.visitorInventory == nil {
+            staged.world.visitorInventory = []
+        }
         var visitorProgress = VisitorSkillProgress()
         visitorProgress.levels = request.visitorSkillLevels
         staged.world.visitorSkillProgress = visitorProgress
@@ -251,6 +265,7 @@ extension GameEngine {
         }
 
         staged.world.visitorSkillProgress = world.visitorSkillProgress
+        staged.world.visitorInventory = world.visitorInventory
         let reply = RemoteScavengerHuntSearchReply(
             requestID: request.requestID, sourceID: request.sourceID,
             destinationID: request.destinationID, searchItemID: request.searchItemID,
@@ -304,8 +319,10 @@ extension GameEngine {
                 return .failure(.inventoryUnavailable)
             }
             let localQuestID = world.nextID
-            let items = (0..<quantity).map {
-                VisitorItem(id: localQuestID + 1 + ID($0), kind: kind)
+            let items = targetItems.enumerated().map { index, item in
+                VisitorItem(id: localQuestID + 1 + ID(index), kind: item.kind,
+                            foodKind: item.foodKind, foodPoints: item.foodPoints,
+                            craftedSubtype: item.craftedSubtype)
             }
             world.scavengerHuntPendingRewards = (world.scavengerHuntPendingRewards ?? []) +
                 [.init(questID: localQuestID, kind: kind, quantity: quantity, items: items)]

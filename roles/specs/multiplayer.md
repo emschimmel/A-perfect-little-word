@@ -1,6 +1,6 @@
 # Multiplayer (local network)
 
-Status: D-818–D-821, D-826, D-828–D-831, D-833–D-844 and D-855–D-863 are decided. LAN discovery, the
+Status: D-818–D-821, D-826, D-828–D-831, D-833–D-844 and D-855–D-864 are decided. LAN discovery, the
 permanent station, its regular bus-route stop and multi-village rail
 presentation are implemented in `App`/GameCore. Connected villages' snapshots
 are rendered as non-interactive scenery beside the local village; their entity
@@ -104,7 +104,8 @@ Confirmation owner:
   The receiving player sees transient train/visitor presentation; it is not
   saved or applied to GameCore. On a lost station/peer, safely route the
   traveller to the last available station; if the traveller's own connection
-  is lost, return them to their own station (D-828/D-829).
+  is lost, return them to their own station (D-828/D-829). This also applies
+  when the host loses its last connected peer, even if its restored clock is paused.
 - In a visited village, the visitor may use all normal Walk interactions
   (D-837), including the hotel (D-829), and use the station board to travel
   directly to any other connected village, including home (D-836). Outside
@@ -215,7 +216,7 @@ implementation details (not additional gameplay decisions): IPv4 multicast
 `239.255.81.42:45444`, JSON advertisements every 1.5 seconds, discovery expiry
 after 5 seconds without an announcement, a dynamically assigned TCP port, a
 10-second metadata-handshake timeout, a 1 KiB discovery-announcement limit and
-an 8 MiB limit per newline-delimited TCP frame. Protocol version `27` uses
+an 8 MiB limit per newline-delimited TCP frame. Protocol version `37` uses
 snapshot schema `79` and sends the
 village name, stable participant ID, station grid position, map bounds and
 session size in the TCP handshake. The host distributes an ordered roster
@@ -248,6 +249,9 @@ Hotel requests can be routed through the host between connected villages and
 are applied by the destination. A timeout or disconnect reports an unknown
 outcome rather than retrying an action that may already have been saved;
 destination save failures are reported separately from rejected actions.
+When the hotel owner's save succeeds again, its ready message prompts the
+visitor to reconcile any saved booking claim. If a previous booking or status
+request is still in flight, reconciliation waits for that reply before retrying.
 Repeating a remote move to the guest's current location succeeds without
 changing the guest, including an existing forced-checkout state.
 The partial hotel interface matches replies to the pending action and game
@@ -314,15 +318,26 @@ visitor is shown in bed. Train positions use the traveller's village
 coordinates and the existing directional track; connected players render the
 train, including from another train. Presentation is removed on departure,
 interruption or disconnect. players riding in the same village's carriage are
-shown seated in the carriage interior. LAN protocol version 35 includes
+shown seated in the carriage interior. LAN protocol version 37 includes
 these transient presentation, remote-gathering, scavenger-search and remote
-village-action messages.
+village-action messages, including crafted scavenger rewards.
+Protocol version 39 identifies recovery-only participants: an ended game may
+reconnect to finish saved transfers without joining Walk, advancing its clock,
+or starting new actions (D-864). Recovery-only participants do not take part
+in the active players' shared hotel sleep.
 Interactive LAN and visual verification remain open. Visited-village Walk
 actions are connected incrementally; end-to-end replay, interruption and
 multi-Mac verification remain open.
 Shared-sleep messages identify each transition and distinguish unavailable beds
 from save failures. Local bookings are checked again while waiting and at
-transition start. Authoritative revalidation of bookings in another village
+transition start. If a participant disconnects during a transition, the host
+stops the remaining participants; each village saves its simulated progress.
+If the host connection is lost, the disconnected village stops and saves its
+own progress. A save failure during stopping is reported as such.
+The host retains the sleep transition until all villages report that they have
+reached and saved their wake-up state. Each village holds its clock at wake-up
+until the host completes the transition or it is stopped.
+Authoritative revalidation of bookings in another village
 and end-to-end recovery verification remain open.
 If a connected village temporarily lacks a valid layout, rail placement reports
 an error and is recalculated when a valid layout arrives. A participant that
