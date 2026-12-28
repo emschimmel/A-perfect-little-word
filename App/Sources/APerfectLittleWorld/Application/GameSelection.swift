@@ -14,12 +14,16 @@ struct GameSelection: View {
             HStack {
                 Text(preferences.text("games.list.title")).font(.title2.bold())
                 Spacer()
-                Button(preferences.text("action.newGame")) {
-                    presentConfirmation?(InWindowConfirmation(
-                        title: preferences.text("games.new.confirm"),
-                        message: preferences.text("games.new.saveCurrent"),
-                        actionTitle: preferences.text("action.newGame"),
-                        action: { if controller.newGame() { finish() } }))
+                Menu(preferences.text("action.newGame")) {
+                    ForEach(["laag", "middel", "hoog"], id: \.self) { difficulty in
+                        Button(preferences.text("difficulty.\(difficulty)")) {
+                            presentConfirmation?(InWindowConfirmation(
+                                title: preferences.text("games.new.confirm"),
+                                message: "\(preferences.text("games.new.saveCurrent"))\n\n\(preferences.text("games.summary.difficulty")): \(preferences.text("difficulty.\(difficulty)"))",
+                                actionTitle: preferences.text("action.newGame"),
+                                action: { if controller.createGame(difficulty: difficulty) { finish() } }))
+                        }
+                    }
                 }
                 .disabled(presentConfirmation == nil)
                 if !embedded {

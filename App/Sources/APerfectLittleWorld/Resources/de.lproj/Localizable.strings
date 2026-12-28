@@ -109,6 +109,10 @@
 "season.day.label" = "Tag";
 "resident.death.day" = "Tag";
 "events.table.day" = "Tag";
+"games.summary.difficulty" = "Schwierigkeit";
+"difficulty.hoog" = "Hoch";
+"difficulty.middel" = "Mittel";
+"difficulty.laag" = "Niedrig";
 "games.summary.day" = "Tag";
 "resident.death.label" = "Verstorben";
 "resident.death.noTime" = "Tag und Uhrzeit unbekannt";
@@ -1108,6 +1112,7 @@
 "storage.eventSaveError" = "Speichern eines Ereignisses fehlgeschlagen";
 "storage.profileSaveError" = "Speichern des Besucherprofils fehlgeschlagen";
 "storage.saveError" = "Speichern fehlgeschlagen";
+"storage.retrySave" = "Speichern erneut versuchen";
 "hotel.sleep.saveError" = "Das gemeinsame Schlafen wurde beendet, weil ein Dorf es nicht starten oder speichern konnte.";
 "storage.eventsLoadError" = "Laden der Ereignisse fehlgeschlagen";
 "storage.loadGamesFailed" = "Laden der Spielstände fehlgeschlagen";

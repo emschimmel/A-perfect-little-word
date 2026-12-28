@@ -103,6 +103,18 @@ public struct VisitorBusAction: Codable, Equatable, Sendable {
     public var arrivalRoad: GridPoint? = nil
     public var arrivalOffsetX: Int? = nil
     public var arrivalOffsetY: Int? = nil
+
+    public var isValidRemotePresentation: Bool {
+        guard originStopID >= 0, destinationStopID >= 0,
+              originX.isFinite, originZ.isFinite, (0...1).contains(busIndex ?? 0),
+              phase != .waiting || originStopID != destinationStopID else { return false }
+        if phase == .arrived {
+            guard let id = arrivalStopID, id >= 0, arrivalRoad != nil,
+                  let x = arrivalOffsetX, let y = arrivalOffsetY else { return false }
+            return [(0, -1), (1, 0), (0, 1), (-1, 0)].contains { $0 == (x, y) }
+        }
+        return arrivalStopID == nil && arrivalRoad == nil && arrivalOffsetX == nil && arrivalOffsetY == nil
+    }
 }
 
 public enum VisitorAction: Codable, Equatable, Sendable {

@@ -23,7 +23,7 @@ public enum StoreError: Error { case corrupt(String), newerSchema(Int), noSave, 
 
 /// One game = one folder with `game.sqlite` and `backups/` (D-210–D-217).
 public final class GameStore {
-    public static let schemaVersion = 4
+    public static let schemaVersion = 5
     public static let maxBackups = 5          // D-217
 
     public let folder: URL
@@ -105,9 +105,10 @@ public final class GameStore {
             guard summary.population >= 0 else { throw StoreError.corrupt("Population cannot be negative") }
             try db.execute("""
             UPDATE game_metadata SET name = ?, village_name = ?, day = ?, population = ?, season = ?,
-              is_game_over = ?, last_played_at = ? WHERE id = 1
+              is_game_over = ?, difficulty = ?, last_played_at = ? WHERE id = 1
             """, [.text(summary.villageName), .text(summary.villageName), .int(Int64(g.day)),
                   .int(Int64(summary.population)), .text(summary.season), .int(summary.isGameOver ? 1 : 0),
+                  .text(summary.difficulty),
                   .text(Self.timestamp(now))])
             if let visitorProfile { try updateVisitorProfile(visitorProfile) }
         }
@@ -120,16 +121,17 @@ public final class GameStore {
             throw StoreError.corrupt("Missing game summary metadata")
         }
         try save(g, summary: GameSummaryData(villageName: metadata.name, population: Int(metadata.population),
-                                             season: metadata.season, isGameOver: metadata.isGameOver != 0), now: now)
+                                             season: metadata.season, isGameOver: metadata.isGameOver != 0, difficulty: metadata.difficulty), now: now)
     }
 
-    private func readSummaryMetadata() throws -> (name: String, population: Int64, season: String, isGameOver: Int64)? {
-        guard let row = try db.query("SELECT village_name, population, season, is_game_over FROM game_metadata WHERE id = 1").first,
-              row.count == 4, let villageName = row.string(at: 0), let population = row.int64(at: 1),
-              let season = row.string(at: 2), let isGameOver = row.int64(at: 3) else {
+    private func readSummaryMetadata() throws -> (name: String, population: Int64, season: String, isGameOver: Int64, difficulty: String)? {
+        guard let row = try db.query("SELECT village_name, population, season, is_game_over, difficulty FROM game_metadata WHERE id = 1").first,
+              row.count == 5, let villageName = row.string(at: 0), let population = row.int64(at: 1),
+              let season = row.string(at: 2), let isGameOver = row.int64(at: 3),
+              let difficulty = row.string(at: 4) else {
             return nil
         }
-        return (villageName, population, season, isGameOver)
+        return (villageName, population, season, isGameOver, difficulty)
     }
 
     /// Returns this game's visitor profile. Migrations initialize legacy games
@@ -171,9 +173,10 @@ public final class GameStore {
             }
             try db.execute("""
             UPDATE game_metadata SET name = ?, village_name = ?, day = ?, population = ?, season = ?,
-              is_game_over = ? WHERE id = 1
+              is_game_over = ?, difficulty = ? WHERE id = 1
             """, [.text(summary.villageName), .text(summary.villageName), .int(Int64(saved.day)),
-                  .int(Int64(summary.population)), .text(summary.season), .int(summary.isGameOver ? 1 : 0)])
+                  .int(Int64(summary.population)), .text(summary.season), .int(summary.isGameOver ? 1 : 0),
+                  .text(summary.difficulty)])
         }
     }
 

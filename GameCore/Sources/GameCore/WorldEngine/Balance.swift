@@ -217,7 +217,7 @@ public enum Balance {
     static var marketUnusedDaysBeforeCollapse: Int { collapseAfterDays } // D-718 (was 2; D-31/D-283)
     static var farmUnusedDaysBeforeCollapse: Int { collapseAfterDays } // D-718 (was 2; D-341/D-283)
     static var marketOfferSlots = 10 // D-432: sale places per market
-    static let marketPriorityKinds: [ResourceKind] = [.food, .wood, .stone, .iron] // D-433: one priority place each
+    static var marketPriorityKinds: [ResourceKind] = [.food, .wood, .stone, .iron] // D-433: one priority place each
     static var marketFoodReserveDays = 2 // D-408
     static var basicMarketPrice = 10
     static var marketPriceScale = 100

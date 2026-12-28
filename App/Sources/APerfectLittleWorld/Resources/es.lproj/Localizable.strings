@@ -109,6 +109,10 @@
 "season.day.label" = "Día";
 "resident.death.day" = "Día";
 "events.table.day" = "Día";
+"games.summary.difficulty" = "Dificultad";
+"difficulty.hoog" = "Alta";
+"difficulty.middel" = "Media";
+"difficulty.laag" = "Baja";
 "games.summary.day" = "Día";
 "resident.death.label" = "Fallecimiento";
 "resident.death.noTime" = "día y hora desconocidos";
@@ -1108,6 +1112,7 @@
 "storage.eventSaveError" = "Error al guardar un evento";
 "storage.profileSaveError" = "Error al guardar el perfil de visitante";
 "storage.saveError" = "Error al guardar";
+"storage.retrySave" = "Reintentar guardar";
 "hotel.sleep.saveError" = "El sueño compartido se detuvo porque un pueblo no pudo iniciarlo o guardarlo.";
 "storage.eventsLoadError" = "Error al cargar los eventos";
 "storage.loadGamesFailed" = "Error al cargar las partidas guardadas";

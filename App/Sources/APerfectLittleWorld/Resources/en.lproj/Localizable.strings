@@ -109,6 +109,10 @@
 "season.day.label" = "Day";
 "resident.death.day" = "Day";
 "events.table.day" = "Day";
+"games.summary.difficulty" = "Difficulty";
+"difficulty.hoog" = "High";
+"difficulty.middel" = "Medium";
+"difficulty.laag" = "Low";
 "games.summary.day" = "Day";
 "resident.death.label" = "Died";
 "resident.death.noTime" = "day and time unknown";
@@ -1108,6 +1112,7 @@
 "storage.eventSaveError" = "Saving an event failed";
 "storage.profileSaveError" = "Saving the visitor profile failed";
 "storage.saveError" = "Saving failed";
+"storage.retrySave" = "Retry saving";
 "hotel.sleep.saveError" = "Shared sleep stopped because a village could not start or save it.";
 "storage.eventsLoadError" = "Loading events failed";
 "storage.loadGamesFailed" = "Loading saved games failed";

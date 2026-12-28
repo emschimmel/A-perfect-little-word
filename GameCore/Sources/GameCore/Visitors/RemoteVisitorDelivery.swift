@@ -848,7 +848,7 @@ extension GameEngine {
     ) -> Result<Void, RemoteVisitorDeliveryError> {
         guard !sourceID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               !visitorID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              sourceID != visitorID, request.visitorID == visitorID,
+              sourceID == visitorID, request.visitorID == visitorID,
               request.destinationID != sourceID, request.acquisition.isValid else {
             return .failure(.invalidRequest)
         }
@@ -908,6 +908,8 @@ extension GameEngine {
             if updatedHouse.level > oldLevel {
                 resolveLuxuryHouseUpgradeCollision(houseID: updatedHouse.id)
             }
+            _ = registerHouseStorageMoodReaction(houseID: houseID, kind: items[0].kind,
+                                                 quantity: items.count, take: false)
         case .coopDeposit(let coopID, _):
             let original = world
             world.visitorInventory = items

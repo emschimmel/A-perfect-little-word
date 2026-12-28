@@ -4,14 +4,10 @@
 
 | Onderdeel | Status | Tijd | Nog te doen / afhankelijkheid | Blokkade door onduidelijke regels? |
 |---|---|---:|---|---|
-| 🟡 Bezoek aan ander dorp | Deels | 4–10 uur | Aankomst toont de live kaart van het bezochte dorp; overige Walk-acties en interactieve controle staan open. Menu’s buiten de kaart blijven op het eigen dorp (D-837). | Nee |
-| 🟡 Hotelboekingen en opslagfouten | Deels | 2–5 uur | Eén actieve boeking per speler afdwingen en fouten correct afhandelen zonder saves te overschrijven. | Nee |
-| 🟡 Gezamenlijk slapen | Deels | 1–3 uur | Lokale boeking bij het wachten en starten opnieuw gecontroleerd; bouwcontrole geblokkeerd door fouten in `GameStartConfiguration.swift`. Autoritatieve hercontrole van boekingen in het bezochte dorp, race- en opslagherstel blijven open. | Nee |
-| 🟡 Walk-acties tussen dorpen | Deels | 2–5 uur | Werk veilige overdracht en opslag van bezoekersvoorwerpen, transacties en opdrachten uit; gekochte of uit kisten gepakte spullen blijven van de bezoeker (D-837/D-838). | Nee |
-
-🟡 De bestaande `MapSceneTests`-suite heeft één falende controle:
-`realEngineClockAdvances` verwacht schema 78 terwijl de snapshot schema 79 heeft.
-De afzonderlijke plaatsingscontrole slaagt; herstel van deze bestaande test staat open.
+| 🟡 Bezoek aan ander dorp | Deels | 3,5–8,5 uur | Aankomst toont de live kaart van het bezochte dorp; overige Walk-acties en interactieve controle staan open. Menu’s buiten de kaart blijven op het eigen dorp (D-837). | Nee |
+| 🟡 Hotelboekingen en opslagfouten | Deels | 1–3,5 uur | Eén actieve boeking per speler afdwingen en fouten correct afhandelen zonder saves te overschrijven. | Nee |
+| 🟡 Gezamenlijk slapen | Deels | 0,5–1,5 uur | Lokale boeking bij het wachten en starten opnieuw gecontroleerd; bouwcontrole geblokkeerd door fouten in `GameStartConfiguration.swift`. Autoritatieve hercontrole van boekingen in het bezochte dorp, race- en opslagherstel blijven open. | Nee |
+| 🟡 Walk-acties tussen dorpen | Deels | 0,5–2,5 uur | Werk veilige overdracht en opslag van bezoekersvoorwerpen, transacties en opdrachten uit; gekochte of uit kisten gepakte spullen blijven van de bezoeker (D-837/D-838). | Nee |
 
 ## Spelregels, economie en techniek
 

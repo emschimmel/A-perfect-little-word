@@ -4,18 +4,19 @@ Statusoverzicht van config-achtige waarden.
 
 ## Bron/configuratie (nu)
 
-- **App/game config (YAML, bron):** `Shared/Sources/Shared/Resources/game-config.yml`
+- **App/start-config (YAML):** `Shared/Sources/Shared/Resources/game-config.yml`
   - `global.app` (taal/default difficulty)
   - `global.visitor_defaults` (default naam/sex/skin/hair/clothes)
   - `global.names` (mannelijke/vrouwelijke/haan/hen namenlijsten)
   - `difficulties.default/laag/middel/hoog` (start/simulatie presets; default + overrides)
-  - Balance/regelwaarden als top-level secties met sub-blokken (o.a. `time_and_calendar`, `queen`, `chicken`, `cat`, `newspaper`, `risk`, etc.)
+- **Regel-config (YAML, gesplitst per domein):** `Shared/Sources/Shared/Resources/rules/*.yml`
+  - één bestand per domein/onderdeel (o.a. `queen.yml`, `chicken.yml`, `cat.yml`, `newspaper.yml`, `market-and-economy.yml`, `time-and-calendar.yml`, etc.)
 - **Balance-debug testconfig (blijft apart):** `start-values.md` (gebruikt door `scripts/balance-debug.sh`)
 
 ## Runtime gebruikt
 
-- `difficulties` + `global.app.default_difficulty` → startconfig in `App/.../EngineController.swift` / `GameCore/.../GameStartConfiguration.swift` / `World.init`.
-- Balance/regelwaarden uit YAML → toegepast op `GameCore.Balance` via `GameCore/.../BalanceConfigApplier.swift` bij app-start.
+- `game-config.yml` (`difficulties` + `global.app.default_difficulty`) → startconfig in `App/.../EngineController.swift` / `GameCore/.../GameStartConfiguration.swift` / `World.init`.
+- `rules/*.yml` → toegepast op `GameCore.Balance` via `GameCore/.../BalanceConfigApplier.swift` bij app-start.
 - `start-values.md` → gebruikt door `scripts/balance-debug.sh` (bewust los van app-config).
 
 ## Nog niet (volledig) runtime-gewired
@@ -27,7 +28,7 @@ Statusoverzicht van config-achtige waarden.
   - `marketPriorityKinds` (enum-lijst) wordt niet uit YAML overschreven.
   - `defaultCollapseAfterDays` loopt via bestaande debug override-hook.
 
-## Bewust niet als vrije YAML-config omgezet
+## Duplicatie/opruiming
 
-- Spelregels/besluiten uit D-log (structuur/logica) en codegedrag zelf; YAML bevat nu vooral waarden/parameters.
-- UI-teksten/localization (`*.lproj`), layout/positie-opzet, en veel Preferences/UserDefaults-instellingen staan nog in code/UserDefaults.
+- Namenlijst-duplicatie in Swift defaults verwijderd (YAML is bron).
+- Nog resterende code-fallbacks/duplicatie: `VisitorDefaults`/`StartValues` defaults, `BalanceConfig` Swift defaults, en `GameCore/Balance.swift` waarden. YAML is de beoogde config-bron; code-defaults blijven (deels) als fallback/gegenereerde structuur.

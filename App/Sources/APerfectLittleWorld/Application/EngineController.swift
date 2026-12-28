@@ -37,6 +37,11 @@ enum WalkBusFailure: Error {
     case engine(VisitorBusError)
 }
 
+enum RemoteVisitorBusFailure: Error {
+    case contextChanged, unavailable, saveFailed
+    case engine(RemoteVisitorBusCommandError)
+}
+
 enum WalkCraftingFailure: Error {
     case contextChanged
     case unavailable
@@ -130,6 +135,7 @@ final class EngineController: ObservableObject {
     private var completedDayBackupPending = false
     @Published private(set) var games: [GameSummary] = []
     @Published private(set) var activeGameID: String?
+    private var activeDifficulty: String = "moeilijk"
     @Published private(set) var hasMoreEvents = false
     @Published private(set) var recoveryAvailable = false
     private var eventCursor: Persistence.EventCursor?
@@ -146,6 +152,9 @@ final class EngineController: ObservableObject {
     var persistenceError: String? {
         (visitorProfileIssue ?? persistenceIssue ?? creationIssue)?.text(language: preferences.language)
     }
+
+    var canRetrySave: Bool { persistenceIssue != nil && engine != nil && store != nil }
+    var hasSaveFailure: Bool { persistenceIssue != nil }
 
     private enum CreationError: Error { case noDifferentVillageName }
     private enum GatheringClockError: Error { case invalidProgress }
@@ -182,10 +191,14 @@ final class EngineController: ObservableObject {
         self.preferences = preferences ?? Preferences()
         self.clockNow = clockNow
         self.saveRoot = saveRoot
+        let bundledConfig = try? GameConfig.loadBundled()
         if let balance = try? GameConfig.loadBundledBalance() {
-            BalanceConfigApplier.apply(balance)
+            RulesConfigApplier.apply(balance)
         }
-        let engine = GameEngine(seed: seed ?? UInt64.random(in: .min ... .max), language: self.preferences.nameLanguage, start: Self.loadStartConfiguration())
+        if let names = bundledConfig?.global.names {
+            RulesConfigApplier.applyNames(names)
+        }
+        let engine = GameEngine(seed: seed ?? UInt64.random(in: .min ... .max), language: self.preferences.nameLanguage, start: Self.loadStartConfiguration(bundledConfig))
         self.engine = engine
         snapshot = engine.snapshot
         failure = engine.visitorHotelMigrationFailure
@@ -470,6 +483,38 @@ final class EngineController: ObservableObject {
         return engine.visitorBusPreview(originStopID: originStopID)
     }
 
+    func applyRemoteVisitorBusCommand(_ request: RemoteVisitorBusRequest, sourceID: String,
+                                      expectedGeneration: Int)
+        -> Result<RemoteVisitorBusReply, RemoteVisitorBusFailure> {
+        guard expectedGeneration == gameGeneration, request.destinationID == activeGameID,
+              request.sourceID == sourceID else { return .failure(.contextChanged) }
+        guard visitorCommerceAvailable, let engine else { return .failure(.unavailable) }
+        tick()
+        guard expectedGeneration == gameGeneration, visitorCommerceAvailable else {
+            return .failure(.contextChanged)
+        }
+        switch engine.applyRemoteVisitorBusCommand(request, sourceID: sourceID) {
+        case .failure(let error): return .failure(.engine(error))
+        case .success(let reply):
+            snapshot = engine.snapshot
+            publishState()
+            return saveGame() ? .success(reply) : .failure(.saveFailed)
+        }
+    }
+
+    func remoteVisitorBusAction(playerID: String, requestID: UUID, expectedGeneration: Int)
+        -> Result<VisitorBusAction?, RemoteVisitorBusFailure> {
+        guard expectedGeneration == gameGeneration else { return .failure(.contextChanged) }
+        guard visitorCommerceAvailable, let engine else { return .failure(.unavailable) }
+        tick()
+        guard expectedGeneration == gameGeneration, visitorCommerceAvailable else {
+            return .failure(.contextChanged)
+        }
+        return .success(engine.remoteVisitorBusActions.first {
+            $0.playerID == playerID && $0.requestID == requestID
+        }?.action)
+    }
+
     func beginVisitorBusWait(originStopID: ID, destinationStopID: ID,
                              x: Double, z: Double, expectedGeneration: Int)
         -> Result<Void, WalkBusFailure> {
@@ -610,26 +655,31 @@ final class EngineController: ObservableObject {
         return true
     }
 
-    func beginHotelSleepAfterLastPlayerDisconnect(expectedGeneration: Int) {
+    func beginHotelSleepAfterLastPlayerDisconnect(expectedGeneration: Int)
+        -> Result<Void, LANHotelSleepFailureReason> {
         guard expectedGeneration == gameGeneration,
-              hotelSleepReadyGeneration == gameGeneration else { return }
+              hotelSleepReadyGeneration == gameGeneration else { return .failure(.unavailable) }
         guard hotelSleepReadyInLocalVillage, visitorCommerceAvailable,
               hotelSleepClock == nil, let engine else {
             stopMultiplayerHotelSleep(expectedGeneration: expectedGeneration)
-            return
+            return .failure(persistenceIssue == nil ? .unavailable : .saveFailed)
         }
         tick()
         guard expectedGeneration == gameGeneration,
               hotelSleepReadyGeneration == gameGeneration,
               visitorCommerceAvailable, hotelSleepClock == nil else {
             stopMultiplayerHotelSleep(expectedGeneration: expectedGeneration)
-            return
+            return .failure(persistenceIssue == nil ? .unavailable : .saveFailed)
         }
         guard case .success = engine.visitorHotelSleepDuration() else {
             stopMultiplayerHotelSleep(expectedGeneration: expectedGeneration)
-            return
+            return .failure(.unavailable)
         }
-        _ = beginMultiplayerHotelSleep(expectedGeneration: expectedGeneration)
+        let result = beginMultiplayerHotelSleep(expectedGeneration: expectedGeneration)
+        if case .failure = result {
+            stopMultiplayerHotelSleep(expectedGeneration: expectedGeneration)
+        }
+        return result
     }
 
     private func multiplayerHotelSleepDuration(expectedGeneration: Int, remoteGuestIDs: [String])
@@ -649,7 +699,7 @@ final class EngineController: ObservableObject {
                 guard case .success = engine.remoteVisitorHotelSleepDuration(playerID: playerID) else {
                     snapshot = engine.snapshot
                     publishState()
-                    return .failure(.unavailable)
+                    return .failure(saveGame() ? .unavailable : .saveFailed)
                 }
             }
         }
@@ -746,7 +796,9 @@ final class EngineController: ObservableObject {
                                           succeeded: true, booking: booking)
         case .failure(let error):
             let failure: LANHotelActionResponse.Failure
-            if case .saveFailed = error {
+            if persistenceIssue != nil {
+                failure = .saveFailed
+            } else if case .saveFailed = error {
                 failure = .saveFailed
             } else {
                 failure = .rejected
@@ -756,9 +808,14 @@ final class EngineController: ObservableObject {
         }
     }
 
-    func returnDisconnectedHotelGuests(_ playerIDs: [String], sessionGameID: String, generation: Int) {
-        guard activeGameID == sessionGameID, gameGeneration == generation, let engine,
-              engine.returnDisconnectedHotelGuests(playerIDs: playerIDs) else { return }
+    func returnDisconnectedVisitors(_ playerIDs: [String], sessionGameID: String, generation: Int) {
+        guard activeGameID == sessionGameID, gameGeneration == generation, let engine else { return }
+        let hotelChanged = engine.returnDisconnectedHotelGuests(playerIDs: playerIDs)
+        var busChanged = false
+        for playerID in playerIDs {
+            if engine.removeDisconnectedRemoteVisitorBusAction(playerID: playerID) { busChanged = true }
+        }
+        guard hotelChanged || busChanged else { return }
         snapshot = engine.snapshot
         publishState()
         _ = saveGame()
@@ -812,13 +869,12 @@ final class EngineController: ObservableObject {
         guard expectedGeneration == gameGeneration, visitorCommerceAvailable else {
             return .failure(.contextChanged)
         }
-        if case .failure(let error) = engine.moveRemoteVisitorInHotel(
-            playerID: playerID, playerName: playerName, to: location) {
-            return .failure(.engine(error))
-        }
+        let result = engine.moveRemoteVisitorInHotel(
+            playerID: playerID, playerName: playerName, to: location)
         snapshot = engine.snapshot
         publishState()
-        return saveGame() ? .success(()) : .failure(.saveFailed)
+        guard saveGame() else { return .failure(.saveFailed) }
+        return result.mapError { .engine($0) }
     }
 
     private func validateRemoteVisitorHotelSleep(playerID: String, expectedGeneration: Int)
@@ -829,12 +885,11 @@ final class EngineController: ObservableObject {
         guard expectedGeneration == gameGeneration, visitorCommerceAvailable else {
             return .failure(.contextChanged)
         }
-        if case .failure(let error) = engine.remoteVisitorHotelSleepDuration(playerID: playerID) {
-            return .failure(.engine(error))
-        }
+        let result = engine.remoteVisitorHotelSleepDuration(playerID: playerID)
         snapshot = engine.snapshot
         publishState()
-        return saveGame() ? .success(()) : .failure(.saveFailed)
+        guard saveGame() else { return .failure(.saveFailed) }
+        return result.map { _ in () }.mapError { .engine($0) }
     }
 
     func cancelVisitorBusWait(expectedGeneration: Int) -> Bool {
@@ -1169,16 +1224,9 @@ final class EngineController: ObservableObject {
                                                     destinationID: destinationID, acquisition: acquisition) {
         case .failure(let error): return .failure(.engine(error))
         case .success(let request):
-            guard saveGame() else {
-                if case .failure(let error) = engine.cancelRemoteVisitorAcquisition(
-                    requestID: requestID, visitorID: visitorID
-                ) {
-                    return .failure(.engine(error))
-                }
-                snapshot = engine.snapshot
-                publishState()
-                return .failure(.saveFailed)
-            }
+            snapshot = engine.snapshot
+            publishState()
+            guard saveGame() else { return .failure(.saveFailed) }
             objectWillChange.send()
             return .success(request)
         }
@@ -1395,23 +1443,14 @@ final class EngineController: ObservableObject {
         switch engine.queueRemoteResidentInstruction(request) {
         case .failure(let error): return .failure(.engine(error))
         case .success(let queued):
-            guard saveGame() else {
-                if case .failure(let error) = engine.cancelRemoteResidentInstruction(
-                    requestID: request.requestID
-                ) {
-                    return .failure(.engine(error))
-                }
-                snapshot = engine.snapshot
-                publishState()
-                return .failure(.saveFailed)
-            }
+            guard saveGame() else { return .failure(.saveFailed) }
             objectWillChange.send()
             return .success(queued)
         }
     }
 
     func pendingRemoteResidentInstructions() -> [RemoteResidentInstructionRequest]? {
-        guard let engine else { return nil }
+        guard let engine, persistenceIssue == nil else { return nil }
         return engine.pendingRemoteResidentInstructions
     }
 
@@ -1493,18 +1532,14 @@ final class EngineController: ObservableObject {
         case .failure(let error):
             return .failure(.engine(error))
         case .success:
-            guard saveGame() else {
-                if case .failure(let error) = engine.cancelRemoteVillageAction(requestID: request.requestID) {
-                    return .failure(.engine(error))
-                }
-                return .failure(.saveFailed)
-            }
+            guard saveGame() else { return .failure(.saveFailed) }
             return .success(request)
         }
     }
 
     func pendingRemoteVillageActions() -> [RemoteVillageActionRequest]? {
-        engine?.pendingRemoteVillageActions
+        guard let engine, persistenceIssue == nil else { return nil }
+        return engine.pendingRemoteVillageActions
     }
 
     func applyRemoteVillageAction(
@@ -1560,28 +1595,19 @@ final class EngineController: ObservableObject {
         case .failure(let error):
             return .failure(.engine(error))
         case .success(let request):
-            guard saveGame() else {
-                if case .failure(let error) = engine.cancelRemoteScavengerHuntSearch(
-                    requestID: request.requestID
-                ) {
-                    return .failure(.engine(error))
-                }
-                snapshot = engine.snapshot
-                publishState()
-                return .failure(.saveFailed)
-            }
+            guard saveGame() else { return .failure(.saveFailed) }
             objectWillChange.send()
             return .success(request)
         }
     }
 
     func pendingRemoteScavengerHuntSearches() -> [RemoteScavengerHuntSearchRequest]? {
-        guard let engine else { return nil }
+        guard let engine, persistenceIssue == nil else { return nil }
         return engine.pendingRemoteScavengerHuntSearches
     }
 
     func pendingRemoteScavengerHuntSearchSettlements() -> [RemoteScavengerHuntSearchSettlement]? {
-        guard let engine else { return nil }
+        guard let engine, persistenceIssue == nil else { return nil }
         return engine.pendingRemoteScavengerHuntSearchSettlements
     }
 
@@ -2164,6 +2190,7 @@ final class EngineController: ObservableObject {
             let oldDay = snapshot.day
             let previousSnapshot = snapshot
             let previousDeferredRewards = engine.pendingDeferredRemoteResidentRewards
+            let previousRemoteBusActions = engine.remoteVisitorBusActions
             snapshot = engine.advance(minutes: chunk)
             if hotelSleepReadyGeneration == gameGeneration, hotelSleepReadyInLocalVillage,
                case .failure = engine.visitorHotelSleepDuration() {
@@ -2196,7 +2223,7 @@ final class EngineController: ObservableObject {
             if persistenceIssue != nil { break }
             let deferredRewardsChanged = previousDeferredRewards != engine.pendingDeferredRemoteResidentRewards
             if snapshot.day != oldDay || snapshot.isGameOver || craftCompleted || oldBusPhase != newBusPhase ||
-                deferredRewardsChanged {
+                deferredRewardsChanged || previousRemoteBusActions != engine.remoteVisitorBusActions {
                 if !saveGame(completedDay: snapshot.day != oldDay) { break }
                 if deferredRewardsChanged { deferredResidentRewardRevision &+= 1 }
             }
@@ -2421,9 +2448,10 @@ final class EngineController: ObservableObject {
         return AppLocalization.string("Onbekende simulatiefout.", language: preferences.language)
     }
 
-    private func summary(for snapshot: WorldSnapshot, name: String) -> GameSummaryData {
+    private func summary(for snapshot: WorldSnapshot, name: String, difficulty: String? = nil) -> GameSummaryData {
         GameSummaryData(villageName: name, population: snapshot.workers.filter { !$0.isDead }.count,
-                        season: snapshot.season.season.rawValue, isGameOver: snapshot.isGameOver)
+                        season: snapshot.season.season.rawValue, isGameOver: snapshot.isGameOver,
+                        difficulty: difficulty ?? activeDifficulty)
     }
 
     @discardableResult
@@ -2596,6 +2624,13 @@ final class EngineController: ObservableObject {
             let nextEngine = GameEngine(world: world)
             let staleHotelGuests = nextEngine.snapshot.hotel?.remoteGuests.map(\.playerID) ?? []
             let resetHotelGuests = nextEngine.returnDisconnectedHotelGuests(playerIDs: staleHotelGuests)
+            let staleBusGuests = nextEngine.remoteVisitorBusActions.map(\.playerID)
+            var resetBusGuests = false
+            for playerID in staleBusGuests {
+                if nextEngine.removeDisconnectedRemoteVisitorBusAction(playerID: playerID) {
+                    resetBusGuests = true
+                }
+            }
             if let error = nextEngine.skillMigrationFailure ?? nextEngine.constructionMigrationFailure {
                 throw StoreError.corrupt(error)
             }
@@ -2627,7 +2662,8 @@ final class EngineController: ObservableObject {
             var firstIDs: Set<ID> = []
             let firstEvents = firstPage.events.compactMap { try? JSONDecoder().decode(GameEventView.self, from: $0.facts) }
                 .filter { authoritative[$0.id] == $0 && firstIDs.insert($0.id).inserted }
-            let details = summary(for: world.snapshot(), name: metadata.villageName)
+            let existingDifficulty = games.first(where: { $0.id == id })?.difficulty ?? "moeilijk"
+            let details = summary(for: world.snapshot(), name: metadata.villageName, difficulty: existingDifficulty)
             if metadata.roadWideningVersion == nil || metadata.busService == nil {
                 _ = try nextStore.makeBackup(for: saved, summary: details)
             }
@@ -2640,7 +2676,7 @@ final class EngineController: ObservableObject {
                     terminalBackupExists = true
                 }
             }
-            engine = nextEngine; store = nextStore; activeGameID = id
+            engine = nextEngine; store = nextStore; activeGameID = id; activeDifficulty = existingDifficulty
             preferences.applyVisitorProfile(visitorProfile, gameID: id)
             completedDayBackupPending = false
             snapshot = engine!.snapshot
@@ -2651,7 +2687,7 @@ final class EngineController: ObservableObject {
             queuedNotifications = []; notifications = []
             persistenceIssue = nil; creationIssue = nil; selectionIssue = nil; failedGameID = nil; recoveryAvailable = false; failure = engine?.world.failure
             publishState(); gameGeneration += 1; startClock(); refreshGames()
-            if resetHotelGuests, !saveGame() { return false }
+            if (resetHotelGuests || resetBusGuests), !saveGame() { return false }
             return persistenceIssue == nil
         } catch {
             selectionIssue = localizedError("storage.loadGameFailed", error)
@@ -2661,9 +2697,9 @@ final class EngineController: ObservableObject {
     }
 
     @discardableResult
-    private static func loadStartConfiguration() -> GameStartConfiguration {
-        guard let config = try? GameConfig.loadBundled() else { return .standard }
-        let values = config.resolvedDifficulty()
+    private static func loadStartConfiguration(_ config: GameConfig? = nil, difficulty: String? = nil) -> GameStartConfiguration {
+        guard let config = config ?? (try? GameConfig.loadBundled()) else { return .standard }
+        let values = config.resolvedDifficulty(difficulty)
         let occupations = values.extraHouseRandomOccupations.compactMap { Skill(rawValue: $0) }
         let farmType = FarmType(rawValue: values.startFarmType) ?? .grain
         return GameStartConfiguration(
@@ -2694,14 +2730,15 @@ final class EngineController: ObservableObject {
         )
     }
 
-    func createGame(seed: UInt64? = nil, saveCurrent: Bool = true) -> Bool {
+    func createGame(seed: UInt64? = nil, saveCurrent: Bool = true, difficulty: String? = nil) -> Bool {
         guard let root = saveRoot else { return false }
         walkConversation?.finish()
         if creationIssue != nil { selectionIssue = nil; creationIssue = nil }
         if saveCurrent && activeGameID != nil { tick(); guard saveGame() else { return false } }
         var created: GameSummary?
         do {
-            let startConfig = Self.loadStartConfiguration()
+            let selectedDifficulty = difficulty ?? ((try? GameConfig.loadBundled())?.global.defaultDifficulty ?? "laag")
+            let startConfig = Self.loadStartConfiguration(nil, difficulty: selectedDifficulty)
             var nextEngine = GameEngine(seed: seed ?? UInt64.random(in: .min ... .max), language: preferences.nameLanguage, start: startConfig)
             if seed == nil, activeGameID != nil, let currentName = snapshot.villageName {
                 var attempts = 1
@@ -2717,16 +2754,16 @@ final class EngineController: ObservableObject {
                 creationIssue = issue
                 return false
             }
-            let summary = try GameStore.createGame(in: root, name: "Spel")
+            let summary = try GameStore.createGame(in: root, name: "Spel", difficulty: selectedDifficulty)
             created = summary
             let nextStore = try GameStore(folder: root.appendingPathComponent(summary.id))
             let data = try JSONEncoder().encode(nextEngine.world)
             let meta = try JSONDecoder().decode(WorldMetadata.self, from: data)
             try nextStore.save(SavedGame(day: nextEngine.snapshot.day, minuteOfDay: min(1439, Int((nextEngine.snapshot.dayProgress * 1440).rounded())), rngSeed: meta.seed,
                                          rngState: meta.rng.state, isPaused: false, speed: 1, worldJSON: data),
-                               summary: self.summary(for: nextEngine.snapshot, name: meta.villageName),
+                               summary: self.summary(for: nextEngine.snapshot, name: meta.villageName, difficulty: selectedDifficulty),
                                visitorProfile: Preferences.newGameVisitorProfile)
-            engine = nextEngine; store = nextStore; terminalBackupSaved = false; activeGameID = summary.id
+            engine = nextEngine; store = nextStore; terminalBackupSaved = false; activeGameID = summary.id; activeDifficulty = summary.difficulty
             preferences.applyVisitorProfile(Preferences.newGameVisitorProfile, gameID: summary.id)
             preferences.markVisitorProfileMigrationComplete(forGameID: summary.id)
             completedDayBackupPending = false

@@ -109,6 +109,10 @@
 "season.day.label" = "Dag";
 "resident.death.day" = "Dag";
 "events.table.day" = "Dag";
+"games.summary.difficulty" = "Moeilijkheid";
+"difficulty.hoog" = "Hoog";
+"difficulty.middel" = "Middel";
+"difficulty.laag" = "Laag";
 "games.summary.day" = "Dag";
 "resident.death.label" = "Overleden";
 "resident.death.noTime" = "dag en tijd onbekend";
@@ -1108,6 +1112,7 @@
 "storage.eventSaveError" = "Gebeurtenis opslaan mislukt";
 "storage.profileSaveError" = "Bezoekersprofiel opslaan mislukt";
 "storage.saveError" = "Opslaan mislukt";
+"storage.retrySave" = "Opslaan opnieuw proberen";
 "hotel.sleep.saveError" = "Gezamenlijk slapen is gestopt omdat een dorp niet kon starten of opslaan.";
 "storage.eventsLoadError" = "Gebeurtenissen laden mislukt";
 "storage.loadGamesFailed" = "Spellen laden mislukt";

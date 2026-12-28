@@ -11,6 +11,7 @@ extension GameStore {
                 try ensureV3Schema()
                 try ensureGameMetadata()
                 try ensureV4Schema()
+                try ensureV5Schema()
             }
             return
         }
@@ -20,6 +21,7 @@ extension GameStore {
             try migrateV2ToV3(currentVersion: current)
             try ensureGameMetadata()
             try migrateV3ToV4(currentVersion: current)
+            try migrateV4ToV5(currentVersion: current)
             try finalizeMigration()
         }
     }
@@ -56,6 +58,21 @@ extension GameStore {
     func migrateV3ToV4(currentVersion: Int) throws {
         guard currentVersion < 4 else { return }
         try ensureV4Schema()
+    }
+
+    func migrateV4ToV5(currentVersion: Int) throws {
+        guard currentVersion < 5 else { return }
+        try ensureV5Schema()
+    }
+
+    func ensureV5Schema() throws {
+        let columns = try db.query("PRAGMA table_info(game_metadata)").compactMap { row -> String? in
+            row.string(at: 1)
+        }
+        if !columns.contains("difficulty") {
+            try db.execute("ALTER TABLE game_metadata ADD COLUMN difficulty TEXT NOT NULL DEFAULT 'moeilijk'")
+        }
+        try db.execute("UPDATE game_metadata SET difficulty = 'moeilijk' WHERE difficulty IS NULL OR difficulty = ''")
     }
 
     func finalizeMigration() throws {

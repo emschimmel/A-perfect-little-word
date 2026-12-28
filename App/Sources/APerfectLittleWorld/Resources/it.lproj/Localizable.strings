@@ -109,6 +109,10 @@
 "season.day.label" = "Giorno";
 "resident.death.day" = "Giorno";
 "events.table.day" = "Giorno";
+"games.summary.difficulty" = "Difficoltà";
+"difficulty.hoog" = "Alta";
+"difficulty.middel" = "Media";
+"difficulty.laag" = "Bassa";
 "games.summary.day" = "Giorno";
 "resident.death.label" = "Decesso";
 "resident.death.noTime" = "giorno e ora sconosciuti";
@@ -1108,6 +1112,7 @@
 "storage.eventSaveError" = "Salvataggio di un evento non riuscito";
 "storage.profileSaveError" = "Salvataggio del profilo visitatore non riuscito";
 "storage.saveError" = "Salvataggio non riuscito";
+"storage.retrySave" = "Riprova il salvataggio";
 "hotel.sleep.saveError" = "Il sonno condiviso si è interrotto perché un villaggio non ha potuto avviarlo o salvarlo.";
 "storage.eventsLoadError" = "Caricamento degli eventi non riuscito";
 "storage.loadGamesFailed" = "Caricamento delle partite salvate non riuscito";

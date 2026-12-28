@@ -109,6 +109,10 @@
 "season.day.label" = "日";
 "resident.death.day" = "日";
 "events.table.day" = "日";
+"games.summary.difficulty" = "難易度";
+"difficulty.hoog" = "高";
+"difficulty.middel" = "中";
+"difficulty.laag" = "低";
 "games.summary.day" = "日";
 "resident.death.label" = "死亡";
 "resident.death.noTime" = "日時不明";
@@ -1108,6 +1112,7 @@
 "storage.eventSaveError" = "イベントの保存に失敗しました";
 "storage.profileSaveError" = "訪問者プロフィールの保存に失敗しました";
 "storage.saveError" = "保存に失敗しました";
+"storage.retrySave" = "保存を再試行";
 "hotel.sleep.saveError" = "村で睡眠を開始または保存できなかったため、みんなの睡眠を中止しました。";
 "storage.eventsLoadError" = "イベントの読み込みに失敗しました";
 "storage.loadGamesFailed" = "セーブデータ一覧の読み込みに失敗しました";

@@ -109,6 +109,10 @@
 "season.day.label" = "Jour";
 "resident.death.day" = "Jour";
 "events.table.day" = "Jour";
+"games.summary.difficulty" = "Difficulté";
+"difficulty.hoog" = "Élevé";
+"difficulty.middel" = "Moyen";
+"difficulty.laag" = "Faible";
 "games.summary.day" = "Jour";
 "resident.death.label" = "Décès";
 "resident.death.noTime" = "jour et heure inconnus";
@@ -1108,6 +1112,7 @@
 "storage.eventSaveError" = "Échec de l'enregistrement d'un événement";
 "storage.profileSaveError" = "Échec de l'enregistrement du profil du visiteur";
 "storage.saveError" = "Échec de l'enregistrement";
+"storage.retrySave" = "Réessayer l’enregistrement";
 "hotel.sleep.saveError" = "Le sommeil partagé s’est arrêté car un village n’a pas pu le démarrer ou l’enregistrer.";
 "storage.eventsLoadError" = "Échec du chargement des événements";
 "storage.loadGamesFailed" = "Échec du chargement des parties sauvegardées";

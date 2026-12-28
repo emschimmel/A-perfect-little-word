@@ -1,12 +1,12 @@
 import Foundation
 
-public enum VisitorBusError: Error, Equatable, Sendable {
+public enum VisitorBusError: Error, Codable, Equatable, Sendable {
     case gameOver, simulationFailed, actionAlreadyActive
     case serviceUnavailable, stopUnavailable, sameStop, invalidPosition
     case actionNotWaiting, actionNotFinished
 }
 
-public struct VisitorBusPreview: Sendable {
+public struct VisitorBusPreview: Codable, Equatable, Sendable {
     public let stops: [BusStopView]
     public let route: [GridPoint]
     public let arrivalMinutes: Double
@@ -15,6 +15,77 @@ public struct VisitorBusPreview: Sendable {
 public struct RemoteVisitorBusAction: Codable, Equatable, Sendable {
     public let playerID: String
     public var action: VisitorBusAction
+    public var requestID: UUID? = nil
+}
+
+public enum RemoteVisitorBusCommand: Codable, Equatable, Sendable {
+    case begin(origin: ID, destination: ID, x: Double, z: Double)
+    case cancel(rideID: UUID)
+    case finish(rideID: UUID)
+}
+
+public struct RemoteVisitorBusRequest: Codable, Equatable, Sendable {
+    public let requestID: UUID
+    public let sourceID: String
+    public let destinationID: String
+    public let command: RemoteVisitorBusCommand
+
+    public init(requestID: UUID, sourceID: String, destinationID: String, command: RemoteVisitorBusCommand) {
+        self.requestID = requestID
+        self.sourceID = sourceID
+        self.destinationID = destinationID
+        self.command = command
+    }
+
+    public var isValid: Bool {
+        guard !sourceID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              !destinationID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              sourceID.count <= 128, destinationID.count <= 128, sourceID != destinationID else { return false }
+        if case .begin(let origin, let destination, let x, let z) = command {
+            return origin >= 0 && destination >= 0 && origin != destination && x.isFinite && z.isFinite
+        }
+        return true
+    }
+}
+
+public enum RemoteVisitorBusOutcome: Codable, Equatable, Sendable {
+    case started(VisitorBusAction)
+    case cancelled
+    case finished(VisitorBusAction)
+    case rejected(VisitorBusError)
+}
+
+public struct RemoteVisitorBusReply: Codable, Equatable, Sendable {
+    public let request: RemoteVisitorBusRequest
+    public let outcome: RemoteVisitorBusOutcome
+
+    public var isValid: Bool {
+        guard request.isValid else { return false }
+        switch (request.command, outcome) {
+        case let (.begin(origin, destination, x, z), .started(action)):
+            return action.isValidRemotePresentation &&
+                action.originStopID == origin && action.destinationStopID == destination &&
+                action.originX == x && action.originZ == z &&
+                (action.phase == .waiting || action.phase == .riding)
+        case (.cancel, .cancelled):
+            return true
+        case (.finish, .finished(let action)):
+            return action.isValidRemotePresentation &&
+                (action.phase == .arrived || action.phase == .destinationRemoved || action.phase == .originRemoved)
+        case (_, .rejected):
+            return true
+        default:
+            return false
+        }
+    }
+}
+
+struct ReceivedRemoteVisitorBusCommand: Codable, Equatable, Sendable {
+    let reply: RemoteVisitorBusReply
+}
+
+public enum RemoteVisitorBusCommandError: Error, Equatable, Sendable {
+    case invalidRequest, requestConflict, gameOver, simulationFailed
 }
 
 extension GameEngine {
@@ -36,6 +107,21 @@ extension GameEngine {
             world.simulationError = "Saved remote visitor bus actions are invalid."
             return
         }
+        let receipts = world.receivedRemoteVisitorBusCommands ?? []
+        guard Set(receipts.map(\.reply.request.requestID)).count == receipts.count,
+              receipts.allSatisfy({ $0.reply.isValid }),
+              remote.allSatisfy({ action in
+                  guard let requestID = action.requestID else { return true }
+                  return receipts.contains { receipt in
+                      guard receipt.reply.request.requestID == requestID,
+                            receipt.reply.request.sourceID == action.playerID else { return false }
+                      if case .started = receipt.reply.outcome { return true }
+                      return false
+                  }
+              }) else {
+            world.simulationError = "Saved remote visitor bus receipts are invalid."
+            return
+        }
         let local: [VisitorBusAction]
         if case .bus(let action) = world.visitorAction { local = [action] } else { local = [] }
         guard !(local + remote.map(\.action)).isEmpty else { return }
@@ -52,7 +138,7 @@ extension GameEngine {
                     action.arrivalRoad == nil && action.arrivalOffsetX == nil && action.arrivalOffsetY == nil
             }
             return validID(action.originStopID) && validID(action.destinationStopID) &&
-                action.originStopID != action.destinationStopID &&
+                (action.phase != .waiting || action.originStopID != action.destinationStopID) &&
                 action.originX.isFinite && action.originZ.isFinite &&
                 (0...1).contains(action.busIndex ?? 0) && validArrival
         }) else {
@@ -226,8 +312,86 @@ extension GameEngine {
         }
     }
 
-    public func removeRemoteVisitorBusAction(playerID: String) {
+    public func applyRemoteVisitorBusCommand(_ request: RemoteVisitorBusRequest, sourceID: String)
+        -> Result<RemoteVisitorBusReply, RemoteVisitorBusCommandError> {
+        guard request.isValid, request.sourceID == sourceID else { return .failure(.invalidRequest) }
+        let matches = (world.receivedRemoteVisitorBusCommands ?? []).filter {
+            $0.reply.request.requestID == request.requestID
+        }
+        guard matches.count <= 1 else { return .failure(.requestConflict) }
+        if let receipt = matches.first {
+            return receipt.reply.request == request ? .success(receipt.reply) : .failure(.requestConflict)
+        }
+        guard !world.gameOver else { return .failure(.gameOver) }
+        guard world.failure == nil else { return .failure(.simulationFailed) }
+
+        let outcome: RemoteVisitorBusOutcome
+        switch request.command {
+        case .begin(let origin, let destination, let x, let z):
+            switch beginRemoteVisitorBusWait(playerID: sourceID, originStopID: origin,
+                                             destinationStopID: destination, originX: x, originZ: z) {
+            case .success(let action):
+                guard let index = world.remoteVisitorBusActions?.firstIndex(where: {
+                    $0.playerID == sourceID
+                }) else {
+                    world.simulationError = "Remote visitor bus action could not be recorded."
+                    return .failure(.simulationFailed)
+                }
+                world.remoteVisitorBusActions?[index].requestID = request.requestID
+                outcome = .started(action)
+            case .failure(let error):
+                outcome = .rejected(error)
+            }
+        case .cancel(let rideID):
+            guard remoteVisitorBusActions.first(where: { $0.playerID == sourceID })?.requestID == rideID else {
+                return recordRemoteVisitorBusReply(request, outcome: .rejected(.actionNotWaiting))
+            }
+            switch cancelRemoteVisitorBusWait(playerID: sourceID) {
+            case .success: outcome = .cancelled
+            case .failure(let error): outcome = .rejected(error)
+            }
+        case .finish(let rideID):
+            guard remoteVisitorBusActions.first(where: { $0.playerID == sourceID })?.requestID == rideID else {
+                return recordRemoteVisitorBusReply(request, outcome: .rejected(.actionNotFinished))
+            }
+            switch acknowledgeRemoteVisitorBusEnd(playerID: sourceID) {
+            case .success(let action): outcome = .finished(action)
+            case .failure(let error): outcome = .rejected(error)
+            }
+        }
+        return recordRemoteVisitorBusReply(request, outcome: outcome)
+    }
+
+    private func recordRemoteVisitorBusReply(_ request: RemoteVisitorBusRequest, outcome: RemoteVisitorBusOutcome)
+        -> Result<RemoteVisitorBusReply, RemoteVisitorBusCommandError> {
+        let reply = RemoteVisitorBusReply(request: request, outcome: outcome)
+        world.receivedRemoteVisitorBusCommands = (world.receivedRemoteVisitorBusCommands ?? []) +
+            [ReceivedRemoteVisitorBusCommand(reply: reply)]
+        return .success(reply)
+    }
+
+    @discardableResult
+    public func removeDisconnectedRemoteVisitorBusAction(playerID: String) -> Bool {
+        guard remoteVisitorBusActions.contains(where: { $0.playerID == playerID }) else { return false }
         world.remoteVisitorBusActions?.removeAll { $0.playerID == playerID }
+        return true
+    }
+
+    @discardableResult
+    public func cancelRemoteVisitorBusWait(playerID: String) -> Result<Void, VisitorBusError> {
+        guard let action = remoteVisitorBusActions.first(where: { $0.playerID == playerID })?.action,
+              action.phase == .waiting else { return .failure(.actionNotWaiting) }
+        world.remoteVisitorBusActions?.removeAll { $0.playerID == playerID }
+        return .success(())
+    }
+
+    @discardableResult
+    public func acknowledgeRemoteVisitorBusEnd(playerID: String) -> Result<VisitorBusAction, VisitorBusError> {
+        guard let action = remoteVisitorBusActions.first(where: { $0.playerID == playerID })?.action,
+              action.phase == .arrived || action.phase == .destinationRemoved ||
+                action.phase == .originRemoved else { return .failure(.actionNotFinished) }
+        world.remoteVisitorBusActions?.removeAll { $0.playerID == playerID }
+        return .success(action)
     }
 
     @discardableResult

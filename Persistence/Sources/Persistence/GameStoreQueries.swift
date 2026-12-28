@@ -70,7 +70,7 @@ extension GameStore {
 
     /// Creates a fresh game store and its index metadata without changing existing games.
     @discardableResult
-    public static func createGame(in root: URL, name: String, now: Date = Date()) throws -> GameSummary {
+    public static func createGame(in root: URL, name: String, difficulty: String = "moeilijk", now: Date = Date()) throws -> GameSummary {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         var id = UUID().uuidString.lowercased()
         while FileManager.default.fileExists(atPath: root.appendingPathComponent(id).path) {
@@ -80,9 +80,9 @@ extension GameStore {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
         do {
             let store = try GameStore(folder: folder)
-            try store.db.execute("UPDATE game_metadata SET name = ?, village_name = ?, created_at = ?, last_played_at = ? WHERE id = 1",
-                                 [.text(name), .text(name), .text(timestamp(now)), .text(timestamp(now))])
-            return GameSummary(id: id, name: name, createdAt: now, lastPlayedAt: now, day: 1)
+            try store.db.execute("UPDATE game_metadata SET name = ?, village_name = ?, created_at = ?, last_played_at = ?, difficulty = ? WHERE id = 1",
+                                 [.text(name), .text(name), .text(timestamp(now)), .text(timestamp(now)), .text(difficulty)])
+            return GameSummary(id: id, name: name, createdAt: now, lastPlayedAt: now, day: 1, difficulty: difficulty)
         } catch {
             try? FileManager.default.removeItem(at: folder)
             throw error
@@ -99,16 +99,17 @@ extension GameStore {
             guard FileManager.default.fileExists(atPath: databaseURL.path) else { continue }
             let database = try? SQLiteDatabase(path: databaseURL.path, readOnly: true)
             guard let database,
-                  let row = (try? database.query("SELECT game_id, village_name, created_at, last_played_at, day, population, season, is_game_over FROM game_metadata WHERE id = 1"))?.first,
-                  row.count == 8,
+                  let row = (try? database.query("SELECT game_id, village_name, created_at, last_played_at, day, population, season, is_game_over, COALESCE(difficulty, 'moeilijk') FROM game_metadata WHERE id = 1"))?.first,
+                  row.count == 9,
                   let id = row.string(at: 0), let name = row.string(at: 1),
                   let createdText = row.string(at: 2), let playedText = row.string(at: 3),
                   let day = row.int64(at: 4), let population = row.int64(at: 5),
                   let season = row.string(at: 6), let isGameOver = row.int64(at: 7),
+                  let difficulty = row.string(at: 8),
                   let createdAt = SaveTimestamp.date(from: createdText),
                   let lastPlayedAt = SaveTimestamp.date(from: playedText) else { continue }
             games.append(GameSummary(id: id, name: name, createdAt: createdAt, lastPlayedAt: lastPlayedAt,
-                                     day: Int(day), population: Int(population), season: season, isGameOver: isGameOver != 0))
+                                     day: Int(day), population: Int(population), season: season, isGameOver: isGameOver != 0, difficulty: difficulty))
         }
         return games.sorted { $0.lastPlayedAt == $1.lastPlayedAt ? $0.id < $1.id : $0.lastPlayedAt > $1.lastPlayedAt }
     }

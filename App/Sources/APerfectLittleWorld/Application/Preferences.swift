@@ -2,6 +2,7 @@ import Foundation
 import Combine
 import GameCore
 import Persistence
+import Shared
 
 @MainActor
 final class Preferences: ObservableObject {
@@ -91,14 +92,16 @@ final class Preferences: ObservableObject {
             ?? availableLanguages.first
             ?? Language("en")
         soundsEnabled = defaults.object(forKey: "soundsEnabled") as? Bool ?? true
-        let savedVisitorSex = VisitorSex(rawValue: defaults.string(forKey: "visitorSex") ?? "") ?? .female
+        let configVisitor = (try? GameConfig.loadBundled())?.global.visitorDefaults
+        let defaultSex = VisitorSex(rawValue: configVisitor?.sex ?? "") ?? .female
+        let savedVisitorSex = VisitorSex(rawValue: defaults.string(forKey: "visitorSex") ?? "") ?? defaultSex
         let savedVisitorName = defaults.string(forKey: "visitorName") ?? ""
         visitorName = !savedVisitorName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && savedVisitorName.count <= 20
-            ? savedVisitorName : Self.defaultVisitorName(for: savedVisitorSex)
+            ? savedVisitorName : (configVisitor?.name ?? Self.defaultVisitorName(for: savedVisitorSex))
         visitorSex = savedVisitorSex
-        visitorSkin = VisitorSkin(rawValue: defaults.string(forKey: "visitorSkin") ?? "") ?? .light
-        visitorHair = VisitorHair(rawValue: defaults.string(forKey: "visitorHair") ?? "") ?? .brown
-        visitorClothes = VisitorClothes(rawValue: defaults.string(forKey: "visitorClothes") ?? "") ?? .blue
+        visitorSkin = VisitorSkin(rawValue: defaults.string(forKey: "visitorSkin") ?? "") ?? VisitorSkin(rawValue: configVisitor?.skin ?? "") ?? .light
+        visitorHair = VisitorHair(rawValue: defaults.string(forKey: "visitorHair") ?? "") ?? VisitorHair(rawValue: configVisitor?.hair ?? "") ?? .brown
+        visitorClothes = VisitorClothes(rawValue: defaults.string(forKey: "visitorClothes") ?? "") ?? VisitorClothes(rawValue: configVisitor?.clothes ?? "") ?? .blue
         walkPerspective = WalkPerspectiveStore.load(defaults)
         localDialogueEnabled = defaults.bool(forKey: "localDialogueEnabled")
         localDialogueRuntime = defaults.string(forKey: "localDialogueRuntime") ?? ""
@@ -304,7 +307,8 @@ final class Preferences: ObservableObject {
             let storedSex = VisitorSex(rawValue: defaults.string(forKey: visitorKey("sex", gameID: id)) ?? "") ?? .female
             visitorName = validVisitorName(storedName) ? storedName : Self.defaultVisitorName(for: storedSex)
             visitorSex = storedSex
-            visitorSkin = VisitorSkin(rawValue: defaults.string(forKey: visitorKey("skin", gameID: id)) ?? "") ?? .light
+            let configVisitor = (try? GameConfig.loadBundled())?.global.visitorDefaults
+            visitorSkin = VisitorSkin(rawValue: defaults.string(forKey: visitorKey("skin", gameID: id)) ?? "") ?? VisitorSkin(rawValue: configVisitor?.skin ?? "") ?? .light
             visitorHair = VisitorHair(rawValue: defaults.string(forKey: visitorKey("hair", gameID: id)) ?? "") ?? .brown
             visitorClothes = VisitorClothes(rawValue: defaults.string(forKey: visitorKey("clothes", gameID: id)) ?? "") ?? .blue
             loadingVisitorProfile = false

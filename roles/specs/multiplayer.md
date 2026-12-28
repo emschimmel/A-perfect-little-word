@@ -291,6 +291,10 @@ world; visitor-owned items and XP are delivered to the visitor's own world.
 Transfers use stable request IDs, commit at the authoritative village before
 acknowledgement, and replay idempotently after reconnect. A remote action must
 not mutate a coincidentally matching ID in the visitor's local village.
+Interrupted remote crafting and gathering are suspended on disconnection and
+can be resumed at their original locations after reconnecting. On a save error,
+queued requests remain in memory and are not sent until saving succeeds; retrying
+the save also retries any pending completed-day backup.
 School-bell, outdoor chicken, farm-animal and completed telephone interactions
 use the same saved request and popup-settlement path as remote scavenger
 searches. Their animations remain presentation-only; the destination checks
@@ -300,15 +304,17 @@ destination and replayed idempotently.
 Interactive and multi-Mac verification remain open.
 Outdoor Walk position, seated and mounted poses, and the player's configured
 appearance are relayed transiently and rendered in the corresponding connected
-village. A player riding their own village's bus is represented at the bus
-position; the ordinary visitor passenger is hidden while that presentation is
-present. Building, market, castle and hotel interior positions are rendered only for
+village. A player riding a bus in any connected village is represented at the bus
+position; the ordinary visitor passenger is hidden when it represents that player.
+While waiting in a visited village, the displayed arrival estimate comes from
+that village's current bus preview.
+Building, market, castle and hotel interior positions are rendered only for
 players in the same village and interior, floor or room; a sleeping hotel
 visitor is shown in bed. Train positions use the traveller's village
 coordinates and the existing directional track; connected players render the
 train, including from another train. Presentation is removed on departure,
 interruption or disconnect. players riding in the same village's carriage are
-shown seated in the carriage interior. LAN protocol version 29 includes
+shown seated in the carriage interior. LAN protocol version 35 includes
 these transient presentation, remote-gathering, scavenger-search and remote
 village-action messages.
 Interactive LAN and visual verification remain open. Visited-village Walk

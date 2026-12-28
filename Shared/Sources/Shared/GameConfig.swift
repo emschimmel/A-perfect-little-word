@@ -32,17 +32,21 @@ public struct GameConfig: Codable, Sendable, Equatable {
         return try load(from: url)
     }
 
-    public static func loadBalance(yaml: String) throws -> BalanceConfig {
+    public static func loadBalance(yaml: String) throws -> RulesConfig {
         let decoder = YAMLDecoder()
-        return try decoder.decode(BalanceConfig.self, from: yaml)
+        return try decoder.decode(RulesConfig.self, from: yaml)
     }
 
-    public static func loadBundledBalance(resource: String = "game-config", withExtension ext: String = "yml") throws -> BalanceConfig {
-        guard let url = Bundle.module.url(forResource: resource, withExtension: ext) else {
+    /// Laadt regelwaarden uit gesplitste YAML-bestanden (één bestand per domein).
+    public static func loadBundledBalance(subdirectory: String = "rules") throws -> RulesConfig {
+        guard let urls = Bundle.module.urls(forResourcesWithExtension: "yml", subdirectory: subdirectory), !urls.isEmpty else {
             throw CocoaError(.fileNoSuchFile)
         }
-        let text = try String(contentsOf: url, encoding: .utf8)
-        return try loadBalance(yaml: text)
+        var merged = ""
+        for url in urls.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
+            merged += "\n" + (try String(contentsOf: url, encoding: .utf8))
+        }
+        return try loadBalance(yaml: merged)
     }
 }
 
@@ -113,12 +117,8 @@ public struct NameLists: Codable, Sendable, Equatable {
         self.hens = hens
     }
 
-    public static let defaults = NameLists(
-        male: ["Bram", "Daan", "Gijs", "Hugo", "Odin", "Ravi", "Willem"],
-        female: ["Ada", "Cora", "Eira", "Freya", "Iris", "Luna", "Lune", "Mira", "Nora", "Sofie", "Tara", "Vera", "Yara", "Zora"],
-        roosters: ["Albert", "Arthur", "Baldur", "Bas", "Boris", "Casper", "Charlie", "Clovis", "Dirk", "Douwe", "Edgar", "Egon", "Emil", "Finn", "Floris", "Frits", "Gerrit", "Guus", "Hector", "Hein", "Henk", "Jasper", "Joris", "Karel", "Kasper", "Kees", "Leopold", "Loki", "Louis", "Marius", "Max", "Merlijn", "Milo", "Nestor", "Otis", "Pieter", "Ragnar", "Ramses", "Remus", "Rik", "Rinus", "Sam", "Sjaak", "Theo", "Thor", "Tobias", "Victor", "Wout", "Zeus"],
-        hens: ["Aafje", "Abby", "Alma", "Annie", "Belle", "Bep", "Betsy", "Bibi", "Bloem", "Bo", "Bonnie", "Cleo", "Daisy", "Dolly", "Dora", "Elsa", "Emma", "Fien", "Fleur", "Greet", "Hanna", "Hazel", "Hilde", "Jade", "Jannie", "Kaat", "Kiki", "Lies", "Lilly", "Lola", "Lotje", "Madelief", "Maud", "Miep", "Mimi", "Moosje", "Olivia", "Pip", "Pluis", "Roos", "Saartje", "Suus", "Toos", "Truus", "Vera", "Wies", "Winnie", "Zara"]
-    )
+    /// Lege fallback; de echte bron is `game-config.yml`.
+    public static let defaults = NameLists()
 }
 
 public struct DifficultyPresets: Codable, Sendable, Equatable {

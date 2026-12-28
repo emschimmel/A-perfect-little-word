@@ -70,11 +70,13 @@ public struct GameSummaryData: Equatable {
     public var population: Int
     public var season: String
     public var isGameOver: Bool
-    public init(villageName: String, population: Int, season: String, isGameOver: Bool = false) {
+    public var difficulty: String
+    public init(villageName: String, population: Int, season: String, isGameOver: Bool = false, difficulty: String = "moeilijk") {
         self.villageName = villageName
         self.population = population
         self.season = season
         self.isGameOver = isGameOver
+        self.difficulty = difficulty
     }
 }
 
@@ -89,8 +91,9 @@ public struct GameSummary: Equatable {
     public let population: Int
     public let season: String
     public let isGameOver: Bool
+    public let difficulty: String
     public init(id: String, name: String, createdAt: Date, lastPlayedAt: Date, day: Int,
-                population: Int = 0, season: String = "", isGameOver: Bool = false) {
+                population: Int = 0, season: String = "", isGameOver: Bool = false, difficulty: String = "moeilijk") {
         self.id = id
         self.name = name
         self.createdAt = createdAt
@@ -99,6 +102,7 @@ public struct GameSummary: Equatable {
         self.population = population
         self.season = season
         self.isGameOver = isGameOver
+        self.difficulty = difficulty
     }
 }
 

@@ -15,8 +15,8 @@ global:
 
   # Namenlijsten (makkelijk uit te breiden). Gebruikt door name generation.
   names:
-    male: [Bram, Daan, Gijs, Hugo, Odin, Ravi, Willem]
-    female: [Ada, Cora, Eira, Freya, Iris, Luna, Lune, Mira, Nora, Sofie, Tara, Vera, Yara, Zora]
+    male: [Bram, Daan, Gijs, Hugo, Odin, Ravi, Willem, Arne, Bas, Cas, Emiel, Floris, Henk, Jasper, Joris, Karel, Lars, Maarten, Niels, Olav, Pieter, Quinten, Roel, Sem, Thijs, Timo, Victor, Wout, Xander, Yorick]
+    female: [Ada, Cora, Eira, Freya, Iris, Luna, Lune, Mira, Nora, Sofie, Tara, Vera, Yara, Zora, Anouk, Bente, Daphne, Elin, Femke, Gwen, Hanna, Ilse, Julia, Karlijn, Lotte, Maud, Noortje, Pien, Roos, Sanne]
     roosters: [Albert, Arthur, Baldur, Bas, Boris, Casper, Charlie, Clovis, Dirk, Douwe, Edgar, Egon, Emil, Finn, Floris, Frits, Gerrit, Guus, Hector, Hein, Henk, Jasper, Joris, Karel, Kasper, Kees, Leopold, Loki, Louis, Marius, Max, Merlijn, Milo, Nestor, Otis, Pieter, Ragnar, Ramses, Remus, Rik, Rinus, Sam, Sjaak, Theo, Thor, Tobias, Victor, Wout, Zeus]
     hens: [Aafje, Abby, Alma, Annie, Belle, Bep, Betsy, Bibi, Bloem, Bo, Bonnie, Cleo, Daisy, Dolly, Dora, Elsa, Emma, Fien, Fleur, Greet, Hanna, Hazel, Hilde, Jade, Jannie, Kaat, Kiki, Lies, Lilly, Lola, Lotje, Madelief, Maud, Miep, Mimi, Moosje, Olivia, Pip, Pluis, Roos, Saartje, Suus, Toos, Truus, Vera, Wies, Winnie, Zara]
 
@@ -65,13 +65,26 @@ difficulties:
       start_collapse_after_days: 10
   # Laagste moeilijkheid: gebruikt momenteel de default-waarden.
   laag:
-    {}
+    population:
+      start_houses: 4
+      start_adults_per_house: 2
+    world:
+      start_farms: 1
+      start_farm_type: grain
+      start_objects_per_kind: 8
   # Middelste moeilijkheid: voeg hier overrides toe.
   middel:
-    {}
+    population:
+      start_houses: 3
+      start_adults_per_house: 2
+    world:
+      start_farms: 1
+      start_farm_type: grain
+      start_objects_per_kind: 6
   # Hoogste moeilijkheid: voeg hier overrides toe.
   hoog:
-    {}
+    world:
+      start_objects_per_kind: 4
 # Regel/balanswaarden (bron: GameCore/Sources/GameCore/WorldEngine/Balance.swift)
 # Deze waarden worden bij app-start toegepast op GameCore.Balance.
 # Regel/balanswaarden (bron: GameCore/Sources/GameCore/WorldEngine/Balance.swift)

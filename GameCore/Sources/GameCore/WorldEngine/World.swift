@@ -489,6 +489,7 @@ public struct World: Codable, Sendable {
     var pendingRemoteScavengerHuntSearchSettlements: [PendingRemoteScavengerHuntSearchSettlement]? = nil
     var visitorAction: VisitorAction? = nil
     var remoteVisitorBusActions: [RemoteVisitorBusAction]? = nil
+    var receivedRemoteVisitorBusCommands: [ReceivedRemoteVisitorBusCommand]? = nil
     var remoteVisitorGatheringTarget: RemoteVisitorGatheringTarget? = nil
     var remoteVisitorCraftingTarget: RemoteVisitorCraftingTarget? = nil
     // D-629: per-save toggle; absent in legacy worlds means disabled.
@@ -597,9 +598,7 @@ public struct World: Codable, Sendable {
         Balance.debugCollapseAfterDays = start.startCollapseAfterDays
         var random = SplitMix64(seed: seed)
         // All initial names are drawn without replacement across entity types (D-58/D-219).
-        var names = ["Ada", "Bram", "Cora", "Daan", "Eira", "Freya", "Gijs", "Hugo",
-                     "Iris", "Juno", "Kato", "Luna", "Mira", "Nora", "Odin", "Puck",
-                     "Ravi", "Sofie", "Tara", "Vera", "Willem", "Yara", "Zora"]
+        var names = PersonNames.female + PersonNames.male.filter { !PersonNames.female.contains($0) }
         var usedBuildingNames = Set<String>()
         func name(sex: Sex? = nil) -> String {
             let eligible = names.indices.filter { index in

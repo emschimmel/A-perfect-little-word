@@ -9,7 +9,9 @@ enum GameSummaryPresentation {
         let population = game.population.formatted(.number.locale(locale))
         let season = game.season.isEmpty ? "0" : preferences.text(game.season)
         let status = preferences.text(game.isGameOver ? "games.status.finished" : "games.status.inProgress")
-        return "\(preferences.text("games.summary.day")) \(day) · \(preferences.text("games.summary.population")): \(population) · \(season) · \(status)"
+        let difficulty = preferences.text("difficulty.\(game.difficulty)")
+        let difficultyLabel = difficulty == "difficulty.\(game.difficulty)" ? game.difficulty.capitalized : difficulty
+        return "\(preferences.text("games.summary.day")) \(day) · \(preferences.text("games.summary.population")): \(population) · \(season) · \(status) · \(preferences.text("games.summary.difficulty")): \(difficultyLabel)"
     }
 
     static func dates(_ game: GameSummary, preferences: Preferences) -> String {

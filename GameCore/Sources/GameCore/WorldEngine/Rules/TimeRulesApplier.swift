@@ -1,0 +1,27 @@
+import Shared
+
+enum TimeRulesApplier {
+    static func apply(_ config: TimeAndCalendarConfig) {
+        Balance.minutesPerDay = config.day.minutesPerDay
+        Balance.realSecondsPerDay = config.day.realSecondsPerDay
+        Balance.sunriseMinute = config.day.sunriseMinute
+        Balance.sunsetMinute = config.day.sunsetMinute
+        Balance.workStartMinute = config.day.workStartMinute
+        Balance.bridgeOpenMinutes = config.day.bridgeOpenMinutes
+        Balance.bridgeTransitionMinutes = config.day.bridgeTransitionMinutes
+        Balance.departureMinute = config.day.departureMinute
+        Balance.daysPerSeason = config.season_and_weather.daysPerSeason
+        Balance.weatherChangeMinutes = config.season_and_weather.weatherChangeMinutes
+        Balance.firstWeatherChangeMinute = config.season_and_weather.firstWeatherChangeMinute
+        Balance.nightTemperatureOffset = config.season_and_weather.nightTemperatureOffset
+        Balance.rainChance = config.season_and_weather.rainChance
+        Balance.stormChance = config.season_and_weather.stormChance
+        Balance.snowChance = config.season_and_weather.snowChance
+        Balance.heatwaveChance = config.season_and_weather.heatwaveChance
+        Balance.slipChanceAtMinusTen = config.season_and_weather.slipChanceAtMinusTen
+        Balance.slipFreeTemperature = config.season_and_weather.slipFreeTemperature
+        Balance.slipMaxTemperature = config.season_and_weather.slipMaxTemperature
+        Balance.slipTravelDelayMinutes = config.season_and_weather.slipTravelDelayMinutes
+        Balance.winterDepartureMarginMinutes = config.season_and_weather.winterDepartureMarginMinutes
+    }
+}

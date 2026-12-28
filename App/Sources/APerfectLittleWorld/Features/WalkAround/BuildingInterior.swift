@@ -424,7 +424,7 @@ struct BuildingInteriorBuilder {
         rooms += extraAdults.map { [$0] }
         let roomCount = max(1, Int(ceil(Double(max(1, snapshot.houses.first(where: { $0.id == id })?.capacity ?? residents.count)) / 2.0)))
         var childRooms: [[WorkerView]] = []
-        var remainingChildren = children
+        let remainingChildren = children
         let availableChildRooms = max(0, roomCount - rooms.count)
         if availableChildRooms <= 0 {
             if !remainingChildren.isEmpty { rooms.append(remainingChildren) }

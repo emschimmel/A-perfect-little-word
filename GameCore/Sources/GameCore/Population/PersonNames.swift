@@ -1,9 +1,14 @@
 // Name content for people and adult chickens. Unsexed animals use their
 // separate pool. D-219–D-223 apply to every generated name.
 enum PersonNames {
-    static let male = ["Bram", "Daan", "Gijs", "Hugo", "Odin", "Ravi", "Willem"]
-    static let female = ["Ada", "Cora", "Eira", "Freya", "Iris", "Luna", "Lune",
+    static var male = ["Bram", "Daan", "Gijs", "Hugo", "Odin", "Ravi", "Willem"]
+    static var female = ["Ada", "Cora", "Eira", "Freya", "Iris", "Luna", "Lune",
                          "Mira", "Nora", "Sofie", "Tara", "Vera", "Yara", "Zora"]
+
+    static func apply(male: [String], female: [String]) {
+        if !male.isEmpty { self.male = male }
+        if !female.isEmpty { self.female = female }
+    }
 
     static func names(for sex: Sex) -> [String] {
         switch sex {
@@ -46,7 +51,7 @@ enum PersonNames {
 }
 
 enum ChickenNames {
-    static let roosters = [
+    static var roosters = [
         "Albert", "Arthur", "Baldur", "Bas", "Boris", "Casper", "Charlie", "Clovis",
         "Dirk", "Douwe", "Edgar", "Egon", "Emil", "Finn", "Floris", "Frits",
         "Gerrit", "Guus", "Hector", "Hein", "Henk", "Jasper", "Joris", "Karel",
@@ -54,7 +59,7 @@ enum ChickenNames {
         "Milo", "Nestor", "Otis", "Pieter", "Ragnar", "Ramses", "Remus", "Rik",
         "Rinus", "Sam", "Sjaak", "Theo", "Thor", "Tobias", "Victor", "Wout", "Zeus"
     ]
-    static let hens = [
+    static var hens = [
         "Aafje", "Abby", "Alma", "Annie", "Belle", "Bep", "Betsy", "Bibi",
         "Bloem", "Bo", "Bonnie", "Cleo", "Daisy", "Dolly", "Dora", "Elsa",
         "Emma", "Fien", "Fleur", "Greet", "Hanna", "Hazel", "Hilde", "Jade",
@@ -62,6 +67,11 @@ enum ChickenNames {
         "Maud", "Miep", "Mimi", "Moosje", "Olivia", "Pip", "Pluis", "Roos",
         "Saartje", "Suus", "Toos", "Truus", "Vera", "Wies", "Winnie", "Zara"
     ]
+
+    static func apply(roosters: [String], hens: [String]) {
+        if !roosters.isEmpty { self.roosters = roosters }
+        if !hens.isEmpty { self.hens = hens }
+    }
 
     static func names(for sex: Sex) -> [String] {
         sex == .male ? roosters : hens

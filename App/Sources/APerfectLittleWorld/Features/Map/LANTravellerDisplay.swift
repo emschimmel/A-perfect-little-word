@@ -70,7 +70,7 @@ final class LANTravellerDisplay {
 
             let village = root.childNode(withName: "multiplayerRemoteVisual:\(villageID)", recursively: false) ??
                 (villageID == connection.localParticipantID ? root : nil)
-            if case .bus(let index) = presentation.posture {
+            if sourceID == villageID, case .bus(let index) = presentation.posture {
                 let busName = index == 1 ? "bus:1" : "bus"
                 if let passenger = village?.childNode(withName: busName, recursively: true)?
                     .childNode(withName: "busVisitor", recursively: true) {
