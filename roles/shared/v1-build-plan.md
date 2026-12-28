@@ -4,7 +4,6 @@
 
 | Onderdeel | Status | Tijd | Nog te doen / afhankelijkheid | Blokkade door onduidelijke regels? |
 |---|---|---:|---|---|
-| 🟡 Walk-acties tussen dorpen | Deels | 4–8 uur | Werk veilige overdracht en opslag van bezoekersvoorwerpen, transacties en opdrachten uit; gekochte of uit kisten gepakte spullen blijven van de bezoeker (D-837/D-838). | Nee |
 
 ## Spelregels, economie en techniek
 
