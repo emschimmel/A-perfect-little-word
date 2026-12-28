@@ -1,8 +1,31 @@
 # Engine ↔ UI Data Contract
 
-**Version 80 — in progress.** Owner: simulation developer. Consumers: front-end
+**Version 82 — in progress.** Owner: simulation developer. Consumers: front-end
 and persistence. Changes are announced, never made silently; update this file
 and bump the version first.
+
+**v82 change (D-865/D-873–D-875, D-872/D-899, partial):**
+`WorkerView.knownFamilyHomeID` identifies the recorded birth or original
+immigrant family home, or nil if unknown. This lets the house presentation
+recognize a grown child there even without a parent present. `fair` projects the persistent
+non-negative wallet, recorded edition start days in ascending order, whether
+the current day is in fair week and whether the fair is open at the current
+minute. It is present in v82 snapshots and nil in older snapshots. Older world
+saves start with an empty wallet and no invented past editions; when loaded
+during fair week the current edition is recorded. Attendance, money transfers,
+attractions, staffing and statistics are not implemented. LAN peers must use
+the same snapshot version; the App LAN guard requires v82.
+
+**v81 change (D-899–D-902):** `WorkerView.knownParentIDs` contains known
+parent IDs in ascending order, or nil if none are known. `knownSiblingID`
+contains the existing recorded immigrant sibling, or nil. These fields do not
+assert that other relationships are absent. `knownAdoptiveHomeID` is the most
+recent recorded adoptive home, or nil if unknown; it identifies neither the
+adoptive parents nor a biological relationship. `BirthBlocker.relatedPartner`
+identifies an otherwise present male partner who is a known biological sibling. Older
+snapshots decode without the new fields; LAN peers must use the same version.
+Birth-event mother IDs and adoption-event homes are recovered when unambiguous.
+Adoptive parents are not yet modeled, and old saves can lack family information.
 
 **v80 change (D-672/D-871):** `ScavengerSearchItemState.buildingID` may identify
 an accessible crafting workshop or gathering office as well as a house. These
@@ -1010,6 +1033,10 @@ public struct WorkerView: Codable, Identifiable, Hashable, Sendable {
     public var earnedYesterday: Int?    // suggested UI extra: coins earned
     public var dinnerLocation: DinnerLocation? // v22: currently present and fed at dinner
     public var mood: MoodView?           // v76; nil = unknown, never inferred by App
+    public var knownParentIDs: [ID]?    // v81; sorted known parents, nil = unknown
+    public var knownSiblingID: ID?      // v81; known immigrant sibling, nil = unknown
+    public var knownFamilyHomeID: ID?   // v82; birth/immigrant family home, nil = unknown
+    public var knownAdoptiveHomeID: ID? // v81; recorded adoptive home, nil = unknown
 }
 
 public enum DinnerLocation: String, Codable, Sendable {
@@ -1060,7 +1087,7 @@ public struct BirthConsiderationScenario: Codable, Hashable, Sendable {
     public var chance: Double? // conditional per-woman roll; nil if blocked
 }
 public enum BirthBlocker: String, Codable, Hashable, Sendable {
-    case noAdultWoman, noSpace, noPartner, insufficientFood, queenChildLimit, queenChildSafety
+    case noAdultWoman, allWomenPregnant, noSpace, noPartner, relatedPartner, insufficientFood, queenChildLimit, queenChildSafety
 }
 ```
 
@@ -1136,7 +1163,7 @@ public struct TrainStationView: Codable, Hashable, Sendable {
 
 ```swift
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 79 for newly produced snapshots
+    public var schemaVersion: Int       // == 82 for newly produced snapshots
     public var queenGoodMood: Bool?     // nil only for legacy snapshots
     public var roads: [GridPoint]        // includes square; sorted y then x
     public var squareCells: [GridPoint] // sorted y then x
@@ -1158,6 +1185,7 @@ public struct WorldSnapshot: Codable, Sendable {
     public var busService: BusServiceView? // v57; nil for legacy/unavailable service
     public var restaurantDinners: [RestaurantDinnerView] // partial; absent decodes as []
     public var feast: FeastDayView?       // v63; nil outside an active feast and in legacy snapshots
+    public var fair: FairView?            // v82; nil in older snapshots
     public var resourceTotals: [ResourceAmount] // whole village, glossary order
     public var events: [GameEventView]  // newest first, max 200
     public var isGameOver: Bool         // per D-18

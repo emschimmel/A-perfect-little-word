@@ -49,6 +49,10 @@ struct WalkSceneFingerprint: Hashable {
         let insideBuildingID: ID?
         let isTanned: Bool
         let dinnerLocation: String?
+        let knownParentIDs: [ID]?
+        let knownSiblingID: ID?
+        let knownFamilyHomeID: ID?
+        let knownAdoptiveHomeID: ID?
 
         init(_ value: WorkerView, buildingPosition: GridPoint?) {
             id = value.id
@@ -68,6 +72,10 @@ struct WalkSceneFingerprint: Hashable {
             insideBuildingID = value.insideBuildingID
             isTanned = value.isTanned
             dinnerLocation = value.dinnerLocation?.rawValue
+            knownParentIDs = value.knownParentIDs
+            knownSiblingID = value.knownSiblingID
+            knownFamilyHomeID = value.knownFamilyHomeID
+            knownAdoptiveHomeID = value.knownAdoptiveHomeID
         }
     }
 

@@ -2,6 +2,7 @@ import Shared
 
 enum TimeRulesApplier {
     static func apply(_ config: TimeAndCalendarConfig) {
+        applyFair(config.fair)
         Balance.minutesPerDay = config.day.minutesPerDay
         Balance.realSecondsPerDay = config.day.realSecondsPerDay
         Balance.sunriseMinute = config.day.sunriseMinute
@@ -23,5 +24,11 @@ enum TimeRulesApplier {
         Balance.slipMaxTemperature = config.season_and_weather.slipMaxTemperature
         Balance.slipTravelDelayMinutes = config.season_and_weather.slipTravelDelayMinutes
         Balance.winterDepartureMarginMinutes = config.season_and_weather.winterDepartureMarginMinutes
+    }
+
+    static func applyFair(_ config: FairCalendarConfig) {
+        Balance.fairDays = config.days
+        Balance.fairOpenMinute = config.openMinute
+        Balance.fairCloseMinute = config.closeMinute
     }
 }

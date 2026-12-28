@@ -153,6 +153,9 @@ extension GameEngine {
         }
         let childIndices = people.indices.filter { people[$0].kind == .child }
         let first = childIndices[0], second = childIndices[1]
+        for index in childIndices {
+            people[index].familyParentIDs = [people[0].id, people[1].id]
+        }
         people[first].immigrantSibling = .init(siblingID: people[second].id, familyHomeID: houseID)
         people[second].immigrantSibling = .init(siblingID: people[first].id, familyHomeID: houseID)
 

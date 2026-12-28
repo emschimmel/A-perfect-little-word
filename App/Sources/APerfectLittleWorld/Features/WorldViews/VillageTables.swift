@@ -880,6 +880,8 @@ struct VillageTables: View {
             AppLocalization.format("ui.birth.spaceShort", language: preferences.language, house.residentIDs.count, house.capacity)
         case .noPartner:
             preferences.text("geen volwassen man")
+        case .relatedPartner:
+            preferences.text("house.birth.related")
         case .insufficientFood:
             AppLocalization.format("ui.birth.foodShort", language: preferences.language, consideration.foodAvailable, consideration.foodRequired)
         case .queenChildLimit:
@@ -903,6 +905,8 @@ struct VillageTables: View {
             AppLocalization.format("ui.birth.noFreeSlot", language: preferences.language, consideration.freeSlots)
         case .noPartner:
             preferences.text("Er woont geen volwassen man. Alleen bij extreme strengheid kan een alleenstaande vrouw deze controle passeren.")
+        case .relatedPartner:
+            preferences.text("ui.birth.related")
         case .insufficientFood:
             AppLocalization.format("ui.birth.notEnoughFood", language: preferences.language, consideration.foodAvailable, consideration.foodRequired)
         case .queenChildLimit:

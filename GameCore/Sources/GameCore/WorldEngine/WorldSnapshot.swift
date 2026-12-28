@@ -2,7 +2,7 @@
 //  WorldSnapshot.swift
 //  GameCore
 //
-// Engine <-> UI data contract, schemaVersion 80 (roles/shared/data-contract.md).
+// Engine <-> UI data contract, schemaVersion 82 (roles/shared/data-contract.md).
 //
 
 import Foundation
@@ -207,14 +207,22 @@ public struct WorkerView: Codable, Identifiable, Hashable, Sendable {
     }
     /// Current mood for display; nil means unknown and must not be inferred.
     public var mood: MoodView? = nil
+    /// Known parents only; nil means no parent relationship is known.
+    public var knownParentIDs: [ID]? = nil
+    /// Known immigrant sibling, if present.
+    public var knownSiblingID: ID? = nil
+    /// Recorded birth or original immigrant family home, or nil if unknown.
+    public var knownFamilyHomeID: ID? = nil
+    /// Most recent recorded adoptive home, or nil if unknown.
+    public var knownAdoptiveHomeID: ID? = nil
 
     enum CodingKeys: String, CodingKey {
         case id, name, sex, kind, age, isDead, activity, activityText, skills
         case homeID, homeName, workplaceID, workplaceName, studyingSkill, earnedYesterday
-        case position, destination, route, insideBuildingID, knownObjectCount, hasUmbrella, isTanned
+        case position, destination, route, insideBuildingID, isRidingBus, knownObjectCount, hasUmbrella, isTanned
         case routeProgress, routeStepMinutes, isRouteDelayed, highestSkillLevel, earnedToday
         case productionToday, dinnerLocation, isPregnant, conversationLanguage, deathTime
-        case skillProgressStorage = "skillProgress", mood
+        case skillProgressStorage = "skillProgress", mood, knownParentIDs, knownSiblingID, knownFamilyHomeID, knownAdoptiveHomeID
     }
 }
 
@@ -236,7 +244,7 @@ public struct BirthConsideration: Codable, Hashable, Sendable {
 }
 
 public enum BirthBlocker: String, Codable, Hashable, Sendable {
-    case noAdultWoman, allWomenPregnant, noSpace, noPartner, insufficientFood, queenChildLimit, queenChildSafety
+    case noAdultWoman, allWomenPregnant, noSpace, noPartner, relatedPartner, insufficientFood, queenChildLimit, queenChildSafety
 }
 
 public struct BirthConsiderationScenario: Codable, Hashable, Sendable {
@@ -694,6 +702,14 @@ public struct FeastDayView: Codable, Sendable {
 
 // MARK: - Snapshot
 
+/// Calendar and saved cash for the fair; attendance and transactions are not yet modeled.
+public struct FairView: Codable, Sendable {
+    public var wallet: Int
+    public var editionStartDays: [Int]
+    public var isFairWeek: Bool
+    public var isOpen: Bool
+}
+
 public struct WorldSnapshot: Codable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, villageName, queenGoodMood, immigrationEnabled, immigrationNextArrivalDay, generalRiskLevel
@@ -701,10 +717,10 @@ public struct WorldSnapshot: Codable, Sendable {
         case buildings, castle, queen, markets, school, coops, animals, gatherables, meadows, trainStation, busService
         case visitorAction, visitorSkills, scavengerHuntEnabled, scavengerHunt
         case scavengerHuntPendingRewards, resourceTotals, newEvents, latestEventID, isGameOver, savedAt
-        case restaurantDinners, feast, hotel, newspaper
+        case restaurantDinners, feast, fair, hotel, newspaper
     }
 
-    public var schemaVersion: Int       // == 80
+    public var schemaVersion: Int       // == 82
     public var villageName: String?
     public var queenGoodMood: Bool?
     public var immigrationEnabled: Bool
@@ -737,6 +753,8 @@ public struct WorldSnapshot: Codable, Sendable {
     public var restaurantDinners: [RestaurantDinnerView] = []
     /// Nil outside an active feast and in snapshots created before v63.
     public var feast: FeastDayView? = nil
+    /// Nil for snapshots predating v82.
+    public var fair: FairView? = nil
     public var newspaper: NewspaperIssueView? = nil
     public var visitorAction: VisitorAction? = nil
     public var visitorSkills: [VisitorSkillView] = VisitorSkillProgress().views
@@ -789,6 +807,7 @@ extension WorldSnapshot {
         try container.encodeIfPresent(hotel, forKey: .hotel)
         try container.encode(restaurantDinners, forKey: .restaurantDinners)
         try container.encodeIfPresent(feast, forKey: .feast)
+        try container.encodeIfPresent(fair, forKey: .fair)
         try container.encode(newspaper, forKey: .newspaper)
         try container.encodeIfPresent(visitorAction, forKey: .visitorAction)
         try container.encode(visitorSkills, forKey: .visitorSkills)
@@ -922,6 +941,9 @@ extension WorldSnapshot {
         }
         restaurantDinners = try container.decodeIfPresent([RestaurantDinnerView].self, forKey: .restaurantDinners) ?? []
         feast = try container.decodeIfPresent(FeastDayView.self, forKey: .feast)
+        fair = schemaVersion >= 82
+            ? try container.decode(FairView.self, forKey: .fair)
+            : try container.decodeIfPresent(FairView.self, forKey: .fair)
         if schemaVersion >= 70 && !container.contains(.newspaper) {
             throw DecodingError.keyNotFound(CodingKeys.newspaper,
                 DecodingError.Context(codingPath: container.codingPath,

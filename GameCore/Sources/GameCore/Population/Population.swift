@@ -12,6 +12,23 @@ struct BirthInputs {
 }
 
 extension World {
+    func knownParentIDs(of person: Person) -> Set<ID> {
+        Set((person.familyParentIDs ?? []) + [person.biologicalMotherID, person.biologicalFatherID].compactMap { $0 })
+    }
+
+    func areKnownSiblings(_ first: Person, _ second: Person) -> Bool {
+        let firstParents = Set([first.biologicalMotherID, first.biologicalFatherID].compactMap { $0 })
+        let secondParents = Set([second.biologicalMotherID, second.biologicalFatherID].compactMap { $0 })
+        return first.immigrantSibling?.siblingID == second.id ||
+            second.immigrantSibling?.siblingID == first.id ||
+            !firstParents.isDisjoint(with: secondParents)
+    }
+
+    func suitableFathers(for mother: Person, among adults: [Person]) -> [Person] {
+        adults.filter { $0.sex == .male && !areKnownSiblings(mother, $0) }
+            .sorted { $0.id < $1.id }
+    }
+
     func occupiedHouseSlots(_ houseID: ID) -> Int {
         let residents = people.filter { !$0.isDead && $0.homeID == houseID }
         return residents.count + residents.filter { $0.pregnancyDueDay != nil }.count
@@ -42,7 +59,8 @@ extension World {
              [QueenStrictness.moreStrict, .strict, .veryStrict].contains(strictness))
     }
 
-    func birthScenario(home: House, inputs: BirthInputs, decision: QueenStrictness) -> BirthConsiderationScenario {
+    func birthScenario(home: House, inputs: BirthInputs, decision: QueenStrictness,
+                       motherID: ID? = nil) -> BirthConsiderationScenario {
         var blockers: [BirthBlocker] = []
         let women = inputs.adults.filter { $0.sex == .female }
         if women.isEmpty { blockers.append(.noAdultWoman) }
@@ -53,6 +71,11 @@ extension World {
         // The preliminary partner check uses the persistent setting, before a mood decision.
         if !inputs.hasPartner && !(strictness == .extremelyStrict && forced && inputs.adults.count == 1) {
             blockers.append(.noPartner)
+        }
+        let eligibleWomen = women.filter { $0.pregnancyDueDay == nil && (motherID == nil || $0.id == motherID) }
+        if inputs.hasPartner && !eligibleWomen.isEmpty &&
+            eligibleWomen.allSatisfy({ suitableFathers(for: $0, among: inputs.adults).isEmpty }) {
+            blockers.append(.relatedPartner)
         }
         if home.food < inputs.foodRequired { blockers.append(.insufficientFood) }
         if !forced && [QueenStrictness.moreStrict, .strict, .veryStrict].contains(decision) &&
@@ -69,7 +92,9 @@ extension World {
     func birthConsideration(for home: House) -> BirthConsideration {
         let inputs = birthInputs(for: home)
         let hasWoman = inputs.adults.contains { $0.sex == .female }
-        let preliminaryPartner = inputs.hasPartner || (strictness == .extremelyStrict && inputs.adults.count == 1)
+        let preliminaryPartner = inputs.adults.contains {
+            $0.sex == .female && $0.pregnancyDueDay == nil && !suitableFathers(for: $0, among: inputs.adults).isEmpty
+        } || (strictness == .extremelyStrict && inputs.adults.count == 1)
         let hasRoomForWish = inputs.freeSlots > 0 || inputs.canCreateSlotByExtension // D-848
         let reachesDecision = hasWoman && inputs.adults.contains { $0.sex == .female && $0.pregnancyDueDay == nil } && hasRoomForWish && preliminaryPartner &&
             home.food >= inputs.foodRequired && birthNeedsQueenDecision(inputs)
@@ -90,6 +115,74 @@ extension World {
 }
 
 extension GameEngine {
+    func migrateKnownFamily() {
+        var mothers: [ID: Set<ID>] = [:]
+        var birthHomes: [ID: Set<ID>] = [:]
+        var adoptions: [ID: (eventID: ID, homeID: ID?)] = [:]
+        var immigrantArrivals: [ID: Set<Int>] = [:]
+        for event in world.events where event.kind == .birth {
+            let subjects = Set(event.facts.filter { $0.key == "subject" }.compactMap(\.entityID))
+            let parents = Set(event.facts.filter { $0.key == "mother" }.compactMap(\.entityID))
+            let homes = Set(event.facts.filter { $0.key == "house" }.compactMap(\.entityID))
+            guard subjects.count == 1, let child = subjects.first else { continue }
+            if parents.count == 1, let mother = parents.first {
+                mothers[child, default: []].insert(mother)
+            }
+            if homes.count == 1, let home = homes.first {
+                birthHomes[child, default: []].insert(home)
+            }
+        }
+        for event in world.events where event.kind == .adoption {
+            let subjects = Set(event.facts.filter { $0.key == "subject" }.compactMap(\.entityID))
+            let homes = Set(event.facts.filter { $0.key == "house" }.compactMap(\.entityID))
+            guard subjects.count == 1, let child = subjects.first,
+                  event.id > (adoptions[child]?.eventID ?? 0) else { continue }
+            adoptions[child] = (event.id, homes.count == 1 ? homes.first : nil)
+        }
+        for event in world.events where event.kind == .immigrationArrival {
+            for houseID in event.facts.filter({ $0.key == "house" }).compactMap(\.entityID) {
+                immigrantArrivals[houseID, default: []].insert(event.day)
+            }
+        }
+        for index in world.people.indices {
+            let id = world.people[index].id
+            if world.people[index].biologicalMotherID == nil,
+               let matches = mothers[id], matches.count == 1 {
+                world.people[index].biologicalMotherID = matches.first
+            }
+            if world.people[index].adoptiveHomeID == nil {
+                world.people[index].adoptiveHomeID = adoptions[id]?.homeID
+            }
+            if world.people[index].birthHomeID == nil,
+               let matches = birthHomes[id], matches.count == 1 {
+                world.people[index].birthHomeID = matches.first
+            }
+        }
+        // The original immigrant-family generator allocated the house and four
+        // residents consecutively; require matching arrival and sibling records.
+        for index in world.people.indices where world.people[index].familyParentIDs == nil {
+            guard let link = world.people[index].immigrantSibling,
+                  let day = world.people[index].immigrationDay else { continue }
+            let (fatherID, fatherOverflow) = link.familyHomeID.addingReportingOverflow(1)
+            let (motherID, motherOverflow) = link.familyHomeID.addingReportingOverflow(2)
+            let (sonID, sonOverflow) = link.familyHomeID.addingReportingOverflow(3)
+            let (daughterID, daughterOverflow) = link.familyHomeID.addingReportingOverflow(4)
+            guard !fatherOverflow, !motherOverflow, !sonOverflow, !daughterOverflow,
+                  [sonID, daughterID].contains(world.people[index].id),
+                  link.siblingID == (world.people[index].id == sonID ? daughterID : sonID),
+                  let father = world.people.first(where: { $0.id == fatherID && $0.sex == .male && $0.immigrationDay == day }),
+                  let mother = world.people.first(where: { $0.id == motherID && $0.sex == .female && $0.immigrationDay == day }),
+                  let son = world.people.first(where: { $0.id == sonID && $0.sex == .male && $0.immigrationDay == day }),
+                  let daughter = world.people.first(where: { $0.id == daughterID && $0.sex == .female && $0.immigrationDay == day }),
+                  son.immigrantSibling?.siblingID == daughterID,
+                  son.immigrantSibling?.familyHomeID == link.familyHomeID,
+                  daughter.immigrantSibling?.siblingID == sonID,
+                  daughter.immigrantSibling?.familyHomeID == link.familyHomeID,
+                  immigrantArrivals[link.familyHomeID]?.contains(day) == true else { continue }
+            world.people[index].familyParentIDs = [father.id, mother.id]
+        }
+    }
+
     /// Resolve due births before the same midnight's new pregnancy checks (D-522).
     func checkBirths() {
         let dueIDs = world.people.filter {
@@ -109,8 +202,12 @@ extension GameEngine {
             let mother = world.people[index]
             world.people[index].pregnancyDueDay = nil
             world.people[index].pregnancyBabySex = nil
-            let newborn = World.Person(id: world.nextID, name: name, sex: sex, kind: .child,
+            world.people[index].pregnancyFatherID = nil
+            var newborn = World.Person(id: world.nextID, name: name, sex: sex, kind: .child,
                 homeID: home.id, skills: [], earnedYesterday: 0)
+            newborn.biologicalMotherID = mother.id
+            newborn.biologicalFatherID = mother.pregnancyFatherID
+            newborn.birthHomeID = home.id
             world.nextID += 1
             world.people.append(newborn)
             // D-823: child born gives whole household a positive mood boost for 24h.
@@ -135,16 +232,18 @@ extension GameEngine {
                   let mother = world.people.first(where: { $0.id == motherID }),
                   let home = world.houses.first(where: { $0.id == mother.homeID }) else { continue }
             let inputs = world.birthInputs(for: home)
-            let adults = inputs.adults, children = inputs.children, hasPartner = inputs.hasPartner
+            let adults = inputs.adults, children = inputs.children
+            let fathers = world.suitableFathers(for: mother, among: adults)
             guard inputs.freeSlots > 0,
-                  hasPartner || (world.strictness == .extremelyStrict && adults.count == 1),
+                  !fathers.isEmpty || (world.strictness == .extremelyStrict && adults.count == 1),
                   home.food >= inputs.foodRequired else { continue }
             // One decision for this potential birth; risk weights remain the
             // persistent setting rather than the temporary mood outcome.
             let needsDecision = world.birthNeedsQueenDecision(inputs)
             let decision = needsDecision ? queenDecisionStrictness() : world.strictness
             let forced = decision == .extremelyStrict
-            guard var chance = world.birthScenario(home: home, inputs: inputs, decision: decision).chance else { continue }
+            guard var chance = world.birthScenario(home: home, inputs: inputs, decision: decision,
+                                                    motherID: mother.id).chance else { continue }
             // D-823: potential mother not happy (angry/neutral) for >24h lowers chance.
             world.refreshMoodTracking()
             if world.isNotHappyForAtLeast(minutes: Balance.minutesPerDay, personID: world.people[motherIndex].id) {
@@ -152,11 +251,13 @@ extension GameEngine {
             }
             guard world.rng.nextUnit() < chance else { continue }
             let sex: Sex = Bool.random(using: &world.rng) ? .female : .male
+            let fatherID = fathers.count > 1 ? fathers[Int.random(in: fathers.indices, using: &world.rng)].id : fathers.first?.id
             if forced && (!adults.contains(where: { $0.sex == .male }) || children >= Balance.strictChildLimit) {
                 emit(.queenIntervention, severity: .high, person: mother, details: [EventFact(key: "action", text: "forcedBirth", number: nil, entityID: home.id)])
             }
             world.people[motherIndex].pregnancyDueDay = world.day + Balance.pregnancyDays
             world.people[motherIndex].pregnancyBabySex = sex
+            world.people[motherIndex].pregnancyFatherID = fatherID
             emit(.pregnancyStarted, severity: .normal, person: mother, details: [
                 EventFact(key: "mother", text: mother.name, number: nil, entityID: mother.id),
                 EventFact(key: "house", text: home.name, number: nil, entityID: home.id)
@@ -190,6 +291,7 @@ extension GameEngine {
                 world.houses[destination].budget -= Balance.adoptionFee
                 world.queenEarned += Balance.adoptionFee
                 world.people[index].homeID = world.houses[destination].id
+                world.people[index].adoptiveHomeID = world.houses[destination].id
                 world.people[index].adultAbsentSince = nil
                 world.people[index].queenTransferred = false
                 emit(.adoption, severity: .normal, person: world.people[index], details: [EventFact(key: "house", text: world.houses[destination].name, number: nil, entityID: world.houses[destination].id), EventFact(key: "fee", text: nil, number: Balance.adoptionFee, entityID: nil)])
@@ -201,6 +303,7 @@ extension GameEngine {
             world.people[index].isDead = true
             world.people[index].pregnancyDueDay = nil
             world.people[index].pregnancyBabySex = nil
+            world.people[index].pregnancyFatherID = nil
             settleMarketReservationOnDeath(for: world.people[index].id)
             emit(.villagerDeath, severity: .critical, person: world.people[index], cause: "parentless")
             if world.people.allSatisfy(\.isDead) {

@@ -56,13 +56,82 @@ public struct TimeAndCalendarSeasonAndWeatherConfig: Codable, Sendable, Equatabl
     public static let defaults = TimeAndCalendarSeasonAndWeatherConfig()
 }
 
+public struct FairCalendarConfig: Codable, Sendable, Equatable {
+    public var days: Int
+    public var openMinute: Int
+    public var closeMinute: Int
+
+    public init(days: Int = 7, openMinute: Int = 960, closeMinute: Int = 1320) {
+        self.days = days
+        self.openMinute = openMinute
+        self.closeMinute = closeMinute
+    }
+
+    public static let defaults = FairCalendarConfig()
+
+    private struct Key: CodingKey {
+        var stringValue: String
+        var intValue: Int? { nil }
+        init?(stringValue: String) { self.stringValue = stringValue }
+        init?(intValue: Int) { return nil }
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: Key.self)
+        let expected = Set(["days", "openMinute", "closeMinute"])
+        guard Set(container.allKeys.map(\.stringValue)) == expected else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath,
+                debugDescription: "Fair requires exactly days, openMinute and closeMinute."))
+        }
+        days = try container.decode(Int.self, forKey: Key(stringValue: "days")!)
+        openMinute = try container.decode(Int.self, forKey: Key(stringValue: "openMinute")!)
+        closeMinute = try container.decode(Int.self, forKey: Key(stringValue: "closeMinute")!)
+    }
+
+    private enum CodingKeys: String, CodingKey { case days, openMinute, closeMinute }
+
+    public func validate(minutesPerDay: Int, daysPerSeason: Int) throws {
+        guard days > 0, days < daysPerSeason else {
+            throw FairCalendarError.invalidDays(days: days, daysPerSeason: daysPerSeason)
+        }
+        guard openMinute >= 0, openMinute < closeMinute, closeMinute <= minutesPerDay else {
+            throw FairCalendarError.invalidHours(open: openMinute, close: closeMinute, minutesPerDay: minutesPerDay)
+        }
+    }
+}
+
+public enum FairCalendarError: Error, LocalizedError {
+    case invalidDays(days: Int, daysPerSeason: Int)
+    case invalidHours(open: Int, close: Int, minutesPerDay: Int)
+
+    public var errorDescription: String? {
+        switch self {
+        case let .invalidDays(days, season):
+            return "Fair days (\(days)) must be positive and less than days per season (\(season)) to avoid the feast."
+        case let .invalidHours(open, close, day):
+            return "Fair hours must satisfy 0 <= open < close <= minutes per day; got \(open), \(close), \(day)."
+        }
+    }
+}
+
 public struct TimeAndCalendarConfig: Codable, Sendable, Equatable {
     public var day: TimeAndCalendarDayConfig
     public var season_and_weather: TimeAndCalendarSeasonAndWeatherConfig
+    public var fair: FairCalendarConfig
 
-    public init(day: TimeAndCalendarDayConfig = .defaults, season_and_weather: TimeAndCalendarSeasonAndWeatherConfig = .defaults) {
+    public init(day: TimeAndCalendarDayConfig = .defaults, season_and_weather: TimeAndCalendarSeasonAndWeatherConfig = .defaults, fair: FairCalendarConfig = .defaults) {
         self.day = day
         self.season_and_weather = season_and_weather
+        self.fair = fair
+    }
+
+    private enum CodingKeys: String, CodingKey { case day, season_and_weather, fair }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        day = try container.decode(TimeAndCalendarDayConfig.self, forKey: .day)
+        season_and_weather = try container.decode(TimeAndCalendarSeasonAndWeatherConfig.self, forKey: .season_and_weather)
+        fair = container.contains(.fair) ? try container.decode(FairCalendarConfig.self, forKey: .fair) : .defaults
     }
     public static let defaults = TimeAndCalendarConfig()
 }

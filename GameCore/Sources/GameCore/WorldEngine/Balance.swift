@@ -8,6 +8,9 @@ public enum Balance {
 
     // Seasons (D-345)
     public static var daysPerSeason = 20
+    static var fairDays = 7 // D-873: spring days 1–7.
+    static var fairOpenMinute = 16 * 60 // D-865.
+    static var fairCloseMinute = 22 * 60 // D-865.
 
     // Weather (D-390)
     public static var weatherChangeMinutes = 6 * 60

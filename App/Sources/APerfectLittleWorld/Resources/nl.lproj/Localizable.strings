@@ -400,6 +400,7 @@
 "market.stalls.others" = "Kramen zonder voorrang:";
 "notifications.title" = "Meldingen";
 "sim.error.unknown" = "Onbekende simulatiefout.";
+"config.fairError" = "De kermisconfiguratie ontbreekt of is ongeldig. Controleer rules/time-and-calendar.yml en de systeemlog.";
 "market.offer.stock" = "Op voorraad";
 "market.offer.subtype" = "Soort kiezen";
 "farm.card.stock" = "Op voorraad";
@@ -1202,6 +1203,8 @@
 "house.birth.noWomen" = "0 volwassen vrouwen";
 "house.birth.allPregnant" = "alle volwassen vrouwen zwanger";
 "house.birth.noPartner" = "geen volwassen man";
+"house.birth.related" = "alleen biologische broer als partner";
+"ui.birth.related" = "Een biologische broer en zus kunnen samen geen kind krijgen.";
 "house.birth.safety" = "koningin: kindveiligheid";
 "birth.check.adultWoman" = "Er woont geen volwassen vrouw.";
 "birth.check.allPregnant" = "Alle volwassen vrouwen in dit huis zijn zwanger.";

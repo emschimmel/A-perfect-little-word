@@ -175,7 +175,7 @@ struct BuildingInteriorPopup: View {
     private var snapshot: WorldSnapshot { controller.snapshot }
     private var house: HouseView? { snapshot.houses.first { $0.id == id } }
     private var building: BuildingView? { snapshot.buildings.first { $0.id == id && $0.type == .school } }
-    private var floors: Int { isSchool ? 4 : ((house?.capacity ?? 0) > 3 ? 3 : 2) }
+    private var floors: Int { interior.floorCount }
     private var interior: BuildingInteriorBuilder {
         BuildingInteriorBuilder(snapshot: snapshot, id: id, isSchool: isSchool, floor: floor, style: style)
     }
@@ -395,7 +395,7 @@ struct BuildingInteriorBuilder {
     private let roomFrontZ: Float = 1.6
 
     var floorCount: Int {
-        isSchool ? 4 : ((snapshot.houses.first { $0.id == id }?.capacity ?? 0) > 3 ? 3 : 2)
+        isSchool ? 4 : ((snapshot.houses.first { $0.id == id }?.capacity ?? 0) > 3 ? 4 : 3)
     }
     var occupants: [WorkerView] {
         snapshot.workers.filter { !$0.isDead && $0.position == nil && $0.insideBuildingID == id }
@@ -414,36 +414,45 @@ struct BuildingInteriorBuilder {
         let ids = Set(house.residentIDs)
         return snapshot.workers.filter { ids.contains($0.id) }
     }
-    // D-852: presentation-only, deterministic bedroom assignment (no snapshot/save state).
+    // D-852/D-872: presentation-only, deterministic bedroom assignment.
     private var bedroomExamples: [[WorkerView]] {
         let residents = listedPeople.filter { !$0.isDead }.sorted { $0.id < $1.id }
         let adults = residents.filter { $0.kind == .adult }
         let children = residents.filter { $0.kind == .child }
-        var rooms: [[WorkerView]] = [Array(adults.prefix(2))]
-        let extraAdults = Array(adults.dropFirst(2))
-        rooms += extraAdults.map { [$0] }
-        let roomCount = max(1, Int(ceil(Double(max(1, snapshot.houses.first(where: { $0.id == id })?.capacity ?? residents.count)) / 2.0)))
-        var childRooms: [[WorkerView]] = []
-        let remainingChildren = children
-        let availableChildRooms = max(0, roomCount - rooms.count)
-        if availableChildRooms <= 0 {
-            if !remainingChildren.isEmpty { rooms.append(remainingChildren) }
-            return rooms
+        let adultIDs = Set(adults.map(\.id))
+        let candidates = adults.filter {
+            $0.knownFamilyHomeID != id && $0.knownAdoptiveHomeID != id &&
+                Set($0.knownParentIDs ?? []).isDisjoint(with: adultIDs)
         }
-        if remainingChildren.count <= availableChildRooms {
-            childRooms = remainingChildren.map { [$0] }
-        } else {
-            // Share until spare rooms exist; keep deterministic order.
-            var index = 0
-            var buckets = Array(repeating: [WorkerView](), count: availableChildRooms)
-            for child in remainingChildren {
-                buckets[index % availableChildRooms].append(child)
-                index += 1
-            }
-            childRooms = buckets.filter { !$0.isEmpty }
+        func canShare(_ first: WorkerView, _ second: WorkerView) -> Bool {
+            let firstParents = Set(first.knownParentIDs ?? [])
+            let secondParents = Set(second.knownParentIDs ?? [])
+            return !firstParents.contains(second.id) && !secondParents.contains(first.id) &&
+                first.knownSiblingID != second.id && second.knownSiblingID != first.id &&
+                firstParents.isDisjoint(with: secondParents)
         }
-        rooms += childRooms
+        let confirmedPair = residents.compactMap { person -> [WorkerView]? in
+            let parents = candidates.filter { (person.knownParentIDs ?? []).contains($0.id) }
+            return parents.count == 2 && canShare(parents[0], parents[1]) ? parents : nil
+        }.first
+        let first = candidates.first
+        let second = first.flatMap { one in candidates.dropFirst().first { canShare(one, $0) } }
+        let pair = confirmedPair ?? [first, second].compactMap { $0 }
+        let assigned = Set(pair.map(\.id))
+        var rooms: [[WorkerView]] = [pair]
+        rooms += adults.filter { !assigned.contains($0.id) }.map { [$0] }
+        rooms += children.map { [$0] }
         return rooms
+    }
+    private var existingAtticRoomCount: Int {
+        let capacity = snapshot.houses.first(where: { $0.id == id })?.capacity ?? 0
+        return max(0, min(3, capacity - 3))
+    }
+    private func bedroomRange(on floor: Int) -> Range<Int> {
+        if floor == 1 { return 0..<2 }
+        if floor == 2 { return 2..<(2 + (floorCount == 3 ? 3 : existingAtticRoomCount)) }
+        let start = 2 + existingAtticRoomCount
+        return start..<(start + 3)
     }
     private func bedroomExample(_ index: Int) -> [WorkerView] {
         index < bedroomExamples.count ? bedroomExamples[index] : []
@@ -466,7 +475,7 @@ struct BuildingInteriorBuilder {
            let index = Self.schoolSkills.firstIndex(where: { $0.contains(skill) }) { return index }
         if showsSleeping(person) {
             guard let index = bedroomIndex(for: person) else { return 1 }
-            return floorCount > 2 && index >= 2 ? 2 : 1
+            return (1..<floorCount).first(where: { bedroomRange(on: $0).contains(index) }) ?? 1
         }
         // The snapshot confirms the building, but not a room. Place remaining
         // occupants on the ground floor as an explicitly illustrative fallback.
@@ -597,8 +606,8 @@ struct BuildingInteriorBuilder {
     }
     private func exteriorFloors() -> Int {
         if isSchool { return 4 }
-        if let house = snapshot.houses.first(where: { $0.id == id }) {
-            return house.capacity > 2 ? 3 : 2
+        if snapshot.houses.contains(where: { $0.id == id }) {
+            return floorCount
         }
         if let building = snapshot.buildings.first(where: { $0.id == id }) {
             if building.type == .restaurant { return building.level >= 20 ? 2 : 1 }
@@ -802,11 +811,11 @@ struct BuildingInteriorBuilder {
                 box(root, "catBasketCushion", 0.68, 0.08, 0.43, 5.2, 0.2, 0.35, "#e5c4ba")
             }
         } else {
-            let capacity = snapshot.houses.first(where: { $0.id == id })?.capacity ?? 0
-            let count = floor == 1 ? 2 : max(0, min(3, capacity - 3))
+            let range = bedroomRange(on: floor)
+            let count = range.count
             for index in 0..<count {
                 let x = Float(index * 4 - 4)
-                let slot = floor == 1 ? index : index + 2
+                let slot = range.lowerBound + index
                 let example = bedroomExample(slot)
                 let child = example.first(where: { $0.kind == .child })
                 let isBaby = child?.age.map { $0 < 5 } == true
@@ -1111,11 +1120,9 @@ struct BuildingInteriorBuilder {
            let room = Self.schoolSkills[floor].firstIndex(of: skill) {
             group.position = SCNVector3(Float(room) * 4 - 4 + Float(index % 3) * 0.55 - 0.55, 0, -0.8 + Float(index / 9) * 0.55)
         } else if showsSleeping(person) {
-            let capacity = snapshot.houses.first(where: { $0.id == id })?.capacity ?? 0
-            let roomCount = floor == 1 ? 2 : max(0, min(3, capacity - 3))
-            if let slot = bedroomIndex(for: person),
-               (floor == 1 ? slot < 2 : slot >= 2 && slot - 2 < roomCount) {
-                let room = floor == 1 ? slot : slot - 2
+            let range = bedroomRange(on: floor)
+            if let slot = bedroomIndex(for: person), range.contains(slot) {
+                let room = slot - range.lowerBound
                 let bedX = Float(room * 4 - 4)
                 let positionInBed = bedroomExample(slot).firstIndex(where: { $0.id == person.id }) ?? 0
                 let offset: Float = slot == 0 ? (positionInBed == 0 ? -0.47 : 0.47) : 0

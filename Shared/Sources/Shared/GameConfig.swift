@@ -34,10 +34,14 @@ public struct GameConfig: Codable, Sendable, Equatable {
 
     public static func loadBalance(yaml: String) throws -> RulesConfig {
         let decoder = YAMLDecoder()
-        return try decoder.decode(RulesConfig.self, from: yaml)
+        let config = try decoder.decode(RulesConfig.self, from: yaml)
+        try config.time_and_calendar.fair.validate(
+            minutesPerDay: config.time_and_calendar.day.minutesPerDay,
+            daysPerSeason: config.time_and_calendar.season_and_weather.daysPerSeason)
+        return config
     }
 
-    /// Laadt regelwaarden uit gesplitste YAML-bestanden (één bestand per domein).
+    /// Loads complete, split rule domains from the bundle.
     public static func loadBundledBalance(subdirectory: String = "rules") throws -> RulesConfig {
         guard let urls = Bundle.module.urls(forResourcesWithExtension: "yml", subdirectory: subdirectory), !urls.isEmpty else {
             throw CocoaError(.fileNoSuchFile)
@@ -47,6 +51,57 @@ public struct GameConfig: Codable, Sendable, Equatable {
             merged += "\n" + (try String(contentsOf: url, encoding: .utf8))
         }
         return try loadBalance(yaml: merged)
+    }
+
+    /// Loads only the active fair settings, without applying other rule domains.
+    public static func loadBundledFairCalendar(
+        subdirectory: String = "rules",
+        minutesPerDay: Int = TimeAndCalendarDayConfig.defaults.minutesPerDay,
+        daysPerSeason: Int = TimeAndCalendarSeasonAndWeatherConfig.defaults.daysPerSeason
+    ) throws -> FairCalendarConfig {
+        guard let url = Bundle.module.url(forResource: "time-and-calendar", withExtension: "yml", subdirectory: subdirectory) else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let bundle = try YAMLDecoder().decode(BundledFairRules.self, from: String(contentsOf: url, encoding: .utf8))
+        let fair = bundle.time_and_calendar.fair
+        try fair.validate(minutesPerDay: minutesPerDay, daysPerSeason: daysPerSeason)
+        return fair
+    }
+}
+
+private struct StrictKey: CodingKey {
+    var stringValue: String
+    var intValue: Int? { nil }
+    init?(stringValue: String) { self.stringValue = stringValue }
+    init?(intValue: Int) { return nil }
+}
+
+private func requireOnly(_ name: String, in decoder: Decoder) throws {
+    let container = try decoder.container(keyedBy: StrictKey.self)
+    guard container.allKeys.count == 1, container.allKeys.first?.stringValue == name else {
+        throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath,
+            debugDescription: "Expected only '\(name)' in bundled fair rules."))
+    }
+}
+
+private struct BundledFairRules: Decodable {
+    let time_and_calendar: Calendar
+    init(from decoder: Decoder) throws {
+        try requireOnly("time_and_calendar", in: decoder)
+        let container = try decoder.container(keyedBy: StrictKey.self)
+        time_and_calendar = try container.decode(Calendar.self, forKey: StrictKey(stringValue: "time_and_calendar")!)
+    }
+    struct Calendar: Decodable {
+        let fair: FairCalendarConfig
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: StrictKey.self)
+            let allowed = Set(["day", "season_and_weather", "fair"])
+            guard Set(container.allKeys.map(\.stringValue)).isSubset(of: allowed) else {
+                throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath,
+                    debugDescription: "Unexpected key in bundled time and calendar rules."))
+            }
+            fair = try container.decode(FairCalendarConfig.self, forKey: StrictKey(stringValue: "fair")!)
+        }
     }
 }
 

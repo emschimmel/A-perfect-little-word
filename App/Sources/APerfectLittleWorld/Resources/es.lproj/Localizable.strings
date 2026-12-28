@@ -394,6 +394,7 @@
 "market.stalls.others" = "Puestos sin prioridad:";
 "notifications.title" = "Notificaciones";
 "sim.error.unknown" = "Error desconocido de la simulación.";
+"config.fairError" = "La configuración de la feria falta o no es válida. Comprueba rules/time-and-calendar.yml y el registro del sistema.";
 "market.offer.stock" = "En existencias";
 "market.offer.subtype" = "Elegir tipo";
 "farm.card.stock" = "En existencias";
@@ -1202,6 +1203,8 @@
 "house.birth.noWomen" = "0 mujeres adultas";
 "house.birth.allPregnant" = "todas las mujeres adultas embarazadas";
 "house.birth.noPartner" = "ningún hombre adulto";
+"house.birth.related" = "solo un hermano biológico como pareja";
+"ui.birth.related" = "Los hermanos biológicos no pueden tener un hijo juntos.";
 "house.birth.safety" = "reina: seguridad infantil";
 "birth.check.adultWoman" = "No vive ninguna mujer adulta aquí.";
 "birth.check.allPregnant" = "Todas las mujeres adultas de esta casa están embarazadas.";

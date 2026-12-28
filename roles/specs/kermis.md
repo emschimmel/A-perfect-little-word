@@ -1,7 +1,13 @@
 # Kermis
 
-Status: `Partly decided` (D-865–D-870, D-873–D-892). The requirements below are not yet
-implemented; remaining design choices are listed separately.
+Status: `Partly implemented` (D-865–D-870, D-873–D-898). The spring calendar,
+opening-state projection and persistent fair wallet are implemented. Calendar
+values load from `Shared/Sources/Shared/Resources/rules/time-and-calendar.yml`;
+the currently bundled partial rule set applies only the fair values at startup.
+Invalid fair timing stops the simulation and reports a configuration
+error; its diagnostic is logged. The terrain, attendance, rides,
+transactions and presentation remain open; the wallet has no income or expenses.
+Remaining design choices are listed separately.
 
 ## Goal
 
@@ -25,13 +31,13 @@ separate general calendar rule.
 | Walk mode | The visitor can reach and ride the coaster and carousel. Attractions are visible only during fair week. | Required; ride timing, pause and exit behavior remain open |
 | Opening and admission | Open 16:00–22:00; everyone must be outside by 22:00. Admission is 100 coins per person per day even for an hour; employees are exempt. Admission goes into the fair's wallet (D-868). The Walk visitor also pays 100 coins per day as an external payment without a visitor wallet (D-878). | Required; visit eligibility remains open |
 | Residents | Attendance is optional; work and school continue. Children have a stronger desire to attend and need at least one adult escort. Apply existing household effective-risk rules to admission affordability rather than a separate fair reserve (D-870). | Required; escort and attendance selection remain open |
-| Food | Admission includes free food from the fair's unlimited supply. Restaurant employees can run food stalls and receive 10 coins per visitor served, paid from the fair's wallet (D-868); the queen covers a shortfall if it cannot pay an employee (D-869). Separate fair employees take over when restaurant employees are unavailable (D-892). Food actually eaten at the fair may replace that resident's mandatory meal; attendance alone does not (D-867). | Required; replacement employees' pay, staffing and meal settlement details remain open |
+| Food | Admission includes free food from the fair's unlimited supply. Restaurant employees can run food stalls and receive 10 coins per visitor served, paid from the fair's wallet (D-868); the queen covers a shortfall if it cannot pay an employee (D-869). Separate fair employees take over when restaurant employees are unavailable and receive the same payment (D-892/D-896). Food actually eaten at the fair before or at the 18:00 dinner can satisfy that dinner once; attendance alone does not (D-867/D-895). | Required; detailed staffing and meal settlement integration remain open |
 | Wallet | The first fair starts with zero coins (D-874); the queen covers any shortfall paying employees (D-869). Money remaining after a fair stays in the wallet for the next fair (D-875). | Required |
-| Bonuses | A child who attends gets 25% extra learning efficiency the following day; the escort gets 10% extra work efficiency the following day. Both are additional to mood, skill and other bonuses. | Required; qualifying attendance and escort accounting remain open |
-| Souvenirs | Residents can visibly carry purchased souvenirs for seven in-game days after purchase, including in the village outside fair week (D-888). Souvenirs are acquired separately, subject to existing household risk rules (D-881). An adult escort may buy one for an accompanying child to carry (D-882). Sales revenue goes to the fair wallet (D-883). The initial assortment is balloons, cuddly toys and party hats (D-885), each initially priced at 10 coins; the player can set each type's price separately in the fair tab (D-886/D-887), from zero for a free souvenir up to 1,000 coins (D-889/D-890). Price changes apply immediately to new purchases (D-891). | Required; household settlement and selection remain open |
+| Bonuses | A child who attends gets 25% extra learning efficiency the following day; an adult who accompanies at least one child gets 10% extra work efficiency the following day. Repeated visits or accompanying multiple children do not stack the same bonus; both are additional to mood, skill and other bonuses (D-865/D-894). | Required; qualifying attendance remains open |
+| Souvenirs | Residents can visibly carry purchased souvenirs for seven in-game days after purchase, including in the village outside fair week (D-888). Souvenirs are acquired separately, subject to existing household risk rules (D-881). An adult escort may buy one for an accompanying child to carry (D-882); the buyer's household pays under its own risk rules (D-897). Sales revenue goes to the fair wallet (D-883). The initial assortment is balloons, cuddly toys and party hats (D-885), each initially priced at 10 coins; the player can set each type's price separately in the fair tab (D-886/D-887), from zero for a free souvenir up to 1,000 coins (D-889/D-890). Price changes apply immediately to new purchases (D-891). | Required; selection remains open |
 | Mood | Apply the same mood rules as for festival attendance. | Required; the shared mood system still has open details |
-| Newspaper | The weekly newspaper carries an advertisement during fair week (D-866). | Required; advertisement impact on attendance is undecided |
-| Statistics | A separate fair tab shows visits per attraction, food stalls with individual sales counts, and the fair wallet balance (D-868). Visit and sales counts are available per edition and as totals across all editions (D-876). The tab is available year-round (D-877). Each person starting a ride counts once, including repeat rides and rides not completed (D-879). Food is still free to admitted visitors; a sale count does not imply a separate charge. | Required; exact stall-sale counting event remains open |
+| Newspaper | The weekly newspaper carries an advertisement during fair week (D-866). It is informational and adds no separate attendance modifier (D-898). | Required |
+| Statistics | A separate fair tab shows visits per attraction, food stalls with individual sales counts, and the fair wallet balance (D-868). Visit and sales counts are available per edition and as totals across all editions (D-876). The tab is available year-round (D-877). Each person starting a ride counts once, including repeat rides and rides not completed (D-879). Each food portion served counts as one sale, including free portions (D-896). | Required |
 | Future expansion | Using the fair budget for possible future improvements is an idea, inspired by OpenRCT2. | Not a decided upgrade or spending mechanic |
 | Conflict | The fair never overlaps a seasonal feast. | Required |
 
@@ -41,13 +47,9 @@ separate general calendar rule.
   coaster's Walk-mode ride interaction and pause/exit behavior.
 - Use the existing effective-risk rules for affordability; define visit/escort
   eligibility and how qualifying visits and next-day bonuses are accounted for.
-- Decide what counts as a stall sale.
-- Define how a meal actually eaten at the fair settles the existing meal
-  obligation without counting it twice.
-- Decide pay and detailed staffing for the replacement fair employees.
-- Decide souvenir household settlement and selection,
-  any attendance effect of the newspaper advertisement, and
-  any fair events.
+- Integrate fair meal settlement with the existing meal flow without counting
+  an obligation twice.
+- Detail staffing and souvenir selection, and any fair events.
 - Detail the shared festival mood implementation and save/snapshot projection
   without inventing undecided mood rules.
 
@@ -117,3 +119,6 @@ formulas, or external runtime services are required.
 | K-28 | Set a souvenir price in the fair tab | The permitted price range is 0–1,000 coins per item |
 | K-29 | Change a souvenir price during the fair | The new price applies immediately to new purchases and does not change completed purchases |
 | K-30 | No restaurant employee is available for a food stall | Separate fair employees take over staffing |
+| K-31 | A free food portion is served by a replacement employee | The stall records one sale and the employee is paid 10 coins, with any shortfall covered by the queen |
+| K-32 | A visitor attends repeatedly or an adult escorts multiple children on one day | Each eligible person gets their applicable next-day bonus once, without stacking repeated visits or escorts |
+| K-33 | A fair advertisement is read | It informs readers without adding a separate attendance modifier |

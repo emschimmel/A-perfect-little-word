@@ -400,6 +400,7 @@
 "market.stalls.others" = "Non-priority stalls:";
 "notifications.title" = "Notifications";
 "sim.error.unknown" = "Unknown simulation error.";
+"config.fairError" = "The fair configuration is missing or invalid. Check rules/time-and-calendar.yml and the system log.";
 "market.offer.stock" = "In stock";
 "market.offer.subtype" = "Choose type";
 "farm.card.stock" = "In stock";
@@ -1202,6 +1203,8 @@
 "house.birth.noWomen" = "0 adult women";
 "house.birth.allPregnant" = "all adult women pregnant";
 "house.birth.noPartner" = "no adult man";
+"house.birth.related" = "only a biological brother as partner";
+"ui.birth.related" = "Biological siblings cannot have a child together.";
 "house.birth.safety" = "queen: child safety";
 "birth.check.adultWoman" = "There is no adult woman in this house.";
 "birth.check.allPregnant" = "All adult women in this house are pregnant.";

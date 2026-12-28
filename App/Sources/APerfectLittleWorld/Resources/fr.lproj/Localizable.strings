@@ -394,6 +394,7 @@
 "market.stalls.others" = "Étals non prioritaires :";
 "notifications.title" = "Notifications";
 "sim.error.unknown" = "Erreur de simulation inconnue.";
+"config.fairError" = "La configuration de la fête foraine est absente ou invalide. Vérifiez rules/time-and-calendar.yml et le journal système.";
 "market.offer.stock" = "En stock";
 "market.offer.subtype" = "Choisir le type";
 "farm.card.stock" = "En stock";
@@ -1202,6 +1203,8 @@
 "house.birth.noWomen" = "0 femmes adultes";
 "house.birth.allPregnant" = "toutes les femmes adultes enceintes";
 "house.birth.noPartner" = "aucun homme adulte";
+"house.birth.related" = "seul un frère biologique comme partenaire";
+"ui.birth.related" = "Un frère et une sœur biologiques ne peuvent pas avoir d’enfant ensemble.";
 "house.birth.safety" = "reine : sécurité des enfants";
 "birth.check.adultWoman" = "Aucune femme adulte ne vit ici.";
 "birth.check.allPregnant" = "Toutes les femmes adultes de cette maison sont enceintes.";

@@ -14,6 +14,19 @@ public enum WorldCalendar {
         dayInSeason(day: day) == Balance.daysPerSeason
     }
 
+    /// D-873: the fair occurs on the first seven days of spring, never on a feast.
+    public static func fairEditionStartDay(day: Int) -> Int? {
+        guard day > 0, season(day: day) == .spring,
+              dayInSeason(day: day) <= Balance.fairDays,
+              !isFeastDay(day: day) else { return nil }
+        return day - dayInSeason(day: day) + 1
+    }
+
+    public static func isFairOpen(day: Int, minute: Int) -> Bool {
+        fairEditionStartDay(day: day) != nil &&
+            minute >= Balance.fairOpenMinute && minute < Balance.fairCloseMinute
+    }
+
     /// D-726 (seasonal feast): ordinary businesses, including markets and
     /// restaurants, are closed. Temporary feast stalls are not businesses
     /// covered by this predicate.

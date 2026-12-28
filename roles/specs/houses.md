@@ -8,6 +8,13 @@ project selection/cancellation lives in `construction-upgrades.md`.
 - House is a residence (not workplace).
 - Resident capacity: levels 1–2: 2; 3–4: 3; 5–6: 4; 7–9: 5;
   level 10: 6. Maximum house level is 10 (D-46/D-142).
+- Bedroom presentation keeps the adult pair together and gives each child
+  living at home a separate bedroom, including after adulthood (D-852/D-872).
+  An additional attic floor contains bedrooms. This does not change resident
+  capacity. Known parent-child relationships, the recorded birth or immigrant
+  family home, and the recorded adoptive home identify grown children for this
+  presentation even when their parents are absent. When an older save lacks
+  those records, the relationship remains unknown.
 - Storage capacity for currency/resources is infinite (D-47).
 - Housing tax is 1 coin per adult per in-game day, paid from the household
   budget to the queen (D-138/D-226); children owe none (D-227). Assess at

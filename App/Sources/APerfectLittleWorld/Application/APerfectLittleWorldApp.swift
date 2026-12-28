@@ -107,7 +107,17 @@ struct APerfectLittleWorldApp: App {
 
     var body: some Scene {
         WindowGroup("A Perfect Little World") {
-            ContentView(controller: controller, pendingNewGameDifficulty: $pendingNewGameDifficulty)
+            Group {
+                if controller.configurationFailed, let failure = controller.localizedFailure {
+                    Text(AppLocalization.format("simulation.stopped", language: preferences.language, failure))
+                        .foregroundStyle(.red)
+                        .textSelection(.enabled)
+                        .padding()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    ContentView(controller: controller, pendingNewGameDifficulty: $pendingNewGameDifficulty)
+                }
+            }
                 .environmentObject(preferences)
                 .onAppear { appDelegate.controller = controller }
                 .onChange(of: pendingNewGameDifficulty) { _, shown in
@@ -123,6 +133,7 @@ struct APerfectLittleWorldApp: App {
                             controller.beginGameConfirmation()
                             pendingNewGameDifficulty = difficulty
                         }
+                        .disabled(controller.configurationFailed)
                     }
                 }
             }

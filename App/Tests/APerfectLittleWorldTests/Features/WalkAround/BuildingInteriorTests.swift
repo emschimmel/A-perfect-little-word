@@ -74,7 +74,7 @@ struct BuildingInteriorTests {
             for floor in 0..<3 {
                 let scene = BuildingInteriorBuilder(snapshot: snapshot, id: 1, isSchool: false, floor: floor, style: style).build()
                 #expect(scene.rootNode.childNodes.filter { $0.name?.hasPrefix("classroomSign:") == true }.count == 3)
-                #expect((scene.rootNode.childNode(withName: "select:floor:\(floor + 1)", recursively: true) != nil) == (floor < 2))
+                #expect((scene.rootNode.childNode(withName: "select:floor:\(floor + 1)", recursively: true) != nil) == (floor < 3))
                 #expect((scene.rootNode.childNode(withName: "doorPane", recursively: true) != nil) == (floor == 0))
                 #expect((scene.rootNode.childNode(withName: "bathBase", recursively: true) != nil) == (floor == 1))
             }

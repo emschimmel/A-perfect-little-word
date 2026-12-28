@@ -2,7 +2,7 @@
 //  MockWorldSnapshot.swift
 //  GameCore
 //
-// Mock snapshot for contract schemaVersion 80; illustrative village data.
+// Mock snapshot for contract schemaVersion 82; illustrative village data.
 //
 
 import Foundation
@@ -13,7 +13,8 @@ public enum MockWorldSnapshot {
 
         func worker(_ id: ID, _ name: String, _ sex: Sex, _ kind: WorkerKind, _ activity: WorkerActivity,
                     _ text: String, home: ID, homeName: String, skills: [SkillLevel],
-                    atSchool: Bool = false, study: Skill? = nil, mood: MoodView? = nil) -> WorkerView {
+                    atSchool: Bool = false, study: Skill? = nil, mood: MoodView? = nil,
+                    parents: [ID]? = nil, familyHome: ID? = nil, adoptiveHome: ID? = nil) -> WorkerView {
             WorkerView(id: id, name: name, sex: sex, kind: kind, age: kind == .child ? skills.map(\.level).max() : nil,
                        isDead: false, activity: activity, activityText: text, skills: skills,
                        homeID: home, homeName: homeName, workplaceID: atSchool ? 105 : nil, workplaceName: nil,
@@ -24,7 +25,7 @@ public enum MockWorldSnapshot {
                            SkillProgressView(skill: $0.skill, level: $0.level,
                                              currentXP: $0.nextLevelXP == nil ? 0 : 2.5,
                                              nextLevelXP: $0.nextLevelXP)
-                       }, mood: mood)
+                       }, mood: mood, knownParentIDs: parents, knownFamilyHomeID: familyHome, knownAdoptiveHomeID: adoptiveHome)
         }
 
         let workers = [
@@ -36,7 +37,7 @@ public enum MockWorldSnapshot {
             worker(3, "Mo", .male, .adult, .gatheringPlants, "gatheringPlants", home: 2, homeName: "Huis Berk",
                    skills: [SkillLevel(skill: .farming, level: 10)], mood: .angry),
             worker(4, "Lina", .female, .child, .studying, "Studying wood gathering", home: 2, homeName: "Huis Berk",
-                   skills: [SkillLevel(skill: .woodGathering, level: 2), SkillLevel(skill: .cooking, level: 1)], atSchool: true, study: .cooking),
+                   skills: [SkillLevel(skill: .woodGathering, level: 2), SkillLevel(skill: .cooking, level: 1)], atSchool: true, study: .cooking, parents: [3], familyHome: 2),
         ]
 
         let houses = [
@@ -114,7 +115,7 @@ public enum MockWorldSnapshot {
             appearance: wall, carriagePosition: StarterLayout.main)
 
         var snapshot = WorldSnapshot(
-            schemaVersion: 80, villageName: "Wobbleton", queenGoodMood: true, immigrationEnabled: false,
+            schemaVersion: 82, villageName: "Wobbleton", queenGoodMood: true, immigrationEnabled: false,
             generalRiskLevel: 0, day: 1, dayProgress: 10.0 / 24, isPaused: false, speed: 1,
             season: SeasonView(season: .summer, dayInSeason: 1, weather: .sunny, temperatureCelsius: 20,
                                slipChance: 0, hasSnowCover: false, isPondFrozen: false, hasFallenLeaves: false,
@@ -191,6 +192,7 @@ public enum MockWorldSnapshot {
         // This mock is an ordinary (non-feast) day; the optional v63 projection
         // is nil until the engine's active saved feast state exists.
         snapshot.feast = nil
+        snapshot.fair = FairView(wallet: 0, editionStartDays: [], isFairWeek: false, isOpen: false)
         snapshot.castleClearance = StarterLayout.sorted(
             StarterLayout.castleBuffer(around: StarterLayout.main).subtracting(StarterLayout.starterRoads))
         return snapshot

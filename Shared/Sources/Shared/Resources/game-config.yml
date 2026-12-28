@@ -85,8 +85,9 @@ difficulties:
   hoog:
     world:
       start_objects_per_kind: 4
-# Regel/balanswaarden (bron: GameCore/Sources/GameCore/WorldEngine/Balance.swift)
-# Deze waarden worden bij app-start toegepast op GameCore.Balance.
+# Historische volledige regelconfiguratie voor expliciet laden via loadBalance;
+# deze domeinen worden bij app-start niet toegepast. De actieve kermiswaarden
+# staan uitsluitend in rules/time-and-calendar.yml.
 # Regel/balanswaarden (bron: GameCore/Sources/GameCore/WorldEngine/Balance.swift)
 # Tijd, dagritme, seizoenen en weer.
 

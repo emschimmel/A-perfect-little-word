@@ -9,6 +9,23 @@ clock, popovers and inspector; inspect the installed SDK and toolchain.
 The API check ran on the planning Mac. The front-end Mac is macOS 14+; Xcode is not used (D-400),
 so its visual checks are done by running the built `.app`.
 
+## Contract v82 (fair calendar and wallet, partial)
+
+The UI can display the fair's current calendar/opening state, recorded edition
+start days and persistent wallet year-round. No attendance, transactions,
+attractions, or statistics are projected yet. Older snapshots have no fair
+projection. LAN peers must use v82; the App LAN version guard requires that
+version. Running-app validation remains open.
+
+## Contract v81–v82 (family data, partial)
+
+The house interior can use known parent IDs, recorded immigrant sibling IDs,
+the birth or immigrant family home and the adoptive home to give known adult
+children their own bedroom.
+Birth blockers can identify known biological siblings. Missing relationships
+remain unknown; adoptive parents are not identified. Running-app validation
+remains open; LAN peers must use the same contract version.
+
 ## Contract v78 (remote hotel bookings, partial)
 
 The hotel projection includes sorted remote-player booking and location state,

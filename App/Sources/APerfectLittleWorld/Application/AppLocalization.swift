@@ -1277,6 +1277,8 @@ enum AppLocalization {
 
     private static let migratedCanonicalKeys = Set(migratedKeys.values)
     private static let contextualKeys: Set<String> = [
+        "config.fairError",
+        "house.birth.related", "ui.birth.related",
         "storage.retrySave",
         "station.train.name",
         "walk.chat.unavailable", "walk.chat.timeRunning",

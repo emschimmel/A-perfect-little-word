@@ -115,8 +115,10 @@ extension GameEngine {
         let adults = world.people.filter {
             !$0.isDead && $0.kind == .adult && $0.homeID == house.id
         }
-        return adults.contains { $0.sex == .female && $0.pregnancyDueDay == nil } &&
-            adults.contains { $0.sex == .male }
+        return adults.contains {
+            $0.sex == .female && $0.pregnancyDueDay == nil &&
+                !world.suitableFathers(for: $0, among: adults).isEmpty
+        }
     }
 
     func housingDemand() -> Bool {
@@ -138,8 +140,11 @@ extension GameEngine {
             guard !remaining.contains(where: { $0.kind == .child }) || remaining.contains(where: { $0.kind == .adult }) else { return false }
             // A slot only helps a birth when the original house still has the
             // eligible parent(s). Extreme strictness permits a lone woman.
-            let canHaveChildren = remaining.contains { $0.kind == .adult && $0.sex == .female } &&
-                (world.strictness == .extremelyStrict || remaining.contains { $0.kind == .adult && $0.sex == .male })
+            let adults = remaining.filter { $0.kind == .adult }
+            let canHaveChildren = adults.contains {
+                $0.sex == .female && (!world.suitableFathers(for: $0, among: adults).isEmpty ||
+                    (world.strictness == .extremelyStrict && adults.count == 1))
+            }
             guard canHaveChildren else { return false }
             return true // D-427: a mover takes nothing along, so no food or money condition
         }

@@ -21,7 +21,7 @@
 | ⬜ Balans en reistijd: immigranten | Open | 2–6 uur | Onderzoek de werk- en schoolkeuze van immigranten in Knetterveen. | Nog niet vastgesteld |
 | 🟡 Gemelde integratieproblemen | Deels | Nog te bepalen | Onderzoek gemelde problemen rond marktkeuze, vensters en Walk-context. | Nog niet vastgesteld |
 | 🟡 Kasteelbrug en slotgracht | Deels | 2–6 uur | Onderzoek de melding dat de kasteelbrug open blijft staan. | Nog niet vastgesteld |
-| 🟡 Lokalisatiesleutels | Deels | 2–4 uur | Bepaal de context van de resterende oude sleutels en verwijder daarna de oude slug-opzoekroute. | Nee |
+| 🟡 Lokalisatiesleutels | Deels | 2–4 uur | Bepaal de context van de resterende oude sleutels en verwijder daarna de oude slug-opzoekroute. De bestaande canonieke-sleuteltest faalt onder meer op `games.summary.difficulty` en drie `difficulty.*`-sleutels. | Nee |
 | 🟡 Bus: uiterlijk, passagiers en parkeren | Deels | 2–6 uur | Rond het rijden van de bus op de rijbaan af. | Nog niet vastgesteld |
 | 🟡 Wegen: breedte en geometrie | Deels | 4–8 uur | Corrigeer wegbreedte bij vormen, kruisingen, parkeren en groei. | Nog niet vastgesteld |
 | 🟡 Wegen: voertuigen en trottoirs | Deels | 4–8 uur | Werk voertuigpaden, vrije ruimte in bochten, trottoirs en verbindingen voor andere kaartindelingen af; bus en koets moeten van trottoirs en objecten af blijven. | Nog niet vastgesteld |
@@ -32,10 +32,12 @@
 | ⏸️ Refactor: bewonersinstructies | Geblokkeerd | Nog te bepalen | Los bestaande afwijkingen in bewonersinstructies op vóór verdere extractie. | Nee |
 | ⬜ Refactor: App-presentatie en lokalisatie | Open | Nog te bepalen | Verminder resterende duplicatie in App-presentatie en lokalisatie waar nodig. | Nee |
 | ⬜ Bewonersinstructies: bestaande regressies | Open | Nog te bepalen | Onderzoek afwijkingen rond late opdrachten, werkplekcapaciteit, onderbreking en vaardigheden. | Nog niet vastgesteld |
-| 🟡 Voedsel: hele items en oude voorraad | Deels | Nog te bepalen | Onderzoek resterende problemen rond marktgedrag en langlopende simulaties. | Nog niet vastgesteld |
+| 🟡 Voedsel: hele items en oude voorraad | Deels | Nog te bepalen | Onderzoek resterende problemen rond marktgedrag en langlopende simulaties. Een bestaande immigratie-herlaadtest wijkt af door `farmFoodInventory` na migratie. | Nog niet vastgesteld |
 | ⬜ Werkdag- en bouwregressies | Open | Nog te bepalen | Onderzoek werkdag- en bouwproblemen en de onzekerheid over stackgebruik. | Nog niet vastgesteld |
-| 🟡 Zwangerschap en geboorte | Deels | 4–8 uur | Rond resterende ondersteuning voor oude saves, opdrachtannulering en contract/UI-integratie af. | Nog niet vastgesteld |
+| 🟡 Zwangerschap en geboorte | Deels | 4–8 uur | Rond resterende ondersteuning voor oude saves, opdrachtannulering en contract/UI-integratie af. De bestaande `projectionTracksCurrentConditionsAndNotMoney`-test verwacht `noSpace` waar D-848 een mogelijke uitbreiding toestaat. | Nog niet vastgesteld |
 | 🟡 Codeorganisatie: verdere opschoning | Deels | Nog te bepalen | Splits grote gemengde bestanden en deel Walk-presentatie en navigatie waar passend. | Nee |
+| 🟡 Familiebanden: registratie en oude saves | Deels | 1–3 uur + app-controle | Moeder en gekozen vader worden opgeslagen; immigrantenfamilies krijgen ouderbanden. Eenduidige oude geboorte- en adoptie-events leveren moeder en adoptiehuis op. Onbekende gegevens blijven onbekend; registratie van adoptieouders en interactieve verificatie staan open. | Ja: beschikbare oude gegevens |
+| 🟡 Familiebanden: geboorte en kinderkamers | Deels | 1–3 uur + app-controle | Bekende biologische broer-zusparen zijn uitgesloten; contract v81 geeft bekende ouder- en immigrantenbroer/zusgegevens aan de slaapkamerindeling. Oude onbekende relaties en adoptie beperken herkenning; interactieve verificatie en aansluitende featuretests staan open. | Ja: adoptie en app-controle |
 
 ## Kermis
 
@@ -46,7 +48,7 @@ totale inspanning veranderen. Open ontwerpkeuzes staan uitsluitend in de
 
 | Onderdeel | Status | Tijd | Impact en afhankelijkheden | Blokkade door onduidelijke regels? |
 |---|---|---:|---|---|
-| ⬜ Jaarplanning en openingstijden | Open | 1–2 dagen | GameCore: jaarlijkse lenteweek, daggrenzen, opening en sluiting zonder overlap met het seizoensfeest. Basis voor de overige onderdelen. | Nee |
+| ⬜ Jaarplanning en openingstijden | Open | 1–3 uur + app-controle | GameCore: jaarlijkse lenteweek, daggrenzen, opening en sluiting zonder overlap met het seizoensfeest. Basis voor de overige onderdelen. | Nee |
 | ⏸️ Terrein en bereikbaarheid | Geblokkeerd | 2–4 dagen | GameCore/kaart/Walk: tijdelijk terrein ten zuiden van het station, vrije treinsporen en bereikbare aansluiting op bestaande routes. | Ja: terreinafmetingen en toegang |
 | ⏸️ Bezoek en begeleiding | Geblokkeerd | 2–4 dagen | GameCore: bewoners plannen optionele bezoeken en begeleiden kinderen, met bestaande risico-, werk-, school- en reisregels. Afhankelijk van planning en bereikbaarheid. | Ja: bezoek- en begeleidingskeuze |
 | ⏸️ Entree en kermiskas | Geblokkeerd | 1–3 dagen | GameCore: dagelijkse entree, personeelsvrijstelling, externe Walk-betaling, kasbehoud en aanvulling door de koningin; koppelt bezoek, verkoop en salaris. | Ja: bezoekafhandeling |
@@ -91,7 +93,7 @@ totale inspanning veranderen. Open ontwerpkeuzes staan uitsluitend in de
 | 🟡 Interieurs — maten en overlap D-622 | Deels | 2–6 uur | Uitlijning van deuren, ramen en personen en bijzondere geometrie zijn nog niet afgerond; deur- en raamoverlap voorkomen. | Nee |
 | 🟡 Hotel: trappen, verdieping en buitendeur | Deels | 10–20 min | Trapopening bekleed, camerastandpunt bij etagewissel hersteld en de buitendeur op de bestaande lokale/LAN-verlaatroute aangesloten. App-package bouwt; visuele en interactieve controle blijft open. | Nee |
 | 🟡 Hotel: kamernummers | Deels | 5–10 min | Contrasterende, geschaalde nummerbordjes op de kamerdeuren toegevoegd; visuele controle blijft open. | Nee |
-| ⬜ Huizen: eigen kinderkamers en zolder | Geblokkeerd | 1–3 uur + ontwerp | D-872 verbiedt kamers delen en vraagt een extra zolderverdieping. Familiebanden worden niet opgeslagen, zodat volwassen thuiswonende kinderen niet betrouwbaar te herkennen zijn; ook de gewenste plaatsing van de extra etage moet worden verduidelijkt. Nog niet geïmplementeerd. | Herkenning volwassen kinderen en zolderindeling |
+| 🟡 Huizen: eigen kinderkamers en zolder | Deels | 1–3 uur + app-controle | De illustratieve indeling geeft kinderen afzonderlijke kamers en voegt een zolderverdieping toe zonder woningcapaciteit te wijzigen. Bekende volwassen kinderen blijven apart van ouders en bekende broers/zussen; bij ontbrekende historische familiegegevens is herkenning niet gegarandeerd. Visuele controle blijft open. De bestaande `nightLightsAndWindows`-test faalt op een ontbrekende venster-node. | Herkenning bij onbekende familiebanden |
 | 🟡 Speurtocht: voorwerpen in werkplaatsen | Deels | 15–30 min | Contract v80 en plaatsing, tonen en verzamelen in maakwerkplaatsen en verzamelkantoren zijn aangesloten; controleer bereikbaarheid, zichtbaarheid en beloning in de app, ook na herladen en in multiplayer. | Nee |
 | ⬜ Speurtocht: overige gebouwen D-672 | Open | 1–3 dagen | Ondersteun ook de overige toegankelijke gebouwtypen uit D-672 met bereikbare plaatsing, weergave en verzamelen; buiten de huidige werkplaatsmelding. | Nee |
 | 🟡 Kasteel: blauwe gaten bij trappen | Deels | 5–10 min | Trapportalen in Walk hebben nu een achterwand, zijwanden en plafond, ook bij binnenhof en kerker; visuele controle en navigatie in de app zijn nog nodig. | Nee |

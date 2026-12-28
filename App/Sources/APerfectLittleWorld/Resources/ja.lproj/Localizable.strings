@@ -394,6 +394,7 @@
 "market.stalls.others" = "優先度の低い売店：";
 "notifications.title" = "通知";
 "sim.error.unknown" = "不明なシミュレーションエラーです。";
+"config.fairError" = "移動遊園地の設定がないか無効です。rules/time-and-calendar.yml とシステムログを確認してください。";
 "market.offer.stock" = "在庫あり";
 "market.offer.subtype" = "種類を選択";
 "farm.card.stock" = "在庫あり";
@@ -1202,6 +1203,8 @@
 "house.birth.noWomen" = "成人女性 0 人";
 "house.birth.allPregnant" = "成人女性は全員妊娠中";
 "house.birth.noPartner" = "成人男性なし";
+"house.birth.related" = "相手は実の兄弟のみ";
+"ui.birth.related" = "実の兄弟姉妹の間に子どもをもうけることはできません。";
 "house.birth.safety" = "女王：子どもの安全";
 "birth.check.adultWoman" = "この家には成人女性が住んでいません。";
 "birth.check.allPregnant" = "この家の成人女性は全員妊娠中です。";

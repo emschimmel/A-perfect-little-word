@@ -98,6 +98,13 @@ extension World {
         var familyTransferFromHomeID: ID? = nil // D-418: prevent immediate transfer loops.
         var pregnancyDueDay: Int? = nil // D-522; absent in older saves.
         var pregnancyBabySex: Sex? = nil // D-646; absent when not pregnant or in older saves.
+        var pregnancyFatherID: ID? = nil
+        // D-899: nil means the parent is not known, including in older saves.
+        var biologicalMotherID: ID? = nil
+        var biologicalFatherID: ID? = nil
+        var familyParentIDs: [ID]? = nil
+        var birthHomeID: ID? = nil
+        var adoptiveHomeID: ID? = nil
         var immigrantSibling: ImmigrantSiblingLink? = nil
         var immigrantLanguage: String? = nil
         var immigrationDay: Int? = nil

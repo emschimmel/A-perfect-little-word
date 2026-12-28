@@ -45,6 +45,25 @@ Define birth, aging, adulthood, death, and adoption.
 - When a man and woman live in a house they can make a child (takes 1 day).
   A spare slot and one day's food including the child are required, with no
   separate money minimum or birth charge (D-34/D-327/D-328).
+- Family relationships must be recorded so grown children remain identifiable
+  and a brother and sister cannot have a child together (D-899). When several
+  suitable fathers live in the household, the saved random sequence selects
+  the father, who is recorded (D-900). Unknown relationships do not block a
+  pregnancy, but known biological siblings are excluded (D-901/D-903).
+  Adoption alone does not exclude a pregnancy; adoptive parent registration
+  remains open. Existing relationships must not be guessed from
+  co-residence alone. New births record the mother and the father selected at
+  pregnancy start; a pre-existing pregnancy can have an unknown father.
+  The birth home is recorded; unambiguous birth events recover the mother and
+  home from older saves. Immigrant
+  families record their parents and their existing sibling link. The two
+  arriving children are biological siblings (D-904); the link does not by
+  itself establish their biological parents. For older immigrant saves, the
+  original parents are recovered only when the original consecutive IDs,
+  reciprocal sibling links and arrival event all agree. A recorded adoptive home, including
+  one recovered from an unambiguous adoption event, identifies a grown child
+  still living there without identifying adoptive parents. These records
+  survive a save and reload; old saves can still lack them.
 - Eligible households have a 20% base chance per daily check to start a
   pregnancy. Risk and queen modifiers still apply, capped at 100% (D-777).
 - Determine the baby's sex with saved seeded randomness at the start of

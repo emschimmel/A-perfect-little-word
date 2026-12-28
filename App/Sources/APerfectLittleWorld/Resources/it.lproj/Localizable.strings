@@ -394,6 +394,7 @@
 "market.stalls.others" = "Banchi non prioritari:";
 "notifications.title" = "Notifiche";
 "sim.error.unknown" = "Errore di simulazione sconosciuto.";
+"config.fairError" = "La configurazione del luna park è mancante o non valida. Controlla rules/time-and-calendar.yml e il registro di sistema.";
 "market.offer.stock" = "Disponibile";
 "market.offer.subtype" = "Scegli il tipo";
 "farm.card.stock" = "Disponibile";
@@ -1202,6 +1203,8 @@
 "house.birth.noWomen" = "0 donne adulte";
 "house.birth.allPregnant" = "tutte le donne adulte incinte";
 "house.birth.noPartner" = "nessun uomo adulto";
+"house.birth.related" = "solo un fratello biologico come partner";
+"ui.birth.related" = "Fratelli biologici non possono avere un figlio insieme.";
 "house.birth.safety" = "regina: sicurezza dei bambini";
 "birth.check.adultWoman" = "Non vive qui nessuna donna adulta.";
 "birth.check.allPregnant" = "Tutte le donne adulte in questa casa sono incinte.";

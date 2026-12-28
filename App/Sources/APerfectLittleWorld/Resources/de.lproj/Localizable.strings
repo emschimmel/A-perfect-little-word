@@ -394,6 +394,7 @@
 "market.stalls.others" = "Nicht priorisierte Stände:";
 "notifications.title" = "Benachrichtigungen";
 "sim.error.unknown" = "Unbekannter Simulationsfehler.";
+"config.fairError" = "Die Kirmeskonfiguration fehlt oder ist ungültig. Prüfe rules/time-and-calendar.yml und das Systemprotokoll.";
 "market.offer.stock" = "Auf Lager";
 "market.offer.subtype" = "Typ auswählen";
 "farm.card.stock" = "Auf Lager";
@@ -1202,6 +1203,8 @@
 "house.birth.noWomen" = "0 erwachsene Frauen";
 "house.birth.allPregnant" = "alle erwachsenen Frauen schwanger";
 "house.birth.noPartner" = "kein erwachsener Mann";
+"house.birth.related" = "nur ein leiblicher Bruder als Partner";
+"ui.birth.related" = "Leibliche Geschwister können kein gemeinsames Kind bekommen.";
 "house.birth.safety" = "Königin: Kindersicherheit";
 "birth.check.adultWoman" = "Es wohnt keine erwachsene Frau hier.";
 "birth.check.allPregnant" = "Alle erwachsenen Frauen in diesem Haus sind schwanger.";

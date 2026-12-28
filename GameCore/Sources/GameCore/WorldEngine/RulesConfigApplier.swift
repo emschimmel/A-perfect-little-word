@@ -6,6 +6,7 @@ public enum RulesConfigApplier {
         ChickenNames.apply(roosters: names.roosters, hens: names.hens)
     }
 
+    /// Configurations read through GameConfig.loadBalance are already validated.
     public static func apply(_ config: RulesConfig) {
         TimeRulesApplier.apply(config.time_and_calendar)
         StarterRulesApplier.apply(config.starter)
@@ -26,5 +27,10 @@ public enum RulesConfigApplier {
         PopulationRulesApplier.apply(config.population)
         NewspaperRulesApplier.apply(config.newspaper)
         RiskRulesApplier.apply(config.risk)
+    }
+
+    public static func applyFair(_ fair: FairCalendarConfig) throws {
+        try fair.validate(minutesPerDay: Balance.minutesPerDay, daysPerSeason: Balance.daysPerSeason)
+        TimeRulesApplier.applyFair(fair)
     }
 }

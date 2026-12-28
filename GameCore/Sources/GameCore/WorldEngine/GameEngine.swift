@@ -61,6 +61,8 @@ public final class GameEngine {
 
     public init(world: World) {
         self.world = world
+        reconcileFairCalendar()
+        migrateKnownFamily()
         migrateSkillProgress()
         if self.world.skillProgressVersion != 1 {
             skillMigrationFailure = self.world.failure ?? "Skill progress migration failed."
@@ -528,6 +530,7 @@ public final class GameEngine {
         finishHouseholdFoodProductionDay()
         world.day += 1
         world.minute = 0
+        reconcileFairCalendar()
         if WorldCalendar.isFeastDay(day: world.day), !prepareFeastDay() { return false }
         if WorldCalendar.ordinaryBusinessesClosedForFeast(day: world.day) {
             releaseDepartingMarketSellers()
@@ -830,6 +833,7 @@ public final class GameEngine {
             world.people[index].isDead = true
             world.people[index].pregnancyDueDay = nil
             world.people[index].pregnancyBabySex = nil
+            world.people[index].pregnancyFatherID = nil
             settleMarketReservationOnDeath(for: world.people[index].id)
             emit(.villagerDeath, severity: .critical, person: person, cause: "starvation")
             if world.people.allSatisfy(\.isDead) {

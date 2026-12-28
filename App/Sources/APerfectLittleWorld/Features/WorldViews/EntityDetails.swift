@@ -374,7 +374,8 @@ struct EntityDetails: View {
     }
 
     @ViewBuilder private func interior(isSchool: Bool, id: ID) -> some View {
-        let floors = isSchool ? 4 : ((house?.capacity ?? 0) > 3 ? 3 : 2)
+        let floors = BuildingInteriorBuilder(snapshot: snapshot, id: id, isSchool: isSchool,
+                                             floor: floor, style: style).floorCount
         Picker(preferences.text("detail.floor.label"), selection: $floor) {
             Text(preferences.text(isSchool ? "school.detail.playground" : "house.detail.garden")).tag(-1)
             ForEach(0..<floors, id: \.self) { index in

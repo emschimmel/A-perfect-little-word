@@ -3,6 +3,7 @@ import Combine
 import GameCore
 import Persistence
 import Shared
+import OSLog
 
 enum WalkCommerceFailure: Error {
     case contextChanged
@@ -99,6 +100,8 @@ struct RemoteHouseStorageReactionNotice: Equatable {
 final class EngineController: ObservableObject {
     @Published private(set) var snapshot: WorldSnapshot
     @Published private(set) var failure: String?
+    let configurationFailed: Bool
+    private static let fairConfigurationFailure = "Invalid fair configuration"
     @Published private(set) var events: [GameEventView] = []
     @Published private(set) var notifications: [GameEventView] = []
     @Published private(set) var gameGeneration = 0
@@ -201,7 +204,11 @@ final class EngineController: ObservableObject {
 
     init(seed: UInt64? = nil, saveRoot: URL? = nil,
          preferences: Preferences? = nil,
-         clockNow: @escaping () -> UInt64 = { DispatchTime.now().uptimeNanoseconds }) {
+         clockNow: @escaping () -> UInt64 = { DispatchTime.now().uptimeNanoseconds },
+         fairCalendarLoader: () throws -> FairCalendarConfig = {
+             try GameConfig.loadBundledFairCalendar(minutesPerDay: Balance.minutesPerDay,
+                                                     daysPerSeason: Balance.daysPerSeason)
+         }) {
         self.preferences = preferences ?? Preferences()
         self.clockNow = clockNow
         self.saveRoot = saveRoot
@@ -209,6 +216,18 @@ final class EngineController: ObservableObject {
         if let balance = try? GameConfig.loadBundledBalance() {
             RulesConfigApplier.apply(balance)
         }
+        do {
+            try RulesConfigApplier.applyFair(fairCalendarLoader())
+        } catch {
+            Logger(subsystem: "local.aperfectlittleworld", category: "configuration")
+                .error("Fair configuration failed: \(String(reflecting: error), privacy: .public)")
+            configurationFailed = true
+            snapshot = MockWorldSnapshot.make()
+            failure = Self.fairConfigurationFailure
+            self.preferences.onVisitorProfileChange = nil
+            return
+        }
+        configurationFailed = false
         if let names = bundledConfig?.global.names {
             RulesConfigApplier.applyNames(names)
         }
@@ -2126,9 +2145,12 @@ final class EngineController: ObservableObject {
         return true
     }
 
-    func startClock() { lastTick = clockNow() }
+    func startClock() {
+        guard !configurationFailed else { return }
+        lastTick = clockNow()
+    }
     func beginGameSelection() {
-        guard !gameSelectionIsPresented, hotelSleepClock == nil,
+        guard !configurationFailed, !gameSelectionIsPresented, hotelSleepClock == nil,
               hotelSleepReadyGeneration == nil, multiplayerClockSettings == nil else { return }
         walkConversation?.finish()
         tick()
@@ -2140,7 +2162,7 @@ final class EngineController: ObservableObject {
         startClock()
     }
     func beginGameConfirmation() {
-        guard !gameConfirmationIsPresented, hotelSleepClock == nil,
+        guard !configurationFailed, !gameConfirmationIsPresented, hotelSleepClock == nil,
               hotelSleepReadyGeneration == nil, multiplayerClockSettings == nil else { return }
         walkConversation?.finish()
         tick()
@@ -2518,6 +2540,9 @@ final class EngineController: ObservableObject {
 
     var localizedFailure: String? {
         guard let failure else { return nil }
+        if failure == Self.fairConfigurationFailure {
+            return AppLocalization.string("config.fairError", language: preferences.language)
+        }
         if engine?.visitorHotelMigrationFailure == failure {
             return AppLocalization.string("hotel.placement.error", language: preferences.language)
         }
@@ -2538,6 +2563,7 @@ final class EngineController: ObservableObject {
 
     @discardableResult
     func saveGame(completedDay: Bool = false) -> Bool {
+        guard !configurationFailed else { return false }
         guard saveRoot != nil else { return true }
         guard let engine, let store else { return activeGameID == nil && persistenceIssue == nil }
         completedDayBackupPending = completedDayBackupPending || completedDay
@@ -2589,6 +2615,7 @@ final class EngineController: ObservableObject {
 
     @discardableResult
     func saveForQuit() -> Bool {
+        guard !configurationFailed else { return true }
         walkConversation?.finish()
         tick()
         return saveGame()
@@ -2631,7 +2658,7 @@ final class EngineController: ObservableObject {
     }
 
     func refreshGames() {
-        guard let root = saveRoot else { return }
+        guard !configurationFailed, let root = saveRoot else { return }
         do {
             var listed = try GameStore.listGames(in: root)
             if FileManager.default.fileExists(atPath: root.path) {
@@ -2671,7 +2698,7 @@ final class EngineController: ObservableObject {
 
     @discardableResult
     func openGame(id: String, saveCurrent: Bool = true) -> Bool {
-        guard let root = saveRoot, let entry = games.first(where: { $0.id == id }),
+        guard !configurationFailed, let root = saveRoot, let entry = games.first(where: { $0.id == id }),
               !entry.id.contains("/"), !entry.id.contains("\\"), entry.id != ".", entry.id != ".." else { return false }
         walkConversation?.finish()
         if saveCurrent && activeGameID != nil { tick(); guard saveGame() else { return false } }
@@ -2815,7 +2842,7 @@ final class EngineController: ObservableObject {
     }
 
     func createGame(seed: UInt64? = nil, saveCurrent: Bool = true, difficulty: String? = nil) -> Bool {
-        guard let root = saveRoot else { return false }
+        guard !configurationFailed, let root = saveRoot else { return false }
         walkConversation?.finish()
         if creationIssue != nil { selectionIssue = nil; creationIssue = nil }
         if saveCurrent && activeGameID != nil { tick(); guard saveGame() else { return false } }
@@ -2870,7 +2897,7 @@ final class EngineController: ObservableObject {
     func newGame(seed: UInt64? = nil) -> Bool { createGame(seed: seed) }
 
     func deleteGame(id: String) -> Bool {
-        guard let root = saveRoot, games.contains(where: { $0.id == id }) else { return false }
+        guard !configurationFailed, let root = saveRoot, games.contains(where: { $0.id == id }) else { return false }
         let deletingActive = activeGameID == id
         if deletingActive { tick(); guard saveGame() else { return false } }
         do {
@@ -2882,7 +2909,7 @@ final class EngineController: ObservableObject {
     }
 
     func recoverGame(id: String) -> Bool {
-        guard let root = saveRoot, games.contains(where: { $0.id == id }), id != activeGameID,
+        guard !configurationFailed, let root = saveRoot, games.contains(where: { $0.id == id }), id != activeGameID,
               !id.contains("/"), !id.contains("\\"), id != ".", id != ".." else { return false }
         var staging: GameSummary?
         var destination: GameSummary?

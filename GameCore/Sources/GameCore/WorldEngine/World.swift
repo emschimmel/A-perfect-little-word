@@ -382,6 +382,8 @@ public struct World: Codable, Sendable {
     // D-756: absent in pre-feast saves; present while a feast and its stall
     // transactions are active.
     var feastDayState: FeastDayState? = nil
+    // Missing in older saves; the fair wallet survives between editions.
+    var fairState: FairState? = FairState()
     var queenSpent = 0
     var queenSpentToday = 0
     var queenWood = 0
@@ -1087,7 +1089,11 @@ public struct World: Codable, Sendable {
                                                            arrivalDay: person.immigrationDay),
             deathTime: person.isDead ? deathTime : nil,
             skillProgressStorage: person.skillProgressViews,
-            mood: resolvedMood(for: person))
+            mood: resolvedMood(for: person),
+            knownParentIDs: knownParentIDs(of: person).isEmpty ? nil : knownParentIDs(of: person).sorted(),
+            knownSiblingID: person.immigrantSibling?.siblingID,
+            knownFamilyHomeID: person.birthHomeID ?? person.immigrantSibling?.familyHomeID,
+            knownAdoptiveHomeID: person.adoptiveHomeID)
     }
 
     func activeImmigrantLanguage(_ language: String?, arrivalDay: Int?) -> String? {
@@ -1350,7 +1356,7 @@ public struct World: Codable, Sendable {
                 stalls: stalls, mealPurchases: purchases,
                 queenPosition: state.queenPosition, jesterPosition: state.jesterPosition)
         }()
-        var result = WorldSnapshot(schemaVersion: 80, villageName: villageName, queenGoodMood: queenGoodMood,
+        var result = WorldSnapshot(schemaVersion: 82, villageName: villageName, queenGoodMood: queenGoodMood,
             immigrationEnabled: immigrationNextArrivalDay != nil, generalRiskLevel: generalRiskLevel ?? 0, day: day,
             dayProgress: Double(minute) / Double(Balance.minutesPerDay), isPaused: false, speed: 1,
             season: seasonView, roads: StarterLayout.sorted(Set(roads)), squareCells: StarterLayout.sorted(Set(squareCells)), workers: workerViews, houses: houseViewsWithDailyData, buildings: buildingViews,
@@ -1449,6 +1455,10 @@ public struct World: Codable, Sendable {
         result.restaurantDinners = restaurantDinnerViews
         result.hotel = hotel
         result.feast = feastView
+        result.fair = FairView(wallet: fairState?.wallet ?? 0,
+            editionStartDays: fairState?.editionStartDays ?? [],
+            isFairWeek: WorldCalendar.fairEditionStartDay(day: day) != nil,
+            isOpen: WorldCalendar.isFairOpen(day: day, minute: minute))
         if let issue = newspaperIssue {
             let suitable: Set<EventKind> = [.catCatchesMouse, .gatheringChest, .marketOpened,
                 .buildingCompleted, .buildingUpgradeCompleted, .skillLevelUp, .feastStarted, .birth]

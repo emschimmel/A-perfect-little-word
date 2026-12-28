@@ -184,6 +184,7 @@ extension GameEngine {
                     world.people[i].isDead = true
                     world.people[i].pregnancyDueDay = nil
                     world.people[i].pregnancyBabySex = nil
+                    world.people[i].pregnancyFatherID = nil
                     settleMarketReservationOnDeath(for: world.people[i].id)
                     emit(.queenIntervention, severity: .high, person: world.people[i], details: [EventFact(key: "action", text: "death", number: penalty, entityID: nil)])
                     emit(.villagerDeath, severity: .critical, person: world.people[i], cause: "queen intervention")
