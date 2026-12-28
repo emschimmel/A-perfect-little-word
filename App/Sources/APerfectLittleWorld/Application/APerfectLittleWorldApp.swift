@@ -2244,8 +2244,11 @@ struct ContentView: View {
             }
         ) {
         case .success(let request):
-            _ = multiplayer.sendVisitorTransfer(.scavengerSearchRequest(request), destinationID: destinationID)
-            walk.showNotice(preferences.text("hunt.remotePending"))
+            if multiplayer.sendVisitorTransfer(.scavengerSearchRequest(request), destinationID: destinationID) {
+                walk.showNotice(preferences.text("hunt.remotePending"))
+            } else {
+                walk.showNotice(preferences.text("walk.transfer.unknown"))
+            }
         case .failure(.saveFailed):
             walk.showNotice(WalkCommerceText.message(.saveFailed, language: preferences.language))
         case .failure:
@@ -2300,7 +2303,8 @@ struct ContentView: View {
         guard generation == controller.gameGeneration, walk.isActive,
               trainTravel == nil,
               walk.buildingID == buildingID, walk.marketID == nil, walk.castleRoom == nil,
-              visitedVillageID == destinationID, multiplayer.hasPlayablePeers,
+              visitedVillageID == destinationID, visitedVillageAvailable,
+              multiplayer.hasPlayablePeers, !multiplayer.isClockSynchronizing,
               multiplayer.sessionParticipantID == controller.activeGameID,
               multiplayer.sessionGameGeneration == generation,
               multiplayer.sessionVillages.contains(where: {
@@ -2889,7 +2893,7 @@ struct ContentView: View {
         }
         func isCurrent() -> Bool {
             generation == controller.gameGeneration && contextIsValid() &&
-                visitedVillageID == participantID &&
+                visitedVillageID == participantID && visitedVillageAvailable && multiplayer.hasPlayablePeers &&
                 (isCoop
                     ? visitedVillageSnapshot?.coops.contains(where: { $0.buildingID == storageID }) == true
                     : visitedVillageSnapshot?.houses.contains(where: { $0.id == storageID }) == true) &&
@@ -4243,7 +4247,7 @@ struct ContentView: View {
         let isCurrent = {
             generation == controller.gameGeneration && walk.isActive &&
                 walkResidentID == residentID &&
-                visitedVillageID == participantID &&
+                visitedVillageID == participantID && visitedVillageAvailable && multiplayer.hasPlayablePeers &&
                 visitedVillageSnapshot?.workers.contains(where: {
                     $0.id == residentID && !$0.isDead
                 }) == true &&
@@ -4256,7 +4260,10 @@ struct ContentView: View {
                                  castleRoom: walk.castleRoom) ?? false) &&
                 multiplayer.sessionParticipantID == controller.activeGameID &&
                 multiplayer.sessionGameGeneration == generation &&
-                !multiplayer.isClockSynchronizing
+                !multiplayer.isClockSynchronizing &&
+                multiplayer.sessionVillages.contains {
+                    $0.participantID == participantID && $0.isConnected && !$0.isRecoveryOnly
+                }
         }
         guard isCurrent() else { return .unavailable }
         guard let pending = controller.pendingRemoteResidentInstructions() else { return .unavailable }
@@ -4284,9 +4291,11 @@ struct ContentView: View {
             return .unavailable
         case .success(let queued):
             remoteResidentInstructionBridge.expectAction(queued, generation: generation)
-            _ = multiplayer.sendVisitorTransfer(
+            if !multiplayer.sendVisitorTransfer(
                 .residentInstruction(queued), destinationID: participantID
-            )
+            ) {
+                walk.showNotice(preferences.text("walk.transfer.unknown"))
+            }
             return .awaitingRemoteResult
         }
     }
